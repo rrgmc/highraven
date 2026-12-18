@@ -3,6 +3,7 @@
 //   m0-tray --send 3           asks the running one for three notices
 //   m0-tray highraven-m0:session/<id>   what a click starts on Windows: hands over to the running one
 // Everything is logged to ~/.highraven-m0/tray.log.
+#include "TrayIcon.h"
 #include "notify.h"
 
 #include <QtNetwork>
@@ -93,7 +94,8 @@ int main(int argc, char **argv) {
 
     std::unique_ptr<QLabel> label;
     std::unique_ptr<QMenu> menu;
-    std::unique_ptr<QSystemTrayIcon> tray;
+    std::unique_ptr<TrayIcon> tray;
+    QTimer refresh;
     if (!headless) {
         QApplication::setQuitOnLastWindowClosed(false);
         label = std::make_unique<QLabel>("No session");
@@ -113,18 +115,17 @@ int main(int argc, char **argv) {
         menu = std::make_unique<QMenu>();
         QAction *status = menu->addAction("");
         status->setEnabled(false);
-        QObject::connect(menu.get(), &QMenu::aboutToShow, menu.get(), [&, status] { say("menu opened"); status->setText("Notifications: " + notifier->status()); });
+        // The native macOS menu is rebuilt from the actions and sends no aboutToShow.
+        QObject::connect(&refresh, &QTimer::timeout, menu.get(), [&, status] { status->setText("Notifications: " + notifier->status()); });
+        refresh.start(1000);
         menu->addAction("Show three notifications", [&] { send(3); });
         menu->addAction("Open the window", [&] { window->show(); window->raise(); window->activateWindow(); });
         menu->addAction("Quit", [&] { QCoreApplication::quit(); });
-        tray = std::make_unique<QSystemTrayIcon>(QIcon(pix));
-        tray->setToolTip("High Raven M0");
-        tray->setContextMenu(menu.get());
-        QObject::connect(tray.get(), &QSystemTrayIcon::activated, window, [](auto reason) { say(QString("icon activated, reason %1").arg(int(reason))); });
-        tray->show();
+        tray = std::make_unique<TrayIcon>(QIcon(pix), "High Raven M0", menu.get());
+        QObject::connect(tray.get(), &TrayIcon::triggered, window, [] { say("icon clicked"); });
     }
-    say(QString("started, Qt %1 on %2, %3, tray available: %4, icon visible: %5, notifications %6")
+    say(QString("started, Qt %1 on %2, %3, tray available: %4, notifications %5")
             .arg(qVersion(), QSysInfo::prettyProductName(), headless ? QString("headless") : QGuiApplication::platformName())
-            .arg(!headless && QSystemTrayIcon::isSystemTrayAvailable()).arg(tray && tray->isVisible()).arg(notifier->status()));
+            .arg(!headless && TrayIcon::isAvailable()).arg(notifier->status()));
     return app->exec();
 }

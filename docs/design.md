@@ -26,6 +26,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Topic | Decision | |
 |---|---|---|
 | Language | All C++ (C++20), with Qt 6 | Decided |
+| Qt version | 6.10.3, the one my other Qt apps use. All of them move to a newer one together, never this one alone ([what that needs](platforms.md#qt)) | Decided |
 | License | GPLv3 | Decided |
 | Main UI | Qt Widgets | Decided |
 | Apps | Separate: Reporter, collector, UI, and a small hook | Decided |
@@ -89,7 +90,8 @@ The per-machine app is called **Reporter**, not "agent": that word already means
 - **The tray and the headless version share one library.** The tray adds only an icon and a menu. A lock file lets only one of the two run for the same user and data folder.
 - **The libraries behind the headless programs never link Qt Gui or Widgets.** A test checks it, since one careless include would bring graphics libraries to the server.
 - **The collector does not host Reporter.** On the collector's machine Reporter is an ordinary client over loopback.
-- **The apps work without a tray.** GNOME shows tray icons only with an extension. With no tray available, the tray apps keep running, and the UI shows their state.
+- **The apps work without a tray.** GNOME shows tray icons only with an extension. With no tray available, after trying for a minute at sign-in, the tray apps keep running, and the UI shows their state.
+- **Every app takes `--data <folder>`**, a test mode that keeps all its state, locks and ports apart from the installed copy ([platforms.md](platforms.md#from-the-qt-6-guide)).
 - **Versions.** Machines are upgraded at different times. Every request says which protocol version it speaks, and a newer collector accepts older Reporters. An app that meets a version it cannot speak to says so by name, and never drops data for it.
 
 ### The hook
@@ -260,7 +262,7 @@ When the current collector does not know the session, as with a notification fro
 
 ### Storage
 
-Each dashboard is a JSON file in the app's own folder: ID, name, colour, order and layout. Open tabs, window positions and the current dashboard are kept apart from it, so an exported dashboard is only the dashboard. Importing gives it new IDs.
+Each dashboard is a JSON file in the app's own folder: ID, name, colour, order and layout. Open tabs, window positions (one set per monitor setup) and the current dashboard are kept apart from it, so an exported dashboard is only the dashboard. Importing gives it new IDs.
 
 ```jsonc
 {

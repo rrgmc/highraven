@@ -76,8 +76,24 @@ Toasts through WinRT.
 ## Qt
 
 - Qt's tray icon on Windows needs a window and a message loop, not a console.
+- **The macOS icon is a native `NSStatusItem`.** Up to Qt 6.10, `QSystemTrayIcon` aborts when clicked on macOS 27 (fixed in 6.12). Copy the tray class of the earlier apps, which builds the native menu from the `QMenu`: `src/ui/TrayIcon*` in [favdir](https://github.com/rrgmc/favdir), or mirante-core's `src/platform/Tray*`, which also tells a left click from a right one. Its `NotifierMac.mm` shows notifications and reports which one was clicked.
+- **Moving to Qt 6.12** waits until every app can. On 2026-12-18 aqtinstall 3.3.0 could not install 6.12.1 for Windows (Qt changed its folders there), and did not offer WebEngine for it on any system, which other apps need. After the move, drop the native icon only if 6.12 proves as good.
 - `QSystemTrayIcon::messageClicked` does not say which message it was.
 - Check again after every Qt upgrade whatever needed a workaround.
+
+### From the Qt 6 guide
+
+The [guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-guides/qt6.md) holds the lessons of earlier Qt apps and is to be read before writing any UI code. These shape the design:
+
+- **The tray may not be there yet at sign-in.** Windows says there is none while the taskbar starts. Try again every 2 s for a minute before going on without an icon.
+- **A test mode from the start.** `--data <folder>` moves the settings, the data, the cache and the spool into that folder, adds it to the names of the single-instance locks and sockets, and takes its own ports. Without it the installed copy swallows every trial run. A test copy shows its folder in its title and tray, and stays off the logon entry and the notifications' registration.
+- **Windows started at sign-in have a stale environment.** Start `claude`, `git` and the UI with a fresh one (`CreateEnvironmentBlock`, the user's token, not inheriting), and look bare commands up on its `PATH`. It also holds none of a session's variables.
+- **Bringing a window to the front** takes more than raising it: restore it when minimised, then move it to the current virtual desktop (`IVirtualDesktopManager`) or Space (`NSWindowCollectionBehaviorMoveToActiveSpace`). A click on a notification depends on it, and M0 tried it on one desktop only.
+- **Window positions are kept per monitor setup,** not with `saveGeometry()` alone, which opens windows on the wrong screen after a monitor was away. Save on hiding to the tray too, and not when the setup changed while hidden. Detached dashboards and details windows need it as much as the main one.
+- **Dialogs** are centred on the screen of their window, and on macOS kept at the normal level. Wrapped text needs `totalHeightForWidth`.
+- **Check boxes in item views** are misplaced on macOS 27 up to Qt 6.10: look at the filter form there.
+- **SVG and WebP images** need the `qtsvg` archive and the `qtimageformats` module in the setup scripts and the package, or they load as nothing, with no error.
+- **The Windows setup** must read the start-at-sign-in choice before the old version's uninstaller removes it, and start the apps through `explorer.exe`, since the setup itself is elevated.
 
 ### The HTTP server
 
@@ -86,6 +102,7 @@ Seen in M0 with Qt 6.10.3, in a Debian 13 container and on Windows.
 - **It needs no display.** In the container the server loads Core, Network, HttpServer, WebSockets and ICU, and no Gui. It also needs the system's OpenSSL, GLib, Kerberos (`libgssapi-krb5-2`) and Brotli libraries, and a UTF-8 locale (`LANG=C.UTF-8`), or it prints a warning at each start.
 - **A server-sent stream** is `writeBeginChunked` and then `writeChunk`, with the responder moved out of the route's handler and kept.
 - **The responder says neither that its client left nor how much is unsent.** Subclass `QSslServer`, keep the sockets that `nextPendingConnection` gives out, and find a request's socket by its remote address and port. Then `disconnected`, `bytesToWrite`, `encryptedBytesToWrite` and `abort` do the rest.
+- **Qt keeps the socket object of a stream whose client left,** about 40 KB each, although the connection itself is closed. A UI that reconnects all day would fill the collector's memory. Call `deleteLater` on the socket in `disconnected`: after 40 streams cut off, none was left.
 - **A client that stops reading** was dropped after 10 s, while three others on the same server saw at most 2 ms of delay.
 - **A client whose network vanishes** shows only once the system's send buffer is full: 3 minutes at 1 KB every 2 s, and far longer on a quiet stream. Set the system's limit on unacknowledged data (`TCP_USER_TIMEOUT` on Linux, `TCP_MAXRT` on Windows, `TCP_RXT_CONNDROPTIME` on macOS): with 30 s it was noticed after 31 s.
 - **`SIGTERM`:** ending the streams first, then leaving the event loop, gave exit code 0 in about a second with five clients connected.

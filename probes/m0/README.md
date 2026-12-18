@@ -23,15 +23,15 @@ In each `claude` run, `arrived` must equal `expected` for every event.
 
 ## Tray and notifications, on macOS and Linux
 
-Needs Qt, and on Linux also the OpenGL, xkbcommon and D-Bus development packages. On macOS use Qt 6.12 or later: before it, `QSystemTrayIcon` aborts when clicked on macOS 27.
+Needs Qt, and on Linux also the OpenGL, xkbcommon and D-Bus development packages. Use 6.10.3, like the other apps. On macOS the icon is a native status item, as in those apps, because `QSystemTrayIcon` aborts when clicked on macOS 27 before Qt 6.12.
 
 ```sh
-uvx --from aqtinstall aqt install-qt mac desktop 6.12.1 clang_64 -O <your Qt folder> --archives qtbase
+uvx --from aqtinstall aqt install-qt mac desktop 6.10.3 clang_64 -O <your Qt folder> --archives qtbase
 ```
 
 ```sh
 cd probes/m0/tray
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=<your Qt folder>/6.12.1/macos   # macOS: -DIDENTITY="Developer ID Application: …"
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=<your Qt folder>/6.10.3/macos   # macOS: -DIDENTITY="Developer ID Application: …"
 cmake --build build
 ```
 
