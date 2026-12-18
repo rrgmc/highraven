@@ -73,7 +73,7 @@ int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     QCommandLineParser p;
     p.addOptions({{"cert", "", "f"}, {"key", "", "f"}, {"port", "", "n", "47641"}, {"bytes", "", "n", "1000"},
-                  {"every-ms", "", "n", "2000"}, {"net-timeout", "", "s", "0"}});
+                  {"every-ms", "", "n", "2000"}, {"net-timeout", "", "s", "0"}, {"report-ms", "", "ms", "60000"}, {"cleanup", "", "none|delete", "delete"}});
     p.process(app);
     const auto say = [](const QString &s) {
         QTextStream(stdout) << QDateTime::currentDateTimeUtc().toString("HH:mm:ss.zzz ") << s << Qt::endl;
@@ -139,12 +139,15 @@ int main(int argc, char **argv) {
                                      raw->progress = clock.elapsed();
                          });
         const int id = c->id;
-        QObject::connect(c->socket, &QAbstractSocket::disconnected, &app, [&, id] {
+        const bool cleanup = p.value("cleanup") == "delete";
+        QObject::connect(c->socket, &QAbstractSocket::disconnected, &app, [&, id, cleanup, s = c->socket] {
             const auto n = std::erase_if(clients, [id](const auto &k) { return k->id == id; });
             if (n) {
                 ++left;
                 say(QString("client %1 left, %2 remain").arg(id).arg(clients.size()));
             }
+            if (cleanup && s) // Qt keeps the socket of a stream whose client left
+                s->deleteLater();
         });
         c->responder.writeBeginChunked("text/event-stream");
         write(*c, "event: reset\ndata: {}\n\n");
@@ -200,7 +203,7 @@ int main(int argc, char **argv) {
         say(QString("status clients=%1 sockets=%2 accepted=%3 left=%4 slow=%5 seq=%6 rss=%7MB")
                 .arg(clients.size()).arg(server->sockets.size()).arg(server->accepted).arg(left).arg(slow).arg(seq).arg(rssMb(), 0, 'f', 1));
     });
-    report.start(60000);
+    report.start(p.value("report-ms").toInt());
 
     std::signal(SIGTERM, [](int) { stopping = 1; });
     std::signal(SIGINT, [](int) { stopping = 1; });
