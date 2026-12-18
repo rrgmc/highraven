@@ -43,6 +43,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Name | High Raven; `highraven` in executables, package names, the bundle identifier and data folders | Decided |
 | Event format | Agent-neutral from the start ([protocol.md](protocol.md)) | Proposed |
 | Collector ID | The fingerprint of its key | Proposed |
+| Pairing | Pick a collector from a list, compare a six-digit number, click Allow. No key or token is ever shown, copied or typed | Proposed |
 | Default ports | UDP 47610 for discovery, TCP 47611 for the collector, TCP 47612 for Reporter on loopback | Proposed |
 
 ## The apps
@@ -130,10 +131,24 @@ The server sits behind a small interface of our own, so it can be replaced witho
 ### Identity and pairing
 
 - A collector makes a key and a self-signed certificate when it first starts. **Its ID is the key's fingerprint**, so it stays the same when its address changes, and another program cannot claim it.
-- **Pairing happens once per machine and collector.** "Pair a machine…" in the collector's tray menu, or `highraven-collector pair`, gives a short text with the collector's addresses, its fingerprint and a code that works once, for a few minutes. Pasting it into Reporter or the UI on the other machine finishes it. The collector gives each machine a token of its own, which can be revoked alone.
+- **Pairing happens once per machine and collector**, and covers Reporter and the UI of that machine together ([the steps](#pairing-a-machine)). The collector gives each machine a token of its own, which can be revoked alone.
 - **All traffic is HTTPS, checked against that fingerprint.** No certificate authority is involved.
 
 Without this, the first program that answers discovery would get the token and the events. That may pass on a home network, but not on a network someone else runs, which is where a laptop's collector is for.
+
+### Pairing a machine
+
+Keys and tokens are the programs' business. Nobody sees one, copies one, or opens a config file to pair.
+
+1. On the collector, **Pair a machine…** in its tray menu opens pairing for five minutes. Outside them a collector refuses every request, so a stranger on the network cannot make it ask.
+2. On the other machine, **Connect to a collector…**, in Reporter's tray menu and in the UI, lists by name the collectors that discovery finds open for pairing. The UI offers it by itself when the machine has none.
+3. Picking one shows the same six-digit number on both machines. When they match, **Allow** on the collector finishes it.
+
+- **The number is compared, never typed.** Both sides compute it from both keys and from a random value each, and each commits to its value before it sees the other's. So a program in between cannot make both machines show the same number. It proves the collector's fingerprint as well, which the machine then keeps.
+- **On the collector's own machine there are no steps:** Reporter and the UI pair over loopback, through a file that only their user can read.
+- **When discovery cannot find it** (Tailscale, another subnet, a container), the list has a field for a name or address. The rest is the same.
+- **With no display,** `highraven-collector pair` and `highraven-reporter pair` do the same in a terminal: a list, the number, and a yes or no.
+- **Paired machines** are listed by name in the collector's tray and in the UI, with when each was last heard from and a **Remove** button.
 
 ### Finding and preferring
 

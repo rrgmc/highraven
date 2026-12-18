@@ -151,7 +151,7 @@ HTTPS with JSON bodies. Every request carries the machine's token and the protoc
 | `GET /hours?day=…` | a day's digests with each hour's working times |
 | `GET /notices?since=…` | the notices of the last hour |
 | `GET /stream` | the live stream |
-| `POST /pair`, `GET`, `DELETE /machines/{id}` | pairing, the paired machines, and revoking one |
+| `POST /pair`, `GET`, `DELETE /machines/{id}` | [pairing](design.md#pairing-a-machine), the paired machines, and revoking one. `/pair` needs no token, and is refused unless pairing is open |
 
 - **Batches in one transaction** also settle a small race: when a queue delivers the event that began a wait and the one that ended it, the notification tick never sees the session between the two.
 - **A refused event is dropped by Reporter,** not queued again, so the collector refuses only what is malformed. Anything else is a failure to retry.

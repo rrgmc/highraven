@@ -59,11 +59,11 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 
 ## M4 Pairing and several collectors
 
-- Keys, the certificate, pairing and revoking, and HTTPS checked by fingerprint.
+- Keys, the certificate, [pairing](design.md#pairing-a-machine) by comparing a number, revoking, and HTTPS checked by fingerprint.
 - The ranked list, discovery, and moving between collectors.
 - A queue per collector, with the 30 days and the size limit.
 
-Done when a laptop with its own collector is taken off the network, keeps a live board, and the home collector catches up on return with nothing doubled.
+Done when a laptop with its own collector is taken off the network, keeps a live board, and the home collector catches up on return with nothing doubled; and when a new machine is paired without copying or typing a key.
 
 ## M5 UI: dashboards and layout
 

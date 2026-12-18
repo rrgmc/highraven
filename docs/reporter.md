@@ -155,7 +155,7 @@ Reporter follows the live stream of one collector ([which one](design.md#finding
 | `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries, notifications and the last error |
 | `autostart on`, `autostart off` | starting at logon |
 | `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe |
-| `pair`, `collectors` | pair with a collector, list and rank them |
+| `pair`, `collectors` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address; list and rank them |
 | `summary`, `link` | run by a session |
 | `summarize --session <id> [--dry-run]` | the automatic summary, once, by hand |
 | `skill` | write the skill into a config folder; a file someone else wrote is kept |
