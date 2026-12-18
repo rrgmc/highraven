@@ -1,0 +1,102 @@
+# Milestones
+
+The order of work for the first version of [the design](design.md). Tick a milestone in the change that finishes it, and add a short **As built** note where the result differs from the documents; then correct the documents themselves.
+
+| | Milestone | Needs |
+|---|---|---|
+| [ ] | [M0 Checks](#m0-checks) | real machines, and a person at each |
+| [ ] | [M1 Skeleton](#m1-skeleton) | |
+| [ ] | [M2 Protocol and collector](#m2-protocol-and-collector) | M0 (live stream), M1 |
+| [ ] | [M3 Hook and Reporter](#m3-hook-and-reporter) | M0 (hook), M2 |
+| [ ] | [M4 Pairing and several collectors](#m4-pairing-and-several-collectors) | M3 |
+| [ ] | [M5 UI: dashboards and layout](#m5-ui-dashboards-and-layout) | M1 |
+| [ ] | [M6 UI: panels](#m6-ui-panels) | M2, M5 |
+| [ ] | [M7 Trays and notifications](#m7-trays-and-notifications) | M0 (tray), M3, M4, M6 |
+| [ ] | [M8 GitHub and GitLab](#m8-github-and-gitlab) | M3, M6 |
+| [ ] | [M9 Packages](#m9-packages) | M7 |
+| [ ] | [M10 Other agents](#m10-other-agents) | M3, M6 |
+
+M0 comes first, because each of its checks could change the design. M5 depends only on M1, so it can run beside M2 to M4.
+
+## M0 Checks
+
+Small throwaway programs, run on real machines.
+
+- **Hook:** its time from process start to the event's arrival, on Windows and macOS. The mark to meet is p50 35 ms and p99 60 ms on Windows, which a small native program reached ([claude-code.md](claude-code.md#forwarding-time)). No event is lost with Reporter stopped, during `claude -p` on macOS, or when a session closes on Windows.
+- **Live stream:** Qt's HTTP server in a container with no display, over HTTPS with the key checked by fingerprint, with several clients connected for hours, some of them dropped without closing.
+- **Tray and notifications:** on Windows, macOS, and Linux with GNOME and KDE: the icon, its menu, and a click on one of several notifications opening the right session. On macOS, also what a headless Reporter can show.
+
+Done when each check has its answer written down, in [claude-code.md](claude-code.md), [platforms.md](platforms.md) or here, and the design is changed where an answer calls for it.
+
+## M1 Skeleton
+
+- The repository: CMake with presets, the Qt setup scripts, the GPLv3 `LICENSE`, formatting, and the commands in `CLAUDE.md`.
+- The libraries, split so that headless code never sees the GUI: the protocol, Reporter, the collector, the UI, and the platform code behind its own headers.
+- All six executables, each starting and printing its version.
+- CI on Windows, macOS and Linux, with the address and thread sanitizers where the compiler has them.
+- The check that the headless programs link no Qt Gui or Widgets, and that the hook links no Qt at all.
+
+## M2 Protocol and collector
+
+Headless, spoken to with test clients.
+
+- The neutral events with IDs, the states and their rules ([protocol.md](protocol.md)).
+- Storage with numbered migrations, the clocks (stuck, stale, archive, pruning), categories, the feed, the working time, and the hourly digest, which the Hours panel of M6 shows ([collector.md](collector.md)).
+- The API and the live stream.
+
+Done when a recorded log of several days of real sessions replays into the states, times and feed expected for it, whatever order late events arrive in, and when sending every event twice changes nothing.
+
+## M3 Hook and Reporter
+
+Headless.
+
+- The hook, the hand-over and the spool.
+- Claude's adapter, with `install`, `uninstall` and `status` for its hooks ([reporter.md](reporter.md#commands)).
+- The session queues, the session cache, the throttle, projects, repositories, pull request links, CI waits, tokens and summaries.
+- The offline queue to one collector, on loopback or with a token set by hand until M4.
+
+Done when a day of normal work on Windows and macOS shows the right states, with no event lost across a restart of Reporter, a restart of the collector and a machine going to sleep.
+
+## M4 Pairing and several collectors
+
+- Keys, the certificate, pairing and revoking, and HTTPS checked by fingerprint.
+- The ranked list, discovery, and moving between collectors.
+- A queue per collector, with the 30 days and the size limit.
+
+Done when a laptop with its own collector is taken off the network, keeps a live board, and the home collector catches up on return with nothing doubled.
+
+## M5 UI: dashboards and layout
+
+- [Mirante's layout code](design.md#what-is-copied-from-mirante) with its tests, passing before the first panel is written.
+- The dashboard tabs, the dashboard list, detached windows, storage, export and import, undo.
+- A placeholder panel, and the unknown panel.
+
+## M6 UI: panels
+
+- The connection to the collector, one copy of the sessions for every panel, and the choice of collector.
+- The session list with its filter form, grouping, categories and archive.
+- Activity, Hours and the details window.
+
+## M7 Trays and notifications
+
+- Both tray apps, and starting at logon.
+- The [notification rules](collector.md#notifications) on the collector, and Reporter's native notifications, with a click opening the session in the UI.
+- ntfy.
+
+Done when a question left unanswered for a minute shows one notification on the machine in use, on Windows and macOS, also right after moving to another collector.
+
+## M8 GitHub and GitLab
+
+The [poller](collector.md#pull-requests-and-ci), the pull request chips and checks in the panels and the details window, the end of a CI wait, and the `ci_failed` and `pr_merged` notices. Tested against fake servers first, then with real tokens.
+
+## M9 Packages
+
+- An installer per system, with the apps as options.
+- A package and a container for the headless collector, and the Windows service.
+- The macOS apps signed with a Developer ID and notarised.
+- Upgrading in place while the apps run.
+- Install steps for each system, and the [trademark search](design.md#open-questions) before the first release.
+
+## M10 Other agents
+
+The adapters and their own steps are in [other-agents.md](other-agents.md#steps).

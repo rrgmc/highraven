@@ -1,0 +1,167 @@
+# The hook and Reporter
+
+What runs on every machine. The decisions are in [design.md](design.md#the-apps), the events in [protocol.md](protocol.md), and the facts about Claude Code in [claude-code.md](claude-code.md).
+
+The rule above all others: **a session is never slowed down, broken or changed by being watched.** A failure here costs an event, never a turn.
+
+## The hand-over
+
+The hook posts this to Reporter on `127.0.0.1`, with the local token:
+
+```jsonc
+{
+  "id": "…",              // random, made by the hook
+  "at": "…",              // when the hook started
+  "agent": "claude",      // from the command line, never guessed from the input
+  "account": "work",      // --account
+  "config_dir": "…",      // CLAUDE_CONFIG_DIR, or absent
+  "remote_control": false,
+  "version": "…",         // the hook's
+  "input": { }            // the hook input, unchanged
+}
+```
+
+- Reporter answers `202` with no body **before doing any work**.
+- The whole hand-over has 200 ms, with no proxy. Anything but a `202` means the spool. A refused token or a malformed request also writes one line to stderr; no Reporter running is normal, and says nothing.
+- The port and the token are in a file that Reporter writes when it starts, readable by its owner only. The token is kept across restarts.
+- A hook and a Reporter of different versions still work together. Reporter logs the difference once.
+
+### The spool
+
+- One file per event, with the same content as the request, named so that a plain sort gives the order of arrival.
+- Reporter takes the files in order when it starts, when an event of a session with spooled files arrives, and on a look every 30 s.
+- Past its size limit, the hook deletes the oldest files first.
+- A `SessionEnd` hook has 1.5 s for everything: it spools first, and starts Reporter only with time left.
+
+### Starting Reporter
+
+- A hook that found nothing listening starts Reporter, at most once a minute per machine, whatever the number of hooks (a small file with the time, under a lock).
+- When Reporter is set to start at logon, the hook starts that entry, so its options are kept.
+- Stopping it from its menu or with `stop` leaves a mark that keeps hooks from starting it. The next start or logon clears it. A crash or a sign-out leaves none.
+- The started process does not inherit the session's variables (`CLAUDE_CONFIG_DIR`, `CLAUDECODE`, the `CLAUDE_CODE_*` ones, `CLAUDE_PROJECT_DIR`, `CLAUDE_ENV_FILE`), since it serves every session.
+
+## Handling an event
+
+1. Drop it if its ID was already handled.
+2. Put it on its session's queue. Events of one session are handled one at a time, in the order they arrived; sessions run beside each other.
+3. Record it in the session cache: the prompt, the reply, the question, repositories, waits.
+4. Translate it into neutral events, through the agent's adapter.
+5. Apply the throttle.
+6. Add repositories, the question, the CI wait and tokens, as they apply.
+7. Put it on the queue of every paired collector.
+
+### A turn's end
+
+- **A `Stop` is held for 300 ms** from its arrival. A `PostToolUse` of the main thread that arrives meanwhile goes first, unless a new prompt, start, end or stop came before it. That is how a question or a wait armed at the last moment is not missed. Log each move with its gap, to see whether 300 ms is right.
+- **The transcript read waits** up to 3 s for the turn's last reply to be whole, trying again every 20 ms.
+
+### The heartbeat throttle
+
+`PostToolUse` comes with every tool call. Send at most one per session every 30 s (a setting), except:
+
+- the first after any state but `working`, so that approving a permission clears the wait at once;
+- one that carries a pull request link, or a changed list of repositories or branches.
+
+## The session cache
+
+Per session, in a file readable by its owner only, and **never sent**:
+
+- the last 5 prompts (2,000 characters each) and the last reply (4,000), for the summaries;
+- whether either changed since the last summary, and when summaries were tried and sent;
+- the open question, and the CI waits;
+- the repositories, the transcript positions and the token totals.
+
+An entry goes when the session ends, or after 24 hours without an event. Nothing that outlives the session may create it again.
+
+## Project
+
+- A project is the last two segments of the git remote (`example/shop`), so one repository is one project on every machine. Without a remote it is the main repository's folder name, then the folder's own.
+- Inside `<repo>/.claude/worktrees/<name>`, it is `<repo>`'s.
+- The full name is kept beside it (`github.com/example/shop`, `gitlab.example/group/sub/shop`), since GitLab groups nest: the remote without scheme, user and `.git`, with an http port kept and an ssh port dropped.
+- Both are remembered per folder and asked again after a day. `git` gets 2 s. When it times out, the event says no project, and the collector keeps the one it has.
+
+## Repositories
+
+A session can work in several, such as one started in a folder that holds many.
+
+- **Finding them.** From `cwd`, and from each path in a tool's input: `file_path`, `path`, `notebook_path`, and in shell commands the folder after `cd`, `chdir`, `Set-Location`, `sl` or `git -C`, at the start and after `&&`, `||`, `;`, `|`, `&` or a line break. Each `cd` moves the folder that later paths start from, until one that cannot be resolved (`cd -`, a variable). In Git Bash on Windows, `/x/folder` is a drive. The repository is the nearest folder upward with a `.git` folder or file. A worktree is a repository of its own.
+- **Reading one,** with no git process: a `.git` file leads to the worktree's git folder, and its `commondir` to the main one. `HEAD` holds a branch or a commit. The commit of a branch is in its loose file, else in `packed-refs`. What cannot be read is sent with no branch.
+- **Remembering them.** At most 10 per session, the most recently touched first, each dropped after a day untouched. Branches are read again for every event, since they change under a session.
+- **On the wire,** `dir` is relative to `cwd`: `.` for the repository holding it, a relative path inside it, and only the folder's name for one outside, so no other absolute path is sent.
+- `SessionEnd` sends none.
+
+## Pull requests
+
+A session's pull requests come from its own actions, so reading someone else's does not link it.
+
+- **Which calls count.** Shell commands with `gh pr create|view|checks|merge`, `glab mr create|view` or `git push`; MCP tools ending in `create_pull_request`, `create_merge_request` or `pull_request_read`; and the Desktop app's `bind_pr`.
+- **What is taken.** `https://<host>/<owner>/<repo>/pull/<n>` and `https://<host>/<path>/-/merge_requests/<n>`, rebuilt from their parts, with anything after the number dropped. Not `…/pull/new/<branch>`, which `git push` prints before there is one. At most 5 per event, and never the output itself.
+- **By hand:** `highraven-reporter link --pr <url>`, run in the session, for what the hooks did not see.
+
+### Waits on CI
+
+- **Armed by** the Desktop app's `set_auto_merge` (`enabled`) and `set_monitor` (`auto_fix`), `gh pr merge --auto`, `gh pr merge` whose output mentions a merge queue, and `glab mr merge --auto-merge` or `--when-pipeline-succeeds`. Turning one off ends only that kind of wait on that pull request.
+- A new prompt clears them, except the summary skill's.
+- Every `turn.end` carries the newest wait that names a pull request, else `ci`.
+
+## Tokens
+
+- On `Stop`, read the transcript from where the last read stopped, add each new reply's use once, and take the context size from the last reply. On `SubagentStop`, add the subagent's file: it counts towards the use, not the context.
+- Keep the position and the last reply's ID per file. Skip a line over 64 KB unless its start shows a reply. Leave a line still being written for the next read. Read a file that got shorter from its start.
+- The model and the window come from the hook's input.
+- Counts and the model's name leave the machine, and nothing else of the transcript. There is no cost in money: subscriptions do not bill by token.
+
+## Summaries
+
+One line per session, written on its own machine, saying what is being worked on and where it stands.
+
+### Automatic
+
+- On a `Stop`, when the session changed since its last summary, and none was tried or sent within **15 minutes** (a setting). A summary sent by hand also holds automatic ones back for that time. Failed tries count, so a broken `claude` is not run over and over.
+- The input is the cached prompts and the last reply; the call is in [claude-code.md](claude-code.md#running-claude--p-for-a-summary), run with the session's `CLAUDE_CONFIG_DIR`, so its own account pays.
+- Two at once; the rest wait, one per session. 60 s each.
+- The instruction asks for one line of plain text of at most 300 characters, with no preamble and no secrets, file contents or local folder paths. The first non-empty line of the output is the summary.
+- It goes out after its `Stop`. A run cancelled when Reporter stops counts as a try.
+- Off by default, set per machine: it uses the account's allowance, though little of it (about 2,200 tokens of Haiku each).
+
+### On demand
+
+- A skill, `/highraven-summary`, has the session's own Claude write its status and run `highraven-reporter summary --text '…'`. It knows the whole conversation, and costs no extra call.
+- The command finds the session in `CLAUDE_CODE_SESSION_ID`.
+- **When the command could not run,** such as in plan mode, the skill still ends its reply with exactly those lines. A prompt that starts with the skill's name marks the session, and on the turn's `Stop` the reply goes out as the summary. The command clears the mark, so a turn never sends two.
+- That turn is not cached and starts no automatic summary.
+
+## Sending
+
+- One queue per paired collector, on disk, oldest first. Events go out in batches, each kept until the collector has answered for it.
+- A collector that does not answer is asked for `/healthz` every 5 s, doubling to 30 s, without holding up anything else. Its queue goes out when it is back.
+- A newer event never overtakes the queue.
+- A refused event is dropped and logged. Everything else is tried again.
+- Limits: 30 days, and a size to set in M3.
+
+## Notifications
+
+Reporter follows the live stream of one collector ([which one](design.md#finding-and-preferring)) and shows its notices natively ([platforms.md](platforms.md#notifications)).
+
+- It shows what it receives and decides nothing, except to skip a wait it has already shown.
+- A setting limits it to the sessions of some machines, and the tray menu turns it off.
+- Notices go through a short queue to one thread, so a slow system call never holds the stream.
+
+## Commands
+
+| Command of `highraven-reporter` | What |
+|---|---|
+| `run` | Reporter in the foreground |
+| `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries, notifications and the last error |
+| `autostart on`, `autostart off` | starting at logon |
+| `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe |
+| `pair`, `collectors` | pair with a collector, list and rank them |
+| `summary`, `link` | run by a session |
+| `summarize --session <id> [--dry-run]` | the automatic summary, once, by hand |
+| `skill` | write the skill into a config folder; a file someone else wrote is kept |
+
+## Stopping and upgrading
+
+- Stopping takes no new events, gives those in hand 5 s, and spools the rest.
+- On Windows a running program cannot be replaced, so an upgrade stops Reporter, replaces the files and starts it. Hooks spool meanwhile, and nothing is lost.
+- The hook can be running at any moment too. The installer must cope with its file being in use.
