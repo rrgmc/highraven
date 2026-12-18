@@ -1,0 +1,123 @@
+# How Claude Code behaves
+
+What High Raven relies on, and what would surprise whoever builds it. Where nothing else is said, it was seen on real machines in December 2026: Windows 11 and macOS 27.3, Claude Code 2.1.347 to 2.1.352, the command line and the Desktop app. Much of it is not documented and can change, so check it again when something stops adding up.
+
+Reference: <https://code.claude.com/docs/en/hooks>
+
+## Where hooks run
+
+- Hooks are commands configured per event under `hooks` in the config folder's `settings.json`: `~/.claude` by default (`%USERPROFILE%\.claude` on Windows), or the folder in `CLAUDE_CONFIG_DIR`.
+- They run in terminal sessions, the IDE extensions, the Desktop app (which reads the same files) and `claude -p`. Remote Control sessions run on the local machine, so they run them too, and set `CLAUDE_CODE_BRIDGE_SESSION_ID`.
+- Cloud sessions do not read the local settings.
+- Edits to the settings file are picked up without a restart.
+
+## Events used
+
+Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook_event_name` and `permission_mode`, plus its own fields:
+
+| Event | Fields that matter |
+|---|---|
+| `SessionStart` | `source`: `startup`, `resume`, `clear`, `compact`, `fork` |
+| `UserPromptSubmit` | `prompt` |
+| `PermissionRequest` | `tool_name`, `tool_input`; comes before the dialog shows |
+| `Notification` | `notification_type`, `message` |
+| `PostToolUse` | `tool_name`, `tool_input`, `tool_response`; only for a tool that succeeded |
+| `Stop` | `last_assistant_message`, `model`, `context_window.context_window_size` |
+| `StopFailure` | the turn ended with an error |
+| `SubagentStart`, `SubagentStop` | `agent_id`, `agent_type`; on stop also `agent_transcript_path`, `model` and the window, and no `last_assistant_message` |
+| `SessionEnd` | `reason`: `clear`, `resume`, `logout`, `prompt_input_exit`, `other` |
+
+- Every hook that runs inside a subagent carries its `agent_id`.
+- **Notification types that mean a wait:** `permission_prompt`, `elicitation_dialog`, `elicitation_url_dialog`, `agent_needs_input`. `idle_prompt` comes about 60 s after a turn ends with nothing typed since. The rest (`auth_success`, `quota_*`, …) say nothing about the state.
+- `permission_prompt` comes about six seconds after the dialog; `PermissionRequest` is the earlier signal. Use both.
+- **No hook fires on an interrupted turn.** `Interrupt` is not a hook event, and Claude Code warns about it. The session keeps looking busy until its next event.
+- **`session_title` is there only for custom titles** (`--name`, `/rename`). Titles the app makes itself never reach hooks, so the first prompt is the fallback.
+- Prompts can start with Claude Code's own tags. For a title, take out `<pasted_content …>` and `<command-name>` but keep the text they wrap, and skip whole blocks of `<system-reminder>` and `<local-command-caveat>`.
+- **`cwd` follows `cd`.** From the `cd` call on, every hook reports the shell's current folder. So the project of a session changes when its shell moves to another repository. That is wanted.
+
+## Writing the hook into the settings
+
+```json
+{ "type": "command", "command": "<absolute path>/highraven-hook", "args": ["--account", "work"], "async": true }
+```
+
+- **`async` keeps the session from waiting** for the hook. It cannot return decisions, which are never needed here.
+- **Exec form** (`command` with `args`, an absolute path) starts the program with no shell, the same on every system. A hook written as one string runs in Git Bash if it is there, else PowerShell, and a shell profile that prints something breaks it.
+- **Anything printed on stdout** at exit 0 enters Claude's context for `SessionStart` and `UserPromptSubmit`. Exit code 2 blocks. So the hook prints nothing and exits 0, always.
+- Hooks for one event run in parallel, and hooks of one session overlap.
+
+**HTTP hooks** (`"type": "http"`) were tried and are no use here: they hold up the session until the answer comes, even with `"async": true`; they never get `SessionStart` (0 of 7); and an event is lost when nothing listens.
+
+## How hooks are killed
+
+- `SessionEnd` hooks share 1.5 s. Others have 600 s, or 30 s for `UserPromptSubmit`.
+- **macOS, `claude -p`:** sends `SIGTERM` 13 to 19 ms after an async hook starts, and `SIGKILL` about 1.5 s later, to its process group. A hook that catches `SIGTERM` has that time to finish. A child in a session of its own (`setsid`) survives both. Closing an interactive session with `/exit` sends neither.
+- **Windows:** hooks in exec form run in a job that kills its members when it closes. Closing a session, `claude -p` ending and closing a session in the Desktop app all kill a running hook and every process whose parent is the hook, even one started detached or broken away from the job. A child started with Explorer as its parent survives ([platforms.md](platforms.md#processes-that-outlive-the-hook)).
+
+## Forwarding time
+
+A small native hook that posts its input to a listener on loopback, on Windows, over 844 calls in an hour of normal work: from the process's creation to the event's arrival, p50 35 ms, p90 44, p99 60, at most 119. Starting the process took about 18 ms of it, and the request 2.6 ms. None reached the 200 ms limit.
+
+## Questions at the end of a turn
+
+A turn can end by asking me something, and no hook says so. Three ways to see it:
+
+- **The Desktop app's next-step box.** The app fills it with the tool `mcp__ccd_turn__wrap_up`, whose `ask` input is the question. Its `PostToolUse` carries it, and the turn's `Stop` follows. In 21 cases the `Stop` came 2.5 to 16.7 s after, never before; hooks overlap, though, so Reporter holds a `Stop` for 300 ms.
+- **`AskUserQuestion`** waits behind a `PermissionRequest`, whose input has the questions. A `permission_prompt` with no question follows about 6 s later and must not clear it.
+- **The command line has no box.** Take the reply's last line that is not empty: when it ends in "?" once the Markdown emphasis is trimmed, its last sentence is the question. A reply that ends in a code block asks nothing. A closing "?" that expects no answer shows as a question too; that is accepted.
+
+The app's box wins when both are there.
+
+## Accounts
+
+- Each account has a config folder of its own, with its own `settings.json`, so the hook is installed once per folder and passes its label (`--account work`).
+- With no label, `transcript_path` lies inside the config folder, and Reporter's config maps folders to labels.
+- `CLAUDE_CODE_ACCOUNT_UUID` and `CLAUDE_CODE_USER_EMAIL` exist in Desktop sessions only, and a `claude` started from inside one inherits them even for another account. They name the wrong account: do not use them.
+- Do not read the account from Claude Code's own files. They are internal.
+
+## Commands run by a session
+
+They see the session's ID in `CLAUDE_CODE_SESSION_ID`, in the command line and the Desktop app on both systems.
+
+On Windows they run in Git Bash, else PowerShell. A command line that works in both has forward slashes in paths and single quotes around text. A quoted program path needs `& ` in front in PowerShell, which Git Bash refuses.
+
+## Tool output that names pull requests
+
+- **Bash and PowerShell:** `tool_response` is an object with `stdout` and `stderr`. Output sent to stderr can arrive inside `stdout`, so look in both. PowerShell's lines end in CRLF.
+- **MCP tools:** a list of blocks, `[{"type": "text", "text": "…"}]`. The GitHub server's `create_pull_request` answers JSON text with `html_url`.
+- **The Desktop app's** `mcp__ccd_pr__bind_pr`, `set_auto_merge` and `set_monitor` name the pull request only in `tool_input.url`. The switches are `enabled` and `auto_fix`. An enable that GitHub refused sends no `PostToolUse`, so only a successful one arms a wait.
+- `gh pr merge` usually prints `owner/repo#12` with no URL.
+- When the app's monitor wakes a session, the collector sees an ordinary `UserPromptSubmit`.
+
+## The transcript
+
+The docs call its format internal and changing. Use it only for token counts, where nothing else has them, and read as little of it as possible. Prompts and replies come from the hooks.
+
+- One JSON object per line. Replies have `"type": "assistant"`, with `message.id`, `message.model` and `message.usage` (`input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, `output_tokens`).
+- **One reply spans several lines** with the same `message.id` and the same usage. Count it once.
+- **Context size** is the last reply's input plus cache writes plus cache reads. After a compaction it is small again.
+- **Subagents** write files of their own, `<session id>/subagents/agent-<id>.jsonl`, named by `SubagentStop`.
+- Lines can be 150 KB and files over 100 MB. A whole read took 0.1 to 0.4 s: fine once per session, not at every turn.
+- **The last reply may not be whole yet** when an async `Stop` hook runs; it was 27 ms short once. Read again until it is.
+- The model's window is not in the transcript but in the `Stop` input. Every model seen reported 1,000,000.
+
+## Running `claude -p` for a summary
+
+```sh
+claude -p --model haiku --settings '{"disableAllHooks": true}' --setting-sources "" \
+  --system-prompt "<instruction>" --strict-mcp-config --disable-slash-commands \
+  --tools "" --no-session-persistence "<instruction>"
+```
+
+- It uses the signed-in subscription. `--bare` does not: it takes only an API key.
+- **The flags matter.** Without them each call loads the whole Claude Code context, about 125,000 tokens. With them it reads about 2,100, and takes 3 to 6 s.
+- `disableAllHooks` keeps the call from firing our own hooks. An environment variable that the hook checks first (`HIGHRAVEN_SUMMARY=1`) is the second guard.
+- `--no-session-persistence` keeps it out of the session lists. `--max-turns` no longer exists; with no tools it is one turn anyway.
+- `CLAUDE_CONFIG_DIR` decides which account pays.
+- **Finding `claude`:** the configured path, the `PATH`, then where the installers put it (`~/.local/bin`; `%APPDATA%\npm` on Windows; `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin` elsewhere).
+- **On Windows** prefer `claude.exe` to `claude.cmd`. A `.cmd` runs only through `cmd.exe`, whose quoting differs: each argument must be quoted for the C runtime, then every `cmd.exe` metacharacter escaped twice. Run it in a job that kills its members when closed, so a timeout ends everything it started.
+
+## Not checked yet
+
+- A session over Remote Control: whether every event arrives as from a local one.
+- The GitHub MCP server from the command line, and `gh pr merge`'s output when it puts a pull request in a merge queue.

@@ -1,0 +1,10 @@
+# Local-only notes and Claude Code worktrees
+CLAUDE.local.md
+/local/
+/.claude/worktrees/
+.claude/settings.local.json
+
+# Builds and the downloaded Qt
+/build/
+/.qt/
+CMakeUserPresets.json

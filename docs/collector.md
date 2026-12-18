@@ -1,0 +1,201 @@
+# The collector
+
+Keeps every session's state, and everything worked out from it. The decisions are in [design.md](design.md), the events, states and API in [protocol.md](protocol.md).
+
+## Storage
+
+SQLite, in the collector's data folder. Times are stored so that they sort as text (UTC, fixed width). The schema changes only through numbered migrations, each applied once in its own transaction, so an older database upgrades in place.
+
+| Table | What |
+|---|---|
+| `machines` | name, token, when last heard from |
+| `sessions` | one row per session: identity, title, state and since when, last event, last prompt, question, summary, category, archive, repositories, tokens, CI wait |
+| `subagents` | per session: type, start, last event, end |
+| `events` | the raw log, with each event's ID |
+| `categories`, `project_categories` | my labels, and the projects' defaults |
+| `session_prs` | the pull requests each session linked |
+| `notices` | what was notified; IDs never used again |
+| `digests` | one row per hour that had news |
+| `pulls`, `commit_checks`, `branch_pulls`, `check_durations`, `forge_repos`, `forge_notices` | what GitHub and GitLab said |
+
+Fields that follow their own clock (the repositories, the tokens, the summary) keep the time of the event that set them, so a late one never rolls them back.
+
+## Clocks
+
+| Rule | Default | What happens |
+|---|---|---|
+| Possibly stuck | 20 min | a `working` session with no event for that long. A crash leaves no event, so this is its only sign. One long tool call also sends nothing |
+| Possibly stuck in the background | 20 min | the same for `background` with subagents, with its own setting |
+| Subagent gone quiet | 1 h | an open subagent is dropped when the session's next event comes |
+| CI wait | 2 h | the wait ends, and the session is `ready` |
+| Stale | 12 h | a session that has not ended, with no event. Stale wins over stuck |
+| Archive ended | 1 h | after a session's end |
+| Archive idle | 7 days | after any session's last event |
+| Keep events | 14 days | older events, digests and notices are deleted, once an hour, in small batches |
+
+- `0` turns a rule off.
+- A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the notification delay.
+- Any event newer than a session's last one brings it back from the archive; a late one does not. Bringing it back by hand restarts its clock, so the next tick does not archive it again.
+- Sessions are never deleted.
+
+## Categories
+
+My own labels, such as "client work" or "side projects". Claude never sees them.
+
+- One category per session, so it works as a level of grouping.
+- **The effective one** is the session's own, else its project's default, else Uncategorized. A session can be put in Uncategorized by hand, which wins over the project's default.
+- Deleting a category removes it from projects and sessions; those sessions follow their project's default again.
+- Names are unique whatever their case, of at most 64 characters. They have a colour and an order.
+
+## Activity
+
+One feed over all sessions, newest first: a session started, its state changed, it went possibly stuck, a summary came, a notice was sent, it ended.
+
+- **Only changes,** worked out from the event log with the rules for states, so tool use never floods it.
+- A possibly stuck entry is always followed by one when the session moves again, even to the same state, so a stuck spell has a visible end.
+- A late event is put in its place: the session's entries are built again.
+- It shows titles, projects, machines, states and summaries. Never prompts, replies or tool input.
+- It reaches as far back as the log, and says so where that cuts a session's start.
+
+A session's timeline is the same entries for that session alone.
+
+Building it replays the log once after a start: 0.5 s for about 43,000 events was fast enough, and later reads come from memory.
+
+## Working time
+
+From a session's first event to its end, or now, each stretch is one of three:
+
+- **Working:** `working`, or `background` while subagents run.
+- **Waiting on me:** `needs_input`, `ready` or `error`.
+- **Idle:** the rest: `idle`, a turn that waits only on CI, and a working spell from the moment it became possibly stuck, so a crashed session does not run up hours.
+
+It comes from the same replay as the feed, so late events correct it, and nothing new is stored. It covers only what the log keeps. Show it per session, per day for a session that spans several, and per hour below.
+
+## Hours and the digest
+
+- **On the hour,** when at least one session's summary changed, the collector writes a digest: a line per changed session, grouped by machine and project, with its title, newest summary and state, and the number waiting on me, possibly stuck and ended. Quiet hours make none.
+
+  > 10:00–11:00. laptop – example/shop: Fix the tray icon: icon fixed, waiting on review. 2 sessions need input; 3 ended.
+
+- It is put together, not written by a model: free, and always the same for the same input.
+- An hour is made once. After a restart the collector makes the hours it missed, at most 24 back.
+- **The Hours view** shows a day's digests with each session's working time in that hour, and the hour's total. Sessions that work at once add up, so a total can pass the hour. The current hour is built live by the same code.
+- A digest is never pushed as a notification.
+
+## Notifications
+
+**The collector alone decides,** and everything else shows what it is given, so nothing notifies twice for one wait.
+
+- **What notifies:** needs input. Errors, possibly stuck, `ci_failed` and `pr_merged` can be turned on. A session that finishes its turn never does.
+- **When:** a wait starts with the event that put the session in its state, by that event's time, and ends with the first newer event that moves it out. It notifies once, when it is older than 1 minute (a setting) and still there, so a prompt answered at once never does. Coming back starts a new wait.
+- Possibly stuck notifies once per spell.
+- **Never:** archived and stale sessions, and those known only from a summary.
+- **A restart repeats nothing:** what notified is stored with the session. An upgrade that adds a kind counts what is already waiting as notified.
+- The same question asked again after an answer is a new wait, and notifies again.
+
+A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one, and the ID of the event that began the wait. It reads:
+
+> **Needs input: Fix the tray icon**
+> Should I merge it? (example/shop, laptop)
+
+Never a prompt, a reply or a summary.
+
+### ntfy
+
+For the phone. Off until an address is set, and meant for a server of my own on the home network: with a public one, titles and projects leave it.
+
+- Publish as JSON to the server's root, with the topic in the body, so titles need no header encoding.
+- The priority is high for needs input. The question is never sent.
+- A failed post is logged and dropped. One goes out at a time, with 10 s each.
+
+## Pull requests and CI
+
+Each session's repositories show their pull request and its checks. Sessions report nothing for it beyond the repositories, branches and links that Reporter finds; the collector asks the forges. No forge can reach a collector on a home network, so it polls instead of using webhooks.
+
+### What is polled
+
+- For each repository of a session that is not archived, and for an hour after it ends: its pull request, linked or looked up by branch, and with none, the checks of its head commit.
+- **Every 60 s** while a check is queued or running, **every 5 min** otherwise. A new head commit is looked up at once. A merged or closed one is polled once more, then left.
+- The default branch is read once a day. A pull request found on it is ignored: it is a fork's.
+- The poller ticks every 15 s on its own, off the main tick, with at most one query per token.
+- **Time left:** how long each check took when it last passed, less how long it has run, and the longest of those. Shown only when every running check has one.
+
+### Tokens and forges
+
+In the collector's config file, readable by its owner only, and never on a command line:
+
+```json
+{"forges": [
+  {"host": "github.com", "kind": "github", "token": "…"},
+  {"host": "github.com", "kind": "github", "owners": ["example-org"], "token": "…"},
+  {"host": "gitlab.example", "kind": "gitlab", "owners": ["team/platform"], "token": "…"}
+]}
+```
+
+- A repository uses the entry of its host with the longest matching owner, by whole segments and whatever the case. An entry without `owners` is the host's fallback.
+- It never falls back to another token after a refusal, so a wrong setting shows instead of half working.
+- Two fallbacks for a host, or one owner in two entries, are refused at start.
+- **GitHub:** a fine-grained token, read-only: Actions, Commit statuses, Contents, Pull requests and Metadata. Without Contents, a pushed commit reads as missing. There is no permission for checks, and none was needed on public repositories.
+- **GitLab:** `read_api`.
+
+### When it goes wrong
+
+| What | Then |
+|---|---|
+| under 10% of the rate limit left | that token polls every 5 min until it resets |
+| rate limited | it stops until the time the forge gives |
+| token rejected (401) | it stops for an hour or until the settings change, and the UI says which token |
+| the token cannot see the repository | "no access" on its line |
+| the forge does not have the commit | "not pushed" |
+| network error | again at the next tick |
+
+### GitHub
+
+One GraphQL query per token per tick, with up to 20 items as aliases and the values as variables: per pull request `state`, `isDraft`, `title`, `headRefName`, `headRefOid`, `reviewDecision`, `mergeable`, `mergeQueueEntry { position }` and the head commit's `statusCheckRollup` with its `contexts`. A `NOT_FOUND` or `FORBIDDEN` on an alias is "no access" for that item alone. Enterprise servers answer at `https://<host>/api/graphql`.
+
+### GitLab
+
+REST, at most 5 items and 40 requests per call, with the project's path as one escaped segment.
+
+- `merge_requests/:iid`, then its pipeline's jobs. A fork's pipeline is under its own project.
+- `merge_requests?source_branch=…` for the lookup by branch, `pipelines?sha=…` for a commit without one. A 404 from `repository/commits/:sha` is "not pushed".
+- Review and mergeability come from `detailed_merge_status` and `has_conflicts`.
+- A failed job with `allow_failure` counts as passed. Manual jobs count as skipped.
+
+### The checks
+
+Both forges give the same summary:
+
+```json
+{"state": "running", "total": 12, "passed": 7, "failed": 1, "running": 3, "queued": 1, "skipped": 0,
+ "failing": [{"name": "test (windows)", "url": "…"}], "eta_seconds": 180}
+```
+
+### Notices
+
+- `ci_failed`: once per session and head commit, as soon as one check fails, required or not.
+- `pr_merged`: once per session and pull request.
+- Seeing something for the first time never notifies, nor does comparing with a poll over 30 minutes old, so a start makes no burst.
+
+### Not checked yet
+
+Seen in daily use: checks on public GitHub repositories, merge requests and pipelines of up to 295 jobs on gitlab.com, and commits not pushed. Still to see with real tokens: checks of a private GitHub repository, "no access", a real merge queue's position, GitLab's rate-limit headers, paths with capitals, merge trains, and a fork's merge request.
+
+## Discovery
+
+So that a machine whose address changes is still found. Reporters and the UI send a broadcast; a collector answers with its port, its fingerprint and its version, and the address is the answer's source.
+
+- UDP, to `255.255.255.255`, each interface's own broadcast address, and `127.0.0.1`, sent again after a third of a second. Wait the whole second and take every answer.
+- A collector answers only private or link-local addresses inside the subnet of one of its interfaces, and this machine. Never public ones, so it cannot be used to reflect traffic. At most one answer a second per sender, and 32 in all.
+- One that listens on loopback only answers only this machine.
+- The answer holds no secret. The fingerprint says who it claims to be, and the HTTPS connection proves it.
+- Only when the last address fails, and at most once a minute while nothing answers.
+- Broadcasts do not cross subnets or Tailscale. For those, the address is set by hand.
+- Not mDNS: Windows has a responder of its own on that port, and a second one is fragile.
+- The collector's machine needs an inbound rule for its UDP and TCP ports, on private networks only. The others need none.
+
+## Running as a service
+
+- **Windows service:** restart on failure, with growing delays. Tokens never go on its recorded command line. Its log is a file with a size limit.
+- **Container:** not root, with a volume for the data folder. `/healthz` is its health check. Broadcasts do not reach a container's own network, so discovery needs the host's, or an address set by hand.
+- **Everywhere:** stopping closes the database properly, leaving no `-wal` file behind.

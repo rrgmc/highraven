@@ -1,0 +1,316 @@
+# Design
+
+Status: design, written 2026-12-18. Nothing is built yet. The order of work is in [milestones.md](milestones.md).
+
+High Raven shows every AI coding session running across several computers: which ones are working, which are waiting for me, which are done, and what each is about. It is a set of native C++ apps:
+
+- the main UI is a Qt 6 desktop app, with dashboards made of panels;
+- every machine runs a small resident app that reports its sessions;
+- one or more collectors store what is reported, and each machine prefers one over the others.
+
+This document holds the decisions and the shape of the whole. The details are in their own documents:
+
+| Document | What |
+|---|---|
+| [protocol.md](protocol.md) | the events, the session states and their rules, the collector's API |
+| [reporter.md](reporter.md) | the hook and Reporter: queues, repositories, tokens, summaries |
+| [collector.md](collector.md) | the collector: storage, clocks, history, notification rules, GitHub and GitLab |
+| [claude-code.md](claude-code.md) | how Claude Code behaves: hooks, their limits, the transcript |
+| [platforms.md](platforms.md) | how Windows and macOS behave: notifications, detached processes, starting at logon |
+| [other-agents.md](other-agents.md) | Codex, Gemini CLI, Antigravity, Cursor and Grok |
+
+In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a default taken while writing; change it here before building.
+
+## Decisions
+
+| Topic | Decision | |
+|---|---|---|
+| Language | All C++ (C++20), with Qt 6 | Decided |
+| License | GPLv3 | Decided |
+| Main UI | Qt Widgets | Decided |
+| Apps | Separate: Reporter, collector, UI, and a small hook | Decided |
+| Tray | Reporter and collector are tray apps on every platform, each also with a headless command-line version | Decided |
+| HTTP server | Qt's own, in the tray and the headless collector | Decided |
+| Web page | None in the first version; the phone gets ntfy notifications, and the JSON API stays complete | Decided |
+| Several collectors | Each has a fixed ID, and each machine ranks the ones it knows | Decided |
+| Categories and archive | Separate on each collector, never synced | Decided |
+| Dashboards | Several, as tabs along the top; panels laid out as in Mirante | Decided |
+| Dashboard storage | On each computer, with export and import | Decided |
+| Collector shown | One for the whole UI | Decided |
+| First panel types | Session list, Activity, Hours | Decided |
+| Queue for an unreachable collector | 30 days | Decided |
+| macOS apps | Signed with a Developer ID and notarised | Decided |
+| Name | High Raven; `highraven` in executables, package names, the bundle identifier and data folders | Decided |
+| Event format | Agent-neutral from the start ([protocol.md](protocol.md)) | Proposed |
+| Collector ID | The fingerprint of its key | Proposed |
+| Default ports | UDP 47610 for discovery, TCP 47611 for the collector, TCP 47612 for Reporter on loopback | Proposed |
+
+## The apps
+
+```
+ each computer                                 home machine or server
+ ┌───────────────────────────────┐             ┌──────────────────────┐
+ │ sessions ─► hook ─► Reporter ─┼── HTTPS ───►│ collector (home)     │
+ │                      │  │     │             └──────────▲───────────┘
+ │          notifications  │     │                        │
+ │                         │     │                        │ HTTPS
+ │                         ▼     │                        │
+ │   collector (optional, for    │                        │
+ │   when away from home)        │                        │
+ │                         ▲     │                        │
+ │                         └──── UI ──────────────────────┘
+ └───────────────────────────────┘       one collector at a time
+```
+
+| App | Runs | Tray | Does |
+|---|---|---|---|
+| **Hook** | for one event | no | hands the event to Reporter, or to a spool folder, and exits |
+| **Reporter** | always, on every machine | yes | turns hook input into events, keeps a queue per collector, writes the summaries, shows the notifications |
+| **Collector** | always, on the home machine or server; optionally on a laptop | yes | stores events, keeps the states, serves the API, polls GitHub and GitLab, builds the digest |
+| **UI** | when opened | no | dashboards, session details, settings |
+
+The per-machine app is called **Reporter**, not "agent": that word already means an AI product here, and a session's helpers are **subagents**.
+
+### Executables
+
+| Executable | Qt parts | |
+|---|---|---|
+| `highraven` | Widgets | the UI |
+| `highraven-reporter-tray` | Widgets | Reporter with its icon |
+| `highraven-reporter` | Core, Network | Reporter headless, and its commands |
+| `highraven-collector-tray` | Widgets, HttpServer, Sql | the collector with its icon |
+| `highraven-collector` | Core, Network, HttpServer, Sql | the collector headless, as a service or in a container, and its commands |
+| `highraven-hook` | none | the hook |
+
+- **The tray and the headless version share one library.** The tray adds only an icon and a menu. A lock file lets only one of the two run for the same user and data folder.
+- **The libraries behind the headless programs never link Qt Gui or Widgets.** A test checks it, since one careless include would bring graphics libraries to the server.
+- **The collector does not host Reporter.** On the collector's machine Reporter is an ordinary client over loopback.
+- **The apps work without a tray.** GNOME shows tray icons only with an extension. With no tray available, the tray apps keep running, and the UI shows their state.
+- **Versions.** Machines are upgraded at different times. Every request says which protocol version it speaks, and a newer collector accepts older Reporters. An app that meets a version it cannot speak to says so by name, and never drops data for it.
+
+### The hook
+
+Claude Code runs the hook once per event, so it does as little as it can:
+
+1. Read stdin, and add what only its own process knows (the account label, `CLAUDE_CONFIG_DIR`, the bridge variable), plus a new random ID for the event.
+2. Post it to Reporter on loopback, with the local token, within 200 ms. On a `202` it is done.
+3. With no answer, write the event to the spool folder as a file of its own (written under another name, then renamed, so no lock is needed), and start Reporter detached, at most once a minute.
+
+Reporter empties the spool folder in order when it starts, and before it handles a newer event of the same session. The ID makes a doubled hand-over harmless: when Reporter took the event but its answer came too late, the spooled copy has the same ID and is dropped.
+
+Four rules follow from how Claude Code and the systems behave ([claude-code.md](claude-code.md), [platforms.md](platforms.md)):
+
+- it never writes to stdout, and always exits 0;
+- it survives the `SIGTERM` that `claude -p` sends its hooks at once on macOS, until the event is handed over or spooled;
+- on Windows, Reporter is started with Explorer as its parent, outside the hook's job, or it dies with the session;
+- when Reporter was stopped on purpose, the hook does not start it again, and only spools.
+
+The spool holds hook input, which includes prompts and replies. It is readable by its owner only, is limited in size, and each file is deleted once handled.
+
+### Reporter
+
+One resident process per user per machine sees every event of that machine, in order and with no deadline from Claude Code. It keeps one queue per session so events stay in order, waits for a late question when a turn ends, reads token use from the transcript, runs the summaries (two at once, under the session's own account), finds repositories and pull request links, and keeps a queue per collector. Details in [reporter.md](reporter.md).
+
+**Only Reporter shows notifications.** The collector's tray app shows none, so a machine running both never shows one twice. A click opens the UI at that session.
+
+### The collector on a server
+
+Qt's HTTP server needs no GUI and runs under `QCoreApplication`, so the same server code runs in the tray app, in a container, as a systemd unit and as a Windows service. To plan for:
+
+- the package or container holds the Qt libraries it needs, and OpenSSL for HTTPS on Linux;
+- Qt does not turn `SIGTERM` into a clean exit by itself, so the collector handles it: stop accepting, finish the request in hand, close the database;
+- Qt's [documentation](https://doc.qt.io/qt-6/qthttpserver-index.html) says the module is for local connections and trusted networks, not the internet. Away from home the way in is Tailscale or a similar private network, never an open port.
+
+The server sits behind a small interface of our own, so it can be replaced without touching the rest.
+
+## Several collectors
+
+**Why.** At home every machine reports to one collector. A laptop away from home cannot reach it, so it can run a collector of its own and still have a live board.
+
+### Identity and pairing
+
+- A collector makes a key and a self-signed certificate when it first starts. **Its ID is the key's fingerprint**, so it stays the same when its address changes, and another program cannot claim it.
+- **Pairing happens once per machine and collector.** "Pair a machine…" in the collector's tray menu, or `highraven-collector pair`, gives a short text with the collector's addresses, its fingerprint and a code that works once, for a few minutes. Pasting it into Reporter or the UI on the other machine finishes it. The collector gives each machine a token of its own, which can be revoked alone.
+- **All traffic is HTTPS, checked against that fingerprint.** No certificate authority is involved.
+
+Without this, the first program that answers discovery would get the token and the events. That may pass on a home network, but not on a network someone else runs, which is where a laptop's collector is for.
+
+### Finding and preferring
+
+- Each machine keeps a **ranked list** of the collectors it is paired with. For each one it knows the last address that worked, any address set by hand (such as a Tailscale name, which discovery cannot find), and what [LAN discovery](collector.md#discovery) answers.
+- Discovery waits for every answer within its second, instead of taking the first, and considers only paired fingerprints.
+- The UI and the notifications follow the **highest-ranked collector that answers**. They move down the list when it stops answering, and back up once a better one has answered steadily for a minute.
+- In the UI, a collector can also be chosen by hand. The window always shows which one it is on, and whether that was chosen or automatic.
+
+### Delivery
+
+Reporter keeps **one queue per paired collector** and sends every event to each of them. Away from home, the laptop's own collector gets events at once, and the home one catches up later. Collectors never talk to each other.
+
+- **Event IDs.** Each event's ID comes from the hook's ID, so it is the same on every collector and on every retry. A collector ignores an ID it already has.
+- **Pairing decides who reports where.** A collector that runs only on a laptop is normally paired with that laptop alone. Otherwise the other machines would keep a queue for a collector that is usually off.
+- **Limits.** Events wait for **30 days**, enough for a long trip, with a size limit as a safety net. Past either one, the oldest go first.
+- A newly paired collector gets events from then on, not the past.
+
+### What "separate" means in use
+
+Each collector has its own categories, project defaults, archive, history and digests.
+
+- A session archived on one collector still shows on the other.
+- A new collector has no categories. The UI offers **Copy categories from another collector**, a copy made once, not a sync.
+- The laptop's collector knows only what was reported to it: normally the laptop's own sessions.
+
+### Notifications with two collectors
+
+Both may decide that the same session needs me.
+
+- Reporter shows the notices of the collector it currently follows, and no other.
+- A notice carries the ID of the event that began the wait. Reporter remembers the waits it has shown, so moving to another collector does not repeat one.
+- Late events update the board and the history, and never notify about a wait that is already over.
+- ntfy is sent by the collector itself, so Reporter cannot filter it. It is off unless turned on, and belongs on the home collector only.
+
+## The UI
+
+### Dashboards
+
+- The window is a **row of tabs along the top**, one per dashboard, over the current dashboard. There is no tree on the left.
+- The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a colour, shown as a dot on its tab. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
+- "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back.
+- The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right.
+
+### Panels and layout
+
+A dashboard's layout is a tree of three kinds of node, nested in any combination: **splits**, **tab groups** and **cells**. A cell holds one panel, or is empty. The behaviour is Mirante's ([its description](https://github.com/rrgmc/mirante-core/blob/master/docs/ui.md#editing-layouts)):
+
+- **Locked by default.** The lock button or `F2` turns editing on for the current dashboard. Splits can be resized while locked.
+- **Dragging.** A cell is dragged by its header, a tab by its tab, a tab group by the empty part of its bar. Five zones show on the cell under the cursor: an edge splits it on that side, and the centre makes a tab, or fills an empty cell. Holding `Ctrl` replaces the cell's content. Dropping on a tab bar inserts a tab there, and holding over a tab opens it.
+- **Menus.** Split right, split down, wrap in tabs, add tab, clear cell and remove cell; on a tab, rename, move, delete and ungroup.
+- **Maximise** shows one cell over the whole dashboard, and back.
+- **Starting layouts:** full, two side by side, two stacked, grid of four, one large with two small, tabs.
+
+Two things differ from Mirante:
+
+- **Adding a panel.** Mirante drags items in from its tree. Here an **Add panel** button lists the panel types: a click adds one, and a drag places it with the same drop zones. An empty cell shows the same list.
+- **The panel belongs to its cell.** In Mirante a cell refers to an item that exists by itself. Here the panel's type, title and settings are saved in the layout, so duplicating a panel makes an independent copy, and removing the cell removes its settings. The confirmation stays, and layout edits can be undone.
+
+The lock protects only the layout: a panel's filter, grouping and order can be changed while it is on.
+
+### Panel settings
+
+- **Title:** optional. Without one, the header shows the type and a short form of the filter.
+- **Filter:** a form. State, project, machine, account, category and age, plus the agent kind once there is more than one. Each field can include or exclude values. Values of one field are alternatives, fields narrow each other, and an exclusion always wins.
+- **Categories are matched by name,** because each collector has its own. When the current collector has no category of that name, the panel says so instead of looking empty.
+- **A value that no longer exists,** such as a project with no sessions left, stays in the filter and is marked in the form.
+
+### Panel types
+
+| Panel | Shows | Filter | Grouping | Order |
+|---|---|---|---|---|
+| **Session list** | collapsible groups, one line per session with its badges, and an optional summary line | yes | any of category, project, machine, account, state (and agent), in any order, or none | needs input first, last activity, start, or title |
+| **Activity** | the [activity feed](collector.md#activity): starts, state changes, summaries, notices and ends | yes | none | newest first |
+| **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's working time, and a day picker | yes | by hour | newest first |
+
+- The session list also has its own switches for summaries, ended and archived sessions, and remembers which groups are collapsed.
+- It changes things too: archive, set a category, drag a session to another category group, set a project's default category.
+- **Panel types are classes behind one interface** (create the widget, read and write settings, describe the filter), listed in a registry, so a new type touches no layout code. Session details, and pull requests with CI, are the likely next ones.
+- **A panel of an unknown type,** from a dashboard made by a newer version, shows as unknown and keeps its settings.
+
+### A session's line
+
+- **Always:** the state's badge, the title, the project, machine and account that its groups don't already name, the category's badge in its colour (italic when it comes from the project's default), and the age.
+- **The question,** under the title, when the session waits on one.
+- **The summary,** under the title, cut to the row's width with the full text in the tooltip, then its age and a **manual** badge for an on-demand one. A summary older than the session's last prompt is dimmed: the session has moved on.
+- **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.
+- **Working time** beside the age, with the waiting and idle times in its tooltip.
+- **One line per repository,** most recently touched first: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment.
+- **Attention:** a failing check on an open pull request gives the row the same edge as an error and a "checks failing" badge, without changing its state. The exception is a head commit on the default branch: that failure is the branch's, and would mark every session whose checkout sits on it.
+- **Possibly stuck** and **stale** badges; stale and ended rows are faded.
+
+Default grouping: project, then machine. Groups holding a session that needs input come first, then by name; state groups go needs input, error, working, background, ready, idle, ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
+
+### Session details
+
+A double click on a session, or a click on a notification, opens its **details window**: the timeline, the summary, repositories, pull requests and checks, tokens, and working time. There is one window per session; opening it again brings it to the front. No dashboard changes.
+
+When the current collector does not know the session, as with a notification from before a switch, the window says so and names the collector. It does not ask the others; another collector can be chosen by hand.
+
+### Data in the UI
+
+- One live connection and one copy of the sessions serve every panel. Panels filter, group and order that copy themselves, so ten panels cost the collector the same as one.
+- Activity is loaded in pages, so its filter is applied by the collector, through the API.
+- With no collector reachable, the panels keep what they last showed, marked with its time.
+
+### Storage
+
+Each dashboard is a JSON file in the app's own folder: ID, name, colour, order and layout. Open tabs, window positions and the current dashboard are kept apart from it, so an exported dashboard is only the dashboard. Importing gives it new IDs.
+
+```jsonc
+{
+  "version": 1, "id": "…", "name": "Work", "colour": "#4a7bd0", "order": 0,
+  "layout": {
+    "type": "split", "dir": "h", "sizes": [2, 1],
+    "children": [
+      { "type": "cell", "panel": {
+          "id": "…", "type": "sessions", "title": "",
+          "settings": {
+            "filter": { "state": { "exclude": ["ended"] }, "category": { "include": ["Work"] } },
+            "group": ["project", "machine"], "order": "needs_input", "summaries": true } } },
+      { "type": "tabs", "current": 0, "tabs": [
+          { "title": "Activity", "node": { "type": "cell", "panel": { "id": "…", "type": "activity", "settings": {} } } },
+          { "title": "Hours", "node": { "type": "cell", "panel": { "id": "…", "type": "hours", "settings": {} } } }
+      ] }
+    ]
+  }
+}
+```
+
+### What is copied from Mirante
+
+The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under the MIT license, which GPLv3 accepts. Each copied file starts with a comment naming its source.
+
+| Mirante | Here |
+|---|---|
+| `src/core/LayoutTree.*`, `LayoutTreeJson.cpp`, `LayoutNormalise.cpp` | copied; `CellRef` becomes the panel (ID, type, title, settings) |
+| `src/layout/LayoutView.*`, `DropOverlay.*`, `LockState.*`, `Presets.*` | copied |
+| `src/layout/LayoutEditor.*`, `DragMime.*` | adapted: they edit through Mirante's model and item types |
+| `src/layout/CellFrame.*`, `HeaderPill.*` | adapted: the header shows the panel type, the title, counts and the menu |
+| `src/layout/CellFactory.h` | copied; the app's factory makes panels from the registry |
+| their tests in `tests/core/` and `tests/layout/` | copied with them, and passing before the first panel is written |
+| `TaskCell`, task dashboards, the preview slot, workspace sync, web views, modules | left out |
+
+- **Why not all of it.** Mirante was retired because it became too complex and hard to use. What is left out is what depends on its groups, projects and tasks; the layout itself does not.
+- **Comparing trees.** `sameShape()` decides whether an edit needs the widgets rebuilt. It must compare panel IDs, not settings, or every change of a filter would rebuild the panel.
+- **Undo.** A layout tree is a plain value that edits copy, so undo is a list of earlier trees.
+
+## The parts that need the most care
+
+| Part | Why |
+|---|---|
+| Reporter's concurrency: a queue per session, limits on every wait, cancellation | **The hardest part.** Design it around Qt's event loop from the start |
+| The live stream to several clients | to prove on Qt's HTTP server first ([M0](milestones.md#m0-checks)) |
+| Builds | one per system, and Qt ships with each package |
+| Notifications | `QSystemTrayIcon`'s messages do not say which one was clicked, so each system gets native code |
+| Data races | the address and thread sanitizers run in CI, where the compiler has them |
+
+## Security and privacy
+
+- **What leaves a machine:** titles, states, project, machine and account names, the session's folder, repository names, branches, commits and pull request links, one-line summaries, the question a session asks, and token counts. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
+- **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on. A question never goes to ntfy.
+- **Tokens:** a forge's token is read-only and stays in the collector's config file. A machine's token opens one collector and can be revoked alone.
+- **Reporter listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.
+- **Files that hold prompts, replies or tokens** are readable by their owner only: mode 600, or a protected access list on Windows.
+
+## Open questions
+
+- **The name's trademark.** On 2026-12-18 a web search found no product or trademark called High Raven, and `highraven.app`, `highraven.dev` and the npm and PyPI packages were free. `highraven.com` and the GitHub account `highraven` are taken; the account `high-raven` was free. Before the first release (M9), search the official trademark databases: the bundle identifier and the data folders are hard to change once installed.
+- **The queue's size limit,** next to its 30 days. Set it from the size of real events in M3.
+- **Events older than the collector keeps.** The event log keeps 14 days by default, and a queue can deliver events 30 days old. Two things follow, to settle in M2: a collector must remember event IDs for at least as long as a queue can repeat them, and after a long trip the home collector's history either loses its first weeks or the log must keep longer. Its hourly digests also miss those hours, since an hour is built once.
+- **What a machine's token opens.** Reporter sends events and follows the notices; the UI reads everything and writes categories and the archive. One kind of token for both, or two, to settle in M4.
+
+## Not in the first version
+
+- A web page, or any board on the phone.
+- Syncing categories, archives or dashboards.
+- Importing data from another tool: a collector starts empty.
+- Panels from different collectors side by side.
+- Controlling sessions: the apps only watch.
+- Cloud sessions, which do not read the machine's hook settings.
