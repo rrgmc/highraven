@@ -76,8 +76,23 @@ Toasts through WinRT.
 ## Qt
 
 - Qt's tray icon on Windows needs a window and a message loop, not a console.
+- **Use Qt 6.12 or later on macOS.** From 6.8 to 6.10 `QSystemTrayIcon` aborts when clicked on macOS 27. With an older Qt the icon must be a native `NSStatusItem`.
 - `QSystemTrayIcon::messageClicked` does not say which message it was.
 - Check again after every Qt upgrade whatever needed a workaround.
+
+### From the Qt 6 guide
+
+The [guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-guides/qt6.md) holds the lessons of earlier Qt apps and is to be read before writing any UI code. These shape the design:
+
+- **The tray may not be there yet at sign-in.** Windows says there is none while the taskbar starts. Try again every 2 s for a minute before going on without an icon.
+- **A test mode from the start.** `--data <folder>` moves the settings, the data, the cache and the spool into that folder, adds it to the names of the single-instance locks and sockets, and takes its own ports. Without it the installed copy swallows every trial run. A test copy shows its folder in its title and tray, and stays off the logon entry and the notifications' registration.
+- **Windows started at sign-in have a stale environment.** Start `claude`, `git` and the UI with a fresh one (`CreateEnvironmentBlock`, the user's token, not inheriting), and look bare commands up on its `PATH`. It also holds none of a session's variables.
+- **Bringing a window to the front** takes more than raising it: restore it when minimised, then move it to the current virtual desktop (`IVirtualDesktopManager`) or Space (`NSWindowCollectionBehaviorMoveToActiveSpace`). A click on a notification depends on it, and M0 tried it on one desktop only.
+- **Window positions are kept per monitor setup,** not with `saveGeometry()` alone, which opens windows on the wrong screen after a monitor was away. Save on hiding to the tray too, and not when the setup changed while hidden. Detached dashboards and details windows need it as much as the main one.
+- **Dialogs** are centred on the screen of their window, and on macOS kept at the normal level. Wrapped text needs `totalHeightForWidth`.
+- **Check boxes in item views** are misplaced on macOS 27 up to Qt 6.10: look at the filter form there.
+- **SVG and WebP images** need the `qtsvg` archive and the `qtimageformats` module in the setup scripts and the package, or they load as nothing, with no error.
+- **The Windows setup** must read the start-at-sign-in choice before the old version's uninstaller removes it, and start the apps through `explorer.exe`, since the setup itself is elevated.
 
 ### The HTTP server
 
