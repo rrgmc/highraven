@@ -43,7 +43,7 @@ Done when each check has its answer written down, in [claude-code.md](claude-cod
 - The repository: CMake with presets, the Qt setup scripts, the GPLv3 `LICENSE`, formatting, and the commands in `CLAUDE.md`.
 - The libraries, split so that headless code never sees the GUI: the protocol, Reporter, the collector, the UI, and the platform code behind its own headers.
 - All six executables, each starting and printing its version, with the `--data <folder>` test mode.
-- Qt pinned at 6.12 or later, with the live stream and tray probes run again on that version.
+- Qt pinned at 6.10.3, as in the other apps.
 - CI on Windows, macOS and Linux, with the address and thread sanitizers where the compiler has them.
 - The check that the headless programs link no Qt Gui or Widgets, and that the hook links no Qt at all.
 
@@ -91,7 +91,7 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 
 ## M7 Trays and notifications
 
-- Both tray apps, and starting at logon, with the tray tried again while the taskbar starts.
+- Both tray apps, and starting at logon, with the native icon on macOS, and the tray tried again while the taskbar starts.
 - A window that a click opens comes to the current virtual desktop or Space.
 - The [notification rules](collector.md#notifications) on the collector, and Reporter's native notifications, with a click opening the session in the UI. One simple look; custom ones are M11.
 - ntfy.

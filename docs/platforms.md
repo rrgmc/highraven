@@ -76,7 +76,8 @@ Toasts through WinRT.
 ## Qt
 
 - Qt's tray icon on Windows needs a window and a message loop, not a console.
-- **Use Qt 6.12 or later on macOS.** From 6.8 to 6.10 `QSystemTrayIcon` aborts when clicked on macOS 27. With an older Qt the icon must be a native `NSStatusItem`.
+- **The macOS icon is a native `NSStatusItem`.** Up to Qt 6.10, `QSystemTrayIcon` aborts when clicked on macOS 27 (fixed in 6.12). Copy the tray class of the earlier apps, which builds the native menu from the `QMenu`: `src/ui/TrayIcon*` in [favdir](https://github.com/rrgmc/favdir), or mirante-core's `src/platform/Tray*`, which also tells a left click from a right one. Its `NotifierMac.mm` shows notifications and reports which one was clicked.
+- **Moving to Qt 6.12** waits until every app can. On 2026-12-18 aqtinstall 3.3.0 could not install 6.12.1 for Windows (Qt changed its folders there), and did not offer WebEngine for it on any system, which other apps need. After the move, drop the native icon only if 6.12 proves as good.
 - `QSystemTrayIcon::messageClicked` does not say which message it was.
 - Check again after every Qt upgrade whatever needed a workaround.
 

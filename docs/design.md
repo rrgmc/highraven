@@ -26,7 +26,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Topic | Decision | |
 |---|---|---|
 | Language | All C++ (C++20), with Qt 6 | Decided |
-| Qt version | 6.12 or later: before it, a click on the tray icon crashes on macOS 27 ([platforms.md](platforms.md#qt)) | Proposed |
+| Qt version | 6.10.3, the one my other Qt apps use. All of them move to a newer one together, never this one alone ([what that needs](platforms.md#qt)) | Decided |
 | License | GPLv3 | Decided |
 | Main UI | Qt Widgets | Decided |
 | Apps | Separate: Reporter, collector, UI, and a small hook | Decided |
