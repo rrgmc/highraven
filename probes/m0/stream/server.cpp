@@ -90,8 +90,14 @@ int main(int argc, char **argv) {
     Server *server = tcp.get();
     QSslConfiguration conf = QSslConfiguration::defaultConfiguration();
     conf.setLocalCertificate(QSslCertificate(read(p.value("cert"))));
-    conf.setPrivateKey(QSslKey(read(p.value("key")), QSsl::Ec));
+    QSslKey key(read(p.value("key")), QSsl::Ec);
+    if (key.isNull())
+        key = QSslKey(read(p.value("key")), QSsl::Rsa);
+    conf.setPrivateKey(key);
     server->setSslConfiguration(conf);
+
+    QObject::connect(server, &QSslServer::errorOccurred, &app,
+                     [&](QSslSocket *s, QAbstractSocket::SocketError) { say("TLS error: " + s->errorString()); });
 
     std::vector<std::unique_ptr<Client>> clients;
     int nextId = 1, left = 0, slow = 0;
