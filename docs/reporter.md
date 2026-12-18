@@ -145,6 +145,11 @@ Reporter follows the live stream of one collector ([which one](design.md#finding
 
 - It shows what it receives and decides nothing, except to skip a wait it has already shown.
 - A setting limits it to the sessions of some machines, and the tray menu turns it off.
+
+The first version shows simple notifications, in one fixed look. Later they become very customizable ([M11](milestones.md#m11-custom-notifications)). Two things keep that open, and nothing more is built for it now:
+
+- a notice stays data (kind, session, reason, project, question, times) until the code that shows it, and is never passed around as finished text;
+- each system's native code sits behind one small interface.
 - Notices go through a short queue to one thread, so a slow system call never holds the stream.
 
 ## Commands

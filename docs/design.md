@@ -44,6 +44,9 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Event format | Agent-neutral from the start ([protocol.md](protocol.md)) | Proposed |
 | Collector ID | The fingerprint of its key | Proposed |
 | Pairing | Pick a collector from a list, compare a six-digit number, click Allow. No key or token is ever shown, copied or typed | Proposed |
+| Collector's key | RSA: Windows' own TLS refuses a server with an elliptic-curve key ([platforms.md](platforms.md#the-http-server)) | Proposed |
+| Where Reporter and the hook keep their files | `.highraven` in the home folder, on every system ([why not AppData](platforms.md#the-desktop-apps-private-folders)) | Proposed |
+| Notifications | Simple ones in the first version; very customizable ones later ([M11](milestones.md#m11-custom-notifications)) | Decided |
 | Default ports | UDP 47610 for discovery, TCP 47611 for the collector, TCP 47612 for Reporter on loopback | Proposed |
 
 ## The apps
@@ -99,9 +102,10 @@ Claude Code runs the hook once per event, so it does as little as it can:
 
 Reporter empties the spool folder in order when it starts, and before it handles a newer event of the same session. The ID makes a doubled hand-over harmless: when Reporter took the event but its answer came too late, the spooled copy has the same ID and is dropped.
 
-Four rules follow from how Claude Code and the systems behave ([claude-code.md](claude-code.md), [platforms.md](platforms.md)):
+Five rules follow from how Claude Code and the systems behave ([claude-code.md](claude-code.md), [platforms.md](platforms.md)):
 
 - it never writes to stdout, and always exits 0;
+- on Windows it is built without a console, which saves 10 ms of every call;
 - it survives the `SIGTERM` that `claude -p` sends its hooks at once on macOS, until the event is handed over or spooled;
 - on Windows, Reporter is started with Explorer as its parent, outside the hook's job, or it dies with the session;
 - when Reporter was stopped on purpose, the hook does not start it again, and only spools.
@@ -153,7 +157,7 @@ Keys and tokens are the programs' business. Nobody sees one, copies one, or open
 ### Finding and preferring
 
 - Each machine keeps a **ranked list** of the collectors it is paired with. For each one it knows the last address that worked, any address set by hand (such as a Tailscale name, which discovery cannot find), and what [LAN discovery](collector.md#discovery) answers.
-- Discovery waits for every answer within its second, instead of taking the first, and considers only paired fingerprints.
+- Discovery waits for every answer within its second, instead of taking the first, and considers only paired fingerprints, except to list collectors for pairing.
 - The UI and the notifications follow the **highest-ranked collector that answers**. They move down the list when it stops answering, and back up once a better one has answered steadily for a minute.
 - In the UI, a collector can also be chosen by hand. The window always shows which one it is on, and whether that was chosen or automatic.
 

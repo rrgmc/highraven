@@ -15,6 +15,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M8 GitHub and GitLab](#m8-github-and-gitlab) | M3, M6 |
 | [ ] | [M9 Packages](#m9-packages) | M7 |
 | [ ] | [M10 Other agents](#m10-other-agents) | M3, M6 |
+| [ ] | [M11 Custom notifications](#m11-custom-notifications) | M7 |
 
 M0 comes first, because each of its checks could change the design. M5 depends only on M1, so it can run beside M2 to M4.
 
@@ -25,6 +26,15 @@ Small throwaway programs, run on real machines.
 - **Hook:** its time from process start to the event's arrival, on Windows and macOS. The mark to meet is p50 35 ms and p99 60 ms on Windows, which a small native program reached ([claude-code.md](claude-code.md#forwarding-time)). No event is lost with Reporter stopped, during `claude -p` on macOS, or when a session closes on Windows.
 - **Live stream:** Qt's HTTP server in a container with no display, over HTTPS with the key checked by fingerprint, with several clients connected for hours, some of them dropped without closing.
 - **Tray and notifications:** on Windows, macOS, and Linux with GNOME and KDE: the icon, its menu, and a click on one of several notifications opening the right session. On macOS, also what a headless Reporter can show.
+
+| Check | Windows | macOS | Linux |
+|---|---|---|---|
+| Hook: time | [done](claude-code.md#forwarding-time) | to do | not asked for |
+| Hook: nothing lost | `claude -p` and a stopped Reporter [done](claude-code.md#how-hooks-are-killed); closing a terminal or Desktop session is being logged | to do | not asked for |
+| Live stream | short run [done](platforms.md#the-http-server) | not asked for | [done](platforms.md#the-http-server) in a container, except for the hours-long run |
+| Tray and notifications | [done](platforms.md#windows), except for a person's click on one of several | to do, also headless | to do, GNOME and KDE |
+
+The programs are in `probes/m0`, each with its driver.
 
 Done when each check has its answer written down, in [claude-code.md](claude-code.md), [platforms.md](platforms.md) or here, and the design is changed where an answer calls for it.
 
@@ -80,7 +90,7 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 ## M7 Trays and notifications
 
 - Both tray apps, and starting at logon.
-- The [notification rules](collector.md#notifications) on the collector, and Reporter's native notifications, with a click opening the session in the UI.
+- The [notification rules](collector.md#notifications) on the collector, and Reporter's native notifications, with a click opening the session in the UI. One simple look; custom ones are M11.
 - ntfy.
 
 Done when a question left unanswered for a minute shows one notification on the machine in use, on Windows and macOS, also right after moving to another collector.
@@ -100,3 +110,12 @@ The [poller](collector.md#pull-requests-and-ci), the pull request chips and chec
 ## M10 Other agents
 
 The adapters and their own steps are in [other-agents.md](other-agents.md#steps).
+
+## M11 Custom notifications
+
+Looks and behaviour of my own, beyond what M7 shows, on code made to be customized. A proposal, to design when its turn comes:
+
+- **Styles** turn a notice into what to show: lines, icon, colour, image, sound, buttons, how long it stays, what it replaces. Rules on the notice's fields (kind, project, category, machine) choose one. Both are settings, not code, with an editor in the UI.
+- **Presenters** show it, one per system behind M7's interface, and leave out what that system cannot do. Windows of our own, drawn with Qt, can be one more.
+- **Buttons** name an action from one list (open the session, snooze, mute the session).
+- A notice is replaced when its session moves on, and withdrawn when the question is answered.

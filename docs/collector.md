@@ -93,7 +93,7 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 - **A restart repeats nothing:** what notified is stored with the session. An upgrade that adds a kind counts what is already waiting as notified.
 - The same question asked again after an answer is a new wait, and notifies again.
 
-A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one, and the ID of the event that began the wait. It reads:
+A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one, and the ID of the event that began the wait. The notice is sent as these separate fields, never as finished text, so that each machine can show it [in its own style](reporter.md#notifications). The simple style reads:
 
 > **Needs input: Fix the tray icon**
 > Should I merge it? (example/shop, laptop)

@@ -12,6 +12,22 @@ Findings about Windows and macOS that the apps depend on, seen on Windows 11 and
 
 **macOS and Linux.** A process in a session of its own (`setsid`) gets neither the `SIGTERM` nor the `SIGKILL` that `claude -p` sends its hooks' process group. Give our own children a process group, and end the group on a timeout.
 
+## The Desktop app's private folders
+
+On Windows the Claude Desktop app is a packaged (MSIX) app, and every program that its sessions start, hooks included, sees a private version of some places. Seen in M0 with the app 19.39161, by writing from such a program and reading from one started with Explorer as its parent:
+
+| Written by a program of the app | Seen outside |
+|---|---|
+| a new folder in `%LOCALAPPDATA%` | **no** |
+| a file in a `%LOCALAPPDATA%` folder that was first made outside | yes, both ways |
+| a folder in the home folder (`%USERPROFILE%`) | yes |
+| a new key under `HKCU\Software` | **no** |
+
+- So what the hook and Reporter share is in the home folder, never in `%LOCALAPPDATA%` or `%APPDATA%`, or the spool of a Desktop session would be where Reporter cannot see it.
+- The registry entries (starting at logon, the notifications' app ID, the `highraven:` address) are written by the installer or a Reporter that runs outside. `highraven-reporter install` or `autostart on`, run by a session of the app, must hand that to the running Reporter.
+- `GetCurrentPackageFullName` does not give it away: such a program has no package of its own.
+- A program started with Explorer as its parent is outside, so a Reporter that the hook starts is too.
+
 ## Notifications
 
 ### Windows
@@ -20,9 +36,10 @@ Toasts through WinRT.
 
 - **The app ID** needs only a registry key, `HKCU\Software\Classes\AppUserModelId\<id>` with `DisplayName` and optionally `IconUri`. No Start menu shortcut is needed.
 - **Register it before the first toast.** Windows remembers an ID's name from its first toast, and keeps showing the old one.
-- **A click** can open a URL (protocol activation) with no COM activator in the program. A `highraven:` address would open the UI at a session this way; that is to check in M0.
+- **A click** can open a URL (protocol activation) with no COM activator in the program. An address of our own works the same way (M0): Windows starts the program registered for it under `HKCU\Software\Classes`, which hands the session to the UI already running over a local socket. The window comes to the front when the new process first calls `AllowSetForegroundWindow` for the running one.
 - Notices of one app are grouped in the notification centre.
 - `Show` succeeds even when nothing appears. Only `IToastNotifier.Setting` tells that the user turned the app's notifications off, which the tray menu should say.
+- Until an ID's first toast, `Setting` fails with "element not found". That means "not known yet", not "off".
 - With the screen locked, or under Do Not Disturb, notices wait in the notification centre.
 
 ### macOS
@@ -61,3 +78,17 @@ Toasts through WinRT.
 - Qt's tray icon on Windows needs a window and a message loop, not a console.
 - `QSystemTrayIcon::messageClicked` does not say which message it was.
 - Check again after every Qt upgrade whatever needed a workaround.
+
+### The HTTP server
+
+Seen in M0 with Qt 6.10.3, in a Debian 13 container and on Windows.
+
+- **It needs no display.** In the container the server loads Core, Network, HttpServer, WebSockets and ICU, and no Gui. It also needs the system's OpenSSL, GLib, Kerberos (`libgssapi-krb5-2`) and Brotli libraries, and a UTF-8 locale (`LANG=C.UTF-8`), or it prints a warning at each start.
+- **A server-sent stream** is `writeBeginChunked` and then `writeChunk`, with the responder moved out of the route's handler and kept.
+- **The responder says neither that its client left nor how much is unsent.** Subclass `QSslServer`, keep the sockets that `nextPendingConnection` gives out, and find a request's socket by its remote address and port. Then `disconnected`, `bytesToWrite`, `encryptedBytesToWrite` and `abort` do the rest.
+- **A client that stops reading** was dropped after 10 s, while three others on the same server saw at most 2 ms of delay.
+- **A client whose network vanishes** shows only once the system's send buffer is full: 3 minutes at 1 KB every 2 s, and far longer on a quiet stream. Set the system's limit on unacknowledged data (`TCP_USER_TIMEOUT` on Linux, `TCP_MAXRT` on Windows, `TCP_RXT_CONNDROPTIME` on macOS): with 30 s it was noticed after 31 s.
+- **`SIGTERM`:** ending the streams first, then leaving the event loop, gave exit code 0 in about a second with five clients connected.
+- **The client** checks the key in `QNetworkReply::sslErrors` (ignore the errors only when the public key's SHA-256 is the paired one) and again in `encrypted`. A wrong key never got a byte of the stream.
+- **One `QNetworkAccessManager` opens at most six connections to a host,** and a stream holds one of them.
+- **On Windows, Qt uses OpenSSL when it finds one on the `PATH`, else Windows' own TLS (Schannel).** With Schannel a server refuses an elliptic-curve key ("No credentials"), and an RSA key works. So the collector makes an RSA key, which works with both.

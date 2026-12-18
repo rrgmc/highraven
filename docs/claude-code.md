@@ -53,10 +53,26 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 - `SessionEnd` hooks share 1.5 s. Others have 600 s, or 30 s for `UserPromptSubmit`.
 - **macOS, `claude -p`:** sends `SIGTERM` 13 to 19 ms after an async hook starts, and `SIGKILL` about 1.5 s later, to its process group. A hook that catches `SIGTERM` has that time to finish. A child in a session of its own (`setsid`) survives both. Closing an interactive session with `/exit` sends neither.
 - **Windows:** hooks in exec form run in a job that kills its members when it closes. Closing a session, `claude -p` ending and closing a session in the Desktop app all kill a running hook and every process whose parent is the hook, even one started detached or broken away from the job. A child started with Explorer as its parent survives ([platforms.md](platforms.md#processes-that-outlive-the-hook)).
+- **Nothing was lost in 84 `claude -p` sessions on Windows** (M0): every start, prompt, tool, stop and end arrived. In 20 of them nothing listened and all 90 events were spooled; in 20 more the first hook started the listener, which emptied the spool and outlived the session.
+- **The Desktop app's hooks see a private `%LOCALAPPDATA%` and registry** on Windows ([platforms.md](platforms.md#the-desktop-apps-private-folders)).
 
 ## Forwarding time
 
 A small native hook that posts its input to a listener on loopback, on Windows, over 844 calls in an hour of normal work: from the process's creation to the event's arrival, p50 35 ms, p90 44, p99 60, at most 119. Starting the process took about 18 ms of it, and the request 2.6 ms. None reached the 200 ms limit.
+
+In M0 a C++ hook with no Qt and a static C runtime did the same (Claude Code 2.1.352, Windows):
+
+| | p50 | p90 | p99 |
+|---|---|---|---|
+| started by a script, 180 calls, with a console | 16 ms | 20 | 35 |
+| the same, built with no console | 6 ms | 8 | 25 |
+| 20 `claude -p` sessions, 90 events, with a console | 25 ms | 51 | 79 |
+| the same, built with no console | 18 ms | 40 | 64 |
+
+- **Build the hook for Windows' GUI subsystem.** A console program gets a console of its own, which takes about 10 ms. Standard input works the same without one.
+- What is left above 60 ms is the wait for Claude Code to write the input (up to 54 ms while a session starts), not the hook's own work.
+- The size of the input, from 1 to 150 KB, made no visible difference.
+- **With nothing listening,** Windows tries a refused loopback connection again for two seconds. With `SIO_TCP_INITIAL_RTO` set to no retries it fails at once, and the hook spools and ends in 8 ms.
 
 ## Questions at the end of a turn
 
