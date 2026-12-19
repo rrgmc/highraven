@@ -122,6 +122,8 @@ int main(int argc, char *argv[])
     UiChannelServer channel(paths, [&](const QString &action, const QJsonObject &message) {
         const QString id = message.value(QLatin1String("id")).toString();
         if (action == QLatin1String(uichannel::openSession) && !id.isEmpty()) {
+            // While the app is hidden, its window would have no menu bar and no icon in the Dock.
+            desktop::setInDock(true);
             sessions.open(id);
             return true;
         }
