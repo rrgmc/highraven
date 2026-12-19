@@ -170,6 +170,17 @@ claude -p --model haiku --settings '{"disableAllHooks": true}' --setting-sources
 - **Finding `claude`:** the configured path, the `PATH`, then where the installers put it (`~/.local/bin`; `%APPDATA%\npm` on Windows; `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin` elsewhere).
 - **On Windows** prefer `claude.exe` to `claude.cmd`. A `.cmd` runs only through `cmd.exe`, whose quoting differs: each argument must be quoted for the C runtime, then every `cmd.exe` metacharacter escaped twice. Run it in a job that kills its members when closed, so a timeout ends everything it started.
 
+## Seen with Reporter
+
+Six sessions of `claude -p` on Haiku, Windows 11, Claude Code 2.1.352:
+
+- The tokens that Reporter counts from the transcripts are those that `claude -p --output-format json` reports, to the last one. With a subagent, they match a separate count over both transcripts.
+- The hook input gave a window of 1,000,000 for Haiku.
+- A subagent in the background gives two turns: a `Stop` while it works, its `SubagentStop`, then a `UserPromptSubmit` that nobody typed, and the second `Stop`.
+- `SessionEnd` comes 0.3 to 0.4 s after the only `Stop`, before any summary can be written.
+- With `--setting-sources ""` and `--settings <file>` only the hooks of that file run: its debug log names no other.
+- A prompt goes before `--allowedTools`, which takes all that follows it.
+
 ## Not checked yet
 
 - A session over Remote Control: whether every event arrives as from a local one.

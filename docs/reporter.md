@@ -57,15 +57,20 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
 
 ### A turn's end
 
-- **A `Stop` is held for 300 ms** from its arrival. A `PostToolUse` of the main thread that arrives meanwhile goes first, unless a new prompt, start, end or stop came before it. That is how a question or a wait armed at the last moment is not missed. Log each move with its gap, to see whether 300 ms is right.
+- **A `Stop` is held for 300 ms** from its arrival. A `PostToolUse` of the main thread that arrives meanwhile goes first, unless a new prompt, start, end or stop came before it. That is how a question or a wait armed at the last moment is not missed. Each move is logged with its gap, to see whether 300 ms is right. The turn's end then takes the time of that tool's end when it was the earlier one, since the collector goes by the time.
 - **The transcript read waits** up to 3 s for the turn's last reply to be whole, trying again every 20 ms.
+
+### What can block
+
+All of this runs in one thread, driven by its event loop. Finding repositories (2 s at most), asking git (2.5 s) and reading a transcript (5 s) run aside, on 8 threads. What is not back by then is left behind, and its event goes on without it, so something that hangs holds up its own session only.
 
 ### The heartbeat throttle
 
 `PostToolUse` comes with every tool call. Send at most one per session every 30 s (a setting), except:
 
 - the first after any state but `working`, so that approving a permission clears the wait at once;
-- one that carries a pull request link, or a changed list of repositories or branches.
+- one that carries a pull request link, or a changed list of repositories or branches;
+- a subagent's first after its own question, which the tools of the others do not use up.
 
 ## The session cache
 
@@ -127,7 +132,7 @@ One line per session, written on its own machine, saying what is being worked on
 - The input is the cached prompts and the last reply; the call is in [claude-code.md](claude-code.md#running-claude--p-for-a-summary), run with the session's `CLAUDE_CONFIG_DIR`, so its own account pays.
 - Two at once; the rest wait, one per session. 60 s each.
 - The instruction asks for one line of plain text of at most 300 characters, with no preamble and no secrets, file contents or local folder paths. The first non-empty line of the output is the summary.
-- It goes out after its `Stop`. A run cancelled when Reporter stops counts as a try.
+- It goes out after its `Stop`. The end of the session ends its call, so a lone `claude -p` gets no summary. A run cancelled when Reporter stops counts as a try.
 - Off by default, set per machine: it uses the account's allowance, though little of it (about 2,200 tokens of Haiku each).
 
 ### On demand
@@ -142,8 +147,11 @@ One line per session, written on its own machine, saying what is being worked on
 - One queue per paired collector, on disk, oldest first. Events go out in batches, each kept until the collector has answered for it.
 - A collector that does not answer is asked for `/healthz` every 5 s, doubling to 30 s, without holding up anything else. Its queue goes out when it is back.
 - A newer event never overtakes the queue.
-- A refused event is dropped and logged. Everything else is tried again.
-- Limits: 30 days, and a size to set in M3.
+- A refused event is dropped and logged. A batch refused as a whole (`400`, `413`) is sent again one event at a time, and only the wrong one is dropped. Everything else is tried again, a refused token too.
+- The token is shown only to what `/healthz` says is a collector, and no redirect is followed.
+- **Limits: 30 days and 256 MB per collector,** the oldest first. Real events are about 560 bytes each, 2,400 at most, and a busy day had some 4,200 of them, so 30 such days fill under a third of it.
+- The queue is files of JSON lines, 4 MB each, in `reporter/queues/<collector>`, with the place of the last event sent in a file beside them. After a crash some events can go twice, which the collector does not count twice.
+- With no collector set, events are dropped, and `status` says so.
 
 ## Notifications
 
@@ -163,13 +171,15 @@ The first version shows simple notifications, in one fixed look. Later they beco
 | Command of `highraven-reporter` | What |
 |---|---|
 | `run` | Reporter in the foreground |
-| `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries, notifications and the last error |
+| `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries and the last error (from M7 the notifications too), and with `--dir <config folder>` whether the hooks are in it |
 | `autostart on`, `autostart off` | starting at logon |
 | `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe |
 | `pair`, `collectors` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address; list and rank them |
 | `summary`, `link` | run by a session |
 | `summarize --session <id> [--dry-run]` | the automatic summary, once, by hand |
-| `skill` | write the skill into a config folder; a file someone else wrote is kept |
+| `skill` | write the skill into a config folder (`--dir`), or print it; a file someone else wrote is kept, unless `--force` |
+
+The exit code is 0 when the command did its work, 1 when it could not, and 2 when the command line is wrong. `stop`, `status` and `summarize` reach the running Reporter by a local socket that only its user can open. `summary` and `link` go the hooks' way, spool included.
 
 ### Installing the hooks
 
@@ -178,8 +188,24 @@ The first version shows simple notifications, in one fixed look. Later they beco
 - A file that is not valid JSON, has the same key twice, or has another shape than Claude Code's is refused and left alone.
 - The old file is kept beside it as `settings.json.<time>.highraven-backup`, readable by its owner only, whenever something changes. Claude Code writes this file too, so it is read once more right before it is replaced.
 
+- The hook is then started once with `--version`: the first start of a new program is slow on macOS, and an agent could end the hook before it runs.
+
+## Configuration and log
+
+`reporter/config.json` in the data folder, readable by its owner only. Reporter reads it when it starts, and does not start with one that is wrong:
+
+| Key | What | Default |
+|---|---|---|
+| `machine` | this machine's name | the system's |
+| `collectors` | `[{"name", "address", "token"}]`; plain `http` only to this machine. By hand until M4 | none |
+| `accounts` | `{"<config folder>": "<label>"}`, for hooks without `--account` | none |
+| `heartbeat_seconds` | the throttle; 0 sends every tool's end | 30 |
+| `summaries` | `automatic`, `interval_minutes`, `model`, `claude` (the program), `prompts` (how many are kept) | off, 15, `haiku`, found, 5 |
+
+What Reporter logs is in `reporter/reporter.log` too, since a program that a hook started has no stderr. Past 1 MB it becomes `reporter.log.1`. It holds no prompts and no replies.
+
 ## Stopping and upgrading
 
-- Stopping takes no new events, gives those in hand 5 s, and spools the rest.
+- Stopping takes no new events, gives those in hand 3 s, and spools the rest. Windows gives a program 5 s at a sign-out.
 - On Windows a running program cannot be replaced, so an upgrade stops Reporter, replaces the files and starts it. Hooks spool meanwhile, and nothing is lost.
 - The hook can be running at any moment too. The installer must cope with its file being in use.
