@@ -217,7 +217,7 @@ Sharing the code itself was considered. A C++ library without Qt, or one in Kotl
 | | Android | iOS |
 |---|---|---|
 | Reaching the local network | from Android 17, for apps that target it, `ACCESS_LOCAL_NETWORK` is asked for at run time | the system asks at first use; the app says why in `NSLocalNetworkUsageDescription` |
-| Checking the key | a trust manager of our own that accepts only the fingerprint | the server trust challenge of `URLSession`; App Transport Security may refuse first, above all for names outside the local network |
+| Checking the key | a trust manager of our own that accepts only the fingerprint | the server trust challenge of `URLSession`; App Transport Security [let local addresses and `.local` names through](platforms.md#ios), and a name outside the local network is still to be tried |
 | Built on | any of the three systems | a Mac only |
 | Camera | for the code only, asked for when scanning | the same |
 

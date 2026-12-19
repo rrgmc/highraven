@@ -167,7 +167,7 @@ Measured on macOS 27.3, Apple silicon, with the classes of `src/secure` in a pro
 
 ## Phones and tablets
 
-The answers of the [V0 checks](mobile.md#steps), with the programs in `probes/v0`. **Android is from a real phone,** a Samsung with Android 17 (API 37.0), on the collector's own network, and from an emulator with Android 16 (API 36.1). **iOS is from a simulator only:** an iPad with iOS 27.0 on macOS 27.3, built with Xcode 27.3, connected over loopback. What is still open is [below](#not-tried-yet).
+The answers of the [V0 checks](mobile.md#steps), with the programs in `probes/v0`. **Android is from a real phone,** a Samsung with Android 17 (API 37.0), on the collector's own network, and from an emulator with Android 16 (API 36.1). **iOS is from a real iPad** (6th generation, iPadOS 17.7.11) on the same network, and from a simulator with iOS 27.0, both built with Xcode 27.3. What is still open is [below](#not-tried-yet).
 
 The check of the key was watched from the server's side: a server with another key and a certificate of the same kind, which ends TLS itself and counts the bytes of the request that reach it. As a control it also gave its own fingerprint to the app, and then it got the request each time.
 
@@ -191,10 +191,12 @@ The app is made for API 37, with OkHttp 5.3.2. What names no version was seen on
 
 ### iOS
 
-iOS 27.0 in the simulator, with `URLSession` and, beside it, Network.framework.
+With `URLSession` and, beside it, Network.framework. What names no version was seen on the iPad and in the simulator.
 
-- **The server trust challenge is enough** where App Transport Security lets the connection through. With a wrong key, `URLSession` and Network.framework both ended the connection in the handshake, with TLS 1.3 and 1.2, and 0 bytes of a request arrived.
-- **App Transport Security did not refuse** `127.0.0.1`, `localhost` or a `.local` name that led to loopback, also with nothing about it in the `Info.plist`. This says nothing yet about other addresses.
+- **App Transport Security refuses nothing here,** also with nothing about it in the `Info.plist`: neither a private IPv4 address nor a `.local` name. The collector's certificate is self-signed and names no host.
+- **The server trust challenge is enough.** With a wrong key, `URLSession` and Network.framework both ended the connection in the handshake, with TLS 1.3 and 1.2, and 0 bytes of a request arrived.
+- **A `.local` name works** on the iPad, unlike on the Android phone. The first byte came after 207 ms, against 61 ms by address. When a name has two addresses, `URLSession` may connect to both at once.
+- **The system asks for the local network at the first connection** (iPadOS 17). Until the answer every connection fails. By address that is at once, with -1009 ("offline") and "Local network prohibited" among the error's details. By name it is the 20 s time limit, with nothing that names the reason. Once allowed, the next connection worked, with no new start. So the app should try an address first, and try again when it becomes active.
 - **`bytes(for:)` asks in another place.** It did not use the delegate's `urlSession(_:didReceive:)`, and the system refused the certificate (-1202). It connects when `urlSession(_:task:didReceive:)` answers as well.
 - **The request's `timeoutInterval` wins over the session's.** A stream needs more than the 25 s between the collector's comments, set on the request itself.
 - The simulator does not ask for the local network.
@@ -207,7 +209,7 @@ From the start of the app's process to the full list, on the phone over Wi-Fi: *
 
 ### Not tried yet
 
-- iOS on a real iPad, so also App Transport Security with a local address or a name, and its local network permission.
+- iOS: a refused local network permission, and a real device with a version after iPadOS 17.
 - Tailscale on both systems, left out for now: the key check, App Transport Security and whether its address needs the permission.
 - The stream for an hour and a real change of network.
 - The address of a session with Remote Control on, on both systems. (Where its ID comes from is in [claude-code.md](claude-code.md#remote-control).)
