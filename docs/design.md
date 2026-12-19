@@ -300,6 +300,19 @@ A double click on a session, or a click on a notification, opens its **details w
 
 When the current collector does not know the session, as with a notification from before a switch, the window says so and names the collector. It does not ask the others; another collector can be chosen by hand.
 
+### Opening a session in its own app
+
+Not built yet: it comes with [M12](milestones.md#m12-phone-and-tablet-apps), in the desktop UI as well as on phones.
+
+**Open in Claude**, in the details and in the menu of a session's row, opens the running session in the agent's own app or web page. There its question can be answered, so High Raven itself still only watches. The button names the agent, and the account when there is more than one, since the page is expected to open only for the account that owns the session ([to be checked](mobile.md#steps)).
+
+- **It shows only while the session has an address.** For Claude that is while [Remote Control](claude-code.md#remote-control) is on. Without it there is no button, and the details say why.
+- **The address comes from Reporter,** as a neutral field of the event, `open_url`: the hook passes on the ID that it sees, and Claude's adapter makes the address. Every event says it, and an empty one says that there is none any more, so a button does not outlive the connection. An ended session has none.
+- The apps open only `https` addresses, and only on a click.
+- It works from every computer and phone, not only where the session runs.
+
+On the session's own computer, `claude --desktop --resume <id>` could also continue a session that no longer runs in Claude's desktop app. Left for later. Nothing documented brings a session to the front that is already open there.
+
 ### Data in the UI
 
 - One live connection and one copy of the sessions serve every panel. Panels filter, group and order that copy themselves, so ten panels cost the collector the same as one.
@@ -366,7 +379,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 ## Security and privacy
 
-- **What leaves a machine:** titles, states, project, machine and account names, the session's folder, repository names, branches, commits and pull request links, one-line summaries, the question a session asks, and token counts. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
+- **What leaves a machine:** titles, states, project, machine and account names, the session's folder, repository names, branches, commits and pull request links, one-line summaries, the question a session asks, token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
 - **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on. A question never goes to ntfy.
 - **Tokens:** a forge's token is read-only and stays in the collector's config file. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events, and reads and claims notices, and the UI's does everything. The collector keeps only their hashes.
 - **Reporter listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.

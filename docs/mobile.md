@@ -16,6 +16,7 @@ The facts about Android, iOS and ntfy come from their documentation and forums i
 | Where views are kept | On each device, with no sync | Decided |
 | What a viewer may change | Archive a session and set its category, nothing else | Decided |
 | Notifications | The apps show them by themselves: on Android also when closed, with a background service; on iOS only while open, with ntfy as an option for the rest | Decided |
+| Answering a question | In the agent's own app, which [a button](design.md#opening-a-session-in-its-own-app) opens | Decided |
 | While I am at a computer | A setting of the collector: [always, or only when away](#only-when-away) | Decided |
 | Installing on iOS | From Xcode, on one's own devices. No TestFlight and no App Store | Decided |
 | When | V0 soon, as it could change the design. The rest after the first version | Decided |
@@ -105,7 +106,7 @@ From the top: the state and its question in full, the summary, the repositories 
 
 The menu has **Archive** and **Category**, the two [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too. As on the desktop, the row changes when the collector says so, not before.
 
-**A question cannot be answered here.** The apps only watch, like [the rest](design.md#not-in-the-first-version).
+**A question cannot be answered here.** The apps only watch, like [the rest](design.md#not-in-the-first-version). **Open in Claude**, next to the question, opens the session where it can be, when it has [an address](design.md#opening-a-session-in-its-own-app).
 
 ## Connection
 
@@ -231,6 +232,7 @@ Real devices are an Android phone and an iPad. The iPad in split screen also sho
 **V0 Checks.** Two throwaway apps, on the real devices, against a real collector:
 
 - a connection that accepts only the fingerprint, by local address, by name and over Tailscale, and refuses another key before it sends anything;
+- the address of a session with Remote Control on: whether it opens the Claude app or the browser, at that session, and what happens when another account is signed in. And on a computer, whether hooks get the ID in a terminal session, a Desktop session and VS Code;
 - what the local network permission asks, also for a Tailscale address, and what a refusal looks like;
 - the live stream for an hour with the screen on, through a change of network, and after the app was in the background;
 - Android: a background service with a stream of notices through a night with the screen off and the phone unplugged, with each notice's delay, the battery it used, the service type and whether the battery exemption was needed; and again after a restart of the phone;
@@ -239,7 +241,7 @@ Real devices are an Android phone and an iPad. The iPad in split screen also sho
 
 Done when each answer is in [platforms.md](platforms.md), and this document is changed where one calls for it.
 
-**V1 Collector.** The viewer kind with its token and rights, the QR code in the dialog and the terminal, notices for viewers, the link in ntfy notices, [only when away](#only-when-away), and the shared cases with the C++ tests that run them. Done when a test client pairs as a viewer, and is refused everything in the right column [above](#what-a-viewer-may-do).
+**V1 Collector.** The viewer kind with its token and rights, the QR code in the dialog and the terminal, notices for viewers, the link in ntfy notices, [only when away](#only-when-away), [Open in Claude](design.md#opening-a-session-in-its-own-app) from the hook to the desktop UI, and the shared cases with the C++ tests that run them. Done when a test client pairs as a viewer, and is refused everything in the right column [above](#what-a-viewer-may-do).
 
 **V2 Android, phone.** Pairing, the connection, views with their form, the three screens, the details, the two changes, and the notifications with their service. Done when it shows what the desktop shows for the same settings, and a day of use needed no restart.
 
@@ -250,10 +252,6 @@ Done when each answer is in [platforms.md](platforms.md), and this document is c
 **V5 Packages.** A signed APK in the releases for Android. For iOS, the steps to build and install it from Xcode: an app signed with a free Apple account runs for 7 days, with a paid one for a year.
 
 V0 comes first, since a refusal by App Transport Security would change how pairing or the certificate works. V1 can begin beside it, apart from the QR code. V4 can start after V2.
-
-## Open questions
-
-- **Opening a session in the agent's own app.** Claude sessions can be driven remotely from a phone, so a button in the details would be the natural way to answer a question. Today an event says only that remote control is on (`remote_control`), not the session's address. To look into after V2.
 
 ## Not in the first version
 
