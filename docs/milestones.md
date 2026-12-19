@@ -112,7 +112,7 @@ Headless.
 3. Write `~/.highraven/reporter/config.json`: `{"collectors": [{"name": "home", "address": "http://127.0.0.1:47611", "token": "<the same text>"}]}`. Add `"summaries": {"automatic": true}` to try those; they use the account's allowance.
 4. For each Claude account: `highraven-reporter install --dir <config folder> --account <label>`, and for `/highraven-summary` also `highraven-reporter skill --dir <config folder> --account <label>`. Other hooks in the file stay, and the old file is kept beside it.
 5. `highraven-reporter start`, then work in new sessions. `highraven-reporter status --dir <config folder>` shows the queue, the last error and the hooks.
-6. See the states in the UI once M6 is in, or with `curl -H "Authorization: Bearer <the text>" http://127.0.0.1:47611/sessions`. Stop and start each program now and then, and let the machine sleep.
+6. See the states in the UI once M6 is in, or with `curl -H "Highraven-Protocol: 1" -H "Authorization: Bearer <the text>" http://127.0.0.1:47611/sessions`. Stop and start each program now and then, and let the machine sleep.
 7. To undo it: `highraven-reporter uninstall --dir <config folder>` for each account, then `highraven-reporter stop`, and delete `<config folder>/skills/highraven-summary`.
 
 Done when a day of normal work on Windows and macOS shows the right states, with no event lost across a restart of Reporter, a restart of the collector and a machine going to sleep.
