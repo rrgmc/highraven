@@ -56,8 +56,8 @@ QString windowOf(const QString &dashboard)
     return QStringLiteral("dashboard/") + dashboard;
 }
 
-// What the first start shows (docs/design.md, "Dashboards").
-Dashboard firstDashboard(const PanelRegistry &registry, const LayoutEditor &editor)
+// What the first start shows, and "New Standard Dashboard" makes (docs/design.md, "Dashboards").
+Dashboard standardDashboard(const PanelRegistry &registry, const LayoutEditor &editor)
 {
     const auto cell = [&registry](const char *type) {
         const QString id = QLatin1String(type);
@@ -136,7 +136,8 @@ struct MainWindow::Private {
     int addTab(const QString &id);
     void showCurrent();
     void dropPage(const QString &id);
-    QString newName() const;
+    // The name, with a number when there is a dashboard of that name.
+    QString freeName(const QString &name) const;
     QString detachedTitle(const Dashboard &dashboard) const;
     void saveState();
     void about();
@@ -151,7 +152,7 @@ void MainWindow::Private::load()
                     store.unreadable().join(QLatin1Char('\n')));
     const bool known = state.load();
     if (store.dashboards().empty()) {
-        state.open = {store.add(firstDashboard(registry, editor))};
+        state.open = {store.add(standardDashboard(registry, editor))};
         state.detached.clear();
     } else if (!known) {
         for (const Dashboard &dashboard : store.dashboards())
@@ -225,6 +226,7 @@ void MainWindow::Private::buildWindow()
     connect(tabs, &QTabBar::tabCloseRequested, q,
             [this](int index) { q->closeTab(tabs->dashboardAt(index)); });
     connect(tabs, &DashboardTabBar::newRequested, q, &MainWindow::newDashboard);
+    connect(tabs, &DashboardTabBar::newStandardRequested, q, &MainWindow::newStandardDashboard);
     connect(tabs, &DashboardTabBar::listRequested, q, &MainWindow::showDashboards);
     connect(tabs, &DashboardTabBar::detachRequested, q,
             [this](int index) { q->detach(tabs->dashboardAt(index)); });
@@ -265,6 +267,11 @@ void MainWindow::Private::buildMenus()
     actions->fillEditMenu(q->menuBar()->addMenu(MainWindow::tr("&Edit")));
 
     QMenu *dashboard = q->menuBar()->addMenu(MainWindow::tr("&Dashboard"));
+    QAction *addStandard =
+        action(MainWindow::tr("New Standard Dashboard"), {}, [this] { q->newStandardDashboard(); });
+    addStandard->setObjectName(QStringLiteral("newStandardDashboard"));
+    dashboard->addAction(addStandard);
+    dashboard->addSeparator();
     actions->fillDashboardMenu(dashboard);
     dashboard->addSeparator();
     dashboard->addAction(actions->details());
@@ -373,14 +380,14 @@ void MainWindow::Private::dropPage(const QString &id)
     pages.erase(found);
 }
 
-QString MainWindow::Private::newName() const
+QString MainWindow::Private::freeName(const QString &name) const
 {
     for (int number = 1;; ++number) {
-        const QString name = number == 1 ? MainWindow::tr("New dashboard")
-                                         : MainWindow::tr("New dashboard %1").arg(number);
-        if (std::ranges::find(store.dashboards(), name, &Dashboard::name) ==
+        const QString numbered =
+            number == 1 ? name : QStringLiteral("%1 %2").arg(name, QString::number(number));
+        if (std::ranges::find(store.dashboards(), numbered, &Dashboard::name) ==
             store.dashboards().end())
-            return name;
+            return numbered;
     }
 }
 
@@ -515,10 +522,17 @@ QList<QAction *> MainWindow::appActions() const
 void MainWindow::newDashboard()
 {
     Dashboard dashboard;
-    dashboard.name = d->newName();
+    dashboard.name = d->freeName(tr("New dashboard"));
     const QString id = d->store.add(dashboard);
     d->locks.setUnlocked(id, true); // it is empty: the next thing to do is to fill it
     openDashboard(id);
+}
+
+void MainWindow::newStandardDashboard()
+{
+    Dashboard dashboard = standardDashboard(d->registry, d->editor);
+    dashboard.name = d->freeName(dashboard.name);
+    openDashboard(d->store.add(dashboard));
 }
 
 void MainWindow::openDashboard(const QString &id)
