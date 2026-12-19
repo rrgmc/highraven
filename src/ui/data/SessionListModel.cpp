@@ -360,7 +360,9 @@ QVariant SessionListModel::data(const QModelIndex &index, int role) const
         return row->isGroup ? row->label : row->session->session.title;
     case Qt::AccessibleTextRole:
         if (row->isGroup)
-            return tr("%1, %n session(s)", nullptr, row->count).arg(row->label);
+            return row->count == 1
+                       ? tr("%1, 1 session").arg(row->label)
+                       : tr("%1, %2 sessions").arg(row->label, QString::number(row->count));
         return u"%1, %2"_s.arg(row->session->session.title,
                                texts::state(row->session->session.state));
     default:
