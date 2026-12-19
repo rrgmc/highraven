@@ -9,8 +9,10 @@ namespace highraven
 // on Windows a protected access list with the user, SYSTEM and Administrators. On Windows what is
 // made inside such a folder inherits its list; elsewhere the folder itself keeps others out.
 
-// Makes the folder, with its parents, and makes it private, also when it was there. On failure
-// gives false and says why in `error`, which may be null.
+// Makes the folder, and makes it private, also when it was there. The folders above it that are
+// missing are made private too, such as the root that all our files hang from; the ones that are
+// there keep the access they have. The hook does the same (hook/HookSystem.h). On failure gives
+// false and says why in `error`, which may be null.
 bool ensurePrivateFolder(const QString &path, QString *error = nullptr);
 
 // Makes an existing file or folder private.

@@ -76,8 +76,9 @@ LocalMemory privateDescriptor(bool folder)
 bool ensurePrivateFolder(const QString &path, QString *error)
 {
     if (!QFileInfo::exists(path)) {
-        if (!QDir().mkpath(QFileInfo(path).absolutePath()))
-            return failed(path, GetLastError(), error);
+        const QString parent = QFileInfo(path).absolutePath();
+        if (parent != path && !QFileInfo::exists(parent) && !ensurePrivateFolder(parent, error))
+            return false;
         const LocalMemory descriptor = privateDescriptor(true);
         if (!descriptor)
             return failed(path, GetLastError(), error);

@@ -10,7 +10,7 @@ Findings about Windows and macOS that the apps depend on, seen on Windows 11 and
 - A job that kills its members when closed is also the right tool for our own children: `claude` and everything it starts end together on a timeout.
 - Start `git` and `claude` with `CREATE_NO_WINDOW`. A program without a console of its own otherwise opens a console window for each.
 
-**macOS and Linux.** A process in a session of its own (`setsid`) gets neither the `SIGTERM` nor the `SIGKILL` that `claude -p` sends its hooks' process group. Give our own children a process group, and end the group on a timeout.
+**macOS and Linux.** A process in a session of its own (`setsid`) gets neither the `SIGTERM` nor the `SIGKILL` that `claude -p` sends its hooks' process group. Give our own children a process group, and end the group on a timeout. A program among them that starts a session of its own leaves the group and is not ended; on Windows the job has no such way out.
 
 ## The Desktop app's private folders
 
@@ -90,8 +90,9 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 - With that Qt the same programs gave no report, and real races were found every time, also one behind a queued signal. A race is missed when one of Qt's own locks happens to order the two threads, so let a test's threads overlap.
 - **Qt's network client still gives reports** with that Qt, in correct programs: `QNetworkAccessManager` has a thread of its own, which races with the main one when a reply is deleted and when the thread starts (M2). `tools/linux/tsan.supp` names the four functions of Qt, and nothing wider. On the Mac the tests of M2 gave no report without that file.
 - It also needs the kernel's random addresses off (`setarch -R`), which Docker's default seccomp profile forbids.
-- On the Mac the prebuilt Qt is used, so expect such reports there, and believe the container. The programs of M1 gave none, as they have no threads of their own yet. A correct test program with a signal queued to another thread did give one, which pointed at its own code and not at Qt.
+- On the Mac the prebuilt Qt is used, so expect such reports there, and believe the container. The programs of M1 gave none, as they have no threads of their own yet. A correct test program with a signal queued to another thread did give one, which pointed at its own code and not at Qt. So `tst_intake`, `tst_hookprocess` and `tst_nothinglost` fail there with it (M3). Each report is about data that Qt's queued calls carry between the two threads of `Intake`. The container gives none.
 - On the Mac every Qt program takes 2 s to start with this sanitizer, so `tst_programs`, which starts many, takes a minute.
+- **A `QProcess` whose program does not exist hangs** under it on Linux (M3, Qt 6.10.3). The child is gone, but Qt waits in a blocking `read` for its `SIGCHLD` handler, which the sanitizer seems to hold back meanwhile. Builds without it, and with the address sanitizer, are fine, so only that test is skipped there.
 
 ## Files
 
@@ -99,6 +100,7 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 - **Locks** taken from the system (`flock`, `LockFileEx`) go away when a process dies, which lock files by name do not.
 - **Replace a file** by writing another and renaming it, so a reader never sees half of it.
 - Paths in hook input on Windows have backslashes.
+- **Windows signs in to a server** as soon as a program looks at a path on it (`\\server\share`), and waits seconds for one that is not there. Never look at such a path just because a text names it.
 
 ## Qt
 

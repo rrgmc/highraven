@@ -13,6 +13,13 @@ struct HookOptions {
     // --data was given, with a folder or without one.
     bool testMode = false;
     std::string dataFolder;
+    // Whose event this is, such as "claude". Reporter needs it to read the input.
+    std::string agent;
+    // The label of the account whose settings hold this hook.
+    std::string account;
+    // For an event whose hook is killed soon (Claude Code's SessionEnd): write the spool file
+    // before anything else.
+    bool spoolFirst = false;
 
     // A --data without a folder must not fall back to the installed copy's files.
     bool usable() const { return !testMode || !dataFolder.empty(); }
