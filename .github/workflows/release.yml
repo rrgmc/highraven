@@ -138,13 +138,16 @@ jobs:
           done
 
       - name: Sign the apps
+        env:
+          APPS: ${{ runner.temp }}/apps # the repository has a folder apps
         run: |
-          mkdir apps
-          tar -xf apps.tar -C apps
-          for app in apps/*.app; do sh packaging/macos/sign.sh "$app" "$IDENTITY"; done
+          mkdir "$APPS"
+          tar -xf apps.tar -C "$APPS"
+          for app in "$APPS"/*.app; do sh packaging/macos/sign.sh "$app" "$IDENTITY"; done
 
       - name: Make and notarise the installer
         env:
+          APPS: ${{ runner.temp }}/apps
           NOTARY_API_KEY: ${{ secrets.NOTARY_API_KEY }}
           NOTARY_KEY: ${{ runner.temp }}/notary.p8
           NOTARY_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
@@ -153,7 +156,7 @@ jobs:
         run: |
           umask 077
           printf '%s\n' "$NOTARY_API_KEY" > "$NOTARY_KEY"
-          sh packaging/macos/package.sh apps "highraven-${VERSION%%-*}-macos.pkg" \
+          sh packaging/macos/package.sh "$APPS" "highraven-${VERSION%%-*}-macos.pkg" \
             "Developer ID Installer"
 
       # publish attaches the artifacts named release-*.
