@@ -7,6 +7,7 @@ highraven_add_library(highraven_collector_core
     Collector.cpp Collector.h
     ClaimDesk.cpp ClaimDesk.h
     CollectorConfig.cpp CollectorConfig.h
+    CollectorMove.cpp CollectorMove.h
     ForgeNews.cpp ForgeNews.h
     ForgePlan.cpp ForgePlan.h
     ForgePoller.cpp ForgePoller.h
@@ -29,6 +30,8 @@ highraven_add_library(highraven_collector_core
     QtHttpServer.cpp QtHttpServer.h
     RequestGuard.cpp RequestGuard.h
     Rules.cpp Rules.h
+    ServiceCommand.h
+    ServiceInstall.cpp ServiceInstall.h
     SessionTimeline.cpp SessionTimeline.h
     SocketOptions.h
     StateRules.cpp StateRules.h
@@ -40,10 +43,13 @@ target_link_libraries(highraven_collector_core PUBLIC
     highraven_protocol highraven_secure Qt6::Core Qt6::HttpServer Qt6::Network Qt6::Sql)
 
 if(WIN32)
-    target_sources(highraven_collector_core PRIVATE SocketOptions_windows.cpp)
+    target_sources(highraven_collector_core PRIVATE
+        ServiceCommand_windows.cpp SocketOptions_windows.cpp)
     target_link_libraries(highraven_collector_core PRIVATE Ws2_32)
 elseif(APPLE)
-    target_sources(highraven_collector_core PRIVATE SocketOptions_mac.cpp)
+    target_sources(highraven_collector_core PRIVATE
+        ServiceCommand_other.cpp SocketOptions_mac.cpp)
 else()
-    target_sources(highraven_collector_core PRIVATE SocketOptions_linux.cpp)
+    target_sources(highraven_collector_core PRIVATE
+        ServiceCommand_other.cpp SocketOptions_linux.cpp)
 endif()

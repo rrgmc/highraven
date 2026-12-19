@@ -1,13 +1,16 @@
 #include "collector/Collector.h"
+#include "collector/ServiceCommand.h"
 #include "platform/channel/TakeOver.h"
 #include "platform/core/Console.h"
 #include "platform/core/Resident.h"
 #include "platform/core/StartOptions.h"
+#include "platform/core/SystemChanges.h"
 #include "platform/gui/GuiApplication.h"
 #include "secure/Tls.h"
 #include "tray/CollectorTray.h"
 
 #include <QApplication>
+#include <QMessageBox>
 
 using namespace highraven;
 
@@ -29,6 +32,13 @@ int main(int argc, char *argv[])
     auto collector = std::make_unique<Collector>(paths, Collector::systemOptions(paths, true));
     const InstanceLock::Result started =
         startOrTakeOver(paths, App::Collector, [&collector] { return collector->start(); });
+    // Otherwise it would end without a word, since the service has the port.
+    if (started == InstanceLock::Result::Failed && maySetUpSystem(paths) && isServiceRunning(paths))
+        QMessageBox::information(
+            nullptr, paths.titled(QStringLiteral("High Raven Collector")),
+            QStringLiteral("The collector of this computer runs as a Windows service already, so "
+                           "this one is not needed. If it starts when you sign in, turn that off "
+                           "under Startup apps in Task Manager."));
     std::unique_ptr<Tray> tray;
     if (started == InstanceLock::Result::Taken)
         tray =

@@ -22,4 +22,9 @@ bool makePrivate(const QString &path, QString *error = nullptr);
 // when that cannot be read.
 bool isPrivate(const QString &path);
 
+// From here on the files are another account's, in place of the user's: a service's, for the
+// commands that an administrator gives it. Windows only; call workForService() instead
+// (platform/core/Administrator.h).
+void keepFilesPrivateTo(const QString &accountSid);
+
 } // namespace highraven

@@ -1,6 +1,7 @@
 # What differs between the systems and shows nothing: files, locks, signals, the console, and the
 # paths built on them. Qt Core only, so that the headless programs can use all of it.
 highraven_add_library(highraven_platform_core
+    Administrator.h
     AppPaths.cpp AppPaths.h
     Autostart.cpp Autostart.h
     ChildProcess.cpp ChildProcess.h
@@ -16,6 +17,9 @@ highraven_add_library(highraven_platform_core
     Programs.cpp Programs.h
     Resident.cpp Resident.h
     RunKeyAutostart.cpp RunKeyAutostart.h
+    ServiceControl.cpp ServiceControl.h
+    ServiceRun.h
+    ServiceStates.cpp ServiceStates.h
     SessionVariables.cpp SessionVariables.h
     StartOptions.cpp StartOptions.h
     StopSignals.h
@@ -27,6 +31,7 @@ target_link_libraries(highraven_platform_core PUBLIC highraven_version Qt6::Core
 
 if(WIN32)
     target_sources(highraven_platform_core PRIVATE
+        Administrator_windows.cpp
         Autostart_windows.cpp
         Console_windows.cpp
         DetachedStart_windows.cpp
@@ -34,10 +39,12 @@ if(WIN32)
         PrivateFiles_windows.cpp
         ProcessTree_windows.cpp
         Programs_windows.cpp
+        ServiceControl_windows.cpp
+        ServiceRun_windows.cpp
         StopSignals_windows.cpp
         SystemFolders_windows.cpp
         UserRegistry_windows.cpp)
-    target_link_libraries(highraven_platform_core PRIVATE Advapi32 Shell32 User32)
+    target_link_libraries(highraven_platform_core PRIVATE Advapi32 Ole32 Shell32 User32)
 else()
     target_sources(highraven_platform_core PRIVATE
         Console_posix.cpp

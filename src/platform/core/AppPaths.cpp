@@ -59,6 +59,13 @@ AppPaths::AppPaths(const std::optional<QString> &dataFolder) : m_test(dataFolder
     m_root = QDir::cleanPath(QFileInfo(folder).absoluteFilePath());
 }
 
+AppPaths AppPaths::installedIn(const QString &root)
+{
+    AppPaths paths(root);
+    paths.m_test = false;
+    return paths;
+}
+
 QString AppPaths::dataFolder(App app) const
 {
     return m_root + QLatin1Char('/') + folderName(app);

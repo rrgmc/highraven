@@ -116,7 +116,7 @@ Every file of every app hangs from one folder, the **root**: `.highraven` in the
 - **Socket names** are shared by the whole machine, so they hold a mark made from the root's path. Two ways of writing one folder give the same mark.
 - `--data` without a folder is an error, and never means the installed copy. The hook then does nothing, and exits 0.
 - The common options come first, before a command: `highraven-reporter --data <folder> run`. What follows the command is the command's own.
-- A service or a container that wants its files elsewhere moves the home folder, not `--data`, which would change its ports too.
+- A service or a container that wants its files elsewhere moves the home folder, not `--data`, which would change its ports too. The Windows service has [a root of its own](collector.md#the-windows-service), in `C:\ProgramData`.
 - On Windows Qt's own file dialog remembers its last folders in the registry, under `QtProject`, also in a test copy. Nothing else of a test copy is outside its folder.
 
 ### The hook
