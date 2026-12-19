@@ -22,6 +22,9 @@ function(highraven_compile_options target)
         target_compile_options(${target} PRIVATE
             -fsanitize=${HIGHRAVEN_SANITIZE} -fno-omit-frame-pointer -fno-sanitize-recover=all)
         target_link_options(${target} PRIVATE -fsanitize=${HIGHRAVEN_SANITIZE})
+        # With the sanitizers' own code in between, gcc loses sight of an optional being tested
+        # before it is read. The plain build keeps the warning.
+        target_compile_options(${target} PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Wno-maybe-uninitialized>)
     endif()
 endfunction()
 
