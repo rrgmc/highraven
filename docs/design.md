@@ -76,7 +76,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | **Hook** | for one event | no | hands the event to Reporter, or to a spool folder, and exits |
 | **Reporter** | always, on every machine | yes | turns hook input into events, keeps a queue per collector, writes the summaries, shows the notifications |
 | **Collector** | always, on the home machine or server; optionally on a laptop | yes | stores events, keeps the states, serves the API, polls GitHub and GitLab, builds the digest |
-| **UI** | when opened | no | dashboards, session details, settings |
+| **UI** | when opened | [if wanted](#hiding-to-the-tray) | dashboards, session details, settings |
 
 The per-machine app is called **Reporter**, not "agent": that word already means an AI product here, and a session's helpers are **subagents**.
 
@@ -235,12 +235,27 @@ Both may decide that the same session needs me.
 
 - The window is a **row of tabs along the top**, one per dashboard, over the current dashboard. There is no tree on the left.
 - The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a colour, shown as a dot on its tab. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
-- "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program; the dashboards that were detached then are detached again at the next start.
+- "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program, unless it [hides to the tray](#hiding-to-the-tray); the dashboards that were detached then are detached again at the next start.
 - The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
 
 ### One UI
 
 One UI runs per user and data folder. A second start asks the first one to show its window, over a local socket that only the user can open, and ends. A message is one line of JSON, such as `{"do":"show"}`. `{"do":"openSession","id":"..."}` opens a session's [details window](#session-details), also while the UI is still connecting: a clicked notification sends it. On Windows the click starts the UI with the session's address, `highraven:session/<id>`, which it hands to the one that runs. The UI speaks first and gives its process ID, because on Windows the caller must let that process take the keyboard before it asks.
+
+### Hiding to the tray
+
+**File > Settings…** has three choices, all off at first and kept in `ui/config.json`:
+
+- **Closing the window keeps High Raven in the tray.** The detached dashboards and the details windows hide with it, and come back with it. Quit still ends the program.
+- **Minimising the window moves it to the tray.** Only that window: a detached dashboard may be there to stay in sight on another monitor.
+- **A key that works in every program.** When the user works in High Raven it hides all of it, otherwise it brings it to the front. There is no default, as any key could be one that another program uses. One without Ctrl, Alt or Win (Command, Option or Control), other than a function key, is refused: it could no longer be typed.
+
+And what follows from them:
+
+- **The icon is there only while one of the three is on,** since Reporter and the collector may each have one already. It shows the raven on its summit. A click opens the window, and the menu has the settings and Quit.
+- **Without a place for the icon nothing hides:** closing ends the program, and the key minimises the window.
+- **A dialog that waits for an answer never hides.** The key and the icon bring it to the front, and Quit in the icon's menu does not end the program under it.
+- **On macOS the app leaves the Dock** while everything is hidden. Opening it again from the Finder shows it.
 
 ### Panels and layout
 

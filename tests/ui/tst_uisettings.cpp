@@ -1,0 +1,61 @@
+#include "ui/UiSettings.h"
+
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace highraven;
+
+class UiSettingsTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void offAtFirst()
+    {
+        const QTemporaryDir folder;
+        const UiSettings settings = UiSettings::load(folder.filePath("none.json"));
+        QCOMPARE(settings, UiSettings());
+        QVERIFY(!settings.needsTray());
+    }
+
+    void comesBack()
+    {
+        const QTemporaryDir folder;
+        const QString file = folder.filePath("ui/config.json");
+        const UiSettings settings{true, true, QKeySequence("Ctrl+Alt+H")};
+        QString error;
+        QVERIFY2(settings.save(file, &error), qPrintable(error));
+        QCOMPARE(UiSettings::load(file), settings);
+    }
+
+    void eachNeedsTheTray()
+    {
+        QVERIFY(UiSettings{.closeToTray = true}.needsTray());
+        QVERIFY(UiSettings{.minimiseToTray = true}.needsTray());
+        QVERIFY(UiSettings{.globalKey = QKeySequence("F9")}.needsTray());
+    }
+
+    void keepsWhatItDoesNotKnow()
+    {
+        const QTemporaryDir folder;
+        const QString path = folder.filePath("config.json");
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({"later": 5, "closeToTray": "not a switch"})");
+        file.close();
+        UiSettings settings = UiSettings::load(path);
+        QVERIFY(!settings.closeToTray);
+        settings.minimiseToTray = true;
+        QVERIFY(settings.save(path));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QJsonObject json = QJsonDocument::fromJson(file.readAll()).object();
+        QCOMPARE(json.value("later").toInt(), 5);
+        QCOMPARE(json.value("minimiseToTray").toBool(), true);
+    }
+};
+
+QTEST_MAIN(UiSettingsTest)
+#include "tst_uisettings.moc"

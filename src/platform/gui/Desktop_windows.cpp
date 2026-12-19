@@ -213,6 +213,17 @@ void bringToCurrentDesktop(QWidget *window)
         moveTo(manager.Get(), window, target);
 }
 
+bool isInFront()
+{
+    if (QGuiApplication::platformName() != QLatin1String("windows"))
+        return QApplication::activeWindow() != nullptr;
+    return isOwnWindow(GetForegroundWindow());
+}
+
+void setInDock(bool /*isThere*/) {}
+
+void whenReopened(std::function<void()> /*show*/) {}
+
 bool macLook()
 {
     return false;
