@@ -9,7 +9,7 @@
 
 using namespace highraven;
 
-class TextTest : public QObject
+class SessionTextTest : public QObject
 {
     Q_OBJECT
 
@@ -233,5 +233,5 @@ void TextTest::readsCommandNames()
     QCOMPARE(commandName(QStringLiteral("(")), QString());
 }
 
-QTEST_GUILESS_MAIN(TextTest)
-#include "tst_text.moc"
+QTEST_GUILESS_MAIN(SessionTextTest)
+#include "tst_sessiontext.moc"
