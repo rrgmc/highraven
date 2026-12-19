@@ -1,6 +1,7 @@
 // Activity, Hours, the details windows and the button of the collector, over the real collector.
 #include "../collector/FakeForges.h"
 #include "LivePanels.h"
+#include "UrlSink.h"
 #include "samples/SampleSessions.h"
 #include "ui/Banner.h"
 #include "ui/CollectorButton.h"
@@ -230,12 +231,24 @@ private slots:
         auto *timeline = details->findChild<RowListView *>("timeline");
         QTRY_VERIFY(timeline->model()->rowCount() > 5);
 
+        // Remote Control is off, and it says so instead of a button that does nothing.
+        auto *open = details->findChild<QToolButton *>("openButton");
+        QVERIFY(open->isHidden());
+        QVERIFY(factsOf(*details).contains("/remote-control"));
+
         // It follows the session.
         Script answered("checkout");
         Event turn = answered.event(EventType::TurnStart, live->now());
         turn.id = "another-turn";
+        turn.open = OpenLinks{"https://claude.ai/code/session_01AB", {}, {}};
         live->board().apply({turn});
         QTRY_VERIFY(details->findChild<QLabel *>("question")->isHidden());
+        QVERIFY(open->isVisible());
+        QVERIFY(open->text().startsWith("Open in Claude"));
+        QVERIFY(!factsOf(*details).contains("/remote-control"));
+        UrlSink sink;
+        open->click();
+        QCOMPARE(sink.opened, QUrl(turn.open->web));
 
         auto *archive = details->findChild<QToolButton *>("archiveButton");
         QCOMPARE(archive->text(), QStringLiteral("Archive"));
@@ -561,6 +574,13 @@ private:
         const auto *model = qobject_cast<ActivityModel *>(view->model());
         return model->isComplete() &&
                view->verticalScrollBar()->value() == view->verticalScrollBar()->maximum();
+    }
+    static QString factsOf(const SessionDetails &details)
+    {
+        QStringList texts;
+        for (const QLabel *label : details.findChildren<QLabel *>())
+            texts << label->text();
+        return texts.join('\n');
     }
     static QString messageOf(const SessionDetails &details)
     {

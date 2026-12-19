@@ -7,6 +7,8 @@ foreach(test tst_dashboardpage tst_dashboardstore tst_dropoverlay tst_layoutedit
     highraven_add_test(${test} SOURCES ${test}.cpp FakePanels.h LIBRARIES highraven_ui)
 endforeach()
 
+highraven_add_test(tst_openplan SOURCES tst_openplan.cpp LIBRARIES highraven_ui)
+
 highraven_add_test(tst_appstyle SOURCES tst_appstyle.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_mainwindow
@@ -16,7 +18,7 @@ highraven_add_test(tst_mainwindow
 # The real panels, over the real collector library.
 foreach(test tst_manysessions tst_sessionpanel tst_sessionwindows)
     highraven_add_test(${test}
-        SOURCES ${test}.cpp LivePanels.h RealPanels.h
+        SOURCES ${test}.cpp LivePanels.h RealPanels.h UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
             highraven_test_samples)
 endforeach()

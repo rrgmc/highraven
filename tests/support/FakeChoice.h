@@ -29,6 +29,7 @@ public:
         return known.isEmpty() ? std::nullopt : std::optional(known.at(index));
     }
     bool isAutomatic() const override { return automatic; }
+    QString machine() const override { return self; }
     void choose(const QString &id) override
     {
         for (qsizetype i = 0; i < known.size(); ++i) {
@@ -78,6 +79,7 @@ public:
     }
     void setToken(const QString &token) { m_token = token; }
 
+    QString self; // this computer
     QList<CollectorEntry> known;
     qsizetype index = 0;
     qsizetype offer = -1; // none

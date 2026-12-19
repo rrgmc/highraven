@@ -11,6 +11,7 @@
 #include <QWindow>
 
 #include <dwmapi.h>
+#include <shlwapi.h>
 #include <shobjidl.h>
 #include <windows.h>
 #include <wrl/client.h>
@@ -220,5 +221,14 @@ bool macLook()
 void zoom(QWidget * /*window*/) {}
 
 void bringAllToFront() {}
+
+bool hasProgramFor(const QString &scheme)
+{
+    DWORD size = 0;
+    return SUCCEEDED(AssocQueryStringW(ASSOCF_IS_PROTOCOL, ASSOCSTR_COMMAND,
+                                       reinterpret_cast<const wchar_t *>(scheme.utf16()), nullptr,
+                                       nullptr, &size)) &&
+           size > 1;
+}
 
 } // namespace highraven::desktop

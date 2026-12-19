@@ -1,0 +1,1 @@
+- **Open in Claude**, in the menu of a session and in its details, shows the session in Claude's desktop app, where its question can be answered. It is there for sessions of the desktop app on the same computer, and for every session with Remote Control on, also in a terminal or on another computer. Without the app it opens the session's page in the browser.

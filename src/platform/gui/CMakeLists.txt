@@ -10,7 +10,7 @@ target_link_libraries(highraven_platform_gui PUBLIC highraven_platform_core Qt6:
 
 if(WIN32)
     target_sources(highraven_platform_gui PRIVATE Desktop_windows.cpp TrayIcon.cpp)
-    target_link_libraries(highraven_platform_gui PRIVATE Dwmapi Ole32 User32)
+    target_link_libraries(highraven_platform_gui PRIVATE Dwmapi Ole32 Shlwapi User32)
 elseif(APPLE)
     target_sources(highraven_platform_gui PRIVATE Desktop_mac.mm TrayIcon_mac.mm)
     target_link_libraries(highraven_platform_gui PRIVATE "-framework AppKit")

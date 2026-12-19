@@ -84,6 +84,18 @@ QString agent(const QString &agent)
     return agent.left(1).toUpper() + agent.mid(1);
 }
 
+QString app(const QString &agent)
+{
+    return agent == "claude"_L1 ? u"Claude"_s : texts::agent(agent);
+}
+
+QString howToOpen(const QString &agent)
+{
+    if (agent == "claude"_L1)
+        return tr("needs Remote Control: type %1 in the session").arg("/remote-control"_L1);
+    return {};
+}
+
 QString uncategorized()
 {
     return tr("Uncategorized");

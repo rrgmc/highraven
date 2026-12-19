@@ -112,6 +112,11 @@ PinnedClient *PairedChoice::client(const QString &id)
     return link ? &link->client() : nullptr;
 }
 
+QString PairedChoice::machine() const
+{
+    return machineName(m_watch.paths());
+}
+
 void PairedChoice::failed()
 {
     if (CollectorLink *link = m_watch.current())
