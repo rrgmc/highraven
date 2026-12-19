@@ -205,12 +205,14 @@ Section "High Raven and Reporter" SecMain
   ${EndIf}
   File /r /x highraven-hook.exe /x highraven-collector.exe /x highraven-collector-tray.exe "${FILES}\*.*"
 
-  ; One that runs can be renamed, though not replaced.
+  ; One that runs can be renamed, though not replaced. The new one is written whole first: a session
+  ; may start it at any moment.
+  File "/oname=highraven-hook.new" "${FILES}\highraven-hook.exe"
   Delete "$INSTDIR\highraven-hook.old"
   ${If} ${FileExists} "$INSTDIR\highraven-hook.exe"
     Rename "$INSTDIR\highraven-hook.exe" "$INSTDIR\highraven-hook.old"
   ${EndIf}
-  File "${FILES}\highraven-hook.exe"
+  Rename "$INSTDIR\highraven-hook.new" "$INSTDIR\highraven-hook.exe"
   Delete "$INSTDIR\highraven-hook.old"
 
   CreateDirectory "$SMPROGRAMS\$Title"
@@ -268,6 +270,7 @@ SectionEnd
 Section "-end"
   !insertmacro applyAtLogon ${SecReporterStart} $ReporterAtLogon "highraven-reporter.exe"
   !insertmacro applyAtLogon ${SecCollectorStart} $CollectorAtLogon "highraven-collector.exe"
+  Delete "$INSTDIR\highraven-hook.old" ; when it ran until now
   Call startAgain
 SectionEnd
 

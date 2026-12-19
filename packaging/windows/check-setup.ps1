@@ -19,7 +19,9 @@ $userHome = Join-Path $base 'home'
 $data = Join-Path $userHome '.highraven'
 $claude = Join-Path $userHome '.claude'
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\High Raven (test)'
-$menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'High Raven (test)'
+# Windows finds the start menu by the home folder, when it is there.
+$programs = Join-Path $userHome 'AppData\Roaming\Microsoft\Windows\Start Menu\Programs'
+$menu = Join-Path $programs 'High Raven (test)'
 $kept = @{}
 $failures = 0
 
@@ -68,7 +70,7 @@ $environment = @{
 }
 try {
     if (Test-Path $key) { throw "a test copy is installed already: see $key" }
-    $null = New-Item -ItemType Directory $claude, (Join-Path $data 'collector') -Force
+    $null = New-Item -ItemType Directory $claude, $programs, (Join-Path $data 'collector') -Force
     '{"model": "some-model"}' | Set-Content (Join-Path $claude 'settings.json') -Encoding ascii
     '{"listen": "127.0.0.1", "port": 0}' |
         Set-Content (Join-Path $data 'collector\config.json') -Encoding ascii
@@ -91,7 +93,7 @@ try {
         Test-That "has $file" (Test-Path (Join-Path $folder $file))
     }
     Test-That 'is on the list of installed programs' ((Get-ItemProperty $key).InstallLocation -eq $folder)
-    Test-That 'is in the start menu' ((Get-ChildItem $menu).Count -eq 3)
+    Test-That 'is in the start menu' (@(Get-ChildItem $menu -ErrorAction SilentlyContinue).Count -eq 3)
     Test-That 'starts nothing when nobody is asked' (-not (Get-Running))
 
     # ---- In use
@@ -110,15 +112,17 @@ try {
     $hooks = Start-Job -ArgumentList $hook, $environment {
         param($Hook, $Environment)
         foreach ($name in $Environment.Keys) { [Environment]::SetEnvironmentVariable($name, $Environment[$name]) }
-        $runs = 0; $errors = 0
+        $runs = 0; $errors = 0; $reason = ''
         while ($true) {
             $runs++
             try {
-                $event = '{"hook_event_name":"UserPromptSubmit","session_id":"check","cwd":"C:\\","prompt":"x"}'
-                $event | & $Hook --agent claude
-                if ($LASTEXITCODE -ne 0) { $errors++ }
-            } catch { $errors++ }
-            [pscustomobject]@{ Runs = $runs; Errors = $errors }
+                $sent = '{"hook_event_name":"UserPromptSubmit","session_id":"check","cwd":"C:\\","prompt":"x"}'
+                # PowerShell waits for a program without a console only when it reads its output.
+                $said = $sent | & $Hook --agent claude | Out-String
+                if ($said) { $errors++; $reason = "it wrote: $said" }
+                if ($LASTEXITCODE -ne 0) { $errors++; $reason = "exit code $LASTEXITCODE" }
+            } catch { $errors++; $reason = "$_" }
+            [pscustomobject]@{ Runs = $runs; Errors = $errors; Reason = $reason }
         }
     }
     $null = Wait-Until { (Receive-Job $hooks -Keep | Select-Object -Last 1).Runs -gt 3 }
@@ -129,10 +133,13 @@ try {
     $counted = Receive-Job $hooks | Select-Object -Last 1
     Remove-Job $hooks
     Test-That 'upgrades while everything runs' ($code -eq 0)
+    Test-That 'the hook is there' (Test-Path $hook)
     Test-That "starts it all again: $(Get-RunningNames)" ((Get-RunningNames) -eq $all)
     Test-That 'as new processes' (-not (Get-Running | Where-Object { $before -contains $_.Id }))
-    Test-That "hooks went on: $($counted.Runs) runs, $($counted.Errors) failed" ($counted.Runs -gt 5 -and $counted.Errors -eq 0)
-    Test-That 'the spool is emptied' (Wait-Until { -not (Get-ChildItem (Join-Path $data 'spool') -File -ErrorAction SilentlyContinue) })
+    Test-That "hooks went on: $($counted.Runs) runs, $($counted.Errors) failed $($counted.Reason)" ($counted.Runs -gt 5 -and $counted.Errors -eq 0)
+    $emptied = Wait-Until { -not (Get-ChildItem (Join-Path $data 'spool') -File -ErrorAction SilentlyContinue) }
+    $left = (Get-ChildItem (Join-Path $data 'spool') -File -ErrorAction SilentlyContinue | Select-Object -First 5 | ForEach-Object Name) -join ' '
+    Test-That "the spool is emptied: $left" $emptied
     Test-That 'nothing old is left' (-not (Test-Path (Join-Path $folder 'highraven-hook.old')))
     Test-That "the user's file stays" (Test-Path (Join-Path $folder 'mine.txt'))
 
@@ -161,7 +168,6 @@ finally {
     foreach ($process in @(Get-Running)) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
     foreach ($name in $kept.Keys) { [Environment]::SetEnvironmentVariable($name, $kept[$name]) }
     if (Test-Path $key) { Remove-Item $key -Recurse }
-    if (Test-Path $menu) { Remove-Item $menu -Recurse }
     Start-Sleep -Milliseconds 500
     Remove-Item $base -Recurse -Force -ErrorAction SilentlyContinue
 }
