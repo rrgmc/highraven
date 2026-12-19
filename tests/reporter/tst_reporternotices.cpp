@@ -299,6 +299,8 @@ void ReporterNoticesTest::movesBackAfterASteadyMinute()
     goToTheSpare();
     m_collectors[0] = serve(u"home"_s, port);
     QTRY_COMPARE_WITH_TIMEOUT(m_collectors[0]->stream.clientCount(), 1, 30000);
+    // Its stream can be there first, while a look at the closed port still waits for its end.
+    QTRY_VERIFY_WITH_TIMEOUT(m_watch->main()->isAnswering(), 30000);
     for (const auto &collector : m_collectors)
         collector->board->addNotice(notice(u"one"_s, u"e1"_s));
     QTRY_COMPARE(m_shown.titles(), QStringList{u"one"_s});
@@ -306,7 +308,7 @@ void ReporterNoticesTest::movesBackAfterASteadyMinute()
     QCOMPARE(from(), u"spare"_s);
     *m_clock += 61s;
     m_watch->decide();
-    QCOMPARE(from(), u"home"_s);
+    QTRY_COMPARE(from(), u"home"_s); // once its stream has said the first word
     m_collectors[0]->board->addNotice(notice(u"two"_s, u"e2"_s));
     QTRY_COMPARE(m_shown.titles(), (QStringList{u"one"_s, u"two"_s}));
 }
