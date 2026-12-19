@@ -12,7 +12,7 @@ if [ "$(id -u)" = 0 ]; then
 fi
 
 echo "This removes High Raven, High Raven Reporter and High Raven Collector, and takes the hooks"
-echo "out of Claude Code's settings. What High Raven has stored stays in ~/.highraven."
+echo "out of the settings of Claude Code and Codex. What High Raven has stored stays in ~/.highraven."
 printf "Remove them? [y/N] "
 read -r answer || exit 1
 case $answer in
