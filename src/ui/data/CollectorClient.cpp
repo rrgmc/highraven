@@ -22,15 +22,19 @@ int statusOf(const QNetworkReply &reply)
     return reply.attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
 }
 
+QString noAnswer(const QNetworkReply &reply)
+{
+    return CollectorClient::tr("No collector answers at %1.")
+        .arg(reply.url().toString(QUrl::RemovePath | QUrl::RemoveQuery));
+}
+
 // What went wrong, in the user's words when it is something they can act on.
 QString wordsFor(const QNetworkReply &reply, const QJsonObject &json)
 {
     switch (statusOf(reply)) {
     case 0:
-        return reply.error() == QNetworkReply::ConnectionRefusedError
-                   ? CollectorClient::tr("No collector answers at %1.")
-                         .arg(reply.url().toString(QUrl::RemovePath | QUrl::RemoveQuery))
-                   : reply.errorString();
+        return reply.error() == QNetworkReply::ConnectionRefusedError ? noAnswer(reply)
+                                                                      : reply.errorString();
     case 401:
     case 403:
         return CollectorClient::tr("The collector does not accept this computer's token.");
@@ -53,10 +57,12 @@ CollectorClient::CollectorClient(CollectorChoice &choice, const Timing &timing, 
     m_retry.setSingleShot(true);
     connect(&m_retry, &QTimer::timeout, this, &CollectorClient::connectStream);
     m_silence.setSingleShot(true);
-    m_silence.setInterval(timing.silence);
     connect(&m_silence, &QTimer::timeout, this, [this] {
+        const QString problem = m_stream && statusOf(*m_stream) == 0
+                                    ? noAnswer(*m_stream)
+                                    : tr("The collector has stopped answering.");
         closeStream();
-        setState(State::Offline, tr("The collector has stopped answering."));
+        setState(State::Offline, problem);
         m_choice.failed();
         retryLater();
     });
@@ -119,7 +125,7 @@ void CollectorClient::connectStream()
     m_choice.watch(m_stream);
     connect(m_stream, &QNetworkReply::readyRead, this, &CollectorClient::read);
     connect(m_stream, &QNetworkReply::finished, this, &CollectorClient::streamEnded);
-    m_silence.start();
+    m_silence.start(m_timing.firstAnswer);
 }
 
 void CollectorClient::closeStream()
@@ -138,7 +144,7 @@ void CollectorClient::read()
 {
     if (!m_stream || statusOf(*m_stream) != 200)
         return; // the body is an error, read at the end
-    m_silence.start();
+    m_silence.start(m_timing.silence);
     const QPointer<QNetworkReply> stream = m_stream;
     const bool makesSense = m_parser.add(stream->readAll(), [this, &stream](const auto &message) {
         if (m_stream == stream) // what it led to may have closed it

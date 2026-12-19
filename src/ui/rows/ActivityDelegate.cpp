@@ -69,18 +69,18 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
         return drawing;
     drawing.height = heightOf(index, viewWidth, style);
     const int right = width - kLeft;
-    RowLine line(drawing, style, kLeft, right, kPadding, style.lineHeight());
+    RowLine start(drawing, style, kLeft, right, kPadding, style.lineHeight());
     if (row->isDay()) {
         drawing.isHeading = true;
-        line.text(texts::day(row->day, texts::dayOf(currentTime())), Look::Strong);
+        start.text(texts::day(row->day, texts::dayOf(currentTime())), Look::Strong);
         return drawing;
     }
 
     const Activity &entry = row->entry;
-    const int clockWidth = style.width(u"00:00"_s, Look::SmallDim);
-    const int inner = kLeft + clockWidth + RowLine::kGap;
-    if (RowPart *clock = line.text(texts::clock(entry.time), Look::SmallDim))
+    const int inner = kLeft + style.clockWidth() + RowLine::kGap;
+    if (RowPart *clock = start.text(texts::clock(entry.time), Look::SmallDim))
         clock->toolTip = texts::fullMoment(entry.time);
+    RowLine line(drawing, style, inner, right, kPadding, style.lineHeight());
     QStringList places;
     for (const QString &place : {entry.project, entry.machine}) {
         if (!place.isEmpty())

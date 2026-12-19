@@ -61,6 +61,7 @@ void PanelSettingsDialog::build(const CollectorData &collector, const SessionFil
         form->addRow(tr("Group by:"), m_group);
         m_order = new QComboBox(content);
         m_order->setObjectName(u"order"_s);
+        m_order->setAttribute(Qt::WA_LayoutUsesWidgetRect); // in line with the groups
         for (const SessionOrder order : kSessionOrders) {
             m_order->addItem(nameOf(order), int(order));
             if (order == m_settings.order)
@@ -68,17 +69,20 @@ void PanelSettingsDialog::build(const CollectorData &collector, const SessionFil
         }
         m_order->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         form->addRow(tr("Order:"), m_order);
-        const auto add = [&](const QString &label, const QString &text, const QString &name,
-                             bool isOn) {
+        auto *shown = new QVBoxLayout; // one field, so that the boxes are evenly spaced
+        shown->setSpacing(8);
+        const auto add = [&](const QString &text, const QString &name, bool isOn) {
             auto *box = new QCheckBox(text, content);
             box->setObjectName(name);
             box->setChecked(isOn);
-            form->addRow(label, box);
+            box->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+            shown->addWidget(box);
             return box;
         };
-        m_summaries = add(tr("Show:"), tr("Summaries"), u"summaries"_s, m_settings.summaries);
-        m_ended = add({}, tr("Ended sessions"), u"ended"_s, m_settings.ended);
-        m_archived = add({}, tr("Archived sessions"), u"archived"_s, m_settings.archived);
+        m_summaries = add(tr("Summaries"), u"summaries"_s, m_settings.summaries);
+        m_ended = add(tr("Ended sessions"), u"ended"_s, m_settings.ended);
+        m_archived = add(tr("Archived sessions"), u"archived"_s, m_settings.archived);
+        form->addRow(tr("Show:"), shown);
         column->addLayout(form);
     }
     column->addStretch(1);

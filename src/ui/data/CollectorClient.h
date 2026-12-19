@@ -33,7 +33,10 @@ public:
         // Between two attempts, growing from the first to the last.
         std::chrono::milliseconds firstRetry = std::chrono::milliseconds(500);
         std::chrono::milliseconds lastRetry = std::chrono::seconds(15);
-        // The collector says something every 25 s, so a longer silence is a lost connection.
+        // A collector begins its answer at once. Over plain HTTP, Qt on macOS does not say when a
+        // connection is refused (docs/platforms.md, "Qt"), so only this limit notices that.
+        std::chrono::milliseconds firstAnswer = std::chrono::seconds(5);
+        // Then it says something every 25 s, so a longer silence is a lost connection.
         std::chrono::milliseconds silence = std::chrono::seconds(60);
         std::chrono::milliseconds request = std::chrono::seconds(20);
     };

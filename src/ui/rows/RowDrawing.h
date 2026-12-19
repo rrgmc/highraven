@@ -47,6 +47,7 @@ public:
 
     int lineHeight() const { return m_lineHeight; }           // of Plain and Strong
     int smallLineHeight() const { return m_smallLineHeight; } // of the small ones
+    int clockWidth() const { return m_clockWidth; }           // of any "00:00" in a small look
 
     // A colour that stands out from the base as text, and the pale fill for a badge of it.
     QColor inked(const QColor &colour) const;
@@ -63,6 +64,7 @@ private:
     QFontMetrics m_smallMetrics;
     int m_lineHeight = 0;
     int m_smallLineHeight = 0;
+    int m_clockWidth = 0;
 };
 
 struct RowPart {
