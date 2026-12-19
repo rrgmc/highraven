@@ -120,7 +120,7 @@ void PinnedClientTest::givesAnHttpErrorAsAnAnswer()
 
 void PinnedClientTest::sendsNothingToAnotherKey()
 {
-    const CollectorIdentity &other = testIdentity(QStringLiteral("other"));
+    const CollectorIdentity other = testIdentity(QStringLiteral("other"));
     ListeningServer server(serverTls(other));
     PinnedClient client(home());
     client.setAddress(QStringLiteral("127.0.0.1"), server.port());
@@ -463,7 +463,7 @@ void PinnedClientTest::endsASilentStream()
 
 void PinnedClientTest::leavesNothingInTheKeyStores()
 {
-    const CollectorIdentity &identity = testIdentity();
+    const CollectorIdentity identity = testIdentity();
     auto server = std::make_unique<TestServer>(identity, echo);
     const auto ask = [&] {
         PinnedClient client(home());
