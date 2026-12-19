@@ -188,7 +188,7 @@ The app is made for API 37, with OkHttp 5.3.2. What names no version was seen on
 - **A change of network:** the default network's callback told of it at once. When the phone's Wi-Fi came back, the stream was there 0.5 s later, and the full list 2.6 s later. Over mobile data the collector's local address only ran into the time limit, as expected. In the emulator, where both networks reached it, the stream was back after 0.1 s (mobile) and 0.9 s (Wi-Fi).
 - **In the background a stream lives 5 s** (Android 17, the phone on its charger, with the screen on). Both times the system then ended it with `Software caused connection abort`, and new connections failed like one to a computer that is off. Later it froze the app, with no more lines in its log. The app was still there after 10 minutes. Back in front, it was connected 0.1 s after a new try, and had the full list 0.5 and 1.9 s after. So close the stream on leaving, and open a new one on coming back without waiting for the old one to fail.
 - **A link `highraven:session/<id>`** opens the app, and the one that runs gets it in `onNewIntent` (`singleTask`). The colon in the session's ID needs no encoding.
-- **A foreground service of the type `specialUse`** kept a stream of notices in the emulator. One came 0.15 s after the collector made it.
+- **A foreground service may be of the type `specialUse`, `remoteMessaging` or `connectedDevice`:** Android 17 started each of them from the app's screen, and each kept a stream. In the background, with the screen off for 6 minutes and the phone told that it ran on its battery, `specialUse` kept its connection without the battery exemption, where the app alone loses it after 5 s. A notice came 0.9 s after the collector made it, and 0.15 s in the emulator.
 
 ### iOS
 
@@ -220,7 +220,7 @@ On the iPad, measured in the same way: **0.7 to 0.9 s** in five cold starts of a
 - The address of a session with Remote Control on, on both systems. (Where its ID comes from is in [claude-code.md](claude-code.md#remote-control).)
 - ntfy on the iPad, and a tap on its notice, left out for now.
 - The time from opening over mobile data, which needs a way in from outside such as Tailscale.
-- The notice service through a night, its other types (`remoteMessaging`, `connectedDevice`), the battery exemption, and a restart of the phone.
+- The notice service through a night and in the phone's deep sleep, its other types for longer than a few seconds, the battery exemption, and a restart of the phone.
 
 ## Qt
 
