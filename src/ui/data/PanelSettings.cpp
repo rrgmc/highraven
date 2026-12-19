@@ -1,0 +1,183 @@
+#include "ui/data/PanelSettings.h"
+
+#include "protocol/Json.h"
+
+#include <QCoreApplication>
+
+#include <optional>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+// More than anyone looks at: groups come and go, and their paths would pile up.
+constexpr qsizetype kMaxCollapsed = 200;
+
+QString tr(const char *text)
+{
+    return QCoreApplication::translate("PanelSettings", text);
+}
+
+void putFilter(QJsonObject &json, const SessionFilter &filter)
+{
+    QJsonObject merged = json.value("filter"_L1).toObject();
+    for (const auto key : {"state"_L1, "project"_L1, "machine"_L1, "account"_L1, "category"_L1,
+                           "agent"_L1, "max_age_seconds"_L1})
+        merged.remove(key);
+    const QJsonObject known = filter.toJson();
+    for (auto it = known.begin(); it != known.end(); ++it)
+        merged.insert(it.key(), it.value());
+    if (merged.isEmpty())
+        json.remove("filter"_L1);
+    else
+        json.insert("filter"_L1, merged);
+}
+
+template <typename Value, std::size_t count>
+std::optional<Value> fromText(const Value (&values)[count], const QString &text)
+{
+    for (const Value value : values) {
+        if (toText(value) == text)
+            return value;
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+FilterSettings FilterSettings::fromJson(const QJsonObject &json)
+{
+    return {SessionFilter::fromJson(json.value("filter"_L1).toObject()), json};
+}
+
+QJsonObject FilterSettings::toJson() const
+{
+    QJsonObject json = stored;
+    putFilter(json, filter);
+    return json;
+}
+
+QString toText(GroupLevel level)
+{
+    switch (level) {
+    case GroupLevel::Category:
+        return u"category"_s;
+    case GroupLevel::Project:
+        return u"project"_s;
+    case GroupLevel::Machine:
+        return u"machine"_s;
+    case GroupLevel::Account:
+        return u"account"_s;
+    case GroupLevel::State:
+        return u"state"_s;
+    case GroupLevel::Agent:
+        break;
+    }
+    return u"agent"_s;
+}
+
+QString nameOf(GroupLevel level)
+{
+    switch (level) {
+    case GroupLevel::Category:
+        return tr("Category");
+    case GroupLevel::Project:
+        return tr("Project");
+    case GroupLevel::Machine:
+        return tr("Machine");
+    case GroupLevel::Account:
+        return tr("Account");
+    case GroupLevel::State:
+        return tr("State");
+    case GroupLevel::Agent:
+        break;
+    }
+    return tr("Agent");
+}
+
+QString toText(SessionOrder order)
+{
+    switch (order) {
+    case SessionOrder::NeedsInput:
+        return u"needs_input"_s;
+    case SessionOrder::LastActivity:
+        return u"last_activity"_s;
+    case SessionOrder::Start:
+        return u"start"_s;
+    case SessionOrder::Title:
+        break;
+    }
+    return u"title"_s;
+}
+
+QString nameOf(SessionOrder order)
+{
+    switch (order) {
+    case SessionOrder::NeedsInput:
+        return tr("Needs input first");
+    case SessionOrder::LastActivity:
+        return tr("Last activity");
+    case SessionOrder::Start:
+        return tr("Start");
+    case SessionOrder::Title:
+        break;
+    }
+    return tr("Title");
+}
+
+void SessionListSettings::setCollapsed(const QString &path, bool isCollapsed)
+{
+    collapsed.removeAll(path);
+    if (isCollapsed)
+        collapsed.append(path);
+    if (collapsed.size() > kMaxCollapsed)
+        collapsed.remove(0, collapsed.size() - kMaxCollapsed);
+}
+
+SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
+{
+    SessionListSettings settings;
+    settings.stored = json;
+    settings.filter = SessionFilter::fromJson(json.value("filter"_L1).toObject());
+    if (json.value("group"_L1).isArray()) {
+        settings.group.clear();
+        const QStringList levels = textsAt(json, "group"_L1);
+        for (const QString &text : levels) {
+            const auto level = fromText(kGroupLevels, text);
+            if (level && !settings.group.contains(*level))
+                settings.group.append(*level);
+        }
+    }
+    settings.order =
+        fromText(kSessionOrders, json.value("order"_L1).toString()).value_or(settings.order);
+    settings.summaries = json.value("summaries"_L1).toBool(settings.summaries);
+    settings.ended = json.value("ended"_L1).toBool(settings.ended);
+    settings.archived = json.value("archived"_L1).toBool(settings.archived);
+    settings.collapsed = textsAt(json, "collapsed"_L1);
+    return settings;
+}
+
+QJsonObject SessionListSettings::toJson() const
+{
+    QJsonObject json = stored;
+    putFilter(json, filter);
+    QJsonArray levels;
+    for (const GroupLevel level : group)
+        levels.append(toText(level));
+    json.insert("group"_L1, levels);
+    json.insert("order"_L1, toText(order));
+    json.insert("summaries"_L1, summaries);
+    json.insert("ended"_L1, ended);
+    json.insert("archived"_L1, archived);
+    if (collapsed.isEmpty())
+        json.remove("collapsed"_L1);
+    else
+        json.insert("collapsed"_L1, QJsonArray::fromStringList(collapsed));
+    return json;
+}
+
+} // namespace highraven

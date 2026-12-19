@@ -1,0 +1,294 @@
+#include "ui/data/Texts.h"
+
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QLocale>
+
+#include <algorithm>
+
+namespace highraven::texts
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+QString tr(const char *text)
+{
+    return QCoreApplication::translate("Texts", text);
+}
+
+constexpr qint64 kMinute = 60;
+constexpr qint64 kHour = 60 * kMinute;
+constexpr qint64 kDay = 24 * kHour;
+
+QDateTime local(Time time)
+{
+    return QDateTime::fromMSecsSinceEpoch(time.time_since_epoch().count());
+}
+
+// One decimal, rounded down, and none when it is zero.
+QString oneDecimal(qint64 value, qint64 unit)
+{
+    const qint64 tenths = value * 10 / unit;
+    return tenths % 10 == 0 ? QString::number(tenths / 10)
+                            : u"%1.%2"_s.arg(tenths / 10).arg(tenths % 10);
+}
+
+template <typename NameOf>
+void addField(QStringList &parts, const SessionFilter::Field &field, NameOf nameOf)
+{
+    for (const QString &value : field.include)
+        parts << nameOf(value);
+    for (const QString &value : field.exclude)
+        parts << tr("not %1").arg(nameOf(value));
+}
+
+} // namespace
+
+QString state(SessionState state)
+{
+    switch (state) {
+    case SessionState::Idle:
+        return tr("Idle");
+    case SessionState::Working:
+        return tr("Working");
+    case SessionState::NeedsInput:
+        return tr("Needs input");
+    case SessionState::Ready:
+        return tr("Ready");
+    case SessionState::Background:
+        return tr("Background");
+    case SessionState::Error:
+        return tr("Error");
+    case SessionState::Ended:
+        return tr("Ended");
+    case SessionState::Unknown:
+        break;
+    }
+    return tr("Unknown");
+}
+
+QString agent(const QString &agent)
+{
+    if (agent == "claude"_L1)
+        return u"Claude Code"_s;
+    return agent.left(1).toUpper() + agent.mid(1);
+}
+
+QString uncategorized()
+{
+    return tr("Uncategorized");
+}
+
+QString count(qint64 count)
+{
+    if (count < 1000)
+        return QString::number(count);
+    if (count < 10000)
+        return oneDecimal(count, 1000) + "k"_L1;
+    if (count < 1000000)
+        return QString::number(count / 1000) + "k"_L1;
+    if (count < 10000000)
+        return oneDecimal(count, 1000000) + "M"_L1;
+    return QString::number(count / 1000000) + "M"_L1;
+}
+
+QString percent(qint64 part, qint64 all)
+{
+    return u"%1%"_s.arg(all > 0 ? std::clamp<qint64>(part * 100 / all, 0, 100) : 0);
+}
+
+QString age(Time then, Time now)
+{
+    if (!isSet(then))
+        return {};
+    // A little in the future is another computer's clock.
+    const qint64 seconds =
+        std::max<qint64>(0, std::chrono::duration_cast<std::chrono::seconds>(now - then).count());
+    if (seconds < kMinute)
+        return tr("now");
+    if (seconds < kHour)
+        return tr("%1 min").arg(seconds / kMinute);
+    if (seconds < 2 * kDay)
+        return tr("%1 h").arg(seconds / kHour);
+    return tr("%1 d").arg(seconds / kDay);
+}
+
+QString duration(qint64 seconds)
+{
+    const qint64 minutes = std::max<qint64>(0, seconds) / kMinute;
+    if (minutes < 60)
+        return tr("%1 min").arg(minutes);
+    if (minutes % 60 == 0)
+        return tr("%1 h").arg(minutes / 60);
+    return tr("%1 h %2 min").arg(minutes / 60).arg(minutes % 60);
+}
+
+QString timeLeft(int seconds)
+{
+    if (seconds < kMinute)
+        return tr("<1 min");
+    return tr("~%1 min").arg((seconds + kMinute - 1) / kMinute);
+}
+
+QDate dayOf(Time time)
+{
+    return local(time).date();
+}
+
+QString clock(Time time)
+{
+    return isSet(time) ? local(time).toString(u"HH:mm"_s) : QString();
+}
+
+QString moment(Time time, Time now)
+{
+    if (!isSet(time) || dayOf(time) == dayOf(now))
+        return clock(time);
+    return u"%1 %2"_s.arg(QLocale().toString(dayOf(time), u"d MMM"_s), clock(time));
+}
+
+QString day(QDate day, QDate today)
+{
+    if (day == today)
+        return tr("Today");
+    if (day.addDays(1) == today)
+        return tr("Yesterday");
+    return QLocale().toString(day, day.year() == today.year() ? u"dddd d MMMM"_s
+                                                              : u"dddd d MMMM yyyy"_s);
+}
+
+QString fullMoment(Time time)
+{
+    return isSet(time) ? QLocale().toString(local(time), QLocale::ShortFormat) : tr("unknown");
+}
+
+QString maxAge(std::chrono::seconds age)
+{
+    const qint64 seconds = age.count();
+    if (seconds <= 0)
+        return tr("any age");
+    if (seconds % kDay == 0 && seconds > kDay)
+        return tr("last %1 d").arg(seconds / kDay);
+    if (seconds % kHour == 0)
+        return tr("last %1 h").arg(seconds / kHour);
+    return tr("last %1 min").arg(std::max<qint64>(1, seconds / kMinute));
+}
+
+QString filter(const SessionFilter &filter)
+{
+    const auto asIs = [](const QString &value) { return value.isEmpty() ? tr("none") : value; };
+    QStringList parts;
+    addField(parts, filter.state, [](const QString &value) {
+        const auto known = sessionStateFromText(value);
+        return (known ? state(*known) : value).toLower();
+    });
+    addField(parts, filter.category, [](const QString &value) {
+        return value.isEmpty() ? uncategorized().toLower() : value;
+    });
+    addField(parts, filter.project, asIs);
+    addField(parts, filter.machine, asIs);
+    addField(parts, filter.account, asIs);
+    addField(parts, filter.agent, [](const QString &value) { return agent(value); });
+    if (filter.maxAge.count() > 0)
+        parts << maxAge(filter.maxAge);
+    return parts.join(", "_L1);
+}
+
+QString background(int subagents, const QString &waitPr)
+{
+    QStringList parts;
+    if (subagents > 0)
+        parts << (subagents == 1 ? tr("1 subagent") : tr("%1 subagents").arg(subagents));
+    if (waitPr == QLatin1StringView(kWaitOnCi))
+        parts << tr("waits on CI");
+    else if (!waitPr.isEmpty())
+        parts << tr("waits on CI of %1").arg("#"_L1 + waitPr.section(u'/', -1));
+    return parts.join(", "_L1);
+}
+
+QString activity(const Activity &entry)
+{
+    switch (entry.kind) {
+    case ActivityKind::Start:
+        if (entry.detail == "resume"_L1)
+            return tr("Resumed");
+        if (entry.detail == "clear"_L1)
+            return tr("Started after a clear");
+        return tr("Started");
+    case ActivityKind::End:
+        return tr("Ended");
+    case ActivityKind::Stuck:
+        return tr("Possibly stuck");
+    case ActivityKind::Summary:
+        return entry.summarySource == SummarySource::Manual ? tr("Summary, on request")
+                                                            : tr("Summary");
+    case ActivityKind::Notice:
+        if (entry.detail == "needs_input"_L1)
+            return tr("Notified: needs input");
+        if (entry.detail == "error"_L1)
+            return tr("Notified: error");
+        if (entry.detail == "stuck"_L1)
+            return tr("Notified: possibly stuck");
+        if (entry.detail == "ci_failed"_L1)
+            return tr("Notified: CI failed");
+        if (entry.detail == "pr_merged"_L1)
+            return tr("Notified: merged");
+        return tr("Notified");
+    case ActivityKind::State:
+        break;
+    }
+    if (entry.detail == "cap"_L1)
+        return tr("gave up waiting on CI");
+    if (entry.detail == "merged"_L1)
+        return tr("the wait on CI is over: merged");
+    if (entry.detail == "closed"_L1)
+        return tr("the wait on CI is over: closed");
+    if (entry.detail == "failed"_L1)
+        return tr("the wait on CI is over: a check failed");
+    if (const QString waits = background(entry.subagents, entry.waitPr); !waits.isEmpty())
+        return waits;
+    // The same state again: it moved after being possibly stuck.
+    if (entry.from == entry.state)
+        return tr("going on");
+    return entry.from ? tr("was %1").arg(state(*entry.from).toLower()) : QString();
+}
+
+} // namespace highraven::texts
+
+namespace highraven
+{
+
+WorkTimes timesAt(const KnownSession &known, Time now)
+{
+    const Session &session = known.session;
+    WorkTimes times = session.times;
+    const qint64 since =
+        std::chrono::duration_cast<std::chrono::seconds>(now - known.receivedAt).count();
+    if (since <= 0 || !isSet(session.startedAt))
+        return times;
+    switch (session.state) {
+    case SessionState::Working:
+        (session.stuck ? times.idle : times.worked) += since;
+        break;
+    case SessionState::Background:
+        (session.subagents > 0 && !session.stuck ? times.worked : times.idle) += since;
+        break;
+    case SessionState::NeedsInput:
+    case SessionState::Ready:
+    case SessionState::Error:
+        times.waiting += since;
+        break;
+    case SessionState::Idle:
+    case SessionState::Unknown:
+        times.idle += since;
+        break;
+    case SessionState::Ended:
+        break;
+    }
+    return times;
+}
+
+} // namespace highraven

@@ -1,0 +1,180 @@
+#include "protocol/Forge.h"
+
+#include "protocol/Json.h"
+
+#include <algorithm>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+void putChecks(QJsonObject &json, const std::optional<Checks> &checks)
+{
+    if (checks)
+        json.insert("checks"_L1, checks->toJson());
+}
+
+std::optional<Checks> checksAt(const QJsonObject &json)
+{
+    const QJsonValue value = json.value("checks"_L1);
+    return value.isObject() ? std::optional(Checks::fromJson(value.toObject())) : std::nullopt;
+}
+
+int countAt(const QJsonObject &json, QLatin1StringView key)
+{
+    return std::max(0, json.value(key).toInt());
+}
+
+bool hasFailed(const std::optional<Checks> &checks)
+{
+    return checks && checks->failed > 0;
+}
+
+} // namespace
+
+QJsonObject Checks::Failing::toJson() const
+{
+    QJsonObject json;
+    put(json, "name"_L1, name);
+    put(json, "url"_L1, url);
+    return json;
+}
+
+Checks::Failing Checks::Failing::fromJson(const QJsonObject &json)
+{
+    return {json.value("name"_L1).toString(), json.value("url"_L1).toString()};
+}
+
+QJsonObject Checks::toJson() const
+{
+    QJsonObject json;
+    put(json, "state"_L1, state);
+    put(json, "total"_L1, qint64(total));
+    put(json, "passed"_L1, qint64(passed));
+    put(json, "failed"_L1, qint64(failed));
+    put(json, "running"_L1, qint64(running));
+    put(json, "queued"_L1, qint64(queued));
+    put(json, "skipped"_L1, qint64(skipped));
+    if (!failing.isEmpty())
+        json.insert("failing"_L1, toJsonArray(failing));
+    if (etaSeconds)
+        json.insert("eta_seconds"_L1, *etaSeconds);
+    return json;
+}
+
+Checks Checks::fromJson(const QJsonObject &json)
+{
+    Checks checks;
+    checks.state = json.value("state"_L1).toString();
+    checks.total = countAt(json, "total"_L1);
+    checks.passed = countAt(json, "passed"_L1);
+    checks.failed = countAt(json, "failed"_L1);
+    checks.running = countAt(json, "running"_L1);
+    checks.queued = countAt(json, "queued"_L1);
+    checks.skipped = countAt(json, "skipped"_L1);
+    checks.failing = fromJsonArray<Failing>(json.value("failing"_L1).toArray());
+    if (const QJsonValue eta = json.value("eta_seconds"_L1); eta.isDouble())
+        checks.etaSeconds = eta.toInt();
+    return checks;
+}
+
+bool PullStatus::isOpen() const
+{
+    return state == "open"_L1;
+}
+
+QJsonObject PullStatus::toJson() const
+{
+    QJsonObject json;
+    put(json, "url"_L1, url);
+    put(json, "number"_L1, qint64(number));
+    put(json, "title"_L1, title);
+    put(json, "state"_L1, state);
+    put(json, "draft"_L1, draft);
+    put(json, "head_branch"_L1, headBranch);
+    put(json, "head_sha"_L1, headSha);
+    put(json, "review"_L1, review);
+    put(json, "mergeable"_L1, mergeable);
+    put(json, "merge_queue"_L1, qint64(mergeQueue));
+    put(json, "status"_L1, status);
+    putChecks(json, checks);
+    put(json, "polled_at"_L1, polledAt);
+    return json;
+}
+
+PullStatus PullStatus::fromJson(const QJsonObject &json)
+{
+    PullStatus pull;
+    pull.url = json.value("url"_L1).toString();
+    pull.number = json.value("number"_L1).toInt();
+    pull.title = json.value("title"_L1).toString();
+    pull.state = json.value("state"_L1).toString();
+    pull.draft = json.value("draft"_L1).toBool();
+    pull.headBranch = json.value("head_branch"_L1).toString();
+    pull.headSha = json.value("head_sha"_L1).toString();
+    pull.review = json.value("review"_L1).toString();
+    pull.mergeable = json.value("mergeable"_L1).toString();
+    pull.mergeQueue = countAt(json, "merge_queue"_L1);
+    pull.status = json.value("status"_L1).toString();
+    pull.checks = checksAt(json);
+    pull.polledAt = timeAt(json, "polled_at"_L1);
+    return pull;
+}
+
+QJsonObject CommitStatus::toJson() const
+{
+    QJsonObject json;
+    put(json, "sha"_L1, sha);
+    put(json, "default"_L1, isOnDefaultBranch);
+    putChecks(json, checks);
+    put(json, "status"_L1, status);
+    put(json, "polled_at"_L1, polledAt);
+    return json;
+}
+
+CommitStatus CommitStatus::fromJson(const QJsonObject &json)
+{
+    return {json.value("sha"_L1).toString(), json.value("default"_L1).toBool(), checksAt(json),
+            json.value("status"_L1).toString(), timeAt(json, "polled_at"_L1)};
+}
+
+QJsonObject RepoStatus::toJson() const
+{
+    QJsonObject json;
+    put(json, "dir"_L1, dir);
+    put(json, "repo"_L1, repo);
+    put(json, "status"_L1, status);
+    if (!pulls.isEmpty())
+        json.insert("pulls"_L1, toJsonArray(pulls));
+    if (commit)
+        json.insert("commit"_L1, commit->toJson());
+    return json;
+}
+
+RepoStatus RepoStatus::fromJson(const QJsonObject &json)
+{
+    RepoStatus status;
+    status.dir = json.value("dir"_L1).toString();
+    status.repo = json.value("repo"_L1).toString();
+    status.status = json.value("status"_L1).toString();
+    status.pulls = fromJsonArray<PullStatus>(json.value("pulls"_L1).toArray());
+    if (json.value("commit"_L1).isObject())
+        status.commit = CommitStatus::fromJson(json.value("commit"_L1).toObject());
+    return status;
+}
+
+bool hasFailingChecks(const QList<RepoStatus> &repos)
+{
+    return std::ranges::any_of(repos, [](const RepoStatus &repo) {
+        return (repo.commit && !repo.commit->isOnDefaultBranch && hasFailed(repo.commit->checks)) ||
+               std::ranges::any_of(repo.pulls, [](const PullStatus &pull) {
+                   return pull.isOpen() && hasFailed(pull.checks);
+               });
+    });
+}
+
+} // namespace highraven
