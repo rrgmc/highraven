@@ -1,6 +1,7 @@
 #include "ui/rows/HoursDelegate.h"
 
 #include "ui/data/Texts.h"
+#include "ui/rows/FieldPills.h"
 
 namespace highraven
 {
@@ -80,25 +81,16 @@ RowDrawing HoursDelegate::arrange(const QModelIndex &index, int width, int viewW
     } else {
         line.skip(8 + RowLine::kGap); // the titles line up
     }
-    QStringList places;
-    for (const QString &place : {row->project, row->machine}) {
-        if (!place.isEmpty())
-            places << place;
-    }
-    const auto addPlace = [&](RowLine &into) {
-        const QString place = places.join(u" · "_s);
-        if (RowPart *text = into.text(place, Look::SmallDim))
-            text->toolTip = place;
-    };
+    const std::vector<SessionField> fields = FieldPills::fieldsOf(row->project, row->machine);
     const QString title = row->title.isEmpty() ? tr("(no title)") : row->title;
     if (RowPart *text = line.text(title, Look::Plain, isNarrow ? -1 : line.room() * 2 / 3))
         text->toolTip = title;
     if (isNarrow) {
         RowLine second = nextLine();
         second.skip(8 + RowLine::kGap);
-        addPlace(second);
+        FieldPills::add(second, fields);
     } else {
-        addPlace(line);
+        FieldPills::add(line, fields);
     }
     if (!row->summary.isEmpty()) {
         RowLine summary = nextLine();

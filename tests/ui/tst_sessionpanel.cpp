@@ -476,6 +476,69 @@ private slots:
         QVERIFY(done);
     }
 
+    // What the groups do not name is in pills after the title. Where they do not fit, the long ones
+    // are cut first, and then the last ones are left out.
+    void fieldPills()
+    {
+        start({{"group", QJsonArray()}});
+        Session session = live->data().find(two->key())->session;
+        session.project = "example/a-project-with-a-rather-long-name";
+        session.machine = "laptop";
+        session.account = "work";
+        live->data().put(session);
+        QCoreApplication::processEvents();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        const auto pillsAt = [&](int width) {
+            const RowDrawing drawing =
+                delegate->arrange(indexOf(list(), "Second"), width, width, style);
+            std::vector<RowPart> pills;
+            for (const RowPart &part : drawing.parts) {
+                if (part.kind == RowPart::Kind::Pill)
+                    pills.push_back(part);
+            }
+            return pills;
+        };
+
+        const std::vector<RowPart> wide = pillsAt(1400);
+        QCOMPARE(wide.size(), size_t(3));
+        QCOMPARE(wide[0].text, session.project);
+        QCOMPARE(wide[0].toolTip, QStringLiteral("Project: ") + session.project);
+        QCOMPARE(wide[1].toolTip, QStringLiteral("Machine: laptop"));
+        QCOMPARE(wide[2].toolTip, QStringLiteral("Account: work"));
+
+        const QStringList names{session.project, session.machine, session.account};
+        bool hasLeftOneOut = false;
+        bool hasCutOne = false;
+        for (int width = 120; width < 600; width += 10) { // on a line of their own
+            const std::vector<RowPart> pills = pillsAt(width);
+            hasLeftOneOut |= pills.size() < 3;
+            if (pills.size() == 3 && pills[0].rect.width() < wide[0].rect.width()) {
+                hasCutOne = true;
+                QVERIFY(pills[0].rect.width() >= pills[1].rect.width());
+            }
+            for (size_t i = 0; i < pills.size(); ++i) {
+                QCOMPARE(pills[i].text, names.at(qsizetype(i)));
+                QVERIFY(i == 0 || pills[i].rect.left() > pills[i - 1].rect.right());
+            }
+        }
+        QVERIFY(hasLeftOneOut);
+        QVERIFY(hasCutOne);
+
+        // Names shorter than what is left of a cut one.
+        session.project = "a";
+        session.machine = "b";
+        session.account = "c";
+        live->data().put(session);
+        QCoreApplication::processEvents();
+        QCOMPARE(pillsAt(1400).size(), size_t(3));
+        QCOMPARE(pillsAt(590).size(), size_t(3));
+
+        panel->setSettings({{"group", QJsonArray{"project", "machine", "account"}}});
+        QCoreApplication::processEvents();
+        QVERIFY(pillsAt(1400).empty());
+    }
+
     // The height of a row is told without arranging it, so the two have to agree.
     void heights()
     {

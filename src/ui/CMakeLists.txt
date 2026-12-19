@@ -42,6 +42,7 @@ highraven_add_library(highraven_ui
     panels/SessionListPanel.cpp panels/SessionListPanel.h
     panels/UnknownPanel.cpp panels/UnknownPanel.h
     rows/ActivityDelegate.cpp rows/ActivityDelegate.h
+    rows/FieldPills.cpp rows/FieldPills.h
     rows/HoursDelegate.cpp rows/HoursDelegate.h
     rows/PartsWidget.cpp rows/PartsWidget.h
     rows/RowDelegate.cpp rows/RowDelegate.h
