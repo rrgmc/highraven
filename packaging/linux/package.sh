@@ -22,11 +22,23 @@ fi
 echo "$VERSION" > "$NEW/VERSION"
 cp packaging/linux/install.sh packaging/linux/uninstall.sh "$FOLDER/"
 chmod 755 "$FOLDER"/*.sh
-# The licences of what came from this system, and of ICU, which came with Qt.
-for package in glib2 pcre brotli libicu; do
+# The licences of the libraries that came from this system, and of ICU, which came with Qt.
+for library in "$NEW"/lib/*; do
+    case $library in
+    */libQt6* | */libicu*) ;;
+    *) rpm -qf --qf '%{NAME}\n' "/usr/lib64/$(basename "$library")" ;;
+    esac
+done > "$ROOT/packages"
+echo libicu >> "$ROOT/packages"
+sort -u "$ROOT/packages" | while read -r package; do
     mkdir "$NEW/licenses/$package"
-    rpm -q --licensefiles "$package" | xargs -I '{}' cp '{}' "$NEW/licenses/$package/"
-    ls "$NEW/licenses/$package"/* > /dev/null
+    rpm -q --licensefiles "$package" | while read -r file; do
+        cp "$file" "$NEW/licenses/$package/"
+    done
+    if rmdir "$NEW/licenses/$package" 2> /dev/null; then # it is empty
+        echo "$package has no licence to bring" >&2
+        exit 1
+    fi
 done
 
 mkdir -p /out/check
