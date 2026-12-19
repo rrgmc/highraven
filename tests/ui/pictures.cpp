@@ -158,6 +158,21 @@ struct Pictures {
         none.isAvailable = [] { return false; };
         Tray tray(program, none, Tray::Timing());
         take(tray.menu(), "tray-menu");
+
+        program.app = App::Collector;
+        program.name = "High Raven Collector";
+        program.look = [] {
+            return TrayView{
+                .health = TrayView::Health::Good,
+                .lines = {"Listening at 192.0.2.7, port 47611", "4 sessions, 1 waiting for you"}};
+        };
+        program.commands = {{.text = "&Pair a Machine...", .run = [] {}},
+                            {.text = "Paired &Machines...", .run = [] {}}};
+        program.switches = {
+            {.text = "Start when I &sign in", .state = [] { return true; }, .set = {}}};
+        program.stopText = "S&top the collector";
+        Tray collector(program, none, Tray::Timing());
+        take(collector.menu(), "tray-menu-collector");
     }
 
     void all() const
