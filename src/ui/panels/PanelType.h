@@ -26,6 +26,9 @@ namespace highraven
 //
 // The settings of a panel are one JSON object, kept in the dashboard's file. Only the type and its
 // widget know what is in it. Keep the keys that you do not know: a later version put them there.
+//
+// A panel has them twice: settings() is what it shows, and saved() is what is in the file. A change
+// lasts until the program ends, unless the user saves it, and every start shows the saved ones.
 
 // The content of a cell. The header above it, with the type, the title, the counts and the menu, is
 // the cell's.
@@ -33,8 +36,8 @@ namespace highraven
 // The same widget lives for as long as its panel is shown: an edit of the layout moves it to its
 // new place, also into another window or over the whole dashboard, and a change of its settings
 // never makes it again. Do not keep window() or a parent. It goes when the panel is removed, or
-// when its dashboard is closed; everything worth keeping is in settings(). It may be hidden for
-// long, in a tab that is not shown: do costly work in showEvent().
+// when its dashboard is closed; everything worth keeping is in settings() and saved(). It may be
+// hidden for long, in a tab that is not shown: do costly work in showEvent().
 class PanelWidget : public QWidget
 {
     Q_OBJECT
@@ -45,8 +48,12 @@ public:
     // Shows these settings. Called once before the first show, and again when they changed
     // elsewhere. Not called for a change that this widget reported itself.
     virtual void setSettings(const QJsonObject &settings) = 0;
-    // The settings to save, with the keys of setSettings() that this version does not know.
+    // What it shows, with the keys of setSettings() that this version does not know.
     virtual QJsonObject settings() const = 0;
+
+    // The settings in the file. Called before setSettings(), and by the widget itself to save.
+    virtual void setSaved(const QJsonObject &settings) { m_saved = settings; }
+    QJsonObject saved() const { return m_saved; }
 
     // A few words for the header, such as "3 running". Empty for none.
     virtual QString counts() const { return {}; }
@@ -59,10 +66,14 @@ public:
     virtual void addMenuActions(QMenu * /*menu*/) {}
 
 signals:
-    // The user changed something that settings() holds. Saved within a second, and the header's
-    // text is made again with PanelType::describe().
+    // The user changed something that settings() or saved() holds. saved() is written within a
+    // second, settings() is kept until the program ends, and the header's text is made again with
+    // PanelType::describe().
     void settingsChanged();
     void countsChanged();
+
+private:
+    QJsonObject m_saved;
 };
 
 class PanelType
@@ -85,7 +96,7 @@ public:
     // The settings of a new panel.
     virtual QJsonObject defaultSettings() const { return {}; }
 
-    // setSettings() is called next.
+    // setSaved() and setSettings() are called next.
     virtual PanelWidget *createWidget(QWidget *parent) const = 0;
 };
 

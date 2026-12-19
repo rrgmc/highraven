@@ -284,6 +284,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **A value that no longer exists,** such as a project with no sessions left, stays in the filter and is marked in the form.
 - **In the form,** each field shows its values as buttons. A click goes from "any" to "only this" to "not this". They are drawn by us: no native control has three such states, and Qt's check boxes in lists are misplaced on macOS 27. States and categories have a dot of their colour, which the tick or the cross of a choice replaces.
 - **The form is made of cards** (`src/ui/style/Card.h`): the filter in one, the groups, the order and the switches in another. The details window uses the same ones.
+- **A change is for now, until it is saved.** Each panel has saved settings (filter, groups, order and switches), and every start shows those. A change in the form or the menu lasts until the UI ends, also when its dashboard is closed and opened again. **Save** in the form, or **Save Changes** in the panel's menu, makes it the saved one; **Revert to Saved**, in both, goes back. The form warns while what it has is not what is saved, and so does the tooltip of the filter button. Which groups are collapsed is saved at once, since nobody should have to think about it.
 
 ### Panel types
 
@@ -356,7 +357,7 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 
 ### Storage
 
-Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`: ID, name, colour, order and layout. Open tabs, detached dashboards, window positions (one set per monitor setup) and the current dashboard are kept apart from it, in `ui/state.json`, so an exported dashboard is only the dashboard. Importing gives it new IDs. Keys that a version does not know are written back, and a file that it cannot read is left alone and mentioned in the window.
+Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`: ID, name, colour, order and layout. Open tabs, detached dashboards, window positions (one set per monitor setup) and the current dashboard are kept apart from it, in `ui/state.json`, so an exported dashboard is only the dashboard. Importing gives it new IDs. Panel settings that are not saved are in neither file, nor in an export. Keys that a version does not know are written back, and a file that it cannot read is left alone and mentioned in the window.
 
 ```jsonc
 {
