@@ -318,6 +318,14 @@ void ScriptedDayTest::aCrowd()
 // hands.
 void ScriptedDayTest::theTrayTakesOver()
 {
+    std::unique_ptr<Program> first;
+    if (reporterStatus()["tray"_L1].toBool()) { // on macOS hooks start that one by themselves
+        tellReporter(u"stop"_s);
+        first = reporterCommand(u"run"_s);
+        first->start();
+        QVERIFY2(first->waitForOutput("running for"), first->errorOutput().constData());
+    }
+    QCOMPARE(reporterStatus()["tray"_L1], QJsonValue(false));
     const qint64 headless = reporterStatus()["pid"_L1].toInteger();
     hook(u"goes-on"_s, u"UserPromptSubmit"_s);
     hook(u"taken-over"_s, u"UserPromptSubmit"_s);
