@@ -109,6 +109,7 @@ struct MainWindow::Private {
     QAction *nextAction = nullptr;
     QAction *previousAction = nullptr;
     QAction *quitAction = nullptr;
+    QAction *aboutAction = nullptr;
 
     Private(MainWindow *window, const AppPaths &p, const PanelRegistry &r)
         : q(window),
@@ -281,7 +282,7 @@ void MainWindow::Private::buildMenus()
                            [this] { q->setWindowState(q->windowState() ^ Qt::WindowFullScreen); }));
 
     QMenu *help = q->menuBar()->addMenu(MainWindow::tr("&Help"));
-    QAction *aboutAction = action(MainWindow::tr("About High Raven"), {}, [this] { about(); });
+    aboutAction = action(MainWindow::tr("About High Raven"), {}, [this] { about(); });
     aboutAction->setMenuRole(QAction::AboutRole);
     help->addAction(aboutAction);
 }
@@ -530,7 +531,7 @@ void MainWindow::detach(const QString &id)
     } else {
         page = new DashboardPage(d->services, id);
     }
-    auto *window = new DetachedWindow(d->services, page, d->quitAction);
+    auto *window = new DetachedWindow(d->services, page, d->quitAction, d->aboutAction);
     window->setWindowTitle(d->detachedTitle(*dashboard));
     Private::Detached &detached = d->windows[id];
     detached = {window, d->keep(window, windowOf(id))};

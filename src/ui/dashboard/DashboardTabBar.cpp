@@ -115,10 +115,11 @@ void DashboardTabBar::contextMenuEvent(QContextMenuEvent *event)
     menu->setObjectName(QStringLiteral("dashboardTabMenu"));
     menu->setAttribute(Qt::WA_DeleteOnClose);
     // Queued: a command may take the tab away, or open a dialog.
+    // A default capture: clang warns about a named `index` that one of the branches does not use.
     const auto add = [&](const QString &text, auto signal) {
         connect(
             menu->addAction(text), &QAction::triggered, this,
-            [this, index, signal] {
+            [=, this] {
                 if constexpr (std::is_invocable_v<decltype(signal), DashboardTabBar *, int>)
                     emit(this->*signal)(index);
                 else

@@ -7,6 +7,8 @@ foreach(test tst_dashboardpage tst_dashboardstore tst_dropoverlay tst_layoutedit
     highraven_add_test(${test} SOURCES ${test}.cpp FakePanels.h LIBRARIES highraven_ui)
 endforeach()
 
+highraven_add_test(tst_appstyle SOURCES tst_appstyle.cpp LIBRARIES highraven_ui)
+
 highraven_add_test(tst_mainwindow
     SOURCES tst_mainwindow.cpp FakePanels.h
     LIBRARIES highraven_ui)

@@ -25,7 +25,8 @@ void install();
 void showInFront(QWidget *window);
 
 // Moves a window that is shown to the virtual desktop (Windows) or Space (macOS) that the user
-// looks at. showInFront() does this.
+// looks at, and on macOS makes it the active one, without which it would not move. showInFront()
+// does this.
 void bringToCurrentDesktop(QWidget *window);
 
 // Whether windows follow the macOS conventions: one toolbar with the title bar, and one menu bar

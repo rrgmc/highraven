@@ -71,7 +71,7 @@ Done when a recorded log of several days of real sessions replays into the state
 
 **Left before the tick:** the same replay with a real log of several days. The one at hand held 34.5 hours (7,201 events, 166 sessions). It gave the expected board in order, late, shuffled, twice and across restarts, and so does an invented log of four days, which is a test for good (`tst_replay`). `HIGHRAVEN_REPLAY_LOG` gives that test a real log from outside the repository.
 
-**As built** (checked on Windows 11 and in a Debian 13 container):
+**As built** (checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
 
 - [A session is worked out, not stored](collector.md#storage): one function of its events in the order of their time, and of the clock. That is what makes the order of arrival not matter.
 - [The digests are not stored either](collector.md#hours-and-the-digest), so a late event corrects its hour.
@@ -107,14 +107,15 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 - One UI per user and data folder: a second start shows the first one's window.
 - Window positions per monitor setup, and the macOS look ([the Qt 6 guide](platforms.md#from-the-qt-6-guide)).
 
-**As built** (checked on Windows 11 and in a Debian 13 container; the Mac is still to build it):
+**As built** (checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
 
 - A new panel kind is a `PanelType` and a `PanelWidget` (`src/ui/panels/PanelType.h` describes both), added to the `PanelRegistry` in `apps/highraven/main.cpp`. The Sessions, Activity and Hours panels are placeholders under the IDs they will have, so M6 replaces them without touching a dashboard's file.
 - Dashboards are changed only through `DashboardStore`, which saves them and keeps the undo steps; the windows follow its signals. A panel's widget lives as long as it is shown: a filter, an edit of the layout, maximising and detaching never make it again.
 - [The channel to the running UI](design.md#one-ui) is in `src/platform/channel`, with no Gui, so Reporter can use it for a clicked notification (M7).
 - Closing the main window ends the program, with its detached windows, which come back at the next start.
 - The target `highraven_pictures` draws the windows to files, in both themes, without showing them: `cmake --build --preset <preset> --target highraven_pictures`, then run it with a folder.
-- Dragging was tested with made-up drag events, not with a mouse, and bringing a window over from another virtual desktop was not tried.
+- Dragging was tested with made-up drag events, not with a mouse, and bringing a window over from another virtual desktop or Space was not tried.
+- On macOS these were checked in the real windows: the toolbar as one area with the title bar, About and Quit in the app's menu, Cmd+Q with a detached dashboard, light and dark changing while it runs, and a second start with the first window behind another app or in the Dock.
 
 ## M6 UI: panels
 
