@@ -222,7 +222,7 @@ Sharing the code itself was considered. A C++ library without Qt, or one in Kotl
 | Camera | for the code only, asked for when scanning | the same |
 
 - **The local network on Android:** the app says why before it asks, since the [system's question](platforms.md#android) speaks of nearby devices only. Before each connection it looks whether it has the permission: without it, connecting fails like a collector that is off.
-- A refused permission is explained, with a button to the system's settings. After a refusal for good the system shows no question any more, so that button is the only way.
+- A refused permission is explained, with a button to the system's settings. After a refusal for good neither system shows its question again, so that is the only way. On an iPad the button [did not open the app's own page](platforms.md#ios), so the text names the way there: Settings > Privacy & Security > Local Network.
 - The collector offers TLS 1.2 only [on some systems](platforms.md#tls), so the apps must accept it.
 - Both apps follow the system's light or dark look and text size, and work with TalkBack and VoiceOver.
 

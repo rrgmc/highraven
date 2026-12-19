@@ -196,7 +196,9 @@ With `URLSession` and, beside it, Network.framework. What names no version was s
 - **App Transport Security refuses nothing here,** also with nothing about it in the `Info.plist`: neither a private IPv4 address nor a `.local` name. The collector's certificate is self-signed and names no host.
 - **The server trust challenge is enough.** With a wrong key, `URLSession` and Network.framework both ended the connection in the handshake, with TLS 1.3 and 1.2, and 0 bytes of a request arrived.
 - **A `.local` name works** on the iPad, unlike on the Android phone. The first byte came after 207 ms, against 61 ms by address. When a name has two addresses, `URLSession` may connect to both at once.
-- **The system asks for the local network at the first connection** (iPadOS 17): whether the app may find and connect to devices on the local network, with the text of `NSLocalNetworkUsageDescription` below it. Until the answer every connection fails. By address that is at once, with -1009 ("offline") and "Local network prohibited" among the error's details. By name it is the 20 s time limit, with nothing that names the reason. Once allowed, the next connection worked, with no new start. So the app should try an address first, and try again when it becomes active.
+- **The system asks for the local network at the first connection** (iPadOS 17): whether the app may find and connect to devices on the local network, with the text of `NSLocalNetworkUsageDescription` below it. Until the answer every connection fails. By address that is at once, with -1009 ("offline") and "Local network prohibited" among the error's details. By name it is the 20 s time limit, with nothing that names the reason. Once allowed, the next connection worked with no new start, and a request by name that was still waiting went through. So the app should try an address first, and try again when it becomes active.
+- **After Don't Allow** every connection fails at once: by address with the same error as before the answer, by name with -1003 ("hostname could not be found"). Network.framework says `localNetworkDenied` by address and `PolicyDenied` by name. The system did not ask again, also not after a new start of the app. Turned on in Settings, it worked when the user came back, with no new start.
+- **`openSettingsURLString` opened the Wi-Fi page** on iPadOS 17, not the app's own. So say the way in words: Settings > Privacy & Security > Local Network.
 - **`bytes(for:)` asks in another place.** It did not use the delegate's `urlSession(_:didReceive:)`, and the system refused the certificate (-1202). It connects when `urlSession(_:task:didReceive:)` answers as well.
 - **The request's `timeoutInterval` wins over the session's.** A stream needs more than the 25 s between the collector's comments, set on the request itself.
 - The simulator does not ask for the local network.
@@ -207,9 +209,11 @@ With `URLSession` and, beside it, Network.framework. What names no version was s
 
 From the start of the app's process to the full list, on the phone over Wi-Fi: **0.8 to 1.0 s, and 2.0 s the first time,** in five cold starts. That is with the list asked for only after the stream's `reset`. The answer itself took 0.35 to 1.1 s of it, and reading its JSON 23 to 37 ms.
 
+On the iPad, measured in the same way: **0.7 to 0.9 s** in five cold starts of a release build, the first one after installing being the slowest, and 0.7 to 1.1 s with a debug build.
+
 ### Not tried yet
 
-- iOS: a refused local network permission, and a real device with a version after iPadOS 17.
+- iOS: a real device with a version after iPadOS 17.
 - Tailscale on both systems, left out for now: the key check, App Transport Security and whether its address needs the permission.
 - The stream for an hour and a real change of network.
 - The address of a session with Remote Control on, on both systems. (Where its ID comes from is in [claude-code.md](claude-code.md#remote-control).)
