@@ -1,0 +1,648 @@
+#include "ForgeRig.h"
+
+#include <QElapsedTimer>
+#include <QRegularExpression>
+#include <QSignalSpy>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+
+class ForgePollerTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init();
+    void findsThePullOfABranch();
+    void pollsActiveOnesOften();
+    void looksUpANewHeadCommitAtOnce();
+    void looksUpABranchWithoutAPull();
+    void findsThePullAfterTheLastOne();
+    void readsTheDefaultBranchOnceADay();
+    void ignoresAForksPullOnTheDefaultBranch();
+    void showsWhatIsNotPushed();
+    void showsLinkedPulls();
+    void leavesASettledPullAlone();
+    void skipsArchivedAndEndedSessions();
+    void asksOnceForTwoSessions();
+    void asksForHundredsInTurns();
+    void aFailingQuestionKeepsNobodyWaiting();
+    void knowsTheTimeLeft();
+    void stopsAskingWithARefusedToken();
+    void neverTriesAnotherToken();
+    void waitsForTheQuota_data();
+    void waitsForTheQuota();
+    void asksLessWithLittleQuota();
+    void showsNoAccess();
+    void asksAgainAfterANetworkError();
+    void asksForgesBesideEachOther();
+    void takesAFewItemsOfGitLab();
+    void remembersAcrossARestart();
+    void forgetsWhatIsOld();
+    void tellsOnlyWhatChanged();
+    void neverHoldsUpTheBoard();
+    void stopsInTheMiddle();
+    void withoutTokensItAsksNothing();
+
+private:
+    std::unique_ptr<ForgeRig> m_rig;
+};
+
+void ForgePollerTest::init()
+{
+    m_rig = std::make_unique<ForgeRig>();
+}
+
+void ForgePollerTest::findsThePullOfABranch()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    QVERIFY(m_rig->forge(s).isEmpty());
+    m_rig->poll();
+    const QList<RepoStatus> forge = m_rig->forge(s);
+    QCOMPARE(forge.size(), 1);
+    QCOMPARE(forge.first().dir, u"."_s);
+    QCOMPARE(forge.first().repo, kShop);
+    QCOMPARE(forge.first().status, QString());
+    QVERIFY(!forge.first().commit);
+    QCOMPARE(forge.first().pulls.size(), 1);
+    const PullStatus &pull = forge.first().pulls.first();
+    QCOMPARE(pull.number, 12);
+    QCOMPARE(pull.url, kFixUrl);
+    QCOMPARE(pull.title, u"Fix the login"_s);
+    QVERIFY(pull.isOpen());
+    QVERIFY(pull.checks);
+    QCOMPARE(pull.checks->state, u"running"_s);
+    QCOMPARE(pull.polledAt, kNoon);
+}
+
+void ForgePollerTest::pollsActiveOnesOften()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    QCOMPARE(m_rig->itemsAfter(45s), 0);
+    QCOMPARE(m_rig->itemsAfter(15s), 1);
+    m_rig->shop().commits[kFixSha] = {FakeGitHub::passed(u"test"_s)};
+    QCOMPARE(m_rig->itemsAfter(60s), 1);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().checks->state, u"passed"_s);
+    QCOMPARE(m_rig->itemsAfter(60s), 0); // nothing runs any more
+    QCOMPARE(m_rig->itemsAfter(3min + 45s), 0);
+    QCOMPARE(m_rig->itemsAfter(15s), 1);
+}
+
+void ForgePollerTest::looksUpANewHeadCommitAtOnce()
+{
+    Script s(u"s1"_s);
+    m_rig->shop().commits[kFixSha] = {FakeGitHub::passed(u"test"_s)};
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    m_rig->pass(15s);
+    m_rig->shop().pulls[12].headSha = kNextSha;
+    m_rig->shop().commits[kNextSha] = {FakeGitHub::failed(u"test"_s)};
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kNextSha)});
+    QCOMPARE(m_rig->itemsAfter(0s), 1);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().headSha, kNextSha);
+    QVERIFY(hasFailingChecks(m_rig->forge(s)));
+    // Also one that is not pushed yet, which must not be asked for again and again.
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kMainSha)});
+    QCOMPARE(m_rig->itemsAfter(15s), 1);
+    QCOMPARE(m_rig->itemsAfter(15s), 0);
+    QVERIFY(m_rig->forge(s).first().pulls.first().isOpen());
+}
+
+void ForgePollerTest::looksUpABranchWithoutAPull()
+{
+    Script s(u"s1"_s);
+    m_rig->shop().commits[kNextSha] = {FakeGitHub::passed(u"test"_s)};
+    m_rig->work(s, {ForgeRig::repo(kShop, u"new"_s, kNextSha)});
+    m_rig->poll();
+    QCOMPARE(m_rig->forge(s).size(), 1);
+    QVERIFY(m_rig->forge(s).first().pulls.isEmpty());
+    QVERIFY(m_rig->forge(s).first().commit);
+    QCOMPARE(m_rig->forge(s).first().commit->sha, kNextSha);
+    QCOMPARE(m_rig->forge(s).first().commit->checks->state, u"passed"_s);
+    QVERIFY(!m_rig->forge(s).first().commit->isOnDefaultBranch);
+
+    m_rig->shop().pulls[12].headBranch = u"new"_s;
+    m_rig->shop().pulls[12].headSha = kNextSha;
+    QCOMPARE(m_rig->itemsAfter(2min), 0);
+    QCOMPARE(m_rig->itemsAfter(3min), 1);
+    QCOMPARE(m_rig->forge(s).first().pulls.size(), 1);
+    QVERIFY(!m_rig->forge(s).first().commit); // the pull request has its checks
+}
+
+void ForgePollerTest::findsThePullAfterTheLastOne()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->link(s, {kFixUrl});
+    m_rig->poll();
+    m_rig->shop().pulls[12].state = u"MERGED"_s;
+    m_rig->itemsAfter(1min);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().state, u"merged"_s);
+    QVERIFY(!m_rig->forge(s).first().commit);
+
+    // More work on the same branch, with checks of its own.
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kNextSha)});
+    m_rig->shop().commits[kNextSha] = {FakeGitHub::running(u"test"_s)};
+    m_rig->itemsAfter(15s);
+    QCOMPARE(m_rig->forge(s).first().pulls.size(), 1);
+    QVERIFY(m_rig->forge(s).first().commit);
+    // Then a pull request for it, without another commit.
+    FakeGitHub::Pull second = m_rig->shop().pulls[12];
+    second.state = u"OPEN"_s;
+    second.headSha = kNextSha;
+    second.updatedAt = kNoon + 1h;
+    m_rig->shop().pulls.insert(13, second);
+    m_rig->itemsAfter(5min);
+    QCOMPARE(m_rig->forge(s).first().pulls.size(), 2);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().number, 13);
+    QVERIFY(!m_rig->forge(s).first().commit);
+}
+
+void ForgePollerTest::readsTheDefaultBranchOnceADay()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"main"_s, kMainSha)});
+    const auto asksForIt = [this] {
+        m_rig->poll();
+        const QList<FakeGitHub::Call> calls = m_rig->github.takeCalls();
+        return !calls.isEmpty() && calls.first().query.contains("defaultBranchRef"_L1);
+    };
+    QVERIFY(asksForIt());
+    QVERIFY(m_rig->forge(s).first().commit->isOnDefaultBranch);
+    m_rig->pass(5min);
+    QVERIFY(!asksForIt());
+    m_rig->pass(24h);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"main"_s, kMainSha)});
+    QVERIFY(asksForIt());
+}
+
+void ForgePollerTest::ignoresAForksPullOnTheDefaultBranch()
+{
+    Script s(u"s1"_s);
+    // Even one that GitHub calls the repository's own.
+    m_rig->shop().pulls[12].headBranch = u"main"_s;
+    m_rig->work(s, {ForgeRig::repo(kShop, u"main"_s, kMainSha)});
+    m_rig->poll();
+    QVERIFY(m_rig->forge(s).first().pulls.isEmpty());
+    QVERIFY(m_rig->forge(s).first().commit);
+    m_rig->itemsAfter(5min);
+    QVERIFY(m_rig->forge(s).first().pulls.isEmpty());
+}
+
+void ForgePollerTest::showsWhatIsNotPushed()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"new"_s, kNextSha)});
+    m_rig->poll();
+    QCOMPARE(m_rig->forge(s).first().status, u"not_pushed"_s);
+    QCOMPARE(m_rig->forge(s).first().commit->status, u"not_pushed"_s);
+    m_rig->shop().commits[kNextSha] = {};
+    m_rig->itemsAfter(5min);
+    QCOMPARE(m_rig->forge(s).first().status, QString());
+    QVERIFY(!m_rig->forge(s).first().commit->checks); // it has none
+}
+
+void ForgePollerTest::showsLinkedPulls()
+{
+    Script s(u"s1"_s);
+    FakeGitHub::Pull other;
+    other.title = u"Older"_s;
+    other.state = u"MERGED"_s;
+    other.headBranch = u"old"_s;
+    m_rig->shop().pulls.insert(3, other);
+    FakeGitHub::Repository tool;
+    tool.pulls.insert(5, other);
+    m_rig->github.repositories.insert(u"example/tool"_s, tool);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"main"_s, kMainSha)});
+    // In capitals, as somebody can write them.
+    const QString url = u"https://github.com/Example/Shop/pull/3"_s;
+    m_rig->link(s, {url, kFixUrl, u"https://github.com/example/tool/pull/5"_s,
+                    u"https://bitbucket.example/a/b/pull/1"_s});
+    m_rig->poll();
+    const QList<RepoStatus> forge = m_rig->forge(s);
+    QCOMPARE(forge.size(), 2);
+    QCOMPARE(forge.at(0).pulls.size(), 2);
+    QCOMPARE(forge.at(0).pulls.at(0).number, 12); // the open one first
+    QCOMPARE(forge.at(0).pulls.at(1).url, url);
+    QCOMPARE(forge.at(1).dir, QString());
+    QCOMPARE(forge.at(1).repo, u"github.com/example/tool"_s);
+    QCOMPARE(forge.at(1).pulls.first().number, 5);
+}
+
+void ForgePollerTest::leavesASettledPullAlone()
+{
+    Script s(u"s1"_s);
+    m_rig->link(s, {kFixUrl});
+    m_rig->work(s, {});
+    m_rig->poll();
+    m_rig->shop().pulls[12].state = u"MERGED"_s;
+    QCOMPARE(m_rig->itemsAfter(1min), 1);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().state, u"merged"_s);
+    QCOMPARE(m_rig->itemsAfter(5min), 1); // once more
+    QCOMPARE(m_rig->itemsAfter(5min), 0);
+    QCOMPARE(m_rig->itemsAfter(1h), 0);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().state, u"merged"_s);
+}
+
+void ForgePollerTest::skipsArchivedAndEndedSessions()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    m_rig->board->apply({s.end(m_rig->board.time())});
+    QCOMPARE(m_rig->itemsAfter(59min), 1);
+    QCOMPARE(m_rig->itemsAfter(2min), 0);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    QCOMPARE(m_rig->itemsAfter(5min), 1);
+    m_rig->board->setArchived(s.key(), true);
+    QCOMPARE(m_rig->itemsAfter(5min), 0);
+    QCOMPARE(m_rig->forge(s).size(), 1); // and still shows
+}
+
+void ForgePollerTest::asksOnceForTwoSessions()
+{
+    Script one(u"s1"_s);
+    Script two(u"s2"_s);
+    m_rig->work(one, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->work(two, {ForgeRig::repo(u"github.com/Example/Shop"_s, u"fix-login"_s, kFixSha)});
+    QCOMPARE(m_rig->itemsAfter(0s), 1);
+    QCOMPARE(m_rig->forge(one).first().pulls.size(), 1);
+    QCOMPARE(m_rig->forge(two).first().pulls.size(), 1);
+    QCOMPARE(m_rig->forge(two).first().repo, u"github.com/Example/Shop"_s);
+}
+
+void ForgePollerTest::asksForHundredsInTurns()
+{
+    constexpr int kCount = 300;
+    for (int i = 0; i < kCount; ++i) {
+        const QString path = u"example/r%1"_s.arg(i);
+        FakeGitHub::Repository repository;
+        repository.commits.insert(kMainSha, {FakeGitHub::passed(u"test"_s)});
+        m_rig->github.repositories.insert(path, repository);
+        Script s(u"s%1"_s.arg(i));
+        m_rig->work(s, {ForgeRig::repo("github.com/"_L1 + path, u"main"_s, kMainSha)});
+    }
+    QSet<QString> asked;
+    for (int tick = 0; tick < kCount / 20; ++tick) {
+        m_rig->poll();
+        const QList<FakeGitHub::Call> calls = m_rig->github.takeCalls();
+        QCOMPARE(calls.size(), 1); // of one token
+        QCOMPARE(calls.first().aliases, 20);
+        for (int i = 0; i < 20; ++i)
+            asked.insert(calls.first().variables.value(u"n%1"_s.arg(i)).toString());
+        m_rig->pass(15s);
+    }
+    QCOMPARE(asked.size(), kCount); // everybody had a turn
+    int shown = 0;
+    const QList<Session> sessions = m_rig->board->sessions(false);
+    for (const Session &session : sessions)
+        shown += static_cast<int>(session.forge.size());
+    QCOMPARE(shown, kCount);
+}
+
+void ForgePollerTest::aFailingQuestionKeepsNobodyWaiting()
+{
+    // 25 that the forge never answers, and one that came later.
+    for (int i = 0; i < 25; ++i) {
+        Script s(u"a%1"_s.arg(i, 2, 10, u'0'));
+        m_rig->work(s, {ForgeRig::repo(u"github.com/aaa/r%1"_s.arg(i), u"main"_s, kMainSha)});
+    }
+    QJsonArray errors;
+    for (int i = 0; i < 20; ++i) {
+        errors.append(QJsonObject{{"message"_L1, "Something went wrong"_L1},
+                                  {"path"_L1, QJsonArray{u"i%1"_s.arg(i)}}});
+    }
+    m_rig->github.moreErrors = errors;
+    m_rig->poll();
+    m_rig->pass(15s);
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    m_rig->github.moreErrors = {};
+    m_rig->pass(15s);
+    m_rig->poll();
+    m_rig->pass(15s);
+    m_rig->poll();
+    QCOMPARE(m_rig->forge(s).size(), 1);
+}
+
+void ForgePollerTest::knowsTheTimeLeft()
+{
+    Script s(u"s1"_s);
+    FakeGitHub::Check passed = FakeGitHub::passed(u"test"_s);
+    passed.startedAt = kNoon - 1h;
+    passed.completedAt = kNoon - 1h + 10min;
+    m_rig->shop().commits[kFixSha] = {passed};
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    m_rig->shop().commits[kFixSha] = {FakeGitHub::running(u"test"_s, kNoon + 2min)};
+    m_rig->reopen(); // it is stored
+    m_rig->itemsAfter(5min);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().checks->etaSeconds, 7 * 60);
+}
+
+void ForgePollerTest::stopsAskingWithARefusedToken()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    QVERIFY(m_rig->board->forgeTroubles().isEmpty());
+
+    QSignalSpy troubles(&*m_rig->board, &Board::forgeTroublesChanged);
+    QSignalSpy sessions(&*m_rig->board, &Board::sessionsChanged);
+    m_rig->github.tokens["SECRET-1"].isRejected = true;
+    QTest::ignoreMessage(QtWarningMsg,
+                         QRegularExpression(u"^github.com \\(fallback\\): the token is refused"_s));
+    QCOMPARE(m_rig->itemsAfter(1min), 0);
+    QCOMPARE(troubles.size(), 1);
+    QVERIFY(!sessions.isEmpty());
+    QCOMPARE(m_rig->board->forgeTroubles().size(), 1);
+    const ForgeTrouble trouble = m_rig->board->forgeTroubles().first();
+    QCOMPARE(trouble.host, u"github.com"_s);
+    QCOMPARE(trouble.kind, u"github"_s);
+    QVERIFY(trouble.owners.isEmpty());
+    QCOMPARE(trouble.trouble, u"rejected"_s);
+    QCOMPARE(trouble.until, m_rig->board.time() + 1h);
+    QCOMPARE(m_rig->forge(s).first().status, u"token_failing"_s);
+    QCOMPARE(m_rig->forge(s).first().pulls.size(), 1); // what is known from before
+
+    m_rig->pass(30min);
+    m_rig->poll();
+    QCOMPARE(m_rig->github.takeCalls().size(), 0);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->pass(30min);
+    m_rig->poll(); // tries once, is refused again, and says nothing new in the log
+    QCOMPARE(m_rig->github.takeCalls().size(), 1);
+    QCOMPARE(m_rig->board->forgeTroubles().size(), 1);
+
+    m_rig->github.tokens["SECRET-1"].isRejected = false;
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->itemsAfter(1h);
+    QVERIFY(m_rig->board->forgeTroubles().isEmpty());
+    QCOMPARE(m_rig->forge(s).first().status, QString());
+}
+
+void ForgePollerTest::neverTriesAnotherToken()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(u"gitlab.example/other/shop"_s, u"main"_s, kMainSha),
+                    ForgeRig::repo(u"gitlab.example/team/shop"_s, u"main"_s, kMainSha, u"x"_s)});
+    m_rig->poll();
+    const QList<FakeGitLab::Request> requests = m_rig->gitlab.takeRequests();
+    QVERIFY(!requests.isEmpty());
+    for (const FakeGitLab::Request &request : requests)
+        QVERIFY(request.path.startsWith("/projects/team%2Fshop"));
+    QCOMPARE(m_rig->forge(s).size(), 1);
+    QCOMPARE(m_rig->forge(s).first().status, u"no_access"_s);
+}
+
+void ForgePollerTest::waitsForTheQuota_data()
+{
+    QTest::addColumn<QByteArray>("retryAfter");
+    QTest::addColumn<int>("resetMinutes"); // 0 for none
+    QTest::addColumn<int>("minutes");
+    QTest::newRow("what GitHub says in seconds") << "600"_ba << 30 << 10;
+    QTest::newRow("until the quota is whole again") << ""_ba << 30 << 30;
+    QTest::newRow("a little, when it does not say") << ""_ba << 0 << 1;
+    QTest::newRow("a day at most") << "999999999"_ba << 0 << 24 * 60;
+}
+
+void ForgePollerTest::waitsForTheQuota()
+{
+    QFETCH(const QByteArray, retryAfter);
+    QFETCH(const int, resetMinutes);
+    QFETCH(const int, minutes);
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    FakeReply reply{403, R"({"message": "API rate limit exceeded"})", {}, {}};
+    if (!retryAfter.isEmpty())
+        reply.headers.emplaceBack("Retry-After", retryAfter);
+    if (resetMinutes > 0) {
+        const auto reset = std::chrono::duration_cast<std::chrono::seconds>(
+            (kNoon + std::chrono::minutes(resetMinutes)).time_since_epoch());
+        reply.headers.emplaceBack("X-RateLimit-Limit", "5000");
+        reply.headers.emplaceBack("X-RateLimit-Remaining", "0");
+        reply.headers.emplaceBack("X-RateLimit-Reset", QByteArray::number(qint64(reset.count())));
+    }
+    m_rig->github.always = reply;
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"has no requests left until"_s));
+    m_rig->poll();
+    QCOMPARE(m_rig->github.takeCalls().size(), 1);
+    QCOMPARE(m_rig->board->forgeTroubles().size(), 1);
+    QCOMPARE(m_rig->board->forgeTroubles().first().trouble, u"rate_limited"_s);
+    const Time until = kNoon + std::chrono::minutes(minutes);
+    QCOMPARE(m_rig->board->forgeTroubles().first().until, until);
+
+    m_rig->github.always.reset();
+    m_rig->board.setTime(until - 1s);
+    m_rig->poll();
+    QCOMPARE(m_rig->github.takeCalls().size(), 0);
+    QSignalSpy troubles(&*m_rig->board, &Board::forgeTroublesChanged);
+    m_rig->board.setTime(until);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    QCOMPARE(m_rig->github.takeCalls().size(), 1);
+    QCOMPARE(troubles.size(), 1);
+    QVERIFY(m_rig->board->forgeTroubles().isEmpty());
+}
+
+void ForgePollerTest::asksLessWithLittleQuota()
+{
+    Script s(u"s1"_s);
+    m_rig->github.tokens["SECRET-1"] = {false, 5000, 400, kNoon + 20min, {}};
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    QCOMPARE(m_rig->itemsAfter(1min), 0); // a check runs, yet
+    QCOMPARE(m_rig->itemsAfter(4min), 1);
+    QVERIFY(m_rig->board->forgeTroubles().isEmpty());
+    m_rig->github.tokens["SECRET-1"] = {false, 5000, 5000, kNoon + 80min, {}};
+    QCOMPARE(m_rig->itemsAfter(15min), 1);
+    QCOMPARE(m_rig->itemsAfter(1min), 1);
+    QCOMPARE(m_rig->itemsAfter(1min), 1);
+}
+
+void ForgePollerTest::showsNoAccess()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(u"github.com/example/secret"_s, u"fix"_s, kFixSha),
+                    ForgeRig::repo(kShop, u"fix-login"_s, kFixSha, u"shop"_s)});
+    m_rig->link(s, {u"https://github.com/example/shop/pull/99"_s});
+    QCOMPARE(m_rig->itemsAfter(0s), 3);
+    const QList<RepoStatus> forge = m_rig->forge(s);
+    QCOMPARE(forge.size(), 2);
+    QCOMPARE(forge.at(0).status, u"no_access"_s);
+    QCOMPARE(forge.at(1).status, QString());
+    QCOMPARE(forge.at(1).pulls.size(), 2);
+    QCOMPARE(forge.at(1).pulls.at(1).number, 99);
+    QCOMPARE(forge.at(1).pulls.at(1).status, u"no_access"_s);
+    QCOMPARE(forge.at(1).pulls.at(1).url, u"https://github.com/example/shop/pull/99"_s);
+    QCOMPARE(m_rig->itemsAfter(15s), 0); // it is no reason to ask more often
+    // Somebody gives the token the repository.
+    FakeGitHub::Repository secret;
+    secret.commits.insert(kFixSha, {FakeGitHub::passed(u"test"_s)});
+    m_rig->github.repositories.insert(u"example/secret"_s, secret);
+    m_rig->itemsAfter(5min);
+    QCOMPARE(m_rig->forge(s).at(0).status, QString());
+    QCOMPARE(m_rig->forge(s).at(0).commit->checks->state, u"passed"_s);
+}
+
+void ForgePollerTest::asksAgainAfterANetworkError()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->github.always = FakeReply{502, "<html>", {}, {}};
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^github.com \\(fallback\\): .*502"_s));
+    m_rig->poll();
+    m_rig->pass(15s);
+    m_rig->poll(); // and does not fill the log
+    QCOMPARE(m_rig->github.takeCalls().size(), 2);
+    QVERIFY(m_rig->board->forgeTroubles().isEmpty());
+    m_rig->github.always.reset();
+    QCOMPARE(m_rig->itemsAfter(15s), 1);
+    QCOMPARE(m_rig->forge(s).size(), 1);
+}
+
+void ForgePollerTest::asksForgesBesideEachOther()
+{
+    Script s(u"s1"_s);
+    FakeGitLab::Project project;
+    project.id = 31;
+    FakeGitLab::MergeRequest request;
+    request.title = u"Add a cart"_s;
+    request.sourceBranch = u"cart"_s;
+    request.sha = kNextSha;
+    project.mergeRequests.insert(4, request);
+    m_rig->gitlab.projects.insert(u"team/platform/shop"_s, project);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha),
+                    ForgeRig::repo(u"gitlab.example/team/platform/shop"_s, u"cart"_s, kNextSha,
+                                   u"cart"_s)});
+    // GitHub never answers, which is nothing to GitLab.
+    m_rig->github.always = FakeReply{200, {}, {}, FakeReply::Way::Nothing};
+    m_rig->poller->tick();
+    QTRY_COMPARE(m_rig->forge(s).size(), 1);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().title, u"Add a cart"_s);
+    QVERIFY(m_rig->poller->isAsking());
+    // Nor is it asked twice at a time.
+    m_rig->pass(15s);
+    m_rig->poller->tick();
+    QTRY_COMPARE(m_rig->github.callCount(), 1);
+}
+
+void ForgePollerTest::takesAFewItemsOfGitLab()
+{
+    for (int i = 0; i < 12; ++i) {
+        FakeGitLab::Project project;
+        project.id = 100 + i;
+        project.commits.insert(kMainSha);
+        m_rig->gitlab.projects.insert(u"team/p%1"_s.arg(i), project);
+        Script s(u"s%1"_s.arg(i));
+        m_rig->work(s, {ForgeRig::repo(u"gitlab.example/team/p%1"_s.arg(i), u"main"_s, kMainSha)});
+    }
+    const auto shown = [this] {
+        int count = 0;
+        const QList<Session> sessions = m_rig->board->sessions(false);
+        for (const Session &session : sessions)
+            count += static_cast<int>(session.forge.size());
+        return count;
+    };
+    for (const int expected : {5, 10, 12}) {
+        m_rig->poll();
+        QCOMPARE(shown(), expected);
+        m_rig->pass(15s);
+    }
+}
+
+void ForgePollerTest::remembersAcrossARestart()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha),
+                    ForgeRig::repo(kShop, u"main"_s, kMainSha, u"other"_s)});
+    m_rig->poll();
+    const QList<RepoStatus> before = m_rig->forge(s);
+    QCOMPARE(before.size(), 2);
+    m_rig->reopen();
+    QCOMPARE(m_rig->forge(s), before);
+    QCOMPARE(m_rig->itemsAfter(15s), 0);
+}
+
+void ForgePollerTest::forgetsWhatIsOld()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    m_rig->board->setArchived(s.key(), true);
+    m_rig->pass(std::chrono::days(34));
+    m_rig->poll();
+    QCOMPARE(m_rig->forge(s).size(), 1);
+    m_rig->pass(std::chrono::days(2));
+    m_rig->poll();
+    QVERIFY(m_rig->forge(s).isEmpty());
+}
+
+void ForgePollerTest::tellsOnlyWhatChanged()
+{
+    Script one(u"s1"_s);
+    Script two(u"s2"_s);
+    m_rig->work(one, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->work(two, {ForgeRig::repo(u"github.com/example/tool"_s, u"main"_s, kMainSha)});
+    m_rig->poll();
+    QSignalSpy changed(&*m_rig->board, &Board::sessionsChanged);
+    m_rig->itemsAfter(1min);
+    QCOMPARE(changed.size(), 0); // the same as before
+    m_rig->shop().commits[kFixSha] = {FakeGitHub::failed(u"test"_s)};
+    m_rig->itemsAfter(1min);
+    QCOMPARE(changed.size(), 1);
+    QCOMPARE(changed.first().first().value<QSet<QString>>(), QSet<QString>{one.key()});
+}
+
+void ForgePollerTest::neverHoldsUpTheBoard()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->github.always = FakeReply{200, {}, {}, FakeReply::Way::Drip};
+    QElapsedTimer taken;
+    taken.start();
+    m_rig->poller->tick();
+    QVERIFY(m_rig->poller->isAsking());
+    QVERIFY2(taken.elapsed() < 2000, "the tick waited for the forge");
+    // Others go on while the answer drips in.
+    m_rig->board->apply({s.summary(m_rig->board.time(), u"Still here"_s)});
+    QCOMPARE(m_rig->board->session(s.key()).summary, u"Still here"_s);
+}
+
+void ForgePollerTest::stopsInTheMiddle()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->github.always = FakeReply{200, {}, {}, FakeReply::Way::Nothing};
+    m_rig->poller->tick();
+    QTRY_COMPARE(m_rig->github.callCount(), 1);
+    QElapsedTimer taken;
+    taken.start();
+    m_rig->poller->stop();
+    QVERIFY(taken.elapsed() < 2000);
+    QVERIFY(!m_rig->poller->isAsking());
+    m_rig->poller.reset();
+    QVERIFY(m_rig->forge(s).isEmpty()); // the board goes on without it
+}
+
+void ForgePollerTest::withoutTokensItAsksNothing()
+{
+    Script s(u"s1"_s);
+    m_rig->poller.reset();
+    ForgePoller::Settings settings;
+    settings.clock = [this] { return m_rig->board.time(); };
+    ForgePoller poller(*m_rig->board, m_rig->board.store(), settings);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    poller.tick();
+    QVERIFY(!poller.isAsking());
+    QVERIFY(m_rig->forge(s).isEmpty());
+}
+
+QTEST_GUILESS_MAIN(ForgePollerTest)
+#include "tst_forgepoller.moc"

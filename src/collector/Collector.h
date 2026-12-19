@@ -12,6 +12,7 @@ namespace highraven
 
 class Api;
 class Board;
+class ForgePoller;
 class HttpServer;
 class LiveStream;
 class Store;
@@ -46,6 +47,7 @@ private:
     // Each uses those above it.
     std::unique_ptr<Store> m_store;
     std::unique_ptr<Board> m_board;
+    std::unique_ptr<ForgePoller> m_forges;
     std::unique_ptr<LiveStream> m_stream;
     std::unique_ptr<Api> m_api;
     std::unique_ptr<HttpServer> m_server;

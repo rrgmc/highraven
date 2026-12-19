@@ -1,0 +1,98 @@
+#pragma once
+
+#include "collector/ForgePlan.h"
+#include "collector/ForgeStore.h"
+#include "collector/ForgeView.h"
+#include "collector/NoticeRules.h"
+#include "forge/ForgeCalls.h"
+
+#include <QObject>
+#include <QSet>
+#include <QTimer>
+
+#include <functional>
+#include <map>
+#include <vector>
+
+namespace highraven
+{
+
+class Board;
+
+// Asks GitHub and GitLab about the pull requests and checks of the sessions' repositories, keeps
+// the answers, and tells the board (docs/collector.md, "Pull requests and CI"). It asks on threads
+// of their own and only works on the answers in this one, so it never holds it up.
+class ForgePoller : public QObject, public ForgeView
+{
+    Q_OBJECT
+
+public:
+    struct Settings {
+        ForgeConfig config;
+        NoticeRules notices;
+        std::chrono::milliseconds keep{}; // what was not asked about for so long is deleted; 0 for
+                                          // never
+        std::function<Time()> clock;      // the board's
+        ForgeLimits limits = {};
+    };
+
+    // Reads what is stored, and shows it in the board's sessions until it is destroyed. Throws a
+    // StoreError.
+    ForgePoller(Board &board, Store &store, Settings settings, QObject *parent = nullptr);
+    ~ForgePoller() override;
+
+    // Ticks by itself from now on.
+    void start();
+    // Asks for what is due, with one call for each token that has none under way.
+    void tick();
+    // Drops the calls under way. Takes half a second at most.
+    void stop();
+    bool isAsking() const { return !m_asked.empty(); }
+
+    QList<RepoStatus> statusOf(const Session &session) const override;
+    QList<ForgeTrouble> troubles() const override;
+
+private:
+    struct Token {
+        bool isRejected = false;
+        Time pausedUntil{};
+        Time lowUntil{}; // little of its quota is left until then
+        int batch = 1;   // how many items it may ask at once
+        QString lastError;
+    };
+    struct Asked {
+        Time at{};
+        QList<ForgeWork> work;
+    };
+
+    QList<ForgeSession> sessions() const;
+    void poll();
+    void take(int entry, const ForgeAnswer &answer);
+    void noteToken(int entry, const ForgeAnswer &answer, qsizetype asked);
+    void noteResult(const ForgeWork &work, const ForgeResult &result, Time at,
+                    ForgeTables &changed) const;
+    void notePull(const QString &repo, const ForgePull &pull, Time at, ForgeTables &changed) const;
+    std::optional<Checks> summary(const QString &repo, const QList<ForgeCheck> &checks, Time at,
+                                  ForgeTables &changed) const;
+    void keep(const ForgeTables &changed);
+    void tellSessions(const std::function<bool(const ForgeSession &)> &isConcerned);
+    void tellTroubles();
+    void endWaits(const QList<ForgeSession> &sessions);
+    void prune();
+
+    Board &m_board;
+    Store &m_store;
+    ForgeStore m_forgeStore;
+    const Settings m_settings;
+    ForgeTables m_tables;
+    std::vector<Token> m_tokens;  // by entry
+    std::map<int, Asked> m_asked; // the calls under way, by entry
+    QHash<QString, Time> m_tried; // when a question was last asked in vain
+    QSet<QString> m_warned;       // so that each shows in the log once
+    QList<ForgeTrouble> m_told;   // the troubles that the board knows of
+    Time m_prunedAt{};
+    QTimer m_tick;
+    ForgeCalls m_calls;
+};
+
+} // namespace highraven

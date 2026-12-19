@@ -1,5 +1,6 @@
 #pragma once
 
+#include "collector/ForgeView.h"
 #include "collector/Rules.h"
 #include "collector/SessionTimeline.h"
 #include "collector/Store.h"
@@ -97,6 +98,13 @@ public:
     QList<Notice> noticesAfter(qint64 id) const;
     qint64 newestNoticeId() const { return m_store.newestNoticeId(); }
 
+    // Where the sessions get what the forges say (ForgePoller), which then tells what is new. Null
+    // for nowhere.
+    void setForges(const ForgeView *forges) { m_forges = forges; }
+    QList<ForgeTrouble> forgeTroubles() const;
+    void tellForgeNews(const QSet<QString> &sessionIds);
+    void tellForgeTroubles() { emit forgeTroublesChanged(); }
+
     // Applies the clocks (docs/collector.md, "Clocks"). To be called every tickInterval().
     void tick();
     // Deletes some of what the log keeps no longer. True while there is more to delete.
@@ -107,6 +115,7 @@ signals:
     void categoriesChanged();
     void activityChanged();
     void noticeAdded();
+    void forgeTroublesChanged();
 
 private:
     struct Member {
@@ -142,6 +151,7 @@ private:
 
     Store &m_store;
     const Settings m_settings;
+    const ForgeView *m_forges = nullptr;
     Members m_members;
     Categories m_categories;
     Time m_logStart{};
