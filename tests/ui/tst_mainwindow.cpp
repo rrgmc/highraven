@@ -8,13 +8,16 @@
 #include "ui/dashboard/DashboardsDialog.h"
 #include "ui/dashboard/DetachedWindow.h"
 #include "ui/layout/CellFrame.h"
+#include "ui/layout/DragMime.h"
 #include "ui/layout/LayoutView.h"
 #include "ui/layout/LockState.h"
 #include "ui/panels/PlaceholderPanel.h"
 
 #include <QAction>
 #include <QDir>
+#include <QDragEnterEvent>
 #include <QListWidget>
+#include <QMimeData>
 #include <QPointer>
 #include <QPushButton>
 #include <QSignalSpy>
@@ -247,6 +250,30 @@ private slots:
         QCOMPARE(window->store().find(copy)->name, window->store().find(id)->name);
         QVERIFY(dashboardfiles::read(window->store(), folder->filePath("none"), &error).isEmpty());
         QVERIFY(!error.isEmpty());
+    }
+
+    // The way to another dashboard for a panel that is dragged.
+    void holdingOverATabOpensIt()
+    {
+        start();
+        const QString first = window->current();
+        window->newDashboard();
+        const std::unique_ptr<QMimeData> mime = dragMimeData({"alpha", std::nullopt});
+        const QPoint at = tabBar()->tabRect(0).center();
+        QDragEnterEvent enter(at, Qt::CopyAction, mime.get(), Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(tabBar(), &enter);
+        QVERIFY(enter.isAccepted());
+        QDragMoveEvent move(at, Qt::CopyAction, mime.get(), Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(tabBar(), &move);
+        QVERIFY(!move.isAccepted()); // nothing drops on the tab itself
+        QVERIFY(window->current() != first);
+        QTRY_COMPARE(window->current(), first);
+
+        // A file is none of its business.
+        const QMimeData file;
+        QDragEnterEvent other(at, Qt::CopyAction, &file, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(tabBar(), &other);
+        QVERIFY(!other.isAccepted());
     }
 
     // Losing what the windows look like shows every dashboard, and loses none.
