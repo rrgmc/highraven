@@ -90,6 +90,7 @@ unpack() { tar -xzf /archive.tar.gz -C /home/me; }
 names() { ls "$@" | paste -sd ' '; }
 
 if [ "$PART" = packages ]; then # as docs/install.md says
+    [ ! -e /tmp/has-them-all ] || exit 0
     if command -v apt-get > /dev/null; then
         export DEBIAN_FRONTEND=noninteractive
         apt-get update && apt-get install -y --no-install-recommends \
@@ -114,6 +115,7 @@ if [ "$PART" = before ]; then
         has "it says which are missing" "$said" "libssl3"
     else
         echo "        this image has them all"
+        touch /tmp/has-them-all
     fi
     [ $code = 0 ] || is "and changes nothing" "$(names "$PLACE")" "install.sh new uninstall.sh"
     rm -rf /home/me/highraven-reporter
