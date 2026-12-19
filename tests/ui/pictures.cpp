@@ -3,6 +3,10 @@
 // uses the real platform, whose fonts and style the offscreen one does not have, but shows nothing.
 #include "../collector/TestServer.h"
 #include "RealPanels.h"
+#include "dialogs/CollectorsDialog.h"
+#include "dialogs/ConnectDialog.h"
+#include "dialogs/MachinesDialog.h"
+#include "dialogs/PairMachineDialog.h"
 #include "platform/gui/GuiApplication.h"
 #include "samples/SampleSessions.h"
 #include "ui/CollectorButton.h"
@@ -21,6 +25,7 @@
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/RowListView.h"
 #include "ui/sessions/CategoriesDialog.h"
+#include "ui/sessions/CopyCategoriesDialog.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/SessionDetails.h"
 #include "ui/style/AppStyle.h"
@@ -31,6 +36,8 @@
 #include <QDragEnterEvent>
 #include <QElapsedTimer>
 #include <QJsonArray>
+#include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
 #include <QMimeData>
 #include <QPainter>
@@ -40,6 +47,7 @@
 #include <QTimeZone>
 #include <QToolButton>
 
+#include <algorithm>
 #include <functional>
 
 using namespace highraven;
@@ -247,6 +255,29 @@ struct Pictures {
         take(categories, "categories");
         categories.hide();
 
+        panels.choice.known[0].name = "The collector in the room under the stairs, beside it";
+        panels.choice.known.append(
+            {"two", "The office on the other side of the long street", server.place(), true, {}});
+        panels.choice.known.append({"three", "Attic", {}, false, "does not answer"});
+        emit panels.choice.changed();
+        CategoriesDialog several(panels.data, &window);
+        several.show();
+        take(several, "categories-several-collectors");
+        several.hide();
+        CopyCategoriesDialog copy(panels.data, &window);
+        copy.show();
+        auto *offered = copy.findChild<QListWidget *>("categories");
+        wait([&] { return offered->count() > 0; });
+        take(copy, "copy-categories");
+        copy.hide();
+        auto *button = window.findChild<CollectorButton *>();
+        emit button->menu()->aboutToShow();
+        button->menu()->adjustSize();
+        take(*button->menu(), "collector-menu");
+        panels.choice.known.resize(1);
+        panels.choice.known[0].name = "Home";
+        emit panels.choice.changed();
+
         // The other panels, with room.
         DashboardStore &store = window.store();
         LayoutNode layout = *store.layout(window.current());
@@ -266,6 +297,90 @@ struct Pictures {
         wait([&] { return !panels.data.isLive(); });
         take(window, "offline");
         window.close();
+    }
+
+    // Connecting to collectors and pairing machines, with short names and with the longest.
+    void collectors() const
+    {
+        const QTemporaryDir data;
+        const AppPaths paths(data.path());
+        for (const auto &[kind, home, laptop] :
+             {std::tuple{"", QStringLiteral("Home"), QStringLiteral("laptop")},
+              std::tuple{"-long",
+                         QStringLiteral("The collector in the room under the stairs, beside the "
+                                        "fuse"),
+                         QStringLiteral("DESKTOP-WITH-THE-LONGEST-NAME-THAT-ANYBODY-EVER-GAVE-TO-"
+                                        "A-PC")}}) {
+            const auto name = [kind](const char *of) { return QLatin1String(of) + kind; };
+            const auto key = [](char of) { return Fingerprint::ofPublicKey(QByteArray(1, of)); };
+            const HostPort place{"192.0.2.7", 47611};
+
+            ConnectDialog connecting(paths);
+            connecting.show();
+            take(connecting, name("connect-looking"));
+            connecting.showFound({{key('a'), home, "1.0", true, false, {place}},
+                                  {key('b'), "Office", "1.0", false, true, {place}},
+                                  {key('c'), "Attic", "1.0", false, false, {place}}},
+                                 {});
+            take(connecting, name("connect"));
+            connecting.showNumber("123456", home);
+            take(connecting, name("connect-number"));
+            connecting.hide();
+            ConnectDialog none(paths);
+            none.show();
+            none.showFound({}, {});
+            none.findChild<QLineEdit *>("address")->setText("not an address");
+            none.findChild<QAbstractButton *>("next")->click();
+            take(none, name("connect-none"));
+            none.hide();
+
+            PairMachineDialog pairing(nullptr);
+            PairingState state;
+            state.isOpen = true;
+            state.secondsLeft = 252;
+            pairing.showState(state);
+            pairing.show();
+            take(pairing, name("pair-machine"));
+            state.request = {"r1", laptop, "123456", false};
+            pairing.showState(state);
+            take(pairing, name("pair-machine-number"));
+            pairing.showState({false, 0, "paired", {}});
+            take(pairing, name("pair-machine-done"));
+            pairing.hide();
+
+            const Time now = currentTime();
+            MachinesDialog machines(nullptr, home, [] { return nullptr; });
+            machines.showMachines({{1, "tower", true, true, now, now},
+                                   {2, laptop, false, false, now, now - std::chrono::hours(30)},
+                                   {3, "server", false, false, now, kNoTime}});
+            machines.show();
+            take(machines, name("machines"));
+            machines.hide();
+
+            QString error;
+            PairedList(paths).change(
+                [&](PairedList::Content &content) {
+                    const auto known = [&](char of, const QString &called, bool isLocal) {
+                        return KnownCollector{
+                            key(of), called, isLocal, "r", "u", HostPort{"127.0.0.1", 1}, {}};
+                    };
+                    content.collectors = {known('a', home, false), known('b', "Office", false),
+                                          known('c', "tower", true)};
+                    content.collectors[0].byHand = {{"home.example", 47611}, place};
+                },
+                &error);
+            CollectorWatch watch(paths, TokenKind::Ui);
+            watch.start(&error);
+            CollectorsDialog list(watch, paths);
+            list.show();
+            wait([&] {
+                return std::ranges::none_of(watch.links(), [](const auto &link) {
+                    return link->state() == CollectorLink::State::Looking;
+                });
+            });
+            take(list, name("collectors"));
+            list.hide();
+        }
     }
 
     static void wait(const std::function<bool()> &until)
@@ -331,6 +446,7 @@ int main(int argc, char *argv[])
         const Pictures pictures{folder, QLatin1String(theme)};
         pictures.all();
         pictures.sessions();
+        pictures.collectors();
     }
     return 0;
 }

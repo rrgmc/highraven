@@ -16,9 +16,6 @@ public:
     explicit PairedChoice(const AppPaths &paths, const CollectorLink::Timing &timing = {},
                           QObject *parent = nullptr);
 
-    // For the dialogs that pair, and that order the list.
-    CollectorWatch &watch() { return m_watch; }
-
     QList<CollectorEntry> collectors() const override;
     std::optional<CollectorEntry> current() const override;
     bool isAutomatic() const override { return m_watch.isAutomatic(); }
@@ -27,6 +24,7 @@ public:
     QString problem() const override;
     using CollectorChoice::client;
     PinnedClient *client(const QString &id) override;
+    CollectorWatch *watch() override { return &m_watch; }
     void lookNow() override { m_watch.lookNow(); }
     void failed() override;
 

@@ -1,0 +1,59 @@
+#pragma once
+
+#include "protocol/Machine.h"
+#include "secure/PinnedClient.h"
+
+#include <QDialog>
+#include <QList>
+#include <QPointer>
+#include <QTimer>
+
+#include <functional>
+#include <memory>
+
+class QLabel;
+class QPushButton;
+class QTreeWidget;
+
+namespace highraven
+{
+
+// The machines that are paired with a collector, with when each was last heard from, and Remove.
+class MachinesDialog : public QDialog
+{
+    Q_OBJECT
+
+public:
+    // Connects to the collector as its owner, to open it for pairing, when it is the one of this
+    // computer. Empty for any other: then there is no button for it (docs/design.md, "Pairing a
+    // machine").
+    using OwnerClient = std::function<std::unique_ptr<PinnedClient>()>;
+
+    // `client` has the UI's token or the owner's, and may go first.
+    MachinesDialog(PinnedClient *client, const QString &collector, const OwnerClient &owner,
+                   QWidget *parent = nullptr);
+
+    // Also for pictures and tests.
+    void showMachines(const QList<Machine> &machines);
+
+protected:
+    void showEvent(QShowEvent *event) override;
+
+private:
+    void ask(const QByteArray &method, const QByteArray &path);
+    const Machine *current() const;
+    void remove();
+    void pair();
+    void update();
+    void say(const QString &problem);
+
+    const QPointer<PinnedClient> m_client;
+    const OwnerClient m_owner;
+    QList<Machine> m_machines;
+    QTimer m_refresh;
+    QTreeWidget *m_list = nullptr;
+    QLabel *m_problem = nullptr;
+    QPushButton *m_remove = nullptr;
+};
+
+} // namespace highraven

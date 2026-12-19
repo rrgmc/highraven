@@ -34,6 +34,8 @@ public:
     // False when the file cannot be read. It goes on all the same, and reads it once it is mended.
     bool start(QString *error = nullptr);
 
+    const AppPaths &paths() const { return m_paths; }
+
     // The preferred one first.
     const std::vector<std::unique_ptr<CollectorLink>> &links() const { return m_links; }
     CollectorLink *link(const Fingerprint &id) const;

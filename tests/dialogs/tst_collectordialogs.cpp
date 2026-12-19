@@ -1,0 +1,348 @@
+#include "../paired/RunningCollector.h"
+#include "dialogs/CollectorsDialog.h"
+#include "dialogs/ConnectDialog.h"
+#include "dialogs/MachinesDialog.h"
+#include "dialogs/PairMachineDialog.h"
+#include "protocol/ProtocolVersion.h"
+#include "secure/OwnerClient.h"
+#include "secure/Tls.h"
+
+#include <QAbstractButton>
+#include <QApplication>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QTreeWidget>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+std::unique_ptr<PinnedClient> ownerOf(const RunningCollector &collector)
+{
+    QString error;
+    auto client = ownerClient(collector.paths().dataFolder(App::Collector), &error);
+    if (client)
+        client->setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
+    return client;
+}
+
+QString textOf(const QWidget &dialog, const QString &name)
+{
+    const auto *label = dialog.findChild<QLabel *>(name);
+    return label ? label->text() : u"there is no "_s + name;
+}
+
+QAbstractButton *button(const QWidget &dialog, const QString &name)
+{
+    return dialog.findChild<QAbstractButton *>(name);
+}
+
+// Presses a button of the question that comes next, which exec() waits for.
+void answerNext(const QString &question, QMessageBox::ButtonRole role)
+{
+    auto *timer = new QTimer(qApp);
+    QObject::connect(timer, &QTimer::timeout, qApp, [=, tries = 0]() mutable {
+        for (QWidget *widget : QApplication::topLevelWidgets()) {
+            auto *box = qobject_cast<QMessageBox *>(widget);
+            if (!box || !box->isVisible() || box->objectName() != question)
+                continue;
+            for (QAbstractButton *one : box->buttons()) {
+                if (box->buttonRole(one) == role)
+                    one->click();
+            }
+            tries = 1000;
+        }
+        if (++tries > 500)
+            timer->deleteLater();
+    });
+    timer->start(10);
+}
+
+} // namespace
+
+// The dialogs about collectors and machines, over real collectors.
+class CollectorDialogsTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase() { QVERIFY(useSystemTls()); }
+    void init();
+    void pairsFromBothSides();
+    void differentNumbers();
+    void anAddress();
+    void refusedThere();
+    void nothingPairsByEnter();
+    void machines();
+    void noPairingElsewhere();
+    void collectorsInTheirOrder();
+    void addressesByHand();
+    void takesOneOff();
+
+private:
+    QString folder(const QString &name) const { return m_folder->filePath(name); }
+    PairedList::Content list() const
+    {
+        QString error;
+        return PairedList(*m_paths).load(&error).value_or(PairedList::Content());
+    }
+    // Pairs without a dialog.
+    void pairWith(RunningCollector &collector)
+    {
+        allowNext(collector->pairing());
+        CollectorPairer pairer(*m_paths);
+        connect(&pairer, &CollectorPairer::numberReady, &pairer, &CollectorPairer::confirm);
+        QSignalSpy paired(&pairer, &CollectorPairer::paired);
+        QVERIFY(pairer.connectTo(u"127.0.0.1:%1"_s.arg(collector.port())));
+        QTRY_COMPARE(paired.size(), 1);
+        disconnect(&collector->pairing(), &PairingDesk::changed, nullptr, nullptr);
+    }
+
+    std::unique_ptr<QTemporaryDir> m_folder;
+    std::unique_ptr<AppPaths> m_paths;
+};
+
+void CollectorDialogsTest::init()
+{
+    m_folder = std::make_unique<QTemporaryDir>();
+    m_paths = std::make_unique<AppPaths>(folder(u"this"_s));
+    QString error;
+    QVERIFY(writePrivate(m_paths->configFile(App::Reporter), R"({"machine": "laptop"})", &error));
+}
+
+void CollectorDialogsTest::pairsFromBothSides()
+{
+    RunningCollector collector(folder(u"this"_s), u"Home"_s);
+    PairMachineDialog there(ownerOf(collector));
+    QSignalSpy paired(&there, &PairMachineDialog::paired);
+    there.show();
+    QTRY_VERIFY(textOf(there, u"text"_s).contains("open for pairing"_L1));
+    QVERIFY(collector->pairing().isOpen());
+    QVERIFY(!button(there, u"allow"_s)->isVisible());
+
+    // The one that is open is chosen by itself.
+    ConnectDialog here(*m_paths);
+    here.show();
+    auto *next = button(here, u"next"_s);
+    QTRY_VERIFY(next->isEnabled());
+    const auto *found = here.findChild<QTreeWidget *>(u"collectors"_s);
+    QCOMPARE(found->topLevelItemCount(), 1);
+    QCOMPARE(found->topLevelItem(0)->text(0), u"Home"_s);
+    QCOMPARE(found->topLevelItem(0)->text(1), u"open"_s);
+    next->click();
+
+    const auto number = [](const QWidget &dialog) { return textOf(dialog, u"number"_s); };
+    QTRY_VERIFY(!number(here).isEmpty());
+    QTRY_COMPARE(number(there), number(here));
+    QVERIFY(textOf(there, u"text"_s).contains("laptop"_L1));
+    QVERIFY(textOf(here, u"question"_s).contains("Home"_L1));
+    button(there, u"allow"_s)->click();
+    QTRY_VERIFY(textOf(here, u"state"_s).contains("needs your answer here"_L1));
+    QTRY_VERIFY(textOf(there, u"note"_s).startsWith("Allowed"_L1));
+    QVERIFY(list().collectors.isEmpty());
+    next->click();
+
+    QTRY_COMPARE(here.result(), int(QDialog::Accepted));
+    QCOMPARE(here.collector().name, u"Home"_s);
+    QCOMPARE(list().collectors.size(), 1);
+    QTRY_COMPARE(paired.size(), 1);
+    QCOMPARE(paired.first().first().toString(), u"laptop"_s);
+    QVERIFY(textOf(there, u"text"_s).contains("is paired"_L1));
+    QVERIFY(!collector->pairing().isOpen());
+    there.close();
+}
+
+void CollectorDialogsTest::differentNumbers()
+{
+    RunningCollector collector(folder(u"this"_s), u"Home"_s);
+    collector->pairing().open();
+    ConnectDialog here(*m_paths);
+    here.show();
+    QTRY_VERIFY(button(here, u"next"_s)->isEnabled());
+    button(here, u"next"_s)->click();
+    QTRY_VERIFY(!textOf(here, u"number"_s).isEmpty());
+    QCOMPARE(button(here, u"cancel"_s)->text(), u"They Differ"_s);
+    button(here, u"cancel"_s)->click();
+    QCOMPARE(here.result(), int(QDialog::Rejected));
+    QTRY_VERIFY(collector->pairing().state().request.id.isEmpty());
+    QVERIFY(list().collectors.isEmpty());
+    QVERIFY(collector->machines().list().isEmpty());
+}
+
+void CollectorDialogsTest::anAddress()
+{
+    // In another folder, so discovery does not find it.
+    RunningCollector collector(folder(u"elsewhere"_s), u"Office"_s);
+    allowNext(collector->pairing());
+    ConnectDialog here(*m_paths);
+    here.show();
+    auto *next = button(here, u"next"_s);
+    QVERIFY(!next->isEnabled());
+    QTRY_VERIFY(textOf(here, u"hint"_s).contains("type the address"_L1));
+    auto *address = here.findChild<QLineEdit *>(u"address"_s);
+    address->setText(u"not an address"_s);
+    next->click();
+    QVERIFY(textOf(here, u"problem"_s).contains("not an address"_L1));
+    QVERIFY(here.isVisible());
+    address->setText(u"127.0.0.1:%1"_s.arg(collector.port()));
+    next->click();
+    QTRY_VERIFY(!textOf(here, u"number"_s).isEmpty());
+    next->click();
+    QTRY_COMPARE(here.result(), int(QDialog::Accepted));
+    QCOMPARE(list().collectors.first().byHand.size(), 1);
+}
+
+void CollectorDialogsTest::refusedThere()
+{
+    RunningCollector collector(folder(u"this"_s), u"Home"_s);
+    PairMachineDialog there(ownerOf(collector));
+    there.show();
+    QTRY_VERIFY(collector->pairing().isOpen());
+    ConnectDialog here(*m_paths);
+    here.show();
+    QTRY_VERIFY(button(here, u"next"_s)->isEnabled());
+    button(here, u"next"_s)->click();
+    QTRY_VERIFY(button(there, u"refuse"_s)->isVisible());
+    button(there, u"refuse"_s)->click();
+    QTRY_VERIFY(!textOf(here, u"problem"_s).isEmpty());
+    QVERIFY(here.isVisible()); // to choose another
+    QVERIFY(here.findChild<QTreeWidget *>(u"collectors"_s)->isVisible());
+    QTRY_VERIFY(!button(there, u"refuse"_s)->isVisible());
+
+    // Nobody looks at the numbers any more.
+    QVERIFY(collector->pairing().isOpen());
+    there.close();
+    QTRY_VERIFY(!collector->pairing().isOpen());
+}
+
+// A key that was pressed for something else must not be a yes.
+void CollectorDialogsTest::nothingPairsByEnter()
+{
+    ConnectDialog here(*m_paths);
+    here.showNumber(u"123456"_s, u"Home"_s);
+    for (const auto *one : here.findChildren<QPushButton *>())
+        QVERIFY(!one->isDefault());
+    PairMachineDialog there(nullptr);
+    PairingState state;
+    state.isOpen = true;
+    state.request = {u"r1"_s, u"laptop"_s, u"123456"_s, false};
+    there.showState(state);
+    QVERIFY(!there.findChild<QPushButton *>(u"allow"_s)->isDefault());
+    QVERIFY(!there.findChild<QPushButton *>(u"allow"_s)->autoDefault());
+}
+
+void CollectorDialogsTest::machines()
+{
+    RunningCollector collector(folder(u"this"_s), u"Home"_s);
+    pairWith(collector);
+    const auto client = ownerOf(collector);
+    MachinesDialog dialog(client.get(), u"Home"_s, [&] { return ownerOf(collector); });
+    dialog.show();
+    auto *found = dialog.findChild<QTreeWidget *>(u"machines"_s);
+    QTRY_COMPARE(found->topLevelItemCount(), 1);
+    QCOMPARE(found->topLevelItem(0)->text(0), u"laptop"_s);
+    auto *remove = button(dialog, u"removeMachine"_s);
+    QVERIFY(!remove->isEnabled());
+    found->setCurrentItem(found->topLevelItem(0));
+    QVERIFY(remove->isEnabled());
+
+    answerNext(u"confirmRemove"_s, QMessageBox::RejectRole);
+    remove->click();
+    QCOMPARE(collector->machines().list().size(), 1);
+    answerNext(u"confirmRemove"_s, QMessageBox::DestructiveRole);
+    remove->click();
+    QTRY_COMPARE(found->topLevelItemCount(), 0);
+    QVERIFY(collector->machines().list().isEmpty());
+
+    collector.stop();
+    QTRY_VERIFY_WITH_TIMEOUT(textOf(dialog, u"problem"_s).contains("does not answer"_L1), 30000);
+}
+
+void CollectorDialogsTest::noPairingElsewhere()
+{
+    MachinesDialog own(nullptr, u"Home"_s, [] { return nullptr; });
+    QVERIFY(button(own, u"pairMachine"_s));
+    MachinesDialog other(nullptr, u"Office"_s, {});
+    QVERIFY(!button(other, u"pairMachine"_s));
+}
+
+void CollectorDialogsTest::collectorsInTheirOrder()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    RunningCollector office(folder(u"office"_s), u"Office"_s);
+    pairWith(home);
+    pairWith(office);
+    CollectorWatch watch(*m_paths, TokenKind::Ui);
+    QString error;
+    QVERIFY2(watch.start(&error), qPrintable(error));
+    CollectorsDialog dialog(watch, *m_paths);
+    dialog.show();
+    auto *found = dialog.findChild<QTreeWidget *>(u"collectors"_s);
+    QCOMPARE(found->topLevelItemCount(), 2);
+    QTRY_COMPARE(found->topLevelItem(0)->text(2), u"in use"_s);
+    QTRY_COMPARE(found->topLevelItem(1)->text(2), u"answers"_s);
+    QCOMPARE(found->topLevelItem(0)->text(0), u"Home"_s);
+    QVERIFY(!button(dialog, u"moveUp"_s)->isEnabled());
+
+    found->setCurrentItem(found->topLevelItem(1));
+    QVERIFY(!button(dialog, u"moveDown"_s)->isEnabled());
+    button(dialog, u"moveUp"_s)->click();
+    QCOMPARE(found->topLevelItem(0)->text(0), u"Office"_s);
+    QVERIFY(found->topLevelItem(0)->isSelected()); // it stays the one that is meant
+    QCOMPARE(list().collectors.first().name, u"Office"_s);
+    home.stop();
+    QTRY_COMPARE_WITH_TIMEOUT(found->topLevelItem(1)->text(2), u"does not answer"_s, 60000);
+}
+
+void CollectorDialogsTest::addressesByHand()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    pairWith(home);
+    CollectorWatch watch(*m_paths, TokenKind::Ui);
+    QString error;
+    QVERIFY2(watch.start(&error), qPrintable(error));
+    CollectorsDialog dialog(watch, *m_paths);
+    dialog.show();
+    auto *field = dialog.findChild<QLineEdit *>(u"addresses"_s);
+    QVERIFY(field->text().startsWith("127.0.0.1:"_L1)); // it was paired by its address
+    field->setText(u"home.example, 127.0.0.1:%1"_s.arg(home.port()));
+    emit field->editingFinished();
+    QCOMPARE(list().collectors.first().byHand.size(), 2);
+    QCOMPARE(list().collectors.first().byHand.first().host, u"home.example"_s);
+    field->setText(u"home example"_s);
+    emit field->editingFinished();
+    QVERIFY(textOf(dialog, u"problem"_s).contains("not an address"_L1));
+    QCOMPARE(list().collectors.first().byHand.size(), 2);
+    field->clear();
+    emit field->editingFinished();
+    QVERIFY(list().collectors.first().byHand.isEmpty());
+    QVERIFY(textOf(dialog, u"problem"_s).isEmpty());
+}
+
+void CollectorDialogsTest::takesOneOff()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    pairWith(home);
+    CollectorWatch watch(*m_paths, TokenKind::Ui);
+    QString error;
+    QVERIFY2(watch.start(&error), qPrintable(error));
+    QTRY_VERIFY(watch.current() && watch.current()->isAnswering());
+    CollectorsDialog dialog(watch, *m_paths);
+    dialog.show();
+    answerNext(u"confirmRemove"_s, QMessageBox::DestructiveRole);
+    button(dialog, u"removeCollector"_s)->click();
+    QCOMPARE(dialog.findChild<QTreeWidget *>(u"collectors"_s)->topLevelItemCount(), 0);
+    QVERIFY(list().collectors.isEmpty());
+    QTRY_VERIFY(home->machines().list().isEmpty()); // it was told
+}
+
+QTEST_MAIN(CollectorDialogsTest)
+#include "tst_collectordialogs.moc"

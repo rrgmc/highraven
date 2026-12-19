@@ -173,11 +173,11 @@ private slots:
     {
         data.reset();
         CollectorClient::Timing timing = quickClient();
-        timing.silence = 100ms;
+        timing.silence = 1s; // a new connection with its keys takes a while too
         data = std::make_unique<CollectorData>(*choice, timing);
         const QSignalSpy reset(&data->client(), &CollectorClient::reset);
         data->start();
-        QTRY_VERIFY(reset.size() >= 2); // this collector says nothing for 25 s
+        QTRY_VERIFY_WITH_TIMEOUT(reset.size() >= 2, 20000); // this collector says nothing for 25 s
     }
 
     void aWrongTokenIsRefused()

@@ -1,5 +1,6 @@
 #include "ui/panels/DataPanel.h"
 
+#include "ui/CollectorCommands.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/RowListView.h"
 #include "ui/style/Icons.h"
@@ -124,6 +125,18 @@ void DataPanel::updateState()
                 change, &QPushButton::clicked, this, [this] { editSettings(); },
                 Qt::QueuedConnection);
             view->addWidget(change);
+        }
+        // The way in, for a computer that has none, or that was taken off the list.
+        if ((state == CollectorClient::State::NoCollector ||
+             state == CollectorClient::State::Refused) &&
+            CollectorCommands::canConnect(m_services.data)) {
+            auto *connectTo = new QPushButton(tr("Connect to a Collector..."));
+            connectTo->setObjectName(u"connectCollector"_s);
+            connect(
+                connectTo, &QPushButton::clicked, this,
+                [this] { CollectorCommands::connectTo(m_services.data, window()); },
+                Qt::QueuedConnection);
+            view->addWidget(connectTo);
         }
         m_message = view;
         m_shownMessage = shown;

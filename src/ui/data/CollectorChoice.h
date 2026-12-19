@@ -9,6 +9,7 @@
 namespace highraven
 {
 
+class CollectorWatch;
 class PinnedClient;
 
 // One collector that the UI can show.
@@ -53,6 +54,10 @@ public:
         const auto now = current();
         return now ? client(now->id) : nullptr;
     }
+
+    // The paired collectors behind it, for the dialogs that change them. Null when there are none
+    // of that kind, as in tests.
+    virtual CollectorWatch *watch() { return nullptr; }
 
     // The user asks: look now who answers.
     virtual void lookNow() {}

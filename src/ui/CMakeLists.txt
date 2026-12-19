@@ -2,6 +2,7 @@
 highraven_add_library(highraven_ui
     Banner.cpp Banner.h
     CollectorButton.cpp CollectorButton.h
+    CollectorCommands.cpp CollectorCommands.h
     MainWindow.cpp MainWindow.h
     WindowMenu.cpp WindowMenu.h
     dashboard/Dashboard.cpp dashboard/Dashboard.h
@@ -48,6 +49,7 @@ highraven_add_library(highraven_ui
     rows/SessionParts.cpp rows/SessionParts.h
     sessions/CategoriesDialog.cpp sessions/CategoriesDialog.h
     sessions/CategoryDialog.cpp sessions/CategoryDialog.h
+    sessions/CopyCategoriesDialog.cpp sessions/CopyCategoriesDialog.h
     sessions/FilterForm.cpp sessions/FilterForm.h
     sessions/GroupEditor.cpp sessions/GroupEditor.h
     sessions/PanelSettingsDialog.cpp sessions/PanelSettingsDialog.h
@@ -64,5 +66,5 @@ highraven_add_library(highraven_ui
     style/NoteBar.cpp style/NoteBar.h
     style/PaintedIconEngine.h)
 target_link_libraries(highraven_ui PUBLIC
-    highraven_platform_channel highraven_platform_gui highraven_protocol highraven_ui_data
+    highraven_dialogs highraven_platform_channel highraven_platform_gui highraven_protocol highraven_ui_data
     Qt6::Network Qt6::Svg Qt6::Widgets)

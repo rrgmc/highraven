@@ -1,6 +1,6 @@
 # What the panels show, without a widget.
 highraven_add_test(tst_rowmodel SOURCES tst_rowmodel.cpp LIBRARIES highraven_ui_data)
-foreach(test tst_sessionlist tst_collectordata)
+foreach(test tst_sessionlist tst_collectordata tst_pairedchoice)
     highraven_add_test(${test}
         SOURCES ${test}.cpp Fakes.h
         LIBRARIES highraven_ui_data highraven_collector_core highraven_secure_test_support)
