@@ -1,0 +1,103 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}"
+    },
+    {
+      "name": "windows",
+      "inherits": "base",
+      "displayName": "Windows (MSVC 2022)",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "cacheVariables": { "HIGHRAVEN_QT_SUBDIR": "6.10.3/msvc2022_64" },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "windows-ninja",
+      "inherits": "windows",
+      "displayName": "Windows (Ninja, any MSVC; run from a developer prompt)",
+      "generator": "Ninja Multi-Config",
+      "architecture": { "value": "x64", "strategy": "external" }
+    },
+    {
+      "name": "macos",
+      "inherits": "base",
+      "displayName": "macOS (universal)",
+      "generator": "Ninja Multi-Config",
+      "cacheVariables": {
+        "HIGHRAVEN_QT_SUBDIR": "6.10.3/macos",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "13.0",
+        "CMAKE_OSX_ARCHITECTURES": "arm64;x86_64"
+      },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" }
+    },
+    {
+      "name": "macos-asan",
+      "inherits": "macos",
+      "displayName": "macOS, address and undefined behaviour sanitizers",
+      "cacheVariables": { "CMAKE_OSX_ARCHITECTURES": "", "HIGHRAVEN_SANITIZE": "address,undefined" }
+    },
+    {
+      "name": "macos-tsan",
+      "inherits": "macos",
+      "displayName": "macOS, thread sanitizer",
+      "cacheVariables": { "CMAKE_OSX_ARCHITECTURES": "", "HIGHRAVEN_SANITIZE": "thread" }
+    },
+    {
+      "name": "linux",
+      "inherits": "base",
+      "displayName": "Linux",
+      "generator": "Ninja Multi-Config",
+      "cacheVariables": { "HIGHRAVEN_QT_SUBDIR": "6.10.3/gcc_64" },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
+    },
+    {
+      "name": "linux-asan",
+      "inherits": "linux",
+      "displayName": "Linux, address and undefined behaviour sanitizers",
+      "cacheVariables": { "HIGHRAVEN_SANITIZE": "address,undefined" }
+    },
+    {
+      "name": "linux-tsan",
+      "inherits": "linux",
+      "displayName": "Linux, thread sanitizer",
+      "cacheVariables": { "HIGHRAVEN_SANITIZE": "thread" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "windows", "configurePreset": "windows", "configuration": "Release" },
+    { "name": "windows-debug", "configurePreset": "windows", "configuration": "Debug" },
+    { "name": "windows-ninja", "configurePreset": "windows-ninja", "configuration": "Release" },
+    { "name": "macos", "configurePreset": "macos", "configuration": "Release" },
+    { "name": "macos-debug", "configurePreset": "macos", "configuration": "Debug" },
+    { "name": "macos-asan", "configurePreset": "macos-asan", "configuration": "RelWithDebInfo" },
+    { "name": "macos-tsan", "configurePreset": "macos-tsan", "configuration": "RelWithDebInfo" },
+    { "name": "linux", "configurePreset": "linux", "configuration": "Release" },
+    { "name": "linux-debug", "configurePreset": "linux", "configuration": "Debug" },
+    { "name": "linux-asan", "configurePreset": "linux-asan", "configuration": "RelWithDebInfo" },
+    { "name": "linux-tsan", "configurePreset": "linux-tsan", "configuration": "RelWithDebInfo" }
+  ],
+  "testPresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    { "name": "windows", "inherits": "base", "configurePreset": "windows", "configuration": "Release" },
+    { "name": "windows-debug", "inherits": "base", "configurePreset": "windows", "configuration": "Debug" },
+    { "name": "windows-ninja", "inherits": "base", "configurePreset": "windows-ninja", "configuration": "Release" },
+    { "name": "macos", "inherits": "base", "configurePreset": "macos", "configuration": "Release" },
+    { "name": "macos-debug", "inherits": "base", "configurePreset": "macos", "configuration": "Debug" },
+    { "name": "macos-asan", "inherits": "base", "configurePreset": "macos-asan", "configuration": "RelWithDebInfo" },
+    { "name": "macos-tsan", "inherits": "base", "configurePreset": "macos-tsan", "configuration": "RelWithDebInfo" },
+    { "name": "linux", "inherits": "base", "configurePreset": "linux", "configuration": "Release" },
+    { "name": "linux-debug", "inherits": "base", "configurePreset": "linux", "configuration": "Debug" },
+    { "name": "linux-asan", "inherits": "base", "configurePreset": "linux-asan", "configuration": "RelWithDebInfo" },
+    { "name": "linux-tsan", "inherits": "base", "configurePreset": "linux-tsan", "configuration": "RelWithDebInfo" }
+  ]
+}
