@@ -9,6 +9,7 @@
 #include "ui/data/HoursModel.h"
 #include "ui/data/Texts.h"
 #include "ui/panels/SessionListPanel.h"
+#include "ui/rows/RowDelegate.h"
 #include "ui/sessions/CopyCategoriesDialog.h"
 #include "ui/sessions/SessionDetails.h"
 
@@ -125,6 +126,54 @@ private slots:
         QTest::mouseDClick(list->viewport(), Qt::LeftButton, Qt::NoModifier,
                            list->visualRect(model->index(0, 0)).center());
         QVERIFY(!windowNamed("sessionDetails"));
+    }
+
+    void fieldPills_data()
+    {
+        QTest::addColumn<QString>("type");
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<QStringList>("fields");
+        QTest::newRow("activity") << "activity" << "activityList"
+                                  << QStringList{"Project", "Machine", "Account"};
+        // The digest says nothing of the account.
+        QTest::newRow("hours") << "hours" << "hoursList" << QStringList{"Project", "Machine"};
+    }
+
+    // Each line says in pills what its session belongs to, inside of the row at every width.
+    void fieldPills()
+    {
+        QFETCH(QString, type);
+        QFETCH(QString, name);
+        QFETCH(QStringList, fields);
+        start(type);
+        const RowListView *view = list(qPrintable(name));
+        QTRY_VERIFY(view->model()->rowCount() > 1);
+        const auto *delegate = qobject_cast<RowDelegate *>(view->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*view);
+        for (const int width : {120, 200, 300, 400, 479, 480, 559, 560, 700, 1600}) {
+            int lines = 0;
+            for (int row = 0; row < view->model()->rowCount(); ++row) {
+                const QModelIndex index = view->model()->index(row, 0);
+                const RowDrawing drawing = delegate->arrange(index, width, width, style);
+                QCOMPARE(drawing.height, delegate->heightOf(index, width, style));
+                QStringList shown;
+                for (const RowPart &part : drawing.parts) {
+                    QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
+                    QVERIFY(part.rect.bottom() < drawing.height);
+                    if (part.kind == RowPart::Kind::Pill)
+                        shown << part.toolTip.section(u':', 0, 0);
+                }
+                if (drawing.isHeading) {
+                    QVERIFY(shown.isEmpty());
+                    continue;
+                }
+                ++lines;
+                QCOMPARE(shown, fields.first(shown.size()));
+                if (width == 1600)
+                    QCOMPARE(shown, fields);
+            }
+            QVERIFY(lines > 0);
+        }
     }
 
     void hoursOfOtherDays()

@@ -5,9 +5,18 @@
 #include "ui/data/RowModel.h"
 
 #include <optional>
+#include <vector>
 
 namespace highraven
 {
+
+// What a session belongs to, at a level that its groups do not name.
+struct SessionField {
+    GroupLevel level = GroupLevel::Project;
+    QString text;
+
+    bool operator==(const SessionField &) const = default;
+};
 
 // A line of the session list: the header of a group, or a session.
 struct SessionRow {
@@ -28,7 +37,7 @@ struct SessionRow {
 
     // Of a session.
     SessionPointer session;
-    QString where; // the project, machine and account that its groups do not name
+    std::vector<SessionField> fields; // of its project, machine and account, in this order
     bool showsCategory = true;
     bool showsSummary = true;
 
