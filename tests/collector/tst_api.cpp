@@ -379,8 +379,9 @@ void ApiTest::refusesOddClaims()
     QCOMPARE(server.claims.claimants(1), 1);
 
     QCOMPARE(server.get(path).status, 405);
-    for (const QString &other : {claimPath(2), claimPath(0), claimPath(-1), u"/notices/x/claim"_s,
-                                 u"/notices/1"_s, u"/notices/"_s, u"/notices//claim"_s}) {
+    for (const QString &other :
+         {claimPath(2), claimPath(0), claimPath(-1), claimPath(std::numeric_limits<qint64>::min()),
+          u"/notices/x/claim"_s, u"/notices/1"_s, u"/notices/"_s, u"/notices//claim"_s}) {
         QCOMPARE(server.send("POST", other, good).status, 404);
     }
     // Over an hour later, nobody is told of it any more.

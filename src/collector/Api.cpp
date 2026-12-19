@@ -375,7 +375,7 @@ HttpResponse Api::noticeRoute(const HttpRequest &request, const Access &access)
     const auto number = between(request.path, "/notices/"_L1, "/claim"_L1);
     bool isNumber = false;
     const qint64 id = number ? number->toLongLong(&isNumber) : 0;
-    if (!isNumber)
+    if (!isNumber || id <= 0)
         return noSuchPath();
     return byMethod(
         request, {{"POST", [&] {
