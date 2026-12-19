@@ -4,8 +4,6 @@
 #include "dialogs/ConnectDialog.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
-#include "protocol/ProtocolVersion.h"
-#include "secure/OwnerClient.h"
 #include "ui/data/CollectorChoice.h"
 #include "ui/data/CollectorData.h"
 
@@ -16,20 +14,6 @@ namespace highraven
 {
 
 using namespace Qt::StringLiterals;
-
-namespace
-{
-
-std::unique_ptr<PinnedClient> ownerOf(const AppPaths &paths)
-{
-    QString error; // it was never started here
-    std::unique_ptr<PinnedClient> client = ownerClient(paths.dataFolder(App::Collector), &error);
-    if (client)
-        client->setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
-    return client;
-}
-
-} // namespace
 
 bool CollectorCommands::canConnect(CollectorData &data)
 {
@@ -67,7 +51,9 @@ void CollectorCommands::showMachines(CollectorData &data, QWidget *parent)
 {
     MachinesDialog::OwnerClient owner;
     if (isOwn(data))
-        owner = [paths = data.choice().watch()->paths()] { return ownerOf(paths); };
+        owner = [paths = data.choice().watch()->paths()] {
+            return PairMachineDialog::ownerOf(paths);
+        };
     MachinesDialog(data.choice().client(), data.collectorName(), owner, parent).exec();
 }
 
@@ -75,7 +61,7 @@ void CollectorCommands::pairMachine(CollectorData &data, QWidget *parent)
 {
     if (!isOwn(data))
         return;
-    if (auto owner = ownerOf(data.choice().watch()->paths()))
+    if (auto owner = PairMachineDialog::ownerOf(data.choice().watch()->paths()))
         PairMachineDialog(std::move(owner), parent).exec();
 }
 

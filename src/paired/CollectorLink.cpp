@@ -38,6 +38,15 @@ CollectorLink::CollectorLink(const KnownCollector &collector, TokenKind kind,
     });
 }
 
+CollectorLink::~CollectorLink()
+{
+    // Those that are asking end with the clients, and would tell this while it goes.
+    for (const Probe &probe : m_probes) {
+        for (PinnedReply *reply : probe.client->findChildren<PinnedReply *>())
+            reply->disconnect(this);
+    }
+}
+
 void CollectorLink::start()
 {
     m_next.start(0);

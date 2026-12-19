@@ -24,11 +24,12 @@ constexpr auto kLookAtFiles = 5s;
 } // namespace
 
 CollectorWatch::CollectorWatch(const AppPaths &paths, TokenKind kind,
-                               const CollectorLink::Timing &timing, QObject *parent)
+                               const CollectorLink::Timing &timing, Clock clock, QObject *parent)
     : QObject(parent),
       m_paths(paths),
       m_kind(kind),
       m_timing(timing),
+      m_clock(std::move(clock)),
       m_list(paths),
       m_search(paths),
       m_ownPairer(std::make_unique<OwnPairer>(paths))
@@ -76,7 +77,7 @@ void CollectorWatch::choose(const Fingerprint &id)
 
 void CollectorWatch::chooseAutomatically()
 {
-    m_ranking.chooseAutomatically(CollectorRanking::Clock::now());
+    m_ranking.chooseAutomatically(m_clock());
     decide();
     emit stateChanged();
 }
@@ -193,7 +194,7 @@ void CollectorWatch::apply(const PairedList::Content &content)
     }
     // Those that are left were taken off the list. One of them may be the one that is speaking.
     std::vector<std::unique_ptr<CollectorLink>> gone = std::exchange(m_links, std::move(links));
-    m_ranking.setOrder(order, CollectorRanking::Clock::now());
+    m_ranking.setOrder(order, m_clock());
 
     QList<std::pair<Fingerprint, QString>> after;
     for (const auto &link : m_links)
@@ -213,7 +214,7 @@ void CollectorWatch::apply(const PairedList::Content &content)
 
 void CollectorWatch::note(const CollectorLink &link)
 {
-    const CollectorRanking::Time now = CollectorRanking::Clock::now();
+    const CollectorRanking::Time now = m_clock();
     if (link.isAnswering())
         m_ranking.noteAnswer(link.id(), now);
     else if (link.state() != CollectorLink::State::Looking)
@@ -224,7 +225,7 @@ void CollectorWatch::note(const CollectorLink &link)
 
 void CollectorWatch::decide()
 {
-    const CollectorRanking::Time now = CollectorRanking::Clock::now();
+    const CollectorRanking::Time now = m_clock();
     const Fingerprint current = m_ranking.current(now);
     if (const auto next = m_ranking.nextLook()) {
         m_decide.start(std::max(std::chrono::ceil<std::chrono::milliseconds>(*next - now), 1ms));

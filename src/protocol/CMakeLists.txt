@@ -3,6 +3,7 @@ highraven_add_library(highraven_protocol
     Activity.cpp Activity.h
     Category.cpp Category.h
     Event.cpp Event.h
+    EventStreamParser.cpp EventStreamParser.h
     Forge.cpp Forge.h
     ForgeTrouble.cpp ForgeTrouble.h
     Hours.cpp Hours.h
@@ -10,6 +11,7 @@ highraven_add_library(highraven_protocol
     Machine.cpp Machine.h
     Names.h
     Notice.cpp Notice.h
+    NoticeText.cpp NoticeText.h
     ProtocolVersion.cpp ProtocolVersion.h
     PullRequestUrl.cpp PullRequestUrl.h
     Session.cpp Session.h

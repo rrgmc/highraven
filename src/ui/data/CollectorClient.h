@@ -1,9 +1,9 @@
 #pragma once
 
 #include "protocol/Category.h"
+#include "protocol/EventStreamParser.h"
 #include "protocol/Session.h"
 #include "secure/PinnedClient.h"
-#include "ui/data/EventStreamParser.h"
 
 #include <QJsonObject>
 #include <QObject>

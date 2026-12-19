@@ -73,6 +73,10 @@ std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QStr
     if (!notices)
         return fail(QString(error));
     config.notices = *notices;
+    const auto ntfy = NtfyAddress::fromJson(json.value("ntfy"_L1), error);
+    if (!ntfy)
+        return fail(QString(error));
+    config.ntfy = *ntfy;
     const auto forges = ForgeConfig::fromJson(json.value("forges"_L1), error);
     if (!forges)
         return fail(QString(error));

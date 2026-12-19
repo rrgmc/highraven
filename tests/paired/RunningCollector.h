@@ -35,7 +35,7 @@ public:
         if (!writePrivate(m_paths.configFile(App::Collector), QJsonDocument(config).toJson(),
                           &error))
             qFatal("cannot configure a collector: %s", qPrintable(error));
-        m_collector = std::make_unique<Collector>(m_paths);
+        m_collector = std::make_unique<Collector>(m_paths, Collector::Options());
         if (m_collector->start() != InstanceLock::Result::Taken)
             qFatal("a collector does not start: %s", qPrintable(m_collector->errorString()));
         m_port = m_collector->port();

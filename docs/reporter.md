@@ -40,8 +40,8 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
 ### Starting Reporter
 
 - A hook that found nothing listening starts Reporter, at most once a minute per machine, whatever the number of hooks (a small file with the time, under a lock).
-- When Reporter is set to start at logon, the hook starts that entry, so its options are kept.
-- Without such an entry, on macOS the hook starts the tray version when it is installed: a headless one [shows no notifications there](design.md#reporter). How to start the bundle from a hook is still to be tried.
+- When Reporter is set to start at logon, the hook starts the same program as that entry, the tray version. It has no time to ask the system, so `reporter/start.json` names the program: `{"program": "…"}`. Reporter writes it when it starts and when the entry changes, and removes it when there is none. A program that is not there any more counts as none.
+- Without such an entry, on macOS the hook starts the tray version when it is installed: a headless one [shows no notifications there](design.md#reporter). It starts the program inside the bundle directly; whether its notifications then work is still to be tried.
 - Stopping it from its menu or with `stop` leaves a mark that keeps hooks from starting it. The next start or logon clears it. A crash or a sign-out leaves none.
 - The started process does not inherit the session's variables (`CLAUDE_CONFIG_DIR`, `CLAUDECODE`, the `CLAUDE_CODE_*` ones, `CLAUDE_PROJECT_DIR`, `CLAUDE_ENV_FILE`), since it serves every session.
 
@@ -159,22 +159,26 @@ One line per session, written on its own machine, saying what is being worked on
 
 Reporter follows the live stream of one collector ([which one](design.md#finding-and-preferring)) and shows its notices natively ([platforms.md](platforms.md#notifications)).
 
-- It shows what it receives and decides nothing, except to skip a wait it has already shown.
-- A setting limits it to the sessions of some machines, and the tray menu turns it off.
+- It shows what it receives and decides nothing, except to skip a wait it has already shown, and a notice that is over 10 minutes old: after a sleep the collector tells of the last hour, and by then most waits are over.
+- **Every Reporter that follows the collector shows it,** so two machines that are both on each show one. `"notifications": {"machines": ["laptop"]}` in `config.json` limits a Reporter to the sessions of some machines, and its tray menu turns all of them off. The switch is kept across restarts, and turning it on starts from then on.
+- **It listens to every paired collector, and shows what the followed one says.** So after a move nothing has to be connected first. What the next one said in the 2 minutes before the move is shown then, unless it was shown already.
+- The streams go over the same connections as the events ([Sending](#sending)), with the paired key and Reporter's token, and the same `CollectorWatch` says which one is followed. A collector that is paired, removed or put in another order counts at once, with no restart.
+- `reporter/notices.json` keeps the switch, the last 1,000 waits shown, and the last notice of each collector, by its fingerprint. So a restart, or a tray version that takes over, repeats nothing and loses nothing.
+- **A test copy shows none,** and registers nothing with the system.
+- Notices go through a short queue to one thread, so a slow system call never holds the stream.
 
 The first version shows simple notifications, in one fixed look. Later they become very customizable ([M11](milestones.md#m11-custom-notifications)). Two things keep that open, and nothing more is built for it now:
 
 - a notice stays data (kind, session, reason, project, question, times) until the code that shows it, and is never passed around as finished text;
 - each system's native code sits behind one small interface.
-- Notices go through a short queue to one thread, so a slow system call never holds the stream.
 
 ## Commands
 
 | Command of `highraven-reporter` | What |
 |---|---|
 | `run` | Reporter in the foreground |
-| `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries and the last error (from M7 the notifications too), and with `--dir <config folder>` whether the hooks are in it |
-| `autostart on`, `autostart off` | starting at logon |
+| `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries, notifications and the last error, and with `--dir <config folder>` whether the hooks are in it |
+| `autostart on`, `off`, `status` | starting the tray version at logon. The running Reporter does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. `highraven-collector` has the same command |
 | `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe |
 | `pair [<address>]` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address |
 | `collectors` | list them in their order, with whether each answers. `collectors first <which>` prefers one, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
@@ -182,7 +186,7 @@ The first version shows simple notifications, in one fixed look. Later they beco
 | `summarize --session <id> [--dry-run]` | the automatic summary, once, by hand |
 | `skill` | write the skill into a config folder (`--dir`), or print it; a file someone else wrote is kept, unless `--force` |
 
-The exit code is 0 when the command did its work, 1 when it could not, and 2 when the command line is wrong. `stop`, `status` and `summarize` reach the running Reporter by a local socket that only its user can open. `summary` and `link` go the hooks' way, spool included.
+The exit code is 0 when the command did its work, 1 when it could not, and 2 when the command line is wrong. `stop`, `status`, `summarize` and `autostart` reach the running Reporter by a local socket that only its user can open. `summary` and `link` go the hooks' way, spool included.
 
 ### Installing the hooks
 
@@ -202,11 +206,22 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 | `machine` | this machine's name, which a collector learns when they pair | the system's |
 | `accounts` | `{"<config folder>": "<label>"}`, for hooks without `--account` | none |
 | `heartbeat_seconds` | the throttle; 0 sends every tool's end | 30 |
+| `notifications` | `machines`: whose sessions' notices show here | all |
 | `summaries` | `automatic`, `interval_minutes`, `model`, `claude` (the program), `prompts` (how many are kept) | off, 15, `haiku`, found, 5 |
 
 The paired collectors are in `reporter/collectors.json`, with their tokens, readable by its owner only. Programs change it, not people. Reporter does not start with one that it cannot read, and then the hooks' events wait in the spool.
 
 What Reporter logs is in `reporter/reporter.log` too, since a program that a hook started has no stderr. Past 1 MB it becomes `reporter.log.1`. It holds no prompts and no replies.
+
+## The tray
+
+The same for Reporter and the collector, each with its own icon.
+
+- **The icon shows the state by its shape, not only its colour,** since macOS gives it one colour: plain when all is well, pale while starting, a dot when something waits (a collector that is not reached, or none paired), and an exclamation mark for trouble (events lost, a database that fails).
+- The first lines of the menu say the same in words, and so does the tool tip.
+- The menu opens High Raven, pairs (**Connect to a Collector…** in Reporter's, **Pair a Machine…** in the collector's), turns the notifications on and off (Reporter's), turns starting at logon on and off, and stops the program. Stopping Reporter here keeps hooks from starting it again. In a test copy the two switches are grey.
+- A click on the icon opens High Raven on Windows and Linux. On macOS it opens the menu.
+- With no place for an icon, it looks again every 2 s for a minute, then goes on without one.
 
 ## Stopping and upgrading
 

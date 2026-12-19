@@ -24,7 +24,7 @@ int main(int argc, char *argv[])
     const AppPaths paths(options.dataFolder);
     if (options.rest != QStringList{QStringLiteral("run")})
         return runReporterCommand(program, paths, options.rest);
-    Reporter reporter(paths);
+    Reporter reporter(paths, Reporter::systemOptions(paths, false));
     const InstanceLock::Result started = reporter.start();
     const int code = runResident(program, paths, started, reporter.errorString());
     reporter.stop();

@@ -1,4 +1,4 @@
-#include "reporter/ReporterChannel.h"
+#include "platform/channel/ProgramChannel.h"
 
 #include <QDeadlineTimer>
 #include <QJsonDocument>
@@ -24,12 +24,12 @@ QByteArray line(const QJsonObject &json)
 
 } // namespace
 
-std::optional<QJsonObject> askReporter(const AppPaths &paths, const QJsonObject &request,
-                                       std::chrono::milliseconds limit)
+std::optional<QJsonObject> askProgram(const AppPaths &paths, App app, const QJsonObject &request,
+                                      std::chrono::milliseconds limit)
 {
     const QDeadlineTimer deadline(limit);
     QLocalSocket socket;
-    socket.connectToServer(paths.socketName(App::Reporter));
+    socket.connectToServer(paths.socketName(app));
     if (!socket.waitForConnected(static_cast<int>(deadline.remainingTime())))
         return std::nullopt;
     socket.write(line(request));
@@ -44,14 +44,14 @@ std::optional<QJsonObject> askReporter(const AppPaths &paths, const QJsonObject 
     return answer.object();
 }
 
-ReporterChannel::ReporterChannel(const AppPaths &paths, Handler handler, QObject *parent)
-    : QObject(parent), m_name(paths.socketName(App::Reporter)), m_handler(std::move(handler))
+ProgramChannel::ProgramChannel(const AppPaths &paths, App app, Handler handler, QObject *parent)
+    : QObject(parent), m_name(paths.socketName(app)), m_handler(std::move(handler))
 {
     m_server.setSocketOptions(QLocalServer::UserAccessOption);
-    connect(&m_server, &QLocalServer::newConnection, this, &ReporterChannel::connected);
+    connect(&m_server, &QLocalServer::newConnection, this, &ProgramChannel::connected);
 }
 
-bool ReporterChannel::listen(QString *error)
+bool ProgramChannel::listen(QString *error)
 {
     QLocalServer::removeServer(m_name);
     if (m_server.listen(m_name))
@@ -61,7 +61,7 @@ bool ReporterChannel::listen(QString *error)
     return false;
 }
 
-void ReporterChannel::connected()
+void ProgramChannel::connected()
 {
     while (QLocalSocket *socket = m_server.nextPendingConnection()) {
         connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
@@ -75,7 +75,7 @@ void ReporterChannel::connected()
     }
 }
 
-void ReporterChannel::read(QLocalSocket *socket)
+void ProgramChannel::read(QLocalSocket *socket)
 {
     if (!socket->canReadLine()) {
         if (socket->bytesAvailable() > kLongestLine)

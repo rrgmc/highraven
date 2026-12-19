@@ -44,6 +44,7 @@ public:
 
     CollectorLink(const KnownCollector &collector, TokenKind kind, CollectorSearch &search,
                   const Timing &timing, QObject *parent = nullptr);
+    ~CollectorLink() override;
 
     void start();
     // Looks now: after a request failed, or because the user asks.

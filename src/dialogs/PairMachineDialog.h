@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/core/AppPaths.h"
 #include "protocol/Machine.h"
 #include "secure/PinnedClient.h"
 
@@ -25,6 +26,9 @@ class PairMachineDialog : public QDialog
     Q_OBJECT
 
 public:
+    // Speaks as the owner of this computer's own collector. Null when none was ever started here.
+    static std::unique_ptr<PinnedClient> ownerOf(const AppPaths &paths);
+
     explicit PairMachineDialog(std::unique_ptr<PinnedClient> owner, QWidget *parent = nullptr);
     ~PairMachineDialog() override;
 

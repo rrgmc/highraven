@@ -5,6 +5,7 @@
 #include "protocol/Event.h"
 #include "protocol/Notice.h"
 
+#include <QHash>
 #include <QJsonObject>
 #include <QSqlDatabase>
 #include <QVariant>
@@ -26,8 +27,9 @@ public:
         bool archived = false;
         Time unarchivedAt{};
         bool isCategoryManual = false;
-        qint64 categoryId = 0; // 0 for none
-        QJsonObject base;      // SessionTimeline::toBase(), or empty
+        qint64 categoryId = 0;     // 0 for none
+        QJsonObject base;          // SessionTimeline::toBase(), or empty
+        QHash<QString, Time> told; // see setTold()
     };
 
     // Several changes that are made together or not at all. Without commit() they are undone.
@@ -84,6 +86,11 @@ public:
     // The newest ID that was ever given out; 0 before the first.
     qint64 newestNoticeId() const;
     void deleteNotices(Time before);
+    // Remembers that I was told of the session's wait of that kind which began at `since`.
+    void setTold(const QString &sessionId, const QString &kind, Time since);
+    // The kinds of waits that were on when the collector last looked.
+    QStringList watchedKinds() const;
+    void setWatchedKinds(const QStringList &kinds);
 
     // Everything before this was deleted from the log; kNoTime when nothing was.
     Time logStart() const;
@@ -93,6 +100,8 @@ private:
     friend class ForgeStore;   // the tables for GitHub and GitLab
     friend class MachineStore; // the paired machines
 
+    QString setting(const QString &name) const;
+    void setSetting(const QString &name, const QString &value);
     QSqlQuery run(const QString &statement, const QVariantList &values = {}) const;
     void close();
 

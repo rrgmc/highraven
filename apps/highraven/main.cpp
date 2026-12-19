@@ -1,3 +1,4 @@
+#include "platform/channel/SessionLink.h"
 #include "platform/channel/UiChannel.h"
 #include "platform/core/Console.h"
 #include "platform/core/InstanceLock.h"
@@ -35,10 +36,11 @@ int fail(const QString &message)
     return 1;
 }
 
-// Makes this the one UI of its user and data folder, or asks the one that runs to show its window:
-// then gives the exit code. The other one may be ending, or only starting, so both are tried for a
+// Makes this the one UI of its user and data folder, or sends the one that runs `request`: then
+// gives the exit code. The other one may be ending, or only starting, so both are tried for a
 // while.
-std::optional<int> takeThePlace(InstanceLock &lock, const AppPaths &paths)
+std::optional<int> takeThePlace(InstanceLock &lock, const AppPaths &paths,
+                                const QJsonObject &request)
 {
     const QDeadlineTimer deadline(startMs);
     do {
@@ -50,7 +52,7 @@ std::optional<int> takeThePlace(InstanceLock &lock, const AppPaths &paths)
         case InstanceLock::Result::AlreadyRunning:
             break;
         }
-        const auto answer = uichannel::send(paths, uichannel::request(uichannel::show), answerMs);
+        const auto answer = uichannel::send(paths, request, answerMs);
         if (answer != uichannel::Answer::NoUi)
             return 0;
     } while (!deadline.hasExpired());
@@ -62,7 +64,13 @@ std::optional<int> takeThePlace(InstanceLock &lock, const AppPaths &paths)
 
 int main(int argc, char *argv[])
 {
-    const StartOptions options = StartOptions::parse(programArguments(argc, argv));
+    StartOptions options = StartOptions::parse(programArguments(argc, argv));
+    // Windows starts it with a session's address when a notification is clicked.
+    QString session;
+    if (options.rest.size() == 1)
+        session = sessionOfLink(options.rest.first());
+    if (!session.isEmpty())
+        options.rest.clear();
     if (const auto code = options.answer(QStringLiteral("highraven")))
         return *code;
 
@@ -75,8 +83,12 @@ int main(int argc, char *argv[])
     if (!useSystemTls())
         return fail(QApplication::translate("main", "This system has no TLS that Qt can use."));
 
+    const QJsonObject request =
+        session.isEmpty()
+            ? uichannel::request(uichannel::show)
+            : uichannel::request(uichannel::openSession, {{QStringLiteral("id"), session}});
     InstanceLock lock(paths, App::Ui);
-    if (const auto code = takeThePlace(lock, paths))
+    if (const auto code = takeThePlace(lock, paths, request))
         return *code;
 
     PairedChoice choice(paths);
@@ -87,10 +99,10 @@ int main(int argc, char *argv[])
     MainWindow window(paths, registry, &data);
     sessions.setAppActions(window.appActions());
 
-    UiChannelServer channel(paths, [&](const QString &action, const QJsonObject &request) {
-        const QString session = request.value(QLatin1String("id")).toString();
-        if (action == QLatin1String(uichannel::openSession) && !session.isEmpty()) {
-            sessions.open(session);
+    UiChannelServer channel(paths, [&](const QString &action, const QJsonObject &message) {
+        const QString id = message.value(QLatin1String("id")).toString();
+        if (action == QLatin1String(uichannel::openSession) && !id.isEmpty()) {
+            sessions.open(id);
             return true;
         }
         window.showInFront();
@@ -107,5 +119,7 @@ int main(int argc, char *argv[])
 
     data.start();
     window.start();
+    if (!session.isEmpty())
+        sessions.open(session);
     return QApplication::exec();
 }

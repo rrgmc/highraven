@@ -4,6 +4,7 @@
 
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 #include <chrono>
 #include <optional>
@@ -18,7 +19,8 @@ namespace highraven
 //     "accounts": {"<config folder>": "work"},
 //     "heartbeat_seconds": 30,
 //     "summaries": {"automatic": true, "interval_minutes": 15, "model": "haiku", "claude": "",
-//                   "prompts": 5}
+//                   "prompts": 5},
+//     "notifications": {"machines": ["laptop"]}
 //   }
 //
 // The collectors are not in it: pairing puts them into a file of their own (paired/PairedList.h).
@@ -36,10 +38,15 @@ struct ReporterConfig {
         int prompts = 5; // how many are kept for a summary; 0 keeps none
     };
 
+    struct Notifications {
+        QStringList machines; // whose sessions' notices show here; empty for all
+    };
+
     QString machine; // the same that pairing tells the collector
     QList<Account> accounts;
     std::chrono::seconds heartbeat{30}; // between two tool events of a session; 0 sends all
     Summaries summaries;
+    Notifications notifications;
 
     // Without a file, what it would say by default. Gives nothing for one that cannot be read or
     // holds something wrong, and says why in `error`: a mistake must show, not half work.

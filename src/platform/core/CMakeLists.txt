@@ -2,31 +2,41 @@
 # paths built on them. Qt Core only, so that the headless programs can use all of it.
 highraven_add_library(highraven_platform_core
     AppPaths.cpp AppPaths.h
+    Autostart.cpp Autostart.h
     ChildProcess.cpp ChildProcess.h
     Console.h
     DetachedStart.h
     InstanceLock.cpp InstanceLock.h
+    LaunchAgentAutostart.cpp LaunchAgentAutostart.h
     LineReader.cpp LineReader.h
     LogFile.cpp LogFile.h
     PrivateFiles.h
     PrivateWrite.cpp PrivateWrite.h
     ProcessTree.h
+    Programs.cpp Programs.h
     Resident.cpp Resident.h
+    RunKeyAutostart.cpp RunKeyAutostart.h
     SessionVariables.cpp SessionVariables.h
     StartOptions.cpp StartOptions.h
     StopSignals.h
-    SystemFolders.h)
+    SystemChanges.cpp SystemChanges.h
+    SystemFolders.h
+    UserRegistry.h
+    XdgAutostart.cpp XdgAutostart.h)
 target_link_libraries(highraven_platform_core PUBLIC highraven_version Qt6::Core)
 
 if(WIN32)
     target_sources(highraven_platform_core PRIVATE
+        Autostart_windows.cpp
         Console_windows.cpp
         DetachedStart_windows.cpp
         InstanceLock_windows.cpp
         PrivateFiles_windows.cpp
         ProcessTree_windows.cpp
+        Programs_windows.cpp
         StopSignals_windows.cpp
-        SystemFolders_windows.cpp)
+        SystemFolders_windows.cpp
+        UserRegistry_windows.cpp)
     target_link_libraries(highraven_platform_core PRIVATE Advapi32 Shell32 User32)
 else()
     target_sources(highraven_platform_core PRIVATE
@@ -37,4 +47,9 @@ else()
         ProcessTree_posix.cpp
         StopSignals_posix.cpp
         SystemFolders_posix.cpp)
+    if(APPLE)
+        target_sources(highraven_platform_core PRIVATE Autostart_mac.cpp Programs_mac.cpp)
+    else()
+        target_sources(highraven_platform_core PRIVATE Autostart_linux.cpp Programs_linux.cpp)
+    endif()
 endif()

@@ -75,12 +75,12 @@ void CollectorTest::oneForEachFolder()
 {
     configure();
     {
-        Collector first(*m_paths);
+        Collector first(*m_paths, {});
         QCOMPARE(first.start(), InstanceLock::Result::Taken);
-        Collector second(*m_paths);
+        Collector second(*m_paths, {});
         QCOMPARE(second.start(), InstanceLock::Result::AlreadyRunning);
     }
-    Collector third(*m_paths);
+    Collector third(*m_paths, {});
     QCOMPARE(third.start(), InstanceLock::Result::Taken);
 }
 
@@ -102,7 +102,7 @@ void CollectorTest::endsTheStreamsAndClosesTheDatabase()
     bool isOpen = false;
     std::optional<PinnedAnswer> end;
     {
-        Collector collector(*m_paths);
+        Collector collector(*m_paths, {});
         QCOMPARE(collector.start(), InstanceLock::Result::Taken);
         client = ownerClient(m_paths->dataFolder(App::Collector), &error);
         QVERIFY2(client, qPrintable(error));
@@ -149,14 +149,14 @@ void CollectorTest::refusesAWrongConfig()
     QFETCH(const QString, error);
     configure(json);
     {
-        Collector collector(*m_paths);
+        Collector collector(*m_paths, {});
         QCOMPARE(collector.start(), InstanceLock::Result::Failed);
         QVERIFY2(collector.errorString().contains(error), qPrintable(collector.errorString()));
         QVERIFY(collector.errorString().contains("config.json"_L1));
         QVERIFY(!collector.errorString().contains("SECRET"_L1));
     }
     configure(); // and it can be mended
-    Collector collector(*m_paths);
+    Collector collector(*m_paths, {});
     QCOMPARE(collector.start(), InstanceLock::Result::Taken);
 }
 
@@ -186,7 +186,7 @@ void CollectorTest::saysThatThePortIsTaken()
     QTcpServer other;
     QVERIFY(other.listen(QHostAddress::LocalHost, 0));
     configure(R"({"port": )" + QByteArray::number(other.serverPort()) + "}");
-    Collector collector(*m_paths);
+    Collector collector(*m_paths, {});
     QCOMPARE(collector.start(), InstanceLock::Result::Failed);
     QVERIFY2(collector.errorString().contains(QString::number(other.serverPort())),
              qPrintable(collector.errorString()));
@@ -198,7 +198,7 @@ void CollectorTest::keepsItsKey()
     QList<Fingerprint> keys;
     QList<QByteArray> secrets;
     for (int i = 0; i < 2; ++i) {
-        Collector collector(*m_paths);
+        Collector collector(*m_paths, Collector::Options());
         QCOMPARE(collector.start(), InstanceLock::Result::Taken);
         QString error;
         const auto local = LocalPairing::read(m_paths->dataFolder(App::Collector), &error);
@@ -215,12 +215,12 @@ void CollectorTest::doesNotStartWithoutTheKeyThatMachinesKnow()
 {
     configure();
     {
-        Collector collector(*m_paths);
+        Collector collector(*m_paths, Collector::Options());
         QCOMPARE(collector.start(), InstanceLock::Result::Taken);
         collector.machines().add({u"laptop"_s, TokenHash::of("r"), TokenHash::of("u"), false});
     }
     QVERIFY(QFile::remove(CollectorIdentity::fileIn(m_paths->dataFolder(App::Collector))));
-    Collector collector(*m_paths);
+    Collector collector(*m_paths, Collector::Options());
     QCOMPARE(collector.start(), InstanceLock::Result::Failed);
     QVERIFY2(collector.errorString().contains("key"_L1), qPrintable(collector.errorString()));
 }
@@ -231,7 +231,7 @@ void CollectorTest::leavesNoKeyInTheKeyStore()
     configure();
     QString error;
     {
-        Collector collector(*m_paths);
+        Collector collector(*m_paths, Collector::Options());
         QCOMPARE(collector.start(), InstanceLock::Result::Taken);
         const auto client = ownerClient(m_paths->dataFolder(App::Collector), &error);
         QCOMPARE(waitFor(client->send("GET", "/healthz")).status, 200);
@@ -246,7 +246,7 @@ void CollectorTest::leavesNoKeyInTheKeyStore()
 void CollectorTest::answersDiscoveryOnLoopback()
 {
     configure();
-    Collector collector(*m_paths);
+    Collector collector(*m_paths, Collector::Options());
     QCOMPARE(collector.start(), InstanceLock::Result::Taken);
     const auto seek = [this] {
         CollectorSeeker seeker(m_paths->ports().discovery);
@@ -290,7 +290,7 @@ void CollectorTest::stopsWhileAForgeDoesNotAnswer()
     configure(
         QJsonDocument(QJsonObject{{"port"_L1, 0}, {"forges"_L1, QJsonArray{entry}}}).toJson());
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"is plain HTTP"_s));
-    auto collector = std::make_unique<Collector>(*m_paths);
+    auto collector = std::make_unique<Collector>(*m_paths, Collector::Options());
     QCOMPARE(collector->start(), InstanceLock::Result::Taken);
 
     const Time now =

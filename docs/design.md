@@ -144,6 +144,8 @@ One resident process per user per machine sees every event of that machine, in o
 
 **On macOS only the tray version of Reporter shows them.** A headless one could, but each click would also bring up an error from macOS ([platforms.md](platforms.md#macos)). It shows none, and its `status` says so. The tray version is the main program of an app bundle marked as a background app (`LSUIElement`), since notifications need a bundle, and macOS starts its main program when an old notification is clicked.
 
+**The tray version takes over from a headless one.** A hook can have started that first. The tray version finds the lock taken, asks the other over its [local socket](reporter.md#commands) whether it has an icon, and if not, to give way. It tries the lock again until it has it, for 20 s at most. Meanwhile hooks write to the spool. Two tray versions never take over from each other: the second ends. The collector's two programs do the same.
+
 ### The collector on a server
 
 Qt's HTTP server needs no GUI and runs under `QCoreApplication`, so the same server code runs in the tray app, in a container, as a systemd unit and as a Windows service. To plan for:
@@ -228,7 +230,7 @@ Both may decide that the same session needs me.
 
 ### One UI
 
-One UI runs per user and data folder. A second start asks the first one to show its window, over a local socket that only the user can open, and ends. A message is one line of JSON, such as `{"do":"show"}`. `{"do":"openSession","id":"..."}` opens a session's [details window](#session-details), also while the UI is still connecting: a clicked notification will send it. The UI speaks first and gives its process ID, because on Windows the caller must let that process take the keyboard before it asks.
+One UI runs per user and data folder. A second start asks the first one to show its window, over a local socket that only the user can open, and ends. A message is one line of JSON, such as `{"do":"show"}`. `{"do":"openSession","id":"..."}` opens a session's [details window](#session-details), also while the UI is still connecting: a clicked notification sends it. On Windows the click starts the UI with the session's address, `highraven:session/<id>`, which it hands to the one that runs. The UI speaks first and gives its process ID, because on Windows the caller must let that process take the keyboard before it asks.
 
 ### Panels and layout
 

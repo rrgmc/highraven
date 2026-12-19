@@ -5,7 +5,6 @@ highraven_add_library(highraven_ui_data
     CollectorChoice.h
     CollectorClient.cpp CollectorClient.h
     CollectorData.cpp CollectorData.h
-    EventStreamParser.cpp EventStreamParser.h
     HoursModel.cpp HoursModel.h
     PairedChoice.cpp PairedChoice.h
     PanelSettings.cpp PanelSettings.h

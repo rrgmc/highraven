@@ -46,6 +46,8 @@ public:
     QString spoolFolder() const;
     // The port and the token of the running Reporter, for the hook (docs/reporter.md).
     QString reporterEndpointFile() const;
+    // Which program hooks start in its place when it does not run (reporter/ReporterStart.h).
+    QString reporterStartFile() const;
 
     // The collectors that this computer is paired with, with the tokens for them. Reporter and the
     // UI share it (paired/PairedList.h).

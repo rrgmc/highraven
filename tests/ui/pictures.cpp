@@ -9,6 +9,8 @@
 #include "dialogs/PairMachineDialog.h"
 #include "platform/gui/GuiApplication.h"
 #include "samples/SampleSessions.h"
+#include "tray/Tray.h"
+#include "tray/TrayPicture.h"
 #include "ui/CollectorButton.h"
 #include "ui/MainWindow.h"
 #include "ui/dashboard/DashboardDialog.h"
@@ -74,6 +76,48 @@ void settle()
         QCoreApplication::processEvents();
 }
 
+// The icons of both programs in every state, on a taskbar of this theme: in colour, then as macOS
+// shows them, each at 16 and 32 pixels and large.
+void drawTrayIcons(const QString &file, bool dark)
+{
+    using Health = TrayView::Health;
+    constexpr int kCell = 190;
+    constexpr int kRow = 144;
+    QImage sheet(4 * kCell, 4 * kRow, QImage::Format_ARGB32_Premultiplied);
+    sheet.fill(dark ? QColor(0x20, 0x20, 0x20) : QColor(0xf0, 0xf0, 0xf0));
+    QPainter painter(&sheet);
+    int row = 0;
+    for (const bool oneColour : {false, true}) {
+        for (const App app : {App::Reporter, App::Collector}) {
+            int column = 0;
+            for (const Health health :
+                 {Health::Good, Health::Starting, Health::Waiting, Health::Trouble}) {
+                int x = column * kCell + 8;
+                for (const int size : {16, 32, 96}) {
+                    QImage icon = trayPicture(app, health, oneColour)
+                                      .pixmap(QSize(size, size), 1.0)
+                                      .toImage();
+                    if (size == 96) { // larger than any that the icon holds
+                        icon = QImage(size, size, QImage::Format_ARGB32_Premultiplied);
+                        icon.fill(Qt::transparent);
+                        QPainter large(&icon);
+                        paintTrayPicture(large, size, app, health, oneColour);
+                    }
+                    if (oneColour && dark)
+                        icon.invertPixels(QImage::InvertRgb);
+                    painter.drawImage(x, row * kRow + 24, icon);
+                    x += size + 12;
+                }
+                ++column;
+            }
+            ++row;
+        }
+    }
+    painter.end();
+    if (!sheet.save(file))
+        qWarning("cannot write %s", qPrintable(file));
+}
+
 struct Pictures {
     QDir folder;
     QString theme;
@@ -92,8 +136,32 @@ struct Pictures {
             qWarning("cannot write %s", qPrintable(file));
     }
 
+    void trays() const
+    {
+        drawTrayIcons(folder.filePath(theme + "-tray-icons.png"), theme == "dark");
+        Tray::Program program;
+        program.app = App::Reporter;
+        program.name = "High Raven Reporter";
+        program.look = [] {
+            return TrayView{.health = TrayView::Health::Waiting,
+                            .lines = {"home: connected", "laptop: not reached, 12 events wait"}};
+        };
+        program.openUi = [] {};
+        program.switches = {
+            {.text = "Show &notifications", .state = [] { return true; }, .set = {}},
+            {.text = "Start when I &sign in", .state = [] { return false; }, .set = {}}};
+        program.stopText = "S&top Reporter";
+        program.stop = [] {};
+        // No place for an icon: only the menu is drawn.
+        TrayPlace none;
+        none.isAvailable = [] { return false; };
+        Tray tray(program, none, Tray::Timing());
+        take(tray.menu(), "tray-menu");
+    }
+
     void all() const
     {
+        trays();
         const QTemporaryDir data;
         testing::RealPanels panels;
         MainWindow window(AppPaths(data.path()), panels.registry, &panels.data);

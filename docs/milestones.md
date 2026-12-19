@@ -109,11 +109,11 @@ Headless.
 **Trying it for a day** (Windows; on macOS the same without `.exe`):
 
 1. Build, and copy the programs out of the build folder, with the Qt files beside them, to a folder of their own: `<programs>`. The hooks point there, and a build cannot replace programs that run.
-2. Write `~/.highraven/collector/config.json`: `{"token": "<a long random text>"}`. Start `highraven-collector run` in a terminal, and leave it open.
-3. Write `~/.highraven/reporter/config.json`: `{"collectors": [{"name": "home", "address": "http://127.0.0.1:47611", "token": "<the same text>"}]}`. Add `"summaries": {"automatic": true}` to try those; they use the account's allowance.
+2. Start `highraven-collector run` in a terminal, and leave it open. Reporter pairs with it by itself, as both are on one computer.
+3. To try the automatic summaries, which use the account's allowance, write `~/.highraven/reporter/config.json`: `{"summaries": {"automatic": true}}`.
 4. For each Claude account: `highraven-reporter install --dir <config folder> --account <label>`, and for `/highraven-summary` also `highraven-reporter skill --dir <config folder> --account <label>`. Other hooks in the file stay, and the old file is kept beside it.
 5. `highraven-reporter start`, then work in new sessions. `highraven-reporter status --dir <config folder>` shows the queue, the last error and the hooks.
-6. See the states in the UI once M6 is in, or with `curl -H "Highraven-Protocol: 1" -H "Authorization: Bearer <the text>" http://127.0.0.1:47611/sessions`. Stop and start each program now and then, and let the machine sleep.
+6. See the states in the UI. Stop and start each program now and then, and let the machine sleep.
 7. To undo it: `highraven-reporter uninstall --dir <config folder>` for each account, then `highraven-reporter stop`, and delete `<config folder>/skills/highraven-summary`.
 
 Done when a day of normal work on Windows and macOS shows the right states, with no event lost across a restart of Reporter, a restart of the collector and a machine going to sleep.
@@ -138,15 +138,15 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 
 - The collector speaks HTTPS on every address, or only on the one that [`listen`](collector.md#configuration-and-commands) names, and has the `machines` table, `/machines`, `/pairing`, discovery, and the `pair` and `machines` commands. Plain HTTP and the token set by hand are gone.
 - [A guard in front of Qt's server](protocol.md#what-a-stranger-can-make-it-hold) limits what a stranger can make it hold.
-- `src/paired` is what Reporter and the UI share: the list of collectors, the connection to each, the ranking, and pairing from the machine's side. `CollectorWatch::currentChanged` tells that another collector is followed, which M7's notifications need. The UI has the same in `CollectorChoice::currentChanged`.
-- `src/dialogs` has the dialogs, which need only a list of collectors or a connection, so the tray menus of M7 can open them: `ConnectDialog`, `CollectorsDialog`, `MachinesDialog` and `PairMachineDialog`.
+- `src/paired` is what Reporter and the UI share: the list of collectors, the connection to each, the ranking, and pairing from the machine's side. `CollectorWatch::currentChanged` tells that another collector is followed, and [M7's notifications](reporter.md#notifications) go by it. The UI has the same in `CollectorChoice::currentChanged`.
+- `src/dialogs` has the dialogs, which the UI and the menus of the trays open: `ConnectDialog`, `CollectorsDialog`, `MachinesDialog` and `PairMachineDialog`.
 - `tst_severalcollectors` runs two collectors and a Reporter as the real programs on loopback: paired by the commands, the preferred one stopped and back with nothing doubled, a collector with another key at a known address, a machine removed and paired again, and a changed port found by discovery.
 
 **To try it between two computers** (nothing here was done on a real network):
 
 1. On the collector's computer (A), start `highraven-collector run`. Windows asks whether it may use the network: allow **private** networks only. Without the question, add an inbound rule for the program, for UDP 47610 and TCP 47611, on private networks only. On macOS, allow incoming connections if it asks. The other computer needs no rule, and the network must be set as private in Windows.
-2. On A, run `highraven-collector pair`, or choose **Pair a machine…** in the UI.
-3. On the other computer (B), open the UI and choose **Connect to a collector…**. A must be in the list as open: that is the real broadcast, which has never been tried. If it is not, type A's address, which tells a blocked broadcast from a blocked port.
+2. On A, run `highraven-collector pair`, or choose **Pair a machine…** in the UI or in the menu of the collector's icon.
+3. On the other computer (B), choose **Connect to a collector…** in the UI or in the menu of Reporter's icon. A must be in the list as open: that is the real broadcast, which has never been tried. If it is not, type A's address, which tells a blocked broadcast from a blocked port.
 4. Compare the numbers, and say yes on both. A lists B, and B's UI shows A's sessions.
 5. Give B a collector of its own (`highraven-collector run`). It pairs by itself, and takes the second place under **Collectors…**.
 6. Take B off the network and work there for a while. B's UI moves to its own collector within seconds. Back on the network, A gets what it missed, with nothing doubled, and B's UI returns to it after about a minute.
@@ -201,6 +201,31 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 
 Done when a question left unanswered for a minute shows one notification on the machine in use, on Windows and macOS, also right after moving to another collector.
 
+**As built** (tests only: no icon, notification, registry value or logon entry was made for real):
+
+- [The rules](collector.md#notifications) are decided from the events and a clock that is passed in. [ntfy](collector.md#ntfy) was tested against a fake server only.
+- **Two machines that are both on each show the notification:** every Reporter shows what its collector says, each wait once. The documents do not say how to know the machine in use, so nothing chooses one. A notice also stays when its wait ends; taking it back is for [M11](#m11-custom-notifications).
+- [After a move](reporter.md#notifications) nothing has to be connected first, since Reporter listens to every collector. Tested between two real collectors in one process, over the paired connections of M4 (`tst_reporternotices`).
+- [The tray version takes over](design.md#reporter) from a headless one while hooks call, and loses no event (`tst_scriptedday`).
+- [Starting at logon](platforms.md#starting-at-logon) uses a LaunchAgent on macOS, not `SMAppService`, which needs a signed app.
+- `highraven:session/<id>` opens a session from a click on Windows.
+- Every test runs with `HIGHRAVEN_NO_SYSTEM` set, which keeps our programs off the notifications, the registry and the logon entries. So does `--data`.
+
+**What you must try.** Notifications and starting at logon are off in a test copy, so this needs programs run without `--data`. They keep their files in `~/.highraven` (on Windows `%USERPROFILE%\.highraven`). Steps 3 and 8 write to the registry, or to `~/Library/LaunchAgents`; step 12 takes that out again.
+
+1. Start `highraven-collector run` in a terminal and `highraven-collector-tray` after it. The terminal one ends, and one icon shows. Do the same with `highraven-reporter run` and `highraven-reporter-tray`. The two pair by themselves, as they are on one computer: Reporter's menu says that it is connected.
+2. Look at both icons in a light and a dark taskbar or menu bar, and open both menus. Stop the collector: Reporter's icon gets a dot within some seconds, and its menu says why.
+3. With the hooks installed, let a session ask something and leave it for a minute. One notification shows, named "High Raven". On macOS, allow notifications when it asks.
+4. Click it with the UI closed, then one with the UI open, one with the UI minimised, and one with the UI on another virtual desktop or Space. The session's window comes to the front where you are.
+5. Let three wait, and click the middle one: it opens its own session.
+6. Answer a question within a minute: nothing shows.
+7. Turn the app's notifications off in the system's settings: Reporter's menu says so.
+8. Tick "Start when I sign in" in both menus. Sign out and in: both icons come, also when a session started before them. On Windows look for both under Startup apps in Task Manager, turn one off there, and see that its menu has no tick.
+9. End Reporter's tray version by force, then use a session: the hook starts the tray version again. On macOS launchd does, by itself.
+10. macOS: with Reporter started by a hook and no logon entry, check that a notification shows and that a click works.
+11. Set an `ntfy` address of your own server, and see the notice on the phone, without the question.
+12. Untick both, and stop both programs from their menus. On Windows the keys `AppUserModelId\RangelReale.HighRaven` and `highraven` stay under `HKEY_CURRENT_USER\Software\Classes`; delete them to leave nothing.
+
 ## M8 GitHub and GitLab
 
 The [poller](collector.md#pull-requests-and-ci), the pull request chips and checks in the panels and the details window, the end of a CI wait, and the `ci_failed` and `pr_merged` notices. Tested against fake servers first, then with real tokens.
@@ -209,7 +234,7 @@ The [poller](collector.md#pull-requests-and-ci), the pull request chips and chec
 
 - `src/forge` asks the forges, with no Qt beyond Core and Network, and knows nothing of sessions. In `src/collector`, `ForgePoller` decides what to ask and when, `ForgeStore` keeps the answers, and `ForgeNews` finds the notices and the ends of waits.
 - The board only holds a `ForgeView`, so the sessions carry what the forges say wherever they go, and everything works without a poller.
-- `NoticeRules` reads `notify` in `config.json`. M7 adds its kinds there.
+- `NoticeRules` reads `notify` in `config.json`, for these kinds and those of M7.
 - The panels show the pull requests and checks with no change. They do not say yet when a token is refused: `GET /forges` and the stream's `forges` have it.
 
 Still to do, with real tokens:

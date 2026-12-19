@@ -18,12 +18,12 @@ void ReporterTest::oneForEachFolder()
     const QTemporaryDir folder;
     const AppPaths paths(folder.path());
     {
-        Reporter first(paths);
+        Reporter first(paths, {});
         QCOMPARE(first.start(), InstanceLock::Result::Taken);
-        Reporter second(paths);
+        Reporter second(paths, {});
         QCOMPARE(second.start(), InstanceLock::Result::AlreadyRunning);
     }
-    Reporter third(paths);
+    Reporter third(paths, {});
     QCOMPARE(third.start(), InstanceLock::Result::Taken);
 }
 

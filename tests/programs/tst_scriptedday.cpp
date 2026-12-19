@@ -2,16 +2,17 @@
 // all that can happen to them meanwhile. No event may be lost or counted twice, and every session
 // must end in the state that its agent left it in.
 #include "paired/CollectorWatch.h"
+#include "platform/channel/ProgramChannel.h"
 #include "platform/core/AppPaths.h"
 #include "platform/core/InstanceLock.h"
 #include "platform/core/PrivateFiles.h"
 #include "platform/core/PrivateWrite.h"
-#include "reporter/ReporterChannel.h"
 #include "reporter/Spool.h"
 #include "support/AskCollector.h"
 #include "support/Program.h"
 #include "support/TestFolder.h"
 
+#include <QDeadlineTimer>
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -72,6 +73,7 @@ private slots:
     void theFirstHookStartsReporter();
     void sessionsAtWork();
     void aCrowd();
+    void theTrayTakesOver();
     void theCollectorGoesAway();
     void reporterIsKilled();
     void theCollectorComesBack();
@@ -92,7 +94,8 @@ private:
     bool isReporterRunning() const;
     QJsonObject reporterStatus() const
     {
-        return askReporter(*m_paths, {{"do"_L1, "status"_L1}}, 2s).value_or(QJsonObject());
+        return askProgram(*m_paths, App::Reporter, {{"do"_L1, "status"_L1}}, 2s)
+            .value_or(QJsonObject());
     }
     // Whether nothing waits anywhere between the hooks and the collector.
     bool isAllSent() const;
@@ -102,6 +105,7 @@ private:
     TestFolder m_folder{u"data"_s};
     std::unique_ptr<AppPaths> m_paths;
     std::unique_ptr<Program> m_collector;
+    std::unique_ptr<Program> m_tray;           // until it is killed
     std::map<QString, QStringList> m_expected; // by session, the types in their order
 };
 
@@ -143,6 +147,7 @@ void ScriptedDayTest::cleanupTestCase()
         if (isReporterRunning())
             killProcess(reporterStatus().value("pid"_L1).toInteger());
     }
+    m_tray.reset();
     m_collector.reset();
     QVERIFY2(!isReporterRunning(), "a Reporter was left running");
     if (m_failed) {
@@ -309,6 +314,30 @@ void ScriptedDayTest::aCrowd()
     QTRY_VERIFY(isAllSent());
 }
 
+// The version with an icon comes while hooks go on, and a turn's end is in the headless one's
+// hands.
+void ScriptedDayTest::theTrayTakesOver()
+{
+    const qint64 headless = reporterStatus()["pid"_L1].toInteger();
+    hook(u"goes-on"_s, u"UserPromptSubmit"_s);
+    hook(u"taken-over"_s, u"UserPromptSubmit"_s);
+    hook(u"taken-over"_s, u"Stop"_s, reply(u"Done."_s));
+    m_tray = std::make_unique<Program>(u"highraven-reporter-tray"_s,
+                                       QStringList{u"--data"_s, at(u"data"_s)}, at(u"home"_s));
+    m_tray->start();
+    // Through the whole change, so some find neither of the two.
+    const QDeadlineTimer deadline(30s);
+    while (!m_tray->output().contains("running for") && !deadline.hasExpired())
+        hook(u"goes-on"_s, u"PostToolUse"_s, tool(u"Read"_s));
+    QVERIFY2(m_tray->waitForOutput("running for"), m_tray->errorOutput().constData());
+    const QJsonObject status = reporterStatus();
+    QCOMPARE(status["pid"_L1].toInteger(), m_tray->process().processId());
+    QVERIFY(status["pid"_L1].toInteger() != headless);
+    QCOMPARE(status["tray"_L1], QJsonValue(true));
+    hook(u"goes-on"_s, u"Stop"_s, reply(u"Done."_s));
+    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), 60000); // with a look at the spool every 30 s
+}
+
 void ScriptedDayTest::theCollectorGoesAway()
 {
     stopCollector();
@@ -332,6 +361,7 @@ void ScriptedDayTest::reporterIsKilled()
     hook(u"cut-off"_s, u"Stop"_s, reply(u"Done."_s));
     QTRY_VERIFY(!Spool(*m_paths).files().isEmpty());
     QVERIFY(killProcess(first));
+    m_tray.reset();
     QTRY_VERIFY(!isReporterRunning());
     // Hooks start it once a minute at most. That minute is over.
     QVERIFY(QFile::remove(m_paths->spoolFolder() + u"/started"_s));
@@ -397,6 +427,8 @@ void ScriptedDayTest::everyEventOnce()
                                          {u"ends"_s, u"ended"_s},
                                          {u"overtaken"_s, u"needs_input"_s},
                                          {u"asks"_s, u"needs_input"_s},
+                                         {u"goes-on"_s, u"ready"_s},
+                                         {u"taken-over"_s, u"ready"_s},
                                          {u"helped"_s, u"ready"_s},
                                          {u"cut-off"_s, u"working"_s},
                                          {u"sleeps"_s, u"ready"_s},

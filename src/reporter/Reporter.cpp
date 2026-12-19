@@ -1,10 +1,14 @@
 #include "reporter/Reporter.h"
 
 #include "paired/CollectorWatch.h"
+#include "platform/channel/AutostartCommand.h"
+#include "platform/channel/ProgramChannel.h"
 #include "platform/core/LogFile.h"
+#include "platform/core/Programs.h"
 #include "reporter/Log.h"
+#include "reporter/Notices.h"
 #include "reporter/Outbox.h"
-#include "reporter/ReporterChannel.h"
+#include "reporter/ReporterStart.h"
 #include "reporter/SessionCache.h"
 #include "reporter/SessionQueues.h"
 #include "reporter/Summaries.h"
@@ -15,6 +19,8 @@
 #include <QEventLoop>
 #include <QJsonArray>
 #include <QTimer>
+
+#include <utility>
 
 namespace highraven
 {
@@ -36,8 +42,17 @@ QString toText(const QDateTime &time)
 
 } // namespace
 
-Reporter::Reporter(const AppPaths &paths, QObject *parent)
-    : QObject(parent), m_paths(paths), m_lock(paths, App::Reporter)
+Reporter::Options Reporter::systemOptions(const AppPaths &paths, bool tray)
+{
+    Options options;
+    options.tray = tray;
+    options.notifier = systemNotifier(paths, tray, &options.whyNoNotifier);
+    options.autostart = systemAutostart(paths, App::Reporter);
+    return options;
+}
+
+Reporter::Reporter(const AppPaths &paths, Options options, QObject *parent)
+    : QObject(parent), m_paths(paths), m_options(std::move(options)), m_lock(paths, App::Reporter)
 {
 }
 
@@ -57,6 +72,7 @@ InstanceLock::Result Reporter::start()
         return result;
     qCWarning(reporterLog).noquote() << "cannot start:" << m_error;
     m_channel.reset();
+    m_notices.reset();
     m_intake.reset();
     m_queues.reset();
     m_outbox.reset();
@@ -87,8 +103,17 @@ bool Reporter::startWork()
         std::make_unique<Summaries>(m_paths, m_config, *m_cache, *m_outbox, Summaries::Options());
     m_queues = std::make_unique<SessionQueues>(m_paths, m_config, *m_cache, *m_outbox,
                                                m_summaries.get(), SessionQueues::Options());
-    m_channel = std::make_unique<ReporterChannel>(
-        m_paths, [this](const QJsonObject &request, const ReporterChannel::Answer &done) {
+    m_ui = std::make_unique<UiOpener>(m_paths, m_options.startUi);
+    connect(m_ui.get(), &UiOpener::failed, this, [](const QString &why) {
+        qCWarning(reporterLog).noquote() << "cannot open the UI:" << why;
+    });
+    m_notices = std::make_unique<Notices>(m_paths, m_config.notifications, *m_collectors,
+                                          std::move(m_options.notifier), m_options.whyNoNotifier,
+                                          Notices::Options());
+    connect(m_notices.get(), &Notices::clicked, this, &Reporter::openUi);
+    m_channel = std::make_unique<ProgramChannel>(
+        m_paths, App::Reporter,
+        [this](const QJsonObject &request, const ProgramChannel::Answer &done) {
             answer(request, done);
         });
     if (!m_channel->listen(&m_error))
@@ -101,6 +126,8 @@ bool Reporter::startWork()
         return false;
     m_since = now;
     m_running = true;
+    noteWhatToStart();
+    m_notices->start();
     qCInfo(reporterLog).noquote() << "started, version" << kVersion << "on port" << m_intake->port()
                                   << "with" << m_collectors->links().size() << "collectors";
     return true;
@@ -111,6 +138,7 @@ void Reporter::stop()
     if (!m_running)
         return;
     m_running = false;
+    m_notices->stop();
     m_intake->stopTaking(m_onPurpose ? Intake::Stop::OnPurpose : Intake::Stop::Ending);
     // What the intake gave before that is still on its way here.
     QCoreApplication::sendPostedEvents(m_intake.get());
@@ -130,8 +158,39 @@ void Reporter::stop()
 
 void Reporter::quitOnPurpose()
 {
-    m_onPurpose = true;
+    leave(true);
+}
+
+void Reporter::leave(bool onPurpose)
+{
+    m_onPurpose = onPurpose;
+    m_leaving = true;
     QCoreApplication::quit();
+}
+
+// The entry can have been changed in the system's settings since the last time.
+void Reporter::noteWhatToStart()
+{
+    if (!m_options.autostart)
+        return;
+    const bool on = m_options.autostart->state() == Autostart::State::On;
+    if (QString error;
+        !setReporterToStart(m_paths, on ? trayProgram(App::Reporter) : QString(), &error))
+        qCWarning(reporterLog).noquote() << "cannot tell the hooks what to start:" << error;
+}
+
+bool Reporter::setAutostart(bool on, QString *error)
+{
+    if (!m_options.autostart || !m_options.autostart->setOn(on, error))
+        return false;
+    noteWhatToStart();
+    return true;
+}
+
+void Reporter::openUi(const QString &sessionId)
+{
+    if (m_ui)
+        m_ui->open(sessionId);
 }
 
 void Reporter::answer(const QJsonObject &request,
@@ -144,6 +203,14 @@ void Reporter::answer(const QJsonObject &request,
         done({{"ok"_L1, true}});
         // Once the answer is on its way.
         QTimer::singleShot(50ms, this, &Reporter::quitOnPurpose);
+    } else if (action == "giveWay"_L1) {
+        // To the version with an icon, which waits for the lock. It can ask more than once.
+        done({{"ok"_L1, true}});
+        if (!std::exchange(m_leaving, true))
+            QTimer::singleShot(50ms, this, [this] { leave(false); });
+    } else if (action == "autostart"_L1) {
+        done(answerAutostart(request, m_options.autostart.get()));
+        noteWhatToStart();
     } else if (action == "summarize"_L1) {
         m_summaries->write(
             request.value("session"_L1).toString(), request.value("dry_run"_L1).toBool(),
@@ -175,6 +242,7 @@ QJsonObject Reporter::status() const
                                       {"last_error"_L1, sender->lastError()}});
     }
     return {{"ok"_L1, true},
+            {"tray"_L1, m_options.tray},
             {"version"_L1, QLatin1StringView(kVersion)},
             {"pid"_L1, QCoreApplication::applicationPid()},
             {"since"_L1, toText(m_since)},
@@ -183,6 +251,7 @@ QJsonObject Reporter::status() const
             {"sessions"_L1, m_cache->keys().size()},
             {"in_hand"_L1, m_queues->count()},
             {"collectors"_L1, collectors},
+            {"notifications"_L1, m_notices->status()},
             {"summaries"_L1, QJsonObject{{"automatic"_L1, m_config.summaries.automatic},
                                          {"running"_L1, m_summaries->running()},
                                          {"waiting"_L1, m_summaries->waiting()},

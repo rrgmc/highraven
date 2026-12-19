@@ -1,6 +1,8 @@
 #include "dialogs/PairMachineDialog.h"
 
 #include "dialogs/DialogParts.h"
+#include "protocol/ProtocolVersion.h"
+#include "secure/OwnerClient.h"
 
 #include <QDialogButtonBox>
 #include <QLabel>
@@ -50,6 +52,15 @@ PairMachineDialog::PairMachineDialog(std::unique_ptr<PinnedClient> owner, QWidge
     for (QWidget *widget : std::initializer_list<QWidget *>{m_number, m_yes, m_no, m_again})
         widget->hide();
     resize(440, 250);
+}
+
+std::unique_ptr<PinnedClient> PairMachineDialog::ownerOf(const AppPaths &paths)
+{
+    QString error;
+    std::unique_ptr<PinnedClient> client = ownerClient(paths.dataFolder(App::Collector), &error);
+    if (client)
+        client->setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
+    return client;
 }
 
 PairMachineDialog::~PairMachineDialog() = default;

@@ -9,6 +9,7 @@
 #include <QFileSystemWatcher>
 #include <QObject>
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -27,8 +28,11 @@ class CollectorWatch : public QObject
     Q_OBJECT
 
 public:
+    // What time it is for the choice of the one to follow; a test may bring its own.
+    using Clock = std::function<CollectorRanking::Time()>;
+
     CollectorWatch(const AppPaths &paths, TokenKind kind, const CollectorLink::Timing &timing = {},
-                   QObject *parent = nullptr);
+                   Clock clock = CollectorRanking::Clock::now, QObject *parent = nullptr);
     ~CollectorWatch() override;
 
     // False when the file cannot be read. It goes on all the same, and reads it once it is mended.
@@ -46,6 +50,8 @@ public:
     bool isAutomatic() const { return m_ranking.isAutomatic(); }
     void choose(const Fingerprint &id);
     void chooseAutomatically();
+    // Looks again at which one to follow. By itself it does so when the time has come.
+    void decide();
 
     // Looks at all of them now.
     void lookNow();
@@ -73,11 +79,11 @@ private:
     void readWhenChanged();
     void apply(const PairedList::Content &content);
     void note(const CollectorLink &link);
-    void decide();
 
     const AppPaths m_paths;
     const TokenKind m_kind;
     const CollectorLink::Timing m_timing;
+    const Clock m_clock;
     PairedList m_list;
     CollectorSearch m_search;
     std::vector<std::unique_ptr<CollectorLink>> m_links;

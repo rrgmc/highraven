@@ -1,0 +1,96 @@
+#include "platform/notify/Notifier.h"
+
+#include "protocol/NoticeText.h"
+
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QHash>
+#include <QMutex>
+#include <QObject>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+const QString kService = u"org.freedesktop.Notifications"_s;
+const QString kPath = u"/org/freedesktop/Notifications"_s;
+constexpr int kAnswerMs = 5000;
+
+// freedesktop.org's Desktop Notifications. The server gives each notice a number, and names the one
+// that was clicked by it.
+class DesktopNotifications : public QObject, public Notifier
+{
+    Q_OBJECT
+
+public:
+    DesktopNotifications()
+    {
+        QDBusConnection bus = QDBusConnection::sessionBus();
+        bus.connect(kService, kPath, kService, u"ActionInvoked"_s, this,
+                    SLOT(invoked(uint, QString)));
+        bus.connect(kService, kPath, kService, u"NotificationClosed"_s, this,
+                    SLOT(closed(uint, uint)));
+    }
+
+    bool show(const Notice &notice, QString *error) override
+    {
+        QDBusMessage call = QDBusMessage::createMethodCall(kService, kPath, kService, u"Notify"_s);
+        // The body may hold markup, so what looks like it is escaped.
+        call << u"High Raven"_s << 0U << u""_s << noticeTitle(notice)
+             << noticeBody(notice).toHtmlEscaped() << QStringList{u"default"_s, u"Open"_s}
+             << QVariantMap() << -1;
+        const QDBusMessage answer =
+            QDBusConnection::sessionBus().call(call, QDBus::Block, kAnswerMs);
+        const bool shown =
+            answer.type() == QDBusMessage::ReplyMessage && !answer.arguments().isEmpty();
+        m_reached = shown;
+        if (!shown) {
+            if (error)
+                *error = answer.errorMessage();
+            return false;
+        }
+        const QMutexLocker lock(&m_mutex);
+        m_sessions.insert(answer.arguments().constFirst().toUInt(), notice.sessionId);
+        return true;
+    }
+
+    // It has no such setting to ask for.
+    Setting setting() override { return m_reached ? Setting::On : Setting::Unknown; }
+
+private slots:
+    void invoked(uint number, const QString & /*action*/)
+    {
+        QString session;
+        {
+            const QMutexLocker lock(&m_mutex);
+            session = m_sessions.value(number);
+        }
+        if (!session.isEmpty())
+            clicked(session);
+    }
+    void closed(uint number, uint /*reason*/)
+    {
+        const QMutexLocker lock(&m_mutex);
+        m_sessions.remove(number);
+    }
+
+private:
+    QMutex m_mutex;
+    QHash<uint, QString> m_sessions; // of the notices that still show
+    bool m_reached = false;          // only used in the thread that shows
+};
+
+} // namespace
+
+std::unique_ptr<Notifier> makeNotifier()
+{
+    return std::make_unique<DesktopNotifications>();
+}
+
+} // namespace highraven
+
+#include "Notifier_linux.moc"

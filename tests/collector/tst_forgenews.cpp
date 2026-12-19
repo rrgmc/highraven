@@ -42,7 +42,7 @@ private:
 void ForgeNewsTest::init()
 {
     m_rig = std::make_unique<ForgeRig>();
-    m_rig->notices = {true, true};
+    m_rig->notices = {.ciFailed = true, .prMerged = true};
     m_rig->reopen();
 }
 
@@ -57,8 +57,13 @@ QStringList ForgeNewsTest::kinds() const
 
 QString ForgeNewsTest::lastReason(const Script &script)
 {
-    const SessionHistory history = m_rig->board->history(script.key(), {}, 1);
-    return history.page.entries.isEmpty() ? QString() : history.page.entries.first().detail;
+    // Of the session itself: what the collector told of it is there too.
+    const SessionHistory history = m_rig->board->history(script.key(), {}, 10);
+    for (const auto &entry : history.page.entries) {
+        if (entry.kind != ActivityKind::Notice)
+            return entry.detail;
+    }
+    return {};
 }
 
 void ForgeNewsTest::tellsOfAFailureOnce()
@@ -152,7 +157,7 @@ void ForgeNewsTest::isSilentByDefault()
     m_rig->shop().commits[kFixSha] = {FakeGitHub::failed(u"test"_s)};
     m_rig->itemsAfter(1min);
     // Turning them on tells nothing of what is already so.
-    m_rig->notices = {true, true};
+    m_rig->notices = {.ciFailed = true, .prMerged = true};
     m_rig->reopen();
     m_rig->itemsAfter(5min);
     m_rig->shop().pulls[12].state = u"MERGED"_s;

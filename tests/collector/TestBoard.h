@@ -14,8 +14,9 @@ namespace highraven::testing
 class TestBoard
 {
 public:
-    explicit TestBoard(const Rules &rules = {}, const QTimeZone &timeZone = QTimeZone::UTC)
-        : m_settings{rules, [time = m_time] { return *time; }, timeZone}
+    explicit TestBoard(const Rules &rules = {}, const QTimeZone &timeZone = QTimeZone::UTC,
+                       const NoticeRules &notices = {})
+        : m_settings{rules, [time = m_time] { return *time; }, timeZone, notices}
     {
         reopen();
     }
@@ -27,6 +28,13 @@ public:
         m_store.reset();
         m_store = std::make_unique<Store>(m_folder.filePath(QStringLiteral("collector.db")));
         m_board = std::make_unique<Board>(*m_store, m_settings);
+    }
+
+    // The same after a change of "notify" in the config file.
+    void reopen(const NoticeRules &notices)
+    {
+        m_settings.notices = notices;
+        reopen();
     }
 
     void setTime(Time time) { *m_time = time; }

@@ -25,30 +25,31 @@ inline const QString kReporterToken = QStringLiteral("a-reporter-token-for-tests
 // Of the collector's own user, on its own computer.
 inline const QString kOwnerToken = QStringLiteral("an-owner-token-for-tests");
 
-// The whole collector but its start, over HTTPS on a free port.
+// The whole collector but its start, over HTTPS on a free port, or on the one given.
 class TestServer
 {
 public:
     explicit TestServer(const LiveStream::Timing &timing = {},
                         const QTimeZone &timeZone = QTimeZone::UTC,
-                        const QtHttpServer::Limits &limits = {})
+                        const QtHttpServer::Limits &limits = {}, quint16 port = 0,
+                        const CollectorIdentity &key = identity())
         : board({}, timeZone),
           stream(*board, timing),
           machines(board.store(), [this] { return board.time(); }),
-          pairing(identity().fingerprint(), QStringLiteral("Home"), machines),
+          pairing(key.fingerprint(), QStringLiteral("Home"), machines),
           m_api(*board, stream, machines, pairing, QStringLiteral("Home")),
           server([this](const HttpRequest &request) { return m_api.answer(request); },
                  [this](const RequestHead &head, const QHostAddress &from) {
                      return m_api.admit(head, from);
                  },
-                 serverTls(identity()), limits)
+                 serverTls(key), limits)
     {
         machines.add({QStringLiteral("laptop"), TokenHash::of(kReporterToken.toUtf8()),
                       TokenHash::of(kToken.toUtf8()), false});
         machines.setOwner(TokenHash::of(kOwnerToken.toUtf8()));
         QObject::connect(&machines, &Machines::removed, &stream, &LiveStream::dismiss);
         m_network.setProxy(QNetworkProxy::NoProxy);
-        if (!server.listen(QHostAddress::LocalHost, 0))
+        if (!server.listen(QHostAddress::LocalHost, port))
             qFatal("cannot listen: %s", qPrintable(server.errorString()));
     }
 

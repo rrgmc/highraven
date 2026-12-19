@@ -28,7 +28,8 @@ private slots:
     void refusesANewerDatabase();
     void refusesAFileThatIsNoDatabase();
     void neverUsesANoticesIdAgain();
-    void upgradesADatabaseOfTheFirstVersion();
+    void upgradesAnOlderDatabase_data();
+    void upgradesAnOlderDatabase();
     void keepsWhatTheForgesSaid();
 
 private:
@@ -173,13 +174,26 @@ void StoreTest::neverUsesANoticesIdAgain()
     QCOMPARE(store.addNotice(notice), 3);
 }
 
-void StoreTest::upgradesADatabaseOfTheFirstVersion()
+void StoreTest::upgradesAnOlderDatabase_data()
 {
-    for (const QString &statement : migrations().first())
-        run(statement);
-    run(u"PRAGMA user_version = 1"_s);
+    QTest::addColumn<qsizetype>("version");
+    for (qsizetype version = 1; version < migrations().size(); ++version)
+        QTest::addRow("version %lld", qlonglong(version)) << version;
+}
+
+void StoreTest::upgradesAnOlderDatabase()
+{
+    QFETCH(const qsizetype, version);
+    for (const QStringList &step : migrations().first(version)) {
+        for (const QString &statement : step)
+            run(statement);
+    }
+    run(u"PRAGMA user_version = %1"_s.arg(version));
     run(u"INSERT INTO categories (name, colour, position) VALUES ('Work', '#0d6efd', 0)"_s);
     run(u"INSERT INTO sessions (id) VALUES ('claude:s1')"_s);
+    if (version >= 3)
+        run(u"INSERT INTO told_waits VALUES ('claude:s1', 'needs_input', '%1')"_s.arg(
+            timeToText(kNoon)));
     for (int opened = 0; opened < 2; ++opened) {
         Store store(file());
         QCOMPARE(store.categories().categories.size(), 1);

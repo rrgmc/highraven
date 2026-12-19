@@ -1,6 +1,7 @@
 #include "collector/Collector.h"
 #include "collector/MachineCommands.h"
 #include "collector/StatusCommand.h"
+#include "platform/channel/AutostartCommand.h"
 #include "platform/core/Console.h"
 #include "platform/core/Resident.h"
 #include "platform/core/StartOptions.h"
@@ -16,7 +17,7 @@ namespace
 
 int run(const QString &program, const AppPaths &paths)
 {
-    Collector collector(paths);
+    Collector collector(paths, Collector::systemOptions(paths, false));
     const InstanceLock::Result started = collector.start();
     if (started == InstanceLock::Result::Taken)
         printLine(u"%1: listening at %2"_s.arg(program, collector.place()));
@@ -28,7 +29,8 @@ int run(const QString &program, const AppPaths &paths)
 int main(int argc, char *argv[])
 {
     const QString program = u"highraven-collector"_s;
-    const QString usage = u"run|status|pair|machines [remove <number or name>]"_s;
+    const QString usage =
+        u"run|status|pair|machines [remove <number or name>]|autostart on|off|status"_s;
     const StartOptions options = StartOptions::parse(programArguments(argc, argv));
     if (const auto code = options.answer(program, usage))
         return *code;
@@ -36,8 +38,9 @@ int main(int argc, char *argv[])
     const qsizetype count = options.rest.size();
     const bool removes =
         count == 3 && command == "machines"_L1 && options.rest.at(1) == "remove"_L1;
+    const bool autostart = command == "autostart"_L1;
     const QStringList commands{u"run"_s, u"status"_s, u"pair"_s, u"machines"_s};
-    if (!removes && (count != 1 || !commands.contains(command)))
+    if (!removes && !autostart && (count != 1 || !commands.contains(command)))
         return wrongUsage(program, u"expected a command"_s, usage);
 
     const QCoreApplication application(argc, argv);
@@ -46,6 +49,9 @@ int main(int argc, char *argv[])
         return 1;
     }
     const AppPaths paths(options.dataFolder);
+    if (autostart)
+        return runAutostartCommand(program, paths, App::Collector, options.rest,
+                                   systemAutostart(paths, App::Collector).get());
     if (removes)
         return removeMachine(paths, options.rest.at(2));
     if (command == "status"_L1)

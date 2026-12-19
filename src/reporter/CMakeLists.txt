@@ -18,13 +18,17 @@ highraven_add_library(highraven_reporter_core
     Intake.cpp Intake.h
     JsonText.cpp JsonText.h
     Log.cpp Log.h
+    NoticePresenter.cpp NoticePresenter.h
+    NoticeState.cpp NoticeState.h
+    NoticeStream.cpp NoticeStream.h
+    Notices.cpp Notices.h
     Outbox.cpp Outbox.h
     Projects.cpp Projects.h
     PullRequests.cpp PullRequests.h
     Questions.cpp Questions.h
     Reporter.cpp Reporter.h
-    ReporterChannel.cpp ReporterChannel.h
     ReporterConfig.cpp ReporterConfig.h
+    ReporterStart.cpp ReporterStart.h
     SendQueue.cpp SendQueue.h
     SessionCache.cpp SessionCache.h
     SessionCommand.cpp SessionCommand.h
@@ -44,4 +48,5 @@ else()
     target_sources(highraven_reporter_core PRIVATE ClaudeProgram_posix.cpp ToolPaths_posix.cpp)
 endif()
 target_link_libraries(highraven_reporter_core PUBLIC
-    highraven_paired highraven_platform_core highraven_protocol Qt6::Core Qt6::Network)
+    highraven_paired highraven_platform_channel highraven_platform_core highraven_platform_notify
+    highraven_protocol Qt6::Core Qt6::Network)

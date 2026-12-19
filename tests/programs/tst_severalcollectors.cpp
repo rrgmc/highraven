@@ -1,10 +1,10 @@
 // Several collectors and one Reporter, all as the real programs, on loopback and in folders of the
 // test: pairing by the commands, a collector that goes away and comes back, one that has moved, a
 // stranger at a known address, and a machine that is removed.
+#include "platform/channel/ProgramChannel.h"
 #include "platform/core/InstanceLock.h"
 #include "platform/core/PrivateFiles.h"
 #include "platform/core/PrivateWrite.h"
-#include "reporter/ReporterChannel.h"
 #include "secure/LocalPairing.h"
 #include "support/AskCollector.h"
 #include "support/Program.h"
@@ -164,7 +164,8 @@ public:
     }
     QJsonObject status() const
     {
-        return askReporter(paths(), {{"do"_L1, "status"_L1}}, 2s).value_or(QJsonObject());
+        return askProgram(paths(), App::Reporter, {{"do"_L1, "status"_L1}}, 2s)
+            .value_or(QJsonObject());
     }
     // What Reporter says of the collector with this name.
     QJsonObject collector(const QString &name) const
