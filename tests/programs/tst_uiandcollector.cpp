@@ -4,12 +4,12 @@
 #include "platform/channel/UiChannel.h"
 #include "platform/core/AppPaths.h"
 #include "support/Program.h"
+#include "support/TestFolder.h"
 #include "ui/data/CollectorData.h"
 #include "ui/data/LocalCollector.h"
 
 #include <QDir>
 #include <QJsonArray>
-#include <QTemporaryDir>
 #include <QTest>
 
 using namespace highraven;
@@ -21,7 +21,7 @@ class UiAndCollectorTest : public QObject
 private slots:
     void init()
     {
-        folder = std::make_unique<QTemporaryDir>();
+        folder = std::make_unique<TestFolder>();
         const AppPaths paths(folder->path());
         QVERIFY(QDir().mkpath(paths.dataFolder(App::Collector)));
         QFile config(paths.configFile(App::Collector));
@@ -108,7 +108,7 @@ private:
                            });
     }
 
-    std::unique_ptr<QTemporaryDir> folder;
+    std::unique_ptr<TestFolder> folder;
 };
 
 QTEST_GUILESS_MAIN(UiAndCollectorTest)

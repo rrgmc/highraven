@@ -9,6 +9,7 @@
 #include "reporter/ReporterChannel.h"
 #include "reporter/Spool.h"
 #include "support/Program.h"
+#include "support/TestFolder.h"
 
 #include <QDir>
 #include <QEventLoop>
@@ -21,7 +22,6 @@
 #include <QProcessEnvironment>
 #include <QSqlDatabase>
 #include <QSqlQuery>
-#include <QTemporaryDir>
 #include <QTest>
 #include <QUuid>
 
@@ -104,7 +104,7 @@ private:
     QJsonObject session(const QString &id);
 
     bool m_failed = false;
-    QTemporaryDir m_folder;
+    TestFolder m_folder{u"data"_s};
     std::unique_ptr<AppPaths> m_paths;
     std::unique_ptr<Program> m_collector;
     QNetworkAccessManager m_network;
