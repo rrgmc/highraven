@@ -49,7 +49,7 @@ Done when each check has its answer written down, in [claude-code.md](claude-cod
 - No CI: every check runs locally, on Windows, on the Mac, and for Linux in a container (`task linux`). The address and thread sanitizers run in that container and on the Mac.
 - The check that the headless programs link no Qt Gui or Widgets, and that the hook links no Qt at all.
 
-**As built** (checked on Windows 11 and in a Debian 13 container; the Mac is still to build it):
+**As built** (checked on Windows 11, on macOS 27.3 with Apple silicon, and in a Debian 13 container; the Intel half of the macOS programs is built but has not been run):
 
 - The libraries are `hook` (no Qt), `protocol`, `platform/core`, `platform/gui`, `reporter`, `collector` and `ui`, each with its tests in a folder of its own.
 - [The test mode](design.md#files-and-the-test-mode) moves one folder that everything hangs from. All apps keep their files there, not only Reporter and the hook.

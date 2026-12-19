@@ -89,7 +89,8 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 - **It needs a Qt built with it.** With the prebuilt one it reported races in correct programs (M1): signals queued to another thread, and `QThreadPool`. Some reports point at our own code, so hiding them would hide real ones. `tools/linux/build-qt-tsan.sh` builds Qt once, without GLib.
 - With that Qt the same programs gave no report, and real races were found every time, also one behind a queued signal. A race is missed when one of Qt's own locks happens to order the two threads, so let a test's threads overlap.
 - It also needs the kernel's random addresses off (`setarch -R`), which Docker's default seccomp profile forbids.
-- On the Mac the prebuilt Qt is used, so expect such reports there, and believe the container.
+- On the Mac the prebuilt Qt is used, so expect such reports there, and believe the container. The programs of M1 gave none, as they have no threads of their own yet. A correct test program with a signal queued to another thread did give one, which pointed at its own code and not at Qt.
+- On the Mac every Qt program takes 2 s to start with this sanitizer, so `tst_programs`, which starts many, takes a minute.
 
 ## Files
 
