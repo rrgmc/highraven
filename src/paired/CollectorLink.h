@@ -1,0 +1,103 @@
+#pragma once
+
+#include "paired/PairedList.h"
+#include "secure/PinnedClient.h"
+
+#include <QObject>
+#include <QSet>
+#include <QTimer>
+
+#include <chrono>
+#include <vector>
+
+namespace highraven
+{
+
+class CollectorSearch;
+
+// The connection of one program to one paired collector: keeps looking whether it answers, finds it
+// again by its key when its address has changed, and lets the rest send requests there.
+//
+// All known addresses are tried at once, and discovery after them, as a refused one can take
+// seconds. Nothing here ever holds up another collector.
+class CollectorLink : public QObject
+{
+    Q_OBJECT
+
+public:
+    struct Timing {
+        // While it answers.
+        std::chrono::milliseconds lookEvery = std::chrono::seconds(15);
+        // While it does not: from the first to the last, doubling.
+        std::chrono::milliseconds firstPause = std::chrono::seconds(5);
+        std::chrono::milliseconds lastPause = std::chrono::seconds(30);
+        std::chrono::milliseconds answerLimit = std::chrono::seconds(5);
+    };
+
+    enum class State {
+        Looking,   // for the first time
+        Answering, // and lets us in
+        Silent,
+        Removed, // it answers, and says that this computer was removed from its list
+        Refused  // it answers, and does not know the token
+    };
+
+    CollectorLink(const KnownCollector &collector, TokenKind kind, CollectorSearch &search,
+                  const Timing &timing, QObject *parent = nullptr);
+
+    void start();
+    // Looks now: after a request failed, or because the user asks.
+    void lookNow();
+    // What the file says now: another name, another token or address. The key stays.
+    void update(const KnownCollector &collector);
+
+    const Fingerprint &id() const { return m_collector.id; }
+    QString name() const { return m_collector.name; }
+    const KnownCollector &collector() const { return m_collector; }
+    State state() const { return m_state; }
+    bool isAnswering() const { return m_state == State::Answering; }
+    // Where it answers, or answered last.
+    std::optional<HostPort> place() const { return m_collector.last; }
+    // What went wrong, for a log and `status`; empty while it answers.
+    QString error() const { return m_error; }
+
+    // For requests with the token, to place(). Its key is checked, whatever is there.
+    PinnedClient &client() { return m_client; }
+
+signals:
+    void stateChanged();
+    // It answers at another place, or has another name, than the file says.
+    void learned(const highraven::KnownCollector &collector);
+
+private:
+    struct Probe {
+        std::unique_ptr<PinnedClient> client;
+        HostPort place;
+    };
+
+    void look();
+    void tryAt(const QList<HostPort> &places);
+    void heard(const HostPort &place, const PinnedAnswer &answer);
+    void takeFound(const QList<HostPort> &places);
+    void found(const HostPort &place, const PinnedAnswer &answer);
+    void notFound();
+    void dropProbes();
+    void setState(State state, const QString &error = {});
+
+    KnownCollector m_collector;
+    const TokenKind m_kind;
+    CollectorSearch &m_search;
+    const Timing m_timing;
+    PinnedClient m_client;
+    std::vector<Probe> m_probes; // of the look that is going on
+    QList<HostPort> m_tried;     // in it
+    int m_waiting = 0;           // probes without an answer
+    bool m_isSearching = false;
+    QTimer m_next;
+    std::chrono::milliseconds m_pause;
+    State m_state = State::Looking;
+    QString m_error;
+    QString m_lookError;
+};
+
+} // namespace highraven

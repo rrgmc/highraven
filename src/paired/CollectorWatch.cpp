@@ -1,0 +1,240 @@
+#include "paired/CollectorWatch.h"
+
+#include "paired/OwnPairer.h"
+#include "protocol/ProtocolVersion.h"
+
+#include <QFileInfo>
+#include <QLoggingCategory>
+
+#include <algorithm>
+#include <utility>
+
+namespace highraven
+{
+
+using namespace std::chrono_literals;
+
+namespace
+{
+
+// In case the system said nothing of a change, as on a network drive. Also how soon the collector
+// of this computer is noticed.
+constexpr auto kLookAtFiles = 5s;
+
+} // namespace
+
+CollectorWatch::CollectorWatch(const AppPaths &paths, TokenKind kind,
+                               const CollectorLink::Timing &timing, QObject *parent)
+    : QObject(parent),
+      m_paths(paths),
+      m_kind(kind),
+      m_timing(timing),
+      m_list(paths),
+      m_search(paths),
+      m_ownPairer(std::make_unique<OwnPairer>(paths))
+{
+    m_decide.setSingleShot(true);
+    connect(&m_decide, &QTimer::timeout, this, &CollectorWatch::decide);
+    connect(&m_files, &QFileSystemWatcher::directoryChanged, this,
+            &CollectorWatch::readWhenChanged);
+    m_look.setInterval(kLookAtFiles);
+    connect(&m_look, &QTimer::timeout, this, [this] {
+        readWhenChanged();
+        m_ownPairer->look();
+    });
+    connect(m_ownPairer.get(), &OwnPairer::paired, this, &CollectorWatch::readWhenChanged);
+}
+
+CollectorWatch::~CollectorWatch() = default;
+
+bool CollectorWatch::start(QString *error)
+{
+    m_started = true;
+    readList();
+    // The folder, as the file is replaced whole. It may not be there yet.
+    m_files.addPath(QFileInfo(m_list.path()).absolutePath());
+    m_look.start();
+    m_ownPairer->look();
+    if (error)
+        *error = m_error;
+    return m_error.isEmpty();
+}
+
+CollectorLink *CollectorWatch::link(const Fingerprint &id) const
+{
+    const auto it =
+        std::ranges::find_if(m_links, [&id](const auto &one) { return one->id() == id; });
+    return it == m_links.end() ? nullptr : it->get();
+}
+
+void CollectorWatch::choose(const Fingerprint &id)
+{
+    m_ranking.choose(id);
+    decide();
+    emit stateChanged();
+}
+
+void CollectorWatch::chooseAutomatically()
+{
+    m_ranking.chooseAutomatically(CollectorRanking::Clock::now());
+    decide();
+    emit stateChanged();
+}
+
+void CollectorWatch::lookNow()
+{
+    readWhenChanged();
+    m_ownPairer->look();
+    for (const auto &link : m_links)
+        link->lookNow();
+}
+
+bool CollectorWatch::change(const std::function<void(PairedList::Content &)> &change,
+                            QString *error)
+{
+    const bool done = m_list.change(change, error);
+    readWhenChanged();
+    return done;
+}
+
+bool CollectorWatch::forget(const Fingerprint &id, QString *error)
+{
+    const CollectorLink *known = link(id);
+    if (!known)
+        return true;
+    // With the UI's token, whichever program this is: only that one may remove a machine. The
+    // collector may be off. Then its list keeps this computer until somebody removes it there.
+    if (const auto place = known->place()) {
+        auto *client = new PinnedClient(id, this);
+        client->setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
+        client->setToken(known->collector().uiToken);
+        client->setAddress(place->host, place->port);
+        connect(client->send("DELETE", "/machines/this", {}, 5s), &PinnedReply::finished, this,
+                [this, client, name = known->name()](const PinnedAnswer &answer) {
+                    client->deleteLater();
+                    // 401: it had removed this computer before.
+                    emit forgotten(name, answer.status == 204 || answer.status == 401);
+                });
+    } else {
+        QMetaObject::invokeMethod(
+            this, [this, name = known->name()] { emit forgotten(name, false); },
+            Qt::QueuedConnection);
+    }
+    return change([&id](PairedList::Content &content) { content.remove(id); }, error);
+}
+
+void CollectorWatch::readWhenChanged()
+{
+    if (!m_started)
+        return;
+    const QFileInfo file(m_list.path());
+    if (std::pair(file.lastModified(), file.size()) != m_seen)
+        readList();
+    if (m_files.directories().isEmpty())
+        m_files.addPath(file.absolutePath());
+}
+
+void CollectorWatch::readList()
+{
+    const QFileInfo file(m_list.path());
+    m_seen = {file.lastModified(), file.size()};
+    QString error;
+    const auto content = m_list.load(&error);
+    if (error != m_error) {
+        m_error = error;
+        if (!error.isEmpty())
+            qWarning("the paired collectors: %s", qPrintable(error));
+        emit stateChanged();
+    }
+    // With a damaged file it goes on with what it knew.
+    if (content)
+        apply(*content);
+}
+
+void CollectorWatch::apply(const PairedList::Content &content)
+{
+    QList<std::pair<Fingerprint, QString>> before;
+    for (const auto &link : m_links)
+        before.append({link->id(), link->name()});
+
+    std::vector<std::unique_ptr<CollectorLink>> links;
+    bool hasNewToken = false;
+    QList<Fingerprint> order;
+    for (const KnownCollector &collector : content.collectors) {
+        order.append(collector.id);
+        const auto known = std::ranges::find_if(
+            m_links, [&](const auto &one) { return one && one->id() == collector.id; });
+        if (known != m_links.end()) {
+            if (collector.id == m_current &&
+                (*known)->collector().token(m_kind) != collector.token(m_kind))
+                hasNewToken = true;
+            (*known)->update(collector);
+            links.push_back(std::move(*known));
+            continue;
+        }
+        auto link = std::make_unique<CollectorLink>(collector, m_kind, m_search, m_timing);
+        connect(link.get(), &CollectorLink::stateChanged, this,
+                [this, link = link.get()] { note(*link); });
+        connect(link.get(), &CollectorLink::learned, this, [this](const KnownCollector &news) {
+            QString error;
+            const bool done = change(
+                [&news](PairedList::Content &all) {
+                    if (KnownCollector *one = all.find(news.id)) {
+                        one->name = news.name;
+                        one->last = news.last;
+                    }
+                },
+                &error);
+            if (!done)
+                qWarning("cannot note where a collector is: %s", qPrintable(error));
+        });
+        link->start();
+        links.push_back(std::move(link));
+    }
+    // Those that are left were taken off the list. One of them may be the one that is speaking.
+    std::vector<std::unique_ptr<CollectorLink>> gone = std::exchange(m_links, std::move(links));
+    m_ranking.setOrder(order, CollectorRanking::Clock::now());
+
+    QList<std::pair<Fingerprint, QString>> after;
+    for (const auto &link : m_links)
+        after.append({link->id(), link->name()});
+    if (after != before)
+        emit listChanged();
+    for (auto &link : gone) {
+        if (link) {
+            link->disconnect(this);
+            link.release()->deleteLater();
+        }
+    }
+    decide();
+    if (hasNewToken)
+        emit currentChanged();
+}
+
+void CollectorWatch::note(const CollectorLink &link)
+{
+    const CollectorRanking::Time now = CollectorRanking::Clock::now();
+    if (link.isAnswering())
+        m_ranking.noteAnswer(link.id(), now);
+    else if (link.state() != CollectorLink::State::Looking)
+        m_ranking.noteSilence(link.id(), now);
+    emit stateChanged();
+    decide();
+}
+
+void CollectorWatch::decide()
+{
+    const CollectorRanking::Time now = CollectorRanking::Clock::now();
+    const Fingerprint current = m_ranking.current(now);
+    if (const auto next = m_ranking.nextLook()) {
+        m_decide.start(std::max(std::chrono::ceil<std::chrono::milliseconds>(*next - now), 1ms));
+    } else {
+        m_decide.stop();
+    }
+    if (current == m_current)
+        return;
+    m_current = current;
+    emit currentChanged();
+}
+
+} // namespace highraven

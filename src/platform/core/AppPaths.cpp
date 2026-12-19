@@ -89,6 +89,11 @@ QString AppPaths::reporterEndpointFile() const
     return dataFolder(App::Reporter) + QStringLiteral("/endpoint.json");
 }
 
+QString AppPaths::collectorsFile() const
+{
+    return dataFolder(App::Reporter) + QStringLiteral("/collectors.json");
+}
+
 QByteArray AppPaths::mark() const
 {
     QString path = resolved(m_root);
