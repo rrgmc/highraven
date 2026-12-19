@@ -1,6 +1,6 @@
 # Installing High Raven
 
-The installers for Windows and macOS are the files of a [release](https://github.com/rrgmc/highraven/releases). The one for macOS is signed and notarised, the one for Windows is not signed yet. For Linux there is [an archive](#linux-and-wsl) with Reporter alone, for WSL and for servers; the other programs have to be [built](../README.md#build).
+The installers for Windows and macOS and the archives for Linux are the files of a [release](https://github.com/rrgmc/highraven/releases). The installer for macOS is signed and notarised, the one for Windows is not signed yet. For Linux there are [three archives](#linux-and-wsl), and the collector also comes as a [container](#the-collector-in-a-container).
 
 ## Windows
 
@@ -32,16 +32,24 @@ What High Raven has stored stays in `.highraven` in your home folder: delete tha
 
 ## Linux and WSL
 
-`highraven-reporter-<version>-linux-x86_64.tar.gz` has the headless Reporter and the hook, with no window, no icon and no collector. It is for a computer where sessions run, and sends them to a collector on another one. In WSL, that can be the collector of its Windows.
+There are three archives. Each is a folder that runs from your home folder and needs no administrator:
 
-It needs 64 bits (x86-64) and glibc 2.34: Ubuntu 22.04, Debian 12, RHEL or AlmaLinux 9, Fedora 35, or newer. Qt itself asks for that. It brings Qt, ICU, GLib and Brotli. What gets security updates comes from the system: OpenSSL 3, Kerberos and D-Bus. Most systems have them. If not, the installation names what is missing and changes nothing, and an administrator can add it:
+| Archive | For |
+|---|---|
+| `highraven-<version>-linux-x86_64.tar.gz` | a computer with a desktop: all the apps |
+| `highraven-reporter-<version>-linux-x86_64.tar.gz` | a server or WSL where sessions run: Reporter and the hook, with no window, no icon and no collector. It sends to a collector on another computer. In WSL, that can be the collector of its Windows |
+| `highraven-collector-<version>-linux-x86_64.tar.gz` | a server that is always on: the collector, with no window and no icon |
+
+They need 64 bits (x86-64) and glibc 2.34: Ubuntu 22.04, Debian 12, RHEL or AlmaLinux 9, Fedora 35, or newer. Qt itself asks for that. They bring Qt, ICU, Brotli and, without a window, GLib. What gets security updates comes from the system: OpenSSL 3, Kerberos and D-Bus. Most systems have them. If not, the installation names what is missing and changes nothing, and an administrator can add it:
 
 ```sh
 sudo apt install libssl3 libgssapi-krb5-2 libdbus-1-3      # Ubuntu, Debian
 sudo dnf install openssl-libs krb5-libs dbus-libs          # Fedora, RHEL
 ```
 
-1. Unpack it in your home folder, and install it. This needs no administrator.
+### Reporter in WSL or on a server
+
+1. Unpack it in your home folder, and install it:
 
    ```sh
    tar -xzf highraven-reporter-<version>-linux-x86_64.tar.gz -C ~
@@ -69,9 +77,75 @@ Leave the folder where it is: the hooks hold its path. After moving it, do step 
 
 **Nothing starts at sign-in,** in WSL or on a server, and nothing has to: the first hook of a session starts Reporter. `autostart on` is for the version with an icon, and says so here. When the system ends Reporter, as WSL does when it shuts down and some servers do when you sign out, the next hook starts it again. Events that were not sent wait on the disk until then.
 
-To upgrade, do step 1 with the new version. Unpacking changes nothing that is in use. `install.sh` then stops Reporter, replaces it and starts it again, and one that you had stopped stays stopped. Sessions go on, and their events wait until then.
+### The apps on a desktop
 
-To remove it, run `sh ~/highraven-reporter/uninstall.sh`. It takes the hooks out of Claude Code's settings first. What Reporter has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
+```sh
+tar -xzf highraven-<version>-linux-x86_64.tar.gz -C ~
+sh ~/highraven/install.sh
+```
+
+That also puts **High Raven**, **High Raven Reporter** and **High Raven Collector** into your own menu. Start Reporter, and the collector on the computer that is always on, then High Raven. Whether they start when you sign in is in the menu of each icon. GNOME shows such icons only with an extension. Without one, `~/highraven/highraven-reporter autostart on` and `~/highraven/highraven-collector autostart on` do the same. After moving the folder, run `install-desktop.sh` in it, and put the [hooks](#the-hooks) in again.
+
+A desktop nearly always has what the windows need. When one does not open, install these on Debian and Ubuntu:
+
+```sh
+sudo apt install libegl1 libfontconfig1 libfreetype6 libgl1 libglib2.0-0 libwayland-client0 \
+    libwayland-cursor0 libx11-xcb1 libxcb-randr0 libxcb-render0 libxcb-shape0 libxcb-shm0 \
+    libxcb-sync1 libxcb-xfixes0 libxcb-xkb1 libxkbcommon-x11-0 libxkbcommon0
+```
+
+and these on Fedora and RHEL:
+
+```sh
+sudo dnf install fontconfig freetype glib2 libglvnd-egl libglvnd-glx libwayland-client \
+    libwayland-cursor libX11-xcb libxcb libxkbcommon libxkbcommon-x11
+```
+
+### The collector on a server
+
+The archive has a unit for systemd, which runs it for your user:
+
+```sh
+tar -xzf highraven-collector-<version>-linux-x86_64.tar.gz -C ~
+sh ~/highraven-collector/install.sh
+mkdir -p ~/.config/systemd/user
+cp ~/highraven-collector/highraven-collector.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now highraven-collector
+loginctl enable-linger
+```
+
+The last line keeps it running while nobody is signed in, from the start of the computer on. Some systems ask for an administrator there. `highraven-collector status` says whether it runs, and `journalctl --user -u highraven-collector` shows what it said. `highraven-collector pair` opens it for [pairing](#more-computers). It listens on TCP port 47611, and answers those who look for it on UDP port 47610: open both in a firewall, to your own network only.
+
+### The collector in a container
+
+```sh
+docker run -d --name highraven-collector --restart unless-stopped --hostname home \
+    --network host -v highraven-collector:/data ghcr.io/rrgmc/highraven-collector
+docker exec -it highraven-collector highraven-collector pair
+```
+
+- The second line opens it for [pairing](#more-computers), shows the number, and takes the yes.
+- `--hostname` is the name that people see, unless `config.json` has another.
+- **With `--network host`** other computers find it by themselves. With a network of its own (`-p 47611:47611` in place of it, as on Docker Desktop) broadcasts do not reach it, so type the host's address when pairing.
+- The volume holds everything, with the key that the paired computers know it by: without it, each has to be paired again. Its files are in `/data/.highraven/collector`. It does not run as root, so a folder in place of the volume has to belong to user 1000.
+- `-e TZ=Europe/Lisbon` sets the time zone, for the hours of a day.
+- Its health is what `highraven-collector status` says. Stopping it takes a second or two and closes the database.
+- To upgrade, `docker pull` the new image, remove the container, and run it again with the same volume.
+- It belongs in your own network or a private one such as Tailscale, never on an open port of the internet.
+
+### Upgrading and removing
+
+To upgrade, unpack the new version and run its `install.sh`, as the first time. Unpacking changes nothing that is in use. `install.sh` then stops what runs, replaces it and starts it again, also the service of the collector, and a Reporter that you had stopped stays stopped. Sessions go on, and their events wait until then.
+
+To remove it, run `uninstall.sh` in its folder, such as `sh ~/highraven-reporter/uninstall.sh`. It takes the hooks out of Claude Code's settings first, and the programs out of the menu. For the service of the collector, do this before:
+
+```sh
+systemctl --user disable --now highraven-collector
+rm ~/.config/systemd/user/highraven-collector.service
+```
+
+What High Raven has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
 
 ## The hooks
 
@@ -119,4 +193,4 @@ On Windows, `packaging/windows/check-setup.ps1 <setup> <Qt folder>` installs a t
 
 On macOS, `bash packaging/macos/check-package.sh <installer>` looks at what is in the installer and what it offers, and tries its scripts and the uninstaller on stand-ins in a temporary folder. It installs nothing.
 
-`task linux-package` builds, tests and packs the archive for Linux in a container of AlmaLinux 9, into `build/linux-package`. That system has the glibc that the prebuilt Qt asks for, and no newer one. `task check-linux-package` then tries the archive in a fresh container of each supported distribution, with a user who is not root: the hook, a collector over TLS, upgrades in use, and the removal. `packaging/linux/install.sh` says how an upgrade works.
+`task linux-package` builds, tests and packs the archives for Linux in a container of AlmaLinux 9, into `build/linux-package`. That system has the glibc that the prebuilt Qt asks for, and no newer one. `task check-linux-package` then tries them in a fresh container of each supported distribution, with a user who is not root: the hook, a collector over TLS, windows on screens that nobody sees, upgrades in use, and the removal. `packaging/linux/install.sh` says how an upgrade works. `task linux-container` makes the collector's image from its archive, and tries it with a Reporter in another container. A release pushes that image to `ghcr.io/rrgmc/highraven-collector`, as `latest` too unless it is a prerelease.
