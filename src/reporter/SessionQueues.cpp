@@ -1,5 +1,6 @@
 #include "reporter/SessionQueues.h"
 
+#include "reporter/Agent.h"
 #include "reporter/EventSink.h"
 #include "reporter/GitRepository.h"
 #include "reporter/Log.h"
@@ -380,16 +381,19 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
         std::optional<TranscriptRead> read;
     };
     const CachedSession *session = m_cache.find(work->key);
-    if (!session) {
+    const Agent *agent = agentNamed(work->read.event.agent);
+    if (!session || !agent) {
         finish(work);
         return;
     }
     const bool ofSession = work->read.event.type != EventType::SubagentEnd;
-    const auto look = [tokens = session->tokens, ofSession, id = work->read.event.subagentId,
+    const auto look = [tokens = session->tokens, &format = agent->transcript(), ofSession,
+                       id = work->read.event.subagentId,
                        path = ofSession ? work->read.transcript
                                         : work->read.subagentTranscript]() mutable {
         Reading reading;
-        reading.read = ofSession ? tokens.readSession(path) : tokens.readSubagent(id, path);
+        reading.read =
+            ofSession ? tokens.readSession(path, format) : tokens.readSubagent(id, path, format);
         reading.tokens = std::move(tokens);
         return reading;
     };

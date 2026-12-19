@@ -3,6 +3,7 @@
 #include "platform/core/AppPaths.h"
 #include "platform/core/ChildProcess.h"
 #include "platform/core/PrivateWrite.h"
+#include "reporter/Agent.h"
 #include "reporter/GitRepository.h"
 #include "reporter/Log.h"
 
@@ -117,12 +118,13 @@ QString projectFromFolder(const QString &folder)
         if (const QString name = repositoryName(repository); !name.isEmpty())
             return name;
     }
-    const QStringList parts = clean.split(u'/');
-    for (qsizetype i = parts.size() - 3; i >= 1; --i) {
-        if (parts[i] == u".claude" && parts[i + 1] == u"worktrees")
-            return parts[i - 1];
+    const QList<const Agent *> agents = allAgents(); // any of them can work in another's worktree
+    for (const Agent *agent : agents) {
+        if (const QString name = agent->projectOfWorktree(clean); !name.isEmpty())
+            return name;
     }
-    return parts.last().isEmpty() ? clean : parts.last(); // the root has no name
+    const QString name = clean.section(u'/', -1);
+    return name.isEmpty() ? clean : name; // the root has no name
 }
 
 std::optional<QString> askForRemote(const QString &folder)

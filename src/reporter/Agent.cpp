@@ -1,0 +1,25 @@
+#include "reporter/Agent.h"
+
+#include "reporter/ClaudeAdapter.h"
+
+namespace highraven
+{
+
+void Agent::addRemoteLinks(Event &, const QString &) const {}
+
+QList<const Agent *> allAgents()
+{
+    return {&claudeAgent()};
+}
+
+const Agent *agentNamed(const QString &name)
+{
+    const QList<const Agent *> agents = allAgents();
+    for (const Agent *agent : agents) {
+        if (agent->name() == name)
+            return agent;
+    }
+    return nullptr;
+}
+
+} // namespace highraven

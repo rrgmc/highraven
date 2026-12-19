@@ -1,7 +1,8 @@
 #include "reporter/Transcript.h"
 
 #include <QFile>
-#include <QJsonDocument>
+
+#include <algorithm>
 
 namespace highraven
 {
@@ -12,38 +13,11 @@ namespace
 constexpr qint64 kPiece = 64 * 1024;
 // A reply longer than this is left out.
 constexpr qsizetype kMaxLine = 16 * 1024 * 1024;
-// Near the start of every reply's line. Lines without it, some of them 200 KB, are not parsed.
-const QByteArray kReply = QByteArrayLiteral("\"role\":\"assistant\"");
-// Written again and again while Remote Control is on, and once without an ID when it is turned off.
-const QByteArray kRemote = QByteArrayLiteral("\"type\":\"bridge-session\"");
 
-void addLine(const QByteArray &line, TranscriptKind kind, TranscriptRead &read)
+bool holdsAnyOf(const QByteArray &text, const QList<QByteArray> &marks)
 {
-    if (kind == TranscriptKind::Session && line.contains(kRemote)) {
-        const QJsonObject object = QJsonDocument::fromJson(line).object();
-        if (object[u"type"].toString() == u"bridge-session") {
-            read.remoteSession = object[u"bridgeSessionId"].toString();
-            return;
-        }
-    }
-    if (!line.contains(kReply))
-        return;
-    const QJsonObject object = QJsonDocument::fromJson(line).object();
-    const QJsonObject message = object[u"message"].toObject();
-    if (object[u"type"].toString() != u"assistant" || !message[u"usage"].isObject() ||
-        (kind == TranscriptKind::Session && object[u"isSidechain"].toBool()))
-        return;
-    const QJsonObject usage = message[u"usage"].toObject();
-    const TokenUse use{
-        usage[u"input_tokens"].toInteger(), usage[u"cache_creation_input_tokens"].toInteger(),
-        usage[u"cache_read_input_tokens"].toInteger(), usage[u"output_tokens"].toInteger()};
-    const QString id = message[u"id"].toString();
-    if (id.isEmpty() || id != read.position.lastReply)
-        read.use += use;
-    read.position.lastReply = id;
-    read.context = use.context();
-    read.model = message[u"model"].toString();
-    read.anyReply = true;
+    return std::any_of(marks.begin(), marks.end(),
+                       [&text](const QByteArray &mark) { return text.contains(mark); });
 }
 
 QJsonObject useToJson(const TokenUse &use)
@@ -71,8 +45,9 @@ TokenUse &TokenUse::operator+=(const TokenUse &other)
     return *this;
 }
 
-std::optional<TranscriptRead>
-readTranscript(const QString &path, const TranscriptPosition &position, TranscriptKind kind)
+std::optional<TranscriptRead> readTranscript(const QString &path,
+                                             const TranscriptPosition &position,
+                                             TranscriptKind kind, const TranscriptFormat &format)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Unbuffered))
@@ -88,7 +63,7 @@ readTranscript(const QString &path, const TranscriptPosition &position, Transcri
 
     QByteArray line;       // what is kept of the line being read
     qint64 size = 0;       // how long that line is so far
-    bool skipping = false; // it is long, and not a reply
+    bool skipping = false; // it is long, and says nothing that counts
     while (true) {
         const QByteArray piece = file.read(kPiece);
         if (piece.isEmpty())
@@ -103,14 +78,14 @@ readTranscript(const QString &path, const TranscriptPosition &position, Transcri
             if (end < 0)
                 break;
             if (!skipping)
-                addLine(line, kind, read);
+                format.addLine(line, kind, read);
             read.position.offset += size;
             line.clear();
             size = 0;
             skipping = false;
         }
         if (line.size() > kMaxLine ||
-            (line.size() >= kPiece && !line.first(kPiece).contains(kReply))) {
+            (line.size() >= kPiece && !holdsAnyOf(line.first(kPiece), format.marks))) {
             skipping = true;
             line.clear();
         }
@@ -120,9 +95,10 @@ readTranscript(const QString &path, const TranscriptPosition &position, Transcri
 }
 
 std::optional<TranscriptRead> SessionTokens::read(File &file, const QString &path,
-                                                  TranscriptKind kind)
+                                                  TranscriptKind kind,
+                                                  const TranscriptFormat &format)
 {
-    const auto found = readTranscript(path, file.position, kind);
+    const auto found = readTranscript(path, file.position, kind, format);
     if (found) {
         if (found->restarted)
             file.use = {};
@@ -132,9 +108,10 @@ std::optional<TranscriptRead> SessionTokens::read(File &file, const QString &pat
     return found;
 }
 
-std::optional<TranscriptRead> SessionTokens::readSession(const QString &path)
+std::optional<TranscriptRead> SessionTokens::readSession(const QString &path,
+                                                         const TranscriptFormat &format)
 {
-    const auto found = read(m_session, path, TranscriptKind::Session);
+    const auto found = read(m_session, path, TranscriptKind::Session, format);
     if (found && found->anyReply) {
         m_context = found->context;
         m_model = found->model;
@@ -144,10 +121,11 @@ std::optional<TranscriptRead> SessionTokens::readSession(const QString &path)
     return found;
 }
 
-std::optional<TranscriptRead> SessionTokens::readSubagent(const QString &id, const QString &path)
+std::optional<TranscriptRead> SessionTokens::readSubagent(const QString &id, const QString &path,
+                                                          const TranscriptFormat &format)
 {
     File file = m_subagents.value(id);
-    const auto found = read(file, path, TranscriptKind::Subagent);
+    const auto found = read(file, path, TranscriptKind::Subagent, format);
     if (found)
         m_subagents.insert(id, file);
     return found;

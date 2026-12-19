@@ -23,7 +23,7 @@ QString resolvedPath(const QString &path, const QString &base);
 // moves the folder that the later paths start from. Ends at the first one that is not known.
 QStringList commandFolders(const QString &command, const QString &folder);
 
-// The paths in a call's input, and the folders of its command.
+// The paths of a call, and the folders of its command.
 QStringList toolPaths(const ToolCall &call, const QString &folder);
 
 // The repositories that a call made in `folder` touches, as repositoryOf() gives them, each once:

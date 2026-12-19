@@ -1,7 +1,9 @@
 #pragma once
 
+#include <QByteArray>
 #include <QHash>
 #include <QJsonObject>
+#include <QList>
 #include <QString>
 
 #include <optional>
@@ -9,9 +11,9 @@
 namespace highraven
 {
 
-// Counting tokens in the transcripts that Claude Code keeps. Only the counts, the model's name and
-// the session's ID of Remote Control are taken from them: nothing else of a transcript goes
-// anywhere.
+// Counting tokens in the transcripts that agents keep, a JSON object on each line. Only the counts,
+// the model's name and the session's ID for remote use are taken from them: nothing else of a
+// transcript goes anywhere.
 
 struct TokenUse {
     qint64 input = 0; // without the cache
@@ -25,8 +27,8 @@ struct TokenUse {
     friend bool operator==(const TokenUse &, const TokenUse &) = default;
 };
 
-// How far a transcript was read. A reply is written as several lines, one for each of its parts,
-// all with its ID and its whole use, so it is counted at the first.
+// How far a transcript was read. An agent can write a reply as several lines, all with its ID and
+// its whole use, so it is counted at the first.
 struct TranscriptPosition {
     qint64 offset = 0; // after the last whole line
     QString lastReply;
@@ -39,7 +41,8 @@ struct TranscriptRead {
     TokenUse use;       // of the replies that are new
     qint64 context = 0; // of the last one
     QString model;      // of the last one
-    // What the last new line about Remote Control says: its ID, or empty when it was turned off.
+    // What the last new line about remote use says: the session's ID for it, or empty when it was
+    // turned off.
     std::optional<QString> remoteSession;
     bool anyReply = false;
     bool restarted = false; // the file had become shorter, so it was read from its start
@@ -51,9 +54,18 @@ enum class TranscriptKind {
     Subagent
 };
 
+// How one agent writes its transcripts.
+struct TranscriptFormat {
+    // A line longer than 64 KB counts only with one of these in its first 64 KB.
+    QList<QByteArray> marks;
+    // Adds what a whole line says.
+    void (*addLine)(const QByteArray &line, TranscriptKind kind, TranscriptRead &read);
+};
+
 // Reads a transcript from `position` to its last whole line. Nothing when it cannot be read.
-std::optional<TranscriptRead>
-readTranscript(const QString &path, const TranscriptPosition &position, TranscriptKind kind);
+std::optional<TranscriptRead> readTranscript(const QString &path,
+                                             const TranscriptPosition &position,
+                                             TranscriptKind kind, const TranscriptFormat &format);
 
 // What a session used, with how far each of its transcripts was read.
 class SessionTokens
@@ -61,15 +73,16 @@ class SessionTokens
 public:
     // Read what is new. They give what they found, so that a caller can read again while the last
     // reply of a turn is not in the file yet, which is normal for a moment after the turn's end.
-    std::optional<TranscriptRead> readSession(const QString &path);
-    std::optional<TranscriptRead> readSubagent(const QString &id, const QString &path);
+    std::optional<TranscriptRead> readSession(const QString &path, const TranscriptFormat &format);
+    std::optional<TranscriptRead> readSubagent(const QString &id, const QString &path,
+                                               const TranscriptFormat &format);
 
     // The session with its subagents.
     TokenUse total() const;
     // Of the last reply of the session itself.
     qint64 context() const { return m_context; }
     QString model() const { return m_model; }
-    // The session's ID of Remote Control, while it is on.
+    // The session's ID for remote use, while that is on.
     QString remoteSession() const { return m_remoteSession; }
 
     // To keep across a restart.
@@ -81,7 +94,8 @@ private:
         TranscriptPosition position;
         TokenUse use;
     };
-    static std::optional<TranscriptRead> read(File &file, const QString &path, TranscriptKind kind);
+    static std::optional<TranscriptRead> read(File &file, const QString &path, TranscriptKind kind,
+                                              const TranscriptFormat &format);
 
     File m_session;
     QHash<QString, File> m_subagents;

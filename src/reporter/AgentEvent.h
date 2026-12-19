@@ -12,8 +12,8 @@ namespace highraven
 
 struct HandOver;
 
-// What an agent's hook says, read by that agent's adapter. The neutral event is what leaves the
-// machine; the rest is for the work on it here, and never sent.
+// What an agent's hook says, read by that agent's adapter (Agent.h). The neutral event is what
+// leaves the machine; the rest is for the work on it here, and never sent.
 struct AgentEvent {
     // With its ID, time, session and folder, and what the input alone says. No machine, project or
     // repositories yet.

@@ -16,7 +16,7 @@ struct ToolCall;
 inline constexpr int kMaxPullRequests = 5;
 
 // The links that a call which makes, shows or pushes a pull request names: gh, glab and git push in
-// a shell, the same over MCP, and the desktop app's bind_pr. In the order they came, each once.
+// a shell, the same over MCP, and the agent's own tool for it. In the order they came, each once.
 QStringList pullRequestsOf(const ToolCall &call);
 
 // The links in `text`, as above.
