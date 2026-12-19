@@ -246,10 +246,11 @@ void ChildProcessTest::cancels()
     ChildProcess process;
     QSignalSpy finished(&process, &ChildProcess::finished);
     process.start(child({QStringLiteral("tree"), beat}));
-    QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(beat), 30000);
+    // QTRY waits three times as long before it says what failed, and ctest ends this after 120 s.
+    QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(beat), 20000);
     process.cancel();
     QVERIFY(finished.isEmpty()); // never from inside the call
-    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 30000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
     QCOMPARE(finished[0][0].value<ChildResult>().end, End::Cancelled);
     QVERIFY(!process.isRunning());
     QVERIFY(stopsGrowing(beat));
