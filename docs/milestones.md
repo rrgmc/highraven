@@ -109,11 +109,11 @@ Headless.
 **Trying it for a day** (Windows; on macOS the same without `.exe`):
 
 1. Build, and copy the programs out of the build folder, with the Qt files beside them, to a folder of their own: `<programs>`. The hooks point there, and a build cannot replace programs that run.
-2. Start `highraven-collector run` in a terminal, and leave it open. Reporter pairs with it by itself, as both are on one computer.
-3. To try the automatic summaries, which use the account's allowance, write `~/.highraven/reporter/config.json`: `{"summaries": {"automatic": true}}`.
+2. Write `~/.highraven/collector/config.json`: `{"token": "<a long random text>"}`. Start `highraven-collector run` in a terminal, and leave it open.
+3. Write `~/.highraven/reporter/config.json`: `{"collectors": [{"name": "home", "address": "http://127.0.0.1:47611", "token": "<the same text>"}]}`. Add `"summaries": {"automatic": true}` to try those; they use the account's allowance.
 4. For each Claude account: `highraven-reporter install --dir <config folder> --account <label>`, and for `/highraven-summary` also `highraven-reporter skill --dir <config folder> --account <label>`. Other hooks in the file stay, and the old file is kept beside it.
 5. `highraven-reporter start`, then work in new sessions. `highraven-reporter status --dir <config folder>` shows the queue, the last error and the hooks.
-6. See the states in the UI. Stop and start each program now and then, and let the machine sleep.
+6. See the states in the UI once M6 is in, or with `curl -H "Highraven-Protocol: 1" -H "Authorization: Bearer <the text>" http://127.0.0.1:47611/sessions`. Stop and start each program now and then, and let the machine sleep.
 7. To undo it: `highraven-reporter uninstall --dir <config folder>` for each account, then `highraven-reporter stop`, and delete `<config folder>/skills/highraven-summary`.
 
 Done when a day of normal work on Windows and macOS shows the right states, with no event lost across a restart of Reporter, a restart of the collector and a machine going to sleep.
@@ -141,6 +141,7 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 - `src/paired` is what Reporter and the UI share: the list of collectors, the connection to each, the ranking, and pairing from the machine's side. `CollectorWatch::currentChanged` tells that another collector is followed, and [M7's notifications](reporter.md#notifications) go by it. The UI has the same in `CollectorChoice::currentChanged`.
 - `src/dialogs` has the dialogs, which the UI and the menus of the trays open: `ConnectDialog`, `CollectorsDialog`, `MachinesDialog` and `PairMachineDialog`.
 - `tst_severalcollectors` runs two collectors and a Reporter as the real programs on loopback: paired by the commands, the preferred one stopped and back with nothing doubled, a collector with another key at a known address, a machine removed and paired again, and a changed port found by discovery.
+- The notices of M7 come over the paired connections. This replaces what the trial steps of M3 and M7 say about a `token` in `config.json`: there is none, a collector and a Reporter on one computer pair by themselves, and the menus of both icons have the pairing dialogs.
 
 **To try it between two computers** (nothing here was done on a real network):
 
@@ -205,15 +206,16 @@ Done when a question left unanswered for a minute shows one notification on the 
 
 - [The rules](collector.md#notifications) are decided from the events and a clock that is passed in. [ntfy](collector.md#ntfy) was tested against a fake server only.
 - **Two machines that are both on each show the notification:** every Reporter shows what its collector says, each wait once. The documents do not say how to know the machine in use, so nothing chooses one. A notice also stays when its wait ends; taking it back is for [M11](#m11-custom-notifications).
-- [After a move](reporter.md#notifications) nothing has to be connected first, since Reporter listens to every collector. Tested between two real collectors in one process, over the paired connections of M4 (`tst_reporternotices`).
+- [After a move](reporter.md#notifications) nothing has to be connected first, since Reporter listens to every collector. Tested between two real collectors in one process, over plain HTTP. The certificates and tokens of M4 are still to join it.
 - [The tray version takes over](design.md#reporter) from a headless one while hooks call, and loses no event (`tst_scriptedday`).
 - [Starting at logon](platforms.md#starting-at-logon) uses a LaunchAgent on macOS, not `SMAppService`, which needs a signed app.
 - `highraven:session/<id>` opens a session from a click on Windows.
 - Every test runs with `HIGHRAVEN_NO_SYSTEM` set, which keeps our programs off the notifications, the registry and the logon entries. So does `--data`.
+- "Pair a machine…" and "Connect to a collector…" are not in the menus yet (M4).
 
 **What you must try.** Notifications and starting at logon are off in a test copy, so this needs programs run without `--data`. They keep their files in `~/.highraven` (on Windows `%USERPROFILE%\.highraven`). Steps 3 and 8 write to the registry, or to `~/Library/LaunchAgents`; step 12 takes that out again.
 
-1. Start `highraven-collector run` in a terminal and `highraven-collector-tray` after it. The terminal one ends, and one icon shows. Do the same with `highraven-reporter run` and `highraven-reporter-tray`. The two pair by themselves, as they are on one computer: Reporter's menu says that it is connected.
+1. Put a `config.json` with the same token in `collector` and in `reporter` there (as in M3's trial), then start `highraven-collector run` in a terminal and `highraven-collector-tray` after it. The terminal one ends, and one icon shows. Do the same with `highraven-reporter run` and `highraven-reporter-tray`.
 2. Look at both icons in a light and a dark taskbar or menu bar, and open both menus. Stop the collector: Reporter's icon gets a dot within some seconds, and its menu says why.
 3. With the hooks installed, let a session ask something and leave it for a minute. One notification shows, named "High Raven". On macOS, allow notifications when it asks.
 4. Click it with the UI closed, then one with the UI open, one with the UI minimised, and one with the UI on another virtual desktop or Space. The session's window comes to the front where you are.
