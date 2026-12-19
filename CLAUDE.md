@@ -14,7 +14,7 @@ Qt 6.10.3 comes from `scripts/setup.ps1` or `setup.sh`, into `$QT_ROOT` or `.qt/
 - Run the tests only through `ctest`: it finds Qt, shows no window, and gives each test a home folder of its own.
 - `task linux` builds and tests in a Debian 13 container, plain and with both sanitizers; `task linux -- linux-tsan` runs one. The first thread sanitizer run builds Qt with it, which takes minutes. On a Mac, `task sanitize`.
 - There is no CI for a change, only for a release, so run these before a merge. Warnings are errors. `task format` runs clang-format.
-- `task package` makes the installer. After a change to `cmake/HighRavenPackage*` or `packaging/`, run `packaging/windows/check-setup.ps1` on the Windows one. A tag `vX.Y.Z` makes the release (`.github/workflows/release.yml`).
+- `task package` makes the installer. After a change to `cmake/HighRavenPackage*` or `packaging/`, run `packaging/windows/check-setup.ps1` on the Windows one and `packaging/macos/check-package.sh` on the macOS one. A tag `vX.Y.Z` makes the release (`.github/workflows/release.yml`).
 - `task run -- highraven-reporter run` starts a test copy with `--data`.
 
 ## Layout

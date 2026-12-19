@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the installer offers. packaging/macos/package.sh fills in what is between the at signs. -->
+<installer-gui-script minSpecVersion="2">
+    <title>High Raven</title>
+    <!-- Without require-scripts="false" it first asks whether it may run a program. -->
+    <options customize="always" require-scripts="false" rootVolumeOnly="true"
+             hostArchitectures="@ARCHITECTURES@"/>
+    <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+    <volume-check>
+        <allowed-os-versions>
+            <os-version min="@SYSTEM@"/>
+        </allowed-os-versions>
+    </volume-check>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+
+    <script><![CDATA[
+        function has(name) {
+            return system.files.fileExistsAtPath('/Applications/' + name + '.app');
+        }
+        function isNew() {
+            return !has('High Raven Reporter');
+        }
+    ]]></script>
+
+    <!-- In this order, and one after the other. -->
+    <choices-outline>
+        <line choice="main"/>
+        <line choice="startreporter"/>
+        <line choice="collector"/>
+        <line choice="startcollector"/>
+        <line choice="finish"/>
+    </choices-outline>
+
+    <!-- An upgrade does not ask about signing in: what the user chose stays, and the menu of each
+         icon changes it. -->
+    <choice id="main" title="High Raven and Reporter" start_enabled="false"
+            description="The dashboards, and Reporter, which follows the sessions of this Mac.">
+        <pkg-ref id="com.rangelreale.highraven.main"/>
+    </choice>
+    <choice id="startreporter" title="Start Reporter when I sign in"
+            start_selected="isNew()" start_visible="isNew()"
+            description="Its icon is in the menu bar. Without it, the first session of the day starts Reporter.">
+        <pkg-ref id="com.rangelreale.highraven.startreporter"/>
+    </choice>
+    <choice id="collector" title="Collector"
+            start_selected="isNew() || has('High Raven Collector')"
+            description="Gathers the sessions of all your computers. Needed on the computer that is always on, and on a laptop for the time away from it.">
+        <pkg-ref id="com.rangelreale.highraven.collector"/>
+    </choice>
+    <choice id="startcollector" title="Start the collector when I sign in"
+            start_selected="false" start_visible="isNew()"
+            enabled="choices.collector.selected"
+            selected="choices.collector.selected &amp;&amp; my.choice.selected"
+            description="So that it always answers. For the computer that is always on.">
+        <pkg-ref id="com.rangelreale.highraven.startcollector"/>
+    </choice>
+    <choice id="finish" title="Start High Raven" start_visible="false">
+        <pkg-ref id="com.rangelreale.highraven.finish"/>
+    </choice>
+
+    <pkg-ref id="com.rangelreale.highraven.main" version="@VERSION@">main.pkg</pkg-ref>
+    <pkg-ref id="com.rangelreale.highraven.startreporter" version="@VERSION@">start-reporter.pkg</pkg-ref>
+    <pkg-ref id="com.rangelreale.highraven.collector" version="@VERSION@">collector.pkg</pkg-ref>
+    <pkg-ref id="com.rangelreale.highraven.startcollector" version="@VERSION@">start-collector.pkg</pkg-ref>
+    <pkg-ref id="com.rangelreale.highraven.finish" version="@VERSION@">finish.pkg</pkg-ref>
+</installer-gui-script>

@@ -1,0 +1,46 @@
+#!/bin/sh
+# Ends what runs, so that no program goes on with half of another version, and notes what is to start
+# afterwards: what ran, and what was not there before.
+
+. "$(dirname "$0")/common.sh"
+
+mkdir -p "/Library/Application Support/High Raven"
+: > "$TO_START"
+
+stop() { # <app without .app> <program> <command>
+    program="$1.app/Contents/MacOS/$2"
+    if [ ! -x "$program" ] || ! is_running "$1"; then
+        return
+    fi
+    as_user "$program" "$3" || true
+    # It finishes what it is doing first.
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+        is_running "$1" || return
+        sleep 0.5
+    done
+    pkill -u "$USER_ID" -f "^$1\\.app/Contents/MacOS/highraven" || true
+    sleep 1
+}
+
+if has_user; then
+    for what in reporter collector ui; do
+        name=$(name_of "$what")
+        if [ ! -d "$APPS/$name.app" ] || is_running "$APPS/$name"; then
+            echo "$what" >> "$TO_START"
+        fi
+    done
+    # The first prerelease had the apps in a folder of their own.
+    for folder in "$APPS" "$APPS/High Raven"; do
+        stop "$folder/High Raven" highraven quit
+        stop "$folder/High Raven Reporter" highraven-reporter stop
+        stop "$folder/High Raven Collector" highraven-collector stop
+    done
+fi
+
+if [ -d "/Applications/High Raven/High Raven Reporter.app" ]; then
+    rm -rf "/Applications/High Raven/High Raven.app" \
+        "/Applications/High Raven/High Raven Reporter.app" \
+        "/Applications/High Raven/High Raven Collector.app"
+    rmdir "/Applications/High Raven" 2> /dev/null || true # what else is in it stays
+fi
+exit 0
