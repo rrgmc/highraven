@@ -55,7 +55,8 @@ It needs 64 bits (x86-64) and glibc 2.34: Ubuntu 22.04, Debian 12, RHEL or AlmaL
 
 ```sh
 sudo apt install libssl3 libgssapi-krb5-2 libdbus-1-3      # Ubuntu, Debian
-sudo dnf install openssl-libs krb5-libs dbus-libs          # Fedora, RHEL
+sudo dnf install openssl-libs krb5-libs dbus-libs          # RHEL, Fedora up to 44
+sudo dnf install openssl3-libs krb5-libs dbus-libs         # Fedora 45, whose own OpenSSL is 4
 ```
 
 1. Unpack it in your home folder, and install it. This needs no administrator.

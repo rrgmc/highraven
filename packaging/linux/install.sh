@@ -35,7 +35,8 @@ if [ -d new ]; then
         refuse
         echo "Some libraries of the system may be missing. As an administrator:"
         echo "  Ubuntu, Debian:  apt install libssl3 libgssapi-krb5-2 libdbus-1-3"
-        echo "  Fedora, RHEL:    dnf install openssl-libs krb5-libs dbus-libs"
+        echo "  RHEL, Fedora:    dnf install openssl-libs krb5-libs dbus-libs"
+        echo "  Fedora 45 on:    dnf install openssl3-libs krb5-libs dbus-libs"
         exit 1
     fi
 fi

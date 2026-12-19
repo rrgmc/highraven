@@ -196,6 +196,7 @@ Found while making the archive of the headless Reporter (M9, Qt 6.10.3):
 
 - **The prebuilt Qt needs glibc 2.34** and the libstdc++ of gcc 11 (`GLIBCXX_3.4.29`): it is built on RHEL 9. So nothing older than Ubuntu 22.04, Debian 12 or RHEL 9 can run it, whatever our own programs are built on.
 - **What it loads without a window:** ICU 73, which comes with it and is 39 of the 52 MB, and from the system GLib, Brotli, zlib, Zstandard, Kerberos and D-Bus. Its TLS plugin loads OpenSSL 3 only when it is first used, so a program starts without OpenSSL and then has no TLS.
+- **It asks for OpenSSL 3 by name,** and so do our programs. Fedora 45 has OpenSSL 4, and `openssl3-libs` beside it for programs like these.
 - **`RUNPATH` does not reach the libraries of a library,** and the old `RPATH` of the program does. GLib from a distribution has neither, so its PCRE beside it is only found with the old kind (`--disable-new-dtags`).
 - **An empty entry in either means the current folder.** CMake can leave such entries when a program was linked for another install path than the one it is installed with. `packaging/linux/package.sh` refuses a hook with any, since its current folder is the session's.
 

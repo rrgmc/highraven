@@ -18,7 +18,7 @@ if [ "${1-}" != inside ]; then
     collector=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
     shift 2
     [ $# -gt 0 ] || set -- almalinux:9 ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 \
-        debian:12 debian:13 fedora:latest debian:11
+        debian:12 debian:13 fedora:44 fedora:latest debian:11
     export MSYS_NO_PATHCONV=1 # or Git Bash changes the paths of the container
     container=hr-linuxpkg-check-$$
     trap 'docker rm -f "$container" > /dev/null 2>&1' EXIT
@@ -96,7 +96,11 @@ if [ "$PART" = packages ]; then # as docs/install.md says
         apt-get update && apt-get install -y --no-install-recommends \
             libssl3 libgssapi-krb5-2 libdbus-1-3
     else
-        dnf install -y --setopt=install_weak_deps=False openssl-libs krb5-libs dbus-libs
+        openssl=openssl-libs
+        # shellcheck disable=SC1091 # the system's
+        . /etc/os-release
+        [ "$ID" != fedora ] || [ "$VERSION_ID" -lt 45 ] || openssl=openssl3-libs
+        dnf install -y --setopt=install_weak_deps=False "$openssl" krb5-libs dbus-libs
     fi > /var/log/packages-check 2>&1 || { cat /var/log/packages-check; exit 1; }
     exit 0
 fi
