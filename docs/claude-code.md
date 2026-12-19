@@ -38,9 +38,10 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 ## Writing the hook into the settings
 
 ```json
-{ "type": "command", "command": "<absolute path>/highraven-hook", "args": ["--account", "work"], "async": true }
+{ "type": "command", "command": "<absolute path>/highraven-hook", "args": ["--agent", "claude", "--account", "work"], "async": true }
 ```
 
+- `SessionEnd` gets `--spool-first` as well, for its [short time](#how-hooks-are-killed).
 - **`async` keeps the session from waiting** for the hook. It cannot return decisions, which are never needed here.
 - **Exec form** (`command` with `args`, an absolute path) starts the program with no shell, the same on every system. A hook written as one string runs in Git Bash if it is there, else PowerShell, and a shell profile that prints something breaks it.
 - **Anything printed on stdout** at exit 0 enters Claude's context for `SessionStart` and `UserPromptSubmit`. Exit code 2 blocks. So the hook prints nothing and exits 0, always.
@@ -54,6 +55,7 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 - **macOS, `claude -p`:** sends `SIGTERM` 13 to 19 ms after an async hook starts, and `SIGKILL` about 1.5 s later, to its process group. A hook that catches `SIGTERM` has that time to finish. A child in a session of its own (`setsid`) survives both. Closing an interactive session with `/exit` sends neither.
 - **Nothing was lost in 60 `claude -p` sessions on macOS** (M0, macOS 27.3, Claude Code 2.1.353): in each group of 20, all 90 starts, prompts, tools, stops and ends arrived. In the first group a listener ran. In the second none did, and all 90 events were spooled. In the third the first hook started the listener with `setsid`; it emptied the spool and was still running after the last session.
 - The M0 hook usually ends before the `SIGTERM` comes, so those sessions do not test it. Sent by hand to a hook still waiting for its input, the signal was ignored and the event was spooled, 10 times out of 10.
+- The M3 hook outlasts a `SIGTERM` sent 2 ms or more after its start: 250 events out of 250 were spooled, with the input written after the signal (macOS 27.3 on Apple silicon). Sent within 1 ms it ends the process, because the hook's own code does not run yet. The very first start after an install or an update is slower ([below](#forwarding-time)), so a `SIGTERM` can end that one.
 - **Windows:** hooks in exec form run in a job that kills its members when it closes. Closing a session, `claude -p` ending and closing a session in the Desktop app all kill a running hook and every process whose parent is the hook, even one started detached or broken away from the job. A child started with Explorer as its parent survives ([platforms.md](platforms.md#processes-that-outlive-the-hook)).
 - **Nothing was lost in 84 `claude -p` sessions on Windows** (M0): every start, prompt, tool, stop and end arrived. In 20 of them nothing listened and all 90 events were spooled; in 20 more the first hook started the listener, which emptied the spool and outlived the session.
 - **The Desktop app's hooks see a private `%LOCALAPPDATA%` and registry** on Windows ([platforms.md](platforms.md#the-desktop-apps-private-folders)).
@@ -76,7 +78,17 @@ In M0 a C++ hook with no Qt and a static C runtime did the same (Claude Code 2.1
 - The size of the input, from 1 to 150 KB, made no visible difference.
 - **With nothing listening,** Windows tries a refused loopback connection again for two seconds. With `SIO_TCP_INITIAL_RTO` set to no retries it fails at once, and the hook spools and ends in 8 ms.
 
-The same hook on macOS (macOS 27.3 on Apple silicon, Claude Code 2.1.353):
+The hook of M3 with Reporter's own receiving side, on Windows, 400 calls each, while other programs were being built on the same machine (`task bench-hook`):
+
+| | p50 | p90 | p99 |
+|---|---|---|---|
+| one at a time, 2 KB of input | 11 ms | 12 | 14 |
+| one at a time, 100 KB | 12 ms | 13 | 35 |
+| four at once, 2 KB | 14 ms | 19 | 23 |
+
+Three more runs on a busier machine gave at most 17 ms, 22 and 47. Nothing went through the spool. The first start of a newly copied hook takes about 100 ms.
+
+The M0 hook on macOS (macOS 27.3 on Apple silicon, Claude Code 2.1.353):
 
 | | p50 | p90 | p99 |
 |---|---|---|---|
@@ -88,6 +100,16 @@ The same hook on macOS (macOS 27.3 on Apple silicon, Claude Code 2.1.353):
 - The very first start of the newly built program took 168 ms, nearly all of it before `main`. Expect one slow event after an install or an update.
 - With nothing listening, the connection is refused at once: the hook spools and ends in 2.6 ms (p50).
 - Writing the spool file before the request adds 0.2 ms to the p50 (1 ms with four at once).
+
+The hook of M3 with Reporter's own receiving side, on the same system, 400 calls each, with nothing else being built (`task bench-hook`, in whole milliseconds):
+
+| | p50 | p90 | p99 |
+|---|---|---|---|
+| one at a time, 2 KB of input | 2 ms | 3 | 3 |
+| one at a time, 100 KB | 3 ms | 3 | 4 |
+| four at once, 2 KB | 3 ms | 4 | 37 |
+
+The slowest call of each took 39 to 47 ms. Nothing went through the spool. With nothing listening, the hook spools and ends in 3 ms (p50).
 
 ## Questions at the end of a turn
 

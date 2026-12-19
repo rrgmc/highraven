@@ -1,0 +1,163 @@
+#include "hook/HandOver.h"
+#include "hook/HookJson.h"
+#include "hook/HookOptions.h"
+
+#include <QDateTime>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTest>
+
+using namespace highraven;
+
+namespace
+{
+
+QJsonObject parsed(const std::string &json)
+{
+    return QJsonDocument::fromJson(QByteArray::fromStdString(json)).object();
+}
+
+} // namespace
+
+class HookJsonTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void writesStrings_data();
+    void writesStrings();
+    void takesOnlyObjects_data();
+    void takesOnlyObjects();
+    void readsFields_data();
+    void readsFields();
+    void writesTimes();
+    void putsTheInputInUnchanged();
+    void readsOptions();
+};
+
+void HookJsonTest::writesStrings_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::newRow("empty") << QString();
+    QTest::newRow("plain") << QStringLiteral("work");
+    QTest::newRow("windows path") << QStringLiteral("C:\\Users\\me\\.agent");
+    QTest::newRow("quotes") << QStringLiteral("say \"hi\"");
+    QTest::newRow("control characters") << QStringLiteral("a\nb\tc\x01\x1f");
+    QTest::newRow("beyond ASCII") << QString::fromUtf8("a\xc3\xa7\xc3\xa3o \xf0\x9f\x90\xa6");
+}
+
+void HookJsonTest::writesStrings()
+{
+    QFETCH(QString, text);
+    QCOMPARE(parsed("{\"x\":" + jsonString(text.toStdString()) + "}")["x"].toString(), text);
+}
+
+void HookJsonTest::takesOnlyObjects_data()
+{
+    QTest::addColumn<QByteArray>("text");
+    QTest::addColumn<QByteArray>("object");
+    const auto same = [](const char *name, const char *text) {
+        QTest::newRow(name) << QByteArray(text) << QByteArray(text);
+    };
+    const auto refused = [](const char *name, const char *text) {
+        QTest::newRow(name) << QByteArray(text) << QByteArray();
+    };
+    same("empty object", "{}");
+    same("nested", R"({"a":[1,{"b":[]}],"c":{"d":"}"}})");
+    same("brackets in strings", R"({"a":"]}\"{[","b":"\\"})");
+    QTest::newRow("space around") << QByteArray("\r\n {\"a\":1}\n") << QByteArray("{\"a\":1}");
+    refused("nothing", "");
+    refused("space", " \n");
+    refused("a list", "[{}]");
+    refused("a word", "null");
+    refused("cut short", R"({"a":{"b":1})");
+    refused("cut in a string", R"({"a":"b)");
+    refused("cut after a backslash", R"({"a":"b\)");
+    refused("two objects", "{}{}");
+    refused("more fields after it", R"({"a":1},"id":"x")");
+    refused("wrong bracket", R"({"a":[1}])");
+}
+
+void HookJsonTest::takesOnlyObjects()
+{
+    QFETCH(QByteArray, text);
+    QFETCH(QByteArray, object);
+    const std::string input = text.toStdString();
+    QCOMPARE(QByteArray(std::string(jsonObject(input)).c_str()), object);
+}
+
+void HookJsonTest::readsFields_data()
+{
+    QTest::addColumn<QByteArray>("object");
+    QTest::addColumn<QByteArray>("value"); // null for none
+    QTest::newRow("number") << QByteArray(R"({"port":47612})") << QByteArray("47612");
+    QTest::newRow("spaced, not first")
+        << QByteArray("{\n  \"a\": \"x\",\n  \"port\" : 12 \n}") << QByteArray("12");
+    QTest::newRow("string") << QByteArray(R"({"port":"a,b}"})") << QByteArray(R"("a,b}")");
+    QTest::newRow("object") << QByteArray(R"({"port":{"a":[1,2]},"b":2})")
+                            << QByteArray(R"({"a":[1,2]})");
+    QTest::newRow("none") << QByteArray(R"({"ports":1})") << QByteArray();
+    QTest::newRow("deeper") << QByteArray(R"({"a":{"port":1},"b":[{"port":2}]})") << QByteArray();
+    QTest::newRow("as a value") << QByteArray(R"({"a":"port","b":1})") << QByteArray();
+    QTest::newRow("no object") << QByteArray() << QByteArray();
+}
+
+void HookJsonTest::readsFields()
+{
+    QFETCH(QByteArray, object);
+    QFETCH(QByteArray, value);
+    const std::string text = object.toStdString();
+    const auto found = jsonField(text, "port");
+    QCOMPARE(found.has_value(), !value.isNull());
+    QCOMPARE(std::string(found.value_or("")), value.toStdString());
+}
+
+void HookJsonTest::writesTimes()
+{
+    QCOMPARE(isoTime(0), std::string("1970-01-01T00:00:00.000000Z"));
+    const QDateTime when(QDate(2028, 2, 29), QTime(23, 59, 58, 7), QTimeZone::UTC);
+    const std::string text = isoTime(when.toMSecsSinceEpoch() * 1000 + 123);
+    QCOMPARE(text, std::string("2028-02-29T23:59:58.007123Z"));
+    QCOMPARE(QDateTime::fromString(QString::fromStdString(text), Qt::ISODateWithMs), when);
+}
+
+void HookJsonTest::putsTheInputInUnchanged()
+{
+    HookOptions options;
+    options.agent = "claude";
+    options.account = "work";
+    const std::string input = R"({"session_id":"s1","prompt":"x \"y\" }","n":12345678901234})";
+    qputenv("CLAUDE_CONFIG_DIR", "C:\\Users\\me\\.claude-work");
+    qputenv("CLAUDE_CODE_BRIDGE_SESSION_ID", "b");
+    const std::string body = handOverBody(options, "0f", 1000000, input);
+    QVERIFY(body.ends_with(",\"input\":" + input + "}"));
+    const QJsonObject object = parsed(body);
+    QCOMPARE(object["id"].toString(), QStringLiteral("0f"));
+    QCOMPARE(object["agent"].toString(), QStringLiteral("claude"));
+    QCOMPARE(object["account"].toString(), QStringLiteral("work"));
+    QCOMPARE(object["config_dir"].toString(), QStringLiteral("C:\\Users\\me\\.claude-work"));
+    QCOMPARE(object["remote_control"].toBool(), true);
+    QCOMPARE(object["input"].toObject()["session_id"].toString(), QStringLiteral("s1"));
+
+    qunsetenv("CLAUDE_CONFIG_DIR");
+    qunsetenv("CLAUDE_CODE_BRIDGE_SESSION_ID");
+    const QJsonObject plain = parsed(handOverBody({}, "0f", 0, "{}"));
+    QVERIFY(!plain.contains("config_dir"));
+    QVERIFY(!plain.contains("account"));
+    QCOMPARE(plain["remote_control"], QJsonValue(false));
+}
+
+void HookJsonTest::readsOptions()
+{
+    const HookOptions options = HookOptions::parse(
+        {"--agent", "claude", "--account", "my work", "--spool-first", "--data", "folder"});
+    QCOMPARE(options.agent, std::string("claude"));
+    QCOMPARE(options.account, std::string("my work"));
+    QVERIFY(options.spoolFirst);
+    QCOMPARE(options.dataFolder, std::string("folder"));
+    QVERIFY(HookOptions::parse({"--account"}).account.empty());
+}
+
+QTEST_GUILESS_MAIN(HookJsonTest)
+#include "tst_hookjson.moc"

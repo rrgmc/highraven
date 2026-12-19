@@ -89,6 +89,14 @@ Headless.
 - The session queues, the session cache, the throttle, projects, repositories, pull request links, CI waits, tokens and summaries.
 - The offline queue to one collector, on loopback or with a token set by hand until M4.
 
+**As built, the first part** (what needs neither the neutral events nor a collector):
+
+- The hook, the hand-over, the spool and Reporter's receiving side work together: 1,830 real hooks, 300 at once, with Reporter running, stopped, restarted, absent, slow and busy, and each event arrives exactly once (`tst_nothinglost`). The [times](claude-code.md#forwarding-time) are well under M0's.
+- The receiving side gives each event to a `HandOverSink`, which the session queues will be. Until there is one, Reporter does not listen, so the hooks spool.
+- Projects, repositories, pull request links, CI waits, questions, titles and tokens are classes of their own in `src/reporter`, not called by anything yet.
+- `ClaudeHooks` installs, removes and checks the hooks in a config folder. Its commands come with the second part. It was only tried on scratch folders.
+- Left for the second part: the adapter, the session queues and cache, the throttle, the 300 ms and 3 s waits at a turn's end, summaries, sending, and starting Reporter through its logon entry or the tray version.
+
 Done when a day of normal work on Windows and macOS shows the right states, with no event lost across a restart of Reporter, a restart of the collector and a machine going to sleep.
 
 ## M4 Pairing and several collectors

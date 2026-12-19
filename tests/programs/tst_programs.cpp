@@ -1,6 +1,7 @@
 // The finished programs, each in a process of its own.
 #include "platform/channel/UiChannel.h"
 #include "platform/core/AppPaths.h"
+#include "platform/core/PrivateFiles.h"
 #include "support/Program.h"
 
 #include <highraven/Version.h>
@@ -141,7 +142,12 @@ void ProgramsTest::hookSaysNothing_data()
     QTest::newRow("an agent") << QStringList{"--agent", "claude", "--account", "work"};
     QTest::newRow("unknown") << QStringList{"--from-the-future", "value"};
     QTest::newRow("no folder") << QStringList{"--data"};
+    // The hook would spool in one that can be, and start the real Reporter for it.
+    QTest::newRow("a folder below a file")
+        << QStringList{"--data", QCoreApplication::applicationFilePath() + "/data"};
+#ifdef _WIN32
     QTest::newRow("a folder that cannot be") << QStringList{"--data", "\\\\?\\<>|/\t"};
+#endif
 }
 
 // What the hook writes to stdout lands in the agent's context, and an exit code of 2 blocks it.
@@ -149,6 +155,14 @@ void ProgramsTest::hookSaysNothing()
 {
     QFETCH(QStringList, arguments);
     const QTemporaryDir home;
+    // Reporter was stopped on purpose, or the hook would start the real one, which would stay.
+    const AppPaths paths(home.filePath(QStringLiteral(".highraven")));
+    QVERIFY(ensurePrivateFolder(paths.dataFolder(App::Reporter)));
+    QFile endpoint(paths.reporterEndpointFile());
+    QVERIFY(endpoint.open(QIODevice::WriteOnly));
+    endpoint.write("{\"port\":0,\"token\":\"\",\"stopped\":true}");
+    endpoint.close();
+
     Program hook(kHook, arguments, home.path());
     QVERIFY(hook.run("{\"hook_event_name\":\"Stop\"}"));
     QCOMPARE(hook.process().exitCode(), 0);

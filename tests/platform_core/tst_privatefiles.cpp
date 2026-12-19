@@ -13,6 +13,7 @@ class PrivateFilesTest : public QObject
 
 private slots:
     void makesAPrivateFolder();
+    void makesTheFoldersAboveItPrivate();
     void closesAnOpenOne();
     void protectsAFile();
     void saysWhatFailed();
@@ -47,6 +48,18 @@ void PrivateFilesTest::makesAPrivateFolder()
     QVERIFY(writeFile(path + QStringLiteral("/file")));
     QVERIFY(QFile::exists(path + QStringLiteral("/file")));
     QVERIFY2(ensurePrivateFolder(path, &error), qPrintable(error)); // again, with a file in it
+}
+
+void PrivateFilesTest::makesTheFoldersAboveItPrivate()
+{
+    const QTemporaryDir folder;
+    QVERIFY(open(folder.path()));
+    const auto before = QFile::permissions(folder.path());
+    QVERIFY(ensurePrivateFolder(folder.filePath(QStringLiteral("root/app/more"))));
+    for (const char *path : {"root", "root/app", "root/app/more"})
+        QVERIFY2(isPrivate(folder.filePath(QLatin1String(path))), path);
+    QVERIFY(!isPrivate(folder.path())); // it was there
+    QCOMPARE(QFile::permissions(folder.path()), before);
 }
 
 void PrivateFilesTest::closesAnOpenOne()

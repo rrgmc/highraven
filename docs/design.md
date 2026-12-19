@@ -106,6 +106,7 @@ Every file of every app hangs from one folder, the **root**: `.highraven` in the
 | `spool/` | the events that the hook could not hand over |
 | `cache/<app>/` | what can be made again |
 
+- **Access.** Whoever makes the root or the spool first, the hook or an app, makes it readable by its owner only. A folder for `--data` that was already there keeps the access it has; only what is made below it is private.
 - **Ports.** The installed copy uses the [default ones](#decisions). A test copy gets three of its own between 20000 and 29998, always the same ones for the same folder.
 - **Socket names** are shared by the whole machine, so they hold a mark made from the root's path. Two ways of writing one folder give the same mark.
 - `--data` without a folder is an error, and never means the installed copy. The hook then does nothing, and exits 0.
@@ -120,6 +121,8 @@ Claude Code runs the hook once per event, so it does as little as it can:
 1. Read stdin, and add what only its own process knows (the account label, `CLAUDE_CONFIG_DIR`, the bridge variable), plus a new random ID for the event.
 2. Post it to Reporter on loopback, with the local token, within 200 ms. On a `202` it is done.
 3. With no answer, write the event to the spool folder as a file of its own (written under another name, then renamed, so no lock is needed), and start Reporter detached, at most once a minute.
+
+The hook knows nothing of any agent: its command line names the agent and the account, and `--spool-first` swaps steps 2 and 3 for an event whose hooks have little time. Started with `HIGHRAVEN_SUMMARY` set, it does nothing.
 
 Reporter empties the spool folder in order when it starts, and before it handles a newer event of the same session. The ID makes a doubled hand-over harmless: when Reporter took the event but its answer came too late, the spooled copy has the same ID and is dropped.
 

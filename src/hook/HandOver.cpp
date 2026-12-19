@@ -1,0 +1,98 @@
+#include "hook/HandOver.h"
+
+#include "hook/HookJson.h"
+#include "hook/HookOptions.h"
+#include "hook/HookPaths.h"
+#include "hook/HookSocket.h"
+#include "hook/HookSystem.h"
+
+#include <highraven/Version.h>
+
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+
+namespace highraven
+{
+
+HookEndpoint HookEndpoint::read(const HookPaths &paths)
+{
+    HookEndpoint endpoint;
+    const auto text = hookReadFile(paths.reporterEndpointFile(), 64 * 1024);
+    if (!text)
+        return endpoint;
+    const std::string_view object = jsonObject(*text);
+    endpoint.stopped = jsonField(object, "stopped") == "true";
+    const std::string port(jsonField(object, "port").value_or("0"));
+    const long number = std::strtol(port.c_str(), nullptr, 10);
+    const std::string_view token = jsonField(object, "token").value_or("");
+    if (number > 0 && number <= 65535 && token.size() > 2) {
+        endpoint.port = static_cast<std::uint16_t>(number);
+        endpoint.token = token.substr(1, token.size() - 2);
+    }
+    return endpoint;
+}
+
+std::string isoTime(std::int64_t microseconds)
+{
+    using namespace std::chrono;
+    const sys_time<std::chrono::microseconds> time{std::chrono::microseconds(microseconds)};
+    const sys_days day = floor<days>(time);
+    const year_month_day date(day);
+    const hh_mm_ss clock(time - day);
+    char text[40];
+    std::snprintf(
+        text, sizeof text, "%04d-%02u-%02uT%02d:%02d:%02d.%06dZ", static_cast<int>(date.year()),
+        static_cast<unsigned>(date.month()), static_cast<unsigned>(date.day()),
+        static_cast<int>(clock.hours().count()), static_cast<int>(clock.minutes().count()),
+        static_cast<int>(clock.seconds().count()), static_cast<int>(clock.subseconds().count()));
+    return text;
+}
+
+std::string handOverBody(const HookOptions &options, const std::string &id, std::int64_t at,
+                         std::string_view input)
+{
+    std::string body = "{\"id\":" + jsonString(id) + ",\"at\":" + jsonString(isoTime(at)) +
+                       ",\"agent\":" + jsonString(options.agent);
+    if (!options.account.empty())
+        body += ",\"account\":" + jsonString(options.account);
+    if (const auto folder = hookVariable("CLAUDE_CONFIG_DIR"))
+        body += ",\"config_dir\":" + jsonString(*folder);
+    body += ",\"remote_control\":";
+    body += hookVariable("CLAUDE_CODE_BRIDGE_SESSION_ID") ? "true" : "false";
+    body += ",\"version\":" + jsonString(kVersion) + ",\"input\":";
+    body += input;
+    return body + '}';
+}
+
+HandOverResult handOver(const HookEndpoint &endpoint, std::string_view body, std::int64_t deadline,
+                        int *status)
+{
+    *status = 0;
+    if (endpoint.port == 0)
+        return HandOverResult::NoAnswer;
+    HookSocket socket;
+    if (!socket.connect(endpoint.port, deadline))
+        return HandOverResult::NoAnswer;
+    std::string request =
+        "POST /hook HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer " + endpoint.token +
+        "\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) +
+        "\r\nConnection: close\r\n\r\n";
+    request += body;
+    // A refusal can come before all of it is sent, so the answer is read in any case.
+    const bool sent = socket.send(request, deadline);
+
+    // "HTTP/1.1 202"
+    std::string answer;
+    char buffer[256];
+    while (answer.size() < 12) {
+        const std::size_t count = socket.receive(buffer, sizeof buffer, deadline);
+        if (count == 0)
+            return HandOverResult::NoAnswer;
+        answer.append(buffer, count);
+    }
+    *status = answer.starts_with("HTTP/1.") ? std::atoi(answer.c_str() + 9) : 0;
+    return sent && *status == 202 ? HandOverResult::Taken : HandOverResult::Refused;
+}
+
+} // namespace highraven
