@@ -43,6 +43,14 @@ Toasts through WinRT.
 - Until an ID's first toast, `Setting` fails with "element not found". That means "not known yet", not "off".
 - With the screen locked, or under Do Not Disturb, notices wait in the notification centre.
 
+### The last input
+
+How long ago a computer was used, for [the choice of the computer that shows a notice](collector.md#the-computer-in-use). Taken from the documentation of the systems. Only the Windows call was run, on Windows 11 (10.0.26300), where it went on counting while nobody used the computer:
+
+- **Windows:** `GetLastInputInfo`, for the session that the program runs in. It gives a 32-bit count of milliseconds that starts again after 49.7 days, so take the difference in 32 bits.
+- **macOS:** `CGEventSourceSecondsSinceLastEventType`, which needs no permission.
+- **Linux:** each desktop has a way of its own, and Wayland has none that all of them share. So it cannot be told.
+
 ### macOS
 
 Through the system's UserNotifications framework, from an app bundle. Seen in M0 on macOS 27.3 with Qt 6.10.3 and a bundle signed ad hoc:
