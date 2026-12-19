@@ -2,9 +2,12 @@
 # paths built on them. Qt Core only, so that the headless programs can use all of it.
 highraven_add_library(highraven_platform_core
     AppPaths.cpp AppPaths.h
+    ChildProcess.cpp ChildProcess.h
     Console.h
     InstanceLock.cpp InstanceLock.h
     PrivateFiles.h
+    PrivateWrite.cpp PrivateWrite.h
+    ProcessTree.h
     Resident.cpp Resident.h
     StartOptions.cpp StartOptions.h
     StopSignals.h
@@ -16,6 +19,7 @@ if(WIN32)
         Console_windows.cpp
         InstanceLock_windows.cpp
         PrivateFiles_windows.cpp
+        ProcessTree_windows.cpp
         StopSignals_windows.cpp
         SystemFolders_windows.cpp)
     target_link_libraries(highraven_platform_core PRIVATE Advapi32 Shell32)
@@ -24,6 +28,7 @@ else()
         Console_posix.cpp
         InstanceLock_posix.cpp
         PrivateFiles_posix.cpp
+        ProcessTree_posix.cpp
         StopSignals_posix.cpp
         SystemFolders_posix.cpp)
 endif()

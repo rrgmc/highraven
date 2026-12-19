@@ -1,3 +1,18 @@
+# The layout, copied with its tests.
+foreach(test tst_headerpill tst_layoutedits tst_layoutjson tst_layoutview tst_normalise tst_presets)
+    highraven_add_test(${test} SOURCES ${test}.cpp LIBRARIES highraven_ui)
+endforeach()
+
+foreach(test tst_dashboardpage tst_dashboardstore tst_dropoverlay tst_layouteditor tst_panels)
+    highraven_add_test(${test} SOURCES ${test}.cpp FakePanels.h LIBRARIES highraven_ui)
+endforeach()
+
+highraven_add_test(tst_appstyle SOURCES tst_appstyle.cpp LIBRARIES highraven_ui)
+
 highraven_add_test(tst_mainwindow
-    SOURCES tst_mainwindow.cpp
+    SOURCES tst_mainwindow.cpp FakePanels.h
     LIBRARIES highraven_ui)
+
+# Pictures of the windows, to look at: cmake --build ... --target highraven_pictures
+highraven_add_program(highraven_pictures SOURCES pictures.cpp LIBRARIES highraven_ui)
+set_target_properties(highraven_pictures PROPERTIES EXCLUDE_FROM_ALL TRUE)

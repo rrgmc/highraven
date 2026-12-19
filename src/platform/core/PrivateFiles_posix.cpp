@@ -1,6 +1,5 @@
 #include "platform/core/PrivateFiles.h"
 
-#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 
@@ -27,8 +26,9 @@ bool failed(const QString &path, QString *error)
 bool ensurePrivateFolder(const QString &path, QString *error)
 {
     if (!QFileInfo::exists(path)) {
-        if (!QDir().mkpath(QFileInfo(path).absolutePath()))
-            return failed(path, error);
+        const QString parent = QFileInfo(path).absolutePath();
+        if (parent != path && !QFileInfo::exists(parent) && !ensurePrivateFolder(parent, error))
+            return false;
         // Made private at once, never open for a moment. Another program may make it meanwhile.
         if (::mkdir(QFile::encodeName(path).constData(), 0700) != 0 && errno != EEXIST)
             return failed(path, error);

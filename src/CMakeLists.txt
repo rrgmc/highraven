@@ -8,6 +8,7 @@ add_subdirectory(hook)          # no Qt
 add_subdirectory(protocol)      # Core
 add_subdirectory(platform/core) # Core
 add_subdirectory(secure)        # Core, Network
+add_subdirectory(platform/channel) # Core, Network
 add_subdirectory(platform/gui)  # Widgets
 add_subdirectory(reporter)      # Core, Network
 add_subdirectory(collector)     # Core, Network, HttpServer, Sql

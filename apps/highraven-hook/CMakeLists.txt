@@ -9,6 +9,9 @@ if(WIN32)
     target_sources(highraven-hook PRIVATE main_windows.cpp)
     # No console: Windows would make one for every call, which takes 10 ms.
     target_link_options(highraven-hook PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:wmainCRTStartup)
+    # Needed only when nothing listens, so loaded only then.
+    target_link_libraries(highraven-hook PRIVATE delayimp)
+    target_link_options(highraven-hook PRIVATE /DELAYLOAD:user32.dll /DELAYLOAD:advapi32.dll)
     set_target_properties(highraven-hook PROPERTIES
         MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 else()

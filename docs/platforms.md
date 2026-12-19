@@ -10,7 +10,7 @@ Findings about Windows and macOS that the apps depend on, seen on Windows 11 and
 - A job that kills its members when closed is also the right tool for our own children: `claude` and everything it starts end together on a timeout.
 - Start `git` and `claude` with `CREATE_NO_WINDOW`. A program without a console of its own otherwise opens a console window for each.
 
-**macOS and Linux.** A process in a session of its own (`setsid`) gets neither the `SIGTERM` nor the `SIGKILL` that `claude -p` sends its hooks' process group. Give our own children a process group, and end the group on a timeout.
+**macOS and Linux.** A process in a session of its own (`setsid`) gets neither the `SIGTERM` nor the `SIGKILL` that `claude -p` sends its hooks' process group. Give our own children a process group, and end the group on a timeout. A program among them that starts a session of its own leaves the group and is not ended; on Windows the job has no such way out.
 
 ## The Desktop app's private folders
 
@@ -88,9 +88,11 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 
 - **It needs a Qt built with it.** With the prebuilt one it reported races in correct programs (M1): signals queued to another thread, and `QThreadPool`. Some reports point at our own code, so hiding them would hide real ones. `tools/linux/build-qt-tsan.sh` builds Qt once, without GLib.
 - With that Qt the same programs gave no report, and real races were found every time, also one behind a queued signal. A race is missed when one of Qt's own locks happens to order the two threads, so let a test's threads overlap.
+- **Qt's network client still gives reports** with that Qt, in correct programs: `QNetworkAccessManager` has a thread of its own, which races with the main one when a reply is deleted and when the thread starts (M2). `tools/linux/tsan.supp` names the four functions of Qt, and nothing wider. On the Mac the tests of M2 gave no report without that file.
 - It also needs the kernel's random addresses off (`setarch -R`), which Docker's default seccomp profile forbids.
-- On the Mac the prebuilt Qt is used, so expect such reports there, and believe the container. The programs of M1 gave none, as they have no threads of their own yet. A correct test program with a signal queued to another thread did give one, which pointed at its own code and not at Qt.
+- On the Mac the prebuilt Qt is used, so expect such reports there, and believe the container. The programs of M1 gave none, as they have no threads of their own yet. A correct test program with a signal queued to another thread did give one, which pointed at its own code and not at Qt. So `tst_intake`, `tst_hookprocess` and `tst_nothinglost` fail there with it (M3). Each report is about data that Qt's queued calls carry between the two threads of `Intake`. The container gives none.
 - On the Mac every Qt program takes 2 s to start with this sanitizer, so `tst_programs`, which starts many, takes a minute.
+- **A `QProcess` whose program does not exist hangs** under it on Linux (M3, Qt 6.10.3). The child is gone, but Qt waits in a blocking `read` for its `SIGCHLD` handler, which the sanitizer seems to hold back meanwhile. Builds without it, and with the address sanitizer, are fine, so only that test is skipped there.
 
 ## Files
 
@@ -98,6 +100,7 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 - **Locks** taken from the system (`flock`, `LockFileEx`) go away when a process dies, which lock files by name do not.
 - **Replace a file** by writing another and renaming it, so a reader never sees half of it.
 - Paths in hook input on Windows have backslashes.
+- **Windows signs in to a server** as soon as a program looks at a path on it (`\\server\share`), and waits seconds for one that is not there. Never look at such a path just because a text names it.
 
 ## Qt
 
@@ -121,6 +124,10 @@ The [guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-gu
 - **Bringing a window to the front** takes more than raising it: restore it when minimised, then move it to the current virtual desktop (`IVirtualDesktopManager`) or Space (`NSWindowCollectionBehaviorMoveToActiveSpace`). A click on a notification depends on it. In M0 macOS switched to the window's Space by itself; on Windows it was tried on one desktop only.
 - **Window positions are kept per monitor setup,** not with `saveGeometry()` alone, which opens windows on the wrong screen after a monitor was away. Save on hiding to the tray too, and not when the setup changed while hidden. Detached dashboards and details windows need it as much as the main one.
 - **Dialogs** are centred on the screen of their window, and on macOS kept at the normal level. Wrapped text needs `totalHeightForWidth`.
+- **A window that comes out of the Dock** does not bring its app to the front on macOS: `raise()` activates the app only for a window that is already on screen. Activate it with AppKit as well (M5).
+- **The app's menu on macOS** holds the About and Quit of the window in front only, so every window's menu bar needs both actions (M5).
+- **Tab names** are cut by the macOS style, which asks for a tab narrower than it then needs, by 16 points beside an icon. `AppStyle` adds what is missing (M5).
+- **`grab()` of a window with a unified toolbar** is see-through on macOS, so draw it over the window's colour (M5).
 - **Check boxes in item views** are misplaced on macOS 27 up to Qt 6.10: look at the filter form there.
 - **SVG and WebP images** need the `qtsvg` archive and the `qtimageformats` module in the setup scripts and the package, or they load as nothing, with no error.
 - **The Windows setup** must read the start-at-sign-in choice before the old version's uninstaller removes it, and start the apps through `explorer.exe`, since the setup itself is elevated.
@@ -136,6 +143,11 @@ Seen in M0 with Qt 6.10.3, in a Debian 13 container and on Windows.
 - **A client that stops reading** was dropped after 10 s, while three others on the same server saw at most 2 ms of delay.
 - **A client whose network vanishes** shows only once the system's send buffer is full: 3 minutes at 1 KB every 2 s, and far longer on a quiet stream. Set the system's limit on unacknowledged data (`TCP_USER_TIMEOUT` on Linux, `TCP_MAXRT` on Windows, `TCP_RXT_CONNDROPTIME` on macOS): with 30 s it was noticed after 31 s.
 - **`SIGTERM`:** ending the streams first, then leaving the event loop, gave exit code 0 in about a second with five clients connected.
+- **The server reads a request's whole body before the route sees it,** and Qt 6.10 has no setting to limit it (M2). The collector answers 413 over 16 MB, but has already held it in memory. So once it listens on the network (M4), check `Content-Length` before the body, or accept that anyone who reaches the port can make it use memory.
+- **`TCP_USER_TIMEOUT` and its like are set on the socket's descriptor** once the connection is made: Qt has no option for them. On macOS the collector's accepted connection read back the 30 s (M2).
+- **`writeEndChunked` with no data prints a warning,** so end a stream with an empty line.
+- **SQLite makes its file readable by everyone.** Make an empty one with the right mode first; the `-wal` and `-shm` files follow it.
+- **A nested `QEventLoop` still runs after `quit()`** of the application's, so a destructor can wait there for the clients to take the end of their streams (M2).
 - **The client** checks the key in `QNetworkReply::sslErrors` (ignore the errors only when the public key's SHA-256 is the paired one) and again in `encrypted`. A wrong key never got a byte of the stream.
 - **One `QNetworkAccessManager` opens at most six connections to a host,** and a stream holds one of them.
 - **On Windows, Qt uses OpenSSL when it finds one on the `PATH`, else Windows' own TLS (Schannel).** With Schannel a server refuses an elliptic-curve key ("No credentials"), and an RSA key works. So the collector makes an RSA key, which works with both.

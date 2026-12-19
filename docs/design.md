@@ -106,6 +106,7 @@ Every file of every app hangs from one folder, the **root**: `.highraven` in the
 | `spool/` | the events that the hook could not hand over |
 | `cache/<app>/` | what can be made again |
 
+- **Access.** Whoever makes the root or the spool first, the hook or an app, makes it readable by its owner only. A folder for `--data` that was already there keeps the access it has; only what is made below it is private.
 - **Ports.** The installed copy uses the [default ones](#decisions). A test copy gets three of its own between 20000 and 29998, always the same ones for the same folder.
 - **Socket names** are shared by the whole machine, so they hold a mark made from the root's path. Two ways of writing one folder give the same mark.
 - `--data` without a folder is an error, and never means the installed copy. The hook then does nothing, and exits 0.
@@ -120,6 +121,8 @@ Claude Code runs the hook once per event, so it does as little as it can:
 1. Read stdin, and add what only its own process knows (the account label, `CLAUDE_CONFIG_DIR`, the bridge variable), plus a new random ID for the event.
 2. Post it to Reporter on loopback, with the local token, within 200 ms. On a `202` it is done.
 3. With no answer, write the event to the spool folder as a file of its own (written under another name, then renamed, so no lock is needed), and start Reporter detached, at most once a minute.
+
+The hook knows nothing of any agent: its command line names the agent and the account, and `--spool-first` swaps steps 2 and 3 for an event whose hooks have little time. Started with `HIGHRAVEN_SUMMARY` set, it does nothing.
 
 Reporter empties the spool folder in order when it starts, and before it handles a newer event of the same session. The ID makes a doubled hand-over harmless: when Reporter took the event but its answer came too late, the spooled copy has the same ID and is dropped.
 
@@ -190,7 +193,7 @@ Reporter keeps **one queue per paired collector** and sends every event to each 
 
 - **Event IDs.** Each event's ID comes from the hook's ID, so it is the same on every collector and on every retry. A collector ignores an ID it already has.
 - **Pairing decides who reports where.** A collector that runs only on a laptop is normally paired with that laptop alone. Otherwise the other machines would keep a queue for a collector that is usually off.
-- **Limits.** Events wait for **30 days**, enough for a long trip, with a size limit as a safety net. Past either one, the oldest go first.
+- **Limits.** Events wait for **30 days**, enough for a long trip, with a size limit as a safety net. Past either one, the oldest go first. A collector keeps its log for 35 days, so it still knows every ID a queue can repeat, and a long trip leaves [no hole in its history](collector.md#late-events).
 - A newly paired collector gets events from then on, not the past.
 
 ### What "separate" means in use
@@ -216,23 +219,27 @@ Both may decide that the same session needs me.
 
 - The window is a **row of tabs along the top**, one per dashboard, over the current dashboard. There is no tree on the left.
 - The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a colour, shown as a dot on its tab. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
-- "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back.
+- "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program; the dashboards that were detached then are detached again at the next start.
 - The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right.
+
+### One UI
+
+One UI runs per user and data folder. A second start asks the first one to show its window, over a local socket that only the user can open, and ends. A message is one line of JSON, such as `{"do":"show"}`; a clicked notification will send `{"do":"openSession","id":"..."}` the same way. The UI speaks first and gives its process ID, because on Windows the caller must let that process take the keyboard before it asks.
 
 ### Panels and layout
 
 A dashboard's layout is a tree of three kinds of node, nested in any combination: **splits**, **tab groups** and **cells**. A cell holds one panel, or is empty. The behaviour is Mirante's ([its description](https://github.com/rrgmc/mirante-core/blob/master/docs/ui.md#editing-layouts)):
 
 - **Locked by default.** The lock button or `F2` turns editing on for the current dashboard. Splits can be resized while locked.
-- **Dragging.** A cell is dragged by its header, a tab by its tab, a tab group by the empty part of its bar. Five zones show on the cell under the cursor: an edge splits it on that side, and the centre makes a tab, or fills an empty cell. Holding `Ctrl` replaces the cell's content. Dropping on a tab bar inserts a tab there, and holding over a tab opens it.
-- **Menus.** Split right, split down, wrap in tabs, add tab, clear cell and remove cell; on a tab, rename, move, delete and ungroup.
+- **Dragging.** A cell is dragged by its header, a tab by its tab, a tab group by the empty part of its bar. Five zones show on the cell under the cursor: an edge splits it on that side, and the centre makes a tab, or fills an empty cell. Holding `Ctrl` replaces the cell's content. Dropping on a tab bar inserts a tab there, and holding over a tab opens it; holding over a dashboard's tab opens that dashboard, so a panel can move there.
+- **Menus.** Split right, split down, wrap in tabs, add tab, duplicate panel, clear cell and remove cell; on a tab, rename, move, delete and ungroup. The menu of a panel also renames and maximises it, and has the panel's own commands, locked or not.
 - **Maximise** shows one cell over the whole dashboard, and back.
 - **Starting layouts:** full, two side by side, two stacked, grid of four, one large with two small, tabs.
 
 Two things differ from Mirante:
 
-- **Adding a panel.** Mirante drags items in from its tree. Here an **Add panel** button lists the panel types: a click adds one, and a drag places it with the same drop zones. An empty cell shows the same list.
-- **The panel belongs to its cell.** In Mirante a cell refers to an item that exists by itself. Here the panel's type, title and settings are saved in the layout, so duplicating a panel makes an independent copy, and removing the cell removes its settings. The confirmation stays, and layout edits can be undone.
+- **Adding a panel.** Mirante drags items in from its tree. Here an **Add panel** button lists the panel types: a click adds one, in the first empty cell or else beside the largest one, and a drag places it with the same drop zones. An empty cell shows the same list.
+- **The panel belongs to its cell.** In Mirante a cell refers to an item that exists by itself. Here the panel's type, title and settings are saved in the layout, so duplicating a panel makes an independent copy, and removing the cell removes its settings. The confirmation stays, and layout edits can be undone while editing is on. Undo brings back where the panels were, not their settings, and a panel moved between two dashboards goes back in both.
 
 The lock protects only the layout: a panel's filter, grouping and order can be changed while it is on.
 
@@ -283,7 +290,7 @@ When the current collector does not know the session, as with a notification fro
 
 ### Storage
 
-Each dashboard is a JSON file in the app's own folder: ID, name, colour, order and layout. Open tabs, window positions (one set per monitor setup) and the current dashboard are kept apart from it, so an exported dashboard is only the dashboard. Importing gives it new IDs.
+Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`: ID, name, colour, order and layout. Open tabs, detached dashboards, window positions (one set per monitor setup) and the current dashboard are kept apart from it, in `ui/state.json`, so an exported dashboard is only the dashboard. Importing gives it new IDs. Keys that a version does not know are written back, and a file that it cannot read is left alone and mentioned in the window.
 
 ```jsonc
 {
@@ -316,6 +323,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 | `src/layout/LayoutEditor.*`, `DragMime.*` | adapted: they edit through Mirante's model and item types |
 | `src/layout/CellFrame.*`, `HeaderPill.*` | adapted: the header shows the panel type, the title, counts and the menu |
 | `src/layout/CellFactory.h` | copied; the app's factory makes panels from the registry |
+| `src/ui/AppStyle.*`, `RootTabBar.*`, `RootDashboardsDialog.*`, `DetachedWindow.*`, `ColourChooser.*` | adapted, for the same look and the same tab row |
 | their tests in `tests/core/` and `tests/layout/` | copied with them, and passing before the first panel is written |
 | `TaskCell`, task dashboards, the preview slot, workspace sync, web views, modules | left out |
 
@@ -345,7 +353,6 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 - **The name's trademark.** On 2026-12-18 a web search found no product or trademark called High Raven, and `highraven.app`, `highraven.dev` and the npm and PyPI packages were free. `highraven.com` and the GitHub account `highraven` are taken; the account `high-raven` was free. Before the first release (M9), search the official trademark databases: the bundle identifier and the data folders are hard to change once installed.
 - **The queue's size limit,** next to its 30 days. Set it from the size of real events in M3.
-- **Events older than the collector keeps.** The event log keeps 14 days by default, and a queue can deliver events 30 days old. Two things follow, to settle in M2: a collector must remember event IDs for at least as long as a queue can repeat them, and after a long trip the home collector's history either loses its first weeks or the log must keep longer. Its hourly digests also miss those hours, since an hour is built once.
 - **What a machine's token opens.** Reporter sends events and follows the notices; the UI reads everything and writes categories and the archive. One kind of token for both, or two, to settle in M4.
 
 ## Not in the first version

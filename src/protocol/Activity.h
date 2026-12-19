@@ -1,0 +1,77 @@
+#pragma once
+
+#include "protocol/Session.h"
+
+namespace highraven
+{
+
+// What kind of thing happened (docs/collector.md, "Activity").
+enum class ActivityKind {
+    Start,   // the session opened or resumed
+    State,   // its state changed, or it moved again after being possibly stuck
+    Stuck,   // it went possibly stuck
+    Summary, // a new summary
+    Notice,  // the collector sent a notice
+    End      // it closed
+};
+
+QString toText(ActivityKind kind);
+std::optional<ActivityKind> activityKindFromText(QStringView text);
+
+// One entry of the activity feed, or of a session's timeline.
+struct Activity {
+    QString cursor; // its place in the feed, for the next page; treat it as opaque
+    Time time{};
+    ActivityKind kind = ActivityKind::State;
+    SessionState state = SessionState::Unknown; // after it
+    std::optional<SessionState> from;           // before it, for State
+    QString summary;                            // for Summary
+    SummarySource summarySource = SummarySource::None;
+    // How it started, why it ended, why a wait on CI ended ("cap", "merged", "closed", "failed"),
+    // or a notice's kind.
+    QString detail;
+    // What a Background entry waits on.
+    int subagents = 0;
+    QString waitPr;
+
+    // The session, as it is now.
+    QString sessionId;
+    QString title;
+    QString project;
+    QString machine;
+    QString account;
+
+    QJsonObject toJson() const;
+    static Activity fromJson(const QJsonObject &json);
+};
+
+// A page of the feed, newest first: GET /activity.
+struct ActivityPage {
+    QList<Activity> entries;
+    QString more;    // the `before` of the next page; empty on the last one
+    Time logStart{}; // the log has nothing older; not set when nothing was deleted yet
+
+    QJsonObject toJson() const;
+    static ActivityPage fromJson(const QJsonObject &json);
+};
+
+// A session's day, by the collector's own clock and time zone.
+struct WorkDay {
+    QString day; // "2026-12-18"
+    WorkTimes times;
+
+    QJsonObject toJson() const;
+    static WorkDay fromJson(const QJsonObject &json);
+};
+
+// A page of one session's timeline: GET /sessions/{id}/history.
+struct SessionHistory {
+    ActivityPage page;
+    bool startIsCut = false; // the session is older than what the log still has
+    QList<WorkDay> days;     // newest first, without the days that it did not live in
+
+    QJsonObject toJson() const;
+    static SessionHistory fromJson(const QJsonObject &json);
+};
+
+} // namespace highraven

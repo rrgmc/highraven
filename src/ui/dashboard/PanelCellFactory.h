@@ -1,0 +1,45 @@
+#pragma once
+
+#include "ui/layout/CellFactory.h"
+
+#include <QObject>
+#include <QString>
+
+namespace highraven
+{
+
+class CellFrame;
+class DashboardStore;
+class PanelRegistry;
+
+// Makes the cells of one dashboard: a CellFrame around the panel that the registry makes for its
+// type, or around the list of panel types in an empty cell. What the user changes in a panel goes
+// to the store, and what changes there goes to the panel.
+class PanelCellFactory : public QObject, public CellFactory
+{
+    Q_OBJECT
+
+public:
+    PanelCellFactory(DashboardStore &store, const PanelRegistry &registry, const QString &dashboard,
+                     QObject *parent = nullptr);
+
+    QWidget *createCell(const std::optional<Panel> &panel, QWidget *parent) override;
+    void updateCell(QWidget *cell, const Panel &panel) override;
+
+signals:
+    // From the list in an empty cell.
+    void panelPicked(QWidget *cell, const QString &type);
+    void panelDragStarted(QWidget *cell, const QString &type);
+    void editRequested(); // the button of an empty cell while the dashboard is locked
+    void maximiseRequested(QWidget *cell);
+
+private:
+    void fillEmptyCell(CellFrame *frame);
+    void showTitle(CellFrame *frame, const Panel &panel) const;
+
+    DashboardStore &m_store;
+    const PanelRegistry &m_registry;
+    QString m_dashboard;
+};
+
+} // namespace highraven

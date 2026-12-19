@@ -1,12 +1,622 @@
 #include "ui/MainWindow.h"
 
+#include "platform/gui/Desktop.h"
+#include "platform/gui/WindowPlacement.h"
+#include "ui/Banner.h"
+#include "ui/dashboard/DashboardActions.h"
+#include "ui/dashboard/DashboardDialog.h"
+#include "ui/dashboard/DashboardFiles.h"
+#include "ui/dashboard/DashboardStore.h"
+#include "ui/dashboard/DashboardTabBar.h"
+#include "ui/dashboard/DashboardsDialog.h"
+#include "ui/dashboard/DetachedWindow.h"
+#include "ui/dashboard/LayoutEditor.h"
+#include "ui/dashboard/ToolRow.h"
+#include "ui/dashboard/UiState.h"
+#include "ui/layout/LockState.h"
+#include "ui/panels/PanelRegistry.h"
+#include "ui/style/Icons.h"
+#include "ui/style/MessageView.h"
+
+#include <highraven/Version.h>
+
+#include <QAction>
+#include <QApplication>
+#include <QCloseEvent>
+#include <QHBoxLayout>
+#include <QMenu>
+#include <QMenuBar>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QStackedWidget>
+#include <QTimer>
+#include <QToolButton>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <map>
+
 namespace highraven
 {
 
-MainWindow::MainWindow(const AppPaths &paths, QWidget *parent) : QMainWindow(parent)
+namespace
+{
+
+constexpr int saveDelayMs = 500;
+const QString mainWindow = QStringLiteral("main");
+
+// The name of a detached window's place in UiState.
+QString windowOf(const QString &dashboard)
+{
+    return QStringLiteral("dashboard/") + dashboard;
+}
+
+// What the first start shows (docs/design.md, "Dashboards").
+Dashboard firstDashboard(const PanelRegistry &registry, const LayoutEditor &editor)
+{
+    const auto cell = [&registry](const char *type) {
+        const QString id = QLatin1String(type);
+        LayoutNode node;
+        node.panel = Panel{newId(), id, QString(), registry.type(id).defaultSettings(), {}};
+        return node;
+    };
+    LayoutNode tabs;
+    tabs.kind = LayoutNode::Kind::Tabs;
+    tabs.children = {cell("activity"), cell("hours")};
+    for (const LayoutNode &tab : tabs.children)
+        tabs.titles.push_back(editor.tabTitle(*tab.panel));
+    Dashboard dashboard;
+    dashboard.name = MainWindow::tr("Sessions");
+    dashboard.layout.kind = LayoutNode::Kind::Split;
+    dashboard.layout.dir = Qt::Horizontal;
+    dashboard.layout.sizes = {2, 1};
+    dashboard.layout.children = {cell("sessions"), tabs};
+    return dashboard;
+}
+
+} // namespace
+
+struct MainWindow::Private {
+    struct Detached {
+        DetachedWindow *window = nullptr;
+        WindowKeeper *keeper = nullptr;
+    };
+
+    MainWindow *q = nullptr;
+    AppPaths paths;
+    const PanelRegistry &registry;
+    DashboardStore store;
+    UiState state;
+    LockState locks;
+    LayoutEditor editor;
+    DashboardServices services{store, registry, editor, locks};
+
+    std::map<QString, DashboardPage *> pages; // those of the tabs that were shown so far
+    std::map<QString, Detached> windows;
+
+    WindowKeeper *keeper = nullptr;
+    QTimer saveSoon;
+    bool ending = false; // closing a detached window does not put it back any more
+
+    DashboardActions *actions = nullptr;
+    DashboardTabBar *tabs = nullptr;
+    QStackedWidget *stack = nullptr;
+    QWidget *nothingOpen = nullptr;
+    Banner *banner = nullptr;
+    DashboardsDialog *list = nullptr; // while it is open
+    QAction *closeTabAction = nullptr;
+    QAction *detachAction = nullptr;
+    QAction *nextAction = nullptr;
+    QAction *previousAction = nullptr;
+    QAction *quitAction = nullptr;
+    QAction *aboutAction = nullptr;
+
+    Private(MainWindow *window, const AppPaths &p, const PanelRegistry &r)
+        : q(window),
+          paths(p),
+          registry(r),
+          store(p.dataFolder(App::Ui) + QStringLiteral("/dashboards")),
+          state(p.dataFolder(App::Ui) + QStringLiteral("/state.json")),
+          editor(store, r)
+    {
+    }
+
+    void load();
+    void buildWindow();
+    void buildMenus();
+    WindowKeeper *keep(QWidget *window, const QString &name);
+    QAction *action(const QString &text, const QKeySequence &key, std::function<void()> command);
+
+    int addTab(const QString &id);
+    void showCurrent();
+    void dropPage(const QString &id);
+    QString newName() const;
+    QString detachedTitle(const Dashboard &dashboard) const;
+    void saveState();
+    void about();
+};
+
+void MainWindow::Private::load()
+{
+    store.load();
+    if (!store.unreadable().isEmpty())
+        banner->say(MainWindow::tr("%n dashboard(s) could not be read. The files are still there.",
+                                   nullptr, int(store.unreadable().size())),
+                    store.unreadable().join(QLatin1Char('\n')));
+    const bool known = state.load();
+    if (store.dashboards().empty()) {
+        state.open = {store.add(firstDashboard(registry, editor))};
+        state.detached.clear();
+    } else if (!known) {
+        for (const Dashboard &dashboard : store.dashboards())
+            state.open << dashboard.id;
+    }
+    const QStringList open = state.open;
+    const QString current = state.current;
+    for (const QString &id : open)
+        addTab(id);
+    if (const int index = tabs->indexOf(current); index >= 0)
+        tabs->setCurrentIndex(index);
+    showCurrent();
+}
+
+void MainWindow::Private::buildWindow()
+{
+    actions = new DashboardActions(services, q);
+
+    auto *tools = new ToolRow(q);
+    tabs = new DashboardTabBar(tools);
+    tools->row()->addWidget(tabs);
+    const auto button = [tools](QAction *action, const QString &name, icons::Icon icon) {
+        auto *result = new QToolButton(tools);
+        result->setObjectName(name);
+        action->setIcon(icons::icon(icon));
+        action->setIconVisibleInMenu(false);
+        result->setDefaultAction(action);
+        result->setAutoRaise(true);
+        result->setIconSize(QSize(18, 18));
+        result->setFocusPolicy(Qt::TabFocus);
+        tools->row()->addWidget(result);
+    };
+    buildMenus();
+    button(q->findChild<QAction *>(QStringLiteral("newDashboard")),
+           QStringLiteral("newDashboardButton"), icons::Icon::Plus);
+    tools->row()->addStretch(1);
+    tools->row()->addWidget(actions->makeButtons(tools));
+    button(q->findChild<QAction *>(QStringLiteral("allDashboards")),
+           QStringLiteral("dashboardsButton"), icons::Icon::Dashboards);
+
+    auto *central = new QWidget(q);
+    auto *column = new QVBoxLayout(central);
+    column->setContentsMargins(0, 0, 0, 0);
+    column->setSpacing(0);
+    banner = new Banner(central);
+    column->addWidget(banner);
+    stack = new QStackedWidget(central);
+    column->addWidget(stack, 1);
+
+    auto *nothing = new MessageView(
+        icons::icon(icons::Icon::Dashboards), MainWindow::tr("No dashboard is open"),
+        MainWindow::tr("Closing a tab keeps its dashboard: open it again from the "
+                       "list, or make a new one."));
+    nothing->setObjectName(QStringLiteral("nothingOpen"));
+    auto *all = new QPushButton(MainWindow::tr("All Dashboards..."));
+    connect(all, &QPushButton::clicked, q, &MainWindow::showDashboards);
+    nothing->addWidget(all);
+    nothingOpen = nothing;
+    stack->addWidget(nothingOpen);
+    q->setCentralWidget(central);
+
+    connect(tabs, &QTabBar::currentChanged, q, [this] { showCurrent(); });
+    connect(tabs, &QTabBar::tabMoved, q, [this] {
+        store.reorder(tabs->dashboards());
+        saveSoon.start();
+    });
+    connect(tabs, &QTabBar::tabCloseRequested, q,
+            [this](int index) { q->closeTab(tabs->dashboardAt(index)); });
+    connect(tabs, &DashboardTabBar::newRequested, q, &MainWindow::newDashboard);
+    connect(tabs, &DashboardTabBar::listRequested, q, &MainWindow::showDashboards);
+    connect(tabs, &DashboardTabBar::detachRequested, q,
+            [this](int index) { q->detach(tabs->dashboardAt(index)); });
+    connect(tabs, &DashboardTabBar::detailsRequested, q,
+            [this](int index) { DashboardDialog::edit(store, tabs->dashboardAt(index), q); });
+    connect(tabs, &DashboardTabBar::exportRequested, q,
+            [this](int index) { dashboardfiles::exportTo(store, tabs->dashboardAt(index), q); });
+}
+
+QAction *MainWindow::Private::action(const QString &text, const QKeySequence &key,
+                                     std::function<void()> command)
+{
+    auto *action = new QAction(text, q);
+    action->setShortcut(key);
+    connect(action, &QAction::triggered, q, std::move(command));
+    return action;
+}
+
+void MainWindow::Private::buildMenus()
+{
+    QMenu *file = q->menuBar()->addMenu(MainWindow::tr("&File"));
+    QAction *add = action(MainWindow::tr("New Dashboard"), Qt::CTRL | Qt::SHIFT | Qt::Key_D,
+                          [this] { q->newDashboard(); });
+    add->setObjectName(QStringLiteral("newDashboard"));
+    file->addAction(add);
+    file->addSeparator();
+    file->addAction(action(MainWindow::tr("Import..."), {},
+                           [this] { q->openDashboard(dashboardfiles::importFrom(store, q)); }));
+    file->addAction(actions->exportFile());
+    file->addSeparator();
+    closeTabAction = action(MainWindow::tr("Close Tab"), QKeySequence::Close,
+                            [this] { q->closeTab(q->current()); });
+    file->addAction(closeTabAction);
+    quitAction = action(MainWindow::tr("Quit"), QKeySequence::Quit, [] { QApplication::quit(); });
+    quitAction->setMenuRole(QAction::QuitRole);
+    file->addAction(quitAction);
+
+    actions->fillEditMenu(q->menuBar()->addMenu(MainWindow::tr("&Edit")));
+
+    QMenu *dashboard = q->menuBar()->addMenu(MainWindow::tr("&Dashboard"));
+    actions->fillDashboardMenu(dashboard);
+    dashboard->addSeparator();
+    dashboard->addAction(actions->details());
+    detachAction =
+        action(MainWindow::tr("Detach into Window"), {}, [this] { q->detach(q->current()); });
+    dashboard->addAction(detachAction);
+    dashboard->addSeparator();
+    const auto step = [this](int by) {
+        if (tabs->count() > 0)
+            tabs->setCurrentIndex((tabs->currentIndex() + by + tabs->count()) % tabs->count());
+    };
+    nextAction =
+        action(MainWindow::tr("Next Dashboard"), Qt::CTRL | Qt::Key_PageDown, [step] { step(1); });
+    previousAction = action(MainWindow::tr("Previous Dashboard"), Qt::CTRL | Qt::Key_PageUp,
+                            [step] { step(-1); });
+    dashboard->addAction(nextAction);
+    dashboard->addAction(previousAction);
+    QAction *all = action(MainWindow::tr("All Dashboards..."), Qt::CTRL | Qt::Key_D,
+                          [this] { q->showDashboards(); });
+    all->setObjectName(QStringLiteral("allDashboards"));
+    dashboard->addAction(all);
+
+    QMenu *view = q->menuBar()->addMenu(MainWindow::tr("&View"));
+    view->addAction(action(MainWindow::tr("Full Screen"), QKeySequence::FullScreen,
+                           [this] { q->setWindowState(q->windowState() ^ Qt::WindowFullScreen); }));
+
+    QMenu *help = q->menuBar()->addMenu(MainWindow::tr("&Help"));
+    aboutAction = action(MainWindow::tr("About High Raven"), {}, [this] { about(); });
+    aboutAction->setMenuRole(QAction::AboutRole);
+    help->addAction(aboutAction);
+}
+
+WindowKeeper *MainWindow::Private::keep(QWidget *window, const QString &name)
+{
+    return new WindowKeeper(
+        window, [this, name](const QString &setup) { return state.place(name, setup); },
+        [this, name](const QString &setup, const WindowPlace &place) {
+            state.setPlace(name, setup, place);
+        });
+}
+
+// In the order of the dashboards.
+int MainWindow::Private::addTab(const QString &id)
+{
+    const Dashboard *dashboard = store.find(id);
+    if (!dashboard)
+        return -1;
+    if (const int index = tabs->indexOf(id); index >= 0)
+        return index;
+    int index = 0;
+    while (index < tabs->count()) {
+        const Dashboard *other = store.find(tabs->dashboardAt(index));
+        if (other && other->order > dashboard->order)
+            break;
+        ++index;
+    }
+    return tabs->insertDashboard(index, *dashboard);
+}
+
+// Makes the page of a tab when it is first shown.
+void MainWindow::Private::showCurrent()
+{
+    const QString id = q->current();
+    DashboardPage *page = nullptr;
+    if (!id.isEmpty()) {
+        DashboardPage *&slot = pages[id];
+        if (!slot) {
+            slot = new DashboardPage(services, id);
+            stack->addWidget(slot);
+        }
+        page = slot;
+    }
+    stack->setCurrentWidget(page ? static_cast<QWidget *>(page) : nothingOpen);
+    actions->setPage(page);
+    closeTabAction->setEnabled(page);
+    detachAction->setEnabled(page);
+    nextAction->setEnabled(tabs->count() > 1);
+    previousAction->setEnabled(tabs->count() > 1);
+    saveSoon.start();
+    if (list)
+        list->refresh();
+}
+
+void MainWindow::Private::dropPage(const QString &id)
+{
+    const auto found = pages.find(id);
+    if (found == pages.end())
+        return;
+    if (actions->page() == found->second)
+        actions->setPage(nullptr);
+    // Later: the page may be what asked for it.
+    stack->removeWidget(found->second);
+    found->second->hide();
+    found->second->deleteLater();
+    pages.erase(found);
+}
+
+QString MainWindow::Private::newName() const
+{
+    for (int number = 1;; ++number) {
+        const QString name = number == 1 ? MainWindow::tr("New dashboard")
+                                         : MainWindow::tr("New dashboard %1").arg(number);
+        if (std::ranges::find(store.dashboards(), name, &Dashboard::name) ==
+            store.dashboards().end())
+            return name;
+    }
+}
+
+// Elsewhere Qt adds the program's name to it, which holds the folder of a test copy.
+QString MainWindow::Private::detachedTitle(const Dashboard &dashboard) const
+{
+    return desktop::macLook() ? paths.titled(dashboard.name) : dashboard.name;
+}
+
+void MainWindow::Private::saveState()
+{
+    saveSoon.stop();
+    state.open = tabs->dashboards();
+    state.current = q->current();
+    state.detached = q->detached();
+    QString error;
+    if (!state.save(&error))
+        banner->say(MainWindow::tr("The state of the windows could not be saved: %1").arg(error));
+}
+
+void MainWindow::Private::about()
+{
+    QMessageBox::about(
+        q, MainWindow::tr("About High Raven"),
+        MainWindow::tr("<b>High Raven</b> %1<p>The AI coding sessions of all your computers.</p>"
+                       "<p>Free software under the GNU General Public License, version 3. It uses "
+                       "Qt %2, and code of mirante-core under the MIT License.</p>")
+            .arg(QLatin1String(kVersion), QLatin1String(qVersion())));
+}
+
+MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, QWidget *parent)
+    : QMainWindow(parent), d(std::make_unique<Private>(this, paths, registry))
 {
     setWindowTitle(paths.titled(QStringLiteral("High Raven")));
-    resize(1100, 700);
+    resize(1200, 760);
+    d->saveSoon.setSingleShot(true);
+    d->saveSoon.setInterval(saveDelayMs);
+    connect(&d->saveSoon, &QTimer::timeout, this, [this] { d->saveState(); });
+
+    d->buildWindow();
+    d->keeper = d->keep(this, mainWindow);
+
+    connect(&d->store, &DashboardStore::failed, this,
+            [this](const QString &message) { d->banner->say(message); });
+    connect(&d->store, &DashboardStore::detailsChanged, this, [this](const QString &id) {
+        const Dashboard *dashboard = d->store.find(id);
+        if (const int index = d->tabs->indexOf(id); index >= 0)
+            d->tabs->showDetails(index, *dashboard);
+        if (const auto found = d->windows.find(id); found != d->windows.end())
+            found->second.window->setWindowTitle(d->detachedTitle(*dashboard));
+    });
+    connect(&d->store, &DashboardStore::removed, this, [this](const QString &id) {
+        closeTab(id);
+        if (const auto found = d->windows.find(id); found != d->windows.end()) {
+            DetachedWindow *window = found->second.window;
+            d->windows.erase(found);
+            window->disconnect(this);
+            window->hide();
+            window->deleteLater();
+        }
+        d->state.forget(windowOf(id));
+        d->saveSoon.start();
+    });
+
+    d->load();
+    // Quitting closes the windows one by one, so what was open is written before that.
+    qApp->installEventFilter(this);
+    // The system ends the session, and may not wait for the rest.
+    connect(qApp, &QGuiApplication::commitDataRequest, this, &MainWindow::save,
+            Qt::DirectConnection);
+}
+
+MainWindow::~MainWindow()
+{
+    // The pages use the store and the editor, and the children of this window outlive both.
+    for (const auto &[id, detached] : d->windows)
+        delete detached.window;
+    for (const auto &[id, page] : d->pages)
+        delete page;
+    d->store.disconnect(this);
+    d->tabs->disconnect(this);
+}
+
+void MainWindow::start()
+{
+    d->keeper->restore();
+    show();
+    const QStringList detachedBefore = d->state.detached;
+    for (const QString &id : detachedBefore)
+        detach(id);
+    // The main window is the one to start with.
+    if (!d->windows.empty())
+        activateWindow();
+}
+
+void MainWindow::showInFront()
+{
+    if (!isVisible())
+        d->keeper->restore();
+    desktop::showInFront(this);
+}
+
+void MainWindow::save()
+{
+    d->keeper->save();
+    for (const auto &[id, detached] : d->windows)
+        detached.keeper->save();
+    d->saveState();
+    d->store.flush();
+}
+
+DashboardStore &MainWindow::store() const
+{
+    return d->store;
+}
+
+LockState &MainWindow::locks() const
+{
+    return d->locks;
+}
+
+void MainWindow::newDashboard()
+{
+    Dashboard dashboard;
+    dashboard.name = d->newName();
+    const QString id = d->store.add(dashboard);
+    d->locks.setUnlocked(id, true); // it is empty: the next thing to do is to fill it
+    openDashboard(id);
+}
+
+void MainWindow::openDashboard(const QString &id)
+{
+    if (const auto found = d->windows.find(id); found != d->windows.end()) {
+        desktop::showInFront(found->second.window);
+        return;
+    }
+    const int index = d->addTab(id);
+    if (index < 0)
+        return;
+    d->tabs->setCurrentIndex(index);
+    d->showCurrent();
+}
+
+void MainWindow::closeTab(const QString &id)
+{
+    const int index = d->tabs->indexOf(id);
+    if (index < 0)
+        return;
+    d->locks.setUnlocked(id, false);
+    d->dropPage(id);
+    d->tabs->removeTab(index); // shows another one
+    if (d->tabs->count() == 0)
+        d->showCurrent();
+}
+
+void MainWindow::detach(const QString &id)
+{
+    const Dashboard *dashboard = d->store.find(id);
+    if (!dashboard || d->windows.contains(id))
+        return;
+    // The page goes with its panels, if it was shown before.
+    DashboardPage *page = nullptr;
+    if (const auto found = d->pages.find(id); found != d->pages.end()) {
+        page = found->second;
+        d->pages.erase(found);
+        if (d->actions->page() == page)
+            d->actions->setPage(nullptr);
+        d->stack->removeWidget(page);
+    } else {
+        page = new DashboardPage(d->services, id);
+    }
+    auto *window = new DetachedWindow(d->services, page, d->quitAction, d->aboutAction);
+    window->setWindowTitle(d->detachedTitle(*dashboard));
+    Private::Detached &detached = d->windows[id];
+    detached = {window, d->keep(window, windowOf(id))};
+    connect(window, &DetachedWindow::closed, this, [this](const QString &closed) {
+        if (!d->ending)
+            putBack(closed);
+    });
+
+    if (const int index = d->tabs->indexOf(id); index >= 0)
+        d->tabs->removeTab(index);
+    d->showCurrent();
+    detached.keeper->restore();
+    window->show();
+}
+
+void MainWindow::putBack(const QString &id)
+{
+    const auto found = d->windows.find(id);
+    if (found == d->windows.end())
+        return;
+    const Private::Detached detached = found->second;
+    detached.keeper->save(); // the place for the next time
+    DashboardPage *page = detached.window->takePage();
+    d->windows.erase(found);
+    d->pages[id] = page;
+    d->stack->addWidget(page);
+    detached.window->hide();
+    detached.window->deleteLater();
+    openDashboard(id);
+}
+
+void MainWindow::showDashboards()
+{
+    if (d->list)
+        return;
+    DashboardsDialog dialog(
+        d->store,
+        [this](const QString &id) { return d->tabs->indexOf(id) >= 0 || d->windows.contains(id); },
+        this);
+    d->list = &dialog;
+    connect(&dialog, &DashboardsDialog::openRequested, this, [this, &dialog](const QString &id) {
+        dialog.accept();
+        openDashboard(id);
+    });
+    dialog.exec();
+    d->list = nullptr;
+}
+
+QString MainWindow::current() const
+{
+    return d->tabs->dashboardAt(d->tabs->currentIndex());
+}
+
+QStringList MainWindow::openTabs() const
+{
+    return d->tabs->dashboards();
+}
+
+QStringList MainWindow::detached() const
+{
+    QStringList ids;
+    for (const auto &[id, window] : d->windows)
+        ids << id;
+    return ids;
+}
+
+// The main window is the program: closing it closes the detached ones too, and they come back with
+// it at the next start.
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    if (!d->ending)
+        save();
+    d->ending = true;
+    for (const auto &[id, detached] : d->windows)
+        detached.window->close();
+    event->accept();
+}
+
+bool MainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::Quit && watched == qApp && !d->ending) {
+        save();
+        d->ending = true;
+    }
+    return QMainWindow::eventFilter(watched, event);
 }
 
 } // namespace highraven

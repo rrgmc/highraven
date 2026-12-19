@@ -1,0 +1,100 @@
+#pragma once
+
+#include "collector/StoreError.h"
+#include "protocol/Category.h"
+#include "protocol/Event.h"
+#include "protocol/Notice.h"
+
+#include <QJsonObject>
+#include <QSqlDatabase>
+#include <QVariant>
+
+#include <functional>
+#include <optional>
+
+namespace highraven
+{
+
+// The collector's SQLite file (docs/collector.md, "Storage"): what it must not forget, and no rule.
+// Every function throws a StoreError when the database fails.
+class Store
+{
+public:
+    // What is stored of a session besides its events.
+    struct StoredSession {
+        QString id;
+        bool archived = false;
+        Time unarchivedAt{};
+        bool isCategoryManual = false;
+        qint64 categoryId = 0; // 0 for none
+        QJsonObject base;      // SessionTimeline::toBase(), or empty
+    };
+
+    // Several changes that are made together or not at all. Without commit() they are undone.
+    class Transaction
+    {
+    public:
+        explicit Transaction(Store &store);
+        ~Transaction();
+        Q_DISABLE_COPY_MOVE(Transaction)
+        void commit();
+
+    private:
+        QSqlDatabase m_database;
+        bool m_open = true;
+    };
+
+    // Opens the file, makes it when it is missing, and brings it to the newest schema.
+    explicit Store(const QString &file);
+    // Closes it properly: no -wal file stays behind.
+    ~Store();
+    Q_DISABLE_COPY_MOVE(Store)
+
+    QList<StoredSession> sessions() const;
+    void addSession(const QString &id, bool archived);
+    void setArchived(const QString &id, bool archived, Time unarchivedAt);
+    void setSessionCategory(const QString &id, bool isManual, qint64 categoryId);
+    QJsonObject base(const QString &id) const;
+    void setBase(const QString &id, const QJsonObject &base);
+
+    // Logs the event. False when its ID is there already, and then nothing changes.
+    bool addEvent(const Event &event);
+    // Gives each logged event of one session, or of all when `sessionId` is empty, ordered by
+    // session and time, those older than `before` only when that is set. `take` must not use the
+    // store.
+    void readEvents(const QString &sessionId, const std::function<void(Event &&)> &take,
+                    Time before = kNoTime) const;
+    // Some of the sessions with events older than `time`.
+    QStringList sessionsWithEventsBefore(Time time, int limit) const;
+    void deleteEvents(const QString &sessionId, Time before);
+    qint64 eventCount() const;
+
+    Categories categories() const;
+    qint64 addCategory(const QString &name, const QString &colour);
+    void updateCategory(const Category &category);
+    void deleteCategory(qint64 id);
+    void orderCategories(const QList<qint64> &ids);
+    // 0 removes the project's default.
+    void setProjectCategory(const QString &project, qint64 categoryId);
+
+    // Stores the notice and gives its ID.
+    qint64 addNotice(const Notice &notice);
+    // The notices after `id` that are not older than `since`, oldest first.
+    QList<Notice> noticesAfter(qint64 id, Time since) const;
+    // The newest ID that was ever given out; 0 before the first.
+    qint64 newestNoticeId() const;
+    void deleteNotices(Time before);
+
+    // Everything before this was deleted from the log; kNoTime when nothing was.
+    Time logStart() const;
+    void setLogStart(Time time);
+
+private:
+    QSqlQuery run(const QString &statement, const QVariantList &values = {}) const;
+    void close();
+
+    QString m_connection;
+    QSqlDatabase m_database;
+};
+
+} // namespace highraven

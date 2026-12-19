@@ -1,0 +1,223 @@
+#include "ui/dashboard/DashboardActions.h"
+
+#include "ui/dashboard/DashboardDialog.h"
+#include "ui/dashboard/DashboardFiles.h"
+#include "ui/dashboard/DashboardStore.h"
+#include "ui/dashboard/LayoutEditor.h"
+#include "ui/dashboard/PanelTypeList.h"
+#include "ui/layout/LockState.h"
+#include "ui/layout/Presets.h"
+#include "ui/style/Icons.h"
+
+#include <QAction>
+#include <QHBoxLayout>
+#include <QMenu>
+#include <QToolButton>
+
+namespace highraven
+{
+
+namespace
+{
+
+// The text of the button's tooltip, with the key. The action's own texts are for the menu.
+QToolButton *toolButton(QAction *action, const QString &name, QWidget *parent)
+{
+    auto *button = new QToolButton(parent);
+    button->setObjectName(name);
+    button->setDefaultAction(action);
+    button->setAutoRaise(true);
+    button->setIconSize(QSize(18, 18));
+    button->setFocusPolicy(Qt::TabFocus);
+    return button;
+}
+
+} // namespace
+
+DashboardActions::DashboardActions(const DashboardServices &services, QWidget *window)
+    : QObject(window), m_services(services), m_window(window), m_layouts(new QMenu(window))
+{
+    m_edit = add(tr("Edit Layout"), QKeySequence(Qt::Key_F2), &DashboardActions::toggleEditing);
+    m_edit->setCheckable(true);
+    m_addPanel = add(tr("Add Panel"), {}, &DashboardActions::chooseNewPanel);
+    m_addPanel->setIcon(icons::icon(icons::Icon::AddPanel));
+    m_undo = add(tr("Undo Layout Change"), QKeySequence::Undo, &DashboardActions::undo);
+    m_undo->setIcon(icons::icon(icons::Icon::Undo));
+    m_redo = add(tr("Redo Layout Change"), QKeySequence::Redo, &DashboardActions::redo);
+    m_redo->setIcon(icons::icon(icons::Icon::Redo));
+    m_maximise = add(tr("Maximise Panel"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M),
+                     &DashboardActions::toggleMaximised);
+    m_details = add(tr("Edit Dashboard..."), {}, &DashboardActions::editDetails);
+    m_export = add(tr("Export..."), {}, &DashboardActions::exportToFile);
+
+    m_layouts->setTitle(tr("Starting Layout"));
+    const QStringList names = presets::names();
+    for (int i = 0; i < names.size(); ++i) {
+        connect(m_layouts->addAction(names[i]), &QAction::triggered, this, [this, i] {
+            const LayoutNode *tree =
+                m_page ? m_services.store.layout(m_page->dashboard()) : nullptr;
+            if (tree)
+                m_services.store.setLayout(m_page->dashboard(),
+                                           presets::build(i, *tree, [this](const Panel &panel) {
+                                               return m_services.editor.tabTitle(panel);
+                                           }));
+        });
+    }
+
+    const auto changed = [this](const QString &dashboard) {
+        if (m_page && m_page->dashboard() == dashboard)
+            update();
+    };
+    connect(&services.store, &DashboardStore::layoutChanged, this, changed);
+    connect(&services.locks, &LockState::changed, this, changed);
+    update();
+}
+
+QAction *DashboardActions::add(const QString &text, const QKeySequence &key,
+                               void (DashboardActions::*command)())
+{
+    auto *action = new QAction(text, this);
+    action->setShortcut(key);
+    action->setIconVisibleInMenu(false);
+    connect(action, &QAction::triggered, this, command);
+    // In the window too, so the key works while the menu bar is hidden or the system's.
+    m_window->addAction(action);
+    return action;
+}
+
+void DashboardActions::setPage(DashboardPage *page)
+{
+    if (m_page)
+        disconnect(m_page, nullptr, this, nullptr);
+    m_page = page;
+    if (page)
+        connect(page, &DashboardPage::maximisedChanged, this, &DashboardActions::update);
+    update();
+}
+
+void DashboardActions::fillEditMenu(QMenu *menu) const
+{
+    menu->addAction(m_undo);
+    menu->addAction(m_redo);
+}
+
+void DashboardActions::fillDashboardMenu(QMenu *menu) const
+{
+    menu->addAction(m_edit);
+    menu->addAction(m_addPanel);
+    menu->addMenu(m_layouts);
+    menu->addSeparator();
+    menu->addAction(m_maximise);
+}
+
+QWidget *DashboardActions::makeButtons(QWidget *parent)
+{
+    auto *row = new QWidget(parent);
+    auto *layout = new QHBoxLayout(row);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(2);
+
+    m_editButtons = new QWidget(row);
+    m_editButtons->setObjectName(QStringLiteral("editButtons"));
+    auto *editing = new QHBoxLayout(m_editButtons);
+    editing->setContentsMargins(0, 0, 0, 0);
+    editing->setSpacing(2);
+    m_addButton = toolButton(m_addPanel, QStringLiteral("addPanelButton"), m_editButtons);
+    m_addButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    editing->addWidget(m_addButton);
+    auto *layouts = new QToolButton(m_editButtons);
+    layouts->setObjectName(QStringLiteral("layoutsButton"));
+    layouts->setText(tr("Layout"));
+    layouts->setToolTip(tr("Starting layouts. The panels stay."));
+    layouts->setAutoRaise(true);
+    layouts->setFocusPolicy(Qt::TabFocus);
+    layouts->setPopupMode(QToolButton::InstantPopup);
+    layouts->setMenu(m_layouts);
+    editing->addWidget(layouts);
+    editing->addWidget(toolButton(m_undo, QStringLiteral("undoButton"), m_editButtons));
+    editing->addWidget(toolButton(m_redo, QStringLiteral("redoButton"), m_editButtons));
+    layout->addWidget(m_editButtons);
+    layout->addWidget(toolButton(m_edit, QStringLiteral("lockButton"), row));
+    update();
+    return row;
+}
+
+void DashboardActions::update()
+{
+    const QString dashboard = m_page ? m_page->dashboard() : QString();
+    const bool unlocked = m_page && m_services.locks.isUnlocked(dashboard);
+    const QString key = m_edit->shortcut().toString(QKeySequence::NativeText);
+    m_edit->setEnabled(m_page);
+    m_edit->setChecked(unlocked);
+    m_edit->setIcon(icons::icon(unlocked ? icons::Icon::LockOpen : icons::Icon::LockClosed));
+    m_edit->setToolTip(unlocked ? tr("Lock the layout (%1)").arg(key)
+                                : tr("Edit the layout (%1)").arg(key));
+    m_addPanel->setEnabled(unlocked);
+    m_layouts->setEnabled(unlocked);
+    m_layouts->menuAction()->setEnabled(unlocked);
+    m_undo->setEnabled(unlocked && m_services.store.canUndo(dashboard));
+    m_redo->setEnabled(unlocked && m_services.store.canRedo(dashboard));
+    m_maximise->setEnabled(m_page);
+    m_maximise->setText(m_page && m_page->isMaximised() ? tr("Restore Panel")
+                                                        : tr("Maximise Panel"));
+    m_details->setEnabled(m_page);
+    m_export->setEnabled(m_page);
+    if (m_editButtons)
+        m_editButtons->setVisible(unlocked);
+}
+
+void DashboardActions::toggleEditing()
+{
+    if (m_page)
+        m_services.locks.setUnlocked(m_page->dashboard(),
+                                     !m_services.locks.isUnlocked(m_page->dashboard()));
+    update(); // the click has checked the action by itself
+}
+
+void DashboardActions::chooseNewPanel()
+{
+    if (!m_page || !m_addButton)
+        return;
+    auto *popup = new PanelTypePopup(m_services.registry, m_window);
+    connect(popup, &PanelTypePopup::picked, this, [this](const QString &type) {
+        if (m_page)
+            m_page->addPanel(type);
+    });
+    connect(popup, &PanelTypePopup::dragStarted, this, [this](const QString &type) {
+        if (m_page)
+            m_services.editor.dragNewPanel(m_page, type);
+    });
+    popup->showUnder(m_addButton);
+}
+
+void DashboardActions::undo()
+{
+    if (m_page)
+        m_services.store.undo(m_page->dashboard());
+}
+
+void DashboardActions::redo()
+{
+    if (m_page)
+        m_services.store.redo(m_page->dashboard());
+}
+
+void DashboardActions::toggleMaximised()
+{
+    if (m_page)
+        m_page->toggleMaximised();
+}
+
+void DashboardActions::editDetails()
+{
+    if (m_page)
+        DashboardDialog::edit(m_services.store, m_page->dashboard(), m_window);
+}
+
+void DashboardActions::exportToFile()
+{
+    if (m_page)
+        dashboardfiles::exportTo(m_services.store, m_page->dashboard(), m_window);
+}
+
+} // namespace highraven

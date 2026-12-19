@@ -23,14 +23,16 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
 
 - Reporter answers `202` with no body **before doing any work**.
 - The whole hand-over has 200 ms, with no proxy. Anything but a `202` means the spool. A refused token or a malformed request also writes one line to stderr; no Reporter running is normal, and says nothing.
-- The port and the token are in a file that Reporter writes when it starts, readable by its owner only. The token is kept across restarts.
+- The port and the token are in `reporter/endpoint.json`, which Reporter writes when it starts, readable by its owner only: `{"port", "token", "stopped", "version"}`. The token is kept across restarts. The port is 0 while Reporter does not run, and `stopped` is true only when it was stopped on purpose.
+- Reporter's listener has a thread of its own, so an answer never waits for the work on another event. An event that was answered but not yet handled is spooled when Reporter stops; a Reporter that is killed in those milliseconds loses it.
 - A hook and a Reporter of different versions still work together. Reporter logs the difference once.
 
 ### The spool
 
-- One file per event, with the same content as the request, named so that a plain sort gives the order of arrival.
+- One file per event, with the same content as the request, named `<microseconds>-<id>.json`, so that a plain sort gives the order of arrival. It is written as `.tmp`, then renamed. A `.tmp` that is a minute old was left by a hook that was killed: Reporter takes it when it is whole.
 - Reporter takes the files in order when it starts, when an event of a session with spooled files arrives, and on a look every 30 s.
-- Past its size limit, the hook deletes the oldest files first.
+- Past its size limit, 256 MB, the hook deletes the oldest files first.
+- A file is deleted only when its event was handled. Reporter keeps the last 20,000 IDs that it handled in `reporter/handled-ids`, so an event that came both ways counts once, also across a restart.
 - A `SessionEnd` hook has 1.5 s for everything: it spools first, and starts Reporter only with time left.
 
 ### Starting Reporter
@@ -79,13 +81,14 @@ An entry goes when the session ends, or after 24 hours without an event. Nothing
 - A project is the last two segments of the git remote (`example/shop`), so one repository is one project on every machine. Without a remote it is the main repository's folder name, then the folder's own.
 - Inside `<repo>/.claude/worktrees/<name>`, it is `<repo>`'s.
 - The full name is kept beside it (`github.com/example/shop`, `gitlab.example/group/sub/shop`), since GitLab groups nest: the remote without scheme, user and `.git`, with an http port kept and an ssh port dropped.
-- Both are remembered per folder and asked again after a day. `git` gets 2 s. When it times out, the event says no project, and the collector keeps the one it has.
+- Both are remembered per folder, in `reporter/projects.json`, and asked again after a day, or after 10 minutes where there was no remote. `git` gets 2 s. When it times out, the event says no project, and the collector keeps the one it has.
 
 ## Repositories
 
 A session can work in several, such as one started in a folder that holds many.
 
 - **Finding them.** From `cwd`, and from each path in a tool's input: `file_path`, `path`, `notebook_path`, and in shell commands the folder after `cd`, `chdir`, `Set-Location`, `sl` or `git -C`, at the start and after `&&`, `||`, `;`, `|`, `&` or a line break. Each `cd` moves the folder that later paths start from, until one that cannot be resolved (`cd -`, a variable). In Git Bash on Windows, `/x/folder` is a drive. The repository is the nearest folder upward with a `.git` folder or file. A worktree is a repository of its own.
+- **Not on other servers.** On Windows, only looking at `\\server\share` signs in to that server, and one that is not there takes seconds. So such a path counts only when the session itself works on that server.
 - **Reading one,** with no git process: a `.git` file leads to the worktree's git folder, and its `commondir` to the main one. `HEAD` holds a branch or a commit. The commit of a branch is in its loose file, else in `packed-refs`. What cannot be read is sent with no branch.
 - **Remembering them.** At most 10 per session, the most recently touched first, each dropped after a day untouched. Branches are read again for every event, since they change under a session.
 - **On the wire,** `dir` is relative to `cwd`: `.` for the repository holding it, a relative path inside it, and only the folder's name for one outside, so no other absolute path is sent.
@@ -165,6 +168,13 @@ The first version shows simple notifications, in one fixed look. Later they beco
 | `summary`, `link` | run by a session |
 | `summarize --session <id> [--dry-run]` | the automatic summary, once, by hand |
 | `skill` | write the skill into a config folder; a file someone else wrote is kept |
+
+### Installing the hooks
+
+- Only `settings.json` of the folder given is changed, and in it only our own entries: those that run a program named `highraven-hook` with the same `--data`. So a hook whose program has moved is put right, and an installed copy and a test copy leave each other's alone.
+- Every other byte stays, with its order, spaces and line ends. `uninstall` takes out what `install` put in.
+- A file that is not valid JSON, has the same key twice, or has another shape than Claude Code's is refused and left alone.
+- The old file is kept beside it as `settings.json.<time>.highraven-backup`, readable by its owner only, whenever something changes. Claude Code writes this file too, so it is read once more right before it is replaced.
 
 ## Stopping and upgrading
 
