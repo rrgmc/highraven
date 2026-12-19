@@ -386,8 +386,10 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
     }
     if (read.call)
         event.prUrls = pullRequestsOf(*read.call);
-    if (event.type == EventType::TurnEnd)
-        addTurnEnd(event, *session, read.reply);
+    if (event.type == EventType::TurnEnd) {
+        addTurnEnd(event, *session);
+        addReplyQuestion(event, *session, read.reply);
+    }
     if (read.remoteInTranscript)
         addRemoteLinks(event, session->tokens.remoteSession());
     // Only the transcript says whether the session has gone on after an approval of its own.
@@ -474,16 +476,29 @@ void SessionQueues::forget(const QString &key)
     emit processesChanged();
 }
 
-void SessionQueues::addTurnEnd(Event &event, const CachedSession &session,
-                               const QString &reply) const
+void SessionQueues::addTurnEnd(Event &event, const CachedSession &session) const
 {
-    QString question = session.question;
-    if (question.isEmpty() && !session.questionOpen && !session.summaryTurn)
-        question = replyQuestion(reply);
-    if (!question.isEmpty() || session.questionOpen)
-        event.needs =
-            Needs{.reason = u"question"_s, .message = question, .tool = {}, .subagentId = {}};
+    if (!session.question.isEmpty() || session.questionOpen)
+        event.needs = Needs{
+            .reason = u"question"_s, .message = session.question, .tool = {}, .subagentId = {}};
     event.waitPr = waitedFor(session.waits);
+}
+
+// What the turn's reply asks, when the agent has not said itself that it asks something.
+void SessionQueues::addReplyQuestion(Event &event, const CachedSession &session,
+                                     const QString &reply) const
+{
+    if (event.type != EventType::TurnEnd || event.needs || session.summaryTurn)
+        return;
+    const QString question = replyQuestion(reply);
+    if (question.isEmpty())
+        return;
+    event.needs = Needs{.reason = u"question"_s, .message = question, .tool = {}, .subagentId = {}};
+    // A guess, for an agent whose events say how they are known.
+    if (event.origin != EventOrigin::NotSaid) {
+        event.origin = EventOrigin::Text;
+        event.confidence = Confidence::Inferred;
+    }
 }
 
 // The end of a turn that was broken off without a word. False when the session has gone on.
@@ -668,8 +683,10 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
                 session->approvals.removeOne({event.event.subagentId, event.callId});
             const bool isOut = !noFailure && !isReviewed &&
                                (!work->looksOn || goesOut(work->read, *session, found));
-            if (event.replyInTranscript)
+            if (event.replyInTranscript) {
                 session->noteReply(event.reply);
+                addReplyQuestion(work->read.event, *session, event.reply);
+            }
             m_cache.save(work->key);
             if (!isOut) {
                 end(work, true);

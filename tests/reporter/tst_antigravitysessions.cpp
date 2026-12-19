@@ -85,6 +85,8 @@ private slots:
     void aToolBesideASubagents();
     void aQuestion();
     void aPlanToReview();
+    void aQuestionInTheReply();
+    void aPlanWinsOverTheReply();
     void aSlowCommand();
     void aNewPromptBesideWork();
     void aServer();
@@ -285,6 +287,50 @@ void AntigravitySessionsTest::aPlanToReview()
     take(7, "Stop", stop());
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(state(), u"ready"_s);
+}
+
+void AntigravitySessionsTest::aQuestionInTheReply()
+{
+    take(1, "PreInvocation", model(0, 1));
+    transcript(reply(2, "Fixed it. **Shall I push it?**"));
+    take(2, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(asksMe(), u"Shall I push it?"_s);
+    QVERIFY(timeline().session().mayNeedInput()); // it is only read from the text
+    QVERIFY(last().origin == EventOrigin::Text);
+    QCOMPARE(last().stopReason, u"end_turn"_s);
+    QVERIFY(last().tokens);
+    take(3, "PreInvocation", model(0, 3, "Yes"));
+    transcript(reply(4, "Pushed."));
+    take(4, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"ready"_s);
+    QVERIFY(last().confidence == Confidence::Announced);
+    // While work goes on, the question still wins, until the agent goes on by itself.
+    take(5, "PreInvocation", model(0, 5, "Run it"));
+    transcript(reply(6, "It runs. Anything else?"));
+    take(6, "Stop", stop(false));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(asksMe(), u"Anything else?"_s);
+    take(7, "PreInvocation", model(0, 7, "Run it"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"working"_s);
+}
+
+// What the agent says itself is no guess.
+void AntigravitySessionsTest::aPlanWinsOverTheReply()
+{
+    const QJsonObject plan =
+        tool("write_file", {{"Path"_L1, "/brain/s1/plan.md"_L1},
+                            {"ArtifactMetadata"_L1, QJsonObject{{"RequestFeedback"_L1, true}}}});
+    take(1, "PreInvocation", model(0, 1));
+    take(2, "PreToolUse", plan);
+    take(3, "PostToolUse", plan);
+    transcript(reply(3, "Is the plan fine?"));
+    take(4, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(asksMe(), u"Please review plan.md"_s);
+    QVERIFY(!timeline().session().mayNeedInput());
 }
 
 // The command goes on after WaitMsBeforeAsync, the turn ends, and the agent wakes up by itself once

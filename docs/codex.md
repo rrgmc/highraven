@@ -27,7 +27,7 @@ Reference: <https://learn.chatgpt.com/codex/hooks.md>
 | `PreToolUse`, only for `^request_user_input` | `input.required` |
 | `PostToolUse` | `tool.end`, except of `request_user_input_async` |
 | `PostModelRequest`, `async` | `turn.error` when it failed and the transcript says that the turn ended so |
-| `Stop`, `Interrupt` | `turn.end`, with `end_turn` or `cancelled` |
+| `Stop`, `Interrupt` | `turn.end`, with `end_turn` or `cancelled`. A reply that closes with a question makes it a [guess](reporter.md#a-turns-end) that it waits for me |
 | `SubagentStart`, `SubagentStop` | `subagent.start`, `subagent.end` |
 | `PreCompact` | `context.compact` |
 | `SessionEnd` | `session.end`, spooled first |

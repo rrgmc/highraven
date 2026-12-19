@@ -67,6 +67,7 @@ private slots:
     void aWholeTurn();
     void aQuestionStaysOpen();
     void aQuestionAfterTheTurn();
+    void aQuestionInTheReply();
     void anotherPromptEndsIt();
     void anApprovalBesideAQuestion();
     void aToolBesideAnApproval();
@@ -215,6 +216,24 @@ void CodexSessionsTest::anotherPromptEndsIt()
     take(60, "PostToolUse", tool("Bash"));
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(sent(), u"input.required turn.start tool.end"_s);
+}
+
+void CodexSessionsTest::aQuestionInTheReply()
+{
+    const QJsonObject asks{{"last_assistant_message"_L1, "Fixed it. Shall I push it?"_L1}};
+    take(1, "UserPromptSubmit", {{"prompt"_L1, "Fix it"_L1}});
+    take(2, "Stop", asks);
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(asksMe(), u"Shall I push it?"_s);
+    QVERIFY(session().mayNeedInput()); // it is only read from the text
+    QVERIFY(last().origin == EventOrigin::Text);
+    // One that the agent asked itself is certain, whatever the reply says.
+    take(3, "UserPromptSubmit", {{"prompt"_L1, "Yes"_L1}});
+    take(4, "PreToolUse", kQuestion);
+    take(5, "Stop", asks);
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(asksMe(), u"Merge it now?"_s);
+    QVERIFY(!session().mayNeedInput());
 }
 
 void CodexSessionsTest::anApprovalBesideAQuestion()

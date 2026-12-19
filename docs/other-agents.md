@@ -150,7 +150,13 @@ Codex comes first, since it announces nearly everything and so shapes the adapte
   - Not seen: the desktop app, the IDE, the terminal UI and `agy server` with these hooks, macOS, Linux, and versions that refuse a tool when a hook gives no decision.
 - [ ] **A5 Gemini CLI.** Hooks, `ask_user`, tokens, and the session ID that changes on fallback (linked by `transcript_path`).
 - [ ] **A6 Cursor and Grok.**
-- [ ] **A7 Questions from the reply.** Rung 4 for Codex and Antigravity. The rule for a closing "?" is built and works on any reply that an adapter gives; Antigravity's has to come from its transcript.
+- [x] **A7 Questions from the reply.** Rung 4 for Codex and Antigravity, with the rule for a closing "?".
+
+  **As built:**
+  - The question goes out with the `turn.end`, as [a guess](reporter.md#a-turns-end): it shows as "may need you", and notifies after 3 minutes. One that the agent asks itself wins, and is certain.
+  - Claude Code's stays certain, as it was: its events do not say how they are known.
+  - A summary that is written for the turn does not answer it yet.
+  - Seen with real sessions of `agy` 1.6.1. For Codex with invented events only.
 
 ## Later
 

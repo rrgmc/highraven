@@ -155,6 +155,7 @@ Only an event newer than the one that set the state can change it.
 
 - `turn.idle` leaves a session that waits on a question as it is. It comes about a minute after the turn ended, and must not turn the wait into `ready`.
 - An `input.required` with no message does not replace a wait that has one. Claude Code sends a plain permission notice a few seconds after the question's own event, about the same wait.
+- A `turn.end` whose question was only read from the reply says so: its origin is `text`, and its confidence `inferred`. It is a [guess](collector.md#notifications) like one from silence, and shows and notifies as one.
 - Any other newer event that changes the state ends the question.
 - A question that a subagent asked ends only with that subagent's own events, or the session's: the other subagents go on working meanwhile.
 

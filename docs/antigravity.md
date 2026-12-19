@@ -40,6 +40,7 @@ So the hook needs no answer for this agent. **Older versions could not be tried.
 | none | `session.end`, from [the process](reporter.md#when-the-process-ends) |
 
 - A question ends with the `PostToolUse` of `ask_question`. A plan to review is a question too, and the session waits on it from its `Stop` on.
+- A reply that closes with a question makes the `turn.end` a [guess](reporter.md#a-turns-end) that it waits for me.
 - `terminationReason`: `NO_TOOL_CALL` is `end_turn`, `USER_CANCELED` is `cancelled`, `MAX_INVOCATIONS` is `max_turn_requests`. Only the first was seen.
 
 ## What happens, and what the hooks say
