@@ -114,14 +114,16 @@ Every agent stops at the first rung it has:
 
 ## Steps
 
+Codex comes first, since it announces nearly everything and so shapes the adapters' interface. Antigravity is next, because it has been seen running; Gemini CLI has not.
+
 - [ ] **A0 Checks.** Install each agent on a test machine with a hook that logs every event. Codex: mostly [done](codex.md); left are turns in the terminal UI, the IDE extension, macOS, a usage limit in the middle of a turn, and `async` hooks. Gemini CLI: `BeforeTool` for `ask_user`, `AfterAgent` on cancel and on errors, hooks inside subagents. Antigravity: mostly [done](antigravity.md); left are scheduled tasks, the IDE, the terminal UI, macOS, and a `PreToolUse` hook that prints nothing. Grok: what `Notification` carries, and which Claude hooks fire. Cursor: whether `stop` has token counts. Each finding moves a cell in the tables above, before any adapter is written.
-- [ ] **A1 Agents in the UI.** The source and confidence of a state, `unknown`, capabilities, the agent's icon, and the agent as a filter and a level of grouping.
+- [ ] **A1 Agents in the UI.** The source and confidence of a state, `unknown`, capabilities, and the agent's icon. The agent as a filter and a level of grouping is built.
 - [ ] **A2 Liveness.**
-- [ ] **A3 Codex.** The closest to Claude: hooks for everything, tokens with the window, `turn_id`. Its own parts are the trust step, reviews by a model, and answers that look like prompts.
-- [ ] **A4 Gemini CLI.** Hooks, `ask_user`, tokens, and the session ID that changes on fallback (linked by `transcript_path`).
-- [ ] **A5 Antigravity.** Hooks, the approval timer, `fullyIdle`, cancelled turns from the transcript.
+- [ ] **A3 The adapters' interface, and Codex.** Built together, so that a second agent shows where the line runs. Reporter chooses an adapter only to read a hook today. Claude's alone are still: installing and checking the hooks (`Commands`), the transcript's tokens (`Transcript`, used by the session cache), the names of tools (`ToolCall`, `Questions`, `PullRequests`, `CiWaits`), worktree folders (`Projects`), and `CLAUDE_CONFIG_DIR` in the hook. They move behind the interface, and nothing changes for Claude. Codex is the closest to Claude: hooks for everything, tokens with the window, `turn_id`. Its own parts are the trust step, reviews by a model, and answers that look like prompts.
+- [ ] **A4 Antigravity.** Hooks, the approval timer, `fullyIdle`, cancelled turns from the transcript. First try a `PreToolUse` hook that prints nothing: the answer decides whether ours may stay silent.
+- [ ] **A5 Gemini CLI.** Hooks, `ask_user`, tokens, and the session ID that changes on fallback (linked by `transcript_path`).
 - [ ] **A6 Cursor and Grok.**
-- [ ] **A7 Questions from the reply.** Rung 4 for Codex and Antigravity.
+- [ ] **A7 Questions from the reply.** Rung 4 for Codex and Antigravity. The rule for a closing "?" is built and works on any reply that an adapter gives; Antigravity's has to come from its transcript.
 
 ## Later
 
