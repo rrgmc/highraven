@@ -1,0 +1,45 @@
+#pragma once
+
+#include <QProcess>
+#include <QString>
+#include <QStringList>
+
+namespace highraven
+{
+
+// One of our programs, such as "highraven-reporter", in a process of its own. It is ended when this
+// goes out of scope.
+class Program
+{
+public:
+    // `home` takes the place of the user's home folder; empty keeps the test's own.
+    explicit Program(const QString &name, const QStringList &arguments = {},
+                     const QString &home = {});
+    ~Program();
+    Q_DISABLE_COPY_MOVE(Program)
+
+    QProcess &process() { return m_process; }
+
+    void start();
+    // Starts, with `input` on stdin, and waits for the end. False when it did not end by itself.
+    bool run(const QByteArray &input = {});
+    // Waits until stdout holds `text`. False when the program ended without it, or took too long.
+    bool waitForOutput(const QByteArray &text);
+    // Asks it to stop as a service manager or Ctrl+Break does, and waits for the end.
+    bool stop();
+    // Ends it the hard way, as a crash would.
+    bool kill();
+
+    QByteArray output();
+    QByteArray errorOutput();
+
+private:
+    void prepare();   // one per system
+    bool askToStop(); // one per system
+
+    QProcess m_process;
+    QByteArray m_output;
+    QByteArray m_errorOutput;
+};
+
+} // namespace highraven

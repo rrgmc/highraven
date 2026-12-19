@@ -78,6 +78,20 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 - launchd creates the log file itself, readable by everyone. Set its mode when the program starts.
 - A LaunchAgent's `PATH` is short: it has neither Homebrew's folders nor `~/.local/bin`.
 
+## Programs without a console on Windows
+
+- Started from a terminal, they have no stdout unless it is redirected. `AttachConsole(ATTACH_PARENT_PROCESS)` borrows the terminal's. Give it back at once, or closing the terminal ends the program.
+- Borrowing replaces the standard handles, and giving back leaves them invalid: look up once, at the start, what the program was started with (M1).
+- The terminal does not wait for them, so its prompt shows before their output.
+
+## The thread sanitizer
+
+- **It needs a Qt built with it.** With the prebuilt one it reported races in correct programs (M1): signals queued to another thread, and `QThreadPool`. Some reports point at our own code, so hiding them would hide real ones. `tools/linux/build-qt-tsan.sh` builds Qt once, without GLib.
+- With that Qt the same programs gave no report, and real races were found every time, also one behind a queued signal. A race is missed when one of Qt's own locks happens to order the two threads, so let a test's threads overlap.
+- It also needs the kernel's random addresses off (`setarch -R`), which Docker's default seccomp profile forbids.
+- On the Mac the prebuilt Qt is used, so expect such reports there, and believe the container. The programs of M1 gave none, as they have no threads of their own yet. A correct test program with a signal queued to another thread did give one, which pointed at its own code and not at Qt.
+- On the Mac every Qt program takes 2 s to start with this sanitizer, so `tst_programs`, which starts many, takes a minute.
+
 ## Files
 
 - **Owner-only** is mode 600, or on Windows a protected access list with the user, SYSTEM and Administrators.
@@ -94,6 +108,8 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 - With `AUTOMOC`, list `TrayIcon.h` among the sources: moc finds a header by itself only beside a source of the same name, and `TrayIcon_mac.mm` is not one.
 - `QSystemTrayIcon::messageClicked` does not say which message it was.
 - Check again after every Qt upgrade whatever needed a workaround.
+- **`QSettings` with an organisation's name** always uses the system's own format, so on Windows the registry, whatever `setDefaultFormat` says. Only a `QSettings()` without arguments follows it (M1).
+- **`QCommandLineParser` shows a message box** for `--version` and for errors in a program without a console on Windows. The programs read their common options themselves, before the application object, so `--version` also works with no display.
 
 ### From the Qt 6 guide
 

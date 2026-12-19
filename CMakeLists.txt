@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.25)
+
+project(highraven VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(APPLE)
+    enable_language(OBJCXX)
+    set(CMAKE_OBJCXX_STANDARD 20)
+    set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+endif()
+
+# Every program goes to one folder: the hook, Reporter and the UI look for each other beside
+# themselves.
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
+list(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake)
+include(HighRavenQt)
+include(HighRavenTargets)
+
+enable_testing()
+
+add_subdirectory(src)
+add_subdirectory(apps)
+add_subdirectory(tests)

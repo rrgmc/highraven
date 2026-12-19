@@ -1,0 +1,90 @@
+# Common tasks for High Raven. Install go-task from https://taskfile.dev and run `task --list`.
+# Each task uses the preset of the current system: `windows`, `macos` or `linux`.
+
+version: '3'
+
+vars:
+  PRESET: '{{if eq OS "windows"}}windows{{else if eq OS "darwin"}}macos{{else}}linux{{end}}'
+  CONFIG: Release
+  BUILD_DIR: build/{{.PRESET}}
+  BIN_DIR: '{{.ROOT_DIR}}/{{.BUILD_DIR}}/bin/{{.CONFIG}}'
+  JOBS: '{{.JOBS | default 8}}'
+
+tasks:
+  default:
+    cmds:
+      - task --list
+    silent: true
+
+  setup:
+    desc: Download the prebuilt Qt into $QT_ROOT or .qt/ (needs uv)
+    cmds:
+      - cmd: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1
+        platforms: [windows]
+      - cmd: sh scripts/setup.sh
+        platforms: [darwin, linux]
+
+  configure:
+    desc: Configure the build folder with the system's preset
+    deps: [setup]
+    cmds:
+      - cmake --preset {{.PRESET}}
+    status:
+      - test -f {{.BUILD_DIR}}/CMakeCache.txt
+
+  build:
+    desc: Build the Release configuration
+    deps: [configure]
+    cmds:
+      - cmake --build --preset {{.PRESET}} -j {{.JOBS}}
+
+  build-debug:
+    desc: Build the Debug configuration
+    deps: [configure]
+    cmds:
+      - cmake --build --preset {{.PRESET}}-debug -j {{.JOBS}}
+
+  test:
+    desc: Build and run the tests through CTest
+    deps: [build]
+    cmds:
+      - ctest --preset {{.PRESET}} -j {{.JOBS}}
+
+  run:
+    desc: 'Build and start a test copy of a program, its files in the build folder (task run -- highraven-reporter run)'
+    deps: [build]
+    vars:
+      NAME: '{{.CLI_ARGS | default "highraven" | splitList " " | first}}'
+      REST: '{{.CLI_ARGS | default "highraven" | splitList " " | rest | join " "}}'
+      BUNDLE: '{{if and (eq OS "darwin") (or (eq .NAME "highraven") (hasSuffix "-tray" .NAME))}}/{{.NAME}}.app/Contents/MacOS{{end}}'
+    cmds:
+      - '"{{.BIN_DIR}}{{.BUNDLE}}/{{.NAME}}" --data "{{.ROOT_DIR}}/{{.BUILD_DIR}}/scratch" {{.REST}}'
+
+  sanitize:
+    desc: Build and test with the address and the thread sanitizers, on macOS
+    platforms: [darwin]
+    deps: [setup]
+    cmds:
+      - for: [macos-asan, macos-tsan]
+        cmd: cmake --preset {{.ITEM}} && cmake --build --preset {{.ITEM}} -j {{.JOBS}} && ctest --preset {{.ITEM}} -j {{.JOBS}}
+
+  linux:
+    desc: 'Build and test in a Linux container, plain and with both sanitizers (or: task linux -- linux-asan)'
+    vars:
+      PRESETS: '{{.CLI_ARGS | default "linux linux-asan linux-tsan"}}'
+    cmds:
+      - docker build -t highraven-dev -f tools/linux/Dockerfile .
+      - >-
+        docker run --rm --security-opt seccomp=unconfined -e JOBS={{.JOBS}}
+        -v "{{.ROOT_DIR}}:/src:ro" -v highraven-dev-ccache:/ccache
+        -v highraven-dev-qt-tsan:/opt/qt-tsan highraven-dev {{.PRESETS}}
+
+  format:
+    desc: Format the C++ code with clang-format (from the PATH, or CLANG_FORMAT)
+    cmds:
+      - '"{{.CLANG_FORMAT | default "clang-format"}}" -i $(git ls-files -co --exclude-standard "src/*.cpp" "src/*.h" "src/*.mm" "apps/*.cpp" "apps/*.h" "tests/*.cpp" "tests/*.h")'
+
+  clean:
+    desc: Delete the build folder of the system's preset
+    cmds:
+      - cmake -E rm -rf {{.BUILD_DIR}}

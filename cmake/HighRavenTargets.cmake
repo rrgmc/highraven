@@ -1,0 +1,93 @@
+# The functions that make every library, program and test, so that all get the same options.
+
+option(HIGHRAVEN_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
+set(HIGHRAVEN_SANITIZE "" CACHE STRING "Sanitizers for gcc and clang: address,undefined or thread")
+
+function(highraven_compile_options target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4 /utf-8 /permissive-)
+        target_compile_definitions(${target} PRIVATE
+            UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
+    else()
+        target_compile_options(${target} PRIVATE
+            -Wall -Wextra -Wpedantic $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+    endif()
+    if(HIGHRAVEN_WARNINGS_AS_ERRORS)
+        set_target_properties(${target} PROPERTIES COMPILE_WARNING_AS_ERROR ON)
+    endif()
+    if(HIGHRAVEN_SANITIZE)
+        target_compile_options(${target} PRIVATE
+            -fsanitize=${HIGHRAVEN_SANITIZE} -fno-omit-frame-pointer -fno-sanitize-recover=all)
+        target_link_options(${target} PRIVATE -fsanitize=${HIGHRAVEN_SANITIZE})
+    endif()
+endfunction()
+
+# highraven_add_library(<target> <sources>...)
+# A static library. Headers are included from src/: "platform/core/AppPaths.h".
+function(highraven_add_library target)
+    add_library(${target} STATIC ${ARGN})
+    target_include_directories(${target} PUBLIC ${PROJECT_SOURCE_DIR}/src)
+    highraven_compile_options(${target})
+endfunction()
+
+# highraven_add_program(<target> [GUI | BACKGROUND] SOURCES <sources>... LIBRARIES <libraries>...)
+# One of the Qt programs. GUI ones have no console on Windows and are a bundle on macOS; BACKGROUND
+# ones are GUI ones without a Dock icon (the tray programs).
+function(highraven_add_program target)
+    cmake_parse_arguments(PARSE_ARGV 1 arg "GUI;BACKGROUND" "" "SOURCES;LIBRARIES")
+    qt_add_executable(${target} ${arg_SOURCES})
+    target_link_libraries(${target} PRIVATE ${arg_LIBRARIES})
+    highraven_compile_options(${target})
+    if(arg_GUI OR arg_BACKGROUND)
+        string(REPLACE "-" "." identifier "${target}")
+        if(arg_BACKGROUND)
+            set(HIGHRAVEN_BUNDLE_BACKGROUND true)
+        else()
+            set(HIGHRAVEN_BUNDLE_BACKGROUND false)
+        endif()
+        configure_file(${PROJECT_SOURCE_DIR}/cmake/Info.plist.in
+            ${CMAKE_CURRENT_BINARY_DIR}/Info.plist.in @ONLY)
+        set_target_properties(${target} PROPERTIES
+            WIN32_EXECUTABLE ON
+            MACOSX_BUNDLE ON
+            MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_BINARY_DIR}/Info.plist.in
+            MACOSX_BUNDLE_GUI_IDENTIFIER com.rangelreale.${identifier}
+            MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
+            MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
+    endif()
+endfunction()
+
+# highraven_test_environment(<test>)
+# What a test needs to find Qt, show no window, and stay out of the user's own home folder.
+function(highraven_test_environment test)
+    set(home ${CMAKE_BINARY_DIR}/test-home/${test})
+    file(MAKE_DIRECTORY ${home})
+    set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT
+        "QT_QPA_PLATFORM=offscreen"
+        "QT_PLUGIN_PATH=${HIGHRAVEN_QT_DIR}/plugins"
+        "HOME=${home}"
+        "USERPROFILE=${home}")
+    if(WIN32)
+        set_property(TEST ${test} APPEND PROPERTY
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${HIGHRAVEN_QT_DIR}/bin")
+    endif()
+    # With the thread sanitizer every Qt program takes 2 s to start on macOS, and some tests start
+    # dozens.
+    set(limit 120)
+    if(HIGHRAVEN_SANITIZE MATCHES "thread")
+        set(limit 600)
+    endif()
+    set_tests_properties(${test} PROPERTIES TIMEOUT ${limit})
+endfunction()
+
+# highraven_add_test(<test> SOURCES <sources>... LIBRARIES <libraries>...)
+# A Qt Test program, run by ctest.
+function(highraven_add_test test)
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "SOURCES;LIBRARIES")
+    qt_add_executable(${test} ${arg_SOURCES})
+    target_link_libraries(${test} PRIVATE ${arg_LIBRARIES} Qt6::Test)
+    highraven_compile_options(${test})
+    # TAP: the plain logger prints nothing to a pipe on Windows.
+    add_test(NAME ${test} COMMAND ${test} -o -,tap)
+    highraven_test_environment(${test})
+endfunction()

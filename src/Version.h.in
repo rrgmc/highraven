@@ -1,0 +1,7 @@
+// Generated from src/Version.h.in: the version is project(VERSION) in the root CMakeLists.txt.
+#pragma once
+
+namespace highraven
+{
+inline constexpr char kVersion[] = "@PROJECT_VERSION@";
+}

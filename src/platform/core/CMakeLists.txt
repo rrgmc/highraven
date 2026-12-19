@@ -1,0 +1,29 @@
+# What differs between the systems and shows nothing: files, locks, signals, the console, and the
+# paths built on them. Qt Core only, so that the headless programs can use all of it.
+highraven_add_library(highraven_platform_core
+    AppPaths.cpp AppPaths.h
+    Console.h
+    InstanceLock.cpp InstanceLock.h
+    PrivateFiles.h
+    Resident.cpp Resident.h
+    StartOptions.cpp StartOptions.h
+    StopSignals.h
+    SystemFolders.h)
+target_link_libraries(highraven_platform_core PUBLIC highraven_version Qt6::Core)
+
+if(WIN32)
+    target_sources(highraven_platform_core PRIVATE
+        Console_windows.cpp
+        InstanceLock_windows.cpp
+        PrivateFiles_windows.cpp
+        StopSignals_windows.cpp
+        SystemFolders_windows.cpp)
+    target_link_libraries(highraven_platform_core PRIVATE Advapi32 Shell32)
+else()
+    target_sources(highraven_platform_core PRIVATE
+        Console_posix.cpp
+        InstanceLock_posix.cpp
+        PrivateFiles_posix.cpp
+        StopSignals_posix.cpp
+        SystemFolders_posix.cpp)
+endif()

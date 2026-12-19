@@ -7,4 +7,5 @@ local/
 # Builds and the downloaded Qt
 /build/
 /.qt/
+/aqtinstall.log
 CMakeUserPresets.json
