@@ -7,3 +7,9 @@ highraven_add_test(tst_staterules
 highraven_add_test(tst_sessiontimeline
     SOURCES tst_sessiontimeline.cpp Events.h
     LIBRARIES highraven_collector_core)
+highraven_add_test(tst_store
+    SOURCES tst_store.cpp Events.h
+    LIBRARIES highraven_collector_core)
+highraven_add_test(tst_board
+    SOURCES tst_board.cpp Events.h TestBoard.h
+    LIBRARIES highraven_collector_core)
