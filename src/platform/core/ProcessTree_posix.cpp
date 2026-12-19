@@ -37,10 +37,10 @@ void ProcessTree::end()
         // The group keeps its number, and no other takes it, while anything in it runs.
         ::kill(-d->group, SIGKILL);
     } else if (const auto child = static_cast<pid_t>(d->process.processId()); child > 0) {
-        // It runs, but its started() waits for the event loop. Without a group of its own yet it
-        // has started nothing.
-        if (::kill(-child, SIGKILL) != 0)
-            ::kill(child, SIGKILL);
+        // It runs, but its started() waits for the event loop. It may not have made its group yet,
+        // so it goes first: after that it can start nothing that the group would miss.
+        ::kill(child, SIGKILL);
+        ::kill(-child, SIGKILL);
     }
 }
 
