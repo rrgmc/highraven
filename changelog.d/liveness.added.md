@@ -1,0 +1,1 @@
+- A session whose agent was killed, crashed or closed without a word is now shown as ended, for Claude Code and for Codex's app. Its details say that its process is gone, and when it was last heard of if that happened while Reporter was not running. Resuming the session opens it again.

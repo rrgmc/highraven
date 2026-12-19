@@ -108,7 +108,7 @@ Every agent stops at the first rung it has:
 - **The hook's rules matter more here.** Gemini and Antigravity read stdout as a decision, and Codex gives `SessionEnd` 1 s. Antigravity before 2.41.1 denied a tool call whose `PreToolUse` hook answered without a decision. Our hook writes nothing: whether that counts must be tried, and if it does, `--agent antigravity` has to answer `{"decision":"allow"}`.
 - **Install** also prints what no installer can do, such as trusting the hooks in Codex's `/hooks`. Codex skips an untrusted hook in silence, so `status` asks `codex app-server` (`hooks/list`) and says when that step is missing.
 - **Tools** are mapped to `shell`, `edit` and `read`, so that repositories, pull request links and CI waits work for all.
-- **Liveness.** The hook sends the process ID of its agent (its parent, or the first ancestor with the agent's name), and Reporter, which stays running, watches it and sends `session.end` with `process_exit`. This is the only end Antigravity has, and it also ends crashed sessions of every agent. Antigravity's app runs all of its conversations in one process, so a conversation that is merely left open has no end. Codex in a terminal runs its sessions in a shared background process that outlives them, so there the end is `SessionEnd`; its app sends none when it closes, so there the process is.
+- **Liveness.** The hook sends the processes above it, the adapter picks the agent's, and Reporter, which stays running, watches it and sends `session.end` with `process_exit` ([how](reporter.md#when-the-process-ends)). This is the only end Antigravity has, and it also ends crashed sessions of every agent. Antigravity's app runs all of its conversations in one process, so a conversation that is merely left open has no end. Codex in a terminal runs its sessions in a shared background process that outlives them, so there the end is `SessionEnd`; its app sends none when it closes, so there the process is.
 - **Accounts** come from the config folder where an agent lets it move (Codex's `CODEX_HOME`), else the machine's default.
 - **Summaries** run `claude -p` under the machine's default Claude account, with what the adapter can give. A machine without Claude writes none.
 
@@ -124,13 +124,19 @@ Codex comes first, since it announces nearly everything and so shapes the adapte
   - The field is `origin`, since `source` already says how a session was opened. An adapter fills `origin`, `confidence`, `capabilities`, `tool.start` with `tool`, `worry_after_ms` and `turn_id`.
   - A guess notifies by default, after 3 minutes; `may_need_input` in the collector's `notify` turns it off.
   - The protocol has no field yet for work in the background that is neither a subagent nor a wait on CI. Antigravity's `fullyIdle` needs one (A4).
-- [ ] **A2 Liveness.**
+- [x] **A2 Liveness.** The end of a session whose process is gone, for Claude Code and Codex.
+
+  **As built** (checked on Windows 11 and in a Debian 13 container, with a stand-in for the agent; macOS is written and not tried):
+  - The hook sends what is above it and knows no agent, so a new one needs no new hook. Which process counts is [the adapter's](reporter.md#when-the-process-ends): for Antigravity (A4) it is `agy` or `language_server`, above `cmd.exe`.
+  - An end that Reporter did not see happen says so: it has the time when it was noticed, and when the session was last heard of.
+  - An end by the process has no `confidence`. In the details it reads "Its process ended", or "Its process was gone by then. It was last heard of at 14:02".
+  - Not seen with real sessions: one of Claude Code or Codex that is killed, and Codex's app closing.
 - [x] **A3 The adapters' interface, and Codex.** Built together, so that a second agent shows where the line runs. Codex is the closest to Claude: hooks for everything, tokens with the window, `turn_id`. Its own parts are the trust step, reviews by a model, and answers that look like prompts. As built:
   - The interface is [`Agent`](reporter.md#the-agents). Installing, transcripts, tools, worktrees and config folders are behind it.
   - An open question is kept by [Reporter](reporter.md#what-still-waits), and so is an approval while other calls end, so the collector needs nothing for them. Another prompt ends both.
   - `tool.start` is not sent for Codex: a hook before every tool would hold the session up, and its approvals are announced.
   - Seen with sessions of Codex 0.179.0 and a stand-in for the model. Sessions with OpenAI's models, and a question over `request_user_input_async`, are still to be seen with these hooks.
-  - It sends `origin`, `confidence`, `turn_id`, and the capabilities: everything but work that goes on after a turn. That its app sends no end of a session when it closes is not among them, as its command line does: that is for A2.
+  - It sends `origin`, `confidence`, `turn_id`, and the capabilities: everything but work that goes on after a turn. That its app sends no end of a session when it closes is not among them, as its command line does: there [the process is the end](reporter.md#when-the-process-ends).
   - After a declined approval, a second one for the same tool with nothing in between counts as a repeat, and does not notify again.
 - [ ] **A4 Antigravity.** Hooks, the approval timer, `fullyIdle`, cancelled turns from the transcript. First try a `PreToolUse` hook that prints nothing: the answer decides whether ours may stay silent.
 - [ ] **A5 Gemini CLI.** Hooks, `ask_user`, tokens, and the session ID that changes on fallback (linked by `transcript_path`).

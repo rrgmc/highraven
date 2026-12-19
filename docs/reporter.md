@@ -18,6 +18,10 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
   "remote_control": false,
   "remote_session": "…",  // CLAUDE_CODE_BRIDGE_SESSION_ID, or absent
   "app_session": "…",     // CLAUDE_CODE_HOST_SESSION_ID, or absent
+  "processes": [          // what ran the hook, the nearest first, at most 8; absent when it could not see
+    { "id": 4711, "started": "…", "program": "…" } // started: as the system counts it, only to compare
+  ],
+  "process_place": "…",   // on Linux: the machine and the container in which these IDs count
   "version": "…",         // the hook's
   "input": { }            // the hook input, unchanged
 }
@@ -66,6 +70,7 @@ One `Agent` (`src/reporter/Agent.h`) for each, found by the name that the hook b
 - what it can report at all ([capabilities](protocol.md#capabilities)), when that is not everything: it goes out with the first event of each session, and again when it changes;
 - how its transcripts are read: which lines count, and what a line adds;
 - the project of a worktree that it made itself;
+- [which process](#when-the-process-ends) above the hook ends with the session, if any;
 - which file holds its hooks, which events we use, and how a command is written there; the editing of the file is the same for all;
 - which config folders there are, and which one is meant when none is named;
 - what the user still has to do after installing, and whether the agent runs the hooks.
@@ -89,6 +94,24 @@ A tool's end that is kept back and has a pull request link goes out as `pr.link`
 
 All of this runs in one thread, driven by its event loop. Finding repositories (2 s at most), asking git (2.5 s) and reading a transcript (5 s) run aside, on 8 threads. What is not back by then is left behind, and its event goes on without it, so something that hangs holds up its own session only.
 
+### When the process ends
+
+An agent that is killed or crashes says nothing, and some never do. So Reporter watches the process of every session, and when it is gone sends `session.end` with the reason `process_exit` and the origin `liveness`. A wrong end is worse than none: where it is not sure which process it is, there is no such end.
+
+**The hook names the processes above it,** without knowing any agent, and Reporter's adapter picks one. Reporter cannot look for itself: when it gets an event, the hook, the shell between and the agent can be gone, and a spooled event comes hours later. Asking each process for its parent takes 0.3 ms for seven of them on Windows, of the 17 ms that a hook lives there (`task bench-hook`), so nothing has to list them all.
+
+| Agent | Its process |
+|---|---|
+| Claude Code | the nearest program `claude`, or one in its `claude/versions` folder. There is [one for each session](claude-code.md#processes) |
+| Codex | the nearest `codex`, unless it is [the one that all terminals share](codex.md#processes): its parent is another `codex`, or gone, or its path has `app-server-daemon`. There only `SessionEnd` counts |
+
+- **Only shells may be between** the hook and the agent. Any other program means that it is not known, since it can itself run inside another session. So Claude Code run by `node`, as an npm package, has no end by its process.
+- **A process is its ID and its start,** since IDs are used again, on Linux with the boot too. One that cannot be looked at, as another user's or in another container, is not gone: nothing is known of it.
+- **The newest event says which process it is,** by its time and not its arrival. A session that was resumed in another process does not end with the old one. An event of an older hook, or of one that had lost its parent, changes nothing.
+- **Reporter waits 3 s** after the end, for the agent's own `SessionEnd` and for a process that takes the session over. Then it takes all that is in the spool and lets the session's queue run empty, and looks again. When its own `SessionEnd` still comes later, it is dropped.
+- **What ended while Reporter was not running** is noticed when it starts, also after a restart of the computer. Nobody knows when that was, so the event has the time when it was noticed, and `last_seen_at`, the time of the session's last event.
+- The same end has the same event ID, so sending it again after a crash changes nothing. The session is forgotten only when its end is safe in the queue. Until then it is tried every minute.
+
 ### The heartbeat throttle
 
 `PostToolUse` comes with every tool call. Send at most one per session every 30 s (a setting), except:
@@ -104,9 +127,10 @@ Per session, in a file readable by its owner only, and **never sent**:
 - the last 5 prompts (2,000 characters each) and the last reply (4,000), for the summaries;
 - whether either changed since the last summary, and when summaries were tried and sent;
 - the open question, and the CI waits;
-- the repositories, the transcript positions, the token totals, and the ID of Remote Control.
+- the repositories, the transcript positions, the token totals, and the ID of Remote Control;
+- the process that runs it, the time of its newest event, and its link in the agent's own app.
 
-An entry goes when the session ends, or after 24 hours without an event. Nothing that outlives the session may create it again.
+An entry goes when the session ends, or after 24 hours without an event. With a process to watch it stays for 30 days, or the end of a session that was left open over a weekend would be missed. Nothing that outlives the session may create it again.
 
 ## Project
 

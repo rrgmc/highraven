@@ -69,6 +69,7 @@ Every hook has `session_id`, `transcript_path`, `cwd` and `model`, and all but `
 
 - A session in the app runs in a `codex.exe` below `ChatGPT.exe`, one for all of them.
 - **A session in the terminal runs in a shared background process,** `codex app-server --managed-daemon`. It stays after the terminal closes. So the process above the hook says nothing about the terminal's session.
+- That process is a `codex.exe` in `packages/app-server-daemon/releases/<version>` of `CODEX_HOME`, and what started it is gone (0.179.0, Windows). Beside it runs `codex app-server daemon pid-update-loop`.
 
 ## Tokens
 

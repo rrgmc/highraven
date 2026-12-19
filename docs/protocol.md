@@ -49,7 +49,7 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
 | `origin` | where it comes from: `hook`, `protocol` (the agent's own protocol, as a side source), `timer`, `text` (read from a reply or a transcript), `process` (the agent's process) or `liveness` (looking whether the session is still there) |
 | `confidence` | `announced` when the agent said it, `inferred` when it is a guess |
 
-Each may be left out, and then nothing is known of it: an event without `confidence` counts as announced. An unknown value is as one left out, and never a reason to refuse the event. `origin` is not called `source`, because that says how a session was opened.
+Each may be left out, and then nothing is known of it: an event without `confidence` counts as announced. An end by `liveness` has none: the agent did not say it, and it is no guess. An unknown value is as one left out, and never a reason to refuse the event. `origin` is not called `source`, because that says how a session was opened.
 
 ### Capabilities
 
@@ -97,7 +97,7 @@ One hook call can make two events, such as a turn's end and the summary taken fr
 | `turn.error` | the turn ended with an error | `StopFailure` |
 | `subagent.start`, `subagent.end` | a subagent started, finished | `SubagentStart`, `SubagentStop` |
 | `context.compact` | the context was compacted | `PreCompact` |
-| `session.end` | the session closed; `reason` says why | `SessionEnd` |
+| `session.end` | the session closed; `reason` says why. `process_exit` is Reporter's own: [the agent's process is gone](reporter.md#when-the-process-ends) | `SessionEnd`, Reporter |
 | `summary` | a one-line summary | Reporter |
 | `pr.link` | pull requests linked by hand | Reporter |
 
@@ -112,6 +112,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `tool` | `tool.start`, `tool.end` | the tool's name, as the agent has it |
 | `worry_after_ms` | `tool.start` | for how long silence after it means nothing, when the agent says how long it waits for the tool. Between 1 s and 1 h. Reporter adds what the agent needs beyond its own limit |
 | `repos` | any but `session.end` | the repositories the session works in ([reporter.md](reporter.md#repositories)): `[{"dir", "repo", "branch", "head_sha", "touched_at"}]`, at most 10 |
+| `last_seen_at` | `session.end` | when the session was last heard of. It is there only when nobody knows when the session ended: some time between the two |
 | `pr_urls` | `tool.end`, `pr.link` | pull or merge request URLs, at most 5 |
 | `wait_pr` | `turn.end` | the CI wait the turn left armed: the pull request's URL, or `ci` when it is not known |
 | `tokens` | `turn.end`, `subagent.end` | `model`, `context`, `window`, and the totals `input`, `cache_write`, `cache_read`, `output`, subagents included |
@@ -243,7 +244,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 - **The filter** is JSON in the query: `state`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`.
 - **Times** are UTC with milliseconds, and durations are whole seconds (`worked_seconds`, `waiting_seconds`, `idle_seconds`).
 
-**A session says how its state is known:** `state_event` (the agent's own name of the event), `state_origin` and `state_confidence`, as in [the event](#how-it-is-known). `state_event_at` is there only for a guess: when the event happened after which nothing came. `capabilities` is left out while its agent never said them. An entry of the feed has `"inferred": true` when its state is a guess.
+**A session says how its state is known:** `state_event` (the agent's own name of the event), `state_origin` and `state_confidence`, as in [the event](#how-it-is-known). `state_event_at` is there for a guess: when the event happened after which nothing came. It is also there for an end whose time nobody knows, as its `last_seen_at`. `capabilities` is left out while its agent never said them. An entry of the feed has `"inferred": true` when its state is a guess.
 
 The JSON of sessions, categories, entries, hours and notices is written and read by `src/protocol`, which every app uses.
 
