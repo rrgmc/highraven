@@ -9,7 +9,7 @@ vars:
   BUILD_DIR: build/{{.PRESET}}
   BIN_DIR: '{{.ROOT_DIR}}/{{.BUILD_DIR}}/bin/{{.CONFIG}}'
   JOBS: '{{.JOBS | default 8}}'
-  LINUX_ARCHIVES: build/linux-archives
+  LINUX_PACKAGE: build/linux-package
 
 tasks:
   default:
@@ -58,12 +58,9 @@ tasks:
       - '"{{.BIN_DIR}}/hook_bench" {{.CLI_ARGS}}'
 
   package:
-    desc: 'Make the installer in the build folder: the Windows setup (needs NSIS), the macOS package, unsigned, or the Linux archives'
+    desc: 'Make the installer in the build folder: the Windows setup (needs NSIS), the macOS package, unsigned, or on Linux the same as linux-package'
     cmds:
-      - task: package-linux
-        platforms: [linux]
-      - task: package-here
-        platforms: [windows, darwin]
+      - task: '{{if eq OS "linux"}}linux-package{{else}}package-here{{end}}'
 
   package-here:
     internal: true
@@ -78,29 +75,6 @@ tasks:
         platforms: [darwin]
       - cmd: sh "{{.ROOT_DIR}}/packaging/macos/package.sh" install highraven-macos.pkg -
         platforms: [darwin]
-
-  package-linux:
-    desc: 'Build, test and pack the three Linux archives in a container, into build/linux-archives'
-    cmds:
-      - docker build -t highraven-linux-build -f packaging/linux/Dockerfile.build .
-      - cmake -E make_directory {{.LINUX_ARCHIVES}}
-      - cmd: chmod 777 {{.LINUX_ARCHIVES}} # the user in the container has another number
-        platforms: [linux]
-      - >-
-        docker run --rm -e JOBS={{.JOBS}} -v "{{.ROOT_DIR}}:/src:ro"
-        -v "{{.ROOT_DIR}}/{{.LINUX_ARCHIVES}}:/out" -v highraven-linux-ccache:/ccache
-        highraven-linux-build
-
-  container-linux:
-    desc: "Make the collector's container image, highraven-collector, from its archive (task package-linux first)"
-    cmds:
-      - docker build -t highraven-collector -f packaging/linux/Dockerfile {{.LINUX_ARCHIVES}}
-
-  check-linux:
-    desc: 'Try the archives on clean systems, and the container image (needs both of them, and bash)'
-    cmds:
-      - bash packaging/linux/check-archives.sh {{.LINUX_ARCHIVES}}
-      - bash packaging/linux/check-container.sh highraven-collector {{.LINUX_ARCHIVES}}
 
   run:
     desc: 'Build and start a test copy of a program, its files in the build folder (task run -- highraven-reporter run)'
@@ -130,6 +104,22 @@ tasks:
         docker run --rm --security-opt seccomp=unconfined -e JOBS={{.JOBS}}
         -v "{{.ROOT_DIR}}:/src:ro" -v highraven-dev-ccache:/ccache
         -v highraven-dev-qt-tsan:/opt/qt-tsan highraven-dev {{.PRESETS}}
+
+  linux-package:
+    desc: 'Build, test and make the archive of the headless Reporter for Linux in build/linux-package, in a container of an older system'
+    cmds:
+      - cmake -E make_directory {{.LINUX_PACKAGE}}
+      - cmd: chmod 777 {{.LINUX_PACKAGE}} # the container's user is another one
+        platforms: [linux]
+      - docker build -t highraven-package -f packaging/linux/Dockerfile .
+      - >-
+        docker run --rm -e JOBS={{.JOBS}} -v "{{.ROOT_DIR}}:/src:ro"
+        -v highraven-package-ccache:/ccache -v "{{.ROOT_DIR}}/{{.LINUX_PACKAGE}}:/out" highraven-package
+
+  check-linux-package:
+    desc: 'Try that archive in a fresh container of each distribution (or: task check-linux-package -- debian:12)'
+    cmds:
+      - bash packaging/linux/check-archive.sh {{.LINUX_PACKAGE}}/highraven-reporter-*-linux-x86_64.tar.gz {{.LINUX_PACKAGE}}/check/collector.tar.gz {{.CLI_ARGS}}
 
   format:
     desc: Format the C++ code with clang-format (from the PATH, or CLANG_FORMAT)

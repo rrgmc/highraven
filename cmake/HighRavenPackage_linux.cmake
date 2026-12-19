@@ -1,63 +1,58 @@
-# Three folders, each of them an archive of its own that packaging/linux/make-archives.sh makes:
-# Reporter for a computer without a display, the collector for one, and all the apps. Each runs from
-# any place and holds the Qt it needs. docs/platforms.md, "What a Linux program brings along", says
-# which of the system's libraries come with it and which do not.
+# The headless programs, each in a component of its own with the Qt that it needs:
+#   cmake --install build/linux --config Release --component reporter --prefix <folder>
+# packaging/linux/package.sh makes the archive of Reporter. The apps with a window, and a package for
+# the collector, come later (docs/milestones.md, M9).
 
-# highraven_install_folder(<folder> PROGRAMS <programs>... PLUGINS <Qt plugins>...
-#                          BRINGS <the system's libraries to copy, without lib and .so>...)
-function(highraven_install_folder folder)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "PROGRAMS;PLUGINS;BRINGS")
-    install(TARGETS ${arg_PROGRAMS} RUNTIME DESTINATION ${folder})
-    install(FILES LICENSE DESTINATION ${folder})
-    install(DIRECTORY licenses DESTINATION ${folder})
-    list(TRANSFORM arg_PROGRAMS REPLACE "(.+)" "$<TARGET_FILE:\\1>" OUTPUT_VARIABLE files)
-    list(JOIN arg_BRINGS "|" brings)
+# Libraries that are left to the system: glibc and the compiler's, which must not be older than
+# those of the system's other libraries, and those whose security updates should count at once.
+# docs/install.md says how to install them. One in this list is not looked into either.
+set(HIGHRAVEN_SYSTEM_LIBRARIES
+    "^(ld-linux|lib(c|m|dl|rt|pthread|resolv|stdc\\+\\+|gcc_s|z|zstd|ssl|crypto|gssapi_krb5|dbus-1)\\.so)")
+
+# highraven_install_headless(<component> PROGRAMS <Qt programs>... [PLUGINS <Qt plugins>...])
+# The programs at the top, what they load in lib/, and the plugins in plugins/, where Qt looks for
+# them from its own place in lib/.
+function(highraven_install_headless component)
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "PROGRAMS;PLUGINS")
+    set(files)
+    foreach(program IN LISTS arg_PROGRAMS)
+        # The old kind of rpath: unlike the new one it also counts for what the libraries of others
+        # load, which have none themselves.
+        target_link_options(${program} PRIVATE LINKER:--disable-new-dtags)
+        set_target_properties(${program} PROPERTIES INSTALL_RPATH "$ORIGIN/lib")
+        install(TARGETS ${program} RUNTIME DESTINATION . COMPONENT ${component})
+        string(APPEND files " \"$<TARGET_FILE:${program}>\"")
+    endforeach()
+    set(plugins)
+    foreach(plugin IN LISTS arg_PLUGINS)
+        set(file "${HIGHRAVEN_QT_DIR}/plugins/${plugin}")
+        get_filename_component(folder "${plugin}" DIRECTORY)
+        install(FILES "${file}" DESTINATION "plugins/${folder}" COMPONENT ${component})
+        string(APPEND plugins " \"${file}\"")
+    endforeach()
     install(CODE "
-        set(qt \"${HIGHRAVEN_QT_DIR}\")
-        set(folder \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${folder}\")
-        set(programs \"${files}\")
-        set(plugin_names \"${arg_PLUGINS}\")
-        set(brings [[/lib(${brings})\\.so[.0-9]*$]])
-    ")
-    install(SCRIPT ${PROJECT_SOURCE_DIR}/packaging/linux/CopyLibraries.cmake)
+        file(GET_RUNTIME_DEPENDENCIES EXECUTABLES ${files} MODULES ${plugins}
+            RESOLVED_DEPENDENCIES_VAR libraries
+            PRE_EXCLUDE_REGEXES [[${HIGHRAVEN_SYSTEM_LIBRARIES}]])
+        foreach(library IN LISTS libraries)
+            # Under the name that it is asked for, without the links that lead to it.
+            get_filename_component(name \"\${library}\" NAME)
+            file(REAL_PATH \"\${library}\" library)
+            file(INSTALL DESTINATION \"\${CMAKE_INSTALL_PREFIX}/lib\" TYPE PROGRAM
+                RENAME \"\${name}\" FILES \"\${library}\")
+        endforeach()
+    " COMPONENT ${component})
+    install(FILES LICENSE DESTINATION . COMPONENT ${component})
+    install(DIRECTORY licenses DESTINATION . COMPONENT ${component})
 endfunction()
 
-set_target_properties(highraven highraven-reporter-tray highraven-reporter
-    highraven-collector-tray highraven-collector PROPERTIES INSTALL_RPATH "\$ORIGIN/lib")
+highraven_install_headless(reporter
+    PROGRAMS highraven-reporter
+    PLUGINS tls/libqopensslbackend.so)
+set_target_properties(highraven-hook PROPERTIES INSTALL_RPATH "") # it loads only the system's
+install(TARGETS highraven-hook RUNTIME DESTINATION . COMPONENT reporter)
 
-highraven_install_folder(highraven-reporter
-    PROGRAMS highraven-reporter highraven-hook
-    PLUGINS tls/qopensslbackend
-    BRINGS glib-2.0 gthread-2.0 pcre brotlicommon brotlidec)
-
-highraven_install_folder(highraven-collector
+# For packaging/linux/check-archive.sh, which lets Reporter send to it.
+highraven_install_headless(collector
     PROGRAMS highraven-collector
-    PLUGINS sqldrivers/qsqlite tls/qopensslbackend
-    BRINGS glib-2.0 gthread-2.0 pcre brotlicommon brotlidec)
-install(FILES packaging/linux/highraven-collector.service DESTINATION highraven-collector)
-
-# Not GLib, which the desktop's own libraries share with Qt. The plugin for TIFF images is left out:
-# it needs a libtiff that newer systems no longer have.
-highraven_install_folder(highraven
-    PROGRAMS highraven highraven-reporter-tray highraven-reporter
-        highraven-collector-tray highraven-collector highraven-hook
-    PLUGINS iconengines/qsvgicon
-        imageformats/qgif imageformats/qico imageformats/qjpeg imageformats/qsvg imageformats/qwebp
-        platforminputcontexts/composeplatforminputcontextplugin
-        platforminputcontexts/ibusplatforminputcontextplugin
-        platforms/qoffscreen platforms/qwayland platforms/qxcb
-        platformthemes/qgtk3 platformthemes/qxdgdesktopportal
-        sqldrivers/qsqlite tls/qopensslbackend
-        wayland-decoration-client/bradient wayland-shell-integration/xdg-shell
-    BRINGS brotlicommon brotlidec
-        xcb-cursor xcb-icccm xcb-image xcb-keysyms xcb-render-util xcb-util)
-install(PROGRAMS packaging/linux/install-desktop.sh DESTINATION highraven)
-install(DIRECTORY packaging/linux/desktop/ DESTINATION highraven/share/applications)
-
-# The icons of the .desktop files. Built only when asked for, by make-archives.sh.
-set(icons ${CMAKE_BINARY_DIR}/linux-icons)
-add_custom_target(highraven_linux_icons
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${icons}
-    COMMAND highraven_make_icons --png ${icons}
-    VERBATIM)
-install(DIRECTORY ${icons}/ DESTINATION highraven/share/icons)
+    PLUGINS tls/libqopensslbackend.so sqldrivers/libqsqlite.so)

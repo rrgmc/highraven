@@ -1,6 +1,6 @@
 # What `cmake --install` puts on a computer, and the setup that `cpack -C Release` makes of it on
 # Windows. On macOS packaging/macos/package.sh makes the installer, and on Linux
-# packaging/linux/make-archives.sh the archives (docs/install.md).
+# packaging/linux/package.sh the archive of the headless Reporter (docs/install.md).
 
 set(CPACK_PACKAGE_NAME highraven)
 set(CPACK_PACKAGE_VENDOR "Rangel Reale")
@@ -12,6 +12,6 @@ if(WIN32)
     include(HighRavenPackage_windows)
 elseif(APPLE)
     include(HighRavenPackage_mac)
-elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+else()
     include(HighRavenPackage_linux)
 endif()

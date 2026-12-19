@@ -1,34 +1,30 @@
-# The collector as a container, from its archive, so that what runs is what was tested. The folder
-# with the archive is all that Docker needs to see:
-#   docker build -t highraven-collector -f packaging/linux/Dockerfile build/linux-archives
-# `task container-linux` does it. docs/install.md, "The collector in a container", says how to use it.
-FROM debian:13-slim AS unpacked
-ADD highraven-collector-*-linux-x64.tar.gz /opt/
-RUN rm /opt/highraven-collector/highraven-collector.service
+# Where the archive of the headless Reporter is built: AlmaLinux 9, which has the glibc (2.34) that
+# the prebuilt Qt asks for, and no newer one. A program does not start where glibc is older than
+# where it was built. Its gcc 14 keeps to the old libstdc++ too. `task linux-package` uses it, with
+# the whole repository mounted at /src (package.sh).
+FROM --platform=linux/amd64 almalinux:9
 
-FROM debian:13-slim
-LABEL org.opencontainers.image.source=https://github.com/rrgmc/highraven \
-    org.opencontainers.image.licenses=GPL-3.0-only
-# OpenSSL and Kerberos are what the archive leaves to the system. The certificates are for GitHub,
-# GitLab and ntfy, and the time zones for a TZ other than UTC.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        ca-certificates libgssapi-krb5-2 libssl3t64 tzdata \
-    && rm -rf /var/lib/apt/lists/*
-COPY --from=unpacked /opt/highraven-collector /opt/highraven-collector
-RUN ln -s /opt/highraven-collector/highraven-collector /usr/local/bin/ \
-    && useradd --uid 1000 --home-dir /data --no-create-home highraven \
-    && install -d -o highraven -g highraven -m 700 /data
+# As in tools/linux/Dockerfile: the second group is what Qt Gui and Widgets need, as the tests of
+# the windows run here too. The last one is there for its licence: the ICU itself comes with Qt.
+RUN dnf install -y --setopt=install_weak_deps=False epel-release dnf-plugins-core \
+    && dnf config-manager --set-enabled crb \
+    && dnf install -y --setopt=install_weak_deps=False \
+        ccache cmake gcc-toolset-14-gcc-c++ ninja-build openssl-devel python3-pip \
+        brotli glib2 krb5-libs libzstd zlib \
+        dbus-libs dejavu-sans-fonts fontconfig freetype libglvnd-devel libxkbcommon \
+        libicu \
+    && dnf clean all
+ENV PATH=/opt/rh/gcc-toolset-14/root/usr/bin:/usr/local/bin:/usr/bin:/usr/sbin
 
-# Everything that it keeps is in the home folder, so that is the volume. Not --data, which would
-# change the ports too.
-ENV HOME=/data LANG=C.UTF-8
-USER highraven
-WORKDIR /data
-VOLUME /data
-EXPOSE 47611/tcp 47610/udp
-# Asks /healthz over HTTPS, and checks the certificate by the key in the volume.
-HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --start-interval=2s \
-    CMD ["highraven-collector", "status"]
-ENTRYPOINT ["highraven-collector"]
-CMD ["run"]
+RUN python3 -m venv /opt/uv && /opt/uv/bin/pip install --no-cache-dir uv \
+    && ln -s /opt/uv/bin/uvx /opt/uv/bin/uv /usr/local/bin/
+
+ENV QT_ROOT=/opt/qt LANG=C.UTF-8 CCACHE_DIR=/ccache
+COPY scripts/setup.sh /opt/highraven/scripts/setup.sh
+RUN sh /opt/highraven/scripts/setup.sh && rm -rf /root/.cache/uv
+
+# Not root, as in tools/linux/Dockerfile.
+RUN useradd -m dev && mkdir /work /ccache /out && chown dev:dev /work /ccache /out
+USER dev
+WORKDIR /work
+ENTRYPOINT ["sh", "/src/packaging/linux/package.sh"]
