@@ -80,7 +80,7 @@ class NoticeService : Service() {
             NotificationChannel("running", "Running", NotificationManager.IMPORTANCE_LOW),
         )
         notifications.createNotificationChannel(
-            NotificationChannel("notices", "Notices", NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel("notices", "Notices", NotificationManager.IMPORTANCE_LOW), // silent, for the night
         )
         try {
             startForeground(1, lasting("Started as $type"), TYPES.getValue(type))
