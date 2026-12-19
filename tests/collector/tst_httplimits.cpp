@@ -56,6 +56,7 @@ private slots:
     void leavesASlowOneWithATokenAlone();
     void limitsTheConnectionsOfStrangers();
     void doesNotCountThoseWithAToken();
+    void takesOthersBesideUnfinishedHandshakes();
 };
 
 void HttpLimitsTest::stopsALargeBodyOfAStranger()
@@ -163,6 +164,22 @@ void HttpLimitsTest::doesNotCountThoseWithAToken()
                               kToken.toUtf8() + "\r\n\r\n");
         QTRY_COMPARE(server.stream.clientCount(), i + 1);
     }
+}
+
+// Qt stops at 30 of them by itself, and then everybody else would hang.
+void HttpLimitsTest::takesOthersBesideUnfinishedHandshakes()
+{
+    TestServer server;
+    std::vector<std::unique_ptr<QTcpSocket>> silent;
+    for (int i = 0; i < 40; ++i) {
+        silent.push_back(std::make_unique<QTcpSocket>());
+        silent.back()->connectToHost(u"127.0.0.1"_s, server.server.port());
+    }
+    QTRY_COMPARE(server.server.connectionCount(), 40);
+    QElapsedTimer time;
+    time.start();
+    QCOMPARE(server.get(u"/sessions"_s).status, 200);
+    QVERIFY(time.elapsed() < 3000); // Qt gives the silent ones up after 5 s
 }
 
 QTEST_GUILESS_MAIN(HttpLimitsTest)

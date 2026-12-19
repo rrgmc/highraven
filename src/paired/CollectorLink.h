@@ -99,6 +99,7 @@ private:
     State m_state = State::Looking;
     QString m_error;
     QString m_lookError;
+    PinnedAnswer::Result m_lookResult = PinnedAnswer::Result::Answered; // of its last probe
 };
 
 } // namespace highraven
