@@ -176,7 +176,8 @@ struct Pictures {
         server.board->tick();
 
         const QTemporaryDir data;
-        testing::RealPanels panels(server.url({}), testing::kToken);
+        testing::RealPanels panels(server.place(), testing::kToken,
+                                   testing::TestServer::identity().fingerprint());
         MainWindow window(AppPaths(data.path()), panels.registry, &panels.data);
         panels.data.start();
         window.start();
@@ -260,7 +261,7 @@ struct Pictures {
         });
         take(window, "activity-hours");
 
-        panels.choice.known[0].address = QUrl("http://127.0.0.1:1"); // nothing answers there
+        panels.choice.known[0].address = "127.0.0.1:1"; // nothing answers there
         panels.data.client().reconnect();
         wait([&] { return !panels.data.isLive(); });
         take(window, "offline");

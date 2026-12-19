@@ -17,7 +17,6 @@
 #include <QGridLayout>
 #include <QLabel>
 #include <QMenu>
-#include <QNetworkReply>
 #include <QResizeEvent>
 #include <QScrollArea>
 #include <QSplitter>

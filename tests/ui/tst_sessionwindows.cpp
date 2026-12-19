@@ -198,7 +198,7 @@ private slots:
 
         // And not any more with another collector.
         TestServer other;
-        live->panels.choice.known.append({"two", "Office", other.url({})});
+        live->panels.choice.known.append({"two", "Office", other.place(), true, {}});
         live->panels.choice.choose("two");
         QTRY_VERIFY(messageOf(*details).contains("Office does not know this session"));
         QVERIFY(!details->known());
@@ -207,15 +207,15 @@ private slots:
 
     void detailsWithoutTheCollector()
     {
-        live->panels.choice.known[0].address = QUrl("http://127.0.0.1:1");
+        live->panels.choice.known[0].address = "127.0.0.1:1";
         live->data().start();
         SessionDetails *details = live->panels.windows.open("claude:checkout");
         QTRY_VERIFY(messageOf(*details).contains("Home does not answer"));
-        live->panels.choice.known[0].address = live->server.url({});
+        live->panels.choice.known[0].address = live->server.place();
         live->data().client().reconnect();
         QTRY_VERIFY(details->known());
 
-        live->panels.choice.known[0].address = QUrl("http://127.0.0.1:1");
+        live->panels.choice.known[0].address = "127.0.0.1:1";
         live->data().client().reconnect();
         auto *note = details->findChild<QLabel *>("panelNote");
         QTRY_VERIFY(note->isVisible());
@@ -234,7 +234,7 @@ private slots:
         QVERIFY(button.toolTip().contains("Chosen automatically"));
 
         TestServer other;
-        live->panels.choice.known.append({"two", "The office", other.url({})});
+        live->panels.choice.known.append({"two", "The office", other.place(), true, {}});
         QMenu *menu = button.menu();
         emit menu->aboutToShow();
         QVERIFY(menu->findChild<QAction *>("automatic")->isChecked());
@@ -247,11 +247,11 @@ private slots:
         emit menu->aboutToShow();
         QVERIFY(actionOf(*menu, "The office")->isChecked());
 
-        live->panels.choice.known[1].address = QUrl("http://127.0.0.1:1");
+        live->panels.choice.known[1].address = "127.0.0.1:1";
         live->data().client().reconnect();
         QTRY_VERIFY(button.toolTip().contains("Does not answer"));
         emit menu->aboutToShow();
-        live->panels.choice.known[1].address = other.url({});
+        live->panels.choice.known[1].address = other.place();
         QAction *retry = menu->findChild<QAction *>("reconnect");
         QVERIFY(retry);
         retry->trigger();

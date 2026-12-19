@@ -1,13 +1,11 @@
 #include "ui/data/CollectorClient.h"
 
-#include "protocol/ProtocolVersion.h"
 #include "ui/data/CollectorChoice.h"
 
 #include <QJsonDocument>
-#include <QNetworkProxy>
-#include <QNetworkReply>
 
 #include <algorithm>
+#include <utility>
 
 namespace highraven
 {
@@ -17,25 +15,48 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
-int statusOf(const QNetworkReply &reply)
+// Enough for the body of an error.
+constexpr qsizetype kMaxRefusal = 16 * 1024;
+
+QByteArray encoded(const QString &path, const QUrlQuery &query)
 {
-    return reply.attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    QUrl url;
+    url.setPath(path, QUrl::DecodedMode); // what has a meaning in an address is encoded
+    if (!query.isEmpty())
+        url.setQuery(query);
+    return url.toEncoded();
 }
 
-QString noAnswer(const QNetworkReply &reply)
+// Why a request got no answer.
+QString noAnswer(const PinnedAnswer &answer, const CollectorChoice &choice)
 {
-    return CollectorClient::tr("No collector answers at %1.")
-        .arg(reply.url().toString(QUrl::RemovePath | QUrl::RemoveQuery));
+    const QString address = choice.current() ? choice.current()->address : QString();
+    switch (answer.result) {
+    case PinnedAnswer::Result::WrongServer:
+        return CollectorClient::tr("Something else than this collector answers at %1.")
+            .arg(address);
+    case PinnedAnswer::Result::TooLarge:
+        return CollectorClient::tr("The collector's answer is too large.");
+    default:
+        return address.isEmpty() ? CollectorClient::tr("The collector was not found.")
+                                 : CollectorClient::tr("No collector answers at %1.").arg(address);
+    }
 }
 
-// What went wrong, in the user's words when it is something they can act on.
-QString wordsFor(const QNetworkReply &reply, const QJsonObject &json)
+QString removed()
 {
-    switch (statusOf(reply)) {
-    case 0:
-        return reply.error() == QNetworkReply::ConnectionRefusedError ? noAnswer(reply)
-                                                                      : reply.errorString();
+    return CollectorClient::tr(
+        "This computer was removed from the collector. Connect to it again to see its sessions.");
+}
+
+// What an answer that is an error says, in the user's words when it is something they can act on.
+QString wordsFor(int status, const QJsonObject &json)
+{
+    switch (status) {
     case 401:
+        if (json.value("error"_L1) == "removed"_L1)
+            return removed();
+        [[fallthrough]];
     case 403:
         return CollectorClient::tr("The collector does not accept this computer's token.");
     case 426:
@@ -44,7 +65,8 @@ QString wordsFor(const QNetworkReply &reply, const QJsonObject &json)
         break;
     }
     const QString message = json.value("message"_L1).toString();
-    return message.isEmpty() ? reply.errorString() : message;
+    return message.isEmpty() ? CollectorClient::tr("The collector answered %1.").arg(status)
+                             : message;
 }
 
 } // namespace
@@ -52,26 +74,23 @@ QString wordsFor(const QNetworkReply &reply, const QJsonObject &json)
 CollectorClient::CollectorClient(CollectorChoice &choice, const Timing &timing, QObject *parent)
     : QObject(parent), m_choice(choice), m_timing(timing), m_wait(timing.firstRetry)
 {
-    // A collector is on this machine or on a private network.
-    m_network.setProxy(QNetworkProxy::NoProxy);
     m_retry.setSingleShot(true);
     connect(&m_retry, &QTimer::timeout, this, &CollectorClient::connectStream);
-    m_silence.setSingleShot(true);
-    connect(&m_silence, &QTimer::timeout, this, [this] {
-        const QString problem = m_stream && statusOf(*m_stream) == 0
-                                    ? noAnswer(*m_stream)
-                                    : tr("The collector has stopped answering.");
-        closeStream();
-        setState(State::Offline, problem);
-        m_choice.failed();
-        retryLater();
+    m_firstAnswer.setSingleShot(true);
+    connect(&m_firstAnswer, &QTimer::timeout, this, [this] {
+        if (m_stream)
+            m_stream->abort(); // then streamEnded()
     });
     connect(&choice, &CollectorChoice::currentChanged, this, [this] {
         if (!m_started)
             return;
         closeStream();
-        setState(State::Connecting);
+        setState(m_choice.current() ? State::Connecting : State::NoCollector, m_choice.problem());
         reconnect();
+    });
+    connect(&choice, &CollectorChoice::currentAnswers, this, [this] {
+        if (m_started && m_state != State::Connected && !m_stream)
+            reconnect();
     });
 }
 
@@ -92,65 +111,48 @@ void CollectorClient::reconnect()
     m_retry.start(0);
 }
 
-QNetworkRequest CollectorClient::request(const QString &path, const QUrlQuery &query) const
-{
-    QUrl url = m_choice.current() ? m_choice.current()->address : QUrl();
-    url.setPath(path, QUrl::DecodedMode); // what has a meaning in an address is encoded
-    if (!query.isEmpty())
-        url.setQuery(query);
-    QNetworkRequest request(url);
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
-                         QNetworkRequest::ManualRedirectPolicy); // the token goes nowhere else
-    request.setRawHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
-    m_choice.authorise(request);
-    return request;
-}
-
 void CollectorClient::connectStream()
 {
     closeStream();
-    m_choice.refresh();
-    m_retry.stop(); // when that found another one, this is already the attempt for it
-    if (!m_choice.current()) {
+    PinnedClient *client = m_choice.client();
+    if (!client) {
         setState(State::NoCollector, m_choice.problem());
         retryLater();
         return;
     }
     if (m_state == State::NoCollector)
         setState(State::Connecting);
-    QNetworkRequest stream = request(u"/stream"_s);
-    stream.setRawHeader("Accept", "text/event-stream");
-    stream.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
-    m_stream = m_network.get(stream);
-    m_choice.watch(m_stream);
-    connect(m_stream, &QNetworkReply::readyRead, this, &CollectorClient::read);
-    connect(m_stream, &QNetworkReply::finished, this, &CollectorClient::streamEnded);
-    m_silence.start(m_timing.firstAnswer);
+    m_stream = client->follow("/stream", {}, m_timing.silence);
+    connect(m_stream, &PinnedReply::opened, this, [this](int status) {
+        m_firstAnswer.stop();
+        m_status = status;
+    });
+    connect(m_stream, &PinnedReply::received, this, &CollectorClient::read);
+    connect(m_stream, &PinnedReply::finished, this, &CollectorClient::streamEnded);
+    m_firstAnswer.start(m_timing.firstAnswer);
 }
 
 void CollectorClient::closeStream()
 {
-    m_silence.stop();
+    m_firstAnswer.stop();
     m_parser.clear();
-    if (QNetworkReply *stream = m_stream) {
-        m_stream = nullptr;
-        stream->disconnect(this);
-        stream->abort();
-        stream->deleteLater();
-    }
+    m_status = 0;
+    m_refusal.clear();
+    cancel(std::exchange(m_stream, nullptr));
 }
 
-void CollectorClient::read()
+void CollectorClient::read(const QByteArray &data)
 {
-    if (!m_stream || statusOf(*m_stream) != 200)
-        return; // the body is an error, read at the end
-    m_silence.start(m_timing.silence);
-    const QPointer<QNetworkReply> stream = m_stream;
-    const bool makesSense = m_parser.add(stream->readAll(), [this, &stream](const auto &message) {
-        if (m_stream == stream) // what it led to may have closed it
+    if (m_status != 200) {
+        m_refusal += data.first(qMin(data.size(), kMaxRefusal - m_refusal.size()));
+        return;
+    }
+    const QPointer<PinnedReply> stream = m_stream;
+    const bool makesSense = m_parser.add(data, [this, &stream](const auto &message) {
+        if (stream && m_stream == stream) // what it led to may have closed it
             take(message);
     });
-    if (!makesSense && m_stream == stream) {
+    if (!makesSense && stream && m_stream == stream) {
         closeStream();
         setState(State::Offline, tr("The collector's answer makes no sense."));
         retryLater();
@@ -163,7 +165,6 @@ void CollectorClient::take(const EventStreamParser::Message &message)
     if (message.event == "reset") {
         m_wait = m_timing.firstRetry;
         setState(State::Connected);
-        m_choice.reached();
         emit reset();
     } else if (message.event == "session") {
         emit sessionChanged(Session::fromJson(data));
@@ -171,16 +172,28 @@ void CollectorClient::take(const EventStreamParser::Message &message)
         emit categoriesChanged(Categories::fromJson(data));
     } else if (message.event == "activity") {
         emit activityChanged();
+    } else if (message.event == "removed") {
+        closeStream();
+        m_wait = m_timing.lastRetry;
+        setState(State::Refused, removed());
+        m_choice.failed();
+        retryLater();
     }
     // "notice" is for Reporter: the UI shows no notifications.
 }
 
-void CollectorClient::streamEnded()
+void CollectorClient::streamEnded(const PinnedAnswer &answer)
 {
-    const int status = statusOf(*m_stream);
-    const QString problem =
-        status == 200 ? tr("The collector has stopped.")
-                      : wordsFor(*m_stream, QJsonDocument::fromJson(m_stream->readAll()).object());
+    const int status = m_status > 0 ? m_status : answer.status;
+    QString problem;
+    if (status == 0)
+        problem = noAnswer(answer, m_choice);
+    else if (status == 200)
+        problem = answer.result == PinnedAnswer::Result::TimedOut
+                      ? tr("The collector has stopped answering.")
+                      : tr("The collector has stopped.");
+    else
+        problem = wordsFor(status, QJsonDocument::fromJson(m_refusal).object());
     closeStream();
     // One that is stopping, or whose database failed, is there again soon.
     const bool isRefusal = status >= 400 && status < 500;
@@ -208,52 +221,52 @@ void CollectorClient::setState(State state, const QString &problem)
     emit stateChanged();
 }
 
-QNetworkReply *CollectorClient::get(const QString &path, const QUrlQuery &query, QObject *context,
-                                    const Done &done)
+PinnedReply *CollectorClient::get(const QString &path, const QUrlQuery &query, QObject *context,
+                                  const Done &done)
 {
-    QNetworkRequest get = request(path, query);
-    get.setTransferTimeout(m_timing.request);
-    return track(m_network.get(get), context, done);
+    return ask("GET", encoded(path, query), {}, context, done);
 }
 
-QNetworkReply *CollectorClient::send(const QByteArray &method, const QString &path,
-                                     const QJsonObject &body, QObject *context, const Done &done)
+PinnedReply *CollectorClient::send(const QByteArray &method, const QString &path,
+                                   const QJsonObject &body, QObject *context, const Done &done)
 {
-    QNetworkRequest send = request(path);
-    send.setTransferTimeout(m_timing.request);
-    send.setHeader(QNetworkRequest::ContentTypeHeader, u"application/json"_s);
-    return track(m_network.sendCustomRequest(send, method,
-                                             QJsonDocument(body).toJson(QJsonDocument::Compact)),
-                 context, done);
+    return ask(method, encoded(path, {}), body, context, done);
 }
 
-QNetworkReply *CollectorClient::track(QNetworkReply *reply, QObject *context, const Done &done)
+PinnedReply *CollectorClient::ask(const QByteArray &method, const QByteArray &path,
+                                  const QJsonObject &body, QObject *context, const Done &done)
 {
-    m_choice.watch(reply);
-    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
-    connect(reply, &QNetworkReply::finished, context, [reply, done] {
-        Answer answer;
-        answer.status = statusOf(*reply);
-        const QByteArray body = reply->readAll();
-        QJsonParseError error{};
-        if (!body.isEmpty())
-            answer.json = QJsonDocument::fromJson(body, &error).object();
-        if (reply->error() != QNetworkReply::NoError || answer.status < 200 || answer.status > 299)
-            answer.error = wordsFor(*reply, answer.json);
-        else if (error.error != QJsonParseError::NoError)
-            answer.error = tr("The collector's answer makes no sense.");
-        done(answer);
-    });
+    PinnedClient *client = m_choice.client();
+    if (!client) {
+        QMetaObject::invokeMethod(
+            context, [done] { done({.status = 0, .json = {}, .error = tr("No collector.")}); },
+            Qt::QueuedConnection);
+        return nullptr;
+    }
+    PinnedReply *reply = client->send(method, path, body, m_timing.request);
+    connect(reply, &PinnedReply::finished, context,
+            [this, self = QPointer(this), done](const PinnedAnswer &pinned) {
+                Answer answer;
+                answer.status = pinned.status;
+                const auto json = pinned.json();
+                answer.json = json.value_or(QJsonObject());
+                if (pinned.result != PinnedAnswer::Result::Answered)
+                    answer.error = self ? noAnswer(pinned, m_choice) : tr("No collector.");
+                else if (answer.status < 200 || answer.status > 299)
+                    answer.error = wordsFor(answer.status, answer.json);
+                else if (!pinned.body.isEmpty() && !json)
+                    answer.error = tr("The collector's answer makes no sense.");
+                done(answer);
+            });
     return reply;
 }
 
-void CollectorClient::cancel(QNetworkReply *reply)
+void CollectorClient::cancel(PinnedReply *reply)
 {
     if (!reply)
         return;
-    reply->disconnect();
+    reply->disconnect(); // nobody is told
     reply->abort();
-    reply->deleteLater();
 }
 
 } // namespace highraven

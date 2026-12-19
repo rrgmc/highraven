@@ -68,7 +68,7 @@ private:
     const QString m_session;
     SessionFilter m_filter;
     Refresher m_refresher;
-    QPointer<QNetworkReply> m_reply;
+    QPointer<PinnedReply> m_reply;
     QList<Activity> m_entries;
     QString m_more; // where the next page begins
     Time m_logStart{};

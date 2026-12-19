@@ -77,7 +77,7 @@ private:
     CollectorData &m_data;
     SessionFilter m_filter;
     Refresher m_refresher;
-    QPointer<QNetworkReply> m_reply;
+    QPointer<PinnedReply> m_reply;
     QDate m_day;
     QDate m_shownDay;
     QDate m_today;

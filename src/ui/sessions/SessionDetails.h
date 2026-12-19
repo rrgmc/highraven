@@ -8,7 +8,6 @@
 class QFormLayout;
 class QGridLayout;
 class QLabel;
-class QNetworkReply;
 class QSplitter;
 class QStackedWidget;
 class QToolButton;
@@ -64,7 +63,7 @@ private:
     CollectorData &m_data;
     const QString m_session;
     SessionPointer m_known;
-    QPointer<QNetworkReply> m_reply;
+    QPointer<PinnedReply> m_reply;
     bool m_asksAgain = false;
 
     QStackedWidget *m_pages = nullptr;

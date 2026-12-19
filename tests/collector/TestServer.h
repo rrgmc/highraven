@@ -65,6 +65,8 @@ public:
         return QUrl(QStringLiteral("https://127.0.0.1:%1%2").arg(server.port()).arg(path));
     }
 
+    QString place() const { return QStringLiteral("127.0.0.1:%1").arg(server.port()); }
+
     QNetworkRequest request(const QString &path) const
     {
         QNetworkRequest request(url(path));

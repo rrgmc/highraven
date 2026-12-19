@@ -82,7 +82,7 @@ void CollectorButton::refresh()
     QStringList lines{current ? tr("Collector: %1").arg(name) : name, stateText()};
     if (current) {
         lines << (choice.isAutomatic() ? tr("Chosen automatically") : tr("Chosen by hand"));
-        lines << current->address.toString();
+        lines << current->address;
     }
     if (m_data.isLoaded() && !m_data.isLive())
         lines << tr("What is shown is from %1").arg(texts::moment(m_data.asOf(), currentTime()));

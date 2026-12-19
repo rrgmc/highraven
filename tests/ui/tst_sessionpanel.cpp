@@ -300,7 +300,7 @@ private slots:
         start();
         auto *note = panel->findChild<QLabel *>("panelNote");
         QVERIFY(!note->isVisible());
-        live->panels.choice.known[0].address = QUrl("http://127.0.0.1:1");
+        live->panels.choice.known[0].address = "127.0.0.1:1";
         live->data().client().reconnect();
         QTRY_VERIFY(note->isVisible());
         QVERIFY(note->text().startsWith("Home does not answer. This is from "));
@@ -310,7 +310,7 @@ private slots:
         QVERIFY(!menu->findChild<QMenu *>("categoryMenu")->isEnabled());
         QVERIFY(!(list()->model()->flags(indexOf(list(), "First")) & Qt::ItemIsDropEnabled));
 
-        live->panels.choice.known[0].address = live->server.url({});
+        live->panels.choice.known[0].address = live->server.place();
         live->data().client().reconnect();
         QTRY_VERIFY(!note->isVisible());
     }

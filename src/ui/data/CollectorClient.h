@@ -2,12 +2,10 @@
 
 #include "protocol/Category.h"
 #include "protocol/Session.h"
+#include "secure/PinnedClient.h"
 #include "ui/data/EventStreamParser.h"
 
-#include <QElapsedTimer>
 #include <QJsonObject>
-#include <QNetworkAccessManager>
-#include <QNetworkReply>
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
@@ -33,8 +31,7 @@ public:
         // Between two attempts, growing from the first to the last.
         std::chrono::milliseconds firstRetry = std::chrono::milliseconds(500);
         std::chrono::milliseconds lastRetry = std::chrono::seconds(15);
-        // A collector begins its answer at once. Over plain HTTP, Qt on macOS does not say when a
-        // connection is refused (docs/platforms.md, "Qt"), so only this limit notices that.
+        // A collector begins its answer at once, and a computer that is off says nothing at all.
         std::chrono::milliseconds firstAnswer = std::chrono::seconds(5);
         // Then it says something every 25 s, so a longer silence is a lost connection.
         std::chrono::milliseconds silence = std::chrono::seconds(60);
@@ -71,11 +68,11 @@ public:
 
     // Sends a request. `done` is called once, later, unless `context` goes first, or the returned
     // request is dropped with cancel(). The path may hold any character: it is encoded here.
-    QNetworkReply *get(const QString &path, const QUrlQuery &query, QObject *context,
-                       const Done &done);
-    QNetworkReply *send(const QByteArray &method, const QString &path, const QJsonObject &body,
-                        QObject *context, const Done &done);
-    static void cancel(QNetworkReply *reply);
+    PinnedReply *get(const QString &path, const QUrlQuery &query, QObject *context,
+                     const Done &done);
+    PinnedReply *send(const QByteArray &method, const QString &path, const QJsonObject &body,
+                      QObject *context, const Done &done);
+    static void cancel(PinnedReply *reply);
 
 signals:
     void stateChanged();
@@ -85,23 +82,24 @@ signals:
     void activityChanged();
 
 private:
-    QNetworkRequest request(const QString &path, const QUrlQuery &query = {}) const;
-    QNetworkReply *track(QNetworkReply *reply, QObject *context, const Done &done);
+    PinnedReply *ask(const QByteArray &method, const QByteArray &path, const QJsonObject &body,
+                     QObject *context, const Done &done);
     void connectStream();
     void closeStream();
-    void read();
-    void streamEnded();
+    void read(const QByteArray &data);
+    void streamEnded(const PinnedAnswer &answer);
     void take(const EventStreamParser::Message &message);
     void retryLater();
     void setState(State state, const QString &problem = {});
 
     CollectorChoice &m_choice;
     const Timing m_timing;
-    QNetworkAccessManager m_network;
-    QPointer<QNetworkReply> m_stream;
+    QPointer<PinnedReply> m_stream;
+    int m_status = 0;     // of the stream; 0 before its answer
+    QByteArray m_refusal; // the body of one that is no stream
     EventStreamParser m_parser;
     QTimer m_retry;
-    QTimer m_silence;
+    QTimer m_firstAnswer;
     std::chrono::milliseconds m_wait;
     State m_state = State::NoCollector;
     QString m_problem;

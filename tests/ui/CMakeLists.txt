@@ -17,7 +17,8 @@ highraven_add_test(tst_mainwindow
 foreach(test tst_manysessions tst_sessionpanel tst_sessionwindows)
     highraven_add_test(${test}
         SOURCES ${test}.cpp LivePanels.h RealPanels.h
-        LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
+        LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
+            highraven_test_samples)
 endforeach()
 if(HIGHRAVEN_SANITIZE) # many times slower, so its times say nothing
     target_compile_definitions(tst_manysessions PRIVATE HIGHRAVEN_SANITIZED)
@@ -26,5 +27,6 @@ endif()
 # Pictures of the windows, to look at: cmake --build ... --target highraven_pictures
 highraven_add_program(highraven_pictures
     SOURCES pictures.cpp RealPanels.h
-    LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
+    LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
+            highraven_test_samples)
 set_target_properties(highraven_pictures PROPERTIES EXCLUDE_FROM_ALL TRUE)

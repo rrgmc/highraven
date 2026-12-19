@@ -3,7 +3,6 @@
 #include "Fakes.h"
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
-#include "ui/data/LocalCollector.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/data/Texts.h"
 
@@ -36,7 +35,8 @@ private slots:
     void init()
     {
         server = std::make_unique<TestServer>(quickStream());
-        choice = std::make_unique<FakeChoice>(server->url({}), kToken);
+        choice = std::make_unique<FakeChoice>(server->place(), kToken,
+                                              TestServer::identity().fingerprint());
         data = std::make_unique<CollectorData>(*choice, quickClient());
     }
     void cleanup()
@@ -164,7 +164,7 @@ private slots:
         server = std::make_unique<TestServer>(quickStream());
         Script later("s2");
         apply({later.start(kNoon)});
-        choice->known[0].address = server->url({}); // the same one, found at another address
+        choice->known[0].address = server->place(); // the same one, found at another address
         QTRY_VERIFY(data->isLive());
         QCOMPARE(data->sessions().keys(), QStringList{later.key()});
     }
@@ -207,7 +207,7 @@ private slots:
         Script shop("s1");
         apply({shop.start(kNoon)});
         TestServer second(quickStream());
-        choice->known.append({"two", "Laptop", second.url({})});
+        choice->known.append({"two", "Laptop", second.place(), true, {}});
         data->start();
         QTRY_VERIFY(data->isLive());
         ActivityModel feed(*data);
@@ -319,53 +319,28 @@ private slots:
         QVERIFY(!model.isToday());
     }
 
-    // The address and the token of the collector of the same data folder, or the UI's own.
-    void localCollector()
+    // Taken off the collector's list, also in the middle of a stream.
+    void removedFromTheCollector()
     {
-        const QTemporaryDir folder;
-        const AppPaths paths(folder.path());
-        LocalCollector local(paths);
-        QVERIFY(!local.current());
-        QVERIFY(!local.problem().isEmpty());
-        QVERIFY(local.collectors().isEmpty());
+        data->start();
+        QTRY_VERIFY(data->isLive());
+        server->machines.remove(1);
+        QTRY_COMPARE(data->client().state(), State::Refused);
+        QVERIFY(data->client().problem().contains("removed"));
+        QVERIFY(data->isLoaded()); // what was shown stays, with its time
+        QTest::qWait(250);         // and the next attempts say the same
+        QCOMPARE(data->client().state(), State::Refused);
+        QVERIFY(data->client().problem().contains("removed"));
+    }
 
-        const QSignalSpy switched(&local, &CollectorChoice::currentChanged);
-        write(paths.configFile(App::Collector), "{\"token\": \"abc\"}");
-        local.refresh();
-        QCOMPARE(switched.size(), 1);
-        QVERIFY(local.problem().isEmpty());
-        QCOMPARE(local.current()->address.port(), int(paths.ports().collector));
-        QNetworkRequest request;
-        local.authorise(request);
-        QCOMPARE(request.rawHeader("Authorization"), QByteArray("Bearer abc"));
-        local.refresh();
-        QCOMPARE(switched.size(), 1);
-        write(paths.configFile(App::Collector), "{\"token\": \"abd\", \"port\": 4711}");
-        local.refresh();
-        QCOMPARE(switched.size(), 2);
-        QCOMPARE(local.current()->address, QUrl("http://127.0.0.1:4711"));
-
-        write(paths.configFile(App::Ui),
-              "{\"collector\": {\"name\": \"Home\", "
-              "\"address\": \"http://localhost:5000\", \"token\": \"x\"}}");
-        local.refresh();
-        QCOMPARE(local.current()->name, QStringLiteral("Home"));
-        QVERIFY(local.isAutomatic());
-        local.choose("local");
-        QVERIFY(!local.isAutomatic());
-
-        // Plain HTTP never carries the token to another machine.
-        for (const char *address : {"http://192.0.2.7:5000", "http://example.org",
-                                    "ftp://localhost", "http://127.0.0.1.example.org", ""}) {
-            write(paths.configFile(App::Ui), QByteArray("{\"collector\": {\"address\": \"") +
-                                                 address + "\", \"token\": \"x\"}}");
-            local.refresh();
-            QVERIFY2(!local.current(), address);
-            QVERIFY(!local.problem().isEmpty());
-        }
-        write(paths.configFile(App::Ui), "{oops");
-        local.refresh();
-        QVERIFY(local.problem().contains("config.json"));
+    void anotherKeyGetsNothing()
+    {
+        ListeningServer other(serverTls(testIdentity("other")));
+        choice->known[0].address = QStringLiteral("127.0.0.1:%1").arg(other.port());
+        data->start();
+        QTRY_COMPARE(data->client().state(), State::Offline);
+        QVERIFY(data->client().problem().contains("Something else"));
+        QCOMPARE(other.received(), QByteArray());
     }
 
     void streamInPieces()

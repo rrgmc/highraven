@@ -19,7 +19,10 @@ namespace highraven::testing
 // The panels over the real collector, in this process. Its clock stands at the time when the test
 // began, so that the ages are right.
 struct LivePanels {
-    LivePanels() : panels(server.url({}), kToken) { server.board.setTime(currentTime()); }
+    LivePanels() : panels(server.place(), kToken, TestServer::identity().fingerprint())
+    {
+        server.board.setTime(currentTime());
+    }
 
     Board &board() { return *server.board; }
     CollectorData &data() { return panels.data; }
