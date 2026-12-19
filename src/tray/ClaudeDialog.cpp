@@ -1,0 +1,285 @@
+#include "tray/ClaudeDialog.h"
+
+#include "dialogs/DialogParts.h"
+#include "reporter/ClaudeAdapter.h"
+
+#include <QCheckBox>
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QFormLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QSignalBlocker>
+#include <QTreeWidget>
+
+#include <utility>
+
+namespace highraven
+{
+
+using namespace std::chrono_literals;
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+// The first start of the hook, which is most of it, has 10 s.
+constexpr auto kChangeTime = 20s;
+
+// ~/.claude-work is most likely for "work".
+QString likelyAccount(const QString &folder)
+{
+    const QString name = QFileInfo(folder).fileName();
+    const qsizetype dash = name.indexOf(u"claude-"_s);
+    return dash < 0 ? QString() : name.sliced(dash + 7);
+}
+
+} // namespace
+
+ClaudeDialog::ClaudeDialog(const AppPaths &paths, const QString &home, QWidget *parent)
+    : QDialog(parent), m_paths(paths), m_home(home)
+{
+    setObjectName(u"claudeDialog"_s);
+    setWindowTitle(tr("Claude Code"));
+    auto *intro = dialogs::makeText(
+        this, u"intro"_s,
+        tr("Reporter sees the sessions of the accounts that have its hooks. Each account of Claude "
+           "Code has a config folder of its own."));
+    m_list =
+        dialogs::makeList(this, u"folders"_s, {tr("Config folder"), tr("Account"), tr("Hooks")});
+    m_list->setTextElideMode(Qt::ElideMiddle);
+    m_hint = dialogs::makeText(this, u"hint"_s);
+    m_account = new QLineEdit(this);
+    m_account->setObjectName(u"account"_s);
+    m_account->setMaxLength(64);
+    m_account->setPlaceholderText(tr("such as work"));
+    m_account->setToolTip(tr("The dashboards show it, to tell the accounts apart. With only one "
+                             "account it can stay empty."));
+    m_skill = new QCheckBox(tr("&Add the command /%1").arg(kSummarySkill), this);
+    m_skill->setObjectName(u"skill"_s);
+    m_skill->setToolTip(tr("Typed in a session, it has the session write its own status for the "
+                           "dashboards."));
+    const auto button = [this](const QString &text, const QString &name) {
+        auto *made = new QPushButton(text, this);
+        made->setObjectName(name);
+        made->setAutoDefault(false);
+        return made;
+    };
+    m_setUp = button(tr("Install Hooks"), u"setUp"_s);
+    m_remove = button(tr("Remove Hooks"), u"removeHooks"_s);
+    m_add = button(tr("Add Folder..."), u"addFolder"_s);
+    m_result = dialogs::makeText(this, u"result"_s);
+
+    auto *form = new QFormLayout;
+    form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    form->addRow(tr("A&ccount:"), m_account);
+    form->addRow(QString(), m_skill);
+    auto *actions = new QHBoxLayout;
+    actions->addWidget(m_setUp);
+    actions->addWidget(m_remove);
+    actions->addStretch(1);
+    form->addRow(QString(), actions);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
+    buttons->button(QDialogButtonBox::Close)->setAutoDefault(false); // Enter is for the field
+    buttons->addButton(m_add, QDialogButtonBox::ActionRole);
+    auto *layout = new QVBoxLayout(this);
+    layout->addWidget(intro);
+    layout->addWidget(m_list, 1);
+    layout->addWidget(m_hint);
+    layout->addLayout(form);
+    layout->addWidget(m_result);
+    layout->addWidget(buttons);
+
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    connect(m_list, &QTreeWidget::itemSelectionChanged, this, [this] {
+        say({});
+        showCurrent();
+    });
+    connect(m_account, &QLineEdit::textChanged, this, &ClaudeDialog::update);
+    connect(m_account, &QLineEdit::returnPressed, m_setUp, &QPushButton::click);
+    connect(m_skill, &QCheckBox::toggled, this, &ClaudeDialog::update);
+    connect(m_setUp, &QPushButton::clicked, this, &ClaudeDialog::setUp);
+    connect(m_remove, &QPushButton::clicked, this, &ClaudeDialog::clear);
+    connect(m_add, &QPushButton::clicked, this, &ClaudeDialog::choose);
+    refresh({});
+    say({});
+    resize(560, 400);
+}
+
+void ClaudeDialog::refresh(const QString &choose)
+{
+    m_folders.clear();
+    QStringList folders = findClaudeFolders(m_paths, m_home);
+    for (const QString &folder : std::as_const(m_added)) {
+        if (!folders.contains(folder))
+            folders.append(folder);
+    }
+    for (const QString &folder : std::as_const(folders))
+        m_folders.append(lookAtClaudeFolder(m_paths, folder));
+    {
+        const QSignalBlocker quiet(m_list);
+        m_list->clear();
+        QTreeWidgetItem *chosen = nullptr;
+        for (const ClaudeFolder &folder : std::as_const(m_folders)) {
+            QString state;
+            switch (folder.hooks) {
+            case ClaudeHooks::State::Absent:
+                state = tr("not installed");
+                break;
+            case ClaudeHooks::State::Outdated:
+                state = tr("out of date");
+                break;
+            case ClaudeHooks::State::Installed:
+                state = tr("installed");
+                break;
+            case ClaudeHooks::State::Unreadable:
+                state = tr("cannot be read");
+                break;
+            }
+            const QString path = QDir::toNativeSeparators(folder.path);
+            auto *item = new QTreeWidgetItem(m_list, {path, folder.account, state});
+            item->setToolTip(0, path);
+            // The first one that wants something, unless one is asked for.
+            const bool isWanting = folder.hooks != ClaudeHooks::State::Installed;
+            if (choose.isEmpty() ? !chosen && isWanting : folder.path == choose)
+                chosen = item;
+        }
+        if (!chosen)
+            chosen = m_list->topLevelItem(0);
+        if (chosen)
+            m_list->setCurrentItem(chosen);
+    }
+    showCurrent();
+}
+
+const ClaudeFolder *ClaudeDialog::current() const
+{
+    const QList<QTreeWidgetItem *> items = m_list->selectedItems();
+    const int row = items.isEmpty() ? -1 : m_list->indexOfTopLevelItem(items.first());
+    return row >= 0 && row < m_folders.size() ? &m_folders.at(row) : nullptr;
+}
+
+void ClaudeDialog::showCurrent()
+{
+    const ClaudeFolder *folder = current();
+    const bool isNew = folder && folder->hooks == ClaudeHooks::State::Absent;
+    {
+        const QSignalBlocker quietAccount(m_account);
+        const QSignalBlocker quietSkill(m_skill);
+        m_account->setText(!folder ? QString()
+                           : isNew ? likelyAccount(folder->path)
+                                   : folder->account);
+        m_skill->setChecked(folder && (isNew || folder->hasSkill));
+    }
+    QString hint;
+    if (!folder)
+        hint = tr("No config folder was found. Start Claude Code once, or add the folder.");
+    else if (folder->hooks == ClaudeHooks::State::Unreadable)
+        hint = tr("Its settings.json cannot be changed: %1.").arg(folder->error);
+    else if (folder->hooks == ClaudeHooks::State::Outdated)
+        hint = tr("Its hooks are from another version, or from a copy that has moved.");
+    else if (isNew && !looksLikeClaudeFolder(folder->path))
+        hint = tr("Claude Code has not used this folder yet. Is it the right one?");
+    m_hint->setText(hint);
+    m_hint->setVisible(!hint.isEmpty());
+    update();
+    dialogs::fit(this);
+}
+
+void ClaudeDialog::update()
+{
+    using State = ClaudeHooks::State;
+    const ClaudeFolder *folder = current();
+    const bool canChange = folder && !m_isBusy && folder->hooks != State::Unreadable;
+    const bool differs = folder && (m_account->text().trimmed() != folder->account ||
+                                    m_skill->isChecked() != folder->hasSkill);
+    m_list->setEnabled(!m_isBusy);
+    m_add->setEnabled(!m_isBusy);
+    m_account->setEnabled(canChange);
+    m_skill->setEnabled(canChange);
+    m_setUp->setText(!folder || folder->hooks == State::Absent ? tr("Install Hooks")
+                                                               : tr("Update Hooks"));
+    m_setUp->setEnabled(canChange && (folder->hooks != State::Installed || differs));
+    m_remove->setEnabled(canChange && (folder->hooks != State::Absent || folder->hasSkill));
+}
+
+void ClaudeDialog::addFolder(const QString &folder)
+{
+    const QString path = QDir::cleanPath(QDir::fromNativeSeparators(folder));
+    // It can be in the list under another name.
+    for (const ClaudeFolder &known : std::as_const(m_folders)) {
+        if (QFileInfo(known.path) == QFileInfo(path)) {
+            refresh(known.path);
+            return;
+        }
+    }
+    m_added.append(path);
+    refresh(path);
+}
+
+void ClaudeDialog::choose()
+{
+    const QString folder = QFileDialog::getExistingDirectory(
+        this, tr("Config folder of Claude Code"), m_home, QFileDialog::ShowDirsOnly);
+    if (!folder.isEmpty())
+        addFolder(folder);
+}
+
+void ClaudeDialog::setUp()
+{
+    const ClaudeFolder *folder = current();
+    if (!folder || !m_setUp->isEnabled())
+        return;
+    change(tr("Installing..."),
+           tr("Done. Sessions that already run take the hooks when they start the next time."),
+           [path = folder->path, account = m_account->text().trimmed(),
+            withSkill = m_skill->isChecked()](const AppPaths &paths, QString *error) {
+               return setUpClaudeFolder(paths, path, account, withSkill, error);
+           });
+}
+
+void ClaudeDialog::clear()
+{
+    const ClaudeFolder *folder = current();
+    if (!folder)
+        return;
+    change(tr("Removing..."), tr("Removed. Reporter sees no new sessions of this account."),
+           [path = folder->path](const AppPaths &paths, QString *error) {
+               return clearClaudeFolder(paths, path, error);
+           });
+}
+
+void ClaudeDialog::change(const QString &busy, const QString &doneText,
+                          const std::function<bool(const AppPaths &, QString *)> &work)
+{
+    m_isBusy = true;
+    say(busy);
+    update();
+    m_aside.run(
+        kChangeTime,
+        [work, paths = m_paths] {
+            QString error;
+            const bool isDone = work(paths, &error);
+            return isDone ? QString() : error;
+        },
+        [this, doneText, path = current()->path](const std::optional<QString> &error) {
+            m_isBusy = false;
+            refresh(path);
+            say(!error             ? tr("It takes too long. Look again in a while.")
+                : error->isEmpty() ? doneText
+                                   : *error);
+        });
+}
+
+void ClaudeDialog::say(const QString &text)
+{
+    m_result->setText(text);
+    m_result->setVisible(!text.isEmpty());
+    dialogs::fit(this);
+}
+
+} // namespace highraven

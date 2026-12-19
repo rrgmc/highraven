@@ -45,6 +45,8 @@ public:
         Unreadable // the file is broken, or not what it should be
     };
     State state(QString *error = nullptr) const;
+    // The label in our hooks that are there, or empty.
+    QString account() const;
 
     // For tests: called between reading the file and replacing it.
     void setBeforeWriting(void (*call)(const QString &file)) { m_beforeWriting = call; }

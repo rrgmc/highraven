@@ -31,6 +31,9 @@ QString skillFile(const QString &configFolder);
 // Writes it there. A file that someone else wrote is kept unless `force` says otherwise.
 bool writeSkill(const QString &configFolder, const SkillSetup &setup, bool force, QString *error);
 
+// Whether ours is there, and its text.
+bool readSkill(const QString &configFolder, QString *text);
+
 // Takes ours out. One that someone else wrote stays. On failure gives false and says why in
 // `error`.
 bool removeSkill(const QString &configFolder, QString *error);

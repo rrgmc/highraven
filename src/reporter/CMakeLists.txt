@@ -5,6 +5,7 @@ highraven_add_library(highraven_reporter_core
     Aside.cpp Aside.h
     CiWaits.cpp CiWaits.h
     ClaudeAdapter.cpp ClaudeAdapter.h
+    ClaudeFolders.cpp ClaudeFolders.h
     ClaudeHooks.cpp ClaudeHooks.h
     ClaudeProgram.cpp ClaudeProgram.h
     CollectorCommands.cpp CollectorCommands.h
