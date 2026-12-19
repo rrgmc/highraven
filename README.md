@@ -4,7 +4,7 @@ A desktop dashboard of every AI coding session running across several computers:
 
 Every machine runs a small resident app, Reporter, fed by Claude Code's hooks. It reports to one or more collectors, and a Qt desktop app shows what they hold, as dashboards made of panels. Other agents (Codex, Gemini CLI, Antigravity, Cursor) are planned.
 
-Status: early, with no release yet. It works for Claude Code on Windows and macOS, and is still being tried out. [docs/install.md](docs/install.md) says how to install it. To work on it, start at [docs/README.md](docs/README.md): the design is in [docs/design.md](docs/design.md), and the order of work in [docs/milestones.md](docs/milestones.md).
+Status: early, with no release yet. It works for Claude Code on Windows and macOS, and is still being tried out. There are packages for Linux too, less tried on a desktop. [docs/install.md](docs/install.md) says how to install it. To work on it, start at [docs/README.md](docs/README.md): the design is in [docs/design.md](docs/design.md), and the order of work in [docs/milestones.md](docs/milestones.md).
 
 ## Build
 
@@ -17,7 +17,7 @@ cmake --build --preset macos
 ctest --preset macos
 ```
 
-With [go-task](https://taskfile.dev), `task test` does all of it, and `task run` starts a test copy that keeps its files in the build folder. `task linux` builds and tests in a Linux container.
+With [go-task](https://taskfile.dev), `task test` does all of it, and `task run` starts a test copy that keeps its files in the build folder. `task linux` builds and tests in a Linux container, and `task package-linux` makes the Linux archives in one.
 
 ## License
 

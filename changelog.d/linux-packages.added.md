@@ -1,0 +1,2 @@
+- High Raven now comes for Linux (x86-64), as archives that run from any folder without an administrator: all the apps for a desktop, and the collector or Reporter alone for servers and WSL.
+- The collector is also a container image, `ghcr.io/rrgmc/highraven-collector`.

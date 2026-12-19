@@ -165,6 +165,18 @@ Measured on macOS 27.3, Apple silicon, with the classes of `src/secure` in a pro
 
 - OpenSSL corrects a damaged prime of an RSA key without a word when it signs, so a good signature does not show that the key file is whole. `EVP_PKEY_check` does.
 
+## What a Linux program brings along
+
+Seen with Qt 6.10.3 and the archives of M9 (December 2026).
+
+- **The prebuilt Qt needs glibc 2.34 and the libstdc++ of gcc 11** (`GLIBCXX_3.4.29`). A program runs only where glibc is at least as new as where it was built, so they are built on AlmaLinux 9, which has exactly those. Its `gcc-toolset` is a newer compiler that links what the old libstdc++ lacks into the program.
+- **Copied into every archive:** Qt with its own ICU, and Brotli. For the headless ones GLib too, which a small server may lack. For the desktop the small `xcb-util` libraries too, above all `libxcb-cursor`, which Qt's X11 plugin does not start without and many desktops do not have.
+- **Left to the system:** OpenSSL and Kerberos, as they deal with the network and need the system's security updates. D-Bus, which Qt links for the notifications and which brings half of systemd along. GLib on a desktop, since GTK and Qt share one, and the drawing libraries (OpenGL, X11, Wayland, fontconfig), which belong to it.
+- **CMake links a program that uses Qt Gui with `libOpenGL`,** though Qt itself uses `libGL`, and a desktop may have only the latter. `OpenGL_GL_PREFERENCE` set to `LEGACY` prevents it (`cmake/HighRavenQt.cmake`). The linker's `--as-needed` does not: it keeps a library that has what another one misses.
+- **Qt's plugin for TIFF images** needs `libtiff.so.5`, which newer systems no longer have, so it is left out.
+- **Wayland shows a window's icon only from a `.desktop` file** with the name that the program gives as its own (`QGuiApplication::setDesktopFileName`). X11 compares `StartupWMClass` with the window's class, whose first part is the program's file name.
+- **`tar` replaces a file instead of writing into it,** so unpacking over a running program gives no "text file busy", and that program keeps its old files until it ends. A hook that starts in the moment when its own file is replaced fails.
+
 ## Phones and tablets
 
 The answers of the [V0 checks](mobile.md#steps), with the programs in `probes/v0`. **Android is from a real phone,** a Samsung with Android 17 (API 37.0), on the collector's own network, and from an emulator with Android 16 (API 36.1). **iOS is from a real iPad** (6th generation, iPadOS 17.7.11) on the same network, and from a simulator with iOS 27.0, both built with Xcode 27.3. What is still open is [below](#not-tried-yet).

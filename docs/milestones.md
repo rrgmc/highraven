@@ -271,7 +271,7 @@ Still to do, with real tokens:
 - Upgrading in place while the apps run.
 - Install steps for each system, and the [trademark search](design.md#open-questions) before the first release.
 
-**Built so far:** the Windows setup, the macOS installer, the [install steps](install.md), upgrading in place, and a [workflow](../.github/workflows/release.yml) that makes a GitHub release of both from a version tag, with the macOS installer signed and notarised. The Windows setup is not signed. Still to do: Linux (the desktop apps, the headless collector and the headless Reporter), the container, the Windows service, the trademark search, and a first release.
+**Built so far:** the Windows setup, the macOS installer, the three Linux archives (the desktop apps, the headless collector and the headless Reporter), the collector's container, the [install steps](install.md), upgrading in place, and a [workflow](../.github/workflows/release.yml) that makes a GitHub release of them from a version tag, with the macOS installer signed and notarised, and then pushes the container. The Windows setup is not signed. The Linux part of the workflow has not run yet. Still to do: the Windows service, the trademark search, and a first release.
 
 ## M10 Other agents
 
