@@ -2,6 +2,7 @@
 
 #include "secure/Fingerprint.h"
 
+#include <QHostAddress>
 #include <QHttpHeaders>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
@@ -10,6 +11,7 @@
 #include <QTimer>
 
 #include <chrono>
+#include <functional>
 #include <optional>
 
 namespace highraven
@@ -56,13 +58,23 @@ private:
     friend class PinnedClient;
     enum class Kind { Whole, Stream };
 
-    PinnedReply(QNetworkReply *reply, Kind kind, std::chrono::milliseconds limit, qint64 maxBody,
-                QObject *parent);
+    // Sends the request to that host, which is the one asked for or one of its addresses.
+    using Ask = std::function<QNetworkReply *(const QString &host)>;
+
+    PinnedReply(Kind kind, std::chrono::milliseconds limit, qint64 maxBody, QObject *parent);
+    void start(const QString &host, Ask ask);
+    void askAt(const QString &host);
+    bool askAtNextAddress();
     void read();
     void finish();
     void end(PinnedAnswer::Result reason, const QString &error);
 
-    QNetworkReply *m_reply;
+    QNetworkReply *m_reply = nullptr;
+    QString m_host;
+    Ask m_ask;
+    QList<QHostAddress> m_addresses; // of the host, not tried yet
+    bool m_lookedUp = false;
+    bool m_encrypted = false; // so something may have been sent
     Kind m_kind;
     qint64 m_maxBody;
     QTimer m_limit;
@@ -83,8 +95,7 @@ class PinnedClient : public QObject
     Q_OBJECT
 
 public:
-    struct TrustFirst {
-    };
+    struct TrustFirst {};
 
     // Only a server with this key. A null fingerprint accepts none.
     explicit PinnedClient(const Fingerprint &expected, QObject *parent = nullptr);
@@ -123,8 +134,9 @@ public:
 private:
     PinnedClient(const Fingerprint &expected, bool trustFirst, QObject *parent);
     QNetworkRequest request(const QByteArray &path) const;
-    PinnedReply *watch(QNetworkReply *reply, PinnedReply::Kind kind,
-                       std::chrono::milliseconds limit, qint64 maxBody);
+    PinnedReply *watch(const QNetworkRequest &what,
+                       std::function<QNetworkReply *(const QNetworkRequest &)> send,
+                       PinnedReply::Kind kind, std::chrono::milliseconds limit, qint64 maxBody);
     bool isRight(const QNetworkReply &reply);
 
     QNetworkAccessManager m_network;

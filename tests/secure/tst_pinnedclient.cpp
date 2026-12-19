@@ -291,10 +291,23 @@ void PinnedClientTest::saysWhenNobodyAnswers()
     const quint16 port = closed.serverPort();
     closed.close();
     PinnedClient client(home());
-    client.setAddress(QStringLiteral("127.0.0.1"), port);
-    const PinnedAnswer got = waitFor(client.send("GET", "/"));
-    QCOMPARE(got.result, Result::Unreachable);
-    QVERIFY(!got.error.isEmpty());
+    // A name is looked up again, for its other addresses.
+    for (const char *host : {"127.0.0.1", "localhost"}) {
+        client.setAddress(QString::fromLatin1(host), port);
+        const PinnedAnswer got = waitFor(client.send("GET", "/"));
+        QCOMPARE(got.result, Result::Unreachable);
+        QVERIFY(!got.error.isEmpty());
+    }
+    // It ends once, whenever the client goes: before the first try fails, or during the rest.
+    for (const int wait : {0, 1, 2, 5}) {
+        auto leaving = std::make_unique<PinnedClient>(home());
+        leaving->setAddress(QStringLiteral("localhost"), port);
+        int ended = 0;
+        connect(leaving->send("GET", "/"), &PinnedReply::finished, this, [&] { ++ended; });
+        QTest::qWait(wait);
+        leaving.reset();
+        QCOMPARE(ended, 1);
+    }
 }
 
 void PinnedClientTest::givesUpInTime()

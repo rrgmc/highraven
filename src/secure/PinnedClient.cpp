@@ -1,8 +1,11 @@
 #include "secure/PinnedClient.h"
 
+#include <QHostInfo>
 #include <QJsonDocument>
 #include <QNetworkProxy>
 #include <QSslConfiguration>
+
+#include <utility>
 
 namespace highraven
 {
@@ -17,18 +20,58 @@ std::optional<QJsonObject> PinnedAnswer::json() const
     return document.object();
 }
 
-PinnedReply::PinnedReply(QNetworkReply *reply, Kind kind, std::chrono::milliseconds limit,
-                         qint64 maxBody, QObject *parent)
-    : QObject(parent), m_reply(reply), m_kind(kind), m_maxBody(maxBody)
+PinnedReply::PinnedReply(Kind kind, std::chrono::milliseconds limit, qint64 maxBody,
+                         QObject *parent)
+    : QObject(parent), m_kind(kind), m_maxBody(maxBody)
 {
-    m_reply->setParent(this);
     m_limit.setSingleShot(true);
     m_limit.setInterval(limit);
     connect(&m_limit, &QTimer::timeout, this,
             [this] { end(Result::TimedOut, QStringLiteral("no answer in time")); });
+}
+
+void PinnedReply::start(const QString &host, Ask ask)
+{
+    m_host = host;
+    m_ask = std::move(ask);
+    m_limit.start();
+    askAt(host);
+}
+
+void PinnedReply::askAt(const QString &host)
+{
+    m_reply = m_ask(host);
+    m_reply->setParent(this);
+    connect(m_reply, &QNetworkReply::encrypted, this, [this] { m_encrypted = true; });
     connect(m_reply, &QNetworkReply::readyRead, this, &PinnedReply::read);
     connect(m_reply, &QNetworkReply::finished, this, &PinnedReply::finish);
-    m_limit.start();
+}
+
+// Qt gives up when the first address of a name refuses at once, as "localhost" does on macOS where
+// the server listens on IPv4 only: ::1 comes first. So the others are asked from here. False when
+// there is none left, or when the request may have been sent already.
+bool PinnedReply::askAtNextAddress()
+{
+    const QNetworkReply::NetworkError error = m_reply->error();
+    if (m_encrypted || (error != QNetworkReply::ConnectionRefusedError &&
+                        error != QNetworkReply::UnknownNetworkError))
+        return false;
+    if (!m_lookedUp) {
+        m_lookedUp = true;
+        if (!QHostAddress(m_host).isNull())
+            return false;
+        QHostInfo::lookupHost(m_host, this, [this](const QHostInfo &info) {
+            m_addresses = info.addresses();
+            finish();
+        });
+        return true;
+    }
+    if (m_addresses.isEmpty())
+        return false;
+    m_reply->disconnect(this);
+    m_reply->deleteLater();
+    askAt(m_addresses.takeFirst().toString());
+    return true;
 }
 
 void PinnedReply::abort()
@@ -66,11 +109,12 @@ void PinnedReply::end(Result reason, const QString &error)
     m_answer.error = error;
     m_answer.body.clear(); // half an answer is none
     m_reply->abort();      // finish() runs before it returns
+    finish();              // unless it had ended, and the next address is being looked up
 }
 
 void PinnedReply::finish()
 {
-    if (m_finished)
+    if (m_finished || (!m_decided && askAtNextAddress()))
         return;
     m_limit.stop();
     if (!m_decided) {
@@ -183,8 +227,12 @@ PinnedReply *PinnedClient::send(const QByteArray &method, const QByteArray &path
         content = QJsonDocument(body).toJson(QJsonDocument::Compact);
         what.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     }
-    return watch(m_network.sendCustomRequest(what, method, content), PinnedReply::Kind::Whole,
-                 limit, maxBody);
+    return watch(
+        what,
+        [this, method, content](const QNetworkRequest &to) {
+            return m_network.sendCustomRequest(to, method, content);
+        },
+        PinnedReply::Kind::Whole, limit, maxBody);
 }
 
 PinnedReply *PinnedClient::follow(const QByteArray &path, const QHttpHeaders &headers,
@@ -196,24 +244,38 @@ PinnedReply *PinnedClient::follow(const QByteArray &path, const QHttpHeaders &he
         all.replaceOrAppend(headers.nameAt(i), headers.valueAt(i));
     all.replaceOrAppend(QHttpHeaders::WellKnownHeader::Accept, "text/event-stream");
     what.setHeaders(all);
-    return watch(m_network.get(what), PinnedReply::Kind::Stream, silence, 0);
+    return watch(
+        what, [this](const QNetworkRequest &to) { return m_network.get(to); },
+        PinnedReply::Kind::Stream, silence, 0);
 }
 
-PinnedReply *PinnedClient::watch(QNetworkReply *reply, PinnedReply::Kind kind,
-                                 std::chrono::milliseconds limit, qint64 maxBody)
+PinnedReply *PinnedClient::watch(const QNetworkRequest &what,
+                                 std::function<QNetworkReply *(const QNetworkRequest &)> send,
+                                 PinnedReply::Kind kind, std::chrono::milliseconds limit,
+                                 qint64 maxBody)
 {
-    auto *watched = new PinnedReply(reply, kind, limit, maxBody, this);
-    connect(reply, &QNetworkReply::sslErrors, this, [this, reply](const QList<QSslError> &errors) {
-        // These errors, which name this certificate. Ignoring all of them would also let
-        // another server in, should Qt connect again for the same request.
-        if (isRight(*reply))
-            reply->ignoreSslErrors(errors);
-    });
-    // Should the system find nothing wrong after all. The request may be on its way then, so the
-    // two measures in request() are what keeps it here.
-    connect(reply, &QNetworkReply::encrypted, this, [this, reply, watched] {
-        if (!isRight(*reply))
-            watched->end(Result::WrongServer, QStringLiteral("another key than the expected one"));
+    auto *watched = new PinnedReply(kind, limit, maxBody, this);
+    watched->start(m_host, [this, what, send = std::move(send), watched](const QString &host) {
+        QUrl url = what.url();
+        url.setHost(host);
+        QNetworkRequest to = what;
+        to.setUrl(url);
+        QNetworkReply *reply = send(to);
+        connect(reply, &QNetworkReply::sslErrors, this,
+                [this, reply](const QList<QSslError> &errors) {
+                    // These errors, which name this certificate. Ignoring all of them would also
+                    // let another server in, should Qt connect again for the same request.
+                    if (isRight(*reply))
+                        reply->ignoreSslErrors(errors);
+                });
+        // Should the system find nothing wrong after all. The request may be on its way then, so
+        // the two measures in request() are what keeps it here.
+        connect(reply, &QNetworkReply::encrypted, this, [this, reply, watched] {
+            if (!isRight(*reply))
+                watched->end(Result::WrongServer,
+                             QStringLiteral("another key than the expected one"));
+        });
+        return reply;
     });
     return watched;
 }
