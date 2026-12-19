@@ -14,9 +14,11 @@
 #include "ui/layout/LockState.h"
 
 #include <QAction>
+#include <QContextMenuEvent>
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QListWidget>
+#include <QMenu>
 #include <QMimeData>
 #include <QPointer>
 #include <QPushButton>
@@ -112,6 +114,41 @@ private slots:
         start();
         QVERIFY(window->openTabs().isEmpty());
         QVERIFY(window->findChild<QWidget *>("nothingOpen")->isVisible());
+    }
+
+    void newStandardDashboard()
+    {
+        start();
+        const QString first = window->current();
+        // A changed first one is not what the new one is made from.
+        window->store().setLayout(first, LayoutNode());
+        auto *add = window->findChild<QAction *>("newStandardDashboard");
+        add->trigger();
+        const QString second = window->current();
+        QVERIFY(second != first);
+        QCOMPARE(window->openTabs(), (QStringList{first, second}));
+        const Dashboard made = *window->store().find(second);
+        QCOMPARE(made.name, QStringLiteral("Sessions 2"));
+        QCOMPARE(made.layout.kind, LayoutNode::Kind::Split);
+        QCOMPARE(made.layout.children[0].panel->type, QStringLiteral("sessions"));
+        QCOMPARE(made.layout.children[1].titles, (std::vector<QString>{"Activity", "Hours"}));
+        QVERIFY(!window->locks().isUnlocked(second));
+
+        // Also in the menu of the tabs, and each one has panels of its own.
+        QContextMenuEvent event(QContextMenuEvent::Mouse, QPoint(5, 5),
+                                tabBar()->mapToGlobal(QPoint(5, 5)));
+        QApplication::sendEvent(tabBar(), &event);
+        auto *menu = tabBar()->findChild<QMenu *>("dashboardTabMenu");
+        QVERIFY(menu);
+        for (QAction *action : menu->actions()) {
+            if (action->text() == add->text())
+                action->trigger();
+        }
+        menu->close();
+        QTRY_COMPARE(window->openTabs().size(), 3);
+        const Dashboard *third = window->store().find(window->current());
+        QCOMPARE(third->name, QStringLiteral("Sessions 3"));
+        QVERIFY(third->layout.children[0].panel->id != made.layout.children[0].panel->id);
     }
 
     void editing()
