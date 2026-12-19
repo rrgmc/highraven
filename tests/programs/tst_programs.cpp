@@ -1,9 +1,11 @@
 // The finished programs, each in a process of its own.
+#include "platform/channel/UiChannel.h"
 #include "platform/core/AppPaths.h"
 #include "support/Program.h"
 
 #include <highraven/Version.h>
 
+#include <QDeadlineTimer>
 #include <QDir>
 #include <QProcessEnvironment>
 #include <QTemporaryDir>
@@ -30,9 +32,29 @@ bool isTray(const QString &program)
 QStringList toRun(const QString &program, const QString &folder)
 {
     QStringList arguments{QStringLiteral("--data"), folder};
-    if (!isTray(program))
+    if (program != kUi && !isTray(program))
         arguments << QStringLiteral("run");
     return arguments;
+}
+
+// Until the program is up. The UI says so on its channel, the others on their output. False when it
+// ends, or takes too long.
+bool waitUntilRunning(Program &program, const QString &name, const QString &folder)
+{
+    if (name != kUi)
+        return program.waitForOutput("running for");
+    if (program.process().state() == QProcess::Starting && !program.process().waitForStarted())
+        return false;
+    const QDeadlineTimer deadline(30000); // a sanitizer makes the start slow
+    while (!deadline.hasExpired()) {
+        if (uichannel::send(AppPaths(folder), uichannel::request(uichannel::ping), 200) ==
+            uichannel::Answer::Done)
+            return true;
+        if (program.process().waitForFinished(0) ||
+            program.process().state() == QProcess::NotRunning)
+            return false;
+    }
+    return false;
 }
 
 QStringList contents(const QString &folder)
@@ -55,6 +77,7 @@ private slots:
     void hookSaysNothing_data();
     void hookSaysNothing();
     void uiStarts();
+    void oneUi();
     void oneOfEachApp_data();
     void oneOfEachApp();
     void stopsWhenAsked_data();
@@ -137,9 +160,40 @@ void ProgramsTest::uiStarts()
     const QTemporaryDir folder;
     Program ui(kUi, {QStringLiteral("--data"), folder.path()});
     ui.start();
-    // It has nothing to say when it is ready, so see that it stays.
-    QVERIFY2(!ui.process().waitForFinished(1000), ui.errorOutput().constData());
+    QVERIFY2(waitUntilRunning(ui, kUi, folder.path()), ui.errorOutput().constData());
     QCOMPARE(ui.process().state(), QProcess::Running);
+    QCOMPARE(contents(folder.path()), QStringList{QStringLiteral("ui")});
+}
+
+// A second start hands over to the first one.
+void ProgramsTest::oneUi()
+{
+    const QTemporaryDir folder;
+    const QTemporaryDir other;
+    Program first(kUi, toRun(kUi, folder.path()));
+    first.start();
+    // Not waiting for it to be up: two quick clicks come to the same.
+    Program second(kUi, toRun(kUi, folder.path()));
+    second.start();
+    Program *runs = nullptr;
+    QTRY_VERIFY_WITH_TIMEOUT((runs = first.process().state() == QProcess::NotRunning    ? &second
+                                     : second.process().state() == QProcess::NotRunning ? &first
+                                                                                        : nullptr),
+                             60000);
+    Program &ended = runs == &first ? second : first;
+    QCOMPARE(ended.process().exitStatus(), QProcess::NormalExit);
+    QCOMPARE(ended.process().exitCode(), 0);
+    QVERIFY(waitUntilRunning(*runs, kUi, folder.path()));
+
+    Program elsewhere(kUi, toRun(kUi, other.path()));
+    elsewhere.start();
+    QVERIFY(waitUntilRunning(elsewhere, kUi, other.path()));
+
+    // What a crash leaves behind is in nobody's way.
+    QVERIFY(runs->kill());
+    Program next(kUi, toRun(kUi, folder.path()));
+    next.start();
+    QVERIFY(waitUntilRunning(next, kUi, folder.path()));
 }
 
 void ProgramsTest::oneOfEachApp_data()
@@ -192,6 +246,7 @@ void ProgramsTest::stopsWhenAsked_data()
 #ifndef Q_OS_WIN // where the tray programs have no console to be asked through
     QTest::newRow("reporter tray") << kReporterTray;
     QTest::newRow("collector tray") << kCollectorTray;
+    QTest::newRow("ui") << kUi;
 #endif
 }
 
@@ -201,7 +256,7 @@ void ProgramsTest::stopsWhenAsked()
     const QTemporaryDir folder;
     Program program(name, toRun(name, folder.path()));
     program.start();
-    QVERIFY2(program.waitForOutput("running for"), program.errorOutput().constData());
+    QVERIFY2(waitUntilRunning(program, name, folder.path()), program.errorOutput().constData());
     QVERIFY(program.stop());
     QCOMPARE(program.process().exitStatus(), QProcess::NormalExit);
     QCOMPARE(program.process().exitCode(), 0);

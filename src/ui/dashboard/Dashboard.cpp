@@ -1,0 +1,101 @@
+#include "ui/dashboard/Dashboard.h"
+
+#include <QColor>
+#include <QCoreApplication>
+#include <QJsonDocument>
+#include <QRandomGenerator>
+#include <QSet>
+
+namespace highraven
+{
+
+namespace
+{
+
+constexpr int version = 1;
+
+const QString VersionKey = QStringLiteral("version");
+const QString IdKey = QStringLiteral("id");
+const QString NameKey = QStringLiteral("name");
+const QString ColourKey = QStringLiteral("colour");
+const QString OrderKey = QStringLiteral("order");
+const QString LayoutKey = QStringLiteral("layout");
+
+QString tr(const char *text)
+{
+    return QCoreApplication::translate("Dashboard", text);
+}
+
+} // namespace
+
+QString newId()
+{
+    // 80 bits, in letters and digits that a file system that ignores case keeps apart.
+    static const QString digits = QStringLiteral("0123456789abcdefghjkmnpqrstvwxyz");
+    QString id;
+    for (int i = 0; i < 16; ++i)
+        id += digits.at(QRandomGenerator::system()->bounded(32));
+    return id;
+}
+
+QJsonObject dashboardToJson(const Dashboard &dashboard)
+{
+    QJsonObject json = dashboard.extra;
+    json.insert(VersionKey, version);
+    json.insert(IdKey, dashboard.id);
+    json.insert(NameKey, dashboard.name);
+    if (!dashboard.colour.isEmpty())
+        json.insert(ColourKey, dashboard.colour);
+    json.insert(OrderKey, dashboard.order);
+    json.insert(LayoutKey, layoutToJson(dashboard.layout));
+    return json;
+}
+
+std::optional<Dashboard> dashboardFromJson(const QByteArray &json, QString *error)
+{
+    const auto fail = [error](const QString &why) {
+        if (error)
+            *error = why;
+        return std::nullopt;
+    };
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(json, &parseError);
+    if (parseError.error != QJsonParseError::NoError)
+        return fail(parseError.errorString());
+    const QJsonObject object = document.object();
+    if (!object.value(LayoutKey).isObject())
+        return fail(tr("It is not a dashboard."));
+    if (object.value(VersionKey).toInt(version) > version)
+        return fail(tr("A newer version of High Raven made it."));
+
+    Dashboard dashboard;
+    dashboard.id = object.value(IdKey).toString();
+    dashboard.name = object.value(NameKey).toString().trimmed();
+    if (dashboard.name.isEmpty())
+        dashboard.name = tr("Dashboard");
+    const QColor colour = QColor::fromString(object.value(ColourKey).toString());
+    if (colour.isValid())
+        dashboard.colour = colour.name();
+    dashboard.order = object.value(OrderKey).toInt();
+    dashboard.layout = layout::normalise(layoutFromJson(object.value(LayoutKey).toObject()));
+    dashboard.extra = object;
+    for (const QString &key : {VersionKey, IdKey, NameKey, ColourKey, OrderKey, LayoutKey})
+        dashboard.extra.remove(key);
+
+    QSet<QString> seen;
+    layout::forEachPanel(dashboard.layout, [&seen](Panel &panel) {
+        if (panel.id.isEmpty() || seen.contains(panel.id))
+            panel.id = newId();
+        seen.insert(panel.id);
+    });
+    return dashboard;
+}
+
+Dashboard withNewIds(Dashboard dashboard)
+{
+    dashboard.id = newId();
+    layout::forEachPanel(dashboard.layout, [](Panel &panel) { panel.id = newId(); });
+    return dashboard;
+}
+
+} // namespace highraven

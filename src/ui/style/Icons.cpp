@@ -1,0 +1,239 @@
+#include "ui/style/Icons.h"
+
+#include "ui/style/PaintedIconEngine.h"
+
+#include <QGuiApplication>
+#include <QPainterPath>
+#include <QPalette>
+
+#include <algorithm>
+
+namespace highraven::icons
+{
+
+namespace
+{
+
+// Every icon is drawn on a 16 by 16 grid.
+constexpr qreal grid = 16;
+
+QPolygonF line(std::initializer_list<QPointF> points)
+{
+    return QPolygonF(QList<QPointF>(points));
+}
+
+void dot(QPainter *p, QPointF centre, qreal radius)
+{
+    p->save();
+    p->setBrush(p->pen().color());
+    p->setPen(Qt::NoPen);
+    p->drawEllipse(centre, radius, radius);
+    p->restore();
+}
+
+// The body of a lock, and its shackle, which is turned away when it is open.
+void lock(QPainter *p, bool open)
+{
+    p->drawRoundedRect(QRectF(3.2, 7, 9.6, 6.8), 1.2, 1.2);
+    QPainterPath shackle;
+    shackle.moveTo(5.2, 7);
+    shackle.lineTo(5.2, 5);
+    if (open) {
+        shackle.arcTo(QRectF(5.2, 2.2, 5.6, 5.6), 180, -164);
+    } else {
+        shackle.arcTo(QRectF(5.2, 2.2, 5.6, 5.6), 180, -180);
+        shackle.lineTo(10.8, 7);
+    }
+    p->drawPath(shackle);
+    p->drawLine(QPointF(8, 9.6), QPointF(8, 11.2));
+}
+
+// An arrow that turns back to the left. Mirrored, it is redo.
+void undo(QPainter *p)
+{
+    QPainterPath path;
+    path.moveTo(3, 6.2);
+    path.lineTo(9.4, 6.2);
+    path.arcTo(QRectF(6.1, 6.2, 6.6, 6.6), 90, -180);
+    path.lineTo(6, 12.8);
+    p->drawPath(path);
+    p->drawPolyline(line({{5.9, 3.3}, {3, 6.2}, {5.9, 9.1}}));
+}
+
+// A window with an arrow that leaves it, or goes into it.
+void window(QPainter *p, bool in)
+{
+    p->drawPolyline(line({{7.4, 3.4}, {2.6, 3.4}, {2.6, 13.4}, {12.6, 13.4}, {12.6, 8.6}}));
+    p->drawLine(QPointF(7, 9), QPointF(13.4, 2.6));
+    if (in)
+        p->drawPolyline(line({{7, 5.4}, {7, 9}, {10.6, 9}}));
+    else
+        p->drawPolyline(line({{9.6, 2.6}, {13.4, 2.6}, {13.4, 6.4}}));
+}
+
+void draw(QPainter *p, Icon which)
+{
+    switch (which) {
+    case Icon::Plus:
+        p->drawLine(QPointF(8, 3.2), QPointF(8, 12.8));
+        p->drawLine(QPointF(3.2, 8), QPointF(12.8, 8));
+        break;
+    case Icon::Undo:
+        undo(p);
+        break;
+    case Icon::Redo:
+        p->translate(grid, 0);
+        p->scale(-1, 1);
+        undo(p);
+        break;
+    case Icon::LockClosed:
+        lock(p, false);
+        break;
+    case Icon::LockOpen:
+        lock(p, true);
+        break;
+    case Icon::Dashboards:
+        p->drawRoundedRect(QRectF(4.6, 2.2, 9.2, 7.6), 1, 1);
+        p->drawPolyline(line({{2.2, 5.2}, {2.2, 13.8}, {10.8, 13.8}}));
+        p->drawLine(QPointF(8.4, 2.2), QPointF(8.4, 9.8));
+        break;
+    case Icon::AddPanel:
+        p->drawPolyline(line({{8, 13.4}, {2.4, 13.4}, {2.4, 2.8}, {13.6, 2.8}, {13.6, 7.6}}));
+        p->drawLine(QPointF(2.4, 5.8), QPointF(13.6, 5.8));
+        p->drawLine(QPointF(12, 10), QPointF(12, 15));
+        p->drawLine(QPointF(9.5, 12.5), QPointF(14.5, 12.5));
+        break;
+    case Icon::Maximise:
+        p->drawPolyline(line({{9.8, 2.5}, {13.5, 2.5}, {13.5, 6.2}}));
+        p->drawLine(QPointF(13.5, 2.5), QPointF(9.2, 6.8));
+        p->drawPolyline(line({{6.2, 13.5}, {2.5, 13.5}, {2.5, 9.8}}));
+        p->drawLine(QPointF(2.5, 13.5), QPointF(6.8, 9.2));
+        break;
+    case Icon::Restore:
+        p->drawPolyline(line({{9.2, 3.1}, {9.2, 6.8}, {12.9, 6.8}}));
+        p->drawLine(QPointF(13.5, 2.5), QPointF(9.2, 6.8));
+        p->drawPolyline(line({{6.8, 12.9}, {6.8, 9.2}, {3.1, 9.2}}));
+        p->drawLine(QPointF(2.5, 13.5), QPointF(6.8, 9.2));
+        break;
+    case Icon::More:
+        for (const qreal y : {3.4, 8.0, 12.6})
+            dot(p, QPointF(8, y), 1.15);
+        break;
+    case Icon::Detach:
+        window(p, false);
+        break;
+    case Icon::PutBack:
+        window(p, true);
+        break;
+    case Icon::Close:
+        p->drawLine(QPointF(4, 4), QPointF(12, 12));
+        p->drawLine(QPointF(12, 4), QPointF(4, 12));
+        break;
+    case Icon::Sessions:
+        for (const qreal y : {3.8, 8.0, 12.2}) {
+            dot(p, QPointF(3.4, y), 1.15);
+            p->drawLine(QPointF(6.6, y), QPointF(13.4, y));
+        }
+        break;
+    case Icon::Activity:
+        p->drawPolyline(
+            line({{1.8, 8.4}, {4.8, 8.4}, {6.6, 3.4}, {9.4, 12.8}, {11.2, 8.4}, {14.2, 8.4}}));
+        break;
+    case Icon::Hours:
+        p->drawEllipse(QPointF(8, 8), 5.8, 5.8);
+        p->drawPolyline(line({{8, 4.6}, {8, 8}, {10.4, 9.6}}));
+        break;
+    case Icon::Unknown: {
+        QPainterPath mark;
+        mark.moveTo(5.4, 5.8);
+        mark.cubicTo(5.4, 1.8, 11, 2.2, 10.6, 6);
+        mark.cubicTo(10.4, 7.8, 8, 7.8, 8, 10);
+        p->drawPath(mark);
+        dot(p, QPointF(8, 12.9), 0.9);
+        break;
+    }
+    }
+}
+
+class LineIcon : public PaintedIconEngine
+{
+public:
+    explicit LineIcon(Icon which) : m_which(which) {}
+
+    void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode,
+               QIcon::State /*state*/) override
+    {
+        const auto group = mode == QIcon::Disabled ? QPalette::Disabled : QPalette::Active;
+        const auto role =
+            mode == QIcon::Selected ? QPalette::HighlightedText : QPalette::WindowText;
+        QColor colour = QGuiApplication::palette().color(group, role);
+        // A little softer than text, which is thinner.
+        if (mode != QIcon::Selected)
+            colour.setAlphaF(colour.alphaF() * 0.85f);
+
+        const int side = std::min(rect.width(), rect.height());
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing);
+        painter->translate(rect.x() + (rect.width() - side) / 2.0,
+                           rect.y() + (rect.height() - side) / 2.0);
+        painter->scale(side / grid, side / grid);
+        painter->setPen(QPen(colour, 1.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter->setBrush(Qt::NoBrush);
+        draw(painter, m_which);
+        painter->restore();
+    }
+
+    QIconEngine *clone() const override { return new LineIcon(*this); }
+
+private:
+    Icon m_which;
+};
+
+const QString dotName = QStringLiteral("highraven-colour-dot");
+
+class DotIcon : public PaintedIconEngine
+{
+public:
+    explicit DotIcon(const QColor &colour) : m_colour(colour) {}
+
+    QString iconName() override { return dotName; }
+
+    void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode,
+               QIcon::State /*state*/) override
+    {
+        const qreal side = std::min(rect.width(), rect.height());
+        const qreal radius = side * 0.3;
+        const QColor ring =
+            QGuiApplication::palette().color(QPalette::Active, QPalette::HighlightedText);
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing);
+        painter->setPen(mode == QIcon::Selected ? QPen(ring, side / 11.0) : QPen(Qt::NoPen));
+        painter->setBrush(m_colour);
+        painter->drawEllipse(QRectF(rect).center(), radius, radius);
+        painter->restore();
+    }
+
+    QIconEngine *clone() const override { return new DotIcon(*this); }
+
+private:
+    QColor m_colour;
+};
+
+} // namespace
+
+QIcon icon(Icon which)
+{
+    return QIcon(new LineIcon(which));
+}
+
+QIcon colourDot(const QColor &colour)
+{
+    return colour.isValid() ? QIcon(new DotIcon(colour)) : QIcon();
+}
+
+bool isColourDot(const QIcon &icon)
+{
+    return icon.name() == dotName;
+}
+
+} // namespace highraven::icons
