@@ -18,7 +18,7 @@ inline QColor mix(const QColor &a, const QColor &b, qreal amount)
 inline QColor inkOn(const QColor &fill)
 {
     const float light = 0.299f * fill.redF() + 0.587f * fill.greenF() + 0.114f * fill.blueF();
-    return light > 0.6f ? QColor(Qt::black) : QColor(Qt::white);
+    return light > 0.5f ? QColor(Qt::black) : QColor(Qt::white);
 }
 
 inline bool isDark(const QPalette &palette)
