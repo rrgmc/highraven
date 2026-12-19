@@ -90,6 +90,8 @@ public:
     void setLogStart(Time time);
 
 private:
+    friend class MachineStore; // the paired machines
+
     QSqlQuery run(const QString &statement, const QVariantList &values = {}) const;
     void close();
 

@@ -3,6 +3,7 @@
 #include "platform/core/Resident.h"
 #include "platform/core/StartOptions.h"
 #include "platform/gui/GuiApplication.h"
+#include "secure/Tls.h"
 
 #include <QApplication>
 
@@ -19,6 +20,7 @@ int main(int argc, char *argv[])
     const AppPaths paths(options.dataFolder);
     setUpGuiApplication(paths, App::Collector);
     QApplication::setQuitOnLastWindowClosed(false);
+    useSystemTls();
     Collector collector(paths);
     const InstanceLock::Result started = collector.start();
     return runResident(program, paths, started, collector.errorString());

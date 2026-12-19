@@ -57,6 +57,20 @@ const QList<QStringList> &migrations()
             u"CREATE INDEX notices_time ON notices(time)"_s,
             u"CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)"_s,
         },
+        // 2 (M4). The paired machines, and the removed ones, which are told so. Of the tokens only
+        // the hashes are kept (secure/Tokens.h).
+        {
+            u"CREATE TABLE machines ("
+            "    id             INTEGER PRIMARY KEY AUTOINCREMENT,"
+            "    name           TEXT NOT NULL,"
+            "    reporter_token TEXT NOT NULL UNIQUE,"
+            "    ui_token       TEXT NOT NULL UNIQUE,"
+            "    local          INTEGER NOT NULL,"
+            "    paired_at      TEXT NOT NULL,"
+            "    last_heard     TEXT NOT NULL DEFAULT '',"
+            "    removed_at     TEXT NOT NULL DEFAULT ''"
+            ")"_s,
+        },
     };
     return steps;
 }

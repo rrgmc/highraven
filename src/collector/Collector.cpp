@@ -4,8 +4,16 @@
 #include "collector/Board.h"
 #include "collector/CollectorConfig.h"
 #include "collector/LiveStream.h"
+#include "collector/Machines.h"
+#include "collector/PairingDesk.h"
 #include "collector/QtHttpServer.h"
+#include "discovery/DiscoveryResponder.h"
 #include "platform/core/PrivateFiles.h"
+#include "secure/LocalPairing.h"
+#include "secure/StoredKey.h"
+#include "secure/Tls.h"
+
+#include <highraven/Version.h>
 
 #include <QDir>
 #include <QEventLoop>
@@ -39,6 +47,7 @@ Collector::~Collector()
 {
     m_tick.stop();
     m_prune.stop();
+    m_discovery.reset();
     if (!m_server)
         return;
     // Every stream first, or the clients would keep the server busy.
@@ -54,6 +63,7 @@ Collector::~Collector()
         loop.exec();
     }
     m_server.reset();
+    forgetStoredKey(); // now that the last connection is closed
 }
 
 InstanceLock::Result Collector::start()
@@ -65,6 +75,8 @@ InstanceLock::Result Collector::start()
         m_server.reset();
         m_api.reset();
         m_stream.reset();
+        m_pairing.reset();
+        m_machines.reset();
         m_board.reset();
         m_store.reset();
         m_lock.release();
@@ -80,16 +92,10 @@ InstanceLock::Result Collector::start()
         m_error = error.message();
         return fail();
     }
-    // Only this computer, until M4 has HTTPS and paired machines.
-    const quint16 port = config->port.value_or(m_paths.ports().collector);
-    if (!m_server->listen(QHostAddress::LocalHost, port)) {
-        m_error = u"cannot listen on port %1: %2"_s.arg(port).arg(m_server->errorString());
+    if (!listen(*config))
         return fail();
-    }
-    if (config->token.isEmpty()) {
-        qWarning("no \"token\" in %s: every request is refused",
-                 qPrintable(QDir::toNativeSeparators(m_paths.configFile(App::Collector))));
-    }
+    letLocalProgramsPair();
+    answerDiscovery(*config);
     startClocks(*config);
     return taken;
 }
@@ -109,10 +115,83 @@ void Collector::open(const CollectorConfig &config)
     Board::Settings settings = Board::defaultSettings();
     settings.rules = config.rules;
     m_board = std::make_unique<Board>(*m_store, settings);
+    m_machines = std::make_unique<Machines>(*m_store, settings.clock);
+
+    // A lost key would make this another collector, so with machines that know it nothing starts.
+    const auto whenMissing = m_machines->isEmpty() ? CollectorIdentity::WhenMissing::Create
+                                                   : CollectorIdentity::WhenMissing::Refuse;
+    m_identity = CollectorIdentity::open(m_paths.dataFolder(App::Collector), whenMissing, &error);
+    if (!m_identity)
+        throw StoreError(u"the collector's key: "_s + error);
+    forgetStoredKey(); // what a crash may have left behind
+
+    m_pairing = std::make_unique<PairingDesk>(m_identity->fingerprint(), config.name, *m_machines);
     m_stream = std::make_unique<LiveStream>(*m_board, LiveStream::Timing());
-    m_api = std::make_unique<Api>(*m_board, *m_stream, AccessList(config.token));
+    connect(m_machines.get(), &Machines::removed, m_stream.get(), &LiveStream::dismiss);
+    m_api = std::make_unique<Api>(*m_board, *m_stream, *m_machines, *m_pairing, config.name);
     m_server = std::make_unique<QtHttpServer>(
-        [this](const HttpRequest &request) { return m_api->answer(request); });
+        [this](const HttpRequest &request) { return m_api->answer(request); },
+        [this](const RequestHead &head, const QHostAddress &from) {
+            return m_api->admit(head, from);
+        },
+        serverTls(*m_identity), QtHttpServer::Limits());
+}
+
+bool Collector::listen(const CollectorConfig &config)
+{
+    const quint16 port = config.port.value_or(m_paths.ports().collector);
+    const QHostAddress address =
+        config.listen.isEmpty() ? QHostAddress(QHostAddress::Any) : QHostAddress(config.listen);
+    const QHostAddress here(QHostAddress::LocalHost);
+    // The programs of this computer always come over loopback. First, so that a free port is one
+    // that both have.
+    const bool isEnough = config.listen.isEmpty() || address == here;
+    if (!m_server->listen(isEnough ? address : here, port) ||
+        (!isEnough && !m_server->listen(address, m_server->port()))) {
+        m_error = u"cannot listen on port %1: %2"_s.arg(port).arg(m_server->errorString());
+        return false;
+    }
+    m_place = config.listen.isEmpty() ? u"port %1 of every address"_s.arg(m_server->port())
+                                      : u"%1, port %2"_s.arg(config.listen).arg(m_server->port());
+    return true;
+}
+
+void Collector::letLocalProgramsPair()
+{
+    QString error;
+    const auto local = LocalPairing::write(m_paths.dataFolder(App::Collector), m_server->port(),
+                                           m_identity->fingerprint(), &error);
+    if (!local) {
+        // Other machines do not need it.
+        qWarning("this computer's own programs cannot pair: %s", qPrintable(error));
+        return;
+    }
+    m_pairing->setLocalSecret(local->secret);
+    m_machines->setOwner(TokenHash::of(local->ownerToken()));
+}
+
+void Collector::answerDiscovery(const CollectorConfig &config)
+{
+    const DiscoveryScope scope(config.listen);
+    if (scope.bindAddress().isNull()) {
+        qWarning("%s", qPrintable(scope.note()));
+        return;
+    }
+    m_discovery = std::make_unique<DiscoveryResponder>(scope, [this, name = config.name] {
+        return DiscoveryAnswer{m_server->port(), m_identity->fingerprint(), QLatin1String(kVersion),
+                               name, m_pairing->isOpen()};
+    });
+    QString error;
+    // Machines that know the address, and those told it by hand, still find it.
+    if (!m_discovery->listen(m_paths.ports().discovery, &error))
+        qWarning("cannot be discovered: %s", qPrintable(error));
+}
+
+void Collector::forgetStoredKey()
+{
+    QString error;
+    if (m_identity && !removeStoredKey(*m_identity, &error))
+        qWarning("a copy of the collector's key is left in the key store: %s", qPrintable(error));
 }
 
 void Collector::startClocks(const CollectorConfig &config)
@@ -144,9 +223,9 @@ void Collector::prune()
         m_prune.start(kPruneEvery);
 }
 
-QString Collector::address() const
+quint16 Collector::port() const
 {
-    return m_server ? u"http://127.0.0.1:%1"_s.arg(m_server->port()) : QString();
+    return m_server ? m_server->port() : quint16(0);
 }
 
 } // namespace highraven

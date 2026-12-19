@@ -1,0 +1,257 @@
+#include "TestServer.h"
+#include "protocol/Json.h"
+#include "secure/MachinePairer.h"
+
+#include <QSignalSpy>
+#include <QTest>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+
+namespace
+{
+
+PairedMachine paired(const QString &name, bool isLocal = false)
+{
+    return {name, TokenHash::of("r-" + name.toUtf8()), TokenHash::of("u-" + name.toUtf8()),
+            isLocal};
+}
+
+QStringList namesOf(const Machines &machines)
+{
+    QStringList names;
+    for (const Machine &machine : machines.list())
+        names.append(machine.name);
+    return names;
+}
+
+} // namespace
+
+// The paired machines, what their tokens may do, and the routes for them.
+class MachinesTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void keepsThem();
+    void givesEachTokenItsRights();
+    void takesTheOwnerFromHereOnly();
+    void refusesARemovedOne();
+    void keepsOneEntryForItsOwnMachine();
+    void notesWhenTheyWereHeardFrom();
+    void listsAndRemovesThemOverTheApi();
+    void letsAMachineLeave();
+    void letsOnlyTheOwnerOpenPairing();
+    void pairsThroughTheApi();
+    void answersHealthzByTheToken();
+
+private:
+    static Time noon() { return kNoon; }
+};
+
+void MachinesTest::keepsThem()
+{
+    TestBoard board;
+    {
+        Machines machines(board.store(), noon);
+        QVERIFY(machines.isEmpty());
+        machines.add(paired(u"laptop"_s));
+        machines.add(paired(u"desktop"_s));
+        QVERIFY(machines.remove(1));
+    }
+    Machines again(board.store(), noon);
+    QVERIFY(!again.isEmpty());
+    QCOMPARE(namesOf(again), QStringList{u"desktop"_s});
+    QVERIFY(again.accessOf("Bearer u-desktop", false).everything);
+    QVERIFY(again.accessOf("Bearer u-laptop", false).wasRemoved);
+    // Its ID is never used again.
+    again.add(paired(u"another"_s));
+    QCOMPARE(again.list().last().id, 3);
+}
+
+void MachinesTest::givesEachTokenItsRights()
+{
+    TestBoard board;
+    Machines machines(board.store(), noon);
+    QVERIFY(machines.accessOf("Bearer ", true).isNone());
+    machines.add(paired(u"laptop"_s));
+    const Access reporter = machines.accessOf("Bearer r-laptop", false);
+    QVERIFY(reporter.sendEvents && reporter.readNotices);
+    QVERIFY(!reporter.everything && !reporter.openPairing);
+    const Access ui = machines.accessOf("Bearer u-laptop", true);
+    QVERIFY(ui.sendEvents && ui.readNotices && ui.everything);
+    QVERIFY(!ui.openPairing); // also from the same computer
+    QCOMPARE(ui.machine, 1);
+    for (const QByteArray &wrong : {QByteArray(), QByteArray("Bearer "), QByteArray("u-laptop"),
+                                    QByteArray("Bearer u-laptop "), QByteArray("Basic u-laptop")})
+        QVERIFY2(machines.accessOf(wrong, true).isNone(), wrong);
+}
+
+void MachinesTest::takesTheOwnerFromHereOnly()
+{
+    TestBoard board;
+    Machines machines(board.store(), noon);
+    machines.setOwner(TokenHash::of("owner"));
+    QVERIFY(machines.accessOf("Bearer owner", true).openPairing);
+    QVERIFY(machines.accessOf("Bearer owner", false).isNone());
+    machines.add(paired(u"laptop"_s)); // and the list that changes keeps it
+    QVERIFY(machines.accessOf("Bearer owner", true).openPairing);
+}
+
+void MachinesTest::refusesARemovedOne()
+{
+    TestBoard board;
+    Machines machines(board.store(), noon);
+    machines.add(paired(u"laptop"_s));
+    machines.add(paired(u"desktop"_s));
+    QSignalSpy removed(&machines, &Machines::removed);
+    QVERIFY(machines.remove(1));
+    QCOMPARE(removed.size(), 1);
+    QCOMPARE(removed.first().first().toLongLong(), 1);
+    for (const QByteArray &token : {QByteArray("Bearer r-laptop"), QByteArray("Bearer u-laptop")}) {
+        const Access access = machines.accessOf(token, false);
+        QVERIFY(access.isNone());
+        QVERIFY(access.wasRemoved);
+    }
+    QVERIFY(!machines.accessOf("Bearer u-desktop", false).isNone());
+    QVERIFY(!machines.remove(1));
+    QVERIFY(!machines.remove(99));
+}
+
+void MachinesTest::keepsOneEntryForItsOwnMachine()
+{
+    TestBoard board;
+    Machines machines(board.store(), noon);
+    machines.add(paired(u"desktop"_s));
+    machines.add(paired(u"here"_s, true));
+    QSignalSpy removed(&machines, &Machines::removed);
+    machines.add(paired(u"again"_s, true));
+    QCOMPARE(namesOf(machines), (QStringList{u"desktop"_s, u"again"_s}));
+    QCOMPARE(removed.size(), 1);
+    QVERIFY(machines.accessOf("Bearer u-here", true).wasRemoved);
+    QVERIFY(machines.accessOf("Bearer u-again", true).everything);
+}
+
+void MachinesTest::notesWhenTheyWereHeardFrom()
+{
+    TestBoard board;
+    const auto clock = [&board] { return board.time(); };
+    {
+        Machines machines(board.store(), clock);
+        machines.add(paired(u"laptop"_s));
+        QVERIFY(!isSet(machines.list().first().lastHeard));
+        machines.accessOf("Bearer r-laptop", false);
+        QCOMPARE(machines.list().first().lastHeard, kNoon);
+        board.setTime(kNoon + 1min);
+        machines.accessOf("Bearer r-laptop", false);
+        QCOMPARE(machines.list().first().lastHeard, kNoon + 1min);
+    }
+    // The database is not written for each request.
+    Machines again(board.store(), clock);
+    QCOMPARE(again.list().first().lastHeard, kNoon);
+    board.setTime(kNoon + 10min);
+    again.accessOf("Bearer r-laptop", false);
+    QCOMPARE(Machines(board.store(), clock).list().first().lastHeard, kNoon + 10min);
+}
+
+void MachinesTest::listsAndRemovesThemOverTheApi()
+{
+    TestServer server;
+    server.machines.add(paired(u"desktop"_s));
+    const auto answer = server.get(u"/machines"_s);
+    QCOMPARE(answer.status, 200);
+    const auto machines = fromJsonArray<Machine>(answer.json.value("machines"_L1).toArray());
+    QCOMPARE(machines.size(), 2);
+    QCOMPARE(machines.first().name, u"laptop"_s);
+    QVERIFY(machines.first().isAsking && !machines.last().isAsking);
+    QCOMPARE(machines.first().lastHeard, kNoon);
+
+    QCOMPARE(server.send("DELETE", u"/machines/2"_s).status, 204);
+    QCOMPARE(server.send("DELETE", u"/machines/2"_s).status, 404);
+    QCOMPARE(server.send("DELETE", u"/machines/x"_s).status, 404);
+    QCOMPARE(server.machines.list().size(), 1);
+
+    QNetworkRequest request = server.request(u"/machines"_s);
+    request.setRawHeader("Authorization", "Bearer " + kReporterToken.toUtf8());
+    QCOMPARE(server.send("GET", request, {}).status, 403);
+}
+
+void MachinesTest::letsAMachineLeave()
+{
+    TestServer server;
+    QCOMPARE(server.send("DELETE", u"/machines/this"_s).status, 204);
+    const auto answer = server.get(u"/sessions"_s);
+    QCOMPARE(answer.status, 401);
+    QCOMPARE(answer.json.value("error"_L1).toString(), u"removed"_s);
+    // The owner is no machine.
+    QNetworkRequest request = server.request(u"/machines/this"_s);
+    request.setRawHeader("Authorization", "Bearer " + kOwnerToken.toUtf8());
+    QCOMPARE(server.send("DELETE", request, {}).status, 404);
+}
+
+void MachinesTest::letsOnlyTheOwnerOpenPairing()
+{
+    TestServer server;
+    for (const QString &token : {kToken, kReporterToken}) {
+        for (const QByteArray &method : {QByteArray("GET"), QByteArray("POST")}) {
+            QNetworkRequest request = server.request(u"/pairing"_s);
+            request.setRawHeader("Authorization", "Bearer " + token.toUtf8());
+            QCOMPARE(server.send(method, request, {}).status, 403);
+        }
+    }
+    QVERIFY(!server.pairing.isOpen());
+}
+
+void MachinesTest::pairsThroughTheApi()
+{
+    TestServer server;
+    const auto asOwner = [&server](const QByteArray &method, const QString &path,
+                                   const QJsonObject &body = {}) {
+        QNetworkRequest request = server.request(path);
+        request.setRawHeader("Authorization", "Bearer " + kOwnerToken.toUtf8());
+        return server.send(method, request,
+                           body.isEmpty() ? QByteArray() : QJsonDocument(body).toJson());
+    };
+    QCOMPARE(PairingState::fromJson(asOwner("GET", u"/pairing"_s).json).whyClosed, u"not_opened"_s);
+    const auto opened = PairingState::fromJson(asOwner("POST", u"/pairing"_s).json);
+    QVERIFY(opened.isOpen);
+    QVERIFY(opened.secondsLeft > 290 && opened.secondsLeft <= 300);
+
+    MachinePairer pairer(u"tablet"_s);
+    pairer.setPollInterval(20ms);
+    QSignalSpy number(&pairer, &MachinePairer::numberReady);
+    QSignalSpy done(&pairer, &MachinePairer::paired);
+    pairer.start(u"127.0.0.1"_s, server.server.port(), TestServer::identity().fingerprint());
+    QTRY_COMPARE(number.size(), 1);
+    QCOMPARE(number.first().at(1).toString(), u"Home"_s);
+    QTRY_VERIFY(!server.pairing.state().request.id.isEmpty());
+    const auto state = PairingState::fromJson(asOwner("GET", u"/pairing"_s).json);
+    QCOMPARE(state.request.machine, u"tablet"_s);
+    QCOMPARE(state.request.number, number.first().first().toString());
+
+    QCOMPARE(asOwner("PUT", u"/pairing/other"_s, {{"allow"_L1, true}}).status, 404);
+    QCOMPARE(asOwner("PUT", u"/pairing/"_s + state.request.id, {{"allow"_L1, 1}}).status, 400);
+    QCOMPARE(asOwner("PUT", u"/pairing/"_s + state.request.id, {{"allow"_L1, true}}).status, 200);
+    pairer.confirm();
+    QTRY_COMPARE(done.size(), 1);
+    const auto collector = done.first().first().value<PairedCollector>();
+    QCOMPARE(server.machines.list().last().name, u"tablet"_s);
+    QVERIFY(server.machines.accessOf("Bearer " + collector.tokens.ui, false).everything);
+    QCOMPARE(PairingState::fromJson(asOwner("GET", u"/pairing"_s).json).whyClosed, u"paired"_s);
+}
+
+void MachinesTest::answersHealthzByTheToken()
+{
+    TestServer server;
+    QCOMPARE(server.get(u"/healthz"_s).json.value("name"_L1).toString(), u"Home"_s);
+    QNetworkRequest request = server.request(u"/healthz"_s);
+    request.setRawHeader("Authorization", "Bearer another");
+    QCOMPARE(server.send("GET", request, {}).json.value("error"_L1).toString(), u"unauthorized"_s);
+    server.machines.remove(1);
+    QCOMPARE(server.get(u"/healthz"_s).json.value("error"_L1).toString(), u"removed"_s);
+}
+
+QTEST_GUILESS_MAIN(MachinesTest)
+#include "tst_machines.moc"

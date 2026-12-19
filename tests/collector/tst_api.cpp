@@ -28,7 +28,6 @@ private slots:
     void answersHealthzToAnyone();
     void letsNobodyElseIn_data();
     void letsNobodyElseIn();
-    void withoutATokenNobodyGetsIn();
     void wantsTheProtocolVersion();
     void takesEvents();
     void refusesOnlyWhatIsMalformed();
@@ -75,13 +74,6 @@ void ApiTest::letsNobodyElseIn()
         QCOMPARE(answer.status, 401);
         QCOMPARE(answer.json.value("error"_L1).toString(), u"unauthorized"_s);
     }
-}
-
-void ApiTest::withoutATokenNobodyGetsIn()
-{
-    const AccessList list{QString()};
-    QVERIFY(list.accessOf("Bearer ").isNone());
-    QVERIFY(list.accessOf({}).isNone());
 }
 
 void ApiTest::wantsTheProtocolVersion()
@@ -312,7 +304,7 @@ void ApiTest::knowsItsPathsAndMethods()
 {
     TestServer server;
     for (const QString &path : {u"/"_s, u"/nowhere"_s, u"/sessions/"_s, u"/categories/x"_s,
-                                u"/projects/category"_s, u"/pair"_s, u"/machines"_s}) {
+                                u"/projects/category"_s, u"/machines/"_s, u"/pairs"_s}) {
         QCOMPARE(server.get(path).status, 404);
     }
     const auto answer = server.send("DELETE", u"/categories"_s);

@@ -1,31 +1,58 @@
 #include "collector/Collector.h"
+#include "collector/MachineCommands.h"
 #include "collector/StatusCommand.h"
 #include "platform/core/Console.h"
 #include "platform/core/Resident.h"
 #include "platform/core/StartOptions.h"
+#include "secure/Tls.h"
 
 #include <QCoreApplication>
 
 using namespace highraven;
+using namespace Qt::StringLiterals;
 
-int main(int argc, char *argv[])
+namespace
 {
-    const QString program = QStringLiteral("highraven-collector");
-    const QString usage = QStringLiteral("run|status");
-    const StartOptions options = StartOptions::parse(programArguments(argc, argv));
-    if (const auto code = options.answer(program, usage))
-        return *code;
-    const QString command = options.rest.size() == 1 ? options.rest.first() : QString();
-    if (command != QLatin1String("run") && command != QLatin1String("status"))
-        return wrongUsage(program, QStringLiteral("expected a command"), usage);
 
-    const QCoreApplication application(argc, argv);
-    const AppPaths paths(options.dataFolder);
-    if (command == QLatin1String("status"))
-        return printCollectorStatus(paths);
+int run(const QString &program, const AppPaths &paths)
+{
     Collector collector(paths);
     const InstanceLock::Result started = collector.start();
     if (started == InstanceLock::Result::Taken)
-        printLine(QStringLiteral("%1: listening at %2").arg(program, collector.address()));
+        printLine(u"%1: listening at %2"_s.arg(program, collector.place()));
     return runResident(program, paths, started, collector.errorString());
+}
+
+} // namespace
+
+int main(int argc, char *argv[])
+{
+    const QString program = u"highraven-collector"_s;
+    const QString usage = u"run|status|pair|machines [remove <number or name>]"_s;
+    const StartOptions options = StartOptions::parse(programArguments(argc, argv));
+    if (const auto code = options.answer(program, usage))
+        return *code;
+    const QString command = options.rest.value(0);
+    const qsizetype count = options.rest.size();
+    const bool removes =
+        count == 3 && command == "machines"_L1 && options.rest.at(1) == "remove"_L1;
+    const QStringList commands{u"run"_s, u"status"_s, u"pair"_s, u"machines"_s};
+    if (!removes && (count != 1 || !commands.contains(command)))
+        return wrongUsage(program, u"expected a command"_s, usage);
+
+    const QCoreApplication application(argc, argv);
+    if (!useSystemTls()) {
+        printErrorLine(u"this system has no TLS that Qt can use"_s);
+        return 1;
+    }
+    const AppPaths paths(options.dataFolder);
+    if (removes)
+        return removeMachine(paths, options.rest.at(2));
+    if (command == "status"_L1)
+        return printCollectorStatus(paths);
+    if (command == "pair"_L1)
+        return pairAMachine(paths);
+    if (command == "machines"_L1)
+        return printMachines(paths);
+    return run(program, paths);
 }

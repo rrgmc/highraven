@@ -19,20 +19,20 @@ namespace highraven
 // An identity that is made once for each name in a test program: making a key takes a while.
 const CollectorIdentity &testIdentity(const QString &name = QStringLiteral("home"));
 
-// Takes the copies of their keys out of the user's key store again (secure/StoredKey.h). For the
-// end of a test program.
+// Takes the copies of their keys out of the user's key store again (secure/StoredKey.h). Done by
+// itself when the application goes.
 void forgetTestIdentities();
 
 // Waits for the end of a request, and gives its answer.
 PinnedAnswer waitFor(PinnedReply *reply);
 
 // Qt's HTTP server behind the collector's TLS, on a free port of 127.0.0.1.
-class TestServer : public QAbstractHttpServer
+class TlsTestServer : public QAbstractHttpServer
 {
 public:
     using Handler = std::function<void(const QHttpServerRequest &, QHttpServerResponder &&)>;
 
-    TestServer(const CollectorIdentity &identity, Handler handler);
+    TlsTestServer(const CollectorIdentity &identity, Handler handler);
 
     quint16 port() const { return m_server->serverPort(); }
     int requests() const { return m_requests; }

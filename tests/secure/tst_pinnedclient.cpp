@@ -77,7 +77,7 @@ const Fingerprint &home()
 
 void PinnedClientTest::asksAndGetsJson()
 {
-    TestServer server(testIdentity(), echo);
+    TlsTestServer server(testIdentity(), echo);
     PinnedClient client(home());
     client.setAddress(QStringLiteral("127.0.0.1"), server.port());
     client.setToken(kToken);
@@ -102,7 +102,7 @@ void PinnedClientTest::asksAndGetsJson()
 
 void PinnedClientTest::givesAnHttpErrorAsAnAnswer()
 {
-    TestServer server(testIdentity(), [](const QHttpServerRequest &request, auto &&responder) {
+    TlsTestServer server(testIdentity(), [](const QHttpServerRequest &request, auto &&responder) {
         const int status = request.url().path().sliced(1).toInt();
         answerJson(std::move(responder), {{QStringLiteral("error"), status}},
                    static_cast<QHttpServerResponder::StatusCode>(status));
@@ -147,7 +147,7 @@ void PinnedClientTest::sendsNothingToAnotherKey()
 
 void PinnedClientTest::sendsNothingToAnyKeyWhenItExpectsNone()
 {
-    TestServer server(testIdentity(), echo);
+    TlsTestServer server(testIdentity(), echo);
     PinnedClient client{Fingerprint()};
     client.setAddress(QStringLiteral("127.0.0.1"), server.port());
     QCOMPARE(waitFor(client.send("GET", "/")).result, Result::WrongServer);
@@ -156,7 +156,7 @@ void PinnedClientTest::sendsNothingToAnyKeyWhenItExpectsNone()
 
 void PinnedClientTest::checksEveryNewConnection()
 {
-    auto server = std::make_unique<TestServer>(testIdentity(), echo);
+    auto server = std::make_unique<TlsTestServer>(testIdentity(), echo);
     const quint16 port = server->port();
     PinnedClient client(home());
     client.setAddress(QStringLiteral("127.0.0.1"), port);
@@ -184,8 +184,8 @@ void PinnedClientTest::checksEveryNewConnection()
 
 void PinnedClientTest::followsACollectorToAnotherAddress()
 {
-    TestServer first(testIdentity(), echo);
-    TestServer second(testIdentity(), echo);
+    TlsTestServer first(testIdentity(), echo);
+    TlsTestServer second(testIdentity(), echo);
     PinnedClient client(home());
     client.setAddress(QStringLiteral("127.0.0.1"), first.port());
     QCOMPARE(waitFor(client.send("GET", "/")).result, Result::Answered);
@@ -197,7 +197,7 @@ void PinnedClientTest::followsACollectorToAnotherAddress()
 
 void PinnedClientTest::trustsTheFirstKeyAndKeepsToIt()
 {
-    TestServer server(testIdentity(), echo);
+    TlsTestServer server(testIdentity(), echo);
     ListeningServer other(serverTls(testIdentity(QStringLiteral("other"))));
     PinnedClient client{PinnedClient::TrustFirst()};
     client.setAddress(QStringLiteral("127.0.0.1"), server.port());
@@ -246,8 +246,8 @@ void PinnedClientTest::speaksNoOldTls()
 
 void PinnedClientTest::doesNotFollowARedirect()
 {
-    TestServer elsewhere(testIdentity(), echo);
-    TestServer server(testIdentity(), [&](const QHttpServerRequest &, auto &&responder) {
+    TlsTestServer elsewhere(testIdentity(), echo);
+    TlsTestServer server(testIdentity(), [&](const QHttpServerRequest &, auto &&responder) {
         QHttpHeaders headers;
         headers.append(QHttpHeaders::WellKnownHeader::Location,
                        "https://127.0.0.1:" + QByteArray::number(elsewhere.port()) + "/");
@@ -333,7 +333,7 @@ void PinnedClientTest::givesUpInTime()
 
 void PinnedClientTest::limitsTheAnswer()
 {
-    TestServer server(testIdentity(), [](const QHttpServerRequest &, auto &&responder) {
+    TlsTestServer server(testIdentity(), [](const QHttpServerRequest &, auto &&responder) {
         responder.write(QByteArray(200'000, 'x'), "text/plain");
     });
     PinnedClient client(home());
@@ -418,7 +418,7 @@ void PinnedClientTest::followsAStream()
 {
     std::vector<QHttpServerResponder> streams;
     QByteArray lastEvent;
-    TestServer server(testIdentity(), [&](const QHttpServerRequest &request, auto &&responder) {
+    TlsTestServer server(testIdentity(), [&](const QHttpServerRequest &request, auto &&responder) {
         lastEvent = request.headers().value("Last-Event-ID").toByteArray();
         responder.writeBeginChunked("text/event-stream");
         responder.writeChunk("event: reset\n\n");
@@ -454,7 +454,7 @@ void PinnedClientTest::followsAStream()
 void PinnedClientTest::endsASilentStream()
 {
     std::vector<QHttpServerResponder> streams;
-    TestServer server(testIdentity(), [&](const QHttpServerRequest &, auto &&responder) {
+    TlsTestServer server(testIdentity(), [&](const QHttpServerRequest &, auto &&responder) {
         responder.writeBeginChunked("text/event-stream");
         responder.writeChunk(": here\n\n");
         streams.push_back(std::move(responder));
@@ -481,7 +481,7 @@ void PinnedClientTest::endsASilentStream()
 void PinnedClientTest::leavesNothingInTheKeyStores()
 {
     const CollectorIdentity identity = testIdentity();
-    auto server = std::make_unique<TestServer>(identity, echo);
+    auto server = std::make_unique<TlsTestServer>(identity, echo);
     const auto ask = [&] {
         PinnedClient client(home());
         client.setAddress(QStringLiteral("127.0.0.1"), server->port());

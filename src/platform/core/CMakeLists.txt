@@ -6,6 +6,7 @@ highraven_add_library(highraven_platform_core
     Console.h
     DetachedStart.h
     InstanceLock.cpp InstanceLock.h
+    LineReader.cpp LineReader.h
     LogFile.cpp LogFile.h
     PrivateFiles.h
     PrivateWrite.cpp PrivateWrite.h

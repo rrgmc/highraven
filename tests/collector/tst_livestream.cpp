@@ -4,6 +4,7 @@
 
 #include <QElapsedTimer>
 #include <QSignalSpy>
+#include <QSslSocket>
 #include <QTcpSocket>
 #include <QTest>
 
@@ -28,13 +29,16 @@ public:
         QJsonObject data;
     };
 
-    Reader(const TestServer &server, const QByteArray &lastEventId = {})
+    Reader(const TestServer &server, const QByteArray &lastEventId = {},
+           const QString &token = kToken)
     {
         m_network.setProxy(QNetworkProxy::NoProxy);
         QNetworkRequest request = server.request(u"/stream"_s);
+        request.setRawHeader("Authorization", "Bearer " + token.toUtf8());
         if (!lastEventId.isEmpty())
             request.setRawHeader("Last-Event-ID", lastEventId);
         m_reply.reset(m_network.get(request));
+        m_reply->ignoreSslErrors();
         QObject::connect(m_reply.get(), &QIODevice::readyRead, m_reply.get(), [this] { read(); });
     }
 
@@ -88,15 +92,19 @@ private:
 };
 
 // A client that asks for the stream and then takes nothing from the system's buffers.
-std::unique_ptr<QTcpSocket> stalled(const TestServer &server)
+std::unique_ptr<QSslSocket> stalled(const TestServer &server)
 {
-    auto socket = std::make_unique<QTcpSocket>();
+    auto socket = std::make_unique<QSslSocket>();
     socket->setProxy(QNetworkProxy::NoProxy);
-    socket->setReadBufferSize(1);
-    socket->connectToHost(QHostAddress::LocalHost, server.server.port());
-    socket->write("GET /stream HTTP/1.1\r\nHost: 127.0.0.1\r\nHighraven-Protocol: 1\r\n"
-                  "Authorization: Bearer " +
-                  kToken.toUtf8() + "\r\n\r\n");
+    socket->setPeerVerifyMode(QSslSocket::VerifyNone);
+    // TLS needs to read before it is there.
+    QObject::connect(socket.get(), &QSslSocket::encrypted, socket.get(), [socket = socket.get()] {
+        socket->setReadBufferSize(1);
+        socket->write("GET /stream HTTP/1.1\r\nHost: 127.0.0.1\r\nHighraven-Protocol: 1\r\n"
+                      "Authorization: Bearer " +
+                      kToken.toUtf8() + "\r\n\r\n");
+    });
+    socket->connectToHostEncrypted(u"127.0.0.1"_s, server.server.port());
     return socket;
 }
 
@@ -130,6 +138,7 @@ private slots:
     void goesOnAfterTheLastNotice();
     void startsAtTheNewestNotice();
     void tellsAReporterOnlyNotices();
+    void tellsARemovedMachineAndNoOther();
     void limitsUnacknowledgedData();
 };
 
@@ -255,7 +264,7 @@ void LiveStreamTest::forgetsClientsThatVanish()
     Script s(u"s1"_s);
     TestServer server(kQuick);
     for (int round = 0; round < 4; ++round) {
-        std::vector<std::unique_ptr<QTcpSocket>> clients;
+        std::vector<std::unique_ptr<QSslSocket>> clients;
         for (int i = 0; i < 10; ++i)
             clients.push_back(stalled(server));
         QTRY_COMPARE(server.stream.clientCount(), 10);
@@ -332,31 +341,42 @@ void LiveStreamTest::startsAtTheNewestNotice()
     QCOMPARE(plain.messages().last().data, news.toJson());
 }
 
-// M4 gives Reporter a token of this kind.
 void LiveStreamTest::tellsAReporterOnlyNotices()
 {
     Script s(u"s1"_s);
-    TestBoard board;
-    LiveStream stream(*board, kQuick);
-    const Access reporter{true, true, false};
-    QtHttpServer server([&](const HttpRequest &) {
-        HttpResponse response;
-        response.stream = [&](HttpStream *opened) { stream.add(opened, reporter, std::nullopt); };
-        return response;
-    });
-    QVERIFY(server.listen(QHostAddress::LocalHost, 0));
-    QNetworkAccessManager network;
-    network.setProxy(QNetworkProxy::NoProxy);
-    const std::unique_ptr<QNetworkReply> reply(
-        network.get(QNetworkRequest(QUrl(u"http://127.0.0.1:%1/stream"_s.arg(server.port())))));
-    QByteArray text;
-    connect(reply.get(), &QIODevice::readyRead, this, [&] { text += reply->readAll(); });
-    QTRY_VERIFY(text.contains("event: reset"));
-    board->apply({s.turn(kNoon)});
-    board->addCategory(u"Work"_s, {});
-    board->addNotice(aNotice(kNoon));
-    QTRY_VERIFY(text.contains("event: notice"));
-    QCOMPARE(text.count("event: "), 2);
+    TestServer server(kQuick);
+    Reader reader(server, {}, kReporterToken);
+    QTRY_COMPARE(reader.messages().size(), 1);
+    QCOMPARE(reader.messages().first().event, QByteArray("reset"));
+    server.board->apply({s.turn(kNoon)});
+    server.board->addCategory(u"Work"_s, {});
+    server.board->addNotice(aNotice(kNoon));
+    QTRY_COMPARE(reader.count("notice"), 1);
+    QCOMPARE(reader.messages().size(), 2);
+}
+
+void LiveStreamTest::tellsARemovedMachineAndNoOther()
+{
+    TestServer server(kQuick);
+    server.machines.add({u"desktop"_s, TokenHash::of("another"), TokenHash::of("one more"), false});
+    Reader ui(server);
+    Reader reporter(server, {}, kReporterToken);
+    Reader other(server, {}, u"one more"_s);
+    QTRY_COMPARE(server.stream.clientCount(), 3);
+    QTRY_VERIFY(ui.messages().size() == 1 && reporter.messages().size() == 1);
+    QVERIFY(server.machines.remove(1));
+    QCOMPARE(server.stream.clientCount(), 1); // at once, whatever the clients do
+    for (Reader *reader : {&ui, &reporter}) {
+        QTRY_VERIFY(reader->reply().isFinished());
+        QCOMPARE(reader->messages().last().event, QByteArray("removed"));
+        QCOMPARE(reader->reply().error(), QNetworkReply::NoError);
+    }
+    const auto again = server.get(u"/stream"_s);
+    QCOMPARE(again.status, 401);
+    QCOMPARE(again.json.value("error"_L1).toString(), u"removed"_s);
+    server.board->addCategory(u"Work"_s, {});
+    QTRY_COMPARE(other.count("categories"), 1);
+    QCOMPARE(other.count("removed"), 0);
 }
 
 // That the system then ends such a connection was seen by hand (docs/platforms.md): it takes a

@@ -19,6 +19,10 @@ struct LocalPairing {
     Fingerprint fingerprint;
     QByteArray secret; // 32 bytes
 
+    // What a program of the collector's own user shows as its token, to do what only the one at the
+    // collector may: open pairing and allow a machine. The collector takes it over loopback only.
+    QByteArray ownerToken() const;
+
     static QString fileIn(const QString &collectorFolder);
 
     // For the collector, each time it starts to listen: makes a new secret, and writes the file. On
