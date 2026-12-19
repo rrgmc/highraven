@@ -110,8 +110,13 @@ void bringToCurrentDesktop(QWidget *window)
 {
     // AppKit moves a window that is on another Space when it is activated next.
     NSWindow *native = nativeWindow(window);
-    if (native)
-        native.collectionBehavior |= NSWindowCollectionBehaviorMoveToActiveSpace;
+    if (!native)
+        return;
+    native.collectionBehavior |= NSWindowCollectionBehaviorMoveToActiveSpace;
+    // Qt activates the app only when it raises a window that is on screen. One that comes out of
+    // the Dock is not there yet, and would open behind the other apps.
+    [NSApp activateIgnoringOtherApps:YES];
+    [native makeKeyAndOrderFront:nil];
 }
 
 bool macLook()
