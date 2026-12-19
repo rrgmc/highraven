@@ -105,10 +105,11 @@ std::optional<SessionState> stateAfter(const Event &event, const Situation &befo
         return stateByType(event, before);
     if (speaksFor(event, before.needs ? before.needs->subagentId : QString())) {
         // Whoever was silent goes on, so it was no wait, or it is over.
-        Situation real = before;
-        real.state = before.guessedFrom;
-        real.needs.reset();
-        real.guessedFrom.reset();
+        const Situation real{.state = before.guessedFrom,
+                             .needs = std::nullopt,
+                             .asked = false,
+                             .subagents = before.subagents,
+                             .waitsOnCi = before.waitsOnCi};
         const auto state = stateByType(event, real);
         return state ? state : before.guessedFrom;
     }
