@@ -4,6 +4,7 @@
 #include "collector/Collector.h"
 #include "collector/PairingDesk.h"
 #include "dialogs/ConnectDialog.h"
+#include "dialogs/ForgeTokensDialog.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
 #include "paired/CollectorWatch.h"
@@ -241,8 +242,14 @@ void ProgramTraysTest::pairsFromTheMenus()
     const auto *machines = shownOf<MachinesDialog>().first()->findChild<QTreeWidget *>();
     QTRY_COMPARE(machines->topLevelItemCount(), 1);
 
+    entry(collectorIcon->menu(), u"GitHub and GitLab"_s)->trigger();
+    QCOMPARE(shownOf<ForgeTokensDialog>().size(), 1);
+    const auto *add = shownOf<ForgeTokensDialog>().first()->findChild<QPushButton *>(u"addToken"_s);
+    QTRY_VERIFY(add->isEnabled()); // the collector has answered
+
     // The dialogs go with their icon, before the collector that they speak to.
     collectorIcon.reset();
+    QCOMPARE(shownOf<ForgeTokensDialog>().size(), 0);
     QCOMPARE(shownOf<MachinesDialog>().size(), 0);
     QCOMPARE(shownOf<PairMachineDialog>().size(), 0);
 }

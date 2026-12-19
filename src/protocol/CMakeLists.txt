@@ -5,6 +5,7 @@ highraven_add_library(highraven_protocol
     Event.cpp Event.h
     EventStreamParser.cpp EventStreamParser.h
     Forge.cpp Forge.h
+    ForgeToken.cpp ForgeToken.h
     ForgeTrouble.cpp ForgeTrouble.h
     Hours.cpp Hours.h
     Json.cpp Json.h

@@ -58,6 +58,14 @@ High Raven and Reporter find the collector of their own computer by themselves. 
 2. Here, choose **Connect to a Collector…** in the menu of Reporter's icon, and pick it.
 3. Both show a number. Confirm on both sides that it is the same.
 
+## Pull requests and checks
+
+To see them beside the sessions, give the collector a token that can only read:
+
+1. Choose **GitHub and GitLab…** in the menu of the collector's icon, or in the collector's menu in High Raven, and then **Add…**.
+2. Choose the service. **Create One in the Browser** opens the page that makes a token, and the dialog says which permissions it needs.
+3. Paste the token and save. It counts at once. Leave **Owners** empty for one token for everything, or name the organizations or groups that it is for.
+
 ## Making the installers
 
 `task package` makes the one of the system it runs on, in `build/<preset>`: on Windows with [NSIS](https://nsis.sourceforge.io) 3, on macOS with nothing more. A release makes both when a tag such as `v1.2.3` is pushed (`.github/workflows/release.yml`), whose number must be the one in `CMakeLists.txt`. There the apps and the macOS installer are signed with a Developer ID and the installer is notarised, with the secrets of the GitHub environment `release`. `MACOS_CERTIFICATE_P12` and `MACOS_CERTIFICATES_P12_B64` there hold the certificates "Developer ID Application" and "Developer ID Installer", both with the password `MACOS_CERTIFICATE_PASSWORD`.

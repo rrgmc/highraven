@@ -468,6 +468,8 @@ private slots:
         QVERIFY(tell({github}));
         QVERIFY(banner->isVisible());
         QCOMPARE(banner->text(), texts::forgeTrouble(github, now));
+        const auto *replace = banner->findChild<QPushButton *>("forgeTokens");
+        QVERIFY(replace->isVisible());
         QVERIFY(window.findChild<CollectorButton *>()->toolTip().contains(banner->text()));
 
         // Dismissed, it stays away while the collector only tries again. Another one is news.

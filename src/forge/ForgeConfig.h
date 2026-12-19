@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QJsonObject>
 #include <QJsonValue>
 #include <QList>
 #include <QString>
@@ -24,6 +25,16 @@ struct ForgeEntry {
 
     // Names the entry without its token, for logs: "github.com (example-org)".
     QString name() const;
+    // Names it for the API: made from all but the token, so no two entries of a config share one.
+    QString id() const;
+    // Whether `api` is where the kind has it.
+    bool hasUsualApi() const;
+
+    // As in the config, with its token.
+    QJsonObject toJson() const;
+    // Gives nothing for a wrong one. `error` then says why, never with the token in it.
+    static std::optional<ForgeEntry> fromJson(const QJsonObject &json, QString &error);
+    bool operator==(const ForgeEntry &) const = default;
 };
 
 // "forges" in the collector's config.json (docs/collector.md, "Tokens and forges").

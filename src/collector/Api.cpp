@@ -2,6 +2,7 @@
 
 #include "collector/Board.h"
 #include "collector/ClaimDesk.h"
+#include "collector/ForgeSettings.h"
 #include "collector/LiveStream.h"
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
@@ -174,12 +175,13 @@ std::optional<QString> between(const QString &path, QLatin1StringView start, QLa
 } // namespace
 
 Api::Api(Board &board, LiveStream &stream, Machines &machines, PairingDesk &pairing,
-         ClaimDesk &claims, const QString &name)
+         ClaimDesk &claims, ForgeSettings &forges, const QString &name)
     : m_board(board),
       m_stream(stream),
       m_machines(machines),
       m_pairing(pairing),
       m_claims(claims),
+      m_forges(forges),
       m_name(name)
 {
 }
@@ -258,6 +260,8 @@ HttpResponse Api::answer(const HttpRequest &request)
             return failure(404, "not_found"_L1, error.message());
         case RequestError::Kind::Conflict:
             return failure(409, "conflict"_L1, error.message());
+        case RequestError::Kind::Failed:
+            return failure(500, "store"_L1, error.message());
         }
     } catch (const StoreError &error) {
         qWarning("the database failed: %s", qPrintable(error.message()));
@@ -329,12 +333,8 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
         return machineRoute(request, access);
     if (isOfPairing)
         return pairingRoute(request);
-    if (path == "/forges"_L1) {
-        return byMethod(request,
-                        {{"GET", [&] {
-                              return json({{"troubles"_L1, toJsonArray(m_board.forgeTroubles())}});
-                          }}});
-    }
+    if (path == "/forges"_L1 || path.startsWith("/forges/"_L1))
+        return forgeRoute(request);
     return noSuchPath();
 }
 
@@ -573,6 +573,39 @@ HttpResponse Api::pairingRoute(const HttpRequest &request)
                           }
                           return state();
                       }}});
+}
+
+// The tokens are only ever taken, never given.
+HttpResponse Api::forgeRoute(const HttpRequest &request)
+{
+    if (request.path == "/forges"_L1) {
+        return byMethod(request,
+                        {{"GET", [&] {
+                              return json({{"troubles"_L1, toJsonArray(m_board.forgeTroubles())}});
+                          }}});
+    }
+    const auto tokens = [this](int status = 200) {
+        return json({{"tokens"_L1, toJsonArray(m_forges.tokens())}}, status);
+    };
+    if (request.path == "/forges/tokens"_L1) {
+        return byMethod(request,
+                        {{"GET", [&] { return tokens(); }}, {"POST", [&] {
+                                                                 m_forges.add(bodyOf(request));
+                                                                 return tokens(201);
+                                                             }}});
+    }
+    const auto id = between(request.path, "/forges/tokens/"_L1, ""_L1);
+    if (!id)
+        return noSuchPath();
+    return byMethod(request, {{"PUT",
+                               [&] {
+                                   m_forges.change(*id, bodyOf(request));
+                                   return tokens();
+                               }},
+                              {"DELETE", [&] {
+                                   m_forges.remove(*id);
+                                   return tokens();
+                               }}});
 }
 
 } // namespace highraven

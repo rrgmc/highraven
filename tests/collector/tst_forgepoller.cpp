@@ -45,6 +45,11 @@ private slots:
     void neverHoldsUpTheBoard();
     void stopsInTheMiddle();
     void withoutTokensItAsksNothing();
+    void takesANewTokenAtOnce();
+    void asksAgainWithTheSameToken();
+    void looksAgainWhereItHadNoAccess();
+    void forgetsARemovedToken();
+    void dropsTheAnswerOfAReplacedToken();
 
 private:
     std::unique_ptr<ForgeRig> m_rig;
@@ -642,6 +647,94 @@ void ForgePollerTest::withoutTokensItAsksNothing()
     poller.tick();
     QVERIFY(!poller.isAsking());
     QVERIFY(m_rig->forge(s).isEmpty());
+}
+
+void ForgePollerTest::takesANewTokenAtOnce()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    ForgePoller &poller = *m_rig->poller;
+    QCOMPARE(poller.tokens().size(), 2);
+    QCOMPARE(poller.tokens().first().state, u"new"_s);
+    m_rig->github.tokens.clear();
+    m_rig->poll();
+    QCOMPARE(poller.tokens().first().state, u"rejected"_s);
+    QVERIFY(isSet(poller.tokens().first().until));
+    QCOMPARE(poller.troubles().size(), 1);
+
+    m_rig->github.tokens.insert("SECRET-3", {});
+    QSignalSpy troubles(&*m_rig->board, &Board::forgeTroublesChanged);
+    poller.setConfig(ForgeRig::configOf({m_rig->gitLabEntry(), m_rig->gitHubEntry(u"SECRET-3"_s)}));
+    QCOMPARE(troubles.size(), 1);
+    QVERIFY(poller.troubles().isEmpty());
+    QCOMPARE(poller.tokens().last().state, u"new"_s);
+    QCOMPARE(m_rig->itemsAfter(0s), 1);
+    QCOMPARE(poller.tokens().last().state, u"works"_s);
+    QCOMPARE(poller.tokens().first().state, u"new"_s);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().number, 12);
+}
+
+// Someone can have given it more rights, or made it valid again.
+void ForgePollerTest::asksAgainWithTheSameToken()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->github.tokens.clear();
+    m_rig->poll();
+    const ForgeConfig same =
+        ForgeRig::configOf({m_rig->gitHubEntry(u"SECRET-1"_s), m_rig->gitLabEntry()});
+    m_rig->poller->setConfig(same);
+    QCOMPARE(m_rig->poller->tokens().first().state, u"rejected"_s); // nobody asked for it
+    QCOMPARE(m_rig->itemsAfter(0s), 0);
+    m_rig->github.tokens.insert("SECRET-1", {});
+    m_rig->poller->setConfig(same, same.entries().first().id());
+    QCOMPARE(m_rig->itemsAfter(0s), 1);
+    QCOMPARE(m_rig->poller->tokens().first().state, u"works"_s);
+}
+
+void ForgePollerTest::looksAgainWhereItHadNoAccess()
+{
+    Script s(u"s1"_s);
+    const FakeGitHub::Repository shop = m_rig->github.repositories.take(u"example/shop"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    QCOMPARE(m_rig->forge(s).first().status, u"no_access"_s);
+    QCOMPARE(m_rig->itemsAfter(15s), 0);
+
+    m_rig->github.repositories.insert(u"example/shop"_s, shop);
+    m_rig->github.tokens.insert("SECRET-3", {});
+    m_rig->poller->setConfig(ForgeRig::configOf({m_rig->gitHubEntry(u"SECRET-3"_s)}));
+    QVERIFY(m_rig->itemsAfter(0s) > 0);
+    QCOMPARE(m_rig->forge(s).first().status, QString());
+    QCOMPARE(m_rig->forge(s).first().pulls.first().number, 12);
+}
+
+void ForgePollerTest::forgetsARemovedToken()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    QCOMPARE(m_rig->forge(s).size(), 1);
+    QSignalSpy changed(&*m_rig->board, &Board::sessionsChanged);
+    m_rig->poller->setConfig({});
+    QCOMPARE(changed.size(), 1);
+    QVERIFY(m_rig->forge(s).isEmpty());
+    QVERIFY(m_rig->poller->tokens().isEmpty());
+    QCOMPARE(m_rig->itemsAfter(10min), 0);
+}
+
+void ForgePollerTest::dropsTheAnswerOfAReplacedToken()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->github.tokens.clear();
+    m_rig->poller->tick();
+    QVERIFY(m_rig->poller->isAsking());
+    m_rig->poller->setConfig(
+        ForgeRig::configOf({m_rig->gitHubEntry(u"SECRET-3"_s), m_rig->gitLabEntry()}));
+    QTRY_VERIFY(!m_rig->poller->isAsking());
+    QCOMPARE(m_rig->poller->tokens().first().state, u"new"_s);
+    QVERIFY(m_rig->poller->troubles().isEmpty());
 }
 
 QTEST_GUILESS_MAIN(ForgePollerTest)

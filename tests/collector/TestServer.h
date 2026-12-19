@@ -3,6 +3,8 @@
 #include "TestBoard.h"
 #include "collector/Api.h"
 #include "collector/ClaimDesk.h"
+#include "collector/ForgePoller.h"
+#include "collector/ForgeSettings.h"
 #include "collector/LiveStream.h"
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
@@ -16,6 +18,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkProxy>
 #include <QNetworkReply>
+#include <QTemporaryDir>
 
 #include <optional>
 
@@ -44,7 +47,11 @@ public:
                                    .collect = std::chrono::milliseconds(50),
                                    .askAgain = std::chrono::milliseconds(10)},
                  [this] { return claimTime ? *claimTime : std::chrono::steady_clock::now(); }),
-          m_api(*board, stream, machines, pairing, claims, QStringLiteral("Home")),
+          forges(*board, board.store(),
+                 ForgePoller::Settings{
+                     .config = {}, .notices = notices, .clock = [this] { return board.time(); }}),
+          m_forgeSettings(paths, forges),
+          m_api(*board, stream, machines, pairing, claims, m_forgeSettings, QStringLiteral("Home")),
           server([this](const HttpRequest &request) { return m_api.answer(request); },
                  [this](const RequestHead &head, const QHostAddress &from) {
                      return m_api.admit(head, from);
@@ -118,8 +125,13 @@ public:
     // The clock of the claims, for a test that moves it itself.
     std::optional<ClaimDesk::Time> claimTime;
     ClaimDesk claims;
+    // For config.json.
+    const QTemporaryDir folder;
+    const AppPaths paths{folder.path()};
+    ForgePoller forges; // which never ticks by itself
 
 private:
+    ForgeSettings m_forgeSettings;
     Api m_api;
 
 public:
