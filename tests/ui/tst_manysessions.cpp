@@ -1,0 +1,140 @@
+// Several hundred sessions in ten panels must stay quick. The limits are wide, for slow machines
+// and sanitizers; the times themselves are printed, to be read in a quiet run of this test alone.
+#include "LivePanels.h"
+#include "samples/SampleSessions.h"
+
+#include <QElapsedTimer>
+#include <QJsonArray>
+#include <QPixmap>
+#include <QScrollBar>
+#include <QSignalSpy>
+
+using namespace highraven;
+using namespace highraven::testing;
+
+namespace
+{
+
+constexpr int kSessions = 600;
+constexpr int kPanels = 10;
+
+} // namespace
+
+class ManySessionsTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase()
+    {
+        QApplication::setStyle(new AppStyle);
+        const QList<QJsonObject> settings{
+            {},
+            {{"group", QJsonArray{"category", "state"}}},
+            {{"group", QJsonArray()}, {"order", "last_activity"}},
+            {{"group", QJsonArray{"state"}}, {"summaries", false}},
+            {{"group", QJsonArray{"machine", "account", "project"}}},
+        };
+        for (int i = 0; i < kPanels; ++i) {
+            panels.push_back(live.make("sessions", settings.at(i % settings.size())));
+            panels.back()->resize(i % 2 == 0 ? 700 : 380, 900);
+            panels.back()->show();
+            QVERIFY(QTest::qWaitForWindowExposed(panels.back().get()));
+        }
+        sessions = samples::many(kSessions, currentTime());
+    }
+
+    void all()
+    {
+        const qint64 fill = time([this] {
+            for (const Session &session : std::as_const(sessions))
+                live.data().put(session);
+            settle();
+        });
+        for (const auto &panel : panels)
+            QVERIFY(list(*panel)->model()->rowCount() >= kSessions);
+        qInfo("%d sessions into %d panels: %lld ms", kSessions, kPanels, (long long)fill);
+        QVERIFY(fill < 10000);
+
+        // What a working agent does: one session changes, several times a second.
+        constexpr int changes = 50;
+        const qint64 one = time([this] {
+            for (int i = 0; i < changes; ++i) {
+                Session &session = sessions[i * 7 % kSessions];
+                session.lastEventAt = currentTime();
+                session.summary = QStringLiteral("Change %1").arg(i);
+                session.state = i % 3 == 0 ? SessionState::NeedsInput : SessionState::Working;
+                live.data().put(session);
+                settle();
+            }
+        });
+        qInfo("one change in all panels, painted: %.1f ms", double(one) / changes);
+        QVERIFY(one / changes < 500);
+
+        // The same with nothing to paint: what the models and the views do.
+        for (const auto &panel : panels)
+            panel->setUpdatesEnabled(false);
+        const qint64 unpainted = time([this] {
+            for (int i = 0; i < changes; ++i) {
+                Session &session = sessions[i * 7 % kSessions];
+                session.lastEventAt = currentTime();
+                session.summary = QStringLiteral("Another %1").arg(i);
+                live.data().put(session);
+                settle();
+            }
+        });
+        for (const auto &panel : panels)
+            panel->setUpdatesEnabled(true);
+        qInfo("the same, not painted: %.1f ms", double(unpainted) / changes);
+
+        RowListView *view = list(*panels.front());
+        constexpr int steps = 50;
+        const qint64 scroll = time([&] {
+            for (int i = 0; i < steps; ++i) {
+                view->verticalScrollBar()->setValue(view->verticalScrollBar()->maximum() * i /
+                                                    steps);
+                view->viewport()->grab();
+            }
+        });
+        qInfo("one painting of a panel: %.1f ms", double(scroll) / steps);
+        QVERIFY(scroll / steps < 200);
+
+        const qint64 resize = time([&] {
+            for (int i = 0; i < steps; ++i) {
+                panels.front()->resize(500 + i * 5, 900);
+                settle(true);
+            }
+        });
+        qInfo("one step of resizing a panel: %.1f ms", double(resize) / steps);
+        QVERIFY(resize / steps < 200);
+    }
+
+private:
+    static RowListView *list(const QWidget &panel)
+    {
+        return panel.findChild<RowListView *>("sessionList");
+    }
+    template <typename Does>
+    static qint64 time(Does does)
+    {
+        QElapsedTimer timer;
+        timer.start();
+        does();
+        return timer.elapsed();
+    }
+    // Until the change has reached the panels and they are painted: the data tells of it from the
+    // event loop.
+    void settle(bool isResize = false)
+    {
+        const QSignalSpy told(&live.data(), &CollectorData::sessionsChanged);
+        (void)QTest::qWaitFor([&] { return !told.isEmpty(); }, isResize ? 0 : 5000);
+        QCoreApplication::processEvents();
+    }
+
+    LivePanels live; // its collector is never asked
+    std::vector<std::unique_ptr<PanelWidget>> panels;
+    QList<Session> sessions;
+};
+
+QTEST_MAIN(ManySessionsTest)
+#include "tst_manysessions.moc"

@@ -1,0 +1,601 @@
+// The session list as a widget, over the real collector: what it shows, its menus, dragging, and
+// the dialogs that change it.
+#include "LivePanels.h"
+#include "ui/data/PanelSettings.h"
+#include "ui/data/SessionListModel.h"
+#include "ui/panels/SessionListPanel.h"
+#include "ui/rows/SessionDelegate.h"
+#include "ui/sessions/FilterForm.h"
+#include "ui/sessions/GroupEditor.h"
+#include "ui/sessions/PanelSettingsDialog.h"
+#include "ui/sessions/SessionDetails.h"
+#include "ui/sessions/ValueChip.h"
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDropEvent>
+#include <QJsonArray>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMessageBox>
+#include <QMimeData>
+#include <QPushButton>
+#include <QScrollBar>
+#include <QSignalSpy>
+#include <QToolButton>
+
+using namespace highraven;
+using namespace highraven::testing;
+
+class SessionPanelTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase() { QApplication::setStyle(new AppStyle); }
+
+    void init()
+    {
+        live = std::make_unique<LivePanels>();
+        const Time now = live->now();
+        one = std::make_unique<Script>("one");
+        two = std::make_unique<Script>("two");
+        three = std::make_unique<Script>("three", "example/site");
+        QList<Event> events;
+        const auto titled = [&](Event event, const QString &title) {
+            event.title = title;
+            event.titleSource = TitleSource::Custom;
+            events << event;
+        };
+        titled(one->start(now - std::chrono::hours(1)), "First");
+        titled(two->start(now - std::chrono::minutes(50)), "Second");
+        titled(three->start(now - std::chrono::minutes(40)), "Third");
+        events << one->turn(now - std::chrono::minutes(30))
+               << two->turn(now - std::chrono::minutes(9))
+               << one->question(now - std::chrono::minutes(5), "Which of the two?");
+        Event link = two->event(EventType::PullRequestLink, now - std::chrono::minutes(8));
+        link.prUrls = QStringList{"https://github.com/example/shop/pull/7"};
+        events << link;
+        live->board().apply(events);
+    }
+
+    void cleanup()
+    {
+        panel.reset();
+        live.reset();
+    }
+
+    void showsGroupsAndCounts()
+    {
+        start();
+        QCOMPARE(titles(), (QStringList{"example/shop", "laptop", "First", "Second", "example/site",
+                                        "laptop", "Third"}));
+        QCOMPARE(panel->counts(), QStringLiteral("3 · 1 needs input"));
+        QSignalSpy counts(panel.get(), &PanelWidget::countsChanged);
+        live->board().apply({two->ask(live->now(), "May I?")});
+        QTRY_COMPARE(panel->counts(), QStringLiteral("3 · 2 need input"));
+        QVERIFY(!counts.isEmpty());
+    }
+
+    // A click on a header closes the group and the settings keep that. A session does not react.
+    void collapsing()
+    {
+        start();
+        QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
+        click("example/shop");
+        QCOMPARE(titles(), (QStringList{"example/shop", "example/site", "laptop", "Third"}));
+        QCOMPARE(saved.size(), 1);
+        const QJsonObject settings = panel->settings();
+        click("Third");
+        QCOMPARE(saved.size(), 1);
+
+        panel = live->make("sessions", settings); // as after a restart
+        show();
+        QTRY_COMPARE(titles(), (QStringList{"example/shop", "example/site", "laptop", "Third"}));
+
+        // By the keys, too.
+        list()->setCurrentIndex(indexOf(list(), "example/shop"));
+        QTest::keyClick(list(), Qt::Key_Left); // is closed already
+        QCOMPARE(list()->model()->rowCount(), 4);
+        QTest::keyClick(list(), Qt::Key_Right);
+        QCOMPARE(list()->model()->rowCount(), 7);
+        QCOMPARE(list()->currentIndex().data().toString(), QStringLiteral("example/shop"));
+        QTest::keyClick(list(), Qt::Key_Return);
+        QCOMPARE(list()->model()->rowCount(), 4);
+
+        QMenu menu;
+        sessions()->fillMenu(&menu, {});
+        actionOf(menu, "Collapse All Groups")->trigger();
+        QCOMPARE(titles(), (QStringList{"example/shop", "example/site"}));
+        actionOf(menu, "Expand All Groups")->trigger();
+        QCOMPARE(list()->model()->rowCount(), 7);
+    }
+
+    void opensTheDetails()
+    {
+        start();
+        const QPoint at = middleOf(list(), "Third");
+        QTest::mouseClick(list()->viewport(), Qt::LeftButton, Qt::NoModifier, at);
+        QVERIFY(!windowNamed("sessionDetails"));
+        QTest::mouseDClick(list()->viewport(), Qt::LeftButton, Qt::NoModifier, at);
+        auto *details = qobject_cast<SessionDetails *>(windowNamed("sessionDetails"));
+        QVERIFY(details);
+        QCOMPARE(details->session(), three->key());
+        // One for each session.
+        QTest::keyClick(list(), Qt::Key_Return);
+        int count = 0;
+        for (const QWidget *widget : QApplication::topLevelWidgets())
+            count += widget->objectName() == "sessionDetails" && widget->isVisible() ? 1 : 0;
+        QCOMPARE(count, 1);
+        details->close();
+    }
+
+    void opensLinks()
+    {
+        start();
+        QUrl opened;
+        list()->setOpenLink([&](const QUrl &url) { opened = url; });
+        const QModelIndex index = indexOf(list(), "Second");
+        const QRect row = list()->visualRect(index);
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        QPoint link;
+        const RowDrawing drawing =
+            delegate->arrange(index, row.width(), list()->width(), delegate->styleOf(*list()));
+        for (const RowPart &part : drawing.parts) {
+            if (!part.link.isEmpty())
+                link = row.topLeft() + part.rect.center();
+        }
+        QVERIFY(!link.isNull());
+        QTest::mouseClick(list()->viewport(), Qt::LeftButton, Qt::NoModifier, link);
+        QCOMPARE(opened, QUrl("https://github.com/example/shop/pull/7"));
+        // Two quick clicks on it are not a double click on the row.
+        QTest::mouseDClick(list()->viewport(), Qt::LeftButton, Qt::NoModifier, link);
+        QVERIFY(!windowNamed("sessionDetails"));
+    }
+
+    void categoriesFromTheMenu()
+    {
+        const Category work = live->board().addCategory("Client & work", "#3b82f6");
+        start();
+        QTRY_COMPARE(live->data().categories().categories.size(), 1);
+        {
+            const auto menu = menuOf("First");
+            QAction *choice = actionOf(*menu, "Client && work");
+            QVERIFY(choice && !choice->isChecked());
+            QVERIFY(actionOf(*menu, "The Project's Default")->isChecked());
+            choice->trigger();
+        }
+        QTRY_COMPARE(session(*one).category.id, work.id);
+        QCOMPARE(session(*one).category.source, SessionCategory::Source::Manual);
+        QVERIFY(actionOf(*menuOf("First"), "Client && work")->isChecked());
+        actionOf(*menuOf("First"), "The Project's Default")->trigger();
+        QTRY_COMPARE(session(*one).category.id, qint64(0));
+
+        // Of the project, from its header: for all its sessions.
+        {
+            const auto menu = menuOf("example/shop");
+            auto *choices = menu->findChild<QMenu *>("projectCategoryMenu");
+            QVERIFY(choices);
+            actionOf(*choices, "Client && work")->trigger();
+        }
+        QTRY_COMPARE(session(*two).category.id, work.id);
+        QCOMPARE(session(*one).category.source, SessionCategory::Source::Project);
+        QCOMPARE(session(*three).category.id, qint64(0));
+    }
+
+    void archiving()
+    {
+        start();
+        list()->selectionModel()->select(indexOf(list(), "First"), QItemSelectionModel::Select);
+        list()->selectionModel()->select(indexOf(list(), "Second"), QItemSelectionModel::Select);
+        QMenu menu;
+        sessions()->fillMenu(&menu, indexOf(list(), "First"));
+        QVERIFY(!actionOf(menu, "Details...")); // of several
+        menu.findChild<QAction *>("archive")->trigger();
+        QTRY_COMPARE(titles(), (QStringList{"example/site", "laptop", "Third"}));
+
+        // Shown with the switch, with the way back.
+        QMenu panelMenu;
+        panel->addMenuActions(&panelMenu);
+        actionOf(panelMenu, "Archived Sessions")->trigger();
+        QTRY_VERIFY(rowOf(list(), "First") >= 0);
+        menuOf("First")->findChild<QAction *>("bringBack")->trigger();
+        QTRY_VERIFY(!session(*one).archived);
+    }
+
+    // The list itself never moves or removes a row: the collector says where a session is.
+    void dragging()
+    {
+        const Category work = live->board().addCategory("Work", {});
+        live->board().setSessionCategory(three->key(), work.id);
+        start({{"group", QJsonArray{"category"}}});
+        QCOMPARE(titles(), (QStringList{"Work", "Third", "Uncategorized", "First", "Second"}));
+        const std::unique_ptr<QMimeData> mime(
+            list()->model()->mimeData({indexOf(list(), "First"), indexOf(list(), "Second")}));
+        QVERIFY(mime);
+
+        drop(*mime, "First"); // where they are already
+        QCOMPARE(titles().size(), 5);
+        QVERIFY(drop(*mime, "Work"));
+        QCOMPARE(titles().size(), 5);
+        QTRY_COMPARE(session(*one).category.id, work.id);
+        QTRY_COMPARE(session(*two).category.id, work.id);
+        QTRY_COMPARE(titles().size(), 4);
+        // Onto a session: the group that it is in. Uncategorized has gone with its last session.
+        live->board().setSessionCategory(three->key(), 0);
+        QTRY_COMPARE(titles(), (QStringList{"Work", "First", "Second", "Uncategorized", "Third"}));
+        const std::unique_ptr<QMimeData> other(
+            list()->model()->mimeData({indexOf(list(), "First")}));
+        QVERIFY(drop(*other, "Third"));
+        QTRY_COMPARE(session(*one).category.id, qint64(0));
+
+        // With other groups there is nowhere to drop.
+        panel->setSettings({{"group", QJsonArray{"project"}}});
+        QVERIFY(!drop(*other, "example/site"));
+    }
+
+    // What the user looks at stays in its place when sessions come above it.
+    void keepsItsPlace()
+    {
+        QList<Event> events;
+        std::vector<Script> scripts;
+        for (int i = 0; i < 40; ++i)
+            scripts.emplace_back(QStringLiteral("s%1").arg(i, 2, 10, QLatin1Char('0')));
+        for (Script &script : scripts) {
+            Event event = script.start(live->now() - std::chrono::hours(2));
+            event.title = script.key();
+            event.titleSource = TitleSource::Custom;
+            events << event;
+        }
+        live->board().apply(events);
+        start({{"group", QJsonArray()}, {"order", "title"}});
+        list()->scrollTo(indexOf(list(), "claude:s30"), QAbstractItemView::PositionAtTop);
+        QVERIFY(list()->verticalScrollBar()->value() > 0);
+        list()->setCurrentIndex(indexOf(list(), "claude:s31"));
+        const int top = list()->visualRect(indexOf(list(), "claude:s30")).top();
+
+        Script early("new");
+        Event event = early.start(live->now());
+        event.title = "An early one";
+        event.titleSource = TitleSource::Custom;
+        live->board().apply({event});
+        QTRY_VERIFY(rowOf(list(), "An early one") >= 0);
+        QCOMPARE(list()->visualRect(indexOf(list(), "claude:s30")).top(), top);
+        QCOMPARE(list()->currentIndex().data().toString(), QStringLiteral("claude:s31"));
+        QCOMPARE(list()->selectionModel()->selectedIndexes().size(), 1);
+    }
+
+    void emptyAndFiltered()
+    {
+        start({{"filter", only("project", "nothing")}});
+        QVERIFY(list()->isHidden());
+        QWidget *message = panel->findChild<QWidget *>("emptyPanel");
+        QVERIFY(message && message->isVisible());
+        QCOMPARE(panel->counts(), QString());
+
+        inDialog("panelSettingsDialog", [](QWidget *dialog) {
+            dialog->findChild<QPushButton *>("clearFilter")->click();
+            qobject_cast<QDialog *>(dialog)->accept();
+        });
+        QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
+        message->findChild<QPushButton *>()->click();
+        QTRY_COMPARE(saved.size(), 1);
+        QVERIFY(list()->isVisible());
+        QVERIFY(!panel->settings().contains("filter") ||
+                panel->settings().value("filter").toObject().isEmpty());
+
+        // A category that the collector does not have is named, and not lost.
+        panel->setSettings({{"filter", only("category", "Gone")}});
+        auto *note = panel->findChild<QLabel *>("panelNote");
+        QVERIFY(note->isVisible());
+        QCOMPARE(note->text(), QStringLiteral("Home has no category \"Gone\"."));
+        live->board().addCategory("gone", {});
+        QTRY_VERIFY(!note->isVisible());
+    }
+
+    void withoutTheCollector()
+    {
+        start();
+        auto *note = panel->findChild<QLabel *>("panelNote");
+        QVERIFY(!note->isVisible());
+        live->panels.choice.known[0].address = QUrl("http://127.0.0.1:1");
+        live->data().client().reconnect();
+        QTRY_VERIFY(note->isVisible());
+        QVERIFY(note->text().startsWith("Home does not answer. This is from "));
+        QCOMPARE(list()->model()->rowCount(), 7); // still there
+        const auto menu = menuOf("First");
+        QVERIFY(!menu->findChild<QAction *>("archive")->isEnabled());
+        QVERIFY(!menu->findChild<QMenu *>("categoryMenu")->isEnabled());
+        QVERIFY(!(list()->model()->flags(indexOf(list(), "First")) & Qt::ItemIsDropEnabled));
+
+        live->panels.choice.known[0].address = live->server.url({});
+        live->data().client().reconnect();
+        QTRY_VERIFY(!note->isVisible());
+    }
+
+    void chips()
+    {
+        ValueChip chip("shop", "example/shop");
+        QSignalSpy changed(&chip, &ValueChip::choiceChanged);
+        using enum ValueChip::Choice;
+        for (const ValueChip::Choice choice : {Only, Not, Any, Only}) {
+            QTest::keyClick(&chip, Qt::Key_Space);
+            QCOMPARE(chip.choice(), choice);
+        }
+        QCOMPARE(changed.size(), 4);
+        // A change does not move the ones beside it.
+        const QSize size = chip.sizeHint();
+        chip.setChoice(Any);
+        QCOMPARE(chip.sizeHint(), size);
+    }
+
+    void filterForm()
+    {
+        live->board().addCategory("Work", {});
+        QVERIFY(live->connect());
+        SessionFilter filter;
+        filter.project.include = {"example/shop", "example/gone"};
+        filter.category.exclude = {"work"}; // whatever its case
+        filter.agent.include = {"other"};
+        filter.maxAge = std::chrono::hours(5);
+        FilterForm form(live->data(), filter);
+        QCOMPARE(chipsOf(form, "filterProject"),
+                 (QStringList{"+example/shop", "example/site", "+example/gone (gone)"}));
+        QCOMPARE(chipsOf(form, "filterCategory"), (QStringList{"-Work", ""}));
+        QCOMPARE(form.filter().project, filter.project);
+        QCOMPARE(form.filter().agent, filter.agent);
+        QCOMPARE(form.filter().maxAge, filter.maxAge);
+
+        QSignalSpy changed(&form, &FilterForm::changed);
+        chipOf(form, "filterState", "ended")->click();
+        chipOf(form, "filterState", "ended")->click();
+        QCOMPARE(changed.size(), 2);
+        QCOMPARE(form.filter().state.exclude, QStringList{"ended"});
+        form.clear();
+        QVERIFY(form.filter().isEmpty());
+    }
+
+    void groupEditor()
+    {
+        GroupEditor editor({GroupLevel::Project, GroupLevel::Machine});
+        const auto box = [&](int level) {
+            return editor.findChild<QComboBox *>(QStringLiteral("groupLevel%1").arg(level));
+        };
+        const auto choose = [&](int level, const QString &text) {
+            const int at = box(level)->findText(text);
+            QVERIFY2(at >= 0, qPrintable(text));
+            box(level)->setCurrentIndex(at);
+            emit box(level)->activated(at);
+        };
+        QVERIFY(!box(2)->isHidden() && box(3)->isHidden());
+        choose(2, "then State");
+        QCOMPARE(editor.group(),
+                 (QList{GroupLevel::Project, GroupLevel::Machine, GroupLevel::State}));
+        QVERIFY(!box(3)->isHidden());
+        QCOMPARE(box(1)->findText("then Project"), -1); // it is outside already
+        choose(0, "State");                             // comes out from the third
+        QCOMPARE(editor.group(), (QList{GroupLevel::State, GroupLevel::Machine}));
+        choose(1, "then nothing");
+        QCOMPARE(editor.group(), QList{GroupLevel::State});
+        choose(0, "No groups");
+        QVERIFY(editor.group().isEmpty());
+    }
+
+    void settingsDialog()
+    {
+        QVERIFY(live->connect());
+        SessionListSettings settings;
+        settings.collapsed = {"project=a"};
+        settings.stored = {{"later", 1}};
+        PanelSettingsDialog dialog(live->data(), settings, nullptr);
+        dialog.findChild<QCheckBox *>("archived")->click();
+        dialog.findChild<QCheckBox *>("summaries")->click();
+        auto *order = dialog.findChild<QComboBox *>("order");
+        order->setCurrentIndex(order->findData(int(SessionOrder::Title)));
+        const SessionListSettings chosen = dialog.settings();
+        QVERIFY(chosen.archived && chosen.ended && !chosen.summaries);
+        QCOMPARE(chosen.order, SessionOrder::Title);
+        QCOMPARE(chosen.collapsed, settings.collapsed);
+        QCOMPARE(chosen.toJson().value("later").toInt(), 1);
+        // The other panels have only a filter.
+        const PanelSettingsDialog filter(live->data(), SessionFilter(), nullptr);
+        QVERIFY(!filter.findChild<QComboBox *>("order"));
+    }
+
+    void managingCategories()
+    {
+        start();
+        bool done = false;
+        inDialog("categoriesDialog", [&](QWidget *dialog) {
+            auto *names = dialog->findChild<QListWidget *>("categories");
+            const auto all = [names] {
+                QStringList texts;
+                for (int i = 0; i < names->count(); ++i)
+                    texts << names->item(i)->text();
+                return texts;
+            };
+            const auto button = [dialog](const char *name) {
+                return dialog->findChild<QPushButton *>(name);
+            };
+            const auto name = [](const QString &text) {
+                return [text](QWidget *form) {
+                    form->findChild<QLineEdit *>()->setText(text);
+                    form->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+                };
+            };
+            QVERIFY(!button("editCategory")->isEnabled());
+            for (const char *text : {"Work", "Home"}) {
+                inDialog("categoryDialog", name(text));
+                button("newCategory")->click();
+            }
+            QTRY_COMPARE(all(), (QStringList{"Work", "Home"}));
+
+            // A name that is taken: the form stays, and says so.
+            inDialog("categoryDialog", [&](QWidget *form) {
+                name("work")(form);
+                auto *problem = form->findChild<QLabel *>("problem");
+                QTRY_VERIFY(problem->isVisible());
+                QVERIFY(!problem->text().isEmpty());
+                name("Garden")(form);
+            });
+            names->setCurrentRow(1);
+            button("editCategory")->click();
+            QTRY_COMPARE(all(), (QStringList{"Work", "Garden"}));
+
+            QVERIFY(!button("moveDown")->isEnabled());
+            button("moveUp")->click();
+            QTRY_COMPARE(all(), (QStringList{"Garden", "Work"}));
+            QCOMPARE(names->currentItem()->text(), QStringLiteral("Garden"));
+            QVERIFY(!button("moveUp")->isEnabled());
+
+            // Asked first.
+            inDialog("confirmDelete", [](QWidget *question) {
+                qobject_cast<QMessageBox *>(question)->button(QMessageBox::Cancel)->click();
+            });
+            button("deleteCategory")->click();
+            QCOMPARE(all().size(), 2);
+            inDialog("confirmDelete", [](QWidget *question) {
+                for (QAbstractButton *choice : qobject_cast<QMessageBox *>(question)->buttons()) {
+                    if (choice->text() == "Delete")
+                        choice->click();
+                }
+            });
+            button("deleteCategory")->click();
+            QTRY_COMPARE(all(), QStringList{"Work"});
+            done = true;
+            qobject_cast<QDialog *>(dialog)->reject();
+        });
+        QMenu menu;
+        panel->addMenuActions(&menu);
+        menu.findChild<QAction *>("manageCategories")->trigger();
+        // A failed check returns from the function above, with the dialog open.
+        if (QWidget *open = windowNamed("categoriesDialog"))
+            open->close();
+        QVERIFY(done);
+    }
+
+    // The height of a row is told without arranging it, so the two have to agree.
+    void heights()
+    {
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.summary = "Something was done.";
+        session.summaryAt = live->now();
+        PullStatus pull;
+        pull.url = "https://github.com/example/shop/pull/7";
+        pull.number = 7;
+        RepoStatus status;
+        status.repo = "github.com/example/shop";
+        status.pulls = {pull};
+        session.forge = {status, status};
+        live->data().put(session);
+        QCoreApplication::processEvents();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        for (const int width : {120, 300, 500, 900}) {
+            for (int row = 0; row < list()->model()->rowCount(); ++row) {
+                const QModelIndex index = list()->model()->index(row, 0);
+                const RowDrawing drawing = delegate->arrange(index, width, width, style);
+                QCOMPARE(drawing.height, delegate->heightOf(index, width, style));
+                for (const RowPart &part : drawing.parts) {
+                    QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
+                    QVERIFY(part.rect.bottom() < drawing.height);
+                }
+            }
+        }
+    }
+
+private:
+    void start(const QJsonObject &settings = {})
+    {
+        QVERIFY(live->connect());
+        panel = live->make("sessions", settings);
+        show();
+    }
+    void show()
+    {
+        panel->resize(700, 400);
+        panel->show();
+        QVERIFY(QTest::qWaitForWindowExposed(panel.get()));
+    }
+    RowListView *list() const { return panel->findChild<RowListView *>("sessionList"); }
+    SessionListPanel *sessions() const { return qobject_cast<SessionListPanel *>(panel.get()); }
+    QStringList titles() const
+    {
+        QStringList texts;
+        for (int row = 0; row < list()->model()->rowCount(); ++row)
+            texts << list()->model()->index(row, 0).data().toString();
+        return texts;
+    }
+    Session session(const Script &script) const
+    {
+        const SessionPointer known = live->data().find(script.key());
+        return known ? known->session : Session();
+    }
+    void click(const QString &text) const
+    {
+        QTest::mouseClick(list()->viewport(), Qt::LeftButton, Qt::NoModifier,
+                          middleOf(list(), text));
+    }
+    // The menu of a row, which a right click selects first.
+    std::unique_ptr<QMenu> menuOf(const QString &text) const
+    {
+        const QModelIndex index = indexOf(list(), text);
+        list()->setCurrentIndex(index);
+        auto menu = std::make_unique<QMenu>();
+        sessions()->fillMenu(menu.get(), index);
+        return menu;
+    }
+    // Drops where a drag from this list would, and says whether the list took it.
+    bool drop(const QMimeData &mime, const QString &onto) const
+    {
+        const QPoint at = middleOf(list(), onto);
+        QWidget *viewport = list()->viewport();
+        QDragEnterEvent enter(at, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(viewport, &enter);
+        QDragMoveEvent move(at, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(viewport, &move);
+        if (!move.isAccepted()) {
+            QDragLeaveEvent leave;
+            QApplication::sendEvent(viewport, &leave);
+            return false;
+        }
+        QDropEvent dropped(at, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(viewport, &dropped);
+        return dropped.isAccepted();
+    }
+    static QJsonObject only(const QString &field, const QString &value)
+    {
+        return {{field, QJsonObject{{"include", QJsonArray{value}}}}};
+    }
+    static ValueChip *chipOf(const FilterForm &form, const QString &field, const QString &value)
+    {
+        for (ValueChip *chip : form.findChild<QWidget *>(field)->findChildren<ValueChip *>()) {
+            if (chip->value() == value)
+                return chip;
+        }
+        return nullptr;
+    }
+    static QStringList chipsOf(const FilterForm &form, const QString &field)
+    {
+        QStringList texts;
+        for (const ValueChip *chip :
+             form.findChild<QWidget *>(field)->findChildren<ValueChip *>()) {
+            const char *mark = chip->choice() == ValueChip::Choice::Only  ? "+"
+                               : chip->choice() == ValueChip::Choice::Not ? "-"
+                                                                          : "";
+            texts << mark + chip->value() + (chip->isGone() ? " (gone)" : "");
+        }
+        return texts;
+    }
+
+    std::unique_ptr<LivePanels> live;
+    std::unique_ptr<Script> one;
+    std::unique_ptr<Script> two;
+    std::unique_ptr<Script> three;
+    std::unique_ptr<PanelWidget> panel;
+};
+
+QTEST_MAIN(SessionPanelTest)
+#include "tst_sessionpanel.moc"
