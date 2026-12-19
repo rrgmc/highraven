@@ -1,6 +1,7 @@
 # What Reporter, the collector and the UI say to each other (docs/protocol.md). Qt Core only.
 highraven_add_library(highraven_protocol
     Activity.cpp Activity.h
+    Capabilities.cpp Capabilities.h
     Category.cpp Category.h
     Event.cpp Event.h
     EventStreamParser.cpp EventStreamParser.h

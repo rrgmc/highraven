@@ -1,24 +1,11 @@
 #include "reporter/Questions.h"
 
 #include "reporter/Text.h"
-#include "reporter/ToolCall.h"
-
-#include <QJsonArray>
 
 #include <algorithm>
 
 namespace highraven
 {
-
-QString askedQuestion(const ToolCall &call)
-{
-    QString question;
-    if (call.tool == u"mcp__ccd_turn__wrap_up")
-        question = call.input[u"ask"].toString();
-    else if (call.tool == u"AskUserQuestion")
-        question = call.input[u"questions"].toArray().at(0)[u"question"].toString();
-    return cleanLine(withoutLocalPaths(question));
-}
 
 QString replyQuestion(const QString &reply)
 {

@@ -40,6 +40,13 @@ void readEnd(const QProcess &process, ChildResult &result)
     }
 }
 
+// Closes its stdin, unless it is to stay open for now.
+void closeInput(QProcess &process, const QByteArray &until, const ChildResult &result)
+{
+    if (until.isEmpty() || result.output.contains(until))
+        process.closeWriteChannel();
+}
+
 // How long a program that was ended by force may take to be gone.
 constexpr int kEndTime = 5000;
 
@@ -56,7 +63,13 @@ ChildResult runChild(const ChildCommand &command)
     if (!process.waitForStarted(static_cast<int>(deadline.remainingTime())))
         return result;
     process.write(command.input);
-    process.closeWriteChannel();
+    closeInput(process, command.inputUntil, result);
+    while (!command.inputUntil.isEmpty() && !result.output.contains(command.inputUntil) &&
+           process.state() != QProcess::NotRunning && !deadline.hasExpired()) {
+        process.waitForReadyRead(static_cast<int>(deadline.remainingTime()));
+        collect(process, result, command.outputLimit);
+        closeInput(process, command.inputUntil, result);
+    }
     while (process.state() != QProcess::NotRunning && !deadline.hasExpired())
         process.waitForFinished(static_cast<int>(deadline.remainingTime()));
     if (process.state() == QProcess::NotRunning) {
@@ -97,7 +110,12 @@ void ChildProcess::start(const ChildCommand &command)
     m_tree = std::make_unique<ProcessTree>(*m_process);
     prepare(*m_process, command);
 
-    const auto read = [this] { collect(*m_process, m_result, m_outputLimit); };
+    const auto read = [this, until = command.inputUntil] {
+        const bool isOpen = !until.isEmpty() && !m_result.output.contains(until);
+        collect(*m_process, m_result, m_outputLimit);
+        if (isOpen)
+            closeInput(*m_process, until, m_result);
+    };
     connect(m_process.get(), &QProcess::readyReadStandardOutput, this, read);
     connect(m_process.get(), &QProcess::readyReadStandardError, this, read);
     // Queued, so that the process object is not deleted by its own signal.
@@ -114,7 +132,7 @@ void ChildProcess::start(const ChildCommand &command)
     m_limit.start(command.limit);
     m_process->start();
     m_process->write(command.input);
-    m_process->closeWriteChannel();
+    closeInput(*m_process, command.inputUntil, m_result);
 }
 
 void ChildProcess::cancel()

@@ -51,6 +51,15 @@ public:
         made.subagentId = subagent;
         return made;
     }
+    // A tool that is about to run, of an agent whose approvals can only be guessed.
+    Event call(Time time, const QString &subagent = {})
+    {
+        Event made = event(EventType::ToolStart, time);
+        made.subagentId = subagent;
+        made.tool = QStringLiteral("run");
+        made.capabilities.emplace().approval = Capabilities::Wait::Inferred;
+        return made;
+    }
     Event ask(Time time, const QString &message, const QString &subagent = {})
     {
         Event made = event(EventType::InputRequired, time);

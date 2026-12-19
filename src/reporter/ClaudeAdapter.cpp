@@ -1,10 +1,13 @@
 #include "reporter/ClaudeAdapter.h"
 
+#include "reporter/ClaudeHooks.h"
+#include "reporter/ClaudeTools.h"
+#include "reporter/ClaudeTranscript.h"
 #include "reporter/HandOver.h"
-#include "reporter/Questions.h"
 #include "reporter/Text.h"
 
 #include <QDir>
+#include <QFileInfo>
 #include <QRegularExpression>
 
 #include <algorithm>
@@ -75,7 +78,67 @@ QString localLink(const QString &appSession)
                                               : QString();
 }
 
+class ClaudeAgent : public Agent
+{
+public:
+    QString name() const override { return u"claude"_s; }
+    QString title() const override { return u"Claude Code"_s; }
+    std::optional<AgentEvent> read(const HandOver &handOver) const override
+    {
+        return readClaudeEvent(handOver);
+    }
+    void addRemoteLinks(Event &event, const QString &remoteSession) const override
+    {
+        addClaudeRemoteLinks(event, remoteSession);
+    }
+    const TranscriptFormat &transcript() const override { return claudeTranscript(); }
+    // <project>/.claude/worktrees/<name>
+    QString projectOfWorktree(const QString &folder) const override
+    {
+        const QStringList parts = folder.split(u'/');
+        for (qsizetype i = parts.size() - 3; i >= 1; --i) {
+            if (parts[i] == ".claude"_L1 && parts[i + 1] == "worktrees"_L1)
+                return parts[i - 1];
+        }
+        return {};
+    }
+    const HooksFormat &hooks() const override { return claudeHooks(); }
+    QStringList foldersIn(const QString &home) const override
+    {
+        QStringList folders{home + u"/.claude"_s};
+        const QDir::Filters filters = QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot;
+        for (const QString &place : {home, home + u"/.config"_s}) {
+            const QStringList names =
+                QDir(place).entryList({u".claude*"_s, u"claude*"_s}, filters, QDir::Name);
+            for (const QString &name : names) {
+                if (hasUsed(place + u'/' + name))
+                    folders.append(place + u'/' + name);
+            }
+        }
+        return folders;
+    }
+    bool hasUsed(const QString &folder) const override
+    {
+        for (const QString &name : {u"/projects"_s, u"/settings.json"_s, u"/.claude.json"_s}) {
+            if (QFileInfo::exists(folder + name))
+                return true;
+        }
+        return false;
+    }
+    QString sessionOfShell() const override
+    {
+        return qEnvironmentVariable("CLAUDE_CODE_SESSION_ID").trimmed();
+    }
+    bool takesSkill() const override { return true; }
+};
+
 } // namespace
+
+const Agent &claudeAgent()
+{
+    static const ClaudeAgent agent;
+    return agent;
+}
 
 void addClaudeRemoteLinks(Event &event, const QString &remoteSession)
 {
@@ -143,9 +206,9 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     read.window =
         input.value("context_window"_L1).toObject().value("context_window_size"_L1).toInteger();
 
-    const ToolCall call{.tool = input.value("tool_name"_L1).toString(),
-                        .input = input.value("tool_input"_L1).toObject(),
-                        .response = input.value("tool_response"_L1)};
+    const ToolCall call =
+        claudeCall(input.value("tool_name"_L1).toString(), input.value("tool_input"_L1).toObject(),
+                   input.value("tool_response"_L1));
     switch (event.type) {
     case EventType::SessionStart:
         event.source = input.value("source"_L1).toString();

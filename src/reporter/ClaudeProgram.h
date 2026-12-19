@@ -23,12 +23,8 @@ QString findClaude(const QString &configured, const QProcessEnvironment &environ
 QStringList claudeNames();
 QStringList claudePlaces(const QProcessEnvironment &environment);
 
-// A command that gives `arguments` to the program as they are. On Windows a .cmd runs through
-// cmd.exe, which has a quoting of its own; nothing, with a reason, for what cannot be passed to it.
-std::optional<ChildCommand> programCommand(const QString &program, const QStringList &arguments,
-                                           const QProcessEnvironment &environment, QString *error);
-
-// The call for one summary, with the session's own account.
+// The call for one summary, with the account of a session of Claude Code, and the usual one for
+// another agent's.
 std::optional<ChildCommand> summaryCommand(const QString &program, const QString &model,
                                            const CachedSession &session,
                                            const QProcessEnvironment &environment, QString *error);

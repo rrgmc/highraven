@@ -2,6 +2,7 @@
 
 #include <QColor>
 #include <QIcon>
+#include <QString>
 
 class QPainter;
 
@@ -37,7 +38,18 @@ enum class Icon {
     Project,
     Machine,
     Account,
+    // The agents. Drawn by us, and none is its maker's logo.
+    Agent, // one without an icon of its own
+    AgentClaude,
+    AgentCodex,
+    AgentGemini,
+    AgentAntigravity,
+    AgentCursor,
+    AgentGrok,
 };
+
+// Of the agent with this name in the protocol, such as "claude".
+Icon forAgent(const QString &agent);
 
 QIcon icon(Icon which);
 

@@ -99,6 +99,7 @@ private slots:
         const int rows = list->model()->rowCount();
         const QString last = keyOf(list, rows - 1);
         Script fresh("fresh");
+        live->server.board.setTime(live->now() + 1s); // later than the notices
         live->board().apply({fresh.start(live->now())});
         // The first of a day comes with the day's heading.
         const auto *model = qobject_cast<ActivityModel *>(list->model());
@@ -268,6 +269,35 @@ private slots:
         const QPointer<SessionDetails> guard(details);
         QTest::keyClick(details, Qt::Key_Escape);
         QTRY_VERIFY(!guard);
+    }
+
+    // A guess says what it is made from, and what is never reported is named.
+    void detailsOfAGuess()
+    {
+        QVERIFY(live->connect());
+        SessionDetails *details = live->panels.windows.open("antigravity:tides");
+        const auto text = [&](const char *name) {
+            const auto *label = details->findChild<QLabel *>(name);
+            return label->isHidden() ? QString() : label->text();
+        };
+        const QString at = texts::moment(live->now() - 7min, live->now());
+        QCOMPARE(text("question"),
+                 QStringLiteral("It may wait for a yes to use run_command.\n"
+                                "This is a guess: PreToolUse run_command at %1, and nothing after "
+                                "it for 20 s.")
+                     .arg(at));
+        QVERIFY(text("tokens").contains("No context window from Antigravity"));
+        QVERIFY(factsOf(*details).contains("the end of a session, the context window"));
+        details->close();
+
+        // One that is announced needs no explanation.
+        details = live->panels.windows.open("codex:import");
+        QCOMPARE(text("question"), QStringLiteral("It wants to use Bash."));
+        details->close();
+        // And an agent that said nothing of itself looks as it always did.
+        details = live->panels.windows.open("claude:release");
+        QVERIFY(!factsOf(*details).contains("Not reported"));
+        details->close();
     }
 
     void detailsOfAnUnknownSession()

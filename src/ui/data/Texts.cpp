@@ -77,10 +77,23 @@ QString state(SessionState state)
     return tr("Unknown");
 }
 
+QString state(const Session &session)
+{
+    return session.mayNeedInput() ? tr("May need you") : state(session.state);
+}
+
+QString state(const Activity &entry)
+{
+    return entry.isInferred && entry.state == SessionState::NeedsInput ? tr("May need you")
+                                                                       : state(entry.state);
+}
+
 QString agent(const QString &agent)
 {
     if (agent == "claude"_L1)
         return u"Claude Code"_s;
+    if (agent == "gemini"_L1)
+        return u"Gemini CLI"_s;
     return agent.left(1).toUpper() + agent.mid(1);
 }
 
@@ -143,6 +156,11 @@ QString duration(qint64 seconds)
     if (minutes % 60 == 0)
         return tr("%1 h").arg(minutes / 60);
     return tr("%1 h %2 min").arg(minutes / 60).arg(minutes % 60);
+}
+
+QString silence(qint64 seconds)
+{
+    return seconds < 2 * kMinute ? tr("%1 s").arg(seconds) : duration(seconds);
 }
 
 QString timeLeft(int seconds)
@@ -297,6 +315,8 @@ QString activity(const Activity &entry)
     case ActivityKind::Notice:
         if (entry.detail == "needs_input"_L1)
             return tr("Notified: needs input");
+        if (entry.detail == "may_need_input"_L1)
+            return tr("Notified: may need input");
         if (entry.detail == "error"_L1)
             return tr("Notified: error");
         if (entry.detail == "stuck"_L1)
@@ -319,6 +339,9 @@ QString activity(const Activity &entry)
         return tr("the wait on CI is over: a check failed");
     if (const QString waits = background(entry.subagents, entry.waitPr); !waits.isEmpty())
         return waits;
+    // It was a guess until the agent said so itself.
+    if (entry.from == entry.state && entry.state == SessionState::NeedsInput)
+        return tr("it says so now");
     // The same state again: it moved after being possibly stuck.
     if (entry.from == entry.state)
         return tr("going on");

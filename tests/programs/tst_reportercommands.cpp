@@ -31,6 +31,7 @@ private slots:
     void statusWithoutReporter();
     void installsAndUninstalls();
     void uninstallsEverywhere();
+    void installsForCodex();
     void installsNowhereElse();
     void writesTheSkill();
     void theSkillsCommandLine_data();
@@ -85,6 +86,16 @@ ReporterCommandsTest::Said ReporterCommandsTest::run(const QStringList &argument
                     at(u"home"_s));
     QProcessEnvironment environment = program.process().processEnvironment();
     environment.remove(u"CLAUDE_CODE_SESSION_ID"_s); // of a session that runs this test
+    environment.remove(u"CODEX_SESSION_ID"_s);
+    environment.insert(u"CODEX_HOME"_s, at(u"codex home"_s));
+    // A real Codex of this computer is not to be found. Qt still is.
+    QStringList path = environment.value(u"PATH"_s).split(QDir::listSeparator());
+    path.removeIf([](const QString &folder) {
+        return !QDir(folder).entryList({u"codex"_s, u"codex.*"_s}, QDir::Files).isEmpty();
+    });
+    environment.insert(u"PATH"_s, path.join(QDir::listSeparator()));
+    for (const QString &name : {u"LOCALAPPDATA"_s, u"APPDATA"_s})
+        environment.insert(name, at(u"nothing"_s));
     if (!session.isEmpty())
         environment.insert(u"CLAUDE_CODE_SESSION_ID"_s, session);
     program.process().setProcessEnvironment(environment);
@@ -240,6 +251,37 @@ void ReporterCommandsTest::uninstallsEverywhere()
     QVERIFY(other.exists());
     QVERIFY(!QFile::exists(skillFile(two)));
     QVERIFY(!QFile::exists(gone));
+}
+
+void ReporterCommandsTest::installsForCodex()
+{
+    const QString folder = at(u"codex home"_s); // the one of CODEX_HOME
+    Said said = run({u"install"_s, u"--agent"_s, u"codex"_s});
+    QCOMPARE(said.code, 1);
+    QVERIFY2(said.error.contains("is no folder"_L1), qPrintable(said.error));
+    QVERIFY(QDir().mkpath(folder));
+    said = run({u"install"_s, u"--agent"_s, u"codex"_s, u"--account"_s, u"work"_s});
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QVERIFY2(said.output.contains("hooks.json"_L1), qPrintable(said.output));
+    QVERIFY2(said.output.contains("/hooks in Codex"_L1), qPrintable(said.output));
+    QFile hooks(folder + u"/hooks.json"_s);
+    QVERIFY(hooks.open(QIODevice::ReadOnly));
+    QVERIFY(hooks.readAll().contains("--agent codex"));
+    hooks.close();
+
+    said = run({u"status"_s, u"--dir"_s, folder, u"--account"_s, u"work"_s}); // it is known
+    QVERIFY2(said.output.contains(": installed"_L1), qPrintable(said.output));
+#ifdef Q_OS_WIN // elsewhere one can be in a folder that every user has
+    QVERIFY2(said.output.contains("is not known: codex was not found"_L1), qPrintable(said.output));
+#endif
+
+    const QString claude = at(u"claude home"_s);
+    QVERIFY(QDir().mkpath(claude));
+    QCOMPARE(run({u"install"_s, u"--dir"_s, claude}).code, 0);
+    QCOMPARE(run({u"uninstall"_s, u"--agent"_s, u"codex"_s}).code, 0);
+    QVERIFY(!hooks.open(QIODevice::ReadOnly) || !hooks.readAll().contains("highraven"));
+    said = run({u"status"_s, u"--dir"_s, claude});
+    QVERIFY2(said.output.endsWith(": installed"_L1), qPrintable(said.output));
 }
 
 void ReporterCommandsTest::installsNowhereElse()

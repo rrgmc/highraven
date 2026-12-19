@@ -180,7 +180,7 @@ private slots:
         emit choice->currentAnswers();
         choice->known[0].address = "127.0.0.1:1";
         emit choice->currentChanged(); // the same one, elsewhere
-        QTest::qWait(500); // many times what passes between two attempts
+        QTest::qWait(500);             // many times what passes between two attempts
         QCOMPARE(data->client().state(), State::Paused);
         QCOMPARE(states.size(), 0);
         QCOMPARE(reset.size(), 0);
@@ -438,6 +438,15 @@ private slots:
         QCOMPARE(texts::age(now - 49h, now), QStringLiteral("2 d"));
         QCOMPARE(texts::age(kNoTime, now), QString());
         QCOMPARE(texts::duration(3600 * 2 + 300), QStringLiteral("2 h 5 min"));
+        QCOMPARE(texts::silence(20), QStringLiteral("20 s"));
+        QCOMPARE(texts::silence(150), QStringLiteral("2 min"));
+        Session session = madeSession("a", SessionState::NeedsInput);
+        QCOMPARE(texts::state(session), QStringLiteral("Needs input"));
+        session.stateConfidence = Confidence::Inferred;
+        QCOMPARE(texts::state(session), QStringLiteral("May need you"));
+        session.state = SessionState::Ready; // only a wait is put otherwise
+        QCOMPARE(texts::state(session), QStringLiteral("Ready"));
+        QCOMPARE(texts::agent("antigravity"), QStringLiteral("Antigravity"));
         QCOMPARE(texts::count(870), QStringLiteral("870"));
         QCOMPARE(texts::count(9599), QStringLiteral("9.5k"));
         QCOMPARE(texts::count(252999), QStringLiteral("252k"));

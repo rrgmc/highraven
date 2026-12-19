@@ -1,12 +1,16 @@
 #pragma once
 
-#include "reporter/AgentEvent.h"
+#include "reporter/Agent.h"
 
 namespace highraven
 {
 
-// Claude Code's hooks as neutral events (docs/claude-code.md, "Events used"; docs/protocol.md,
-// "Event types"). The only place that knows their names and fields.
+// Claude Code. With ClaudeTools and ClaudeTranscript the only place that knows its names and
+// fields.
+const Agent &claudeAgent();
+
+// Its hooks as neutral events (docs/claude-code.md, "Events used"; docs/protocol.md,
+// "Event types").
 std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver);
 
 // Where a session with this ID of Remote Control can be opened (docs/claude-code.md, "Links to a

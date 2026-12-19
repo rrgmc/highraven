@@ -515,6 +515,68 @@ private slots:
         QVERIFY(done);
     }
 
+    // What is only guessed looks otherwise, and what an agent cannot report has a dash.
+    void guessesAndAgents()
+    {
+        start({{"group", QJsonArray()}});
+        Session session = live->data().find(two->key())->session;
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        const auto partsOf = [&](RowPart::Kind kind) {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            std::vector<RowPart> parts;
+            for (const RowPart &part :
+                 delegate->arrange(indexOf(list(), "Second"), 1400, 1400, style).parts) {
+                if (part.kind == kind)
+                    parts.push_back(part);
+            }
+            return parts;
+        };
+        const auto dashes = [&] {
+            QStringList why;
+            for (const RowPart &part : partsOf(RowPart::Kind::Text)) {
+                if (part.text == QStringLiteral(u"\u2013"))
+                    why << part.toolTip;
+            }
+            return why;
+        };
+
+        session.state = SessionState::NeedsInput;
+        session.tokens.reset();
+        QVERIFY(!partsOf(RowPart::Kind::Badge).front().isGuess);
+        QCOMPARE(partsOf(RowPart::Kind::Badge).front().text, QStringLiteral("Needs input"));
+        QCOMPARE(partsOf(RowPart::Kind::Icon).front().icon, icons::Icon::AgentClaude);
+        QVERIFY(partsOf(RowPart::Kind::Icon).front().toolTip.startsWith("Claude Code"));
+        QCOMPARE(dashes(), QStringList());
+
+        session.agent = "codex";
+        session.stateConfidence = Confidence::Inferred;
+        session.stateOrigin = EventOrigin::Process;
+        session.stateEvent = "Asks";
+        session.capabilities.emplace().tokens = Capabilities::TokenUse::None;
+        const RowPart badge = partsOf(RowPart::Kind::Badge).front();
+        QVERIFY(badge.isGuess);
+        QCOMPARE(badge.text, QStringLiteral("May need you"));
+        QVERIFY(badge.toolTip.contains("This is a guess: Known from the agent's process"));
+        QCOMPARE(partsOf(RowPart::Kind::Icon).front().icon, icons::Icon::AgentCodex);
+        QCOMPARE(dashes(), QStringList{"No use of tokens from Codex"});
+
+        session.tokens.emplace().context = 31000;
+        session.capabilities->tokens = Capabilities::TokenUse::PerTurn;
+        session.capabilities->contextWindow = false;
+        QCOMPARE(dashes(), QStringList{"No context window from Codex"});
+
+        session.agent = "another";
+        session.state = SessionState::Unknown;
+        session.stateConfidence = Confidence::NotSaid;
+        QVERIFY(partsOf(RowPart::Kind::Badge).front().toolTip.contains("Nothing has said yet"));
+        QCOMPARE(partsOf(RowPart::Kind::Icon).front().icon, icons::Icon::Agent);
+        panel->setSettings({{"group", QJsonArray{"agent"}}});
+        QCoreApplication::processEvents();
+        QVERIFY(partsOf(RowPart::Kind::Icon).empty()); // the group names it
+    }
+
     // What the groups do not name is in pills after the title. Where they do not fit, the long ones
     // are cut first, and then the last ones are left out.
     void fieldPills()

@@ -9,6 +9,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 
+#include <algorithm>
 #include <iterator>
 
 namespace highraven
@@ -57,6 +58,17 @@ auto placeInLife(EventType type)
 constexpr NameOf<TitleSource> kTitleSources[] = {
     {TitleSource::Prompt, "prompt"_L1},
     {TitleSource::Custom, "custom"_L1},
+};
+
+constexpr NameOf<EventOrigin> kOrigins[] = {
+    {EventOrigin::Hook, "hook"_L1},       {EventOrigin::Protocol, "protocol"_L1},
+    {EventOrigin::Timer, "timer"_L1},     {EventOrigin::Text, "text"_L1},
+    {EventOrigin::Process, "process"_L1}, {EventOrigin::Liveness, "liveness"_L1},
+};
+
+constexpr NameOf<Confidence> kConfidences[] = {
+    {Confidence::Announced, "announced"_L1},
+    {Confidence::Inferred, "inferred"_L1},
 };
 
 constexpr NameOf<SummarySource> kSummarySources[] = {
@@ -125,6 +137,26 @@ QString toText(SummarySource source)
 SummarySource summarySourceFromText(QStringView text)
 {
     return valueOf(kSummarySources, text).value_or(SummarySource::None);
+}
+
+QString toText(EventOrigin origin)
+{
+    return nameOf(kOrigins, origin);
+}
+
+EventOrigin eventOriginFromText(QStringView text)
+{
+    return valueOf(kOrigins, text).value_or(EventOrigin::NotSaid);
+}
+
+QString toText(Confidence confidence)
+{
+    return nameOf(kConfidences, confidence);
+}
+
+Confidence confidenceFromText(QStringView text)
+{
+    return valueOf(kConfidences, text).value_or(Confidence::NotSaid);
 }
 
 QJsonObject Needs::toJson() const
@@ -213,6 +245,8 @@ QJsonObject Event::toJson() const
     put(json, "agent"_L1, agent);
     put(json, "agent_version"_L1, agentVersion);
     put(json, "native_event"_L1, nativeEvent);
+    put(json, "origin"_L1, toText(origin));
+    put(json, "confidence"_L1, toText(confidence));
     put(json, "machine"_L1, machine);
     put(json, "account"_L1, account);
     put(json, "session_id"_L1, sessionId);
@@ -224,12 +258,15 @@ QJsonObject Event::toJson() const
     put(json, "project"_L1, project);
     put(json, "title"_L1, title);
     put(json, "title_source"_L1, toText(titleSource));
+    if (capabilities)
+        json.insert("capabilities"_L1, capabilities->toJson());
     put(json, "source"_L1, source);
     put(json, "reason"_L1, reason);
     put(json, "stop_reason"_L1, stopReason);
     if (needs)
         json.insert("needs"_L1, needs->toJson());
     put(json, "tool"_L1, tool);
+    put(json, "worry_after_ms"_L1, qint64(worryAfter.count()));
     if (repos)
         json.insert("repos"_L1, toJsonArray(*repos));
     if (open)
@@ -273,6 +310,8 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
 
     event.agentVersion = text(json, "agent_version"_L1, kMaxWord);
     event.nativeEvent = text(json, "native_event"_L1, kMaxWord);
+    event.origin = eventOriginFromText(json.value("origin"_L1).toString());
+    event.confidence = confidenceFromText(json.value("confidence"_L1).toString());
     event.account = text(json, "account"_L1, kMaxWord);
     event.subagentId = text(json, "subagent_id"_L1, kMaxId);
     event.turnId = text(json, "turn_id"_L1, kMaxId);
@@ -284,6 +323,8 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
         event.title.clear();
         event.titleSource = TitleSource::None;
     }
+    if (json.value("capabilities"_L1).isObject())
+        event.capabilities = Capabilities::fromJson(json.value("capabilities"_L1).toObject());
     event.agentData = json.value(event.agent).toObject();
     if (QJsonDocument(event.agentData).toJson(QJsonDocument::Compact).size() > kMaxAgentData)
         event.agentData = {};
@@ -300,6 +341,11 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
         event.needs = Needs::fromJson(json.value("needs"_L1).toObject());
     if (is(EventType::ToolStart, EventType::ToolEnd))
         event.tool = text(json, "tool"_L1, kMaxId);
+    if (is(EventType::ToolStart)) {
+        const std::chrono::milliseconds after(count(json, "worry_after_ms"_L1));
+        if (after.count() > 0)
+            event.worryAfter = std::clamp(after, kLeastWorryAfter, kMostWorryAfter);
+    }
     if (is(EventType::TurnEnd))
         event.stopReason = text(json, "stop_reason"_L1, kMaxWord);
     if (is(EventType::TurnEnd, EventType::CiWaitEnd))

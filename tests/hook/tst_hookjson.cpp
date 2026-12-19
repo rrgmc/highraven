@@ -33,6 +33,7 @@ private slots:
     void readsFields();
     void writesTimes();
     void putsTheInputInUnchanged();
+    void givesEachAgentsOwnVariables();
     void readsOptions();
 };
 
@@ -152,6 +153,32 @@ void HookJsonTest::putsTheInputInUnchanged()
     QVERIFY(!plain.contains("remote_session"));
     QVERIFY(!plain.contains("app_session"));
     QCOMPARE(plain["remote_control"], QJsonValue(false));
+}
+
+// An agent can be started by another one, whose variables its hooks have too.
+void HookJsonTest::givesEachAgentsOwnVariables()
+{
+    qputenv("CLAUDE_CONFIG_DIR", "/home/me/.claude-work");
+    qputenv("CLAUDE_CODE_BRIDGE_SESSION_ID", "session_01AB");
+    qputenv("CLAUDE_CODE_HOST_SESSION_ID", "local_1a-2b");
+    qputenv("CODEX_HOME", "/home/me/.codex-work");
+    HookOptions options;
+    options.agent = "codex";
+    const QJsonObject codex = parsed(handOverBody(options, "0f", 0, "{}"));
+    options.agent = "claude";
+    const QJsonObject claude = parsed(handOverBody(options, "0f", 0, "{}"));
+    qunsetenv("CODEX_HOME");
+    options.agent = "codex";
+    const QJsonObject usual = parsed(handOverBody(options, "0f", 0, "{}"));
+    qunsetenv("CLAUDE_CONFIG_DIR");
+    qunsetenv("CLAUDE_CODE_BRIDGE_SESSION_ID");
+    qunsetenv("CLAUDE_CODE_HOST_SESSION_ID");
+    QCOMPARE(codex["config_dir"].toString(), QStringLiteral("/home/me/.codex-work"));
+    QVERIFY(!codex.contains("remote_session"));
+    QVERIFY(!codex.contains("app_session"));
+    QCOMPARE(claude["config_dir"].toString(), QStringLiteral("/home/me/.claude-work"));
+    QCOMPARE(claude["remote_session"].toString(), QStringLiteral("session_01AB"));
+    QVERIFY(!usual.contains("config_dir"));
 }
 
 void HookJsonTest::readsOptions()

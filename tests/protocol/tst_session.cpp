@@ -68,7 +68,11 @@ void SessionTest::sessionsGoBothWays()
         "id":"claude:s1","agent":"claude","agent_version":"2.1.0","machine":"laptop",
         "account":"work","project":"example/shop","cwd":"/code/shop","title":"Add a cart",
         "title_source":"prompt","state":"needs_input","state_since":"2026-12-18T10:30:00.000Z",
-        "state_event":"Stop","needs":{"reason":"question","message":"Which one?"},"subagents":2,
+        "state_event":"Stop","state_origin":"timer","state_confidence":"inferred",
+        "state_event_at":"2026-12-18T10:29:40.000Z","capabilities":{
+            "needs":{"approval":"inferred","question":"announced"},"subagents":true,
+            "session_end":false,"tokens":"none","context_window":false,"background":true},
+        "needs":{"reason":"question","message":"Which one?"},"subagents":2,
         "wait_pr":"ci","wait_since":"2026-12-18T10:29:00.000Z",
         "started_at":"2026-12-18T10:00:00.000Z","last_event_at":"2026-12-18T10:30:00.000Z",
         "last_prompt_at":"2026-12-18T10:20:00.000Z","summary":"Adding a cart",
@@ -104,7 +108,7 @@ void SessionTest::activityGoesBothWays()
 {
     const QJsonObject json = parse(R"({
         "entries":[{"cursor":"1.2.claude:s1","time":"2026-12-18T10:30:00.000Z","kind":"state",
-                    "state":"background","from":"working","detail":"cap","subagents":1,
+                    "state":"background","inferred":true,"from":"working","detail":"cap","subagents":1,
                     "wait_pr":"ci","session":"claude:s1","title":"Add a cart",
                     "project":"example/shop","machine":"laptop","account":"work"},
                    {"cursor":"1.1.claude:s1","time":"2026-12-18T10:29:00.000Z","kind":"summary",
