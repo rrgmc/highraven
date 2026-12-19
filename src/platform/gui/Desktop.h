@@ -1,0 +1,42 @@
+// Copied from src/ui/Desktop.h of rrapps (https://github.com/rrgmc/rrapps), and adapted.
+// Copyright (c) 2026 Rangel Reale, MIT license: licenses/rrapps.txt
+#pragma once
+
+#include <QMargins>
+#include <QPoint>
+#include <QRect>
+#include <QSize>
+
+class QWidget;
+
+// What a window needs from the desktop it is on, beyond what Qt does. One file per system.
+namespace highraven::desktop
+{
+
+// Once, after the QApplication exists. Windows: a dialog opens on the virtual desktop and the
+// monitor of its window, not on stale ones. macOS: a modal dialog is attached to its window at the
+// normal level, instead of floating above every other app.
+void install();
+
+// Shows `window` to the user: out of the taskbar or the Dock when it is minimised, on the virtual
+// desktop or Space that they look at, in front, and with the keyboard. Windows lets only some
+// programs take the keyboard: one that was asked to by the program in front must be allowed by it
+// first (allowForeground() in platform/channel/Foreground.h).
+void showInFront(QWidget *window);
+
+// Moves a window that is shown to the virtual desktop (Windows) or Space (macOS) that the user
+// looks at. showInFront() does this.
+void bringToCurrentDesktop(QWidget *window);
+
+// Whether windows follow the macOS conventions: one toolbar with the title bar, and one menu bar
+// for the app.
+bool macLook();
+
+// The top-left corner of a dialog's frame, centred on its window's frame and kept inside
+// `available`, the free area of the screen that holds the window. `size` is the dialog without
+// its frame, `frame` the frame's width on each side. A dialog larger than `available` keeps its
+// top-left corner inside.
+QPoint centredOnWindow(const QRect &window, const QSize &size, const QMargins &frame,
+                       const QRect &available);
+
+} // namespace highraven::desktop
