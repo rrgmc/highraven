@@ -17,9 +17,11 @@ namespace
 struct Freer {
     void operator()(EVP_PKEY *key) const { EVP_PKEY_free(key); }
     void operator()(EVP_MD_CTX *context) const { EVP_MD_CTX_free(context); }
+    void operator()(EVP_PKEY_CTX *context) const { EVP_PKEY_CTX_free(context); }
 };
 using Key = std::unique_ptr<EVP_PKEY, Freer>;
 using Context = std::unique_ptr<EVP_MD_CTX, Freer>;
+using KeyContext = std::unique_ptr<EVP_PKEY_CTX, Freer>;
 
 QByteArray failed(const char *what, QString *error)
 {
@@ -55,6 +57,11 @@ QByteArray signWithRsaKey(const QByteArray &key, const QByteArray &data, QString
     const Key imported(d2i_PrivateKey(EVP_PKEY_RSA, nullptr, &at, static_cast<long>(key.size())));
     if (!imported)
         return failed("d2i_PrivateKey", error);
+    // OpenSSL corrects a damaged prime without a word as it signs, so the signature would not show
+    // it.
+    const KeyContext check(EVP_PKEY_CTX_new(imported.get(), nullptr));
+    if (!check || EVP_PKEY_check(check.get()) != 1)
+        return failed("EVP_PKEY_check", error);
     const Context context(EVP_MD_CTX_new());
     const auto *message = reinterpret_cast<const unsigned char *>(data.constData());
     const auto length = static_cast<size_t>(data.size());

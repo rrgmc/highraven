@@ -220,7 +220,9 @@ void MachinePairer::failWith(const PinnedAnswer &answer)
     const QJsonObject body = answer.json().value_or(QJsonObject());
     const QString code = body.value("error"_L1).toString();
     const QString reason = body.value("reason"_L1).toString();
-    const QString text = toShownName(body.value("message"_L1).toString());
+    QString text = body.value("message"_L1).toString();
+    text = text.isEmpty() ? u"the collector answered with HTTP status %1"_s.arg(answer.status)
+                          : toShownName(text);
     if (code == "pairing_closed"_L1)
         fail(Failure::NotOpen, text);
     else if (code == "pairing_busy"_L1)

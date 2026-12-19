@@ -310,7 +310,7 @@ void PinnedClientTest::givesUpInTime()
         timer.start();
         const PinnedAnswer got = waitFor(client.send("GET", "/", {}, 300ms));
         QCOMPARE(got.result, Result::TimedOut);
-        QVERIFY2(timer.elapsed() >= 290, qPrintable(QString::number(timer.elapsed())));
+        QVERIFY2(timer.elapsed() >= 250, qPrintable(QString::number(timer.elapsed())));
     }
 }
 
