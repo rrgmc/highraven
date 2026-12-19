@@ -40,11 +40,8 @@ CollectorLink::CollectorLink(const KnownCollector &collector, TokenKind kind,
 
 CollectorLink::~CollectorLink()
 {
-    // Those that are asking end with the clients, and would tell this while it goes.
-    for (const Probe &probe : m_probes) {
-        for (PinnedReply *reply : probe.client->findChildren<PinnedReply *>())
-            reply->disconnect(this);
-    }
+    for (const Probe &probe : m_probes)
+        probe.client->stopTelling(this);
 }
 
 void CollectorLink::start()
@@ -201,8 +198,7 @@ void CollectorLink::dropProbes()
     m_waiting = 0;
     // One of them may be what is being answered right now.
     for (Probe &probe : m_probes) {
-        for (PinnedReply *reply : probe.client->findChildren<PinnedReply *>())
-            disconnect(reply, nullptr, this, nullptr);
+        probe.client->stopTelling(this);
         probe.client.release()->deleteLater();
     }
     m_probes.clear();

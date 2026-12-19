@@ -63,7 +63,11 @@ std::unique_ptr<PinnedClient> PairMachineDialog::ownerOf(const AppPaths &paths)
     return client;
 }
 
-PairMachineDialog::~PairMachineDialog() = default;
+PairMachineDialog::~PairMachineDialog()
+{
+    if (m_owner)
+        m_owner->stopTelling(this);
+}
 
 void PairMachineDialog::showEvent(QShowEvent *event)
 {

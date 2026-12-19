@@ -58,6 +58,12 @@ MachinesDialog::MachinesDialog(PinnedClient *client, const QString &collector,
     resize(480, 320);
 }
 
+MachinesDialog::~MachinesDialog()
+{
+    if (m_client) // it may be a child of this
+        m_client->stopTelling(this);
+}
+
 void MachinesDialog::showEvent(QShowEvent *event)
 {
     QDialog::showEvent(event);

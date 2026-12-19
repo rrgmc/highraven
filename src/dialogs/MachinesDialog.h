@@ -32,6 +32,7 @@ public:
     // `client` has the UI's token or the owner's, and may go first.
     MachinesDialog(PinnedClient *client, const QString &collector, const OwnerClient &owner,
                    QWidget *parent = nullptr);
+    ~MachinesDialog() override;
 
     // Also for pictures and tests.
     void showMachines(const QList<Machine> &machines);

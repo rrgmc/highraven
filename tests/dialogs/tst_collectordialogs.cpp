@@ -86,6 +86,7 @@ private slots:
     void collectorsInTheirOrder();
     void addressesByHand();
     void takesOneOff();
+    void goWhileTheyAsk();
 
 private:
     QString folder(const QString &name) const { return m_folder->filePath(name); }
@@ -342,6 +343,24 @@ void CollectorDialogsTest::takesOneOff()
     QCOMPARE(dialog.findChild<QTreeWidget *>(u"collectors"_s)->topLevelItemCount(), 0);
     QVERIFY(list().collectors.isEmpty());
     QTRY_VERIFY(home->machines().list().isEmpty()); // it was told
+}
+
+// A menu's dialog goes with its icon, whatever it is waiting for. What it has then is gone before
+// the client, so the sanitizers see one that is still told of the end.
+void CollectorDialogsTest::goWhileTheyAsk()
+{
+    RunningCollector collector(folder(u"this"_s), u"Home"_s);
+    {
+        PairMachineDialog there(ownerOf(collector));
+        there.show(); // asks at once
+    }
+    auto client = ownerOf(collector);
+    PinnedClient *asked = client.get();
+    auto dialog = std::make_unique<MachinesDialog>(asked, u"Home"_s, [] { return nullptr; });
+    client.release()->setParent(dialog.get());
+    dialog->show();
+    QTRY_VERIFY(asked->findChild<PinnedReply *>());
+    dialog.reset();
 }
 
 QTEST_MAIN(CollectorDialogsTest)

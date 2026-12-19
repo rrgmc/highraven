@@ -312,6 +312,19 @@ void PinnedClientTest::saysWhenNobodyAnswers()
         leaving.reset();
         QCOMPARE(ended, 1);
     }
+    // Except to one that goes with the client.
+    auto leaving = std::make_unique<PinnedClient>(home());
+    leaving->setAddress(QStringLiteral("127.0.0.1"), port);
+    QObject owner;
+    int told = 0;
+    int others = 0;
+    const PinnedReply *reply = leaving->send("GET", "/");
+    connect(reply, &PinnedReply::finished, &owner, [&] { ++told; });
+    connect(reply, &PinnedReply::finished, this, [&] { ++others; });
+    leaving->stopTelling(&owner);
+    leaving.reset();
+    QCOMPARE(told, 0);
+    QCOMPARE(others, 1);
 }
 
 void PinnedClientTest::givesUpInTime()
