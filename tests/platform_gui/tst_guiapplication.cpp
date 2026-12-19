@@ -1,7 +1,11 @@
 #include "platform/gui/GuiApplication.h"
 
+#include "platform/gui/Desktop.h"
+
 #include <QApplication>
+#include <QDialog>
 #include <QDir>
+#include <QIcon>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTest>
@@ -14,6 +18,7 @@ class GuiApplicationTest : public QObject
 
 private slots:
     void settingsStayInTheFolder();
+    void windowsHaveTheIcon();
 };
 
 void GuiApplicationTest::settingsStayInTheFolder()
@@ -33,6 +38,23 @@ void GuiApplicationTest::settingsStayInTheFolder()
     settings.sync();
     QCOMPARE(settings.status(), QSettings::NoError);
     QVERIFY(QFile::exists(settings.fileName()));
+}
+
+void GuiApplicationTest::windowsHaveTheIcon()
+{
+    const QTemporaryDir folder;
+    setUpGuiApplication(AppPaths(folder.path()), App::Ui);
+    const QWidget window;
+    const QDialog dialog;
+    if (desktop::macLook()) { // an icon here would take the bundle's place in the Dock
+        QVERIFY(window.windowIcon().isNull());
+        return;
+    }
+    for (const QWidget *widget : {&window, static_cast<const QWidget *>(&dialog)}) {
+        // Those of the title bar and of the taskbar, each drawn for its size.
+        for (const int size : {16, 20, 24, 32, 48})
+            QVERIFY(widget->windowIcon().availableSizes().contains(QSize(size, size)));
+    }
 }
 
 QTEST_MAIN(GuiApplicationTest)

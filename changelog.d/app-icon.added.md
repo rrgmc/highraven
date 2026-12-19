@@ -1,0 +1,1 @@
+- High Raven, Reporter and the collector each have an icon of their own, on their programs and their windows.
