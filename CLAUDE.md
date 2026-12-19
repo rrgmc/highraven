@@ -1,10 +1,27 @@
 # High Raven
 
-A dashboard of AI coding sessions across several computers, as native C++20 / Qt 6 apps: a hook, Reporter (one per machine), the collector, and the UI. Nothing is built yet.
+A dashboard of AI coding sessions across several computers, as native C++20 / Qt 6 apps: a hook, Reporter (one per machine), the collector, and the UI. The skeleton is built (M1).
 
 Read `docs/design.md` first, then the current milestone in `docs/milestones.md`. `docs/README.md` says which document covers what.
 
 The `personal-rules` plugin supplies the general rules (worktrees, commits, merging, C++ and Qt). This file holds only what is specific to this repository.
+
+## Build and test
+
+Qt 6.10.3 comes from `scripts/setup.ps1` or `setup.sh`, into `$QT_ROOT` or `.qt/`. The version is pinned in both and in `CMakePresets.json`. After changing `QT_ROOT`, configure with `--fresh`.
+
+- `cmake --preset windows && cmake --build --preset windows -j 8 && ctest --preset windows -j 8`. Also `macos`, `linux`, and `<system>-debug` to build and test.
+- Run the tests only through `ctest`: it finds Qt, shows no window, and gives each test a home folder of its own.
+- `task linux` builds and tests in a Debian 13 container, plain and with both sanitizers; `task linux -- linux-tsan` runs one. The first thread sanitizer run builds Qt with it, which takes minutes. On a Mac, `task sanitize`.
+- There is no CI, so run these before a merge. Warnings are errors. `task format` runs clang-format.
+- `task run -- highraven-reporter run` starts a test copy with `--data`.
+
+## Layout
+
+- `src/<library>` with its tests in `tests/<library>`, each with its own `CMakeLists.txt`; `apps/<program>` holds only a `main`. The functions that make them are in `cmake/HighRavenTargets.cmake`.
+- `hook` has no Qt. `protocol`, `platform/core`, `reporter` and `collector` never see Qt Gui; `platform/gui` and `ui` do. `tests/links` checks it in the built programs.
+- Code for one system is in `<Thing>_windows.cpp`, `_posix.cpp`, `_mac.mm` or `_linux.cpp`, behind one header.
+- Paths, ports, lock and socket names come only from `AppPaths`.
 
 ## Rules
 

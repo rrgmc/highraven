@@ -1,6 +1,6 @@
 # Design
 
-Status: design, written 2026-12-18. Nothing is built yet. The order of work is in [milestones.md](milestones.md).
+Status: design, written 2026-12-18. Built so far: the skeleton (M1). The order of work is in [milestones.md](milestones.md).
 
 High Raven shows every AI coding session running across several computers: which ones are working, which are waiting for me, which are done, and what each is about. It is a set of native C++ apps:
 
@@ -47,7 +47,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Collector ID | The fingerprint of its key | Proposed |
 | Pairing | Pick a collector from a list, compare a six-digit number, click Allow. No key or token is ever shown, copied or typed | Proposed |
 | Collector's key | RSA: Windows' own TLS refuses a server with an elliptic-curve key ([platforms.md](platforms.md#the-http-server)) | Proposed |
-| Where Reporter and the hook keep their files | `.highraven` in the home folder, on every system ([why not AppData](platforms.md#the-desktop-apps-private-folders)) | Proposed |
+| Where every app keeps its files | `.highraven` in the home folder, on every system ([why not AppData](platforms.md#the-desktop-apps-private-folders), [what is in it](#files-and-the-test-mode)) | Proposed |
 | Notifications | Simple ones in the first version; very customizable ones later ([M11](milestones.md#m11-custom-notifications)) | Decided |
 | Default ports | UDP 47610 for discovery, TCP 47611 for the collector, TCP 47612 for Reporter on loopback | Proposed |
 
@@ -92,8 +92,26 @@ The per-machine app is called **Reporter**, not "agent": that word already means
 - **The libraries behind the headless programs never link Qt Gui or Widgets.** A test checks it, since one careless include would bring graphics libraries to the server.
 - **The collector does not host Reporter.** On the collector's machine Reporter is an ordinary client over loopback.
 - **The apps work without a tray.** GNOME shows tray icons only with an extension. With no tray available, after trying for a minute at sign-in, the tray apps keep running, and the UI shows their state.
-- **Every app takes `--data <folder>`**, a test mode that keeps all its state, locks and ports apart from the installed copy ([platforms.md](platforms.md#from-the-qt-6-guide)).
+- **Every app takes `--data <folder>`**, a test mode that keeps all its state, locks and ports apart from the installed copy ([how](#files-and-the-test-mode)).
 - **Versions.** Machines are upgraded at different times. Every request says which protocol version it speaks, and a newer collector accepts older Reporters. An app that meets a version it cannot speak to says so by name, and never drops data for it.
+
+### Files and the test mode
+
+Every file of every app hangs from one folder, the **root**: `.highraven` in the home folder, or the folder given with `--data`. So the test mode changes one thing, and nothing can be forgotten. `AppPaths` (in `src/platform/core`) is the only place that knows these names; the hook has a small copy of its own, without Qt, and a test sees that the two agree.
+
+| Below the root | What |
+|---|---|
+| `reporter/`, `collector/`, `ui/` | each app's own files, readable by the owner only: `config.json`, `instance.lock`, and what it stores |
+| `reporter/endpoint.json` | the port and the token of the running Reporter, for the hook |
+| `spool/` | the events that the hook could not hand over |
+| `cache/<app>/` | what can be made again |
+
+- **Ports.** The installed copy uses the [default ones](#decisions). A test copy gets three of its own between 20000 and 29998, always the same ones for the same folder.
+- **Socket names** are shared by the whole machine, so they hold a mark made from the root's path. Two ways of writing one folder give the same mark.
+- `--data` without a folder is an error, and never means the installed copy. The hook then does nothing, and exits 0.
+- The common options come first, before a command: `highraven-reporter --data <folder> run`. What follows the command is the command's own.
+- A service or a container that wants its files elsewhere moves the home folder, not `--data`, which would change its ports too.
+- On Windows Qt's own file dialog remembers its last folders in the registry, under `QtProject`, also in a test copy. Nothing else of a test copy is outside its folder.
 
 ### The hook
 
@@ -313,7 +331,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 | The live stream to several clients | to prove on Qt's HTTP server first ([M0](milestones.md#m0-checks)) |
 | Builds | one per system, and Qt ships with each package |
 | Notifications | `QSystemTrayIcon`'s messages do not say which one was clicked, so each system gets native code |
-| Data races | the address and thread sanitizers run in CI, where the compiler has them |
+| Data races | the address and thread sanitizers run before a merge, in a Linux container and on the Mac: there is no CI |
 
 ## Security and privacy
 

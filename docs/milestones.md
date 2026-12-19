@@ -5,7 +5,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | | Milestone | Needs |
 |---|---|---|
 | [ ] | [M0 Checks](#m0-checks) | real machines, and a person at each |
-| [ ] | [M1 Skeleton](#m1-skeleton) | |
+| [x] | [M1 Skeleton](#m1-skeleton) | |
 | [ ] | [M2 Protocol and collector](#m2-protocol-and-collector) | M0 (live stream), M1 |
 | [ ] | [M3 Hook and Reporter](#m3-hook-and-reporter) | M0 (hook), M2 |
 | [ ] | [M4 Pairing and several collectors](#m4-pairing-and-several-collectors) | M3 |
@@ -46,8 +46,18 @@ Done when each check has its answer written down, in [claude-code.md](claude-cod
 - The libraries, split so that headless code never sees the GUI: the protocol, Reporter, the collector, the UI, and the platform code behind its own headers.
 - All six executables, each starting and printing its version, with the `--data <folder>` test mode.
 - Qt pinned at 6.10.3, as in the other apps.
-- CI on Windows, macOS and Linux, with the address and thread sanitizers where the compiler has them.
+- No CI: every check runs locally, on Windows, on the Mac, and for Linux in a container (`task linux`). The address and thread sanitizers run in that container and on the Mac.
 - The check that the headless programs link no Qt Gui or Widgets, and that the hook links no Qt at all.
+
+**As built** (checked on Windows 11 and in a Debian 13 container; the Mac is still to build it):
+
+- The libraries are `hook` (no Qt), `protocol`, `platform/core`, `platform/gui`, `reporter`, `collector` and `ui`, each with its tests in a folder of its own.
+- [The test mode](design.md#files-and-the-test-mode) moves one folder that everything hangs from. All apps keep their files there, not only Reporter and the hook.
+- Reporter and the collector start, take their lock, and stop cleanly when asked. The tray programs do the same with no icon yet (M7). A second UI is not stopped yet: that comes with the message that shows the first one's window (M5).
+- A program that finds its twin running says so and exits 0. Taking over from a headless Reporter comes with M7.
+- The hook does nothing but `--version` until M3.
+- The link check reads the imports of the built programs and of the Qt libraries they load. Two tests see that it fails when it should.
+- The thread sanitizer runs with [a Qt built for it](platforms.md#the-thread-sanitizer).
 
 ## M2 Protocol and collector
 
@@ -83,6 +93,7 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 - [Mirante's layout code](design.md#what-is-copied-from-mirante) with its tests, passing before the first panel is written.
 - The dashboard tabs, the dashboard list, detached windows, storage, export and import, undo.
 - A placeholder panel, and the unknown panel.
+- One UI per user and data folder: a second start shows the first one's window.
 - Window positions per monitor setup, and the macOS look ([the Qt 6 guide](platforms.md#from-the-qt-6-guide)).
 
 ## M6 UI: panels
