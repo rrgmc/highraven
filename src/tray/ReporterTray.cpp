@@ -7,7 +7,7 @@
 #include "reporter/AgentSetup.h"
 #include "reporter/Notices.h"
 #include "reporter/Reporter.h"
-#include "tray/ClaudeDialog.h"
+#include "tray/AgentsDialog.h"
 #include "tray/TrayDialog.h"
 
 #include <QCoreApplication>
@@ -121,10 +121,10 @@ Tray::Command connectTo(Reporter &reporter, const AppPaths &paths)
 
 // The hooks, without a terminal. It opens by itself when nobody has chosen an account yet, as after
 // the first install, and when the hooks have to be put right.
-Tray::Command claudeCode(Reporter &reporter, const AppPaths &paths)
+Tray::Command agents(Reporter &reporter, const AppPaths &paths)
 {
     const TrayDialog dialog(
-        [paths] { return std::make_unique<ClaudeDialog>(paths, QDir::homePath()); });
+        [paths] { return std::make_unique<AgentsDialog>(paths, QDir::homePath()); });
     if (maySetUpSystem(paths)) {
         QTimer::singleShot(0, &reporter, [paths, dialog] {
             if (!agentFoldersNeedALook(paths, QDir::homePath()))
@@ -133,22 +133,21 @@ Tray::Command claudeCode(Reporter &reporter, const AppPaths &paths)
             dialog();
         });
     }
-    return {.text = Tr::tr("Claude C&ode..."), .run = dialog};
+    return {.text = Tr::tr("Coding &Agents..."), .run = dialog};
 }
 
 } // namespace
 
 Tray::Program reporterTray(Reporter &reporter, const AppPaths &paths)
 {
-    return {
-        .app = App::Reporter,
-        .name = paths.titled(QStringLiteral("High Raven Reporter")),
-        .look = [&reporter] { return reporterView(reporter.status()); },
-        .openUi = [&reporter] { reporter.openUi(); },
-        .commands = {useOffered(reporter), connectTo(reporter, paths), claudeCode(reporter, paths)},
-        .switches = {notifications(reporter), onlyInUse(reporter), autostart(reporter)},
-        .stopText = Tr::tr("S&top Reporter"),
-        .stop = [&reporter] { reporter.quitOnPurpose(); }};
+    return {.app = App::Reporter,
+            .name = paths.titled(QStringLiteral("High Raven Reporter")),
+            .look = [&reporter] { return reporterView(reporter.status()); },
+            .openUi = [&reporter] { reporter.openUi(); },
+            .commands = {useOffered(reporter), connectTo(reporter, paths), agents(reporter, paths)},
+            .switches = {notifications(reporter), onlyInUse(reporter), autostart(reporter)},
+            .stopText = Tr::tr("S&top Reporter"),
+            .stop = [&reporter] { reporter.quitOnPurpose(); }};
 }
 
 } // namespace highraven

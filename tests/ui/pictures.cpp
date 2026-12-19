@@ -14,7 +14,7 @@
 #include "platform/gui/GuiApplication.h"
 #include "reporter/ClaudeHooks.h"
 #include "samples/SampleSessions.h"
-#include "tray/ClaudeDialog.h"
+#include "tray/AgentsDialog.h"
 #include "tray/Tray.h"
 #include "tray/TrayPicture.h"
 #include "ui/CollectorButton.h"
@@ -177,7 +177,7 @@ struct Pictures {
         };
         program.openUi = [] {};
         program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
-                            {.text = "Claude C&ode...", .run = [] {}}};
+                            {.text = "C&oding Agents...", .run = [] {}}};
         program.switches = {
             {.text = "Show &notifications", .state = [] { return true; }, .set = {}},
             {.text = "Only &when I use this computer", .state = [] { return true; }, .set = {}},
@@ -572,7 +572,7 @@ struct Pictures {
         const AppPaths paths(folderOfThem.filePath(QStringLiteral("data")));
         const QString home = folderOfThem.filePath(QStringLiteral("home"));
         QDir().mkpath(home);
-        ClaudeDialog none(paths, home);
+        AgentsDialog none(paths, home);
         none.show();
         take(none, "claude-none");
         none.hide();
@@ -593,7 +593,7 @@ struct Pictures {
         if (settings.open(QIODevice::WriteOnly))
             settings.write("{");
         settings.close();
-        ClaudeDialog dialog(paths, home);
+        AgentsDialog dialog(paths, home);
         dialog.show();
         auto *list = dialog.findChild<QTreeWidget *>();
         const QStringList names{"claude-installed", "claude-broken", "claude-outdated"};

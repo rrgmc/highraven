@@ -6,6 +6,8 @@
 
 #include <QDialog>
 
+#include <optional>
+
 class QCheckBox;
 class QLabel;
 class QLineEdit;
@@ -15,21 +17,21 @@ class QTreeWidget;
 namespace highraven
 {
 
-// "Claude Code…": the config folders of Claude Code, one for each account, and our hooks and the
-// skill in each. Nothing is written before the user presses a button for that folder.
-class ClaudeDialog : public QDialog
+// "Coding Agents…": the agents' config folders, one for each account, and our hooks and the skill
+// in each. Nothing is written before the user presses a button for that folder.
+class AgentsDialog : public QDialog
 {
     Q_OBJECT
 
 public:
     // `home` is where the folders are looked for.
-    ClaudeDialog(const AppPaths &paths, const QString &home, QWidget *parent = nullptr);
+    AgentsDialog(const AppPaths &paths, const QString &home, QWidget *parent = nullptr);
 
-    // One that is elsewhere. It becomes the current one.
+    // One that is elsewhere, of the agent that it looks like most. It becomes the current one.
     void addFolder(const QString &folder);
 
 private:
-    void refresh(const QString &choose);
+    void refresh(const std::optional<AgentFolder> &choose = {});
     const AgentAccount *current() const;
     void showCurrent();
     void update();
@@ -43,7 +45,7 @@ private:
 
     AppPaths m_paths;
     QString m_home;
-    QStringList m_added;
+    QList<AgentFolder> m_added;
     QList<AgentAccount> m_folders;
     bool m_isBusy = false;
 
