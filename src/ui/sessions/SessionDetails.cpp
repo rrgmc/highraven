@@ -3,11 +3,14 @@
 #include "ui/WindowMenu.h"
 #include "ui/data/ActivityModel.h"
 #include "ui/data/Texts.h"
-#include "ui/rows/ActivityDelegate.h"
+#include "ui/rows/FieldPills.h"
 #include "ui/rows/PartsWidget.h"
 #include "ui/rows/RowListView.h"
 #include "ui/rows/SessionParts.h"
+#include "ui/rows/TimelineDelegate.h"
 #include "ui/sessions/SessionCommands.h"
+#include "ui/style/Card.h"
+#include "ui/style/CommandButton.h"
 #include "ui/style/Icons.h"
 #include "ui/style/MessageView.h"
 #include "ui/style/NoteBar.h"
@@ -17,6 +20,7 @@
 #include <QGridLayout>
 #include <QLabel>
 #include <QMenu>
+#include <QPainter>
 #include <QResizeEvent>
 #include <QScrollArea>
 #include <QSplitter>
@@ -25,6 +29,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <array>
 #include <utility>
 
 namespace highraven
@@ -37,6 +42,73 @@ namespace
 
 constexpr int kSideBySide = 760; // the timeline goes beside the rest from here on
 constexpr int kMostDays = 14;
+constexpr int kMargin = 16;
+constexpr int kBarHeight = 6;
+
+// What a session spends its time on, in the colours of its states: working, waiting, idle.
+const std::array<QColor, 3> &timeColours()
+{
+    static const std::array<QColor, 3> colours{rowcolours::busy, rowcolours::attention,
+                                               rowcolours::neutral};
+    return colours;
+}
+
+// The top of the window, on the surface of a card, over its whole width.
+class Header : public QWidget
+{
+public:
+    using QWidget::QWidget;
+
+protected:
+    void paintEvent(QPaintEvent * /*event*/) override
+    {
+        QPainter painter(this);
+        painter.fillRect(rect(), Card::fillOf(palette()));
+        painter.fillRect(0, height() - 1, width(), 1, Card::lineOf(palette()));
+    }
+};
+
+// What a number or a fact is, quieter than that itself.
+QLabel *caption(const QString &text, QWidget *parent)
+{
+    auto *label = new QLabel(text, parent);
+    label->setTextFormat(Qt::PlainText);
+    label->setForegroundRole(QPalette::PlaceholderText);
+    return label;
+}
+
+QLabel *number(QWidget *parent, const QString &name, qreal scale)
+{
+    auto *label = new QLabel(parent);
+    label->setObjectName(name);
+    label->setTextFormat(Qt::PlainText);
+    label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    QFont font = label->font();
+    font.setPointSizeF(font.pointSizeF() * scale);
+    font.setWeight(QFont::DemiBold);
+    label->setFont(font);
+    return label;
+}
+
+// Shows one part, such as a meter, over its whole width.
+void showBar(PartsWidget *widget, const RowPart &part)
+{
+    widget->setArrange([part](int width, const RowStyle & /*style*/) {
+        RowDrawing drawing;
+        drawing.height = kBarHeight;
+        drawing.parts.push_back(part);
+        drawing.parts.back().rect = QRect(0, 0, width, kBarHeight);
+        return drawing;
+    });
+}
+
+QVBoxLayout *inside(Card *card)
+{
+    auto *column = new QVBoxLayout(card);
+    column->setContentsMargins(14, 12, 14, 12);
+    column->setSpacing(8);
+    return column;
+}
 
 QLabel *textLabel(QWidget *parent, const QString &name = {})
 {
@@ -48,15 +120,6 @@ QLabel *textLabel(QWidget *parent, const QString &name = {})
     // A long word does not widen the window.
     label->setMinimumWidth(1);
     return label;
-}
-
-QToolButton *button(QWidget *parent, const QString &name)
-{
-    auto *button = new QToolButton(parent);
-    button->setObjectName(name);
-    button->setAutoRaise(true);
-    button->setFocusPolicy(Qt::TabFocus);
-    return button;
 }
 
 void clear(QLayout *layout)
@@ -82,7 +145,7 @@ SessionDetails::SessionDetails(CollectorData &collector, const QString &session,
 {
     setObjectName(u"sessionDetails"_s);
     setWindowTitle(tr("Session"));
-    resize(940, 640);
+    resize(980, 700);
     makeMenus(appActions);
 
     auto *central = new QWidget(this);
@@ -95,12 +158,18 @@ SessionDetails::SessionDetails(CollectorData &collector, const QString &session,
     column->addWidget(m_pages, 1);
     setCentralWidget(central);
 
-    m_splitter = new QSplitter(Qt::Horizontal, m_pages);
+    m_content = new QWidget(m_pages);
+    auto *content = new QVBoxLayout(m_content);
+    content->setContentsMargins(0, 0, 0, 0);
+    content->setSpacing(0);
+    content->addWidget(makeHeader());
+    m_splitter = new QSplitter(Qt::Horizontal, m_content);
     m_splitter->setChildrenCollapsible(false);
     m_splitter->addWidget(makeInfo());
     m_splitter->addWidget(makeTimeline());
-    m_splitter->setSizes({430, 510});
-    m_pages->addWidget(m_splitter);
+    m_splitter->setSizes({510, 470});
+    content->addWidget(m_splitter, 1);
+    m_pages->addWidget(m_content);
 
     connect(&collector, &CollectorData::reloaded, this, &SessionDetails::refresh);
     connect(&collector, &CollectorData::sessionsChanged, this, [this](const QSet<QString> &ids) {
@@ -139,37 +208,42 @@ void SessionDetails::makeMenus(const QList<QAction *> &appActions)
 }
 
 SessionDetails::Section SessionDetails::addSection(QVBoxLayout *column, const QString &heading,
-                                                   QWidget *body)
+                                                   Card *card)
 {
-    auto *label = new QLabel(heading, body->parentWidget());
-    QFont font = label->font();
-    font.setWeight(QFont::DemiBold);
-    label->setFont(font);
-    column->addSpacing(8);
+    auto *label = Card::makeHeading(heading, card->parentWidget());
+    // The space above is the label's own, so that it goes when the section is hidden.
+    label->setContentsMargins(0, 10, 0, 0);
     column->addWidget(label);
-    column->addWidget(body);
-    return {label, body};
+    column->addWidget(card);
+    return {label, card};
 }
 
-QWidget *SessionDetails::makeInfo()
+// What it is and how it goes, and beside that what can be done with it.
+QWidget *SessionDetails::makeHeader()
 {
-    auto *info = new QWidget;
-    auto *column = new QVBoxLayout(info);
-    column->setContentsMargins(16, 14, 16, 14);
-    column->setSpacing(6);
+    auto *header = new Header;
+    m_header = new QBoxLayout(QBoxLayout::LeftToRight, header);
+    m_header->setContentsMargins(kMargin, 14, kMargin, 14);
+    m_header->setSpacing(12);
 
-    m_title = textLabel(info, u"sessionTitle"_s);
+    auto *column = new QVBoxLayout;
+    column->setSpacing(6);
+    m_title = textLabel(header, u"sessionTitle"_s);
     QFont font = m_title->font();
-    font.setPointSizeF(font.pointSizeF() * 1.35);
+    font.setPointSizeF(font.pointSizeF() * 1.5);
     font.setWeight(QFont::DemiBold);
     m_title->setFont(font);
     column->addWidget(m_title);
-    m_tags = new PartsWidget(info);
+    m_tags = new PartsWidget(header);
     column->addWidget(m_tags);
+    m_fields = new PartsWidget(header);
+    column->addWidget(m_fields);
+    m_header->addLayout(column, 1);
 
     auto *commands = new QHBoxLayout;
-    commands->setSpacing(4);
-    m_openButton = button(info, u"openButton"_s);
+    commands->setSpacing(8);
+    m_openButton = new CommandButton(CommandButton::Kind::Primary, header);
+    m_openButton->setObjectName(u"openButton"_s);
     m_openMenu = new QMenu(m_openButton);
     connect(m_openButton, &QToolButton::clicked, this, [this] {
         if (!m_known)
@@ -184,7 +258,8 @@ QWidget *SessionDetails::makeInfo()
     });
     page->setObjectName(u"openPage"_s);
     commands->addWidget(m_openButton);
-    m_categoryButton = button(info, u"categoryButton"_s);
+    m_categoryButton = new CommandButton(CommandButton::Kind::Plain, header);
+    m_categoryButton->setObjectName(u"categoryButton"_s);
     m_categoryButton->setText(tr("Category"));
     m_categoryButton->setPopupMode(QToolButton::InstantPopup);
     auto *menu = new QMenu(m_categoryButton);
@@ -199,42 +274,128 @@ QWidget *SessionDetails::makeInfo()
         SessionCommands::addManage(menu, m_data);
     });
     commands->addWidget(m_categoryButton);
-    m_archiveButton = button(info, u"archiveButton"_s);
+    m_archiveButton = new CommandButton(CommandButton::Kind::Plain, header);
+    m_archiveButton->setObjectName(u"archiveButton"_s);
     connect(m_archiveButton, &QToolButton::clicked, this, [this] {
         if (m_known)
             m_data.setArchived(m_session, !m_known->session.archived);
     });
     commands->addWidget(m_archiveButton);
     commands->addStretch(1);
-    column->addLayout(commands);
+    auto *atTop = new QVBoxLayout;
+    atTop->addLayout(commands);
+    atTop->addStretch(1);
+    m_header->addLayout(atTop);
+    return header;
+}
 
-    m_question = textLabel(info, u"question"_s);
-    m_questionSection = addSection(column, tr("Waits for an answer"), m_question);
-    m_summary = textLabel(info, u"summary"_s);
-    m_summarySection = addSection(column, tr("Summary"), m_summary);
-    m_repos = new PartsWidget(info);
+QWidget *SessionDetails::makeInfo()
+{
+    auto *info = new QWidget;
+    auto *column = new QVBoxLayout(info);
+    column->setContentsMargins(kMargin, 4, kMargin / 2, kMargin);
+    column->setSpacing(6);
+
+    auto *question = new Card(info);
+    question->setTint(rowcolours::attention);
+    m_question = textLabel(question, u"question"_s);
+    inside(question)->addWidget(m_question);
+    m_questionSection = addSection(column, tr("Waits for an answer"), question);
+
+    auto *summary = new Card(info);
+    m_summary = textLabel(summary, u"summary"_s);
+    QVBoxLayout *summaryColumn = inside(summary);
+    summaryColumn->addWidget(m_summary);
+    m_summaryNote = caption({}, summary);
+    m_summaryNote->setObjectName(u"summaryNote"_s);
+    m_summaryNote->setWordWrap(true);
+    summaryColumn->addWidget(m_summaryNote);
+    m_summarySection = addSection(column, tr("Summary"), summary);
+
+    auto *repos = new Card(info);
+    m_repos = new PartsWidget(repos);
     m_repos->setObjectName(u"repositories"_s);
-    m_reposSection = addSection(column, tr("Repositories"), m_repos);
+    inside(repos)->addWidget(m_repos);
+    m_reposSection = addSection(column, tr("Repositories"), repos);
 
-    auto *times = new QWidget(info);
-    auto *timesColumn = new QVBoxLayout(times);
-    timesColumn->setContentsMargins(0, 0, 0, 0);
-    m_times = textLabel(times, u"times"_s);
-    timesColumn->addWidget(m_times);
+    auto *times = new Card(info);
+    QVBoxLayout *timesColumn = inside(times);
+    auto *numbers = new QGridLayout;
+    numbers->setHorizontalSpacing(16);
+    numbers->setVerticalSpacing(0);
+    const auto addTime = [&](const QString &text, const QString &name) {
+        const int at = int(m_times.size());
+        QLabel *time = number(times, name, 1.35);
+        numbers->addWidget(time, 0, at);
+        auto *what = new PartsWidget(times);
+        what->setArrange(
+            [text, colour = timeColours()[size_t(at)]](int width, const RowStyle &style) {
+                RowDrawing drawing;
+                drawing.height = style.smallLineHeight();
+                RowLine line(drawing, style, 0, width, 0, drawing.height);
+                line.dot(colour);
+                line.text(text, Look::SmallDim);
+                return drawing;
+            });
+        time->setAccessibleDescription(text);
+        numbers->addWidget(what, 1, at);
+        numbers->setColumnStretch(at, 1);
+        m_times.append(time);
+    };
+    addTime(tr("Working"), u"timeWorking"_s);
+    addTime(tr("Waiting for you"), u"timeWaiting"_s);
+    addTime(tr("Idle"), u"timeIdle"_s);
+    timesColumn->addLayout(numbers);
+    m_timesBar = new PartsWidget(times);
+    timesColumn->addWidget(m_timesBar);
+    m_daysLine = new Hairline(times);
+    timesColumn->addWidget(m_daysLine);
     m_days = new QGridLayout;
-    m_days->setHorizontalSpacing(16);
-    m_days->setVerticalSpacing(2);
-    m_days->setColumnStretch(4, 1);
+    m_days->setHorizontalSpacing(20);
+    m_days->setVerticalSpacing(4);
+    m_days->setColumnStretch(0, 1);
     timesColumn->addLayout(m_days);
     m_timesSection = addSection(column, tr("Working time"), times);
-    m_tokens = textLabel(info, u"tokens"_s);
-    m_tokensSection = addSection(column, tr("Tokens"), m_tokens);
 
-    auto *facts = new QWidget(info);
+    auto *tokens = new Card(info);
+    QVBoxLayout *tokensColumn = inside(tokens);
+    auto *context = new QHBoxLayout;
+    m_context = number(tokens, u"context"_s, 1);
+    context->addWidget(m_context, 1);
+    m_contextShare = caption({}, tokens);
+    m_contextShare->setObjectName(u"contextShare"_s);
+    context->addWidget(m_contextShare);
+    tokensColumn->addLayout(context);
+    m_contextBar = new PartsWidget(tokens);
+    tokensColumn->addWidget(m_contextBar);
+    m_tokensNote = textLabel(tokens, u"tokensNote"_s);
+    m_tokensNote->setForegroundRole(QPalette::PlaceholderText);
+    tokensColumn->addWidget(m_tokensNote);
+    m_totals = new QWidget(tokens);
+    auto *totals = new QGridLayout(m_totals);
+    totals->setContentsMargins(0, 2, 0, 0);
+    totals->setHorizontalSpacing(12);
+    totals->setVerticalSpacing(2);
+    for (const QString &name : {tr("Input"), tr("Cache writes"), tr("Cache reads"), tr("Output")}) {
+        const int at = int(m_tokenTotals.size());
+        totals->addWidget(caption(name, m_totals), 0, at);
+        QLabel *total = number(m_totals, {}, 1);
+        total->setAccessibleDescription(name);
+        totals->addWidget(total, 1, at);
+        totals->setColumnStretch(at, 1);
+        m_tokenTotals.append(total);
+    }
+    m_totals->setToolTip(tr("Used so far, subagents included"));
+    tokensColumn->addWidget(m_totals);
+    m_tokensSection = addSection(column, tr("Tokens"), tokens);
+
+    auto *facts = new Card(info);
     m_facts = new QFormLayout(facts);
-    m_facts->setContentsMargins(0, 0, 0, 0);
-    m_facts->setVerticalSpacing(3);
+    m_facts->setContentsMargins(14, 12, 14, 12);
+    m_facts->setHorizontalSpacing(20);
+    m_facts->setVerticalSpacing(8);
     m_facts->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    m_facts->setLabelAlignment(Qt::AlignLeft | Qt::AlignTop);
     addSection(column, tr("About"), facts);
     column->addStretch(1);
 
@@ -251,22 +412,27 @@ QWidget *SessionDetails::makeTimeline()
 {
     auto *side = new QWidget;
     auto *column = new QVBoxLayout(side);
-    column->setContentsMargins(0, 0, 0, 0);
-    column->setSpacing(0);
+    column->setContentsMargins(kMargin / 2, 4, kMargin, kMargin);
+    column->setSpacing(6);
+    auto *card = new Card(side);
+    addSection(column, tr("Timeline"), card);
+    column->setStretchFactor(card, 1);
+    auto *inCard = new QVBoxLayout(card);
+    inCard->setContentsMargins(1, 8, 1, 8); // inside of its round corners
+    inCard->setSpacing(0);
     m_timeline = new ActivityModel(m_data, m_session, this);
-    auto *view = new RowListView(
-        m_timeline, new ActivityDelegate(*m_timeline, ActivityDelegate::Names::Hidden, this), side);
+    auto *view = new RowListView(m_timeline, new TimelineDelegate(*m_timeline, this), card);
     view->setObjectName(u"timeline"_s);
     view->setAccessibleName(tr("Timeline"));
-    column->addWidget(view, 1);
-    m_timelineNote = new QLabel(side);
+    inCard->addWidget(view, 1);
+    m_timelineNote = new QLabel(card);
     m_timelineNote->setObjectName(u"timelineNote"_s);
     m_timelineNote->setTextFormat(Qt::PlainText);
     m_timelineNote->setWordWrap(true);
-    m_timelineNote->setContentsMargins(10, 4, 10, 4);
+    m_timelineNote->setContentsMargins(14, 4, 14, 4);
     m_timelineNote->setForegroundRole(QPalette::PlaceholderText);
     m_timelineNote->hide();
-    column->addWidget(m_timelineNote);
+    inCard->addWidget(m_timelineNote);
     connect(m_timeline, &ActivityModel::changed, this, [this] {
         showTimes();
         showTimelineEnd();
@@ -358,7 +524,7 @@ void SessionDetails::show(const SessionPointer &known)
     m_known = known;
     const Session &session = known->session;
     const Time now = m_data.asOf();
-    m_pages->setCurrentWidget(m_splitter);
+    m_pages->setCurrentWidget(m_content);
     const QString title = session.title.isEmpty() ? tr("(no title)") : session.title;
     setWindowTitle(title);
     m_title->setText(title);
@@ -370,15 +536,24 @@ void SessionDetails::show(const SessionPointer &known)
         drawing.height = style.lineHeight();
         RowLine line(drawing, style, 0, width, 0, drawing.height);
         SessionParts::addState(line, of, now);
-        SessionParts::addAgent(line, of);
+        line.text(tr("since %1").arg(texts::moment(of.stateSince, now)), Look::SmallDim);
+        if (const QString waits = texts::background(of.subagents, of.waitPr, of.background);
+            of.state == SessionState::Background)
+            line.text(waits, Look::SmallDim);
         for (const SessionParts::Tag &tag : SessionParts::tagsOf(of))
             SessionParts::addTag(line, tag);
         if (of.category.id != 0)
             SessionParts::addTag(line, SessionParts::categoryTag(of.category));
-        if (const QString waits = texts::background(of.subagents, of.waitPr, of.background);
-            of.state == SessionState::Background)
-            line.text(waits, Look::SmallDim);
-        line.text(tr("since %1").arg(texts::moment(of.stateSince, now)), Look::SmallDim);
+        return drawing;
+    });
+    const std::vector<SessionField> fields =
+        FieldPills::fieldsOf(session.project, session.machine, session.account);
+    m_fields->setArrange([known, fields](int width, const RowStyle &style) {
+        RowDrawing drawing;
+        drawing.height = style.lineHeight();
+        RowLine line(drawing, style, 0, width, 0, drawing.height);
+        SessionParts::addAgent(line, known->session);
+        FieldPills::add(line, fields);
         return drawing;
     });
 
@@ -404,12 +579,12 @@ void SessionDetails::show(const SessionPointer &known)
 
     m_summary->setText(session.summary);
     if (!session.summary.isEmpty()) {
-        QStringList notes{tr("Summary"), texts::moment(session.summaryAt, now)};
+        QStringList notes{texts::moment(session.summaryAt, now)};
         if (session.summarySource == SummarySource::Manual)
             notes << tr("on request");
         if (session.isSummaryOutdated())
-            notes << tr("it was asked something else since");
-        m_summarySection.heading->setText(notes.join(u" · "_s));
+            notes << tr("older than your last prompt");
+        m_summaryNote->setText(notes.join(u" · "_s));
     }
     m_summarySection.setVisible(!session.summary.isEmpty());
 
@@ -417,17 +592,17 @@ void SessionDetails::show(const SessionPointer &known)
     m_repos->setArrange([known, now, repos](int width, const RowStyle &style) {
         RowDrawing drawing;
         for (int i = 0; i < repos; ++i) {
-            RowLine line(drawing, style, 0, width, drawing.height, style.lineHeight());
+            const int height = style.lineHeight() + 4;
+            RowLine line(drawing, style, 0, width, drawing.height, height);
+            line.icon(icons::Icon::Project, Look::SmallDim);
             SessionParts::addRepoLine(line, known->session, SessionParts::Repos::All, i, now);
-            drawing.height += style.lineHeight();
+            drawing.height += height;
         }
         return drawing;
     });
     m_reposSection.setVisible(repos > 0);
 
-    const QString tokens = SessionParts::tokensToolTip(session);
-    m_tokens->setText(tokens);
-    m_tokensSection.setVisible(!tokens.isEmpty());
+    showTokens();
     showTimes();
 
     showOpen();
@@ -438,25 +613,27 @@ void SessionDetails::show(const SessionPointer &known)
             return;
         auto *label = textLabel(m_facts->parentWidget());
         label->setText(value);
-        m_facts->addRow(name, label);
+        m_facts->addRow(caption(name, m_facts->parentWidget()), label);
     };
-    add(tr("Project:"), session.project);
-    add(tr("Machine:"), session.machine);
-    add(tr("Account:"), session.account);
+    add(tr("Project"), session.project);
+    add(tr("Machine"), session.machine);
+    add(tr("Account"), session.account);
     QString category = session.category.id == 0 ? texts::uncategorized() : session.category.name;
     if (session.category.source == SessionCategory::Source::Project)
         category = tr("%1 (the project's default)").arg(category);
-    add(tr("Category:"), category);
-    add(tr("Folder:"), session.cwd);
-    add(tr("Agent:"), u"%1 %2"_s.arg(texts::agent(session.agent), session.agentVersion).trimmed());
-    add(tr("Not reported:"), SessionParts::notReported(session).join(", "_L1));
+    add(tr("Category"), category);
+    add(tr("Folder"), session.cwd);
+    add(tr("Agent"), u"%1 %2"_s.arg(texts::agent(session.agent), session.agentVersion).trimmed());
+    if (session.tokens)
+        add(tr("Model"), session.tokens->model);
+    add(tr("Not reported"), SessionParts::notReported(session).join(", "_L1));
     // Only a session that could have it.
     if (session.state != SessionState::Ended && !m_openButton->isVisibleTo(this))
-        add(tr("Open in %1:").arg(texts::app(session.agent)), texts::howToOpen(session.agent));
+        add(tr("Open in %1").arg(texts::app(session.agent)), texts::howToOpen(session.agent));
     if (isSet(session.startedAt))
-        add(tr("Started:"), texts::fullMoment(session.startedAt));
+        add(tr("Started"), texts::fullMoment(session.startedAt));
     if (isSet(session.lastEventAt))
-        add(tr("Last activity:"), texts::fullMoment(session.lastEventAt));
+        add(tr("Last activity"), texts::fullMoment(session.lastEventAt));
     showNote();
 }
 
@@ -472,21 +649,68 @@ void SessionDetails::showOpen()
     m_openButton->setVisible(!plan.isEmpty());
 }
 
+void SessionDetails::showTokens()
+{
+    const Session &session = m_known->session;
+    const QString toolTip = SessionParts::tokensToolTip(session); // with the numbers in full
+    m_tokensSection.setVisible(!toolTip.isEmpty());
+    const bool hasNumbers = session.tokens.has_value();
+    const Tokens tokens = session.tokens.value_or(Tokens());
+    const bool hasWindow = tokens.window > 0;
+
+    const QString context = texts::count(tokens.context);
+    m_context->setText(
+        hasWindow ? tr("%1 of %2 tokens in the context").arg(context, texts::count(tokens.window))
+                  : tr("%1 tokens in the context").arg(context));
+    m_context->setToolTip(toolTip);
+    m_context->setVisible(hasNumbers);
+    m_contextShare->setText(hasWindow ? texts::percent(tokens.context, tokens.window) : QString());
+    m_contextShare->setVisible(hasWindow);
+    RowPart meter;
+    meter.kind = RowPart::Kind::Meter;
+    meter.share = hasWindow ? std::min(1.0, double(tokens.context) / double(tokens.window)) : 0;
+    meter.colour = SessionParts::contextColour(tokens);
+    if (meter.colour == rowcolours::neutral)
+        meter.colour = rowcolours::busy;
+    meter.toolTip = toolTip;
+    showBar(m_contextBar, meter);
+    m_contextBar->setVisible(hasWindow);
+    const QString note = !hasNumbers ? SessionParts::noTokens(session)
+                         : hasWindow ? QString()
+                                     : SessionParts::noWindow(session);
+    m_tokensNote->setText(note);
+    m_tokensNote->setVisible(!note.isEmpty());
+    const std::array<qint64, 4> totals{tokens.input, tokens.cacheWrite, tokens.cacheRead,
+                                       tokens.output};
+    for (size_t i = 0; i < totals.size(); ++i)
+        m_tokenTotals.at(qsizetype(i))->setText(texts::count(totals[i]));
+    m_totals->setVisible(hasNumbers);
+}
+
 void SessionDetails::showTimes()
 {
     if (!m_known)
         return;
     const WorkTimes times = timesAt(*m_known, m_data.asOf());
     m_timesSection.setVisible(!times.isEmpty() || !m_timeline->days().isEmpty());
-    m_times->setText(tr("%1 working, %2 waiting on me, %3 idle")
-                         .arg(texts::duration(times.worked), texts::duration(times.waiting),
-                              texts::duration(times.idle)));
+    const std::array<qint64, 3> spent{times.worked, times.waiting, times.idle};
+    RowPart parts;
+    parts.kind = RowPart::Kind::Segments;
+    parts.toolTip = SessionParts::timesToolTip(times);
+    for (size_t i = 0; i < spent.size(); ++i) {
+        m_times.at(qsizetype(i))->setText(texts::duration(spent[i]));
+        if (spent[i] > 0)
+            parts.segments.emplace_back(timeColours()[i], int(spent[i]));
+    }
+    showBar(m_timesBar, parts);
+    m_timesBar->setVisible(!parts.segments.empty());
     clear(m_days);
     const QList<WorkDay> &days = m_timeline->days();
+    m_daysLine->setVisible(days.size() >= 2);
     if (days.size() < 2) // the total says the same
         return;
     const auto add = [this](int row, int at, const QString &text, bool isNumber) {
-        auto *label = new QLabel(text, m_times->parentWidget());
+        auto *label = new QLabel(text, m_daysLine->parentWidget());
         label->setTextFormat(Qt::PlainText);
         if (isNumber)
             label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -523,8 +747,13 @@ void SessionDetails::resizeEvent(QResizeEvent *event)
     QMainWindow::resizeEvent(event);
     const Qt::Orientation wanted =
         event->size().width() >= kSideBySide ? Qt::Horizontal : Qt::Vertical;
-    if (m_splitter->orientation() != wanted)
-        m_splitter->setOrientation(wanted);
+    if (m_splitter->orientation() == wanted)
+        return;
+    m_splitter->setOrientation(wanted);
+    const bool isBeside = wanted == Qt::Horizontal;
+    m_header->setDirection(isBeside ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
+    m_splitter->widget(1)->layout()->setContentsMargins(isBeside ? kMargin / 2 : kMargin, 4,
+                                                        kMargin, kMargin);
 }
 
 } // namespace highraven

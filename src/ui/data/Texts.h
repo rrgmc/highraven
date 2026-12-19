@@ -52,6 +52,8 @@ QString forgeTrouble(const ForgeTrouble &trouble, Time now);
 QString state(const Activity &entry);
 // What happened, in a few words: "Started", "was working".
 QString activity(const Activity &entry);
+// Of a change of state, what there is to say besides the two states: "waits on CI". Mostly empty.
+QString reason(const Activity &entry);
 
 } // namespace highraven::texts
 
