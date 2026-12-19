@@ -169,6 +169,21 @@ QWidget *SessionDetails::makeInfo()
 
     auto *commands = new QHBoxLayout;
     commands->setSpacing(4);
+    m_openButton = button(info, u"openButton"_s);
+    m_openMenu = new QMenu(m_openButton);
+    connect(m_openButton, &QToolButton::clicked, this, [this] {
+        if (!m_known)
+            return;
+        const OpenPlan plan = SessionCommands::openPlan(m_data, m_known->session);
+        if (!plan.isEmpty())
+            SessionCommands::openLink(m_data, plan.link);
+    });
+    QAction *page = m_openMenu->addAction(SessionCommands::openPageText(), this, [this] {
+        if (m_known)
+            SessionCommands::openLink(m_data, m_known->session.open.web);
+    });
+    page->setObjectName(u"openPage"_s);
+    commands->addWidget(m_openButton);
     m_categoryButton = button(info, u"categoryButton"_s);
     m_categoryButton->setText(tr("Category"));
     m_categoryButton->setPopupMode(QToolButton::InstantPopup);
@@ -404,6 +419,8 @@ void SessionDetails::show(const SessionPointer &known)
     m_tokensSection.setVisible(session.tokens.has_value());
     showTimes();
 
+    showOpen();
+
     clear(m_facts);
     const auto add = [this](const QString &name, const QString &value) {
         if (value.isEmpty())
@@ -421,11 +438,26 @@ void SessionDetails::show(const SessionPointer &known)
     add(tr("Category:"), category);
     add(tr("Folder:"), session.cwd);
     add(tr("Agent:"), u"%1 %2"_s.arg(texts::agent(session.agent), session.agentVersion).trimmed());
+    // Only a session that could have it.
+    if (session.state != SessionState::Ended && !m_openButton->isVisibleTo(this))
+        add(tr("Open in %1:").arg(texts::app(session.agent)), texts::howToOpen(session.agent));
     if (isSet(session.startedAt))
         add(tr("Started:"), texts::fullMoment(session.startedAt));
     if (isSet(session.lastEventAt))
         add(tr("Last activity:"), texts::fullMoment(session.lastEventAt));
     showNote();
+}
+
+void SessionDetails::showOpen()
+{
+    const Session &session = m_known->session;
+    const OpenPlan plan = SessionCommands::openPlan(m_data, session);
+    m_openButton->setText(SessionCommands::openText(m_data, session).replace(u'&', u"&&"_s));
+    // Only with something in it, or the arrow would open an empty menu.
+    m_openButton->setMenu(plan.page.isEmpty() ? nullptr : m_openMenu);
+    m_openButton->setPopupMode(plan.page.isEmpty() ? QToolButton::DelayedPopup
+                                                   : QToolButton::MenuButtonPopup);
+    m_openButton->setVisible(!plan.isEmpty());
 }
 
 void SessionDetails::showTimes()

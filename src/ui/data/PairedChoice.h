@@ -27,6 +27,7 @@ public:
     using CollectorChoice::client;
     PinnedClient *client(const QString &id) override;
     CollectorWatch *watch() override { return &m_watch; }
+    QString machine() const override;
     void lookNow() override { m_watch.lookNow(); }
     void setPaused(bool paused) override { m_watch.setPaused(paused); }
     void failed() override;

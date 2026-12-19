@@ -12,6 +12,7 @@ highraven_add_library(highraven_protocol
     Names.h
     Notice.cpp Notice.h
     NoticeText.cpp NoticeText.h
+    OpenLinks.cpp OpenLinks.h
     ProtocolVersion.cpp ProtocolVersion.h
     PullRequestUrl.cpp PullRequestUrl.h
     Session.cpp Session.h

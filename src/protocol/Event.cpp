@@ -232,6 +232,8 @@ QJsonObject Event::toJson() const
     put(json, "tool"_L1, tool);
     if (repos)
         json.insert("repos"_L1, toJsonArray(*repos));
+    if (open)
+        json.insert("open"_L1, open->toJson());
     put(json, "pr_urls"_L1, prUrls);
     put(json, "wait_pr"_L1, waitPr);
     if (tokens)
@@ -314,6 +316,8 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
             repos.resize(kMaxRepos);
         event.repos = repos;
     }
+    if (json.value("open"_L1).isObject())
+        event.open = OpenLinks::fromJson(json.value("open"_L1).toObject());
     if (is(EventType::ToolEnd, EventType::PullRequestLink)) {
         const QStringList urls = textsAt(json, "pr_urls"_L1);
         for (const QString &url : urls) {

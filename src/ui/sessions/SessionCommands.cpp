@@ -1,6 +1,8 @@
 #include "ui/sessions/SessionCommands.h"
 
+#include "platform/gui/Desktop.h"
 #include "protocol/PullRequestUrl.h"
+#include "ui/data/CollectorChoice.h"
 #include "ui/data/Texts.h"
 #include "ui/sessions/CategoriesDialog.h"
 #include "ui/style/Icons.h"
@@ -119,6 +121,50 @@ void SessionCommands::addProjectCategory(QMenu *menu, CollectorData &data, const
     QAction *none = addChoice(choices, group, tr("None"), chosen == 0);
     QObject::connect(none, &QAction::triggered, &data,
                      [&data, project] { data.setProjectCategory(project, std::nullopt); });
+}
+
+OpenPlan SessionCommands::openPlan(CollectorData &data, const Session &session)
+{
+    return OpenPlan::of(session, data.choice().machine(), desktop::hasProgramFor);
+}
+
+QString SessionCommands::openText(CollectorData &data, const Session &session)
+{
+    const QString app = texts::app(session.agent);
+    const bool hasOthers =
+        std::ranges::any_of(data.sessions(), [&session](const SessionPointer &known) {
+            const Session &other = known->session;
+            return other.agent == session.agent && !other.account.isEmpty() &&
+                   other.account != session.account;
+        });
+    return hasOthers && !session.account.isEmpty() ? tr("Open in %1 (%2)").arg(app, session.account)
+                                                   : tr("Open in %1").arg(app);
+}
+
+QString SessionCommands::openPageText()
+{
+    return tr("Open in the Browser");
+}
+
+void SessionCommands::openLink(CollectorData &data, const QString &link)
+{
+    if (!QDesktopServices::openUrl(QUrl(link, QUrl::StrictMode)))
+        emit data.commandFailed(tr("This computer could not open %1").arg(link));
+}
+
+void SessionCommands::addOpen(QMenu *menu, CollectorData &data, const Session &session)
+{
+    const OpenPlan plan = openPlan(data, session);
+    if (plan.isEmpty())
+        return;
+    const auto add = [&](const QString &text, const QString &name, const QString &link) {
+        QAction *action =
+            menu->addAction(asItem(text), &data, [&data, link] { openLink(data, link); });
+        action->setObjectName(name);
+    };
+    add(openText(data, session), u"openInApp"_s, plan.link);
+    if (!plan.page.isEmpty())
+        add(openPageText(), u"openPage"_s, plan.page);
 }
 
 void SessionCommands::addPulls(QMenu *menu, const Session &session)

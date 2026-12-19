@@ -303,16 +303,17 @@ When the current collector does not know the session, as with a notification fro
 
 ### Opening a session in its own app
 
-Not built yet: it comes with [M12](milestones.md#m12-phone-and-tablet-apps), in the desktop UI as well as on phones.
+Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-and-tablet-apps).
 
 **Open in Claude**, in the details and in the menu of a session's row, opens the running session in the agent's own app or web page. There its question can be answered, so High Raven itself still only watches. The button names the agent, and the account when there is more than one, since the page is expected to open only for the account that owns the session ([to be checked](mobile.md#steps)).
 
-- **It shows only while the session has an address.** For Claude that is while [Remote Control](claude-code.md#remote-control) is on. Without it there is no button, and the details say why.
-- **The address comes from Reporter,** as a neutral field of the event, `open_url`: the hook passes on the ID that it sees, and Claude's adapter makes the address. Every event says it, and an empty one says that there is none any more, so a button does not outlive the connection. An ended session has none.
-- The apps open only `https` addresses, and only on a click.
-- It works from every computer and phone, not only where the session runs.
-
-On the session's own computer, `claude --desktop --resume <id>` could also continue a session that no longer runs in Claude's desktop app. Left for later. Nothing documented brings a session to the front that is already open there.
+- **It shows only while the session has an address.** For Claude that is while [Remote Control](claude-code.md#remote-control) is on, and on the session's own computer also without it when the session runs in Claude's desktop app. Without one there is no button, and the details say why.
+- **The address comes from Reporter,** as a neutral field of the event, `open`: the hook passes on the IDs that it sees, and Claude's adapter makes the addresses. Claude's [Desktop sessions](claude-code.md#remote-control) give their hooks no ID of Remote Control, so Reporter takes it from the last `bridge-session` line of the transcript, which it reads for the tokens at the end of a turn, and here also at a question. That line is not documented: when it is missing or looks different, there is no address. Every event says it, and an empty one says that there is none any more, so a button does not outlive the connection. An ended session keeps only its local link.
+- **There are three kinds** ([protocol.md](protocol.md#links)): the page, for any computer or phone; a link to the agent's app, for any computer that has it; and a link that works only on the session's own computer. For Claude the first two need Remote Control. The third is there for every session of Claude's desktop app, also an ended one, which the app still has.
+- **The desktop UI takes the best one:** the local link on the session's own computer, else the app's link, else the page. A link to the app is used only when the system knows a program for it. Beside it, **Open in the Browser** opens the page, for when the app is signed in to another account.
+- **Only known forms are opened,** and only on a click. They come from other computers, and an app's link can do more than show a session. So the page is `https`, and an app's link must look exactly like one of those in `OpenLinks.cpp`.
+- **Never Claude's `resume` link:** it takes a session away from the terminal that [still has it open](claude-code.md#links-to-a-session-in-the-desktop-app). So a terminal session without Remote Control has no button.
+- The app's links are not documented by Anthropic. When one stops working, the page still does.
 
 ### Data in the UI
 

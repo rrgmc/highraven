@@ -6,6 +6,7 @@
 #include <QPoint>
 #include <QRect>
 #include <QSize>
+#include <QString>
 
 class QWidget;
 
@@ -37,6 +38,10 @@ bool macLook();
 // windows above those of the others. Elsewhere they do nothing.
 void zoom(QWidget *window);
 void bringAllToFront();
+
+// Whether a program is installed that opens links of `scheme`, such as "claude". Opening one
+// without it would ask the user to look for an app, or do nothing.
+bool hasProgramFor(const QString &scheme);
 
 // The top-left corner of a dialog's frame, centred on its window's frame and kept inside
 // `available`, the free area of the screen that holds the window. `size` is the dialog without

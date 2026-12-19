@@ -207,6 +207,8 @@ void HookListenerTest::keepsWhatItWrites()
     event.account = QStringLiteral("a \"b\"");
     event.configDir = QStringLiteral("C:\\x");
     event.remoteControl = true;
+    event.remoteSession = QStringLiteral("session_01AB");
+    event.appSession = QStringLiteral("local_1a-2b");
     event.version = QStringLiteral("1.2.3");
     event.input = {{QStringLiteral("prompt"), QStringLiteral("hi")}};
     const auto read = HandOver::fromJson(event.toJson());
@@ -216,6 +218,8 @@ void HookListenerTest::keepsWhatItWrites()
     QCOMPARE(read->account, event.account);
     QCOMPARE(read->configDir, event.configDir);
     QVERIFY(read->remoteControl);
+    QCOMPARE(read->remoteSession, event.remoteSession);
+    QCOMPARE(read->appSession, event.appSession);
     QCOMPARE(read->version, event.version);
     QCOMPARE(read->input, event.input);
 }

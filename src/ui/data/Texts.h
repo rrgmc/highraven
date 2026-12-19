@@ -14,6 +14,7 @@ namespace highraven::texts
 
 QString state(SessionState state);        // "Needs input"
 QString agent(const QString &agent);      // "Claude Code"
+QString app(const QString &agent);        // "Claude", its own app or page
 QString uncategorized();                  // the name of no category
 QString count(qint64 count);              // of tokens: "870", "9.5k", "252k", "1.3M"
 QString percent(qint64 part, qint64 all); // "42%"
@@ -39,6 +40,8 @@ QString maxAge(std::chrono::seconds age); // "last 24 h"
 
 // "waits on CI", "2 subagents", for a session in the background. Empty otherwise.
 QString background(int subagents, const QString &waitPr);
+// What a session of this agent needs, so that it can be opened from here.
+QString howToOpen(const QString &agent);
 // "1 needs input", "3 need input".
 QString needInput(int count);
 // Which token does not work, what that means and when it is tried again, in sentences.

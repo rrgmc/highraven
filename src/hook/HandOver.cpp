@@ -73,8 +73,13 @@ std::string handOverBody(const HookOptions &options, const std::string &id, std:
         body += ",\"account\":" + jsonString(options.account);
     if (const auto folder = hookVariable("CLAUDE_CONFIG_DIR"))
         body += ",\"config_dir\":" + jsonString(*folder);
+    const auto remote = hookVariable("CLAUDE_CODE_BRIDGE_SESSION_ID");
     body += ",\"remote_control\":";
-    body += hookVariable("CLAUDE_CODE_BRIDGE_SESSION_ID") ? "true" : "false";
+    body += remote ? "true" : "false";
+    if (remote)
+        body += ",\"remote_session\":" + jsonString(*remote);
+    if (const auto session = hookVariable("CLAUDE_CODE_HOST_SESSION_ID"))
+        body += ",\"app_session\":" + jsonString(*session);
     body += ",\"version\":" + jsonString(kVersion) + ",\"input\":";
     body += input;
     return body + '}';

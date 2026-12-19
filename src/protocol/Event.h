@@ -1,5 +1,6 @@
 #pragma once
 
+#include "protocol/OpenLinks.h"
 #include "protocol/Time.h"
 
 #include <QJsonObject>
@@ -116,6 +117,7 @@ struct Event {
     std::optional<Needs> needs;
     QString tool;
     std::optional<QList<Repo>> repos; // an empty list says that there are none
+    std::optional<OpenLinks> open;    // empty links say that there are none any more
     QStringList prUrls;
     QString waitPr; // TurnEnd: the wait on CI it left armed, an address or kWaitOnCi
     std::optional<Tokens> tokens;

@@ -18,6 +18,12 @@ std::optional<AgentEvent> readAgentEvent(const HandOver &handOver)
     return std::nullopt;
 }
 
+void addRemoteLinks(Event &event, const QString &remoteSession)
+{
+    if (event.agent == "claude"_L1)
+        addClaudeRemoteLinks(event, remoteSession);
+}
+
 QString eventId(const HandOver &handOver, const char *what)
 {
     return handOver.id + u'-' + QLatin1StringView(what);

@@ -77,6 +77,8 @@ void SessionTest::sessionsGoBothWays()
         "pulls":[{"url":"https://github.com/example/shop/pull/4","repo":"github.com/example/shop",
                   "number":4,"linked_at":"2026-12-18T10:22:00.000Z"}],
         "tokens":{"model":"large","context":5},"claude":{"remote_control":true},
+        "open":{"web":"https://claude.ai/code/session_01AB","app":"claude://claude.ai/code/session_01AB",
+                "local":"claude://claude.ai/epitaxy/local_1a-2b"},
         "stuck":true,"stale":true,"archived":true,
         "category":{"id":3,"name":"Work","colour":"#0d6efd","source":"project"},
         "worked_seconds":600,"waiting_seconds":60,"idle_seconds":6})");

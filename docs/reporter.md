@@ -16,6 +16,8 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
   "account": "work",      // --account
   "config_dir": "…",      // CLAUDE_CONFIG_DIR, or absent
   "remote_control": false,
+  "remote_session": "…",  // CLAUDE_CODE_BRIDGE_SESSION_ID, or absent
+  "app_session": "…",     // CLAUDE_CODE_HOST_SESSION_ID, or absent
   "version": "…",         // the hook's
   "input": { }            // the hook input, unchanged
 }
@@ -79,7 +81,7 @@ Per session, in a file readable by its owner only, and **never sent**:
 - the last 5 prompts (2,000 characters each) and the last reply (4,000), for the summaries;
 - whether either changed since the last summary, and when summaries were tried and sent;
 - the open question, and the CI waits;
-- the repositories, the transcript positions and the token totals.
+- the repositories, the transcript positions, the token totals, and the ID of Remote Control.
 
 An entry goes when the session ends, or after 24 hours without an event. Nothing that outlives the session may create it again.
 
@@ -120,7 +122,8 @@ A session's pull requests come from its own actions, so reading someone else's d
 - On `Stop`, read the transcript from where the last read stopped, add each new reply's use once, and take the context size from the last reply. On `SubagentStop`, add the subagent's file: it counts towards the use, not the context.
 - Keep the position and the last reply's ID per file. Skip a line over 64 KB unless its start shows a reply. Leave a line still being written for the next read. Read a file that got shorter from its start.
 - The model and the window come from the hook's input.
-- Counts and the model's name leave the machine, and nothing else of the transcript. There is no cost in money: subscriptions do not bill by token.
+- The same read finds whether a session in Claude's desktop app has [Remote Control](claude-code.md#remote-control) on, for its [links](protocol.md#links): its hooks do not say. For this it is also read when such a session asks something, without waiting for a reply.
+- Counts, the model's name and that ID leave the machine, and nothing else of the transcript. There is no cost in money: subscriptions do not bill by token.
 
 ## Summaries
 
