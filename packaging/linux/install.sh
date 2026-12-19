@@ -17,22 +17,27 @@ if [ ! -d new ] && [ ! -d swapping ]; then
     exit 1
 fi
 
-# Before anything is touched: does the new version start here? This command only prints, but it
-# needs everything that Reporter does, TLS included.
-if [ -d new ] && ! ERROR=$(new/highraven-reporter skill 2>&1 > /dev/null); then
+# Before anything is touched: does the new version start here? The hook needs only glibc and the
+# compiler's library. The command of Reporter only prints, but needs all that Reporter does, TLS
+# included.
+refuse() {
     say "version $(cat new/VERSION) does not start here, so nothing was changed:"
     echo "$ERROR"
-    case $ERROR in
-    *GLIBC*)
-        echo "This system is too old: it needs glibc 2.34, as in Ubuntu 22.04, Debian 12 and RHEL 9."
-        ;;
-    *)
+}
+if [ -d new ]; then
+    if ! ERROR=$(new/highraven-hook --version 2>&1 > /dev/null); then
+        refuse
+        echo "This system is too old, or not of the kind x86-64. It needs glibc 2.34, as in Ubuntu 22.04,"
+        echo "Debian 12 and RHEL 9."
+        exit 1
+    fi
+    if ! ERROR=$(new/highraven-reporter skill 2>&1 > /dev/null); then
+        refuse
         echo "Some libraries of the system may be missing. As an administrator:"
         echo "  Ubuntu, Debian:  apt install libssl3 libgssapi-krb5-2 libdbus-1-3"
         echo "  Fedora, RHEL:    dnf install openssl-libs krb5-libs dbus-libs"
-        ;;
-    esac
-    exit 1
+        exit 1
+    fi
 fi
 
 # From here on swapping/ says that an installation has begun. One that was cut short goes on from
