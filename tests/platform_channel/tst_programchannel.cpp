@@ -212,6 +212,7 @@ void ProgramChannelTest::links()
     QFETCH(const QString, link);
     QFETCH(const QString, session);
     QCOMPARE(sessionOfLink(link), session);
+    QCOMPARE(isSessionLink(link), link.startsWith("highraven:session/"_L1, Qt::CaseInsensitive));
     if (!session.isEmpty()) {
         QCOMPARE(sessionOfLink(sessionLink(session)), session);
     }

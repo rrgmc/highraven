@@ -20,7 +20,7 @@ public:
     {
         m_client.setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
         if (!address.isEmpty())
-            known = {{QStringLiteral("one"), QStringLiteral("Home"), address, true, {}}};
+            known = {{QStringLiteral("one"), QStringLiteral("Home"), address, true, {}, true}};
     }
 
     QList<CollectorEntry> collectors() const override { return known; }
@@ -29,6 +29,7 @@ public:
         return known.isEmpty() ? std::nullopt : std::optional(known.at(index));
     }
     bool isAutomatic() const override { return automatic; }
+    QString machine() const override { return self; }
     void choose(const QString &id) override
     {
         for (qsizetype i = 0; i < known.size(); ++i) {
@@ -39,10 +40,25 @@ public:
         emit changed();
         emit currentChanged();
     }
-    void chooseAutomatically() override
+    std::optional<CollectorEntry> offered() const override
     {
+        return offer < 0 ? std::nullopt : std::optional(known.at(offer));
+    }
+    QString useInstead(const QString &id) override
+    {
+        offer = -1;
+        choose(id);
         automatic = true;
         emit changed();
+        return {};
+    }
+    QString useMain() override
+    {
+        index = 0;
+        automatic = true;
+        emit changed();
+        emit currentChanged();
+        return {};
     }
     QString problem() const override
     {
@@ -63,8 +79,10 @@ public:
     }
     void setToken(const QString &token) { m_token = token; }
 
+    QString self; // this computer
     QList<CollectorEntry> known;
     qsizetype index = 0;
+    qsizetype offer = -1; // none
     bool automatic = true;
 
 private:

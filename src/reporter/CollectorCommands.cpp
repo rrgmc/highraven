@@ -16,8 +16,9 @@ namespace highraven
 using namespace std::chrono_literals;
 using namespace Qt::StringLiterals;
 
-const char kCollectorsUsage[] = "collectors [first <which>|address <which> [address...]|"
-                                "remove <which>], where <which> is a number or a name of the list";
+const char kCollectorsUsage[] =
+    "collectors [main <which>|use <which>|address <which> "
+    "[address...]|remove <which>], where <which> is a number or a name of the list";
 
 namespace
 {
@@ -175,6 +176,25 @@ QString wordsFor(const CollectorLink &link)
     }
 }
 
+// Until it is known of each whether it answers, for all of them together.
+void waitForAll(const CollectorWatch &watch)
+{
+    const auto isLooking = [&watch] {
+        return std::ranges::any_of(watch.links(), [](const auto &link) {
+            return link->state() == CollectorLink::State::Looking;
+        });
+    };
+    if (!isLooking())
+        return;
+    QEventLoop loop;
+    QObject::connect(&watch, &CollectorWatch::stateChanged, &loop, [&] {
+        if (!isLooking())
+            loop.quit();
+    });
+    QTimer::singleShot(10s, &loop, &QEventLoop::quit);
+    loop.exec();
+}
+
 int printCollectors(const AppPaths &paths)
 {
     CollectorWatch watch(paths, TokenKind::Reporter);
@@ -185,22 +205,19 @@ int printCollectors(const AppPaths &paths)
         printLine(u"no collector is paired"_s);
         return 0;
     }
-    // For all of them together.
-    QEventLoop loop;
-    QObject::connect(&watch, &CollectorWatch::stateChanged, &loop, [&] {
-        const bool isLooking = std::ranges::any_of(watch.links(), [](const auto &link) {
-            return link->state() == CollectorLink::State::Looking;
-        });
-        if (!isLooking)
-            loop.quit();
-    });
-    QTimer::singleShot(10s, &loop, &QEventLoop::quit);
-    loop.exec();
+    waitForAll(watch);
     int number = 0;
     for (const auto &link : watch.links()) {
+        QStringList notes;
+        if (link.get() == watch.main())
+            notes << u"main"_s;
+        else if (link.get() == watch.current())
+            notes << u"used meanwhile"_s;
+        if (link->collector().isLocal)
+            notes << u"this computer"_s;
         printLine(u"%1  %2%3 at %4: %5"_s.arg(
             QString::number(++number).rightJustified(3), link->name(),
-            link->collector().isLocal ? u" (this computer)"_s : QString(),
+            notes.isEmpty() ? QString() : u" (%1)"_s.arg(notes.join(u", "_s)),
             link->place() ? link->place()->toString() : u"an unknown address"_s, wordsFor(*link)));
         QStringList byHand;
         for (const HostPort &place : link->collector().byHand)
@@ -228,6 +245,31 @@ const KnownCollector *meant(const PairedList::Content &list, const QString &whic
     if (!found)
         *error = u"no paired collector is called \"%1\""_s.arg(which);
     return found;
+}
+
+// The user's yes to another collector while the main one is away.
+int use(const AppPaths &paths, const KnownCollector &collector)
+{
+    CollectorWatch watch(paths, TokenKind::Reporter);
+    QString error;
+    if (!watch.start(&error))
+        return failed(error);
+    const CollectorLink *main = watch.main();
+    if (!main || main->id() == collector.id) {
+        if (!watch.useMain(&error))
+            return failed(error);
+        printLine(u"\"%1\", the main collector, is the only one used now"_s.arg(collector.name));
+        return 0;
+    }
+    waitForAll(watch);
+    if (main->isAnswering())
+        return failed(
+            u"\"%1\", the main collector, answers: another one is only used while it does "
+            "not"_s.arg(main->name()));
+    if (!watch.useInstead(collector.id, &error))
+        return failed(error);
+    printLine(u"\"%1\" is used until \"%2\" is back"_s.arg(collector.name, main->name()));
+    return 0;
 }
 
 int forget(const AppPaths &paths, const KnownCollector &collector)
@@ -263,7 +305,7 @@ std::optional<int> runCollectorsCommand(const AppPaths &paths, const QStringList
         return printCollectors(paths);
     const QString what = arguments.first();
     const qsizetype count = arguments.size();
-    if (!((what == "first"_L1 || what == "remove"_L1) && count == 2) &&
+    if (!((what == "main"_L1 || what == "use"_L1 || what == "remove"_L1) && count == 2) &&
         !(what == "address"_L1 && count >= 2))
         return std::nullopt;
 
@@ -277,6 +319,8 @@ std::optional<int> runCollectorsCommand(const AppPaths &paths, const QStringList
         return failed(error);
     if (what == "remove"_L1)
         return forget(paths, *collector);
+    if (what == "use"_L1)
+        return use(paths, *collector);
 
     QList<HostPort> places;
     const QStringList texts = arguments.sliced(2);
@@ -291,16 +335,16 @@ std::optional<int> runCollectorsCommand(const AppPaths &paths, const QStringList
             const auto it = std::ranges::find(all.collectors, collector->id, &KnownCollector::id);
             if (it == all.collectors.end())
                 return;
-            if (what == "first"_L1)
-                std::rotate(all.collectors.begin(), it, it + 1);
+            if (what == "main"_L1)
+                all.makeMain(collector->id);
             else
                 it->byHand = places;
         },
         &error);
     if (!done)
         return failed(error);
-    if (what == "first"_L1)
-        printLine(u"\"%1\" is the preferred collector now"_s.arg(collector->name));
+    if (what == "main"_L1)
+        printLine(u"\"%1\" is the main collector now"_s.arg(collector->name));
     else if (places.isEmpty())
         printLine(
             u"\"%1\" is only looked for by discovery and where it was last"_s.arg(collector->name));

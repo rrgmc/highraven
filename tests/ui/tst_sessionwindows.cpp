@@ -1,11 +1,16 @@
 // Activity, Hours, the details windows and the button of the collector, over the real collector.
+#include "../collector/FakeForges.h"
 #include "LivePanels.h"
+#include "UrlSink.h"
 #include "samples/SampleSessions.h"
+#include "ui/Banner.h"
 #include "ui/CollectorButton.h"
 #include "ui/MainWindow.h"
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/Texts.h"
+#include "ui/panels/SessionListPanel.h"
+#include "ui/rows/RowDelegate.h"
 #include "ui/sessions/CopyCategoriesDialog.h"
 #include "ui/sessions/SessionDetails.h"
 
@@ -13,14 +18,37 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QMenuBar>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSplitter>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QToolButton>
 
 using namespace highraven;
 using namespace highraven::testing;
+using namespace std::chrono_literals;
+
+namespace
+{
+
+// Answers the question that comes next, whether to show another collector, which exec() waits for.
+void answerNext(bool yes)
+{
+    QTimer::singleShot(0, qApp, [yes] {
+        auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+        QVERIFY(box && box->objectName() == "confirmOther");
+        for (QAbstractButton *button : box->buttons()) {
+            if ((box->buttonRole(button) == QMessageBox::AcceptRole) == yes) {
+                button->click();
+                return;
+            }
+        }
+    });
+}
+
+} // namespace
 
 class SessionWindowsTest : public QObject
 {
@@ -101,6 +129,54 @@ private slots:
         QVERIFY(!windowNamed("sessionDetails"));
     }
 
+    void fieldPills_data()
+    {
+        QTest::addColumn<QString>("type");
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<QStringList>("fields");
+        QTest::newRow("activity") << "activity" << "activityList"
+                                  << QStringList{"Project", "Machine", "Account"};
+        // The digest says nothing of the account.
+        QTest::newRow("hours") << "hours" << "hoursList" << QStringList{"Project", "Machine"};
+    }
+
+    // Each line says in pills what its session belongs to, inside of the row at every width.
+    void fieldPills()
+    {
+        QFETCH(QString, type);
+        QFETCH(QString, name);
+        QFETCH(QStringList, fields);
+        start(type);
+        const RowListView *view = list(qPrintable(name));
+        QTRY_VERIFY(view->model()->rowCount() > 1);
+        const auto *delegate = qobject_cast<RowDelegate *>(view->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*view);
+        for (const int width : {120, 200, 300, 400, 479, 480, 559, 560, 700, 1600}) {
+            int lines = 0;
+            for (int row = 0; row < view->model()->rowCount(); ++row) {
+                const QModelIndex index = view->model()->index(row, 0);
+                const RowDrawing drawing = delegate->arrange(index, width, width, style);
+                QCOMPARE(drawing.height, delegate->heightOf(index, width, style));
+                QStringList shown;
+                for (const RowPart &part : drawing.parts) {
+                    QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
+                    QVERIFY(part.rect.bottom() < drawing.height);
+                    if (part.kind == RowPart::Kind::Pill)
+                        shown << part.toolTip.section(u':', 0, 0);
+                }
+                if (drawing.isHeading) {
+                    QVERIFY(shown.isEmpty());
+                    continue;
+                }
+                ++lines;
+                QCOMPARE(shown, fields.first(shown.size()));
+                if (width == 1600)
+                    QCOMPARE(shown, fields);
+            }
+            QVERIFY(lines > 0);
+        }
+    }
+
     void hoursOfOtherDays()
     {
         start("hours");
@@ -155,12 +231,24 @@ private slots:
         auto *timeline = details->findChild<RowListView *>("timeline");
         QTRY_VERIFY(timeline->model()->rowCount() > 5);
 
+        // Remote Control is off, and it says so instead of a button that does nothing.
+        auto *open = details->findChild<QToolButton *>("openButton");
+        QVERIFY(open->isHidden());
+        QVERIFY(factsOf(*details).contains("/remote-control"));
+
         // It follows the session.
         Script answered("checkout");
         Event turn = answered.event(EventType::TurnStart, live->now());
         turn.id = "another-turn";
+        turn.open = OpenLinks{"https://claude.ai/code/session_01AB", {}, {}};
         live->board().apply({turn});
         QTRY_VERIFY(details->findChild<QLabel *>("question")->isHidden());
+        QVERIFY(open->isVisible());
+        QVERIFY(open->text().startsWith("Open in Claude"));
+        QVERIFY(!factsOf(*details).contains("/remote-control"));
+        UrlSink sink;
+        open->click();
+        QCOMPARE(sink.opened, QUrl(turn.open->web));
 
         auto *archive = details->findChild<QToolButton *>("archiveButton");
         QCOMPARE(archive->text(), QStringLiteral("Archive"));
@@ -234,19 +322,24 @@ private slots:
         QVERIFY(live->connect());
         QCOMPARE(button.text(), QStringLiteral("Home"));
         QVERIFY(button.toolTip().contains("Connected"));
-        QVERIFY(button.toolTip().contains("Chosen automatically"));
+        QVERIFY(button.toolTip().contains("The main collector"));
 
         TestServer other;
         live->panels.choice.known.append({"two", "The office", other.place(), true, {}});
         QMenu *menu = button.menu();
         emit menu->aboutToShow();
-        QVERIFY(menu->findChild<QAction *>("automatic")->isChecked());
+        QVERIFY(actionOf(*menu, "Home (main)")->isChecked());
         QVERIFY(!menu->findChild<QAction *>("reconnect"));
+        // The main one answers, so it asks.
+        answerNext(false);
+        actionOf(*menu, "The office")->trigger();
+        QCOMPARE(button.text(), QStringLiteral("Home"));
+        answerNext(true);
         actionOf(*menu, "The office")->trigger();
         QCOMPARE(button.text(), QStringLiteral("The office"));
         QTRY_VERIFY(live->data().isLive());
         QVERIFY(live->data().sessions().isEmpty());
-        QVERIFY(button.toolTip().contains("Chosen by hand"));
+        QVERIFY(button.toolTip().contains("Only here"));
         emit menu->aboutToShow();
         QVERIFY(actionOf(*menu, "The office")->isChecked());
 
@@ -259,6 +352,147 @@ private slots:
         QVERIFY(retry);
         retry->trigger();
         QTRY_VERIFY(live->data().isLive());
+
+        // Going back asks nothing.
+        emit menu->aboutToShow();
+        actionOf(*menu, "Home (main)")->trigger();
+        QCOMPARE(button.text(), QStringLiteral("Home"));
+        QVERIFY(live->panels.choice.automatic);
+        // Nor does another one while the main one is away.
+        live->panels.choice.known[0].isAnswering = false;
+        emit menu->aboutToShow();
+        actionOf(*menu, "The office")->trigger();
+        QCOMPARE(button.text(), QStringLiteral("The office"));
+        QVERIFY(live->panels.choice.automatic);
+        QVERIFY(button.toolTip().contains("Used until \"Home\" is back"));
+    }
+
+    void pausesAndResumes()
+    {
+        const QTemporaryDir folder;
+        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
+        window.start();
+        auto *button = window.findChild<CollectorButton *>();
+        auto *pause = window.findChild<QAction *>("pauseUpdates");
+        QVERIFY(pause);
+        QCOMPARE(pause->text(), QStringLiteral("Pause Updates"));
+        // Before there is anything to show, the panels have the way back.
+        pause->trigger();
+        live->data().start();
+        QTRY_VERIFY(window.findChild<QPushButton *>("resume"));
+        QCOMPARE(button->text(), QStringLiteral("Home (paused)"));
+        window.findChild<QPushButton *>("resume")->click();
+        QTRY_VERIFY(live->data().isLive());
+        QCOMPARE(button->text(), QStringLiteral("Home"));
+        auto *list = window.findChild<RowListView *>("sessionList");
+        QTRY_VERIFY(list->model()->rowCount() > 10);
+        const int rows = list->model()->rowCount();
+
+        QMenu *menu = button->menu();
+        emit menu->aboutToShow();
+        menu->findChild<QAction *>("pause")->trigger();
+        QVERIFY(live->data().isPaused());
+        QCOMPARE(pause->text(), QStringLiteral("Resume Updates"));
+        QVERIFY(button->toolTip().contains("Paused"));
+        auto *note = window.findChild<SessionListPanel *>()->findChild<QLabel *>("panelNote");
+        QVERIFY(note->isVisible());
+        QVERIFY2(note->text().startsWith("Paused. This is from "), qPrintable(note->text()));
+        QCOMPARE(list->model()->rowCount(), rows);
+
+        emit menu->aboutToShow();
+        QVERIFY(!menu->findChild<QAction *>("reconnect"));
+        QVERIFY(!actionOf(*menu, "Home")->isEnabled());
+        QCOMPARE(menu->findChild<QAction *>("pause")->text(), QStringLiteral("Resume Updates"));
+        menu->findChild<QAction *>("pause")->trigger();
+        QTRY_VERIFY(live->data().isLive());
+        QVERIFY(!note->isVisible());
+        QCOMPARE(pause->text(), QStringLiteral("Pause Updates"));
+        window.close();
+    }
+
+    void asksBeforeAnotherCollector()
+    {
+        const QTemporaryDir folder;
+        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
+        window.start();
+        QVERIFY(live->connect());
+        auto *banner = window.findChild<Banner *>("offerBanner");
+        QVERIFY(banner);
+        QVERIFY(!banner->isVisible());
+        TestServer other;
+        FakeChoice &choice = live->panels.choice;
+        choice.known.append({"two", "The office", other.place(), true, {}});
+        choice.known[0].isAnswering = false;
+        const auto offer = [&](qsizetype index) {
+            choice.offer = index;
+            emit choice.changed();
+        };
+        offer(1);
+        QVERIFY(banner->isVisible());
+        QVERIFY2(banner->text().contains("\"Home\", does not answer. Use \"The office\""),
+                 qPrintable(banner->text()));
+        QCOMPARE(live->data().collectorName(), QStringLiteral("Home"));
+        // Dismissed, it asks again only after the main one has been back.
+        banner->findChild<QToolButton *>()->click();
+        offer(1);
+        QVERIFY(!banner->isVisible());
+        offer(-1);
+        offer(1);
+        QVERIFY(banner->isVisible());
+        banner->findChild<QPushButton *>("useOffered")->click();
+        QVERIFY(!banner->isVisible());
+        QCOMPARE(live->data().collectorName(), QStringLiteral("The office"));
+        window.close();
+    }
+
+    void saysWhichTokenDoesNotWork()
+    {
+        FakeForges forges;
+        live->board().setForges(&forges);
+        const QTemporaryDir folder;
+        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
+        window.start();
+        auto *banner = window.findChild<Banner *>("forgeBanner");
+        QVERIFY(banner);
+        QVERIFY(live->connect());
+        QVERIFY(!banner->isVisible());
+
+        const auto tell = [&](const QList<ForgeTrouble> &troubles) {
+            forges.trouble = troubles;
+            live->board().tellForgeTroubles();
+            return QTest::qWaitFor([&] { return live->data().forgeTroubles() == troubles; });
+        };
+        const Time now = currentTime();
+        const ForgeTrouble github{"github.com", "github", {"example"}, "rejected", now + 1h};
+        const ForgeTrouble gitlab{"gitlab.example", "gitlab", {}, "rate_limited", now + 1h};
+        QVERIFY(tell({github}));
+        QVERIFY(banner->isVisible());
+        QCOMPARE(banner->text(), texts::forgeTrouble(github, now));
+        const auto *replace = banner->findChild<QPushButton *>("forgeTokens");
+        QVERIFY(replace->isVisible());
+        QVERIFY(window.findChild<CollectorButton *>()->toolTip().contains(banner->text()));
+
+        // Dismissed, it stays away while the collector only tries again. Another one is news.
+        banner->findChild<QToolButton *>()->click();
+        QVERIFY(!banner->isVisible());
+        ForgeTrouble later = github;
+        later.until += 1h;
+        QVERIFY(tell({later}));
+        QVERIFY(!banner->isVisible());
+        QVERIFY(tell({later, gitlab}));
+        QVERIFY(banner->isVisible());
+        QCOMPARE(banner->text(), texts::forgeTrouble(gitlab, now));
+        QVERIFY(tell({}));
+        QVERIFY(!banner->isVisible());
+        QVERIFY(tell({github})); // it worked meanwhile
+        QVERIFY(banner->isVisible());
+
+        // Without the collector nobody knows.
+        live->panels.choice.known[0].address = "127.0.0.1:1";
+        live->data().client().reconnect();
+        QTRY_VERIFY(!banner->isVisible());
+        window.close();
+        live->board().setForges(nullptr);
     }
 
     void copiesCategories()
@@ -342,6 +576,13 @@ private:
         const auto *model = qobject_cast<ActivityModel *>(view->model());
         return model->isComplete() &&
                view->verticalScrollBar()->value() == view->verticalScrollBar()->maximum();
+    }
+    static QString factsOf(const SessionDetails &details)
+    {
+        QStringList texts;
+        for (const QLabel *label : details.findChildren<QLabel *>())
+            texts << label->text();
+        return texts.join('\n');
     }
     static QString messageOf(const SessionDetails &details)
     {

@@ -1,8 +1,12 @@
-# Managed by personal-rules (v0.15.0); /personal-rules:check compares it with the template.
 name: Release
 
-# Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N, a prerelease) checks it, builds the release files and
-# publishes the GitHub release. To redo a failed run, re-run its failed jobs.
+# Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N, a prerelease) checks it, builds and tests both systems,
+# makes the Windows setup and the signed and notarised macOS installer, and publishes the GitHub
+# release with them. Nothing is published unless all of it succeeds. To redo a failed run, re-run
+# its failed jobs.
+#
+# The repository writes this file itself (`custom` in .github/personal-rules.yml), for the signing.
+# The rest comes from RangelReale/personal-ai-rules.
 run-name: Release ${{ github.ref_name }}
 
 on:
@@ -22,16 +26,154 @@ jobs:
     with:
       version-files: CMakeLists.txt
 
-  build:
+  windows:
     needs: check
     uses: RangelReale/personal-ai-rules/.github/workflows/cpp-release.yml@v0.15.0
     with:
       version: ${{ needs.check.outputs.version }}
+      # windows-2022 has NSIS, which makes the setup; windows-2025 does not.
+      matrix: >-
+        [{"os": "windows-2022", "preset": "windows-ninja", "setup": "pwsh -File scripts/setup.ps1"}]
 
-  # Component release jobs (see release-component-*.yml) go here; add each to publish's needs.
+  # Holds no secrets: it runs the code of the build and of the tests.
+  macos-build:
+    needs: check
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      CTEST_PARALLEL_LEVEL: 3
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.0
+
+      - name: Ninja
+        run: brew install ninja
+
+      - name: Cache Qt
+        uses: actions/cache@v6
+        with:
+          path: .qt
+          key: qt-${{ runner.os }}-${{ hashFiles('scripts/setup.*') }}
+
+      - name: Download Qt
+        run: sh scripts/setup.sh
+
+      - name: Build
+        run: |
+          cmake --preset macos
+          cmake --build --preset macos
+
+      - name: Test
+        run: ctest --preset macos
+
+      # As a tar file: a zip, which artifacts are, loses the symbolic links in Qt's frameworks.
+      - name: Install
+        run: |
+          cmake --install build/macos --config Release --prefix "$PWD/install"
+          tar -cf apps.tar -C install .
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-apps
+          path: apps.tar
+          if-no-files-found: error
+          retention-days: 7
+
+  # Runs nothing of the build, which is only data here, and reads no cache. Its secrets are in the
+  # environment, which admits only tags v*.
+  macos-sign:
+    needs: [check, macos-build]
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment: release
+    env:
+      IDENTITY: Developer ID Application
+    steps:
+      # Pinned to commits, as they run beside the secrets.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-apps
+
+      # "Developer ID Application" signs the apps and "Developer ID Installer" the installer. They can
+      # come in two files with one password. A keychain of its own, with a random password, for this
+      # job only.
+      - name: Import the certificates
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATES_P12_B64: ${{ secrets.MACOS_CERTIFICATES_P12_B64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password=$(openssl rand -base64 24)
+          echo "::add-mask::$keychain_password"
+          umask 077
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          for name in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATES_P12_B64; do
+            [ -n "${!name}" ] || continue
+            echo "${!name}" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+            security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -f pkcs12 -A \
+              -P "$MACOS_CERTIFICATE_PASSWORD" || {
+              echo "::error::$name does not open with MACOS_CERTIFICATE_PASSWORD"
+              exit 1
+            }
+            rm "$RUNNER_TEMP/certificate.p12"
+          done
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
+            -k "$keychain_password" "$keychain" > /dev/null
+          # shellcheck disable=SC2046 # several keychains
+          security list-keychains -d user -s "$keychain" \
+            $(security list-keychains -d user | tr -d '"')
+          for kind in Application Installer; do
+            security find-identity -v "$keychain" | grep -q "Developer ID $kind" || {
+              echo "::error::The certificates have no valid Developer ID $kind"
+              exit 1
+            }
+          done
+
+      - name: Sign the apps
+        env:
+          APPS: ${{ runner.temp }}/apps # the repository has a folder apps
+        run: |
+          mkdir "$APPS"
+          tar -xf apps.tar -C "$APPS"
+          for app in "$APPS"/*.app; do sh packaging/macos/sign.sh "$app" "$IDENTITY"; done
+
+      - name: Make and notarise the installer
+        env:
+          APPS: ${{ runner.temp }}/apps
+          NOTARY_API_KEY: ${{ secrets.NOTARY_API_KEY }}
+          NOTARY_KEY: ${{ runner.temp }}/notary.p8
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_API_ISSUER }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          (umask 077 && printf '%s\n' "$NOTARY_API_KEY" > "$NOTARY_KEY") # not for the installer
+          sh packaging/macos/package.sh "$APPS" "highraven-${VERSION%%-*}-macos.pkg" \
+            "Developer ID Installer"
+
+      # publish attaches the artifacts named release-*.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos
+          path: highraven-*-macos.pkg
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Remove the keychain and the key
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/certificate.p12"
 
   publish:
-    needs: [check, build]
+    needs: [check, windows, macos-sign]
     permissions:
       contents: write
     uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v0.15.0

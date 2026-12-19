@@ -1,10 +1,13 @@
 // The session list as a widget, over the real collector: what it shows, its menus, dragging, and
 // the dialogs that change it.
 #include "LivePanels.h"
+#include "UrlSink.h"
+#include "platform/gui/Desktop.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/SessionDelegate.h"
+#include "ui/rows/SessionParts.h"
 #include "ui/sessions/FilterForm.h"
 #include "ui/sessions/GroupEditor.h"
 #include "ui/sessions/PanelSettingsDialog.h"
@@ -152,6 +155,42 @@ private slots:
         // Two quick clicks on it are not a double click on the row.
         QTest::mouseDClick(list()->viewport(), Qt::LeftButton, Qt::NoModifier, link);
         QVERIFY(!windowNamed("sessionDetails"));
+    }
+
+    void opensItInItsApp()
+    {
+        Event open = one->turn(live->now());
+        open.open =
+            OpenLinks{"https://claude.ai/code/session_01AB", "claude://claude.ai/code/session_01AB",
+                      "claude://claude.ai/epitaxy/local_1a"};
+        live->board().apply({open});
+        live->panels.choice.self = "laptop"; // where the session is
+        start();
+        QVERIFY(!menuOf("Second")->findChild<QAction *>("openInApp")); // has no links
+
+        UrlSink sink;
+        const auto menu = menuOf("First");
+        auto *item = menu->findChild<QAction *>("openInApp");
+        QVERIFY(item);
+        QCOMPARE(item->text(), QStringLiteral("Open in Claude"));
+        item->trigger();
+        // The app is on this computer, or it is not.
+        const bool hasApp = desktop::hasProgramFor("claude");
+        QCOMPARE(sink.opened, QUrl(hasApp ? open.open->local : open.open->web));
+        auto *page = menu->findChild<QAction *>("openPage");
+        QCOMPARE(page != nullptr, hasApp);
+        if (page) {
+            page->trigger();
+            QCOMPARE(sink.opened, QUrl(open.open->web));
+        }
+
+        // With a second account, it says which one the app must show.
+        Script other("other");
+        Event start = other.start(live->now());
+        start.account = "home";
+        live->board().apply({start});
+        QTRY_COMPARE(menuOf("First")->findChild<QAction *>("openInApp")->text(),
+                     QStringLiteral("Open in Claude (work)"));
     }
 
     void categoriesFromTheMenu()
@@ -474,6 +513,121 @@ private slots:
         if (QWidget *open = windowNamed("categoriesDialog"))
             open->close();
         QVERIFY(done);
+    }
+
+    // What the groups do not name is in pills after the title. Where they do not fit, the long ones
+    // are cut first, and then the last ones are left out.
+    void fieldPills()
+    {
+        start({{"group", QJsonArray()}});
+        Session session = live->data().find(two->key())->session;
+        session.project = "example/a-project-with-a-rather-long-name";
+        session.machine = "laptop";
+        session.account = "work";
+        live->data().put(session);
+        QCoreApplication::processEvents();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        const auto pillsAt = [&](int width) {
+            const RowDrawing drawing =
+                delegate->arrange(indexOf(list(), "Second"), width, width, style);
+            std::vector<RowPart> pills;
+            for (const RowPart &part : drawing.parts) {
+                if (part.kind == RowPart::Kind::Pill)
+                    pills.push_back(part);
+            }
+            return pills;
+        };
+
+        const std::vector<RowPart> wide = pillsAt(1400);
+        QCOMPARE(wide.size(), size_t(3));
+        QCOMPARE(wide[0].text, session.project);
+        QCOMPARE(wide[0].toolTip, QStringLiteral("Project: ") + session.project);
+        QCOMPARE(wide[1].toolTip, QStringLiteral("Machine: laptop"));
+        QCOMPARE(wide[2].toolTip, QStringLiteral("Account: work"));
+
+        const QStringList names{session.project, session.machine, session.account};
+        bool hasLeftOneOut = false;
+        bool hasCutOne = false;
+        for (int width = 120; width < 600; width += 10) { // on a line of their own
+            const std::vector<RowPart> pills = pillsAt(width);
+            hasLeftOneOut |= pills.size() < 3;
+            if (pills.size() == 3 && pills[0].rect.width() < wide[0].rect.width()) {
+                hasCutOne = true;
+                QVERIFY(pills[0].rect.width() >= pills[1].rect.width());
+            }
+            for (size_t i = 0; i < pills.size(); ++i) {
+                QCOMPARE(pills[i].text, names.at(qsizetype(i)));
+                QVERIFY(i == 0 || pills[i].rect.left() > pills[i - 1].rect.right());
+            }
+        }
+        QVERIFY(hasLeftOneOut);
+        QVERIFY(hasCutOne);
+
+        // Names shorter than what is left of a cut one.
+        session.project = "a";
+        session.machine = "b";
+        session.account = "c";
+        live->data().put(session);
+        QCoreApplication::processEvents();
+        QCOMPARE(pillsAt(1400).size(), size_t(3));
+        QCOMPARE(pillsAt(590).size(), size_t(3));
+
+        panel->setSettings({{"group", QJsonArray{"project", "machine", "account"}}});
+        QCoreApplication::processEvents();
+        QVERIFY(pillsAt(1400).empty());
+    }
+
+    // The list has the repositories that the session works in now, and the details window all.
+    void activeRepositories()
+    {
+        using Repos = SessionParts::Repos;
+        const Time prompt = timeFromText(u"2026-03-02T10:00:00Z");
+        Session session;
+        const auto add = [&](const QString &branch, Time touched) {
+            Repo repo;
+            repo.dir = branch;
+            repo.repo = "github.com/example/shop";
+            repo.branch = branch;
+            repo.touchedAt = touched;
+            session.repos.append(repo);
+        };
+        const auto lines = [&](Repos which) {
+            const RowStyle style{QFont(), QPalette()};
+            QStringList lines;
+            for (int i = 0; i < SessionParts::repoLines(session, which); ++i) {
+                RowDrawing drawing;
+                RowLine line(drawing, style, 0, 600, 0, 20);
+                SessionParts::addRepoLine(line, session, which, i, prompt);
+                lines.append(drawing.parts.front().text.section(QStringLiteral(" · "), 1));
+            }
+            return lines;
+        };
+        QCOMPARE(lines(Repos::Active), QStringList());
+        add("now", prompt + std::chrono::minutes(5));
+        add("before", prompt - std::chrono::minutes(9)); // it can have been touched again since
+        add("old", prompt - std::chrono::hours(1));
+        const QStringList all{"now", "before", "old"};
+        QCOMPARE(lines(Repos::All), all);
+        QCOMPARE(lines(Repos::Active), QStringList{"now"}); // no prompt is known
+        session.lastPromptAt = prompt;
+        QCOMPARE(lines(Repos::Active), (QStringList{"now", "before"}));
+        session.lastPromptAt = prompt + std::chrono::hours(2); // and nothing was touched since
+        QCOMPARE(lines(Repos::Active), QStringList{"now"});
+
+        PullStatus pull;
+        pull.url = "https://github.com/example/shop/pull/7";
+        pull.number = 7;
+        pull.state = "open";
+        RepoStatus status;
+        status.dir = "old";
+        status.repo = "github.com/example/shop";
+        status.pulls = {pull};
+        session.forge = {status};
+        QCOMPARE(lines(Repos::Active), (QStringList{"now", "old"}));
+        session.forge[0].pulls[0].state = "merged";
+        QCOMPARE(lines(Repos::Active), QStringList{"now"});
+        QCOMPARE(lines(Repos::All), all);
     }
 
     // The height of a row is told without arranging it, so the two have to agree.

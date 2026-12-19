@@ -41,6 +41,7 @@ private slots:
     void sessionsGoOnBesideEachOther();
     void gitThatHangs();
     void saysWhereItWorks();
+    void forgetsWhatWasDeleted();
     void holdsATurnsEnd();
     void holdsNoLongerThanNeeded();
     void theHoldEnds();
@@ -48,6 +49,7 @@ private slots:
     void waitsForTheLastReply();
     void waitsNotForEver();
     void countsSubagents();
+    void findsWhereToOpenIt();
     void repliesThatAsk();
     void heartbeatsStayHere();
     void anEndForgets();
@@ -182,6 +184,38 @@ void SessionQueuesTest::saysWhereItWorks()
     QCOMPARE(tools->dir, u"tools"_s); // no path to it
 }
 
+// A worktree is deleted once its work is merged.
+void SessionQueuesTest::forgetsWhatWasDeleted()
+{
+    const QString tree = u"shop/.claude/worktrees/fix"_s;
+    m_fixture->write(u"shop/.git/HEAD"_s, "ref: refs/heads/main\n");
+    m_fixture->write(tree + u"/.git"_s, "gitdir: nowhere\n"); // there, but not to be read
+    const QString shop = m_fixture->at(u"shop"_s);
+    const auto edit = [&](int number, const QString &file) {
+        take(hook(number, u"PostToolUse"_s,
+                  {{"cwd"_L1, shop},
+                   {"tool_name"_L1, "Edit"_L1},
+                   {"tool_input"_L1, QJsonObject{{"file_path"_L1, m_fixture->at(file)}}}}));
+    };
+    const auto folders = [&] {
+        QStringList folders;
+        for (const Repo &repo : m_fixture->sink.events.last().repos.value_or(QList<Repo>()))
+            folders.append(repo.dir);
+        folders.sort();
+        return folders;
+    };
+    edit(1, tree + u"/a.txt"_s);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 1);
+    QCOMPARE(folders(), (QStringList{u"."_s, u".claude/worktrees/fix"_s}));
+    take(hook(2, u"UserPromptSubmit"_s, {{"cwd"_L1, shop}}));
+    QTRY_COMPARE(m_fixture->sink.events.size(), 2);
+    QCOMPARE(folders(), (QStringList{u"."_s, u".claude/worktrees/fix"_s}));
+    QVERIFY(QDir(m_fixture->at(tree)).removeRecursively());
+    edit(3, u"shop/b.txt"_s);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 3);
+    QCOMPARE(folders(), QStringList{u"."_s});
+}
+
 // The end of the turn's last tool call comes a moment after the turn's end, with the question that
 // the turn ends in.
 void SessionQueuesTest::holdsATurnsEnd()
@@ -281,6 +315,53 @@ void SessionQueuesTest::waitsNotForEver()
     QTRY_VERIFY(isDone());
     QCOMPARE(m_fixture->sink.types(), u"turn.end"_s);
     QCOMPARE(m_fixture->sink.types(u"s2"_s), u"turn.end"_s);
+}
+
+void SessionQueuesTest::findsWhereToOpenIt()
+{
+    m_options.transcriptWait = kNever;
+    start(m_options);
+    const auto inApp = [this](int number, const QString &name) {
+        HandOver event = hook(number, name, {{"transcript_path"_L1, m_fixture->at(u"t.jsonl"_s)}});
+        event.appSession = u"local_1a"_s;
+        return event;
+    };
+    const auto open = [this] { return *m_fixture->sink.events.last().open; };
+    const QString web = u"https://claude.ai/code/session_01AB"_s;
+    const QString local = u"claude://claude.ai/epitaxy/local_1a"_s;
+    m_fixture->write(u"t.jsonl"_s,
+                     R"({"type":"bridge-session","sessionId":"s1","bridgeSessionId":"cse_01AB"})"
+                     "\n");
+    take(inApp(1, u"UserPromptSubmit"_s));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(open(), (OpenLinks{{}, {}, local})); // nothing has read the transcript yet
+
+    // A question reads it, and does not wait for a reply.
+    take(inApp(2, u"PermissionRequest"_s));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.types(), u"turn.start input.required"_s);
+    QCOMPARE(open().web, web);
+    QCOMPARE(open().local, local);
+    QVERIFY(!m_fixture->sink.events.last().tokens);
+
+    // Later events know it, until it is turned off.
+    take(inApp(3, u"UserPromptSubmit"_s));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(open().web, web);
+    m_fixture->write(u"t.jsonl"_s,
+                     R"({"type":"bridge-session","sessionId":"s1","bridgeSessionId":""})"
+                     "\n" +
+                         replyLine("msg_a", 10, 1),
+                     QIODevice::Append);
+    take(inApp(4, u"Stop"_s));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.events.last().tokens->input, 10);
+    QCOMPARE(open(), (OpenLinks{{}, {}, local}));
+
+    // In a terminal the hook itself says it, whatever the transcript once said.
+    take(hook(5, u"UserPromptSubmit"_s));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(open(), OpenLinks());
 }
 
 void SessionQueuesTest::countsSubagents()

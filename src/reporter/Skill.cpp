@@ -113,4 +113,28 @@ bool writeSkill(const QString &configFolder, const SkillSetup &setup, bool force
     return true;
 }
 
+bool readSkill(const QString &configFolder, QString *text)
+{
+    QFile file(skillFile(configFolder));
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    *text = QString::fromUtf8(file.readAll());
+    return text->contains(kMark);
+}
+
+bool removeSkill(const QString &configFolder, QString *error)
+{
+    const QString path = skillFile(configFolder);
+    if (QString text; !readSkill(configFolder, &text))
+        return true;
+    QFile file(path);
+    if (!file.remove()) {
+        if (error)
+            *error = u"%1: %2"_s.arg(QDir::toNativeSeparators(path), file.errorString());
+        return false;
+    }
+    QDir().rmdir(QFileInfo(path).path()); // only when nothing else is in it
+    return true;
+}
+
 } // namespace highraven

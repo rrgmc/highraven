@@ -1,11 +1,14 @@
 #include "platform/channel/SessionLink.h"
+#include "platform/channel/StopProgram.h"
 #include "platform/channel/UiChannel.h"
 #include "platform/core/Console.h"
 #include "platform/core/InstanceLock.h"
 #include "platform/core/StartOptions.h"
 #include "platform/core/StopSignals.h"
 #include "platform/gui/Desktop.h"
+#include "platform/gui/GlobalHotkey.h"
 #include "platform/gui/GuiApplication.h"
+#include "platform/gui/TrayIcon.h"
 #include "secure/Tls.h"
 #include "ui/MainWindow.h"
 #include "ui/data/CollectorData.h"
@@ -18,6 +21,7 @@
 #include <QApplication>
 #include <QDeadlineTimer>
 #include <QMessageBox>
+#include <QTimer>
 
 #include <optional>
 
@@ -67,12 +71,24 @@ int main(int argc, char *argv[])
     StartOptions options = StartOptions::parse(programArguments(argc, argv));
     // Windows starts it with a session's address when a notification is clicked.
     QString session;
-    if (options.rest.size() == 1)
+    if (options.rest.size() == 1 && isSessionLink(options.rest.first())) {
         session = sessionOfLink(options.rest.first());
-    if (!session.isEmpty())
+        options.rest.clear();
+    }
+    // For a setup that replaces the program.
+    const bool isToQuit = options.rest == QStringList{QStringLiteral("quit")};
+    if (isToQuit)
         options.rest.clear();
     if (const auto code = options.answer(QStringLiteral("highraven")))
         return *code;
+    if (isToQuit) {
+        const QCoreApplication application(argc, argv);
+        QString error;
+        if (stopUi(AppPaths(options.dataFolder), &error))
+            return 0;
+        printErrorLine(QStringLiteral("highraven: ") + error);
+        return 1;
+    }
 
     const QApplication application(argc, argv);
     const AppPaths paths(options.dataFolder);
@@ -99,10 +115,21 @@ int main(int argc, char *argv[])
     MainWindow window(paths, registry, &data);
     sessions.setAppActions(window.appActions());
 
+    const auto quit = [&window] {
+        window.save();
+        QApplication::exit(0);
+    };
     UiChannelServer channel(paths, [&](const QString &action, const QJsonObject &message) {
         const QString id = message.value(QLatin1String("id")).toString();
         if (action == QLatin1String(uichannel::openSession) && !id.isEmpty()) {
+            // While the app is hidden, its window would have no menu bar and no icon in the Dock.
+            desktop::setInDock(true);
             sessions.open(id);
+            return true;
+        }
+        if (action == QLatin1String(uichannel::quit)) {
+            // Once the answer is on its way.
+            QTimer::singleShot(50, &window, quit);
             return true;
         }
         window.showInFront();
@@ -112,12 +139,16 @@ int main(int argc, char *argv[])
         printErrorLine(channel.errorString()); // only a second start misses it
 
     const StopSignals signals_;
-    QObject::connect(&signals_, &StopSignals::stopRequested, &window, [&window] {
-        window.save();
-        QApplication::exit(0);
+    QObject::connect(&signals_, &StopSignals::stopRequested, &window, quit);
+
+    // Where the window is in sight, a click on the Dock icon changes nothing.
+    desktop::whenReopened([&window] {
+        if (!window.isVisible() || window.isMinimized())
+            window.showInFront();
     });
 
     data.start();
+    window.useTray(systemTray(), std::make_unique<GlobalHotkey>());
     window.start();
     if (!session.isEmpty())
         sessions.open(session);

@@ -4,7 +4,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 
 | | Milestone | Needs |
 |---|---|---|
-| [ ] | [M0 Checks](#m0-checks) | real machines, and a person at each |
+| [x] | [M0 Checks](#m0-checks) | real machines, and a person at each |
 | [x] | [M1 Skeleton](#m1-skeleton) | |
 | [ ] | [M2 Protocol and collector](#m2-protocol-and-collector) | M0 (live stream), M1 |
 | [ ] | [M3 Hook and Reporter](#m3-hook-and-reporter) | M0 (hook), M2 |
@@ -33,7 +33,7 @@ Small throwaway programs, run on real machines.
 | Check | Windows | macOS | Linux |
 |---|---|---|---|
 | Hook: time | [done](claude-code.md#forwarding-time) | [done](claude-code.md#forwarding-time) | not asked for |
-| Hook: nothing lost | `claude -p` and a stopped Reporter [done](claude-code.md#how-hooks-are-killed); closing a terminal or Desktop session is being logged | [done](claude-code.md#how-hooks-are-killed) | not asked for |
+| Hook: nothing lost | [done](claude-code.md#how-hooks-are-killed) | [done](claude-code.md#how-hooks-are-killed) | not asked for |
 | Live stream | short run [done](platforms.md#the-http-server) | not asked for | [done](platforms.md#the-http-server) in a container, over four hours |
 | Tray and notifications | [done](platforms.md#windows) | [done](platforms.md#macos): the tray version notifies, a headless one does not | not tested; the probe builds |
 
@@ -112,7 +112,7 @@ Headless.
 1. Build, and copy the programs out of the build folder, with the Qt files beside them, to a folder of their own: `<programs>`. The hooks point there, and a build cannot replace programs that run.
 2. Start `highraven-collector run` in a terminal, and leave it open. Without a `config.json` it listens on every address, so Windows may ask about the network; `{"listen": "localhost"}` in `~/.highraven/collector/config.json` keeps it to this computer.
 3. Reporter pairs with a collector on the same computer by itself. To try automatic summaries, which use the account's allowance, write `{"summaries": {"automatic": true}}` to `~/.highraven/reporter/config.json`.
-4. For each Claude account: `highraven-reporter install --dir <config folder> --account <label>`, and for `/highraven-summary` also `highraven-reporter skill --dir <config folder> --account <label>`. Other hooks in the file stay, and the old file is kept beside it.
+4. For each Claude account, **Claude Code…** in the menu of Reporter's icon, or: `highraven-reporter install --dir <config folder> --account <label>`, and for `/highraven-summary` also `highraven-reporter skill --dir <config folder> --account <label>`. Other hooks in the file stay, and the old file is kept beside it.
 5. `highraven-reporter start`, then work in new sessions. `highraven-reporter status --dir <config folder>` shows the queue, the last error and the hooks.
 6. See the states in the UI, `highraven`. Stop and start each program now and then, and let the machine sleep.
 7. To undo it: `highraven-reporter uninstall --dir <config folder>` for each account, then `highraven-reporter stop`, and delete `<config folder>/skills/highraven-summary`.
@@ -122,7 +122,7 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 ## M4 Pairing and several collectors
 
 - Keys, the certificate, [pairing](design.md#pairing-a-machine) by comparing a number, revoking, and HTTPS checked by fingerprint.
-- The ranked list, discovery, and moving between collectors.
+- The list, discovery, a main collector for each computer, and a yes before another one is used.
 - A queue per collector, with the 30 days and the size limit.
 
 **As built, the first part** (what stands alone, in `src/secure` and `src/discovery`; checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
@@ -143,6 +143,7 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 - `src/dialogs` has the dialogs, which the UI and the menus of the trays open: `ConnectDialog`, `CollectorsDialog`, `MachinesDialog` and `PairMachineDialog`.
 - `tst_severalcollectors` runs two collectors and a Reporter as the real programs on loopback: paired by the commands, the preferred one stopped and back with nothing doubled, a collector with another key at a known address, a machine removed and paired again, and a changed port found by discovery.
 - Measured on macOS with the real programs on loopback: when the preferred collector stopped or was killed, the UI showed the other one after 1 s. Reporter took 15 s there, as a test copy has no notifications and so no stream whose end it notices. With them on it moves at once too (`tst_reporternotices`). Both left a frozen one after 21 s. The way back took 61 to 80 s, the steady minute included.
+- **[The main collector](design.md#the-main-collector)** replaced moving to the next one by itself. `CollectorWatch::offered` says whom to ask about, `useInstead` is the yes, and `OfferBanner` asks in the main window. The times above are from before: the yes takes the place of the move, and the way back is the same.
 - The notices of M7 come over the paired connections, a collector and a Reporter on one computer pair by themselves, and the menus of both icons have the pairing dialogs.
 
 **To try it between two computers** (nothing here was done on a real network):
@@ -152,7 +153,7 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 3. On the other computer (B), choose **Connect to a collector…** in the UI or in the menu of Reporter's icon. A must be in the list as open: that is the real broadcast, which has never been tried. If it is not, type A's address, which tells a blocked broadcast from a blocked port.
 4. Compare the numbers, and say yes on both. A lists B, and B's UI shows A's sessions.
 5. Give B a collector of its own (`highraven-collector run`). It pairs by itself, and takes the second place under **Collectors…**.
-6. Take B off the network and work there for a while. B's UI moves to its own collector within seconds. Back on the network, A gets what it missed, with nothing doubled, and B's UI returns to it after about a minute.
+6. Take B off the network and work there for a while. After 10 s B's window says that A does not answer, and offers B's own collector. After a minute a notification says it too. Say yes in the window, and see that notifications come again. Back on the network, A gets what it missed, with nothing doubled, and B returns to it after about a minute. The next time it asks again: use **Use … Until … Is Back** in the menu of Reporter's icon then.
 7. Give A another address, such as with another network, and see that B finds it again within a minute or so.
 8. On A, remove B under **Paired machines…**. B's UI says so at once. Pair it again, and see that A lists it once.
 9. On B, choose **Manage categories…**, then **Copy…**.
@@ -242,15 +243,16 @@ The [poller](collector.md#pull-requests-and-ci), the pull request chips and chec
 - `src/forge` asks the forges, with no Qt beyond Core and Network, and knows nothing of sessions. In `src/collector`, `ForgePoller` decides what to ask and when, `ForgeStore` keeps the answers, and `ForgeNews` finds the notices and the ends of waits.
 - The board only holds a `ForgeView`, so the sessions carry what the forges say wherever they go, and everything works without a poller.
 - `NoticeRules` reads `notify` in `config.json`, for these kinds and those of M7.
-- The panels show the pull requests and checks with no change. They do not say yet when a token is refused: `GET /forges` and the stream's `forges` have it.
+- The panels show the pull requests and checks with no change. A line at the top of the main window names each token that is rejected or rate limited, and when it is tried again.
+- `ForgeSettings` changes the tokens in `config.json` for the dialogs in `src/dialogs`, and `ForgePoller` goes on with them without a restart.
 
 Still to do, with real tokens:
 
 1. Make the tokens. GitHub: a fine-grained one, read-only, with Actions, Commit statuses, Contents, Pull requests and Metadata, for the repositories to watch. GitLab: one with `read_api`.
-2. Put them in the collector's `config.json` under [`forges`](collector.md#tokens-and-forges), and start it again. Its log says when one is refused.
+2. Add them under **GitHub and GitLab…** in the UI or in the menu of the collector's icon. The list says when one works or is rejected, once a session has a repository that it is for.
 3. In a session with an open pull request, see its number, title and checks in the panels within a minute, for a public and a private GitHub repository and for GitLab. Compare the counts and the review with the web page, once for a pull request with over 100 checks.
 4. Open a session in a repository that the token cannot see ("no access"), and in one with a commit that is not pushed ("not pushed").
-5. Put a wrong token in and start again: the log names its host, the sessions say that the token fails, and the collector goes on.
+5. Put a wrong token in: the log names its host, the sessions say that the token fails, the main window names the host at its top, and the collector goes on.
 6. Turn on `notify`, let a check fail and merge a pull request: one notice each in `GET /notices`, and none after a restart.
 7. Let a session turn on auto-merge and end its turn: it stays in the background, and is ready within a minute after the merge.
 8. As they come by: a place in a real merge queue, a GitLab merge train, a merge request and a pull request from a fork, a path with capitals, and GitLab's rate limit headers.
@@ -260,9 +262,16 @@ Still to do, with real tokens:
 - An installer per system, with the apps as options.
 - On Linux, a `.desktop` file for each program with a window, and the app icon: Wayland shows a window's icon only from there.
 - A package and a container for the headless collector, and the Windows service.
+- **A headless Reporter for Linux,** with the hook and no UI, for WSL and for servers where sessions run. Built from source it works in WSL 2 (Ubuntu 24.04, December 2026), as a computer of its own that is paired with the collector on Windows.
+  - An archive with the Qt libraries it needs, made by the release workflow and unpacked in the home folder, with no administrator. Not a container: Reporter and the hook need the sessions' own transcripts and repositories.
+  - In a folder whose name has no version, since the hooks hold its path.
+  - Built on an older distribution than the Debian 13 of `task linux`: a program may not start where glibc is older than where it was built.
+  - Its install steps say to set `machine` in WSL, which has the host name of its Windows.
 - The macOS apps signed with a Developer ID and notarised.
 - Upgrading in place while the apps run.
 - Install steps for each system, and the [trademark search](design.md#open-questions) before the first release.
+
+**Built so far:** the Windows setup, the macOS installer, the [install steps](install.md), upgrading in place, and a [workflow](../.github/workflows/release.yml) that makes a GitHub release of both from a version tag, with the macOS installer signed and notarised. The Windows setup is not signed. Still to do: Linux (the desktop apps, the headless collector and the headless Reporter), the container, the Windows service, the trademark search, and a first release.
 
 ## M10 Other agents
 

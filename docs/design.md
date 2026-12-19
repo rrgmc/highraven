@@ -1,12 +1,12 @@
 # Design
 
-Status: design, written 2026-12-18. Built so far: the skeleton (M1). The order of work is in [milestones.md](milestones.md).
+Status: design, written 2026-12-18. What is built, and the order of work, is in [milestones.md](milestones.md).
 
 High Raven shows every AI coding session running across several computers: which ones are working, which are waiting for me, which are done, and what each is about. It is a set of native C++ apps:
 
 - the main UI is a Qt 6 desktop app, with dashboards made of panels;
 - every machine runs a small resident app that reports its sessions;
-- one or more collectors store what is reported, and each machine prefers one over the others.
+- one or more collectors store what is reported, and each machine has a main one.
 
 This document holds the decisions and the shape of the whole. The details are in their own documents:
 
@@ -35,8 +35,8 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Linux | The headless collector is tested, in a container. The desktop apps are kept building, but nobody tries them on a Linux desktop in M0 to M11 | Decided |
 | HTTP server | Qt's own, in the tray and the headless collector | Decided |
 | Web page | None in the first version; the phone gets ntfy notifications, and the JSON API stays complete | Decided |
+| Several collectors | Each has a fixed ID, and each machine has a main one. Another one is used only after a yes, until the main one is back ([how](#the-main-collector)) | Decided |
 | Phone and tablet | Two native apps that only view, after the first version ([mobile.md](mobile.md)). They have saved views, not dashboards | Decided |
-| Several collectors | Each has a fixed ID, and each machine ranks the ones it knows | Decided |
 | Categories and archive | Separate on each collector, never synced | Decided |
 | Dashboards | Several, as tabs along the top; panels laid out as in Mirante | Decided |
 | Dashboard storage | On each computer, with export and import | Decided |
@@ -51,7 +51,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Collector's key | RSA: Windows' own TLS refuses a server with an elliptic-curve key ([platforms.md](platforms.md#the-http-server)) | Proposed |
 | Where every app keeps its files | `.highraven` in the home folder, on every system ([why not AppData](platforms.md#the-desktop-apps-private-folders), [what is in it](#files-and-the-test-mode)) | Proposed |
 | Notifications | Simple ones in the first version; very customizable ones later ([M11](milestones.md#m11-custom-notifications)) | Decided |
-| Where they show | On the computer in use only, with a setting for all of them ([how](collector.md#the-computer-in-use)) | Decided |
+| Where they show | On the computer in use only, with a setting for all of them and a switch on each ([how](collector.md#the-computer-in-use)) | Decided |
 | Default ports | UDP 47610 for discovery, TCP 47611 for the collector, TCP 47612 for Reporter on loopback | Proposed |
 
 ## The apps
@@ -76,7 +76,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | **Hook** | for one event | no | hands the event to Reporter, or to a spool folder, and exits |
 | **Reporter** | always, on every machine | yes | turns hook input into events, keeps a queue per collector, writes the summaries, shows the notifications |
 | **Collector** | always, on the home machine or server; optionally on a laptop | yes | stores events, keeps the states, serves the API, polls GitHub and GitLab, builds the digest |
-| **UI** | when opened | no | dashboards, session details, settings |
+| **UI** | when opened | [if wanted](#hiding-to-the-tray) | dashboards, session details, settings |
 
 The per-machine app is called **Reporter**, not "agent": that word already means an AI product here, and a session's helpers are **subagents**.
 
@@ -183,19 +183,23 @@ Keys and tokens are the programs' business. Nobody sees one, copies one, or open
 - **Pairing is opened at the collector only,** by its tray menu, its `pair` command, or the UI of the same computer. From the UI of another machine it would let whoever sits there bring in a third one, without the collector's user knowing.
 - **The number is compared, never typed.** Both sides compute it from the collector's key, as each of them sees it, from a one-time secret of the machine, and from a random value each, to which they are bound before they see the other's. So a program in between cannot make both machines show the same number. It proves the collector's fingerprint as well, which the machine then keeps. [protocol.md](protocol.md#pairing) has the messages and the reasoning.
 - **Both sides have to say yes.** With Allow alone, a false collector on the network could allow the machine itself, and get its events.
-- **On the collector's own machine there are no steps:** Reporter and the UI pair over loopback, through a file that only their user can read, whichever comes first. It takes the last place in the ranked list, behind the collectors that were picked by hand. One that the user takes off the list is not paired by itself again.
+- **On the collector's own machine there are no steps:** Reporter and the UI pair over loopback, through a file that only their user can read, whichever comes first. It takes the last place in the list, behind the collectors that were picked by hand. One that the user takes off the list is not paired by itself again.
 - **When discovery cannot find it** (Tailscale, another subnet, a container), the list has a field for a name or address. The rest is the same.
 - **With no display,** `highraven-collector pair` and `highraven-reporter pair` do the same in a terminal: a list, the number, and a yes or no.
 - **Paired machines** are listed by name in the collector's tray and in the UI, with when each was last heard from and a **Remove** button. A removed machine is refused at once, its open connections end, and it is told why. It keeps the collector in its list, with what waits for it, until it is paired again or the user takes it off.
 - **Reporter, the UI and the commands share one list** of collectors (`reporter/collectors.json`), so pairing in one of them is pairing for all, and the collector lists the computer once. Pairing again takes the place of the old entry on both sides.
 
-### Finding and preferring
+### The main collector
 
-- Each machine keeps a **ranked list** of the collectors it is paired with. For each one it knows the last address that worked, any address set by hand (such as a Tailscale name, which discovery cannot find), and what [LAN discovery](collector.md#discovery) answers.
+- Each machine keeps a **list** of the collectors it is paired with. For each one it knows the last address that worked, any address set by hand (such as a Tailscale name, which discovery cannot find), and what [LAN discovery](collector.md#discovery) answers.
 - Discovery waits for every answer within its second, instead of taking the first, and considers only paired fingerprints, except to list collectors for pairing.
-- The UI and the notifications follow the **highest-ranked collector that answers**. They move down the list when it stops answering, and back up once a better one has answered steadily for a minute.
-- Nothing waits for a collector that is off: all are asked at the same time, and one that stops is left at once.
-- In the UI, a collector can also be chosen by hand, until the program ends. It stays chosen while it does not answer. The window always shows which one it is on, and whether that was chosen or automatic.
+- **The first in the list is the main one.** The UI and the notifications follow it, and stay with it when it does not answer. The other collectors are for being offline, such as a laptop's own one away from home.
+- **Another one needs my yes.** When the main one has been silent for 10 s and another one answers, the main window asks, and Reporter's menu has the same command. After a minute Reporter also says so in a notification, once, since none comes from the other collector before the yes.
+- **One yes is for the whole computer, until the main one is back.** It is kept in the list that Reporter and the UI share, so it outlives a restart. Once the main one has answered steadily for a minute, both go back to it by themselves, and the yes is over: the next time they ask again.
+- Going back to the main one never needs a yes, and neither does making another one the main one, under **Collectors…**.
+- While the main one answers, the UI can show another one after a question. That is for this window only, until the program ends, and the notifications stay with the main one.
+- Nothing waits for a collector that is off: all are asked at the same time. The window always shows which one it is on, and why.
+- Events are not part of this: they go to every paired collector.
 
 ### Delivery
 
@@ -231,12 +235,27 @@ Both may decide that the same session needs me.
 
 - The window is a **row of tabs along the top**, one per dashboard, over the current dashboard. There is no tree on the left.
 - The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a colour, shown as a dot on its tab. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
-- "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program; the dashboards that were detached then are detached again at the next start.
-- The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right.
+- "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program, unless it [hides to the tray](#hiding-to-the-tray); the dashboards that were detached then are detached again at the next start.
+- The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
 
 ### One UI
 
 One UI runs per user and data folder. A second start asks the first one to show its window, over a local socket that only the user can open, and ends. A message is one line of JSON, such as `{"do":"show"}`. `{"do":"openSession","id":"..."}` opens a session's [details window](#session-details), also while the UI is still connecting: a clicked notification sends it. On Windows the click starts the UI with the session's address, `highraven:session/<id>`, which it hands to the one that runs. The UI speaks first and gives its process ID, because on Windows the caller must let that process take the keyboard before it asks.
+
+### Hiding to the tray
+
+**File > Settings…** has three choices, all off at first and kept in `ui/config.json`:
+
+- **Closing the window keeps High Raven in the tray.** The detached dashboards and the details windows hide with it, and come back with it. Quit still ends the program.
+- **Minimising the window moves it to the tray.** Only that window: a detached dashboard may be there to stay in sight on another monitor.
+- **A key that works in every program.** When the user works in High Raven it hides all of it, otherwise it brings it to the front. There is no default, as any key could be one that another program uses. One without Ctrl, Alt or Win (Command, Option or Control), other than a function key, is refused: it could no longer be typed.
+
+And what follows from them:
+
+- **The icon is there only while one of the three is on,** since Reporter and the collector may each have one already. It shows the raven on its summit. A click opens the window, and the menu has the settings and Quit.
+- **Without a place for the icon nothing hides:** closing ends the program, and the key minimises the window.
+- **A dialog that waits for an answer never hides.** The key and the icon bring it to the front, and Quit in the icon's menu does not end the program under it.
+- **On macOS the app leaves the Dock** while everything is hidden. Opening it again from the Finder shows it.
 
 ### Panels and layout
 
@@ -278,15 +297,16 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 ### A session's line
 
-- **Always:** the state's badge, the title, the project, machine and account that its groups don't already name, the category's badge in its colour (italic when it comes from the project's default), and the age.
+- **Always:** the state's badge, the title, the category's badge in its colour (italic when it comes from the project's default), the project, machine and account that its groups don't already name, and the age.
+- **The project, machine and account** are pills: an outline with the field's icon and colour, and its name in the tooltip. They are not filled, because filled badges say how a session is doing, in colours much like these. When room is short the longest are cut first, then the last are left out. Activity and Hours show the same pills on every line, as they have no groups that name them; the digest behind Hours has no account.
 - **The question,** under the title, when the session waits on one.
 - **The summary,** under the title, cut to the row's width with the full text in the tooltip, then its age and a **manual** badge for an on-demand one. A summary older than the session's last prompt is dimmed: the session has moved on.
 - **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.
 - **Working time** beside the age, with the waiting and idle times in its tooltip.
-- **One line per repository,** most recently touched first: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
+- **One line per active repository,** most recently touched first. Active are those that the session worked in since its last prompt, else the one that it worked in last, and any with a pull request that is not merged or closed. The [details window](#session-details) has them all. The line: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
 - **Attention:** a failing check on an open pull request gives the row the same edge as an error and a "checks failing" badge, without changing its state. The exception is a head commit on the default branch: that failure is the branch's, and would mark every session whose checkout sits on it.
 - **Possibly stuck** and **stale** badges; stale and ended rows are faded.
-- **In a narrow panel** (below 600 pixels) the category, the place and the numbers go to a line of their own, so that the title keeps its room.
+- **In a narrow panel** (below 600 pixels) the category, the pills and the numbers go to a line of their own, so that the title keeps its room.
 
 Default grouping: project, then machine. Groups holding a session that needs input come first, then by name; state groups go needs input, error, working, background, ready, idle, ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
 
@@ -298,27 +318,29 @@ When the current collector does not know the session, as with a notification fro
 
 ### Opening a session in its own app
 
-Not built yet: it comes with [M12](milestones.md#m12-phone-and-tablet-apps), in the desktop UI as well as on phones.
+Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-and-tablet-apps).
 
 **Open in Claude**, in the details and in the menu of a session's row, opens the running session in the agent's own app or web page. There its question can be answered, so High Raven itself still only watches. The button names the agent, and the account when there is more than one, since the page is expected to open only for the account that owns the session ([to be checked](mobile.md#steps)).
 
-- **It shows only while the session has an address.** For Claude that is while [Remote Control](claude-code.md#remote-control) is on. Without it there is no button, and the details say why.
-- **The address comes from Reporter,** as a neutral field of the event, `open_url`: the hook passes on the ID that it sees, and Claude's adapter makes the address. Claude's [Desktop sessions](claude-code.md#remote-control) give their hooks none, so without one the adapter takes it from the last `bridge-session` line of the transcript, which Reporter reads for the tokens at the end of a turn, and here also at a question. That line is not documented: when it is missing or looks different, there is no button. Every event says it, and an empty one says that there is none any more, so a button does not outlive the connection. An ended session has none.
-- The apps open only `https` addresses, and only on a click.
-- It works from every computer and phone, not only where the session runs.
-
-On the session's own computer, `claude --desktop --resume <id>` could also continue a session that no longer runs in Claude's desktop app. Left for later. Nothing documented brings a session to the front that is already open there.
+- **It shows only while the session has an address.** For Claude that is while [Remote Control](claude-code.md#remote-control) is on, and on the session's own computer also without it when the session runs in Claude's desktop app. Without one there is no button, and the details say why.
+- **The address comes from Reporter,** as a neutral field of the event, `open`: the hook passes on the IDs that it sees, and Claude's adapter makes the addresses. Claude's [Desktop sessions](claude-code.md#remote-control) give their hooks no ID of Remote Control, so Reporter takes it from the last `bridge-session` line of the transcript, which it reads for the tokens at the end of a turn, and here also at a question. That line is not documented: when it is missing or looks different, there is no address. Every event says it, and an empty one says that there is none any more, so a button does not outlive the connection. An ended session keeps only its local link.
+- **There are three kinds** ([protocol.md](protocol.md#links)): the page, for any computer or phone; a link to the agent's app, for any computer that has it; and a link that works only on the session's own computer. For Claude the first two need Remote Control. The third is there for every session of Claude's desktop app, also an ended one, which the app still has.
+- **The desktop UI takes the best one:** the local link on the session's own computer, else the app's link, else the page. A link to the app is used only when the system knows a program for it. Beside it, **Open in the Browser** opens the page, for when the app is signed in to another account.
+- **Only known forms are opened,** and only on a click. They come from other computers, and an app's link can do more than show a session. So the page is `https`, and an app's link must look exactly like one of those in `OpenLinks.cpp`.
+- **Never Claude's `resume` link:** it takes a session away from the terminal that [still has it open](claude-code.md#links-to-a-session-in-the-desktop-app). So a terminal session without Remote Control has no button.
+- The app's links are not documented by Anthropic. When one stops working, the page still does.
 
 ### Data in the UI
 
 - One live connection and one copy of the sessions serve every panel. Panels filter, group and order that copy themselves, so ten panels cost the collector the same as one.
 - Activity is loaded in pages, so its filter is applied by the collector, through the API.
 - With no collector reachable, the panels keep what they last showed, marked with its time. What would change something is disabled until it answers.
+- **Pause Updates**, in the collector button's menu and under View, is for a time without a network. The UI closes its connection, tries none, searches for no collector and asks about none, and the panels say that they are paused and since when. **Resume Updates** loads everything again, and which collectors answer is found out anew, as after a start. A pause ends with the program. It is the UI's alone: Reporter goes on, keeps the events for later, and shows notifications.
 - **Hidden panels do no work.** A panel in another tab, or on another dashboard, is brought up to date when it is shown.
 - **What the user looks at stays in its place** when sessions come, go or move, and so does the selection.
 - **A change shows when the collector tells it,** never before, so every window and every computer shows the same.
 - **Archived sessions** are in the copy only while a panel shows them. The details window asks the collector for a session that the copy does not have.
-- **Which collector** comes through `CollectorChoice` (in `src/ui/data`): `PairedChoice` gives the paired ones. With none, the panels offer **Connect to a collector…**. The button in the window has the choice, the list with its order and addresses, the machines, and on the collector's own computer **Pair a machine…**. The dialogs are in `src/dialogs`, which the tray menus use too.
+- **Which collector** comes through `CollectorChoice` (in `src/ui/data`): `PairedChoice` gives the paired ones. With none, the panels offer **Connect to a collector…**. The button in the window has the choice, the list with its order and addresses, the machines, the tokens for GitHub and GitLab, and on the collector's own computer **Pair a machine…**. The dialogs are in `src/dialogs`, which the tray menus use too.
 
 ### Storage
 
@@ -377,7 +399,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 - **What leaves a machine:** titles, states, project, machine and account names, the session's folder, repository names, branches, commits and pull request links, one-line summaries, the question a session asks, token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
 - **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on. A question never goes to ntfy.
-- **Tokens:** a forge's token is read-only and stays in the collector's config file. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events, and reads and claims notices, and the UI's does everything. The collector keeps only their hashes.
+- **Tokens:** a forge's token is read-only and stays in the collector's config file. The UI of a paired machine can add, replace and remove one, but the collector never gives it back. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events, and reads and claims notices, and the UI's does everything. The collector keeps only their hashes.
 - **Reporter listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.
 - **Files that hold prompts, replies or tokens** are readable by their owner only: mode 600, or a protected access list on Windows.
 

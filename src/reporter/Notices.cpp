@@ -60,6 +60,10 @@ Notices::Notices(const AppPaths &paths, const ReporterConfig::Notifications &con
     }
     connect(&collectors, &CollectorWatch::listChanged, this, &Notices::listen);
     connect(&collectors, &CollectorWatch::currentChanged, this, &Notices::follow);
+    connect(&collectors, &CollectorWatch::stateChanged, this, &Notices::lookAtOffer);
+    m_offer.setSingleShot(true);
+    m_offer.setInterval(m_options.tellOfferAfter);
+    connect(&m_offer, &QTimer::timeout, this, &Notices::tellOfOffer);
 }
 
 Notices::~Notices()
@@ -78,6 +82,7 @@ void Notices::stop()
     if (!m_running)
         return;
     m_running = false;
+    m_offer.stop();
     save();
     m_claims.clear();
     m_sources.clear();
@@ -93,6 +98,12 @@ bool Notices::setOn(bool on, QString *error)
     const bool saved = m_state.save(error);
     listen();
     return saved;
+}
+
+bool Notices::setOnlyInUse(bool only, QString *error)
+{
+    m_state.setAlways(!only);
+    return m_state.save(error);
 }
 
 void Notices::listen()
@@ -176,7 +187,8 @@ void Notices::show(const Source &source, const Notice &notice)
     const QString wait = notice.waitEventId.isEmpty()
                              ? source.id.toString() + u'#' + QString::number(notice.id)
                              : notice.waitEventId;
-    CollectorLink *link = notice.mustClaim ? m_collectors.link(source.id) : nullptr;
+    CollectorLink *link =
+        notice.mustClaim && isOnlyInUse() ? m_collectors.link(source.id) : nullptr;
     if (m_state.wasShown(wait)) {
         // Another computer may hear of it from this collector for the first time.
         if (link)
@@ -236,6 +248,30 @@ void Notices::save()
         qCWarning(reporterLog).noquote() << "cannot remember the notices:" << error;
 }
 
+void Notices::lookAtOffer()
+{
+    if (const CollectorLink *main = m_collectors.main(); !main || main->isAnswering())
+        m_hasToldOffer = false;
+    if (!m_collectors.offered())
+        m_offer.stop();
+    else if (m_running && !m_hasToldOffer && !m_offer.isActive())
+        m_offer.start();
+}
+
+void Notices::tellOfOffer()
+{
+    const CollectorLink *offered = m_collectors.offered();
+    if (!offered || !m_presenter || !isOn())
+        return;
+    m_hasToldOffer = true;
+    Notice notice;
+    notice.kind = u"main_away"_s;
+    notice.title = m_collectors.main()->name();
+    notice.question = tr("Notifications wait for it. To use \"%1\" meanwhile, open High Raven.")
+                          .arg(offered->name());
+    m_presenter->show(notice);
+}
+
 QJsonObject Notices::status() const
 {
     const CollectorLink *current = m_collectors.current();
@@ -246,6 +282,7 @@ QJsonObject Notices::status() const
         m_presenter->look(); // for the next time
     return {
         {"on"_L1, isOn()},
+        {"only_in_use"_L1, isOnlyInUse()},
         {"why_none"_L1, m_whyNone},
         {"from"_L1, isReached ? source->name : QString()},
         {"system"_L1, toText(m_presenter ? m_presenter->setting() : Notifier::Setting::Unknown)},

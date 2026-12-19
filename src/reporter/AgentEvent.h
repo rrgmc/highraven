@@ -31,7 +31,9 @@ struct AgentEvent {
     // asks nothing.
     std::optional<QString> question;
 
-    QString transcript;         // the session's
+    QString transcript; // the session's
+    // The hook could not say whether the session can be opened remotely: its transcript does.
+    bool remoteInTranscript = false;
     QString subagentTranscript; // SubagentEnd: the subagent's own
     QString model;              // as the hook says, when it does
     qint64 window = 0;
@@ -40,6 +42,10 @@ struct AgentEvent {
 // The adapter of the agent that `handOver` names. Nothing when the hook says nothing of a session,
 // or when no adapter knows the agent.
 std::optional<AgentEvent> readAgentEvent(const HandOver &handOver);
+
+// Adds where the session can be opened from any computer, by its agent's ID for that; none with an
+// empty one.
+void addRemoteLinks(Event &event, const QString &remoteSession);
 
 // An event's ID, from the one of its hook. One hook can make several events, and a hook that is
 // handled again makes the same ones, so a collector counts them once.

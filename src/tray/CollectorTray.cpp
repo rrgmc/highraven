@@ -1,6 +1,7 @@
 #include "tray/CollectorTray.h"
 
 #include "collector/Collector.h"
+#include "dialogs/ForgeTokensDialog.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
 #include "tray/TrayDialog.h"
@@ -59,6 +60,19 @@ Tray::Command pairedMachines(const Collector &collector, const AppPaths &paths)
             })};
 }
 
+Tray::Command forgeTokens(const Collector &collector, const AppPaths &paths)
+{
+    return {.text = Tr::tr("&GitHub and GitLab..."),
+            .run = TrayDialog([&collector, paths]() -> std::unique_ptr<QDialog> {
+                auto owner = PairMachineDialog::ownerOf(paths);
+                if (!owner)
+                    return nullptr;
+                auto dialog = std::make_unique<ForgeTokensDialog>(owner.get(), collector.name());
+                owner.release()->setParent(dialog.get());
+                return dialog;
+            })};
+}
+
 } // namespace
 
 Tray::Program collectorTray(Collector &collector, const AppPaths &paths)
@@ -67,7 +81,8 @@ Tray::Program collectorTray(Collector &collector, const AppPaths &paths)
             .name = paths.titled(QStringLiteral("High Raven Collector")),
             .look = [&collector] { return collectorView(collector.status()); },
             .openUi = [&collector] { collector.openUi(); },
-            .commands = {pairMachine(paths), pairedMachines(collector, paths)},
+            .commands = {pairMachine(paths), pairedMachines(collector, paths),
+                         forgeTokens(collector, paths)},
             .switches = {autostart(collector)},
             .stopText = Tr::tr("S&top the collector"),
             .stop = [] { QCoreApplication::quit(); }};

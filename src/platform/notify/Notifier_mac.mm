@@ -35,7 +35,7 @@
 {
     if ([response.actionIdentifier isEqualToString:UNNotificationDefaultActionIdentifier]) {
         NSString *session = response.notification.request.content.userInfo[@"session"];
-        _clicked(QString::fromNSString(session));
+        _clicked(QString::fromNSString(session)); // empty for a notice without one
     }
     done();
 }

@@ -7,6 +7,8 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include <algorithm>
+
 using namespace highraven;
 using namespace highraven::testing;
 using namespace std::chrono_literals;
@@ -55,6 +57,7 @@ private slots:
     void waitsForTheTaskbar();
     void goesOnWithoutATray();
     void opensTheUi();
+    void commandThatComesAndGoes();
     void switches();
     void reporterViews_data();
     void reporterViews();
@@ -162,6 +165,31 @@ void TrayTest::opensTheUi()
     QCOMPARE(m_stopped, 1);
 }
 
+void TrayTest::commandThatComesAndGoes()
+{
+    Tray::Program program = this->program();
+    QString text;
+    int runs = 0;
+    program.commands = {
+        {.text = {}, .run = [&runs] { ++runs; }, .changingText = [&text] { return text; }}};
+    Tray tray(std::move(program), m_place.place(), Tray::Timing());
+    const auto isThere = [&tray](const QString &name) {
+        const QList<QAction *> actions = tray.menu().actions();
+        return std::ranges::any_of(actions, [&name](const QAction *action) {
+            return action->isVisible() && !action->isSeparator() && action->text() == name;
+        });
+    };
+    QVERIFY(!isThere({}));
+    text = u"Use it"_s;
+    emit tray.menu().aboutToShow();
+    QVERIFY(isThere(text));
+    entry(tray.menu(), text)->trigger();
+    QCOMPARE(runs, 1);
+    text.clear();
+    emit tray.menu().aboutToShow();
+    QVERIFY(!isThere(u"Use it"_s));
+}
+
 void TrayTest::switches()
 {
     Tray tray(program(), m_place.place(), Tray::Timing());
@@ -198,6 +226,10 @@ void TrayTest::reporterViews_data()
     QTest::addColumn<QString>("line");
     const QJsonObject good{{"name"_L1, "home"_L1}, {"reached"_L1, true}};
     QTest::newRow("good") << reporter(good) << Health::Good << u"home: connected"_s;
+    QJsonObject offered = reporter({{"name"_L1, "home"_L1}, {"last_error"_L1, "gone"_L1}});
+    offered.insert("offered"_L1, "laptop"_L1);
+    QTest::newRow("another one") << offered << Health::Waiting
+                                 << u"laptop could be used meanwhile"_s;
     QTest::newRow("none") << QJsonObject() << Health::Waiting << u"No collector is paired"_s;
     QTest::newRow("starting") << reporter({{"name"_L1, "home"_L1}}) << Health::Starting
                               << u"home: connecting..."_s;

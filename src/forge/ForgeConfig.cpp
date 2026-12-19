@@ -1,5 +1,6 @@
 #include "forge/ForgeConfig.h"
 
+#include <QCryptographicHash>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -47,17 +48,20 @@ ForgeKind kindOf(const QJsonObject &json)
     throw WrongEntry{u"\"kind\" is neither \"github\" nor \"gitlab\""_s};
 }
 
+QString usualApi(const QString &host, ForgeKind kind)
+{
+    if (kind == ForgeKind::GitLab)
+        return u"https://%1/api/v4"_s.arg(host);
+    return host == "github.com"_L1 ? u"https://api.github.com"_s : u"https://%1/api"_s.arg(host);
+}
+
 QString apiOf(const QJsonObject &json, const QString &host, ForgeKind kind)
 {
     QString api = textAt(json, "api"_L1);
     while (api.endsWith(u'/'))
         api.chop(1);
-    if (api.isEmpty()) {
-        if (kind == ForgeKind::GitLab)
-            return u"https://%1/api/v4"_s.arg(host);
-        return host == "github.com"_L1 ? u"https://api.github.com"_s
-                                       : u"https://%1/api"_s.arg(host);
-    }
+    if (api.isEmpty())
+        return usualApi(host, kind);
     const QUrl url(api, QUrl::StrictMode);
     if (!url.isValid() || url.host().isEmpty() || !url.userInfo().isEmpty() || url.hasQuery() ||
         url.hasFragment() || (url.scheme() != "https"_L1 && url.scheme() != "http"_L1))
@@ -157,6 +161,41 @@ QString ForgeEntry::name() const
     return u"%1 (%2)"_s.arg(host, owners.isEmpty() ? u"fallback"_s : owners.join(u", "_s));
 }
 
+QString ForgeEntry::id() const
+{
+    const QStringList parts{host, toText(kind), api, owners.join(u'\n')};
+    return QString::fromLatin1(
+        QCryptographicHash::hash(parts.join(u'\n').toUtf8(), QCryptographicHash::Sha256)
+            .first(8)
+            .toHex());
+}
+
+bool ForgeEntry::hasUsualApi() const
+{
+    return api == usualApi(host, kind);
+}
+
+QJsonObject ForgeEntry::toJson() const
+{
+    QJsonObject json{{"host"_L1, host}, {"kind"_L1, toText(kind)}};
+    if (!hasUsualApi())
+        json.insert("api"_L1, api);
+    if (!owners.isEmpty())
+        json.insert("owners"_L1, QJsonArray::fromStringList(owners));
+    json.insert("token"_L1, QString::fromLatin1(token));
+    return json;
+}
+
+std::optional<ForgeEntry> ForgeEntry::fromJson(const QJsonObject &json, QString &error)
+{
+    try {
+        return entryOf(json);
+    } catch (const WrongEntry &wrong) {
+        error = wrong.why;
+        return std::nullopt;
+    }
+}
+
 std::optional<ForgeConfig> ForgeConfig::fromJson(const QJsonValue &json, QString &error)
 {
     ForgeConfig config;
@@ -169,12 +208,13 @@ std::optional<ForgeConfig> ForgeConfig::fromJson(const QJsonValue &json, QString
     const QJsonArray array = json.toArray();
     for (const auto &item : array) {
         const qsizetype number = config.m_entries.size() + 1;
-        try {
-            config.m_entries.append(entryOf(item.toObject()));
-        } catch (const WrongEntry &wrong) {
-            error = u"\"forges\", entry %1: %2"_s.arg(number).arg(wrong.why);
+        QString why;
+        const auto entry = ForgeEntry::fromJson(item.toObject(), why);
+        if (!entry) {
+            error = u"\"forges\", entry %1: %2"_s.arg(number).arg(why);
             return std::nullopt;
         }
+        config.m_entries.append(*entry);
         for (qsizetype i = 0; i < number - 1; ++i) {
             try {
                 requireClearChoice(config.m_entries.at(i), config.m_entries.constLast());

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/Category.h"
+#include "protocol/ForgeTrouble.h"
 #include "protocol/Session.h"
 #include "protocol/SessionFilter.h"
 #include "ui/data/CollectorClient.h"
@@ -42,11 +43,19 @@ public:
     // Of the collector, for a sentence.
     QString collectorName() const;
 
+    // For a time without a network: nothing is sent and nothing is tried, what was there stays, and
+    // nobody is told that the collector does not answer. Until the user goes on, or the program
+    // ends. Reporter is another program, and does not stop.
+    void setPaused(bool paused);
+    bool isPaused() const { return m_client.isPaused(); }
+
     const QHash<QString, SessionPointer> &sessions() const { return m_sessions; }
     SessionPointer find(const QString &id) const { return m_sessions.value(id); }
     const Categories &categories() const { return m_categories; }
     // The categories that a filter asks for and this collector does not have.
     QStringList missingCategories(const SessionFilter &filter) const;
+    // The tokens for GitHub and GitLab that the collector cannot use now.
+    const QList<ForgeTrouble> &forgeTroubles() const { return m_forgeTroubles; }
 
     // Whether there is anything to show, now or from before.
     bool isLoaded() const { return isSet(m_loadedAt); }
@@ -80,12 +89,15 @@ signals:
     void sessionsChanged(const QSet<QString> &ids);
     void categoriesChanged();
     void activityChanged();
+    void forgeTroublesChanged();
     void stateChanged(); // isLive(), isLoaded(), or why not
     void clockTicked();  // twice a minute: the ages have changed
     void commandFailed(const QString &message);
 
 private:
     void load();
+    void loadForgeTroubles();
+    void setForgeTroubles(const QList<ForgeTrouble> &troubles);
     void stopLoading();
     void loaded();
     void setLive(bool live);
@@ -100,6 +112,7 @@ private:
 
     QHash<QString, SessionPointer> m_sessions;
     Categories m_categories;
+    QList<ForgeTrouble> m_forgeTroubles;
     Time m_loadedAt{};
     Time m_lostAt{};
     bool m_live = false;
@@ -107,6 +120,7 @@ private:
     // A load under way: both answers, and what the stream said meanwhile, which is newer.
     QPointer<PinnedReply> m_sessionsReply;
     QPointer<PinnedReply> m_categoriesReply;
+    QPointer<PinnedReply> m_forgesReply; // on its own: the sessions do not wait for it
     std::optional<QList<Session>> m_loadedSessions;
     std::optional<Categories> m_loadedCategories;
     QHash<QString, Session> m_meanwhile;

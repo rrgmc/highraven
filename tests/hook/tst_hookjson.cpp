@@ -129,7 +129,8 @@ void HookJsonTest::putsTheInputInUnchanged()
     options.account = "work";
     const std::string input = R"({"session_id":"s1","prompt":"x \"y\" }","n":12345678901234})";
     qputenv("CLAUDE_CONFIG_DIR", "C:\\Users\\me\\.claude-work");
-    qputenv("CLAUDE_CODE_BRIDGE_SESSION_ID", "b");
+    qputenv("CLAUDE_CODE_BRIDGE_SESSION_ID", "session_01AB");
+    qputenv("CLAUDE_CODE_HOST_SESSION_ID", "local_1a-2b");
     const std::string body = handOverBody(options, "0f", 1000000, input);
     QVERIFY(body.ends_with(",\"input\":" + input + "}"));
     const QJsonObject object = parsed(body);
@@ -138,13 +139,18 @@ void HookJsonTest::putsTheInputInUnchanged()
     QCOMPARE(object["account"].toString(), QStringLiteral("work"));
     QCOMPARE(object["config_dir"].toString(), QStringLiteral("C:\\Users\\me\\.claude-work"));
     QCOMPARE(object["remote_control"].toBool(), true);
+    QCOMPARE(object["remote_session"].toString(), QStringLiteral("session_01AB"));
+    QCOMPARE(object["app_session"].toString(), QStringLiteral("local_1a-2b"));
     QCOMPARE(object["input"].toObject()["session_id"].toString(), QStringLiteral("s1"));
 
     qunsetenv("CLAUDE_CONFIG_DIR");
     qunsetenv("CLAUDE_CODE_BRIDGE_SESSION_ID");
+    qunsetenv("CLAUDE_CODE_HOST_SESSION_ID");
     const QJsonObject plain = parsed(handOverBody({}, "0f", 0, "{}"));
     QVERIFY(!plain.contains("config_dir"));
     QVERIFY(!plain.contains("account"));
+    QVERIFY(!plain.contains("remote_session"));
+    QVERIFY(!plain.contains("app_session"));
     QCOMPARE(plain["remote_control"], QJsonValue(false));
 }
 

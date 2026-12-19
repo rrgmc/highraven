@@ -247,6 +247,7 @@ The [guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-gu
 - **Windows started at sign-in have a stale environment.** Start `claude`, `git` and the UI with a fresh one (`CreateEnvironmentBlock`, the user's token, not inheriting), and look bare commands up on its `PATH`. It also holds none of a session's variables.
 - **Bringing a window to the front** takes more than raising it: restore it when minimised, then move it to the current virtual desktop (`IVirtualDesktopManager`) or Space (`NSWindowCollectionBehaviorMoveToActiveSpace`). A click on a notification depends on it. In M0 macOS switched to the window's Space by itself; on Windows it was tried on one desktop only.
 - **Window positions are kept per monitor setup,** not with `saveGeometry()` alone, which opens windows on the wrong screen after a monitor was away. Save on hiding to the tray too, and not when the setup changed while hidden. Detached dashboards and details windows need it as much as the main one.
+- **A key for every program** (`RegisterHotKey` on Windows, `RegisterEventHotKey` on macOS) needs no permission. `QKeySequenceEdit` leaves Shift out of a key such as "@", so it must be added again from `VkKeyScan`. macOS 15 refuses a key with only Option and Shift.
 - **Dialogs** are centred on the screen of their window, and on macOS kept at the normal level. Wrapped text needs `totalHeightForWidth`.
 - **A window that comes out of the Dock** does not bring its app to the front on macOS: `raise()` activates the app only for a window that is already on screen. Activate it with AppKit as well (M5).
 - **The app's menu on macOS** holds the About and Quit of the window in front only, so every window's menu bar needs both actions (M5).
@@ -259,7 +260,9 @@ The [guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-gu
 - **The alternate base colour** of the dark theme of macOS is too light to write on (M6).
 - **Check boxes in item views** are misplaced on macOS 27 up to Qt 6.10: look at the filter form there.
 - **SVG and WebP images** need the `qtsvg` archive and the `qtimageformats` module in the setup scripts and the package, or they load as nothing, with no error.
-- **The Windows setup** must read the start-at-sign-in choice before the old version's uninstaller removes it, and start the apps through `explorer.exe`, since the setup itself is elevated.
+- **The Windows setup** must read the start-at-sign-in choice before the old version's uninstaller removes it. This one installs for one user, so it is not elevated and starts the apps itself.
+- **`windeployqt --exclude-plugins`** of 6.10.3 says that it skips a plugin, and copies it all the same. So the install step deletes the ones that are not needed.
+- **PowerShell 5.1** does not wait for a program without a console, such as the hook, nor gives its exit code, unless its output is read.
 
 ### The HTTP server
 

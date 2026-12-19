@@ -25,8 +25,8 @@ CollectorsDialog::CollectorsDialog(CollectorWatch &watch, const AppPaths &paths,
     setWindowTitle(tr("Collectors"));
     auto *intro = dialogs::makeText(
         this, u"intro"_s,
-        tr("This computer sends its sessions to all of these. The first one that answers is the "
-           "one in use: for the dashboards, and for notifications."));
+        tr("This computer sends its sessions to all of these. The dashboards and the notifications "
+           "come from the main one. While it is away, you are asked before another one is used."));
     m_list =
         dialogs::makeList(this, u"collectors"_s, {tr("Collector"), tr("Address"), tr("State")});
     m_addresses = new QLineEdit(this);
@@ -52,8 +52,7 @@ CollectorsDialog::CollectorsDialog(CollectorWatch &watch, const AppPaths &paths,
     });
     m_remove = add(tr("Remove..."), u"removeCollector"_s, [this] { remove(); });
     side->addSpacing(12);
-    m_up = add(tr("Move Up"), u"moveUp"_s, [this] { move(-1); });
-    m_down = add(tr("Move Down"), u"moveDown"_s, [this] { move(1); });
+    m_makeMain = add(tr("Make Main"), u"makeMain"_s, [this] { makeMain(); });
     side->addStretch(1);
 
     auto *row = new QHBoxLayout;
@@ -106,7 +105,7 @@ void CollectorsDialog::refresh()
             QString state;
             switch (link->state()) {
             case CollectorLink::State::Looking:
-                state = tr("looking...");
+                state = m_watch.isPaused() ? tr("paused") : tr("looking...");
                 break;
             case CollectorLink::State::Answering:
                 state = link.get() == m_watch.current() ? tr("in use") : tr("answers");
@@ -124,6 +123,8 @@ void CollectorsDialog::refresh()
             const QString name = link->collector().isLocal
                                      ? tr("%1 (this computer)").arg(link->name())
                                      : link->name();
+            if (link.get() == m_watch.main())
+                state = tr("main, %1").arg(state);
             auto *item = new QTreeWidgetItem(
                 m_list, {name, link->place() ? link->place()->toString() : QString(), state});
             item->setData(0, Qt::UserRole, link->id().toString());
@@ -141,10 +142,8 @@ void CollectorsDialog::refresh()
 void CollectorsDialog::update()
 {
     const CollectorLink *link = current();
-    const auto &links = m_watch.links();
     m_remove->setEnabled(link != nullptr);
-    m_up->setEnabled(link && links.front().get() != link);
-    m_down->setEnabled(link && links.back().get() != link);
+    m_makeMain->setEnabled(link && link != m_watch.main());
     m_addresses->setEnabled(link != nullptr);
     const Fingerprint id = link ? link->id() : Fingerprint();
     if (id == m_addressesOf && m_addresses->hasFocus())
@@ -164,18 +163,10 @@ void CollectorsDialog::change(const std::function<void(PairedList::Content &)> &
     say(m_watch.change(change, &error) ? QString() : error);
 }
 
-void CollectorsDialog::move(int by)
+void CollectorsDialog::makeMain()
 {
-    const CollectorLink *link = current();
-    if (!link)
-        return;
-    change([id = link->id(), by](PairedList::Content &content) {
-        const KnownCollector *known = content.find(id);
-        const qsizetype from = known ? known - content.collectors.constData() : -1;
-        const qsizetype to = from + by;
-        if (from >= 0 && to >= 0 && to < content.collectors.size())
-            content.collectors.move(from, to);
-    });
+    if (const CollectorLink *link = current())
+        change([id = link->id()](PairedList::Content &content) { content.makeMain(id); });
 }
 
 void CollectorsDialog::saveAddresses()

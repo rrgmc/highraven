@@ -241,6 +241,7 @@ QJsonObject Reporter::status() const
                                       {"last_sent"_L1, toText(sender->lastSent())},
                                       {"last_error"_L1, sender->lastError()}});
     }
+    const CollectorLink *offered = m_collectors->offered();
     return {{"ok"_L1, true},
             {"tray"_L1, m_options.tray},
             {"version"_L1, QLatin1StringView(kVersion)},
@@ -251,6 +252,7 @@ QJsonObject Reporter::status() const
             {"sessions"_L1, m_cache->keys().size()},
             {"in_hand"_L1, m_queues->count()},
             {"collectors"_L1, collectors},
+            {"offered"_L1, offered ? offered->name() : QString()},
             {"notifications"_L1, m_notices->status()},
             {"summaries"_L1, QJsonObject{{"automatic"_L1, m_config.summaries.automatic},
                                          {"running"_L1, m_summaries->running()},

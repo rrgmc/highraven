@@ -23,7 +23,12 @@ public:
     static void connectTo(CollectorData &data, QWidget *parent);      // "Connect to a Collector…"
     static void showCollectors(CollectorData &data, QWidget *parent); // their order and addresses
     static void showMachines(CollectorData &data, QWidget *parent);   // of the collector in use
-    static void pairMachine(CollectorData &data, QWidget *parent);    // with this computer's own
+    // The collector's tokens for GitHub and GitLab.
+    static void showForgeTokens(CollectorData &data, QWidget *parent);
+    static void pairMachine(CollectorData &data, QWidget *parent); // with this computer's own
+
+    // "Pause Updates", or what takes it back.
+    static QString pauseText(bool isPaused);
 
     // Adds all of these that fit.
     static void fill(QMenu *menu, CollectorData &data);

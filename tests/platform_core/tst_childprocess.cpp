@@ -130,6 +130,8 @@ private slots:
     void leavesNothingBehind_data();
     void leavesNothingBehind();
     void cancels();
+    void cancelsBeforeItsStartIsSeen_data();
+    void cancelsBeforeItsStartIsSeen();
     void endsWithItsOwner();
     void runsAgain();
 
@@ -244,15 +246,41 @@ void ChildProcessTest::cancels()
     ChildProcess process;
     QSignalSpy finished(&process, &ChildProcess::finished);
     process.start(child({QStringLiteral("tree"), beat}));
-    QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(beat), 30000);
+    // QTRY waits three times as long before it says what failed, and ctest ends this after 120 s.
+    QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(beat), 20000);
     process.cancel();
     QVERIFY(finished.isEmpty()); // never from inside the call
-    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 30000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
     QCOMPARE(finished[0][0].value<ChildResult>().end, End::Cancelled);
     QVERIFY(!process.isRunning());
     QVERIFY(stopsGrowing(beat));
     process.cancel(); // nothing to end
     QCOMPARE(finished.size(), 1);
+}
+
+void ChildProcessTest::cancelsBeforeItsStartIsSeen_data()
+{
+    QTest::addColumn<bool>("running");
+    QTest::newRow("at once") << false;
+    QTest::newRow("with a child of its own") << true;
+}
+
+// QProcess says that it started only when the event loop runs, which can be long after.
+void ChildProcessTest::cancelsBeforeItsStartIsSeen()
+{
+    QFETCH(bool, running);
+    const QTemporaryDir folder;
+    const QString beat = folder.filePath(QStringLiteral("beat"));
+    ChildProcess process;
+    QSignalSpy finished(&process, &ChildProcess::finished);
+    process.start(child({QStringLiteral("tree"), beat}));
+    for (int i = 0; running && i < 3000 && !QFile::exists(beat); ++i)
+        QThread::msleep(10); // no event is handled
+    QCOMPARE(QFile::exists(beat), running);
+    process.cancel();
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QCOMPARE(finished[0][0].value<ChildResult>().end, End::Cancelled);
+    QVERIFY(stopsGrowing(beat));
 }
 
 void ChildProcessTest::endsWithItsOwner()

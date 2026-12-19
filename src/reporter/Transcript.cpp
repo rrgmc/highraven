@@ -14,9 +14,18 @@ constexpr qint64 kPiece = 64 * 1024;
 constexpr qsizetype kMaxLine = 16 * 1024 * 1024;
 // Near the start of every reply's line. Lines without it, some of them 200 KB, are not parsed.
 const QByteArray kReply = QByteArrayLiteral("\"role\":\"assistant\"");
+// Written again and again while Remote Control is on, and once without an ID when it is turned off.
+const QByteArray kRemote = QByteArrayLiteral("\"type\":\"bridge-session\"");
 
 void addLine(const QByteArray &line, TranscriptKind kind, TranscriptRead &read)
 {
+    if (kind == TranscriptKind::Session && line.contains(kRemote)) {
+        const QJsonObject object = QJsonDocument::fromJson(line).object();
+        if (object[u"type"].toString() == u"bridge-session") {
+            read.remoteSession = object[u"bridgeSessionId"].toString();
+            return;
+        }
+    }
     if (!line.contains(kReply))
         return;
     const QJsonObject object = QJsonDocument::fromJson(line).object();
@@ -130,6 +139,8 @@ std::optional<TranscriptRead> SessionTokens::readSession(const QString &path)
         m_context = found->context;
         m_model = found->model;
     }
+    if (found && (found->remoteSession || found->restarted))
+        m_remoteSession = found->remoteSession.value_or(QString());
     return found;
 }
 
@@ -163,7 +174,8 @@ QJsonObject SessionTokens::toJson() const
     return {{QStringLiteral("session"), fileToJson(m_session)},
             {QStringLiteral("subagents"), subagents},
             {QStringLiteral("context"), m_context},
-            {QStringLiteral("model"), m_model}};
+            {QStringLiteral("model"), m_model},
+            {QStringLiteral("remote_session"), m_remoteSession}};
 }
 
 SessionTokens SessionTokens::fromJson(const QJsonObject &object)
@@ -179,6 +191,7 @@ SessionTokens SessionTokens::fromJson(const QJsonObject &object)
         tokens.m_subagents.insert(file.key(), fileFromJson(file->toObject()));
     tokens.m_context = object[u"context"].toInteger();
     tokens.m_model = object[u"model"].toString();
+    tokens.m_remoteSession = object[u"remote_session"].toString();
     return tokens;
 }
 

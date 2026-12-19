@@ -35,7 +35,7 @@ public:
     };
 
     enum class State {
-        Looking,   // for the first time
+        Looking,   // for the first time, or paused
         Answering, // and lets us in
         Silent,
         Removed, // it answers, and says that this computer was removed from its list
@@ -49,6 +49,8 @@ public:
     void start();
     // Looks now: after a request failed, or because the user asks.
     void lookNow();
+    // While paused it sends nothing by itself. Then it looks at once.
+    void setPaused(bool paused);
     // What the file says now: another name, another token or address. The key stays.
     void update(const KnownCollector &collector);
 
@@ -94,6 +96,7 @@ private:
     QList<HostPort> m_tried;     // in it
     int m_waiting = 0;           // probes without an answer
     bool m_isSearching = false;
+    bool m_isPaused = false;
     QTimer m_next;
     std::chrono::milliseconds m_pause;
     State m_state = State::Looking;

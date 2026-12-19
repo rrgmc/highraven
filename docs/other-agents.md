@@ -2,12 +2,12 @@
 
 Status: proposal, for [M10](milestones.md#m10-other-agents). How the sessions of OpenAI Codex, Gemini CLI, Google Antigravity, and Cursor with Grok Build show beside Claude's, with the same notifications. The [protocol](protocol.md) is neutral from the start, so each needs an adapter in Reporter and not a new collector.
 
-The facts below come from the agents' docs, source and forums in December 2026, not from running them. [A0](#steps) checks them first.
+The facts below come from the agents' docs, source and forums in December 2026, not from running them, except [Codex's](codex.md) and [Antigravity's](antigravity.md), which were seen on Windows. [A0](#steps) checks the others first.
 
 ## Goal and limits
 
 - **Goal.** Any session of a supported agent, on any machine, shows with its state, and notifies when it needs me.
-- **The hard part is "needs me".** Start, working, turn done and errors are easy for every agent. Waiting on an approval or an answer is not: only Claude announces both. Codex and Gemini CLI announce approvals only; Antigravity and Cursor announce neither.
+- **The hard part is "needs me".** Start, working, turn done and errors are easy for every agent. Waiting on an approval or an answer is not: only Claude and Codex announce both. Gemini CLI announces approvals only, Antigravity questions only, and Cursor neither.
 - **Honesty, not harder guessing.** Each state says where it came from. A guess shows and notifies as a guess. What cannot be told is `unknown`, never `ready`.
 - **Not in scope:** controlling sessions, reading the terminal's screen, cloud agents, and an OpenTelemetry receiver ([Decided against](#decided-against)).
 
@@ -18,15 +18,15 @@ All four have hooks shaped like Claude's: a command per event, JSON on stdin wit
 | | Codex CLI | Gemini CLI | Antigravity (app, IDE, CLI) | Cursor / Grok Build |
 |---|---|---|---|---|
 | Hook config | `~/.codex/hooks.json` (or `[hooks]` in `config.toml`) | `~/.gemini/settings.json` | `~/.gemini/config/hooks.json` (one file for every product) | `~/.cursor/hooks.json` (Agents Window); the `grok` TUI also reads `~/.claude/settings.json` |
-| Session ID | `session_id` | `session_id` (changes on model fallback) | `conversationId`, `rootConversationId` | `conversation_id`; TUI `sessionId` (camelCase) |
-| Waiting on approval | `PermissionRequest` | `Notification` type `ToolPermission` | none | none (TUI `Notification`, meaning undocumented) |
-| Waiting on an answer | none (question tool only in Plan mode) | `ask_user` tool through `BeforeTool` (unverified) | none | none (AskQuestion fires no hook) |
-| Turn done | `Stop` (`last_assistant_message`) | `AfterAgent` | `Stop` (`terminationReason`, `fullyIdle`, `continuationActive`) | `stop` (`status`) |
+| Session ID | `session_id` | `session_id` (changes on model fallback) | `conversationId`; a subagent's `rootConversationId` is its parent's | `conversation_id`; TUI `sessionId` (camelCase) |
+| Waiting on approval | `PermissionRequest`, also when a model reviews it instead of me | `Notification` type `ToolPermission` | none: `PreToolUse`, then silence | none (TUI `Notification`, meaning undocumented) |
+| Waiting on an answer | `request_user_input_async` tool through `PreToolUse` | `ask_user` tool through `BeforeTool` (unverified) | `ask_question` tool through `PreToolUse`; a plan to review through `write_file` | none (AskQuestion fires no hook) |
+| Turn done | `Stop` (`last_assistant_message`); `Interrupt` when cancelled | `AfterAgent` | `Stop` (`terminationReason`, `fullyIdle`); nothing when cancelled | `stop` (`status`) |
 | Error | per request only | `AfterTool` errors only | `Stop` reason `ERROR` | `stop` status `error`, `postToolUseFailure` |
-| Session end | `SessionEnd` (1 s timeout) | `SessionEnd` (best effort) | none | `sessionEnd` (with reason) |
-| Subagents | `SubagentStart`/`Stop` | none | lineage only (`rootConversationId`) | `subagentStart`/`Stop` |
-| Tokens | rollout JSONL `token_count`, window size included | chats JSONL `tokens` (needs replay) | sparse in the transcript | `stop` carries per-turn counts (undocumented, parent only) |
-| Install catch | hooks must be trusted once in `/hooks` | `BeforeTool` reads stdout as a decision | runs under `cmd.exe` on Windows | Grok project hooks need `/hooks-trust` |
+| Session end | `SessionEnd` (1 s timeout); nothing when the app closes | `SessionEnd` (best effort) | none | `sessionEnd` (with reason) |
+| Subagents | `SubagentStart`/`Stop` | none | their own `SessionStart` and `Stop`, told by `rootConversationId` | `subagentStart`/`Stop` |
+| Tokens | rollout JSONL `token_count`, window size included | chats JSONL `tokens` (needs replay) | transcript JSONL, per reply, no window size | `stop` carries per-turn counts (undocumented, parent only) |
+| Install catch | hooks must be trusted once in `/hooks` | `BeforeTool` reads stdout as a decision | runs under `cmd.exe` on Windows; `PreToolUse` reads stdout as a decision | Grok project hooks need `/hooks-trust` |
 
 No existing tool watched several agents' sessions, started anywhere, across machines, from their hooks. The closest are hook notifiers with no collector (peon-ping, anotifier, CodeStatus) and terminal multiplexers that see only their own panes (herdr, agent-deck).
 
@@ -34,19 +34,22 @@ No existing tool watched several agents' sessions, started anywhere, across mach
 
 | Event | Codex | Gemini CLI | Antigravity | Cursor |
 |---|---|---|---|---|
-| `session.start` | `SessionStart` | `SessionStart` | `SessionStart` | `sessionStart` |
-| `turn.start` | `UserPromptSubmit` | `BeforeAgent` | `PreInvocation` | `beforeSubmitPrompt` |
-| `input.required` | `PermissionRequest` | `Notification` `ToolPermission`, `ask_user` | none | none |
+| `session.start` | `SessionStart` | `SessionStart` | `SessionStart` (not when resumed) | `sessionStart` |
+| `turn.start` | `UserPromptSubmit` | `BeforeAgent` | `PreInvocation` with `invocationNum` 0 | `beforeSubmitPrompt` |
+| `input.required` | `PermissionRequest`, `PreToolUse` `request_user_input_async` | `Notification` `ToolPermission`, `ask_user` | `PreToolUse` `ask_question`; approvals by timer | none |
 | `tool.start`, `tool.end` | `PreToolUse`, `PostToolUse` | `BeforeTool`, `AfterTool` | `PreToolUse`, `PostToolUse` | `preToolUse`, `postToolUse(Failure)` |
-| `turn.end` | `Stop` | `AfterAgent` | `Stop` | `stop` |
+| `turn.end` | `Stop`, `Interrupt` | `AfterAgent` | `Stop`; a cancel from the transcript | `stop` |
 | `turn.error` | `PostModelRequest` failed | `AfterTool` error | `Stop` `ERROR` | `stop` `error` |
-| `subagent.start`, `subagent.end` | same as Claude | none | none | `subagentStart`, `subagentStop` |
+| `subagent.start`, `subagent.end` | same as Claude | none | `SessionStart`, `Stop` of a conversation with another root | `subagentStart`, `subagentStop` |
 | `context.compact` | `PreCompact` | `PreCompress` | none | `preCompact` |
 | `session.end` | `SessionEnd` | `SessionEnd` | none (liveness) | `sessionEnd` |
 
-- **Stop reasons.** Antigravity's `NO_TOOL_CALL` is `end_turn`, `USER_CANCELED` is `cancelled`, `MAX_INVOCATIONS` is `max_turn_requests`. Cursor's `completed`, `aborted` and `error` map the same way.
-- **Repeats.** The collector drops a second `turn.end` or `input.required` with the same `turn_id`: Codex Desktop sends old ones again, with new hook calls and so new event IDs.
-- **`continuationActive`** of Antigravity is `background`.
+- **Stop reasons.** Antigravity's `NO_TOOL_CALL` is `end_turn`, `USER_CANCELED` is `cancelled` (documented, but a cancel sent no `Stop`), `MAX_INVOCATIONS` is `max_turn_requests`. Cursor's `completed`, `aborted` and `error` map the same way.
+- **Codex's reviews.** A `PermissionRequest` is no `input.required` when the transcript's last `turn_context` has `approvals_reviewer` `auto_review`.
+- **Codex's questions** stay open after the tool's `PostToolUse` and even after `Stop`. The answer comes as a `UserPromptSubmit` that begins with `<send_user_message_question_reply>`, which ends the wait and is no new turn.
+- **Repeats.** The collector drops a second `turn.end` or `input.required` with the same `turn_id`: Codex Desktop was reported to send old ones again, with new hook calls and so new event IDs. This was not seen.
+- **`fullyIdle` false** on Antigravity's `Stop` is `background`. `continuationActive` is something else: a `Stop` hook made the agent go on.
+- **A cancelled turn** of Antigravity sends nothing, so the session would stay `working`. While a turn is open and silent, Reporter looks at the end of its transcript: a last step with the status `CANCELED` is a `turn.end` with `cancelled`.
 
 The names of events, states and fields were chosen to line up with CESP, AG-UI, ACP, A2A and MCP Tasks where those have one.
 
@@ -72,7 +75,7 @@ Each adapter says what its agent can report, with `session.start`, since it chan
 }
 ```
 
-The UI uses it to say "no token data from Antigravity" instead of leaving a blank that looks like a fact.
+The UI uses it to say "no context window from Antigravity" instead of leaving a blank that looks like a fact.
 
 ## "Needs input", per agent
 
@@ -80,7 +83,7 @@ Every agent stops at the first rung it has:
 
 | Rung | How | Example |
 |---|---|---|
-| 1 | a hook that announces the wait | Claude `PermissionRequest`, Gemini `ToolPermission` |
+| 1 | a hook that announces the wait | Claude `PermissionRequest`, Gemini `ToolPermission`, Antigravity `ask_question`, Codex `request_user_input_async` |
 | 2 | the vendor's protocol, as a side source | Codex app-server `waitingOnApproval` |
 | 3 | a hook before the tool and a timer, cancelled by the next event | `PreToolUse` with no `PostToolUse` after 20 s |
 | 4 | reading the last reply at the turn's end | "does this reply ask me something?" |
@@ -89,36 +92,38 @@ Every agent stops at the first rung it has:
 | Agent | Approval | Question |
 |---|---|---|
 | Claude Code | 1 | 1 |
-| Codex | 1 | 4 on `last_assistant_message`, else 5 |
+| Codex | 1, unless a model reviews | 1, and 4 on `last_assistant_message` |
 | Gemini CLI | 1 | 1 if `BeforeTool` fires for `ask_user`, else 4 |
-| Antigravity | 3 | 4 on `Stop` `NO_TOOL_CALL`, else 5 |
+| Antigravity | 3 | 1 for `ask_question` and a plan to review, 4 on `Stop` `NO_TOOL_CALL`, else 5 |
 | Cursor Agents Window | 5 | 5 |
 | Grok TUI | 1 if its `Notification` means a wait, else 5 | 5 |
 
-- **Rung 3** runs in the collector, for agents whose capability says so: `tool.start` arms the timer, and any later event disarms it.
+- **Rung 3** runs in the collector, for agents whose capability says so: `tool.start` arms the timer, and any later event disarms it. Antigravity makes it dependable: a command says how long the agent waits for it (`WaitMsBeforeAsync`), and an event follows then even when it still runs. So the event says when to start worrying, and 20 s is only the default.
 - **Rung 4** starts with the free rule for a closing "?" ([claude-code.md](claude-code.md#questions-at-the-end-of-a-turn)). Where a summary is written for that turn anyway, the same call can also answer it.
 
 ## Reporter
 
 - **One adapter per agent** behind one interface: turn a hook call into neutral events, say the capabilities, read the token use, and install, remove and check the hooks. An agent's quirks live in its adapter and its part of the session cache.
 - **The agent is named on the command line** (`--agent codex`), written by the installer. Claude's and Gemini's inputs look alike, and Gemini even sets `CLAUDE_PROJECT_DIR`. One check stays: a hook installed for Claude that gets camelCase `hookEventName` is Grok reading Claude's settings, and is reported as `grok`.
-- **The hook's rules matter more here.** Gemini and Antigravity read stdout as a decision, and Codex gives `SessionEnd` 1 s.
-- **Install** also prints what no installer can do, such as trusting the hooks in Codex's `/hooks`.
+- **The hook's rules matter more here.** Gemini and Antigravity read stdout as a decision, and Codex gives `SessionEnd` 1 s. Antigravity before 2.41.1 denied a tool call whose `PreToolUse` hook answered without a decision. Our hook writes nothing: whether that counts must be tried, and if it does, `--agent antigravity` has to answer `{"decision":"allow"}`.
+- **Install** also prints what no installer can do, such as trusting the hooks in Codex's `/hooks`. Codex skips an untrusted hook in silence, so `status` asks `codex app-server` (`hooks/list`) and says when that step is missing.
 - **Tools** are mapped to `shell`, `edit` and `read`, so that repositories, pull request links and CI waits work for all.
-- **Liveness.** The hook sends the process ID of its agent (its parent, or the first ancestor with the agent's name), and Reporter, which stays running, watches it and sends `session.end` with `process_exit`. This is the only end Antigravity has, and it also ends crashed sessions of every agent.
+- **Liveness.** The hook sends the process ID of its agent (its parent, or the first ancestor with the agent's name), and Reporter, which stays running, watches it and sends `session.end` with `process_exit`. This is the only end Antigravity has, and it also ends crashed sessions of every agent. Antigravity's app runs all of its conversations in one process, so a conversation that is merely left open has no end. Codex in a terminal runs its sessions in a shared background process that outlives them, so there the end is `SessionEnd`; its app sends none when it closes, so there the process is.
 - **Accounts** come from the config folder where an agent lets it move (Codex's `CODEX_HOME`), else the machine's default.
 - **Summaries** run `claude -p` under the machine's default Claude account, with what the adapter can give. A machine without Claude writes none.
 
 ## Steps
 
-- [ ] **A0 Checks.** Install each agent on a test machine with a hook that logs every event. Codex: the events and whether `PermissionRequest` covers every approval, and the trust step on Windows. Gemini CLI: `BeforeTool` for `ask_user`, `AfterAgent` on cancel and on errors, hooks inside subagents. Antigravity: what subagents, scheduled tasks and plan reviews send, and how long an ordinary tool call takes. Grok: what `Notification` carries, and which Claude hooks fire. Cursor: whether `stop` has token counts. Each finding moves a cell in the tables above, before any adapter is written.
-- [ ] **A1 Agents in the UI.** The source and confidence of a state, `unknown`, capabilities, the agent's icon, and the agent as a filter and a level of grouping.
+Codex comes first, since it announces nearly everything and so shapes the adapters' interface. Antigravity is next, because it has been seen running; Gemini CLI has not.
+
+- [ ] **A0 Checks.** Install each agent on a test machine with a hook that logs every event. Codex: mostly [done](codex.md); left are turns in the terminal UI, the IDE extension, macOS, a usage limit in the middle of a turn, and `async` hooks. Gemini CLI: `BeforeTool` for `ask_user`, `AfterAgent` on cancel and on errors, hooks inside subagents. Antigravity: mostly [done](antigravity.md); left are scheduled tasks, the IDE, the terminal UI, macOS, and a `PreToolUse` hook that prints nothing. Grok: what `Notification` carries, and which Claude hooks fire. Cursor: whether `stop` has token counts. Each finding moves a cell in the tables above, before any adapter is written.
+- [ ] **A1 Agents in the UI.** The source and confidence of a state, `unknown`, capabilities, and the agent's icon. The agent as a filter and a level of grouping is built.
 - [ ] **A2 Liveness.**
-- [ ] **A3 Codex.** The closest to Claude: hooks for everything but questions, tokens with the window, `turn_id`.
-- [ ] **A4 Gemini CLI.** Hooks, `ask_user`, tokens, and the session ID that changes on fallback (linked by `transcript_path`).
-- [ ] **A5 Antigravity.** Hooks, the approval timer, `continuationActive`.
+- [ ] **A3 The adapters' interface, and Codex.** Built together, so that a second agent shows where the line runs. Reporter chooses an adapter only to read a hook today. Claude's alone are still: installing and checking the hooks (`Commands`), the transcript's tokens (`Transcript`, used by the session cache), the names of tools (`ToolCall`, `Questions`, `PullRequests`, `CiWaits`), worktree folders (`Projects`), and `CLAUDE_CONFIG_DIR` in the hook. They move behind the interface, and nothing changes for Claude. Codex is the closest to Claude: hooks for everything, tokens with the window, `turn_id`. Its own parts are the trust step, reviews by a model, and answers that look like prompts.
+- [ ] **A4 Antigravity.** Hooks, the approval timer, `fullyIdle`, cancelled turns from the transcript. First try a `PreToolUse` hook that prints nothing: the answer decides whether ours may stay silent.
+- [ ] **A5 Gemini CLI.** Hooks, `ask_user`, tokens, and the session ID that changes on fallback (linked by `transcript_path`).
 - [ ] **A6 Cursor and Grok.**
-- [ ] **A7 Questions from the reply.** Rung 4 for Codex and Antigravity.
+- [ ] **A7 Questions from the reply.** Rung 4 for Codex and Antigravity. The rule for a closing "?" is built and works on any reply that an adapter gives; Antigravity's has to come from its transcript.
 
 ## Later
 

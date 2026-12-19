@@ -1,0 +1,3 @@
+- Installers for Windows and macOS, with the dashboards, Reporter, and the collector as an option. An upgrade keeps your choices and starts again what was running.
+- Removing High Raven, on Windows in the settings and on macOS with **Uninstall High Raven**, also takes its hooks out of Claude Code's settings. `highraven-reporter uninstall` does it for every config folder at once.
+- `highraven-collector stop` and `highraven quit` stop the collector and the dashboards.

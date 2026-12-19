@@ -6,6 +6,9 @@
 #include <QPoint>
 #include <QRect>
 #include <QSize>
+#include <QString>
+
+#include <functional>
 
 class QWidget;
 
@@ -29,6 +32,18 @@ void showInFront(QWidget *window);
 // does this.
 void bringToCurrentDesktop(QWidget *window);
 
+// Whether the user works in a window of this program. Windows is asked itself: Qt can be late to
+// notice that another program took over.
+bool isInFront();
+
+// macOS: whether the app has an icon in the Dock and a menu bar. Without them it is like an app
+// that lives in the menu bar, for while all of its windows are hidden. Elsewhere nothing.
+void setInDock(bool isThere);
+
+// macOS: calls `show` when the app is opened again while it runs, from the Finder or the Dock. No
+// second process starts there that could ask for the window. Once, before the event loop starts.
+void whenReopened(std::function<void()> show);
+
 // Whether windows follow the macOS conventions: one toolbar with the title bar, and one menu bar
 // for the app.
 bool macLook();
@@ -37,6 +52,10 @@ bool macLook();
 // windows above those of the others. Elsewhere they do nothing.
 void zoom(QWidget *window);
 void bringAllToFront();
+
+// Whether a program is installed that opens links of `scheme`, such as "claude". Opening one
+// without it would ask the user to look for an app, or do nothing.
+bool hasProgramFor(const QString &scheme);
 
 // The top-left corner of a dialog's frame, centred on its window's frame and kept inside
 // `available`, the free area of the screen that holds the window. `size` is the dialog without

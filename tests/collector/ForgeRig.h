@@ -45,27 +45,37 @@ public:
     {
         poller.reset();
         board.reopen();
-        const QJsonArray forges{
-            QJsonObject{{QStringLiteral("host"), QStringLiteral("github.com")},
-                        {QStringLiteral("kind"), QStringLiteral("github")},
-                        {QStringLiteral("api"), github.address()},
-                        {QStringLiteral("token"), QStringLiteral("SECRET-1")}},
-            QJsonObject{{QStringLiteral("host"), QStringLiteral("gitlab.example")},
-                        {QStringLiteral("kind"), QStringLiteral("gitlab")},
-                        {QStringLiteral("api"), gitlab.api()},
-                        {QStringLiteral("owners"), QJsonArray{QStringLiteral("team")}},
-                        {QStringLiteral("token"), QStringLiteral("SECRET-2")}}};
-        QString error;
-        const auto config = ForgeConfig::fromJson(forges, error);
-        if (!config)
-            qFatal("the rig's own config is wrong: %s", qPrintable(error));
         ForgePoller::Settings settings;
-        settings.config = *config;
+        settings.config = configOf({gitHubEntry(QStringLiteral("SECRET-1")), gitLabEntry()});
         settings.notices = notices;
         settings.keep = keep;
         settings.clock = [this] { return board.time(); };
         settings.limits = limits;
         poller = std::make_unique<ForgePoller>(*board, board.store(), settings);
+    }
+
+    QJsonObject gitHubEntry(const QString &token) const
+    {
+        return {{QStringLiteral("host"), QStringLiteral("github.com")},
+                {QStringLiteral("kind"), QStringLiteral("github")},
+                {QStringLiteral("api"), github.address()},
+                {QStringLiteral("token"), token}};
+    }
+    QJsonObject gitLabEntry() const
+    {
+        return {{QStringLiteral("host"), QStringLiteral("gitlab.example")},
+                {QStringLiteral("kind"), QStringLiteral("gitlab")},
+                {QStringLiteral("api"), gitlab.api()},
+                {QStringLiteral("owners"), QJsonArray{QStringLiteral("team")}},
+                {QStringLiteral("token"), QStringLiteral("SECRET-2")}};
+    }
+    static ForgeConfig configOf(const QJsonArray &forges)
+    {
+        QString error;
+        const auto config = ForgeConfig::fromJson(forges, error);
+        if (!config)
+            qFatal("the rig's own config is wrong: %s", qPrintable(error));
+        return *config;
     }
 
     void pass(std::chrono::milliseconds time) { board.setTime(board.time() + time); }

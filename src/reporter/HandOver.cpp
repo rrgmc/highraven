@@ -29,6 +29,8 @@ std::optional<HandOver> HandOver::fromJson(const QByteArray &json)
     event.account = object[u"account"].toString();
     event.configDir = object[u"config_dir"].toString();
     event.remoteControl = object[u"remote_control"].toBool();
+    event.remoteSession = object[u"remote_session"].toString();
+    event.appSession = object[u"app_session"].toString();
     event.version = object[u"version"].toString();
     event.input = object[u"input"].toObject();
     if (!isEventId(event.id) || !event.at.isValid() || !object[u"input"].isObject())
@@ -50,6 +52,10 @@ QByteArray HandOver::toJson() const
         object[QStringLiteral("account")] = account;
     if (!configDir.isEmpty())
         object[QStringLiteral("config_dir")] = configDir;
+    if (!remoteSession.isEmpty())
+        object[QStringLiteral("remote_session")] = remoteSession;
+    if (!appSession.isEmpty())
+        object[QStringLiteral("app_session")] = appSession;
     return QJsonDocument(object).toJson(QJsonDocument::Compact);
 }
 

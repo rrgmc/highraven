@@ -2,6 +2,8 @@
 
 #include "platform/core/AppPaths.h"
 
+#include "platform/gui/TrayIcon.h"
+
 #include <QMainWindow>
 
 #include <memory>
@@ -11,6 +13,7 @@ namespace highraven
 
 class CollectorData;
 class DashboardStore;
+class GlobalHotkey;
 class LockState;
 class PanelRegistry;
 
@@ -27,10 +30,17 @@ public:
                QWidget *parent = nullptr);
     ~MainWindow() override;
 
+    // Lets the app hide, as the user's settings say (docs/design.md, "Hiding to the tray"). Before
+    // start(). Without it there is nothing to set.
+    void useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key);
     // Shows the window where it was, and the detached ones. At the start of the program.
     void start();
-    // For a second start of the program, or a clicked notification.
+    // For a second start of the program, or a click on the icon. What hid with it comes back too.
     void showInFront();
+    // Hides every window of the app, or only minimises this one while there is no icon to hide to.
+    void hideApp();
+    // The key: hides the app when the user works in it, and shows it otherwise.
+    void toggleApp();
     // Writes everything now: the program is about to end, with no window closing first.
     void save();
 
@@ -41,17 +51,20 @@ public:
 
     // The commands of the tabs. An unknown ID does nothing.
     void newDashboard();
+    void newStandardDashboard();           // with the panels of the first start
     void openDashboard(const QString &id); // brings its tab or its window to the front
     void closeTab(const QString &id);      // the dashboard stays
     void detach(const QString &id);
     void putBack(const QString &id);
     void showDashboards(); // the list of all of them
+    void showSettings();
 
     QString current() const;
     QStringList openTabs() const;
     QStringList detached() const;
 
 protected:
+    void changeEvent(QEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 

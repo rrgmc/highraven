@@ -58,6 +58,8 @@ struct CachedSession {
     void record(const AgentEvent &event, int maxPrompts);
     // The session worked in these repositories, the most important one first.
     void touch(const QStringList &touched, const QDateTime &at);
+    // These repositories are no longer there.
+    void forget(const QStringList &gone);
 
     bool hasSomethingToSummarize() const { return !prompts.isEmpty() || !reply.isEmpty(); }
     // Whether it changed since its last summary, and none was sent or tried within `interval`.

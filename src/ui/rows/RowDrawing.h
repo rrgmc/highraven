@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/SessionState.h"
+#include "ui/style/Icons.h"
 
 #include <QColor>
 #include <QFont>
@@ -71,6 +72,7 @@ struct RowPart {
     enum class Kind {
         Text,
         Badge,    // a text on a pale fill of its colour
+        Pill,     // an icon and a text, in an outline of its colour
         Dot,      // filled with the colour
         Arrow,    // of a group: `share` is 1 when it is open
         Meter,    // filled up to `share`
@@ -82,7 +84,8 @@ struct RowPart {
     QRect rect;
     QString text;
     Look look = Look::Plain;
-    QColor colour; // in place of the look's
+    QColor colour;                           // in place of the look's
+    icons::Icon icon = icons::Icon::Unknown; // of a pill
     bool isItalic = false;
     bool isRight = false; // the text ends at the right edge
     qreal share = 0;
@@ -111,6 +114,10 @@ inline const QColor good{0x16, 0xa3, 0x4a};
 inline const QColor busy{0x25, 0x63, 0xeb};
 inline const QColor merged{0x93, 0x33, 0xea};
 inline const QColor neutral{0x78, 0x78, 0x80};
+// Of what a session belongs to: only in outlines, since the states have colours like these.
+inline const QColor project{0x3b, 0x82, 0xf6};
+inline const QColor machine{0x14, 0xa0, 0x92};
+inline const QColor account{0xa8, 0x55, 0xf7};
 } // namespace rowcolours
 
 // Places parts in a line, from both ends. A part that has no room is left out, or cut.
@@ -128,9 +135,13 @@ public:
     // was placed.
     RowPart *text(const QString &text, Look look, int maxWidth = -1);
     RowPart *badge(const QString &text, const QColor &colour);
+    // Quieter than a badge: it names something, and says nothing of how it goes.
+    RowPart *pill(const QString &text, icons::Icon icon, const QColor &colour, int maxWidth = -1);
     RowPart *dot(const QColor &colour);
     RowPart *shape(RowPart::Kind kind, int width, int height);
     int badgeWidth(const QString &text) const;
+    int pillWidth(const QString &text) const;
+    int leastPillWidth() const; // of one that is cut: "exa…" says nothing
     int textWidth(const QString &text, Look look) const { return m_style.width(text, look); }
 
     // From the right, in a column of this width, so that they line up from row to row.

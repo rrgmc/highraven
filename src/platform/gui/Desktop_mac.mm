@@ -11,8 +11,46 @@
 #include <QTimer>
 #include <QWidget>
 
+// From src/platform/TrayMac.mm of mirante-core (https://github.com/rrgmc/mirante-core), and
+// adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
+@interface HighravenReopenHandler : NSObject
+- (instancetype)initWithCallback:(std::function<void()>)callback;
+@end
+
+@implementation HighravenReopenHandler {
+    std::function<void()> _callback;
+}
+
+- (instancetype)initWithCallback:(std::function<void()>)callback
+{
+    if ((self = [super init]))
+        _callback = std::move(callback);
+    return self;
+}
+
+- (void)handleReopen:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)reply
+{
+    Q_UNUSED(event);
+    Q_UNUSED(reply);
+    _callback();
+}
+
+@end
+
 namespace
 {
+
+// What setInDock() was asked for last.
+bool isWantedInDock = true;
+
+void applyDock()
+{
+    const NSApplicationActivationPolicy policy = isWantedInDock
+                                                     ? NSApplicationActivationPolicyRegular
+                                                     : NSApplicationActivationPolicyAccessory;
+    if (NSApp.activationPolicy != policy)
+        [NSApp setActivationPolicy:policy];
+}
 
 // The native windows of the modal dialogs on screen; weak, so closed ones drop out.
 NSHashTable<NSWindow *> *dialogWindows()
@@ -119,6 +157,55 @@ void bringToCurrentDesktop(QWidget *window)
     [native makeKeyAndOrderFront:nil];
 }
 
+bool isInFront()
+{
+    return QApplication::activeWindow() != nullptr;
+}
+
+void setInDock(bool isThere)
+{
+    // The offscreen platform of the tests has no Dock.
+    if (QGuiApplication::platformName() != QLatin1String("cocoa"))
+        return;
+    isWantedInDock = isThere;
+    if (isThere) {
+        applyDock();
+        return;
+    }
+    // Later: on macOS 27 the icon stays when the app leaves the Dock while AppKit still handles the
+    // click on the window's close button.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        applyDock();
+    });
+}
+
+void whenReopened(std::function<void()> show)
+{
+    static HighravenReopenHandler *handler = nil;
+    handler = [[HighravenReopenHandler alloc] initWithCallback:std::move(show)];
+    const auto take = [] {
+        [NSAppleEventManager.sharedAppleEventManager
+            setEventHandler:handler
+                andSelector:@selector(handleReopen:withReplyEvent:)
+              forEventClass:kCoreEventClass
+                 andEventID:kAEReopenApplication];
+    };
+    // AppKit sets a handler of its own while the app starts, so this one comes after it. Anything
+    // that looked at the events before, such as a message box, has ended that start already.
+    if (NSRunningApplication.currentApplication.finishedLaunching) {
+        take();
+        return;
+    }
+    __block id observer = [NSNotificationCenter.defaultCenter
+        addObserverForName:NSApplicationDidFinishLaunchingNotification
+                    object:nil
+                     queue:nil
+                usingBlock:^(NSNotification *) {
+                    [NSNotificationCenter.defaultCenter removeObserver:observer];
+                    take();
+                }];
+}
+
 bool macLook()
 {
     return true;
@@ -132,6 +219,12 @@ void zoom(QWidget *window)
 void bringAllToFront()
 {
     [NSApp arrangeInFront:nil];
+}
+
+bool hasProgramFor(const QString &scheme)
+{
+    NSURL *url = [NSURL URLWithString:(scheme + QLatin1String(":")).toNSString()];
+    return url && [NSWorkspace.sharedWorkspace URLForApplicationToOpenURL:url] != nil;
 }
 
 void install()

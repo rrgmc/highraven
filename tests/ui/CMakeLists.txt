@@ -7,7 +7,15 @@ foreach(test tst_dashboardpage tst_dashboardstore tst_dropoverlay tst_layoutedit
     highraven_add_test(${test} SOURCES ${test}.cpp FakePanels.h LIBRARIES highraven_ui)
 endforeach()
 
+highraven_add_test(tst_openplan SOURCES tst_openplan.cpp LIBRARIES highraven_ui)
+
 highraven_add_test(tst_appstyle SOURCES tst_appstyle.cpp LIBRARIES highraven_ui)
+
+highraven_add_test(tst_uisettings SOURCES tst_uisettings.cpp LIBRARIES highraven_ui)
+
+highraven_add_test(tst_hiding
+    SOURCES tst_hiding.cpp FakePanels.h ../platform_gui/FakeHotkey.h ../tray/FakeTrayPlace.h
+    LIBRARIES highraven_ui)
 
 highraven_add_test(tst_mainwindow
     SOURCES tst_mainwindow.cpp FakePanels.h
@@ -16,7 +24,7 @@ highraven_add_test(tst_mainwindow
 # The real panels, over the real collector library.
 foreach(test tst_manysessions tst_sessionpanel tst_sessionwindows)
     highraven_add_test(${test}
-        SOURCES ${test}.cpp LivePanels.h RealPanels.h
+        SOURCES ${test}.cpp LivePanels.h RealPanels.h UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
             highraven_test_samples)
 endforeach()
@@ -28,5 +36,5 @@ endif()
 highraven_add_program(highraven_pictures
     SOURCES pictures.cpp RealPanels.h
     LIBRARIES highraven_ui highraven_tray highraven_collector_core highraven_secure_test_support
-            highraven_test_samples)
+            highraven_reporter_tray_core highraven_test_samples)
 set_target_properties(highraven_pictures PROPERTIES EXCLUDE_FROM_ALL TRUE)

@@ -8,6 +8,7 @@
 class QFormLayout;
 class QGridLayout;
 class QLabel;
+class QMenu;
 class QSplitter;
 class QStackedWidget;
 class QToolButton;
@@ -57,6 +58,7 @@ private:
     void show(const SessionPointer &known);
     void showMessage(const QString &title, const QString &text);
     void showNote();
+    void showOpen();
     void showTimes();
     void showTimelineEnd();
 
@@ -72,6 +74,8 @@ private:
     NoteBar *m_note = nullptr;
     QLabel *m_title = nullptr;
     PartsWidget *m_tags = nullptr;
+    QToolButton *m_openButton = nullptr;
+    QMenu *m_openMenu = nullptr; // its arrow's: the page beside the app
     QToolButton *m_categoryButton = nullptr;
     QToolButton *m_archiveButton = nullptr;
     QLabel *m_question = nullptr;

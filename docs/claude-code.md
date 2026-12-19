@@ -59,6 +59,8 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 - One start with `--version`, as `install` makes, is enough for that first start (macOS 27.3 on Apple silicon). A newly signed hook took 164 to 197 ms the first time and about 10 ms the second. Ended 5 or 50 ms after its first start it lost the event, 16 times out of 16. After `install` it lost none of 16. So whatever replaces the hook must start it once too: a package's update (M9), or a build.
 - **Windows:** hooks in exec form run in a job that kills its members when it closes. Closing a session, `claude -p` ending and closing a session in the Desktop app all kill a running hook and every process whose parent is the hook, even one started detached or broken away from the job. A child started with Explorer as its parent survives ([platforms.md](platforms.md#processes-that-outlive-the-hook)).
 - **Nothing was lost in 84 `claude -p` sessions on Windows** (M0): every start, prompt, tool, stop and end arrived. In 20 of them nothing listened and all 90 events were spooled; in 20 more the first hook started the listener, which emptied the spool and outlived the session.
+- **Nor when a session is closed on Windows** (M0, Claude Code 2.1.352): three terminal windows closed with their close button and three Desktop sessions archived, each after one short prompt. All six starts, prompts, stops and ends arrived, the ends within 24 ms. No earlier hook was still running at the closing, so this does not test that case; the job above would kill it.
+- The same hook, left installed for 11 hours of normal work on Windows, logged over 3,700 events. Every hook that reached its own code delivered its event, one of them through the spool.
 - **The Desktop app's hooks see a private `%LOCALAPPDATA%` and registry** on Windows ([platforms.md](platforms.md#the-desktop-apps-private-folders)).
 
 ## Forwarding time
@@ -73,9 +75,11 @@ In M0 a C++ hook with no Qt and a static C runtime did the same (Claude Code 2.1
 | the same, built with no console | 6 ms | 8 | 25 |
 | 20 `claude -p` sessions, 90 events, with a console | 25 ms | 51 | 79 |
 | the same, built with no console | 18 ms | 40 | 64 |
+| 11 hours of normal work, over 3,700 events, with no console | 13 ms | 32 | 73 |
 
 - **Build the hook for Windows' GUI subsystem.** A console program gets a console of its own, which takes about 10 ms. Standard input works the same without one.
 - What is left above 60 ms is the wait for Claude Code to write the input (up to 54 ms while a session starts), not the hook's own work.
+- **In normal work the p99 is above the mark of 60 ms,** with builds running on the same machine for part of the time. Of the 61 events over it, 35 waited mostly for the input, 18 for the process to start and 8 for the request. Seven took over 200 ms, the slowest 969 ms. The hooks are async, so no session waited for them.
 - The size of the input, from 1 to 150 KB, made no visible difference.
 - **With nothing listening,** Windows tries a refused loopback connection again for two seconds. With `SIO_TCP_INITIAL_RTO` set to no retries it fails at once, and the hook spools and ends in 8 ms.
 
@@ -193,9 +197,20 @@ From the [documentation](https://code.claude.com/docs/en/remote-control) in Dece
 - **The address opens the session on an Android phone** (Android 17, Claude app 1.261217.19, the same account signed in): the app took it instead of the browser, showed that session with its waiting question, and the question could be answered there. Without the Claude app it opens as a web page in the default browser, as on an iPad with iPadOS 17, which that app no longer supports.
 - It is turned on for a session with `/remote-control`, or for all of them in `/config`. It needs a claude.ai plan, not an API key.
 - The Claude app can send a push of its own when such a session needs an answer, turned on in `/config`.
-- **Links to a local session:** `claude --desktop --resume <id>` opens one in the desktop app, but does not move one that is open in a terminal or still runs. `vscode://anthropic.claude-code/open?session=<id>` opens one of the folder that VS Code has open. `claude-cli://` only starts new ones. The desktop app's own `claude://` links are not documented, and take an ID of the app's, which hooks do not get. `claude --resume` on a session that is still open starts a second process on the same transcript.
+- **Links to a local session:** `vscode://anthropic.claude-code/open?session=<id>` opens one of the folder that VS Code has open. `claude-cli://` only starts new ones. `claude --resume` on a session that is still open starts a second process on the same transcript. `claude --desktop --resume <id>` opens one in the desktop app, but does not move one that is open in a terminal or still runs. The desktop app's own links are below.
+
+### Links to a session in the desktop app
+
+Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says otherwise. The documentation names only links that start a new session, so any of these can change. On a Mac (macOS 27.3, app 19.39161.4) the first two work the same, by the app's log.
+
+- **`claude://claude.ai/epitaxy/<app's id>`** brings a session that is in the app to the front. The ID is `local_…`, and the app gives out this link itself. The environment of the app's sessions has the ID in `CLAUDE_CODE_HOST_SESSION_ID`, and hooks inherit it: seen in `SessionStart`, `UserPromptSubmit` and `Stop` of a `claude -p` that had been given the variable, not yet in a hook of a Desktop session. A terminal session has none. A `claude -p` that a Desktop session runs inherits the ID too, so its link goes to that session.
+- **`claude://claude.ai/code/session_…`**, with the Remote Control ID, opens a terminal session on the same computer without taking it over: the app focused that ID, and the terminal kept the session. For a session that is in the app, it goes to that session. Whether a question can be answered there was not looked at.
+- **`https://claude.ai/code/session_…`** goes to the default browser, on a Mac too, since the app takes only `claude://` links.
+- **`claude://resume?session=<Claude Code's id>`** goes to a session that is already in the app, with no duplicate. **Do not use it for a terminal session.** The app takes the session over even while the terminal has it open, both when idle and when waiting on a question. The question stays in the terminal, and both can then write to one transcript. From the app's code, it refuses only while Claude is working.
+- `~/.claude/sessions/<pid>.json` has `entrypoint`, `status`, `hostSessionId` (the app's ID) and `bridgeSessionId` (the Remote Control ID) of each running session, in terminal and Desktop alike. It is not documented.
 
 ## Not checked yet
 
 - A session over Remote Control: whether every event arrives as from a local one. Whether the hooks of VS Code get the variable.
 - The GitHub MCP server from the command line, and `gh pr merge`'s output when it puts a pull request in a merge queue.
+- The desktop app's links with a session of another account than the app's, and whether they raise its window when it is hidden or closed.

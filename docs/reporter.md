@@ -16,6 +16,8 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
   "account": "work",      // --account
   "config_dir": "…",      // CLAUDE_CONFIG_DIR, or absent
   "remote_control": false,
+  "remote_session": "…",  // CLAUDE_CODE_BRIDGE_SESSION_ID, or absent
+  "app_session": "…",     // CLAUDE_CODE_HOST_SESSION_ID, or absent
   "version": "…",         // the hook's
   "input": { }            // the hook input, unchanged
 }
@@ -79,7 +81,7 @@ Per session, in a file readable by its owner only, and **never sent**:
 - the last 5 prompts (2,000 characters each) and the last reply (4,000), for the summaries;
 - whether either changed since the last summary, and when summaries were tried and sent;
 - the open question, and the CI waits;
-- the repositories, the transcript positions and the token totals.
+- the repositories, the transcript positions, the token totals, and the ID of Remote Control.
 
 An entry goes when the session ends, or after 24 hours without an event. Nothing that outlives the session may create it again.
 
@@ -97,7 +99,7 @@ A session can work in several, such as one started in a folder that holds many.
 - **Finding them.** From `cwd`, and from each path in a tool's input: `file_path`, `path`, `notebook_path`, and in shell commands the folder after `cd`, `chdir`, `Set-Location`, `sl` or `git -C`, at the start and after `&&`, `||`, `;`, `|`, `&` or a line break. Each `cd` moves the folder that later paths start from, until one that cannot be resolved (`cd -`, a variable). In Git Bash on Windows, `/x/folder` is a drive. The repository is the nearest folder upward with a `.git` folder or file. A worktree is a repository of its own.
 - **Not on other servers.** On Windows, only looking at `\\server\share` signs in to that server, and one that is not there takes seconds. So such a path counts only when the session itself works on that server.
 - **Reading one,** with no git process: a `.git` file leads to the worktree's git folder, and its `commondir` to the main one. `HEAD` holds a branch or a commit. The commit of a branch is in its loose file, else in `packed-refs`. What cannot be read is sent with no branch.
-- **Remembering them.** At most 10 per session, the most recently touched first, each dropped after a day untouched. Branches are read again for every event, since they change under a session.
+- **Remembering them.** At most 10 per session, the most recently touched first, each dropped after a day untouched, or at the next event once its folder is gone, as a worktree's is after the merge. One that is there but cannot be read stays. Branches are read again for every event, since they change under a session.
 - **On the wire,** `dir` is relative to `cwd`: `.` for the repository holding it, a relative path inside it, and only the folder's name for one outside, so no other absolute path is sent.
 - `SessionEnd` sends none.
 
@@ -120,7 +122,8 @@ A session's pull requests come from its own actions, so reading someone else's d
 - On `Stop`, read the transcript from where the last read stopped, add each new reply's use once, and take the context size from the last reply. On `SubagentStop`, add the subagent's file: it counts towards the use, not the context.
 - Keep the position and the last reply's ID per file. Skip a line over 64 KB unless its start shows a reply. Leave a line still being written for the next read. Read a file that got shorter from its start.
 - The model and the window come from the hook's input.
-- Counts and the model's name leave the machine, and nothing else of the transcript. There is no cost in money: subscriptions do not bill by token.
+- The same read finds whether a session in Claude's desktop app has [Remote Control](claude-code.md#remote-control) on, for its [links](protocol.md#links): its hooks do not say. For this it is also read when such a session asks something, without waiting for a reply.
+- Counts, the model's name and that ID leave the machine, and nothing else of the transcript. There is no cost in money: subscriptions do not bill by token.
 
 ## Summaries
 
@@ -146,7 +149,7 @@ One line per session, written on its own machine, saying what is being worked on
 
 - One queue per paired collector, on disk, oldest first. Events go out in batches, each kept until the collector has answered for it.
 - Each collector has its own connection (`CollectorLink` in `src/paired`, the same for the UI), which looks for it at its last address, at those set by hand, and where [discovery](collector.md#discovery) finds its fingerprint, all at the same time. It is asked for `/healthz` every 5 s, doubling to 30 s, with 5 s to answer, and holds up nothing else. Its queue goes out when it is back.
-- **Which one is followed** is decided by `CollectorRanking`, with no clock or network in it: [the highest one that answers](design.md#finding-and-preferring), down at once and up after a steady minute. At the start, the better ones have 3 s to answer before a lower one is taken.
+- **Which one is followed** is decided by `CollectorRanking`, with no clock or network in it: [the main one, or the one that the user agreed to while that is away](design.md#the-main-collector), and back after a steady minute. At the start, the main one has 3 s to answer before its stand-in is taken. The yes is `stand_in` in `reporter/collectors.json`, with the main one that it is for, so another main one ends it too.
 - A newer event never overtakes the queue.
 - A refused event is dropped and logged. A batch refused as a whole (`400`, `413`) is sent again one event at a time, and only the wrong one is dropped. Everything else is tried again, a refused token too.
 - Nothing is sent, not even the token, before the connection has shown the paired fingerprint. No redirect is followed.
@@ -157,18 +160,20 @@ One line per session, written on its own machine, saying what is being worked on
 
 ## Notifications
 
-Reporter follows the live stream of one collector ([which one](design.md#finding-and-preferring)) and shows its notices natively ([platforms.md](platforms.md#notifications)).
+Reporter follows the live stream of one collector ([which one](design.md#the-main-collector)) and shows its notices natively ([platforms.md](platforms.md#notifications)).
 
 - It shows what it receives and decides nothing, except to skip a wait it has already shown, and a notice that is over 10 minutes old: after a sleep the collector tells of the last hour, and by then most waits are over.
 - **Only the computer in use shows it.** When a notice says so, Reporter asks the collector first, and says how long ago this computer was used ([how it is decided](collector.md#the-computer-in-use)). That takes about 1.5 s. Without an answer within 5 s, or with an error, it shows the notice: better twice than never. With `"computers": "all"` in the collector's `notify`, every Reporter shows it at once.
+- **Only when I use this computer**, in its menu, is on at first. Off, this Reporter shows every notice at once, also while another computer is in use. It sends no claim and does not tell the collector that it showed it, so the choice among the others stays as it was. It is for one computer, while `"computers": "all"` is for all of them.
 - A Reporter that would not show a notice does not ask for it, so another computer can: its notifications are off, here or in the system's settings, or its `machines` leave the session out.
 - A wait that another computer got counts as shown here too, so it does not show after a move. When a collector tells again of a wait that was shown, Reporter tells it so, and the other computers stay quiet.
 - A notice that is not decided yet when Reporter stops is asked for again after the restart.
 - **How long ago a computer was used** comes from the system ([platforms.md](platforms.md#the-last-input)), only at that moment. On Linux it cannot be told, so a Linux desktop always shows the notice too.
-- `"notifications": {"machines": ["laptop"]}` in `config.json` limits a Reporter to the sessions of some machines, and its tray menu turns all of them off. The switch is kept across restarts, and turning it on starts from then on.
+- `"notifications": {"machines": ["laptop"]}` in `config.json` limits a Reporter to the sessions of some machines, and its tray menu turns all of them off. Both switches are kept across restarts. Notifications that are turned on again start from then on.
 - **It listens to every paired collector, and shows what the followed one says.** So after a move nothing has to be connected first. What the next one said in the 2 minutes before the move is shown then, unless it was shown already.
+- **It says once that the main collector is away,** when another one has been on offer for a minute. A restart, or a network that comes back after a sleep, takes less. A click opens the UI, which asks. This notice is Reporter's own (`main_away`), and no collector sends it.
 - The streams go over the same connections as the events ([Sending](#sending)), with the paired key and Reporter's token, and the same `CollectorWatch` says which one is followed. A collector that is paired, removed or put in another order counts at once, with no restart.
-- `reporter/notices.json` keeps the switch, the last 1,000 waits shown, and the last notice of each collector, by its fingerprint. So a restart, or a tray version that takes over, repeats nothing and loses nothing.
+- `reporter/notices.json` keeps the switches, the last 1,000 waits shown, and the last notice of each collector, by its fingerprint. So a restart, or a tray version that takes over, repeats nothing and loses nothing.
 - **A test copy shows none,** and registers nothing with the system.
 - Notices go through a short queue to one thread, so a slow system call never holds the stream.
 
@@ -184,9 +189,9 @@ The first version shows simple notifications, in one fixed look. Later they beco
 | `run` | Reporter in the foreground |
 | `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries, notifications and the last error, and with `--dir <config folder>` whether the hooks are in it |
 | `autostart on`, `off`, `status` | starting the tray version at logon. The running Reporter does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. `highraven-collector` has the same command |
-| `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe |
+| `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. `uninstall` without `--dir` takes our hooks and our skill out of every folder that had them, as an installer needs: a hook whose program is gone shows an error in every session |
 | `pair [<address>]` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address |
-| `collectors` | list them in their order, with whether each answers. `collectors first <which>` prefers one, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
+| `collectors` | list them in their order, with whether each answers. `collectors main <which>` makes one the main one, `collectors use <which>` uses another one until the main one is back, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
 | `summary`, `link` | run by a session |
 | `summarize --session <id> [--dry-run]` | the automatic summary, once, by hand |
 | `skill` | write the skill into a config folder (`--dir`), or print it; a file someone else wrote is kept, unless `--force` |
@@ -197,10 +202,11 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 
 - Only `settings.json` of the folder given is changed, and in it only our own entries: those that run a program named `highraven-hook` with the same `--data`. So a hook whose program has moved is put right, and an installed copy and a test copy leave each other's alone.
 - Every other byte stays, with its order, spaces and line ends. `uninstall` takes out what `install` put in.
+- The folders that have our hooks or skill are noted in `reporter/agent-folders.json`.
 - A file that is not valid JSON, has the same key twice, or has another shape than Claude Code's is refused and left alone.
 - The old file is kept beside it as `settings.json.<time>.highraven-backup`, readable by its owner only, whenever something changes. Claude Code writes this file too, so it is read once more right before it is replaced.
-
 - The hook is then started once with `--version`: the first start of a new program is slow on macOS, and an agent could end the hook before it runs.
+- **Claude Code…** in the menu of Reporter's icon does the same in a window (`src/tray/ClaudeDialog`, over `src/reporter/ClaudeFolders`, which the commands use too). It lists `.claude` and the folders beside it, or in `.config`, that Claude Code has used, with those noted. It opens by itself once, when no folder was ever noted, and at each start while the hooks of a noted one are out of date. A test copy opens it only from the menu.
 
 ## Configuration and log
 
@@ -224,7 +230,7 @@ The same for Reporter and the collector, each with its own icon.
 
 - **The icon shows the state by its shape, not only its colour,** since macOS gives it one colour: plain when all is well, pale while starting, a dot when something waits (a collector that is not reached, or none paired), and an exclamation mark for trouble (events lost, a database that fails).
 - The first lines of the menu say the same in words, and so does the tool tip.
-- The menu opens High Raven, pairs (**Connect to a Collector…** in Reporter's, **Pair a Machine…** in the collector's), turns the notifications on and off (Reporter's), turns starting at logon on and off, and stops the program. Stopping Reporter here keeps hooks from starting it again. In a test copy the two switches are grey.
+- The menu opens High Raven, pairs (**Connect to a Collector…** in Reporter's, **Pair a Machine…** in the collector's), changes the tokens for GitHub and GitLab (the collector's), installs the hooks (**Claude Code…** in Reporter's), turns the notifications on and off and says whether they show only while the computer is in use (Reporter's), turns starting at logon on and off, and stops the program. Stopping Reporter here keeps hooks from starting it again. In a test copy the switches are grey.
 - A click on the icon opens High Raven on Windows and Linux. On macOS it opens the menu.
 - With no place for an icon, it looks again every 2 s for a minute, then goes on without one.
 
@@ -232,4 +238,5 @@ The same for Reporter and the collector, each with its own icon.
 
 - Stopping takes no new events, gives those in hand 3 s, and spools the rest. Windows gives a program 5 s at a sign-out.
 - On Windows a running program cannot be replaced, so an upgrade stops Reporter, replaces the files and starts it. Hooks spool meanwhile, and nothing is lost.
-- The hook can be running at any moment too. The installer must cope with its file being in use.
+- The hook can be running at any moment too. So the Windows setup writes the new one beside it and swaps the names: a running program can be renamed, though not replaced.
+- An installer stops everything with `highraven-reporter stop`, `highraven-collector stop` and `highraven quit`, which keeps its windows for the next start. A hook that got no answer in time can start Reporter once more just then, so the setup asks again while it waits.

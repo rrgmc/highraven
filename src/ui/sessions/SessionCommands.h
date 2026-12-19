@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/data/CollectorData.h"
+#include "ui/sessions/OpenPlan.h"
 
 #include <QCoreApplication>
 
@@ -21,6 +22,14 @@ public:
     static void addCategory(QMenu *menu, CollectorData &data,
                             const QList<SessionPointer> &sessions);
     static void addProjectCategory(QMenu *menu, CollectorData &data, const QString &project);
+    // "Open in Claude", where the session's question can be answered. Adds nothing for a session
+    // that cannot be opened from this computer.
+    static void addOpen(QMenu *menu, CollectorData &data, const Session &session);
+    static OpenPlan openPlan(CollectorData &data, const Session &session);
+    // "Open in Claude", with the account when there are several.
+    static QString openText(CollectorData &data, const Session &session);
+    static QString openPageText();
+    static void openLink(CollectorData &data, const QString &link);
     static void addPulls(QMenu *menu, const Session &session);
     static void addManageCategories(QMenu *menu, CollectorData &data);
 

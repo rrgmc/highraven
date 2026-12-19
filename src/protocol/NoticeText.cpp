@@ -28,6 +28,8 @@ QString heading(const QString &kind)
         return words("CI failed");
     if (kind == "pr_merged"_L1)
         return words("Merged");
+    if (kind == "main_away"_L1)
+        return words("Collector away");
     return {};
 }
 

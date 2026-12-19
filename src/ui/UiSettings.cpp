@@ -1,0 +1,58 @@
+#include "ui/UiSettings.h"
+
+#include "platform/core/PrivateFiles.h"
+
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
+
+namespace highraven
+{
+
+namespace
+{
+
+const QString CloseToTrayKey = QStringLiteral("closeToTray");
+const QString MinimiseToTrayKey = QStringLiteral("minimiseToTray");
+const QString GlobalKeyKey = QStringLiteral("globalKey");
+
+QJsonObject read(const QString &file)
+{
+    QFile input(file);
+    return input.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(input.readAll()).object()
+                                           : QJsonObject();
+}
+
+} // namespace
+
+UiSettings UiSettings::load(const QString &file)
+{
+    const QJsonObject json = read(file);
+    UiSettings settings;
+    settings.closeToTray = json.value(CloseToTrayKey).toBool();
+    settings.minimiseToTray = json.value(MinimiseToTrayKey).toBool();
+    settings.globalKey =
+        QKeySequence::fromString(json.value(GlobalKeyKey).toString(), QKeySequence::PortableText);
+    return settings;
+}
+
+bool UiSettings::save(const QString &file, QString *error) const
+{
+    if (!ensurePrivateFolder(QFileInfo(file).path(), error))
+        return false;
+    QJsonObject json = read(file);
+    json.insert(CloseToTrayKey, closeToTray);
+    json.insert(MinimiseToTrayKey, minimiseToTray);
+    json.insert(GlobalKeyKey, globalKey.toString(QKeySequence::PortableText));
+    const QByteArray data = QJsonDocument(json).toJson();
+    QSaveFile output(file);
+    if (output.open(QIODevice::WriteOnly) && output.write(data) == data.size() && output.commit())
+        return true;
+    if (error)
+        *error = output.errorString();
+    return false;
+}
+
+} // namespace highraven

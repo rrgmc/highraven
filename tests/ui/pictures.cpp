@@ -1,19 +1,24 @@
 // Draws the windows to picture files, to look at them without taking the screen or the keyboard.
 // Not a test: build the target highraven_pictures and run it with a folder for the pictures. It
 // uses the real platform, whose fonts and style the offscreen one does not have, but shows nothing.
+#include "../collector/FakeForges.h"
 #include "../collector/TestServer.h"
 #include "RealPanels.h"
 #include "dialogs/CollectorsDialog.h"
 #include "dialogs/ConnectDialog.h"
+#include "dialogs/ForgeTokenDialog.h"
+#include "dialogs/ForgeTokensDialog.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
 #include "platform/gui/AppPicture.h"
 #include "platform/gui/GuiApplication.h"
 #include "samples/SampleSessions.h"
+#include "tray/ClaudeDialog.h"
 #include "tray/Tray.h"
 #include "tray/TrayPicture.h"
 #include "ui/CollectorButton.h"
 #include "ui/MainWindow.h"
+#include "ui/SettingsDialog.h"
 #include "ui/dashboard/DashboardDialog.h"
 #include "ui/dashboard/DashboardPage.h"
 #include "ui/dashboard/DashboardStore.h"
@@ -49,6 +54,7 @@
 #include <QThread>
 #include <QTimeZone>
 #include <QToolButton>
+#include <QTreeWidget>
 
 #include <algorithm>
 #include <functional>
@@ -77,19 +83,19 @@ void settle()
         QCoreApplication::processEvents();
 }
 
-// The icons of both programs in every state, on a taskbar of this theme: in colour, then as macOS
+// The icons of the programs in every state, on a taskbar of this theme: in colour, then as macOS
 // shows them, each at 16 and 32 pixels and large.
 void drawTrayIcons(const QString &file, bool dark)
 {
     using Health = TrayView::Health;
     constexpr int kCell = 190;
     constexpr int kRow = 144;
-    QImage sheet(4 * kCell, 4 * kRow, QImage::Format_ARGB32_Premultiplied);
+    QImage sheet(4 * kCell, 6 * kRow, QImage::Format_ARGB32_Premultiplied);
     sheet.fill(dark ? QColor(0x20, 0x20, 0x20) : QColor(0xf0, 0xf0, 0xf0));
     QPainter painter(&sheet);
     int row = 0;
     for (const bool oneColour : {false, true}) {
-        for (const App app : {App::Reporter, App::Collector}) {
+        for (const App app : {App::Ui, App::Reporter, App::Collector}) {
             int column = 0;
             for (const Health health :
                  {Health::Good, Health::Starting, Health::Waiting, Health::Trouble}) {
@@ -169,9 +175,11 @@ struct Pictures {
                             .lines = {"home: connected", "laptop: not reached, 12 events wait"}};
         };
         program.openUi = [] {};
-        program.commands = {{.text = "&Connect to a Collector...", .run = [] {}}};
+        program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
+                            {.text = "Claude C&ode...", .run = [] {}}};
         program.switches = {
             {.text = "Show &notifications", .state = [] { return true; }, .set = {}},
+            {.text = "Only &when I use this computer", .state = [] { return true; }, .set = {}},
             {.text = "Start when I &sign in", .state = [] { return false; }, .set = {}}};
         program.stopText = "S&top Reporter";
         program.stop = [] {};
@@ -189,7 +197,8 @@ struct Pictures {
                 .lines = {"Listening at 192.0.2.7, port 47611", "4 sessions, 1 waiting for you"}};
         };
         program.commands = {{.text = "&Pair a Machine...", .run = [] {}},
-                            {.text = "Paired &Machines...", .run = [] {}}};
+                            {.text = "Paired &Machines...", .run = [] {}},
+                            {.text = "&GitHub and GitLab...", .run = [] {}}};
         program.switches = {
             {.text = "Start when I &sign in", .state = [] { return true; }, .set = {}}};
         program.stopText = "S&top the collector";
@@ -207,6 +216,13 @@ struct Pictures {
         DashboardStore &store = window.store();
         const QString first = window.current();
         take(window, "first-start");
+        {
+            SettingsDialog settings(
+                {.closeToTray = true, .globalKey = QKeySequence("Alt+Shift+H")}, true,
+                [](const UiSettings &) { return QString(); }, &window);
+            settings.show();
+            take(settings, "settings");
+        }
 
         store.setDetails(first, "Work", "#3b82f6");
         window.newDashboard();
@@ -305,6 +321,18 @@ struct Pictures {
             return feed && feed->model()->rowCount() > 10;
         });
         take(window, "sessions");
+        testing::FakeForges forges;
+        forges.trouble = {
+            {"github.com", "github", {"example"}, "rejected", now + std::chrono::hours(1)},
+            {"gitlab.example", "gitlab", {}, "rate_limited", now + std::chrono::minutes(20)}};
+        server.board->setForges(&forges);
+        server.board->tellForgeTroubles();
+        wait([&] { return !panels.data.forgeTroubles().isEmpty(); });
+        take(window, "sessions-token-trouble");
+        forges.trouble.clear();
+        server.board->tellForgeTroubles();
+        wait([&] { return panels.data.forgeTroubles().isEmpty(); });
+        server.board->setForges(nullptr);
         window.resize(1500, 900);
         take(window, "sessions-wide");
         auto *panel = window.findChild<SessionListPanel *>();
@@ -315,6 +343,7 @@ struct Pictures {
              {"order", "title"},
              {"filter", QJsonObject{{"category", QJsonObject{{"include", QJsonArray{"Client work",
                                                                                     "Gone"}}}}}}});
+        list->setCurrentIndex(list->model()->index(1, 0)); // the pills on a selected row
         take(window, "sessions-filtered");
         panel->setSettings(
             {{"filter",
@@ -361,9 +390,13 @@ struct Pictures {
         take(categories, "categories");
         categories.hide();
 
+        panels.choice.known.append({"two", "Laptop", server.place(), true, {}});
+        panels.choice.offer = 1;
+        emit panels.choice.changed();
+        take(window, "main-collector-away");
+        panels.choice.offer = -1;
         panels.choice.known[0].name = "The collector in the room under the stairs, beside it";
-        panels.choice.known.append(
-            {"two", "The office on the other side of the long street", server.place(), true, {}});
+        panels.choice.known[1].name = "The office on the other side of the long street";
         panels.choice.known.append({"three", "Attic", {}, false, "does not answer"});
         emit panels.choice.changed();
         CategoriesDialog several(panels.data, &window);
@@ -398,6 +431,13 @@ struct Pictures {
         });
         take(window, "activity-hours");
 
+        panels.data.setPaused(true);
+        take(window, "paused");
+        emit button->menu()->aboutToShow();
+        button->menu()->adjustSize();
+        take(*button->menu(), "collector-menu-paused");
+        panels.data.setPaused(false);
+        wait([&] { return panels.data.isLive(); });
         panels.choice.known[0].address = "127.0.0.1:1"; // nothing answers there
         panels.data.client().reconnect();
         wait([&] { return !panels.data.isLive(); });
@@ -463,6 +503,28 @@ struct Pictures {
             take(machines, name("machines"));
             machines.hide();
 
+            const QList<ForgeToken> known{
+                {"1", "github.com", "github", {}, {}, "works", {}},
+                {"2", "github.com", "github", {}, {laptop, "example-work"}, "rejected", now},
+                {"3", "gitlab.example", "gitlab", {}, {"team"}, "rate_limited", now},
+                {"4", "gitlab.com", "gitlab", {}, {}, "new", {}}};
+            ForgeTokensDialog tokens(nullptr, home);
+            tokens.showTokens(known);
+            tokens.show();
+            take(tokens, name("tokens"));
+            tokens.hide();
+            ForgeTokenDialog adding(nullptr, {}, known);
+            adding.show();
+            take(adding, name("token-add"));
+            adding.findChild<QLineEdit *>("token")->setText("SECRET");
+            adding.findChild<QAbstractButton *>("save")->click();
+            take(adding, name("token-add-twice"));
+            adding.hide();
+            ForgeTokenDialog editing(nullptr, known.at(1), known);
+            editing.show();
+            take(editing, name("token-edit"));
+            editing.hide();
+
             QString error;
             PairedList(paths).change(
                 [&](PairedList::Content &content) {
@@ -500,6 +562,49 @@ struct Pictures {
         if (!until())
             qWarning("gave up waiting");
         settle();
+    }
+
+    // The hooks of Claude Code's accounts. The hook has to be built, beside this program.
+    void accounts() const
+    {
+        const QTemporaryDir folderOfThem;
+        const AppPaths paths(folderOfThem.filePath(QStringLiteral("data")));
+        const QString home = folderOfThem.filePath(QStringLiteral("home"));
+        QDir().mkpath(home);
+        ClaudeDialog none(paths, home);
+        none.show();
+        take(none, "claude-none");
+        none.hide();
+
+        const QString main = home + "/.claude";
+        const QString work = home + "/.claude-work";
+        const QString broken = home + "/.claude-with-a-long-name-for-an-account-of-somebody";
+        for (const QString &one : {main, work, broken})
+            QDir().mkpath(one + "/projects");
+        QString error;
+        if (!setUpClaudeFolder(paths, main, "personal", true, &error))
+            qWarning("%s", qPrintable(error));
+        ClaudeHooks(
+            work,
+            {.hook = home + "/highraven-hook", .account = "work", .dataOption = paths.arguments()})
+            .install();
+        QFile settings(broken + "/settings.json");
+        if (settings.open(QIODevice::WriteOnly))
+            settings.write("{");
+        settings.close();
+        ClaudeDialog dialog(paths, home);
+        dialog.show();
+        auto *list = dialog.findChild<QTreeWidget *>();
+        const QStringList names{"claude-installed", "claude-broken", "claude-outdated"};
+        for (int row = 0; row < list->topLevelItemCount(); ++row) {
+            list->setCurrentItem(list->topLevelItem(row));
+            take(dialog, names.value(row));
+        }
+        const QString fresh = home + "/new";
+        QDir().mkpath(fresh);
+        dialog.addFolder(fresh);
+        take(dialog, "claude-new");
+        dialog.hide();
     }
 
     static DashboardPage *page(const MainWindow &window)
@@ -553,6 +658,7 @@ int main(int argc, char *argv[])
         pictures.all();
         pictures.sessions();
         pictures.collectors();
+        pictures.accounts();
     }
     return 0;
 }

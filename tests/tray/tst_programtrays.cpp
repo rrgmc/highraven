@@ -4,18 +4,23 @@
 #include "collector/Collector.h"
 #include "collector/PairingDesk.h"
 #include "dialogs/ConnectDialog.h"
+#include "dialogs/ForgeTokensDialog.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
 #include "paired/CollectorWatch.h"
 #include "platform/channel/UiChannel.h"
+#include "platform/core/PrivateFiles.h"
 #include "reporter/Notices.h"
 #include "reporter/Reporter.h"
 #include "secure/Tls.h"
 #include "support/TestFolder.h"
+#include "tray/ClaudeDialog.h"
 #include "tray/CollectorTray.h"
 #include "tray/ReporterTray.h"
 
 #include <QApplication>
+#include <QDir>
+#include <QFile>
 #include <QJsonDocument>
 #include <QLineEdit>
 #include <QPushButton>
@@ -52,6 +57,17 @@ QAction *entry(const QMenu &menu, const QString &part)
     }
     qFatal("no entry %s", qPrintable(part));
     return nullptr;
+}
+
+// A port that was free when the folder was made can be another program's by now.
+bool letTheSystemChooseThePort(const AppPaths &paths)
+{
+    const QString folder = paths.dataFolder(App::Collector);
+    if (!ensurePrivateFolder(folder))
+        return false;
+    QFile file(QDir(folder).filePath(u"config.json"_s));
+    const QByteArray config = R"({"listen": "127.0.0.1", "port": 0})";
+    return file.open(QIODevice::WriteOnly) && file.write(config) == config.size();
 }
 
 // The dialogs of that kind that show.
@@ -108,9 +124,15 @@ void ProgramTraysTest::reporter()
 
     QAction *notifications = entry(tray.menu(), u"Show notifications"_s);
     QVERIFY(notifications->isChecked());
+    QAction *onlyInUse = entry(tray.menu(), u"Only when I use this computer"_s);
+    QVERIFY(onlyInUse->isChecked());
+    onlyInUse->trigger();
+    QVERIFY(!reporter.notices().isOnlyInUse());
+    QVERIFY(!onlyInUse->isChecked());
     notifications->trigger();
     QVERIFY(!reporter.notices().isOn());
     QVERIFY(!notifications->isChecked());
+    QVERIFY(!onlyInUse->isEnabled());
 
     // Hooks start what the logon entry starts.
     QAction *autostart = entry(tray.menu(), u"sign in"_s);
@@ -162,8 +184,9 @@ void ProgramTraysTest::collector()
     Collector::Options options;
     options.tray = true;
     options.autostart = std::make_unique<FakeAutostart>();
+    QVERIFY(letTheSystemChooseThePort(*m_paths));
     Collector collector(*m_paths, std::move(options));
-    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+    QVERIFY2(collector.start() == InstanceLock::Result::Taken, qPrintable(collector.errorString()));
     FakeTrayPlace place;
     Tray tray(collectorTray(collector, *m_paths), place.place(), Tray::Timing());
     QVERIFY(place.icon->toolTip.contains("Listening at"_L1));
@@ -179,8 +202,9 @@ void ProgramTraysTest::pairsFromTheMenus()
 {
     const TestFolder other;
     const AppPaths there(other.path());
+    QVERIFY(letTheSystemChooseThePort(there));
     Collector collector(there, Collector::Options());
-    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+    QVERIFY2(collector.start() == InstanceLock::Result::Taken, qPrintable(collector.errorString()));
     Reporter reporter(*m_paths, Reporter::Options());
     QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
     FakeTrayPlace place;
@@ -194,6 +218,10 @@ void ProgramTraysTest::pairsFromTheMenus()
     entry(reporterIcon.menu(), u"Connect to a Collector"_s)->trigger();
     entry(reporterIcon.menu(), u"Connect to a Collector"_s)->trigger(); // the same one again
     QCOMPARE(shownOf<ConnectDialog>().size(), 1);
+    QCOMPARE(shownOf<ClaudeDialog>().size(), 0); // in no test by itself
+    entry(reporterIcon.menu(), u"Claude Code"_s)->trigger();
+    QCOMPARE(shownOf<ClaudeDialog>().size(), 1);
+    shownOf<ClaudeDialog>().first()->close();
     ConnectDialog *connecting = shownOf<ConnectDialog>().first();
     connecting->findChild<QLineEdit *>(u"address"_s)
         ->setText(u"127.0.0.1:%1"_s.arg(collector.port()));
@@ -214,8 +242,14 @@ void ProgramTraysTest::pairsFromTheMenus()
     const auto *machines = shownOf<MachinesDialog>().first()->findChild<QTreeWidget *>();
     QTRY_COMPARE(machines->topLevelItemCount(), 1);
 
+    entry(collectorIcon->menu(), u"GitHub and GitLab"_s)->trigger();
+    QCOMPARE(shownOf<ForgeTokensDialog>().size(), 1);
+    const auto *add = shownOf<ForgeTokensDialog>().first()->findChild<QPushButton *>(u"addToken"_s);
+    QTRY_VERIFY(add->isEnabled()); // the collector has answered
+
     // The dialogs go with their icon, before the collector that they speak to.
     collectorIcon.reset();
+    QCOMPARE(shownOf<ForgeTokensDialog>().size(), 0);
     QCOMPARE(shownOf<MachinesDialog>().size(), 0);
     QCOMPARE(shownOf<PairMachineDialog>().size(), 0);
 }

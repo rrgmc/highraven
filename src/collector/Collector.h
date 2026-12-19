@@ -20,6 +20,7 @@ class Board;
 class ClaimDesk;
 class DiscoveryResponder;
 class ForgePoller;
+class ForgeSettings;
 class HttpServer;
 class LiveStream;
 class Machines;
@@ -76,7 +77,7 @@ private:
     void letLocalProgramsPair();
     void answerDiscovery(const CollectorConfig &config);
     void forgetStoredKey();
-    void startClocks(const CollectorConfig &config);
+    void startClocks();
     void prune();
     void sendToPhone();
 
@@ -95,6 +96,7 @@ private:
     std::unique_ptr<Machines> m_machines;
     std::unique_ptr<PairingDesk> m_pairing;
     std::unique_ptr<ForgePoller> m_forges;
+    std::unique_ptr<ForgeSettings> m_forgeSettings;
     std::unique_ptr<LiveStream> m_stream;
     std::unique_ptr<ClaimDesk> m_claims;
     std::unique_ptr<Api> m_api;

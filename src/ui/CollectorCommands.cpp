@@ -2,6 +2,7 @@
 
 #include "dialogs/CollectorsDialog.h"
 #include "dialogs/ConnectDialog.h"
+#include "dialogs/ForgeTokensDialog.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
 #include "ui/data/CollectorChoice.h"
@@ -57,12 +58,22 @@ void CollectorCommands::showMachines(CollectorData &data, QWidget *parent)
     MachinesDialog(data.choice().client(), data.collectorName(), owner, parent).exec();
 }
 
+void CollectorCommands::showForgeTokens(CollectorData &data, QWidget *parent)
+{
+    ForgeTokensDialog(data.choice().client(), data.collectorName(), parent).exec();
+}
+
 void CollectorCommands::pairMachine(CollectorData &data, QWidget *parent)
 {
     if (!isOwn(data))
         return;
     if (auto owner = PairMachineDialog::ownerOf(data.choice().watch()->paths()))
         PairMachineDialog(std::move(owner), parent).exec();
+}
+
+QString CollectorCommands::pauseText(bool isPaused)
+{
+    return isPaused ? tr("Resume Updates") : tr("Pause Updates");
 }
 
 void CollectorCommands::fill(QMenu *menu, CollectorData &data)
@@ -81,8 +92,10 @@ void CollectorCommands::fill(QMenu *menu, CollectorData &data)
     }
     if (isOwn(data))
         add(tr("Pair a Machine..."), u"pairMachine"_s, &CollectorCommands::pairMachine);
-    if (data.client().state() == CollectorClient::State::Connected)
+    if (data.client().state() == CollectorClient::State::Connected) {
         add(tr("Paired Machines..."), u"pairedMachines"_s, &CollectorCommands::showMachines);
+        add(tr("GitHub and GitLab..."), u"forgeTokens"_s, &CollectorCommands::showForgeTokens);
+    }
 }
 
 } // namespace highraven

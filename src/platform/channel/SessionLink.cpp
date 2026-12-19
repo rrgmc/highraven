@@ -20,9 +20,14 @@ QString sessionLink(const QString &sessionId)
     return kStart + QString::fromLatin1(QUrl::toPercentEncoding(sessionId));
 }
 
+bool isSessionLink(const QString &text)
+{
+    return text.startsWith(kStart, Qt::CaseInsensitive);
+}
+
 QString sessionOfLink(const QString &link)
 {
-    if (!link.startsWith(kStart, Qt::CaseInsensitive) || link.size() > kMaxLength)
+    if (!isSessionLink(link) || link.size() > kMaxLength)
         return {};
     const QString id =
         QUrl::fromPercentEncoding(QStringView(link).sliced(kStart.size()).toUtf8()).trimmed();

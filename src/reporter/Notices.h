@@ -12,6 +12,7 @@
 #include <QDateTime>
 #include <QJsonObject>
 #include <QObject>
+#include <QTimer>
 
 #include <functional>
 #include <memory>
@@ -29,8 +30,14 @@ class CollectorWatch;
 // nothing has to be connected first, and what the next one said while the last was already gone is
 // not lost. A wait shows once, whichever collector tells of it.
 //
+// When the main collector has been away for a while and another one answers, it says so once: until
+// the user agrees to the other one, no notice comes from there (docs/design.md, "The main
+// collector").
+//
 // The collector can say that only the computer in use is to show a notice. Then this asks it first,
-// and shows the notice when the answer is yes, or when there is none in time.
+// and shows the notice when the answer is yes, or when there is none in time. Unless the user wants
+// them all on this computer: then it shows each at once and tells nobody, so that the one in use is
+// chosen among the others.
 class Notices : public QObject
 {
     Q_OBJECT
@@ -46,6 +53,9 @@ public:
         NoticeClaim::Idle idle = systemIdleTime;
         // How long the collector may take to say which computer shows a notice.
         std::chrono::milliseconds claimLimit{5000};
+        // How long another collector can be offered before a notification says so. A restart, or a
+        // network that comes back after a sleep, takes less.
+        std::chrono::milliseconds tellOfferAfter{60000};
     };
 
     // `notifier` may be null: then it does nothing, and `whyNone` says why. The collectors must
@@ -63,11 +73,15 @@ public:
     // My switch, kept across restarts.
     bool isOn() const { return !m_state.isOff(); }
     bool setOn(bool on, QString *error = nullptr);
+    // Whether it leaves a notice to another computer that is in use. Kept across restarts too.
+    bool isOnlyInUse() const { return !m_state.isAlways(); }
+    bool setOnlyInUse(bool only, QString *error = nullptr);
 
     // The collector has yet to say whether this computer shows a notice.
     bool isDeciding() const { return !m_claims.empty(); }
 
-    // For `status`: {"on", "why_none", "from", "system", "last_shown", "last_error"}.
+    // For `status`: {"on", "only_in_use", "why_none", "from", "system", "last_shown",
+    // "last_error"}.
     QJsonObject status() const;
 
 signals:
@@ -97,6 +111,8 @@ private:
     void claim(CollectorLink &link, const Notice &notice, const QString &wait);
     void decided(const NoticeClaim *claim, bool show);
     void save();
+    void lookAtOffer();
+    void tellOfOffer();
 
     const ReporterConfig::Notifications m_config;
     CollectorWatch &m_collectors;
@@ -106,6 +122,8 @@ private:
     std::vector<Source> m_sources;
     std::vector<std::unique_ptr<NoticeClaim>> m_claims; // that wait for the verdict
     std::unique_ptr<NoticePresenter> m_presenter;
+    QTimer m_offer;
+    bool m_hasToldOffer = false; // since the main collector went away
     QDateTime m_lastShown;
     QString m_lastError;
     bool m_running = false;

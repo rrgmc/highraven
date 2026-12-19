@@ -1,8 +1,15 @@
 #include "ui/MainWindow.h"
 
 #include "platform/gui/Desktop.h"
+#include "platform/gui/GlobalHotkey.h"
 #include "platform/gui/WindowPlacement.h"
+#include "ui/AppTray.h"
 #include "ui/Banner.h"
+#include "ui/CollectorCommands.h"
+#include "ui/ForgeBanner.h"
+#include "ui/OfferBanner.h"
+#include "ui/SettingsDialog.h"
+#include "ui/UiSettings.h"
 #include "ui/WindowMenu.h"
 #include "ui/dashboard/DashboardActions.h"
 #include "ui/dashboard/DashboardDialog.h"
@@ -29,6 +36,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPointer>
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QTimer>
@@ -53,8 +61,8 @@ QString windowOf(const QString &dashboard)
     return QStringLiteral("dashboard/") + dashboard;
 }
 
-// What the first start shows (docs/design.md, "Dashboards").
-Dashboard firstDashboard(const PanelRegistry &registry, const LayoutEditor &editor)
+// What the first start shows, and "New Standard Dashboard" makes (docs/design.md, "Dashboards").
+Dashboard standardDashboard(const PanelRegistry &registry, const LayoutEditor &editor)
 {
     const auto cell = [&registry](const char *type) {
         const QString id = QLatin1String(type);
@@ -98,7 +106,10 @@ struct MainWindow::Private {
 
     WindowKeeper *keeper = nullptr;
     QTimer saveSoon;
-    bool ending = false; // closing a detached window does not put it back any more
+    UiSettings settings;
+    std::unique_ptr<AppTray> tray;
+    QList<QPointer<QWidget>> hidden; // the other windows that hid with this one
+    bool ending = false;             // closing a detached window does not put it back any more
 
     DashboardActions *actions = nullptr;
     DashboardTabBar *tabs = nullptr;
@@ -110,6 +121,7 @@ struct MainWindow::Private {
     QAction *detachAction = nullptr;
     QAction *nextAction = nullptr;
     QAction *previousAction = nullptr;
+    QAction *settingsAction = nullptr;
     QAction *quitAction = nullptr;
     QAction *aboutAction = nullptr;
 
@@ -133,9 +145,16 @@ struct MainWindow::Private {
     int addTab(const QString &id);
     void showCurrent();
     void dropPage(const QString &id);
-    QString newName() const;
+    // The name, with a number when there is a dashboard of that name.
+    QString freeName(const QString &name) const;
     QString detachedTitle(const Dashboard &dashboard) const;
     void saveState();
+    QString settingsFile() const
+    {
+        return paths.dataFolder(App::Ui) + QStringLiteral("/config.json");
+    }
+    bool canHide() const { return tray && tray->isShown(); }
+    void hideMinimised();
     void about();
 };
 
@@ -148,7 +167,7 @@ void MainWindow::Private::load()
                     store.unreadable().join(QLatin1Char('\n')));
     const bool known = state.load();
     if (store.dashboards().empty()) {
-        state.open = {store.add(firstDashboard(registry, editor))};
+        state.open = {store.add(standardDashboard(registry, editor))};
         state.detached.clear();
     } else if (!known) {
         for (const Dashboard &dashboard : store.dashboards())
@@ -195,6 +214,10 @@ void MainWindow::Private::buildWindow()
     column->setSpacing(0);
     banner = new Banner(central);
     column->addWidget(banner);
+    if (services.data) {
+        column->addWidget(new OfferBanner(services.data->choice(), central));
+        column->addWidget(new ForgeBanner(*services.data, central));
+    }
     stack = new QStackedWidget(central);
     column->addWidget(stack, 1);
 
@@ -218,6 +241,7 @@ void MainWindow::Private::buildWindow()
     connect(tabs, &QTabBar::tabCloseRequested, q,
             [this](int index) { q->closeTab(tabs->dashboardAt(index)); });
     connect(tabs, &DashboardTabBar::newRequested, q, &MainWindow::newDashboard);
+    connect(tabs, &DashboardTabBar::newStandardRequested, q, &MainWindow::newStandardDashboard);
     connect(tabs, &DashboardTabBar::listRequested, q, &MainWindow::showDashboards);
     connect(tabs, &DashboardTabBar::detachRequested, q,
             [this](int index) { q->detach(tabs->dashboardAt(index)); });
@@ -251,6 +275,13 @@ void MainWindow::Private::buildMenus()
     closeTabAction = action(MainWindow::tr("Close Tab"), QKeySequence::Close,
                             [this] { q->closeTab(q->current()); });
     file->addAction(closeTabAction);
+    // Shown by useTray().
+    settingsAction = action(MainWindow::tr("Settings..."), Qt::CTRL | Qt::Key_Comma,
+                            [this] { q->showSettings(); });
+    settingsAction->setObjectName(QStringLiteral("settings"));
+    settingsAction->setMenuRole(QAction::PreferencesRole);
+    settingsAction->setVisible(false);
+    file->addAction(settingsAction);
     quitAction = action(MainWindow::tr("Quit"), QKeySequence::Quit, [] { QApplication::quit(); });
     quitAction->setMenuRole(QAction::QuitRole);
     file->addAction(quitAction);
@@ -258,6 +289,11 @@ void MainWindow::Private::buildMenus()
     actions->fillEditMenu(q->menuBar()->addMenu(MainWindow::tr("&Edit")));
 
     QMenu *dashboard = q->menuBar()->addMenu(MainWindow::tr("&Dashboard"));
+    QAction *addStandard =
+        action(MainWindow::tr("New Standard Dashboard"), {}, [this] { q->newStandardDashboard(); });
+    addStandard->setObjectName(QStringLiteral("newStandardDashboard"));
+    dashboard->addAction(addStandard);
+    dashboard->addSeparator();
     actions->fillDashboardMenu(dashboard);
     dashboard->addSeparator();
     dashboard->addAction(actions->details());
@@ -281,6 +317,16 @@ void MainWindow::Private::buildMenus()
     dashboard->addAction(all);
 
     QMenu *view = q->menuBar()->addMenu(MainWindow::tr("&View"));
+    if (CollectorData *known = services.data) {
+        QAction *pause = action(CollectorCommands::pauseText(known->isPaused()), {},
+                                [known] { known->setPaused(!known->isPaused()); });
+        pause->setObjectName(QStringLiteral("pauseUpdates"));
+        connect(known, &CollectorData::stateChanged, pause, [known, pause] {
+            pause->setText(CollectorCommands::pauseText(known->isPaused()));
+        });
+        view->addAction(pause);
+        view->addSeparator();
+    }
     view->addAction(action(MainWindow::tr("Full Screen"), QKeySequence::FullScreen,
                            [this] { q->setWindowState(q->windowState() ^ Qt::WindowFullScreen); }));
     addMacWindowMenu(q);
@@ -356,14 +402,14 @@ void MainWindow::Private::dropPage(const QString &id)
     pages.erase(found);
 }
 
-QString MainWindow::Private::newName() const
+QString MainWindow::Private::freeName(const QString &name) const
 {
     for (int number = 1;; ++number) {
-        const QString name = number == 1 ? MainWindow::tr("New dashboard")
-                                         : MainWindow::tr("New dashboard %1").arg(number);
-        if (std::ranges::find(store.dashboards(), name, &Dashboard::name) ==
+        const QString numbered =
+            number == 1 ? name : QStringLiteral("%1 %2").arg(name, QString::number(number));
+        if (std::ranges::find(store.dashboards(), numbered, &Dashboard::name) ==
             store.dashboards().end())
-            return name;
+            return numbered;
     }
 }
 
@@ -382,6 +428,18 @@ void MainWindow::Private::saveState()
     QString error;
     if (!state.save(&error))
         banner->say(MainWindow::tr("The state of the windows could not be saved: %1").arg(error));
+}
+
+// Only this window: a dashboard in a window of its own may be there to stay in sight.
+void MainWindow::Private::hideMinimised()
+{
+    if (!q->isVisible() || !q->isMinimized() || !canHide())
+        return;
+    keeper->save();
+    q->hide();
+    const QWidgetList all = QApplication::topLevelWidgets();
+    if (std::ranges::none_of(all, [](const QWidget *window) { return window->isVisible(); }))
+        desktop::setInDock(false);
 }
 
 void MainWindow::Private::about()
@@ -452,6 +510,37 @@ MainWindow::~MainWindow()
     d->tabs->disconnect(this);
 }
 
+void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key)
+{
+    AppTray::Commands commands;
+    commands.show = [this] { showInFront(); };
+    commands.toggle = [this] { toggleApp(); };
+    // Later, once the menu of the icon is done: the settings can remove it.
+    commands.settings = [this] {
+        QMetaObject::invokeMethod(
+            this,
+            [this] {
+                showInFront();
+                if (!QApplication::activeModalWidget())
+                    showSettings();
+            },
+            Qt::QueuedConnection);
+    };
+    // Under a dialog, which may hold something that is not saved, only the dialog comes up.
+    commands.quit = [this] {
+        if (QApplication::activeModalWidget())
+            showInFront();
+        else
+            QApplication::quit();
+    };
+    d->tray = std::make_unique<AppTray>(windowTitle(), std::move(commands), std::move(place),
+                                        std::move(key));
+    d->settings = UiSettings::load(d->settingsFile());
+    if (const QString problem = d->tray->apply(d->settings, true); !problem.isEmpty())
+        d->banner->say(problem);
+    d->settingsAction->setVisible(true);
+}
+
 void MainWindow::start()
 {
     d->keeper->restore();
@@ -468,7 +557,49 @@ void MainWindow::showInFront()
 {
     if (!isVisible())
         d->keeper->restore();
+    desktop::setInDock(true);
+    for (const auto &[id, detached] : d->windows) {
+        if (!detached.window->isVisible())
+            detached.keeper->restore();
+    }
+    const QList<QPointer<QWidget>> others = std::exchange(d->hidden, {});
+    for (const QPointer<QWidget> &window : others) {
+        if (!window || window->isVisible())
+            continue;
+        window->show();
+        desktop::bringToCurrentDesktop(window);
+    }
     desktop::showInFront(this);
+    if (QWidget *dialog = QApplication::activeModalWidget())
+        desktop::showInFront(dialog);
+}
+
+void MainWindow::hideApp()
+{
+    if (!d->canHide()) {
+        showMinimized();
+        return;
+    }
+    save();
+    const QWidgetList windows = QApplication::topLevelWidgets();
+    for (QWidget *window : windows) {
+        const Qt::WindowType type = window->windowType();
+        if (window == this || !window->isVisible() || (type != Qt::Window && type != Qt::Dialog))
+            continue;
+        d->hidden << window;
+        window->hide();
+    }
+    hide();
+    desktop::setInDock(false);
+}
+
+void MainWindow::toggleApp()
+{
+    // A dialog that waits for an answer never hides.
+    if (isVisible() && !isMinimized() && desktop::isInFront() && !QApplication::activeModalWidget())
+        hideApp();
+    else
+        showInFront();
 }
 
 void MainWindow::save()
@@ -498,10 +629,17 @@ QList<QAction *> MainWindow::appActions() const
 void MainWindow::newDashboard()
 {
     Dashboard dashboard;
-    dashboard.name = d->newName();
+    dashboard.name = d->freeName(tr("New dashboard"));
     const QString id = d->store.add(dashboard);
     d->locks.setUnlocked(id, true); // it is empty: the next thing to do is to fill it
     openDashboard(id);
+}
+
+void MainWindow::newStandardDashboard()
+{
+    Dashboard dashboard = standardDashboard(d->registry, d->editor);
+    dashboard.name = d->freeName(dashboard.name);
+    openDashboard(d->store.add(dashboard));
 }
 
 void MainWindow::openDashboard(const QString &id)
@@ -594,6 +732,25 @@ void MainWindow::showDashboards()
     d->list = nullptr;
 }
 
+void MainWindow::showSettings()
+{
+    if (!d->tray)
+        return;
+    SettingsDialog dialog(
+        d->settings, d->tray->isPossible(),
+        [this](const UiSettings &settings) {
+            if (const QString problem = d->tray->apply(settings); !problem.isEmpty())
+                return problem;
+            d->settings = settings;
+            QString error;
+            return settings.save(d->settingsFile(), &error)
+                       ? QString()
+                       : tr("The settings could not be saved: %1").arg(error);
+        },
+        this);
+    dialog.exec();
+}
+
 QString MainWindow::current() const
 {
     return d->tabs->dashboardAt(d->tabs->currentIndex());
@@ -612,16 +769,32 @@ QStringList MainWindow::detached() const
     return ids;
 }
 
+void MainWindow::changeEvent(QEvent *event)
+{
+    QMainWindow::changeEvent(event);
+    // Later: the system is still minimising it.
+    if (event->type() == QEvent::WindowStateChange && isMinimized() && d->settings.minimiseToTray)
+        QTimer::singleShot(0, this, [this] { d->hideMinimised(); });
+}
+
 // The main window is the program: closing it closes the detached ones too, and they come back with
-// it at the next start.
+// it at the next start. Unless the user wants it to stay in the tray.
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    if (!d->ending)
+    if (!d->ending && d->settings.closeToTray && d->canHide()) {
+        event->ignore();
+        hideApp();
+        return;
+    }
+    const bool isFirst = !std::exchange(d->ending, true);
+    if (isFirst)
         save();
-    d->ending = true;
     for (const auto &[id, detached] : d->windows)
         detached.window->close();
     event->accept();
+    // With the icon, the last window does not end the program by itself.
+    if (isFirst && !QApplication::quitOnLastWindowClosed())
+        QMetaObject::invokeMethod(qApp, &QApplication::quit, Qt::QueuedConnection);
 }
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)

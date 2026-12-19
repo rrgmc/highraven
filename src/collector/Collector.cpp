@@ -5,6 +5,7 @@
 #include "collector/ClaimDesk.h"
 #include "collector/CollectorConfig.h"
 #include "collector/ForgePoller.h"
+#include "collector/ForgeSettings.h"
 #include "collector/LiveStream.h"
 #include "collector/Machines.h"
 #include "collector/Ntfy.h"
@@ -99,6 +100,7 @@ InstanceLock::Result Collector::start()
         m_stream.reset();
         m_pairing.reset();
         m_machines.reset();
+        m_forgeSettings.reset();
         m_forges.reset();
         m_board.reset();
         m_store.reset();
@@ -129,7 +131,7 @@ InstanceLock::Result Collector::start()
         return fail();
     letLocalProgramsPair();
     answerDiscovery(*config);
-    startClocks(*config);
+    startClocks();
     return taken;
 }
 
@@ -165,11 +167,12 @@ void Collector::open(const CollectorConfig &config)
                                              ForgePoller::Settings{config.forges, config.notices,
                                                                    config.rules.keepEvents,
                                                                    settings.clock});
+    m_forgeSettings = std::make_unique<ForgeSettings>(m_paths, *m_forges);
     m_stream = std::make_unique<LiveStream>(*m_board, LiveStream::Timing());
     connect(m_machines.get(), &Machines::removed, m_stream.get(), &LiveStream::dismiss);
     m_claims = std::make_unique<ClaimDesk>(ClaimDesk::Timing());
-    m_api =
-        std::make_unique<Api>(*m_board, *m_stream, *m_machines, *m_pairing, *m_claims, config.name);
+    m_api = std::make_unique<Api>(*m_board, *m_stream, *m_machines, *m_pairing, *m_claims,
+                                  *m_forgeSettings, config.name);
     m_server = std::make_unique<QtHttpServer>(
         [this](const HttpRequest &request) { return m_api->answer(request); },
         [this](const RequestHead &head, const QHostAddress &from) {
@@ -243,7 +246,7 @@ void Collector::forgetStoredKey()
         qWarning("a copy of the collector's key is left in the key store: %s", qPrintable(error));
 }
 
-void Collector::startClocks(const CollectorConfig &config)
+void Collector::startClocks()
 {
     connect(&m_tick, &QTimer::timeout, this, [this] {
         try {
@@ -259,12 +262,6 @@ void Collector::startClocks(const CollectorConfig &config)
     connect(&m_prune, &QTimer::timeout, this, &Collector::prune);
     m_prune.start(kFirstPrune);
 
-    for (const ForgeEntry &entry : config.forges.entries()) {
-        if (entry.api.startsWith("http:"_L1)) {
-            qWarning("%s: its \"api\" is plain HTTP, so anybody on the way can read the token",
-                     qPrintable(entry.name()));
-        }
-    }
     m_forges->start();
 }
 
@@ -300,8 +297,9 @@ QJsonObject Collector::answer(const QJsonObject &request)
     const QString action = request.value("do"_L1).toString();
     if (action == "status"_L1)
         return status();
-    if (action == "giveWay"_L1) {
-        // To the version with an icon, which waits for the lock. Once the answer is on its way.
+    if (action == "stop"_L1 || action == "giveWay"_L1) {
+        // The latter to the version with an icon, which waits for the lock. Once the answer is on
+        // its way.
         QTimer::singleShot(50ms, this, [] { QCoreApplication::quit(); });
         return {{"ok"_L1, true}};
     }

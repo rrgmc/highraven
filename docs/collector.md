@@ -113,7 +113,7 @@ Never a prompt, a reply or a summary.
 
 ### The computer in use
 
-Only the computer in use shows a notice: the one with the latest keyboard or mouse input. `"computers": "all"` in `notify` makes every computer show it.
+Only the computer in use shows a notice: the one with the latest keyboard or mouse input. `"computers": "all"` in `notify` makes every computer show it. One computer alone is set in [its Reporter's menu](reporter.md#notifications), and then sends no claim.
 
 The choice is made when there is a notice, so no computer reports all the time what its user does. The notice says that it has to be asked for, and every Reporter that would show it [sends a claim](protocol.md#claiming-a-notice) with how long ago its computer was used.
 
@@ -153,7 +153,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 
 ### Tokens and forges
 
-In the collector's config file, readable by its owner only, and never on a command line:
+**GitHub and GitLab…**, in the UI's collector menu and in the menu of the collector's icon, lists the tokens with whether each works, and adds, changes and removes them. A change [goes through the collector](protocol.md#the-tokens-for-github-and-gitlab) and counts at once. They are kept in its config file, readable by its owner only, and never on a command line:
 
 ```json
 {"forges": [
@@ -167,6 +167,7 @@ In the collector's config file, readable by its owner only, and never on a comma
 - It never falls back to another token after a refusal, so a wrong setting shows instead of half working.
 - Two fallbacks for a host, or one owner in two entries, are refused at start, as is an entry without a kind or a token. The message names the entry, never the token.
 - An entry can give the address of the forge's API with `"api": "https://…"`, when it is not where the kind has it.
+- The file can be edited by hand as well, and is read at the next start, or at the next change in the dialog. A change there writes the file again: only `forges` is different, but the keys are in the order of the alphabet.
 - A redirect to another address is never followed, so a token goes only to the host it is for.
 - **GitHub:** a fine-grained token, read-only: Actions, Commit statuses, Contents, Pull requests and Metadata. Without Contents, a pushed commit reads as missing. There is no permission for checks, and none was needed on public repositories.
 - **GitLab:** `read_api`.
@@ -177,12 +178,12 @@ In the collector's config file, readable by its owner only, and never on a comma
 |---|---|
 | under 10% of the rate limit left | that token polls every 5 min until it resets |
 | rate limited | it stops until the time the forge gives |
-| token rejected (401) | it stops for an hour or until the collector starts again, and the API says which token |
+| token rejected (401) | it stops for an hour, or until it is replaced or saved again, and the API says which token |
 | the token cannot see the repository | "no access" on its line |
 | the forge does not have the commit | "not pushed" |
 | network error | again at the next tick, with half as many items per query until one works, in case one of them is the reason |
 
-What was known before stays on the screen meanwhile. Token trouble is in [`GET /forges`](protocol.md#api) and on the stream, by host and owners, never with the token.
+What was known before stays on the screen meanwhile. Token trouble is in [`GET /forges`](protocol.md#api) and on the stream, by host and owners, never with the token. The UI shows it in a line at the top of the main window until it is dismissed, with a button to the tokens when one is rejected, and in the tooltip of the collector's button.
 
 ### GitHub
 
@@ -248,9 +249,9 @@ So that a machine whose address changes is still found. Reporters and the UI sen
 - Its key is in `identity.pem`, readable by its owner only. Losing it makes it another collector, and every machine has to be paired again. `pairing.json` is for [the programs beside it](protocol.md#the-collectors-own-machine).
 - `notify` and `ntfy` are described under [Notifications](#notifications).
 - `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `ci_wait`, `stale`, `archive_ended`, `archive_idle`, `keep_events`. An unknown name or a wrong value stops the start with a message.
-- `forges` has the [tokens](#tokens-and-forges) for GitHub and GitLab.
+- `forges` has the [tokens](#tokens-and-forges) for GitHub and GitLab, which the UI can change.
 - A file that others can read is made private at the next start, with a warning when it holds a token. The collector does not start when that fails.
-- `highraven-collector run` serves until it is stopped, and `status` says whether it runs, where, and which version. `autostart on`, `off` and `status` are about starting the tray version at logon.
+- `highraven-collector run` serves until it is stopped, `stop` stops the running one, and `status` says whether it runs, where, and which version. `autostart on`, `off` and `status` are about starting the tray version at logon.
 - `highraven-collector pair` opens it for pairing, shows the number of the machine that asks, and takes a yes or no. Ctrl+C closes it. `machines` lists the paired ones, and `machines remove <number or name>` revokes one. All of them ask the running collector.
 
 ## Running as a service

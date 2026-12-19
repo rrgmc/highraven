@@ -1,5 +1,6 @@
 #include "ui/CollectorButton.h"
 
+#include "dialogs/DialogParts.h"
 #include "ui/CollectorCommands.h"
 #include "ui/data/CollectorChoice.h"
 #include "ui/data/CollectorData.h"
@@ -10,6 +11,10 @@
 
 #include <QActionGroup>
 #include <QMenu>
+#include <QMessageBox>
+#include <QPushButton>
+
+#include <algorithm>
 
 namespace highraven
 {
@@ -31,6 +36,7 @@ QColor colourOf(CollectorClient::State state, bool isLive)
     case CollectorClient::State::Offline:
     case CollectorClient::State::Refused:
         return rowcolours::bad;
+    case CollectorClient::State::Paused:
     case CollectorClient::State::NoCollector:
         break;
     }
@@ -51,6 +57,7 @@ CollectorButton::CollectorButton(CollectorData &collector, QWidget *parent)
     setMenu(new QMenu(this));
     connect(menu(), &QMenu::aboutToShow, this, &CollectorButton::fillMenu);
     connect(&collector, &CollectorData::stateChanged, this, &CollectorButton::refresh);
+    connect(&collector, &CollectorData::forgeTroublesChanged, this, &CollectorButton::refresh);
     refresh();
 }
 
@@ -62,6 +69,8 @@ QString CollectorButton::stateText() const
         return m_data.isLive() ? tr("Connected") : tr("Loading...");
     case CollectorClient::State::Connecting:
         return tr("Connecting...");
+    case CollectorClient::State::Paused:
+        return tr("Paused");
     case CollectorClient::State::Offline:
         return tr("Does not answer: %1").arg(client.problem());
     case CollectorClient::State::Refused:
@@ -77,16 +86,28 @@ void CollectorButton::refresh()
     const CollectorChoice &choice = m_data.choice();
     const auto current = choice.current();
     const QString name = current ? current->name : tr("No collector");
-    setText(fontMetrics().elidedText(name, Qt::ElideRight, kWidestName).replace(u'&', u"&&"_s));
+    const QString shown =
+        fontMetrics().elidedText(name, Qt::ElideRight, kWidestName).replace(u'&', u"&&"_s);
+    setText(m_data.isPaused() ? tr("%1 (paused)").arg(shown) : shown);
     setIcon(icons::colourDot(colourOf(m_data.client().state(), m_data.isLive())));
 
     QStringList lines{current ? tr("Collector: %1").arg(name) : name, stateText()};
     if (current) {
-        lines << (choice.isAutomatic() ? tr("Chosen automatically") : tr("Chosen by hand"));
+        const QList<CollectorEntry> all = choice.collectors();
+        if (current->isMain)
+            lines << tr("The main collector");
+        else if (!choice.isAutomatic())
+            lines << tr("Only here, until you choose the main collector again");
+        else if (!all.isEmpty())
+            lines << tr("Used until \"%1\" is back").arg(all.constFirst().name);
         lines << current->address;
     }
     if (m_data.isLoaded() && !m_data.isLive())
         lines << tr("What is shown is from %1").arg(texts::moment(m_data.asOf(), currentTime()));
+    if (m_data.isLive()) {
+        for (const ForgeTrouble &trouble : m_data.forgeTroubles())
+            lines << texts::forgeTrouble(trouble, currentTime());
+    }
     setToolTip(lines.join(u'\n'));
     setAccessibleName(lines.first() + ", "_L1 + lines.at(1));
 }
@@ -112,26 +133,26 @@ void CollectorButton::fillMenu()
     };
     const QList<CollectorEntry> collectors = choice.collectors();
     const auto current = choice.current();
-    if (!collectors.isEmpty()) {
-        QAction *automatic = add(tr("Choose Automatically"), choice.isAutomatic());
-        automatic->setObjectName(u"automatic"_s);
-        connect(automatic, &QAction::triggered, &choice,
-                [&choice] { choice.chooseAutomatically(); });
-    }
     for (const CollectorEntry &collector : collectors) {
         const bool isCurrent = current && current->id == collector.id;
         // Names can be long. What one does not say for itself goes after it.
         const QString name = fontMetrics().elidedText(collector.name, Qt::ElideMiddle, 260);
-        const QString text = !collector.isAnswering && !collector.problem.isEmpty()
-                                 ? tr("%1 (%2)").arg(name, collector.problem)
-                             : isCurrent && choice.isAutomatic() ? tr("%1 (now)").arg(name)
-                                                                 : name;
-        QAction *action = add(text, isCurrent && !choice.isAutomatic());
-        connect(action, &QAction::triggered, &choice,
-                [&choice, id = collector.id] { choice.choose(id); });
+        QStringList notes;
+        if (collector.isMain && collectors.size() > 1)
+            notes << tr("main");
+        if (!m_data.isPaused() && !collector.isAnswering && !collector.problem.isEmpty())
+            notes << collector.problem;
+        QAction *action =
+            add(notes.isEmpty() ? name : tr("%1 (%2)").arg(name, notes.join(", "_L1)), isCurrent);
+        // Who answers is not known while paused, and so not what a pick would mean.
+        action->setEnabled(!m_data.isPaused());
+        connect(action, &QAction::triggered, this, [this, id = collector.id] { pick(id); });
     }
     menu->addSeparator();
-    if (!m_data.isLive()) {
+    QAction *pause = menu->addAction(CollectorCommands::pauseText(m_data.isPaused()), &m_data,
+                                     [this] { m_data.setPaused(!m_data.isPaused()); });
+    pause->setObjectName(u"pause"_s);
+    if (!m_data.isLive() && !m_data.isPaused()) {
         QAction *retry = menu->addAction(tr("Try Again Now"), &m_data, [this] {
             m_data.choice().lookNow();
             m_data.client().reconnect();
@@ -141,6 +162,42 @@ void CollectorButton::fillMenu()
     CollectorCommands::fill(menu, m_data);
     menu->addSeparator();
     SessionCommands::addManageCategories(menu, m_data);
+}
+
+// Going to the main collector needs no question. While that is away, the pick is the user's yes.
+void CollectorButton::pick(const QString &id)
+{
+    CollectorChoice &choice = m_data.choice();
+    const QList<CollectorEntry> all = choice.collectors();
+    const auto picked = std::ranges::find(all, id, &CollectorEntry::id);
+    const auto current = choice.current();
+    if (picked == all.end() || (current && current->id == id))
+        return;
+    const CollectorEntry &main = all.constFirst();
+    QString error;
+    if (picked->isMain) {
+        error = choice.useMain();
+    } else if (!main.isAnswering) {
+        error = choice.useInstead(id);
+    } else {
+        QMessageBox question(QMessageBox::Question, tr("Show another collector"),
+                             tr("Show \"%1\" here, instead of the main collector?")
+                                 .arg(dialogs::shortName(this, picked->name)),
+                             QMessageBox::Cancel, window());
+        question.setObjectName(u"confirmOther"_s);
+        question.setTextFormat(Qt::PlainText);
+        question.setInformativeText(
+            tr("\"%1\" answers, and notifications go on coming from it. High Raven shows the other "
+               "one until you choose the main collector again, or until it ends.")
+                .arg(dialogs::shortName(this, main.name)));
+        const auto *yes = question.addButton(tr("Show It"), QMessageBox::AcceptRole);
+        question.setDefaultButton(QMessageBox::Cancel);
+        question.exec();
+        if (question.clickedButton() == yes)
+            choice.choose(id);
+    }
+    if (!error.isEmpty())
+        emit m_data.commandFailed(error);
 }
 
 } // namespace highraven

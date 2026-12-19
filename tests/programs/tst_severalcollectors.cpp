@@ -286,10 +286,16 @@ void SeveralCollectorsTest::pairsAndFollows()
     QTRY_COMPARE_WITH_TIMEOUT(home.events(), QStringList{u"one"_s}, 30000);
     QTRY_COMPARE_WITH_TIMEOUT(office.events(), QStringList{u"one"_s}, 30000);
 
-    // The preferred one stops. The other goes on getting events at once, and is followed.
+    // The main one stops. The other goes on getting events at once, and is followed when the user
+    // says so.
+    const QString tooEarly = laptop.say({u"collectors"_s, u"use"_s, u"Office"_s});
+    QVERIFY2(tooEarly.contains("only used while"_L1), qPrintable(tooEarly));
     QVERIFY(home.stop());
     QVERIFY(laptop.work(u"two"_s) < 5000); // no session waits for it
     QTRY_COMPARE_WITH_TIMEOUT(office.events(), (QStringList{u"one"_s, u"two"_s}), 10000);
+    QVERIFY(laptop.collector(u"Home"_s)["followed"_L1].toBool());
+    const QString agreed = laptop.say({u"collectors"_s, u"use"_s, u"Office"_s});
+    QVERIFY2(agreed.contains("until \"Home\" is back"_L1), qPrintable(agreed));
     QTRY_VERIFY_WITH_TIMEOUT(laptop.collector(u"Office"_s)["followed"_L1].toBool(), 30000);
     laptop.work(u"three"_s);
     QTRY_COMPARE_WITH_TIMEOUT(office.events().size(), 3, 10000);
@@ -309,7 +315,7 @@ void SeveralCollectorsTest::pairsAndFollows()
     QVERIFY(office.stop());
     CollectorProgram stranger(u"Office"_s);
     QVERIFY(stranger.startAt(place));
-    // There is nothing better than the preferred one now, steady or not.
+    // There is nothing better than the main one now, steady or not.
     QTRY_VERIFY_WITH_TIMEOUT(laptop.collector(u"Home"_s)["followed"_L1].toBool(), 30000);
     laptop.work(u"four"_s);
     QTRY_COMPARE_WITH_TIMEOUT(home.events().size(), 4, 10000);

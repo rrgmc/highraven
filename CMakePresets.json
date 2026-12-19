@@ -21,7 +21,8 @@
       "inherits": "windows",
       "displayName": "Windows (Ninja, any MSVC; run from a developer prompt)",
       "generator": "Ninja Multi-Config",
-      "architecture": { "value": "x64", "strategy": "external" }
+      "architecture": { "value": "x64", "strategy": "external" },
+      "cacheVariables": { "CMAKE_CONFIGURATION_TYPES": "Release" }
     },
     {
       "name": "macos",

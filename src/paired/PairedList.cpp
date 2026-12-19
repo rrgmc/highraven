@@ -70,6 +70,16 @@ std::optional<KnownCollector> collectorFrom(const QJsonObject &json)
     return collector;
 }
 
+// One that is off the list, or that stands in for a collector that is not the main one any more.
+void dropOldStandIn(PairedList::Content &content)
+{
+    if (content.standIn &&
+        (content.collectors.isEmpty() ||
+         content.collectors.first().id != content.standIn->insteadOf ||
+         content.standIn->id == content.standIn->insteadOf || !content.find(content.standIn->id)))
+        content.standIn.reset();
+}
+
 } // namespace
 
 const KnownCollector *PairedList::Content::find(const Fingerprint &id) const
@@ -113,6 +123,23 @@ bool PairedList::Content::remove(const Fingerprint &id)
     return true;
 }
 
+bool PairedList::Content::makeMain(const Fingerprint &id)
+{
+    const auto it = std::ranges::find(collectors, id, &KnownCollector::id);
+    if (it == collectors.end())
+        return false;
+    std::rotate(collectors.begin(), it, it + 1);
+    return true;
+}
+
+bool PairedList::Content::useInstead(const Fingerprint &id)
+{
+    if (!find(id) || collectors.first().id == id)
+        return false;
+    standIn = StandIn{id, collectors.first().id};
+    return true;
+}
+
 std::optional<PairedList::Content> PairedList::load(QString *error) const
 {
     if (!QFileInfo::exists(m_path))
@@ -143,6 +170,12 @@ std::optional<PairedList::Content> PairedList::load(QString *error) const
         if (const auto id = Fingerprint::fromString(value.toString()))
             content.declined.append(*id);
     }
+    const QJsonValue standIn = document["stand_in"_L1];
+    const auto id = Fingerprint::fromString(standIn["collector"_L1].toString());
+    const auto insteadOf = Fingerprint::fromString(standIn["instead_of"_L1].toString());
+    if (id && insteadOf)
+        content.standIn = StandIn{*id, *insteadOf};
+    dropOldStandIn(content);
     return content;
 }
 
@@ -160,6 +193,7 @@ bool PairedList::change(const std::function<void(Content &)> &change, QString *e
         return false;
     const Content before = *content;
     change(*content);
+    dropOldStandIn(*content);
     if (*content == before)
         return true;
     QJsonArray collectors;
@@ -168,8 +202,13 @@ bool PairedList::change(const std::function<void(Content &)> &change, QString *e
     QJsonArray declined;
     for (const Fingerprint &id : std::as_const(content->declined))
         declined.append(id.toString());
-    const QJsonObject json{
+    QJsonObject json{
         {"version"_L1, kVersion}, {"collectors"_L1, collectors}, {"declined"_L1, declined}};
+    if (content->standIn) {
+        json.insert("stand_in"_L1,
+                    QJsonObject{{"collector"_L1, content->standIn->id.toString()},
+                                {"instead_of"_L1, content->standIn->insteadOf.toString()}});
+    }
     return writePrivate(m_path, QJsonDocument(json).toJson(), error);
 }
 

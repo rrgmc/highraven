@@ -40,13 +40,23 @@ public:
 
     const AppPaths &paths() const { return m_paths; }
 
-    // The preferred one first.
+    // The main one first.
     const std::vector<std::unique_ptr<CollectorLink>> &links() const { return m_links; }
     CollectorLink *link(const Fingerprint &id) const;
 
     // The one to follow (CollectorRanking): whose notifications are shown, and whose board the UI
-    // shows. It may be silent, when none answers. Null without any, and for a moment at the start.
+    // shows. That is the main one, which may be silent, or the one that the user wants meanwhile.
+    // Null without any.
     CollectorLink *current() const { return link(m_current); }
+    CollectorLink *main() const { return m_links.empty() ? nullptr : m_links.front().get(); }
+    // The main one is away, and this one could be used meanwhile: ask the user. Null otherwise.
+    CollectorLink *offered() const { return m_offered ? link(*m_offered) : nullptr; }
+    // The user's yes, for every program of this computer, until the main one is back.
+    bool useInstead(const Fingerprint &id, QString *error);
+    // Takes that back.
+    bool useMain(QString *error);
+
+    // Only for this program: stays with one, whatever answers.
     bool isAutomatic() const { return m_ranking.isAutomatic(); }
     void choose(const Fingerprint &id);
     void chooseAutomatically();
@@ -55,6 +65,10 @@ public:
 
     // Looks at all of them now.
     void lookNow();
+    // While paused it asks none of them and does not search, and which one to follow stays as it
+    // was. Then it begins again as after a start. The list is still read: that is only a file.
+    void setPaused(bool paused);
+    bool isPaused() const { return m_isPaused; }
 
     // Changes of the list, for every program of this computer. False, with the reason, when the
     // file could not be changed.
@@ -67,7 +81,7 @@ public:
 
 signals:
     void listChanged();  // which collectors there are, their order and their names
-    void stateChanged(); // of one of them
+    void stateChanged(); // of one of them, or offered()
     // After forget(). When it was not told, its list still has this computer.
     void forgotten(const QString &name, bool wasTold);
     // Another collector is followed now, or none: current(). Also when one is paired again, as its
@@ -79,6 +93,7 @@ private:
     void readWhenChanged();
     void apply(const PairedList::Content &content);
     void note(const CollectorLink &link);
+    void endStandIn();
 
     const AppPaths m_paths;
     const TokenKind m_kind;
@@ -89,6 +104,7 @@ private:
     std::vector<std::unique_ptr<CollectorLink>> m_links;
     CollectorRanking m_ranking;
     Fingerprint m_current;
+    std::optional<Fingerprint> m_offered;
     QTimer m_decide;
     QFileSystemWatcher m_files;
     QTimer m_look;
@@ -96,6 +112,7 @@ private:
     std::unique_ptr<OwnPairer> m_ownPairer;
     QString m_error;
     bool m_started = false;
+    bool m_isPaused = false;
 };
 
 } // namespace highraven

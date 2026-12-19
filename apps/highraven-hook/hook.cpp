@@ -42,11 +42,17 @@ void startReporter(const HookPaths &paths, const HookOptions &options)
     std::filesystem::path program = hookReporterToStart(paths.reporterStartFile());
 #ifdef __APPLE__
     if (program.empty()) {
-        program = hookProgramFolder() / "highraven-reporter-tray.app" / "Contents" / "MacOS" /
-                  "highraven-reporter-tray";
-        std::error_code error;
-        if (!std::filesystem::is_regular_file(program, error))
-            program.clear();
+        // Installed, the hook is in the same bundle. In the build folder it is beside it.
+        const std::filesystem::path folder = hookProgramFolder();
+        const std::filesystem::path name = "highraven-reporter-tray";
+        for (const auto &place : {folder / name, folder / "highraven-reporter-tray.app" /
+                                                     "Contents" / "MacOS" / name}) {
+            std::error_code error;
+            if (std::filesystem::is_regular_file(place, error)) {
+                program = place;
+                break;
+            }
+        }
     }
 #endif
     std::vector<std::filesystem::path> arguments;

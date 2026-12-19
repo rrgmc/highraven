@@ -8,7 +8,7 @@ features: [release, changelog]  # any of: ci, release, changelog, dependabot, li
 release-environment: release  # GitHub environment holding the signing secrets; '' = repository secrets
 # Features whose workflow the repository writes itself (ci, release): check audits what the rules
 # rely on, and never replaces the file with the template.
-custom: []
+custom: [release]
 # ci-check: CI result       # the check branch protection requires, when not "CI result"
 # ci-mode: full             # test every platform on every run, not tiered CI (/personal-rules:ci-mode)
 # merge-queue: true         # established only: merge through GitHub's merge queue (/personal-rules:merge-queue)

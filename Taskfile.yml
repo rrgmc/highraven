@@ -56,6 +56,21 @@ tasks:
     cmds:
       - '"{{.BIN_DIR}}/hook_bench" {{.CLI_ARGS}}'
 
+  package:
+    desc: 'Make the installer in the build folder: the Windows setup (needs NSIS), or the macOS package, unsigned'
+    platforms: [windows, darwin]
+    deps: [build]
+    dir: '{{.BUILD_DIR}}'
+    cmds:
+      - cmd: cpack -C {{.CONFIG}}
+        platforms: [windows]
+      - cmd: cmake -E rm -rf install
+        platforms: [darwin]
+      - cmd: cmake --install . --config {{.CONFIG}} --prefix "$PWD/install"
+        platforms: [darwin]
+      - cmd: sh "{{.ROOT_DIR}}/packaging/macos/package.sh" install highraven-macos.pkg -
+        platforms: [darwin]
+
   run:
     desc: 'Build and start a test copy of a program, its files in the build folder (task run -- highraven-reporter run)'
     deps: [build]

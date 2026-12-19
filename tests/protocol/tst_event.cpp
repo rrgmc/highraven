@@ -46,6 +46,8 @@ private slots:
     void cleansTheWaitOnCi_data();
     void cleansTheWaitOnCi();
     void tellsNoRepositoriesFromNotSaid();
+    void opensOnlyKnownLinks_data();
+    void opensOnlyKnownLinks();
     void agentDataNeverTakesAFieldsPlace();
     void dropsTooMuchAgentData();
     void ordersASession();
@@ -75,6 +77,8 @@ void EventTest::keepsEveryField()
                       "head_sha":"0123abcd","touched_at":"2026-12-18T10:29:00.000Z"}],
             "tokens":{"model":"large","context":50000,"window":200000,"input":10,"cache_write":20,
                       "cache_read":30,"output":40},
+            "open":{"web":"https://claude.ai/code/session_01AB","app":"claude://claude.ai/code/session_01AB",
+                    "local":"claude://claude.ai/epitaxy/local_1a-2b"},
             "claude":{"remote_control":true}})",
         R"({"v":1,"id":"e2","type":"subagent.start","agent":"claude","machine":"laptop",
             "session_id":"s1","subagent_id":"a1","subagent_type":"Explore",
@@ -82,7 +86,7 @@ void EventTest::keepsEveryField()
         R"({"v":1,"id":"e3","type":"session.start","agent":"claude","machine":"laptop",
             "session_id":"s1","source":"resume","time":"2026-12-18T10:30:00.000Z"})",
         R"({"v":1,"id":"e4","type":"session.end","agent":"claude","machine":"laptop",
-            "session_id":"s1","reason":"logout","time":"2026-12-18T10:30:00.000Z"})",
+            "session_id":"s1","reason":"logout","open":{},"time":"2026-12-18T10:30:00.000Z"})",
         R"({"v":1,"id":"e5","type":"tool.end","agent":"claude","machine":"laptop",
             "session_id":"s1","tool":"Bash","pr_urls":["https://github.com/example/shop/pull/4"],
             "time":"2026-12-18T10:30:00.000Z"})",
@@ -213,6 +217,37 @@ void EventTest::tellsNoRepositoriesFromNotSaid()
     QVERIFY(none->repos);
     QVERIFY(none->repos->isEmpty());
     QVERIFY(none->toJson().contains("repos"_L1));
+}
+
+void EventTest::opensOnlyKnownLinks_data()
+{
+    QTest::addColumn<QString>("field");
+    QTest::addColumn<QString>("link");
+    const auto row = [](const char *name, const char *field, const char *link) {
+        QTest::newRow(name) << field << link;
+    };
+    row("not encrypted", "web", "http://claude.ai/code/session_01AB");
+    row("a file", "web", "file:///c:/windows/notepad.exe");
+    row("a program as a page", "web", "claude://claude.ai/code/session_01AB");
+    row("no host", "web", "https:///code");
+    row("with a user", "web", "https://claude.ai@example.com/code");
+    row("a page as a program", "app", "https://claude.ai/code/session_01AB");
+    row("another program", "app", "ms-settings:privacy");
+    row("takes the session over", "app", "claude://resume?session=1a-2b");
+    row("with a prompt", "app", "claude://code/new?q=hello");
+    row("with a query", "app", "claude://claude.ai/code/session_01AB?q=hello");
+    row("with a line more", "app", "claude://claude.ai/code/session_01AB\n");
+    row("another folder", "local", "claude://claude.ai/epitaxy/../local_1a");
+    row("without an ID", "local", "claude://claude.ai/epitaxy/local_");
+}
+
+void EventTest::opensOnlyKnownLinks()
+{
+    QFETCH(QString, field);
+    QFETCH(QString, link);
+    const auto event = Event::fromJson(with(minimal(), "open"_L1, QJsonObject{{field, link}}));
+    QVERIFY(event && event->open);
+    QVERIFY(event->open->isEmpty());
 }
 
 void EventTest::agentDataNeverTakesAFieldsPlace()

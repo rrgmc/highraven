@@ -10,6 +10,7 @@ namespace highraven
 
 class Board;
 class ClaimDesk;
+class ForgeSettings;
 class LiveStream;
 class Machines;
 class PairingDesk;
@@ -20,7 +21,7 @@ class Api
 public:
     // `name` is the collector's.
     Api(Board &board, LiveStream &stream, Machines &machines, PairingDesk &pairing,
-        ClaimDesk &claims, const QString &name);
+        ClaimDesk &claims, ForgeSettings &forges, const QString &name);
 
     // How much the caller of a request may send with it.
     HttpServer::Admission admit(const RequestHead &head, const QHostAddress &from);
@@ -38,12 +39,14 @@ private:
     HttpResponse projectRoute(const HttpRequest &request);
     HttpResponse machineRoute(const HttpRequest &request, const Access &access);
     HttpResponse pairingRoute(const HttpRequest &request);
+    HttpResponse forgeRoute(const HttpRequest &request);
 
     Board &m_board;
     LiveStream &m_stream;
     Machines &m_machines;
     PairingDesk &m_pairing;
     ClaimDesk &m_claims;
+    ForgeSettings &m_forges;
     const QString m_name;
 };
 

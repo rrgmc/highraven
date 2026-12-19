@@ -11,6 +11,7 @@
 #include <QWindow>
 
 #include <dwmapi.h>
+#include <shlwapi.h>
 #include <shobjidl.h>
 #include <windows.h>
 #include <wrl/client.h>
@@ -212,6 +213,17 @@ void bringToCurrentDesktop(QWidget *window)
         moveTo(manager.Get(), window, target);
 }
 
+bool isInFront()
+{
+    if (QGuiApplication::platformName() != QLatin1String("windows"))
+        return QApplication::activeWindow() != nullptr;
+    return isOwnWindow(GetForegroundWindow());
+}
+
+void setInDock(bool /*isThere*/) {}
+
+void whenReopened(std::function<void()> /*show*/) {}
+
 bool macLook()
 {
     return false;
@@ -220,5 +232,15 @@ bool macLook()
 void zoom(QWidget * /*window*/) {}
 
 void bringAllToFront() {}
+
+bool hasProgramFor(const QString &scheme)
+{
+    // Not ASSOCSTR_COMMAND: it fails for every scheme on Windows 11 (build 26300).
+    DWORD size = 0;
+    return SUCCEEDED(AssocQueryStringW(ASSOCF_IS_PROTOCOL, ASSOCSTR_PROGID,
+                                       reinterpret_cast<const wchar_t *>(scheme.utf16()), nullptr,
+                                       nullptr, &size)) &&
+           size > 1;
+}
 
 } // namespace highraven::desktop
