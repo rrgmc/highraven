@@ -126,7 +126,7 @@ Codex comes first, since it announces nearly everything and so shapes the adapte
   - The protocol has no field yet for work in the background that is neither a subagent nor a wait on CI. Antigravity's `fullyIdle` needs one (A4).
 - [x] **A2 Liveness.** The end of a session whose process is gone, for Claude Code and Codex.
 
-  **As built** (checked on Windows 11 and in a Debian 13 container, with a stand-in for the agent; macOS is written and not tried):
+  **As built** (checked on Windows 11, in a Debian 13 container and on macOS 27.3, with a stand-in for the agent):
   - The hook sends what is above it and knows no agent, so a new one needs no new hook. Which process counts is [the adapter's](reporter.md#when-the-process-ends): for Antigravity (A4) it is `agy` or `language_server`, above `cmd.exe`.
   - An end that Reporter did not see happen says so: it has the time when it was noticed, and when the session was last heard of.
   - An end by the process has no `confidence`. In the details it reads "Its process ended", or "Its process was gone by then. It was last heard of at 14:02".

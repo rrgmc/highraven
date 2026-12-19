@@ -16,7 +16,7 @@ Findings about Windows and macOS that the apps depend on, seen on Windows 11 and
 
 How the hook and Reporter know the process of an agent, and notice its end (`src/hook/HookAncestors*`, `src/platform/core/ProcessWatch*`). An ID alone is not enough: the systems use it again.
 
-| | Windows | Linux | macOS (not tried) |
+| | Windows | Linux | macOS |
 |---|---|---|---|
 | the parent | `NtQueryInformationProcess` | `/proc/<id>/stat` | `proc_pidinfo` |
 | its start | `GetProcessTimes` | field 22 of `stat`, with the boot's ID, since it counts from the boot | `proc_pidinfo` |
