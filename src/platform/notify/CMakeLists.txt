@@ -16,7 +16,8 @@ if(WIN32)
 elseif(APPLE)
     target_sources(highraven_platform_notify PRIVATE IdleTime_mac.mm Notifier_mac.mm)
     target_link_libraries(highraven_platform_notify PRIVATE
-        "-framework CoreGraphics" "-framework Foundation" "-framework UserNotifications")
+        "-framework CoreGraphics" "-framework Foundation" "-framework IOKit"
+        "-framework UserNotifications")
 else()
     target_sources(highraven_platform_notify PRIVATE IdleTime_linux.cpp Notifier_linux.cpp)
     target_link_libraries(highraven_platform_notify PRIVATE Qt6::DBus)

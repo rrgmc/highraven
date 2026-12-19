@@ -1,10 +1,10 @@
 #include "platform/notify/IdleTime.h"
 
+#include <QElapsedTimer>
 #include <QTest>
 
 using namespace highraven;
 
-// What can be tested without a user: the system is never asked.
 class IdleTimeTest : public QObject
 {
     Q_OBJECT
@@ -12,6 +12,7 @@ class IdleTimeTest : public QObject
 private slots:
     void countsTicks_data();
     void countsTicks();
+    void asksTheSystem();
 };
 
 void IdleTimeTest::countsTicks_data()
@@ -33,6 +34,16 @@ void IdleTimeTest::countsTicks()
     QFETCH(const quint32, now);
     QFETCH(const qint64, since);
     QCOMPARE(qint64(sinceTick(last, now).count()), since);
+}
+
+// The number depends on the user, but an answer has to come, also where there is no desktop.
+void IdleTimeTest::asksTheSystem()
+{
+    QElapsedTimer time;
+    time.start();
+    const auto idle = systemIdleTime();
+    QVERIFY(!idle || idle->count() >= 0);
+    QVERIFY(time.elapsed() < 5000);
 }
 
 QTEST_GUILESS_MAIN(IdleTimeTest)
