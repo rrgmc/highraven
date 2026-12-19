@@ -1,1 +1,0 @@
-- The project, machine and account of a session show as pills with an icon each, in the session list, in Activity and in Hours. The session list leaves out those that it is grouped by, and Hours has no account.

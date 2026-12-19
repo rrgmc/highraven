@@ -1,1 +1,0 @@
-- A session no longer lists worktrees and repositories that were deleted.

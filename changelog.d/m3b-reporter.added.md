@@ -1,3 +1,0 @@
-- Reporter follows Claude Code's sessions through its hooks and reports their state, questions, repositories, pull requests, waits on CI and tokens to a collector, also after it was away for days.
-- One-line summaries of sessions: automatic ones, off unless turned on, and the skill `/highraven-summary`.
-- `highraven-reporter` has commands to install the hooks and the skill, to start, stop and check Reporter, and to send a summary or link a pull request.

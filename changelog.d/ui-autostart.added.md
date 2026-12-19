@@ -1,1 +1,0 @@
-- **File > Settings...** (and High Raven's tray menu) now has **Start High Raven when I sign in**. When one of the tray options is on, High Raven starts hidden in the notification area or the menu bar until called.

@@ -1,2 +1,0 @@
-- Reporter follows OpenAI Codex too: its sessions show with their state, approvals, questions, repositories, pull requests, waits on CI and tokens, and notify like Claude Code's.
-- **Claude Code...** in Reporter's menu is now **Coding Agents...**, and installs the hooks for the accounts of both agents. `highraven-reporter install --agent codex` does the same, and `status --agent codex` says when Codex still has to be told to trust them.

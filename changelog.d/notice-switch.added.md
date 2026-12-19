@@ -1,1 +1,0 @@
-- **Only when I use this computer**, in the menu of Reporter's icon, can be turned off on a computer that is to show every notification, also while you use another one.

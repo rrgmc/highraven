@@ -1,1 +1,0 @@
-- The window can be paused when you expect no network: **Pause Updates**, in the collector's menu and under View. It keeps what it last showed and tries nothing until you choose **Resume Updates**. The sessions are still recorded meanwhile.

@@ -1,1 +1,0 @@
-- A turn of Codex or Antigravity that ends with a question in its reply shows as "May need you", and notifies after a while.
