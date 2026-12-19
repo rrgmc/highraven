@@ -12,6 +12,14 @@ namespace highraven
 
 using namespace Qt::StringLiterals;
 
+namespace
+{
+
+// A collector writes something on each stream at least every 25 s.
+constexpr std::chrono::seconds kStreamAlive{30};
+
+} // namespace
+
 CollectorLink::CollectorLink(const KnownCollector &collector, TokenKind kind,
                              CollectorSearch &search, const Timing &timing, QObject *parent)
     : QObject(parent),
@@ -106,6 +114,14 @@ void CollectorLink::tryAt(const QList<HostPort> &places)
     if (m_waiting > 0)
         return;
     if (isAnswering()) {
+        // A new connection was turned away, and one that is open still speaks: strangers take all
+        // its room just now. One that is frozen gives no answer at all, which is something else.
+        if (m_lookResult == PinnedAnswer::Result::Unreachable &&
+            m_client.hasLiveStream(kStreamAlive)) {
+            dropProbes();
+            m_next.start(m_timing.firstPause);
+            return;
+        }
         // Where it was is nobody. Now the other addresses too, before it is called silent.
         m_state = State::Looking;
         tryAt(m_collector.byHand);
@@ -122,6 +138,7 @@ void CollectorLink::heard(const HostPort &place, const PinnedAnswer &answer)
     if (m_waiting == 0) // another place was faster
         return;
     --m_waiting;
+    m_lookResult = answer.result;
     // Only its own key gets this far as an answer.
     if (answer.result == PinnedAnswer::Result::Answered &&
         (answer.status == 401 ||

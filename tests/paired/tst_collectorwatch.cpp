@@ -1,10 +1,12 @@
 #include "RunningCollector.h"
+#include "collector/QtHttpServer.h"
 #include "paired/CollectorPairer.h"
 #include "paired/CollectorWatch.h"
 #include "secure/TestTls.h"
 #include "secure/Tls.h"
 
 #include <QSignalSpy>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -48,6 +50,7 @@ private slots:
     void pairsOnceWithTheCollectorOfThisComputer();
     void leavesAnOwnOneAloneThatWasTakenOff();
     void followsTheNextOne();
+    void staysWhileItsStreamLives();
     void findsItAgainAtAnotherPort();
     void triesTheAddressesByHand();
     void givesNothingToAnotherKey();
@@ -135,6 +138,51 @@ void CollectorWatchTest::followsTheNextOne()
     watch.choose(watch.links().front()->id());
     QCOMPARE(watch.current()->name(), u"Home"_s);
     QVERIFY(!watch.isAutomatic());
+}
+
+// Strangers can take all the room for new connections. The open ones go on, so it is there.
+void CollectorWatchTest::staysWhileItsStreamLives()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    RunningCollector laptop(folder(u"laptop"_s), u"Laptop"_s);
+    QVERIFY(store({pairedWith(home, u"Home"_s), pairedWith(laptop, u"Laptop"_s)}));
+    CollectorWatch watch(*m_paths, TokenKind::Ui, quick());
+    QVERIFY(watch.start());
+    QTRY_VERIFY(watch.current() && watch.current()->isAnswering());
+    QTRY_VERIFY(watch.links().back()->isAnswering());
+    CollectorLink &link = *watch.links().front();
+    QPointer<PinnedReply> stream = link.client().follow("/stream");
+    QSignalSpy heard(stream, &PinnedReply::received);
+    QTRY_VERIFY(!heard.isEmpty());
+
+    std::vector<std::unique_ptr<QTcpSocket>> strangers;
+    for (int i = 0; i < QtHttpServer::Limits().strangers + 10; ++i) {
+        strangers.push_back(std::make_unique<QTcpSocket>());
+        strangers.back()->connectToHost(QHostAddress::LocalHost, home.port());
+    }
+    // Until a new connection is turned away: at once, and not after a wait.
+    std::optional<PinnedAnswer> answer;
+    const QDeadlineTimer deadline(4000);
+    do {
+        answer.reset();
+        PinnedClient visitor(link.id()); // each with a connection of its own
+        visitor.setAddress(u"127.0.0.1"_s, home.port());
+        connect(visitor.send("GET", "/healthz", {}, 2s), &PinnedReply::finished, this,
+                [&answer](const PinnedAnswer &given) { answer = given; });
+        QTRY_VERIFY(answer);
+    } while (answer->result == PinnedAnswer::Result::Answered && !deadline.hasExpired());
+    QCOMPARE(answer->result, PinnedAnswer::Result::Unreachable);
+    QSignalSpy moved(&watch, &CollectorWatch::currentChanged);
+    QTest::qWait(1500); // it looks every 50 ms, and a search would take a second
+    QVERIFY(stream);
+    QVERIFY(moved.isEmpty());
+    QCOMPARE(watch.current()->name(), u"Home"_s);
+    QVERIFY(link.isAnswering());
+
+    // A stream that has ended says nothing for it any more.
+    strangers.clear();
+    home.stop();
+    QTRY_COMPARE_WITH_TIMEOUT(watch.current()->name(), u"Laptop"_s, 15000);
 }
 
 void CollectorWatchTest::findsItAgainAtAnotherPort()

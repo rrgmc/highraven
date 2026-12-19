@@ -5,6 +5,7 @@
 #include <QNetworkProxy>
 #include <QSslConfiguration>
 
+#include <algorithm>
 #include <utility>
 
 namespace highraven
@@ -101,6 +102,7 @@ void PinnedReply::read()
         return;
     }
     m_limit.start(); // again: the stream is alive
+    m_heard.start();
     if (!m_opened) {
         m_opened = true;
         emit opened(m_reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(),
@@ -266,6 +268,16 @@ PinnedReply *PinnedClient::follow(const QByteArray &path, const QHttpHeaders &he
     return watch(
         what, [this](const QNetworkRequest &to) { return m_network.get(to); },
         PinnedReply::Kind::Stream, silence, 0);
+}
+
+bool PinnedClient::hasLiveStream(std::chrono::milliseconds within) const
+{
+    const auto replies = findChildren<PinnedReply *>(Qt::FindDirectChildrenOnly);
+    return std::ranges::any_of(replies, [within](const PinnedReply *reply) {
+        return reply->m_kind == PinnedReply::Kind::Stream && !reply->m_decided &&
+               !reply->m_finished && reply->m_heard.isValid() &&
+               reply->m_heard.durationElapsed() <= within;
+    });
 }
 
 PinnedReply *PinnedClient::watch(const QNetworkRequest &what,
