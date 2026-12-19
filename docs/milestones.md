@@ -4,7 +4,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 
 | | Milestone | Needs |
 |---|---|---|
-| [ ] | [M0 Checks](#m0-checks) | real machines, and a person at each |
+| [x] | [M0 Checks](#m0-checks) | real machines, and a person at each |
 | [x] | [M1 Skeleton](#m1-skeleton) | |
 | [ ] | [M2 Protocol and collector](#m2-protocol-and-collector) | M0 (live stream), M1 |
 | [ ] | [M3 Hook and Reporter](#m3-hook-and-reporter) | M0 (hook), M2 |
@@ -33,7 +33,7 @@ Small throwaway programs, run on real machines.
 | Check | Windows | macOS | Linux |
 |---|---|---|---|
 | Hook: time | [done](claude-code.md#forwarding-time) | [done](claude-code.md#forwarding-time) | not asked for |
-| Hook: nothing lost | `claude -p` and a stopped Reporter [done](claude-code.md#how-hooks-are-killed); closing a terminal or Desktop session is being logged | [done](claude-code.md#how-hooks-are-killed) | not asked for |
+| Hook: nothing lost | [done](claude-code.md#how-hooks-are-killed) | [done](claude-code.md#how-hooks-are-killed) | not asked for |
 | Live stream | short run [done](platforms.md#the-http-server) | not asked for | [done](platforms.md#the-http-server) in a container, over four hours |
 | Tray and notifications | [done](platforms.md#windows) | [done](platforms.md#macos): the tray version notifies, a headless one does not | not tested; the probe builds |
 

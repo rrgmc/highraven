@@ -59,6 +59,8 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 - One start with `--version`, as `install` makes, is enough for that first start (macOS 27.3 on Apple silicon). A newly signed hook took 164 to 197 ms the first time and about 10 ms the second. Ended 5 or 50 ms after its first start it lost the event, 16 times out of 16. After `install` it lost none of 16. So whatever replaces the hook must start it once too: a package's update (M9), or a build.
 - **Windows:** hooks in exec form run in a job that kills its members when it closes. Closing a session, `claude -p` ending and closing a session in the Desktop app all kill a running hook and every process whose parent is the hook, even one started detached or broken away from the job. A child started with Explorer as its parent survives ([platforms.md](platforms.md#processes-that-outlive-the-hook)).
 - **Nothing was lost in 84 `claude -p` sessions on Windows** (M0): every start, prompt, tool, stop and end arrived. In 20 of them nothing listened and all 90 events were spooled; in 20 more the first hook started the listener, which emptied the spool and outlived the session.
+- **Nor when a session is closed on Windows** (M0, Claude Code 2.1.352): three terminal windows closed with their close button and three Desktop sessions archived, each after one short prompt. All six starts, prompts, stops and ends arrived, the ends within 24 ms. No earlier hook was still running at the closing, so this does not test that case; the job above would kill it.
+- The same hook, left installed for 11 hours of normal work on Windows, logged over 3,700 events. Every hook that reached its own code delivered its event, one of them through the spool.
 - **The Desktop app's hooks see a private `%LOCALAPPDATA%` and registry** on Windows ([platforms.md](platforms.md#the-desktop-apps-private-folders)).
 
 ## Forwarding time
@@ -73,9 +75,11 @@ In M0 a C++ hook with no Qt and a static C runtime did the same (Claude Code 2.1
 | the same, built with no console | 6 ms | 8 | 25 |
 | 20 `claude -p` sessions, 90 events, with a console | 25 ms | 51 | 79 |
 | the same, built with no console | 18 ms | 40 | 64 |
+| 11 hours of normal work, over 3,700 events, with no console | 13 ms | 32 | 73 |
 
 - **Build the hook for Windows' GUI subsystem.** A console program gets a console of its own, which takes about 10 ms. Standard input works the same without one.
 - What is left above 60 ms is the wait for Claude Code to write the input (up to 54 ms while a session starts), not the hook's own work.
+- **In normal work the p99 is above the mark of 60 ms,** with builds running on the same machine for part of the time. Of the 61 events over it, 35 waited mostly for the input, 18 for the process to start and 8 for the request. Seven took over 200 ms, the slowest 969 ms. The hooks are async, so no session waited for them.
 - The size of the input, from 1 to 150 KB, made no visible difference.
 - **With nothing listening,** Windows tries a refused loopback connection again for two seconds. With `SIO_TCP_INITIAL_RTO` set to no retries it fails at once, and the hook spools and ends in 8 ms.
 
