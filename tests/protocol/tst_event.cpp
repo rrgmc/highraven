@@ -1,0 +1,262 @@
+#include "protocol/Event.h"
+#include "protocol/Text.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QTest>
+
+using namespace highraven;
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+
+namespace
+{
+
+QJsonObject minimal(const QString &type = u"tool.end"_s)
+{
+    return {{"v"_L1, 1},
+            {"id"_L1, "e1"_L1},
+            {"type"_L1, type},
+            {"agent"_L1, "claude"_L1},
+            {"machine"_L1, "laptop"_L1},
+            {"session_id"_L1, "s1"_L1},
+            {"time"_L1, "2026-12-18T10:30:00.000Z"_L1}};
+}
+
+QJsonObject with(QJsonObject json, QLatin1StringView key, const QJsonValue &value)
+{
+    json.insert(key, value);
+    return json;
+}
+
+} // namespace
+
+class EventTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void namesEveryType();
+    void keepsEveryField();
+    void refuses_data();
+    void refuses();
+    void dropsWhatTheTypeDoesNotHave();
+    void cleansTexts();
+    void keepsOnlyPullRequests();
+    void cleansTheWaitOnCi_data();
+    void cleansTheWaitOnCi();
+    void tellsNoRepositoriesFromNotSaid();
+    void agentDataNeverTakesAFieldsPlace();
+    void dropsTooMuchAgentData();
+    void ordersASession();
+};
+
+void EventTest::namesEveryType()
+{
+    for (int i = 0; i <= static_cast<int>(EventType::CiWaitEnd); ++i) {
+        const auto type = static_cast<EventType>(i);
+        const QString text = toText(type);
+        QVERIFY2(!text.isEmpty(), QByteArray::number(i));
+        QCOMPARE(eventTypeFromText(text), type);
+    }
+    QVERIFY(!eventTypeFromText(u"Stop"));
+}
+
+void EventTest::keepsEveryField()
+{
+    const QByteArray texts[] = {
+        R"({"v":1,"id":"e1","type":"turn.end","agent":"claude","agent_version":"2.1.0",
+            "native_event":"Stop","machine":"laptop","account":"work","session_id":"s1",
+            "turn_id":"t1","time":"2026-12-18T10:30:00.125Z","cwd":"/code/shop",
+            "project":"example/shop","title":"Add a cart","title_source":"custom",
+            "stop_reason":"end_turn","wait_pr":"https://github.com/example/shop/pull/4",
+            "needs":{"reason":"question","message":"Which one?","tool":"Ask","subagent_id":"a1"},
+            "repos":[{"dir":".","repo":"github.com/example/shop","branch":"cart",
+                      "head_sha":"0123abcd","touched_at":"2026-12-18T10:29:00.000Z"}],
+            "tokens":{"model":"large","context":50000,"window":200000,"input":10,"cache_write":20,
+                      "cache_read":30,"output":40},
+            "claude":{"remote_control":true}})",
+        R"({"v":1,"id":"e2","type":"subagent.start","agent":"claude","machine":"laptop",
+            "session_id":"s1","subagent_id":"a1","subagent_type":"Explore",
+            "time":"2026-12-18T10:30:00.000Z"})",
+        R"({"v":1,"id":"e3","type":"session.start","agent":"claude","machine":"laptop",
+            "session_id":"s1","source":"resume","time":"2026-12-18T10:30:00.000Z"})",
+        R"({"v":1,"id":"e4","type":"session.end","agent":"claude","machine":"laptop",
+            "session_id":"s1","reason":"logout","time":"2026-12-18T10:30:00.000Z"})",
+        R"({"v":1,"id":"e5","type":"tool.end","agent":"claude","machine":"laptop",
+            "session_id":"s1","tool":"Bash","pr_urls":["https://github.com/example/shop/pull/4"],
+            "time":"2026-12-18T10:30:00.000Z"})",
+        R"({"v":1,"id":"e6","type":"summary","agent":"claude","machine":"laptop",
+            "session_id":"s1","summary":"Adding a cart","summary_source":"manual",
+            "time":"2026-12-18T10:30:00.000Z"})",
+    };
+    for (const QByteArray &text : texts) {
+        const QJsonObject json = QJsonDocument::fromJson(text).object();
+        QVERIFY(!json.isEmpty());
+        QString error;
+        const auto event = Event::fromJson(json, &error);
+        QVERIFY2(event, qPrintable(error));
+        QCOMPARE(event->toJson(), json);
+    }
+}
+
+void EventTest::refuses_data()
+{
+    QTest::addColumn<QJsonObject>("json");
+    QTest::addColumn<QString>("error");
+    const auto without = [](QLatin1StringView key) {
+        QJsonObject json = minimal();
+        json.remove(key);
+        return json;
+    };
+    QTest::newRow("no version") << without("v"_L1) << u"v is not 1"_s;
+    QTest::newRow("newer version") << with(minimal(), "v"_L1, 2) << u"v is not 1"_s;
+    QTest::newRow("no id") << without("id"_L1) << u"id is missing"_s;
+    QTest::newRow("long id") << with(minimal(), "id"_L1, QString(201, u'x'))
+                             << u"id has over 200 characters, or odd ones"_s;
+    QTest::newRow("unknown type") << minimal(u"Stop"_s) << u"unknown type \"Stop\""_s;
+    QTest::newRow("no agent") << without("agent"_L1) << u"agent is missing"_s;
+    QTest::newRow("a colon in the agent")
+        << with(minimal(), "agent"_L1, u"a:b"_s) << u"agent holds a colon"_s;
+    QTest::newRow("no machine") << without("machine"_L1) << u"machine is missing"_s;
+    QTest::newRow("no session") << without("session_id"_L1) << u"session_id is missing"_s;
+    QTest::newRow("no time") << without("time"_L1)
+                             << u"time is missing, or is not an RFC 3339 time"_s;
+    QTest::newRow("no summary") << minimal(u"summary"_s) << u"a summary needs its text"_s;
+    QTest::newRow("no source of the summary")
+        << with(minimal(u"summary"_s), "summary"_L1, u"Adding"_s)
+        << u"summary_source is not \"auto\" or \"manual\""_s;
+}
+
+void EventTest::refuses()
+{
+    QFETCH(const QJsonObject, json);
+    QFETCH(const QString, error);
+    QString said;
+    QVERIFY(!Event::fromJson(json, &said));
+    QCOMPARE(said, error);
+    QVERIFY(!Event::fromJson(json));
+}
+
+void EventTest::dropsWhatTheTypeDoesNotHave()
+{
+    QJsonObject json = minimal(u"turn.start"_s);
+    json.insert("reason"_L1, u"x"_s);
+    json.insert("source"_L1, u"x"_s);
+    json.insert("stop_reason"_L1, u"x"_s);
+    json.insert("tool"_L1, u"x"_s);
+    json.insert("summary"_L1, u"x"_s);
+    json.insert("wait_pr"_L1, u"ci"_s);
+    json.insert("needs"_L1, QJsonObject{{"reason"_L1, "question"_L1}});
+    json.insert("tokens"_L1, QJsonObject{{"input"_L1, 5}});
+    json.insert("pr_urls"_L1, QJsonArray{"https://github.com/example/shop/pull/4"_L1});
+    json.insert("prompt"_L1, u"a secret that Reporter should never have sent"_s);
+    const auto event = Event::fromJson(json);
+    QVERIFY(event);
+    QCOMPARE(event->toJson(), minimal(u"turn.start"_s));
+}
+
+void EventTest::cleansTexts()
+{
+    QJsonObject json = minimal(u"input.required"_s);
+    json.insert("title"_L1, u"Add\na cart "_s + QString(100, u'x'));
+    json.insert("title_source"_L1, u"prompt"_s);
+    json.insert("needs"_L1, QJsonObject{{"message"_L1, QString(400, u'?')}});
+    const auto event = Event::fromJson(json);
+    QVERIFY(event);
+    QCOMPARE(event->title.size(), kMaxTitle);
+    QVERIFY(event->title.startsWith("Add a cart x"_L1));
+    QVERIFY(event->needs);
+    QCOMPARE(event->needs->reason, u"other"_s);
+    QCOMPARE(event->needs->message.size(), kMaxLine);
+    // A title without its source says nothing.
+    json.remove("title_source"_L1);
+    QCOMPARE(Event::fromJson(json)->title, QString());
+}
+
+void EventTest::keepsOnlyPullRequests()
+{
+    QJsonArray urls{"https://example.test/"_L1, 5, "https://github.com/example/shop/pull/1"_L1,
+                    "https://github.com/example/shop/pull/1"_L1};
+    for (int i = 2; i < 10; ++i)
+        urls.append(u"https://github.com/example/shop/pull/%1"_s.arg(i));
+    const auto event = Event::fromJson(with(minimal(u"pr.link"_s), "pr_urls"_L1, urls));
+    QVERIFY(event);
+    QCOMPARE(event->prUrls.size(), 5);
+    QCOMPARE(event->prUrls.first(), u"https://github.com/example/shop/pull/1"_s);
+    QCOMPARE(event->prUrls.last(), u"https://github.com/example/shop/pull/5"_s);
+}
+
+void EventTest::cleansTheWaitOnCi_data()
+{
+    QTest::addColumn<QString>("wait");
+    QTest::addColumn<QString>("expected");
+    QTest::newRow("none") << u""_s << u""_s;
+    QTest::newRow("a pull request") << u"https://github.com/example/shop/pull/4"_s
+                                    << u"https://github.com/example/shop/pull/4"_s;
+    QTest::newRow("not known") << u"ci"_s << u"ci"_s;
+    QTest::newRow("something else") << u"https://example.test/"_s << u"ci"_s;
+}
+
+void EventTest::cleansTheWaitOnCi()
+{
+    QFETCH(const QString, wait);
+    const auto event = Event::fromJson(with(minimal(u"turn.end"_s), "wait_pr"_L1, wait));
+    QVERIFY(event);
+    QTEST(event->waitPr, "expected");
+}
+
+void EventTest::tellsNoRepositoriesFromNotSaid()
+{
+    QVERIFY(!Event::fromJson(minimal())->repos);
+    const auto none = Event::fromJson(with(minimal(), "repos"_L1, QJsonArray()));
+    QVERIFY(none->repos);
+    QVERIFY(none->repos->isEmpty());
+    QVERIFY(none->toJson().contains("repos"_L1));
+}
+
+void EventTest::agentDataNeverTakesAFieldsPlace()
+{
+    QJsonObject json = minimal();
+    json.insert("agent"_L1, u"machine"_s);
+    const auto event = Event::fromJson(json);
+    QVERIFY(event);
+    QVERIFY(event->agentData.isEmpty());
+    Event odd = *event;
+    odd.agentData = {{"x"_L1, 1}};
+    QCOMPARE(odd.toJson().value("machine"_L1).toString(), u"laptop"_s);
+}
+
+void EventTest::dropsTooMuchAgentData()
+{
+    const auto event =
+        Event::fromJson(with(minimal(), "claude"_L1, QJsonObject{{"x"_L1, QString(5000, u'x')}}));
+    QVERIFY(event);
+    QVERIFY(event->agentData.isEmpty());
+}
+
+void EventTest::ordersASession()
+{
+    const auto make = [](EventType type, const QString &id, Time time) {
+        Event event;
+        event.type = type;
+        event.id = id;
+        event.time = time;
+        return event;
+    };
+    const Time time = timeFromText(u"2026-12-18T10:30:00Z");
+    const Event start = make(EventType::SessionStart, u"z"_s, time);
+    const Event turn = make(EventType::TurnStart, u"y"_s, time);
+    const Event end = make(EventType::SessionEnd, u"a"_s, time);
+    const Event later = make(EventType::SessionStart, u"a"_s, time + 1ms);
+    QVERIFY(happenedBefore(start, turn));
+    QVERIFY(happenedBefore(turn, end));
+    QVERIFY(happenedBefore(end, later));
+    QVERIFY(!happenedBefore(turn, start));
+    QVERIFY(!happenedBefore(turn, turn));
+    QVERIFY(happenedBefore(make(EventType::ToolEnd, u"a"_s, time),
+                           make(EventType::ToolEnd, u"b"_s, time)));
+}
+
+QTEST_GUILESS_MAIN(EventTest)
+#include "tst_event.moc"

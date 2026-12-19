@@ -1,4 +1,17 @@
 # What Reporter, the collector and the UI say to each other (docs/protocol.md). Qt Core only.
 highraven_add_library(highraven_protocol
-    ProtocolVersion.cpp ProtocolVersion.h)
+    Activity.cpp Activity.h
+    Category.cpp Category.h
+    Event.cpp Event.h
+    Hours.cpp Hours.h
+    Json.cpp Json.h
+    Names.h
+    Notice.cpp Notice.h
+    ProtocolVersion.cpp ProtocolVersion.h
+    PullRequestUrl.cpp PullRequestUrl.h
+    Session.cpp Session.h
+    SessionFilter.cpp SessionFilter.h
+    SessionState.cpp SessionState.h
+    Text.cpp Text.h
+    Time.cpp Time.h)
 target_link_libraries(highraven_protocol PUBLIC Qt6::Core)

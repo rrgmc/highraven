@@ -1,0 +1,338 @@
+#include "TestServer.h"
+#include "protocol/Json.h"
+
+#include <QJsonArray>
+#include <QTest>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+
+namespace
+{
+
+QJsonObject batch(const QList<Event> &events)
+{
+    return {{"events"_L1, toJsonArray(events)}};
+}
+
+} // namespace
+
+// Over a real connection, as Reporter and the UI speak to it.
+class ApiTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void answersHealthzToAnyone();
+    void letsNobodyElseIn_data();
+    void letsNobodyElseIn();
+    void withoutATokenNobodyGetsIn();
+    void wantsTheProtocolVersion();
+    void takesEvents();
+    void refusesOnlyWhatIsMalformed();
+    void refusesNothingOfANewerClient();
+    void refusesOddBodies();
+    void givesSessions();
+    void pagesHistoryAndActivity();
+    void filters();
+    void givesHours();
+    void archives();
+    void editsCategories();
+    void givesNotices();
+    void knowsItsPathsAndMethods();
+    void survivesADatabaseError();
+};
+
+void ApiTest::answersHealthzToAnyone()
+{
+    TestServer server;
+    const auto answer = server.send("GET", QNetworkRequest(server.url(u"/healthz"_s)), {});
+    QCOMPARE(answer.status, 200);
+    QCOMPARE(answer.json.value("app"_L1).toString(), u"highraven-collector"_s);
+    QCOMPARE(answer.json.value("protocol"_L1).toInt(), 1);
+}
+
+void ApiTest::letsNobodyElseIn_data()
+{
+    QTest::addColumn<QByteArray>("authorization");
+    QTest::newRow("nothing") << QByteArray();
+    QTest::newRow("another token") << QByteArray("Bearer another");
+    QTest::newRow("an empty token") << QByteArray("Bearer ");
+    QTest::newRow("another scheme") << QByteArray("Basic " + kToken.toUtf8());
+    QTest::newRow("more behind it") << QByteArray("Bearer " + kToken.toUtf8() + "x");
+}
+
+void ApiTest::letsNobodyElseIn()
+{
+    QFETCH(const QByteArray, authorization);
+    TestServer server;
+    for (const QString &path : {u"/sessions"_s, u"/stream"_s, u"/events"_s, u"/nowhere"_s}) {
+        QNetworkRequest request = server.request(path);
+        request.setRawHeader("Authorization", authorization);
+        const auto answer = server.send("GET", request, {});
+        QCOMPARE(answer.status, 401);
+        QCOMPARE(answer.json.value("error"_L1).toString(), u"unauthorized"_s);
+    }
+}
+
+void ApiTest::withoutATokenNobodyGetsIn()
+{
+    const AccessList list{QString()};
+    QVERIFY(list.accessOf("Bearer ").isNone());
+    QVERIFY(list.accessOf({}).isNone());
+}
+
+void ApiTest::wantsTheProtocolVersion()
+{
+    TestServer server;
+    QNetworkRequest request = server.request(u"/sessions"_s);
+    request.setRawHeader("Highraven-Protocol", "");
+    QCOMPARE(server.send("GET", request, {}).status, 400);
+    request.setRawHeader("Highraven-Protocol", "2");
+    const auto answer = server.send("GET", request, {});
+    QCOMPARE(answer.status, 426);
+    QCOMPARE(answer.json.value("error"_L1).toString(), u"protocol_version"_s);
+    QCOMPARE(answer.json.value("version"_L1).toInt(), 1);
+}
+
+void ApiTest::takesEvents()
+{
+    Script s(u"s1"_s);
+    TestServer server;
+    const QJsonObject body = batch({s.start(kNoon), s.turn(kNoon + 1s)});
+    for (int i = 0; i < 2; ++i) { // a retry is no mistake
+        const auto answer = server.send("POST", u"/events"_s, body);
+        QCOMPARE(answer.status, 200);
+        QCOMPARE(answer.json, (QJsonObject{{"refused"_L1, QJsonArray()}}));
+    }
+    QCOMPARE(server.board.store().eventCount(), 2);
+    QCOMPARE(server.board->session(s.key()).state, SessionState::Working);
+}
+
+void ApiTest::refusesOnlyWhatIsMalformed()
+{
+    Script s(u"s1"_s);
+    TestServer server;
+    QJsonArray events = toJsonArray(QList<Event>{s.start(kNoon), s.turn(kNoon + 1s)});
+    QJsonObject odd = events.at(1).toObject();
+    odd.insert("id"_L1, u"odd"_s);
+    odd.insert("type"_L1, u"Stop"_s);
+    events.insert(1, odd);
+    events.append(5);
+    events.append(s.event(EventType::CiWaitEnd, kNoon + 2s).toJson());
+    const auto answer = server.send("POST", u"/events"_s, {{"events"_L1, events}});
+    QCOMPARE(answer.status, 200);
+    const QJsonArray refused = answer.json.value("refused"_L1).toArray();
+    QCOMPARE(refused.size(), 3);
+    QCOMPARE(refused.at(0)["index"_L1].toInt(), 1);
+    QCOMPARE(refused.at(0)["id"_L1].toString(), u"odd"_s);
+    QCOMPARE(refused.at(0)["error"_L1].toString(), u"unknown type \"Stop\""_s);
+    QCOMPARE(refused.at(1)["index"_L1].toInt(), 3);
+    QCOMPARE(refused.at(2)["error"_L1].toString(), u"only the collector ends a wait on CI"_s);
+    QCOMPARE(server.board.store().eventCount(), 2);
+}
+
+// Its queue keeps them until this collector is upgraded too.
+void ApiTest::refusesNothingOfANewerClient()
+{
+    Script s(u"s1"_s);
+    TestServer server;
+    QJsonArray events = toJsonArray(QList<Event>{s.start(kNoon), s.turn(kNoon + 1s)});
+    QJsonObject newer = events.at(1).toObject();
+    newer.insert("v"_L1, 2);
+    events.replace(1, newer);
+    QCOMPARE(server.send("POST", u"/events"_s, {{"events"_L1, events}}).status, 426);
+    QCOMPARE(server.board.store().eventCount(), 0);
+}
+
+void ApiTest::refusesOddBodies()
+{
+    TestServer server;
+    for (const QByteArray &body : {QByteArray(), QByteArray("{"), QByteArray("[]"),
+                                   QByteArray("{}"), QByteArray(R"({"events":{}})")}) {
+        const auto answer = server.send("POST", server.request(u"/events"_s), body);
+        QCOMPARE(answer.status, 400);
+        QCOMPARE(answer.json.value("error"_L1).toString(), u"bad_request"_s);
+    }
+    const auto answer =
+        server.send("POST", server.request(u"/events"_s), QByteArray(16 * 1024 * 1024 + 1, ' '));
+    QCOMPARE(answer.status, 413);
+}
+
+void ApiTest::givesSessions()
+{
+    Script s(u"s1"_s);
+    Script old(u"s2"_s);
+    TestServer server;
+    server.board->apply({s.turn(kNoon), old.turn(kNoon)});
+    server.board->setArchived(old.key(), true);
+    const auto some = server.get(u"/sessions"_s);
+    QCOMPARE(some.status, 200);
+    QCOMPARE(some.json.value("sessions"_L1).toArray().size(), 1);
+    const QJsonValue session = some.json.value("sessions"_L1).toArray().first();
+    QCOMPARE(session.toObject(), server.board->session(s.key()).toJson());
+    QCOMPARE(server.get(u"/sessions?archived=1"_s).json.value("sessions"_L1).toArray().size(), 2);
+
+    QCOMPARE(server.get(u"/sessions/claude:s1"_s).json, session.toObject());
+    QCOMPARE(server.get(u"/sessions/claude%3As1"_s).json, session.toObject());
+    QCOMPARE(server.get(u"/sessions/claude:none"_s).status, 404);
+}
+
+void ApiTest::pagesHistoryAndActivity()
+{
+    Script s(u"s1"_s);
+    TestServer server;
+    server.board->apply({s.start(kNoon - 3min), s.turn(kNoon - 2min), s.turnEnd(kNoon - 1min)});
+    for (const QString &path : {u"/activity"_s, u"/sessions/claude:s1/history"_s}) {
+        const auto first = server.get(path + u"?limit=2"_s);
+        QCOMPARE(first.status, 200);
+        QCOMPARE(first.json.value("entries"_L1).toArray().size(), 2);
+        const QString more = first.json.value("more"_L1).toString();
+        QVERIFY(!more.isEmpty());
+        const auto second = server.get(path + u"?limit=2&before="_s + more);
+        QCOMPARE(second.json.value("entries"_L1).toArray().size(), 1);
+        QVERIFY(!second.json.contains("more"_L1));
+        QCOMPARE(server.get(path + u"?before=x"_s).status, 400);
+        QCOMPARE(server.get(path + u"?limit=0"_s).status, 400);
+    }
+    QCOMPARE(server.get(u"/sessions/claude:s1/history"_s).json.value("days"_L1).toArray().size(),
+             1);
+}
+
+void ApiTest::filters()
+{
+    Script shop(u"s1"_s);
+    Script tools(u"s2"_s, u"example/tools"_s);
+    TestServer server;
+    server.board->apply({shop.turn(kNoon - 1min), tools.turn(kNoon - 1min)});
+    const QString filter = QString::fromLatin1(
+        QUrl::toPercentEncoding(uR"({"project":{"include":["example/tools"]}})"_s));
+    const auto activity = server.get(u"/activity?filter="_s + filter);
+    QCOMPARE(activity.json.value("entries"_L1).toArray().size(), 1);
+    const auto hours = server.get(u"/hours?filter="_s + filter);
+    const QJsonArray sessions = hours.json.value("hours"_L1)[1]["sessions"_L1].toArray();
+    QCOMPARE(sessions.size(), 1);
+    QCOMPARE(sessions.at(0)["project"_L1].toString(), u"example/tools"_s);
+    QCOMPARE(server.get(u"/activity?filter=x"_s).status, 400);
+}
+
+void ApiTest::givesHours()
+{
+    Script s(u"s1"_s);
+    TestServer server;
+    server.board->apply({s.turn(kNoon - 2h), s.end(kNoon - 2h + 5min)});
+    const auto today = server.get(u"/hours"_s);
+    QCOMPARE(today.json.value("day"_L1).toString(), u"2026-12-18"_s);
+    QCOMPARE(today.json.value("hours"_L1).toArray().size(), 2);
+    QCOMPARE(server.get(u"/hours?day=2026-12-18"_s).json, today.json);
+    QCOMPARE(server.get(u"/hours?day=2026-12-17"_s).json.value("hours"_L1).toArray().size(), 0);
+    QCOMPARE(server.get(u"/hours?day=today"_s).status, 400);
+}
+
+void ApiTest::archives()
+{
+    Script s(u"s1"_s);
+    TestServer server;
+    server.board->apply({s.turn(kNoon)});
+    const QString path = u"/sessions/claude:s1/archived"_s;
+    QCOMPARE(server.send("PUT", path, {{"archived"_L1, true}}).status, 204);
+    QVERIFY(server.board->session(s.key()).archived);
+    QCOMPARE(server.send("PUT", path, {{"archived"_L1, false}}).status, 204);
+    QVERIFY(!server.board->session(s.key()).archived);
+    QCOMPARE(server.send("PUT", path, {{"archived"_L1, 1}}).status, 400);
+    QCOMPARE(server.send("PUT", u"/sessions/claude:x/archived"_s, {{"archived"_L1, true}}).status,
+             404);
+}
+
+void ApiTest::editsCategories()
+{
+    Script s(u"s1"_s);
+    TestServer server;
+    server.board->apply({s.turn(kNoon)});
+    const auto work = server.send("POST", u"/categories"_s, {{"name"_L1, "Work"_L1}});
+    QCOMPARE(work.status, 201);
+    const qint64 id = work.json.value("id"_L1).toInteger();
+    const auto home = server.send("POST", u"/categories"_s,
+                                  {{"name"_L1, "Home"_L1}, {"colour"_L1, "#123456"_L1}});
+    QCOMPARE(home.json.value("colour"_L1).toString(), u"#123456"_s);
+    const qint64 homeId = home.json.value("id"_L1).toInteger();
+    QCOMPARE(server.send("POST", u"/categories"_s, {{"name"_L1, "work"_L1}}).status, 409);
+    QCOMPARE(server.send("POST", u"/categories"_s, {{"name"_L1, 5}}).status, 400);
+
+    QCOMPARE(
+        server.send("PUT", u"/categories/order"_s, {{"ids"_L1, QJsonArray{homeId, id}}}).status,
+        204);
+    const QString path = u"/categories/%1"_s.arg(id);
+    const auto renamed = server.send("PATCH", path, {{"name"_L1, "Job"_L1}});
+    QCOMPARE(renamed.json.value("name"_L1).toString(), u"Job"_s);
+
+    // A project's name holds a slash, however the client writes it.
+    for (const QString &project : {u"example/shop"_s, u"example%2Fshop"_s}) {
+        const QString projectPath = u"/projects/"_s + project + u"/category"_s;
+        QCOMPARE(server.send("PUT", projectPath, {{"category"_L1, id}}).status, 204);
+        QCOMPARE(server.board->session(s.key()).category.name, u"Job"_s);
+        QCOMPARE(server.send("PUT", projectPath, {{"category"_L1, QJsonValue::Null}}).status, 204);
+        QCOMPARE(server.board->session(s.key()).category.name, QString());
+    }
+    const QString own = u"/sessions/claude:s1/category"_s;
+    QCOMPARE(server.send("PUT", own, {{"category"_L1, homeId}}).status, 204);
+    QCOMPARE(server.board->session(s.key()).category.name, u"Home"_s);
+    QCOMPARE(server.send("PUT", own, {{"category"_L1, 0}}).status, 204);
+    QCOMPARE(server.board->session(s.key()).category.source, SessionCategory::Source::Manual);
+    QCOMPARE(server.send("PUT", own, {{"category"_L1, QJsonValue::Null}}).status, 204);
+    QCOMPARE(server.board->session(s.key()).category.source, SessionCategory::Source::None);
+    QCOMPARE(server.send("PUT", own, {{"category"_L1, 99}}).status, 400);
+    QCOMPARE(server.send("PUT", own, {{"category"_L1, "Home"_L1}}).status, 400);
+
+    QCOMPARE(server.get(u"/categories"_s).json, server.board->categories().toJson());
+    QCOMPARE(server.get(u"/categories"_s).json["categories"_L1][0]["name"_L1].toString(),
+             u"Home"_s);
+    QCOMPARE(server.send("DELETE", path).status, 204);
+    QCOMPARE(server.send("DELETE", path).status, 404);
+}
+
+void ApiTest::givesNotices()
+{
+    TestServer server;
+    Notice notice;
+    notice.kind = u"needs_input"_s;
+    notice.time = kNoon;
+    notice.sessionId = u"claude:s1"_s;
+    server.board->addNotice(notice);
+    notice = server.board->addNotice(notice);
+    QCOMPARE(server.get(u"/notices"_s).json["notices"_L1].toArray().size(), 2);
+    const auto answer = server.get(u"/notices?since=1"_s);
+    QCOMPARE(answer.json["notices"_L1].toArray(), QJsonArray{notice.toJson()});
+    QCOMPARE(answer.json["newest"_L1].toInteger(), 2);
+}
+
+void ApiTest::knowsItsPathsAndMethods()
+{
+    TestServer server;
+    for (const QString &path : {u"/"_s, u"/nowhere"_s, u"/sessions/"_s, u"/categories/x"_s,
+                                u"/projects/category"_s, u"/pair"_s, u"/machines"_s}) {
+        QCOMPARE(server.get(path).status, 404);
+    }
+    const auto answer = server.send("DELETE", u"/categories"_s);
+    QCOMPARE(answer.status, 405);
+    QCOMPARE(answer.reply->rawHeader("Allow"), QByteArray("GET, POST"));
+}
+
+void ApiTest::survivesADatabaseError()
+{
+    Script s(u"s1"_s);
+    TestServer server;
+    server.board.store().addSession(u"claude:s1"_s, true); // which the board does not know of
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^the database failed: "_s));
+    const QJsonObject body = batch({s.turn(kNoon)});
+    const auto answer = server.send("POST", u"/events"_s, body);
+    QCOMPARE(answer.status, 500);
+    QVERIFY(server.board->sessions(true).isEmpty());
+    Script other(u"s2"_s);
+    QCOMPARE(server.send("POST", u"/events"_s, batch({other.turn(kNoon)})).status, 200);
+}
+
+QTEST_GUILESS_MAIN(ApiTest)
+#include "tst_api.moc"

@@ -1,0 +1,315 @@
+#include "collector/Store.h"
+
+#include "collector/Migrations.h"
+
+#include <QJsonDocument>
+#include <QSqlError>
+#include <QSqlQuery>
+#include <QUuid>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+QString toText(const QJsonObject &json)
+{
+    return QString::fromUtf8(QJsonDocument(json).toJson(QJsonDocument::Compact));
+}
+
+QJsonObject toJson(const QVariant &text)
+{
+    return QJsonDocument::fromJson(text.toString().toUtf8()).object();
+}
+
+// SQLite takes a null QString for NULL, which no column here allows.
+QString notNull(const QString &text)
+{
+    return text.isNull() ? u""_s : text;
+}
+
+QVariant idOrNull(qint64 id)
+{
+    return id == 0 ? QVariant() : QVariant(id);
+}
+
+const QString kLogStart = u"log_start"_s;
+
+} // namespace
+
+Store::Transaction::Transaction(Store &store) : m_database(store.m_database)
+{
+    if (!m_database.transaction())
+        throw StoreError(m_database.lastError().text());
+}
+
+Store::Transaction::~Transaction()
+{
+    if (m_open)
+        m_database.rollback();
+}
+
+void Store::Transaction::commit()
+{
+    // A failed commit leaves the transaction open, and the destructor undoes it.
+    if (!m_database.commit())
+        throw StoreError(m_database.lastError().text());
+    m_open = false;
+}
+
+Store::Store(const QString &file)
+    : m_connection(QUuid::createUuid().toString()),
+      m_database(QSqlDatabase::addDatabase(u"QSQLITE"_s, m_connection))
+{
+    m_database.setDatabaseName(file);
+    m_database.setConnectOptions(u"QSQLITE_BUSY_TIMEOUT=5000"_s);
+    try {
+        if (!m_database.open())
+            throw StoreError(m_database.lastError().text());
+        run(u"PRAGMA journal_mode = WAL"_s);
+        // With WAL this can lose the last commits when the power fails, never damage the file.
+        run(u"PRAGMA synchronous = NORMAL"_s);
+        run(u"PRAGMA foreign_keys = ON"_s);
+        migrate(m_database);
+    } catch (const StoreError &error) {
+        close();
+        throw StoreError(u"%1: %2"_s.arg(file, error.message()));
+    }
+}
+
+Store::~Store()
+{
+    close();
+}
+
+void Store::close()
+{
+    // Closing the last connection writes the -wal file into the database and deletes it.
+    m_database.close();
+    m_database = QSqlDatabase();
+    QSqlDatabase::removeDatabase(m_connection);
+}
+
+QSqlQuery Store::run(const QString &statement, const QVariantList &values) const
+{
+    QSqlQuery query(m_database);
+    query.setForwardOnly(true);
+    bool done = query.prepare(statement);
+    if (done) {
+        for (const QVariant &value : values) {
+            query.addBindValue(value.typeId() == QMetaType::QString ? notNull(value.toString())
+                                                                    : value);
+        }
+        done = query.exec();
+    }
+    if (!done)
+        throw StoreError(query.lastError().text());
+    return query;
+}
+
+QList<Store::StoredSession> Store::sessions() const
+{
+    QList<StoredSession> all;
+    QSqlQuery query = run(u"SELECT id, archived, unarchived_at, category_manual, category_id, base "
+                          "FROM sessions ORDER BY id"_s);
+    while (query.next()) {
+        StoredSession session;
+        session.id = query.value(0).toString();
+        session.archived = query.value(1).toBool();
+        session.unarchivedAt = timeFromText(query.value(2).toString());
+        session.isCategoryManual = query.value(3).toBool();
+        session.categoryId = query.value(4).toLongLong();
+        session.base = toJson(query.value(5));
+        all.append(session);
+    }
+    return all;
+}
+
+void Store::addSession(const QString &id, bool archived)
+{
+    run(u"INSERT INTO sessions (id, archived) VALUES (?, ?)"_s, {id, archived});
+}
+
+void Store::setArchived(const QString &id, bool archived, Time unarchivedAt)
+{
+    run(u"UPDATE sessions SET archived = ?, unarchived_at = ? WHERE id = ?"_s,
+        {archived, timeToText(unarchivedAt), id});
+}
+
+void Store::setSessionCategory(const QString &id, bool isManual, qint64 categoryId)
+{
+    run(u"UPDATE sessions SET category_manual = ?, category_id = ? WHERE id = ?"_s,
+        {isManual, idOrNull(categoryId), id});
+}
+
+QJsonObject Store::base(const QString &id) const
+{
+    QSqlQuery query = run(u"SELECT base FROM sessions WHERE id = ?"_s, {id});
+    return query.next() ? toJson(query.value(0)) : QJsonObject();
+}
+
+void Store::setBase(const QString &id, const QJsonObject &base)
+{
+    run(u"UPDATE sessions SET base = ? WHERE id = ?"_s, {toText(base), id});
+}
+
+bool Store::addEvent(const Event &event)
+{
+    const QSqlQuery query = run(u"INSERT INTO events (id, session_id, type, time, payload) "
+                                "VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING"_s,
+                                {event.id, event.sessionKey(), highraven::toText(event.type),
+                                 timeToText(event.time), toText(event.toJson())});
+    return query.numRowsAffected() > 0;
+}
+
+void Store::readEvents(const QString &sessionId, const std::function<void(Event &&)> &take,
+                       Time before) const
+{
+    QStringList conditions;
+    QVariantList values;
+    if (!sessionId.isEmpty()) {
+        conditions << u"session_id = ?"_s;
+        values << sessionId;
+    }
+    if (isSet(before)) {
+        conditions << u"time < ?"_s;
+        values << timeToText(before);
+    }
+    QString statement = u"SELECT payload FROM events"_s;
+    if (!conditions.isEmpty())
+        statement += u" WHERE "_s + conditions.join(u" AND "_s);
+    QSqlQuery query = run(statement + u" ORDER BY session_id, time"_s, values);
+    while (query.next()) {
+        if (auto event = Event::fromJson(toJson(query.value(0))))
+            take(std::move(*event));
+    }
+}
+
+QStringList Store::sessionsWithEventsBefore(Time time, int limit) const
+{
+    QStringList ids;
+    QSqlQuery query = run(u"SELECT DISTINCT session_id FROM events WHERE time < ? LIMIT ?"_s,
+                          {timeToText(time), limit});
+    while (query.next())
+        ids.append(query.value(0).toString());
+    return ids;
+}
+
+void Store::deleteEvents(const QString &sessionId, Time before)
+{
+    run(u"DELETE FROM events WHERE session_id = ? AND time < ?"_s, {sessionId, timeToText(before)});
+}
+
+qint64 Store::eventCount() const
+{
+    QSqlQuery query = run(u"SELECT count(*) FROM events"_s);
+    return query.next() ? query.value(0).toLongLong() : 0;
+}
+
+Categories Store::categories() const
+{
+    Categories all;
+    QSqlQuery query = run(u"SELECT id, name, colour FROM categories ORDER BY position, id"_s);
+    while (query.next()) {
+        all.categories.append(
+            {query.value(0).toLongLong(), query.value(1).toString(), query.value(2).toString()});
+    }
+    query = run(u"SELECT project, category_id FROM project_categories"_s);
+    while (query.next())
+        all.projects.insert(query.value(0).toString(), query.value(1).toLongLong());
+    return all;
+}
+
+qint64 Store::addCategory(const QString &name, const QString &colour)
+{
+    return run(u"INSERT INTO categories (name, colour, position) "
+               "VALUES (?, ?, (SELECT coalesce(max(position), 0) + 1 FROM categories))"_s,
+               {name, colour})
+        .lastInsertId()
+        .toLongLong();
+}
+
+void Store::updateCategory(const Category &category)
+{
+    run(u"UPDATE categories SET name = ?, colour = ? WHERE id = ?"_s,
+        {category.name, category.colour, category.id});
+}
+
+void Store::deleteCategory(qint64 id)
+{
+    Transaction transaction(*this);
+    // The foreign keys do the rest, but do not know that such a session follows its project again.
+    run(u"UPDATE sessions SET category_manual = 0 WHERE category_id = ?"_s, {id});
+    run(u"DELETE FROM categories WHERE id = ?"_s, {id});
+    transaction.commit();
+}
+
+void Store::orderCategories(const QList<qint64> &ids)
+{
+    Transaction transaction(*this);
+    for (qsizetype i = 0; i < ids.size(); ++i)
+        run(u"UPDATE categories SET position = ? WHERE id = ?"_s, {i + 1, ids.at(i)});
+    transaction.commit();
+}
+
+void Store::setProjectCategory(const QString &project, qint64 categoryId)
+{
+    if (categoryId == 0) {
+        run(u"DELETE FROM project_categories WHERE project = ?"_s, {project});
+        return;
+    }
+    run(u"INSERT INTO project_categories (project, category_id) VALUES (?, ?) "
+        "ON CONFLICT(project) DO UPDATE SET category_id = excluded.category_id"_s,
+        {project, categoryId});
+}
+
+qint64 Store::addNotice(const Notice &notice)
+{
+    return run(u"INSERT INTO notices (time, payload) VALUES (?, ?)"_s,
+               {timeToText(notice.time), toText(notice.toJson())})
+        .lastInsertId()
+        .toLongLong();
+}
+
+QList<Notice> Store::noticesAfter(qint64 id, Time since) const
+{
+    QList<Notice> notices;
+    QSqlQuery query =
+        run(u"SELECT id, payload FROM notices WHERE id > ? AND time >= ? ORDER BY id"_s,
+            {id, timeToText(since)});
+    while (query.next()) {
+        Notice notice = Notice::fromJson(toJson(query.value(1)));
+        notice.id = query.value(0).toLongLong();
+        notices.append(notice);
+    }
+    return notices;
+}
+
+qint64 Store::newestNoticeId() const
+{
+    QSqlQuery query = run(u"SELECT seq FROM sqlite_sequence WHERE name = 'notices'"_s);
+    return query.next() ? query.value(0).toLongLong() : 0;
+}
+
+void Store::deleteNotices(Time before)
+{
+    run(u"DELETE FROM notices WHERE time < ?"_s, {timeToText(before)});
+}
+
+Time Store::logStart() const
+{
+    QSqlQuery query = run(u"SELECT value FROM settings WHERE name = ?"_s, {kLogStart});
+    return query.next() ? timeFromText(query.value(0).toString()) : kNoTime;
+}
+
+void Store::setLogStart(Time time)
+{
+    run(u"INSERT INTO settings (name, value) VALUES (?, ?) "
+        "ON CONFLICT(name) DO UPDATE SET value = excluded.value"_s,
+        {kLogStart, timeToText(time)});
+}
+
+} // namespace highraven

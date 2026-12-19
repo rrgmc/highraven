@@ -1,0 +1,206 @@
+#include "collector/Rules.h"
+#include "collector/StateRules.h"
+
+#include <QTest>
+
+using namespace highraven;
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+
+using State = SessionState;
+using Next = std::optional<SessionState>;
+
+Q_DECLARE_METATYPE(Event)
+Q_DECLARE_METATYPE(Situation)
+Q_DECLARE_METATYPE(Next)
+
+namespace
+{
+
+Event an(EventType type, const QString &subagent = {})
+{
+    Event event;
+    event.type = type;
+    event.subagentId = subagent;
+    return event;
+}
+
+Event asking(EventType type, const QString &message, const QString &subagent = {})
+{
+    Event event = an(type, subagent);
+    event.needs = Needs{u"question"_s, message, {}, subagent};
+    return event;
+}
+
+Event startedBy(const QString &source)
+{
+    Event event = an(EventType::SessionStart);
+    event.source = source;
+    return event;
+}
+
+Event endedWith(const QString &stopReason)
+{
+    Event event = an(EventType::TurnEnd);
+    event.stopReason = stopReason;
+    return event;
+}
+
+Situation in(State state, int subagents = 0, bool waitsOnCi = false)
+{
+    return {state, std::nullopt, false, subagents, waitsOnCi};
+}
+
+Situation asked(const QString &subagent = {})
+{
+    return {State::NeedsInput, Needs{u"question"_s, u"Which one?"_s, {}, subagent}, true, 0, false};
+}
+
+} // namespace
+
+// Every rule of docs/protocol.md, "States", one row each.
+class StateRulesTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void leadsTo_data();
+    void leadsTo();
+    void followsTheWaitOnCi();
+    void readsRules();
+    void refusesOddRules();
+    void looksOftenEnough();
+};
+
+void StateRulesTest::leadsTo_data()
+{
+    using enum EventType;
+    QTest::addColumn<Event>("event");
+    QTest::addColumn<Situation>("before");
+    QTest::addColumn<Next>("expected");
+    const auto row = [](const char *name, const Event &event, const Situation &before,
+                        Next expected) { QTest::newRow(name) << event << before << expected; };
+    const Next nothing;
+
+    row("a session opens", startedBy(u"startup"_s), {}, State::Idle);
+    row("it opens again", startedBy(u"resume"_s), in(State::Ended), State::Idle);
+    row("compaction says nothing", startedBy(u"compact"_s), in(State::Working), nothing);
+    row("a turn starts", an(TurnStart), in(State::Idle), State::Working);
+    row("a turn starts after an error", an(TurnStart), in(State::Error), State::Working);
+    row("a tool ends", an(ToolEnd), in(State::NeedsInput), State::Working);
+    row("a tool starts", an(ToolStart), in(State::NeedsInput), nothing);
+    row("the context is compacted", an(ContextCompact), in(State::Working), nothing);
+
+    row("a permission is needed", asking(InputRequired, {}), in(State::Working), State::NeedsInput);
+    row("a question is asked", asking(InputRequired, u"Which?"_s), in(State::Working),
+        State::NeedsInput);
+    row("a plain notice after a question", asking(InputRequired, {}), asked(), nothing);
+    row("another question after a question", asking(InputRequired, u"Then?"_s), asked(),
+        State::NeedsInput);
+    row("a turn ends with a question", asking(TurnEnd, {}), in(State::Working, 1, true),
+        State::NeedsInput);
+    row("a reminder leaves a question open", an(TurnIdle), asked(), nothing);
+    row("my answer", an(TurnStart), asked(), State::Working);
+
+    row("a turn ends", an(TurnEnd), in(State::Working), State::Ready);
+    row("a turn ends with subagents", an(TurnEnd), in(State::Working, 1), State::Background);
+    row("a turn ends with a wait on ci", an(TurnEnd), in(State::Working, 0, true),
+        State::Background);
+    row("a turn is cancelled", endedWith(u"cancelled"_s), in(State::Working), State::Ready);
+    row("a turn ends in an error", endedWith(u"error"_s), in(State::Working, 1), State::Error);
+    row("a turn fails", an(TurnError), in(State::Working), State::Error);
+    row("idle after a lost end", an(TurnIdle), in(State::Working), State::Ready);
+    row("idle with subagents", an(TurnIdle), in(State::Ready, 2), State::Background);
+
+    row("a subagent starts in a turn", an(SubagentStart, u"a1"_s), in(State::Working, 1), nothing);
+    row("a subagent starts after it", an(SubagentStart, u"a1"_s), in(State::Ready, 1),
+        State::Background);
+    row("the last subagent ends", an(SubagentEnd, u"a1"_s), in(State::Background), State::Ready);
+    row("one of two subagents ends", an(SubagentEnd, u"a1"_s), in(State::Background, 1), nothing);
+    row("the last one ends, ci goes on", an(SubagentEnd, u"a1"_s), in(State::Background, 0, true),
+        nothing);
+    row("a subagent ends in a turn", an(SubagentEnd, u"a1"_s), in(State::Working), nothing);
+    row("a subagent's tool after the turn", an(ToolEnd, u"a1"_s), in(State::Ready, 1),
+        State::Background);
+    row("a subagent's tool in the background", an(ToolEnd, u"a1"_s), in(State::Background, 1),
+        State::Background);
+    row("a subagent's tool in the turn", an(ToolEnd, u"a1"_s), in(State::Working, 1),
+        State::Working);
+    row("a subagent's tool after a permission", an(ToolEnd, u"a1"_s), in(State::NeedsInput, 1),
+        State::Working);
+    row("a subagent's tool leaves my question", an(ToolEnd, u"a1"_s), asked(), nothing);
+    row("a subagent's tool after its own question", an(ToolEnd, u"a1"_s), asked(u"a1"_s),
+        State::Working);
+    row("another subagent's tool", an(ToolEnd, u"a2"_s), asked(u"a1"_s), nothing);
+    row("a subagent's tool after an error", an(ToolEnd, u"a1"_s), in(State::Error, 1), nothing);
+    row("a subagent's tool after the end", an(ToolEnd, u"a1"_s), in(State::Ended), nothing);
+
+    row("the session closes", an(SessionEnd), in(State::Working, 2), State::Ended);
+    row("a summary", an(Summary), in(State::Ended), nothing);
+    row("a link", an(PullRequestLink), in(State::Ready), nothing);
+}
+
+void StateRulesTest::leadsTo()
+{
+    QFETCH(const Event, event);
+    QFETCH(const Situation, before);
+    QFETCH(const Next, expected);
+    const Next got = stateAfter(event, before);
+    QCOMPARE(got ? toText(*got) : u"nothing"_s, expected ? toText(*expected) : u"nothing"_s);
+}
+
+void StateRulesTest::followsTheWaitOnCi()
+{
+    const QString wait = u"https://github.com/example/shop/pull/4"_s;
+    Event end = an(EventType::TurnEnd);
+    end.waitPr = wait;
+    QCOMPARE(ciWaitAfter(end, {}), wait);
+    QCOMPARE(ciWaitAfter(an(EventType::TurnEnd), wait), QString()); // it armed none
+    QCOMPARE(ciWaitAfter(an(EventType::TurnStart), wait), QString());
+    QCOMPARE(ciWaitAfter(an(EventType::TurnError), wait), QString());
+    QCOMPARE(ciWaitAfter(an(EventType::SessionEnd), wait), QString());
+    QCOMPARE(ciWaitAfter(an(EventType::TurnIdle), wait), wait);
+    QCOMPARE(ciWaitAfter(an(EventType::ToolEnd, u"a1"_s), wait), wait);
+    end.needs = Needs{u"question"_s, u"Which one?"_s, {}, {}};
+    QCOMPARE(ciWaitAfter(end, {}), QString());
+}
+
+void StateRulesTest::readsRules()
+{
+    QString error;
+    const auto rules = Rules::fromJson(
+        {{"stuck"_L1, "90s"_L1}, {"keep_events"_L1, "0"_L1}, {"stale"_L1, "2d"_L1}}, error);
+    QVERIFY(rules);
+    QVERIFY(rules->stuck == 90s);
+    QVERIFY(rules->keepEvents == 0s);
+    QVERIFY(rules->stale == 48h);
+    QVERIFY(rules->ciWait == 2h);
+}
+
+void StateRulesTest::refusesOddRules()
+{
+    QString error;
+    QVERIFY(!Rules::fromJson({{"stucc"_L1, "90s"_L1}}, error));
+    QCOMPARE(error, u"unknown rule \"stucc\""_s);
+    for (const QJsonValue &value : {QJsonValue(20), QJsonValue(u"20"_s), QJsonValue(u"m"_s),
+                                    QJsonValue(u"-5m"_s), QJsonValue(u"5 parsecs"_s)}) {
+        error.clear();
+        QVERIFY(!Rules::fromJson({{"stuck"_L1, value}}, error));
+        QVERIFY(error.contains("\"stuck\""_L1));
+    }
+}
+
+void StateRulesTest::looksOftenEnough()
+{
+    Rules rules;
+    QVERIFY(rules.tickInterval() == 30s);
+    rules.stuck = 60s;
+    QVERIFY(rules.tickInterval() == 6s);
+    rules.stuck = 2s;
+    QVERIFY(rules.tickInterval() == 1s);
+    rules.stuck = rules.backgroundStuck = 0s;
+    QVERIFY(rules.tickInterval() == 30s);
+}
+
+QTEST_GUILESS_MAIN(StateRulesTest)
+#include "tst_staterules.moc"

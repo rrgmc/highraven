@@ -69,6 +69,17 @@ Headless, spoken to with test clients.
 
 Done when a recorded log of several days of real sessions replays into the states, times and feed expected for it, whatever order late events arrive in, and when sending every event twice changes nothing.
 
+**Left before the tick:** the same replay with a real log of several days. The one at hand held 34.5 hours (7,201 events, 166 sessions). It gave the expected board in order, late, shuffled, twice and across restarts, and so does an invented log of four days, which is a test for good (`tst_replay`). `HIGHRAVEN_REPLAY_LOG` gives that test a real log from outside the repository.
+
+**As built** (checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
+
+- [A session is worked out, not stored](collector.md#storage): one function of its events in the order of their time, and of the clock. That is what makes the order of arrival not matter.
+- [The digests are not stored either](collector.md#hours-and-the-digest), so a late event corrects its hour.
+- The log is kept 35 days, longer than a queue can wait ([late events](collector.md#late-events)).
+- Until M4 the collector listens on loopback, in plain HTTP, with [one token set by hand](collector.md#configuration-and-commands). `AccessList::accessOf` is the one place that says what a token may do.
+- Left for their milestones: pairing, certificates and `/machines` (M4), deciding and sending notices (M7; their store, route and stream event are there), the forges (M8; `Board::endCiWait` is what the poller calls).
+- The server is behind an interface of our own (`src/collector/HttpServer.h`), so Qt's can be replaced.
+
 ## M3 Hook and Reporter
 
 Headless.

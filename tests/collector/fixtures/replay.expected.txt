@@ -1,0 +1,79 @@
+Activity
+  03-02 09:00:00  cart  start (startup)
+  03-02 09:05:00  cart  state idle -> working
+  03-02 09:08:00  cart  state working -> needs_input
+  03-02 09:10:00  cart  state needs_input -> working
+  03-02 09:13:00  cart  state working -> background, 1 subagents
+  03-02 09:18:00  cart  state background -> ready
+  03-02 09:18:20  cart  summary "Looked at how the shop keeps its state"
+  03-02 10:00:00  docs  start (startup)
+  03-02 10:01:00  docs  state idle -> working
+  03-02 10:35:00  docs  stuck
+  03-02 17:50:00  cart  state ready -> working
+  03-02 18:00:00  cart  state working -> needs_input
+  03-02 18:00:20  cart  summary "Cart written, one decision open"
+  03-03 08:30:00  cart  state needs_input -> working
+  03-03 08:41:00  cart  state working -> background, waits on CI
+  03-03 08:41:15  cart  summary "Pull request open, waiting for its checks"
+  03-03 10:41:00  cart  state background -> ready (cap)
+  03-03 12:00:00  cart  state ready -> working
+  03-03 12:02:00  cart  state working -> ready
+  03-03 12:05:00  cart  end (logout)
+  03-03 23:30:00  night  start (startup)
+  03-03 23:31:00  night  state idle -> working
+  03-04 00:25:00  night  stuck
+  03-04 00:50:00  night  state working -> working
+  03-04 00:55:00  night  state working -> ready
+  03-04 00:55:10  night  summary "Orders migrated, 3 rows by hand"
+  03-04 14:00:00  docs  start (resume)
+  03-04 14:02:00  docs  state idle -> working
+  03-04 14:03:00  docs  state working -> error
+  03-04 14:05:00  docs  state error -> working
+  03-04 14:10:00  quick  start (startup)
+  03-04 14:10:00  quick  state idle -> working
+  03-04 14:12:00  quick  state working -> ready
+  03-04 14:12:00  quick  end (prompt_input_exit)
+  03-04 14:30:00  docs  state working -> ready
+  03-04 14:30:10  docs  summary "Handbook rewritten up to chapter 3"
+  03-05 08:00:00  ghost  summary "Comparing two payment providers"
+
+Sessions
+  docs "rewrite the handbook": ready, stale
+    worked 60:00, waiting 1142:00, idle 3088:00
+    2026-03-05: worked 0:00, waiting 570:00, idle 0:00
+    2026-03-04: worked 26:00, waiting 572:00, idle 842:00
+    2026-03-03: worked 0:00, waiting 0:00, idle 1440:00
+    2026-03-02: worked 34:00, waiting 0:00, idle 806:00
+  quick "rename a flag": ended, archived
+    worked 2:00, waiting 0:00, idle 0:00
+    2026-03-04: worked 2:00, waiting 0:00, idle 0:00
+  night "migrate the orders": ready, stale
+    worked 59:00, waiting 1955:00, idle 26:00
+    2026-03-05: worked 0:00, waiting 570:00, idle 0:00
+    2026-03-04: worked 30:00, waiting 1385:00, idle 25:00
+    2026-03-03: worked 29:00, waiting 0:00, idle 1:00
+  cart "Shop cart": ended, archived
+    worked 34:00, waiting 1466:00, idle 125:00
+    2026-03-03: worked 13:00, waiting 592:00, idle 120:00
+    2026-03-02: worked 21:00, waiting 874:00, idle 5:00
+  ghost "": unknown, archived
+    worked 0:00, waiting 0:00, idle 0:00
+
+Hours
+  03-02 09:00: worked 11 min, 0 need input, 0 stuck, 0 ended
+    laptop, example/shop: Looked at how the shop keeps its state (ready)
+  03-02 10:00: worked 34 min, 0 need input, 1 stuck, 0 ended
+  03-02 17:00: worked 10 min, 0 need input, 1 stuck, 0 ended
+  03-02 18:00: worked 0 min, 1 need input, 1 stuck, 0 ended
+    laptop, example/shop: Cart written, one decision open (needs_input)
+  03-03 08:00: worked 11 min, 0 need input, 0 stuck, 0 ended
+    laptop, example/shop: Pull request open, waiting for its checks (background)
+  03-03 12:00: worked 2 min, 0 need input, 0 stuck, 1 ended
+  03-03 23:00: worked 29 min, 0 need input, 0 stuck, 0 ended
+  03-04 00:00: worked 30 min, 0 need input, 0 stuck, 0 ended
+    laptop, example/shop: Orders migrated, 3 rows by hand (ready)
+  03-04 14:00: worked 28 min, 0 need input, 0 stuck, 1 ended
+    desktop, example/handbook: Handbook rewritten up to chapter 3 (ready)
+  03-05 08:00: worked 0 min, 0 need input, 0 stuck, 0 ended
+    laptop, example/shop: Comparing two payment providers (unknown)
+  03-05 09:00: worked 0 min, 0 need input, 0 stuck, 0 ended

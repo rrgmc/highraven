@@ -1,0 +1,120 @@
+#include "protocol/Session.h"
+
+#include "protocol/Json.h"
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+void WorkTimes::writeTo(QJsonObject &json) const
+{
+    put(json, "worked_seconds"_L1, worked);
+    put(json, "waiting_seconds"_L1, waiting);
+    put(json, "idle_seconds"_L1, idle);
+}
+
+WorkTimes WorkTimes::readFrom(const QJsonObject &json)
+{
+    return {json.value("worked_seconds"_L1).toInteger(),
+            json.value("waiting_seconds"_L1).toInteger(),
+            json.value("idle_seconds"_L1).toInteger()};
+}
+
+QJsonObject PullLink::toJson() const
+{
+    QJsonObject json{{"url"_L1, url}, {"repo"_L1, repo}, {"number"_L1, number}};
+    put(json, "linked_at"_L1, linkedAt);
+    return json;
+}
+
+PullLink PullLink::fromJson(const QJsonObject &json)
+{
+    return {json.value("url"_L1).toString(), json.value("repo"_L1).toString(),
+            json.value("number"_L1).toInt(), timeAt(json, "linked_at"_L1)};
+}
+
+QJsonObject Session::toJson() const
+{
+    QJsonObject json;
+    if (!agentData.isEmpty())
+        json.insert(agent, agentData); // first, so that it never takes the place of a field
+    put(json, "id"_L1, id);
+    put(json, "agent"_L1, agent);
+    put(json, "agent_version"_L1, agentVersion);
+    put(json, "machine"_L1, machine);
+    put(json, "account"_L1, account);
+    put(json, "project"_L1, project);
+    put(json, "cwd"_L1, cwd);
+    put(json, "title"_L1, title);
+    put(json, "title_source"_L1, toText(titleSource));
+    put(json, "state"_L1, toText(state));
+    put(json, "state_since"_L1, stateSince);
+    put(json, "state_event"_L1, stateEvent);
+    if (needs)
+        json.insert("needs"_L1, needs->toJson());
+    put(json, "subagents"_L1, qint64(subagents));
+    put(json, "wait_pr"_L1, waitPr);
+    put(json, "wait_since"_L1, waitSince);
+    put(json, "started_at"_L1, startedAt);
+    put(json, "last_event_at"_L1, lastEventAt);
+    put(json, "last_prompt_at"_L1, lastPromptAt);
+    put(json, "summary"_L1, summary);
+    put(json, "summary_at"_L1, summaryAt);
+    put(json, "summary_source"_L1, toText(summarySource));
+    if (!repos.isEmpty())
+        json.insert("repos"_L1, toJsonArray(repos));
+    if (!pulls.isEmpty())
+        json.insert("pulls"_L1, toJsonArray(pulls));
+    if (tokens)
+        json.insert("tokens"_L1, tokens->toJson());
+    put(json, "stuck"_L1, stuck);
+    put(json, "stale"_L1, stale);
+    put(json, "archived"_L1, archived);
+    json.insert("category"_L1, category.toJson());
+    times.writeTo(json);
+    return json;
+}
+
+Session Session::fromJson(const QJsonObject &json)
+{
+    Session session;
+    session.id = json.value("id"_L1).toString();
+    session.agent = json.value("agent"_L1).toString();
+    session.agentVersion = json.value("agent_version"_L1).toString();
+    session.machine = json.value("machine"_L1).toString();
+    session.account = json.value("account"_L1).toString();
+    session.project = json.value("project"_L1).toString();
+    session.cwd = json.value("cwd"_L1).toString();
+    session.title = json.value("title"_L1).toString();
+    session.titleSource = titleSourceFromText(json.value("title_source"_L1).toString());
+    // A state that only a newer collector knows reads as Unknown.
+    session.state =
+        sessionStateFromText(json.value("state"_L1).toString()).value_or(SessionState::Unknown);
+    session.stateSince = timeAt(json, "state_since"_L1);
+    session.stateEvent = json.value("state_event"_L1).toString();
+    if (json.value("needs"_L1).isObject())
+        session.needs = Needs::fromJson(json.value("needs"_L1).toObject());
+    session.subagents = json.value("subagents"_L1).toInt();
+    session.waitPr = json.value("wait_pr"_L1).toString();
+    session.waitSince = timeAt(json, "wait_since"_L1);
+    session.startedAt = timeAt(json, "started_at"_L1);
+    session.lastEventAt = timeAt(json, "last_event_at"_L1);
+    session.lastPromptAt = timeAt(json, "last_prompt_at"_L1);
+    session.summary = json.value("summary"_L1).toString();
+    session.summaryAt = timeAt(json, "summary_at"_L1);
+    session.summarySource = summarySourceFromText(json.value("summary_source"_L1).toString());
+    session.repos = fromJsonArray<Repo>(json.value("repos"_L1).toArray());
+    session.pulls = fromJsonArray<PullLink>(json.value("pulls"_L1).toArray());
+    if (json.value("tokens"_L1).isObject())
+        session.tokens = Tokens::fromJson(json.value("tokens"_L1).toObject());
+    session.agentData = json.value(session.agent).toObject();
+    session.stuck = json.value("stuck"_L1).toBool();
+    session.stale = json.value("stale"_L1).toBool();
+    session.archived = json.value("archived"_L1).toBool();
+    session.category = SessionCategory::fromJson(json.value("category"_L1).toObject());
+    session.times = WorkTimes::readFrom(json);
+    return session;
+}
+
+} // namespace highraven

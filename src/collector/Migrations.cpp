@@ -1,0 +1,95 @@
+#include "collector/Migrations.h"
+
+#include "collector/StoreError.h"
+
+#include <QSqlError>
+#include <QSqlQuery>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+const QList<QStringList> &migrations()
+{
+    // Times are texts of a fixed width in UTC (timeToText), so they compare as they are.
+    static const QList<QStringList> steps{
+        // 1 (M2). What a session is now is never stored: SessionTimeline works it out from `base`,
+        // which is what the deleted events said, and from the events that are left.
+        {
+            u"CREATE TABLE categories ("
+            "    id       INTEGER PRIMARY KEY AUTOINCREMENT,"
+            "    name     TEXT NOT NULL,"
+            "    colour   TEXT NOT NULL,"
+            "    position INTEGER NOT NULL"
+            ")"_s,
+            u"CREATE TABLE project_categories ("
+            "    project     TEXT PRIMARY KEY,"
+            "    category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE"
+            ")"_s,
+            // category_manual with no category_id is Uncategorized by hand, which wins over the
+            // project's default.
+            u"CREATE TABLE sessions ("
+            "    id              TEXT PRIMARY KEY,"
+            "    archived        INTEGER NOT NULL DEFAULT 0,"
+            "    unarchived_at   TEXT NOT NULL DEFAULT '',"
+            "    category_manual INTEGER NOT NULL DEFAULT 0,"
+            "    category_id     INTEGER REFERENCES categories(id) ON DELETE SET NULL,"
+            "    base            TEXT NOT NULL DEFAULT ''"
+            ")"_s,
+            u"CREATE TABLE events ("
+            "    number     INTEGER PRIMARY KEY,"
+            "    id         TEXT NOT NULL UNIQUE,"
+            "    session_id TEXT NOT NULL REFERENCES sessions(id),"
+            "    type       TEXT NOT NULL,"
+            "    time       TEXT NOT NULL,"
+            "    payload    TEXT NOT NULL"
+            ")"_s,
+            u"CREATE INDEX events_session_time ON events(session_id, time)"_s,
+            u"CREATE INDEX events_time ON events(time)"_s,
+            // AUTOINCREMENT: an ID is never used again, also when its notice was deleted, since a
+            // client goes on from the last one it saw.
+            u"CREATE TABLE notices ("
+            "    id      INTEGER PRIMARY KEY AUTOINCREMENT,"
+            "    time    TEXT NOT NULL,"
+            "    payload TEXT NOT NULL"
+            ")"_s,
+            u"CREATE INDEX notices_time ON notices(time)"_s,
+            u"CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)"_s,
+        },
+    };
+    return steps;
+}
+
+void migrate(QSqlDatabase &database)
+{
+    const auto run = [&database](const QString &statement) {
+        QSqlQuery query(database);
+        if (!query.exec(statement))
+            throw StoreError(query.lastError().text());
+        return query.next() ? query.value(0).toInt() : 0;
+    };
+    const int version = run(u"PRAGMA user_version"_s);
+    const qsizetype newest = migrations().size();
+    if (version > newest) {
+        throw StoreError(u"the database has version %1, and this collector knows up to %2: it is "
+                         "from a newer High Raven"_s.arg(version)
+                             .arg(newest));
+    }
+    for (qsizetype step = version; step < newest; ++step) {
+        if (!database.transaction())
+            throw StoreError(database.lastError().text());
+        try {
+            for (const QString &statement : migrations().at(step))
+                run(statement);
+            run(u"PRAGMA user_version = %1"_s.arg(step + 1));
+        } catch (const StoreError &) {
+            database.rollback();
+            throw;
+        }
+        if (!database.commit())
+            throw StoreError(database.lastError().text());
+    }
+}
+
+} // namespace highraven
