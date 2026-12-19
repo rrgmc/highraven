@@ -150,8 +150,9 @@ is "what is there" "$(LC_ALL=C names "$PLACE")" \
 is "the versions are one" "$("$REPORTER" --version) $("$HOOK" --version)" \
     "highraven-reporter $(cat "$PLACE/VERSION") highraven-hook $(cat "$PLACE/VERSION")"
 is "it starts nothing by itself" "$(reporter_pid)" ""
-is "no library is missing" \
-    "$(ldd "$REPORTER" "$HOOK" "$PLACE"/plugins/*/* 2>&1 | grep 'not found')" ""
+# Alone, the plugin does not have the RPATH of the program, so ldd is told of lib/.
+is "no library is missing" "$(LD_LIBRARY_PATH="$PLACE/lib" ldd "$REPORTER" "$HOOK" \
+    "$PLACE"/plugins/*/* 2>&1 | grep 'not found')" ""
 is "nothing that draws, and no collector" \
     "$(find "$PLACE" | grep -i -E 'gui|widgets|platforms|xcb|collector|sql|httpserver')" ""
 has "autostart says that there is nothing to start" "$("$REPORTER" autostart on 2>&1)" \
