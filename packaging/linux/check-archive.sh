@@ -227,6 +227,7 @@ highraven-collector.service install.sh lib licenses plugins uninstall.sh"
     has "which systemd starts" "$(cat /tmp/systemctl)" "--user start highraven-collector"
     works "and runs again" until_true another_runs highraven-collector "$old"
 
+    works "and answers" until_true is_there
     works "stops" "$COLLECTOR" stop
     works "and has ended" until_true none_runs highraven-collector
     is "the database is closed" "$(ls "$DATA"/collector/*-wal 2> /dev/null)" ""
