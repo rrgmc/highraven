@@ -320,7 +320,7 @@ ClaudeHooks::Result ClaudeHooks::change(Edit edit)
         const bool exists = file.exists();
         if (exists && !file.open(QIODevice::ReadOnly))
             return failed(file.errorString());
-        const QByteArray before = file.readAll();
+        const QByteArray before = exists ? file.readAll() : QByteArray();
         file.close();
 
         QString error;

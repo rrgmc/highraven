@@ -108,6 +108,7 @@ private:
 
 void ClaudeHooksTest::writesANewFile()
 {
+    QTest::failOnWarning(); // whoever runs the command would see it
     ClaudeHooks hooks = this->hooks();
     QCOMPARE(hooks.state(), State::Absent);
     const auto result = hooks.install();
