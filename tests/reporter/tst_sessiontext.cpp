@@ -31,7 +31,7 @@ private slots:
     void readsCommandNames();
 };
 
-void TextTest::shortens_data()
+void SessionTextTest::shortens_data()
 {
     QTest::addColumn<QString>("text");
     QTest::addColumn<QString>("result"); // at most 5 characters
@@ -47,7 +47,7 @@ void TextTest::shortens_data()
     row("and are not cut in half", u8"🐦🐦🐦🐦🐦🐦", u8"🐦🐦🐦🐦…");
 }
 
-void TextTest::shortens()
+void SessionTextTest::shortens()
 {
     QFETCH(QString, text);
     QFETCH(QString, result);
@@ -55,7 +55,7 @@ void TextTest::shortens()
     QCOMPARE(shortened(result, 5), result);
 }
 
-void TextTest::makesOneLine()
+void SessionTextTest::makesOneLine()
 {
     QCOMPARE(cleanLine(QStringLiteral("  a\r\n\tb   c ")), QStringLiteral("a b c"));
     const QString line = cleanLine(QString(1000, u'x'));
@@ -63,7 +63,7 @@ void TextTest::makesOneLine()
     QVERIFY(line.endsWith(u'…'));
 }
 
-void TextTest::takesLocalPathsOut_data()
+void SessionTextTest::takesLocalPathsOut_data()
 {
     QTest::addColumn<QString>("text");
     QTest::addColumn<QString>("result");
@@ -89,14 +89,14 @@ void TextTest::takesLocalPathsOut_data()
     row("empty", "", "");
 }
 
-void TextTest::takesLocalPathsOut()
+void SessionTextTest::takesLocalPathsOut()
 {
     QFETCH(QString, text);
     QFETCH(QString, result);
     QCOMPARE(withoutLocalPaths(text), result);
 }
 
-void TextTest::makesTitles_data()
+void SessionTextTest::makesTitles_data()
 {
     QTest::addColumn<QString>("prompt");
     QTest::addColumn<QString>("title");
@@ -124,14 +124,14 @@ void TextTest::makesTitles_data()
     row("empty", "  \n ", "");
 }
 
-void TextTest::makesTitles()
+void SessionTextTest::makesTitles()
 {
     QFETCH(QString, prompt);
     QFETCH(QString, title);
     QCOMPARE(promptTitle(prompt), title);
 }
 
-void TextTest::aTitleGivesItself()
+void SessionTextTest::aTitleGivesItself()
 {
     const QString title = promptTitle(QStringLiteral("word ").repeated(50));
     QCOMPARE(title.size(), kMaxTitle);
@@ -140,7 +140,7 @@ void TextTest::aTitleGivesItself()
         QCOMPARE(promptTitle(text), text);
 }
 
-void TextTest::findsWhatIsAsked_data()
+void SessionTextTest::findsWhatIsAsked_data()
 {
     QTest::addColumn<QString>("tool");
     QTest::addColumn<QJsonObject>("input");
@@ -163,7 +163,7 @@ void TextTest::findsWhatIsAsked_data()
     QTest::newRow("no input") << wrapUp << QJsonObject() << "";
 }
 
-void TextTest::findsWhatIsAsked()
+void SessionTextTest::findsWhatIsAsked()
 {
     QFETCH(QString, tool);
     QFETCH(QJsonObject, input);
@@ -171,7 +171,7 @@ void TextTest::findsWhatIsAsked()
     QCOMPARE(askedQuestion({tool, input, {}}), question);
 }
 
-void TextTest::findsTheQuestionOfAReply_data()
+void SessionTextTest::findsTheQuestionOfAReply_data()
 {
     QTest::addColumn<QString>("reply");
     QTest::addColumn<QString>("question");
@@ -196,14 +196,14 @@ void TextTest::findsTheQuestionOfAReply_data()
     row("a local path", "Delete /home/me/shop/out.txt?", "Delete out.txt?");
 }
 
-void TextTest::findsTheQuestionOfAReply()
+void SessionTextTest::findsTheQuestionOfAReply()
 {
     QFETCH(QString, reply);
     QFETCH(QString, question);
     QCOMPARE(replyQuestion(reply), question);
 }
 
-void TextTest::splitsCommands_data()
+void SessionTextTest::splitsCommands_data()
 {
     QTest::addColumn<QString>("command");
     QTest::addColumn<QList<QStringList>>("parts");
@@ -219,14 +219,14 @@ void TextTest::splitsCommands_data()
     QTest::newRow("a quote that never ends") << "a 'b && c" << Parts{{"a", "b && c"}};
 }
 
-void TextTest::splitsCommands()
+void SessionTextTest::splitsCommands()
 {
     QFETCH(QString, command);
     QFETCH(QList<QStringList>, parts);
     QCOMPARE(splitCommand(command), parts);
 }
 
-void TextTest::readsCommandNames()
+void SessionTextTest::readsCommandNames()
 {
     QCOMPARE(commandName(QStringLiteral("git")), QStringLiteral("git"));
     QCOMPARE(commandName(QStringLiteral("({Git.EXE")), QStringLiteral("git"));
