@@ -11,6 +11,7 @@
 #include "platform/gui/AppPicture.h"
 #include "platform/gui/GuiApplication.h"
 #include "samples/SampleSessions.h"
+#include "tray/ClaudeDialog.h"
 #include "tray/Tray.h"
 #include "tray/TrayPicture.h"
 #include "ui/CollectorButton.h"
@@ -50,6 +51,7 @@
 #include <QThread>
 #include <QTimeZone>
 #include <QToolButton>
+#include <QTreeWidget>
 
 #include <algorithm>
 #include <functional>
@@ -527,6 +529,49 @@ struct Pictures {
         settle();
     }
 
+    // The hooks of Claude Code's accounts. The hook has to be built, beside this program.
+    void accounts() const
+    {
+        const QTemporaryDir folderOfThem;
+        const AppPaths paths(folderOfThem.filePath(QStringLiteral("data")));
+        const QString home = folderOfThem.filePath(QStringLiteral("home"));
+        QDir().mkpath(home);
+        ClaudeDialog none(paths, home);
+        none.show();
+        take(none, "claude-none");
+        none.hide();
+
+        const QString main = home + "/.claude";
+        const QString work = home + "/.claude-work";
+        const QString broken = home + "/.claude-with-a-long-name-for-an-account-of-somebody";
+        for (const QString &one : {main, work, broken})
+            QDir().mkpath(one + "/projects");
+        QString error;
+        if (!setUpClaudeFolder(paths, main, "personal", true, &error))
+            qWarning("%s", qPrintable(error));
+        ClaudeHooks(
+            work,
+            {.hook = home + "/highraven-hook", .account = "work", .dataOption = paths.arguments()})
+            .install();
+        QFile settings(broken + "/settings.json");
+        if (settings.open(QIODevice::WriteOnly))
+            settings.write("{");
+        settings.close();
+        ClaudeDialog dialog(paths, home);
+        dialog.show();
+        auto *list = dialog.findChild<QTreeWidget *>();
+        const QStringList names{"claude-installed", "claude-broken", "claude-outdated"};
+        for (int row = 0; row < list->topLevelItemCount(); ++row) {
+            list->setCurrentItem(list->topLevelItem(row));
+            take(dialog, names.value(row));
+        }
+        const QString fresh = home + "/new";
+        QDir().mkpath(fresh);
+        dialog.addFolder(fresh);
+        take(dialog, "claude-new");
+        dialog.hide();
+    }
+
     static DashboardPage *page(const MainWindow &window)
     {
         for (DashboardPage *page : window.findChildren<DashboardPage *>()) {
@@ -578,6 +623,7 @@ int main(int argc, char *argv[])
         pictures.all();
         pictures.sessions();
         pictures.collectors();
+        pictures.accounts();
     }
     return 0;
 }

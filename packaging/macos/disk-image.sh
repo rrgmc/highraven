@@ -28,7 +28,7 @@ notary() {
 
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
-cp -R "$FOLDER" "$STAGE/"
+cp -R "$FOLDER"/*.app "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 again hdiutil create -volname "High Raven" -srcfolder "$STAGE" -format UDZO -ov "$IMAGE"
 codesign --sign "$IDENTITY" --timestamp "$IMAGE"

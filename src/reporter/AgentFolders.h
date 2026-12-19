@@ -15,4 +15,7 @@ QStringList agentFolders(const AppPaths &paths);
 // Notes one more. On failure gives false and says why in `error`.
 bool noteAgentFolder(const AppPaths &paths, const QString &folder, QString *error);
 
+// Makes the list when there is none yet: the user has been asked.
+void startAgentFolders(const AppPaths &paths);
+
 } // namespace highraven

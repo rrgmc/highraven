@@ -54,11 +54,12 @@ QString dataFolderOf(const QStringList &arguments)
     return folder.isEmpty() ? QString() : QDir::cleanPath(QDir::fromNativeSeparators(folder));
 }
 
-bool isOurs(const QJsonValue &entry, const QString &dataFolder)
+// The arguments of a hook that is ours. Nothing for another.
+std::optional<QStringList> ourArguments(const QJsonValue &entry, const QString &dataFolder)
 {
     const QString command = entry[u"command"].toString();
     if (command.isEmpty())
-        return false;
+        return std::nullopt;
     QString program = command;
     QStringList arguments;
     if (const QJsonValue list = entry[u"args"]; list.isArray()) {
@@ -67,13 +68,14 @@ bool isOurs(const QJsonValue &entry, const QString &dataFolder)
     } else { // a command line for a shell
         const QList<QStringList> commands = splitCommand(command);
         if (commands.isEmpty())
-            return false;
+            return std::nullopt;
         program = commands.first().first();
         arguments = commands.first().sliced(1);
     }
-    if (!isOurProgram(program))
-        return false;
-    return dataFolderOf(arguments).compare(dataFolder, Qt::CaseInsensitive) == 0;
+    if (!isOurProgram(program) ||
+        dataFolderOf(arguments).compare(dataFolder, Qt::CaseInsensitive) != 0)
+        return std::nullopt;
+    return arguments;
 }
 
 // A member of an object that this program is to read or change. Twice the same name is valid JSON,
@@ -159,7 +161,7 @@ bool look(const JsonText &json, const QString &dataFolder, Found *found, QString
             const QString matches =
                 matcher < 0 ? QString() : json.valueOf(groupNode.members[matcher].value).toString();
             for (qsizetype entry = 0; entry < entries.members.size(); ++entry) {
-                if (isOurs(json.valueOf(entries.members[entry].value), dataFolder))
+                if (ourArguments(json.valueOf(entries.members[entry].value), dataFolder))
                     found->places.append(
                         {event, group, entry, matches.isEmpty() || matches == u"*"});
             }
@@ -391,6 +393,25 @@ ClaudeHooks::State ClaudeHooks::state(QString *error) const
     if (found.places.isEmpty())
         return State::Absent;
     return installed(text, &why) == text ? State::Installed : State::Outdated;
+}
+
+QString ClaudeHooks::account() const
+{
+    QFile file(m_file);
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    const QString dataFolder = dataFolderOf(m_setup.dataOption);
+    const JsonText json(file.readAll());
+    Found found;
+    QString error;
+    if (!look(json, dataFolder, &found, &error) || found.places.isEmpty())
+        return {};
+    const Place &place = found.places.first();
+    const JsonNode &node = entriesNode(json, found, place).members[place.entry].value;
+    const QStringList arguments =
+        ourArguments(json.valueOf(node), dataFolder).value_or(QStringList());
+    const qsizetype option = arguments.indexOf(QStringLiteral("--account"));
+    return option < 0 ? QString() : arguments.value(option + 1);
 }
 
 } // namespace highraven

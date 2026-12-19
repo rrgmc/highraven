@@ -1,13 +1,12 @@
-# Three apps in one folder, "High Raven", each with a Qt of its own, so that any of them can be left
-# out. The hook and the commands are inside the app that they belong to, where
-# src/platform/core/Programs_mac.cpp and the hook look for them. The disk image holds that folder
-# and a link to Applications.
+# Three apps side by side, each with a Qt of its own, so that any of them can be left out. The hook
+# and the commands are inside the app that they belong to, where src/platform/core/Programs_mac.cpp
+# and the hook look for them. The disk image holds them and a link to Applications.
 
 set(HIGHRAVEN_CODESIGN_IDENTITY "-" CACHE STRING "Identity that signs the installed apps; - is ad hoc")
 
 # highraven_install_app(<app's name> <its program> [<other programs>...])
 function(highraven_install_app name program)
-    set(app "High Raven/${name}.app")
+    set(app "${name}.app")
     install(DIRECTORY "$<TARGET_BUNDLE_DIR:${program}>/" DESTINATION "${app}"
         USE_SOURCE_PERMISSIONS)
     set(others)
