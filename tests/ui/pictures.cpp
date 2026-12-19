@@ -21,6 +21,7 @@
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QMimeData>
+#include <QPainter>
 #include <QStyleHints>
 #include <QTemporaryDir>
 #include <QToolButton>
@@ -57,7 +58,13 @@ struct Pictures {
     {
         settle();
         const QString file = folder.filePath(theme + '-' + name + ".png");
-        if (!widget.grab().save(file))
+        // On macOS a window with a toolbar is see-through, and the system draws what is behind it.
+        const QPixmap drawn = widget.grab();
+        QPixmap picture(drawn.size());
+        picture.setDevicePixelRatio(drawn.devicePixelRatio());
+        picture.fill(widget.palette().color(QPalette::Window));
+        QPainter(&picture).drawPixmap(0, 0, drawn);
+        if (!picture.save(file))
             qWarning("cannot write %s", qPrintable(file));
     }
 
