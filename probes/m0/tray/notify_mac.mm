@@ -57,3 +57,8 @@ public:
 
 std::unique_ptr<Notifier> makeNotifier() { return std::make_unique<MacNotifier>(); }
 void allowForeground(qint64) {}
+void makeAccessoryApp() {
+    [NSApplication sharedApplication];
+    [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+    [NSApp finishLaunching];
+}

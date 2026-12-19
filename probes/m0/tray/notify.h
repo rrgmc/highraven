@@ -13,4 +13,7 @@ public:
     std::function<void(const QString &)> log;
 };
 std::unique_ptr<Notifier> makeNotifier();
+#ifdef __APPLE__
+void makeAccessoryApp(); // gives a program without a GUI an NSApplication with no icon
+#endif
 void allowForeground(qint64 pid); // lets another process of ours come to the front

@@ -28,6 +28,15 @@ elseif(APPLE)
   target_link_libraries(m0-tray PRIVATE "-framework UserNotifications" "-framework AppKit")
   # IDENTITY is a signing identity, or - for ad hoc.
   set(IDENTITY - CACHE STRING "")
+  # An app with LSUIElement has no Dock icon and no menu bar.
+  option(UIELEMENT "Set LSUIElement in the bundle" OFF)
+  if(UIELEMENT)
+    set(uielement YES)
+  else()
+    set(uielement NO)
+  endif()
+  add_custom_command(TARGET m0-tray POST_BUILD
+    COMMAND plutil -replace LSUIElement -bool ${uielement} "$<TARGET_BUNDLE_CONTENT_DIR:m0-tray>/Info.plist")
   add_custom_command(TARGET m0-tray POST_BUILD COMMAND codesign --force --deep --sign "${IDENTITY}" "$<TARGET_BUNDLE_DIR:m0-tray>")
 else()
   target_link_libraries(m0-tray PRIVATE Qt6::DBus)

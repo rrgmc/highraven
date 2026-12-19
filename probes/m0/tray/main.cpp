@@ -1,5 +1,7 @@
 // M0 tray probe. It stands for both the tray app (icon, menu, notices) and the UI (the window a click opens).
 //   m0-tray                    icon, menu and window        m0-tray --headless   no GUI at all
+//   m0-tray --open <file>      a click opens the file in its own app, not the window here
+//   m0-tray --headless --nsapp   macOS: headless, but with an NSApplication
 //   m0-tray --send 3           asks the running one for three notices
 //   m0-tray highraven-m0:session/<id>   what a click starts on Windows: hands over to the running one
 // Everything is logged to ~/.highraven-m0/tray.log.
@@ -51,7 +53,15 @@ int main(int argc, char **argv) {
         return 0;
 
     QLabel *window = nullptr;
+    const auto o = args.indexOf("--open");
+    const QString file = o >= 0 ? args.value(o + 1) : QString();
+#ifdef Q_OS_MACOS
+    if (headless && args.contains("--nsapp"))
+        makeAccessoryApp();
+#endif
     const auto open = [&](const QString &session) {
+        if (!headless && !file.isEmpty())
+            return say("session " + session + ", opening the file: " + (QDesktopServices::openUrl(QUrl::fromLocalFile(file)) ? "accepted" : "failed"));
         if (!window)
             return say("click on " + session + ", and no window here: a headless Reporter would start the UI");
         window->setText("Session " + session);
