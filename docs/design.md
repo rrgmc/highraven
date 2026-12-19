@@ -282,7 +282,8 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 ### A session's line
 
-- **Always:** the state's badge, the title, the project, machine and account that its groups don't already name, the category's badge in its colour (italic when it comes from the project's default), and the age.
+- **Always:** the state's badge, the title, the category's badge in its colour (italic when it comes from the project's default), the project, machine and account that its groups don't already name, and the age.
+- **The project, machine and account** are pills: an outline with the field's icon and colour, and its name in the tooltip. They are not filled, because filled badges say how a session is doing, in colours much like these. When room is short the longest are cut first, then the last are left out. Activity and Hours show the same pills on every line, as they have no groups that name them; the digest behind Hours has no account.
 - **The question,** under the title, when the session waits on one.
 - **The summary,** under the title, cut to the row's width with the full text in the tooltip, then its age and a **manual** badge for an on-demand one. A summary older than the session's last prompt is dimmed: the session has moved on.
 - **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.
@@ -290,7 +291,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **One line per repository,** most recently touched first: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
 - **Attention:** a failing check on an open pull request gives the row the same edge as an error and a "checks failing" badge, without changing its state. The exception is a head commit on the default branch: that failure is the branch's, and would mark every session whose checkout sits on it.
 - **Possibly stuck** and **stale** badges; stale and ended rows are faded.
-- **In a narrow panel** (below 600 pixels) the category, the place and the numbers go to a line of their own, so that the title keeps its room.
+- **In a narrow panel** (below 600 pixels) the category, the pills and the numbers go to a line of their own, so that the title keeps its room.
 
 Default grouping: project, then machine. Groups holding a session that needs input come first, then by name; state groups go needs input, error, working, background, ready, idle, ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
 

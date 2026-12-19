@@ -1,6 +1,7 @@
 #include "ui/rows/SessionDelegate.h"
 
 #include "ui/data/Texts.h"
+#include "ui/rows/FieldPills.h"
 #include "ui/rows/SessionParts.h"
 
 #include <algorithm>
@@ -175,21 +176,17 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     int needed = 0;
     for (const SessionParts::Tag &tag : tags)
         needed += line.badgeWidth(tag.text) + RowLine::kGap;
-    const bool showsWhere = !isNarrow && !row.where.isEmpty();
-    if (showsWhere)
-        needed += std::min(style.width(row.where, Look::SmallDim), line.room() / 4) + RowLine::kGap;
+    const bool showsFields = !isNarrow && !row.fields.empty();
+    if (showsFields)
+        needed += std::min(FieldPills::width(line, row.fields), line.room() / 3) + RowLine::kGap;
     const QString title = session.title.isEmpty() ? tr("(no title)") : session.title;
     if (RowPart *text =
             line.text(title, Look::Strong, std::max(line.room() / 3, line.room() - needed)))
         text->toolTip = title;
     for (const SessionParts::Tag &tag : tags)
         SessionParts::addTag(line, tag);
-    const auto addWhere = [&](RowLine &into) {
-        if (RowPart *where = into.text(row.where, Look::SmallDim))
-            where->toolTip = row.where;
-    };
-    if (showsWhere)
-        addWhere(line);
+    if (showsFields)
+        FieldPills::add(line, row.fields);
 
     const auto nextLine = [&] {
         RowLine next(drawing, style, left, right, top, style.smallLineHeight());
@@ -201,7 +198,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         numbers(second);
         if (showsCategory)
             SessionParts::addTag(second, SessionParts::categoryTag(session.category));
-        addWhere(second);
+        FieldPills::add(second, row.fields);
     }
     if (hasQuestion(session)) {
         RowLine question = nextLine();

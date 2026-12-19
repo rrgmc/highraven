@@ -167,6 +167,22 @@ void draw(QPainter *p, Icon which)
         dot(p, QPointF(8, 12.9), 0.9);
         break;
     }
+    case Icon::Project:
+        p->drawPolygon(
+            line({{2.2, 13}, {2.2, 3.4}, {6.4, 3.4}, {8, 5.4}, {13.8, 5.4}, {13.8, 13}}));
+        break;
+    case Icon::Machine:
+        p->drawRoundedRect(QRectF(2, 2.8, 12, 8), 1, 1);
+        p->drawLine(QPointF(5.4, 13.6), QPointF(10.6, 13.6));
+        break;
+    case Icon::Account: {
+        p->drawEllipse(QPointF(8, 5.2), 2.8, 2.8);
+        QPainterPath shoulders;
+        shoulders.moveTo(2.8, 13.8);
+        shoulders.cubicTo(3.2, 8.8, 12.8, 8.8, 13.2, 13.8);
+        p->drawPath(shoulders);
+        break;
+    }
     }
 }
 
@@ -186,16 +202,7 @@ public:
         if (mode != QIcon::Selected)
             colour.setAlphaF(colour.alphaF() * 0.85f);
 
-        const int side = std::min(rect.width(), rect.height());
-        painter->save();
-        painter->setRenderHint(QPainter::Antialiasing);
-        painter->translate(rect.x() + (rect.width() - side) / 2.0,
-                           rect.y() + (rect.height() - side) / 2.0);
-        painter->scale(side / grid, side / grid);
-        painter->setPen(QPen(colour, 1.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        painter->setBrush(Qt::NoBrush);
-        draw(painter, m_which);
-        painter->restore();
+        icons::paint(*painter, rect, m_which, colour);
     }
 
     QIconEngine *clone() const override { return new LineIcon(*this); }
@@ -239,6 +246,19 @@ private:
 QIcon icon(Icon which)
 {
     return QIcon(new LineIcon(which));
+}
+
+void paint(QPainter &painter, const QRectF &rect, Icon which, const QColor &colour)
+{
+    const qreal side = std::min(rect.width(), rect.height());
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.translate(rect.x() + (rect.width() - side) / 2, rect.y() + (rect.height() - side) / 2);
+    painter.scale(side / grid, side / grid);
+    painter.setPen(QPen(colour, 1.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter.setBrush(Qt::NoBrush);
+    draw(&painter, which);
+    painter.restore();
 }
 
 QIcon colourDot(const QColor &colour)
