@@ -7,7 +7,7 @@ Reference: <https://code.claude.com/docs/en/hooks>
 ## Where hooks run
 
 - Hooks are commands configured per event under `hooks` in the config folder's `settings.json`: `~/.claude` by default (`%USERPROFILE%\.claude` on Windows), or the folder in `CLAUDE_CONFIG_DIR`.
-- They run in terminal sessions, the IDE extensions, the Desktop app (which reads the same files) and `claude -p`. Remote Control sessions run on the local machine, so they run them too, and set `CLAUDE_CODE_BRIDGE_SESSION_ID`.
+- They run in terminal sessions, the IDE extensions, the Desktop app (which reads the same files) and `claude -p`. Remote Control sessions run on the local machine, so they run them too, and set [`CLAUDE_CODE_BRIDGE_SESSION_ID`](#remote-control).
 - Cloud sessions do not read the local settings.
 - Edits to the settings file are picked up without a restart.
 
@@ -182,7 +182,18 @@ Six sessions of `claude -p` on Haiku, Windows 11, Claude Code 2.1.352:
 - With `--setting-sources ""` and `--settings <file>` only the hooks of that file run: its debug log names no other.
 - A prompt goes before `--allowedTools`, which takes all that follows it.
 
+## Remote Control
+
+From the [documentation](https://code.claude.com/docs/en/remote-control) in December 2026, for [opening a session in its own app](design.md#opening-a-session-in-its-own-app). Not tried, but for what says so:
+
+- A session with Remote Control on can be used from claude.ai and the Claude app, which can also answer its permission prompts and questions. Its address is `https://claude.ai/code/<id>`.
+- `CLAUDE_CODE_BRIDGE_SESSION_ID` holds that ID, as `session_…`, in hooks and in the Bash tool, while the connection is there, since 2.1.199. It is not in the hook's input. The documentation never puts the two together into an address.
+- **Seen:** 47 of 166 sessions in a recorded log had the variable in their hooks. But a Desktop session with Remote Control on did not have it in its Bash tool.
+- It is turned on for a session with `/remote-control`, or for all of them in `/config`. It needs a claude.ai plan, not an API key.
+- The Claude app can send a push of its own when such a session needs an answer, turned on in `/config`.
+- **Links to a local session:** `claude --desktop --resume <id>` opens one in the desktop app, but does not move one that is open in a terminal or still runs. `vscode://anthropic.claude-code/open?session=<id>` opens one of the folder that VS Code has open. `claude-cli://` only starts new ones. The desktop app's own `claude://` links are not documented, and take an ID of the app's, which hooks do not get. `claude --resume` on a session that is still open starts a second process on the same transcript.
+
 ## Not checked yet
 
-- A session over Remote Control: whether every event arrives as from a local one.
+- A session over Remote Control: whether every event arrives as from a local one, and when the variable is missing.
 - The GitHub MCP server from the command line, and `gh pr merge`'s output when it puts a pull request in a merge queue.
