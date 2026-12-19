@@ -56,6 +56,7 @@ private slots:
     void leavesOutWhatIsOld();
     void isTurnedOff();
     void worksAtOnceAfterAMove();
+    void movesAtTheEndOfTheStream();
     void movesBackAfterASteadyMinute();
     void tellsOfAClick();
     void saysWhatIsWrong();
@@ -76,7 +77,7 @@ private:
     }
     void addCollector(const QString &name);
     void pair(); // with those that were added, in that order
-    void start();
+    void start(std::chrono::milliseconds lookEvery = 1s);
     void startAndWait(); // until it follows the best
     QString from() const { return m_notices->status().value("from"_L1).toString(); }
 
@@ -132,7 +133,7 @@ void ReporterNoticesTest::pair()
         m_watch->lookNow();
 }
 
-void ReporterNoticesTest::start()
+void ReporterNoticesTest::start(std::chrono::milliseconds lookEvery)
 {
     const auto clock = [clock = m_clock] { return *clock; };
     m_notices.reset();
@@ -140,7 +141,8 @@ void ReporterNoticesTest::start()
     pair();
     m_watch = std::make_unique<CollectorWatch>(
         *m_paths, TokenKind::Reporter,
-        CollectorLink::Timing{.lookEvery = 1s, .firstPause = 20ms, .lastPause = 50ms}, clock);
+        CollectorLink::Timing{.lookEvery = lookEvery, .firstPause = 20ms, .lastPause = 50ms},
+        clock);
     QString error;
     QVERIFY2(m_watch->start(&error), qPrintable(error));
     Notices::Options options;
@@ -259,6 +261,18 @@ void ReporterNoticesTest::worksAtOnceAfterAMove()
     QTRY_COMPARE(m_shown.titles(), (QStringList{u"one"_s, u"two"_s}));
     m_collectors[1]->board->addNotice(notice(u"three"_s, u"e3"_s));
     QTRY_COMPARE(m_shown.titles(), (QStringList{u"one"_s, u"two"_s, u"three"_s}));
+}
+
+// Not at the next regular look, which here is an hour away.
+void ReporterNoticesTest::movesAtTheEndOfTheStream()
+{
+    addCollector(u"home"_s);
+    addCollector(u"spare"_s);
+    start(1h);
+    QTRY_COMPARE(from(), u"home"_s);
+    QTRY_COMPARE(m_collectors[1]->stream.clientCount(), 1);
+    m_collectors[0].reset();
+    QTRY_COMPARE_WITH_TIMEOUT(from(), u"spare"_s, 30000);
 }
 
 void ReporterNoticesTest::movesBackAfterASteadyMinute()
