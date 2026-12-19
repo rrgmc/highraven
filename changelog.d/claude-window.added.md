@@ -1,0 +1,1 @@
+- Reporter's menu has a window that installs the Claude Code hooks and the command `/highraven-summary` for each account, and puts them right after an update. It opens by itself the first time.
