@@ -59,6 +59,7 @@ void HookPathsTest::agrees()
     // A root such as "/" or "C:/" ends in a slash, which AppPaths doubles and the system ignores.
     QCOMPARE(text(hook.spoolFolder()), QDir::cleanPath(app.spoolFolder()));
     QCOMPARE(text(hook.reporterEndpointFile()), QDir::cleanPath(app.reporterEndpointFile()));
+    QCOMPARE(text(hook.reporterLockFile()), QDir::cleanPath(app.lockFile(App::Reporter)));
 }
 
 void HookPathsTest::agreesOnTheInstalledCopy()

@@ -21,5 +21,7 @@ int main(int argc, char *argv[])
     QApplication::setQuitOnLastWindowClosed(false);
     Reporter reporter(paths);
     const InstanceLock::Result started = reporter.start();
-    return runResident(program, paths, started, reporter.errorString());
+    const int code = runResident(program, paths, started, reporter.errorString());
+    reporter.stop();
+    return code;
 }

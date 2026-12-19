@@ -54,6 +54,8 @@ private slots:
     void dropsTheOldest();
     void claimsOnceInAnInterval();
     void claimsOnceAmongMany();
+    void knowsWhetherReporterRuns();
+    void isNeverTakenForReporter();
     void knowsTheSessionsVariables();
 };
 
@@ -189,6 +191,49 @@ void HookFilesTest::claimsOnceAmongMany()
             thread.join();
         QCOMPARE(claimed.load(), 1);
     }
+}
+
+void HookFilesTest::knowsWhetherReporterRuns()
+{
+    const QTemporaryDir folder;
+    const AppPaths paths(folder.path());
+    const std::filesystem::path file = native(paths.lockFile(App::Reporter));
+    QVERIFY(!hookLockIsHeld(file)); // it has never run
+    {
+        InstanceLock lock(paths, App::Reporter);
+        QCOMPARE(lock.take(), InstanceLock::Result::Taken);
+        QVERIFY(hookLockIsHeld(file));
+    }
+    QVERIFY(!hookLockIsHeld(file));
+    QVERIFY(QFile::exists(paths.lockFile(App::Reporter)));
+}
+
+// Reporter starts while many hooks look whether it runs.
+void HookFilesTest::isNeverTakenForReporter()
+{
+    const QTemporaryDir folder;
+    const AppPaths paths(folder.path());
+    const std::filesystem::path file = native(paths.lockFile(App::Reporter));
+    QVERIFY(ensurePrivateFolder(paths.dataFolder(App::Reporter)));
+    std::atomic<bool> done = false;
+    std::vector<std::thread> hooks;
+    for (int i = 0; i < 2; ++i) {
+        hooks.emplace_back([&] {
+            while (!done) {
+                hookLockIsHeld(file);
+                std::this_thread::sleep_for(std::chrono::microseconds(200));
+            }
+        });
+    }
+    int taken = 0;
+    for (int i = 0; i < 200; ++i) {
+        InstanceLock lock(paths, App::Reporter);
+        taken += lock.take() == InstanceLock::Result::Taken ? 1 : 0;
+    }
+    done = true;
+    for (std::thread &hook : hooks)
+        hook.join();
+    QCOMPARE(taken, 200);
 }
 
 void HookFilesTest::knowsTheSessionsVariables()

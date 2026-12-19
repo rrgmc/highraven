@@ -32,7 +32,8 @@ public:
     // Nothing when the file cannot be opened now.
     static std::optional<QByteArray> read(const File &file);
     static bool remove(const File &file);
-    bool write(const HandOver &event, QString *error) const;
+    // `file` gets what it wrote.
+    bool write(const HandOver &event, QString *error, File *file = nullptr) const;
 
 private:
     QString m_folder;

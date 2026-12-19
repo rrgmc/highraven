@@ -17,6 +17,9 @@ namespace highraven
 struct ChildCommand {
     QString program;
     QStringList arguments;
+    // Windows only: more of the command line, put behind the arguments exactly as it is. For
+    // programs that do not read it as the C runtime does, such as cmd.exe.
+    QString rawArguments;
     // Where it runs; empty for this program's own folder.
     QString folder;
     // Nothing for this program's own.

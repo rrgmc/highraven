@@ -1,0 +1,247 @@
+#include "HookEvents.h"
+#include "reporter/AgentEvent.h"
+#include "reporter/SessionCommand.h"
+
+#include <QJsonArray>
+#include <QTest>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace Qt::StringLiterals;
+
+class ClaudeAdapterTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void types_data();
+    void types();
+    void whatSaysNothing_data();
+    void whatSaysNothing();
+    void common();
+    void titles();
+    void questions();
+    void theTurnsEnd();
+    void subagents();
+    void ourSkill_data();
+    void ourSkill();
+    void commands();
+};
+
+void ClaudeAdapterTest::types_data()
+{
+    QTest::addColumn<QString>("hookName");
+    QTest::addColumn<QJsonObject>("input");
+    QTest::addColumn<QString>("type");
+    QTest::addColumn<QString>("native");
+    const auto notice = [](const char *type) {
+        return QJsonObject{{"notification_type"_L1, QLatin1StringView(type)}};
+    };
+    const auto row = [](const char *hookName, const QJsonObject &input, const char *type,
+                        const char *native = nullptr) {
+        const QString name = QLatin1StringView(hookName);
+        QTest::addRow("%s", native ? native : hookName)
+            << name << input << QString::fromLatin1(type)
+            << (native ? QString::fromLatin1(native) : name);
+    };
+    row("SessionStart", {}, "session.start");
+    row("UserPromptSubmit", {}, "turn.start");
+    row("PermissionRequest", {}, "input.required");
+    row("PostToolUse", {}, "tool.end");
+    row("Stop", {}, "turn.end");
+    row("StopFailure", {}, "turn.error");
+    row("SubagentStart", {}, "subagent.start");
+    row("SubagentStop", {}, "subagent.end");
+    row("PreCompact", {}, "context.compact");
+    row("SessionEnd", {}, "session.end");
+    row("Notification", notice("idle_prompt"), "turn.idle", "Notification:idle_prompt");
+    for (const char *type :
+         {"permission_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input"})
+        row("Notification", notice(type), "input.required",
+            (QByteArray("Notification:") + type).constData());
+}
+
+void ClaudeAdapterTest::types()
+{
+    QFETCH(QString, hookName);
+    QFETCH(QJsonObject, input);
+    QFETCH(QString, type);
+    QFETCH(QString, native);
+    const auto read = readAgentEvent(hook(1, hookName, input));
+    QVERIFY(read);
+    QCOMPARE(toText(read->event.type), type);
+    QCOMPARE(read->event.nativeEvent, native);
+    QCOMPARE(read->event.needs.has_value(), type == "input.required"_L1);
+    // The same event again, such as from the spool, has the same ID.
+    QCOMPARE(read->event.id, u"00000000000000000000000000000001-event"_s);
+    QCOMPARE(readAgentEvent(hook(1, hookName, input))->event.id, read->event.id);
+}
+
+void ClaudeAdapterTest::whatSaysNothing_data()
+{
+    QTest::addColumn<HandOver>("event");
+    QTest::newRow("another notification")
+        << hook(1, u"Notification"_s, {{"notification_type"_L1, "auth_success"_L1}});
+    QTest::newRow("a hook of the future") << hook(1, u"Telepathy"_s);
+    QTest::newRow("no session") << hook(1, u"Stop"_s, {}, QString());
+    HandOver stranger = hook(1, u"Stop"_s);
+    stranger.agent = u"somebody"_s;
+    QTest::newRow("an agent that nobody knows") << stranger;
+}
+
+void ClaudeAdapterTest::whatSaysNothing()
+{
+    QFETCH(HandOver, event);
+    QVERIFY(!readAgentEvent(event));
+}
+
+void ClaudeAdapterTest::common()
+{
+    HandOver event = hook(7, u"SessionStart"_s,
+                          {{"source"_L1, "resume"_L1},
+                           {"cwd"_L1, "/work/shop/"_L1},
+                           {"transcript_path"_L1, "/config/projects/a.jsonl"_L1}});
+    event.at = kMorning.addMSecs(123);
+    event.configDir = u"/config"_s;
+    const auto read = readAgentEvent(event);
+    QCOMPARE(read->event.sessionKey(), u"claude:s1"_s);
+    QCOMPARE(read->event.account, u"work"_s);
+    QCOMPARE(read->event.cwd, u"/work/shop"_s);
+    QCOMPARE(read->event.source, u"resume"_s);
+    QCOMPARE(timeToText(read->event.time), u"2026-12-18T09:00:00.123Z"_s);
+    QCOMPARE(read->configFolder, u"/config"_s);
+    QCOMPARE(read->transcript, u"/config/projects/a.jsonl"_s);
+    QVERIFY(read->event.agentData.isEmpty());
+
+    event.remoteControl = true;
+    QCOMPARE(readAgentEvent(event)->event.agentData, (QJsonObject{{"remote_control"_L1, true}}));
+    QCOMPARE(readAgentEvent(hook(1, u"SessionEnd"_s, {{"reason"_L1, "clear"_L1}}))->event.reason,
+             u"clear"_s);
+}
+
+void ClaudeAdapterTest::titles()
+{
+    const auto prompted = readAgentEvent(
+        hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix the login\nand the rest"_L1}}));
+    QCOMPARE(prompted->event.title, u"Fix the login"_s);
+    QCOMPARE(prompted->event.titleSource, TitleSource::Prompt);
+    QCOMPARE(prompted->prompt, u"Fix the login\nand the rest"_s);
+
+    const auto named = readAgentEvent(hook(
+        1, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix it"_L1}, {"session_title"_L1, "Login"_L1}}));
+    QCOMPARE(named->event.title, u"Login"_s);
+    QCOMPARE(named->event.titleSource, TitleSource::Custom);
+
+    QCOMPARE(readAgentEvent(hook(1, u"Stop"_s))->event.titleSource, TitleSource::None);
+}
+
+void ClaudeAdapterTest::questions()
+{
+    const QJsonObject ask{
+        {"tool_name"_L1, "AskUserQuestion"_L1},
+        {"tool_input"_L1,
+         QJsonObject{{"questions"_L1, QJsonArray{QJsonObject{{"question"_L1, "Blue?"_L1}}}}}}};
+    const auto asked = readAgentEvent(hook(1, u"PermissionRequest"_s, ask));
+    QCOMPARE(asked->event.needs->reason, u"question"_s);
+    QCOMPARE(asked->event.needs->message, u"Blue?"_s);
+    // Its end means that it is answered, so the turn does not end by asking it.
+    QVERIFY(!readAgentEvent(hook(1, u"PostToolUse"_s, ask))->question);
+
+    const auto shell =
+        readAgentEvent(hook(1, u"PermissionRequest"_s,
+                            {{"tool_name"_L1, "Bash"_L1},
+                             {"agent_id"_L1, "a1"_L1},
+                             {"tool_input"_L1, QJsonObject{{"command"_L1, "rm secret"_L1}}}}));
+    QCOMPARE(shell->event.needs->reason, u"approval"_s);
+    QCOMPARE(shell->event.needs->tool, u"Bash"_s);
+    QCOMPARE(shell->event.needs->message, QString());
+    QCOMPARE(shell->event.needs->subagentId, u"a1"_s);
+
+    const auto wrapped = [](const QString &question) {
+        return readAgentEvent(hook(1, u"PostToolUse"_s,
+                                   {{"tool_name"_L1, "mcp__ccd_turn__wrap_up"_L1},
+                                    {"tool_input"_L1, QJsonObject{{"ask"_L1, question}}}}))
+            ->question;
+    };
+    QCOMPARE(wrapped(u"Merge it?"_s), std::optional(u"Merge it?"_s));
+    QCOMPARE(wrapped({}), std::optional(QString()));
+    QVERIFY(!readAgentEvent(hook(1, u"PostToolUse"_s, {{"tool_name"_L1, "Read"_L1}}))->question);
+}
+
+void ClaudeAdapterTest::theTurnsEnd()
+{
+    const auto read = readAgentEvent(
+        hook(1, u"Stop"_s,
+             {{"last_assistant_message"_L1, "All done."_L1},
+              {"model"_L1, "some-model"_L1},
+              {"context_window"_L1, QJsonObject{{"context_window_size"_L1, 1000000}}}}));
+    QCOMPARE(read->event.stopReason, u"end_turn"_s);
+    QCOMPARE(read->reply, u"All done."_s);
+    QCOMPARE(read->model, u"some-model"_s);
+    QCOMPARE(read->window, 1000000);
+}
+
+void ClaudeAdapterTest::subagents()
+{
+    const auto read =
+        readAgentEvent(hook(1, u"SubagentStop"_s,
+                            {{"agent_id"_L1, "a1"_L1},
+                             {"agent_type"_L1, "Explore"_L1},
+                             {"agent_transcript_path"_L1, "/config/agent-a1.jsonl"_L1}}));
+    QCOMPARE(read->event.subagentId, u"a1"_s);
+    QCOMPARE(read->event.subagentType, u"Explore"_s);
+    QCOMPARE(read->subagentTranscript, u"/config/agent-a1.jsonl"_s);
+}
+
+void ClaudeAdapterTest::ourSkill_data()
+{
+    QTest::addColumn<QString>("prompt");
+    QTest::addColumn<bool>("is");
+    QTest::newRow("alone") << u"/highraven-summary"_s << true;
+    QTest::newRow("with space and more") << u"  /highraven-summary please\n"_s << true;
+    QTest::newRow("another") << u"/highraven-summary2"_s << false;
+    QTest::newRow("talked about") << u"run /highraven-summary"_s << false;
+    QTest::newRow("nothing") << QString() << false;
+}
+
+void ClaudeAdapterTest::ourSkill()
+{
+    QFETCH(QString, prompt);
+    QFETCH(bool, is);
+    const auto read = readAgentEvent(hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, prompt}}));
+    QCOMPARE(read->asksForSummary, is);
+    if (is)
+        QCOMPARE(read->event.title, QString());
+}
+
+// What our own commands hand over goes through the same door.
+void ClaudeAdapterTest::commands()
+{
+    SessionCommand command;
+    command.agent = u"claude"_s;
+    command.sessionId = u"s1"_s;
+    command.account = u"work"_s;
+    command.folder = u"/work/shop"_s;
+    command.summary = u"The cart works;\n tests are left in /home/someone/shop/tests"_s;
+    const HandOver made = command.handOver();
+    QVERIFY(isEventId(made.id));
+    QVERIFY(made.id != command.handOver().id);
+    const auto handed = HandOver::fromJson(made.toJson());
+    QVERIFY(handed);
+    auto read = readAgentEvent(*handed);
+    QVERIFY(read);
+    QCOMPARE(read->event.type, EventType::Summary);
+    QCOMPARE(read->event.sessionKey(), u"claude:s1"_s);
+    QCOMPARE(read->event.summary, u"The cart works; tests are left in tests"_s);
+    QCOMPARE(read->event.summarySource, SummarySource::Manual);
+
+    command.summary.clear();
+    QVERIFY(!readAgentEvent(command.handOver()));
+    command.pullRequests = {u"https://github.com/example/shop/pull/3"_s};
+    read = readAgentEvent(command.handOver());
+    QCOMPARE(read->event.type, EventType::PullRequestLink);
+    QCOMPARE(read->event.prUrls, command.pullRequests);
+}
+
+QTEST_GUILESS_MAIN(ClaudeAdapterTest)
+#include "tst_claudeadapter.moc"

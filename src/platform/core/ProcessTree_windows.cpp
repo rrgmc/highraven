@@ -59,4 +59,9 @@ void ProcessTree::end()
     TerminateJobObject(d->job, 1);
 }
 
+void ProcessTree::setRawArguments(QProcess &process, const QString &arguments)
+{
+    process.setNativeArguments(arguments);
+}
+
 } // namespace highraven

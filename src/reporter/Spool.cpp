@@ -66,14 +66,19 @@ bool Spool::remove(const File &file)
     return QFile::remove(file.path) || !QFileInfo::exists(file.path);
 }
 
-bool Spool::write(const HandOver &event, QString *error) const
+bool Spool::write(const HandOver &event, QString *error, File *file) const
 {
     if (!ensurePrivateFolder(m_folder, error))
         return false;
-    const QString name = QStringLiteral("%1-%2.json")
-                             .arg(event.at.toMSecsSinceEpoch() * 1000, kTimeDigits, 10, QChar(u'0'))
-                             .arg(event.id);
-    return writePrivateFile(m_folder + QLatin1Char('/') + name, event.toJson(), error);
+    const qint64 time = event.at.toMSecsSinceEpoch() * 1000;
+    const QString path =
+        m_folder +
+        QStringLiteral("/%1-%2.json").arg(time, kTimeDigits, 10, QChar(u'0')).arg(event.id);
+    if (!writePrivateFile(path, event.toJson(), error))
+        return false;
+    if (file)
+        *file = {path, event.id, time};
+    return true;
 }
 
 } // namespace highraven

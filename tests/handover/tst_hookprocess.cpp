@@ -81,6 +81,7 @@ private slots:
     void leavesAStoppedReporterAlone();
     void spoolsWhatIsRefused();
     void givesUpAfter200Ms();
+    void sendsNothingToAStranger();
     void spoolsAnEndingFirst();
     void takesItBackWhenItArrived();
     void skipsOurOwnSummaries();
@@ -94,7 +95,8 @@ private slots:
 void HookProcessTest::handsOver()
 {
     const HookCopy copy;
-    QVERIFY(ensurePrivateFolder(copy.paths().dataFolder(App::Reporter)));
+    InstanceLock lock(copy.paths(), App::Reporter);
+    QCOMPARE(lock.take(), InstanceLock::Result::Taken);
     RecordingSink sink;
     Intake intake(copy.paths(), sink, {});
     sink.intake = &intake;
@@ -149,7 +151,8 @@ void HookProcessTest::leavesAStoppedReporterAlone()
 void HookProcessTest::spoolsWhatIsRefused()
 {
     const HookCopy copy;
-    QVERIFY(ensurePrivateFolder(copy.paths().dataFolder(App::Reporter)));
+    InstanceLock lock(copy.paths(), App::Reporter);
+    QCOMPARE(lock.take(), InstanceLock::Result::Taken);
     RecordingSink sink;
     Intake intake(copy.paths(), sink, {});
     QString error;
@@ -169,6 +172,8 @@ void HookProcessTest::spoolsWhatIsRefused()
 void HookProcessTest::givesUpAfter200Ms()
 {
     const HookCopy copy;
+    InstanceLock lock(copy.paths(), App::Reporter);
+    QCOMPARE(lock.take(), InstanceLock::Result::Taken);
     QTcpServer silent;
     QVERIFY(silent.listen(QHostAddress::LocalHost));
     QVERIFY(wroteEndpoint(copy, silent.serverPort()));
@@ -182,10 +187,25 @@ void HookProcessTest::givesUpAfter200Ms()
              qPrintable(QString::number(elapsed))); // a busy machine's process start
 }
 
+// After a crash endpoint.json still names Reporter's old port, which another program can take.
+void HookProcessTest::sendsNothingToAStranger()
+{
+    const HookCopy copy;
+    QTcpServer stranger;
+    QVERIFY(stranger.listen(QHostAddress::LocalHost));
+    QVERIFY(wroteEndpoint(copy, stranger.serverPort()));
+    QVERIFY(runChild(command(copy)).succeeded());
+    QVERIFY(spooled(copy));
+    QVERIFY(triedToStart(copy));
+    QVERIFY(!stranger.waitForNewConnection(0));
+}
+
 // The agent ends its last hooks within a second, so their event is safe before anything else.
 void HookProcessTest::spoolsAnEndingFirst()
 {
     const HookCopy copy;
+    InstanceLock lock(copy.paths(), App::Reporter);
+    QCOMPARE(lock.take(), InstanceLock::Result::Taken);
     QTcpServer silent;
     QVERIFY(silent.listen(QHostAddress::LocalHost));
     QVERIFY(wroteEndpoint(copy, silent.serverPort()));
@@ -204,7 +224,8 @@ void HookProcessTest::spoolsAnEndingFirst()
 void HookProcessTest::takesItBackWhenItArrived()
 {
     const HookCopy copy;
-    QVERIFY(ensurePrivateFolder(copy.paths().dataFolder(App::Reporter)));
+    InstanceLock lock(copy.paths(), App::Reporter);
+    QCOMPARE(lock.take(), InstanceLock::Result::Taken);
     RecordingSink sink;
     Intake intake(copy.paths(), sink, {});
     sink.intake = &intake;

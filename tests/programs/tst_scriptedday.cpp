@@ -1,0 +1,449 @@
+// A day of several sessions through the real programs: the hook, Reporter and the collector, with
+// all that can happen to them meanwhile. No event may be lost or counted twice, and every session
+// must end in the state that its agent left it in.
+#include "platform/core/AppPaths.h"
+#include "platform/core/InstanceLock.h"
+#include "platform/core/PrivateFiles.h"
+#include "platform/core/PrivateWrite.h"
+#include "protocol/ProtocolVersion.h"
+#include "reporter/ReporterChannel.h"
+#include "reporter/Spool.h"
+#include "support/Program.h"
+
+#include <QDir>
+#include <QEventLoop>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkProxy>
+#include <QNetworkReply>
+#include <QProcessEnvironment>
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QUuid>
+
+#include <map>
+#include <memory>
+#include <vector>
+
+using namespace highraven;
+using namespace std::chrono_literals;
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+const QString kToken = u"a-token-for-tests"_s;
+
+const QHash<QString, QString> kTypes{{u"SessionStart"_s, u"session.start"_s},
+                                     {u"UserPromptSubmit"_s, u"turn.start"_s},
+                                     {u"PermissionRequest"_s, u"input.required"_s},
+                                     {u"PostToolUse"_s, u"tool.end"_s},
+                                     {u"Stop"_s, u"turn.end"_s},
+                                     {u"StopFailure"_s, u"turn.error"_s},
+                                     {u"SubagentStart"_s, u"subagent.start"_s},
+                                     {u"SubagentStop"_s, u"subagent.end"_s},
+                                     {u"SessionEnd"_s, u"session.end"_s}};
+
+QJsonObject tool(const QString &name, const QJsonObject &input = {}, const QString &subagent = {})
+{
+    QJsonObject json{{"tool_name"_L1, name}, {"tool_input"_L1, input}};
+    if (!subagent.isEmpty())
+        json.insert("agent_id"_L1, subagent);
+    return json;
+}
+
+QJsonObject reply(const QString &text)
+{
+    return {{"last_assistant_message"_L1, text}};
+}
+
+} // namespace
+
+class ScriptedDayTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase();
+    void init();
+    void cleanup() { m_failed = m_failed || QTest::currentTestFailed(); }
+    void cleanupTestCase();
+
+    // In this order, each going on with the sessions of the one before.
+    void theFirstHookStartsReporter();
+    void sessionsAtWork();
+    void aCrowd();
+    void theCollectorGoesAway();
+    void reporterIsKilled();
+    void theCollectorComesBack();
+    void reporterIsStopped();
+    void theMachineSleeps();
+    void everyEventOnce();
+
+private:
+    QString at(const QString &path) const { return m_folder.filePath(path); }
+    std::unique_ptr<Program> hookFor(const QString &name) const;
+    QByteArray inputOf(const QString &name, const QString &session, QJsonObject input);
+    // One hook, from its start to its end.
+    void hook(const QString &session, const QString &name, const QJsonObject &input = {});
+    std::unique_ptr<Program> reporterCommand(const QString &command) const;
+    void startCollector();
+    void stopCollector();
+    bool isReporterRunning() const;
+    QJsonObject reporterStatus() const
+    {
+        return askReporter(*m_paths, {{"do"_L1, "status"_L1}}, 2s).value_or(QJsonObject());
+    }
+    // Whether nothing waits anywhere between the hooks and the collector.
+    bool isAllSent() const;
+    QJsonObject session(const QString &id);
+
+    bool m_failed = false;
+    QTemporaryDir m_folder;
+    std::unique_ptr<AppPaths> m_paths;
+    std::unique_ptr<Program> m_collector;
+    std::unique_ptr<Program> m_reporter; // only while the test started it itself
+    QNetworkAccessManager m_network;
+    std::map<QString, QStringList> m_expected; // by session, the types in their order
+};
+
+void ScriptedDayTest::initTestCase()
+{
+    m_network.setProxy(QNetworkProxy::NoProxy);
+    m_paths = std::make_unique<AppPaths>(at(u"data"_s));
+    QVERIFY(QDir().mkpath(at(u"home"_s)));
+    QVERIFY(QDir().mkpath(at(u"shop/.git"_s)));
+    const auto write = [](const QString &file, const QByteArray &text) {
+        return ensurePrivateFolder(QFileInfo(file).path()) && writePrivateFile(file, text);
+    };
+    QVERIFY(write(m_paths->configFile(App::Collector),
+                  QJsonDocument(QJsonObject{{"token"_L1, kToken}}).toJson()));
+    const QJsonObject collector{
+        {"name"_L1, "home"_L1},
+        {"address"_L1, u"http://127.0.0.1:%1"_s.arg(m_paths->ports().collector)},
+        {"token"_L1, kToken}};
+    QVERIFY(write(m_paths->configFile(App::Reporter),
+                  QJsonDocument(QJsonObject{{"machine"_L1, "laptop"_L1},
+                                            {"collectors"_L1, QJsonArray{collector}},
+                                            {"heartbeat_seconds"_L1, 0}}) // so that all are sent
+                      .toJson()));
+}
+
+void ScriptedDayTest::init()
+{
+    if (m_failed)
+        QSKIP("what comes before it failed");
+}
+
+void ScriptedDayTest::cleanupTestCase()
+{
+    m_reporter.reset();
+    // The one that a hook started is nobody's child.
+    if (isReporterRunning()) {
+        reporterCommand(u"stop"_s)->run();
+        if (isReporterRunning())
+            killProcess(reporterStatus().value("pid"_L1).toInteger());
+    }
+    m_collector.reset();
+    QVERIFY2(!isReporterRunning(), "a Reporter was left running");
+    if (m_failed) {
+        QFile log(m_paths->dataFolder(App::Reporter) + u"/reporter.log"_s);
+        if (log.open(QIODevice::ReadOnly))
+            qInfo("%s", log.readAll().constData());
+    }
+}
+
+std::unique_ptr<Program> ScriptedDayTest::hookFor(const QString &name) const
+{
+    QStringList arguments{u"--data"_s, at(u"data"_s),  u"--agent"_s,
+                          u"claude"_s, u"--account"_s, u"work"_s};
+    if (name == "SessionEnd"_L1)
+        arguments.append(u"--spool-first"_s);
+    auto hook = std::make_unique<Program>(u"highraven-hook"_s, arguments, at(u"home"_s));
+    QProcessEnvironment environment = hook->process().processEnvironment();
+    for (const QString &variable : environment.keys()) { // of a session that runs this test
+        if (variable.startsWith("CLAUDE"_L1) || variable.startsWith("HIGHRAVEN"_L1))
+            environment.remove(variable);
+    }
+    hook->process().setProcessEnvironment(environment);
+    return hook;
+}
+
+QByteArray ScriptedDayTest::inputOf(const QString &name, const QString &session, QJsonObject input)
+{
+    m_expected[session].append(kTypes.value(name));
+    input.insert("hook_event_name"_L1, name);
+    input.insert("session_id"_L1, session);
+    if (!input.contains("cwd"_L1))
+        input.insert("cwd"_L1, at(u"shop"_s));
+    return QJsonDocument(input).toJson(QJsonDocument::Compact);
+}
+
+void ScriptedDayTest::hook(const QString &session, const QString &name, const QJsonObject &input)
+{
+    const auto hook = hookFor(name);
+    QVERIFY2(hook->run(inputOf(name, session, input)), qPrintable(hook->process().errorString()));
+    QCOMPARE(hook->process().exitCode(), 0);
+    QCOMPARE(hook->output(), QByteArray());
+}
+
+std::unique_ptr<Program> ScriptedDayTest::reporterCommand(const QString &command) const
+{
+    return std::make_unique<Program>(
+        u"highraven-reporter"_s, QStringList{u"--data"_s, at(u"data"_s), command}, at(u"home"_s));
+}
+
+void ScriptedDayTest::startCollector()
+{
+    m_collector = std::make_unique<Program>(
+        u"highraven-collector"_s, QStringList{u"--data"_s, at(u"data"_s), u"run"_s}, at(u"home"_s));
+    m_collector->start();
+    QVERIFY2(m_collector->waitForOutput("running for"), m_collector->errorOutput().constData());
+}
+
+void ScriptedDayTest::stopCollector()
+{
+    QVERIFY(m_collector->stop());
+    QCOMPARE(m_collector->process().exitCode(), 0);
+    m_collector.reset();
+}
+
+bool ScriptedDayTest::isReporterRunning() const
+{
+    InstanceLock lock(*m_paths, App::Reporter);
+    return lock.take() == InstanceLock::Result::AlreadyRunning;
+}
+
+bool ScriptedDayTest::isAllSent() const
+{
+    const QJsonObject status = reporterStatus();
+    return !status.isEmpty() && status["in_hand"_L1].toInt() == 0 &&
+           status["collectors"_L1][0]["queued"_L1].toInt(-1) == 0 &&
+           Spool(*m_paths).files().isEmpty();
+}
+
+QJsonObject ScriptedDayTest::session(const QString &id)
+{
+    QNetworkRequest request(
+        QUrl(u"http://127.0.0.1:%1/sessions/claude:%2"_s.arg(m_paths->ports().collector).arg(id)));
+    request.setRawHeader("Authorization", "Bearer " + kToken.toUtf8());
+    request.setRawHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
+    const std::unique_ptr<QNetworkReply> reply(m_network.get(request));
+    QEventLoop loop;
+    connect(reply.get(), &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    if (!reply->isFinished())
+        loop.exec();
+    return QJsonDocument::fromJson(reply->readAll()).object();
+}
+
+// Nothing runs yet. The first event waits in the spool, and brings Reporter up.
+void ScriptedDayTest::theFirstHookStartsReporter()
+{
+    QVERIFY(!isReporterRunning());
+    hook(u"shop"_s, u"SessionStart"_s, {{"source"_L1, "startup"_L1}});
+    QTRY_VERIFY_WITH_TIMEOUT(!reporterStatus().isEmpty(), 30000);
+    hook(u"shop"_s, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix the cart"_L1}});
+    // The collector comes later, as after a logon.
+    startCollector();
+    QTRY_COMPARE_WITH_TIMEOUT(session(u"shop"_s)["state"_L1].toString(), u"working"_s, 30000);
+    const QJsonObject shop = session(u"shop"_s);
+    QCOMPARE(shop["title"_L1].toString(), u"Fix the cart"_s);
+    QCOMPARE(shop["project"_L1].toString(), u"shop"_s);
+    QCOMPARE(shop["machine"_L1].toString(), u"laptop"_s);
+    QCOMPARE(shop["account"_L1].toString(), u"work"_s);
+}
+
+void ScriptedDayTest::sessionsAtWork()
+{
+    hook(u"question"_s, u"UserPromptSubmit"_s, {{"prompt"_L1, "Build it"_L1}});
+    hook(u"shop"_s, u"PostToolUse"_s, tool(u"Read"_s));
+    hook(u"waits-on-ci"_s, u"UserPromptSubmit"_s);
+    hook(u"shop"_s, u"SubagentStart"_s, {{"agent_id"_L1, "a1"_L1}, {"agent_type"_L1, "x"_L1}});
+    hook(u"fails"_s, u"UserPromptSubmit"_s);
+    hook(u"shop"_s, u"PermissionRequest"_s, tool(u"Bash"_s, {}, u"a1"_s));
+    QTRY_COMPARE(session(u"shop"_s)["state"_L1].toString(), u"needs_input"_s);
+    hook(u"shop"_s, u"PostToolUse"_s, tool(u"Bash"_s, {}, u"a1"_s));
+    hook(u"shop"_s, u"SubagentStop"_s, {{"agent_id"_L1, "a1"_L1}});
+    hook(u"question"_s, u"Stop"_s, reply(u"It builds. Shall I merge it?"_s));
+    hook(u"waits-on-ci"_s, u"PostToolUse"_s,
+         tool(u"mcp__ccd_pr__set_auto_merge"_s,
+              {{"url"_L1, "https://github.com/example/shop/pull/3"_L1}, {"enabled"_L1, true}}));
+    hook(u"waits-on-ci"_s, u"Stop"_s, reply(u"It merges once CI passes."_s));
+    hook(u"fails"_s, u"StopFailure"_s);
+    hook(u"ends"_s, u"SessionStart"_s, {{"source"_L1, "startup"_L1}});
+    hook(u"ends"_s, u"UserPromptSubmit"_s);
+    hook(u"shop"_s, u"Stop"_s, reply(u"The cart works."_s));
+    QTRY_COMPARE(session(u"shop"_s)["state"_L1].toString(), u"ready"_s);
+
+    // The hook of a tool's end is overtaken by that of the turn's end.
+    hook(u"overtaken"_s, u"UserPromptSubmit"_s);
+    const auto late = hookFor(u"PostToolUse"_s);
+    late->start();
+    QVERIFY(late->process().waitForStarted());
+    const QByteArray wrapUp =
+        inputOf(u"PostToolUse"_s, u"overtaken"_s,
+                tool(u"mcp__ccd_turn__wrap_up"_s, {{"ask"_L1, "Which colour?"_L1}}));
+    hook(u"overtaken"_s, u"Stop"_s, reply(u"There are two."_s));
+    late->process().write(wrapUp);
+    late->process().closeWriteChannel();
+    QVERIFY(late->process().waitForFinished());
+}
+
+// Many sessions at the same moment.
+void ScriptedDayTest::aCrowd()
+{
+    std::vector<std::unique_ptr<Program>> hooks;
+    for (int i = 0; i < 20; ++i) {
+        hooks.push_back(hookFor(u"UserPromptSubmit"_s));
+        hooks.back()->start();
+    }
+    for (int i = 0; i < 20; ++i) {
+        QProcess &process = hooks[size_t(i)]->process();
+        process.write(inputOf(u"UserPromptSubmit"_s, u"crowd-%1"_s.arg(i), {}));
+        process.closeWriteChannel();
+    }
+    for (const auto &hook : hooks) {
+        QVERIFY(hook->process().state() == QProcess::NotRunning ||
+                hook->process().waitForFinished());
+        QCOMPARE(hook->process().exitCode(), 0);
+    }
+    QTRY_VERIFY(isAllSent());
+}
+
+void ScriptedDayTest::theCollectorGoesAway()
+{
+    stopCollector();
+    hook(u"ends"_s, u"Stop"_s, reply(u"Nothing to do."_s));
+    hook(u"asks"_s, u"UserPromptSubmit"_s);
+    hook(u"asks"_s, u"PermissionRequest"_s,
+         tool(u"AskUserQuestion"_s,
+              {{"questions"_L1, QJsonArray{QJsonObject{{"question"_L1, "Blue or red?"_L1}}}}}));
+    hook(u"cut-off"_s, u"UserPromptSubmit"_s);
+    hook(u"helped"_s, u"UserPromptSubmit"_s);
+    hook(u"helped"_s, u"SubagentStart"_s, {{"agent_id"_L1, "b1"_L1}});
+    hook(u"helped"_s, u"Stop"_s, reply(u"A helper goes on."_s));
+    QTRY_VERIFY(reporterStatus()["collectors"_L1][0]["queued"_L1].toInt() >= 7);
+}
+
+// In the middle of its work. The next hook brings it back.
+void ScriptedDayTest::reporterIsKilled()
+{
+    const qint64 first = reporterStatus()["pid"_L1].toInteger();
+    // While it holds a turn's end, which it answered for. What takes it long is in the spool then.
+    hook(u"cut-off"_s, u"Stop"_s, reply(u"Done."_s));
+    QTRY_VERIFY(!Spool(*m_paths).files().isEmpty());
+    QVERIFY(killProcess(first));
+    QTRY_VERIFY(!isReporterRunning());
+    // Hooks start it once a minute at most. That minute is over.
+    QVERIFY(QFile::remove(m_paths->spoolFolder() + u"/started"_s));
+    hook(u"cut-off"_s, u"UserPromptSubmit"_s);
+    hook(u"ends"_s, u"SessionEnd"_s, {{"reason"_L1, "other"_L1}});
+    QTRY_VERIFY_WITH_TIMEOUT(!reporterStatus().isEmpty(), 30000);
+    QVERIFY(reporterStatus()["pid"_L1].toInteger() != first);
+    hook(u"helped"_s, u"SubagentStop"_s, {{"agent_id"_L1, "b1"_L1}});
+}
+
+void ScriptedDayTest::theCollectorComesBack()
+{
+    startCollector();
+    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), 60000);
+    QCOMPARE(session(u"ends"_s)["state"_L1].toString(), u"ended"_s);
+    QCOMPARE(session(u"helped"_s)["state"_L1].toString(), u"ready"_s);
+}
+
+// On purpose, so the hooks keep their events and leave it alone.
+void ScriptedDayTest::reporterIsStopped()
+{
+    const auto stop = reporterCommand(u"stop"_s);
+    QVERIFY(stop->run());
+    QVERIFY2(stop->process().exitCode() == 0, stop->errorOutput().constData());
+    hook(u"cut-off"_s, u"PostToolUse"_s, tool(u"Edit"_s));
+    QVERIFY(!isReporterRunning());
+    QCOMPARE(Spool(*m_paths).files().size(), 1);
+}
+
+// Events from before it wait, and everything stops between two moments.
+void ScriptedDayTest::theMachineSleeps()
+{
+    const QDateTime before = QDateTime::currentDateTimeUtc().addSecs(-9 * 3600);
+    int minute = 0;
+    for (const QString &name : {u"SessionStart"_s, u"UserPromptSubmit"_s, u"PostToolUse"_s}) {
+        HandOver event;
+        event.id = QUuid::createUuid().toString(QUuid::Id128);
+        event.at = before.addSecs(60 * ++minute);
+        event.agent = u"claude"_s;
+        event.account = u"work"_s;
+        event.input = QJsonDocument::fromJson(inputOf(name, u"sleeps"_s, {})).object();
+        QVERIFY(Spool(*m_paths).write(event, nullptr));
+    }
+    m_reporter = reporterCommand(u"run"_s);
+    m_reporter->start();
+    QVERIFY2(m_reporter->waitForOutput("running for"), m_reporter->errorOutput().constData());
+    hook(u"sleeps"_s, u"PostToolUse"_s, tool(u"Bash"_s));
+    const qint64 received = reporterStatus()["pid"_L1].toInteger();
+    QCOMPARE(received, m_reporter->process().processId());
+    QTRY_VERIFY(isAllSent());
+
+    // It holds its lock and its port, but answers nobody, so a hook keeps its event after all. The
+    // question reaches Reporter too, once it goes on: the same event by both ways.
+    QVERIFY(m_reporter->freeze());
+    hook(u"sleeps"_s, u"PostToolUse"_s, tool(u"Write"_s));
+    hook(u"sleeps"_s, u"Stop"_s, reply(u"Good morning."_s));
+    QCOMPARE(Spool(*m_paths).files().size(), 2);
+    QVERIFY(m_reporter->goOn());
+    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), 30000);
+}
+
+void ScriptedDayTest::everyEventOnce()
+{
+    const QHash<QString, QString> states{{u"shop"_s, u"ready"_s},
+                                         {u"question"_s, u"needs_input"_s},
+                                         {u"waits-on-ci"_s, u"background"_s},
+                                         {u"fails"_s, u"error"_s},
+                                         {u"ends"_s, u"ended"_s},
+                                         {u"overtaken"_s, u"needs_input"_s},
+                                         {u"asks"_s, u"needs_input"_s},
+                                         {u"helped"_s, u"ready"_s},
+                                         {u"cut-off"_s, u"working"_s},
+                                         {u"sleeps"_s, u"ready"_s},
+                                         {u"crowd-7"_s, u"working"_s}};
+    for (auto state = states.begin(); state != states.end(); ++state)
+        QVERIFY2(session(state.key())["state"_L1] == state.value(),
+                 qPrintable(state.key() + u" is "_s + session(state.key())["state"_L1].toString()));
+    QCOMPARE(session(u"question"_s)["needs"_L1]["message"_L1].toString(), u"Shall I merge it?"_s);
+    QCOMPARE(session(u"overtaken"_s)["needs"_L1]["message"_L1].toString(), u"Which colour?"_s);
+    QCOMPARE(session(u"asks"_s)["needs"_L1]["message"_L1].toString(), u"Blue or red?"_s);
+    QCOMPARE(session(u"waits-on-ci"_s)["wait_pr"_L1].toString(),
+             u"https://github.com/example/shop/pull/3"_s);
+
+    const QJsonObject collector = reporterStatus()["collectors"_L1][0].toObject();
+    QCOMPARE(collector["refused"_L1].toInt(-1), 0);
+    QCOMPARE(collector["dropped"_L1].toInt(-1), 0);
+    QVERIFY(m_reporter->stop());
+    QCOMPARE(m_reporter->process().exitCode(), 0);
+    stopCollector();
+
+    std::map<QString, QStringList> logged;
+    {
+        QSqlDatabase database = QSqlDatabase::addDatabase(u"QSQLITE"_s);
+        database.setDatabaseName(m_paths->dataFolder(App::Collector) + u"/collector.db"_s);
+        database.setConnectOptions(u"QSQLITE_OPEN_READONLY"_s);
+        QVERIFY(database.open());
+        QSqlQuery query(database);
+        QVERIFY(query.exec(u"SELECT session_id, type FROM events ORDER BY time, number"_s));
+        while (query.next())
+            logged[query.value(0).toString().section(u':', 1)].append(query.value(1).toString());
+        database.close();
+    }
+    QSqlDatabase::removeDatabase(QString::fromLatin1(QSqlDatabase::defaultConnection));
+    for (const auto &[id, types] : m_expected)
+        QCOMPARE(logged[id].join(u' '), types.join(u' '));
+    QCOMPARE(logged.size(), m_expected.size());
+}
+
+QTEST_GUILESS_MAIN(ScriptedDayTest)
+#include "tst_scriptedday.moc"

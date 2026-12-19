@@ -22,6 +22,9 @@ public:
     // Ends the child, and whatever it started, at once.
     void end();
 
+    // ChildCommand::rawArguments, which only Windows has.
+    static void setRawArguments(QProcess &process, const QString &arguments);
+
 private:
     struct Private;
     std::unique_ptr<Private> d;

@@ -1,0 +1,48 @@
+#pragma once
+
+#include "protocol/Event.h"
+#include "reporter/ToolCall.h"
+
+#include <QString>
+
+#include <optional>
+
+namespace highraven
+{
+
+struct HandOver;
+
+// What an agent's hook says, read by that agent's adapter. The neutral event is what leaves the
+// machine; the rest is for the work on it here, and never sent.
+struct AgentEvent {
+    // With its ID, time, session and folder, and what the input alone says. No machine, project or
+    // repositories yet.
+    Event event;
+
+    QString configFolder; // the agent's, of this session's account; empty for its usual one
+
+    QString prompt; // TurnStart: what I wrote
+    // The prompt runs our own skill, so the turn's reply is a summary (docs/reporter.md, "On
+    // demand").
+    bool asksForSummary = false;
+    QString reply;                // TurnEnd: the whole last reply
+    std::optional<ToolCall> call; // ToolEnd
+    // ToolEnd: the call says what the turn will end by asking me, or with an empty text that it
+    // asks nothing.
+    std::optional<QString> question;
+
+    QString transcript;         // the session's
+    QString subagentTranscript; // SubagentEnd: the subagent's own
+    QString model;              // as the hook says, when it does
+    qint64 window = 0;
+};
+
+// The adapter of the agent that `handOver` names. Nothing when the hook says nothing of a session,
+// or when no adapter knows the agent.
+std::optional<AgentEvent> readAgentEvent(const HandOver &handOver);
+
+// An event's ID, from the one of its hook. One hook can make several events, and a hook that is
+// handled again makes the same ones, so a collector counts them once.
+QString eventId(const HandOver &handOver, const char *what);
+
+} // namespace highraven

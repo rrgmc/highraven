@@ -12,6 +12,8 @@ void prepare(QProcess &process, const ChildCommand &command)
 {
     process.setProgram(command.program);
     process.setArguments(command.arguments);
+    if (!command.rawArguments.isEmpty())
+        ProcessTree::setRawArguments(process, command.rawArguments);
     process.setWorkingDirectory(command.folder);
     if (command.environment)
         process.setProcessEnvironment(*command.environment);
