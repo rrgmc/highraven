@@ -16,5 +16,6 @@ Start with the design, then the milestones. The rest is detail to read when work
 | [codex.md](codex.md) | how Codex's hooks behave, as seen |
 | [antigravity.md](antigravity.md) | how Antigravity's hooks behave, as seen |
 | [mobile.md](mobile.md) | the plan for the Android and iOS apps |
+| [security-review.md](security-review.md) | source-code security review, findings, open decisions and remediation roadmap |
 
 Where documents disagree, the design wins, and the other one is corrected. When a build shows something different from what is written, correct the document in the same change.
