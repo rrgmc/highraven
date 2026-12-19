@@ -50,6 +50,12 @@ tasks:
     cmds:
       - ctest --preset {{.PRESET}} -j {{.JOBS}}
 
+  bench-hook:
+    desc: 'Measure the hand-over from the hook to Reporter, on a quiet machine (task bench-hook -- 500 for more calls)'
+    deps: [build]
+    cmds:
+      - '"{{.BIN_DIR}}/hook_bench" {{.CLI_ARGS}}'
+
   run:
     desc: 'Build and start a test copy of a program, its files in the build folder (task run -- highraven-reporter run)'
     deps: [build]

@@ -7,6 +7,8 @@
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QEventLoop>
+#include <QTimer>
 
 #include <algorithm>
 #include <cstdio>
@@ -27,6 +29,17 @@ void print(const char *what, QList<qint64> times)
                 at(0.99), static_cast<long long>(times.last()));
 }
 
+// Waits in a real event loop, as Reporter does, until something quits it. False, with a line that
+// says so, when nothing does for longer than the 30 s between two looks at the spool.
+bool wait(QEventLoop &loop, const char *what)
+{
+    QTimer::singleShot(40000, &loop, [&] { loop.exit(1); });
+    if (loop.exec() == 0)
+        return true;
+    std::fprintf(stderr, "%s: nothing came for 40 s\n", what);
+    return false;
+}
+
 // Runs `count` hooks, `together` at a time.
 bool measure(const char *title, int count, int together, qsizetype size, bool listening)
 {
@@ -43,6 +56,7 @@ bool measure(const char *title, int count, int together, qsizetype size, bool li
     QList<qint64> lives;
     for (int number = 0; number < count; number += together) {
         std::vector<std::unique_ptr<QProcess>> hooks;
+        QEventLoop loop;
         int running = together;
         QElapsedTimer time;
         time.start();
@@ -50,21 +64,32 @@ bool measure(const char *title, int count, int together, qsizetype size, bool li
             auto hook = std::make_unique<QProcess>();
             QObject::connect(hook.get(), &QProcess::finished, hook.get(), [&] {
                 lives.append(time.elapsed());
-                --running;
+                if (--running == 0)
+                    loop.quit();
+            });
+            QObject::connect(hook.get(), &QProcess::errorOccurred, hook.get(), [&hook = *hook] {
+                std::fprintf(stderr, "a hook: %s\n", qPrintable(hook.errorString()));
             });
             hook->start(copy.hook(), copy.arguments());
             hook->write(hookInput(number + i, size));
             hook->closeWriteChannel();
             hooks.push_back(std::move(hook));
         }
-        while (running > 0)
-            QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
+        if (!wait(loop, "the hooks' end"))
+            return false;
     }
 
     std::printf("%s\n", title);
     if (listening) {
-        while (sink.events.size() < lives.size())
-            QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
+        QEventLoop loop;
+        QTimer look;
+        QObject::connect(&look, &QTimer::timeout, &loop, [&] {
+            if (sink.events.size() >= lives.size())
+                loop.quit();
+        });
+        look.start(5);
+        if (!wait(loop, "the events"))
+            return false;
         QList<qint64> arrivals;
         qsizetype spooled = 0;
         for (const HandOver &event : std::as_const(sink.events)) {
