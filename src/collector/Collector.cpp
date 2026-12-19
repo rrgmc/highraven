@@ -19,8 +19,6 @@
 
 #include <highraven/Version.h>
 
-#include <highraven/Version.h>
-
 #include <QCoreApplication>
 #include <QDir>
 #include <QEventLoop>
