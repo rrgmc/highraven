@@ -6,6 +6,7 @@ highraven_add_library(highraven_reporter_core
     ClaudeAdapter.cpp ClaudeAdapter.h
     ClaudeHooks.cpp ClaudeHooks.h
     ClaudeProgram.cpp ClaudeProgram.h
+    CollectorSender.cpp CollectorSender.h
     Endpoint.cpp Endpoint.h
     EventSink.h
     GitRepository.cpp GitRepository.h
@@ -15,11 +16,13 @@ highraven_add_library(highraven_reporter_core
     Intake.cpp Intake.h
     JsonText.cpp JsonText.h
     Log.cpp Log.h
+    Outbox.cpp Outbox.h
     Projects.cpp Projects.h
     PullRequests.cpp PullRequests.h
     Questions.cpp Questions.h
     Reporter.cpp Reporter.h
     ReporterConfig.cpp ReporterConfig.h
+    SendQueue.cpp SendQueue.h
     SessionCache.cpp SessionCache.h
     SessionCommand.cpp SessionCommand.h
     SessionQueues.cpp SessionQueues.h
