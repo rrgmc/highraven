@@ -71,6 +71,7 @@ ChildResult runChild(const ChildCommand &command)
 ChildProcess::ChildProcess(QObject *parent) : QObject(parent)
 {
     m_limit.setSingleShot(true);
+    m_limit.setTimerType(Qt::PreciseTimer); // others may end a child 5% too early
     connect(&m_limit, &QTimer::timeout, this, [this] { end(ChildResult::End::TimedOut); });
 }
 
