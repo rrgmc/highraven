@@ -1,0 +1,17 @@
+# What the panels show, without a widget: the connection to the collector, the one copy of its
+# sessions, and the models made from it.
+highraven_add_library(highraven_ui_data
+    ActivityModel.cpp ActivityModel.h
+    CollectorChoice.h
+    CollectorClient.cpp CollectorClient.h
+    CollectorData.cpp CollectorData.h
+    EventStreamParser.cpp EventStreamParser.h
+    HoursModel.cpp HoursModel.h
+    LocalCollector.cpp LocalCollector.h
+    PanelSettings.cpp PanelSettings.h
+    Refresher.cpp Refresher.h
+    RowModel.h
+    SessionListModel.cpp SessionListModel.h
+    Texts.cpp Texts.h)
+target_link_libraries(highraven_ui_data PUBLIC
+    highraven_platform_core highraven_protocol Qt6::Core Qt6::Network)

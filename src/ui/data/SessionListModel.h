@@ -1,0 +1,92 @@
+#pragma once
+
+#include "ui/data/CollectorData.h"
+#include "ui/data/PanelSettings.h"
+#include "ui/data/RowModel.h"
+
+#include <optional>
+
+namespace highraven
+{
+
+// A line of the session list: the header of a group, or a session.
+struct SessionRow {
+    QString key;
+    bool isGroup = false;
+    int depth = 0; // how many groups it is in
+
+    // Of a header.
+    GroupLevel level = GroupLevel::Project;
+    QString value; // what the level has for its sessions: "example/shop", "needs_input", …
+    QString label;
+    QString colour; // of a category
+    QString path;   // of the groups down to it; stays the same from one start to the next
+    int count = 0;
+    int needsInput = 0;
+    int stuck = 0;
+    bool isCollapsed = false;
+
+    // Of a session.
+    SessionPointer session;
+    QString where; // the project, machine and account that its groups do not name
+    bool showsCategory = true;
+    bool showsSummary = true;
+
+    // The category of the group that it is in, or is: what a session dropped here gets.
+    std::optional<qint64> category;
+
+    bool operator==(const SessionRow &) const = default;
+};
+
+// The sessions of a panel: filtered, grouped and ordered from the one copy that all panels share.
+// The groups are rows too, and what is in a collapsed one is left out.
+class SessionListModel : public RowModelOf<SessionRow>
+{
+    Q_OBJECT
+
+public:
+    explicit SessionListModel(CollectorData &data, QObject *parent = nullptr);
+
+    const SessionListSettings &settings() const { return m_settings; }
+    void setSettings(const SessionListSettings &settings);
+    void setCollapsed(const QString &path, bool isCollapsed);
+    void setAllCollapsed(bool areCollapsed);
+
+    // While nobody sees the panel, it does no work.
+    void setActive(bool active);
+
+    int sessionCount() const { return m_sessionCount; } // also in collapsed groups
+    int needsInputCount() const { return m_needsInputCount; }
+    // The categories that the filter asks for and the collector does not have.
+    QStringList missingCategories() const;
+
+    QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
+    Qt::ItemFlags flags(const QModelIndex &index) const override;
+
+    // Sessions are dragged to the group of another category.
+    Qt::DropActions supportedDropActions() const override { return Qt::MoveAction; }
+    QStringList mimeTypes() const override;
+    QMimeData *mimeData(const QModelIndexList &indexes) const override;
+    bool canDropMimeData(const QMimeData *mime, Qt::DropAction action, int row, int column,
+                         const QModelIndex &parent) const override;
+    bool dropMimeData(const QMimeData *mime, Qt::DropAction action, int row, int column,
+                      const QModelIndex &parent) override;
+
+signals:
+    void countsChanged();
+
+private:
+    void refresh();
+    std::vector<SessionRow> build();
+    std::optional<qint64> categoryToDrop(int row, const QModelIndex &parent) const;
+
+    CollectorData &m_data;
+    SessionListSettings m_settings;
+    std::shared_ptr<void> m_archived;
+    int m_sessionCount = 0;
+    int m_needsInputCount = 0;
+    bool m_active = true;
+    bool m_isOld = false;
+};
+
+} // namespace highraven

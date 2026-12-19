@@ -1,0 +1,122 @@
+#pragma once
+
+#include "protocol/Category.h"
+#include "protocol/Session.h"
+#include "ui/data/CollectorClient.h"
+
+#include <QHash>
+#include <QObject>
+#include <QSet>
+#include <QTimer>
+
+#include <memory>
+#include <optional>
+
+namespace highraven
+{
+
+// A session as the collector told it, and when. Never changed: a newer one takes its place, so two
+// of them are the same when their addresses are.
+struct KnownSession {
+    Session session;
+    Time receivedAt{};
+};
+using SessionPointer = std::shared_ptr<const KnownSession>;
+
+// What the UI knows: the one copy of the collector's sessions and categories, for every panel of
+// every window (docs/design.md, "Data in the UI"). It follows the live stream. While the collector
+// does not answer it keeps what it had, with its time.
+class CollectorData : public QObject
+{
+    Q_OBJECT
+
+public:
+    explicit CollectorData(CollectorChoice &choice, const CollectorClient::Timing &timing = {},
+                           QObject *parent = nullptr);
+
+    void start() { m_client.start(); }
+    CollectorChoice &choice() { return m_choice; }
+    CollectorClient &client() { return m_client; }
+    // Of the collector, for a sentence.
+    QString collectorName() const;
+
+    const QHash<QString, SessionPointer> &sessions() const { return m_sessions; }
+    SessionPointer find(const QString &id) const { return m_sessions.value(id); }
+    const Categories &categories() const { return m_categories; }
+
+    // Whether there is anything to show, now or from before.
+    bool isLoaded() const { return isSet(m_loadedAt); }
+    // Whether it follows the collector at this moment.
+    bool isLive() const { return m_live; }
+    // The time that what is shown is true for: now, or when the connection was lost.
+    Time asOf() const;
+
+    // The copy holds the archived sessions too while anyone keeps what this gives: they are many,
+    // and most of the time nobody looks.
+    std::shared_ptr<void> needArchived();
+
+    // What the user changes. The collector tells everyone, so nothing changes here before it does.
+    // A failure is told to `done`, or with commandFailed() without one.
+    using Done = CollectorClient::Done;
+    void setArchived(const QString &session, bool archived);
+    // 0 is Uncategorized, and nothing follows the project's default.
+    void setCategory(const QString &session, std::optional<qint64> category);
+    void setProjectCategory(const QString &project, std::optional<qint64> category);
+    void addCategory(const QString &name, const QString &colour, const Done &done);
+    void updateCategory(qint64 id, const QString &name, const QString &colour, const Done &done);
+    void deleteCategory(qint64 id, const Done &done);
+    void orderCategories(const QList<qint64> &ids, const Done &done);
+
+    // For the client, and for pictures of what no collector says yet.
+    void put(const Session &session);
+
+signals:
+    // Anything can be different: after connecting, and for another collector.
+    void reloaded();
+    void sessionsChanged(const QSet<QString> &ids);
+    void categoriesChanged();
+    void activityChanged();
+    void stateChanged(); // isLive(), isLoaded(), or why not
+    void clockTicked();  // twice a minute: the ages have changed
+    void commandFailed(const QString &message);
+
+private:
+    void load();
+    void stopLoading();
+    void loaded();
+    void setLive(bool live);
+    void forget();
+    void send(const QByteArray &method, const QString &path, const QJsonObject &body,
+              const Done &done = {});
+    void tell();
+
+    CollectorChoice &m_choice;
+    CollectorClient m_client;
+    QString m_collector; // the ID of the one that the copy is from
+
+    QHash<QString, SessionPointer> m_sessions;
+    Categories m_categories;
+    Time m_loadedAt{};
+    Time m_lostAt{};
+    bool m_live = false;
+
+    // A load under way: both answers, and what the stream said meanwhile, which is newer.
+    QPointer<QNetworkReply> m_sessionsReply;
+    QPointer<QNetworkReply> m_categoriesReply;
+    std::optional<QList<Session>> m_loadedSessions;
+    std::optional<Categories> m_loadedCategories;
+    QHash<QString, Session> m_meanwhile;
+    bool m_loading = false;
+
+    std::weak_ptr<void> m_archivedNeed;
+    bool m_hasArchived = false; // what the copy was loaded with
+
+    QSet<QString> m_changed; // not told yet
+    QTimer m_tell;
+    QTimer m_clock;
+};
+
+// The time now, as sessions carry it.
+Time currentTime();
+
+} // namespace highraven
