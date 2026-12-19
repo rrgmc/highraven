@@ -33,6 +33,11 @@ void bringToCurrentDesktop(QWidget *window);
 // for the app.
 bool macLook();
 
+// What the Window menu of macOS asks for: the green button of a window, and all of the app's
+// windows above those of the others. Elsewhere they do nothing.
+void zoom(QWidget *window);
+void bringAllToFront();
+
 // The top-left corner of a dialog's frame, centred on its window's frame and kept inside
 // `available`, the free area of the screen that holds the window. `size` is the dialog without
 // its frame, `frame` the frame's width on each side. A dialog larger than `available` keeps its

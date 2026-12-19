@@ -22,6 +22,10 @@ enum class Icon {
     Detach,
     PutBack,
     Close,
+    Filter,
+    FilterOn,
+    Back,
+    Forward,
     // Panel types
     Sessions,
     Activity,

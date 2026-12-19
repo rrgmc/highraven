@@ -13,6 +13,15 @@ highraven_add_test(tst_mainwindow
     SOURCES tst_mainwindow.cpp FakePanels.h
     LIBRARIES highraven_ui)
 
+# The real panels, over the real collector library.
+foreach(test tst_manysessions tst_sessionpanel tst_sessionwindows)
+    highraven_add_test(${test}
+        SOURCES ${test}.cpp LivePanels.h RealPanels.h
+        LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
+endforeach()
+
 # Pictures of the windows, to look at: cmake --build ... --target highraven_pictures
-highraven_add_program(highraven_pictures SOURCES pictures.cpp LIBRARIES highraven_ui)
+highraven_add_program(highraven_pictures
+    SOURCES pictures.cpp RealPanels.h
+    LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
 set_target_properties(highraven_pictures PROPERTIES EXCLUDE_FROM_ALL TRUE)

@@ -319,21 +319,6 @@ void SessionListModel::setActive(bool active)
         refresh();
 }
 
-QStringList SessionListModel::missingCategories() const
-{
-    QStringList missing;
-    if (!m_data.isLoaded())
-        return missing;
-    for (const QString &name : m_settings.filter.category.include) {
-        const auto isIt = [&name](const Category &category) {
-            return category.name.compare(name, Qt::CaseInsensitive) == 0;
-        };
-        if (!name.isEmpty() && std::ranges::none_of(m_data.categories().categories, isIt))
-            missing << name;
-    }
-    return missing;
-}
-
 void SessionListModel::refresh()
 {
     m_isOld = !m_active;
@@ -375,7 +360,9 @@ QVariant SessionListModel::data(const QModelIndex &index, int role) const
         return row->isGroup ? row->label : row->session->session.title;
     case Qt::AccessibleTextRole:
         if (row->isGroup)
-            return tr("%1, %n session(s)", nullptr, row->count).arg(row->label);
+            return row->count == 1
+                       ? tr("%1, 1 session").arg(row->label)
+                       : tr("%1, %2 sessions").arg(row->label, QString::number(row->count));
         return u"%1, %2"_s.arg(row->session->session.title,
                                texts::state(row->session->session.state));
     default:

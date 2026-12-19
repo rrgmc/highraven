@@ -1,0 +1,151 @@
+#include "ui/sessions/SessionCommands.h"
+
+#include "protocol/PullRequestUrl.h"
+#include "ui/data/Texts.h"
+#include "ui/sessions/CategoriesDialog.h"
+#include "ui/style/Icons.h"
+
+#include <QAction>
+#include <QActionGroup>
+#include <QDesktopServices>
+#include <QMenu>
+#include <QPointer>
+#include <QUrl>
+
+#include <algorithm>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+// A menu's text, in which "&" would underline the next letter.
+QString asItem(QString text)
+{
+    return text.replace(u'&', u"&&"_s);
+}
+
+QAction *addChoice(QMenu *menu, QActionGroup *group, const QString &text, bool isChosen)
+{
+    QAction *action = menu->addAction(asItem(text));
+    action->setCheckable(true);
+    action->setChecked(isChosen);
+    group->addAction(action);
+    return action;
+}
+
+} // namespace
+
+void SessionCommands::addArchive(QMenu *menu, CollectorData &data,
+                                 const QList<SessionPointer> &sessions)
+{
+    QStringList open;
+    QStringList archived;
+    for (const SessionPointer &known : sessions)
+        (known->session.archived ? archived : open) << known->session.id;
+    const auto add = [&](const QString &text, const QStringList &ids, bool isArchived) {
+        if (ids.isEmpty())
+            return;
+        QAction *action = menu->addAction(text, &data, [&data, ids, isArchived] {
+            for (const QString &id : ids)
+                data.setArchived(id, isArchived);
+        });
+        action->setObjectName(isArchived ? u"archive"_s : u"bringBack"_s);
+        action->setEnabled(data.isLive());
+    };
+    add(tr("Archive"), open, true);
+    add(tr("Bring Back from the Archive"), archived, false);
+}
+
+void SessionCommands::addCategory(QMenu *menu, CollectorData &data,
+                                  const QList<SessionPointer> &sessions)
+{
+    if (sessions.isEmpty())
+        return;
+    QStringList ids;
+    for (const SessionPointer &known : sessions)
+        ids << known->session.id;
+    const SessionCategory first = sessions.first()->session.category;
+    const bool isSame = std::ranges::all_of(sessions, [&first](const SessionPointer &known) {
+        return known->session.category.id == first.id &&
+               known->session.category.source == first.source;
+    });
+    const bool isManual = first.source == SessionCategory::Source::Manual;
+
+    QMenu *choices = menu->addMenu(tr("Category"));
+    choices->setObjectName(u"categoryMenu"_s);
+    choices->setEnabled(data.isLive());
+    auto *group = new QActionGroup(choices);
+    const auto set = [&data, ids](std::optional<qint64> category) {
+        for (const QString &id : ids)
+            data.setCategory(id, category);
+    };
+    for (const Category &category : data.categories().categories) {
+        QAction *action =
+            addChoice(choices, group, category.name, isSame && isManual && first.id == category.id);
+        action->setIcon(icons::colourDot(QColor(category.colour)));
+        QObject::connect(action, &QAction::triggered, &data, [set, id = category.id] { set(id); });
+    }
+    QAction *none =
+        addChoice(choices, group, texts::uncategorized(), isSame && isManual && first.id == 0);
+    QObject::connect(none, &QAction::triggered, &data, [set] { set(0); });
+    choices->addSeparator();
+    QAction *follow = addChoice(choices, group, tr("The Project's Default"), isSame && !isManual);
+    follow->setObjectName(u"followProject"_s);
+    QObject::connect(follow, &QAction::triggered, &data, [set] { set(std::nullopt); });
+}
+
+void SessionCommands::addProjectCategory(QMenu *menu, CollectorData &data, const QString &project)
+{
+    if (project.isEmpty())
+        return;
+    QMenu *choices = menu->addMenu(tr("Default Category of %1").arg(asItem(project)));
+    choices->setObjectName(u"projectCategoryMenu"_s);
+    choices->setEnabled(data.isLive());
+    auto *group = new QActionGroup(choices);
+    const qint64 chosen = data.categories().projects.value(project, 0);
+    for (const Category &category : data.categories().categories) {
+        QAction *action = addChoice(choices, group, category.name, chosen == category.id);
+        action->setIcon(icons::colourDot(QColor(category.colour)));
+        QObject::connect(action, &QAction::triggered, &data, [&data, project, id = category.id] {
+            data.setProjectCategory(project, id);
+        });
+    }
+    if (!data.categories().categories.isEmpty())
+        choices->addSeparator();
+    QAction *none = addChoice(choices, group, tr("None"), chosen == 0);
+    QObject::connect(none, &QAction::triggered, &data,
+                     [&data, project] { data.setProjectCategory(project, std::nullopt); });
+}
+
+void SessionCommands::addPulls(QMenu *menu, const Session &session)
+{
+    constexpr qsizetype most = 5;
+    for (const PullLink &pull : session.pulls.first(std::min(most, session.pulls.size()))) {
+        if (!PullRequestUrl::parse(pull.url))
+            continue;
+        const QUrl url(pull.url, QUrl::StrictMode);
+        menu->addAction(tr("Open #%1 in the Browser").arg(pull.number), menu,
+                        [url] { QDesktopServices::openUrl(url); });
+    }
+}
+
+void SessionCommands::addManageCategories(QMenu *menu, CollectorData &data)
+{
+    const QPointer<QWidget> parent = menu->parentWidget();
+    QAction *action = menu->addAction(tr("Manage Categories..."), &data, [&data, parent] {
+        manageCategories(data, parent ? parent->window() : nullptr);
+    });
+    action->setObjectName(u"manageCategories"_s);
+    action->setMenuRole(QAction::NoRole);
+}
+
+void SessionCommands::manageCategories(CollectorData &data, QWidget *parent)
+{
+    CategoriesDialog(data, parent).exec();
+}
+
+} // namespace highraven

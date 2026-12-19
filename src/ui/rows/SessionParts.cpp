@@ -1,0 +1,364 @@
+#include "ui/rows/SessionParts.h"
+
+#include "protocol/PullRequestUrl.h"
+#include "ui/data/Texts.h"
+
+#include <QLocale>
+
+#include <algorithm>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+// A line of the list: one of the session's repositories, with what the forges say of it, or pull
+// requests of another repository.
+struct RepoLine {
+    QString name; // "shop"
+    QString toolTip;
+    QString branch;
+    QList<PullStatus> pulls;
+    const RepoStatus *status = nullptr;
+};
+
+QString shortName(const QString &repo)
+{
+    return repo.section(u'/', -1);
+}
+
+PullStatus linkOnly(const PullLink &link)
+{
+    PullStatus pull;
+    pull.url = link.url;
+    pull.number = link.number;
+    return pull;
+}
+
+// Without the forges, a pull request that the session linked is known by its number only.
+std::vector<RepoLine> linesOf(const Session &session)
+{
+    std::vector<RepoLine> lines;
+    QSet<QString> shown;
+    QSet<const RepoStatus *> placed;
+    for (const Repo &repo : session.repos) {
+        RepoLine line;
+        line.name = !repo.repo.isEmpty() ? shortName(repo.repo)
+                    : repo.dir != "."_L1 ? shortName(repo.dir)
+                                         : session.project.section(u'/', -1);
+        line.toolTip = repo.repo;
+        if (!repo.dir.isEmpty() && repo.dir != "."_L1)
+            line.toolTip += (line.toolTip.isEmpty() ? ""_L1 : "\n"_L1) + repo.dir;
+        line.branch = !repo.branch.isEmpty() ? repo.branch : repo.headSha.left(7);
+        for (const RepoStatus &status : session.forge) {
+            if (status.dir == repo.dir && status.repo == repo.repo) {
+                line.status = &status;
+                line.pulls = status.pulls;
+                placed.insert(&status);
+                break;
+            }
+        }
+        for (const PullStatus &pull : std::as_const(line.pulls))
+            shown.insert(pull.url);
+        lines.push_back(std::move(line));
+    }
+    for (const RepoStatus &status : session.forge) {
+        if (placed.contains(&status))
+            continue;
+        for (const PullStatus &pull : status.pulls)
+            shown.insert(pull.url);
+        lines.push_back({shortName(status.repo), status.repo, {}, status.pulls, &status});
+    }
+    for (const PullLink &link : session.pulls) {
+        if (shown.contains(link.url))
+            continue;
+        auto line = std::ranges::find(lines, link.repo, &RepoLine::toolTip);
+        if (line == lines.end())
+            line = std::ranges::find(lines, shortName(link.repo), &RepoLine::name);
+        if (line == lines.end()) {
+            lines.push_back({shortName(link.repo), link.repo, {}, {}, nullptr});
+            line = lines.end() - 1;
+        }
+        line->pulls.append(linkOnly(link));
+    }
+    return lines;
+}
+
+struct Chip {
+    QString text; // after the number
+    QColor colour;
+};
+
+QColor colourOf(const PullStatus &pull)
+{
+    if (pull.isOpen())
+        return pull.draft ? rowcolours::neutral : rowcolours::good;
+    if (pull.state == "merged"_L1)
+        return rowcolours::merged;
+    return pull.state == "closed"_L1 ? rowcolours::bad : rowcolours::neutral;
+}
+
+// What stands beside an open one.
+QList<Chip> notesOf(const PullStatus &pull)
+{
+    QList<Chip> notes;
+    if (!pull.isOpen())
+        return notes;
+    if (pull.review == "approved"_L1)
+        notes.append({SessionParts::tr("approved"), rowcolours::good});
+    else if (pull.review == "changes_requested"_L1)
+        notes.append({SessionParts::tr("changes requested"), rowcolours::attention});
+    if (pull.mergeable == "conflicting"_L1)
+        notes.append({SessionParts::tr("conflict"), rowcolours::bad});
+    if (pull.mergeQueue > 0)
+        notes.append({SessionParts::tr("queue %1").arg(pull.mergeQueue), rowcolours::busy});
+    return notes;
+}
+
+QString toolTipOf(const PullStatus &pull)
+{
+    QStringList parts{u"#%1 %2"_s.arg(pull.number).arg(pull.title).trimmed()};
+    if (pull.isOpen())
+        parts << (pull.draft ? SessionParts::tr("draft") : SessionParts::tr("open"));
+    else if (pull.state == "merged"_L1)
+        parts << SessionParts::tr("merged");
+    else if (pull.state == "closed"_L1)
+        parts << SessionParts::tr("closed");
+    if (pull.isOpen() && pull.review == "review_required"_L1)
+        parts << SessionParts::tr("review required");
+    const QList<Chip> notes = notesOf(pull);
+    for (const Chip &note : notes)
+        parts << note.text;
+    if (pull.status == "no_access"_L1)
+        parts << SessionParts::tr("no access");
+    return parts.join(u" · "_s) + "\n"_L1 + pull.url;
+}
+
+// Only an address that is a pull request's is ever opened.
+QUrl linkTo(const QString &url)
+{
+    return PullRequestUrl::parse(url) ? QUrl(url, QUrl::StrictMode) : QUrl();
+}
+
+constexpr int kBarWidth = 56;
+constexpr int kBarHeight = 5;
+
+// The bar, and the time left. Skipped checks get no segment, and a bar of nothing but them none.
+void addChecks(RowLine &line, const std::optional<Checks> &checks, Time polledAt, Time now)
+{
+    if (!checks)
+        return;
+    std::vector<std::pair<QColor, int>> segments;
+    for (const auto &[colour, count] :
+         {std::pair{rowcolours::good, checks->passed}, std::pair{rowcolours::bad, checks->failed},
+          std::pair{rowcolours::attention, checks->running},
+          std::pair{rowcolours::neutral, checks->queued}}) {
+        if (count > 0)
+            segments.emplace_back(colour, count);
+    }
+    if (segments.empty())
+        return;
+    const QString toolTip = SessionParts::checksToolTip(*checks, polledAt, now);
+    if (RowPart *bar = line.shape(RowPart::Kind::Segments, kBarWidth, kBarHeight)) {
+        bar->segments = std::move(segments);
+        bar->toolTip = toolTip;
+    }
+    if (checks->running > 0 && checks->etaSeconds) {
+        const auto since = std::chrono::duration_cast<std::chrono::seconds>(now - polledAt).count();
+        const int left = *checks->etaSeconds - (isSet(polledAt) ? int(since) : 0);
+        if (RowPart *text = line.text(texts::timeLeft(left), Look::SmallDim))
+            text->toolTip = toolTip;
+    }
+}
+
+} // namespace
+
+int SessionParts::repoLines(const Session &session)
+{
+    // As many as linesOf() makes: it is counted for every row, and most have no pull request.
+    if (session.forge.isEmpty() && session.pulls.isEmpty())
+        return int(session.repos.size());
+    return int(linesOf(session).size());
+}
+
+void SessionParts::addRepoLine(RowLine &line, const Session &session, int which, Time now)
+{
+    const std::vector<RepoLine> lines = linesOf(session);
+    const RepoLine &repo = lines.at(size_t(which));
+    const int nameRoom = std::max(80, line.room() * 2 / 5);
+    if (RowPart *name =
+            line.text(repo.branch.isEmpty() ? repo.name : repo.name + u" · "_s + repo.branch,
+                      Look::SmallDim, repo.pulls.isEmpty() ? -1 : nameRoom))
+        name->toolTip = repo.branch.isEmpty() ? repo.toolTip : repo.toolTip + "\n"_L1 + repo.branch;
+
+    for (qsizetype i = 0; i < repo.pulls.size(); ++i) {
+        const PullStatus &pull = repo.pulls.at(i);
+        const QString number = "#"_L1 + QString::number(pull.number);
+        const QString rest = u"+%1"_s.arg(repo.pulls.size() - i);
+        // When not all fit, the last thing in the line says how many do not.
+        const int forRest =
+            i + 1 < repo.pulls.size() ? line.badgeWidth(u"+99"_s) + RowLine::kGap : 0;
+        if (line.room() < line.badgeWidth(number) + forRest) {
+            if (RowPart *more = line.text(rest, Look::SmallDim)) {
+                QStringList left;
+                for (const PullStatus &other : repo.pulls.sliced(i))
+                    left << toolTipOf(other);
+                more->toolTip = left.join(u'\n');
+            }
+            break;
+        }
+        line.reserve(forRest);
+        if (RowPart *chip = line.badge(number, colourOf(pull))) {
+            chip->toolTip = toolTipOf(pull);
+            chip->link = linkTo(pull.url);
+        }
+        const QList<Chip> notes = notesOf(pull);
+        for (const Chip &note : notes) {
+            if (RowPart *text = line.text(note.text, Look::Small))
+                text->colour = note.colour;
+        }
+        if (pull.isOpen())
+            addChecks(line, pull.checks, pull.polledAt, now);
+        line.reserve(-forRest);
+    }
+    if (!repo.status)
+        return;
+    if (repo.status->commit)
+        addChecks(line, repo.status->commit->checks, repo.status->commit->polledAt, now);
+    const QString &status = repo.status->status;
+    if (status == "not_pushed"_L1)
+        line.text(tr("not pushed"), Look::SmallFaint);
+    else if (status == "no_access"_L1)
+        line.text(tr("no access"), Look::SmallFaint);
+    else if (status == "token_failing"_L1)
+        line.text(tr("token rejected"), Look::SmallFaint);
+}
+
+std::vector<SessionParts::Tag> SessionParts::tagsOf(const Session &session)
+{
+    std::vector<Tag> tags;
+    if (session.stuck)
+        tags.push_back({tr("possibly stuck"), rowcolours::attention,
+                        tr("Nothing has come from it for a while."), false});
+    if (hasFailingChecks(session.forge))
+        tags.push_back({tr("checks failing"), rowcolours::bad, failingToolTip(session), false});
+    if (session.stale)
+        tags.push_back({tr("stale"), rowcolours::neutral,
+                        tr("Nothing has come from it for so long that it may be gone."), false});
+    if (session.archived)
+        tags.push_back({tr("archived"), rowcolours::neutral, {}, false});
+    return tags;
+}
+
+SessionParts::Tag SessionParts::categoryTag(const SessionCategory &category)
+{
+    const bool isManual = category.source == SessionCategory::Source::Manual;
+    const QColor colour(category.colour);
+    return {category.name, colour.isValid() ? colour : rowcolours::neutral,
+            isManual ? tr("Category: %1").arg(category.name)
+                     : tr("Category: %1, the default of its project").arg(category.name),
+            !isManual};
+}
+
+void SessionParts::addTag(RowLine &line, const Tag &tag)
+{
+    if (RowPart *badge = line.badge(tag.text, tag.colour)) {
+        badge->toolTip = tag.toolTip;
+        badge->isItalic = tag.isItalic;
+    }
+}
+
+QString SessionParts::stateToolTip(const Session &session)
+{
+    QStringList lines{
+        tr("%1 since %2").arg(texts::state(session.state), texts::fullMoment(session.stateSince))};
+    if (session.state == SessionState::Background) {
+        if (const QString waits = texts::background(session.subagents, session.waitPr);
+            !waits.isEmpty())
+            lines[0] += u" · "_s + waits;
+    }
+    if (!session.stateEvent.isEmpty())
+        lines << tr("Known from %1").arg(session.stateEvent);
+    return lines.join(u'\n');
+}
+
+QColor SessionParts::contextColour(const Tokens &tokens)
+{
+    const qint64 percent = tokens.window > 0 ? tokens.context * 100 / tokens.window : 0;
+    return percent >= 90   ? rowcolours::bad
+           : percent >= 80 ? rowcolours::attention
+                           : rowcolours::neutral;
+}
+
+QString SessionParts::tokensToolTip(const Tokens &tokens)
+{
+    const QLocale locale;
+    QStringList lines;
+    if (tokens.window > 0) {
+        lines << tr("Context: %1 of %2 tokens (%3)")
+                     .arg(locale.toString(tokens.context), locale.toString(tokens.window),
+                          texts::percent(tokens.context, tokens.window));
+    } else {
+        lines << tr("Context: %1 tokens").arg(locale.toString(tokens.context));
+    }
+    lines << tr("Used so far, subagents included: input %1, cache writes %2, cache reads %3, "
+                "output %4")
+                 .arg(texts::count(tokens.input), texts::count(tokens.cacheWrite),
+                      texts::count(tokens.cacheRead), texts::count(tokens.output));
+    if (!tokens.model.isEmpty())
+        lines << tr("Model: %1").arg(tokens.model);
+    return lines.join(u'\n');
+}
+
+QString SessionParts::timesToolTip(const WorkTimes &times)
+{
+    return tr("Working: %1\nWaiting on me: %2\nIdle: %3")
+        .arg(texts::duration(times.worked), texts::duration(times.waiting),
+             texts::duration(times.idle));
+}
+
+QString SessionParts::checksToolTip(const Checks &checks, Time polledAt, Time now)
+{
+    QStringList counts;
+    if (checks.passed > 0)
+        counts << tr("%1 passed").arg(checks.passed);
+    if (checks.failed > 0)
+        counts << tr("%1 failed").arg(checks.failed);
+    if (checks.running > 0)
+        counts << tr("%1 running").arg(checks.running);
+    if (checks.queued > 0)
+        counts << tr("%1 queued").arg(checks.queued);
+    if (checks.skipped > 0)
+        counts << tr("%1 skipped").arg(checks.skipped);
+    QStringList lines{tr("Checks: %1").arg(counts.join(", "_L1))};
+    for (const Checks::Failing &failing : checks.failing)
+        lines << tr("Failed: %1").arg(failing.name);
+    if (isSet(polledAt))
+        lines << tr("Seen at %1").arg(texts::moment(polledAt, now));
+    return lines.join(u'\n');
+}
+
+QString SessionParts::failingToolTip(const Session &session)
+{
+    QStringList names;
+    const auto add = [&names](const std::optional<Checks> &checks) {
+        if (!checks)
+            return;
+        for (const Checks::Failing &failing : checks->failing)
+            names << failing.name;
+    };
+    for (const RepoStatus &repo : session.forge) {
+        if (repo.commit && !repo.commit->isOnDefaultBranch)
+            add(repo.commit->checks);
+        for (const PullStatus &pull : repo.pulls) {
+            if (pull.isOpen())
+                add(pull.checks);
+        }
+    }
+    return names.isEmpty() ? tr("A check failed") : tr("Failed: %1").arg(names.join(", "_L1));
+}
+
+} // namespace highraven

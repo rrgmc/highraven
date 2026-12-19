@@ -1,0 +1,60 @@
+#pragma once
+
+#include <QListView>
+#include <QUrl>
+
+#include <functional>
+
+namespace highraven
+{
+
+class RowDelegate;
+class RowModel;
+
+// The list of a panel: rows of different heights, drawn by a RowDelegate. When rows come, go or
+// move, what the user looks at stays where it is, and so does the selection.
+class RowListView : public QListView
+{
+    Q_OBJECT
+
+public:
+    RowListView(RowModel *model, RowDelegate *delegate, QWidget *parent = nullptr);
+
+    // Opens the address of a pull request in the browser. A test puts its own here.
+    void setOpenLink(std::function<void(const QUrl &)> open) { m_openLink = std::move(open); }
+
+    QSize minimumSizeHint() const override { return {60, 40}; }
+    QSize sizeHint() const override { return {320, 240}; }
+
+signals:
+    void rowOpened(const QModelIndex &index); // a double click
+    void returnPressed(const QModelIndex &index);
+    // The right or the left key, on a row that can be opened out.
+    void expandRequested(const QModelIndex &index, bool isExpanded);
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void mouseDoubleClickEvent(QMouseEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
+
+private:
+    void remember();
+    void restore();
+    QUrl linkAt(const QPoint &position) const;
+
+    RowModel *m_model;
+    RowDelegate *m_delegate;
+    std::function<void(const QUrl &)> m_openLink;
+    QUrl m_pressedLink;
+
+    // Around a change of rows.
+    QString m_topKey; // of the first row in sight; empty when the list is at its start
+    int m_topOffset = 0;
+    QStringList m_selectedKeys;
+    QString m_currentKey;
+    bool m_wasReset = false;
+};
+
+} // namespace highraven

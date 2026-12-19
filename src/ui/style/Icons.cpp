@@ -129,6 +129,21 @@ void draw(QPainter *p, Icon which)
         p->drawLine(QPointF(4, 4), QPointF(12, 12));
         p->drawLine(QPointF(12, 4), QPointF(4, 12));
         break;
+    case Icon::Filter:
+    case Icon::FilterOn: {
+        const QPolygonF funnel =
+            line({{2.4, 3.2}, {13.6, 3.2}, {9.6, 8.4}, {9.6, 12}, {6.4, 13.6}, {6.4, 8.4}});
+        if (which == Icon::FilterOn)
+            p->setBrush(p->pen().color());
+        p->drawPolygon(funnel);
+        break;
+    }
+    case Icon::Back:
+        p->drawPolyline(line({{9.8, 3.6}, {5.4, 8}, {9.8, 12.4}}));
+        break;
+    case Icon::Forward:
+        p->drawPolyline(line({{6.2, 3.6}, {10.6, 8}, {6.2, 12.4}}));
+        break;
     case Icon::Sessions:
         for (const qreal y : {3.8, 8.0, 12.2}) {
             dot(p, QPointF(3.4, y), 1.15);

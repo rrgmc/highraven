@@ -167,6 +167,19 @@ HTTPS with JSON bodies (plain HTTP on loopback until M4). Every request carries 
 
 The JSON of sessions, categories, entries, hours and notices is written and read by `src/protocol`, which every app uses.
 
+### Pull requests in a session
+
+From M8 on a session's `forge` holds what [GitHub and GitLab say](collector.md#pull-requests-and-ci) about its repositories. Nothing is there until then, and the UI draws what is there:
+
+| Key | What |
+|---|---|
+| `dir`, `repo` | which of the session's `repos` it is about. No `dir`: only a pull request of it was linked |
+| `status` | why there is nothing more: `token_failing`, `no_access` or `not_pushed` |
+| `pulls` | open ones first, then the newest: `url`, `number`, `title`, `state` (`open`, `merged`, `closed`), `draft`, `review` (`approved`, `changes_requested`, `review_required`), `mergeable` (`mergeable`, `conflicting`, `unknown`), `merge_queue` (its place), `head_branch`, `head_sha`, `checks`, `status`, `polled_at` |
+| `commit` | the head commit, when its branch has no pull request: `sha`, `default` (it is on the default branch), `checks`, `status`, `polled_at` |
+
+`checks` is `{"state", "total", "passed", "failed", "running", "queued", "skipped", "failing": [{"name", "url"}], "eta_seconds"}`. The time left is the one at `polled_at`, and is left out when it is not known.
+
 ### Errors
 
 `{"error": "<code>", "message": "…"}`:

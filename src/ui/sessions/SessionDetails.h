@@ -1,0 +1,93 @@
+#pragma once
+
+#include "ui/data/CollectorData.h"
+
+#include <QMainWindow>
+#include <QPointer>
+
+class QFormLayout;
+class QGridLayout;
+class QLabel;
+class QNetworkReply;
+class QSplitter;
+class QStackedWidget;
+class QToolButton;
+class QVBoxLayout;
+
+namespace highraven
+{
+
+class ActivityModel;
+class PartsWidget;
+
+// Everything about one session: what it is, its summary, repositories, pull requests, tokens and
+// working time, and its timeline. It follows the collector, also to another one.
+class SessionDetails : public QMainWindow
+{
+    Q_OBJECT
+
+public:
+    SessionDetails(CollectorData &collector, const QString &session,
+                   const QList<QAction *> &appActions, QWidget *parent = nullptr);
+    ~SessionDetails() override;
+
+    QString session() const { return m_session; }
+    // Null while it is not known.
+    const SessionPointer &known() const { return m_known; }
+
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+
+private:
+    // A heading with something under it, hidden together.
+    struct Section {
+        QLabel *heading = nullptr;
+        QWidget *body = nullptr;
+
+        void setVisible(bool isVisible) const;
+    };
+
+    QWidget *makeInfo();
+    QWidget *makeTimeline();
+    Section addSection(QVBoxLayout *column, const QString &heading, QWidget *body);
+    void makeMenus(const QList<QAction *> &appActions);
+
+    void refresh(); // takes the session from the copy, or asks for it
+    void ask();
+    void show(const SessionPointer &known);
+    void showMessage(const QString &title, const QString &text);
+    void showNote();
+    void showTimes();
+    void showTimelineEnd();
+
+    CollectorData &m_data;
+    const QString m_session;
+    SessionPointer m_known;
+    QPointer<QNetworkReply> m_reply;
+    bool m_asksAgain = false;
+
+    QStackedWidget *m_pages = nullptr;
+    QSplitter *m_splitter = nullptr;
+    QWidget *m_message = nullptr;
+    QLabel *m_note = nullptr;
+    QLabel *m_title = nullptr;
+    PartsWidget *m_tags = nullptr;
+    QToolButton *m_categoryButton = nullptr;
+    QToolButton *m_archiveButton = nullptr;
+    QLabel *m_question = nullptr;
+    QLabel *m_summary = nullptr;
+    QLabel *m_tokens = nullptr;
+    QLabel *m_times = nullptr;
+    QGridLayout *m_days = nullptr;
+    QFormLayout *m_facts = nullptr;
+    PartsWidget *m_repos = nullptr;
+    Section m_questionSection;
+    Section m_summarySection;
+    Section m_reposSection;
+    Section m_tokensSection;
+    Section m_timesSection;
+    ActivityModel *m_timeline = nullptr;
+    QLabel *m_timelineNote = nullptr;
+};
+
+} // namespace highraven

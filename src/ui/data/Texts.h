@@ -35,6 +35,8 @@ QString maxAge(std::chrono::seconds age); // "last 24 h"
 
 // "waits on CI", "2 subagents", for a session in the background. Empty otherwise.
 QString background(int subagents, const QString &waitPr);
+// "1 needs input", "3 need input".
+QString needInput(int count);
 // What happened, in a few words: "Started", "was working".
 QString activity(const Activity &entry);
 

@@ -2,6 +2,7 @@
 #include "ui/dashboard/DashboardTabBar.h"
 #include "ui/style/AppStyle.h"
 
+#include <QCommonStyle>
 #include <QImage>
 #include <QPainter>
 #include <QStyleFactory>
@@ -28,6 +29,17 @@ public:
     }
 };
 
+// Fills everything with the accent that it is given.
+class AccentStyle : public QCommonStyle
+{
+public:
+    void drawPrimitive(PrimitiveElement, const QStyleOption *option, QPainter *painter,
+                       const QWidget *) const override
+    {
+        painter->fillRect(option->rect, option->palette.accent());
+    }
+};
+
 Dashboard named(const QString &name, const QString &colour)
 {
     Dashboard dashboard;
@@ -46,6 +58,28 @@ class AppStyleTest : public QObject
 private slots:
     void tabsShowTheirNames_data() { bases(); }
     void noCloseButtonUnderTheArrows_data() { bases(); }
+
+    // Also in a window behind another, which Windows gives the window's colour as accent in the
+    // dark.
+    void ticksKeepTheirFill()
+    {
+        AppStyle style;
+        style.setBaseStyle(new AccentStyle);
+        const QColor accent(50, 166, 255);
+        for (const QStyle::PrimitiveElement element :
+             {QStyle::PE_IndicatorCheckBox, QStyle::PE_IndicatorRadioButton}) {
+            QStyleOptionButton option;
+            option.rect = QRect(0, 0, 20, 20);
+            option.palette.setColor(QPalette::Active, QPalette::Accent, accent);
+            option.palette.setColor(QPalette::Inactive, QPalette::Accent, QColor(30, 30, 30));
+            option.palette.setCurrentColorGroup(QPalette::Inactive);
+            QImage image(20, 20, QImage::Format_ARGB32_Premultiplied);
+            QPainter painter(&image);
+            style.drawPrimitive(element, &option, &painter);
+            painter.end();
+            QCOMPARE(image.pixelColor(10, 10), accent);
+        }
+    }
 
     // With room for all, no name is cut, with a colour dot or without.
     void tabsShowTheirNames()

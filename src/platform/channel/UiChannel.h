@@ -34,6 +34,8 @@ namespace uichannel
 
 inline constexpr char ping[] = "ping"; // only answers: the UI is there
 inline constexpr char show[] = "show"; // shows the main window
+// Opens the details window of the session in "id". A clicked notification sends it.
+inline constexpr char openSession[] = "openSession";
 
 QJsonObject request(const char *action, QJsonObject arguments = {});
 

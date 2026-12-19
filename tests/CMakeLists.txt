@@ -1,5 +1,6 @@
 # One folder for each library in src/, and for what only shows in the finished programs.
 add_subdirectory(support)
+add_subdirectory(samples)
 add_subdirectory(hook)
 add_subdirectory(protocol)
 add_subdirectory(platform_core)

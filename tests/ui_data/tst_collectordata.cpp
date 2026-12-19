@@ -36,7 +36,7 @@ private slots:
     void init()
     {
         server = std::make_unique<TestServer>(quickStream());
-        choice = std::make_unique<FakeChoice>(server->url({}));
+        choice = std::make_unique<FakeChoice>(server->url({}), kToken);
         data = std::make_unique<CollectorData>(*choice, quickClient());
     }
     void cleanup()
@@ -226,14 +226,12 @@ private slots:
     void missingCategories()
     {
         server->board->addCategory("Work", {});
-        SessionListModel list(*data);
-        SessionListSettings settings;
-        settings.filter.category.include = {"work", "", "Play"};
-        list.setSettings(settings);
-        QCOMPARE(list.missingCategories(), QStringList()); // nobody knows yet
+        SessionFilter filter;
+        filter.category.include = {"work", "", "Play"};
+        QCOMPARE(data->missingCategories(filter), QStringList()); // nobody knows yet
         data->start();
         QTRY_VERIFY(data->isLive());
-        QCOMPARE(list.missingCategories(), QStringList{"Play"});
+        QCOMPARE(data->missingCategories(filter), QStringList{"Play"});
     }
 
     void feedInPages()

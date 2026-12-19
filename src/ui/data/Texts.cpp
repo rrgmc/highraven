@@ -28,6 +28,13 @@ QDateTime local(Time time)
     return QDateTime::fromMSecsSinceEpoch(time.time_since_epoch().count());
 }
 
+// Names of days and months stand in the middle of our own words, so they are in their language.
+// Whole dates and numbers are as the system writes them.
+QLocale words()
+{
+    return QLocale(QLocale::English, QLocale::UnitedKingdom);
+}
+
 // One decimal, rounded down, and none when it is zero.
 QString oneDecimal(qint64 value, qint64 unit)
 {
@@ -147,7 +154,7 @@ QString moment(Time time, Time now)
 {
     if (!isSet(time) || dayOf(time) == dayOf(now))
         return clock(time);
-    return u"%1 %2"_s.arg(QLocale().toString(dayOf(time), u"d MMM"_s), clock(time));
+    return u"%1 %2"_s.arg(words().toString(dayOf(time), u"d MMM"_s), clock(time));
 }
 
 QString day(QDate day, QDate today)
@@ -156,8 +163,8 @@ QString day(QDate day, QDate today)
         return tr("Today");
     if (day.addDays(1) == today)
         return tr("Yesterday");
-    return QLocale().toString(day, day.year() == today.year() ? u"dddd d MMMM"_s
-                                                              : u"dddd d MMMM yyyy"_s);
+    return words().toString(day,
+                            day.year() == today.year() ? u"dddd d MMMM"_s : u"dddd d MMMM yyyy"_s);
 }
 
 QString fullMoment(Time time)
@@ -207,6 +214,11 @@ QString background(int subagents, const QString &waitPr)
     else if (!waitPr.isEmpty())
         parts << tr("waits on CI of %1").arg("#"_L1 + waitPr.section(u'/', -1));
     return parts.join(", "_L1);
+}
+
+QString needInput(int count)
+{
+    return count == 1 ? tr("1 needs input") : tr("%1 need input").arg(count);
 }
 
 QString activity(const Activity &entry)
