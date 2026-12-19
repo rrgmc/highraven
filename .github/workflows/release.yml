@@ -27,6 +27,12 @@ jobs:
     uses: RangelReale/personal-ai-rules/.github/workflows/cpp-release.yml@v0.15.0
     with:
       version: ${{ needs.check.outputs.version }}
+      # windows-2022 has NSIS, which makes the setup; windows-2025 does not.
+      matrix: >-
+        [
+          {"os": "windows-2022", "preset": "windows-ninja", "setup": "pwsh -File scripts/setup.ps1"},
+          {"os": "macos-26", "preset": "macos", "setup": "sh scripts/setup.sh"}
+        ]
 
   # Component release jobs (see release-component-*.yml) go here; add each to publish's needs.
 
