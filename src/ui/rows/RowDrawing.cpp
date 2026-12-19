@@ -14,6 +14,14 @@ namespace
 {
 
 constexpr int kBadgePadding = 5;
+constexpr int kPillPadding = 7;
+constexpr int kPillIconGap = 3;
+
+// As high as a small capital letter and a little more.
+int pillIconSize(const RowStyle &style)
+{
+    return style.metrics(Look::Small).ascent();
+}
 
 QFont scaled(const QFont &font, qreal factor)
 {
@@ -196,6 +204,33 @@ RowPart *RowLine::badge(const QString &text, const QColor &colour)
                  std::min(m_height, m_style.metrics(Look::Small).height() + 2));
 }
 
+int RowLine::pillWidth(const QString &text) const
+{
+    return m_style.width(text, Look::Small) + pillIconSize(m_style) + kPillIconGap +
+           2 * kPillPadding;
+}
+
+int RowLine::leastPillWidth() const
+{
+    return pillWidth({}) + 4 * m_style.metrics(Look::Small).averageCharWidth();
+}
+
+RowPart *RowLine::pill(const QString &text, icons::Icon icon, const QColor &colour, int maxWidth)
+{
+    const int whole = pillWidth(text);
+    const int width = std::min(whole, maxWidth < 0 ? room() : std::min(room(), maxWidth));
+    if (width < whole && width < leastPillWidth())
+        return nullptr;
+    RowPart part;
+    part.kind = RowPart::Kind::Pill;
+    part.text = text;
+    part.look = Look::SmallDim;
+    part.colour = colour;
+    part.icon = icon;
+    return place(std::move(part), width,
+                 std::min(m_height, m_style.metrics(Look::Small).height() + 2));
+}
+
 RowPart *RowLine::dot(const QColor &colour)
 {
     RowPart *part = shape(RowPart::Kind::Dot, 8, 8);
@@ -300,6 +335,22 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             paintText(painter, part, rect.adjusted(kBadgePadding - 1, 0, -kBadgePadding + 1, 0),
                       style, style.inked(part.colour), Qt::AlignHCenter);
             break;
+        case RowPart::Kind::Pill: {
+            QColor outline = part.colour;
+            outline.setAlphaF(0.5f); // also over a selected row
+            painter.setPen(outline);
+            painter.setBrush(Qt::NoBrush);
+            const QRectF edge = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5);
+            painter.drawRoundedRect(edge, edge.height() / 2, edge.height() / 2);
+            const int side = pillIconSize(style);
+            const QRectF icon(rect.x() + kPillPadding, rect.y() + (rect.height() - side) / 2.0,
+                              side, side);
+            icons::paint(painter, icon, part.icon, style.inked(part.colour));
+            paintText(painter, part,
+                      rect.adjusted(kPillPadding + side + kPillIconGap, 0, -kPillPadding, 0), style,
+                      style.colour(part.look), Qt::AlignLeft);
+            break;
+        }
         case RowPart::Kind::Dot:
             painter.setPen(Qt::NoPen);
             painter.setBrush(part.colour);

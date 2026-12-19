@@ -130,14 +130,12 @@ private:
         row.key = session.id;
         row.depth = depth;
         row.session = known;
-        QStringList where;
         if (!m_groupsProject && !session.project.isEmpty())
-            where << session.project;
+            row.fields.push_back({GroupLevel::Project, session.project});
         if (!m_groupsMachine && !session.machine.isEmpty())
-            where << session.machine;
+            row.fields.push_back({GroupLevel::Machine, session.machine});
         if (!m_groupsAccount && !session.account.isEmpty())
-            where << session.account;
-        row.where = where.join(u" · "_s);
+            row.fields.push_back({GroupLevel::Account, session.account});
         row.showsCategory = !m_groupsCategory;
         row.showsSummary = m_settings.summaries;
         row.category = category;

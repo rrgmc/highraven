@@ -328,6 +328,7 @@ struct Pictures {
              {"order", "title"},
              {"filter", QJsonObject{{"category", QJsonObject{{"include", QJsonArray{"Client work",
                                                                                     "Gone"}}}}}}});
+        list->setCurrentIndex(list->model()->index(1, 0)); // the pills on a selected row
         take(window, "sessions-filtered");
         panel->setSettings(
             {{"filter",

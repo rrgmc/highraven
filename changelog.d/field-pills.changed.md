@@ -1,0 +1,1 @@
+- In the session list, the project, machine and account of a session show as pills with an icon each, for those that the list is not grouped by.
