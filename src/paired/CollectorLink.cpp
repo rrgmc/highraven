@@ -158,8 +158,8 @@ void CollectorLink::found(const HostPort &place, const PinnedAnswer &answer)
     const QJsonObject body = answer.json().value_or(QJsonObject());
     KnownCollector known = m_collector;
     known.last = place;
-    if (const QString name = toShownName(body.value("name"_L1).toString()); !name.isEmpty())
-        known.name = name;
+    if (const QString name = body.value("name"_L1).toString(); !name.isEmpty())
+        known.name = toShownName(name);
     const bool isNews = known != m_collector;
     m_collector = known;
     m_client.setAddress(place.host, place.port);

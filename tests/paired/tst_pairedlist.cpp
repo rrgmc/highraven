@@ -236,10 +236,15 @@ void PairedListTest::readsPlaces()
 
 void PairedListTest::namesTheMachine()
 {
-    QVERIFY(!machineName(*m_paths).isEmpty());
+    const QString system = machineName(*m_paths);
+    QVERIFY(!system.isEmpty());
     QVERIFY(QDir().mkpath(m_paths->dataFolder(App::Reporter)));
     QFile file(m_paths->configFile(App::Reporter));
     QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(R"({"heartbeat_seconds": 5})");
+    file.close();
+    QCOMPARE(machineName(*m_paths), system);
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
     file.write(R"({"machine": " work laptop "})");
     file.close();
     QCOMPARE(machineName(*m_paths), u"work laptop"_s);

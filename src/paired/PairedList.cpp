@@ -179,12 +179,11 @@ QString machineName(const AppPaths &paths)
     QFile file(paths.configFile(App::Reporter));
     if (file.open(QIODevice::ReadOnly)) {
         const QString name =
-            toShownName(QJsonDocument::fromJson(file.readAll())["machine"_L1].toString());
+            QJsonDocument::fromJson(file.readAll())["machine"_L1].toString().trimmed();
         if (!name.isEmpty())
-            return name;
+            return toShownName(name);
     }
-    const QString name = toShownName(QSysInfo::machineHostName().section(u'.', 0, 0));
-    return name.isEmpty() ? u"unknown"_s : name;
+    return toShownName(QSysInfo::machineHostName().section(u'.', 0, 0));
 }
 
 } // namespace highraven
