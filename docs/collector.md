@@ -257,9 +257,59 @@ So that a machine whose address changes is still found. Reporters and the UI sen
 - A file that others can read is made private at the next start, with a warning when it holds a token. The collector does not start when that fails.
 - `highraven-collector run` serves until it is stopped, `stop` stops the running one, and `status` says whether it runs, where, and which version. `autostart on`, `off` and `status` are about starting the tray version at logon.
 - `highraven-collector pair` opens it for pairing, shows the number of the machine that asks, and takes a yes or no. Ctrl+C closes it. `machines` lists the paired ones, and `machines remove <number or name>` revokes one. All of them ask the running collector.
+- `highraven-collector service <command>` is for [the Windows service](#the-windows-service), which the commands above do not reach.
 
 ## Running as a service
 
-- **Windows service:** restart on failure, with growing delays. Tokens never go on its recorded command line. Its log is a file with a size limit.
+- **Windows service:** [below](#the-windows-service).
 - **Container:** not root, with a volume for the data folder. `/healthz` is its health check. Broadcasts do not reach a container's own network, so discovery needs the host's, or an address set by hand.
 - **Everywhere:** stopping ends the streams first, waits up to a second for the clients to take it, and closes the database properly, leaving no `-wal` file behind.
+
+### The Windows service
+
+For a computer whose collector has to run with nobody signed in. The setup does not install it, since it works without an administrator. The commands, in a terminal that runs as administrator:
+
+| `highraven-collector service …` | Does |
+|---|---|
+| `install` | sets it up and starts it, or brings it to this version |
+| `install --move-data [<folder>]` | the same, and moves the collector of your home folder into it, or the one of another `.highraven` folder |
+| `uninstall` | stops and removes it. Its data stays |
+| `start`, `stop` | from the next start of the computer it runs again in any case |
+| `status` | also in an ordinary terminal, where it says less |
+| `pair`, `machines`, `machines remove …` | as without `service`, for the collector in it |
+| `run` | only Windows gives this one |
+
+Without an administrator's rights a command says that it needs them, and changes nothing. It never asks Windows for them by itself.
+
+**The account.** It runs as `NT SERVICE\HighRavenCollector`, an account that Windows makes for this one service.
+
+- It has no password, so none is typed, stored or on a command line. It can do no more than any user, and has no user's files. It gives up the right to act as a user that connects to it, which every service has by default.
+- **Not the user's own account:** that needs the password, in a dialog of the system, and again after each change of it. The service would also have all that its user has.
+- **Not `LocalService`:** other services have that account too, and could read the tokens. **Not `LocalSystem`:** it may do everything.
+
+**The files.**
+
+| Where | What | Who may change it |
+|---|---|---|
+| `C:\Program Files\High Raven Collector` | a copy of the program, with only what it needs | administrators |
+| `C:\ProgramData\High Raven` | its data, as in `.highraven`, with `collector\collector.log` | the service and administrators, who alone can read it |
+
+- **It never runs the program of the setup.** That one is in a folder that its user can change, so every program of the user could put another file there and get the rights of the service. `install` makes the copy, after trying that it starts. So give that command only with a program that you trust, as with any other that runs as administrator.
+- **So an upgrade or removal of High Raven does not touch the service,** which goes on with its own version. The setup and the uninstaller notice it and say which command brings it up to date or removes it.
+- **A data folder that is there already** is used only when it belongs to the service or to administrators, and nobody else can open it. Every user may make folders in `C:\ProgramData`, and could leave one with a key or settings for the service to find.
+
+**This computer's own programs** cannot read the service's `pairing.json`, and that stays so: whoever can read it may do everything. They pair as any other computer does, once, with `service pair` and **Connect to a Collector…**. The UI then has no **Pair a Machine…** for it; that is `service pair` too.
+
+**A collector that was there** goes on in the service with `--move-data`: its key, its database and its settings move, so every computer stays paired, this one as well. It has to be stopped first. The old files are put aside in `collector\moved` and not deleted, and the collector no longer starts at sign-in. When the service does not start, nothing is moved. Without the option, the service is a new collector.
+
+**The tray version beside it** has other files, so its lock does not stop it, but the port does: it says that the service runs, and ends. Only one of the two can be the collector of a computer with the default ports.
+
+**Other computers** reach it once the firewall lets them. Windows does not ask for a service, so `install` prints the command that makes the rule, for private networks only, and leaves it to you.
+
+**Its life:**
+
+- It starts with the computer. After a failure Windows starts it again after 5 s, then 1 min, then every 5 min, and begins anew after a day without one. A start that fails counts, such as with a port in use or a wrong `config.json`, and its log says why.
+- `stop` and a shutdown of the computer stop it as everywhere. At a shutdown it has 30 s.
+- While it starts and stops, it tells Windows every 2 s that it goes on. A start that takes over 10 minutes, or a stop over one, counts as hung.
+- The log has a limit of 1 MB, with one older file beside it. It holds no token.
+- With `--data` it is a test copy, under a name, a program folder and ports of its own. `packaging/windows/check-service.ps1` uses that to try all of this.
