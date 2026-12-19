@@ -105,6 +105,21 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 - The ranked list, discovery, and moving between collectors.
 - A queue per collector, with the 30 days and the size limit.
 
+**As built, the first part** (what stands alone, in `src/secure` and `src/discovery`; checked on Windows 11 and in a Debian 13 container, not yet on macOS):
+
+- The collector's key and certificate (`CollectorIdentity`), made by each system's own cryptography. A missing or damaged part is an error, never silently a new collector.
+- `PinnedClient` sends nothing before it has checked the server's fingerprint. A test server that keeps every decrypted byte got none from a client that expected another key.
+- [Pairing](protocol.md#pairing) as pure logic for both sides, `MachinePairer` that runs the machine's side over HTTPS, and the way for the collector's own machine. The tests put a program in between, one that passes everything on and one with values of its own, and replay, change and delay messages.
+- **Both users have to say yes,** not only the collector's ([why](protocol.md#why-it-is-like-this)).
+- [Two tokens](protocol.md#tokens) for each machine, kept as hashes.
+- [Discovery](collector.md#discovery): the responder and `CollectorSeeker`. Only tried on loopback and with invented networks, never with a real broadcast.
+- What the systems' TLS does is in [platforms.md](platforms.md#tls). On Windows, Schannel leaves a copy of the key, which the collector has to delete (`removeStoredKey`).
+
+**Left for the second part:**
+
+- The collector: HTTPS on every address with `serverTls`, the route `/pair`, the `machines` table and `/machines`, `AccessList` on the stored hashes, `pairing.json` at each start, `removeStoredKey` after the start and at the stop, the discovery responder, its name, and the `pair` command.
+- Reporter and the UI: `useSystemTls` first, the paired collectors in a private file, the lists and dialogs, the `pair` command, the ranked list, moving between collectors, and a queue for each.
+
 Done when a laptop with its own collector is taken off the network, keeps a live board, and the home collector catches up on return with nothing doubled; and when a new machine is paired without copying or typing a key.
 
 ## M5 UI: dashboards and layout

@@ -102,6 +102,40 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 - Paths in hook input on Windows have backslashes.
 - **Windows signs in to a server** as soon as a program looks at a path on it (`\\server\share`), and waits seconds for one that is not there. Never look at such a path just because a text names it.
 
+## TLS
+
+How the collector's HTTPS works on each system (M4, Qt 6.10.3). The collector has an RSA key of 3072 bits and a certificate it signed itself, and a client checks nothing but the fingerprint of the key.
+
+### On every system
+
+- **Use the system's own TLS,** and say so: `useSystemTls()` at the start of every program. With OpenSSL on the `PATH`, as Git for Windows puts it, Qt picks that instead, so the same program would behave differently on two machines. Linux has only OpenSSL, which its package brings.
+- **Decide on the fingerprint, never on the errors.** A self-signed certificate gives other errors with each backend.
+- **Qt waits for a decision only where there is an error.** `QNetworkAccessManager` lets a handler of `sslErrors` refuse before anything is sent. Where the system finds nothing wrong, such as with a certificate that the user once trusted, `encrypted` comes too late: the request may have been sent. So `PinnedClient` makes sure there is always an error, with an empty list of authorities and a name that no server can have (`collector.invalid`).
+- **Ignore only the errors at hand,** which name the certificate. Ignoring all would also let another server in, should Qt connect again for the same request.
+- Ask for TLS 1.2 or later, never for 1.3: macOS has only 1.2 here.
+- `QHttpServer::bind()` takes over the server it is given, so a `QSslServer` belongs on the heap.
+
+### Windows (Schannel)
+
+- **Schannel leaves the server's private key in the user's key store,** in `%APPDATA%\Microsoft\Crypto\Keys`, under the common name of the certificate, every time and also after the last connection closed. Another key of the same name replaces it. So each collector has its fingerprint in the common name, and deletes the copy again, after checking that it is its own (`removeStoredKey`). The certificate stores stay untouched.
+- **A clean end of the connection in the middle of an answer goes unnoticed** by `QNetworkAccessManager` with Schannel: 0 of 10 with a chunked answer, and not always with a length either. A connection that breaks is always noticed, and OpenSSL notices both. So a server ends every stream with its last chunk, and every client has a time limit. Half an answer is never taken for a whole one.
+- TLS 1.2 and 1.3 both work with the RSA key. 400 connections, 24 at once, were all answered.
+- Making the key with CNG leaves nothing behind (an ephemeral key).
+
+### macOS (Secure Transport)
+
+Measured on macOS 27.3, Apple silicon, with a program signed ad hoc and a key of 2048 bits:
+
+- It works as it comes: the right fingerprint was answered, a wrong one failed in the handshake with no request reaching the server, and 20 of 20 new connections took about 7 ms each. It speaks TLS 1.2 at most.
+- **No prompt and no keychain item,** neither for the first build nor after a rebuild. This was seen with a scratch home folder and keychain, not with the real ones. Qt probably imports the key into memory only, which needs macOS 15: on 13 and 14 it may go into the default keychain and ask. Not tested there. `QT_SSL_USE_TEMPORARY_KEYCHAIN=1`, set before the first use of TLS, also works and left no files.
+- It works in a session of its own, with a bare environment and with no default keychain. Not tested: with nobody logged in, and from a real LaunchAgent.
+- The key and the certificate need only Security and CoreFoundation: `SecKeyCreateRandomKey` with `kSecAttrIsPermanent` false, its PKCS#1 form, and a certificate encoded by hand. Qt loads both, and OpenSSL verifies them.
+- OpenSSL is not shipped. If it is ever needed, `libssl.3` and `libcrypto.3` in the bundle's `Contents/Frameworks` are enough for Qt to use it.
+
+### Linux (OpenSSL)
+
+- OpenSSL corrects a damaged prime of an RSA key without a word when it signs, so a good signature does not show that the key file is whole. `EVP_PKEY_check` does.
+
 ## Qt
 
 - Qt's tray icon on Windows needs a window and a message loop, not a console.

@@ -361,7 +361,7 @@ void PinnedClientTest::saysWhenTheAnswerBreaksOff()
     }
     const PinnedAnswer got = waitFor(reply);
     // With Schannel Qt's client often misses a clean end in the middle of an answer
-    // (docs/platforms.md). The limit then ends it.
+    // (docs/platforms.md, "TLS"). The limit then ends it.
     QVERIFY(got.result == Result::Unreachable || (cleanly && got.result == Result::TimedOut));
     QVERIFY(!got.json());
 }

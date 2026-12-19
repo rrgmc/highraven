@@ -45,7 +45,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Name | High Raven; `highraven` in executables, package names, the bundle identifier and data folders | Decided |
 | Event format | Agent-neutral from the start ([protocol.md](protocol.md)) | Proposed |
 | Collector ID | The fingerprint of its key | Proposed |
-| Pairing | Pick a collector from a list, compare a six-digit number, click Allow. No key or token is ever shown, copied or typed | Proposed |
+| Pairing | Pick a collector from a list, compare a six-digit number, say yes on both sides. No key or token is ever shown, copied or typed | Proposed |
 | Collector's key | RSA: Windows' own TLS refuses a server with an elliptic-curve key ([platforms.md](platforms.md#the-http-server)) | Proposed |
 | Where every app keeps its files | `.highraven` in the home folder, on every system ([why not AppData](platforms.md#the-desktop-apps-private-folders), [what is in it](#files-and-the-test-mode)) | Proposed |
 | Notifications | Simple ones in the first version; very customizable ones later ([M11](milestones.md#m11-custom-notifications)) | Decided |
@@ -161,7 +161,7 @@ The server sits behind a small interface of our own, so it can be replaced witho
 ### Identity and pairing
 
 - A collector makes a key and a self-signed certificate when it first starts. **Its ID is the key's fingerprint**, so it stays the same when its address changes, and another program cannot claim it.
-- **Pairing happens once per machine and collector**, and covers Reporter and the UI of that machine together ([the steps](#pairing-a-machine)). The collector gives each machine a token of its own, which can be revoked alone.
+- **Pairing happens once per machine and collector**, and covers Reporter and the UI of that machine together ([the steps](#pairing-a-machine)). The collector gives each machine two tokens of its own, one for Reporter and one for the UI, which are revoked together when the machine is removed.
 - **All traffic is HTTPS, checked against that fingerprint.** No certificate authority is involved.
 
 Without this, the first program that answers discovery would get the token and the events. That may pass on a home network, but not on a network someone else runs, which is where a laptop's collector is for.
@@ -172,9 +172,10 @@ Keys and tokens are the programs' business. Nobody sees one, copies one, or open
 
 1. On the collector, **Pair a machine…** in its tray menu opens pairing for five minutes. Outside them a collector refuses every request, so a stranger on the network cannot make it ask.
 2. On the other machine, **Connect to a collector…**, in Reporter's tray menu and in the UI, lists by name the collectors that discovery finds open for pairing. The UI offers it by itself when the machine has none.
-3. Picking one shows the same six-digit number on both machines. When they match, **Allow** on the collector finishes it.
+3. Picking one shows the same six-digit number on both machines. When they match, **Allow** on the collector and **They match** on the machine finish it, in any order.
 
-- **The number is compared, never typed.** Both sides compute it from both keys and from a random value each, and each commits to its value before it sees the other's. So a program in between cannot make both machines show the same number. It proves the collector's fingerprint as well, which the machine then keeps.
+- **The number is compared, never typed.** Both sides compute it from the collector's key, as each of them sees it, from a one-time secret of the machine, and from a random value each, to which they are bound before they see the other's. So a program in between cannot make both machines show the same number. It proves the collector's fingerprint as well, which the machine then keeps. [protocol.md](protocol.md#pairing) has the messages and the reasoning.
+- **Both sides have to say yes.** With Allow alone, a false collector on the network could allow the machine itself, and get its events.
 - **On the collector's own machine there are no steps:** Reporter and the UI pair over loopback, through a file that only their user can read.
 - **When discovery cannot find it** (Tailscale, another subnet, a container), the list has a field for a name or address. The rest is the same.
 - **With no display,** `highraven-collector pair` and `highraven-reporter pair` do the same in a terminal: a list, the number, and a yes or no.
@@ -345,7 +346,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 - **What leaves a machine:** titles, states, project, machine and account names, the session's folder, repository names, branches, commits and pull request links, one-line summaries, the question a session asks, and token counts. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
 - **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on. A question never goes to ntfy.
-- **Tokens:** a forge's token is read-only and stays in the collector's config file. A machine's token opens one collector and can be revoked alone.
+- **Tokens:** a forge's token is read-only and stays in the collector's config file. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events and reads notices, and the UI's does everything. The collector keeps only their hashes.
 - **Reporter listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.
 - **Files that hold prompts, replies or tokens** are readable by their owner only: mode 600, or a protected access list on Windows.
 
@@ -353,7 +354,6 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 - **The name's trademark.** On 2026-12-18 a web search found no product or trademark called High Raven, and `highraven.app`, `highraven.dev` and the npm and PyPI packages were free. `highraven.com` and the GitHub account `highraven` are taken; the account `high-raven` was free. Before the first release (M9), search the official trademark databases: the bundle identifier and the data folders are hard to change once installed.
 - **The queue's size limit,** next to its 30 days. Set it from the size of real events in M3.
-- **What a machine's token opens.** Reporter sends events and follows the notices; the UI reads everything and writes categories and the archive. One kind of token for both, or two, to settle in M4.
 
 ## Not in the first version
 
