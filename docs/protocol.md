@@ -155,12 +155,12 @@ HTTPS with JSON bodies (plain HTTP on loopback until M4). Every request carries 
 | `GET /hours?day=…&filter=…` | a day's digests with each hour's working times |
 | `GET /notices?since=…` | the notices of the last hour after that ID, oldest first, and the newest ID: `{"notices", "newest"}` |
 | `GET /stream` | the live stream |
-| `POST /pair`, `GET`, `DELETE /machines/{id}` | [pairing](design.md#pairing-a-machine), the paired machines, and revoking one. `/pair` needs no token, and is refused unless pairing is open |
+| `POST /pair`, `GET`, `DELETE /machines/{id}` | [pairing](#pairing), the paired machines, and revoking one. `/pair` needs no token, and is refused unless pairing is open |
 
 - **Batches in one transaction** also settle a small race: when a queue delivers the event that began a wait and the one that ended it, the notification tick never sees the session between the two.
 - **A refused event is dropped by Reporter,** not queued again, so the collector refuses only what is malformed. Anything else is a failure to retry. An event older than the log is not refused either: it is taken and changes nothing.
 - **A newer protocol is never dropped:** a batch with one event of a higher `v` is answered 426 as a whole, and waits in the queue until the collector is upgraded.
-- **What a caller may do** comes from its token alone, in one place: send events, read notices, or everything.
+- **What a caller may do** comes from [its token](#tokens) alone, in one place: send events, read notices, or everything.
 - **A page goes on** from the `cursor` of its last entry, in `before`. `log_start` says how far back the log reaches, and `start_is_cut` that a session began before it.
 - **The filter** is JSON in the query: `state`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`.
 - **Times** are UTC with milliseconds, and durations are whole seconds (`worked_seconds`, `waiting_seconds`, `idle_seconds`).
@@ -217,3 +217,85 @@ Its rules:
 - **Send a comment line every 25 s,** so proxies keep a quiet stream open, and no write timeout on the server may cut the stream.
 - **Shutting down ends every stream first,** or the server waits for clients that never leave.
 - **Notices carry IDs.** A client that reconnects with `Last-Event-ID` gets the notices it missed, for at most the last hour. Without one, it starts at the newest. IDs are never used again, even after old notices are deleted.
+
+## Pairing
+
+How a machine gets its tokens from a collector it has never spoken to ([the steps for the user](design.md#pairing-a-machine)). The code is `CollectorPairing`, `MachinePairing` and `MachinePairer` in `src/secure`.
+
+### The messages
+
+Every message is a `POST /pair` with a JSON object, over HTTPS and with no token. Binary values are lower-case hexadecimal. The random values, the proof and the hashes are 32 bytes.
+
+| `step` | From the machine | The collector's answer |
+|---|---|---|
+| `start` | `version` (1), `name`, `machine_key`, `commitment` | `id`, `name`, `random` (the collector's) |
+| `reveal` | `id`, `random` (the machine's) | `{"state": "waiting"}` |
+| `status` | `id`; about once a second | `{"state": "waiting"}` or `{"state": "allowed"}` |
+| `collect` | `id`, `proof` | `reporter_token`, `ui_token` |
+| `cancel` | `id` | `{}` |
+| `local` | `version`, `name`, `secret` | `name`, `reporter_token`, `ui_token` ([below](#the-collectors-own-machine)) |
+
+`H(label; a, b, …)` is the SHA-256 of the label and of each part in turn, each after its size in bytes as four bytes, the high one first. Names are UTF-8.
+
+- `machine_key` = `H("highraven pairing 1: machine key"; proof)`
+- `commitment` = `H("highraven pairing 1: commitment"; machine's name, machine_key, machine's random)`
+- **The number** = the first eight bytes of `H("highraven pairing 1: number"; fingerprint, collector's name, machine's name, machine_key, machine's random, collector's random)`, the high one first, modulo 1,000,000, written with six digits. The fingerprint is the collector's own on its side, and the one that the machine saw on its connection on the other.
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `bad_request` | malformed, such as a name with control characters, or over 64 characters |
+| 403 | `pairing_closed`, `forbidden` | the collector is not open for pairing; `local` from elsewhere, or with a wrong secret |
+| 409 | `pairing_busy`, `pairing_waiting` | it is pairing another machine; `collect` before Allow |
+| 410 | `pairing_over` | this pairing has ended. `reason` is `refused`, `expired`, `cancelled`, `failed` or `unknown` |
+| 426 | `protocol_version` | another version of pairing; `version` is the collector's |
+| 500 | `store` | the machine could not be stored, so it gets no tokens |
+
+### Why it is like this
+
+**The collector has a key, the machine has none.** HTTPS proves that the program at the other end holds the key it shows, but not whose key that is. So the number covers the fingerprint that each side sees. A program in between must show the machine a key of its own, and then the two numbers are made from different keys.
+
+**The machine's stand-in for a key** is a secret made for this one pairing, the proof. Its hash goes into the number, and the tokens are given only for the proof itself. So the tokens go to the machine that the user saw the number on, whoever else learns the `id`. The proof is sent once, to the key that the number has covered, after both users agreed.
+
+**Six digits are few,** so a program in between must not be able to look for a match. It speaks to both sides and can let either go first:
+
+- Towards the machine it plays the collector. It has to send its `random` before the machine reveals its own, so it cannot know which number the machine will show.
+- Towards the collector it plays a machine. It has to commit to its `random` before it gets the collector's, and a `reveal` that does not fit the commitment ends the pairing. So it cannot know, or change afterwards, which number the collector will show.
+
+Whichever number comes second is out of its hands: one chance in a million for each try. One commitment is enough, as the side that answers it has nothing left to choose.
+
+**Tries are counted at `start`.** With the collector's answer to it, a program in between already knows the number that the collector would show. It could leave before anyone sees it, and try again until it fits. So each `start` that is answered costs one of **five** tries, and then pairing closes until the user opens it again. That leaves five chances in a million for each opening. For the same reason the machine never starts again by itself.
+
+**Both users say yes.** The collector's user clicks Allow, and the machine's user says that the numbers are the same, before the machine asks for its tokens. Allow alone is not enough: a false collector would simply answer `allowed`, and the machine would be paired with it and send it every event.
+
+### Limits
+
+- Pairing is open for **five minutes**, for one machine. Nothing starts outside them, and a request that nobody has allowed by then ends.
+- **One request at a time.** Others get `pairing_busy`, which costs no try and shows nothing to the user.
+- `reveal` has 10 s, as no person has a part in it. A machine that says nothing for 20 s has left.
+- After Allow the machine has two minutes to collect. Until then it can ask again, in case the answer was lost, and gets the same tokens.
+- **Allow names the request** that was on the screen. If another took its place at the moment of the click, nothing happens.
+
+### What a program in between can do, and cannot
+
+| It can | It cannot |
+|---|---|
+| stop pairing, use up the tries, or keep the collector busy | make both sides show the same number, but for the five chances in a million |
+| read the names and the fingerprint, which are no secrets | read the tokens or the proof |
+| pass every message on unchanged: the numbers differ all the same | use messages of an earlier pairing: the collector's `random` and `id` are new each time |
+| call itself by the name of the real machine or collector | get events, or a token, unless a user says yes to two different numbers |
+
+It all rests on the comparison. Nothing helps a user who says yes without looking, so the button must ask for it. And it does not keep out another program of the same user on either machine, which could read the stored tokens as well.
+
+### The collector's own machine
+
+Reporter and the UI pair with the collector beside them without any step. Each time it starts to listen, the collector writes `pairing.json` in its folder, which only its user can read: its port, its fingerprint and a new secret of 32 bytes. `local` with that secret gives the tokens.
+
+- The client connects to `127.0.0.1` and accepts only the fingerprint from the file, so a program of another user that took the port gets nothing, not even the secret.
+- The collector takes it from loopback only. It does not need to be open for pairing, and can be used again: Reporter and the UI may both ask.
+- A file that others can open is not used.
+
+### Tokens
+
+- `hrr_` (Reporter's) or `hru_` (the UI's), and 32 secure random bytes as 43 characters of base64url. Reporter's sends events and reads notices; the UI's reads and changes everything. What a token may do comes from the collector's list, never from its first letters. Removing a machine revokes both.
+- The collector keeps `sha256:` and the hash in hexadecimal, never the token. A token is too long to guess, so it needs no salt and no slow hash. Hashes are compared in constant time.
+- On the machine, tokens are in files that only the user can read. They are never in a log or on a command line.

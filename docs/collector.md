@@ -8,7 +8,7 @@ SQLite, in the collector's data folder. Times are stored so that they sort as te
 
 | Table | What |
 |---|---|
-| `machines` (M4) | name, token, when last heard from |
+| `machines` (M4) | name, the hashes of its [two tokens](protocol.md#tokens), whether it is the collector's own, when last heard from |
 | `events` | the log: each event as it came, with its ID, session and time |
 | `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it |
 | `categories`, `project_categories` | my labels, and the projects' defaults |
@@ -193,11 +193,12 @@ Seen in daily use: checks on public GitHub repositories, merge requests and pipe
 
 So that a machine whose address changes is still found. Reporters and the UI send a broadcast; a collector answers with its port, its fingerprint and its version, and the address is the answer's source.
 
-- UDP, to `255.255.255.255`, each interface's own broadcast address, and `127.0.0.1`, sent again after a third of a second. Wait the whole second and take every answer.
-- A collector answers only private or link-local addresses inside the subnet of one of its interfaces, and this machine. Never public ones, so it cannot be used to reflect traffic. At most one answer a second per sender, and 32 in all.
-- One that listens on loopback only answers only this machine.
-- The answer also holds the collector's name and whether it is open for [pairing](design.md#pairing-a-machine), for the list a new machine picks from.
-- The answer holds no secret. The fingerprint says who it claims to be, and the HTTPS connection proves it.
+- The request is the text `highraven discover v1`, and anything else is ignored. The answer is one JSON object of at most 512 bytes: `{"port", "fingerprint", "version", "name", "pairing"}`, where `pairing` says whether the collector is open for pairing.
+- UDP, to `255.255.255.255`, each interface's own broadcast address, and `127.0.0.1`, sent again after a third of a second. Wait the whole second and take every answer. A collector that is reached in two ways answers twice, with two addresses: try each.
+- A collector answers only private or link-local addresses inside the subnet of one of its interfaces, and this machine. Never public ones, so it cannot be used to reflect traffic. At most one answer a second per sender (address and port), and 32 in all.
+- One that listens on loopback only answers only this machine. One that listens on a single address answers only the subnet of that address, and one on an IPv6 address only cannot be discovered.
+- The name and `pairing` are for the list a new machine picks from. An answer with a name that could mislead, such as one with control characters or over 64 characters, is ignored.
+- The answer holds no secret. The fingerprint says who it claims to be, and the HTTPS connection proves it. So a false answer costs one failed connection.
 - Only when the last address fails, and at most once a minute while nothing answers.
 - Broadcasts do not cross subnets or Tailscale. For those, the address is set by hand.
 - Not mDNS: Windows has a responder of its own on that port, and a second one is fragile.
