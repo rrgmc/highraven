@@ -1,0 +1,429 @@
+#include "QueueFixture.h"
+#include "reporter/AgentEvent.h"
+#include "reporter/ClaudeProgram.h"
+#include "reporter/Summaries.h"
+
+#include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QTest>
+
+#include <memory>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace std::chrono_literals;
+using namespace Qt::StringLiterals;
+
+class SummariesTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init();
+    void cleanup();
+    void writesOne();
+    void theCall();
+    void ofItsOwnAccount();
+    void offUnlessAskedFor();
+    void notTooOften();
+    void twoAtOnce();
+    void theNewestOfASession();
+    void endsWithItsSession();
+    void failures_data();
+    void failures();
+    void endsTheWholeTree();
+    void cancelling();
+    void byHand();
+    void aDryRun();
+    void findsTheProgram();
+    void throughAScript();
+
+private:
+    void start(Summaries::Options options = {});
+    // A session with a prompt, whose turn just ended.
+    Event session(const QString &id);
+    void consider(const QString &id) { m_summaries->consider(u"claude:"_s + id, session(id)); }
+    void tell(const QString &file, const QByteArray &text = "x")
+    {
+        m_fixture->write(u"claude/"_s + file, text);
+    }
+    void tellNoMore(const QString &file) { QFile::remove(m_fixture->at(u"claude/"_s + file)); }
+    // What each call got.
+    QList<QJsonObject> calls() const;
+    QStringList summarized() const;
+
+    std::unique_ptr<QueueFixture> m_fixture;
+    std::unique_ptr<Summaries> m_summaries;
+    QProcessEnvironment m_environment;
+};
+
+void SummariesTest::init()
+{
+    m_summaries.reset();
+    m_fixture = std::make_unique<QueueFixture>();
+    tell(u"answer"_s, "The cart works.\n");
+    m_environment = QProcessEnvironment::systemEnvironment();
+    m_environment.insert(u"FAKE_CLAUDE_FOLDER"_s, m_fixture->at(u"claude"_s));
+    m_fixture->config.summaries.automatic = true;
+#ifdef Q_OS_WIN
+    m_fixture->config.summaries.claude =
+        QCoreApplication::applicationDirPath() + u"/fake_claude.exe"_s;
+#else
+    m_fixture->config.summaries.claude = QCoreApplication::applicationDirPath() + u"/fake_claude"_s;
+#endif
+    QVERIFY(QDir().mkpath(m_fixture->paths.dataFolder(App::Reporter)));
+    start();
+}
+
+void SummariesTest::cleanup()
+{
+    m_summaries.reset(); // before the folder goes
+}
+
+void SummariesTest::start(Summaries::Options options)
+{
+    options.environment = m_environment;
+    m_summaries = std::make_unique<Summaries>(m_fixture->paths, m_fixture->config, m_fixture->cache,
+                                              m_fixture->sink, options);
+}
+
+Event SummariesTest::session(const QString &id)
+{
+    CachedSession &session = m_fixture->cache.at(u"claude:"_s + id);
+    session.agent = u"claude"_s;
+    session.id = id;
+    session.lastEvent = QDateTime::currentDateTimeUtc();
+    session.record(*readAgentEvent(
+                       hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix the cart of "_L1 + id}})),
+                   5);
+    session.record(
+        *readAgentEvent(hook(2, u"Stop"_s, {{"last_assistant_message"_L1, "It is fixed."_L1}})), 5);
+    Event end;
+    end.id = u"00000000000000000000000000000002-event"_s;
+    end.type = EventType::TurnEnd;
+    end.agent = u"claude"_s;
+    end.machine = u"laptop"_s;
+    end.account = u"work"_s;
+    end.sessionId = id;
+    end.project = u"example/shop"_s;
+    return end;
+}
+
+QList<QJsonObject> SummariesTest::calls() const
+{
+    QList<QJsonObject> calls;
+    const QDir folder(m_fixture->at(u"claude"_s));
+    for (const QString &name : folder.entryList({u"*.json"_s}, QDir::Files)) {
+        QFile file(folder.filePath(name));
+        if (file.open(QIODevice::ReadOnly))
+            calls.append(QJsonDocument::fromJson(file.readAll()).object());
+    }
+    return calls;
+}
+
+QStringList SummariesTest::summarized() const
+{
+    QStringList sessions;
+    for (const Event &event : std::as_const(m_fixture->sink.events))
+        sessions.append(event.sessionId);
+    sessions.sort();
+    return sessions;
+}
+
+void SummariesTest::writesOne()
+{
+    consider(u"s1"_s);
+    QCOMPARE(m_summaries->running(), 1);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 1);
+    const Event &event = m_fixture->sink.events[0];
+    QCOMPARE(event.type, EventType::Summary);
+    QCOMPARE(event.summary, u"The cart works."_s);
+    QCOMPARE(event.summarySource, SummarySource::Auto);
+    QCOMPARE(event.id, u"00000000000000000000000000000002-auto-summary"_s);
+    QCOMPARE(event.sessionKey(), u"claude:s1"_s);
+    QCOMPARE(event.machine, u"laptop"_s);
+    QCOMPARE(event.account, u"work"_s);
+    QCOMPARE(event.project, u"example/shop"_s);
+    QCOMPARE(m_summaries->running(), 0);
+    QVERIFY(m_summaries->lastSent().isValid());
+    QVERIFY(!m_fixture->cache.find(u"claude:s1"_s)->changed);
+}
+
+void SummariesTest::theCall()
+{
+    m_environment.insert(u"CLAUDE_CONFIG_DIR"_s, u"/somebody/else"_s);
+    start();
+    consider(u"s1"_s);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 1);
+    const QJsonObject call = calls().value(0);
+    const QJsonArray arguments = call["arguments"_L1].toArray();
+    const auto after = [&arguments](QLatin1StringView option) {
+        for (qsizetype i = 0; i + 1 < arguments.size(); ++i) {
+            if (arguments[i].toString() == option)
+                return arguments[i + 1].toString();
+        }
+        return u"missing"_s;
+    };
+    QVERIFY(arguments.contains("-p"_L1));
+    QCOMPARE(after("--model"_L1), m_fixture->config.summaries.model);
+    QCOMPARE(after("--settings"_L1), u"{\"disableAllHooks\": true}"_s); // unspoilt by any shell
+    QCOMPARE(after("--setting-sources"_L1), QString());
+    QCOMPARE(after("--tools"_L1), QString());
+    for (const QLatin1StringView flag :
+         {"--strict-mcp-config"_L1, "--disable-slash-commands"_L1, "--no-session-persistence"_L1})
+        QVERIFY(arguments.contains(flag));
+    const QString input = call["input"_L1].toString();
+    QVERIFY(input.contains("Fix the cart of s1"_L1));
+    QVERIFY(input.contains("It is fixed."_L1));
+    QCOMPARE(QFileInfo(call["folder"_L1].toString()).canonicalFilePath(),
+             QFileInfo(m_fixture->paths.dataFolder(App::Reporter)).canonicalFilePath());
+    const QJsonObject variables = call["environment"_L1].toObject();
+    QCOMPARE(variables["HIGHRAVEN_SUMMARY"_L1].toString(), u"1"_s);
+    // A session that has no folder of its own uses the usual one, whatever Reporter was given.
+    QVERIFY(!variables.contains("CLAUDE_CONFIG_DIR"_L1));
+}
+
+void SummariesTest::ofItsOwnAccount()
+{
+    const Event end = session(u"s1"_s);
+    m_fixture->cache.at(u"claude:s1"_s).configFolder = u"/config/work"_s;
+    m_summaries->consider(u"claude:s1"_s, end);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 1);
+    QCOMPARE(calls().value(0)["environment"_L1]["CLAUDE_CONFIG_DIR"_L1].toString(),
+             u"/config/work"_s);
+}
+
+void SummariesTest::offUnlessAskedFor()
+{
+    m_fixture->config.summaries.automatic = false;
+    consider(u"s1"_s);
+    QCOMPARE(m_summaries->running(), 0);
+    QVERIFY(!m_fixture->cache.find(u"claude:s1"_s)->summaryTried.isValid());
+}
+
+void SummariesTest::notTooOften()
+{
+    consider(u"s1"_s);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 1);
+    consider(u"s1"_s); // with new work, but too soon
+    QCOMPARE(m_summaries->running(), 0);
+    m_fixture->config.summaries.interval = 0min;
+    consider(u"s1"_s);
+    QCOMPARE(m_summaries->running(), 1);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 2);
+    const Event end = m_fixture->sink.events[1];
+    m_summaries->consider(u"claude:s1"_s, end); // without new work
+    QCOMPARE(m_summaries->running(), 0);
+}
+
+void SummariesTest::twoAtOnce()
+{
+    tell(u"wait"_s);
+    for (const QString &id : {u"s1"_s, u"s2"_s, u"s3"_s, u"s4"_s, u"s5"_s})
+        consider(id);
+    QCOMPARE(m_summaries->running(), 2);
+    QCOMPARE(m_summaries->waiting(), 3);
+    QTRY_COMPARE(calls().size(), 2);
+    tellNoMore(u"wait"_s);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 5);
+    QCOMPARE(summarized(), (QStringList{u"s1"_s, u"s2"_s, u"s3"_s, u"s4"_s, u"s5"_s}));
+}
+
+void SummariesTest::theNewestOfASession()
+{
+    m_fixture->config.summaries.interval = 0min;
+    tell(u"wait"_s);
+    consider(u"s1"_s);
+    consider(u"s1"_s); // never two at once of one session
+    consider(u"s1"_s);
+    QCOMPARE(m_summaries->running(), 1);
+    QCOMPARE(m_summaries->waiting(), 1);
+    consider(u"s2"_s); // which another one does not wait for
+    QCOMPARE(m_summaries->running(), 2);
+    tellNoMore(u"wait"_s);
+    QTRY_COMPARE(summarized(), (QStringList{u"s1"_s, u"s1"_s, u"s2"_s}));
+}
+
+void SummariesTest::endsWithItsSession()
+{
+    tell(u"wait"_s);
+    for (const QString &id : {u"s1"_s, u"s2"_s, u"s3"_s})
+        consider(id);
+    m_fixture->cache.remove(u"claude:s1"_s); // while it runs
+    m_fixture->cache.remove(u"claude:s3"_s); // while it waits
+    tellNoMore(u"wait"_s);
+    QTRY_VERIFY(m_summaries->running() == 0 && m_summaries->waiting() == 0);
+    QCOMPARE(summarized(), QStringList{u"s2"_s});
+    QCOMPARE(calls().size(), 2);
+}
+
+void SummariesTest::failures_data()
+{
+    QTest::addColumn<QByteArray>("answer");
+    QTest::addColumn<QByteArray>("exitCode");
+    QTest::addColumn<QString>("says");
+    QTest::newRow("it fails") << QByteArray("half an answer") << QByteArray("3")
+                              << u"claude ended with 3: no credit"_s;
+    QTest::newRow("it says nothing")
+        << QByteArray("\n \n") << QByteArray("0") << u"claude wrote nothing: no credit"_s;
+}
+
+void SummariesTest::failures()
+{
+    QFETCH(QByteArray, answer);
+    QFETCH(QByteArray, exitCode);
+    QFETCH(QString, says);
+    tell(u"answer"_s, answer);
+    tell(u"exit"_s, exitCode);
+    tell(u"error"_s, "no credit\n");
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"no summary: "_s + says));
+    consider(u"s1"_s);
+    QTRY_COMPARE(m_summaries->running(), 0);
+    QCOMPARE(m_summaries->lastError(), says);
+    QCOMPARE(m_fixture->sink.events.size(), 0);
+    consider(u"s1"_s); // it counts as a try, so a failure is not repeated at every turn
+    QCOMPARE(m_summaries->running(), 0);
+}
+
+// claude starts processes of its own, and none may stay behind.
+void SummariesTest::endsTheWholeTree()
+{
+    tell(u"hang"_s);
+    start({.together = 2, .limit = 3s, .environment = {}});
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"took longer"_s));
+    consider(u"s1"_s);
+    QTRY_COMPARE(calls().size(), 2);
+    QTRY_COMPARE_WITH_TIMEOUT(m_summaries->running(), 0, 10000);
+    QVERIFY(m_summaries->lastError().contains("took longer than 3 s"_L1));
+#ifdef Q_OS_WIN
+    // A program that still runs cannot be deleted there.
+    const QString copy = m_fixture->at(u"fake_claude.exe"_s);
+    QVERIFY(QFile::copy(m_fixture->config.summaries.claude, copy));
+    for (const QString &library :
+         QDir(QCoreApplication::applicationDirPath()).entryList({u"Qt6*.dll"_s}, QDir::Files))
+        QFile::copy(QCoreApplication::applicationDirPath() + u'/' + library,
+                    m_fixture->at(library));
+    m_fixture->config.summaries.claude = copy;
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"took longer"_s));
+    consider(u"s2"_s);
+    QTRY_COMPARE(calls().size(), 4);
+    QVERIFY(!QFile::remove(copy));
+    QTRY_COMPARE_WITH_TIMEOUT(m_summaries->running(), 0, 10000);
+    QTRY_VERIFY(!QFile::exists(copy) || QFile::remove(copy));
+#endif
+}
+
+void SummariesTest::cancelling()
+{
+    tell(u"hang"_s);
+    for (const QString &id : {u"s1"_s, u"s2"_s, u"s3"_s})
+        consider(id);
+    QString error;
+    session(u"s4"_s);
+    m_summaries->write(u"claude:s4"_s, false,
+                       [&error](const QString &, const QString &why) { error = why; });
+    QTRY_VERIFY(calls().size() >= 2);
+    m_summaries->cancel();
+    QCOMPARE(m_summaries->running(), 0);
+    QCOMPARE(m_summaries->waiting(), 0);
+    QVERIFY(error.contains("stopping"_L1));
+}
+
+void SummariesTest::byHand()
+{
+    m_fixture->config.summaries.automatic = false;
+    const CachedSession *known = &m_fixture->cache.at(u"claude:s1"_s);
+    QString summary;
+    QString error;
+    const auto done = [&](const QString &text, const QString &why) {
+        summary = text;
+        error = why;
+    };
+    m_summaries->write(u"claude:s1"_s, false, done);
+    QVERIFY(error.contains("nothing is known"_L1));
+    session(u"s1"_s);
+    m_summaries->write(u"claude:s1"_s, false, done);
+    QTRY_COMPARE(summary, u"The cart works."_s);
+    QCOMPARE(m_fixture->sink.events.size(), 1);
+    QCOMPARE(m_fixture->sink.events[0].summarySource, SummarySource::Auto);
+    QVERIFY(known->summarySent.isValid());
+}
+
+void SummariesTest::aDryRun()
+{
+    session(u"s1"_s);
+    QString summary;
+    m_summaries->write(u"claude:s1"_s, true,
+                       [&summary](const QString &text, const QString &) { summary = text; });
+    QTRY_COMPARE(summary, u"The cart works."_s);
+    QCOMPARE(m_fixture->sink.events.size(), 0);
+    QVERIFY(m_fixture->cache.find(u"claude:s1"_s)->changed);
+    QVERIFY(!m_fixture->cache.find(u"claude:s1"_s)->summaryTried.isValid());
+}
+
+void SummariesTest::findsTheProgram()
+{
+    QProcessEnvironment environment;
+    QString error;
+    const QString program = m_fixture->config.summaries.claude;
+    QCOMPARE(findClaude(program, environment, &error), program);
+    QCOMPARE(findClaude(u"/no/such/claude"_s, environment, &error), QString());
+    QVERIFY(error.contains("is no program"_L1));
+    // The usual places, which can hold the real one of this machine.
+    const QStringList places = claudePlaces(environment);
+    const bool isInstalled = std::any_of(places.cbegin(), places.cend(), [](const QString &place) {
+        return QFileInfo::exists(place);
+    });
+    if (!isInstalled) {
+        QCOMPARE(findClaude({}, environment, &error), QString());
+        QVERIFY(error.contains("was not found"_L1));
+    }
+    const QString tools = m_fixture->at(u"tools"_s);
+    const QString copy = tools + u'/' + claudeNames().first();
+    QVERIFY(QDir().mkpath(tools));
+    QVERIFY(QFile::copy(program, copy));
+    // Before the usual places, and never from the folder that it happens to run in.
+    environment.insert(u"PATH"_s, u"."_s + QDir::listSeparator() + tools);
+    QCOMPARE(QFileInfo(findClaude({}, environment, &error)).canonicalFilePath(),
+             QFileInfo(copy).canonicalFilePath());
+}
+
+// npm installs claude as a script, whose arguments pass through a shell.
+void SummariesTest::throughAScript()
+{
+#ifdef Q_OS_WIN
+    const QString script = m_fixture->at(u"some folder & more/claude.cmd"_s);
+    m_fixture->write(
+        u"some folder & more/claude.cmd"_s,
+        "@echo off\r\n\"" +
+            QDir::toNativeSeparators(m_fixture->config.summaries.claude).toLocal8Bit() +
+            "\" %*\r\n");
+#else
+    const QString script = m_fixture->at(u"some folder & more/claude"_s);
+    m_fixture->write(u"some folder & more/claude"_s,
+                     "#!/bin/sh\nexec \"" + m_fixture->config.summaries.claude.toUtf8() +
+                         "\" \"$@\"\n");
+    QVERIFY(QFile::setPermissions(script, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+#endif
+    consider(u"s1"_s);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 1);
+    QJsonArray direct = calls().value(0)["arguments"_L1].toArray();
+    m_fixture->config.summaries.claude = script;
+    tell(u"answer"_s, "Through the script.");
+    consider(u"s2"_s);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 2);
+    QCOMPARE(m_fixture->sink.events[1].summary, u"Through the script."_s);
+    const QList<QJsonObject> both = calls();
+    QCOMPARE(both.size(), 2);
+    QJsonArray first = both[0]["arguments"_L1].toArray();
+    QJsonArray second = both[1]["arguments"_L1].toArray();
+    first.removeFirst(); // the program's own name
+    second.removeFirst();
+    QCOMPARE(first, second);
+    QCOMPARE(first.size(), direct.size() - 1);
+}
+
+QTEST_GUILESS_MAIN(SummariesTest)
+#include "tst_summaries.moc"
