@@ -42,16 +42,6 @@ bool Program::askToStop()
     return asked;
 }
 
-bool Program::freeze()
-{
-    return callForProcess("NtSuspendProcess", m_process.processId());
-}
-
-bool Program::goOn()
-{
-    return callForProcess("NtResumeProcess", m_process.processId());
-}
-
 bool killProcess(qint64 id)
 {
     const HANDLE process = OpenProcess(PROCESS_TERMINATE, FALSE, static_cast<DWORD>(id));
@@ -59,6 +49,16 @@ bool killProcess(qint64 id)
     if (process)
         CloseHandle(process);
     return done;
+}
+
+bool freezeProcess(qint64 id)
+{
+    return callForProcess("NtSuspendProcess", id);
+}
+
+bool resumeProcess(qint64 id)
+{
+    return callForProcess("NtResumeProcess", id);
 }
 
 } // namespace highraven
