@@ -12,6 +12,7 @@ SQLite, in the collector's data folder. Times are stored so that they sort as te
 | `events` | the log: each event as it came, with its ID, session and time |
 | `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it |
 | `categories`, `project_categories` | my labels, and the projects' defaults |
+| `account_names` | my name for each account, by its ID |
 | `notices` | what was notified; IDs never used again |
 | `told_waits` | the waits of a session that were notified, or count as such, with the time each began |
 | `settings` | where the log starts, and which kinds of notice were on at the last start |
@@ -59,6 +60,15 @@ My own labels, such as "client work" or "side projects". Claude never sees them.
 - **The effective one** is the session's own, else its project's default, else Uncategorized. A session can be put in Uncategorized by hand, which wins over the project's default.
 - Deleting a category removes it from projects and sessions; those sessions follow their project's default again.
 - Names are unique whatever their case, of at most 64 characters. They have a colour and an order.
+
+## Accounts
+
+A Reporter sends [an ID for the account](reporter.md#accounts) of a session, and the collector alone has the names, so one change shows on every dashboard.
+
+- **An account without a name shows none:** no pill, and the group "(no account)". Its config folder is no name, since the same one can be another account on the next machine.
+- **Two IDs can have one name.** They are then one in pills, groups and filters, as for an agent whose ID differs on each machine.
+- **Which accounts there are** comes from the sessions, so one shows with its first session. A name stays when the sessions go.
+- **A label from a Reporter of 0.3 or older** is shown until the session has an ID with a name.
 
 ## Activity
 

@@ -13,11 +13,11 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
   "id": "…",              // random, made by the hook
   "at": "…",              // when the hook started
   "agent": "claude",      // from the command line, never guessed from the input
-  "account": "work",      // --account
   "config_dir": "…",      // CLAUDE_CONFIG_DIR, or Codex's CODEX_HOME, or absent
   "remote_control": false,
   "remote_session": "…",  // CLAUDE_CODE_BRIDGE_SESSION_ID, or absent
   "app_session": "…",     // CLAUDE_CODE_HOST_SESSION_ID, or absent
+  "app_account": { "email": "…", "organization": "…" }, // of the Desktop app, or absent: see Accounts
   "processes": [          // what ran the hook, the nearest first, at most 8; absent when it could not see
     { "id": 4711, "started": "…", "program": "…" } // started: as the system counts it, only to compare
   ],
@@ -152,6 +152,20 @@ Per session, in a file readable by its owner only, and **never sent**:
 
 An entry goes when the session ends, or after 24 hours without an event. With a process to watch it stays for 30 days, or the end of a session that was left open over a weekend would be missed. Nothing that outlives the session may create it again.
 
+## Accounts
+
+Reporter says which account a session runs under, and the collector has [its name](collector.md#accounts). An event carries an ID and a place to recognise it by, such as `~/.claude-work` (`src/reporter/AccountIds`):
+
+- **The ID is a hash** (SHA-256, cut to 32 digits) of the agent, the email address and the organization's ID that the config folder is signed in to. So it is the same on every machine, whatever the folder is called. The address itself stays on the machine, also out of the log. Who knows an address and its organization's ID can check whether an ID is theirs, so it is no secret, only not readable.
+- **Claude Code is asked,** with [`claude auth status --json`](claude-code.md#accounts): for each folder with our hooks when Reporter starts, at a session's start when the last answer is over a minute old, and else once an hour. The program is the one that [writes the summaries](#automatic).
+- **No event waits for it.** One that comes before the answer goes without an ID, and the session's next one has it. When Claude Code cannot say, the session keeps the one it had.
+- **Only for folders that are noted,** or the usual one: what a hook names is no reason to run a program on it.
+- **Without an address,** as with a key, or for Codex and Antigravity, the folder stands for the account: a hash of the agent, the machine and the folder. It differs on each machine, and the collector can give several IDs one name.
+- **A session of the Desktop app** runs under the app's own sign-in. Its hooks have it in `app_account`, which counts only when the app's program is directly above the session's `claude`: a session started from inside it has the same variables, but the account of its folder. With no processes to see, the session keeps what was known of it, else it is the folder's.
+- **A test copy** runs no `claude` that its config does not name, so there every folder stands for its account.
+
+Older versions put a label into the hooks and the skill (`--account work`). It is still accepted and means nothing now. Hooks that have it are out of date, so the window for them opens once after the update; until then they work as they are.
+
 ## Project
 
 - A project is the last two segments of the git remote (`example/shop`), so one repository is one project on every machine. Without a remote it is the main repository's folder name, then the folder's own.
@@ -257,7 +271,7 @@ The first version shows simple notifications, in one fixed look. Later they beco
 | `run` | Reporter in the foreground |
 | `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries, notifications and the last error, and with `--dir <config folder>` or `--agent codex` whether the hooks are in it, and whether Codex runs them |
 | `autostart on`, `off`, `status` | starting the tray version at logon. The running Reporter does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. Where the tray version is not installed, as with the archive for Linux, `on` says so. `highraven-collector` has the same command |
-| `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude\|codex\|antigravity --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. For Codex, `--dir` can be left out: then it is `CODEX_HOME`, or `~/.codex`. For Antigravity too: it is `~/.gemini/config`. `uninstall` without `--dir` takes our hooks and our skill out of every folder that had them, or with `--agent` out of that agent's, as an installer needs: a hook whose program is gone shows an error in every session |
+| `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude\|codex\|antigravity --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. For Codex, `--dir` can be left out: then it is `CODEX_HOME`, or `~/.codex`. For Antigravity too: it is `~/.gemini/config`. `uninstall` without `--dir` takes our hooks and our skill out of every folder that had them, or with `--agent` out of that agent's, as an installer needs: a hook whose program is gone shows an error in every session |
 | `pair [<address>]` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address |
 | `collectors` | list them in their order, with whether each answers. `collectors main <which>` makes one the main one, `collectors use <which>` uses another one until the main one is back, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
 | `summary`, `link` | run by a session |
@@ -285,7 +299,6 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 | Key | What | Default |
 |---|---|---|
 | `machine` | this machine's name, which a collector learns when they pair | the system's |
-| `accounts` | `{"<config folder>": "<label>"}`, for hooks without `--account` | none |
 | `heartbeat_seconds` | the throttle; 0 sends every tool's end | 30 |
 | `notifications` | `machines`: whose sessions' notices show here | all |
 | `summaries` | `automatic`, `interval_minutes`, `model`, `claude` (the program), `prompts` (how many are kept) | off, 15, `haiku`, found, 5 |
