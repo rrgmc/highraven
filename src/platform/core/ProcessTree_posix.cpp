@@ -11,9 +11,10 @@ struct ProcessTree::Private {
     QProcess &process;
     QMetaObject::Connection started;
     pid_t group = 0;
+    bool ended = false;
 };
 
-ProcessTree::ProcessTree(QProcess &process) : d(new Private{process, {}, 0})
+ProcessTree::ProcessTree(QProcess &process) : d(new Private{process, {}, 0, false})
 {
     process.setChildProcessModifier([] { ::setpgid(0, 0); });
     d->started = QObject::connect(&process, &QProcess::started, &process, [this] {
@@ -29,10 +30,18 @@ ProcessTree::~ProcessTree()
 
 void ProcessTree::end()
 {
-    // The group keeps its number, and no other takes it, while anything in it runs.
-    if (d->group > 0)
+    if (d->ended)
+        return;
+    d->ended = true;
+    if (d->group > 0) {
+        // The group keeps its number, and no other takes it, while anything in it runs.
         ::kill(-d->group, SIGKILL);
-    d->group = 0;
+    } else if (const auto child = static_cast<pid_t>(d->process.processId()); child > 0) {
+        // It runs, but its started() waits for the event loop. Without a group of its own yet it
+        // has started nothing.
+        if (::kill(-child, SIGKILL) != 0)
+            ::kill(child, SIGKILL);
+    }
 }
 
 void ProcessTree::setRawArguments(QProcess &, const QString &) {}
