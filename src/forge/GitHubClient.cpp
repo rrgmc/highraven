@@ -356,4 +356,47 @@ ForgeAnswer askGitHub(const ForgeEntry &entry, const QList<ForgeItem> &items, Fo
     return ended(Outcome::Answered);
 }
 
+ForgeAnswer checkGitHub(const ForgeEntry &entry, ForgeHttp &http)
+{
+    ForgeAnswer answer = noAnswer(Outcome::Failed, 0);
+    const auto ended = [&answer, &entry](Outcome outcome, const QString &error = {}) {
+        answer.outcome = outcome;
+        answer.error = forLog(error, entry);
+        return answer;
+    };
+
+    QNetworkRequest request(QUrl(entry.api + "/graphql"_L1));
+    request.setRawHeader("Authorization", "bearer " + entry.token);
+    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+    const QByteArray body = QJsonDocument(QJsonObject{{"query"_L1, "{ viewer { login } }"_L1}})
+                                .toJson(QJsonDocument::Compact);
+    const ForgeHttp::Answer sent = http.post(request, body);
+    if (sent.status == 0)
+        return ended(Outcome::Failed, sent.error);
+    answer.quota = quotaIn(sent.headers, u"x-ratelimit-"_s);
+    answer.retryAfter = retryAfterIn(sent.headers);
+    if (sent.status == 401)
+        return ended(Outcome::Rejected);
+    if ((sent.status == 403 || sent.status == 429) && isRateLimit(sent, answer))
+        return ended(Outcome::RateLimited);
+    if (sent.status != 200)
+        return ended(Outcome::Failed, u"it answers with status %1"_s.arg(sent.status));
+
+    const QJsonDocument document = QJsonDocument::fromJson(sent.body);
+    if (!document.isObject())
+        return ended(Outcome::Failed, u"the answer is not a JSON object"_s);
+    const QJsonValue data = document["data"_L1];
+    const QJsonArray said = document["errors"_L1].toArray();
+    for (const auto &error : said) {
+        const QString type = error["type"_L1].toString();
+        if (type.startsWith("RATE_LIMIT"_L1))
+            return ended(Outcome::RateLimited);
+        if (error["path"_L1].toArray().isEmpty() && !data.isObject())
+            return ended(Outcome::Failed, error["message"_L1].toString());
+    }
+    if (!data.isObject() || !data["viewer"_L1].isObject())
+        return ended(Outcome::Failed, u"the answer has no data"_s);
+    return ended(Outcome::Answered);
+}
+
 } // namespace highraven

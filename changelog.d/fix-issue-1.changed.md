@@ -1,0 +1,1 @@
+- GitHub and GitLab tokens are now tested as soon as they are saved or when the collector starts, even without any active sessions, so **GitHub and GitLab...** shows right away whether a token works, is rejected, or gets no answer.

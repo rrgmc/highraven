@@ -72,6 +72,7 @@ private slots:
     void keepsWhatItHasWhenTheQuotaIsSpent();
     void survivesOddAnswers_data();
     void survivesOddAnswers();
+    void checksAToken();
 
 private:
     ForgeAnswer ask(const QList<ForgeItem> &items);
@@ -405,6 +406,45 @@ void GitLabClientTest::survivesOddAnswers()
     QVERIFY(!answer.error.isEmpty());
     QCOMPARE(answer.results.at(1).kind, Kind::Answered);
     QCOMPARE(ask({item}).outcome, Outcome::Failed);
+}
+
+void GitLabClientTest::checksAToken()
+{
+    ForgeHttp http;
+    m_forge->tokens["SECRET"] = {false, 600, 599, kNoon};
+    const ForgeAnswer ok = checkGitLab(m_entry, http);
+    QCOMPARE(ok.outcome, Outcome::Answered);
+    QVERIFY(ok.results.isEmpty());
+    QVERIFY(ok.error.isEmpty());
+    QVERIFY(ok.quota);
+    QCOMPARE(ok.quota->remaining, 598);
+    const QList<FakeGitLab::Request> requests = m_forge->takeRequests();
+    QCOMPARE(requests.size(), 1);
+    QCOMPARE(requests.first().path, "/user"_ba);
+    QCOMPARE(requests.first().token, "SECRET"_ba);
+
+    m_forge->tokens["SECRET"].isRejected = true;
+    const ForgeAnswer rejected = checkGitLab(m_entry, http);
+    QCOMPARE(rejected.outcome, Outcome::Rejected);
+    QVERIFY(!rejected.error.contains("SECRET"_L1));
+
+    m_forge->tokens["SECRET"] = {false, 600, 0, kNoon};
+    QCOMPARE(checkGitLab(m_entry, http).outcome, Outcome::RateLimited);
+
+    m_forge->instead = [](const FakeGitLab::Request &) {
+        return FakeReply{403, R"({"error": "insufficient_scope"})", {}, {}};
+    };
+    const ForgeAnswer forbidden = checkGitLab(m_entry, http);
+    QCOMPARE(forbidden.outcome, Outcome::Failed);
+    QVERIFY(forbidden.error.contains("403"_L1));
+
+    m_forge->instead = [](const FakeGitLab::Request &) { return FakeReply{200, "[]", {}, {}}; };
+    QCOMPARE(checkGitLab(m_entry, http).outcome, Outcome::Failed);
+
+    m_forge->instead = [](const FakeGitLab::Request &) { return FakeReply{502, "<html>", {}, {}}; };
+    const ForgeAnswer down = checkGitLab(m_entry, http);
+    QCOMPARE(down.outcome, Outcome::Failed);
+    QVERIFY(!down.error.contains("SECRET"_L1));
 }
 
 QTEST_GUILESS_MAIN(GitLabClientTest)

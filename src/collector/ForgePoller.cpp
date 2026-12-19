@@ -258,6 +258,17 @@ void ForgePoller::poll()
         m_asked.emplace(token.key, asked);
         m_calls.ask(token.key, m_settings.config.entries().at(entry), items);
     }
+    // Any token that has not answered yet, or that had trouble and is no longer paused, is checked
+    // on its own when no session asks with it.
+    for (std::size_t i = 0; i < m_tokens.size(); ++i) {
+        const Token &token = m_tokens[i];
+        if (m_asked.contains(token.key) || now < token.pausedUntil)
+            continue;
+        if (token.hasAnswered && !token.isRejected && token.lastError.isEmpty())
+            continue;
+        m_asked.emplace(token.key, Asked{now, {}});
+        m_calls.check(token.key, m_settings.config.entries().at(static_cast<qsizetype>(i)));
+    }
 }
 
 void ForgePoller::take(int key, const ForgeAnswer &answer)
@@ -284,7 +295,8 @@ void ForgePoller::take(int key, const ForgeAnswer &answer)
     }
     try {
         noteToken(entry, answer, asked.work.size());
-        keep(changed);
+        if (!asked.work.isEmpty())
+            keep(changed);
     } catch (const StoreError &error) {
         // Nothing of it was kept, so all of it is still due.
         qWarning("cannot keep what the forges said: %s", qPrintable(error.message()));
@@ -330,13 +342,15 @@ void ForgePoller::noteToken(int entry, const ForgeAnswer &answer, qsizetype aske
         break;
     case Outcome::Failed:
         // One of the questions can be what it fails on.
-        token.batch = static_cast<int>(std::max<qsizetype>(asked / 2, 1));
+        if (asked > 0)
+            token.batch = static_cast<int>(std::max<qsizetype>(asked / 2, 1));
         break;
     case Outcome::Answered:
         token.hasAnswered = true;
         token.isRejected = false;
         token.pausedUntil = kNoTime;
-        token.batch = std::min(token.batch * 2, maxItems(config.kind));
+        if (asked > 0)
+            token.batch = std::min(token.batch * 2, maxItems(config.kind));
         if (answer.quota)
             token.lowUntil = endOfLowQuota(*answer.quota, now);
         break;

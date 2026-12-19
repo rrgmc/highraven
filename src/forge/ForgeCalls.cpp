@@ -20,8 +20,9 @@ constexpr auto kStop = 500ms;
 class ForgeCalls::Call : public QThread
 {
 public:
-    Call(int key, const ForgeEntry &entry, const QList<ForgeItem> &items, const ForgeLimits &limits)
-        : key(key), m_entry(entry), m_items(items), m_limits(limits)
+    Call(int key, const ForgeEntry &entry, const QList<ForgeItem> &items, bool isCheck,
+         const ForgeLimits &limits)
+        : key(key), m_entry(entry), m_items(items), m_isCheck(isCheck), m_limits(limits)
     {
         setObjectName("forge call");
     }
@@ -33,13 +34,19 @@ protected:
     void run() override
     {
         ForgeHttp http(m_limits);
-        answer = m_entry.kind == ForgeKind::GitHub ? askGitHub(m_entry, m_items, http)
-                                                   : askGitLab(m_entry, m_items, http);
+        if (m_isCheck) {
+            answer = m_entry.kind == ForgeKind::GitHub ? checkGitHub(m_entry, http)
+                                                       : checkGitLab(m_entry, http);
+        } else {
+            answer = m_entry.kind == ForgeKind::GitHub ? askGitHub(m_entry, m_items, http)
+                                                       : askGitLab(m_entry, m_items, http);
+        }
     }
 
 private:
     const ForgeEntry m_entry;
     const QList<ForgeItem> m_items;
+    const bool m_isCheck;
     const ForgeLimits m_limits;
 };
 
@@ -62,7 +69,19 @@ void ForgeCalls::ask(int key, const ForgeEntry &entry, const QList<ForgeItem> &i
 {
     if (m_stopped || isAsking(key))
         return;
-    Call *call = m_calls.emplace_back(std::make_unique<Call>(key, entry, items, m_limits)).get();
+    Call *call =
+        m_calls.emplace_back(std::make_unique<Call>(key, entry, items, false, m_limits)).get();
+    connect(call, &QThread::finished, this, [this, call] { finish(call); });
+    call->start();
+}
+
+void ForgeCalls::check(int key, const ForgeEntry &entry)
+{
+    if (m_stopped || isAsking(key))
+        return;
+    Call *call =
+        m_calls.emplace_back(std::make_unique<Call>(key, entry, QList<ForgeItem>{}, true, m_limits))
+            .get();
     connect(call, &QThread::finished, this, [this, call] { finish(call); });
     call->start();
 }

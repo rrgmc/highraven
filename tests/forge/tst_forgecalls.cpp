@@ -222,6 +222,10 @@ void ForgeCallsTest::neverFollowsToAnotherServer()
         calls.ask(0, entryAt(server.address(), kind), {pullItem()});
         QVERIFY(answered.wait());
         QCOMPARE(answered.first().at(1).value<ForgeAnswer>().outcome, Outcome::Failed);
+        answered.clear();
+        calls.check(0, entryAt(server.address(), kind));
+        QVERIFY(answered.wait());
+        QCOMPARE(answered.first().at(1).value<ForgeAnswer>().outcome, Outcome::Failed);
     }
     QCOMPARE(others, 0);
 }
