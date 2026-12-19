@@ -254,7 +254,13 @@ void Collector::startClocks()
     connect(&m_tick, &QTimer::timeout, this, &Collector::tick);
     m_tick.start(m_board->tickInterval());
     m_guess.setSingleShot(true);
-    connect(&m_guess, &QTimer::timeout, this, &Collector::tick);
+    // The usual kind comes up to 5% early, when nothing is due yet. Looked at again in any case:
+    // the timer and the clock need not agree.
+    m_guess.setTimerType(Qt::PreciseTimer);
+    connect(&m_guess, &QTimer::timeout, this, [this] {
+        tick();
+        awaitNextGuess();
+    });
     connect(m_board.get(), &Board::sessionsChanged, this, &Collector::awaitNextGuess);
     awaitNextGuess();
     m_prune.setSingleShot(true);
