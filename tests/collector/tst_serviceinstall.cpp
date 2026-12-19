@@ -5,10 +5,10 @@
 #include "collector/ServiceInstall.h"
 #include "platform/core/PrivateFiles.h"
 #include "secure/TestTls.h"
+#include "support/TestFolder.h"
 
 #include <QDir>
 #include <QFile>
-#include <QTemporaryDir>
 #include <QTest>
 
 #include <memory>
@@ -123,7 +123,7 @@ private:
     bool install(CollectorMove *move = nullptr);
     AppPaths old() const { return AppPaths(path(u"home"_s)); }
 
-    std::unique_ptr<QTemporaryDir> m_folder;
+    std::unique_ptr<TestFolder> m_folder;
     std::unique_ptr<ServicePlaces> m_places;
     std::unique_ptr<FakeServices> m_services;
     bool m_starts = true; // the copied program
@@ -132,7 +132,7 @@ private:
 
 void ServiceInstallTest::init()
 {
-    m_folder = std::make_unique<QTemporaryDir>();
+    m_folder = std::make_unique<TestFolder>(u"home"_s);
     m_places = std::make_unique<ServicePlaces>(
         ServicePlaces{path(u"source"_s), path(u"programs/collector"_s), AppPaths(path(u"data"_s))});
     m_services = std::make_unique<FakeServices>();
