@@ -555,8 +555,8 @@ HoursDay Board::hours(QDate day, const SessionFilter &filter)
     result.day = day.toString(Qt::ISODate);
     result.today = today.toString(Qt::ISODate);
     result.firstDay = dateOf(first).toString(Qt::ISODate);
-    const Time end = std::min(dayStart(day.addDays(1)), time);
-    for (Time start = hourStart(dayStart(day)); start < end; start += 1h) {
+    const Time end = dayStart(day.addDays(1));
+    for (Time start = hourStart(dayStart(day)); start < end && start <= time; start += 1h) {
         if (start + 1h <= first)
             continue;
         Hour next = hour(start, start + 1h, time, filter);

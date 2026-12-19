@@ -411,9 +411,10 @@ void BoardTest::leavesOldNewsOutOfTheDigest()
     board->apply({later.turn(kNoon), later.end(kNoon + 1min), later.turn(day + 2h),
                   later.turnEnd(day + 2h + 1min)});
     const QList<Hour> hours = board->hours({}).hours;
-    QCOMPARE(hours.size(), 3);
-    QCOMPARE(hours.at(2).needsInput, 1); // not the one that I put away
-    QCOMPARE(hours.at(0).needsInput, 0); // stale by then
+    QCOMPARE(hours.size(), 4); // the current one has only begun
+    QVERIFY(hours.at(0).isCurrent);
+    QCOMPARE(hours.at(3).needsInput, 1); // not the one that I put away
+    QCOMPARE(hours.at(1).needsInput, 0); // stale by then
 }
 
 void BoardTest::hoursFollowTheTimeZone()

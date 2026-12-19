@@ -1,0 +1,405 @@
+#include "collector/Api.h"
+
+#include "collector/Board.h"
+#include "collector/LiveStream.h"
+#include "protocol/Json.h"
+#include "protocol/ProtocolVersion.h"
+
+#include <highraven/Version.h>
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLoggingCategory>
+
+#include <functional>
+#include <utility>
+#include <vector>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+constexpr int kPageSize = 100;
+constexpr int kMaxPageSize = 1000;
+// Far more than a machine's queue sends at once.
+constexpr qsizetype kMaxBody = 16 * 1024 * 1024;
+
+HttpResponse json(const QJsonObject &object, int status = 200)
+{
+    HttpResponse response;
+    response.status = status;
+    response.type = "application/json";
+    response.body = QJsonDocument(object).toJson(QJsonDocument::Compact);
+    return response;
+}
+
+HttpResponse nothing()
+{
+    HttpResponse response;
+    response.status = 204;
+    return response;
+}
+
+HttpResponse failure(int status, QLatin1StringView code, const QString &message)
+{
+    return json({{"error"_L1, code}, {"message"_L1, message}}, status);
+}
+
+HttpResponse noSuchPath()
+{
+    return failure(404, "not_found"_L1, u"there is nothing at this path"_s);
+}
+
+// A client that is newer than this collector. Its events are fine: they can be sent again once the
+// collector is upgraded, so nothing is refused for good.
+HttpResponse tooNew()
+{
+    return json({{"error"_L1, "protocol_version"_L1},
+                 {"message"_L1, u"this collector is older than the client"_s},
+                 {"version"_L1, protocolVersion()}},
+                426);
+}
+
+using Methods = std::vector<std::pair<QByteArray, std::function<HttpResponse()>>>;
+
+HttpResponse byMethod(const HttpRequest &request, const Methods &methods)
+{
+    QByteArrayList known;
+    for (const auto &[method, answer] : methods) {
+        if (request.method == method)
+            return answer();
+        known.append(method);
+    }
+    HttpResponse response =
+        failure(405, "method_not_allowed"_L1, u"this path does not have that method"_s);
+    response.headers.append(QHttpHeaders::WellKnownHeader::Allow, known.join(", "));
+    return response;
+}
+
+[[noreturn]] void refuse(const QString &message)
+{
+    throw RequestError(RequestError::Kind::Invalid, message);
+}
+
+QJsonObject bodyOf(const HttpRequest &request)
+{
+    const QJsonDocument document = QJsonDocument::fromJson(request.body);
+    if (!document.isObject())
+        refuse(u"the body is not a JSON object"_s);
+    return document.object();
+}
+
+QString parameter(const HttpRequest &request, const QString &name)
+{
+    return request.query.queryItemValue(name, QUrl::FullyDecoded);
+}
+
+int pageSize(const HttpRequest &request)
+{
+    const QString text = parameter(request, u"limit"_s);
+    if (text.isEmpty())
+        return kPageSize;
+    bool isNumber = false;
+    const int size = text.toInt(&isNumber);
+    if (!isNumber || size < 1 || size > kMaxPageSize)
+        refuse(u"\"limit\" is not a number from 1 to %1"_s.arg(kMaxPageSize));
+    return size;
+}
+
+SessionFilter filterOf(const HttpRequest &request)
+{
+    const QString text = parameter(request, u"filter"_s);
+    if (text.isEmpty())
+        return {};
+    const QJsonDocument document = QJsonDocument::fromJson(text.toUtf8());
+    if (!document.isObject())
+        refuse(u"\"filter\" is not a JSON object"_s);
+    return SessionFilter::fromJson(document.object());
+}
+
+std::optional<QString> textIn(const QJsonObject &object, QLatin1StringView key)
+{
+    const QJsonValue value = object.value(key);
+    if (value.isUndefined())
+        return std::nullopt;
+    if (!value.isString())
+        refuse(u"\"%1\" is not a text"_s.arg(key));
+    return value.toString();
+}
+
+qint64 idIn(const QJsonValue &value)
+{
+    const qint64 id = value.toInteger(-1);
+    if (id < 0)
+        refuse(u"a category is not a number"_s);
+    return id;
+}
+
+// The middle of "/sessions/<middle>/history". Session IDs and projects can hold slashes.
+std::optional<QString> between(const QString &path, QLatin1StringView start, QLatin1StringView end)
+{
+    if (path.size() <= start.size() + end.size() || !path.startsWith(start) || !path.endsWith(end))
+        return std::nullopt;
+    return path.sliced(start.size(), path.size() - start.size() - end.size());
+}
+
+} // namespace
+
+Api::Api(Board &board, LiveStream &stream, AccessList accessList)
+    : m_board(board), m_stream(stream), m_accessList(std::move(accessList))
+{
+}
+
+HttpResponse Api::answer(const HttpRequest &request)
+{
+    if (request.path == "/healthz"_L1) {
+        return byMethod(request, {{"GET", [] {
+                                       return json({{"app"_L1, "highraven-collector"_L1},
+                                                    {"version"_L1, QLatin1String(kVersion)},
+                                                    {"protocol"_L1, protocolVersion()}});
+                                   }}});
+    }
+
+    const Access access = m_accessList.accessOf(
+        request.headers.value(QHttpHeaders::WellKnownHeader::Authorization).toByteArray());
+    if (access.isNone()) {
+        HttpResponse response = failure(401, "unauthorized"_L1, u"the token is missing or wrong"_s);
+        response.headers.append(QHttpHeaders::WellKnownHeader::WWWAuthenticate, "Bearer");
+        return response;
+    }
+    bool isNumber = false;
+    const int version = request.headers.value(kProtocolHeader).toInt(&isNumber);
+    if (!isNumber || version < 1) {
+        return failure(400, "bad_request"_L1,
+                       u"the header %1 is missing"_s.arg(QLatin1String(kProtocolHeader)));
+    }
+    if (version > protocolVersion())
+        return tooNew();
+    if (request.body.size() > kMaxBody)
+        return failure(413, "too_large"_L1, u"the body has over 16 MB"_s);
+
+    try {
+        return route(request, access);
+    } catch (const RequestError &error) {
+        switch (error.kind()) {
+        case RequestError::Kind::Invalid:
+            return failure(400, "bad_request"_L1, error.message());
+        case RequestError::Kind::NotFound:
+            return failure(404, "not_found"_L1, error.message());
+        case RequestError::Kind::Conflict:
+            return failure(409, "conflict"_L1, error.message());
+        }
+    } catch (const StoreError &error) {
+        qWarning("the database failed: %s", qPrintable(error.message()));
+        // The message can hold paths of this machine.
+        return failure(500, "store"_L1, u"the collector's database failed"_s);
+    }
+    return noSuchPath(); // not reached
+}
+
+HttpResponse Api::route(const HttpRequest &request, const Access &access)
+{
+    const QString &path = request.path;
+    const bool allowed = path == "/events"_L1                            ? access.sendEvents
+                         : path == "/notices"_L1 || path == "/stream"_L1 ? access.readNotices
+                                                                         : access.everything;
+    if (!allowed)
+        return failure(403, "forbidden"_L1, u"this token does not allow that"_s);
+
+    if (path == "/events"_L1)
+        return byMethod(request, {{"POST", [&] { return addEvents(request); }}});
+    if (path == "/stream"_L1)
+        return byMethod(request, {{"GET", [&] { return openStream(request, access); }}});
+    if (path == "/notices"_L1) {
+        return byMethod(request,
+                        {{"GET", [&] {
+                              const qint64 since = parameter(request, u"since"_s).toLongLong();
+                              return json({{"notices"_L1, toJsonArray(m_board.noticesAfter(since))},
+                                           {"newest"_L1, m_board.newestNoticeId()}});
+                          }}});
+    }
+    if (path == "/activity"_L1) {
+        return byMethod(request,
+                        {{"GET", [&] {
+                              return json(m_board
+                                              .activity(parameter(request, u"before"_s),
+                                                        pageSize(request), filterOf(request))
+                                              .toJson());
+                          }}});
+    }
+    if (path == "/hours"_L1) {
+        return byMethod(request, {{"GET", [&] {
+                                       const QString text = parameter(request, u"day"_s);
+                                       const QDate day = QDate::fromString(text, Qt::ISODate);
+                                       if (!text.isEmpty() && !day.isValid())
+                                           refuse(u"\"day\" is not a day such as 2026-12-18"_s);
+                                       return json(m_board.hours(day, filterOf(request)).toJson());
+                                   }}});
+    }
+    if (path == "/sessions"_L1) {
+        return byMethod(request,
+                        {{"GET", [&] {
+                              const bool all = parameter(request, u"archived"_s) == "1"_L1;
+                              return json({{"sessions"_L1, toJsonArray(m_board.sessions(all))}});
+                          }}});
+    }
+    if (path.startsWith("/sessions/"_L1))
+        return sessionRoute(request);
+    if (path == "/categories"_L1 || path.startsWith("/categories/"_L1))
+        return categoryRoute(request);
+    if (path.startsWith("/projects/"_L1))
+        return projectRoute(request);
+    // M4 adds /pair and /machines, and M8 what the forges say to the sessions.
+    return noSuchPath();
+}
+
+HttpResponse Api::addEvents(const HttpRequest &request)
+{
+    const QJsonValue value = bodyOf(request).value("events"_L1);
+    if (!value.isArray())
+        refuse(u"\"events\" is not a list"_s);
+    const QJsonArray sent = value.toArray();
+    for (const auto &event : sent) {
+        if (event["v"_L1].toInt() > protocolVersion())
+            return tooNew();
+    }
+    QList<Event> events;
+    QJsonArray refused;
+    for (qsizetype i = 0; i < sent.size(); ++i) {
+        QString error;
+        std::optional<Event> event = Event::fromJson(sent.at(i).toObject(), &error);
+        if (event && event->type == EventType::CiWaitEnd) {
+            error = u"only the collector ends a wait on CI"_s;
+            event.reset();
+        }
+        if (event) {
+            events.append(std::move(*event));
+            continue;
+        }
+        QJsonObject refusal{{"index"_L1, i}, {"error"_L1, error}};
+        put(refusal, "id"_L1, sent.at(i)["id"_L1].toString());
+        refused.append(refusal);
+    }
+    m_board.apply(events);
+    return json({{"refused"_L1, refused}});
+}
+
+HttpResponse Api::openStream(const HttpRequest &request, const Access &access)
+{
+    if (m_stream.hasEnded())
+        return failure(503, "stopping"_L1, u"the collector is stopping"_s);
+    std::optional<qint64> lastNotice;
+    bool isNumber = false;
+    const qint64 last = request.headers.value("Last-Event-ID").toLongLong(&isNumber);
+    if (isNumber && last >= 0)
+        lastNotice = last;
+    HttpResponse response;
+    response.stream = [this, access, lastNotice](HttpStream *stream) {
+        m_stream.add(stream, access, lastNotice);
+    };
+    return response;
+}
+
+HttpResponse Api::sessionRoute(const HttpRequest &request)
+{
+    constexpr auto kSessions = "/sessions/"_L1;
+    if (const auto id = between(request.path, kSessions, "/history"_L1)) {
+        return byMethod(
+            request,
+            {{"GET", [&] {
+                  return json(
+                      m_board.history(*id, parameter(request, u"before"_s), pageSize(request))
+                          .toJson());
+              }}});
+    }
+    if (const auto id = between(request.path, kSessions, "/archived"_L1)) {
+        return byMethod(request, {{"PUT", [&] {
+                                       const QJsonValue archived =
+                                           bodyOf(request).value("archived"_L1);
+                                       if (!archived.isBool())
+                                           refuse(u"\"archived\" is not true or false"_s);
+                                       m_board.setArchived(*id, archived.toBool());
+                                       return nothing();
+                                   }}});
+    }
+    if (const auto id = between(request.path, kSessions, "/category"_L1)) {
+        return byMethod(request, {{"PUT", [&] {
+                                       // null follows the project again, 0 is Uncategorized.
+                                       const QJsonValue value =
+                                           bodyOf(request).value("category"_L1);
+                                       std::optional<qint64> category;
+                                       if (!value.isNull())
+                                           category = idIn(value);
+                                       m_board.setSessionCategory(*id, category);
+                                       return nothing();
+                                   }}});
+    }
+    if (const auto id = between(request.path, kSessions, ""_L1)) {
+        return byMethod(request, {{"GET", [&] { return json(m_board.session(*id).toJson()); }}});
+    }
+    return noSuchPath();
+}
+
+HttpResponse Api::categoryRoute(const HttpRequest &request)
+{
+    if (request.path == "/categories"_L1) {
+        return byMethod(request,
+                        {{"GET", [&] { return json(m_board.categories().toJson()); }},
+                         {"POST", [&] {
+                              const QJsonObject body = bodyOf(request);
+                              return json(
+                                  m_board
+                                      .addCategory(textIn(body, "name"_L1).value_or(QString()),
+                                                   textIn(body, "colour"_L1).value_or(QString()))
+                                      .toJson(),
+                                  201);
+                          }}});
+    }
+    if (request.path == "/categories/order"_L1) {
+        return byMethod(request, {{"PUT", [&] {
+                                       const QJsonArray array =
+                                           bodyOf(request).value("ids"_L1).toArray();
+                                       QList<qint64> ids;
+                                       for (const auto &value : array)
+                                           ids.append(idIn(value));
+                                       m_board.orderCategories(ids);
+                                       return nothing();
+                                   }}});
+    }
+    bool isNumber = false;
+    const qint64 id = request.path.sliced("/categories/"_L1.size()).toLongLong(&isNumber);
+    if (!isNumber)
+        return noSuchPath();
+    return byMethod(request, {{"PATCH",
+                               [&] {
+                                   const QJsonObject body = bodyOf(request);
+                                   return json(m_board
+                                                   .updateCategory(id, textIn(body, "name"_L1),
+                                                                   textIn(body, "colour"_L1))
+                                                   .toJson());
+                               }},
+                              {"DELETE", [&] {
+                                   m_board.deleteCategory(id);
+                                   return nothing();
+                               }}});
+}
+
+HttpResponse Api::projectRoute(const HttpRequest &request)
+{
+    const auto project = between(request.path, "/projects/"_L1, "/category"_L1);
+    if (!project)
+        return noSuchPath();
+    return byMethod(request, {{"PUT", [&] {
+                                   // null has no default any more.
+                                   const QJsonValue value = bodyOf(request).value("category"_L1);
+                                   m_board.setProjectCategory(*project,
+                                                              value.isNull() ? 0 : idIn(value));
+                                   return nothing();
+                               }}});
+}
+
+} // namespace highraven

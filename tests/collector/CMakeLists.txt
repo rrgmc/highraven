@@ -13,3 +13,9 @@ highraven_add_test(tst_store
 highraven_add_test(tst_board
     SOURCES tst_board.cpp Events.h TestBoard.h
     LIBRARIES highraven_collector_core)
+highraven_add_test(tst_api
+    SOURCES tst_api.cpp Events.h TestBoard.h TestServer.h
+    LIBRARIES highraven_collector_core)
+highraven_add_test(tst_livestream
+    SOURCES tst_livestream.cpp Events.h TestBoard.h TestServer.h
+    LIBRARIES highraven_collector_core)
