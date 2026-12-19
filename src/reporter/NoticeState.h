@@ -21,8 +21,9 @@ public:
     bool isOff() const { return m_off; }
     void setOff(bool off);
 
-    // True the first time that it is asked about this wait, which counts as shown from then on.
-    bool isNew(const QString &wait);
+    // Whether this wait was shown, here or on the computer in use.
+    bool wasShown(const QString &wait) const { return m_shown.contains(wait); }
+    void setShown(const QString &wait);
 
     std::optional<qint64> lastId(const QString &collector) const;
     void setLastId(const QString &collector, qint64 id);

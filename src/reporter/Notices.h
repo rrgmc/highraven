@@ -1,6 +1,8 @@
 #pragma once
 
 #include "paired/CollectorRanking.h"
+#include "platform/notify/IdleTime.h"
+#include "reporter/NoticeClaim.h"
 #include "reporter/NoticePresenter.h"
 #include "reporter/NoticeState.h"
 #include "reporter/NoticeStream.h"
@@ -26,6 +28,9 @@ class CollectorWatch;
 // It listens to every paired collector, and shows what the followed one says. So after a move
 // nothing has to be connected first, and what the next one said while the last was already gone is
 // not lost. A wait shows once, whichever collector tells of it.
+//
+// The collector can say that only the computer in use is to show a notice. Then this asks it first,
+// and shows the notice when the answer is yes, or when there is none in time.
 class Notices : public QObject
 {
     Q_OBJECT
@@ -38,6 +43,9 @@ public:
         std::function<Time()> now = [] {
             return std::chrono::time_point_cast<Time::duration>(std::chrono::system_clock::now());
         };
+        NoticeClaim::Idle idle = systemIdleTime;
+        // How long the collector may take to say which computer shows a notice.
+        std::chrono::milliseconds claimLimit{5000};
     };
 
     // `notifier` may be null: then it does nothing, and `whyNone` says why. The collectors must
@@ -55,6 +63,9 @@ public:
     // My switch, kept across restarts.
     bool isOn() const { return !m_state.isOff(); }
     bool setOn(bool on, QString *error = nullptr);
+
+    // The collector has yet to say whether this computer shows a notice.
+    bool isDeciding() const { return !m_claims.empty(); }
 
     // For `status`: {"on", "why_none", "from", "system", "last_shown", "last_error"}.
     QJsonObject status() const;
@@ -83,6 +94,8 @@ private:
     void follow();
     void take(const Fingerprint &id, const Notice &notice);
     void show(const Source &source, const Notice &notice);
+    void claim(CollectorLink &link, const Notice &notice, const QString &wait);
+    void decided(const NoticeClaim *claim, bool show);
     void save();
 
     const ReporterConfig::Notifications m_config;
@@ -91,6 +104,7 @@ private:
     const Options m_options;
     NoticeState m_state;
     std::vector<Source> m_sources;
+    std::vector<std::unique_ptr<NoticeClaim>> m_claims; // that wait for the verdict
     std::unique_ptr<NoticePresenter> m_presenter;
     QDateTime m_lastShown;
     QString m_lastError;
