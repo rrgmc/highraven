@@ -37,9 +37,9 @@ public:
     };
     struct Answer {
         int status = 200;
-        QByteArray body;
-        QByteArray headers; // more of them, each with its line end
-        bool cut = false;   // the connection breaks in the middle of it
+        QByteArray body = {};
+        QByteArray headers = {}; // more of them, each with its line end
+        bool cut = false;        // the connection breaks in the middle of it
     };
     // Nothing: no answer at all.
     using Answers = std::function<std::optional<Answer>(const Request &)>;
