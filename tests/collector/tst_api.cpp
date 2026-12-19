@@ -1,8 +1,12 @@
 #include "FakeForges.h"
 #include "TestServer.h"
+#include "platform/core/PrivateFiles.h"
 #include "protocol/Json.h"
+#include "secure/PrivateStore.h"
 
+#include <QFile>
 #include <QJsonArray>
+#include <QRegularExpression>
 #include <QTest>
 
 #include <limits>
@@ -61,6 +65,9 @@ private slots:
     void refusesOddClaims();
     void asksNobodyWhenAllShowThem();
     void givesWhatTheForgesSay();
+    void changesTheTokens();
+    void refusesWrongTokens();
+    void keepsTheRestOfTheConfig();
     void knowsItsPathsAndMethods();
     void survivesADatabaseError();
 };
@@ -430,6 +437,127 @@ void ApiTest::givesWhatTheForgesSay()
     asReporter.setRawHeader("Authorization", "Bearer " + kReporterToken.toUtf8());
     QCOMPARE(server.send("GET", asReporter, {}).status, 403);
     server.board->setForges(nullptr);
+}
+
+namespace
+{
+
+QJsonObject fileOf(const TestServer &server)
+{
+    QFile file(server.paths.configFile(App::Collector));
+    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object()
+                                          : QJsonObject();
+}
+
+void write(const TestServer &server, const QByteArray &json)
+{
+    QString error;
+    if (!writePrivate(server.paths.configFile(App::Collector), json, &error))
+        qFatal("cannot write the config: %s", qPrintable(error));
+}
+
+const QJsonObject kGitHub{
+    {"host"_L1, "github.com"_L1}, {"kind"_L1, "github"_L1}, {"token"_L1, "SECRET-1"_L1}};
+
+} // namespace
+
+void ApiTest::changesTheTokens()
+{
+    TestServer server;
+    write(server, "{}");
+    const QString path = u"/forges/tokens"_s;
+    QCOMPARE(server.get(path).json, (QJsonObject{{"tokens"_L1, QJsonArray()}}));
+
+    auto answer = server.send("POST", path, kGitHub);
+    QCOMPARE(answer.status, 201);
+    QJsonObject shown = answer.json["tokens"_L1][0].toObject();
+    const QString first = shown.take("id"_L1).toString();
+    QVERIFY(!first.isEmpty());
+    // Never with the token.
+    QCOMPARE(shown,
+             (QJsonObject{
+                 {"host"_L1, "github.com"_L1}, {"kind"_L1, "github"_L1}, {"state"_L1, "new"_L1}}));
+    QCOMPARE(fileOf(server)["forges"_L1].toArray(), QJsonArray{kGitHub});
+    QVERIFY(isPrivate(server.paths.configFile(App::Collector)));
+
+    // The token stays when only its owners change.
+    answer = server.send("PUT", path + u'/' + first,
+                         {{"host"_L1, "github.com"_L1},
+                          {"kind"_L1, "github"_L1},
+                          {"owners"_L1, QJsonArray{"example-org"_L1}}});
+    QCOMPARE(answer.status, 200);
+    const QString second = answer.json["tokens"_L1][0]["id"_L1].toString();
+    QVERIFY(second != first);
+    QCOMPARE(fileOf(server)["forges"_L1][0]["token"_L1].toString(), u"SECRET-1"_s);
+    QCOMPARE(fileOf(server)["forges"_L1][0]["owners"_L1].toArray(), QJsonArray{"example-org"_L1});
+
+    // The one that somebody else still sees is gone.
+    QCOMPARE(server.send("DELETE", path + u'/' + first).status, 404);
+    QCOMPARE(server.send("DELETE", path + u'/' + second).json,
+             (QJsonObject{{"tokens"_L1, QJsonArray()}}));
+    QVERIFY(!fileOf(server).contains("forges"_L1));
+}
+
+void ApiTest::refusesWrongTokens()
+{
+    TestServer server;
+    write(server, "{}");
+    const QString path = u"/forges/tokens"_s;
+    auto answer = server.send("POST", path, {{"host"_L1, "github.com"_L1}, {"kind"_L1, "git"_L1}});
+    QCOMPARE(answer.status, 400);
+    QVERIFY(answer.json["message"_L1].toString().contains("kind"_L1));
+    answer = server.send("POST", path, kGitHub);
+    QCOMPARE(answer.status, 201);
+    const QString id = answer.json["tokens"_L1][0]["id"_L1].toString();
+    QCOMPARE(server.send("POST", path, kGitHub).status, 409); // two fallbacks
+
+    // Whoever does not know the token must not have it sent somewhere else.
+    for (const QJsonObject &elsewhere :
+         {QJsonObject{{"host"_L1, "github.com"_L1},
+                      {"kind"_L1, "github"_L1},
+                      {"api"_L1, "https://forge.example"_L1}},
+          QJsonObject{{"host"_L1, "forge.example"_L1}, {"kind"_L1, "github"_L1}},
+          QJsonObject{{"host"_L1, "github.com"_L1}, {"kind"_L1, "gitlab"_L1}}}) {
+        answer = server.send("PUT", path + u'/' + id, elsewhere);
+        QCOMPARE(answer.status, 400);
+        QVERIFY(answer.json["message"_L1].toString().contains("needs the \"token\""_L1));
+    }
+    QCOMPARE(fileOf(server)["forges"_L1].toArray(), QJsonArray{kGitHub});
+
+    QNetworkRequest asReporter = server.request(path);
+    asReporter.setRawHeader("Authorization", "Bearer " + kReporterToken.toUtf8());
+    QCOMPARE(server.send("GET", asReporter, {}).status, 403);
+    QCOMPARE(server.send("POST", asReporter, QJsonDocument(kGitHub).toJson()).status, 403);
+    QCOMPARE(server.send("DELETE", path).status, 405);
+    QCOMPARE(server.get(u"/forges/other"_s).status, 404);
+}
+
+void ApiTest::keepsTheRestOfTheConfig()
+{
+    TestServer server;
+    const QString path = u"/forges/tokens"_s;
+    // Also what was written by hand since the start.
+    write(
+        server,
+        R"({"name": "Home", "rules": {"stuck": "20m"}, "forges": [{"host": "gitlab.example", "kind": "gitlab", "token": "SECRET-2"}]})");
+    const auto answer = server.send("POST", path, kGitHub);
+    QCOMPARE(answer.status, 201);
+    QCOMPARE(answer.json["tokens"_L1].toArray().size(), 2);
+    const QJsonObject file = fileOf(server);
+    QCOMPARE(file["name"_L1].toString(), u"Home"_s);
+    QCOMPARE(file["rules"_L1]["stuck"_L1].toString(), u"20m"_s);
+    QCOMPARE(file["forges"_L1][0]["token"_L1].toString(), u"SECRET-2"_s);
+    QCOMPARE(file["forges"_L1][1].toObject(), kGitHub);
+
+    // One with a mistake is left for its author.
+    write(server, "{\"name\": ");
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot change the tokens"_s));
+    const auto refused = server.send("POST", path, kGitHub);
+    QCOMPARE(refused.status, 409);
+    QVERIFY(!refused.json["message"_L1].toString().contains(server.folder.path()));
+    QFile broken(server.paths.configFile(App::Collector));
+    QVERIFY(broken.open(QIODevice::ReadOnly));
+    QCOMPARE(broken.readAll(), QByteArray("{\"name\": "));
 }
 
 void ApiTest::knowsItsPathsAndMethods()

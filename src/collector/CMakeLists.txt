@@ -11,6 +11,7 @@ highraven_add_library(highraven_collector_core
     ForgePlan.cpp ForgePlan.h
     ForgePoller.cpp ForgePoller.h
     ForgeSession.cpp ForgeSession.h
+    ForgeSettings.cpp ForgeSettings.h
     ForgeStatus.cpp ForgeStatus.h
     ForgeStore.cpp ForgeStore.h
     ForgeTables.h

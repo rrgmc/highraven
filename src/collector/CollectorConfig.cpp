@@ -21,15 +21,11 @@ const QString kOnlyHere = u"127.0.0.1"_s;
 
 } // namespace
 
-std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QString &error)
+std::optional<QJsonObject> CollectorConfig::read(const AppPaths &paths, QString &error)
 {
-    CollectorConfig config;
-    config.name = toShownName(QSysInfo::machineHostName().section(u'.', 0, 0));
-    if (paths.isTest())
-        config.listen = kOnlyHere;
     QFile file(paths.configFile(App::Collector));
     if (!file.exists())
-        return config;
+        return QJsonObject();
     const auto fail = [&error, &file](const QString &why) {
         error = u"%1: %2"_s.arg(file.fileName(), why);
         return std::nullopt;
@@ -42,8 +38,26 @@ std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QStr
         return fail(u"%1 at character %2"_s.arg(parseError.errorString()).arg(parseError.offset));
     if (!document.isObject())
         return fail(u"it is not a JSON object"_s);
+    return document.object();
+}
 
-    const QJsonObject json = document.object();
+std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QString &error)
+{
+    CollectorConfig config;
+    config.name = toShownName(QSysInfo::machineHostName().section(u'.', 0, 0));
+    if (paths.isTest())
+        config.listen = kOnlyHere;
+    const QString file = paths.configFile(App::Collector);
+    if (!QFile::exists(file))
+        return config;
+    const auto fail = [&error, &file](const QString &why) {
+        error = u"%1: %2"_s.arg(file, why);
+        return std::nullopt;
+    };
+    const auto read = CollectorConfig::read(paths, error);
+    if (!read)
+        return std::nullopt;
+    const QJsonObject &json = *read;
     if (const QJsonValue name = json.value("name"_L1); !name.isUndefined()) {
         config.name = name.toString().trimmed();
         if (!isShownName(config.name))
@@ -82,9 +96,9 @@ std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QStr
         return fail(QString(error));
     config.forges = *forges;
 
-    if (!isPrivate(file.fileName())) {
+    if (!isPrivate(file)) {
         const bool hasTokens = !config.forges.entries().isEmpty();
-        if (QString why; !makePrivate(file.fileName(), &why) && hasTokens)
+        if (QString why; !makePrivate(file, &why) && hasTokens)
             return fail(u"it holds tokens, and cannot be kept from others: "_s + why);
         if (hasTokens)
             qWarning("config.json was open to others than you. It is not any more, but if somebody "

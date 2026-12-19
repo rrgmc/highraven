@@ -6,6 +6,8 @@
 #include "forge/ForgeConfig.h"
 #include "platform/core/AppPaths.h"
 
+#include <QJsonObject>
+
 #include <optional>
 
 namespace highraven
@@ -30,6 +32,8 @@ struct CollectorConfig {
     // Without a file, what it would say by default. Gives nothing for one that cannot be read or
     // holds something wrong, and says why in `error`: a mistake must show, not half work.
     static std::optional<CollectorConfig> load(const AppPaths &paths, QString &error);
+    // The file itself, empty when there is none. Gives nothing for one that is not JSON.
+    static std::optional<QJsonObject> read(const AppPaths &paths, QString &error);
 };
 
 } // namespace highraven

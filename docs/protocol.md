@@ -169,6 +169,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET /notices?since=…` | the notices of the last hour after that ID, oldest first, and the newest ID: `{"notices", "newest"}` |
 | `POST /notices/{id}/claim` | [whether this machine shows the notice](#claiming-a-notice) |
 | `GET /forges` | the forge tokens that do not work now: `{"troubles": [{"host", "kind", "owners", "trouble", "until"}]}`. `trouble` is `rejected` or `rate_limited`, no `owners` means the host's fallback, and `until` is when it is tried again |
+| `GET`, `POST /forges/tokens`, `PUT`, `DELETE /forges/tokens/{id}` | [the tokens for GitHub and GitLab](#the-tokens-for-github-and-gitlab): what they are for, never the tokens themselves |
 | `GET /stream` | the live stream |
 | `POST /pair` | [pairing](#pairing), from the machine. It needs no token, and is refused unless pairing is open |
 | `GET /machines` | the paired machines: `{"machines": [{"id", "name", "local", "you", "paired_at", "last_heard"}]}`, where `you` marks the one that asks |
@@ -197,6 +198,16 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 | `commit` | the head commit, when its branch has no pull request: `sha`, `default` (it is on the default branch), `checks`, `status`, `polled_at` |
 
 `checks` is `{"state", "total", "passed", "failed", "running", "queued", "skipped", "failing": [{"name", "url"}], "eta_seconds"}`. The time left is the one at `polled_at`, and is left out when it is not known.
+
+### The tokens for GitHub and GitLab
+
+Each request answers with all of them, as they are after it: `{"tokens": [{"id", "host", "kind", "api", "owners", "state", "until"}]}`. The collector keeps them in [its config file](collector.md#tokens-and-forges) and uses a change at once.
+
+- `state` is `new` before the first answer, `works`, `rejected`, `rate_limited`, or `failed` when the forge could not be reached. `until` is when one that is rejected or rate limited is tried again. `api` is left out when it is the usual address, and `owners` for the host's fallback.
+- `POST` and `PUT` take an entry as the config file has it: `host`, `kind`, `token`, and maybe `owners` and `api`.
+- **No answer ever holds a token.** A `PUT` without `token` keeps the one there is, and is refused when the host, the kind or the address changes. Otherwise whoever holds the UI's token of one machine could have a forge's token sent to a server of their own.
+- The `id` is made from everything but the token. So it changes with what the token is for, and a `PUT` or `DELETE` for one that somebody else changed meanwhile is answered 404.
+- 409 stands for a second fallback of a host, an owner that another entry has, or a config file with a mistake in it, which is left as it is.
 
 ### Claiming a notice
 
@@ -230,11 +241,11 @@ Its rules:
 | 401 | `removed` | the token of a machine that was removed: it has to be paired again |
 | 403 | `forbidden` | the token does not open this |
 | 404, 405 | `not_found`, `method_not_allowed` | no such route or thing; `Allow` says what the route takes |
-| 409 | `conflict` | a category's name is taken |
+| 409 | `conflict` | a category's name is taken, or a token does not go with the others |
 | 413 | `too_large` | a body over 16 MB, or over 4 KB without a valid token |
 | 431 | | a head over 32 KB. The connection is closed |
 | 426 | `protocol_version` | another protocol; `version` is the collector's |
-| 500 | `store` | the database failed, and nothing has changed: try again |
+| 500 | `store` | the database failed, or the config file cannot be written, and nothing has changed: try again |
 | 503 | `stopping` | the collector is stopping: try again |
 
 ### The live stream

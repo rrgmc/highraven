@@ -26,7 +26,7 @@ namespace highraven
 class RequestError : public std::runtime_error
 {
 public:
-    enum class Kind { Invalid, NotFound, Conflict };
+    enum class Kind { Invalid, NotFound, Conflict, Failed };
 
     RequestError(Kind kind, const QString &message)
         : std::runtime_error(message.toStdString()), m_kind(kind)

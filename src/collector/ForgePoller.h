@@ -5,6 +5,7 @@
 #include "collector/ForgeView.h"
 #include "collector/NoticeRules.h"
 #include "forge/ForgeCalls.h"
+#include "protocol/ForgeToken.h"
 
 #include <QObject>
 #include <QSet>
@@ -49,11 +50,19 @@ public:
     void stop();
     bool isAsking() const { return !m_asked.empty(); }
 
+    // Goes on with these tokens, and asks with a new one at once. One that stays the same goes on
+    // as it was, but for the one with the ID `tryNow`.
+    void setConfig(const ForgeConfig &config, const QString &tryNow = {});
+    // In the order of the config.
+    QList<ForgeToken> tokens() const;
+
     QList<RepoStatus> statusOf(const Session &session) const override;
     QList<ForgeTrouble> troubles() const override;
 
 private:
     struct Token {
+        int key = 0; // names it among the calls, whatever becomes of the others
+        bool hasAnswered = false;
         bool isRejected = false;
         Time pausedUntil{};
         Time lowUntil{}; // little of its quota is left until then
@@ -65,9 +74,13 @@ private:
         QList<ForgeWork> work;
     };
 
+    Token newToken(const ForgeEntry &entry);
+    QSet<QString> concernedSessions() const;
+    void forgetRefusals();
+    void warnOfPlainHttp() const;
     QList<ForgeSession> sessions() const;
     void poll();
-    void take(int entry, const ForgeAnswer &answer);
+    void take(int key, const ForgeAnswer &answer);
     void noteToken(int entry, const ForgeAnswer &answer, qsizetype asked);
     void noteResult(const ForgeWork &work, const ForgeResult &result, Time at,
                     ForgeTables &changed) const;
@@ -83,10 +96,11 @@ private:
     Board &m_board;
     Store &m_store;
     ForgeStore m_forgeStore;
-    const Settings m_settings;
+    Settings m_settings;
     ForgeTables m_tables;
-    std::vector<Token> m_tokens;  // by entry
-    std::map<int, Asked> m_asked; // the calls under way, by entry
+    std::vector<Token> m_tokens; // by entry
+    int m_lastKey = 0;
+    std::map<int, Asked> m_asked; // the calls under way, by Token::key
     QHash<QString, Time> m_tried; // when a question was last asked in vain
     QSet<QString> m_warned;       // so that each shows in the log once
     QList<ForgeTrouble> m_told;   // the troubles that the board knows of
