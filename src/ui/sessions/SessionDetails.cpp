@@ -10,6 +10,7 @@
 #include "ui/sessions/SessionCommands.h"
 #include "ui/style/Icons.h"
 #include "ui/style/MessageView.h"
+#include "ui/style/NoteBar.h"
 
 #include <QAction>
 #include <QFormLayout>
@@ -61,7 +62,8 @@ QToolButton *button(QWidget *parent, const QString &name)
 
 void clear(QLayout *layout)
 {
-    while (QLayoutItem *item = layout->takeAt(0)) {
+    while (layout->count() > 0) { // a form layout warns when asked for an item it has not
+        QLayoutItem *item = layout->takeAt(0);
         delete item->widget();
         delete item;
     }
@@ -88,14 +90,7 @@ SessionDetails::SessionDetails(CollectorData &collector, const QString &session,
     auto *column = new QVBoxLayout(central);
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(0);
-    m_note = new QLabel(central);
-    m_note->setObjectName(u"panelNote"_s);
-    m_note->setTextFormat(Qt::PlainText);
-    m_note->setWordWrap(true);
-    m_note->setContentsMargins(12, 4, 12, 4);
-    m_note->setAutoFillBackground(true);
-    m_note->setBackgroundRole(QPalette::AlternateBase);
-    m_note->hide();
+    m_note = new NoteBar(12, central);
     column->addWidget(m_note);
     m_pages = new QStackedWidget(central);
     column->addWidget(m_pages, 1);

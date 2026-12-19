@@ -4,8 +4,8 @@
 #include "ui/rows/RowListView.h"
 #include "ui/style/Icons.h"
 #include "ui/style/MessageView.h"
+#include "ui/style/NoteBar.h"
 
-#include <QLabel>
 #include <QMenu>
 #include <QPushButton>
 #include <QStackedWidget>
@@ -23,14 +23,7 @@ DataPanel::DataPanel(const PanelServices &services, QWidget *parent)
     auto *column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(0);
-    m_note = new QLabel(this);
-    m_note->setObjectName(u"panelNote"_s);
-    m_note->setTextFormat(Qt::PlainText);
-    m_note->setWordWrap(true);
-    m_note->setContentsMargins(10, 4, 10, 4);
-    m_note->setAutoFillBackground(true);
-    m_note->setBackgroundRole(QPalette::AlternateBase);
-    m_note->hide();
+    m_note = new NoteBar(10, this);
     column->addWidget(m_note);
     m_top = new QVBoxLayout;
     column->addLayout(m_top);

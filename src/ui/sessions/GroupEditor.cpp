@@ -18,6 +18,8 @@ GroupEditor::GroupEditor(const QList<GroupLevel> &group, QWidget *parent)
     for (int level = 0; level < int(std::size(kGroupLevels)); ++level) {
         auto *box = new QComboBox(this);
         box->setObjectName(QStringLiteral("groupLevel%1").arg(level));
+        // The macOS style lets a box reach out of its place in the layout, where it would be cut.
+        box->setAttribute(Qt::WA_LayoutUsesWidgetRect);
         box->setAccessibleName(tr("Level %1 of the groups").arg(level + 1));
         connect(box, &QComboBox::activated, this, [this, level](int at) { choose(level, at); });
         flow->addWidget(box);
