@@ -42,17 +42,20 @@ void UiOpener::ask(const QString &sessionId)
     auto answer = uichannel::send(m_paths, request, kAskMs);
     if (answer == uichannel::Answer::NoUi) {
         if (QString error; !m_start(m_paths, &error)) {
-            emit failed(error);
+            QMetaObject::invokeMethod(this, [this, error] { emit failed(error); });
             return;
         }
         answer = uichannel::send(m_paths, request, kStartMs);
     }
     if (answer == uichannel::Answer::Done && m_isReal)
         bringUiForward(m_paths);
-    if (answer == uichannel::Answer::Done)
-        emit opened(sessionId);
-    else
-        emit failed(u"the UI does not answer"_s);
+    // In the opener's own thread, whoever listens and however.
+    QMetaObject::invokeMethod(this, [this, sessionId, done = answer == uichannel::Answer::Done] {
+        if (done)
+            emit opened(sessionId);
+        else
+            emit failed(u"the UI does not answer"_s);
+    });
 }
 
 } // namespace highraven
