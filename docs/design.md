@@ -236,7 +236,7 @@ Both may decide that the same session needs me.
 - The window is a **row of tabs along the top**, one per dashboard, over the current dashboard. There is no tree on the left.
 - The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a colour, shown as a dot on its tab. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
 - "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program; the dashboards that were detached then are detached again at the next start.
-- The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right.
+- The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
 
 ### One UI
 
@@ -288,7 +288,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **The summary,** under the title, cut to the row's width with the full text in the tooltip, then its age and a **manual** badge for an on-demand one. A summary older than the session's last prompt is dimmed: the session has moved on.
 - **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.
 - **Working time** beside the age, with the waiting and idle times in its tooltip.
-- **One line per repository,** most recently touched first: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
+- **One line per active repository,** most recently touched first. Active are those that the session worked in since its last prompt, else the one that it worked in last, and any with a pull request that is not merged or closed. The [details window](#session-details) has them all. The line: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
 - **Attention:** a failing check on an open pull request gives the row the same edge as an error and a "checks failing" badge, without changing its state. The exception is a head commit on the default branch: that failure is the branch's, and would mark every session whose checkout sits on it.
 - **Possibly stuck** and **stale** badges; stale and ended rows are faded.
 - **In a narrow panel** (below 600 pixels) the category, the pills and the numbers go to a line of their own, so that the title keeps its room.

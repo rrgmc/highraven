@@ -7,6 +7,7 @@
 #include "ui/data/SessionListModel.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/SessionDelegate.h"
+#include "ui/rows/SessionParts.h"
 #include "ui/sessions/FilterForm.h"
 #include "ui/sessions/GroupEditor.h"
 #include "ui/sessions/PanelSettingsDialog.h"
@@ -575,6 +576,58 @@ private slots:
         panel->setSettings({{"group", QJsonArray{"project", "machine", "account"}}});
         QCoreApplication::processEvents();
         QVERIFY(pillsAt(1400).empty());
+    }
+
+    // The list has the repositories that the session works in now, and the details window all.
+    void activeRepositories()
+    {
+        using Repos = SessionParts::Repos;
+        const Time prompt = timeFromText(u"2026-03-02T10:00:00Z");
+        Session session;
+        const auto add = [&](const QString &branch, Time touched) {
+            Repo repo;
+            repo.dir = branch;
+            repo.repo = "github.com/example/shop";
+            repo.branch = branch;
+            repo.touchedAt = touched;
+            session.repos.append(repo);
+        };
+        const auto lines = [&](Repos which) {
+            const RowStyle style{QFont(), QPalette()};
+            QStringList lines;
+            for (int i = 0; i < SessionParts::repoLines(session, which); ++i) {
+                RowDrawing drawing;
+                RowLine line(drawing, style, 0, 600, 0, 20);
+                SessionParts::addRepoLine(line, session, which, i, prompt);
+                lines.append(drawing.parts.front().text.section(QStringLiteral(" · "), 1));
+            }
+            return lines;
+        };
+        QCOMPARE(lines(Repos::Active), QStringList());
+        add("now", prompt + std::chrono::minutes(5));
+        add("before", prompt - std::chrono::minutes(9)); // it can have been touched again since
+        add("old", prompt - std::chrono::hours(1));
+        const QStringList all{"now", "before", "old"};
+        QCOMPARE(lines(Repos::All), all);
+        QCOMPARE(lines(Repos::Active), QStringList{"now"}); // no prompt is known
+        session.lastPromptAt = prompt;
+        QCOMPARE(lines(Repos::Active), (QStringList{"now", "before"}));
+        session.lastPromptAt = prompt + std::chrono::hours(2); // and nothing was touched since
+        QCOMPARE(lines(Repos::Active), QStringList{"now"});
+
+        PullStatus pull;
+        pull.url = "https://github.com/example/shop/pull/7";
+        pull.number = 7;
+        pull.state = "open";
+        RepoStatus status;
+        status.dir = "old";
+        status.repo = "github.com/example/shop";
+        status.pulls = {pull};
+        session.forge = {status};
+        QCOMPARE(lines(Repos::Active), (QStringList{"now", "old"}));
+        session.forge[0].pulls[0].state = "merged";
+        QCOMPARE(lines(Repos::Active), QStringList{"now"});
+        QCOMPARE(lines(Repos::All), all);
     }
 
     // The height of a row is told without arranging it, so the two have to agree.

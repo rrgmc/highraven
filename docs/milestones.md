@@ -262,11 +262,16 @@ Still to do, with real tokens:
 - An installer per system, with the apps as options.
 - On Linux, a `.desktop` file for each program with a window, and the app icon: Wayland shows a window's icon only from there.
 - A package and a container for the headless collector, and the Windows service.
+- **A headless Reporter for Linux,** with the hook and no UI, for WSL and for servers where sessions run. Built from source it works in WSL 2 (Ubuntu 24.04, December 2026), as a computer of its own that is paired with the collector on Windows.
+  - An archive with the Qt libraries it needs, made by the release workflow and unpacked in the home folder, with no administrator. Not a container: Reporter and the hook need the sessions' own transcripts and repositories.
+  - In a folder whose name has no version, since the hooks hold its path.
+  - Built on an older distribution than the Debian 13 of `task linux`: a program may not start where glibc is older than where it was built.
+  - Its install steps say to set `machine` in WSL, which has the host name of its Windows.
 - The macOS apps signed with a Developer ID and notarised.
 - Upgrading in place while the apps run.
 - Install steps for each system, and the [trademark search](design.md#open-questions) before the first release.
 
-**Built so far:** the Windows setup, the macOS installer, the [install steps](install.md), upgrading in place, and a [workflow](../.github/workflows/release.yml) that makes a GitHub release of both from a version tag, with the macOS installer signed and notarised. The Windows setup is not signed. Still to do: Linux, the container, the Windows service, the trademark search, and a first release.
+**Built so far:** the Windows setup, the macOS installer, the [install steps](install.md), upgrading in place, and a [workflow](../.github/workflows/release.yml) that makes a GitHub release of both from a version tag, with the macOS installer signed and notarised. The Windows setup is not signed. Still to do: Linux (the desktop apps, the headless collector and the headless Reporter), the container, the Windows service, the trademark search, and a first release.
 
 ## M10 Other agents
 

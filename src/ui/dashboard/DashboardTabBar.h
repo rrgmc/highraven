@@ -28,6 +28,7 @@ public:
 
 signals:
     void newRequested();
+    void newStandardRequested();
     void detailsRequested(int index); // also a double click
     void detachRequested(int index);
     void exportRequested(int index);

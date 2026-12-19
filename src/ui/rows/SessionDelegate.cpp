@@ -57,7 +57,8 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
         return style.lineHeight() + 2 * kPadding;
     const Session &session = row->session->session;
     const int small = (viewWidth < kNarrow ? 1 : 0) + (hasQuestion(session) ? 1 : 0) +
-                      (hasSummary(*row) ? 1 : 0) + SessionParts::repoLines(session);
+                      (hasSummary(*row) ? 1 : 0) +
+                      SessionParts::repoLines(session, SessionParts::Repos::Active);
     return 2 * kPadding + style.lineHeight() + small * style.smallLineHeight();
 }
 
@@ -232,10 +233,10 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
                 badge->toolTip = tr("This summary was asked for");
         }
     }
-    const int repos = SessionParts::repoLines(session);
+    const int repos = SessionParts::repoLines(session, SessionParts::Repos::Active);
     for (int i = 0; i < repos; ++i) {
         RowLine repo = nextLine();
-        SessionParts::addRepoLine(repo, session, i, now);
+        SessionParts::addRepoLine(repo, session, SessionParts::Repos::Active, i, now);
     }
 }
 

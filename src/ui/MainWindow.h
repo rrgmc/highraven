@@ -41,6 +41,7 @@ public:
 
     // The commands of the tabs. An unknown ID does nothing.
     void newDashboard();
+    void newStandardDashboard();           // with the panels of the first start
     void openDashboard(const QString &id); // brings its tab or its window to the front
     void closeTab(const QString &id);      // the dashboard stays
     void detach(const QString &id);

@@ -177,6 +177,8 @@ void SessionCacheTest::repositories()
         many.append(u"/r%1"_s.arg(i));
     session.touch(many, kMorning.addSecs(700));
     QCOMPARE(folders(session), many.first(10));
+    session.forget({u"/r0"_s, u"/r2"_s, u"/r11"_s});
+    QCOMPARE(folders(session), QStringList{u"/r1"_s} + many.sliced(3, 7));
 }
 
 void SessionCacheTest::whenASummaryIsDue()
