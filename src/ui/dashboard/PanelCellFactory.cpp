@@ -33,7 +33,8 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
     const PanelType &type = m_registry.type(panel->type);
     frame->setType(type.id(), type.name(), type.icon(), m_registry.contains(panel->type));
     PanelWidget *widget = type.createWidget(frame);
-    widget->setSettings(panel->settings);
+    widget->setSaved(panel->settings);
+    widget->setSettings(panel->shownSettings());
     frame->setBody(widget);
     frame->setHeaderWidget(widget->headerWidget());
     frame->setCounts(widget->counts());
@@ -46,7 +47,8 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
         if (!stored)
             return;
         Panel changed = *stored;
-        changed.settings = widget->settings();
+        changed.settings = widget->saved();
+        changed.unsaved = widget->settings();
         m_store.setPanel(m_dashboard, changed);
     });
     connect(widget, &PanelWidget::countsChanged, frame,
@@ -62,15 +64,18 @@ void PanelCellFactory::updateCell(QWidget *cell, const Panel &panel)
     auto *widget = frame ? qobject_cast<PanelWidget *>(frame->body()) : nullptr;
     if (!widget)
         return;
-    if (widget->settings() != panel.settings)
-        widget->setSettings(panel.settings);
+    if (widget->saved() != panel.settings)
+        widget->setSaved(panel.settings);
+    if (widget->settings() != panel.shownSettings())
+        widget->setSettings(panel.shownSettings());
     showTitle(frame, panel);
 }
 
 void PanelCellFactory::showTitle(CellFrame *frame, const Panel &panel) const
 {
-    frame->setTitle(panel.title.isEmpty() ? m_registry.type(panel.type).describe(panel.settings)
-                                          : panel.title);
+    frame->setTitle(panel.title.isEmpty()
+                        ? m_registry.type(panel.type).describe(panel.shownSettings())
+                        : panel.title);
 }
 
 // While editing, the list of panel types. While locked, only a way to start editing.

@@ -3,7 +3,6 @@
 #include "ui/data/Texts.h"
 #include "ui/rows/ActivityDelegate.h"
 #include "ui/rows/RowListView.h"
-#include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/SessionWindows.h"
 
 namespace highraven
@@ -36,17 +35,6 @@ void ActivityPanel::setSettings(const QJsonObject &settings)
     m_settings = FilterSettings::fromJson(settings);
     m_model->setFilter(m_settings.filter);
     updateState();
-}
-
-void ActivityPanel::editSettings()
-{
-    PanelSettingsDialog dialog(collector(), m_settings.filter, window());
-    if (dialog.exec() != QDialog::Accepted)
-        return;
-    m_settings.filter = dialog.filter();
-    m_model->setFilter(m_settings.filter);
-    updateState();
-    emit settingsChanged();
 }
 
 DataPanel::Message ActivityPanel::emptyMessage() const
