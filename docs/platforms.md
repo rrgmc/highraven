@@ -200,6 +200,9 @@ With `URLSession` and, beside it, Network.framework. What names no version was s
 - **The system asks for the local network at the first connection** (iPadOS 17): whether the app may find and connect to devices on the local network, with the text of `NSLocalNetworkUsageDescription` below it. Until the answer every connection fails. By address that is at once, with -1009 ("offline") and "Local network prohibited" among the error's details. By name it is the 20 s time limit, with nothing that names the reason. Once allowed, the next connection worked with no new start, and a request by name that was still waiting went through. So the app should try an address first, and try again when it becomes active.
 - **After Don't Allow** every connection fails at once: by address with the same error as before the answer, by name with -1003 ("hostname could not be found"). Network.framework says `localNetworkDenied` by address and `PolicyDenied` by name. The system did not ask again, also not after a new start of the app. Turned on in Settings, it worked when the user came back, with no new start.
 - **`openSettingsURLString` opened the Wi-Fi page** on iPadOS 17, not the app's own. So say the way in words: Settings > Privacy & Security > Local Network.
+- **With the app in front and the screen on, a stream stays open** (iPadOS 17): 47 minutes over Wi-Fi without an end, the rest of an hour that had a change of network in it.
+- **After 1 and after 10 minutes in the background** the app was still there, and its old stream ended with -1001 on coming back. A new one was connected 0.1 s later, and the full list was there 0.2 to 0.3 s after that.
+- **A change of network:** with Wi-Fi off the stream ended at once with -1005, and every new try with -1009. When Wi-Fi came back, the network path changed to usable, to not usable and to usable again within 4 s. The try that the last change started was connected after 0.1 s, while the next timed one was up to 30 s away. So follow the path, and expect it to change more than once.
 - **`bytes(for:)` asks in another place.** It did not use the delegate's `urlSession(_:didReceive:)`, and the system refused the certificate (-1202). It connects when `urlSession(_:task:didReceive:)` answers as well.
 - **The request's `timeoutInterval` wins over the session's.** A stream needs more than the 25 s between the collector's comments, set on the request itself.
 - The simulator does not ask for the local network.
@@ -216,7 +219,7 @@ On the iPad, measured in the same way: **0.7 to 0.9 s** in five cold starts of a
 
 - iOS: a real device with a version after iPadOS 17.
 - Tailscale on both systems, left out for now: the key check, App Transport Security and whether its address needs the permission.
-- The stream on an iPad for an hour, in the background and through a change of network.
+- An iPad that is locked, or away for longer than 10 minutes, and the battery that a stream uses there.
 - The address of a session with Remote Control on, on both systems. (Where its ID comes from is in [claude-code.md](claude-code.md#remote-control).)
 - ntfy on the iPad, and a tap on its notice, left out for now.
 - The time from opening over mobile data, which needs a way in from outside such as Tailscale.
