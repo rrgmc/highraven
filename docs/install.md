@@ -30,13 +30,15 @@ macOS 13 or newer, Apple silicon or Intel.
 3. Open High Raven Reporter, High Raven Collector if this computer is to have one, then High Raven. Allow the notifications, and the connections to the local network.
 4. To have the first two always there, choose **Start at Login** in the menu of each icon.
 
-To upgrade, quit the three apps from their menus, drag the new folder over the old one, and open them again.
+To upgrade, quit the three apps from their menus, drag the new folder over the old one, and choose **Replace**. Run the command of step 2 again, since macOS does not know the new copy either. Then open the apps.
 
 To remove it, first take the hooks out, or every session shows an error for the missing program. Then turn **Start at Login** off in both menus, quit the apps, and delete the folder:
 
 ```sh
 "/Applications/High Raven/High Raven Reporter.app/Contents/MacOS/highraven-reporter" uninstall
 ```
+
+What High Raven has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
 
 ## The hooks
 
