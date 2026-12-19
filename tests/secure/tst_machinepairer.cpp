@@ -316,10 +316,12 @@ void MachinePairerTest::survivesAShortSilence()
     PairingCollector collector(testIdentity());
     collector.open();
     Machine machine;
+    // From the first question on, so that none under way keeps the long limit.
+    connect(&machine.pairer, &MachinePairer::numberReady, &machine.pairer,
+            [&machine] { machine.pairer.setAnswerLimit(500ms); });
     machine.pairer.start(kHere, collector.server.port(), std::nullopt);
     QTRY_VERIFY(!machine.number.isEmpty());
     collector.silent = true;
-    machine.pairer.setAnswerLimit(500ms);
     const qsizetype asked = collector.steps.size();
     QTRY_VERIFY(collector.steps.size() > asked);
     collector.silent = false;
@@ -334,10 +336,12 @@ void MachinePairerTest::givesUpAfterALongOne()
     PairingCollector collector(testIdentity());
     collector.open();
     Machine machine;
+    // From the first question on, so that none under way keeps the long limit.
+    connect(&machine.pairer, &MachinePairer::numberReady, &machine.pairer,
+            [&machine] { machine.pairer.setAnswerLimit(200ms); });
     machine.pairer.start(kHere, collector.server.port(), std::nullopt);
     QTRY_VERIFY(!machine.number.isEmpty());
     collector.silent = true;
-    machine.pairer.setAnswerLimit(200ms);
     QTRY_VERIFY(machine.failure);
     QCOMPARE(*machine.failure, Failure::Unreachable);
 }
