@@ -241,6 +241,20 @@ std::optional<std::string> hookReadFile(const std::filesystem::path &path, std::
     return readAll(file.get(), limit);
 }
 
+bool hookLockIsHeld(const std::filesystem::path &path)
+{
+    const Handle file = openFile(
+        path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, OPEN_EXISTING);
+    if (!file)
+        return false;
+    // Shared, so that hooks never take each other for Reporter.
+    OVERLAPPED where = {};
+    if (!LockFileEx(file.get(), LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &where))
+        return GetLastError() == ERROR_LOCK_VIOLATION || GetLastError() == ERROR_IO_PENDING;
+    UnlockFileEx(file.get(), 0, 1, 0, &where); // now, and not when the system gets to it
+    return false;
+}
+
 bool hookClaim(const std::filesystem::path &path, std::int64_t now, std::int64_t interval)
 {
     // Opened for this process alone, which is the lock.

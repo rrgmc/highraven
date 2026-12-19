@@ -1,7 +1,7 @@
 // Hundreds of hooks at the same moment, while Reporter stops, starts again, is slow or is not
 // there: every event must come out, once.
 #include "handover/HookCopy.h"
-#include "platform/core/PrivateFiles.h"
+#include "platform/core/InstanceLock.h"
 #include "reporter/Endpoint.h"
 
 #include <QHostAddress>
@@ -81,6 +81,7 @@ private:
 
     std::unique_ptr<HookCopy> m_copy;
     std::unique_ptr<RecordingSink> m_sink;
+    std::unique_ptr<InstanceLock> m_lock; // held as by a running Reporter
     std::unique_ptr<Intake> m_intake;
 };
 
@@ -88,12 +89,14 @@ void NothingLostTest::init()
 {
     m_intake.reset();
     m_sink = std::make_unique<RecordingSink>();
+    m_lock.reset();
     m_copy = std::make_unique<HookCopy>();
-    QVERIFY(ensurePrivateFolder(m_copy->paths().dataFolder(App::Reporter)));
 }
 
 void NothingLostTest::startIntake()
 {
+    m_lock = std::make_unique<InstanceLock>(m_copy->paths(), App::Reporter);
+    QCOMPARE(m_lock->take(), InstanceLock::Result::Taken);
     m_intake =
         std::make_unique<Intake>(m_copy->paths(), *m_sink, Intake::Options{.spoolInterval = 200ms});
     m_sink->intake = m_intake.get();
@@ -136,6 +139,7 @@ void NothingLostTest::whileItStopsAndStarts()
         m_intake->stopTaking(wave == 1 ? Intake::Stop::OnPurpose : Intake::Stop::Ending);
         m_intake->stop();
         m_intake.reset();
+        m_lock.reset();
         if (wave == 2) // and once with nobody there until all have ended
             QVERIFY(crowd.wait());
         startIntake();
