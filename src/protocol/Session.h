@@ -54,7 +54,13 @@ struct Session {
 
     SessionState state = SessionState::Unknown;
     Time stateSince{};
-    QString stateEvent;         // the agent's own name of the event that set it: how it is known
+    // How the state is known: the agent's own name of the event, where that came from, and whether
+    // it is a guess.
+    QString stateEvent;
+    EventOrigin stateOrigin = EventOrigin::NotSaid;
+    Confidence stateConfidence = Confidence::NotSaid;
+    // For a state that the silence after an event led to: when that event happened.
+    Time stateEventAt{};
     std::optional<Needs> needs; // while the state is NeedsInput
     int subagents = 0;          // running now
     QString waitPr;             // the CI wait: an address, kWaitOnCi, or empty
@@ -73,8 +79,9 @@ struct Session {
     QList<PullLink> pulls; // most recently linked first
     std::optional<Tokens> tokens;
     OpenLinks open;
-    QList<RepoStatus> forge; // what the forges say about them
-    QJsonObject agentData;   // the agent's own data, under its name in the JSON
+    QList<RepoStatus> forge;                  // what the forges say about them
+    QJsonObject agentData;                    // the agent's own data, under its name in the JSON
+    std::optional<Capabilities> capabilities; // nothing when its agent never said
 
     // Worked out by the collector when it answers.
     bool stuck = false; // possibly
@@ -83,6 +90,11 @@ struct Session {
     SessionCategory category;
     WorkTimes times; // as far back as the log goes
 
+    // It may wait for me: a guess, where the agent does not say so.
+    bool mayNeedInput() const
+    {
+        return state == SessionState::NeedsInput && stateConfidence == Confidence::Inferred;
+    }
     // The session was asked something after its summary was written.
     bool isSummaryOutdated() const { return !summary.isEmpty() && summaryAt < lastPromptAt; }
 

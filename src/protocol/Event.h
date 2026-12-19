@@ -1,5 +1,6 @@
 #pragma once
 
+#include "protocol/Capabilities.h"
 #include "protocol/OpenLinks.h"
 #include "protocol/Time.h"
 
@@ -8,6 +9,7 @@
 #include <QString>
 #include <QStringList>
 
+#include <chrono>
 #include <optional>
 
 namespace highraven
@@ -44,6 +46,24 @@ TitleSource titleSourceFromText(QStringView text);
 enum class SummarySource { None, Auto, Manual };
 QString toText(SummarySource source);
 SummarySource summarySourceFromText(QStringView text);
+
+// Where an event comes from (docs/protocol.md, "How it is known").
+enum class EventOrigin {
+    NotSaid,  // by an older Reporter
+    Hook,     // the agent's own hook
+    Protocol, // the agent's protocol, as a side source
+    Timer,    // silence for too long
+    Text,     // read from a reply or a transcript
+    Process,  // the agent's process
+    Liveness  // looking whether the session is still there
+};
+QString toText(EventOrigin origin);
+EventOrigin eventOriginFromText(QStringView text);
+
+// Whether the agent said it, or it is a guess. Not said counts as announced.
+enum class Confidence { NotSaid, Announced, Inferred };
+QString toText(Confidence confidence);
+Confidence confidenceFromText(QStringView text);
 
 // What a session waits on me for.
 struct Needs {
@@ -93,13 +113,19 @@ inline constexpr char kWaitOnCi[] = "ci";
 // Event::source of a session that only goes on after a compaction.
 inline constexpr char kSourceCompact[] = "compact";
 
+// The limits of Event::worryAfter.
+inline constexpr std::chrono::milliseconds kLeastWorryAfter = std::chrono::seconds(1);
+inline constexpr std::chrono::milliseconds kMostWorryAfter = std::chrono::hours(1);
+
 // One event, as Reporter sends it and the collector logs it. A field that is empty was not said.
 struct Event {
     QString id; // unique, and the same for every retry
     EventType type = EventType::ToolEnd;
     QString agent; // "claude"
     QString agentVersion;
-    QString nativeEvent; // the agent's own name for it
+    QString nativeEvent; // the agent's own name for it: only shown, never compared
+    EventOrigin origin = EventOrigin::NotSaid;
+    Confidence confidence = Confidence::NotSaid;
     QString machine;
     QString account;
     QString sessionId;    // the agent's own
@@ -111,11 +137,17 @@ struct Event {
     QString project;
     QString title;
     TitleSource titleSource = TitleSource::None;
+    // What the agent can report. On the first event of a session that Reporter sees, whatever its
+    // type, and again when it changes: the newest one counts.
+    std::optional<Capabilities> capabilities;
     QString source;     // SessionStart: how it was opened
     QString reason;     // SessionEnd and CiWaitEnd: why
     QString stopReason; // TurnEnd: "end_turn", "cancelled", …
     std::optional<Needs> needs;
-    QString tool;
+    QString tool; // ToolStart and ToolEnd: the agent's own name for it
+    // ToolStart: how long silence after it means nothing, when the agent says. 0 is not said: then
+    // the collector's rule counts. Only for an agent whose approvals are inferred.
+    std::chrono::milliseconds worryAfter{0};
     std::optional<QList<Repo>> repos; // an empty list says that there are none
     std::optional<OpenLinks> open;    // empty links say that there are none any more
     QStringList prUrls;
