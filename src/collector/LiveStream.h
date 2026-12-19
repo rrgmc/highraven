@@ -63,6 +63,7 @@ private:
         bool notices = true;
         bool categories = false;
         bool activity = false;
+        bool forges = false;
         QSet<QString> sessions;
 
         Clock::time_point written;
@@ -70,7 +71,7 @@ private:
 
         bool hasNews() const
         {
-            return reset || notices || categories || activity || !sessions.isEmpty();
+            return reset || notices || categories || activity || forges || !sessions.isEmpty();
         }
     };
     using Clients = std::vector<std::shared_ptr<Client>>;

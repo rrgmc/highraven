@@ -1,8 +1,10 @@
+#include "Events.h"
 #include "collector/Collector.h"
 #include "collector/CollectorConfig.h"
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
 #include "discovery/CollectorSeeker.h"
+#include "forge/FakeServer.h"
 #include "platform/core/PrivateFiles.h"
 #include "protocol/ProtocolVersion.h"
 #include "secure/KeyStores.h"
@@ -11,6 +13,11 @@
 #include "secure/TestTls.h"
 
 #include <QDir>
+#include <QElapsedTimer>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTemporaryDir>
@@ -19,6 +26,7 @@
 #include <memory>
 
 using namespace highraven;
+using namespace highraven::testing;
 using namespace Qt::StringLiterals;
 
 class CollectorTest : public QObject
@@ -38,6 +46,8 @@ private slots:
     void doesNotStartWithoutTheKeyThatMachinesKnow();
     void leavesNoKeyInTheKeyStore();
     void answersDiscoveryOnLoopback();
+    void keepsItsConfigFromOthers();
+    void stopsWhileAForgeDoesNotAnswer();
 
 private:
     // On a free port, unless the test says another.
@@ -121,6 +131,15 @@ void CollectorTest::refusesAWrongConfig_data()
     QTest::newRow("a port") << QByteArray(R"({"port": 70000})") << u"\"port\""_s;
     QTest::newRow("a name") << QByteArray(R"({"name": ""})") << u"\"name\""_s;
     QTest::newRow("an address") << QByteArray(R"({"listen": "home"})") << u"\"listen\""_s;
+    QTest::newRow("a kind of notice") << QByteArray(R"({"notify": {"ci": true}})") << u"\"ci\""_s;
+    QTest::newRow("a forge") << QByteArray(
+                                    R"({"forges": [{"host": "github.com", "token": "SECRET"}]})")
+                             << u"entry 1"_s;
+    QTest::newRow("two fallbacks")
+        << QByteArray(
+               R"({"forges": [{"host": "github.com", "kind": "github", "token": "SECRET"},
+                       {"host": "github.com", "kind": "github", "token": "SECRET"}]})")
+        << u"entries 1 and 2"_s;
     QTest::newRow("a rule") << QByteArray(R"({"rules": {"stuck": 20}})") << u"\"stuck\""_s;
 }
 
@@ -134,6 +153,7 @@ void CollectorTest::refusesAWrongConfig()
         QCOMPARE(collector.start(), InstanceLock::Result::Failed);
         QVERIFY2(collector.errorString().contains(error), qPrintable(collector.errorString()));
         QVERIFY(collector.errorString().contains("config.json"_L1));
+        QVERIFY(!collector.errorString().contains("SECRET"_L1));
     }
     configure(); // and it can be mended
     Collector collector(*m_paths);
@@ -150,6 +170,15 @@ void CollectorTest::readsItsConfig()
     QVERIFY(config->listen.isEmpty());
     QCOMPARE(config->port, quint16(1234));
     QVERIFY(config->rules.stuck == std::chrono::minutes(5));
+    QVERIFY(config->forges.entries().isEmpty());
+    QVERIFY(!config->notices.ciFailed);
+
+    configure(R"({"notify": {"ci_failed": true},
+                  "forges": [{"host": "github.com", "kind": "github", "token": "SECRET"}]})");
+    const auto second = CollectorConfig::load(*m_paths, error);
+    QVERIFY2(second, qPrintable(error));
+    QVERIFY(second->notices.ciFailed);
+    QCOMPARE(second->forges.choose(u"github.com/example/shop"_s), 0);
 }
 
 void CollectorTest::saysThatThePortIsTaken()
@@ -237,6 +266,51 @@ void CollectorTest::answersDiscoveryOnLoopback()
     found = seek(); // from another port, so the limit of one answer a second is another's
     QCOMPARE(found.size(), 1);
     QVERIFY(found.first().answer.isOpenForPairing);
+}
+
+void CollectorTest::keepsItsConfigFromOthers()
+{
+    configure(R"({"forges": [{"host": "github.com", "kind": "github", "token": "SECRET"}]})");
+    QString error;
+    QVERIFY2(CollectorConfig::load(*m_paths, error), qPrintable(error));
+    QVERIFY(isPrivate(m_paths->configFile(App::Collector)));
+}
+
+void CollectorTest::stopsWhileAForgeDoesNotAnswer()
+{
+    int asked = 0;
+    FakeServer forge([&asked](const FakeRequest &) {
+        ++asked;
+        return FakeReply{200, {}, {}, FakeReply::Way::Nothing};
+    });
+    const QJsonObject entry{{"host"_L1, "github.com"_L1},
+                            {"kind"_L1, "github"_L1},
+                            {"api"_L1, forge.address()},
+                            {"token"_L1, "SECRET"_L1}};
+    configure(
+        QJsonDocument(QJsonObject{{"port"_L1, 0}, {"forges"_L1, QJsonArray{entry}}}).toJson());
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"is plain HTTP"_s));
+    auto collector = std::make_unique<Collector>(*m_paths);
+    QCOMPARE(collector->start(), InstanceLock::Result::Taken);
+
+    const Time now =
+        std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now());
+    Event event = Script(u"s1"_s).turn(now);
+    event.repos =
+        QList<Repo>{{u"."_s, u"github.com/example/shop"_s, u"main"_s, QString(40, u'a'), now}};
+    QString error;
+    const auto client = ownerClient(m_paths->dataFolder(App::Collector), &error);
+    QVERIFY2(client, qPrintable(error));
+    client->setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
+    QCOMPARE(waitFor(client->send("POST", "/events", {{"events"_L1, QJsonArray{event.toJson()}}}))
+                 .status,
+             200);
+
+    QTRY_COMPARE_WITH_TIMEOUT(asked, 1, 30'000); // by its own clock
+    QElapsedTimer taken;
+    taken.start();
+    collector.reset();
+    QVERIFY2(taken.elapsed() < 5000, "stopping waited for the forge");
 }
 
 HIGHRAVEN_TLS_TEST_MAIN(CollectorTest)

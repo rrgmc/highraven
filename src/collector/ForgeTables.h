@@ -1,0 +1,56 @@
+#pragma once
+
+#include "forge/CheckSummary.h"
+#include "protocol/Forge.h"
+
+#include <QHash>
+#include <QString>
+
+#include <utility>
+
+namespace highraven
+{
+
+// What the forges said, as ForgeStore keeps it and ForgePoller holds it in memory. A repository is
+// named in lower case, "github.com/example/shop", since a forge takes it in any.
+struct ForgeTables {
+    using PullKey = std::pair<QString, int>;       // repository, number
+    using BranchKey = std::pair<QString, QString>; // repository, branch
+    using CommitKey = std::pair<QString, QString>; // repository, commit
+
+    struct Pull {
+        PullStatus status;
+        bool isSettled = false; // seen merged or closed twice: it is left alone
+    };
+    // What was last found for a branch.
+    struct Branch {
+        QString headSha; // the folder's head commit then
+        int number = 0;  // 0 for no pull request
+        Time lookedAt{};
+    };
+    struct Repository {
+        QString defaultBranch;
+        Time defaultAt{}; // when that was read
+        bool hasNoAccess = false;
+        Time polledAt{};
+    };
+
+    QHash<PullKey, Pull> pulls;
+    QHash<CommitKey, CommitStatus> commits; // without what depends on the session's branch
+    QHash<BranchKey, Branch> branches;
+    QHash<QString, Repository> repositories;
+    QHash<QString, CheckDurations> durations; // by repository
+
+    // Puts the rows of `newer` in place of these.
+    void take(const ForgeTables &newer)
+    {
+        pulls.insert(newer.pulls);
+        commits.insert(newer.commits);
+        branches.insert(newer.branches);
+        repositories.insert(newer.repositories);
+        for (auto it = newer.durations.begin(); it != newer.durations.end(); ++it)
+            durations[it.key()].insert(it.value());
+    }
+};
+
+} // namespace highraven

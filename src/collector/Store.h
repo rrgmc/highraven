@@ -90,6 +90,7 @@ public:
     void setLogStart(Time time);
 
 private:
+    friend class ForgeStore;   // the tables for GitHub and GitLab
     friend class MachineStore; // the paired machines
 
     QSqlQuery run(const QString &statement, const QVariantList &values = {}) const;

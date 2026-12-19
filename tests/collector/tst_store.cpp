@@ -1,4 +1,6 @@
 #include "Events.h"
+#include "collector/ForgeStore.h"
+#include "collector/MachineStore.h"
 #include "collector/Migrations.h"
 #include "collector/Store.h"
 
@@ -26,6 +28,8 @@ private slots:
     void refusesANewerDatabase();
     void refusesAFileThatIsNoDatabase();
     void neverUsesANoticesIdAgain();
+    void upgradesADatabaseOfTheFirstVersion();
+    void keepsWhatTheForgesSaid();
 
 private:
     QString file() const { return m_folder->filePath(u"collector.db"_s); }
@@ -167,6 +171,72 @@ void StoreTest::neverUsesANoticesIdAgain()
     store.deleteNotices(kNoon + 1s);
     QCOMPARE(store.newestNoticeId(), 2);
     QCOMPARE(store.addNotice(notice), 3);
+}
+
+void StoreTest::upgradesADatabaseOfTheFirstVersion()
+{
+    for (const QString &statement : migrations().first())
+        run(statement);
+    run(u"PRAGMA user_version = 1"_s);
+    run(u"INSERT INTO categories (name, colour, position) VALUES ('Work', '#0d6efd', 0)"_s);
+    run(u"INSERT INTO sessions (id) VALUES ('claude:s1')"_s);
+    for (int opened = 0; opened < 2; ++opened) {
+        Store store(file());
+        QCOMPARE(store.categories().categories.size(), 1);
+        QCOMPARE(store.sessions().size(), 1);
+        QVERIFY(ForgeStore(store).load().pulls.isEmpty());
+        QVERIFY(MachineStore(store).load().isEmpty());
+    }
+}
+
+void StoreTest::keepsWhatTheForgesSaid()
+{
+    const QString repo = u"github.com/example/shop"_s;
+    const QString sha(40, u'a');
+    ForgeTables tables;
+    PullStatus pull;
+    pull.number = 12;
+    pull.title = u"Fix the login"_s;
+    pull.polledAt = kNoon;
+    pull.checks = Checks();
+    pull.checks->state = u"running"_s;
+    pull.checks->etaSeconds = 0;
+    tables.pulls.insert({repo, 12}, {pull, true});
+    tables.commits.insert({repo, sha}, {sha, false, {}, u"not_pushed"_s, kNoon});
+    tables.branches.insert({repo, u"fix-login"_s}, {sha, 12, kNoon});
+    tables.repositories.insert(repo, {u"main"_s, kNoon, true, kNoon + 1s});
+    tables.durations[repo].insert(u"test"_s, 90);
+    {
+        Store store(file());
+        ForgeStore forges(store);
+        forges.save(tables, kNoon);
+        forges.save(tables, kNoon); // in place of itself
+        QVERIFY(forges.remember(u"claude:s1"_s, u"pr_merged"_s, u"x#1"_s, kNoon));
+    }
+    Store store(file());
+    ForgeStore forges(store);
+    ForgeTables read = forges.load();
+    QCOMPARE(read.pulls.size(), 1);
+    QCOMPARE(read.pulls.value({repo, 12}).status, pull);
+    QVERIFY(read.pulls.value({repo, 12}).isSettled);
+    QCOMPARE(read.commits, tables.commits);
+    QCOMPARE(read.branches.value({repo, u"fix-login"_s}).number, 12);
+    QCOMPARE(read.branches.value({repo, u"fix-login"_s}).lookedAt, kNoon);
+    QCOMPARE(read.repositories.value(repo).defaultBranch, u"main"_s);
+    QVERIFY(read.repositories.value(repo).hasNoAccess);
+    QCOMPARE(read.durations, tables.durations);
+    QVERIFY(!forges.remember(u"claude:s1"_s, u"pr_merged"_s, u"x#1"_s, kNoon));
+    QVERIFY(forges.remember(u"claude:s1"_s, u"ci_failed"_s, u"x#1"_s, kNoon));
+    QVERIFY(forges.remember(u"claude:s2"_s, u"pr_merged"_s, u"x#1"_s, kNoon));
+
+    forges.prune(kNoon);
+    QCOMPARE(forges.load().pulls.size(), 1);
+    forges.prune(kNoon + 1s);
+    read = forges.load();
+    QVERIFY(read.pulls.isEmpty() && read.commits.isEmpty() && read.branches.isEmpty() &&
+            read.durations.isEmpty());
+    QCOMPARE(read.repositories.size(), 1);
+    QVERIFY(forges.remember(u"claude:s1"_s, u"pr_merged"_s, u"x#1"_s, kNoon));
 }
 
 QTEST_GUILESS_MAIN(StoreTest)

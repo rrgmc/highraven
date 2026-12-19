@@ -3,6 +3,7 @@
 #include "collector/Api.h"
 #include "collector/Board.h"
 #include "collector/CollectorConfig.h"
+#include "collector/ForgePoller.h"
 #include "collector/LiveStream.h"
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
@@ -48,6 +49,8 @@ Collector::~Collector()
     m_tick.stop();
     m_prune.stop();
     m_discovery.reset();
+    if (m_forges)
+        m_forges->stop();
     if (!m_server)
         return;
     // Every stream first, or the clients would keep the server busy.
@@ -77,6 +80,7 @@ InstanceLock::Result Collector::start()
         m_stream.reset();
         m_pairing.reset();
         m_machines.reset();
+        m_forges.reset();
         m_board.reset();
         m_store.reset();
         m_lock.release();
@@ -126,6 +130,10 @@ void Collector::open(const CollectorConfig &config)
     forgetStoredKey(); // what a crash may have left behind
 
     m_pairing = std::make_unique<PairingDesk>(m_identity->fingerprint(), config.name, *m_machines);
+    m_forges = std::make_unique<ForgePoller>(*m_board, *m_store,
+                                             ForgePoller::Settings{config.forges, config.notices,
+                                                                   config.rules.keepEvents,
+                                                                   settings.clock});
     m_stream = std::make_unique<LiveStream>(*m_board, LiveStream::Timing());
     connect(m_machines.get(), &Machines::removed, m_stream.get(), &LiveStream::dismiss);
     m_api = std::make_unique<Api>(*m_board, *m_stream, *m_machines, *m_pairing, config.name);
@@ -207,6 +215,14 @@ void Collector::startClocks(const CollectorConfig &config)
     m_prune.setSingleShot(true);
     connect(&m_prune, &QTimer::timeout, this, &Collector::prune);
     m_prune.start(kFirstPrune);
+
+    for (const ForgeEntry &entry : config.forges.entries()) {
+        if (entry.api.startsWith("http:"_L1)) {
+            qWarning("%s: its \"api\" is plain HTTP, so anybody on the way can read the token",
+                     qPrintable(entry.name()));
+        }
+    }
+    m_forges->start();
 }
 
 void Collector::prune()

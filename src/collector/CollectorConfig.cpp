@@ -1,10 +1,12 @@
 #include "collector/CollectorConfig.h"
 
+#include "platform/core/PrivateFiles.h"
 #include "secure/ShownName.h"
 
 #include <QFile>
 #include <QHostAddress>
 #include <QJsonDocument>
+#include <QLoggingCategory>
 #include <QSysInfo>
 
 namespace highraven
@@ -67,6 +69,23 @@ std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QStr
     if (!rules)
         return fail(QString(error));
     config.rules = *rules;
+    const auto notices = NoticeRules::fromJson(json.value("notify"_L1), error);
+    if (!notices)
+        return fail(QString(error));
+    config.notices = *notices;
+    const auto forges = ForgeConfig::fromJson(json.value("forges"_L1), error);
+    if (!forges)
+        return fail(QString(error));
+    config.forges = *forges;
+
+    if (!isPrivate(file.fileName())) {
+        const bool hasTokens = !config.forges.entries().isEmpty();
+        if (QString why; !makePrivate(file.fileName(), &why) && hasTokens)
+            return fail(u"it holds tokens, and cannot be kept from others: "_s + why);
+        if (hasTokens)
+            qWarning("config.json was open to others than you. It is not any more, but if somebody "
+                     "else uses this computer, replace the tokens in it");
+    }
     return config;
 }
 

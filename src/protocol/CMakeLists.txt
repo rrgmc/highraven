@@ -4,6 +4,7 @@ highraven_add_library(highraven_protocol
     Category.cpp Category.h
     Event.cpp Event.h
     Forge.cpp Forge.h
+    ForgeTrouble.cpp ForgeTrouble.h
     Hours.cpp Hours.h
     Json.cpp Json.h
     Machine.cpp Machine.h

@@ -315,6 +315,12 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
         return machineRoute(request, access);
     if (isOfPairing)
         return pairingRoute(request);
+    if (path == "/forges"_L1) {
+        return byMethod(request,
+                        {{"GET", [&] {
+                              return json({{"troubles"_L1, toJsonArray(m_board.forgeTroubles())}});
+                          }}});
+    }
     return noSuchPath();
 }
 

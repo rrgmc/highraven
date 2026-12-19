@@ -50,7 +50,8 @@ void PairedChoiceTest::none()
     data.start();
     QVERIFY(!choice.current());
     QCOMPARE(data.client().state(), CollectorClient::State::NoCollector);
-    QVERIFY(data.client().problem().contains("not paired"_L1));
+    QTRY_VERIFY2(data.client().problem().contains("not paired"_L1),
+                 qPrintable(data.client().problem()));
     // The one of this computer comes by itself, as soon as it runs.
     RunningCollector own(folder(u"this"_s), u"Laptop"_s);
     choice.lookNow();

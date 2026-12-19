@@ -1,8 +1,10 @@
+#include "FakeForges.h"
 #include "TestServer.h"
 
 #include "collector/SocketOptions.h"
 
 #include <QElapsedTimer>
+#include <QJsonArray>
 #include <QSignalSpy>
 #include <QSslSocket>
 #include <QTcpSocket>
@@ -139,6 +141,7 @@ private slots:
     void startsAtTheNewestNotice();
     void tellsAReporterOnlyNotices();
     void tellsARemovedMachineAndNoOther();
+    void tellsWhatTheForgesSay();
     void limitsUnacknowledgedData();
 };
 
@@ -350,6 +353,7 @@ void LiveStreamTest::tellsAReporterOnlyNotices()
     QCOMPARE(reader.messages().first().event, QByteArray("reset"));
     server.board->apply({s.turn(kNoon)});
     server.board->addCategory(u"Work"_s, {});
+    server.board->tellForgeTroubles(); // for the UI only
     server.board->addNotice(aNotice(kNoon));
     QTRY_COMPARE(reader.count("notice"), 1);
     QCOMPARE(reader.messages().size(), 2);
@@ -377,6 +381,28 @@ void LiveStreamTest::tellsARemovedMachineAndNoOther()
     server.board->addCategory(u"Work"_s, {});
     QTRY_COMPARE(other.count("categories"), 1);
     QCOMPARE(other.count("removed"), 0);
+}
+
+void LiveStreamTest::tellsWhatTheForgesSay()
+{
+    FakeForges forges;
+    TestServer server(kQuick);
+    Script s(u"s1"_s);
+    server.board->apply({s.turn(kNoon)});
+    server.board->setForges(&forges);
+    const Reader reader(server);
+    QTRY_COMPARE(reader.count("reset"), 1);
+    forges.trouble = {{u"github.com"_s, u"github"_s, {}, u"rate_limited"_s, kNoon}};
+    server.board->tellForgeTroubles();
+    QTRY_COMPARE(reader.count("forges"), 1);
+    QCOMPARE(reader.messages().last().data["troubles"_L1].toArray(),
+             QJsonArray{forges.trouble.first().toJson()});
+
+    forges.statuses.insert(s.key(), {RepoStatus{u"."_s, u"github.com/example/shop"_s, {}, {}, {}}});
+    server.board->tellForgeNews({s.key()});
+    QTRY_COMPARE(reader.count("session"), 1);
+    QCOMPARE(reader.messages().last().data["forge"_L1].toArray().size(), 1);
+    server.board->setForges(nullptr);
 }
 
 // That the system then ends such a connection was seen by hand (docs/platforms.md): it takes a
