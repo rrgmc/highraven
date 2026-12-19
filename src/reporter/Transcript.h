@@ -1,0 +1,87 @@
+#pragma once
+
+#include <QHash>
+#include <QJsonObject>
+#include <QString>
+
+#include <optional>
+
+namespace highraven
+{
+
+// Counting tokens in the transcripts that Claude Code keeps. Only the counts and the model's name
+// are taken from them: nothing else of a transcript goes anywhere.
+
+struct TokenUse {
+    qint64 input = 0; // without the cache
+    qint64 cacheWrite = 0;
+    qint64 cacheRead = 0;
+    qint64 output = 0; // thinking is part of it
+
+    // What the model read for a reply.
+    qint64 context() const { return input + cacheWrite + cacheRead; }
+    TokenUse &operator+=(const TokenUse &other);
+    friend bool operator==(const TokenUse &, const TokenUse &) = default;
+};
+
+// How far a transcript was read. A reply is written as several lines, one for each of its parts,
+// all with its ID and its whole use, so it is counted at the first.
+struct TranscriptPosition {
+    qint64 offset = 0; // after the last whole line
+    QString lastReply;
+
+    friend bool operator==(const TranscriptPosition &, const TranscriptPosition &) = default;
+};
+
+struct TranscriptRead {
+    TranscriptPosition position;
+    TokenUse use;       // of the replies that are new
+    qint64 context = 0; // of the last one
+    QString model;      // of the last one
+    bool anyReply = false;
+    bool restarted = false; // the file had become shorter, so it was read from its start
+    bool pending = false;   // it ends in a line that is still being written
+};
+
+enum class TranscriptKind {
+    Session, // the replies of subagents in it are left out: they have files of their own
+    Subagent
+};
+
+// Reads a transcript from `position` to its last whole line. Nothing when it cannot be read.
+std::optional<TranscriptRead>
+readTranscript(const QString &path, const TranscriptPosition &position, TranscriptKind kind);
+
+// What a session used, with how far each of its transcripts was read.
+class SessionTokens
+{
+public:
+    // Read what is new. They give what they found, so that a caller can read again while the last
+    // reply of a turn is not in the file yet, which is normal for a moment after the turn's end.
+    std::optional<TranscriptRead> readSession(const QString &path);
+    std::optional<TranscriptRead> readSubagent(const QString &id, const QString &path);
+
+    // The session with its subagents.
+    TokenUse total() const;
+    // Of the last reply of the session itself.
+    qint64 context() const { return m_context; }
+    QString model() const { return m_model; }
+
+    // To keep across a restart.
+    QJsonObject toJson() const;
+    static SessionTokens fromJson(const QJsonObject &object);
+
+private:
+    struct File {
+        TranscriptPosition position;
+        TokenUse use;
+    };
+    static std::optional<TranscriptRead> read(File &file, const QString &path, TranscriptKind kind);
+
+    File m_session;
+    QHash<QString, File> m_subagents;
+    qint64 m_context = 0;
+    QString m_model;
+};
+
+} // namespace highraven

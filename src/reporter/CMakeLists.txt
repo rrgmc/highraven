@@ -16,7 +16,8 @@ highraven_add_library(highraven_reporter_core
     Spool.cpp Spool.h
     Text.cpp Text.h
     ToolCall.cpp ToolCall.h
-    ToolPaths.cpp ToolPaths.h)
+    ToolPaths.cpp ToolPaths.h
+    Transcript.cpp Transcript.h)
 if(WIN32)
     target_sources(highraven_reporter_core PRIVATE ToolPaths_windows.cpp)
 else()
