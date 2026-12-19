@@ -142,7 +142,12 @@ void ProgramsTest::hookSaysNothing_data()
     QTest::newRow("an agent") << QStringList{"--agent", "claude", "--account", "work"};
     QTest::newRow("unknown") << QStringList{"--from-the-future", "value"};
     QTest::newRow("no folder") << QStringList{"--data"};
+    // The hook would spool in one that can be, and start the real Reporter for it.
+    QTest::newRow("a folder below a file")
+        << QStringList{"--data", QCoreApplication::applicationFilePath() + "/data"};
+#ifdef _WIN32
     QTest::newRow("a folder that cannot be") << QStringList{"--data", "\\\\?\\<>|/\t"};
+#endif
 }
 
 // What the hook writes to stdout lands in the agent's context, and an exit code of 2 blocks it.
