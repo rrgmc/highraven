@@ -121,7 +121,7 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 ## M4 Pairing and several collectors
 
 - Keys, the certificate, [pairing](design.md#pairing-a-machine) by comparing a number, revoking, and HTTPS checked by fingerprint.
-- The ranked list, discovery, and moving between collectors.
+- The list, discovery, a main collector for each computer, and a yes before another one is used.
 - A queue per collector, with the 30 days and the size limit.
 
 **As built, the first part** (what stands alone, in `src/secure` and `src/discovery`; checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
@@ -142,6 +142,7 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 - `src/dialogs` has the dialogs, which the UI and the menus of the trays open: `ConnectDialog`, `CollectorsDialog`, `MachinesDialog` and `PairMachineDialog`.
 - `tst_severalcollectors` runs two collectors and a Reporter as the real programs on loopback: paired by the commands, the preferred one stopped and back with nothing doubled, a collector with another key at a known address, a machine removed and paired again, and a changed port found by discovery.
 - Measured on macOS with the real programs on loopback: when the preferred collector stopped or was killed, the UI showed the other one after 1 s. Reporter took 15 s there, as a test copy has no notifications and so no stream whose end it notices. With them on it moves at once too (`tst_reporternotices`). Both left a frozen one after 21 s. The way back took 61 to 80 s, the steady minute included.
+- **[The main collector](design.md#the-main-collector)** replaced moving to the next one by itself. `CollectorWatch::offered` says whom to ask about, `useInstead` is the yes, and `OfferBanner` asks in the main window. The times above are from before: the yes takes the place of the move, and the way back is the same.
 - The notices of M7 come over the paired connections, a collector and a Reporter on one computer pair by themselves, and the menus of both icons have the pairing dialogs.
 
 **To try it between two computers** (nothing here was done on a real network):
@@ -151,7 +152,7 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 3. On the other computer (B), choose **Connect to a collector…** in the UI or in the menu of Reporter's icon. A must be in the list as open: that is the real broadcast, which has never been tried. If it is not, type A's address, which tells a blocked broadcast from a blocked port.
 4. Compare the numbers, and say yes on both. A lists B, and B's UI shows A's sessions.
 5. Give B a collector of its own (`highraven-collector run`). It pairs by itself, and takes the second place under **Collectors…**.
-6. Take B off the network and work there for a while. B's UI moves to its own collector within seconds. Back on the network, A gets what it missed, with nothing doubled, and B's UI returns to it after about a minute.
+6. Take B off the network and work there for a while. After 10 s B's window says that A does not answer, and offers B's own collector. After a minute a notification says it too. Say yes in the window, and see that notifications come again. Back on the network, A gets what it missed, with nothing doubled, and B returns to it after about a minute. The next time it asks again: use **Use … Until … Is Back** in the menu of Reporter's icon then.
 7. Give A another address, such as with another network, and see that B finds it again within a minute or so.
 8. On A, remove B under **Paired machines…**. B's UI says so at once. Pair it again, and see that A lists it once.
 9. On B, choose **Manage categories…**, then **Copy…**.

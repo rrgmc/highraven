@@ -6,7 +6,7 @@ High Raven shows every AI coding session running across several computers: which
 
 - the main UI is a Qt 6 desktop app, with dashboards made of panels;
 - every machine runs a small resident app that reports its sessions;
-- one or more collectors store what is reported, and each machine prefers one over the others.
+- one or more collectors store what is reported, and each machine has a main one.
 
 This document holds the decisions and the shape of the whole. The details are in their own documents:
 
@@ -34,7 +34,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Linux | The headless collector is tested, in a container. The desktop apps are kept building, but nobody tries them on a Linux desktop in M0 to M11 | Decided |
 | HTTP server | Qt's own, in the tray and the headless collector | Decided |
 | Web page | None in the first version; the phone gets ntfy notifications, and the JSON API stays complete | Decided |
-| Several collectors | Each has a fixed ID, and each machine ranks the ones it knows | Decided |
+| Several collectors | Each has a fixed ID, and each machine has a main one. Another one is used only after a yes, until the main one is back ([how](#the-main-collector)) | Decided |
 | Categories and archive | Separate on each collector, never synced | Decided |
 | Dashboards | Several, as tabs along the top; panels laid out as in Mirante | Decided |
 | Dashboard storage | On each computer, with export and import | Decided |
@@ -180,19 +180,23 @@ Keys and tokens are the programs' business. Nobody sees one, copies one, or open
 - **Pairing is opened at the collector only,** by its tray menu, its `pair` command, or the UI of the same computer. From the UI of another machine it would let whoever sits there bring in a third one, without the collector's user knowing.
 - **The number is compared, never typed.** Both sides compute it from the collector's key, as each of them sees it, from a one-time secret of the machine, and from a random value each, to which they are bound before they see the other's. So a program in between cannot make both machines show the same number. It proves the collector's fingerprint as well, which the machine then keeps. [protocol.md](protocol.md#pairing) has the messages and the reasoning.
 - **Both sides have to say yes.** With Allow alone, a false collector on the network could allow the machine itself, and get its events.
-- **On the collector's own machine there are no steps:** Reporter and the UI pair over loopback, through a file that only their user can read, whichever comes first. It takes the last place in the ranked list, behind the collectors that were picked by hand. One that the user takes off the list is not paired by itself again.
+- **On the collector's own machine there are no steps:** Reporter and the UI pair over loopback, through a file that only their user can read, whichever comes first. It takes the last place in the list, behind the collectors that were picked by hand. One that the user takes off the list is not paired by itself again.
 - **When discovery cannot find it** (Tailscale, another subnet, a container), the list has a field for a name or address. The rest is the same.
 - **With no display,** `highraven-collector pair` and `highraven-reporter pair` do the same in a terminal: a list, the number, and a yes or no.
 - **Paired machines** are listed by name in the collector's tray and in the UI, with when each was last heard from and a **Remove** button. A removed machine is refused at once, its open connections end, and it is told why. It keeps the collector in its list, with what waits for it, until it is paired again or the user takes it off.
 - **Reporter, the UI and the commands share one list** of collectors (`reporter/collectors.json`), so pairing in one of them is pairing for all, and the collector lists the computer once. Pairing again takes the place of the old entry on both sides.
 
-### Finding and preferring
+### The main collector
 
-- Each machine keeps a **ranked list** of the collectors it is paired with. For each one it knows the last address that worked, any address set by hand (such as a Tailscale name, which discovery cannot find), and what [LAN discovery](collector.md#discovery) answers.
+- Each machine keeps a **list** of the collectors it is paired with. For each one it knows the last address that worked, any address set by hand (such as a Tailscale name, which discovery cannot find), and what [LAN discovery](collector.md#discovery) answers.
 - Discovery waits for every answer within its second, instead of taking the first, and considers only paired fingerprints, except to list collectors for pairing.
-- The UI and the notifications follow the **highest-ranked collector that answers**. They move down the list when it stops answering, and back up once a better one has answered steadily for a minute.
-- Nothing waits for a collector that is off: all are asked at the same time, and one that stops is left at once.
-- In the UI, a collector can also be chosen by hand, until the program ends. It stays chosen while it does not answer. The window always shows which one it is on, and whether that was chosen or automatic.
+- **The first in the list is the main one.** The UI and the notifications follow it, and stay with it when it does not answer. The other collectors are for being offline, such as a laptop's own one away from home.
+- **Another one needs my yes.** When the main one has been silent for 10 s and another one answers, the main window asks, and Reporter's menu has the same command. After a minute Reporter also says so in a notification, once, since none comes from the other collector before the yes.
+- **One yes is for the whole computer, until the main one is back.** It is kept in the list that Reporter and the UI share, so it outlives a restart. Once the main one has answered steadily for a minute, both go back to it by themselves, and the yes is over: the next time they ask again.
+- Going back to the main one never needs a yes, and neither does making another one the main one, under **Collectors…**.
+- While the main one answers, the UI can show another one after a question. That is for this window only, until the program ends, and the notifications stay with the main one.
+- Nothing waits for a collector that is off: all are asked at the same time. The window always shows which one it is on, and why.
+- Events are not part of this: they go to every paired collector.
 
 ### Delivery
 
