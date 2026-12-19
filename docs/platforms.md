@@ -89,6 +89,7 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 - **It needs a Qt built with it.** With the prebuilt one it reported races in correct programs (M1): signals queued to another thread, and `QThreadPool`. Some reports point at our own code, so hiding them would hide real ones. `tools/linux/build-qt-tsan.sh` builds Qt once, without GLib.
 - With that Qt the same programs gave no report, and real races were found every time, also one behind a queued signal. A race is missed when one of Qt's own locks happens to order the two threads, so let a test's threads overlap.
 - It also needs the kernel's random addresses off (`setarch -R`), which Docker's default seccomp profile forbids.
+- **Qt's network client still gives reports** with that Qt, in correct programs: `QNetworkAccessManager` has a thread of its own, which races with the main one when a reply is deleted and when the thread starts (M2). `tools/linux/tsan.supp` names the four functions of Qt, and nothing wider.
 - On the Mac the prebuilt Qt is used, so expect such reports there, and believe the container.
 
 ## Files
@@ -137,6 +138,8 @@ Seen in M0 with Qt 6.10.3, in a Debian 13 container and on Windows.
 - **`SIGTERM`:** ending the streams first, then leaving the event loop, gave exit code 0 in about a second with five clients connected.
 - **The server reads a request's whole body before the route sees it,** and Qt 6.10 has no setting to limit it (M2). The collector answers 413 over 16 MB, but has already held it in memory. So once it listens on the network (M4), check `Content-Length` before the body, or accept that anyone who reaches the port can make it use memory.
 - **`TCP_USER_TIMEOUT` and its like are set on the socket's descriptor** once the connection is made: Qt has no option for them.
+- **`writeEndChunked` with no data prints a warning,** so end a stream with an empty line.
+- **SQLite makes its file readable by everyone.** Make an empty one with the right mode first; the `-wal` and `-shm` files follow it.
 - **A nested `QEventLoop` still runs after `quit()`** of the application's, so a destructor can wait there for the clients to take the end of their streams (M2).
 - **The client** checks the key in `QNetworkReply::sslErrors` (ignore the errors only when the public key's SHA-256 is the paired one) and again in `encrypted`. A wrong key never got a byte of the stream.
 - **One `QNetworkAccessManager` opens at most six connections to a host,** and a stream holds one of them.
