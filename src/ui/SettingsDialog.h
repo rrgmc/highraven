@@ -5,6 +5,7 @@
 #include <QDialog>
 
 #include <functional>
+#include <optional>
 
 class QCheckBox;
 class QKeySequenceEdit;
@@ -20,10 +21,12 @@ class SettingsDialog : public QDialog
 
 public:
     // Uses the settings from now on, and gives what went wrong, or an empty text.
-    using Apply = std::function<QString(const UiSettings &)>;
+    using Apply = std::function<QString(const UiSettings &, bool startAtSignIn)>;
 
+    // `startAtSignIn`: empty for a copy that stays off the logon entries.
     // `hasTray`: whether this desktop shows tray icons.
-    SettingsDialog(const UiSettings &settings, bool hasTray, Apply apply, QWidget *parent);
+    SettingsDialog(const UiSettings &settings, std::optional<bool> startAtSignIn, bool hasTray,
+                   Apply apply, QWidget *parent);
 
 private:
     void save();
@@ -31,6 +34,7 @@ private:
     const Apply m_apply;
     QCheckBox *m_close = nullptr;
     QCheckBox *m_minimise = nullptr;
+    QCheckBox *m_startAtSignIn = nullptr;
     QKeySequenceEdit *m_key = nullptr;
     QLabel *m_problem = nullptr;
 };

@@ -24,7 +24,10 @@ QString XdgAutostart::command() const
     for (const QChar c : {u'"', u'`', u'$'})
         program.replace(c, u"\\\\"_s + c);
     program.replace(u'%', u"%%"_s);
-    return u'"' + program + u'"';
+    QString result = u'"' + program + u'"';
+    for (const QString &argument : m_entry.arguments)
+        result += u' ' + argument;
+    return result;
 }
 
 Autostart::State XdgAutostart::state() const

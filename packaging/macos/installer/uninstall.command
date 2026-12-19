@@ -42,7 +42,10 @@ if [ -x "$COLLECTOR" ]; then
     "$COLLECTOR" autostart off
     "$COLLECTOR" stop
 fi
-[ ! -x "$UI" ] || "$UI" quit
+if [ -x "$UI" ]; then
+    "$UI" autostart off
+    "$UI" quit
+fi
 # Each finishes what it is doing first.
 for _ in 1 2 3 4 5 6 7 8 9 10; do
     pgrep -f '^/Applications/High Raven.*\.app/Contents/MacOS/highraven' > /dev/null || break

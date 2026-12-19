@@ -15,8 +15,8 @@ namespace highraven
 
 using namespace Qt::StringLiterals;
 
-SettingsDialog::SettingsDialog(const UiSettings &settings, bool hasTray, Apply apply,
-                               QWidget *parent)
+SettingsDialog::SettingsDialog(const UiSettings &settings, std::optional<bool> startAtSignIn,
+                               bool hasTray, Apply apply, QWidget *parent)
     : QDialog(parent), m_apply(std::move(apply))
 {
     setObjectName(u"settingsDialog"_s);
@@ -40,6 +40,14 @@ SettingsDialog::SettingsDialog(const UiSettings &settings, bool hasTray, Apply a
     noTray->setVisible(!hasTray);
     m_close->setEnabled(hasTray);
     m_minimise->setEnabled(hasTray);
+
+    m_startAtSignIn = new QCheckBox(tr("Start High Raven when I &sign in"), this);
+    m_startAtSignIn->setObjectName(u"startAtSignIn"_s);
+    m_startAtSignIn->setChecked(startAtSignIn.value_or(false));
+    m_startAtSignIn->setEnabled(startAtSignIn.has_value());
+    m_startAtSignIn->setToolTip(
+        isMac ? tr("Starts hidden in the menu bar when one of the options above is on.")
+              : tr("Starts hidden in the notification area when one of the options above is on."));
 
     m_key = new QKeySequenceEdit(settings.globalKey, this);
     m_key->setObjectName(u"globalKey"_s);
@@ -65,6 +73,7 @@ SettingsDialog::SettingsDialog(const UiSettings &settings, bool hasTray, Apply a
     layout->addWidget(m_close);
     layout->addWidget(m_minimise);
     layout->addWidget(noTray);
+    layout->addWidget(m_startAtSignIn);
     layout->addSpacing(8);
     layout->addLayout(form);
     layout->addWidget(m_problem);
@@ -76,7 +85,8 @@ void SettingsDialog::save()
 {
     const QString problem = m_apply({.closeToTray = m_close->isChecked(),
                                      .minimiseToTray = m_minimise->isChecked(),
-                                     .globalKey = m_key->keySequence()});
+                                     .globalKey = m_key->keySequence()},
+                                    m_startAtSignIn->isChecked());
     if (problem.isEmpty()) {
         accept();
         return;

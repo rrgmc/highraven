@@ -110,6 +110,7 @@ class AutostartTest : public QObject
 
 private slots:
     void testsStayOffTheSystem();
+    void uiEntryPassesHidden();
     void windows();
     void windowsSaysWhatWentWrong();
     void linuxDesktop();
@@ -127,8 +128,43 @@ void AutostartTest::testsStayOffTheSystem()
     QVERIFY(qEnvironmentVariableIsSet("HIGHRAVEN_NO_SYSTEM"));
     QVERIFY(!maySetUpSystem(AppPaths()));
     QVERIFY(!systemAutostart(AppPaths(), App::Reporter));
+    QVERIFY(!systemAutostart(AppPaths(), App::Ui));
     const QTemporaryDir folder;
     QVERIFY(!systemAutostart(AppPaths(folder.path()), App::Collector));
+}
+
+void AutostartTest::uiEntryPassesHidden()
+{
+    const AutostartEntry ui = autostartEntry(App::Ui);
+    QCOMPARE(ui.id, u"com.rangelreale.highraven"_s);
+    QCOMPARE(ui.name, u"High Raven"_s);
+    QCOMPARE(ui.arguments, QStringList{u"--hidden"_s});
+
+    Values values;
+    RunKeyAutostart win({ui.id, ui.name, u"C:/My Apps/highraven.exe"_s, ui.arguments},
+                        std::make_unique<FakeRegistry>(values));
+    QString error;
+    QVERIFY(win.setOn(true, &error));
+    QCOMPARE(values.texts.value(RunKeyAutostart::kRunKey + u"|High Raven"_s),
+             u"\"C:\\My Apps\\highraven.exe\" --hidden"_s);
+    QCOMPARE(win.state(), State::On);
+
+    const QTemporaryDir folder;
+    XdgAutostart xdg({ui.id, ui.name, u"/opt/highraven/highraven"_s, ui.arguments}, folder.path());
+    QVERIFY(xdg.setOn(true, &error));
+    QCOMPARE(xdg.state(), State::On);
+    QFile desktop(xdg.file());
+    QVERIFY(desktop.open(QIODevice::ReadOnly));
+    QVERIFY(desktop.readAll().contains("\nExec=\"/opt/highraven/highraven\" --hidden\n"));
+
+    FakeLaunchd launchd;
+    LaunchAgentAutostart mac(
+        {ui.id, ui.name, u"/Applications/High Raven.app/Contents/MacOS/highraven"_s, ui.arguments},
+        {.folder = folder.filePath(u"LaunchAgents"_s), .home = u"/Users/me"_s, .user = 501},
+        [&](const QStringList &arguments) { return launchd(arguments); });
+    QVERIFY2(mac.setOn(true, &error), qPrintable(error));
+    QCOMPARE(mac.state(), State::On);
+    QVERIFY(mac.plist().contains("<string>--hidden</string>"));
 }
 
 void AutostartTest::windows()

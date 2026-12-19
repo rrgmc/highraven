@@ -388,6 +388,7 @@ Section "Uninstall"
   ${If} ${FileExists} "$INSTDIR\highraven-collector.exe"
     !insertmacro command '"$INSTDIR\highraven-collector.exe" autostart off'
   ${EndIf}
+  !insertmacro command '"$INSTDIR\highraven.exe" autostart off'
 
   !insertmacro DeleteFiles
   Delete "$INSTDIR\highraven-hook.old"

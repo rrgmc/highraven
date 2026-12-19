@@ -15,7 +15,10 @@ RunKeyAutostart::RunKeyAutostart(AutostartEntry entry, std::unique_ptr<UserRegis
 
 QString RunKeyAutostart::command() const
 {
-    return u'"' + QString(m_entry.program).replace(u'/', u'\\') + u'"';
+    QString result = u'"' + QString(m_entry.program).replace(u'/', u'\\') + u'"';
+    for (const QString &argument : m_entry.arguments)
+        result += u' ' + argument;
+    return result;
 }
 
 Autostart::State RunKeyAutostart::state() const

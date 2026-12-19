@@ -39,6 +39,14 @@ QString LaunchAgentAutostart::job() const
     return domain() + u'/' + m_entry.id;
 }
 
+QString LaunchAgentAutostart::programArguments() const
+{
+    QStringList lines{u"\t\t<string>%1</string>"_s.arg(m_entry.program.toHtmlEscaped())};
+    for (const QString &argument : m_entry.arguments)
+        lines << u"\t\t<string>%1</string>"_s.arg(argument.toHtmlEscaped());
+    return lines.join(u'\n');
+}
+
 QByteArray LaunchAgentAutostart::plist() const
 {
     // launchd's own PATH has neither Homebrew's folders nor ~/.local/bin, where claude and git may
@@ -53,7 +61,7 @@ QByteArray LaunchAgentAutostart::plist() const
 	<string>%1</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>%2</string>
+%2
 	</array>
 	<key>RunAtLoad</key>
 	<true/>
@@ -73,7 +81,7 @@ QByteArray LaunchAgentAutostart::plist() const
 	</dict>
 </dict>
 </plist>
-)"_s.arg(m_entry.id.toHtmlEscaped(), m_entry.program.toHtmlEscaped(), path.toHtmlEscaped())
+)"_s.arg(m_entry.id.toHtmlEscaped(), programArguments(), path.toHtmlEscaped())
         .toUtf8();
 }
 
@@ -82,8 +90,8 @@ Autostart::State LaunchAgentAutostart::state() const
     QFile file(this->file());
     if (!file.open(QIODevice::ReadOnly))
         return State::Off;
-    const QByteArray program = "<string>" + m_entry.program.toHtmlEscaped().toUtf8() + "</string>";
-    if (!file.readAll().contains(program))
+    const QByteArray wanted = "<array>\n" + programArguments().toUtf8() + "\n\t</array>";
+    if (!file.readAll().contains(wanted))
         return State::Other;
     // Lines such as: "com.example.job" => disabled
     const Answer disabled = m_launchctl({u"print-disabled"_s, domain()});

@@ -43,6 +43,7 @@ public:
 private:
     QString domain() const;
     QString job() const;
+    QString programArguments() const;
     bool endJob();
 
     const AutostartEntry m_entry;
