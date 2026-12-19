@@ -38,9 +38,10 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 ## Writing the hook into the settings
 
 ```json
-{ "type": "command", "command": "<absolute path>/highraven-hook", "args": ["--account", "work"], "async": true }
+{ "type": "command", "command": "<absolute path>/highraven-hook", "args": ["--agent", "claude", "--account", "work"], "async": true }
 ```
 
+- `SessionEnd` gets `--spool-first` as well, for its [short time](#how-hooks-are-killed).
 - **`async` keeps the session from waiting** for the hook. It cannot return decisions, which are never needed here.
 - **Exec form** (`command` with `args`, an absolute path) starts the program with no shell, the same on every system. A hook written as one string runs in Git Bash if it is there, else PowerShell, and a shell profile that prints something breaks it.
 - **Anything printed on stdout** at exit 0 enters Claude's context for `SessionStart` and `UserPromptSubmit`. Exit code 2 blocks. So the hook prints nothing and exits 0, always.
@@ -76,7 +77,17 @@ In M0 a C++ hook with no Qt and a static C runtime did the same (Claude Code 2.1
 - The size of the input, from 1 to 150 KB, made no visible difference.
 - **With nothing listening,** Windows tries a refused loopback connection again for two seconds. With `SIO_TCP_INITIAL_RTO` set to no retries it fails at once, and the hook spools and ends in 8 ms.
 
-The same hook on macOS (macOS 27.3 on Apple silicon, Claude Code 2.1.353):
+The hook of M3 with Reporter's own receiving side, on Windows, 400 calls each, while other programs were being built on the same machine (`task bench-hook`):
+
+| | p50 | p90 | p99 |
+|---|---|---|---|
+| one at a time, 2 KB of input | 11 ms | 12 | 14 |
+| one at a time, 100 KB | 12 ms | 13 | 35 |
+| four at once, 2 KB | 14 ms | 19 | 23 |
+
+Three more runs on a busier machine gave at most 17 ms, 22 and 47. Nothing went through the spool. The first start of a newly copied hook takes about 100 ms.
+
+The M0 hook on macOS (macOS 27.3 on Apple silicon, Claude Code 2.1.353):
 
 | | p50 | p90 | p99 |
 |---|---|---|---|
