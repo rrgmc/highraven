@@ -60,7 +60,7 @@ High Raven and Reporter find the collector of their own computer by themselves. 
 
 ## Making the installers
 
-`task package` makes the one of the system it runs on, in `build/<preset>`: on Windows with [NSIS](https://nsis.sourceforge.io) 3, on macOS with nothing more. A release makes both when a tag such as `v1.2.3` is pushed (`.github/workflows/release.yml`), whose number must be the one in `CMakeLists.txt`. There the apps and the macOS installer are signed with a Developer ID and the installer is notarised, with the secrets of the GitHub environment `release`. `MACOS_CERTIFICATES_P12_B64` there holds two certificates: "Developer ID Application" and "Developer ID Installer".
+`task package` makes the one of the system it runs on, in `build/<preset>`: on Windows with [NSIS](https://nsis.sourceforge.io) 3, on macOS with nothing more. A release makes both when a tag such as `v1.2.3` is pushed (`.github/workflows/release.yml`), whose number must be the one in `CMakeLists.txt`. There the apps and the macOS installer are signed with a Developer ID and the installer is notarised, with the secrets of the GitHub environment `release`. `MACOS_CERTIFICATE_P12` and `MACOS_CERTIFICATES_P12_B64` there hold the certificates "Developer ID Application" and "Developer ID Installer", both with the password `MACOS_CERTIFICATE_PASSWORD`.
 
 The macOS installer that `task package` makes is not signed. A Mac that downloaded it refuses to open it until it is allowed under **System Settings > Privacy & Security**. What it offers is in `packaging/macos/installer`.
 

@@ -99,25 +99,32 @@ jobs:
         with:
           name: macos-apps
 
-      # The file has two: "Developer ID Application" for the apps and "Developer ID Installer" for the
-      # installer. A keychain of its own, with a random password, for this job only.
+      # "Developer ID Application" signs the apps and "Developer ID Installer" the installer. They can
+      # come in two files with one password. A keychain of its own, with a random password, for this
+      # job only.
       - name: Import the certificates
         env:
-          CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATES_P12_B64 }}
-          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATES_P12_B64: ${{ secrets.MACOS_CERTIFICATES_P12_B64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
         run: |
           keychain="$RUNNER_TEMP/signing.keychain-db"
           keychain_password=$(openssl rand -base64 24)
           echo "::add-mask::$keychain_password"
           umask 077
-          echo "$CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
           security create-keychain -p "$keychain_password" "$keychain"
           security set-keychain-settings -lut 3600 "$keychain"
           security unlock-keychain -p "$keychain_password" "$keychain"
-          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
-            -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign \
-            -T /usr/bin/productbuild
-          rm "$RUNNER_TEMP/certificate.p12"
+          for name in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATES_P12_B64; do
+            [ -n "${!name}" ] || continue
+            echo "${!name}" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+            security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -f pkcs12 -A \
+              -P "$MACOS_CERTIFICATE_PASSWORD" || {
+              echo "::error::$name does not open with MACOS_CERTIFICATE_PASSWORD"
+              exit 1
+            }
+            rm "$RUNNER_TEMP/certificate.p12"
+          done
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
             -k "$keychain_password" "$keychain" > /dev/null
           # shellcheck disable=SC2046 # several keychains
@@ -125,7 +132,7 @@ jobs:
             $(security list-keychains -d user | tr -d '"')
           for kind in Application Installer; do
             security find-identity -v "$keychain" | grep -q "Developer ID $kind" || {
-              echo "::error::MACOS_CERTIFICATES_P12_B64 has no valid Developer ID $kind certificate"
+              echo "::error::The certificates have no valid Developer ID $kind"
               exit 1
             }
           done
@@ -161,7 +168,7 @@ jobs:
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
-          rm -f "$RUNNER_TEMP/notary.p8"
+          rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/certificate.p12"
 
   publish:
     needs: [check, windows, macos-sign]
