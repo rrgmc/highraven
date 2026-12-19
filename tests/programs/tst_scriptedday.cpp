@@ -110,6 +110,7 @@ private:
     TestFolder m_folder{u"data"_s};
     std::unique_ptr<AppPaths> m_paths;
     std::unique_ptr<Program> m_collector;
+    std::unique_ptr<Program> m_tray; // until it is killed
     QNetworkAccessManager m_network;
     std::map<QString, QStringList> m_expected; // by session, the types in their order
 };
@@ -150,6 +151,7 @@ void ScriptedDayTest::cleanupTestCase()
         if (isReporterRunning())
             killProcess(reporterStatus().value("pid"_L1).toInteger());
     }
+    m_tray.reset();
     m_collector.reset();
     QVERIFY2(!isReporterRunning(), "a Reporter was left running");
     if (m_failed) {
@@ -331,16 +333,16 @@ void ScriptedDayTest::theTrayTakesOver()
     hook(u"goes-on"_s, u"UserPromptSubmit"_s);
     hook(u"taken-over"_s, u"UserPromptSubmit"_s);
     hook(u"taken-over"_s, u"Stop"_s, reply(u"Done."_s));
-    m_reporter = std::make_unique<Program>(u"highraven-reporter-tray"_s,
-                                           QStringList{u"--data"_s, at(u"data"_s)}, at(u"home"_s));
-    m_reporter->start();
+    m_tray = std::make_unique<Program>(u"highraven-reporter-tray"_s,
+                                       QStringList{u"--data"_s, at(u"data"_s)}, at(u"home"_s));
+    m_tray->start();
     // Through the whole change, so some find neither of the two.
     const QDeadlineTimer deadline(30s);
-    while (!m_reporter->output().contains("running for") && !deadline.hasExpired())
+    while (!m_tray->output().contains("running for") && !deadline.hasExpired())
         hook(u"goes-on"_s, u"PostToolUse"_s, tool(u"Read"_s));
-    QVERIFY2(m_reporter->waitForOutput("running for"), m_reporter->errorOutput().constData());
+    QVERIFY2(m_tray->waitForOutput("running for"), m_tray->errorOutput().constData());
     const QJsonObject status = reporterStatus();
-    QCOMPARE(status["pid"_L1].toInteger(), m_reporter->process().processId());
+    QCOMPARE(status["pid"_L1].toInteger(), m_tray->process().processId());
     QVERIFY(status["pid"_L1].toInteger() != headless);
     QCOMPARE(status["tray"_L1], QJsonValue(true));
     hook(u"goes-on"_s, u"Stop"_s, reply(u"Done."_s));
@@ -370,7 +372,7 @@ void ScriptedDayTest::reporterIsKilled()
     hook(u"cut-off"_s, u"Stop"_s, reply(u"Done."_s));
     QTRY_VERIFY(!Spool(*m_paths).files().isEmpty());
     QVERIFY(killProcess(first));
-    m_reporter.reset();
+    m_tray.reset();
     QTRY_VERIFY(!isReporterRunning());
     // Hooks start it once a minute at most. That minute is over.
     QVERIFY(QFile::remove(m_paths->spoolFolder() + u"/started"_s));

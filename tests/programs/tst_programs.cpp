@@ -295,7 +295,7 @@ void ProgramsTest::theTrayTakesOver()
     QFETCH(QString, headless);
     QFETCH(QString, tray);
     QFETCH(App, app);
-    const QTemporaryDir folder;
+    const TestFolder folder;
     Program first(headless, toRun(headless, folder.path()));
     first.start();
     QVERIFY2(first.waitForOutput("running for"), first.errorOutput().constData());
@@ -315,7 +315,7 @@ void ProgramsTest::theTrayTakesOver()
 // With a logon entry, hooks bring up the program with the icon.
 void ProgramsTest::hooksStartTheLogonEntry()
 {
-    const QTemporaryDir folder;
+    const TestFolder folder;
     const AppPaths paths(folder.path());
     QVERIFY(ensurePrivateFolder(paths.dataFolder(App::Reporter)));
     QFile start(paths.reporterStartFile());

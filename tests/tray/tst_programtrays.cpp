@@ -5,11 +5,11 @@
 #include "platform/channel/UiChannel.h"
 #include "reporter/Notices.h"
 #include "reporter/Reporter.h"
+#include "support/TestFolder.h"
 #include "tray/CollectorTray.h"
 #include "tray/ReporterTray.h"
 
 #include <QJsonDocument>
-#include <QTemporaryDir>
 #include <QTest>
 
 using namespace highraven;
@@ -53,7 +53,7 @@ class ProgramTraysTest : public QObject
 private slots:
     void init()
     {
-        m_folder = std::make_unique<QTemporaryDir>();
+        m_folder = std::make_unique<TestFolder>();
         m_paths = std::make_unique<AppPaths>(m_folder->path());
     }
     void reporter();
@@ -62,7 +62,7 @@ private slots:
     void collector();
 
 private:
-    std::unique_ptr<QTemporaryDir> m_folder;
+    std::unique_ptr<TestFolder> m_folder;
     std::unique_ptr<AppPaths> m_paths;
 };
 
