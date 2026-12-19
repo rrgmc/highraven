@@ -1,6 +1,6 @@
 # Installing High Raven
 
-The installers for Windows and macOS are the files of a [release](https://github.com/rrgmc/highraven/releases). The one for macOS is signed and notarised, the one for Windows is not signed yet. There is no package for Linux yet: [build it](../README.md#build).
+The installers for Windows and macOS are the files of a [release](https://github.com/rrgmc/highraven/releases). The one for macOS is signed and notarised, the one for Windows is not signed yet. For Linux there is [an archive](#linux-and-wsl) with Reporter alone, for WSL and for servers; the other programs have to be [built](../README.md#build).
 
 ## Windows
 
@@ -29,6 +29,49 @@ To upgrade, open the new one. It stops what runs, keeps your choices, and starts
 To remove it, open **Uninstall High Raven** in the folder `/Library/Application Support/High Raven`. In the Finder, **Go > Go to Folder…** takes you there. It takes the hooks out of Claude Code's settings and the apps out of the sign-in entries first. Without that, every session shows an error for the missing program, so do not just drag the apps to the Trash.
 
 What High Raven has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
+
+## Linux and WSL
+
+`highraven-reporter-<version>-linux-x86_64.tar.gz` has the headless Reporter and the hook, with no window, no icon and no collector. It is for a computer where sessions run, and sends them to a collector on another one. In WSL, that can be the collector of its Windows.
+
+It needs 64 bits (x86-64) and glibc 2.34: Ubuntu 22.04, Debian 12, RHEL or AlmaLinux 9, Fedora 35, or newer. Qt itself asks for that. It brings Qt, ICU, GLib and Brotli. What gets security updates comes from the system: OpenSSL 3, Kerberos and D-Bus. Most systems have them. If not, the installation names what is missing and changes nothing, and an administrator can add it:
+
+```sh
+sudo apt install libssl3 libgssapi-krb5-2 libdbus-1-3      # Ubuntu, Debian
+sudo dnf install openssl-libs krb5-libs dbus-libs          # Fedora, RHEL
+```
+
+1. Unpack it in your home folder, and install it. This needs no administrator.
+
+   ```sh
+   tar -xzf highraven-reporter-<version>-linux-x86_64.tar.gz -C ~
+   sh ~/highraven-reporter/install.sh
+   ```
+
+2. In WSL, give it a name of its own, as it has the host name of its Windows and both would show as one. Do this before it is paired, in `~/.highraven/reporter/config.json`:
+
+   ```sh
+   mkdir -p -m 700 ~/.highraven ~/.highraven/reporter
+   echo '{"machine": "laptop-wsl"}' > ~/.highraven/reporter/config.json
+   ```
+
+   When the file is there already, add `machine` to it.
+3. Start it, and pair it. `pair` lists the collectors that it finds. Give the address when the list is empty, as it can be in WSL and on a server: `pair 192.0.2.10`. Open the collector for pairing first, as under [More computers](#more-computers).
+
+   ```sh
+   ~/highraven-reporter/highraven-reporter start
+   ~/highraven-reporter/highraven-reporter pair
+   ```
+
+4. Put the hooks into each config folder of Claude Code: `~/highraven-reporter/highraven-reporter install --dir ~/.claude`.
+
+Leave the folder where it is: the hooks hold its path. After moving it, do step 4 again.
+
+**Nothing starts at sign-in,** in WSL or on a server, and nothing has to: the first hook of a session starts Reporter. `autostart on` is for the version with an icon, and says so here. When the system ends Reporter, as WSL does when it shuts down and some servers do when you sign out, the next hook starts it again. Events that were not sent wait on the disk until then.
+
+To upgrade, do step 1 with the new version. Unpacking changes nothing that is in use. `install.sh` then stops Reporter, replaces it and starts it again, and one that you had stopped stays stopped. Sessions go on, and their events wait until then.
+
+To remove it, run `sh ~/highraven-reporter/uninstall.sh`. It takes the hooks out of Claude Code's settings first. What Reporter has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
 
 ## The hooks
 
@@ -68,10 +111,12 @@ To see them beside the sessions, give the collector a token that can only read:
 
 ## Making the installers
 
-`task package` makes the one of the system it runs on, in `build/<preset>`: on Windows with [NSIS](https://nsis.sourceforge.io) 3, on macOS with nothing more. A release makes both when a tag such as `v1.2.3` is pushed (`.github/workflows/release.yml`), whose number must be the one in `CMakeLists.txt`. There the apps and the macOS installer are signed with a Developer ID and the installer is notarised, with the secrets of the GitHub environment `release`. `MACOS_CERTIFICATE_P12` and `MACOS_CERTIFICATES_P12_B64` there hold the certificates "Developer ID Application" and "Developer ID Installer", both with the password `MACOS_CERTIFICATE_PASSWORD`.
+`task package` makes the one of the system it runs on, in `build/<preset>`: on Windows with [NSIS](https://nsis.sourceforge.io) 3, on macOS with nothing more. On Linux it is the same as `task linux-package`, which needs only Docker and works on every system. A release makes all of them when a tag such as `v1.2.3` is pushed (`.github/workflows/release.yml`), whose number must be the one in `CMakeLists.txt`. There the apps and the macOS installer are signed with a Developer ID and the installer is notarised, with the secrets of the GitHub environment `release`. `MACOS_CERTIFICATE_P12` and `MACOS_CERTIFICATES_P12_B64` there hold the certificates "Developer ID Application" and "Developer ID Installer", both with the password `MACOS_CERTIFICATE_PASSWORD`.
 
 The macOS installer that `task package` makes is not signed. A Mac that downloaded it refuses to open it until it is allowed under **System Settings > Privacy & Security**. What it offers is in `packaging/macos/installer`.
 
 On Windows, `packaging/windows/check-setup.ps1 <setup> <Qt folder>` installs a test copy in a temporary folder, upgrades it in use and removes it.
 
 On macOS, `bash packaging/macos/check-package.sh <installer>` looks at what is in the installer and what it offers, and tries its scripts and the uninstaller on stand-ins in a temporary folder. It installs nothing.
+
+`task linux-package` builds, tests and packs the archive for Linux in a container of AlmaLinux 9, into `build/linux-package`. That system has the glibc that the prebuilt Qt asks for, and no newer one. `task check-linux-package` then tries the archive in a fresh container of each supported distribution, with a user who is not root: the hook, a collector over TLS, upgrades in use, and the removal. `packaging/linux/install.sh` says how an upgrade works.
