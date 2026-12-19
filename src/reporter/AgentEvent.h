@@ -28,6 +28,9 @@ struct AgentEvent {
     QString configFolder; // the agent's, of this session's account; empty for its usual one
 
     QString prompt; // TurnStart: what I wrote
+    // TurnStart: the agent says the same when it goes on by itself, because work that its last turn
+    // left in the background is over. Then the prompt is still the last one.
+    bool mayGoOnByItself = false;
     // The prompt runs our own skill, so the turn's reply is a summary (docs/reporter.md, "On
     // demand").
     bool asksForSummary = false;
@@ -45,6 +48,12 @@ struct AgentEvent {
     bool remoteInTranscript = false;
     bool reviewInTranscript = false;
     bool failureInTranscript = false;
+    // TurnEnd: the whole last reply is in the transcript, not in `reply`.
+    bool replyInTranscript = false;
+    // Where the agent does not say that a turn was broken off, for BrokenTurns: how many steps the
+    // transcript had when the turn went on, and which one a tool's start is. -1 is not said.
+    qint64 knownSteps = -1;
+    qint64 callStep = -1;
     // The same for an approval and for the end of the call that it was about, where the agent can
     // run several at once.
     QString callId;

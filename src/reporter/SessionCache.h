@@ -68,6 +68,17 @@ struct CachedSession {
     QList<Approval> approvals;
     std::optional<Capabilities> capabilities; // what the collector was told of the agent
     QString failedTurn;                       // the last one whose error was reported
+
+    QByteArray lastPrompt;     // a hash of it, to know it when the agent names it again
+    bool turnLeftWork = false; // the last turn ended while something that it began goes on
+    // What BrokenTurns needs, for an agent that says nothing of a turn that is broken off.
+    struct OpenTurn {
+        QString transcript;
+        qint64 knownSteps = 0; // what is in it from before the turn, or from before it went on
+        qint64 callStep = -1;  // the tool that runs or waits for me, while nothing came since
+        friend bool operator==(const OpenTurn &, const OpenTurn &) = default;
+    };
+    std::optional<OpenTurn> openTurn;
     QList<CiWait> waits;
     QList<Repository> repositories; // the most recently touched first
     SessionTokens tokens;
@@ -76,6 +87,10 @@ struct CachedSession {
 
     // Takes what an event says of the session. Keeps the last `maxPrompts` prompts.
     void record(const AgentEvent &event, int maxPrompts);
+    // The whole last reply of a turn, when it came from the transcript.
+    void noteReply(const QString &text);
+    // Whether the turn that seems to begin is the last one, which goes on by itself.
+    bool goesOn(const AgentEvent &event) const;
     // The session worked in these repositories, the most important one first.
     void touch(const QStringList &touched, const QDateTime &at);
     // These repositories are no longer there.
@@ -91,6 +106,9 @@ struct CachedSession {
     bool isWorthAFile() const;
     QJsonObject toJson() const;
     static CachedSession fromJson(const QJsonObject &json);
+
+private:
+    void noteTurn(const AgentEvent &event);
 };
 
 // All sessions that are open on this machine, each with a file of its own in reporter/sessions. An

@@ -40,6 +40,8 @@ public:
     struct Options {
         // How long a turn's end waits for a tool's end that its hook overtook.
         std::chrono::milliseconds hold{300};
+        // How long a tool's start waits for what comes next, which makes it superfluous.
+        std::chrono::milliseconds startHold{1000};
         // How long it waits for its last reply to be in the transcript, and how often it looks.
         std::chrono::milliseconds transcriptWait{3000};
         std::chrono::milliseconds transcriptPause{20};
@@ -67,6 +69,10 @@ public:
     void endSession(const QString &key, const ProcessIdentity &process, const QDateTime &at,
                     bool known);
 
+    // The turn that was open after the event `lastEventId` was broken off at `at`, which the agent
+    // did not say. Nothing happens when the session has gone on since.
+    void breakOffTurn(const QString &key, const QString &lastEventId, const QDateTime &at);
+
     // Whether nothing waits and nothing is being handled.
     bool isIdle() const;
     // The events that wait or are being handled.
@@ -76,6 +82,8 @@ signals:
     void becameIdle();
     // The processes of the sessions in the cache are others now.
     void processesChanged();
+    // An event of a session was handled, or could not be.
+    void turnMoved(const QString &key);
 
 private:
     struct Waiting {
@@ -83,6 +91,7 @@ private:
         AgentEvent read;
         qint64 arrived = 0;                                 // m_clock's time
         std::optional<ProcessIdentity> gone = std::nullopt; // from endSession()
+        QString brokenOffAfter = {};                        // from breakOffTurn()
     };
     // How a session ended, for what still comes from it.
     struct End {
@@ -102,6 +111,7 @@ private:
 
     void advance(const QString &key);
     bool isHeld(const Queue &queue, qint64 *remaining) const;
+    static bool isSuperfluous(const Queue &queue);
     void takeToolsFirst(Queue &queue);
 
     // The steps of one event, each of which calls the next.
@@ -111,6 +121,7 @@ private:
     bool isAlreadyEnded(const AgentEvent &read) const;
     void noteProcess(CachedSession &session, const AgentEvent &read);
     bool fillInEnd(Event &event, const ProcessIdentity &gone) const;
+    bool fillInBreak(AgentEvent &read, const QString &after) const;
     void forget(const QString &key);
     static bool saysNothingOfAWait(const AgentEvent &read, CachedSession &session, bool hasGoneOn);
     bool goesOut(AgentEvent &read, CachedSession &session, bool hasGoneOn);

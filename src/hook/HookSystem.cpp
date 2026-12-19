@@ -23,7 +23,8 @@ std::string hookRandomId()
 bool hookIsSessionVariable(std::string_view name)
 {
     return name.starts_with("CLAUDE") || name.starts_with("ANTHROPIC_") ||
-           name.starts_with("CODEX_") || name == "HIGHRAVEN_SUMMARY";
+           name.starts_with("CODEX_") || name.starts_with("ANTIGRAVITY_") ||
+           name == "HIGHRAVEN_SUMMARY";
 }
 
 } // namespace highraven

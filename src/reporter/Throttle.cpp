@@ -37,16 +37,26 @@ bool Throttle::passes(const Event &event)
     // Someone else's tool says nothing of the question that a subagent asked.
     const bool asked = !beat.waitingSubagent.isEmpty() && event.type == EventType::ToolEnd &&
                        event.subagentId != beat.waitingSubagent;
+    const bool ofSession = event.subagentId.isEmpty();
+    const bool isNews =
+        beat.calling.contains(event.subagentId) || (beat.turnOver && ofSession && !asked);
     if (event.type == EventType::ToolEnd && m_interval > 0ms && seen && (beat.working || asked) &&
         sameRepositories && event.prUrls.isEmpty() && event.time >= beat.at &&
-        event.time - beat.at < m_interval)
+        event.time - beat.at < m_interval && !isNews)
         return false;
 
     beat.at = event.time;
     if (event.repos)
         beat.repositories = fingerprint(*event.repos);
+    beat.calling.remove(event.subagentId);
+    if (event.type == EventType::ToolStart)
+        beat.calling.insert(event.subagentId);
     switch (event.type) {
+    case EventType::ToolStart:
+        beat.turnOver = beat.turnOver && !ofSession;
+        break;
     case EventType::ToolEnd:
+        beat.turnOver = beat.turnOver && !ofSession;
         if (!asked) {
             beat.working = true;
             beat.waitingSubagent.clear();
@@ -54,6 +64,7 @@ bool Throttle::passes(const Event &event)
         break;
     case EventType::TurnStart:
         beat.working = true;
+        beat.turnOver = false;
         beat.waitingSubagent.clear();
         break;
     case EventType::InputRequired:
@@ -68,6 +79,7 @@ bool Throttle::passes(const Event &event)
     case EventType::TurnIdle:
     case EventType::TurnError:
         beat.working = false;
+        beat.turnOver = true;
         beat.waitingSubagent.clear();
         break;
     default:

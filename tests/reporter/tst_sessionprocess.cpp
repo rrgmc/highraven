@@ -63,6 +63,15 @@ void SessionProcessTest::whichOneItIs_data()
     row("while what started it runs", u"codex"_s, {shell, codex, codex, shell}, u"none"_s);
     row("by its folder", u"codex"_s, {shell, shared, shell}, u"none"_s);
     row("which the system got", u"codex"_s, {u"/usr/bin/codex"_s, u"/sbin/init"_s}, u"none"_s);
+    const QString agy = u"C:\\Users\\me\\AppData\\Local\\agy\\bin\\agy.exe"_s;
+    const QString server = u"C:\\Users\\me\\AppData\\Local\\Programs\\Antigravity\\resources\\"
+                           "bin\\language_server.exe"_s;
+    row("Antigravity's command line", u"antigravity"_s, {cmd, agy, shell}, u"1"_s);
+    row("Antigravity's app", u"antigravity"_s, {cmd, server, u"C:\\x\\Antigravity.exe"_s}, u"1"_s);
+    row("Antigravity on a Mac", u"antigravity"_s,
+        {u"/bin/sh"_s, u"/x/language_server_macos_arm"_s, u"/x/Antigravity"_s}, u"1"_s);
+    row("its terminals' shared server", u"antigravity"_s, {cmd, agy, agy, shell}, u"none"_s);
+    row("which outlived its terminal", u"antigravity"_s, {cmd, agy}, u"none"_s);
     row("Claude's hook in Codex", u"claude"_s, {shell, codex, shell}, u"none"_s);
 }
 
@@ -71,7 +80,7 @@ void SessionProcessTest::whichOneItIs()
     QFETCH(QString, agent);
     QFETCH(QStringList, above);
     QFETCH(QString, found);
-    HandOver event = hook(1, u"Stop"_s);
+    HandOver event = agent == "antigravity"_L1 ? antigravityHook(1, u"Stop"_s) : hook(1, u"Stop"_s);
     event.agent = agent;
     event.processPlace = processPlace();
     for (int i = 0; i < above.size(); ++i)

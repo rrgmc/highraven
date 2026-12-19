@@ -1,6 +1,7 @@
 #include "reporter/Transcript.h"
 
 #include <QFile>
+#include <QFileInfo>
 
 #include <algorithm>
 
@@ -13,6 +14,8 @@ namespace
 constexpr qint64 kPiece = 64 * 1024;
 // A reply longer than this is left out.
 constexpr qsizetype kMaxLine = 16 * 1024 * 1024;
+// What is read for its last line, which is short when the turn was broken off.
+constexpr qint64 kEnd = 256 * 1024;
 
 bool holdsAnyOf(const QByteArray &text, const QList<QByteArray> &marks)
 {
@@ -92,6 +95,28 @@ std::optional<TranscriptRead> readTranscript(const QString &path,
     }
     read.pending = size > 0;
     return read;
+}
+
+std::optional<TranscriptEnd> readTranscriptEnd(const QString &path, const TranscriptFormat &format,
+                                               const std::optional<TranscriptEnd> &before)
+{
+    const QFileInfo info(path);
+    if (!info.isFile())
+        return std::nullopt;
+    TranscriptEnd end{.written = info.lastModified(), .size = info.size(), .step = {}};
+    if (!format.stepOf || (before && before->size == end.size && before->written == end.written))
+        return end;
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Unbuffered) ||
+        !file.seek(std::max<qint64>(end.size - kEnd, 0)))
+        return std::nullopt;
+    const QByteArray text = file.read(kEnd);
+    if (!text.endsWith('\n'))
+        return end;
+    const qsizetype start = text.lastIndexOf('\n', text.size() - 2);
+    if (start >= 0 || end.size <= kEnd)
+        end.step = format.stepOf(text.sliced(start + 1));
+    return end;
 }
 
 std::optional<TranscriptRead> SessionTokens::read(File &file, const QString &path,

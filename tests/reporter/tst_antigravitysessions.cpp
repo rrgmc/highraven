@@ -1,0 +1,482 @@
+// Sessions of Antigravity through Reporter's queues, up to what the collector makes of them.
+#include "QueueFixture.h"
+#include "collector/SessionTimeline.h"
+#include "reporter/BrokenTurns.h"
+#include "reporter/SessionQueues.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QTest>
+
+#include <memory>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace std::chrono_literals;
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+constexpr auto kNever = 60s;
+
+QJsonObject tool(const char *name, const QJsonObject &args = {}, int step = 2)
+{
+    return {{"stepIdx"_L1, step},
+            {"toolCall"_L1, QJsonObject{{"name"_L1, QLatin1StringView(name)}, {"args"_L1, args}}}};
+}
+
+QJsonObject command(const char *line, int step = 2)
+{
+    return tool("run_command",
+                {{"CommandLine"_L1, QLatin1StringView(line)}, {"WaitMsBeforeAsync"_L1, 30000}},
+                step);
+}
+
+QJsonObject model(int number, int steps, const char *prompt = "Fix it")
+{
+    return {{"invocationNum"_L1, number},
+            {"initialNumSteps"_L1, steps},
+            {"lastUserInput"_L1, QLatin1StringView(prompt)}};
+}
+
+QJsonObject stop(bool idle = true)
+{
+    return {{"terminationReason"_L1, "NO_TOOL_CALL"_L1}, {"fullyIdle"_L1, idle}};
+}
+
+QJsonObject in(QJsonObject input, const char *subagent)
+{
+    input.insert("conversationId"_L1, QLatin1StringView(subagent));
+    return input;
+}
+
+QJsonObject question()
+{
+    return tool("ask_question",
+                {{"questions"_L1, QJsonArray{QJsonObject{{"question"_L1, "Red or blue?"_L1}}}}});
+}
+
+QByteArray step(int number, const char *type, const char *status)
+{
+    return "{\"step_index\":" + QByteArray::number(number) + ",\"type\":\"" + type +
+           "\",\"status\":\"" + status + "\"}\n";
+}
+
+QByteArray reply(int number, const char *text)
+{
+    return "{\"step_index\":" + QByteArray::number(number) +
+           ",\"type\":\"PLANNER_RESPONSE\",\"status\":\"DONE\",\"model\":\"gemini-x\","
+           "\"input_tokens\":40,\"cache_read_tokens\":60,\"output_tokens\":10,\"content\":\"" +
+           text + "\"}\n";
+}
+
+} // namespace
+
+class AntigravitySessionsTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init();
+    void aWholeTurn();
+    void shortToolsHaveNoStart();
+    void aToolThatWaits();
+    void aToolBesideASubagents();
+    void aQuestion();
+    void aPlanToReview();
+    void aSlowCommand();
+    void aNewPromptBesideWork();
+    void aSubagent();
+    void theReplyStaysHere();
+    void aReplyBrokenOff();
+    void aDeclinedApproval();
+    void aToolThatFailed();
+    void aTurnThatGoesOn();
+    void whichStepsCount();
+    void afterARestart();
+    void aBreakThatCannotBeQueued();
+
+private:
+    void start();
+    void watch();
+    void take(int number, const char *name, QJsonObject input = {})
+    {
+        if (!input.contains("conversationId"_L1))
+            input.insert("transcriptPath"_L1, m_fixture->at(u"t.jsonl"_s));
+        // A second apart, as the collector would see them.
+        m_queues->take(antigravityHook(number, QString::fromLatin1(name), input, u"s1"_s,
+                                       kMorning.addSecs(number)));
+    }
+    void transcript(const QByteArray &text)
+    {
+        m_fixture->write(u"t.jsonl"_s, text, QIODevice::Append);
+    }
+    QString sent() const { return m_fixture->sink.types(); }
+    const Event &last() const { return m_fixture->sink.events.last(); }
+    const CachedSession *cached() const { return m_fixture->cache.find(u"antigravity:s1"_s); }
+    // What the collector makes of it, with the events as they go over the wire.
+    SessionTimeline timeline() const
+    {
+        SessionTimeline timeline;
+        for (const Event &event : m_fixture->sink.events) {
+            const auto read = Event::fromJson(event.toJson());
+            if (!read)
+                qFatal("the collector refuses it");
+            timeline.apply(*read, {});
+        }
+        return timeline;
+    }
+    QString state() const { return toText(timeline().session().state); }
+    QString asksMe() const
+    {
+        const Session now = timeline().session();
+        return now.state == SessionState::NeedsInput && now.needs ? now.needs->message : QString();
+    }
+
+    std::unique_ptr<QueueFixture> m_fixture;
+    std::unique_ptr<SessionQueues> m_queues;
+    std::unique_ptr<BrokenTurns> m_brokenTurns;
+    SessionQueues::Options m_options;
+};
+
+void AntigravitySessionsTest::init()
+{
+    m_brokenTurns.reset();
+    m_queues.reset();
+    m_fixture = std::make_unique<QueueFixture>();
+    m_options = {};
+    m_options.hold = 1ms;
+    m_options.startHold = 1ms;
+    m_options.transcriptWait = 40ms;
+    m_options.askForRemote = [](const QString &) { return std::optional(QString()); };
+    start();
+}
+
+void AntigravitySessionsTest::start()
+{
+    m_queues = std::make_unique<SessionQueues>(
+        m_fixture->paths, m_fixture->config, m_fixture->cache, m_fixture->sink, nullptr, m_options);
+}
+
+void AntigravitySessionsTest::watch()
+{
+    BrokenTurns::Options options;
+    options.least = 20ms;
+    options.most = 20ms;
+    options.settle = 0ms;
+    m_brokenTurns = std::make_unique<BrokenTurns>(m_fixture->cache, *m_queues, options);
+    m_brokenTurns->start();
+}
+
+void AntigravitySessionsTest::aWholeTurn()
+{
+    m_options.transcriptWait = kNever;
+    start();
+    transcript(step(0, "USER_INPUT", "DONE"));
+    take(1, "SessionStart", {{"modelName"_L1, "gemini-x"_L1}});
+    take(2, "PreInvocation", model(0, 1));
+    take(3, "PostToolUse", command("make"));
+    take(4, "PreInvocation", model(1, 3));
+    QTRY_VERIFY(m_queues->isIdle());
+    take(5, "Stop", stop());
+    QTest::qWait(60);
+    QVERIFY(!m_queues->isIdle()); // its last reply is not there yet
+    transcript(reply(3, "It is fixed."));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"session.start turn.start turn.end"_s); // the model's calls are no news
+    QCOMPARE(state(), u"ready"_s);
+    QVERIFY(last().tokens);
+    QCOMPARE(last().tokens->input, 40);
+    QCOMPARE(last().tokens->cacheRead, 60);
+    QCOMPARE(last().tokens->context, 100);
+    QCOMPARE(last().tokens->window, 0);
+    QCOMPARE(last().tokens->model, u"gemini-x"_s);
+    const Session session = timeline().session();
+    QCOMPARE(session.title, u"Fix it"_s);
+    QVERIFY(session.capabilities);
+    QVERIFY(session.capabilities->approval == Capabilities::Wait::Inferred);
+}
+
+void AntigravitySessionsTest::shortToolsHaveNoStart()
+{
+    m_options.startHold = 300ms;
+    start();
+    QStringList handled;
+    m_queues->setHandled([&handled](const QString &id) { handled.append(id.right(1)); });
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    take(2, "PreToolUse", command("ls"));
+    QCOMPARE(handled, QStringList({u"1"_s, u"2"_s})); // it is not worth a file in the spool
+    take(3, "PostToolUse", command("ls"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start"_s);
+    take(4, "PreToolUse", command("make"));
+    QTRY_COMPARE(sent(), u"turn.start tool.start"_s);
+    // Without this one the start would look like a wait.
+    take(5, "PostToolUse", command("make"));
+    QTRY_COMPARE(sent(), u"turn.start tool.start tool.end"_s);
+    QTRY_COMPARE(handled.size(), 5);
+}
+
+void AntigravitySessionsTest::aToolThatWaits()
+{
+    take(1, "PreInvocation", model(0, 1));
+    take(2, "PreToolUse", command("make install"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start tool.start"_s);
+    QVERIFY(last().worryAfter == 35s);
+    SessionTimeline timeline = this->timeline();
+    const Time began = last().time;
+    timeline.advance(began + 34s, {});
+    QCOMPARE(timeline.session().state, SessionState::Working);
+    timeline.advance(began + 36s, {});
+    QCOMPARE(timeline.session().state, SessionState::NeedsInput);
+    QVERIFY(timeline.session().mayNeedInput());
+    QCOMPARE(timeline.session().needs->tool, u"run_command"_s);
+}
+
+void AntigravitySessionsTest::aToolBesideASubagents()
+{
+    take(1, "PreInvocation", model(0, 1));
+    take(2, "PreInvocation", in(model(0, 1), "a1"));
+    take(3, "PreToolUse", in(command("make"), "a1"));
+    QTRY_VERIFY(m_queues->isIdle());
+    take(4, "PostToolUse", command("ls"));
+    QTRY_VERIFY(m_queues->isIdle());
+    // The session's own tool says nothing of the subagent's, so it is as little news as ever.
+    QCOMPARE(sent(), u"turn.start subagent.start tool.start"_s);
+    QCOMPARE(last().subagentId, u"a1"_s);
+    take(5, "PostToolUse", in(command("make"), "a1"));
+    QTRY_COMPARE(sent(), u"turn.start subagent.start tool.start tool.end"_s);
+}
+
+void AntigravitySessionsTest::aQuestion()
+{
+    take(1, "PreInvocation", model(0, 1));
+    take(2, "PreToolUse", question());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start input.required"_s);
+    QCOMPARE(asksMe(), u"Red or blue?"_s);
+    take(3, "PostToolUse", question());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start input.required tool.end"_s);
+    QCOMPARE(state(), u"working"_s);
+}
+
+void AntigravitySessionsTest::aPlanToReview()
+{
+    const QJsonObject plan =
+        tool("write_file", {{"Path"_L1, "/brain/s1/plan.md"_L1},
+                            {"ArtifactMetadata"_L1, QJsonObject{{"RequestFeedback"_L1, true}}}});
+    take(1, "PreInvocation", model(0, 1));
+    take(2, "PreToolUse", plan);
+    take(3, "PostToolUse", plan);
+    take(4, "PreInvocation", model(1, 3));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"working"_s);
+    transcript(reply(3, "I wrote a plan."));
+    take(5, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(asksMe(), u"Please review plan.md"_s);
+    take(6, "PreInvocation", model(0, 5, "Go ahead"));
+    transcript(reply(5, "Done."));
+    take(7, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"ready"_s);
+}
+
+// The command goes on after WaitMsBeforeAsync, the turn ends, and the agent wakes up by itself once
+// it is over.
+void AntigravitySessionsTest::aSlowCommand()
+{
+    take(1, "PreInvocation", model(0, 1));
+    take(2, "PreToolUse", command("make"));
+    QTRY_VERIFY(m_queues->isIdle());
+    take(3, "PreInvocation", model(1, 3));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start tool.start tool.end"_s); // it goes on, so it did not wait for me
+    transcript(reply(3, "It runs."));
+    take(4, "Stop", stop(false));
+    QTRY_VERIFY(m_queues->isIdle());
+    QVERIFY(last().background);
+    QCOMPARE(state(), u"background"_s);
+
+    take(5, "PostToolUse", command("make"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"background"_s);
+    take(6, "PreInvocation", model(0, 4)); // with the same prompt, which is not a new one
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"working"_s);
+    transcript(reply(5, "It is built."));
+    take(7, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start tool.start tool.end turn.end tool.end turn.end"_s);
+    QCOMPARE(state(), u"ready"_s);
+    QVERIFY(timeline().session().lastPromptAt == m_fixture->sink.events.first().time);
+    QCOMPARE(cached()->prompts, QStringList{u"Fix it"_s});
+}
+
+void AntigravitySessionsTest::aNewPromptBesideWork()
+{
+    take(1, "PreInvocation", model(0, 1));
+    transcript(reply(2, "It runs."));
+    take(2, "Stop", stop(false));
+    take(3, "PreInvocation", model(0, 4, "And now this"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start"_s);
+    // After a whole turn the same words are a new prompt.
+    transcript(reply(5, "Done."));
+    take(4, "Stop", stop());
+    take(5, "PreInvocation", model(0, 6, "And now this"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start turn.end turn.start"_s);
+}
+
+// The parent wakes up before the subagent's own end.
+void AntigravitySessionsTest::aSubagent()
+{
+    take(1, "PreInvocation", model(0, 1));
+    take(2, "PreToolUse", tool("invoke_subagent"));
+    take(3, "PostToolUse", tool("invoke_subagent"));
+    take(4, "SessionStart", in({}, "a1"));
+    take(5, "PreInvocation", in(model(0, 1, "Look around"), "a1"));
+    transcript(reply(3, "One looks."));
+    take(6, "Stop", stop(false));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"background"_s);
+    QCOMPARE(timeline().session().subagents, 1);
+    take(7, "PostToolUse", in(tool("read_file"), "a1"));
+    take(8, "PreInvocation", model(0, 5));
+    m_fixture->write(u"a1.jsonl"_s, reply(1, "Nothing here."));
+    QJsonObject end = in(stop(), "a1");
+    end.insert("transcriptPath"_L1, m_fixture->at(u"a1.jsonl"_s));
+    take(9, "Stop", end);
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(last().type, EventType::SubagentEnd);
+    QCOMPARE(state(), u"working"_s);
+    transcript(reply(6, "It found nothing."));
+    take(10, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"ready"_s);
+    QCOMPARE(timeline().session().subagents, 0);
+    QCOMPARE(last().tokens->output, 30); // with the subagent's
+    QCOMPARE(timeline().session().title, u"Fix it"_s);
+}
+
+void AntigravitySessionsTest::theReplyStaysHere()
+{
+    take(1, "PreInvocation", model(0, 1));
+    transcript(reply(1, "A private reply."));
+    take(2, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(cached()->reply, u"A private reply."_s);
+    for (const Event &event : std::as_const(m_fixture->sink.events))
+        QVERIFY(!QJsonDocument(event.toJson()).toJson().contains("private"));
+}
+
+void AntigravitySessionsTest::aReplyBrokenOff()
+{
+    watch();
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    QTest::qWait(60);
+    QCOMPARE(sent(), u"turn.start"_s);
+    transcript(step(0, "USER_INPUT", "DONE") + step(1, "PLANNER_RESPONSE", "CANCELED"));
+    QTRY_COMPARE(sent(), u"turn.start turn.end"_s);
+    QCOMPARE(last().stopReason, u"cancelled"_s);
+    QVERIFY(last().origin == EventOrigin::Text);
+    QCOMPARE(last().account, u"work"_s);
+    QCOMPARE(state(), u"ready"_s);
+    QTRY_VERIFY(m_queues->isIdle());
+    QVERIFY(!cached()->openTurn); // once only
+}
+
+void AntigravitySessionsTest::aDeclinedApproval()
+{
+    watch();
+    take(1, "PreInvocation", model(0, 1));
+    take(2, "PreToolUse", command("make install", 2));
+    transcript(step(1, "PLANNER_RESPONSE", "DONE") + step(2, "GENERIC", "RUNNING"));
+    QTRY_COMPARE(sent(), u"turn.start tool.start"_s);
+    QTest::qWait(60);
+    QCOMPARE(sent(), u"turn.start tool.start"_s);
+    transcript(step(2, "GENERIC", "ERROR"));
+    QTRY_COMPARE(sent(), u"turn.start tool.start turn.end"_s);
+    QCOMPARE(state(), u"ready"_s);
+}
+
+// The model hears of it and goes on.
+void AntigravitySessionsTest::aToolThatFailed()
+{
+    take(1, "PreInvocation", model(0, 1));
+    take(2, "PreToolUse", command("false", 2));
+    take(3, "PostToolUse", command("false", 2));
+    QTRY_VERIFY(m_queues->isIdle());
+    transcript(step(2, "GENERIC", "ERROR"));
+    watch();
+    QTest::qWait(100);
+    QVERIFY(!sent().contains("turn.end"_L1));
+    QVERIFY(cached()->openTurn);
+}
+
+// A step from before the turn went on says nothing of it.
+void AntigravitySessionsTest::aTurnThatGoesOn()
+{
+    transcript(step(1, "PLANNER_RESPONSE", "CANCELED"));
+    take(1, "PreInvocation", model(0, 2));
+    QTRY_VERIFY(m_queues->isIdle());
+    watch();
+    QTest::qWait(100);
+    QCOMPARE(sent(), u"turn.start"_s);
+}
+
+void AntigravitySessionsTest::whichStepsCount()
+{
+    using End = TranscriptStep::End;
+    const auto isBrokenOff = [](const CachedSession &session, qint64 number, End end) {
+        return BrokenTurns::isBrokenOff(session, TranscriptStep{number, end});
+    };
+    CachedSession session;
+    QVERIFY(!isBrokenOff(session, 5, End::BrokenOff)); // no turn is open
+    session.openTurn = CachedSession::OpenTurn{u"t"_s, 5, -1};
+    QVERIFY(!isBrokenOff(session, 4, End::BrokenOff)); // of the turn before
+    QVERIFY(isBrokenOff(session, 5, End::BrokenOff));
+    QVERIFY(!isBrokenOff(session, 5, End::Failed));
+    QVERIFY(!isBrokenOff(session, 5, End::Other));
+    session.openTurn->callStep = 6;
+    QVERIFY(!isBrokenOff(session, 5, End::BrokenOff));
+    QVERIFY(isBrokenOff(session, 6, End::BrokenOff));
+    QVERIFY(isBrokenOff(session, 6, End::Failed));
+    QVERIFY(!isBrokenOff(session, 7, End::Failed));
+}
+
+void AntigravitySessionsTest::afterARestart()
+{
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    SessionCache again(m_fixture->paths);
+    QVERIFY(again.load(QDateTime::currentDateTimeUtc(), nullptr));
+    const CachedSession *kept = again.find(u"antigravity:s1"_s);
+    QVERIFY(kept && kept->openTurn);
+    QVERIFY(kept->openTurn == cached()->openTurn);
+    QCOMPARE(kept->lastPrompt, cached()->lastPrompt);
+    transcript(step(1, "PLANNER_RESPONSE", "CANCELED"));
+    watch(); // which finds the turn open
+    QTRY_COMPARE(sent(), u"turn.start turn.end"_s);
+}
+
+void AntigravitySessionsTest::aBreakThatCannotBeQueued()
+{
+    watch();
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    m_fixture->sink.isFull = true;
+    transcript(step(1, "PLANNER_RESPONSE", "CANCELED"));
+    QTRY_VERIFY(m_fixture->sink.refused >= 2); // it tries again
+    m_fixture->sink.isFull = false;
+    QTRY_COMPARE(sent(), u"turn.start turn.end"_s);
+}
+
+QTEST_GUILESS_MAIN(AntigravitySessionsTest)
+#include "tst_antigravitysessions.moc"

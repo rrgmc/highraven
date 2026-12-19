@@ -65,6 +65,8 @@ struct SessionQueues::Work {
     QStringList repositories; // the folders of event.repos, in the same order
     bool looksOn = false;     // whether it goes out is up to the transcript
     std::optional<ProcessIdentity> gone = std::nullopt; // an end that the agent did not say
+    QString brokenOffAfter = {};                        // the same for a turn, which was this
+    std::optional<CachedSession::OpenTurn> openTurn = std::nullopt;
 };
 
 // What the files say of the repositories that an event touches, and of those known before.
@@ -107,6 +109,9 @@ void SessionQueues::take(const HandOver &handOver)
         return;
     }
     const QString key = read->event.sessionKey();
+    // One that is lost costs a guess, and to write each to the spool while it waits costs more.
+    if (read->event.type == EventType::ToolStart)
+        m_handled(handOver.id);
     m_queues[key].waiting.append({handOver.id, std::move(*read), m_clock.elapsed()});
     advance(key);
 }
@@ -129,6 +134,22 @@ void SessionQueues::endSession(const QString &key, const ProcessIdentity &proces
     advance(key);
 }
 
+void SessionQueues::breakOffTurn(const QString &key, const QString &lastEventId,
+                                 const QDateTime &at)
+{
+    const CachedSession *session = m_cache.find(key);
+    if (!session)
+        return;
+    AgentEvent read;
+    read.event.type = EventType::TurnEnd;
+    read.event.agent = session->agent;
+    read.event.sessionId = session->id;
+    read.event.time = toTime(at);
+    m_queues[key].waiting.append(
+        {{}, std::move(read), m_clock.elapsed(), std::nullopt, lastEventId});
+    advance(key);
+}
+
 bool SessionQueues::isIdle() const
 {
     return count() == 0;
@@ -146,7 +167,11 @@ int SessionQueues::count() const
 void SessionQueues::advance(const QString &key)
 {
     Queue &queue = m_queues[key];
-    if (queue.busy || queue.waiting.isEmpty())
+    if (queue.busy)
+        return;
+    while (isSuperfluous(queue))
+        queue.waiting.removeFirst();
+    if (queue.waiting.isEmpty())
         return;
     if (qint64 remaining = 0; isHeld(queue, &remaining)) {
         if (!queue.hold) {
@@ -181,7 +206,21 @@ void SessionQueues::advance(const QString &key)
     work->id = next.id;
     work->read = std::move(next.read);
     work->gone = next.gone;
+    work->brokenOffAfter = next.brokenOffAfter;
     findRepositories(work);
+}
+
+// Every tool has a start, and most are over in a moment: what the same one says next says it all.
+bool SessionQueues::isSuperfluous(const Queue &queue)
+{
+    if (queue.waiting.isEmpty())
+        return false;
+    const Event &first = queue.waiting.first().read.event;
+    return first.type == EventType::ToolStart &&
+           std::any_of(queue.waiting.cbegin() + 1, queue.waiting.cend(),
+                       [&first](const Waiting &waiting) {
+                           return waiting.read.event.subagentId == first.subagentId;
+                       });
 }
 
 // The hooks of one session overlap, so a tool's end can arrive a moment after the turn's end that
@@ -189,6 +228,10 @@ void SessionQueues::advance(const QString &key)
 bool SessionQueues::isHeld(const Queue &queue, qint64 *remaining) const
 {
     const Waiting &first = queue.waiting.first();
+    if (first.read.event.type == EventType::ToolStart) {
+        *remaining = first.arrived + m_options.startHold.count() - m_clock.elapsed();
+        return *remaining > 0 && queue.waiting.size() == 1; // it holds up nobody else
+    }
     if (first.read.event.type != EventType::TurnEnd)
         return false;
     *remaining = first.arrived + m_options.hold.count() - m_clock.elapsed();
@@ -265,6 +308,13 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
             end(work, true);
         return;
     }
+    if (!work->brokenOffAfter.isEmpty()) {
+        if (!fillInBreak(read, work->brokenOffAfter)) {
+            end(work, true);
+            return;
+        }
+        work->openTurn = m_cache.find(work->key)->openTurn;
+    }
     if (event.account.isEmpty())
         event.account = m_config.accountOf(read.configFolder, read.transcript);
 
@@ -297,7 +347,14 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         return;
     }
 
-    if (session->lastEventId != work->id) {
+    const QString id = work->id.isEmpty() ? event.id : work->id;
+    if (session->lastEventId != id) {
+        if (event.type == EventType::TurnStart && session->goesOn(read)) {
+            event.type = EventType::ToolEnd; // the work that it waited for is over
+            event.title.clear();
+            event.titleSource = TitleSource::None;
+            read.prompt.clear();
+        }
         session->agent = event.agent;
         session->id = event.sessionId;
         if (!event.account.isEmpty())
@@ -307,7 +364,7 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
             session->folder = event.cwd;
         // By this machine's clock, not the event's time, which a queue can make old.
         session->lastEvent = QDateTime::currentDateTimeUtc();
-        session->lastEventId = work->id;
+        session->lastEventId = id;
         session->record(read, m_config.summaries.prompts);
         if (event.open)
             session->localLink = event.open->local;
@@ -429,6 +486,31 @@ void SessionQueues::addTurnEnd(Event &event, const CachedSession &session,
     event.waitPr = waitedFor(session.waits);
 }
 
+// The end of a turn that was broken off without a word. False when the session has gone on.
+bool SessionQueues::fillInBreak(AgentEvent &read, const QString &after) const
+{
+    Event &event = read.event;
+    const CachedSession *session = m_cache.find(event.sessionKey());
+    if (!session || !session->openTurn || session->lastEventId != after)
+        return false;
+    // The same for the same turn, so that one that is sent twice counts once.
+    const QString what = event.sessionKey() + u'\n' + after;
+    event.id =
+        QString::fromLatin1(
+            QCryptographicHash::hash(what.toUtf8(), QCryptographicHash::Sha256).toHex().first(32)) +
+        u"-broken"_s;
+    event.origin = EventOrigin::Text;
+    event.confidence = Confidence::Announced;
+    event.stopReason = kStopCancelled;
+    event.account = session->account;
+    event.cwd = session->folder;
+    event.time = std::max(event.time, session->newest);
+    read.configFolder = session->configFolder;
+    read.transcript = session->openTurn->transcript;
+    read.model = session->model;
+    return true;
+}
+
 // Whether a tool's end, which says that the session works, does so beside something that still
 // waits for me: a question that the agent did not stop for, or an approval of another call.
 // `hasGoneOn`: the model has replied since the session's own approvals, so they are over, declined
@@ -451,7 +533,10 @@ bool SessionQueues::saysNothingOfAWait(const AgentEvent &read, CachedSession &se
 
 bool SessionQueues::goesOut(AgentEvent &read, CachedSession &session, bool hasGoneOn)
 {
-    if (saysNothingOfAWait(read, session, hasGoneOn)) {
+    // The end of what went on after the turn: what the session then does comes with its next turn.
+    const bool isLeftWork = read.event.type == EventType::ToolEnd &&
+                            read.event.subagentId.isEmpty() && session.turnLeftWork;
+    if (isLeftWork || saysNothingOfAWait(read, session, hasGoneOn)) {
         if (read.event.prUrls.isEmpty())
             return false;
         read.event.type = EventType::PullRequestLink; // which says nothing else
@@ -556,7 +641,10 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
                 return;
             }
             session->tokens = std::move(reading->tokens);
-            const bool found = anyReply || reading->read->anyReply;
+            if (event.replyInTranscript && !reading->read->reply.isEmpty())
+                work->read.reply = reading->read->reply;
+            const bool found = event.replyInTranscript ? !event.reply.isEmpty()
+                                                       : anyReply || reading->read->anyReply;
             const bool whole = found && !reading->read->pending;
             const bool failed =
                 !event.event.turnId.isEmpty() && session->tokens.failedTurn() == event.event.turnId;
@@ -580,6 +668,8 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
                 session->approvals.removeOne({event.event.subagentId, event.callId});
             const bool isOut = !noFailure && !isReviewed &&
                                (!work->looksOn || goesOut(work->read, *session, found));
+            if (event.replyInTranscript)
+                session->noteReply(event.reply);
             m_cache.save(work->key);
             if (!isOut) {
                 end(work, true);
@@ -661,6 +751,11 @@ void SessionQueues::finish(const WorkPointer &work)
         m_ends.insert(work->key, {event.time, work->gone});
         forget(work->key);
     }
+    if (!work->brokenOffAfter.isEmpty() && !safe && session) {
+        session->openTurn = work->openTurn; // so that it is looked for again
+        session->lastEventId = work->brokenOffAfter;
+        m_cache.save(work->key);
+    }
     end(work, safe);
 }
 
@@ -668,12 +763,13 @@ void SessionQueues::end(const WorkPointer &work, bool safe)
 {
     if (!safe)
         qCWarning(reporterLog) << "event" << work->read.event.id << "could not be queued";
-    else if (!work->gone)
+    else if (!work->id.isEmpty() && work->read.event.type != EventType::ToolStart)
         m_handled(work->id);
     Queue &queue = m_queues[work->key];
     queue.busy = false;
     if (work->read.event.type == EventType::SessionEnd && queue.waiting.isEmpty())
         m_queues.remove(work->key);
+    emit turnMoved(work->key);
     // From the event loop, so that a long queue does not become a deep stack.
     QMetaObject::invokeMethod(
         this,

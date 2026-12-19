@@ -6,6 +6,7 @@
 #include "platform/core/LogFile.h"
 #include "platform/core/ProcessWatch.h"
 #include "platform/core/Programs.h"
+#include "reporter/BrokenTurns.h"
 #include "reporter/Liveness.h"
 #include "reporter/Log.h"
 #include "reporter/Notices.h"
@@ -76,6 +77,7 @@ InstanceLock::Result Reporter::start()
     m_channel.reset();
     m_notices.reset();
     m_liveness.reset();
+    m_brokenTurns.reset();
     m_intake.reset();
     m_queues.reset();
     m_outbox.reset();
@@ -132,6 +134,8 @@ bool Reporter::startWork()
         [this](std::function<void()> then) { m_intake->afterEvents(std::move(then)); },
         Liveness::Options());
     m_liveness->start();
+    m_brokenTurns = std::make_unique<BrokenTurns>(*m_cache, *m_queues, BrokenTurns::Options());
+    m_brokenTurns->start();
     m_since = now;
     m_running = true;
     noteWhatToStart();
@@ -148,6 +152,7 @@ void Reporter::stop()
     m_running = false;
     m_notices->stop();
     m_liveness.reset(); // what ends from here on is noticed at the next start
+    m_brokenTurns.reset();
     m_intake->stopTaking(m_onPurpose ? Intake::Stop::OnPurpose : Intake::Stop::Ending);
     // What the intake gave before that is still on its way here.
     QCoreApplication::sendPostedEvents(m_intake.get());

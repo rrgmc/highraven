@@ -6,7 +6,12 @@ highraven_add_library(highraven_reporter_core
     AgentHooks.cpp AgentHooks.h
     AgentProgram.cpp AgentProgram.h
     AgentSetup.cpp AgentSetup.h
+    AntigravityAdapter.cpp AntigravityAdapter.h
+    AntigravityHooks.cpp AntigravityHooks.h
+    AntigravityTools.cpp AntigravityTools.h
+    AntigravityTranscript.cpp AntigravityTranscript.h
     Aside.cpp Aside.h
+    BrokenTurns.cpp BrokenTurns.h
     CiWaits.cpp CiWaits.h
     ClaudeAdapter.cpp ClaudeAdapter.h
     ClaudeHooks.cpp ClaudeHooks.h
@@ -58,10 +63,12 @@ highraven_add_library(highraven_reporter_core
     Transcript.cpp Transcript.h)
 if(WIN32)
     target_sources(highraven_reporter_core PRIVATE
-        AgentProgram_windows.cpp ClaudeProgram_windows.cpp CodexHooks_windows.cpp ToolPaths_windows.cpp)
+        AgentProgram_windows.cpp AntigravityHooks_windows.cpp ClaudeProgram_windows.cpp
+        CodexHooks_windows.cpp ToolPaths_windows.cpp)
 else()
     target_sources(highraven_reporter_core PRIVATE
-        AgentProgram_posix.cpp ClaudeProgram_posix.cpp CodexHooks_posix.cpp ToolPaths_posix.cpp)
+        AgentProgram_posix.cpp AntigravityHooks_posix.cpp ClaudeProgram_posix.cpp
+        CodexHooks_posix.cpp PosixCommand.cpp PosixCommand.h ToolPaths_posix.cpp)
 endif()
 target_link_libraries(highraven_reporter_core PUBLIC
     highraven_paired highraven_platform_channel highraven_platform_core highraven_platform_notify
