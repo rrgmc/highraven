@@ -3,6 +3,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSet>
 #include <QTest>
 
 using namespace highraven;
@@ -49,6 +50,7 @@ private slots:
     void isEmptyWithoutForges();
     void refusesWhatIsWrong_data();
     void refusesWhatIsWrong();
+    void writesWhatItReads();
 };
 
 void ForgeConfigTest::choosesTheLongestOwner_data()
@@ -176,6 +178,33 @@ void ForgeConfigTest::refusesWhatIsWrong()
     for (const QString &part : says)
         QVERIFY2(error.contains(part), qPrintable(error));
     QVERIFY2(!error.contains("SECRET"_L1), qPrintable(error));
+}
+
+void ForgeConfigTest::writesWhatItReads()
+{
+    QString error;
+    const auto config = ForgeConfig::fromJson(forgesIn(sample()), error);
+    QVERIFY2(config, qPrintable(error));
+    QJsonArray written;
+    QSet<QString> ids;
+    for (const ForgeEntry &entry : config->entries()) {
+        written.append(entry.toJson());
+        ids.insert(entry.id());
+        QVERIFY(entry.hasUsualApi());
+        QVERIFY(!entry.toJson().contains("api"_L1));
+    }
+    QCOMPARE(ids.size(), config->entries().size());
+    const auto again = ForgeConfig::fromJson(written, error);
+    QVERIFY2(again, qPrintable(error));
+    QCOMPARE(again->entries(), config->entries());
+
+    ForgeEntry entry = config->entries().first();
+    const QString id = entry.id();
+    entry.token = "ANOTHER";
+    QCOMPARE(entry.id(), id); // it says nothing of the token
+    entry.api = u"https://forge.example/api"_s;
+    QVERIFY(entry.id() != id);
+    QCOMPARE(entry.toJson()["api"_L1].toString(), entry.api);
 }
 
 QTEST_GUILESS_MAIN(ForgeConfigTest)

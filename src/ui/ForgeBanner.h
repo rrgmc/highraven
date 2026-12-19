@@ -5,6 +5,8 @@
 
 #include <QList>
 
+class QPushButton;
+
 namespace highraven
 {
 
@@ -19,12 +21,13 @@ class ForgeBanner : public Banner
 
 public:
     // The data must outlive it.
-    explicit ForgeBanner(const CollectorData &data, QWidget *parent = nullptr);
+    explicit ForgeBanner(CollectorData &data, QWidget *parent = nullptr);
 
 private:
     void refresh();
 
-    const CollectorData &m_data;
+    CollectorData &m_data;
+    QPushButton *m_tokens = nullptr; // where a rejected one is replaced
     QList<ForgeTrouble> m_dismissed;
 };
 
