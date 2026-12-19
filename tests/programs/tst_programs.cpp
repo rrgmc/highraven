@@ -300,11 +300,6 @@ void ProgramsTest::collectorTellsItsStatus()
 {
     const TestFolder folder;
     const AppPaths paths(folder.path());
-    QVERIFY(QDir().mkpath(paths.dataFolder(App::Collector)));
-    QFile config(paths.configFile(App::Collector));
-    QVERIFY(config.open(QIODevice::WriteOnly));
-    config.write(R"({"token": "a-token-for-tests"})");
-    config.close();
     const QStringList status{QStringLiteral("--data"), folder.path(), QStringLiteral("status")};
 
     Program before(kCollector, status);
@@ -319,7 +314,8 @@ void ProgramsTest::collectorTellsItsStatus()
     QVERIFY(during.run());
     QCOMPARE(during.process().exitCode(), 0);
     const QByteArray said = during.output();
-    QVERIFY2(said.startsWith("running: version " + QByteArray(kVersion)), said);
+    QVERIFY2(said.startsWith("running: \"") && said.contains("version " + QByteArray(kVersion)),
+             said);
     QVERIFY2(said.contains("0 sessions"), said);
 
     QVERIFY(collector.stop());

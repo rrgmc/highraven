@@ -4,12 +4,12 @@
 #include "reporter/Skill.h"
 #include "reporter/Spool.h"
 #include "support/Program.h"
+#include "support/TestFolder.h"
 
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcessEnvironment>
-#include <QTemporaryDir>
 #include <QTest>
 
 #include <memory>
@@ -50,13 +50,13 @@ private:
     bool isReporterRunning() const;
     QList<Spool::File> spooled() const { return Spool(*m_paths).files(); }
 
-    std::unique_ptr<QTemporaryDir> m_folder;
+    std::unique_ptr<TestFolder> m_folder;
     std::unique_ptr<AppPaths> m_paths;
 };
 
 void ReporterCommandsTest::init()
 {
-    m_folder = std::make_unique<QTemporaryDir>();
+    m_folder = std::make_unique<TestFolder>(u"data"_s);
     m_paths = std::make_unique<AppPaths>(at(u"data"_s));
     QVERIFY(QDir().mkpath(at(u"home"_s)));
 }
@@ -104,6 +104,8 @@ void ReporterCommandsTest::wrongUse_data()
     QTest::newRow("another agent")
         << QStringList{u"install"_s, u"--agent"_s, u"x"_s, u"--dir"_s, u"."_s} << u"agent"_s;
     QTest::newRow("summary without a text") << QStringList{u"summary"_s} << u"--text"_s;
+    QTest::newRow("collectors, unknown")
+        << QStringList{u"collectors"_s, u"dance"_s} << u"collectors"_s;
     QTest::newRow("link without an address") << QStringList{u"link"_s} << u"--pr"_s;
     QTest::newRow("link to something else")
         << QStringList{u"link"_s, u"--pr"_s, u"https://example.com/x"_s}
@@ -132,7 +134,7 @@ void ReporterCommandsTest::startsAndStops()
     said = run({u"status"_s});
     QCOMPARE(said.code, 0);
     QVERIFY2(said.output.startsWith("running: version "_L1), qPrintable(said.output));
-    QVERIFY2(said.output.contains("no collector is set"_L1), qPrintable(said.output));
+    QVERIFY2(said.output.contains("no collector is paired"_L1), qPrintable(said.output));
     QVERIFY2(said.output.contains("automatic summaries: off"_L1), qPrintable(said.output));
     QVERIFY(QFile::exists(m_paths->dataFolder(App::Reporter) + u"/reporter.log"_s));
 
@@ -152,12 +154,12 @@ void ReporterCommandsTest::aConfigThatIsWrong()
     QVERIFY(QDir().mkpath(m_paths->dataFolder(App::Reporter)));
     QFile config(m_paths->configFile(App::Reporter));
     QVERIFY(config.open(QIODevice::WriteOnly));
-    config.write("{\"collectors\": 1}");
+    config.write("{\"heartbeat_seconds\": \"often\"}");
     config.close();
     for (const QString &command : {u"start"_s, u"run"_s}) {
         const Said said = run({command});
         QCOMPARE(said.code, 1);
-        QVERIFY2(said.error.contains("collectors"_L1), qPrintable(said.error));
+        QVERIFY2(said.error.contains("heartbeat_seconds"_L1), qPrintable(said.error));
     }
 }
 

@@ -1,0 +1,370 @@
+// Several collectors and one Reporter, all as the real programs, on loopback and in folders of the
+// test: pairing by the commands, a collector that goes away and comes back, one that has moved, a
+// stranger at a known address, and a machine that is removed.
+#include "platform/core/InstanceLock.h"
+#include "platform/core/PrivateFiles.h"
+#include "platform/core/PrivateWrite.h"
+#include "reporter/ReporterChannel.h"
+#include "support/AskCollector.h"
+#include "support/Program.h"
+#include "support/TestFolder.h"
+
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QProcessEnvironment>
+#include <QRegularExpression>
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QTest>
+
+#include <memory>
+
+using namespace highraven;
+using namespace std::chrono_literals;
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+bool write(const QString &file, const QJsonObject &json)
+{
+    return ensurePrivateFolder(QFileInfo(file).path()) &&
+           writePrivateFile(file, QJsonDocument(json).toJson());
+}
+
+// The collector program with a data folder of its own.
+class CollectorProgram
+{
+public:
+    explicit CollectorProgram(const QString &name, const QString &folder = {})
+        : m_data(folder.isEmpty() ? m_folder.path() : folder), m_paths(m_data), m_name(name)
+    {
+    }
+
+    const AppPaths &paths() const { return m_paths; }
+    quint16 port() const { return m_port ? m_port : m_paths.ports().collector; }
+    QString place() const { return u"127.0.0.1:%1"_s.arg(port()); }
+
+    // At `port`, or the folder's own.
+    bool start(quint16 port = 0)
+    {
+        m_port = port;
+        if (!write(m_paths.configFile(App::Collector),
+                   {{"name"_L1, m_name}, {"listen"_L1, "127.0.0.1"_L1}, {"port"_L1, this->port()}}))
+            return false;
+        m_program = std::make_unique<Program>(u"highraven-collector"_s, command({u"run"_s}));
+        m_program->start();
+        if (m_program->waitForOutput("running for"))
+            return true;
+        qWarning("%s", m_program->errorOutput().constData());
+        return false;
+    }
+    bool stop()
+    {
+        const bool done = m_program->stop() && m_program->process().exitCode() == 0;
+        m_program.reset();
+        return done;
+    }
+    QStringList command(const QStringList &arguments) const
+    {
+        return QStringList{u"--data"_s, m_data} + arguments;
+    }
+
+    // The sessions of the events that it has, in their order, from its database.
+    QStringList events() const
+    {
+        QStringList ids;
+        {
+            QSqlDatabase database = QSqlDatabase::addDatabase(u"QSQLITE"_s, u"look"_s);
+            database.setDatabaseName(m_paths.dataFolder(App::Collector) + u"/collector.db"_s);
+            database.setConnectOptions(u"QSQLITE_OPEN_READONLY"_s);
+            if (!database.open())
+                return {u"cannot open"_s};
+            QSqlQuery query(database);
+            query.exec(u"SELECT session_id FROM events ORDER BY time, number"_s);
+            while (query.next())
+                ids.append(query.value(0).toString().section(u':', 1));
+        }
+        QSqlDatabase::removeDatabase(u"look"_s);
+        return ids;
+    }
+    QJsonArray machines() const
+    {
+        return testing::askCollector(m_paths, "GET", "/machines")
+            .json()
+            .value_or(QJsonObject())["machines"_L1]
+            .toArray();
+    }
+
+private:
+    const TestFolder m_folder;
+    const QString m_data;
+    const AppPaths m_paths;
+    const QString m_name;
+    quint16 m_port = 0;
+    std::unique_ptr<Program> m_program;
+};
+
+// The laptop: its hooks, its Reporter and the commands of that.
+class Machine
+{
+public:
+    explicit Machine(const QString &name)
+    {
+        QDir().mkpath(m_folder.filePath(u"home"_s));
+        write(paths().configFile(App::Reporter),
+              {{"machine"_L1, name}, {"heartbeat_seconds"_L1, 0}});
+    }
+    ~Machine()
+    {
+        if (isRunning())
+            killProcess(status()["pid"_L1].toInteger());
+    }
+
+    AppPaths paths() const { return AppPaths(data()); }
+    QString data() const { return m_folder.filePath(u"data"_s); }
+    std::unique_ptr<Program> command(const QStringList &arguments) const
+    {
+        return std::make_unique<Program>(u"highraven-reporter"_s,
+                                         QStringList{u"--data"_s, data()} + arguments,
+                                         m_folder.filePath(u"home"_s));
+    }
+    QString say(const QStringList &arguments) const
+    {
+        const auto program = command(arguments);
+        program->run();
+        return QString::fromUtf8(program->output() + program->errorOutput());
+    }
+    bool isRunning() const
+    {
+        InstanceLock lock(paths(), App::Reporter);
+        return lock.take() == InstanceLock::Result::AlreadyRunning;
+    }
+    QJsonObject status() const
+    {
+        return askReporter(paths(), {{"do"_L1, "status"_L1}}, 2s).value_or(QJsonObject());
+    }
+    // What Reporter says of the collector with this name.
+    QJsonObject collector(const QString &name) const
+    {
+        const QJsonArray all = status()["collectors"_L1].toArray();
+        for (const QJsonValue &one : all) {
+            if (one["name"_L1] == name)
+                return one.toObject();
+        }
+        return {};
+    }
+    // One event of a new session, from the hook program. The hook's own time in milliseconds.
+    qint64 work(const QString &session) const
+    {
+        Program hook(u"highraven-hook"_s,
+                     {u"--data"_s, data(), u"--agent"_s, u"claude"_s, u"--account"_s, u"work"_s},
+                     m_folder.filePath(u"home"_s));
+        QProcessEnvironment environment = hook.process().processEnvironment();
+        for (const QString &variable : environment.keys()) { // of a session that runs this test
+            if (variable.startsWith("CLAUDE"_L1) || variable.startsWith("HIGHRAVEN"_L1))
+                environment.remove(variable);
+        }
+        hook.process().setProcessEnvironment(environment);
+        const QJsonObject input{{"hook_event_name"_L1, "UserPromptSubmit"_L1},
+                                {"session_id"_L1, session},
+                                {"cwd"_L1, m_folder.filePath(u"home"_s)}};
+        QElapsedTimer timer;
+        timer.start();
+        hook.run(QJsonDocument(input).toJson());
+        return timer.elapsed();
+    }
+
+private:
+    const TestFolder m_folder{u"data"_s};
+};
+
+QByteArray numberIn(const QByteArray &output)
+{
+    static const QRegularExpression six(u"\\d{6}"_s);
+    const qsizetype at = output.indexOf("number");
+    return six.match(QString::fromUtf8(output.mid(at))).captured().toLatin1();
+}
+
+} // namespace
+
+class SeveralCollectorsTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void pairsAndFollows();
+    void refusedByHand();
+    void findsOneThatHasMoved();
+
+private:
+    // Both commands, each with its user. `first` is what the machine's user types to choose.
+    void pair(const Machine &machine, const CollectorProgram &collector,
+              const QStringList &arguments, const QByteArray &choice = {}, bool agree = true);
+};
+
+void SeveralCollectorsTest::pair(const Machine &machine, const CollectorProgram &collector,
+                                 const QStringList &arguments, const QByteArray &choice, bool agree)
+{
+    Program there(u"highraven-collector"_s, collector.command({u"pair"_s}));
+    there.start();
+    QVERIFY2(there.waitForOutput("Open for pairing"), there.errorOutput().constData());
+    const auto here = machine.command(QStringList{u"pair"_s} + arguments);
+    here->start();
+    if (!choice.isEmpty()) {
+        QVERIFY2(here->waitForOutput("Type its number"), here->output().constData());
+        here->process().write(choice);
+    }
+    QVERIFY2(here->waitForOutput("(y/n)"), here->errorOutput().constData());
+    QVERIFY2(there.waitForOutput("(y/n)"), there.errorOutput().constData());
+    QCOMPARE(numberIn(here->output()).size(), 6);
+    QCOMPARE(numberIn(here->output()), numberIn(there.output()));
+    QVERIFY(there.output().contains("\"laptop\" wants to connect"));
+    there.process().write(agree ? "y\n" : "n\n");
+    if (!agree) {
+        QVERIFY(here->process().waitForFinished());
+        QCOMPARE(here->process().exitCode(), 1);
+        QVERIFY(there.kill());
+        return;
+    }
+    here->process().write("y\n");
+    QVERIFY(here->process().state() == QProcess::NotRunning || here->process().waitForFinished());
+    QVERIFY2(here->process().exitCode() == 0, here->errorOutput().constData());
+    QVERIFY(there.process().state() == QProcess::NotRunning || there.process().waitForFinished());
+    QVERIFY2(there.process().exitCode() == 0, there.errorOutput().constData());
+}
+
+void SeveralCollectorsTest::pairsAndFollows()
+{
+    CollectorProgram home(u"Home"_s);
+    CollectorProgram office(u"Office"_s);
+    QVERIFY(home.start());
+    QVERIFY(office.start());
+    const Machine laptop(u"laptop"_s);
+    pair(laptop, home, {home.place()});
+    if (QTest::currentTestFailed())
+        return;
+    pair(laptop, office, {office.place()});
+    if (QTest::currentTestFailed())
+        return;
+    QCOMPARE(home.machines().size(), 1);
+    QCOMPARE(home.machines()[0]["name"_L1].toString(), u"laptop"_s);
+
+    QCOMPARE(laptop.command({u"start"_s})->run(), true);
+    QTRY_VERIFY_WITH_TIMEOUT(laptop.collector(u"Home"_s)["followed"_L1].toBool(), 30000);
+    laptop.work(u"one"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(home.events(), QStringList{u"one"_s}, 30000);
+    QTRY_COMPARE_WITH_TIMEOUT(office.events(), QStringList{u"one"_s}, 30000);
+
+    // The preferred one stops. The other goes on getting events at once, and is followed.
+    QVERIFY(home.stop());
+    QVERIFY(laptop.work(u"two"_s) < 5000); // no session waits for it
+    QTRY_COMPARE_WITH_TIMEOUT(office.events(), (QStringList{u"one"_s, u"two"_s}), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(laptop.collector(u"Office"_s)["followed"_L1].toBool(), 30000);
+    laptop.work(u"three"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(office.events().size(), 3, 10000);
+    QCOMPARE(laptop.collector(u"Home"_s)["queued"_L1].toInt(), 2);
+    QCOMPARE(home.events(), QStringList{u"one"_s});
+
+    // It comes back, and gets what it missed, once and in order. It is not followed yet.
+    QVERIFY(home.start());
+    const QStringList all{u"one"_s, u"two"_s, u"three"_s};
+    QTRY_COMPARE_WITH_TIMEOUT(home.events(), all, 60000);
+    QVERIFY(laptop.collector(u"Office"_s)["followed"_L1].toBool());
+    QElapsedTimer steady;
+    steady.start();
+
+    // Meanwhile a stranger with another key takes the place of the second one.
+    const quint16 place = office.port();
+    QVERIFY(office.stop());
+    CollectorProgram stranger(u"Office"_s);
+    QVERIFY(stranger.start(place));
+    // There is nothing better than the preferred one now, steady or not.
+    QTRY_VERIFY_WITH_TIMEOUT(laptop.collector(u"Home"_s)["followed"_L1].toBool(), 30000);
+    laptop.work(u"four"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(home.events().size(), 4, 10000);
+    QVERIFY(!laptop.collector(u"Office"_s)["reached"_L1].toBool());
+    QVERIFY(laptop.collector(u"Office"_s)["queued"_L1].toInt() >= 1);
+    QCOMPARE(stranger.events(), QStringList());
+    QCOMPARE(stranger.machines().size(), 0);
+    QVERIFY(stranger.stop());
+    QVERIFY(office.start());
+    QTRY_COMPARE_WITH_TIMEOUT(office.events(), all + QStringList{u"four"_s}, 90000);
+
+    // Removed at the collector: refused at once, and told so. The other one goes on.
+    Program remove(u"highraven-collector"_s,
+                   office.command({u"machines"_s, u"remove"_s, u"laptop"_s}));
+    QVERIFY(remove.run());
+    QVERIFY2(remove.process().exitCode() == 0, remove.errorOutput().constData());
+    QCOMPARE(office.machines().size(), 0);
+    laptop.work(u"five"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(home.events().size(), 5, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        laptop.collector(u"Office"_s)["last_error"_L1].toString().contains("removed"_L1), 30000);
+    QCOMPARE(office.events().size(), 4);
+    const QString said = laptop.say({u"collectors"_s});
+    QVERIFY2(said.contains("removed from the collector"_L1), qPrintable(said));
+
+    // Paired again, it gets what came since, and the laptop is one machine there.
+    pair(laptop, office, {office.place()});
+    if (QTest::currentTestFailed())
+        return;
+    QTRY_COMPARE_WITH_TIMEOUT(office.events().size(), 5, 60000);
+    QCOMPARE(office.machines().size(), 1);
+
+    // Off the list from the machine's side: the collector forgets it too.
+    const QString forgotten = laptop.say({u"collectors"_s, u"remove"_s, u"Office"_s});
+    QVERIFY2(forgotten.contains("off the list"_L1), qPrintable(forgotten));
+    QCOMPARE(office.machines().size(), 0);
+    QTRY_COMPARE_WITH_TIMEOUT(laptop.status()["collectors"_L1].toArray().size(), 1, 30000);
+
+    QCOMPARE(laptop.command({u"stop"_s})->run(), true);
+    QVERIFY(!laptop.isRunning());
+    QVERIFY(home.stop());
+    QVERIFY(office.stop());
+    QCOMPARE(home.events().size(), 5); // nothing twice
+    QCOMPARE(office.events().size(), 5);
+}
+
+void SeveralCollectorsTest::refusedByHand()
+{
+    CollectorProgram home(u"Home"_s);
+    QVERIFY(home.start());
+    const Machine laptop(u"laptop"_s);
+    pair(laptop, home, {home.place()}, {}, false);
+    if (QTest::currentTestFailed())
+        return;
+    QCOMPARE(home.machines().size(), 0);
+    QVERIFY(laptop.say({u"collectors"_s}).contains("no collector is paired"_L1));
+    QVERIFY(home.stop());
+}
+
+// With the discovery port of one folder, as test copies have: so the collector shares the laptop's.
+// Without its pairing.json it is a stranger's computer all the same.
+void SeveralCollectorsTest::findsOneThatHasMoved()
+{
+    const Machine laptop(u"laptop"_s);
+    CollectorProgram home(u"Home"_s, laptop.data());
+    const TestFolder elsewhere; // for a free port
+    const quint16 moved = AppPaths(elsewhere.path()).ports().collector;
+    QVERIFY(home.start());
+    pair(laptop, home, {}, "1\n"); // chosen from what discovery found
+    if (QTest::currentTestFailed())
+        return;
+    QVERIFY(home.stop());
+    QVERIFY(home.start(moved));
+    QVERIFY(QFile::remove(laptop.paths().dataFolder(App::Collector) + u"/pairing.json"_s));
+
+    QCOMPARE(laptop.command({u"start"_s})->run(), true);
+    laptop.work(u"one"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(home.events(), QStringList{u"one"_s}, 60000);
+    QCOMPARE(laptop.collector(u"Home"_s)["address"_L1].toString(), home.place());
+    QCOMPARE(laptop.status()["collectors"_L1].toArray().size(), 1);
+    QCOMPARE(laptop.command({u"stop"_s})->run(), true);
+    QVERIFY(home.stop());
+}
+
+QTEST_GUILESS_MAIN(SeveralCollectorsTest)
+#include "tst_severalcollectors.moc"

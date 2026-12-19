@@ -3,12 +3,12 @@
 #include "collector/Events.h"
 #include "platform/channel/UiChannel.h"
 #include "platform/core/AppPaths.h"
+#include "support/AskCollector.h"
 #include "support/Program.h"
 #include "support/TestFolder.h"
 #include "ui/data/CollectorData.h"
-#include "ui/data/LocalCollector.h"
+#include "ui/data/PairedChoice.h"
 
-#include <QDir>
 #include <QJsonArray>
 #include <QTest>
 
@@ -19,31 +19,23 @@ class UiAndCollectorTest : public QObject
     Q_OBJECT
 
 private slots:
-    void init()
-    {
-        folder = std::make_unique<TestFolder>();
-        const AppPaths paths(folder->path());
-        QVERIFY(QDir().mkpath(paths.dataFolder(App::Collector)));
-        QFile config(paths.configFile(App::Collector));
-        QVERIFY(config.open(QIODevice::WriteOnly));
-        config.write("{\"token\": \"a-token-for-tests\"}");
-    }
+    void init() { folder = std::make_unique<TestFolder>(); }
 
     void followsThroughACrash()
     {
-        LocalCollector choice(AppPaths(folder->path()));
-        QVERIFY2(choice.current(), qPrintable(choice.problem()));
+        PairedChoice choice(AppPaths(folder->path()));
+        QVERIFY(!choice.current());
         CollectorData data(choice);
         data.start(); // before there is a collector
-        QTRY_COMPARE_WITH_TIMEOUT(data.client().state(), CollectorClient::State::Offline, 30000);
+        QCOMPARE(data.client().state(), CollectorClient::State::NoCollector);
         QVERIFY(!data.isLoaded());
         {
             Program collector("highraven-collector", arguments());
             collector.start();
             QVERIFY2(collector.waitForOutput("running for"), collector.errorOutput().constData());
-            QTRY_VERIFY_WITH_TIMEOUT(data.isLive(), 30000);
+            QTRY_VERIFY_WITH_TIMEOUT(data.isLive(), 30000); // paired by itself
             testing::Script one("one");
-            post(data, one.start(currentTime()));
+            post(one.start(currentTime()));
             QTRY_VERIFY(data.find(one.key()));
             data.setArchived(one.key(), true);
             QTRY_VERIFY(!data.find(one.key()));
@@ -60,7 +52,7 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(data.isLive(), 30000); // by itself
         QCOMPARE(data.sessions().size(), 1);
         testing::Script two("two");
-        post(data, two.start(currentTime()));
+        post(two.start(currentTime()));
         QTRY_VERIFY(data.find(two.key()));
         QVERIFY(again.stop());
     }
@@ -100,12 +92,11 @@ private slots:
 
 private:
     QStringList arguments() const { return {"--data", folder->path(), "run"}; }
-    void post(CollectorData &data, const Event &event)
+    void post(const Event &event)
     {
-        data.client().send("POST", "/events", {{"events", QJsonArray{event.toJson()}}}, this,
-                           [](const CollectorClient::Answer &answer) {
-                               QVERIFY2(answer.ok(), qPrintable(answer.error));
-                           });
+        const PinnedAnswer answer = testing::askCollector(
+            AppPaths(folder->path()), "POST", "/events", {{"events", QJsonArray{event.toJson()}}});
+        QVERIFY2(answer.status == 200, qPrintable(answer.error));
     }
 
     std::unique_ptr<TestFolder> folder;
