@@ -1,7 +1,10 @@
 #include "ui/ForgeBanner.h"
 
+#include "ui/CollectorCommands.h"
 #include "ui/data/CollectorData.h"
 #include "ui/data/Texts.h"
+
+#include <QPushButton>
 
 #include <algorithm>
 
@@ -28,9 +31,13 @@ bool holds(const QList<ForgeTrouble> &all, const ForgeTrouble &trouble)
 
 } // namespace
 
-ForgeBanner::ForgeBanner(const CollectorData &data, QWidget *parent) : Banner(parent), m_data(data)
+ForgeBanner::ForgeBanner(CollectorData &data, QWidget *parent) : Banner(parent), m_data(data)
 {
     setObjectName(u"forgeBanner"_s);
+    m_tokens = addButton(tr("Tokens..."));
+    m_tokens->setObjectName(u"forgeTokens"_s);
+    connect(m_tokens, &QPushButton::clicked, this,
+            [this] { CollectorCommands::showForgeTokens(m_data, window()); });
     connect(&data, &CollectorData::forgeTroublesChanged, this, &ForgeBanner::refresh);
     connect(&data, &CollectorData::stateChanged, this, &ForgeBanner::refresh);
     connect(&data, &CollectorData::clockTicked, this, &ForgeBanner::refresh);
@@ -59,9 +66,8 @@ void ForgeBanner::refresh()
     }
     const bool isRejected = std::ranges::any_of(
         troubles, [](const ForgeTrouble &one) { return one.trouble == "rejected"_L1; });
-    say(lines.join(u'\n'), isRejected ? tr("The tokens are in the collector's config.json, under "
-                                           "\"forges\". Start the collector again after a change.")
-                                      : QString());
+    m_tokens->setVisible(isRejected);
+    say(lines.join(u'\n'));
 }
 
 } // namespace highraven

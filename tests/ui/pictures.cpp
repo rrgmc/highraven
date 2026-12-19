@@ -6,6 +6,8 @@
 #include "RealPanels.h"
 #include "dialogs/CollectorsDialog.h"
 #include "dialogs/ConnectDialog.h"
+#include "dialogs/ForgeTokenDialog.h"
+#include "dialogs/ForgeTokensDialog.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
 #include "platform/gui/AppPicture.h"
@@ -195,7 +197,8 @@ struct Pictures {
                 .lines = {"Listening at 192.0.2.7, port 47611", "4 sessions, 1 waiting for you"}};
         };
         program.commands = {{.text = "&Pair a Machine...", .run = [] {}},
-                            {.text = "Paired &Machines...", .run = [] {}}};
+                            {.text = "Paired &Machines...", .run = [] {}},
+                            {.text = "&GitHub and GitLab...", .run = [] {}}};
         program.switches = {
             {.text = "Start when I &sign in", .state = [] { return true; }, .set = {}}};
         program.stopText = "S&top the collector";
@@ -499,6 +502,28 @@ struct Pictures {
             machines.show();
             take(machines, name("machines"));
             machines.hide();
+
+            const QList<ForgeToken> known{
+                {"1", "github.com", "github", {}, {}, "works", {}},
+                {"2", "github.com", "github", {}, {laptop, "example-work"}, "rejected", now},
+                {"3", "gitlab.example", "gitlab", {}, {"team"}, "rate_limited", now},
+                {"4", "gitlab.com", "gitlab", {}, {}, "new", {}}};
+            ForgeTokensDialog tokens(nullptr, home);
+            tokens.showTokens(known);
+            tokens.show();
+            take(tokens, name("tokens"));
+            tokens.hide();
+            ForgeTokenDialog adding(nullptr, {}, known);
+            adding.show();
+            take(adding, name("token-add"));
+            adding.findChild<QLineEdit *>("token")->setText("SECRET");
+            adding.findChild<QAbstractButton *>("save")->click();
+            take(adding, name("token-add-twice"));
+            adding.hide();
+            ForgeTokenDialog editing(nullptr, known.at(1), known);
+            editing.show();
+            take(editing, name("token-edit"));
+            editing.hide();
 
             QString error;
             PairedList(paths).change(

@@ -1,9 +1,11 @@
 # The dialogs about collectors and machines (docs/design.md, "Several collectors"): connecting to a
-# collector, pairing a machine, and the lists of both. For the UI and for the menus of the trays.
+# collector, pairing a machine, the lists of both, and the collector's tokens. For the UI and for the menus of the trays.
 highraven_add_library(highraven_dialogs
     CollectorsDialog.cpp CollectorsDialog.h
     ConnectDialog.cpp ConnectDialog.h
     DialogParts.cpp DialogParts.h
+    ForgeTokenDialog.cpp ForgeTokenDialog.h
+    ForgeTokensDialog.cpp ForgeTokensDialog.h
     MachinesDialog.cpp MachinesDialog.h
     PairMachineDialog.cpp PairMachineDialog.h)
 target_link_libraries(highraven_dialogs PUBLIC

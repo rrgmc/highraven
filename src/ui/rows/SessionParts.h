@@ -17,11 +17,15 @@ class SessionParts
     Q_DECLARE_TR_FUNCTIONS(SessionParts)
 
 public:
+    // Which of a session's repositories. Active are the ones that it worked in since its last
+    // prompt, else the one that it worked in last, and those with a pull request that is not over.
+    enum class Repos { Active, All };
     // How many lines its repositories take.
-    static int repoLines(const Session &session);
+    static int repoLines(const Session &session, Repos which);
     // One of them: `shop · fix-login`, then each pull request's chip, its review, and the bar of
     // its checks.
-    static void addRepoLine(RowLine &line, const Session &session, int which, Time now);
+    static void addRepoLine(RowLine &line, const Session &session, Repos which, int index,
+                            Time now);
 
     // What stands beside a title.
     struct Tag {

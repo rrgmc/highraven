@@ -126,6 +126,11 @@ void CachedSession::touch(const QStringList &touched, const QDateTime &at)
         repositories.resize(kMaxRepositories);
 }
 
+void CachedSession::forget(const QStringList &gone)
+{
+    repositories.removeIf([&gone](const Repository &known) { return gone.contains(known.folder); });
+}
+
 bool CachedSession::isSummaryDue(std::chrono::minutes interval, const QDateTime &now) const
 {
     if (!changed || !hasSomethingToSummarize())

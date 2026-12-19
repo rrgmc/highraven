@@ -236,7 +236,7 @@ Both may decide that the same session needs me.
 - The window is a **row of tabs along the top**, one per dashboard, over the current dashboard. There is no tree on the left.
 - The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a colour, shown as a dot on its tab. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
 - "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program, unless it [hides to the tray](#hiding-to-the-tray); the dashboards that were detached then are detached again at the next start.
-- The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right.
+- The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
 
 ### One UI
 
@@ -303,7 +303,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **The summary,** under the title, cut to the row's width with the full text in the tooltip, then its age and a **manual** badge for an on-demand one. A summary older than the session's last prompt is dimmed: the session has moved on.
 - **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.
 - **Working time** beside the age, with the waiting and idle times in its tooltip.
-- **One line per repository,** most recently touched first: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
+- **One line per active repository,** most recently touched first. Active are those that the session worked in since its last prompt, else the one that it worked in last, and any with a pull request that is not merged or closed. The [details window](#session-details) has them all. The line: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
 - **Attention:** a failing check on an open pull request gives the row the same edge as an error and a "checks failing" badge, without changing its state. The exception is a head commit on the default branch: that failure is the branch's, and would mark every session whose checkout sits on it.
 - **Possibly stuck** and **stale** badges; stale and ended rows are faded.
 - **In a narrow panel** (below 600 pixels) the category, the pills and the numbers go to a line of their own, so that the title keeps its room.
@@ -340,7 +340,7 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 - **What the user looks at stays in its place** when sessions come, go or move, and so does the selection.
 - **A change shows when the collector tells it,** never before, so every window and every computer shows the same.
 - **Archived sessions** are in the copy only while a panel shows them. The details window asks the collector for a session that the copy does not have.
-- **Which collector** comes through `CollectorChoice` (in `src/ui/data`): `PairedChoice` gives the paired ones. With none, the panels offer **Connect to a collector…**. The button in the window has the choice, the list with its order and addresses, the machines, and on the collector's own computer **Pair a machine…**. The dialogs are in `src/dialogs`, which the tray menus use too.
+- **Which collector** comes through `CollectorChoice` (in `src/ui/data`): `PairedChoice` gives the paired ones. With none, the panels offer **Connect to a collector…**. The button in the window has the choice, the list with its order and addresses, the machines, the tokens for GitHub and GitLab, and on the collector's own computer **Pair a machine…**. The dialogs are in `src/dialogs`, which the tray menus use too.
 
 ### Storage
 
@@ -399,7 +399,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 - **What leaves a machine:** titles, states, project, machine and account names, the session's folder, repository names, branches, commits and pull request links, one-line summaries, the question a session asks, token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
 - **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on. A question never goes to ntfy.
-- **Tokens:** a forge's token is read-only and stays in the collector's config file. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events, and reads and claims notices, and the UI's does everything. The collector keeps only their hashes.
+- **Tokens:** a forge's token is read-only and stays in the collector's config file. The UI of a paired machine can add, replace and remove one, but the collector never gives it back. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events, and reads and claims notices, and the UI's does everything. The collector keeps only their hashes.
 - **Reporter listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.
 - **Files that hold prompts, replies or tokens** are readable by their owner only: mode 600, or a protected access list on Windows.
 

@@ -41,6 +41,7 @@ private slots:
     void sessionsGoOnBesideEachOther();
     void gitThatHangs();
     void saysWhereItWorks();
+    void forgetsWhatWasDeleted();
     void holdsATurnsEnd();
     void holdsNoLongerThanNeeded();
     void theHoldEnds();
@@ -181,6 +182,38 @@ void SessionQueuesTest::saysWhereItWorks()
     QCOMPARE(tools->branch, u"main"_s);
     QCOMPARE(tools->headSha, commit);
     QCOMPARE(tools->dir, u"tools"_s); // no path to it
+}
+
+// A worktree is deleted once its work is merged.
+void SessionQueuesTest::forgetsWhatWasDeleted()
+{
+    const QString tree = u"shop/.claude/worktrees/fix"_s;
+    m_fixture->write(u"shop/.git/HEAD"_s, "ref: refs/heads/main\n");
+    m_fixture->write(tree + u"/.git"_s, "gitdir: nowhere\n"); // there, but not to be read
+    const QString shop = m_fixture->at(u"shop"_s);
+    const auto edit = [&](int number, const QString &file) {
+        take(hook(number, u"PostToolUse"_s,
+                  {{"cwd"_L1, shop},
+                   {"tool_name"_L1, "Edit"_L1},
+                   {"tool_input"_L1, QJsonObject{{"file_path"_L1, m_fixture->at(file)}}}}));
+    };
+    const auto folders = [&] {
+        QStringList folders;
+        for (const Repo &repo : m_fixture->sink.events.last().repos.value_or(QList<Repo>()))
+            folders.append(repo.dir);
+        folders.sort();
+        return folders;
+    };
+    edit(1, tree + u"/a.txt"_s);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 1);
+    QCOMPARE(folders(), (QStringList{u"."_s, u".claude/worktrees/fix"_s}));
+    take(hook(2, u"UserPromptSubmit"_s, {{"cwd"_L1, shop}}));
+    QTRY_COMPARE(m_fixture->sink.events.size(), 2);
+    QCOMPARE(folders(), (QStringList{u"."_s, u".claude/worktrees/fix"_s}));
+    QVERIFY(QDir(m_fixture->at(tree)).removeRecursively());
+    edit(3, u"shop/b.txt"_s);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 3);
+    QCOMPARE(folders(), QStringList{u"."_s});
 }
 
 // The end of the turn's last tool call comes a moment after the turn's end, with the question that

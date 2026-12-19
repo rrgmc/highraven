@@ -402,12 +402,12 @@ void SessionDetails::show(const SessionPointer &known)
     }
     m_summarySection.setVisible(!session.summary.isEmpty());
 
-    const int repos = SessionParts::repoLines(session);
+    const int repos = SessionParts::repoLines(session, SessionParts::Repos::All);
     m_repos->setArrange([known, now, repos](int width, const RowStyle &style) {
         RowDrawing drawing;
         for (int i = 0; i < repos; ++i) {
             RowLine line(drawing, style, 0, width, drawing.height, style.lineHeight());
-            SessionParts::addRepoLine(line, known->session, i, now);
+            SessionParts::addRepoLine(line, known->session, SessionParts::Repos::All, i, now);
             drawing.height += style.lineHeight();
         }
         return drawing;

@@ -244,14 +244,15 @@ The [poller](collector.md#pull-requests-and-ci), the pull request chips and chec
 - The board only holds a `ForgeView`, so the sessions carry what the forges say wherever they go, and everything works without a poller.
 - `NoticeRules` reads `notify` in `config.json`, for these kinds and those of M7.
 - The panels show the pull requests and checks with no change. A line at the top of the main window names each token that is rejected or rate limited, and when it is tried again.
+- `ForgeSettings` changes the tokens in `config.json` for the dialogs in `src/dialogs`, and `ForgePoller` goes on with them without a restart.
 
 Still to do, with real tokens:
 
 1. Make the tokens. GitHub: a fine-grained one, read-only, with Actions, Commit statuses, Contents, Pull requests and Metadata, for the repositories to watch. GitLab: one with `read_api`.
-2. Put them in the collector's `config.json` under [`forges`](collector.md#tokens-and-forges), and start it again. Its log says when one is refused.
+2. Add them under **GitHub and GitLab…** in the UI or in the menu of the collector's icon. The list says when one works or is rejected, once a session has a repository that it is for.
 3. In a session with an open pull request, see its number, title and checks in the panels within a minute, for a public and a private GitHub repository and for GitLab. Compare the counts and the review with the web page, once for a pull request with over 100 checks.
 4. Open a session in a repository that the token cannot see ("no access"), and in one with a commit that is not pushed ("not pushed").
-5. Put a wrong token in and start again: the log names its host, the sessions say that the token fails, the main window names the host at its top, and the collector goes on.
+5. Put a wrong token in: the log names its host, the sessions say that the token fails, the main window names the host at its top, and the collector goes on.
 6. Turn on `notify`, let a check fail and merge a pull request: one notice each in `GET /notices`, and none after a restart.
 7. Let a session turn on auto-merge and end its turn: it stays in the background, and is ready within a minute after the merge.
 8. As they come by: a place in a real merge queue, a GitLab merge train, a merge request and a pull request from a fork, a path with capitals, and GitLab's rate limit headers.
@@ -261,11 +262,16 @@ Still to do, with real tokens:
 - An installer per system, with the apps as options.
 - On Linux, a `.desktop` file for each program with a window, and the app icon: Wayland shows a window's icon only from there.
 - A package and a container for the headless collector, and the Windows service.
+- **A headless Reporter for Linux,** with the hook and no UI, for WSL and for servers where sessions run. Built from source it works in WSL 2 (Ubuntu 24.04, December 2026), as a computer of its own that is paired with the collector on Windows.
+  - An archive with the Qt libraries it needs, made by the release workflow and unpacked in the home folder, with no administrator. Not a container: Reporter and the hook need the sessions' own transcripts and repositories.
+  - In a folder whose name has no version, since the hooks hold its path.
+  - Built on an older distribution than the Debian 13 of `task linux`: a program may not start where glibc is older than where it was built.
+  - Its install steps say to set `machine` in WSL, which has the host name of its Windows.
 - The macOS apps signed with a Developer ID and notarised.
 - Upgrading in place while the apps run.
 - Install steps for each system, and the [trademark search](design.md#open-questions) before the first release.
 
-**Built so far:** the Windows setup, the macOS installer, the [install steps](install.md), upgrading in place, and a [workflow](../.github/workflows/release.yml) that makes a GitHub release of both from a version tag, with the macOS installer signed and notarised. The Windows setup is not signed. Still to do: Linux, the container, the Windows service, the trademark search, and a first release.
+**Built so far:** the Windows setup, the macOS installer, the [install steps](install.md), upgrading in place, and a [workflow](../.github/workflows/release.yml) that makes a GitHub release of both from a version tag, with the macOS installer signed and notarised. The Windows setup is not signed. Still to do: Linux (the desktop apps, the headless collector and the headless Reporter), the container, the Windows service, the trademark search, and a first release.
 
 ## M10 Other agents
 

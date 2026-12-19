@@ -106,11 +106,8 @@ ForgePoller::ForgePoller(Board &board, Store &store, Settings settings, QObject 
       m_tables(m_forgeStore.load()),
       m_calls(m_settings.limits)
 {
-    for (const ForgeEntry &entry : m_settings.config.entries()) {
-        Token token;
-        token.batch = maxItems(entry.kind);
-        m_tokens.push_back(token);
-    }
+    for (const ForgeEntry &entry : m_settings.config.entries())
+        m_tokens.push_back(newToken(entry));
     connect(&m_tick, &QTimer::timeout, this, &ForgePoller::tick);
     connect(&m_calls, &ForgeCalls::answered, this, &ForgePoller::take);
     m_board.setForges(this);
@@ -122,8 +119,80 @@ ForgePoller::~ForgePoller()
     m_board.setForges(nullptr);
 }
 
+ForgePoller::Token ForgePoller::newToken(const ForgeEntry &entry)
+{
+    Token token;
+    token.key = ++m_lastKey;
+    token.batch = maxItems(entry.kind);
+    return token;
+}
+
+void ForgePoller::setConfig(const ForgeConfig &config, const QString &tryNow)
+{
+    QSet<QString> concerned = concernedSessions();
+    const QList<ForgeEntry> before = m_settings.config.entries();
+    std::vector<Token> tokens;
+    for (const ForgeEntry &entry : config.entries()) {
+        const qsizetype known = entry.id() == tryNow ? -1 : before.indexOf(entry);
+        tokens.push_back(known < 0 ? newToken(entry)
+                                   : m_tokens.at(static_cast<std::size_t>(known)));
+    }
+    m_settings.config = config;
+    m_tokens = std::move(tokens);
+    forgetRefusals();
+    warnOfPlainHttp();
+    concerned.unite(concernedSessions());
+    m_board.tellForgeNews(concerned);
+    tellTroubles();
+    if (m_tick.isActive())
+        QTimer::singleShot(0, &m_tick, [this] { tick(); });
+}
+
+// Those that a token is for.
+QSet<QString> ForgePoller::concernedSessions() const
+{
+    QSet<QString> ids;
+    const QList<Session> all = m_board.sessions(true);
+    for (const Session &session : all) {
+        const ForgeSession known = ForgeSession::of(session, m_settings.config);
+        if (!known.lines.isEmpty() || !known.links.isEmpty())
+            ids.insert(session.id);
+    }
+    return ids;
+}
+
+// What one token may not see, another may: it is asked about again now, not in some minutes.
+void ForgePoller::forgetRefusals()
+{
+    m_tried.clear();
+    for (ForgeTables::Pull &pull : m_tables.pulls) {
+        if (pull.status.status == "no_access"_L1)
+            pull.status.polledAt = kNoTime;
+    }
+    // Without the right to read the contents, a pushed commit reads as missing.
+    m_tables.commits.removeIf([](const auto &commit) { return !commit.value().status.isEmpty(); });
+    for (auto it = m_tables.repositories.begin(); it != m_tables.repositories.end(); ++it) {
+        if (!it->hasNoAccess)
+            continue;
+        it->polledAt = kNoTime;
+        m_tables.branches.removeIf(
+            [&it](const auto &branch) { return branch.key().first == it.key(); });
+    }
+}
+
+void ForgePoller::warnOfPlainHttp() const
+{
+    for (const ForgeEntry &entry : m_settings.config.entries()) {
+        if (entry.api.startsWith("http:"_L1)) {
+            qWarning("%s: its \"api\" is plain HTTP, so anybody on the way can read the token",
+                     qPrintable(entry.name()));
+        }
+    }
+}
+
 void ForgePoller::start()
 {
+    warnOfPlainHttp();
     // Also without a token: what is old has to go.
     m_tick.start(kTick);
     QTimer::singleShot(kFirstTick, &m_tick, [this] {
@@ -180,24 +249,28 @@ void ForgePoller::poll()
     const auto due = dueWork(polled, m_tables, low, m_tried, now);
     for (const auto &[entry, work] : due) {
         const Token &token = m_tokens.at(static_cast<std::size_t>(entry));
-        if (m_asked.contains(entry) || now < token.pausedUntil)
+        if (m_asked.contains(token.key) || now < token.pausedUntil)
             continue;
         const Asked asked{now, work.first(std::min<qsizetype>(work.size(), token.batch))};
         QList<ForgeItem> items;
         for (const ForgeWork &one : asked.work)
             items.append(one.item);
-        m_asked.emplace(entry, asked);
-        m_calls.ask(entry, m_settings.config.entries().at(entry), items);
+        m_asked.emplace(token.key, asked);
+        m_calls.ask(token.key, m_settings.config.entries().at(entry), items);
     }
 }
 
-void ForgePoller::take(int entry, const ForgeAnswer &answer)
+void ForgePoller::take(int key, const ForgeAnswer &answer)
 {
-    const auto it = m_asked.find(entry);
+    const auto it = m_asked.find(key);
     if (it == m_asked.end())
         return;
     const Asked asked = std::move(it->second);
     m_asked.erase(it);
+    const auto token = std::ranges::find(m_tokens, key, &Token::key);
+    if (token == m_tokens.end())
+        return; // it was changed or removed meanwhile
+    const int entry = static_cast<int>(token - m_tokens.begin());
 
     ForgeTables changed;
     for (qsizetype i = 0; i < std::min(asked.work.size(), answer.results.size()); ++i) {
@@ -244,7 +317,7 @@ void ForgePoller::noteToken(int entry, const ForgeAnswer &answer, qsizetype aske
     case Outcome::Rejected:
         if (!wasRejected) {
             qWarning("%s: the token is refused. Its repositories are not asked about for an hour, "
-                     "or until the collector starts again",
+                     "or until it is replaced",
                      qPrintable(name));
         }
         token.isRejected = true;
@@ -260,6 +333,7 @@ void ForgePoller::noteToken(int entry, const ForgeAnswer &answer, qsizetype aske
         token.batch = static_cast<int>(std::max<qsizetype>(asked / 2, 1));
         break;
     case Outcome::Answered:
+        token.hasAnswered = true;
         token.isRejected = false;
         token.pausedUntil = kNoTime;
         token.batch = std::min(token.batch * 2, maxItems(config.kind));
@@ -444,6 +518,30 @@ QList<RepoStatus> ForgePoller::statusOf(const Session &session) const
             rejected.insert(static_cast<int>(i));
     }
     return repoStatuses(ForgeSession::of(session, m_settings.config), m_tables, rejected);
+}
+
+QList<ForgeToken> ForgePoller::tokens() const
+{
+    const Time now = m_settings.clock();
+    QList<ForgeToken> all;
+    for (std::size_t i = 0; i < m_tokens.size(); ++i) {
+        const Token &token = m_tokens[i];
+        const ForgeEntry &entry = m_settings.config.entries().at(static_cast<qsizetype>(i));
+        ForgeToken shown{entry.id(), entry.host, toText(entry.kind), {}, entry.owners,
+                         u"new"_s,   {}};
+        if (!entry.hasUsualApi())
+            shown.api = entry.api;
+        if (token.isRejected || now < token.pausedUntil) {
+            shown.state = token.isRejected ? u"rejected"_s : u"rate_limited"_s;
+            shown.until = token.pausedUntil;
+        } else if (!token.lastError.isEmpty()) {
+            shown.state = u"failed"_s;
+        } else if (token.hasAnswered) {
+            shown.state = u"works"_s;
+        }
+        all.append(shown);
+    }
+    return all;
 }
 
 QList<ForgeTrouble> ForgePoller::troubles() const

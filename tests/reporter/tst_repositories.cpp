@@ -138,6 +138,13 @@ void RepositoriesTest::findsRepositories()
     QCOMPARE(repositoryOf(at("work/api/README.md")), at("work/api"));
     QCOMPARE(repositoryOf(tree + "/src/a.cpp"), tree);
     QCOMPARE(repositoryOf(QString()), QString());
+    QVERIFY(isRepository(at("work/shop")));
+    QVERIFY(!isRepository(at("work/shop/src")));
+    // Where its .git file leads to nothing, it cannot be read, but is there.
+    QVERIFY(isRepository(tree));
+    QVERIFY(QDir(tree).removeRecursively());
+    QVERIFY(!isRepository(tree));
+    QCOMPARE(repositoryOf(tree + "/src/a.cpp"), at("work/shop"));
 }
 
 void RepositoriesTest::namesRepositories()
