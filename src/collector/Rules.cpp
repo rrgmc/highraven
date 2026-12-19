@@ -54,6 +54,21 @@ std::optional<std::chrono::milliseconds> durationFromText(const QString &text)
     }
 }
 
+QString durationToText(std::chrono::milliseconds duration)
+{
+    if (duration == 0ms)
+        return u"0"_s;
+    struct Unit {
+        std::chrono::milliseconds length;
+        char16_t letter;
+    };
+    for (const Unit &unit : {Unit{24h, u'd'}, Unit{1h, u'h'}, Unit{1min, u'm'}}) {
+        if (duration % unit.length == 0ms)
+            return QString::number(duration / unit.length) + unit.letter;
+    }
+    return QString::number(duration / 1s) + u's';
+}
+
 Rules::Duration Rules::tickInterval() const
 {
     Duration interval = 30s;
@@ -83,6 +98,14 @@ std::optional<Rules> Rules::fromJson(const QJsonObject &json, QString &error)
         rules.*(rule->value) = *value;
     }
     return rules;
+}
+
+void Rules::writeChanges(const Rules &before, QJsonObject &json) const
+{
+    for (const NamedRule &rule : kRules) {
+        if (this->*(rule.value) != before.*(rule.value))
+            json.insert(rule.name, durationToText(this->*(rule.value)));
+    }
 }
 
 } // namespace highraven

@@ -93,6 +93,29 @@ Board::Board(Store &store, Settings settings, QObject *parent)
     load();
 }
 
+void Board::setRules(const Rules &rules, const NoticeRules &notices)
+{
+    if (rules == m_settings.rules && notices == m_settings.notices)
+        return;
+    const Settings settings = m_settings;
+    Members members = std::exchange(m_members, {});
+    m_settings.rules = rules;
+    m_settings.notices = notices;
+    try {
+        load();
+    } catch (...) {
+        m_settings = settings;
+        m_members = std::move(members);
+        throw;
+    }
+    QSet<QString> ids;
+    for (const auto &[id, member] : m_members)
+        ids.insert(id);
+    if (!ids.isEmpty())
+        emit sessionsChanged(ids);
+    emit activityChanged();
+}
+
 void Board::load()
 {
     m_categories = m_store.categories();
