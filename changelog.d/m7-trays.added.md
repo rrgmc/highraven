@@ -1,0 +1,4 @@
+- Reporter and the collector have an icon in the notification area or the menu bar, which shows their state, and a menu to open High Raven, start them at sign-in, and stop them.
+- A session that waits for you longer than a minute shows a notification, and a click on it opens the session. Errors and sessions that may be stuck can notify too.
+- The collector can send the same notices to a phone through an ntfy server of your own.
+- `highraven-reporter autostart on` and `highraven-collector autostart on` start the programs at sign-in.

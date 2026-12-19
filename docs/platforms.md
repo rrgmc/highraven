@@ -79,6 +79,20 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 - launchd creates the log file itself, readable by everyone. Set its mode when the program starts.
 - A LaunchAgent's `PATH` is short: it has neither Homebrew's folders nor `~/.local/bin`.
 
+### Linux
+
+- A desktop file in `$XDG_CONFIG_HOME/autostart` (`~/.config/autostart`). `Hidden=true`, or `X-GNOME-Autostart-enabled=false` from GNOME's settings, turns it off and leaves the file.
+- The program's path in `Exec` is escaped twice: as a string of the file, and inside the quotes of the command. `%` is doubled.
+
+### When the user turns it off in the system
+
+The entry stays, so it has to be looked for, or the menu would say "on":
+
+- **Windows:** Task Manager and the Settings write a value of the same name under `…\CurrentVersion\Explorer\StartupApproved\Run`, 12 bytes whose first is odd for "off". Deleting it allows the entry again.
+- **macOS:** `launchctl print-disabled gui/<uid>` lists the job as disabled. `launchctl enable` allows it again.
+
+These come from the systems' behaviour as documented or known, and were not tried on real ones yet (M7).
+
 ## Programs without a console on Windows
 
 - Started from a terminal, they have no stdout unless it is redirected. `AttachConsole(ATTACH_PARENT_PROCESS)` borrows the terminal's. Give it back at once, or closing the terminal ends the program.
