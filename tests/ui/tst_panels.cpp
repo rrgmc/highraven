@@ -1,6 +1,6 @@
 // The registry of panel types, and the panels that stand in for missing ones.
 #include "FakePanels.h"
-#include "ui/panels/PlaceholderPanel.h"
+#include "RealPanels.h"
 #include "ui/style/Icons.h"
 
 #include <QLabel>
@@ -23,7 +23,7 @@ private slots:
         QVERIFY(!registry.contains("gamma"));
         QCOMPARE(registry.type("beta").name(), QStringLiteral("Beta"));
 
-        // The real one takes the place of a placeholder.
+        // A second one with the same ID takes the place of the first.
         registry.add(std::make_unique<FakePanelType>(QStringLiteral("alpha")));
         QCOMPARE(registry.types().size(), std::size_t(2));
         QCOMPARE(registry.types()[0]->id(), QStringLiteral("alpha"));
@@ -46,12 +46,12 @@ private slots:
         QVERIFY(text->text().contains("gamma"));
     }
 
-    void placeholders()
+    // The IDs are in the saved dashboards, so they never change.
+    void realPanels()
     {
-        PanelRegistry registry;
-        addPlaceholderPanels(registry);
+        const testing::RealPanels panels;
         QStringList ids;
-        for (const PanelType *type : registry.types()) {
+        for (const PanelType *type : panels.registry.types()) {
             ids << type->id();
             QVERIFY(!type->name().isEmpty());
             QVERIFY(!type->icon().isNull());

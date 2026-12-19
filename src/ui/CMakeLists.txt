@@ -1,7 +1,9 @@
-# The dashboards (docs/design.md, "The UI").
+# The dashboards, the panels and the windows (docs/design.md, "The UI").
 highraven_add_library(highraven_ui
     Banner.cpp Banner.h
+    CollectorButton.cpp CollectorButton.h
     MainWindow.cpp MainWindow.h
+    WindowMenu.cpp WindowMenu.h
     dashboard/Dashboard.cpp dashboard/Dashboard.h
     dashboard/DashboardActions.cpp dashboard/DashboardActions.h
     dashboard/DashboardDialog.cpp dashboard/DashboardDialog.h
@@ -27,16 +29,40 @@ highraven_add_library(highraven_ui
     layout/LayoutView.cpp layout/LayoutView.h
     layout/LockState.cpp layout/LockState.h
     layout/Presets.cpp layout/Presets.h
+    panels/ActivityPanel.cpp panels/ActivityPanel.h
+    panels/DataPanel.cpp panels/DataPanel.h
+    panels/DataPanelTypes.cpp panels/DataPanelTypes.h
+    panels/HoursPanel.cpp panels/HoursPanel.h
     panels/MessagePanel.cpp panels/MessagePanel.h
     panels/PanelRegistry.cpp panels/PanelRegistry.h
     panels/PanelType.h
-    panels/PlaceholderPanel.cpp panels/PlaceholderPanel.h
+    panels/SessionListPanel.cpp panels/SessionListPanel.h
     panels/UnknownPanel.cpp panels/UnknownPanel.h
+    rows/ActivityDelegate.cpp rows/ActivityDelegate.h
+    rows/HoursDelegate.cpp rows/HoursDelegate.h
+    rows/PartsWidget.cpp rows/PartsWidget.h
+    rows/RowDelegate.cpp rows/RowDelegate.h
+    rows/RowDrawing.cpp rows/RowDrawing.h
+    rows/RowListView.cpp rows/RowListView.h
+    rows/SessionDelegate.cpp rows/SessionDelegate.h
+    rows/SessionParts.cpp rows/SessionParts.h
+    sessions/CategoriesDialog.cpp sessions/CategoriesDialog.h
+    sessions/CategoryDialog.cpp sessions/CategoryDialog.h
+    sessions/FilterForm.cpp sessions/FilterForm.h
+    sessions/GroupEditor.cpp sessions/GroupEditor.h
+    sessions/PanelSettingsDialog.cpp sessions/PanelSettingsDialog.h
+    sessions/SessionCommands.cpp sessions/SessionCommands.h
+    sessions/SessionDetails.cpp sessions/SessionDetails.h
+    sessions/SessionWindows.cpp sessions/SessionWindows.h
+    sessions/ValueChip.cpp sessions/ValueChip.h
     style/AppStyle.cpp style/AppStyle.h
     style/ColourChooser.cpp style/ColourChooser.h
     style/Colours.h
+    style/FlowLayout.cpp style/FlowLayout.h
     style/Icons.cpp style/Icons.h
     style/MessageView.cpp style/MessageView.h
+    style/NoteBar.cpp style/NoteBar.h
     style/PaintedIconEngine.h)
 target_link_libraries(highraven_ui PUBLIC
-    highraven_platform_channel highraven_platform_gui highraven_protocol Qt6::Network Qt6::Svg Qt6::Widgets)
+    highraven_platform_channel highraven_platform_gui highraven_protocol highraven_ui_data
+    Qt6::Network Qt6::Svg Qt6::Widgets)

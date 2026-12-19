@@ -1,0 +1,75 @@
+#include "ui/panels/DataPanelTypes.h"
+
+#include "ui/data/PanelSettings.h"
+#include "ui/data/Texts.h"
+#include "ui/panels/ActivityPanel.h"
+#include "ui/panels/HoursPanel.h"
+#include "ui/panels/PanelRegistry.h"
+#include "ui/panels/SessionListPanel.h"
+#include "ui/style/Icons.h"
+
+#include <QCoreApplication>
+
+#include <memory>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+QString tr(const char *text)
+{
+    return QCoreApplication::translate("DataPanelTypes", text);
+}
+
+// They differ in what they say of themselves and in their widget.
+template <typename Widget>
+class DataPanelType : public PanelType
+{
+public:
+    DataPanelType(const PanelServices &services, const QString &id, const QString &name,
+                  const QString &description, icons::Icon icon)
+        : m_services(services), m_id(id), m_name(name), m_description(description), m_icon(icon)
+    {
+    }
+
+    QString id() const override { return m_id; }
+    QString name() const override { return m_name; }
+    QString description() const override { return m_description; }
+    QIcon icon() const override { return icons::icon(m_icon); }
+    QString describe(const QJsonObject &settings) const override
+    {
+        return texts::filter(FilterSettings::fromJson(settings).filter);
+    }
+    PanelWidget *createWidget(QWidget *parent) const override
+    {
+        return new Widget(m_services, parent);
+    }
+
+private:
+    PanelServices m_services;
+    QString m_id;
+    QString m_name;
+    QString m_description;
+    icons::Icon m_icon;
+};
+
+} // namespace
+
+void addDataPanels(PanelRegistry &registry, const PanelServices &services)
+{
+    registry.add(std::make_unique<DataPanelType<SessionListPanel>>(
+        services, u"sessions"_s, tr("Sessions"), tr("The sessions of every computer, in groups"),
+        icons::Icon::Sessions));
+    registry.add(std::make_unique<DataPanelType<ActivityPanel>>(
+        services, u"activity"_s, tr("Activity"), tr("What happened, the newest first"),
+        icons::Icon::Activity));
+    registry.add(std::make_unique<DataPanelType<HoursPanel>>(
+        services, u"hours"_s, tr("Hours"), tr("Each hour, with the working time of its sessions"),
+        icons::Icon::Hours));
+}
+
+} // namespace highraven

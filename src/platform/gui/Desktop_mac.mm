@@ -124,6 +124,16 @@ bool macLook()
     return true;
 }
 
+void zoom(QWidget *window)
+{
+    [nativeWindow(window) performZoom:nil];
+}
+
+void bringAllToFront()
+{
+    [NSApp arrangeInFront:nil];
+}
+
 void install()
 {
     qApp->installEventFilter(new DialogFilter(qApp));

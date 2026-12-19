@@ -1,0 +1,156 @@
+#pragma once
+
+#include "protocol/SessionState.h"
+
+#include <QColor>
+#include <QFont>
+#include <QFontMetrics>
+#include <QPalette>
+#include <QRect>
+#include <QString>
+#include <QUrl>
+
+#include <utility>
+#include <vector>
+
+class QPainter;
+
+namespace highraven
+{
+
+// How the lists draw their rows. A row is first arranged into parts, each with its place, and then
+// painted from them, so that its tooltips and links are where it was painted.
+
+// How a text looks.
+enum class Look {
+    Plain,
+    Strong,
+    Dim,
+    Small,
+    SmallDim,
+    SmallFaint // said, but no longer true
+};
+
+// The fonts and colours of a view.
+class RowStyle
+{
+public:
+    RowStyle(const QFont &font, const QPalette &palette);
+
+    bool isFor(const QFont &font, const QPalette &palette) const;
+
+    const QPalette &palette() const { return m_palette; }
+    const QFont &font(Look look) const;
+    const QFontMetrics &metrics(Look look) const;
+    QColor colour(Look look) const;
+    int width(const QString &text, Look look) const;
+
+    int lineHeight() const { return m_lineHeight; }           // of Plain and Strong
+    int smallLineHeight() const { return m_smallLineHeight; } // of the small ones
+    int clockWidth() const { return m_clockWidth; }           // of any "00:00" in a small look
+
+    // A colour that stands out from the base as text, and the pale fill for a badge of it.
+    QColor inked(const QColor &colour) const;
+    QColor fill(const QColor &colour) const;
+
+private:
+    QFont m_asked;
+    QPalette m_palette;
+    QFont m_font;
+    QFont m_strong;
+    QFont m_small;
+    QFontMetrics m_metrics;
+    QFontMetrics m_strongMetrics;
+    QFontMetrics m_smallMetrics;
+    int m_lineHeight = 0;
+    int m_smallLineHeight = 0;
+    int m_clockWidth = 0;
+};
+
+struct RowPart {
+    enum class Kind {
+        Text,
+        Badge,    // a text on a pale fill of its colour
+        Dot,      // filled with the colour
+        Arrow,    // of a group: `share` is 1 when it is open
+        Meter,    // filled up to `share`
+        Segments, // a bar made of `segments`, by their sizes
+        Question  // the mark before one
+    };
+
+    Kind kind = Kind::Text;
+    QRect rect;
+    QString text;
+    Look look = Look::Plain;
+    QColor colour; // in place of the look's
+    bool isItalic = false;
+    bool isRight = false; // the text ends at the right edge
+    qreal share = 0;
+    std::vector<std::pair<QColor, int>> segments;
+    QString toolTip;
+    QUrl link;
+};
+
+struct RowDrawing {
+    std::vector<RowPart> parts;
+    int height = 0;
+    QColor edge;            // a mark along the left side: look here
+    bool isFaded = false;   // it is over
+    bool isHeading = false; // of a group, a day or an hour
+
+    const RowPart *partAt(const QPoint &position) const; // relative to the row
+};
+
+// The state's colour, of medium lightness: for both themes, through RowStyle::inked() and fill().
+QColor colourOf(SessionState state);
+namespace rowcolours
+{
+inline const QColor attention{0xd9, 0x77, 0x06}; // waits on me
+inline const QColor bad{0xdc, 0x26, 0x26};
+inline const QColor good{0x16, 0xa3, 0x4a};
+inline const QColor busy{0x25, 0x63, 0xeb};
+inline const QColor merged{0x93, 0x33, 0xea};
+inline const QColor neutral{0x78, 0x78, 0x80};
+} // namespace rowcolours
+
+// Places parts in a line, from both ends. A part that has no room is left out, or cut.
+class RowLine
+{
+public:
+    RowLine(RowDrawing &drawing, const RowStyle &style, int left, int right, int top, int height);
+
+    int room() const { return m_right - m_left; }
+    void skip(int width) { m_left += width; }
+    // Keeps room at the right end for what comes last, until it is given back with a negative one.
+    void reserve(int width) { m_right -= width; }
+
+    // From the left. What they give is good until the next part is placed. It is null when nothing
+    // was placed.
+    RowPart *text(const QString &text, Look look, int maxWidth = -1);
+    RowPart *badge(const QString &text, const QColor &colour);
+    RowPart *dot(const QColor &colour);
+    RowPart *shape(RowPart::Kind kind, int width, int height);
+    int badgeWidth(const QString &text) const;
+    int textWidth(const QString &text, Look look) const { return m_style.width(text, look); }
+
+    // From the right, in a column of this width, so that they line up from row to row.
+    RowPart *column(const QString &text, Look look, int width);
+    RowPart *columnShape(RowPart::Kind kind, int width, int height);
+
+    static constexpr int kGap = 8;
+
+private:
+    RowPart *place(RowPart part, int width, int height, bool fromRight = false);
+
+    RowDrawing &m_drawing;
+    const RowStyle &m_style;
+    int m_left;
+    int m_right;
+    int m_top;
+    int m_height;
+};
+
+void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at,
+              const RowStyle &style);
+
+} // namespace highraven

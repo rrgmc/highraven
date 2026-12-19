@@ -43,6 +43,7 @@ struct Activity {
 
     QJsonObject toJson() const;
     static Activity fromJson(const QJsonObject &json);
+    bool operator==(const Activity &) const = default;
 };
 
 // A page of the feed, newest first: GET /activity.

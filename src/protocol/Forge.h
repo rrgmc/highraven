@@ -1,0 +1,97 @@
+#pragma once
+
+#include "protocol/Time.h"
+
+#include <QJsonObject>
+#include <QList>
+#include <QString>
+
+#include <optional>
+
+namespace highraven
+{
+
+// What GitHub and GitLab say about a session's repositories (docs/collector.md, "Pull requests and
+// CI"). The collector adds it to a session from M8 on; until then no session has any.
+
+// The checks of a pull request or of a commit, counted.
+struct Checks {
+    struct Failing {
+        QString name;
+        QString url;
+
+        QJsonObject toJson() const;
+        static Failing fromJson(const QJsonObject &json);
+        bool operator==(const Failing &) const = default;
+    };
+
+    QString state; // "passed", "failed", "running" or "queued"
+    int total = 0;
+    int passed = 0;
+    int failed = 0;
+    int running = 0;
+    int queued = 0;
+    int skipped = 0;
+    QList<Failing> failing;        // can be fewer than `failed`
+    std::optional<int> etaSeconds; // when they were polled; only when it is known
+
+    QJsonObject toJson() const;
+    static Checks fromJson(const QJsonObject &json);
+    bool operator==(const Checks &) const = default;
+};
+
+// A pull or merge request, as it was polled.
+struct PullStatus {
+    QString url;
+    int number = 0;
+    QString title;
+    QString state; // "open", "merged" or "closed"; empty when it was never read
+    bool draft = false;
+    QString headBranch;
+    QString headSha;
+    QString review;    // "approved", "changes_requested" or "review_required"
+    QString mergeable; // "mergeable", "conflicting" or "unknown"
+    int mergeQueue = 0;
+    QString status; // "no_access"
+    std::optional<Checks> checks;
+    Time polledAt{};
+
+    bool isOpen() const;
+
+    QJsonObject toJson() const;
+    static PullStatus fromJson(const QJsonObject &json);
+    bool operator==(const PullStatus &) const = default;
+};
+
+// The head commit of a repository whose branch has no pull request.
+struct CommitStatus {
+    QString sha;
+    bool isOnDefaultBranch = false; // its failure is the branch's, not the session's
+    std::optional<Checks> checks;
+    QString status; // "not_pushed" or "no_access"
+    Time polledAt{};
+
+    QJsonObject toJson() const;
+    static CommitStatus fromJson(const QJsonObject &json);
+    bool operator==(const CommitStatus &) const = default;
+};
+
+// One of a session's repositories (Session::repos), found by `dir` and `repo`. One without a `dir`
+// holds the pull requests of a repository that the session does not work in.
+struct RepoStatus {
+    QString dir;
+    QString repo;
+    QString status;          // "token_failing", "no_access" or "not_pushed"
+    QList<PullStatus> pulls; // open ones first, then the newest
+    std::optional<CommitStatus> commit;
+
+    QJsonObject toJson() const;
+    static RepoStatus fromJson(const QJsonObject &json);
+    bool operator==(const RepoStatus &) const = default;
+};
+
+// Whether a check failed on an open pull request, or on a head commit that is not on the default
+// branch.
+bool hasFailingChecks(const QList<RepoStatus> &repos);
+
+} // namespace highraven

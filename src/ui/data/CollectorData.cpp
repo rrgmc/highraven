@@ -1,0 +1,277 @@
+#include "ui/data/CollectorData.h"
+
+#include "protocol/Json.h"
+#include "ui/data/CollectorChoice.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+constexpr int kTickMs = 30000;
+
+QJsonValue orNull(std::optional<qint64> category)
+{
+    return category ? QJsonValue(*category) : QJsonValue(QJsonValue::Null);
+}
+
+} // namespace
+
+Time currentTime()
+{
+    return std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now());
+}
+
+CollectorData::CollectorData(CollectorChoice &choice, const CollectorClient::Timing &timing,
+                             QObject *parent)
+    : QObject(parent), m_choice(choice), m_client(choice, timing)
+{
+    if (const auto current = choice.current())
+        m_collector = current->id;
+    // The changes of one message from the collector are told at once.
+    m_tell.setSingleShot(true);
+    m_tell.setInterval(0);
+    connect(&m_tell, &QTimer::timeout, this, &CollectorData::tell);
+    m_clock.setInterval(kTickMs);
+    connect(&m_clock, &QTimer::timeout, this, &CollectorData::clockTicked);
+    m_clock.start();
+
+    connect(&m_client, &CollectorClient::reset, this, &CollectorData::load);
+    connect(&m_client, &CollectorClient::sessionChanged, this, [this](const Session &session) {
+        if (m_loading)
+            m_meanwhile.insert(session.id, session);
+        put(session);
+    });
+    connect(&m_client, &CollectorClient::categoriesChanged, this,
+            [this](const Categories &categories) {
+                if (m_loading)
+                    m_loadedCategories = categories;
+                if (std::exchange(m_categories, categories) != categories)
+                    emit categoriesChanged();
+            });
+    connect(&m_client, &CollectorClient::activityChanged, this, &CollectorData::activityChanged);
+    connect(&m_client, &CollectorClient::stateChanged, this, [this] {
+        if (m_client.state() != CollectorClient::State::Connected) {
+            stopLoading();
+            setLive(false);
+        }
+        emit stateChanged();
+    });
+    connect(&choice, &CollectorChoice::currentChanged, this, [this] {
+        const auto current = m_choice.current();
+        // The same one at another address still has the same sessions.
+        if (current && std::exchange(m_collector, current->id) != current->id)
+            forget();
+    });
+    connect(&choice, &CollectorChoice::changed, this, &CollectorData::stateChanged);
+}
+
+QString CollectorData::collectorName() const
+{
+    const auto current = m_choice.current();
+    return current ? current->name : tr("The collector");
+}
+
+QStringList CollectorData::missingCategories(const SessionFilter &filter) const
+{
+    QStringList missing;
+    if (!isLoaded())
+        return missing;
+    for (const QString &name : filter.category.include) {
+        const auto isIt = [&name](const Category &category) {
+            return category.name.compare(name, Qt::CaseInsensitive) == 0;
+        };
+        if (!name.isEmpty() && std::ranges::none_of(m_categories.categories, isIt))
+            missing << name;
+    }
+    return missing;
+}
+
+Time CollectorData::asOf() const
+{
+    return m_live || !isSet(m_lostAt) ? currentTime() : m_lostAt;
+}
+
+std::shared_ptr<void> CollectorData::needArchived()
+{
+    if (auto need = m_archivedNeed.lock())
+        return need;
+    const auto need = std::make_shared<char>();
+    m_archivedNeed = need;
+    if (!m_hasArchived && m_client.state() == CollectorClient::State::Connected)
+        load();
+    return need;
+}
+
+void CollectorData::load()
+{
+    // One that began before would miss what the collector tells us to load again for.
+    stopLoading();
+    m_loading = true;
+    m_hasArchived = !m_archivedNeed.expired();
+    QUrlQuery query;
+    if (m_hasArchived)
+        query.addQueryItem(u"archived"_s, u"1"_s);
+    const auto failed = [this](const CollectorClient::Answer &answer) {
+        if (answer.ok())
+            return false;
+        qWarning("cannot load the sessions: %s", qPrintable(answer.error));
+        stopLoading();
+        m_client.reconnect(); // which begins with a load
+        return true;
+    };
+    m_sessionsReply = m_client.get(u"/sessions"_s, query, this, [this, failed](const auto &answer) {
+        if (failed(answer))
+            return;
+        m_loadedSessions = fromJsonArray<Session>(answer.json.value("sessions"_L1).toArray());
+        loaded();
+    });
+    m_categoriesReply =
+        m_client.get(u"/categories"_s, {}, this, [this, failed](const auto &answer) {
+            if (failed(answer))
+                return;
+            if (!m_loadedCategories)
+                m_loadedCategories = Categories::fromJson(answer.json);
+            loaded();
+        });
+}
+
+void CollectorData::stopLoading()
+{
+    m_loading = false;
+    CollectorClient::cancel(std::exchange(m_sessionsReply, nullptr));
+    CollectorClient::cancel(std::exchange(m_categoriesReply, nullptr));
+    m_loadedSessions.reset();
+    m_loadedCategories.reset();
+    m_meanwhile.clear();
+}
+
+void CollectorData::loaded()
+{
+    if (!m_loadedSessions || !m_loadedCategories)
+        return;
+    m_loading = false;
+    const Time now = currentTime();
+    m_sessions.clear();
+    m_sessions.reserve(m_loadedSessions->size());
+    const auto keep = [this, now](const Session &session) {
+        if (!session.archived || m_hasArchived)
+            m_sessions.insert(session.id,
+                              std::make_shared<const KnownSession>(KnownSession{session, now}));
+        else
+            m_sessions.remove(session.id);
+    };
+    for (const Session &session : std::as_const(*m_loadedSessions))
+        keep(session);
+    // When the answer was the newer one, the stream says so again.
+    for (const Session &session : std::as_const(m_meanwhile))
+        keep(session);
+    m_categories = *m_loadedCategories;
+    m_loadedSessions.reset();
+    m_loadedCategories.reset();
+    m_meanwhile.clear();
+    m_changed.clear();
+    m_loadedAt = now;
+    m_live = true;
+    m_lostAt = kNoTime;
+    emit reloaded();
+    emit stateChanged();
+    // Asked for while this was under way.
+    if (!m_archivedNeed.expired() && !m_hasArchived)
+        load();
+}
+
+void CollectorData::put(const Session &session)
+{
+    if (session.archived && !m_hasArchived) {
+        if (!m_sessions.remove(session.id))
+            return;
+    } else {
+        m_sessions.insert(
+            session.id, std::make_shared<const KnownSession>(KnownSession{session, currentTime()}));
+    }
+    m_changed.insert(session.id);
+    m_tell.start();
+}
+
+void CollectorData::tell()
+{
+    if (!m_changed.isEmpty())
+        emit sessionsChanged(std::exchange(m_changed, {}));
+}
+
+void CollectorData::setLive(bool live)
+{
+    if (std::exchange(m_live, live) && !live)
+        m_lostAt = currentTime();
+}
+
+void CollectorData::forget()
+{
+    stopLoading();
+    m_sessions.clear();
+    m_categories = {};
+    m_changed.clear();
+    m_live = false;
+    m_loadedAt = m_lostAt = kNoTime;
+    emit reloaded();
+    emit stateChanged();
+}
+
+void CollectorData::send(const QByteArray &method, const QString &path, const QJsonObject &body,
+                         const Done &done)
+{
+    m_client.send(method, path, body, this, [this, done](const auto &answer) {
+        if (done)
+            done(answer);
+        else if (!answer.ok())
+            emit commandFailed(answer.error);
+    });
+}
+
+void CollectorData::setArchived(const QString &session, bool archived)
+{
+    send("PUT", u"/sessions/%1/archived"_s.arg(session), {{"archived"_L1, archived}});
+}
+
+void CollectorData::setCategory(const QString &session, std::optional<qint64> category)
+{
+    send("PUT", u"/sessions/%1/category"_s.arg(session), {{"category"_L1, orNull(category)}});
+}
+
+void CollectorData::setProjectCategory(const QString &project, std::optional<qint64> category)
+{
+    send("PUT", u"/projects/%1/category"_s.arg(project), {{"category"_L1, orNull(category)}});
+}
+
+void CollectorData::addCategory(const QString &name, const QString &colour, const Done &done)
+{
+    send("POST", u"/categories"_s, {{"name"_L1, name}, {"colour"_L1, colour}}, done);
+}
+
+void CollectorData::updateCategory(qint64 id, const QString &name, const QString &colour,
+                                   const Done &done)
+{
+    send("PATCH", u"/categories/%1"_s.arg(id), {{"name"_L1, name}, {"colour"_L1, colour}}, done);
+}
+
+void CollectorData::deleteCategory(qint64 id, const Done &done)
+{
+    send("DELETE", u"/categories/%1"_s.arg(id), {}, done);
+}
+
+void CollectorData::orderCategories(const QList<qint64> &ids, const Done &done)
+{
+    QJsonArray array;
+    for (const qint64 id : ids)
+        array.append(id);
+    send("PUT", u"/categories/order"_s, {{"ids"_L1, array}}, done);
+}
+
+} // namespace highraven

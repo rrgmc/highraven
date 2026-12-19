@@ -1,0 +1,53 @@
+#pragma once
+
+#include "protocol/SessionFilter.h"
+
+#include <QJsonObject>
+#include <QList>
+#include <QStringList>
+
+namespace highraven
+{
+
+// What every panel over sessions keeps: {"filter": {...}}. In each of these, what a newer version
+// put into the settings is written back as it was.
+struct FilterSettings {
+    SessionFilter filter;
+    QJsonObject stored; // as it was read
+
+    static FilterSettings fromJson(const QJsonObject &json);
+    QJsonObject toJson() const;
+};
+
+// How the session list can be grouped, in the order in which the levels are offered.
+enum class GroupLevel { Category, Project, Machine, Account, State, Agent };
+inline constexpr GroupLevel kGroupLevels[] = {GroupLevel::Category, GroupLevel::Project,
+                                              GroupLevel::Machine,  GroupLevel::Account,
+                                              GroupLevel::State,    GroupLevel::Agent};
+QString toText(GroupLevel level); // "category", as it is saved
+QString nameOf(GroupLevel level); // translated
+
+enum class SessionOrder { NeedsInput, LastActivity, Start, Title };
+inline constexpr SessionOrder kSessionOrders[] = {
+    SessionOrder::NeedsInput, SessionOrder::LastActivity, SessionOrder::Start, SessionOrder::Title};
+QString toText(SessionOrder order);
+QString nameOf(SessionOrder order);
+
+// The settings of a session list (docs/design.md, "Panel types").
+struct SessionListSettings {
+    SessionFilter filter;
+    QList<GroupLevel> group{GroupLevel::Project, GroupLevel::Machine}; // outermost first
+    SessionOrder order = SessionOrder::NeedsInput;
+    bool summaries = true;
+    bool ended = true;
+    bool archived = false;
+    QStringList collapsed; // the paths of groups; the newest last
+    QJsonObject stored;
+
+    void setCollapsed(const QString &path, bool isCollapsed);
+
+    static SessionListSettings fromJson(const QJsonObject &json);
+    QJsonObject toJson() const;
+};
+
+} // namespace highraven

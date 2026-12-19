@@ -1,0 +1,5 @@
+- Session lists with a filter, groups in any order, and a line for each session: its state, question, summary, context size, working time, repositories and branches.
+- Categories with colours for sessions and projects, set from the menu or by dragging, and an archive.
+- An activity feed, and the hours of any day with what was done in each.
+- A details window for each session, with its timeline.
+- A button in the window says which collector it shows and whether it answers.

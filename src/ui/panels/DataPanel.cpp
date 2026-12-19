@@ -1,0 +1,148 @@
+#include "ui/panels/DataPanel.h"
+
+#include "ui/data/Texts.h"
+#include "ui/rows/RowListView.h"
+#include "ui/style/Icons.h"
+#include "ui/style/MessageView.h"
+#include "ui/style/NoteBar.h"
+
+#include <QMenu>
+#include <QPushButton>
+#include <QStackedWidget>
+#include <QToolButton>
+#include <QVBoxLayout>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+DataPanel::DataPanel(const PanelServices &services, QWidget *parent)
+    : PanelWidget(parent), m_services(services)
+{
+    auto *column = new QVBoxLayout(this);
+    column->setContentsMargins(0, 0, 0, 0);
+    column->setSpacing(0);
+    m_note = new NoteBar(10, this);
+    column->addWidget(m_note);
+    m_top = new QVBoxLayout;
+    column->addLayout(m_top);
+    m_stack = new QStackedWidget(this);
+    column->addWidget(m_stack, 1);
+
+    m_filterButton = new QToolButton(this);
+    m_filterButton->setObjectName(u"filterButton"_s);
+    m_filterButton->setAutoRaise(true);
+    m_filterButton->setIcon(icons::icon(icons::Icon::Filter));
+    m_filterButton->setFocusPolicy(Qt::TabFocus);
+    m_filterButton->setAccessibleName(tr("Filter"));
+    connect(m_filterButton, &QToolButton::clicked, this, [this] { editSettings(); });
+
+    connect(&services.data, &CollectorData::stateChanged, this, &DataPanel::updateState);
+    connect(&services.data, &CollectorData::reloaded, this, &DataPanel::updateState);
+    connect(&services.data, &CollectorData::categoriesChanged, this, &DataPanel::updateState);
+}
+
+// The cell's header gives the button back without a parent.
+DataPanel::~DataPanel()
+{
+    delete m_filterButton;
+}
+
+void DataPanel::setList(RowListView *list)
+{
+    m_list = list;
+    m_stack->addWidget(list);
+}
+
+QWidget *DataPanel::headerWidget()
+{
+    return m_filterButton;
+}
+
+void DataPanel::addMenuActions(QMenu *menu)
+{
+    QAction *edit = menu->addAction(tr("Filter..."), this, [this] { editSettings(); });
+    edit->setObjectName(u"editFilter"_s);
+}
+
+QString DataPanel::note() const
+{
+    const CollectorData &known = m_services.data;
+    QStringList parts;
+    if (known.isLoaded() && !known.isLive()) {
+        parts << tr("%1 does not answer. This is from %2.")
+                     .arg(known.collectorName(), texts::moment(known.asOf(), currentTime()));
+    } else if (const QString problem = error(); !problem.isEmpty()) {
+        parts << problem;
+    }
+    if (const QStringList missing = known.missingCategories(filter()); !missing.isEmpty()) {
+        parts << (missing.size() == 1 ? tr("%1 has no category \"%2\".")
+                                      : tr("%1 has none of the categories \"%2\"."))
+                     .arg(known.collectorName(), missing.join("\", \""_L1));
+    }
+    return parts.join(u' ');
+}
+
+void DataPanel::updateState()
+{
+    const bool isFiltered = !filter().isEmpty();
+    m_filterButton->setIcon(icons::icon(isFiltered ? icons::Icon::FilterOn : icons::Icon::Filter));
+    m_filterButton->setToolTip(isFiltered ? tr("Filter: %1").arg(texts::filter(filter()))
+                                          : tr("Filter"));
+    const QString text = note();
+    m_note->setText(text);
+    m_note->setVisible(!text.isEmpty());
+
+    if (!isEmpty()) {
+        m_stack->setCurrentWidget(m_list);
+        return;
+    }
+    const CollectorData &known = m_services.data;
+    const auto state = known.client().state();
+    Message message;
+    if (known.isLoaded() && isLoaded())
+        message = emptyMessage();
+    else if (state == CollectorClient::State::Connecting ||
+             state == CollectorClient::State::Connected)
+        message.title = tr("Loading...");
+    else if (state == CollectorClient::State::NoCollector)
+        message = {tr("No collector"), known.client().problem(), false};
+    else
+        message = {tr("%1 does not answer").arg(known.collectorName()), known.client().problem(),
+                   false};
+
+    const QString shown = message.title + u'\n' + message.text;
+    if (!m_message || m_shownMessage != shown) {
+        delete m_message;
+        auto *view = new MessageView({}, message.title, message.text);
+        view->setObjectName(u"emptyPanel"_s);
+        if (message.isFiltered) {
+            auto *change = new QPushButton(tr("Change Filter..."));
+            // Later: the form can change the text, which this button goes with.
+            connect(
+                change, &QPushButton::clicked, this, [this] { editSettings(); },
+                Qt::QueuedConnection);
+            view->addWidget(change);
+        }
+        m_message = view;
+        m_shownMessage = shown;
+        m_stack->addWidget(view);
+    }
+    m_stack->setCurrentWidget(m_message);
+}
+
+void DataPanel::showEvent(QShowEvent *event)
+{
+    setActive(true);
+    updateState();
+    PanelWidget::showEvent(event);
+}
+
+void DataPanel::hideEvent(QHideEvent *event)
+{
+    setActive(false);
+    PanelWidget::hideEvent(event);
+}
+
+} // namespace highraven

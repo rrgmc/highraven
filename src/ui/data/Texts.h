@@ -1,0 +1,51 @@
+#pragma once
+
+#include "protocol/Activity.h"
+#include "protocol/SessionFilter.h"
+#include "ui/data/CollectorData.h"
+
+#include <QDate>
+#include <QString>
+
+// How the UI writes what the collector says: short, and the same in every panel.
+namespace highraven::texts
+{
+
+QString state(SessionState state);        // "Needs input"
+QString agent(const QString &agent);      // "Claude Code"
+QString uncategorized();                  // the name of no category
+QString count(qint64 count);              // of tokens: "870", "9.5k", "252k", "1.3M"
+QString percent(qint64 part, qint64 all); // "42%"
+
+// How long ago, or how long.
+QString age(Time then, Time now); // "now", "3 min", "2 h", "5 d"
+QString duration(qint64 seconds); // "0 min", "45 min", "1 h 5 min"
+QString timeLeft(int seconds);    // "<1 min", "~3 min"
+
+// On this computer's clock.
+QDate dayOf(Time time);
+QString clock(Time time);            // "14:32"
+QString moment(Time time, Time now); // "14:32", or with its day when that is another one
+QString day(QDate day, QDate today); // "Today", "Yesterday", "Monday 14 December"
+QString fullMoment(Time time);       // for a tooltip
+
+// "working, shop, not ended": the short form of a filter, for a panel's header.
+QString filter(const SessionFilter &filter);
+QString maxAge(std::chrono::seconds age); // "last 24 h"
+
+// "waits on CI", "2 subagents", for a session in the background. Empty otherwise.
+QString background(int subagents, const QString &waitPr);
+// "1 needs input", "3 need input".
+QString needInput(int count);
+// What happened, in a few words: "Started", "was working".
+QString activity(const Activity &entry);
+
+} // namespace highraven::texts
+
+namespace highraven
+{
+
+// How a session spent its life until `now`: the collector counted up to when it told us.
+WorkTimes timesAt(const KnownSession &known, Time now);
+
+} // namespace highraven

@@ -1,0 +1,35 @@
+#pragma once
+
+#include "ui/data/ActivityModel.h"
+#include "ui/data/PanelSettings.h"
+#include "ui/panels/DataPanel.h"
+
+namespace highraven
+{
+
+// What happened, newest first. A double click opens the session.
+class ActivityPanel : public DataPanel
+{
+    Q_OBJECT
+
+public:
+    explicit ActivityPanel(const PanelServices &services, QWidget *parent = nullptr);
+
+    void setSettings(const QJsonObject &settings) override;
+    QJsonObject settings() const override { return m_settings.toJson(); }
+
+protected:
+    void editSettings() override;
+    SessionFilter filter() const override { return m_settings.filter; }
+    void setActive(bool active) override { m_model->setActive(active); }
+    Message emptyMessage() const override;
+    bool isEmpty() const override { return m_model->rowCount() == 0; }
+    bool isLoaded() const override { return m_model->isLoaded(); }
+    QString error() const override { return m_model->error(); }
+
+private:
+    FilterSettings m_settings;
+    ActivityModel *m_model = nullptr;
+};
+
+} // namespace highraven

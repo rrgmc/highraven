@@ -1,0 +1,440 @@
+#include "ui/data/SessionListModel.h"
+
+#include "ui/data/Texts.h"
+
+#include <QCoreApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QMimeData>
+#include <QUrl>
+
+#include <algorithm>
+#include <limits>
+#include <map>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+const QString kMime = QStringLiteral("application/x-highraven-sessions");
+
+// The order of the state groups: what needs me first.
+int rankOf(SessionState state)
+{
+    switch (state) {
+    case SessionState::NeedsInput:
+        return 0;
+    case SessionState::Error:
+        return 1;
+    case SessionState::Working:
+        return 2;
+    case SessionState::Background:
+        return 3;
+    case SessionState::Ready:
+        return 4;
+    case SessionState::Idle:
+        return 5;
+    case SessionState::Ended:
+        return 6;
+    case SessionState::Unknown:
+        break;
+    }
+    return 7;
+}
+
+struct Order {
+    SessionOrder order;
+
+    bool operator()(const SessionPointer &left, const SessionPointer &right) const
+    {
+        const Session &a = left->session;
+        const Session &b = right->session;
+        switch (order) {
+        case SessionOrder::NeedsInput: {
+            const auto part = [](const Session &session) {
+                return session.state == SessionState::NeedsInput ? 0
+                       : session.state == SessionState::Ended    ? 2
+                                                                 : 1;
+            };
+            if (part(a) != part(b))
+                return part(a) < part(b);
+            break;
+        }
+        case SessionOrder::LastActivity:
+            break;
+        case SessionOrder::Start:
+            if (a.startedAt != b.startedAt)
+                return a.startedAt > b.startedAt;
+            break;
+        case SessionOrder::Title:
+            if (const int compared = a.title.compare(b.title, Qt::CaseInsensitive))
+                return compared < 0;
+            break;
+        }
+        if (a.lastEventAt != b.lastEventAt)
+            return a.lastEventAt > b.lastEventAt;
+        return a.id < b.id;
+    }
+};
+
+struct Group {
+    SessionRow header;
+    int rank = 0; // at a level with an order of its own
+    std::vector<SessionPointer> sessions;
+};
+
+class Builder
+{
+public:
+    Builder(const SessionListSettings &settings, const Categories &categories)
+        : m_settings(settings),
+          m_groupsCategory(settings.group.contains(GroupLevel::Category)),
+          m_groupsProject(settings.group.contains(GroupLevel::Project)),
+          m_groupsMachine(settings.group.contains(GroupLevel::Machine)),
+          m_groupsAccount(settings.group.contains(GroupLevel::Account))
+    {
+        int rank = 0;
+        for (const Category &category : categories.categories)
+            m_categoryRanks.insert(category.id, rank++);
+    }
+
+    std::vector<SessionRow> rows;
+
+    void add(const std::vector<SessionPointer> &sessions, qsizetype level, const QString &path,
+             std::optional<qint64> category)
+    {
+        if (level == m_settings.group.size()) {
+            for (const SessionPointer &session : sessions)
+                rows.push_back(rowFor(session, int(level), category));
+            return;
+        }
+        for (Group &group : groupsOf(sessions, m_settings.group.at(level), path)) {
+            group.header.depth = int(level);
+            if (group.header.level != GroupLevel::Category)
+                group.header.category = category;
+            rows.push_back(group.header);
+            if (!group.header.isCollapsed)
+                add(group.sessions, level + 1, group.header.path, group.header.category);
+        }
+    }
+
+private:
+    SessionRow rowFor(const SessionPointer &known, int depth, std::optional<qint64> category) const
+    {
+        const Session &session = known->session;
+        SessionRow row;
+        row.key = session.id;
+        row.depth = depth;
+        row.session = known;
+        QStringList where;
+        if (!m_groupsProject && !session.project.isEmpty())
+            where << session.project;
+        if (!m_groupsMachine && !session.machine.isEmpty())
+            where << session.machine;
+        if (!m_groupsAccount && !session.account.isEmpty())
+            where << session.account;
+        row.where = where.join(u" · "_s);
+        row.showsCategory = !m_groupsCategory;
+        row.showsSummary = m_settings.summaries;
+        row.category = category;
+        return row;
+    }
+
+    std::vector<Group> groupsOf(const std::vector<SessionPointer> &sessions, GroupLevel level,
+                                const QString &path) const
+    {
+        std::map<QString, Group> byValue;
+        for (const SessionPointer &known : sessions) {
+            const QString value = valueOf(level, known->session);
+            const auto [it, isNew] = byValue.try_emplace(value);
+            Group &group = it->second;
+            if (isNew)
+                describe(group, level, value, known->session, path);
+            group.sessions.push_back(known);
+            ++group.header.count;
+            group.header.needsInput += known->session.state == SessionState::NeedsInput ? 1 : 0;
+            group.header.stuck += known->session.stuck ? 1 : 0;
+        }
+        std::vector<Group> groups;
+        groups.reserve(byValue.size());
+        for (auto &[value, group] : byValue)
+            groups.push_back(std::move(group));
+        const bool hasOrder = level == GroupLevel::Category || level == GroupLevel::State;
+        std::ranges::sort(groups, [hasOrder](const Group &a, const Group &b) {
+            if (hasOrder) {
+                if (a.rank != b.rank)
+                    return a.rank < b.rank;
+            } else {
+                if ((a.header.needsInput > 0) != (b.header.needsInput > 0))
+                    return a.header.needsInput > 0;
+                if (a.header.value.isEmpty() != b.header.value.isEmpty())
+                    return b.header.value.isEmpty();
+            }
+            const int compared = a.header.label.compare(b.header.label, Qt::CaseInsensitive);
+            return compared != 0 ? compared < 0 : a.header.value < b.header.value;
+        });
+        return groups;
+    }
+
+    static QString valueOf(GroupLevel level, const Session &session)
+    {
+        switch (level) {
+        case GroupLevel::Category:
+            return session.category.name;
+        case GroupLevel::Project:
+            return session.project;
+        case GroupLevel::Machine:
+            return session.machine;
+        case GroupLevel::Account:
+            return session.account;
+        case GroupLevel::State:
+            return toText(session.state);
+        case GroupLevel::Agent:
+            break;
+        }
+        return session.agent;
+    }
+
+    void describe(Group &group, GroupLevel level, const QString &value, const Session &session,
+                  const QString &path) const
+    {
+        constexpr int kLast = std::numeric_limits<int>::max();
+        SessionRow &header = group.header;
+        header.isGroup = true;
+        header.level = level;
+        header.value = value;
+        header.label = value;
+        switch (level) {
+        case GroupLevel::Category:
+            header.category = session.category.id;
+            header.colour = session.category.colour;
+            group.rank = session.category.id == 0
+                             ? kLast
+                             : m_categoryRanks.value(session.category.id, kLast - 1);
+            if (value.isEmpty())
+                header.label = texts::uncategorized();
+            break;
+        case GroupLevel::State:
+            header.label = texts::state(session.state);
+            group.rank = rankOf(session.state);
+            break;
+        case GroupLevel::Agent:
+            header.label = texts::agent(value);
+            break;
+        case GroupLevel::Project:
+            if (value.isEmpty())
+                header.label = SessionListModel::tr("(no project)");
+            break;
+        case GroupLevel::Machine:
+            if (value.isEmpty())
+                header.label = SessionListModel::tr("(no machine)");
+            break;
+        case GroupLevel::Account:
+            if (value.isEmpty())
+                header.label = SessionListModel::tr("(no account)");
+            break;
+        }
+        // "project=example%2Fshop/machine=laptop"
+        if (!path.isEmpty())
+            header.path = path + "/"_L1;
+        header.path += toText(level) + "="_L1 + QString::fromLatin1(QUrl::toPercentEncoding(value));
+        header.key = "/"_L1 + header.path; // no session's ID begins like this
+        header.isCollapsed = m_settings.collapsed.contains(header.path);
+    }
+
+    const SessionListSettings &m_settings;
+    const bool m_groupsCategory;
+    const bool m_groupsProject;
+    const bool m_groupsMachine;
+    const bool m_groupsAccount;
+    QHash<qint64, int> m_categoryRanks;
+};
+
+// The sessions that were dragged, when they are from this program.
+QStringList sessionsIn(const QMimeData *mime)
+{
+    const QJsonObject json = QJsonDocument::fromJson(mime->data(kMime)).object();
+    if (json.value("pid"_L1).toInteger() != QCoreApplication::applicationPid())
+        return {};
+    QStringList ids;
+    const QJsonArray sessions = json.value("sessions"_L1).toArray();
+    for (const auto &id : sessions)
+        ids << id.toString();
+    return ids;
+}
+
+} // namespace
+
+SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
+    : RowModelOf(parent), m_data(data)
+{
+    connect(&data, &CollectorData::reloaded, this, &SessionListModel::refresh);
+    connect(&data, &CollectorData::sessionsChanged, this, &SessionListModel::refresh);
+    // Their order, and the names that the filter asks for.
+    connect(&data, &CollectorData::categoriesChanged, this, &SessionListModel::refresh);
+    connect(&data, &CollectorData::clockTicked, this, [this] {
+        if (m_settings.filter.maxAge.count() > 0)
+            refresh();
+    });
+    refresh();
+}
+
+void SessionListModel::setSettings(const SessionListSettings &settings)
+{
+    m_settings = settings;
+    if (!settings.archived)
+        m_archived.reset();
+    else if (!m_archived)
+        m_archived = m_data.needArchived();
+    refresh();
+}
+
+void SessionListModel::setCollapsed(const QString &path, bool isCollapsed)
+{
+    m_settings.setCollapsed(path, isCollapsed);
+    refresh();
+}
+
+void SessionListModel::setAllCollapsed(bool areCollapsed)
+{
+    m_settings.collapsed.clear();
+    if (areCollapsed) {
+        // The inner ones too, so that opening one shows only its groups.
+        for (const SessionRow &row : build()) {
+            if (row.isGroup)
+                m_settings.setCollapsed(row.path, true);
+        }
+    }
+    refresh();
+}
+
+void SessionListModel::setActive(bool active)
+{
+    m_active = active;
+    if (active && m_isOld)
+        refresh();
+}
+
+void SessionListModel::refresh()
+{
+    m_isOld = !m_active;
+    if (!m_active)
+        return;
+    setRows(build());
+    emit countsChanged();
+}
+
+std::vector<SessionRow> SessionListModel::build()
+{
+    const Time now = m_data.asOf();
+    std::vector<SessionPointer> shown;
+    shown.reserve(size_t(m_data.sessions().size()));
+    m_needsInputCount = 0;
+    for (const SessionPointer &known : m_data.sessions()) {
+        const Session &session = known->session;
+        if ((session.archived && !m_settings.archived) ||
+            (session.state == SessionState::Ended && !m_settings.ended) ||
+            !m_settings.filter.matches(session, now))
+            continue;
+        shown.push_back(known);
+        m_needsInputCount += session.state == SessionState::NeedsInput ? 1 : 0;
+    }
+    m_sessionCount = int(shown.size());
+    std::ranges::sort(shown, Order{m_settings.order});
+    Builder builder(m_settings, m_data.categories());
+    builder.add(shown, 0, {}, std::nullopt);
+    return std::move(builder.rows);
+}
+
+QVariant SessionListModel::data(const QModelIndex &index, int role) const
+{
+    const SessionRow *row = at(index);
+    if (!row)
+        return {};
+    switch (role) {
+    case Qt::DisplayRole: // for finding one by typing its first letters
+        return row->isGroup ? row->label : row->session->session.title;
+    case Qt::AccessibleTextRole:
+        if (row->isGroup)
+            return row->count == 1
+                       ? tr("%1, 1 session").arg(row->label)
+                       : tr("%1, %2 sessions").arg(row->label, QString::number(row->count));
+        return u"%1, %2"_s.arg(row->session->session.title,
+                               texts::state(row->session->session.state));
+    default:
+        return {};
+    }
+}
+
+Qt::ItemFlags SessionListModel::flags(const QModelIndex &index) const
+{
+    const SessionRow *row = at(index);
+    if (!row)
+        return Qt::NoItemFlags;
+    Qt::ItemFlags flags = Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemNeverHasChildren;
+    if (!row->isGroup)
+        flags |= Qt::ItemIsDragEnabled;
+    if (row->category)
+        flags |= Qt::ItemIsDropEnabled;
+    return flags;
+}
+
+QStringList SessionListModel::mimeTypes() const
+{
+    return {kMime};
+}
+
+QMimeData *SessionListModel::mimeData(const QModelIndexList &indexes) const
+{
+    QJsonArray ids;
+    for (const QModelIndex &index : indexes) {
+        if (const SessionRow *row = at(index); row && !row->isGroup)
+            ids.append(row->key);
+    }
+    if (ids.isEmpty())
+        return nullptr;
+    const QJsonObject json{{"pid"_L1, QCoreApplication::applicationPid()}, {"sessions"_L1, ids}};
+    auto *mime = new QMimeData;
+    mime->setData(kMime, QJsonDocument(json).toJson(QJsonDocument::Compact));
+    return mime;
+}
+
+std::optional<qint64> SessionListModel::categoryToDrop(int row, const QModelIndex &parent) const
+{
+    // On a row, or between two of them: then the group is that of the one above.
+    const SessionRow *target = parent.isValid() ? at(parent) : at(row - 1);
+    return target ? target->category : std::nullopt;
+}
+
+bool SessionListModel::canDropMimeData(const QMimeData *mime, Qt::DropAction action, int row,
+                                       int /*column*/, const QModelIndex &parent) const
+{
+    if (action != Qt::MoveAction || !mime->hasFormat(kMime))
+        return false;
+    const auto category = categoryToDrop(row, parent);
+    return category && std::ranges::any_of(sessionsIn(mime), [&](const QString &id) {
+               const SessionPointer known = m_data.find(id);
+               return known && known->session.category.id != *category;
+           });
+}
+
+bool SessionListModel::dropMimeData(const QMimeData *mime, Qt::DropAction action, int row,
+                                    int column, const QModelIndex &parent)
+{
+    if (!canDropMimeData(mime, action, row, column, parent))
+        return false;
+    const qint64 category = *categoryToDrop(row, parent);
+    const QStringList ids = sessionsIn(mime);
+    for (const QString &id : ids) {
+        const SessionPointer known = m_data.find(id);
+        if (known && known->session.category.id != category)
+            m_data.setCategory(id, category);
+    }
+    return true;
+}
+
+} // namespace highraven

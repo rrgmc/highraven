@@ -1,0 +1,449 @@
+// The copy of the sessions and the models of the feed and the hours, against the collector's own
+// library.
+#include "Fakes.h"
+#include "ui/data/ActivityModel.h"
+#include "ui/data/HoursModel.h"
+#include "ui/data/LocalCollector.h"
+#include "ui/data/SessionListModel.h"
+#include "ui/data/Texts.h"
+
+#include <QSignalSpy>
+#include <QTest>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace std::chrono_literals;
+using State = CollectorClient::State;
+
+namespace
+{
+
+void write(const QString &file, const QByteArray &text)
+{
+    QVERIFY(QDir().mkpath(QFileInfo(file).path()));
+    QFile out(file);
+    QVERIFY(out.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    out.write(text);
+}
+
+} // namespace
+
+class CollectorDataTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init()
+    {
+        server = std::make_unique<TestServer>(quickStream());
+        choice = std::make_unique<FakeChoice>(server->url({}), kToken);
+        data = std::make_unique<CollectorData>(*choice, quickClient());
+    }
+    void cleanup()
+    {
+        data.reset();
+        choice.reset();
+        server.reset();
+    }
+
+    void loadsAndFollows()
+    {
+        Script shop("s1");
+        apply({shop.start(kNoon - 5min), shop.turn(kNoon - 4min)});
+        QVERIFY(!data->isLoaded());
+        data->start();
+        QTRY_VERIFY(data->isLive());
+        QCOMPARE(data->client().state(), State::Connected);
+        QCOMPARE(data->sessions().size(), 1);
+        QCOMPARE(data->find(shop.key())->session.state, SessionState::Working);
+
+        const QSignalSpy reloaded(data.get(), &CollectorData::reloaded);
+        apply({shop.ask(kNoon - 1min, "Should I merge it?")});
+        QTRY_COMPARE(data->find(shop.key())->session.state, SessionState::NeedsInput);
+        Script site("s2", "example/site");
+        apply({site.start(kNoon)});
+        QTRY_COMPARE(data->sessions().size(), 2);
+        QCOMPARE(reloaded.size(), 0);
+    }
+
+    // An ID and a project can hold anything.
+    void changesWhatTheUserChanges()
+    {
+        Script odd("a b/c?d#e%2Fé", "group/sub/a project?");
+        apply({odd.start(kNoon)});
+        data->start();
+        QTRY_VERIFY(data->isLive());
+        const QSignalSpy failed(data.get(), &CollectorData::commandFailed);
+
+        data->addCategory("Work", "#4a7bd0", {});
+        QTRY_COMPARE(data->categories().categories.size(), 1);
+        const qint64 work = data->categories().categories.at(0).id;
+        data->setProjectCategory("group/sub/a project?", work);
+        QTRY_COMPARE(categoryOf(odd.key()).source, SessionCategory::Source::Project);
+        QCOMPARE(categoryOf(odd.key()).name, QStringLiteral("Work"));
+        QCOMPARE(data->categories().projects.value("group/sub/a project?"), work);
+        data->setCategory(odd.key(), 0);
+        QTRY_COMPARE(categoryOf(odd.key()).source, SessionCategory::Source::Manual);
+        QCOMPARE(categoryOf(odd.key()).id, 0);
+        data->setCategory(odd.key(), std::nullopt);
+        QTRY_COMPARE(categoryOf(odd.key()).name, QStringLiteral("Work"));
+        data->setProjectCategory("group/sub/a project?", std::nullopt);
+        QTRY_COMPARE(categoryOf(odd.key()).source, SessionCategory::Source::None);
+
+        QString error;
+        data->addCategory("work", "", [&error](const auto &answer) { error = answer.error; });
+        QTRY_VERIFY(!error.isEmpty()); // the name is taken
+        data->addCategory("Home", "", {});
+        QTRY_COMPARE(data->categories().categories.size(), 2);
+        const qint64 home = data->categories().categories.at(1).id;
+        data->orderCategories({home, work}, {});
+        QTRY_COMPARE(data->categories().categories.at(0).name, QStringLiteral("Home"));
+        data->updateCategory(home, "House", "#22c55e", {});
+        QTRY_COMPARE(data->categories().categories.at(0).name, QStringLiteral("House"));
+        data->deleteCategory(home, {});
+        QTRY_COMPARE(data->categories().categories.size(), 1);
+        QCOMPARE(failed.size(), 0);
+
+        data->setArchived("claude:nobody", true);
+        QTRY_COMPARE(failed.size(), 1);
+    }
+
+    // Archived sessions are asked for only while someone shows them.
+    void archived()
+    {
+        Script one("s1");
+        Script two("s2");
+        apply({one.start(kNoon), two.start(kNoon)});
+        server->board->setArchived(one.key(), true);
+        data->start();
+        QTRY_VERIFY(data->isLive());
+        QCOMPARE(data->sessions().size(), 1);
+
+        SessionListModel list(*data);
+        SessionListSettings settings;
+        settings.archived = true;
+        list.setSettings(settings);
+        QTRY_COMPARE(list.sessionCount(), 2);
+        data->setArchived(two.key(), true);
+        QTRY_VERIFY(data->find(two.key())->session.archived);
+        QCOMPARE(list.sessionCount(), 2);
+        SessionListModel other(*data);
+        QCOMPARE(other.sessionCount(), 0);
+        data->setArchived(one.key(), false);
+        QTRY_COMPARE(other.sessionCount(), 1);
+
+        // Without that, one that is archived leaves.
+        settings.archived = false;
+        list.setSettings(settings);
+        data->client().reconnect();
+        QTRY_COMPARE(data->sessions().size(), 1);
+        data->setArchived(one.key(), true);
+        QTRY_COMPARE(data->sessions().size(), 0);
+    }
+
+    // What was there stays, with its time, and the connection comes back by itself.
+    void keepsWhatItHadWhileNothingAnswers()
+    {
+        Script shop("s1");
+        apply({shop.start(kNoon), shop.turn(kNoon)});
+        data->start();
+        QTRY_VERIFY(data->isLive());
+
+        const Time before = currentTime();
+        server.reset();
+        QTRY_VERIFY(!data->isLive());
+        QTRY_COMPARE(data->client().state(), State::Offline);
+        QVERIFY(!data->client().problem().isEmpty());
+        QVERIFY(data->isLoaded());
+        QCOMPARE(data->sessions().size(), 1);
+        const Time lost = data->asOf();
+        QVERIFY(lost >= before);
+        QTRY_VERIFY(currentTime() > lost + 5ms);
+        QCOMPARE(data->asOf(), lost); // it does not go on
+
+        server = std::make_unique<TestServer>(quickStream());
+        Script later("s2");
+        apply({later.start(kNoon)});
+        choice->known[0].address = server->url({}); // the same one, found at another address
+        QTRY_VERIFY(data->isLive());
+        QCOMPARE(data->sessions().keys(), QStringList{later.key()});
+    }
+
+    void aSilentConnectionIsLost()
+    {
+        data.reset();
+        CollectorClient::Timing timing = quickClient();
+        timing.silence = 100ms;
+        data = std::make_unique<CollectorData>(*choice, timing);
+        const QSignalSpy reset(&data->client(), &CollectorClient::reset);
+        data->start();
+        QTRY_VERIFY(reset.size() >= 2); // this collector says nothing for 25 s
+    }
+
+    void aWrongTokenIsRefused()
+    {
+        choice->setToken("wrong");
+        data->start();
+        QTRY_COMPARE(data->client().state(), State::Refused);
+        QVERIFY(data->client().problem().contains("token"));
+        QVERIFY(!data->isLoaded());
+        choice->setToken(kToken);
+        QTRY_VERIFY(data->isLive()); // it keeps trying
+    }
+
+    void noCollector()
+    {
+        choice->known.clear();
+        data->start();
+        const QSignalSpy told(data.get(), &CollectorData::stateChanged);
+        QTRY_VERIFY(!told.isEmpty());
+        QCOMPARE(data->client().state(), State::NoCollector);
+        QCOMPARE(data->client().problem(), QStringLiteral("there is none"));
+    }
+
+    // Another collector has other sessions, and nothing of the first one stays.
+    void anotherCollector()
+    {
+        Script shop("s1");
+        apply({shop.start(kNoon)});
+        TestServer second(quickStream());
+        choice->known.append({"two", "Laptop", second.url({})});
+        data->start();
+        QTRY_VERIFY(data->isLive());
+        ActivityModel feed(*data);
+        QTRY_VERIFY(feed.rowCount() > 0);
+
+        choice->choose("two");
+        QVERIFY(!data->isLoaded());
+        QCOMPARE(data->sessions().size(), 0);
+        QCOMPARE(feed.rowCount(), 0);
+        QTRY_VERIFY(data->isLive());
+        QCOMPARE(data->collectorName(), QStringLiteral("Laptop"));
+        QTRY_VERIFY(feed.isLoaded());
+        QCOMPARE(feed.rowCount(), 0);
+    }
+
+    void missingCategories()
+    {
+        server->board->addCategory("Work", {});
+        SessionFilter filter;
+        filter.category.include = {"work", "", "Play"};
+        QCOMPARE(data->missingCategories(filter), QStringList()); // nobody knows yet
+        data->start();
+        QTRY_VERIFY(data->isLive());
+        QCOMPARE(data->missingCategories(filter), QStringList{"Play"});
+    }
+
+    void feedInPages()
+    {
+        Script shop("s1");
+        Script site("s2", "example/site");
+        QList<Event> events{shop.start(kNoon - 10h), site.start(kNoon - 9h)};
+        for (int i = 0; i < 130; ++i) {
+            events << shop.turn(kNoon - 8h + i * 2min);
+            events << shop.turnEnd(kNoon - 8h + i * 2min + 1min);
+        }
+        apply(events);
+        data->start();
+        ActivityModel feed(*data);
+        QTRY_COMPARE(entriesOf(feed), 100);
+        QVERIFY(!feed.isComplete());
+        QVERIFY(feed.rows()[0].isDay());
+        QVERIFY(feed.canFetchMore({}));
+        feed.fetchMore({});
+        QTRY_COMPARE(entriesOf(feed), 200);
+
+        // Something new leaves what was loaded where it is.
+        const QSignalSpy reset(&feed, &QAbstractItemModel::modelReset);
+        apply({site.turn(kNoon - 1min)});
+        QTRY_COMPARE(entriesOf(feed), 201);
+        QCOMPARE(feed.rows()[1].entry.sessionId, site.key());
+        QCOMPARE(reset.size(), 0);
+        while (feed.canFetchMore({})) {
+            const int before = entriesOf(feed);
+            feed.fetchMore({});
+            QTRY_VERIFY(entriesOf(feed) > before);
+        }
+        QCOMPARE(entriesOf(feed), 263);
+        QVERIFY(feed.isComplete());
+
+        SessionFilter filter;
+        filter.project.include = {"example/site"};
+        feed.setFilter(filter);
+        QTRY_COMPARE(entriesOf(feed), 2);
+    }
+
+    void timelineOfOne()
+    {
+        Script shop("a/b?c");
+        Script site("s2");
+        apply({shop.start(kNoon - 30min), shop.turn(kNoon - 15min), site.start(kNoon)});
+        data->start();
+        ActivityModel timeline(*data, shop.key());
+        QTRY_COMPARE(entriesOf(timeline), 2);
+        QCOMPARE(timeline.days().size(), 1);
+        QCOMPARE(timeline.days().at(0).times.worked, 15 * 60);
+        ActivityModel nobody(*data, "claude:nobody");
+        QTRY_VERIFY(!nobody.error().isEmpty());
+    }
+
+    void hours()
+    {
+        Script shop("s1");
+        Script site("s2", "example/site");
+        apply({shop.start(kNoon - 2h), shop.turn(kNoon - 2h), shop.tool(kNoon - 105min),
+               shop.turnEnd(kNoon - 90min), shop.summary(kNoon - 80min, "Icon fixed"),
+               site.start(kNoon - 2h), site.turn(kNoon - 2h), site.turnEnd(kNoon - 110min),
+               shop.turn(kNoon - 26h), shop.turnEnd(kNoon - 26h + 10min)});
+        data->start();
+        HoursModel model(*data);
+        QTRY_VERIFY(model.isLoaded());
+        QCOMPARE(model.today(), QDate(2026, 12, 18));
+        QCOMPARE(model.firstDay(), QDate(2026, 12, 17));
+        QVERIFY(model.isToday());
+
+        // The one with a summary first, then who only worked.
+        QStringList lines;
+        for (const HourRow &row : model.rows()) {
+            if (!row.isHeading)
+                lines << QStringLiteral("%1: %2, %3 min")
+                             .arg(row.sessionId, row.summary)
+                             .arg(row.workedSeconds / 60);
+        }
+        QCOMPARE(lines, (QStringList{"claude:s1: Icon fixed, 30 min", "claude:s2: , 10 min"}));
+        QCOMPARE(model.workedSeconds(), 40 * 60);
+
+        model.setDay(QDate(2026, 12, 17));
+        QTRY_COMPARE(model.day(), QDate(2026, 12, 17));
+        QCOMPARE(model.workedSeconds(), 10 * 60);
+        QVERIFY(!model.isToday());
+    }
+
+    // The address and the token of the collector of the same data folder, or the UI's own.
+    void localCollector()
+    {
+        const QTemporaryDir folder;
+        const AppPaths paths(folder.path());
+        LocalCollector local(paths);
+        QVERIFY(!local.current());
+        QVERIFY(!local.problem().isEmpty());
+        QVERIFY(local.collectors().isEmpty());
+
+        const QSignalSpy switched(&local, &CollectorChoice::currentChanged);
+        write(paths.configFile(App::Collector), "{\"token\": \"abc\"}");
+        local.refresh();
+        QCOMPARE(switched.size(), 1);
+        QVERIFY(local.problem().isEmpty());
+        QCOMPARE(local.current()->address.port(), int(paths.ports().collector));
+        QNetworkRequest request;
+        local.authorise(request);
+        QCOMPARE(request.rawHeader("Authorization"), QByteArray("Bearer abc"));
+        local.refresh();
+        QCOMPARE(switched.size(), 1);
+        write(paths.configFile(App::Collector), "{\"token\": \"abd\", \"port\": 4711}");
+        local.refresh();
+        QCOMPARE(switched.size(), 2);
+        QCOMPARE(local.current()->address, QUrl("http://127.0.0.1:4711"));
+
+        write(paths.configFile(App::Ui),
+              "{\"collector\": {\"name\": \"Home\", "
+              "\"address\": \"http://localhost:5000\", \"token\": \"x\"}}");
+        local.refresh();
+        QCOMPARE(local.current()->name, QStringLiteral("Home"));
+        QVERIFY(local.isAutomatic());
+        local.choose("local");
+        QVERIFY(!local.isAutomatic());
+
+        // Plain HTTP never carries the token to another machine.
+        for (const char *address : {"http://192.0.2.7:5000", "http://example.org",
+                                    "ftp://localhost", "http://127.0.0.1.example.org", ""}) {
+            write(paths.configFile(App::Ui), QByteArray("{\"collector\": {\"address\": \"") +
+                                                 address + "\", \"token\": \"x\"}}");
+            local.refresh();
+            QVERIFY2(!local.current(), address);
+            QVERIFY(!local.problem().isEmpty());
+        }
+        write(paths.configFile(App::Ui), "{oops");
+        local.refresh();
+        QVERIFY(local.problem().contains("config.json"));
+    }
+
+    void streamInPieces()
+    {
+        const QByteArray text = ": still here\n\nevent: session\ndata: {\"a\":\"é\"}\n\n"
+                                "event: notice\r\nid: 7\r\ndata: one\r\ndata:two\r\n\r\n"
+                                "event: nothing\n\ndata: last\r\r";
+        for (int size = 1; size <= text.size(); ++size) {
+            EventStreamParser parser;
+            QByteArrayList got;
+            for (qsizetype at = 0; at < text.size(); at += size) {
+                QVERIFY(parser.add(text.mid(at, size), [&got](const auto &message) {
+                    got << message.event + '|' + message.data + '|' + message.id.value_or("-");
+                }));
+            }
+            QCOMPARE(got,
+                     (QByteArrayList{"session|{\"a\":\"é\"}|-", "notice|one\ntwo|7", "|last|-"}));
+        }
+    }
+
+    void words()
+    {
+        const Time now = currentTime();
+        QCOMPARE(texts::age(now + 10s, now), QStringLiteral("now"));
+        QCOMPARE(texts::age(now - 59min, now), QStringLiteral("59 min"));
+        QCOMPARE(texts::age(now - 47h, now), QStringLiteral("47 h"));
+        QCOMPARE(texts::age(now - 49h, now), QStringLiteral("2 d"));
+        QCOMPARE(texts::age(kNoTime, now), QString());
+        QCOMPARE(texts::duration(3600 * 2 + 300), QStringLiteral("2 h 5 min"));
+        QCOMPARE(texts::count(870), QStringLiteral("870"));
+        QCOMPARE(texts::count(9599), QStringLiteral("9.5k"));
+        QCOMPARE(texts::count(252999), QStringLiteral("252k"));
+        QCOMPARE(texts::count(1300000), QStringLiteral("1.3M"));
+        QCOMPARE(texts::count(26000000), QStringLiteral("26M"));
+        QCOMPARE(texts::timeLeft(-5), QStringLiteral("<1 min"));
+        QCOMPARE(texts::timeLeft(121), QStringLiteral("~3 min"));
+        QCOMPARE(texts::background(2, "https://github.com/example/shop/pull/12"),
+                 QStringLiteral("2 subagents, waits on CI of #12"));
+        QCOMPARE(texts::background(0, "ci"), QStringLiteral("waits on CI"));
+
+        SessionFilter filter;
+        filter.state = {{"working"}, {"ended"}};
+        filter.category.include = {"Work", ""};
+        filter.maxAge = 24h;
+        QCOMPARE(texts::filter(filter),
+                 QStringLiteral("working, not ended, Work, uncategorized, last 24 h"));
+    }
+
+    // A session that works goes on working after the collector last told of it.
+    void timesGoOn()
+    {
+        Session session = madeSession("a", SessionState::Working);
+        session.times = {60, 30, 10};
+        const Time then = currentTime();
+        const auto at = [&] { return timesAt({session, then}, then + 60s); };
+        QCOMPARE(at().worked, 120);
+        session.stuck = true;
+        QCOMPARE(at().worked, 60);
+        QCOMPARE(at().idle, 70);
+        session.state = SessionState::NeedsInput;
+        QCOMPARE(at().waiting, 90);
+        session.state = SessionState::Ended;
+        QVERIFY(at() == session.times);
+    }
+
+private:
+    void apply(const QList<Event> &events) { server->board->apply(events); }
+    SessionCategory categoryOf(const QString &id) const { return data->find(id)->session.category; }
+    static int entriesOf(const ActivityModel &model)
+    {
+        return int(std::ranges::count_if(model.rows(),
+                                         [](const ActivityRow &row) { return !row.isDay(); }));
+    }
+
+    std::unique_ptr<TestServer> server;
+    std::unique_ptr<FakeChoice> choice;
+    std::unique_ptr<CollectorData> data;
+};
+
+QTEST_GUILESS_MAIN(CollectorDataTest)
+#include "tst_collectordata.moc"

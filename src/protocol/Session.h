@@ -2,6 +2,7 @@
 
 #include "protocol/Category.h"
 #include "protocol/Event.h"
+#include "protocol/Forge.h"
 #include "protocol/SessionState.h"
 #include "protocol/Time.h"
 
@@ -70,7 +71,8 @@ struct Session {
     QList<Repo> repos;     // most recently touched first
     QList<PullLink> pulls; // most recently linked first
     std::optional<Tokens> tokens;
-    QJsonObject agentData; // the agent's own data, under its name in the JSON
+    QList<RepoStatus> forge; // what the forges say about them; none until M8
+    QJsonObject agentData;   // the agent's own data, under its name in the JSON
 
     // Worked out by the collector when it answers.
     bool stuck = false; // possibly
