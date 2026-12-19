@@ -1,0 +1,1 @@
+- The menus of both icons are shorter. **Coding Agents...**, **Only when I use this computer** and **Start when I sign in** are now in Reporter's settings, and **Paired Machines...**, **GitHub and GitLab...** and **Start when I sign in** in the collector's.
