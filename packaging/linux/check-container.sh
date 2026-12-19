@@ -68,7 +68,8 @@ docker exec -e http_proxy "$name-reporter" sh -c 'apt-get -qq update &&
     apt-get -qq install -y --no-install-recommends libdbus-1-3 libgssapi-krb5-2 libssl3 &&
     useradd -m tester' > /dev/null 2>&1
 is "Reporter's computer is ready" $? 0
-in_reporter sh -c 'tar -xzf /archives/highraven-reporter-[0-9]*-linux-x64.tar.gz -C ~'
+in_reporter sh -c 'tar -xzf /archives/highraven-reporter-[0-9]*-linux-x86_64.tar.gz -C ~ &&
+    sh ~/highraven-reporter/install.sh' > /dev/null
 reporter=/home/tester/highraven-reporter/highraven-reporter
 in_reporter $reporter start > /dev/null
 echo y | timeout 60 docker exec -i "$name" highraven-collector pair > /dev/null 2>&1 &

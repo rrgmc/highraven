@@ -106,7 +106,7 @@ tasks:
         -v highraven-dev-qt-tsan:/opt/qt-tsan highraven-dev {{.PRESETS}}
 
   linux-package:
-    desc: 'Build, test and make the archive of the headless Reporter for Linux in build/linux-package, in a container of an older system'
+    desc: 'Build, test and make the archives for Linux in build/linux-package, in a container of an older system'
     cmds:
       - cmake -E make_directory {{.LINUX_PACKAGE}}
       - cmd: chmod 777 {{.LINUX_PACKAGE}} # the container's user is another one
@@ -117,9 +117,15 @@ tasks:
         -v highraven-package-ccache:/ccache -v "{{.ROOT_DIR}}/{{.LINUX_PACKAGE}}:/out" highraven-package
 
   check-linux-package:
-    desc: 'Try that archive in a fresh container of each distribution (or: task check-linux-package -- debian:12)'
+    desc: 'Try those archives in a fresh container of each distribution (or: task check-linux-package -- debian:12)'
     cmds:
-      - bash packaging/linux/check-archive.sh {{.LINUX_PACKAGE}}/highraven-reporter-*-linux-x86_64.tar.gz {{.LINUX_PACKAGE}}/check/collector.tar.gz {{.CLI_ARGS}}
+      - bash packaging/linux/check-archive.sh {{.LINUX_PACKAGE}} {{.CLI_ARGS}}
+
+  linux-container:
+    desc: "Make the collector's container image, highraven-collector, from its archive (task linux-package first), and try it"
+    cmds:
+      - docker build -t highraven-collector -f packaging/linux/Dockerfile.collector {{.LINUX_PACKAGE}}
+      - bash packaging/linux/check-container.sh highraven-collector {{.LINUX_PACKAGE}}
 
   format:
     desc: Format the C++ code with clang-format (from the PATH, or CLANG_FORMAT)
