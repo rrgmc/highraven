@@ -1,10 +1,12 @@
 #pragma once
 
 #include "reporter/AgentEvent.h"
+#include "reporter/AgentHooks.h"
 #include "reporter/Transcript.h"
 
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 #include <optional>
 
@@ -38,6 +40,16 @@ public:
     // The project's name by its folder, when `folder`, which is clean, is in a worktree that the
     // agent made itself. Else empty.
     virtual QString projectOfWorktree(const QString &folder) const = 0;
+
+    // The file that holds its hooks, and which ones we use.
+    virtual const HooksFormat &hooks() const = 0;
+    // Its usual config folder below `home`, whether it is there or not, and the others beside it
+    // that it has used, for other accounts.
+    virtual QStringList foldersIn(const QString &home) const = 0;
+    // Whether it has used a folder as its config folder. Not sure: a new one is empty.
+    virtual bool hasUsed(const QString &folder) const = 0;
+    // Whether our skill, which has a session write its own summary, works in it.
+    virtual bool takesSkill() const { return false; }
 };
 
 QList<const Agent *> allAgents();

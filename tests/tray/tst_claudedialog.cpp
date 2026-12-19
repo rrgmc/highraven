@@ -1,7 +1,8 @@
 // The dialog that puts the hooks into Claude Code's config folders, over real files and the real
 // hook.
 #include "reporter/AgentFolders.h"
-#include "reporter/ClaudeFolders.h"
+#include "reporter/AgentSetup.h"
+#include "reporter/ClaudeHooks.h"
 #include "reporter/Skill.h"
 #include "support/TestFolder.h"
 #include "tray/ClaudeDialog.h"
@@ -17,6 +18,11 @@
 
 using namespace highraven;
 using namespace Qt::StringLiterals;
+
+namespace
+{
+const QString kClaude = u"claude"_s;
+} // namespace
 
 class ClaudeDialogTest : public QObject
 {
@@ -91,10 +97,11 @@ void ClaudeDialogTest::findsTheAccounts()
     const QString other = m_folder->filePath(u"elsewhere"_s);
     QVERIFY(QDir().mkpath(other));
     QString error;
-    QVERIFY(noteAgentFolder(*m_paths, other, &error));
-    QVERIFY(noteAgentFolder(*m_paths, work + u"/"_s, &error)); // the same one
-    QVERIFY(noteAgentFolder(*m_paths, m_home + u"/gone"_s, &error));
-    QCOMPARE(findClaudeFolders(*m_paths, m_home), QStringList({main, work, other}));
+    QVERIFY(noteAgentFolder(*m_paths, {kClaude, other}, &error));
+    QVERIFY(noteAgentFolder(*m_paths, {kClaude, work + u"/"_s}, &error)); // the same one
+    QVERIFY(noteAgentFolder(*m_paths, {kClaude, m_home + u"/gone"_s}, &error));
+    QCOMPARE(findAgentFolders(*m_paths, m_home),
+             QList<AgentFolder>({{kClaude, main}, {kClaude, work}, {kClaude, other}}));
 }
 
 void ClaudeDialogTest::saysWhenThereIsNone()
@@ -132,12 +139,12 @@ void ClaudeDialogTest::installsChangesAndRemoves()
     QTRY_COMPARE(textOf(dialog, 1, 2), u"installed"_s);
     QCOMPARE(textOf(dialog, 1, 1), u"work"_s);
     QCOMPARE(list->currentItem(), list->topLevelItem(1));
-    QCOMPARE(lookAtClaudeFolder(*m_paths, work).account, u"work"_s);
+    QCOMPARE(lookAtAgentFolder(*m_paths, {kClaude, work}).label, u"work"_s);
     QVERIFY(settings(work).contains("highraven-hook"));
     QVERIFY(QFile::exists(skillFile(work)));
     QVERIFY(!settings(main).contains("highraven"));
     QVERIFY(!setUp->isEnabled()); // nothing to change
-    QCOMPARE(agentFolders(*m_paths), QStringList(work));
+    QCOMPARE(agentFolders(*m_paths), QList<AgentFolder>({{kClaude, work}}));
 
     label->setText(u"the office"_s);
     skill->setChecked(false);
@@ -164,12 +171,13 @@ void ClaudeDialogTest::putsRightWhatHasMoved()
 {
     const QString main = account(u".claude"_s);
     QString error;
-    ClaudeHooks moved(main, {.hook = m_folder->filePath(u"old place/highraven-hook"_s),
-                             .account = u"home"_s,
-                             .dataOption = m_paths->arguments()});
+    AgentHooks moved(claudeHooks(), main,
+                     {.hook = m_folder->filePath(u"old place/highraven-hook"_s),
+                      .account = u"home"_s,
+                      .dataOption = m_paths->arguments()});
     QVERIFY(moved.install().error.isEmpty());
-    QVERIFY(noteAgentFolder(*m_paths, main, &error));
-    QVERIFY(claudeFoldersNeedALook(*m_paths, m_home));
+    QVERIFY(noteAgentFolder(*m_paths, {kClaude, main}, &error));
+    QVERIFY(agentFoldersNeedALook(*m_paths, m_home));
 
     ClaudeDialog dialog(*m_paths, m_home);
     dialog.show();
@@ -180,7 +188,7 @@ void ClaudeDialogTest::putsRightWhatHasMoved()
     QTRY_COMPARE(textOf(dialog, 0, 2), u"installed"_s);
     QVERIFY(!settings(main).contains("old place"));
     QCOMPARE(textOf(dialog, 0, 1), u"home"_s);
-    QVERIFY(!claudeFoldersNeedALook(*m_paths, m_home));
+    QVERIFY(!agentFoldersNeedALook(*m_paths, m_home));
 }
 
 void ClaudeDialogTest::leavesABrokenFileAlone()
@@ -234,16 +242,16 @@ void ClaudeDialogTest::takesAFolderFromElsewhere()
 
 void ClaudeDialogTest::asksOnlyOnce()
 {
-    QVERIFY(!claudeFoldersNeedALook(*m_paths, m_home)); // no Claude Code here
+    QVERIFY(!agentFoldersNeedALook(*m_paths, m_home)); // no Claude Code here
     account(u".claude"_s);
-    QVERIFY(claudeFoldersNeedALook(*m_paths, m_home));
+    QVERIFY(agentFoldersNeedALook(*m_paths, m_home));
     startAgentFolders(*m_paths);
-    QVERIFY(!claudeFoldersNeedALook(*m_paths, m_home));
+    QVERIFY(!agentFoldersNeedALook(*m_paths, m_home));
     QString error;
-    QVERIFY(noteAgentFolder(*m_paths, m_home + u"/.claude"_s, &error));
+    QVERIFY(noteAgentFolder(*m_paths, {kClaude, m_home + u"/.claude"_s}, &error));
     startAgentFolders(*m_paths);
     QCOMPARE(agentFolders(*m_paths).size(), 1);
-    QVERIFY(!claudeFoldersNeedALook(*m_paths, m_home)); // the user has taken them out
+    QVERIFY(!agentFoldersNeedALook(*m_paths, m_home)); // the user has taken them out
 }
 
 QTEST_MAIN(ClaudeDialogTest)

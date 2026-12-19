@@ -11,7 +11,7 @@
 #include <QTest>
 
 using namespace highraven;
-using State = ClaudeHooks::State;
+using State = AgentHooks::State;
 
 namespace
 {
@@ -94,9 +94,9 @@ private:
         QFile settings(path.isEmpty() ? file() : path);
         return settings.open(QIODevice::ReadOnly) ? settings.readAll() : QByteArray();
     }
-    ClaudeHooks hooks(const QString &account = "work", const QStringList &dataOption = {}) const
+    AgentHooks hooks(const QString &account = "work", const QStringList &dataOption = {}) const
     {
-        return ClaudeHooks(m_folder->path(), {kHook, account, dataOption});
+        return AgentHooks(claudeHooks(), m_folder->path(), {kHook, account, dataOption});
     }
     QStringList backups() const
     {
@@ -109,7 +109,7 @@ private:
 void ClaudeHooksTest::writesANewFile()
 {
     QTest::failOnWarning(); // whoever runs the command would see it
-    ClaudeHooks hooks = this->hooks();
+    AgentHooks hooks = this->hooks();
     QCOMPARE(hooks.state(), State::Absent);
     const auto result = hooks.install();
     QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
@@ -163,7 +163,7 @@ void ClaudeHooksTest::leavesTheRestAsItIs()
 {
     QFETCH(QByteArray, text);
     write(text);
-    ClaudeHooks hooks = this->hooks();
+    AgentHooks hooks = this->hooks();
     const auto installed = hooks.install();
     QVERIFY2(installed.changed, qPrintable(installed.error));
     QCOMPARE(hooks.state(), State::Installed);
@@ -339,7 +339,7 @@ void ClaudeHooksTest::refusesWhatItCannotRead()
 void ClaudeHooksTest::needsTheFolder()
 {
     const QString missing = m_folder->filePath("missing");
-    ClaudeHooks hooks(missing, {kHook, {}, {}});
+    AgentHooks hooks(claudeHooks(), missing, {kHook, {}, {}});
     QVERIFY(!hooks.install().error.isEmpty());
     QVERIFY(!QFile::exists(missing));
     QCOMPARE(hooks.state(), State::Absent);
@@ -365,7 +365,7 @@ void ClaudeHooksTest::followsALink()
 void ClaudeHooksTest::keepsWhatIsWrittenMeanwhile()
 {
     write(kTheirs);
-    ClaudeHooks hooks = this->hooks();
+    AgentHooks hooks = this->hooks();
     static int calls;
     calls = 0;
     hooks.setBeforeWriting([](const QString &path) {

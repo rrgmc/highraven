@@ -19,37 +19,52 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
-bool write(const AppPaths &paths, const QStringList &folders, QString *error)
+// A path that stands alone is Claude's: there was no other agent at first.
+const QString kFirstAgent = u"claude"_s;
+
+bool write(const AppPaths &paths, const QList<AgentFolder> &folders, QString *error)
 {
-    const QJsonObject json{{"folders"_L1, QJsonArray::fromStringList(folders)}};
+    QJsonArray list;
+    for (const AgentFolder &folder : folders) {
+        if (folder.agent == kFirstAgent)
+            list.append(folder.path);
+        else
+            list.append(QJsonObject{{"agent"_L1, folder.agent}, {"path"_L1, folder.path}});
+    }
     return ensurePrivateFolder(paths.dataFolder(App::Reporter), error) &&
-           writePrivateFile(paths.agentFoldersFile(),
-                            QJsonDocument(json).toJson(QJsonDocument::Indented), error);
+           writePrivateFile(
+               paths.agentFoldersFile(),
+               QJsonDocument(QJsonObject{{"folders"_L1, list}}).toJson(QJsonDocument::Indented),
+               error);
 }
 
 } // namespace
 
-QStringList agentFolders(const AppPaths &paths)
+QList<AgentFolder> agentFolders(const AppPaths &paths)
 {
     QFile file(paths.agentFoldersFile());
     if (!file.open(QIODevice::ReadOnly))
         return {};
-    QStringList folders;
+    QList<AgentFolder> folders;
     const QJsonArray all = QJsonDocument::fromJson(file.readAll())["folders"_L1].toArray();
     for (const QJsonValue &folder : all) {
-        if (!folder.toString().isEmpty())
-            folders.append(folder.toString());
+        const AgentFolder found = folder.isString() ? AgentFolder{kFirstAgent, folder.toString()}
+                                                    : AgentFolder{folder["agent"_L1].toString(),
+                                                                  folder["path"_L1].toString()};
+        if (!found.agent.isEmpty() && !found.path.isEmpty())
+            folders.append(found);
     }
     return folders;
 }
 
-bool noteAgentFolder(const AppPaths &paths, const QString &folder, QString *error)
+bool noteAgentFolder(const AppPaths &paths, const AgentFolder &folder, QString *error)
 {
-    const QString path = QDir::cleanPath(QFileInfo(folder).absoluteFilePath());
-    QStringList folders = agentFolders(paths);
-    if (folders.contains(path))
+    const AgentFolder clean{folder.agent,
+                            QDir::cleanPath(QFileInfo(folder.path).absoluteFilePath())};
+    QList<AgentFolder> folders = agentFolders(paths);
+    if (folders.contains(clean))
         return true;
-    folders.append(path);
+    folders.append(clean);
     return write(paths, folders, error);
 }
 

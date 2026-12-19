@@ -1,11 +1,13 @@
 #include "reporter/ClaudeAdapter.h"
 
+#include "reporter/ClaudeHooks.h"
 #include "reporter/ClaudeTools.h"
 #include "reporter/ClaudeTranscript.h"
 #include "reporter/HandOver.h"
 #include "reporter/Text.h"
 
 #include <QDir>
+#include <QFileInfo>
 #include <QRegularExpression>
 
 #include <algorithm>
@@ -100,6 +102,30 @@ public:
         }
         return {};
     }
+    const HooksFormat &hooks() const override { return claudeHooks(); }
+    QStringList foldersIn(const QString &home) const override
+    {
+        QStringList folders{home + u"/.claude"_s};
+        const QDir::Filters filters = QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot;
+        for (const QString &place : {home, home + u"/.config"_s}) {
+            const QStringList names =
+                QDir(place).entryList({u".claude*"_s, u"claude*"_s}, filters, QDir::Name);
+            for (const QString &name : names) {
+                if (hasUsed(place + u'/' + name))
+                    folders.append(place + u'/' + name);
+            }
+        }
+        return folders;
+    }
+    bool hasUsed(const QString &folder) const override
+    {
+        for (const QString &name : {u"/projects"_s, u"/settings.json"_s, u"/.claude.json"_s}) {
+            if (QFileInfo::exists(folder + name))
+                return true;
+        }
+        return false;
+    }
+    bool takesSkill() const override { return true; }
 };
 
 } // namespace

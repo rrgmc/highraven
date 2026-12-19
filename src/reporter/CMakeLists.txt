@@ -3,10 +3,11 @@ highraven_add_library(highraven_reporter_core
     Agent.cpp Agent.h
     AgentEvent.cpp AgentEvent.h
     AgentFolders.cpp AgentFolders.h
+    AgentHooks.cpp AgentHooks.h
+    AgentSetup.cpp AgentSetup.h
     Aside.cpp Aside.h
     CiWaits.cpp CiWaits.h
     ClaudeAdapter.cpp ClaudeAdapter.h
-    ClaudeFolders.cpp ClaudeFolders.h
     ClaudeHooks.cpp ClaudeHooks.h
     ClaudeProgram.cpp ClaudeProgram.h
     ClaudeTools.cpp ClaudeTools.h

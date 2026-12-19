@@ -12,6 +12,7 @@
 #include "dialogs/PairMachineDialog.h"
 #include "platform/gui/AppPicture.h"
 #include "platform/gui/GuiApplication.h"
+#include "reporter/ClaudeHooks.h"
 #include "samples/SampleSessions.h"
 #include "tray/ClaudeDialog.h"
 #include "tray/Tray.h"
@@ -582,10 +583,10 @@ struct Pictures {
         for (const QString &one : {main, work, broken})
             QDir().mkpath(one + "/projects");
         QString error;
-        if (!setUpClaudeFolder(paths, main, "personal", true, &error))
+        if (!setUpAgentFolder(paths, {"claude", main}, "personal", true, &error))
             qWarning("%s", qPrintable(error));
-        ClaudeHooks(
-            work,
+        AgentHooks(
+            claudeHooks(), work,
             {.hook = home + "/highraven-hook", .account = "work", .dataOption = paths.arguments()})
             .install();
         QFile settings(broken + "/settings.json");

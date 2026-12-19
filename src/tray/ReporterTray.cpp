@@ -4,7 +4,7 @@
 #include "paired/CollectorWatch.h"
 #include "platform/core/SystemChanges.h"
 #include "reporter/AgentFolders.h"
-#include "reporter/ClaudeFolders.h"
+#include "reporter/AgentSetup.h"
 #include "reporter/Notices.h"
 #include "reporter/Reporter.h"
 #include "tray/ClaudeDialog.h"
@@ -127,7 +127,7 @@ Tray::Command claudeCode(Reporter &reporter, const AppPaths &paths)
         [paths] { return std::make_unique<ClaudeDialog>(paths, QDir::homePath()); });
     if (maySetUpSystem(paths)) {
         QTimer::singleShot(0, &reporter, [paths, dialog] {
-            if (!claudeFoldersNeedALook(paths, QDir::homePath()))
+            if (!agentFoldersNeedALook(paths, QDir::homePath()))
                 return;
             startAgentFolders(paths); // asked once is enough
             dialog();

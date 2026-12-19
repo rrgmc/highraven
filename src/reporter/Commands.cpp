@@ -9,8 +9,9 @@
 #include "platform/core/InstanceLock.h"
 #include "platform/core/Programs.h"
 #include "platform/core/StartOptions.h"
+#include "reporter/Agent.h"
 #include "reporter/AgentFolders.h"
-#include "reporter/ClaudeFolders.h"
+#include "reporter/AgentSetup.h"
 #include "reporter/CollectorCommands.h"
 #include "reporter/Endpoint.h"
 #include "reporter/PullRequests.h"
@@ -248,14 +249,6 @@ void printStatus(const QJsonObject &status, const AppPaths &paths)
         printLine(u"  last error: "_s + error);
 }
 
-ClaudeHooks hooksIn(const QString &folder, const Command &command)
-{
-    return ClaudeHooks(QFileInfo(folder).absoluteFilePath(),
-                       {.hook = programFile(u"highraven-hook"_s),
-                        .account = command.value(u"account"_s),
-                        .dataOption = command.paths().arguments()});
-}
-
 int status(Command &command)
 {
     command.option(u"dir"_s, u"config folder"_s);
@@ -275,17 +268,18 @@ int status(Command &command)
     for (const QString &folder : folders) {
         QString error;
         QString state;
-        switch (hooksIn(folder, command).state(&error)) {
-        case ClaudeHooks::State::Absent:
+        switch (hooksIn(command.paths(), {u"claude"_s, folder}, command.value(u"account"_s))
+                    .state(&error)) {
+        case AgentHooks::State::Absent:
             state = u"not installed"_s;
             break;
-        case ClaudeHooks::State::Outdated:
+        case AgentHooks::State::Outdated:
             state = u"not as `install` would write them now"_s;
             break;
-        case ClaudeHooks::State::Installed:
+        case AgentHooks::State::Installed:
             state = u"installed"_s;
             break;
-        case ClaudeHooks::State::Unreadable:
+        case AgentHooks::State::Unreadable:
             state = error;
             break;
         }
@@ -298,13 +292,14 @@ int status(Command &command)
 int uninstallEverywhere(const Command &command)
 {
     bool isDone = true;
-    const QStringList folders = agentFolders(command.paths());
-    for (const QString &folder : folders) {
-        if (!QFileInfo(folder).isDir())
+    const QList<AgentFolder> folders = agentFolders(command.paths());
+    for (const AgentFolder &known : folders) {
+        const QString &folder = known.path;
+        if (!agentNamed(known.agent) || !QFileInfo(folder).isDir())
             continue;
         bool changed = false;
         QString error;
-        if (clearClaudeFolder(command.paths(), folder, &error, &changed)) {
+        if (clearAgentFolder(command.paths(), known, &error, &changed)) {
             printLine(changed ? u"hooks removed from %1"_s.arg(native(folder))
                               : u"%1 has none of our hooks"_s.arg(native(folder)));
             continue;
@@ -334,12 +329,10 @@ int changeHooks(Command &command, bool install)
         return command.wrong(u"--dir names the agent's config folder, such as ~/.claude"_s);
     if (!QFileInfo(folder).isDir()) // a typing error would make one that nothing reads
         return command.failed(u"%1 is no folder"_s.arg(native(folder)));
-    const ClaudeHooks::Result result =
-        install
-            ? installClaudeHooks(command.paths(), folder, command.value(u"account"_s))
-            : ClaudeHooks(QFileInfo(folder).absoluteFilePath(),
-                          {.hook = {}, .account = {}, .dataOption = command.paths().arguments()})
-                  .uninstall();
+    const AgentFolder place{u"claude"_s, folder};
+    const AgentHooks::Result result =
+        install ? installAgentHooks(command.paths(), place, command.value(u"account"_s))
+                : hooksIn(command.paths(), place).uninstall();
     if (!result.error.isEmpty())
         return command.failed(result.error);
     const QString settings = native(QFileInfo(folder).absoluteFilePath() + u"/settings.json"_s);
@@ -370,7 +363,7 @@ int skill(Command &command)
     }
     if (!QFileInfo(folder).isDir())
         return command.failed(u"%1 is no folder"_s.arg(native(folder)));
-    if (!noteAgentFolder(command.paths(), folder, &error) ||
+    if (!noteAgentFolder(command.paths(), {u"claude"_s, folder}, &error) ||
         !writeSkill(folder, setup, command.isSet(u"force"_s), &error))
         return command.failed(error);
     return Command::done(u"skill written to %1"_s.arg(native(skillFile(folder))));

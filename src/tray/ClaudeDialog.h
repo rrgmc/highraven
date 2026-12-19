@@ -1,8 +1,8 @@
 #pragma once
 
 #include "platform/core/AppPaths.h"
+#include "reporter/AgentSetup.h"
 #include "reporter/Aside.h"
-#include "reporter/ClaudeFolders.h"
 
 #include <QDialog>
 
@@ -30,7 +30,7 @@ public:
 
 private:
     void refresh(const QString &choose);
-    const ClaudeFolder *current() const;
+    const AgentAccount *current() const;
     void showCurrent();
     void update();
     void choose();
@@ -44,7 +44,7 @@ private:
     AppPaths m_paths;
     QString m_home;
     QStringList m_added;
-    QList<ClaudeFolder> m_folders;
+    QList<AgentAccount> m_folders;
     bool m_isBusy = false;
 
     QTreeWidget *m_list = nullptr;
