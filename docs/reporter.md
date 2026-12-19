@@ -289,6 +289,7 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 | `heartbeat_seconds` | the throttle; 0 sends every tool's end | 30 |
 | `notifications` | `machines`: whose sessions' notices show here | all |
 | `summaries` | `automatic`, `interval_minutes`, `model`, `claude` (the program), `prompts` (how many are kept) | off, 15, `haiku`, found, 5 |
+| `ecapplog` | send logs to [ECAppLog](https://github.com/RangelReale/ecapplog): `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven-reporter"}` | off (`false`) |
 
 The paired collectors are in `reporter/collectors.json`, with their tokens, readable by its owner only. Programs change it, not people. Reporter does not start with one that it cannot read, and then the hooks' events wait in the spool.
 

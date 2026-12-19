@@ -245,7 +245,7 @@ One UI runs per user and data folder. A second start asks the first one to show 
 
 ### Hiding to the tray
 
-**File > Settings…** has four choices, all off at first. The first three are kept in `ui/config.json`, and starting at sign-in is kept by the system (the per-user `Run` key on Windows, a LaunchAgent on macOS, an XDG autostart file on Linux), so changes made in the system's settings show here:
+**File > Settings…** has four choices, all off at first. The first three are kept in `ui/config.json`, and starting at sign-in is kept by the system (the per-user `Run` key on Windows, a LaunchAgent on macOS, an XDG autostart file on Linux), so changes made in the system's settings show here (`ui/config.json` also takes an optional `"ecapplog"` setting — off by default; `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven"}` — which **Settings…** preserves):
 
 - **Closing the window keeps High Raven in the tray.** The detached dashboards and the details windows hide with it, and come back with it. Quit still ends the program.
 - **Minimising the window moves it to the tray.** Only that window: a detached dashboard may be there to stay in sight on another monitor.

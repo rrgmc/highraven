@@ -254,6 +254,7 @@ So that a machine whose address changes is still found. Reporters and the UI sen
 - `notify` and `ntfy` are described under [Notifications](#notifications).
 - `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `ci_wait`, `stale`, `archive_ended`, `archive_idle`, `keep_events`. An unknown name or a wrong value stops the start with a message.
 - `forges` has the [tokens](#tokens-and-forges) for GitHub and GitLab, which the UI can change.
+- `ecapplog` sends the collector's logs to an [ECAppLog](https://github.com/RangelReale/ecapplog) viewer. Off by default (`false`). Accepts `true` (`127.0.0.1:13991`), `"host"` or `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven-collector"}`.
 - A file that others can read is made private at the next start, with a warning when it holds a token. The collector does not start when that fails.
 - `highraven-collector run` serves until it is stopped, `stop` stops the running one, and `status` says whether it runs, where, and which version. `autostart on`, `off` and `status` are about starting the tray version at logon.
 - `highraven-collector pair` opens it for pairing, shows the number of the machine that asks, and takes a yes or no. Ctrl+C closes it. `machines` lists the paired ones, and `machines remove <number or name>` revokes one. All of them ask the running collector.

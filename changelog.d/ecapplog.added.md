@@ -1,0 +1,1 @@
+- Collector, Reporter, and the UI now support sending logs to an ECAppLog viewer via an optional `"ecapplog"` setting in each app's `config.json` (off by default; accepts `true`, `"host:port"`, or `{"enabled": true, "address": "...", "port": 13991, "app": "..."}`).
