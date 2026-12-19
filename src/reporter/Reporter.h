@@ -1,6 +1,9 @@
 #pragma once
 
+#include "platform/channel/UiOpener.h"
+#include "platform/core/Autostart.h"
 #include "platform/core/InstanceLock.h"
+#include "platform/notify/Notifier.h"
 #include "reporter/Intake.h"
 #include "reporter/ReporterConfig.h"
 
@@ -8,13 +11,15 @@
 #include <QJsonObject>
 #include <QObject>
 
+#include <functional>
 #include <memory>
 
 namespace highraven
 {
 
+class Notices;
 class Outbox;
-class ReporterChannel;
+class ProgramChannel;
 class SessionCache;
 class SessionQueues;
 class Summaries;
@@ -26,7 +31,18 @@ class Reporter : public QObject
     Q_OBJECT
 
 public:
-    explicit Reporter(const AppPaths &paths, QObject *parent = nullptr);
+    // What it has from the system around it.
+    struct Options {
+        bool tray = false;                    // it has an icon
+        std::unique_ptr<Notifier> notifier;   // null shows no notifications,
+        QString whyNoNotifier;                // for this reason
+        std::unique_ptr<Autostart> autostart; // null stays off the logon entries
+        UiOpener::Start startUi;              // empty for the real one
+    };
+    // The real ones, as far as this copy may have them.
+    static Options systemOptions(const AppPaths &paths, bool tray);
+
+    Reporter(const AppPaths &paths, Options options, QObject *parent = nullptr);
     // Stops, if it was not stopped before.
     ~Reporter() override;
 
@@ -40,14 +56,26 @@ public:
     // The user wants it stopped, so hooks are not to start it again. The application quits.
     void quitOnPurpose();
 
-    // For the `status` command.
+    // For the `status` command and the icon's menu.
     QJsonObject status() const;
+    // While it runs.
+    Notices &notices() { return *m_notices; }
+
+    // Null for a copy that stays off the logon entries.
+    const Autostart *autostart() const { return m_options.autostart.get(); }
+    bool setAutostart(bool on, QString *error);
+
+    // Shows the UI, or a session in it, and starts it when it does not run.
+    void openUi(const QString &sessionId = {});
 
 private:
     void answer(const QJsonObject &request, const std::function<void(const QJsonObject &)> &done);
     bool startWork();
+    void leave(bool onPurpose);
+    void noteWhatToStart();
 
     AppPaths m_paths;
+    Options m_options;
     QString m_error;
     InstanceLock m_lock; // goes last
     QDateTime m_since;
@@ -57,8 +85,11 @@ private:
     std::unique_ptr<Summaries> m_summaries;
     std::unique_ptr<SessionQueues> m_queues;
     std::unique_ptr<Intake> m_intake;
-    std::unique_ptr<ReporterChannel> m_channel;
+    std::unique_ptr<Notices> m_notices;
+    std::unique_ptr<UiOpener> m_ui;
+    std::unique_ptr<ProgramChannel> m_channel;
     bool m_running = false;
+    bool m_leaving = false;
     bool m_onPurpose = false;
 };
 

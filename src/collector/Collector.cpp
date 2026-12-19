@@ -6,12 +6,19 @@
 #include "collector/LiveStream.h"
 #include "collector/Ntfy.h"
 #include "collector/QtHttpServer.h"
+#include "platform/channel/AutostartCommand.h"
+#include "platform/channel/ProgramChannel.h"
 #include "platform/core/PrivateFiles.h"
 
+#include <highraven/Version.h>
+
+#include <QCoreApplication>
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
 #include <QLoggingCategory>
+
+#include <algorithm>
 
 namespace highraven
 {
@@ -32,8 +39,13 @@ constexpr auto kNtfyLimit = 10s;
 
 } // namespace
 
-Collector::Collector(const AppPaths &paths, QObject *parent)
-    : QObject(parent), m_paths(paths), m_lock(paths, App::Collector)
+Collector::Options Collector::systemOptions(const AppPaths &paths, bool tray)
+{
+    return {.tray = tray, .autostart = systemAutostart(paths, App::Collector), .startUi = {}};
+}
+
+Collector::Collector(const AppPaths &paths, Options options, QObject *parent)
+    : QObject(parent), m_paths(paths), m_options(std::move(options)), m_lock(paths, App::Collector)
 {
 }
 
@@ -41,6 +53,8 @@ Collector::~Collector()
 {
     m_tick.stop();
     m_prune.stop();
+    if (m_channel)
+        m_channel->close();
     if (!m_server)
         return;
     // Every stream first, or the clients would keep the server busy.
@@ -64,6 +78,8 @@ InstanceLock::Result Collector::start()
     if (taken != InstanceLock::Result::Taken)
         return taken;
     const auto fail = [this] {
+        m_channel.reset();
+        m_ui.reset();
         m_ntfy.reset();
         m_server.reset();
         m_api.reset();
@@ -83,13 +99,24 @@ InstanceLock::Result Collector::start()
         m_error = error.message();
         return fail();
     }
+    m_ui = std::make_unique<UiOpener>(m_paths, m_options.startUi);
+    connect(m_ui.get(), &UiOpener::failed, this,
+            [](const QString &why) { qWarning("cannot open the UI: %s", qPrintable(why)); });
+    m_channel = std::make_unique<ProgramChannel>(
+        m_paths, App::Collector,
+        [this](const QJsonObject &request, const ProgramChannel::Answer &done) {
+            done(answer(request));
+        });
+    if (!m_channel->listen(&m_error))
+        return fail();
     // Only this computer, until M4 has HTTPS and paired machines.
     const quint16 port = config->port.value_or(m_paths.ports().collector);
     if (!m_server->listen(QHostAddress::LocalHost, port)) {
         m_error = u"cannot listen on port %1: %2"_s.arg(port).arg(m_server->errorString());
         return fail();
     }
-    if (config->token.isEmpty()) {
+    m_hasToken = !config->token.isEmpty();
+    if (!m_hasToken) {
         qWarning("no \"token\" in %s: every request is refused",
                  qPrintable(QDir::toNativeSeparators(m_paths.configFile(App::Collector))));
     }
@@ -121,6 +148,9 @@ void Collector::open(const CollectorConfig &config)
         m_ntfy = std::make_unique<Ntfy>(config.ntfy, kNtfyLimit);
         m_sentToPhone = m_board->newestNoticeId();
         connect(m_board.get(), &Board::noticeAdded, this, &Collector::sendToPhone);
+        connect(m_ntfy.get(), &Ntfy::done, this, [this](qint64, bool arrived) {
+            m_phoneError = arrived ? QString() : u"the last notice did not reach ntfy"_s;
+        });
     }
 }
 
@@ -129,7 +159,9 @@ void Collector::startClocks()
     connect(&m_tick, &QTimer::timeout, this, [this] {
         try {
             m_board->tick();
+            m_clockError.clear();
         } catch (const StoreError &error) {
+            m_clockError = error.message();
             qWarning("cannot archive or notify: %s", qPrintable(error.message()));
         }
     });
@@ -164,6 +196,52 @@ void Collector::sendToPhone()
     } catch (const StoreError &error) {
         qWarning("cannot read a notice for ntfy: %s", qPrintable(error.message()));
     }
+}
+
+QJsonObject Collector::answer(const QJsonObject &request)
+{
+    const QString action = request.value("do"_L1).toString();
+    if (action == "status"_L1)
+        return status();
+    if (action == "giveWay"_L1) {
+        // To the version with an icon, which waits for the lock. Once the answer is on its way.
+        QTimer::singleShot(50ms, this, [] { QCoreApplication::quit(); });
+        return {{"ok"_L1, true}};
+    }
+    if (action == "autostart"_L1)
+        return answerAutostart(request, m_options.autostart.get());
+    return {{"ok"_L1, false}, {"error"_L1, u"unknown"_s}};
+}
+
+QJsonObject Collector::status() const
+{
+    QJsonObject status{{"ok"_L1, true},
+                       {"tray"_L1, m_options.tray},
+                       {"version"_L1, QLatin1StringView(kVersion)},
+                       {"pid"_L1, QCoreApplication::applicationPid()},
+                       {"address"_L1, address()},
+                       {"has_token"_L1, m_hasToken},
+                       {"ntfy_error"_L1, m_phoneError}};
+    QString error = m_clockError;
+    try {
+        const QList<Session> sessions = m_board->sessions(false);
+        status.insert("sessions"_L1, sessions.size());
+        status.insert(
+            "waiting"_L1,
+            qint64(std::count_if(sessions.begin(), sessions.end(), [](const Session &session) {
+                return session.state == SessionState::NeedsInput;
+            })));
+    } catch (const StoreError &problem) {
+        error = problem.message();
+    }
+    status.insert("last_error"_L1, error);
+    return status;
+}
+
+void Collector::openUi()
+{
+    if (m_ui)
+        m_ui->open();
 }
 
 QString Collector::address() const

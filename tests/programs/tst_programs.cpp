@@ -1,6 +1,9 @@
 // The finished programs, each in a process of its own.
+#include "platform/channel/ProgramChannel.h"
+#include "platform/channel/SessionLink.h"
 #include "platform/channel/UiChannel.h"
 #include "platform/core/AppPaths.h"
+#include "platform/core/InstanceLock.h"
 #include "platform/core/PrivateFiles.h"
 #include "support/Program.h"
 
@@ -8,6 +11,7 @@
 
 #include <QDeadlineTimer>
 #include <QDir>
+#include <QJsonDocument>
 #include <QProcessEnvironment>
 #include <QTemporaryDir>
 #include <QTest>
@@ -79,8 +83,13 @@ private slots:
     void hookSaysNothing();
     void uiStarts();
     void oneUi();
+    void opensASessionsAddress();
     void oneOfEachApp_data();
     void oneOfEachApp();
+    void theTrayTakesOver_data();
+    void theTrayTakesOver();
+    void hooksStartTheLogonEntry();
+    void testCopiesDoNotStartAtLogon();
     void stopsWhenAsked_data();
     void stopsWhenAsked();
     void keepsItsFilesInOneFolder();
@@ -210,15 +219,33 @@ void ProgramsTest::oneUi()
     QVERIFY(waitUntilRunning(next, kUi, folder.path()));
 }
 
+// As Windows starts it when a notification is clicked.
+void ProgramsTest::opensASessionsAddress()
+{
+    const QTemporaryDir folder;
+    const QStringList arguments{"--data", folder.path(), sessionLink(QStringLiteral("claude:0f"))};
+    Program first(kUi, arguments);
+    first.start();
+    QVERIFY2(waitUntilRunning(first, kUi, folder.path()), first.errorOutput().constData());
+    Program second(kUi, arguments);
+    QVERIFY(second.run());
+    QCOMPARE(second.process().exitCode(), 0);
+    QCOMPARE(first.process().state(), QProcess::Running);
+    // Whatever else a web page asks for.
+    Program other(kUi, {"--data", folder.path(), "highraven:delete/claude%3A0f"});
+    QVERIFY(other.run());
+    QCOMPARE(other.process().exitCode(), 2);
+}
+
 void ProgramsTest::oneOfEachApp_data()
 {
     QTest::addColumn<QString>("first");
     QTest::addColumn<QString>("second");
     for (const auto &[headless, tray] :
          {std::pair{kReporter, kReporterTray}, std::pair{kCollector, kCollectorTray}}) {
-        QTest::addRow("%s, then its tray", qPrintable(headless)) << headless << tray;
         QTest::addRow("%s, then headless", qPrintable(tray)) << tray << headless;
         QTest::addRow("%s twice", qPrintable(headless)) << headless << headless;
+        QTest::addRow("%s twice", qPrintable(tray)) << tray << tray;
     }
 }
 
@@ -250,6 +277,87 @@ void ProgramsTest::oneOfEachApp()
     Program next(second, toRun(second, folder.path()));
     next.start();
     QVERIFY2(next.waitForOutput("running for"), next.errorOutput().constData());
+}
+
+// At sign-in the hooks can be faster than the logon entries.
+void ProgramsTest::theTrayTakesOver_data()
+{
+    QTest::addColumn<QString>("headless");
+    QTest::addColumn<QString>("tray");
+    QTest::addColumn<App>("app");
+    QTest::newRow("reporter") << kReporter << kReporterTray << App::Reporter;
+    QTest::newRow("collector") << kCollector << kCollectorTray << App::Collector;
+}
+
+void ProgramsTest::theTrayTakesOver()
+{
+    QFETCH(QString, headless);
+    QFETCH(QString, tray);
+    QFETCH(App, app);
+    const QTemporaryDir folder;
+    Program first(headless, toRun(headless, folder.path()));
+    first.start();
+    QVERIFY2(first.waitForOutput("running for"), first.errorOutput().constData());
+    Program second(tray, toRun(tray, folder.path()));
+    second.start();
+    QVERIFY2(second.waitForOutput("running for"), second.errorOutput().constData());
+    QVERIFY(first.process().state() == QProcess::NotRunning || first.process().waitForFinished());
+    QCOMPARE(first.process().exitStatus(), QProcess::NormalExit);
+    QCOMPARE(first.process().exitCode(), 0);
+    const auto status =
+        askProgram(AppPaths(folder.path()), app, {{"do", "status"}}, std::chrono::seconds(30));
+    QVERIFY(status);
+    QCOMPARE(status->value(QLatin1String("pid")).toInteger(), second.process().processId());
+    QCOMPARE(status->value(QLatin1String("tray")), QJsonValue(true));
+}
+
+// With a logon entry, hooks bring up the program with the icon.
+void ProgramsTest::hooksStartTheLogonEntry()
+{
+    const QTemporaryDir folder;
+    const AppPaths paths(folder.path());
+    QVERIFY(ensurePrivateFolder(paths.dataFolder(App::Reporter)));
+    QFile start(paths.reporterStartFile());
+    QVERIFY(start.open(QIODevice::WriteOnly));
+    start.write(QJsonDocument(QJsonObject{{"program", Program(kReporterTray).process().program()}})
+                    .toJson());
+    start.close();
+
+    Program hook(kHook, {"--data", folder.path(), "--agent", "claude"});
+    QVERIFY(hook.run("{\"hook_event_name\":\"Stop\",\"session_id\":\"a\"}"));
+    QCOMPARE(hook.output(), QByteArray());
+    std::optional<QJsonObject> status;
+    QTRY_VERIFY_WITH_TIMEOUT(
+        (status = askProgram(paths, App::Reporter, {{"do", "status"}}, std::chrono::seconds(1))),
+        60000);
+    const qint64 pid = status->value(QLatin1String("pid")).toInteger();
+    const bool isTheTray = status->value(QLatin1String("tray")).toBool();
+    // It is nobody's child, so it has to be ended here.
+    askProgram(paths, App::Reporter, {{"do", "stop"}}, std::chrono::seconds(30));
+    InstanceLock lock(paths, App::Reporter);
+    const QDeadlineTimer deadline(30000);
+    while (lock.take() != InstanceLock::Result::Taken) {
+        if (deadline.hasExpired()) {
+            killProcess(pid);
+            QFAIL("it did not stop");
+        }
+        QTest::qWait(20);
+    }
+    QVERIFY(isTheTray);
+}
+
+void ProgramsTest::testCopiesDoNotStartAtLogon()
+{
+    const QTemporaryDir folder;
+    for (const QString &name : {kReporter, kCollector}) {
+        Program program(name, {"--data", folder.path(), "autostart", "on"});
+        QVERIFY(program.run());
+        QCOMPARE(program.process().exitCode(), 1);
+        QVERIFY2(program.errorOutput().contains("test copy"), program.errorOutput());
+        Program wrong(name, {"--data", folder.path(), "autostart", "perhaps"});
+        QVERIFY(wrong.run());
+        QCOMPARE(wrong.process().exitCode(), 2);
+    }
 }
 
 void ProgramsTest::stopsWhenAsked_data()

@@ -1,0 +1,117 @@
+#include "tray/TrayPicture.h"
+
+#include <QPainter>
+#include <QPainterPath>
+
+namespace highraven
+{
+
+namespace
+{
+
+using Health = TrayView::Health;
+
+// In a square of 16 units. These colours stand out on a dark and on a light taskbar.
+constexpr QColor kBlue(0x5b, 0x7c, 0xfa);
+constexpr QColor kGrey(0x8a, 0x93, 0xa5);
+constexpr QColor kAmber(0xf5, 0x9e, 0x0b);
+constexpr QColor kRed(0xe1, 0x3c, 0x3c);
+
+QPainterPath disc(qreal x, qreal y, qreal radius)
+{
+    QPainterPath path;
+    path.addEllipse(QPointF(x, y), radius, radius);
+    return path;
+}
+
+// A hole. Joining or subtracting paths would do too, but turns their curves into corners.
+void clear(QPainter &painter, const QPainterPath &path)
+{
+    painter.setCompositionMode(QPainter::CompositionMode_Clear);
+    painter.fillPath(path, Qt::black);
+    painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+}
+
+void paintRaven(QPainter &painter, const QColor &colour)
+{
+    // The parts overlap and all go round the same way, so together they are one shape.
+    QPainterPath shape = disc(7, 6.4, 4.9);
+    shape.setFillRule(Qt::WindingFill);
+    QPainterPath beak(QPointF(9.6, 2.6));
+    beak.quadTo(14.2, 3.8, 15.6, 8.4);
+    beak.quadTo(12.6, 8.2, 9.4, 9.6);
+    beak.closeSubpath();
+    shape.addPath(beak);
+    QPainterPath neck(QPointF(11.6, 7.6));
+    neck.quadTo(10.2, 11.6, 11, 15.2);
+    neck.lineTo(0.8, 15.2);
+    neck.quadTo(2.6, 11, 2.1, 6.4);
+    neck.closeSubpath();
+    shape.addPath(neck);
+    painter.fillPath(shape, colour);
+    clear(painter, disc(8.3, 5.6, 1.15));
+}
+
+void paintStack(QPainter &painter, const QColor &colour)
+{
+    for (const qreal top : {1.0, 6.0, 11.0}) {
+        QPainterPath bar;
+        bar.addRoundedRect(QRectF(1, top, 14, 4), 1.2, 1.2);
+        painter.fillPath(bar, colour);
+        clear(painter, disc(3.9, top + 2, 0.9));
+    }
+}
+
+void paintBadge(QPainter &painter, Health health, bool oneColour)
+{
+    clear(painter, disc(12, 12, 4.9)); // a gap around it, so that it stands apart
+    if (health == Health::Waiting) {
+        painter.fillPath(disc(12, 12, 3.2), oneColour ? QColor(Qt::black) : kAmber);
+        return;
+    }
+    painter.fillPath(disc(12, 12, 4), oneColour ? QColor(Qt::black) : kRed);
+    QPainterPath mark;
+    mark.addRect(QRectF(11.3, 9.4, 1.4, 3.2));
+    mark.addRect(QRectF(11.3, 13.2, 1.4, 1.4));
+    if (oneColour)
+        clear(painter, mark);
+    else
+        painter.fillPath(mark, Qt::white);
+}
+
+} // namespace
+
+void paintTrayPicture(QPainter &painter, qreal size, App app, Health health, bool oneColour)
+{
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.scale(size / 16, size / 16);
+    QColor colour = oneColour ? QColor(Qt::black) : health == Health::Starting ? kGrey : kBlue;
+    if (oneColour && health == Health::Starting)
+        colour.setAlphaF(0.45F);
+    if (app == App::Collector)
+        paintStack(painter, colour);
+    else
+        paintRaven(painter, colour);
+    if (health == Health::Waiting || health == Health::Trouble)
+        paintBadge(painter, health, oneColour);
+    painter.restore();
+}
+
+QIcon trayPicture(App app, Health health, bool oneColour)
+{
+    QIcon icon;
+    // What the systems ask for, at their scales.
+    for (const int size : {16, 18, 20, 22, 24, 32, 36, 40, 48, 64}) {
+        QPixmap pixmap(size, size);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        paintTrayPicture(painter, size, app, health, oneColour);
+        painter.end();
+        icon.addPixmap(pixmap);
+    }
+    icon.setIsMask(oneColour);
+    return icon;
+}
+
+} // namespace highraven

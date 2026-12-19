@@ -34,20 +34,34 @@ void complain(const char *what)
     std::fprintf(stderr, "highraven-hook: %s\n", what);
 }
 
-// The headless Reporter, from the folder the hook is in.
+// The program of the logon entry, when there is one (reporter/ReporterStart.h). Otherwise the
+// headless Reporter from the folder the hook is in, and on macOS the version with an icon, which
+// alone shows notifications there.
 void startReporter(const HookPaths &paths, const HookOptions &options)
 {
-#ifdef _WIN32
-    const std::filesystem::path program = hookProgramFolder() / "highraven-reporter.exe";
-#else
-    const std::filesystem::path program = hookProgramFolder() / "highraven-reporter";
+    std::filesystem::path program = hookReporterToStart(paths.reporterStartFile());
+#ifdef __APPLE__
+    if (program.empty()) {
+        program = hookProgramFolder() / "highraven-reporter-tray.app" / "Contents" / "MacOS" /
+                  "highraven-reporter-tray";
+        std::error_code error;
+        if (!std::filesystem::is_regular_file(program, error))
+            program.clear();
+    }
 #endif
     std::vector<std::filesystem::path> arguments;
     if (options.testMode)
         arguments = {"--data", paths.root()};
-    arguments.push_back("run");
+    if (program.empty()) {
+#ifdef _WIN32
+        program = hookProgramFolder() / "highraven-reporter.exe";
+#else
+        program = hookProgramFolder() / "highraven-reporter";
+#endif
+        arguments.push_back("run");
+    }
     if (!hookStartDetached(program, arguments, paths.root()))
-        complain("cannot start highraven-reporter");
+        complain("cannot start Reporter");
 }
 
 void handOverEvent(const HookOptions &options)

@@ -149,6 +149,17 @@ std::optional<ReporterConfig> ReporterConfig::load(const AppPaths &paths, QStrin
     if (const QString model = summaries.value("model"_L1).toString(); !model.isEmpty())
         config.summaries.model = model;
     config.summaries.claude = cleanPath(summaries.value("claude"_L1).toString());
+
+    const QJsonValue machines = json.value("notifications"_L1).toObject().value("machines"_L1);
+    if (!machines.isUndefined() && !machines.isArray())
+        return fail(u"\"machines\" of \"notifications\" is not a list of names"_s);
+    const QJsonArray names = machines.toArray();
+    for (const QJsonValue &name : names) {
+        const QString clean = cleanName(name.toString(), kMaxMachine);
+        if (clean.isEmpty())
+            return fail(u"\"machines\" of \"notifications\" is not a list of names"_s);
+        config.notifications.machines.append(clean);
+    }
     return config;
 }
 

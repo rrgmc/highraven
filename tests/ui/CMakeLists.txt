@@ -26,5 +26,5 @@ endif()
 # Pictures of the windows, to look at: cmake --build ... --target highraven_pictures
 highraven_add_program(highraven_pictures
     SOURCES pictures.cpp RealPanels.h
-    LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
+    LIBRARIES highraven_ui highraven_tray highraven_collector_core highraven_test_samples)
 set_target_properties(highraven_pictures PROPERTIES EXCLUDE_FROM_ALL TRUE)

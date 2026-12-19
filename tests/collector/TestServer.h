@@ -17,19 +17,19 @@ namespace highraven::testing
 
 inline const QString kToken = QStringLiteral("a-token-for-tests");
 
-// The whole collector but its start, on a free port.
+// The whole collector but its start, on a free port, or on the one given.
 class TestServer
 {
 public:
     explicit TestServer(const LiveStream::Timing &timing = {},
-                        const QTimeZone &timeZone = QTimeZone::UTC)
+                        const QTimeZone &timeZone = QTimeZone::UTC, quint16 port = 0)
         : board({}, timeZone),
           stream(*board, timing),
           m_api(*board, stream, AccessList(kToken)),
           server([this](const HttpRequest &request) { return m_api.answer(request); })
     {
         m_network.setProxy(QNetworkProxy::NoProxy);
-        if (!server.listen(QHostAddress::LocalHost, 0))
+        if (!server.listen(QHostAddress::LocalHost, port))
             qFatal("cannot listen: %s", qPrintable(server.errorString()));
     }
 

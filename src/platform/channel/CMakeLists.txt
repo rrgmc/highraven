@@ -1,12 +1,19 @@
-# How the other programs talk to the UI that is running.
+# How our programs talk to each other on one machine.
 highraven_add_library(highraven_platform_channel
+    AutostartCommand.cpp AutostartCommand.h
     Foreground.h
-    UiChannel.cpp UiChannel.h)
+    ProgramChannel.cpp ProgramChannel.h
+    SessionLink.cpp SessionLink.h
+    TakeOver.cpp TakeOver.h
+    UiChannel.cpp UiChannel.h
+    UiOpener.cpp UiOpener.h)
 target_link_libraries(highraven_platform_channel PUBLIC highraven_platform_core Qt6::Network)
 
 if(WIN32)
-    target_sources(highraven_platform_channel PRIVATE Foreground_windows.cpp)
+    target_sources(highraven_platform_channel PRIVATE Foreground_windows.cpp UiStart_other.cpp)
     target_link_libraries(highraven_platform_channel PRIVATE User32)
+elseif(APPLE)
+    target_sources(highraven_platform_channel PRIVATE Foreground_posix.cpp UiStart_mac.cpp)
 else()
-    target_sources(highraven_platform_channel PRIVATE Foreground_posix.cpp)
+    target_sources(highraven_platform_channel PRIVATE Foreground_posix.cpp UiStart_other.cpp)
 endif()
