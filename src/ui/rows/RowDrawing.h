@@ -78,6 +78,7 @@ struct RowPart {
         Rail,     // the line that joins the dots of a timeline
         Arrow,    // of a group: `share` is 1 when it is open
         Meter,    // filled up to `share`
+        Done,     // a tick in a circle of the colour
         Segments, // a bar made of `segments`, by their sizes
         Question  // the mark before one
     };

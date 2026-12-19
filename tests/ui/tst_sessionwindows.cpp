@@ -228,6 +228,10 @@ private slots:
         };
         QVERIFY(text("question").startsWith("The old layout is still used"));
         QVERIFY(text("summary").startsWith("Moved the button"));
+        const auto *tasks = details->findChild<QWidget *>("tasks");
+        QVERIFY(tasks->isVisible());
+        QVERIFY(tasks->accessibleDescription().contains("The same on the registration page: in"));
+        QVERIFY(!factsOf(*details).contains("the task list"));
         QVERIFY(text("context").contains("of 200k tokens"));
         QVERIFY(text("contextShare").endsWith('%'));
         QVERIFY(text("tokensNote").isEmpty());
@@ -252,6 +256,13 @@ private slots:
         QVERIFY(open->isVisible());
         QVERIFY(open->text().startsWith("Open in Claude"));
         QVERIFY(!factsOf(*details).contains("/remote-control"));
+        Event changed = answered.event(EventType::ToolEnd, live->now());
+        changed.id = "another-format";
+        changed.tasks.emplace();
+        changed.unreadable = QStringList{"task_list"};
+        live->board().apply({changed});
+        QTRY_VERIFY(!tasks->isVisible());
+        QVERIFY(factsOf(*details).contains("the task list. Claude Code may write it"));
         UrlSink sink;
         open->click();
         QCOMPARE(sink.opened, QUrl(turn.open->web));

@@ -99,6 +99,7 @@ void PanelSettingsDialog::showSettings(const SessionListSettings &settings)
             form->addRow(box);
             return box;
         };
+        m_tasks = add(tr("Show the step a session works on"), u"tasks"_s, m_settings.tasks);
         m_summaries = add(tr("Show summaries"), u"summaries"_s, m_settings.summaries);
         m_ended = add(tr("Show ended sessions"), u"ended"_s, m_settings.ended);
         m_archived = add(tr("Show archived sessions"), u"archived"_s, m_settings.archived);
@@ -199,6 +200,7 @@ SessionListSettings PanelSettingsDialog::settings() const
     if (m_group) {
         settings.group = m_group->group();
         settings.order = SessionOrder(m_order->currentData().toInt());
+        settings.tasks = m_tasks->isChecked();
         settings.summaries = m_summaries->isChecked();
         settings.ended = m_ended->isChecked();
         settings.archived = m_archived->isChecked();

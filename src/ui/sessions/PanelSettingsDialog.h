@@ -52,6 +52,7 @@ private:
     FilterForm *m_filter = nullptr;
     GroupEditor *m_group = nullptr;
     QComboBox *m_order = nullptr;
+    QCheckBox *m_tasks = nullptr;
     QCheckBox *m_summaries = nullptr;
     QCheckBox *m_ended = nullptr;
     QCheckBox *m_archived = nullptr;

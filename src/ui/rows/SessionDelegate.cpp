@@ -29,9 +29,15 @@ bool hasQuestion(const Session &session)
            !session.needs->message.isEmpty();
 }
 
+bool hasStep(const SessionRow &row)
+{
+    return row.showsTasks && SessionParts::currentStep(row.session->session);
+}
+
+// What it does now says more than what it had done.
 bool hasSummary(const SessionRow &row)
 {
-    return row.showsSummary && !row.session->session.summary.isEmpty();
+    return row.showsSummary && !row.session->session.summary.isEmpty() && !hasStep(row);
 }
 
 // Under the title, so that the titles and what belongs to them are one block.
@@ -57,7 +63,7 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
         return style.lineHeight() + 2 * kPadding;
     const Session &session = row->session->session;
     const int small = (viewWidth < kNarrow ? 1 : 0) + (hasQuestion(session) ? 1 : 0) +
-                      (hasSummary(*row) ? 1 : 0) +
+                      (hasStep(*row) || hasSummary(*row) ? 1 : 0) +
                       SessionParts::repoLines(session, SessionParts::Repos::Active);
     return 2 * kPadding + style.lineHeight() + small * style.smallLineHeight();
 }
@@ -179,6 +185,8 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
 
     // The title gives way to what stands after it, as far as a third of the room.
     std::vector<SessionParts::Tag> tags = SessionParts::tagsOf(session);
+    if (const auto unfinished = SessionParts::unfinishedTag(session); unfinished && row.showsTasks)
+        tags.push_back(*unfinished);
     const bool showsCategory = row.showsCategory && session.category.id != 0;
     if (showsCategory && !isNarrow)
         tags.push_back(SessionParts::categoryTag(session.category));
@@ -218,6 +226,10 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
             text->toolTip = session.needs->message;
             text->colour = rowcolours::attention;
         }
+    }
+    if (hasStep(row)) {
+        RowLine step = nextLine();
+        SessionParts::addStep(step, session, now);
     }
     if (hasSummary(row)) {
         RowLine summary = nextLine();

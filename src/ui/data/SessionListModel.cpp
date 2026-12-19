@@ -139,6 +139,7 @@ private:
             row.fields.push_back({GroupLevel::Account, session.account});
         row.showsAgent = !m_settings.group.contains(GroupLevel::Agent);
         row.showsCategory = !m_groupsCategory;
+        row.showsTasks = m_settings.tasks;
         row.showsSummary = m_settings.summaries;
         row.category = category;
         return row;
