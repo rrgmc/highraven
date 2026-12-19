@@ -1,5 +1,6 @@
 // The finished programs, each in a process of its own.
 #include "platform/core/AppPaths.h"
+#include "platform/core/PrivateFiles.h"
 #include "support/Program.h"
 
 #include <highraven/Version.h>
@@ -125,6 +126,14 @@ void ProgramsTest::hookSaysNothing()
 {
     QFETCH(QStringList, arguments);
     const QTemporaryDir home;
+    // Reporter was stopped on purpose, or the hook would start the real one, which would stay.
+    const AppPaths paths(home.filePath(QStringLiteral(".highraven")));
+    QVERIFY(ensurePrivateFolder(paths.dataFolder(App::Reporter)));
+    QFile endpoint(paths.reporterEndpointFile());
+    QVERIFY(endpoint.open(QIODevice::WriteOnly));
+    endpoint.write("{\"port\":0,\"token\":\"\",\"stopped\":true}");
+    endpoint.close();
+
     Program hook(kHook, arguments, home.path());
     QVERIFY(hook.run("{\"hook_event_name\":\"Stop\"}"));
     QCOMPARE(hook.process().exitCode(), 0);

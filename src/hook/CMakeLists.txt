@@ -2,18 +2,24 @@
 set(CMAKE_AUTOMOC OFF)
 
 set(sources
+    HandOver.cpp HandOver.h
+    HookJson.cpp HookJson.h
     HookOptions.cpp HookOptions.h
     HookOutput.h
     HookPaths.cpp HookPaths.h
-    HookSystem.h)
+    HookSocket.h
+    HookSpool.cpp HookSpool.h
+    HookSystem.cpp HookSystem.h)
 if(WIN32)
-    list(APPEND sources HookOutput_windows.cpp HookSystem_windows.cpp)
+    list(APPEND sources HookOutput_windows.cpp HookSocket_windows.cpp HookSystem_windows.cpp)
+    set(system Ws2_32 User32 Advapi32)
 else()
-    list(APPEND sources HookOutput_posix.cpp HookSystem_posix.cpp)
+    list(APPEND sources HookOutput_posix.cpp HookSocket_posix.cpp HookSystem_posix.cpp)
+    set(system)
 endif()
 
 highraven_add_library(highraven_hook_core ${sources})
-target_link_libraries(highraven_hook_core PUBLIC highraven_version)
+target_link_libraries(highraven_hook_core PUBLIC highraven_version ${system})
 
 if(WIN32)
     # The hook carries its C runtime, so that nothing has to be loaded or installed for it. Qt does
@@ -21,7 +27,7 @@ if(WIN32)
     set_target_properties(highraven_hook_core PROPERTIES
         MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     highraven_add_library(highraven_hook_core_for_tests ${sources})
-    target_link_libraries(highraven_hook_core_for_tests PUBLIC highraven_version)
+    target_link_libraries(highraven_hook_core_for_tests PUBLIC highraven_version ${system})
 else()
     add_library(highraven_hook_core_for_tests ALIAS highraven_hook_core)
 endif()

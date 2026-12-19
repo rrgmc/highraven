@@ -1,19 +1,115 @@
 #include "hook.h"
 
+#include "hook/HandOver.h"
+#include "hook/HookJson.h"
 #include "hook/HookOptions.h"
 #include "hook/HookOutput.h"
+#include "hook/HookPaths.h"
+#include "hook/HookSpool.h"
+#include "hook/HookSystem.h"
 
 #include <highraven/Version.h>
 
+#include <cstdio>
+
 using namespace highraven;
+
+namespace
+{
+
+constexpr std::int64_t kSecond = 1000000;
+// The whole hand-over, from the connection to the answer.
+constexpr std::int64_t kHandOverTime = kSecond / 5;
+// At most one start of Reporter a minute, whatever the number of hooks.
+constexpr std::int64_t kStartInterval = 60 * kSecond;
+// The hooks of an event that is spooled first share 1.5 s, so Reporter is started only before this.
+constexpr std::int64_t kHurriedStartTime = kSecond;
+// An input this long is not worth a session's time: 100 times the longest one seen.
+constexpr std::size_t kInputLimit = 16 * 1024 * 1024;
+// Nothing here takes long except an agent that never closes stdin.
+constexpr unsigned kLifetimeSeconds = 30;
+
+void complain(const char *what)
+{
+    std::fprintf(stderr, "highraven-hook: %s\n", what);
+}
+
+// The headless Reporter, from the folder the hook is in.
+void startReporter(const HookPaths &paths, const HookOptions &options)
+{
+#ifdef _WIN32
+    const std::filesystem::path program = hookProgramFolder() / "highraven-reporter.exe";
+#else
+    const std::filesystem::path program = hookProgramFolder() / "highraven-reporter";
+#endif
+    std::vector<std::filesystem::path> arguments;
+    if (options.testMode)
+        arguments = {"--data", paths.root()};
+    arguments.push_back("run");
+    if (!hookStartDetached(program, arguments, paths.root()))
+        complain("cannot start highraven-reporter");
+}
+
+void handOverEvent(const HookOptions &options)
+{
+    const HookPaths paths(options);
+    if (paths.root().empty())
+        return;
+    const std::int64_t at = hookProcessStart();
+    const std::string id = hookRandomId();
+    const auto input = hookReadInput(kInputLimit);
+    if (!input) {
+        complain("the input is too long");
+        return;
+    }
+    const std::string_view object = jsonObject(*input); // a part of it, not a copy
+    if (object.empty()) {
+        complain("the input is not a JSON object");
+        return;
+    }
+
+    const std::string body = handOverBody(options, id, at, object);
+    HookSpool spool(paths.spoolFolder(), at, id);
+    if (options.spoolFirst)
+        spool.write(body);
+
+    const HookEndpoint endpoint = HookEndpoint::read(paths);
+    int status = 0;
+    const HandOverResult result = handOver(endpoint, body, hookNow() + kHandOverTime, &status);
+    if (result == HandOverResult::Taken) {
+        if (spool.written())
+            spool.remove();
+        return;
+    }
+    if (result == HandOverResult::Refused)
+        std::fprintf(stderr, "highraven-hook: Reporter refused an event (status %d)\n", status);
+
+    if (!spool.written() && !spool.write(body))
+        complain("cannot write to the spool");
+    const bool inTime = !options.spoolFirst || hookNow() - at < kHurriedStartTime;
+    if (result == HandOverResult::NoAnswer && !endpoint.stopped && inTime &&
+        hookClaim(paths.spoolFolder() / "started", hookNow(), kStartInterval))
+        startReporter(paths, options);
+    if (inTime)
+        spool.trim();
+}
+
+} // namespace
 
 void runHook(const std::vector<std::string> &arguments) noexcept
 {
+    hookIgnoreSignals();
     try {
         const HookOptions options = HookOptions::parse(arguments);
-        if (options.version)
+        if (options.version) {
             hookPrintLine(std::string("highraven-hook ") + kVersion);
-        // The hand-over to Reporter and the spool come with M3 (docs/milestones.md).
+            return;
+        }
+        // Reporter's own `claude -p`, which writes a summary, is not a session to watch.
+        if (hookVariable("HIGHRAVEN_SUMMARY"))
+            return;
+        hookEndAfter(kLifetimeSeconds);
+        handOverEvent(options);
     } catch (...) {
         // Nobody to tell: stdout is the agent's, and the session goes on.
     }
