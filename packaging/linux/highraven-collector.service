@@ -10,7 +10,7 @@ Description=High Raven collector
 
 [Service]
 # Where the archive was unpacked. %h is the home folder.
-ExecStart=%h/.local/opt/highraven-collector/highraven-collector run
+ExecStart=%h/highraven-collector/highraven-collector run
 Environment=LANG=C.UTF-8
 # After a crash only: `highraven-collector stop` lasts. The delays grow with systemd 254 or newer,
 # and older ones ignore the last two lines.

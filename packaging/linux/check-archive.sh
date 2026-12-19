@@ -1,40 +1,43 @@
 #!/bin/bash
-# Tries the finished archive of the headless Reporter in a fresh container of each distribution, as
-# a user who is not root: installs it, sends events through its hook to a collector over TLS,
-# upgrades it while hooks come in, and removes it. Needs Docker, and changes nothing outside.
+# Tries the finished archives in a fresh container of each distribution, as a user who is not root:
+# installs the one of the headless Reporter, sends events through its hook to a collector over TLS,
+# upgrades it while hooks come in, and removes it. Then the collector's and the desktop's, whose
+# windows open on screens that nobody sees. Needs Docker, and changes nothing outside.
 #
-#   bash packaging/linux/check-archive.sh <archive> <collector> [<image>...]
-#
-# package.sh makes both files: the archive, and check/collector.tar.gz.
+#   bash packaging/linux/check-archive.sh <folder with the archives> [<image>...]
 #
 # shellcheck disable=SC2012,SC2329 # plain file names; functions that works and until_true call
 
 set -u
 
 if [ "${1-}" != inside ]; then
-    [ $# -ge 2 ] || { sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 2; }
+    [ $# -ge 1 ] || { sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 2; }
     here=$(cd "$(dirname "$0")" && pwd)
-    archive=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
-    collector=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
-    shift 2
+    archives=$(cd "$1" && pwd) || exit 2
+    shift
     [ $# -gt 0 ] || set -- almalinux:9 ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 \
         debian:12 debian:13 fedora:latest debian:11
     export MSYS_NO_PATHCONV=1 # or Git Bash changes the paths of the container
     container=hr-linuxpkg-check-$$
     trap 'docker rm -f "$container" > /dev/null 2>&1' EXIT
     inside() { # <user> <part>
-        docker exec -u "$1" -e LC_ALL=C.UTF-8 "$container" \
+        local proxy=() # for the packages, when one is set here
+        [ "$1" != root ] || proxy=(-e http_proxy -e https_proxy)
+        docker exec -u "$1" -e LC_ALL=C.UTF-8 ${proxy[@]+"${proxy[@]}"} "$container" \
             bash /usr/local/bin/check-archive inside "$image" "$2"
     }
     try() {
         docker run -d --init --platform linux/amd64 --name "$container" \
-            -v "$here/check-archive.sh:/check.sh:ro" -v "$archive:/archive.tar.gz:ro" \
-            -v "$collector:/collector.tar.gz:ro" "$image" sleep infinity > /dev/null &&
+            -v "$here/check-archive.sh:/check.sh:ro" -v "$archives:/archives:ro" \
+            "$image" sleep infinity > /dev/null &&
             # A copy that the user can read, whatever the rights outside.
             docker exec "$container" install -m 755 /check.sh /usr/local/bin/check-archive &&
             docker exec "$container" useradd -m -s /bin/bash me &&
             inside me before &&
-            { [ "$image" = debian:11 ] || { inside root packages && inside me all; }; }
+            { [ "$image" = debian:11 ] || {
+                inside root packages && inside me reporter && inside me collector &&
+                    inside root desktop-packages && inside me desktop
+            }; }
     }
     failed=""
     for image in "$@"; do
@@ -86,43 +89,62 @@ finish() {
     [ "$FAILURES" = 0 ] || echo "$FAILURES failed"
     exit "$((FAILURES > 0))"
 }
-unpack() { tar -xzf /archive.tar.gz -C /home/me; }
+unpack() { # [<name>]
+    tar -xzf /archives/"${1:-highraven-reporter}"-[0-9]*-linux-x86_64.tar.gz -C /home/me
+}
 names() { ls "$@" | paste -sd ' '; }
 
-if [ "$PART" = packages ]; then # as docs/install.md says
+# The packages that docs/install.md names. The last ones of the desktop show windows with no screen.
+DEBIAN="libssl3 libgssapi-krb5-2 libdbus-1-3"
+FEDORA="openssl-libs krb5-libs dbus-libs"
+if [ "$PART" = desktop-packages ]; then
+    DEBIAN="libegl1 libfontconfig1 libfreetype6 libgl1 libglib2.0-0 libwayland-client0 \
+        libwayland-cursor0 libx11-xcb1 libxcb-randr0 libxcb-render0 libxcb-shape0 libxcb-shm0 \
+        libxcb-sync1 libxcb-xfixes0 libxcb-xkb1 libxkbcommon-x11-0 libxkbcommon0 \
+        xvfb weston x11-utils desktop-file-utils fonts-dejavu-core"
+    FEDORA="fontconfig freetype glib2 libglvnd-egl libglvnd-glx libwayland-client \
+        libwayland-cursor libX11-xcb libxcb libxkbcommon libxkbcommon-x11"
+fi
+case $PART in *packages)
     if command -v apt-get > /dev/null; then
         export DEBIAN_FRONTEND=noninteractive
-        apt-get update && apt-get install -y --no-install-recommends \
-            libssl3 libgssapi-krb5-2 libdbus-1-3
+        # shellcheck disable=SC2086 # several packages
+        apt-get -o Acquire::Retries=5 update &&
+            apt-get -o Acquire::Retries=5 install -y --no-install-recommends $DEBIAN
     else
-        dnf install -y --setopt=install_weak_deps=False openssl-libs krb5-libs dbus-libs
-    fi > /var/log/packages-check 2>&1 || { cat /var/log/packages-check; exit 1; }
+        # shellcheck disable=SC2086
+        dnf install -y --setopt=install_weak_deps=False $FEDORA
+    fi > /var/log/packages-check 2>&1 || { tail -n 20 /var/log/packages-check; exit 1; }
     exit 0
-fi
+    ;;
+esac
 
 export HOME=/home/me
 cd /home/me || exit 1
 if [ "$PART" = before ]; then
-    echo "== Without the libraries of the system"
-    unpack
-    said=$(sh "$PLACE/install.sh" 2>&1)
-    code=$?
-    if [ "$IMAGE" = debian:11 ]; then
-        is "too old a system: exit code" $code 1
-        has "and it says so" "$said" "too old"
-    elif [ $code != 0 ]; then
-        has "it says which are missing" "$said" "libssl3"
-    else
-        echo "        this image has them all"
-    fi
-    [ $code = 0 ] || is "and changes nothing" "$(names "$PLACE")" "install.sh new uninstall.sh"
-    rm -rf /home/me/highraven-reporter
+    for name in highraven-reporter highraven-collector highraven; do
+        echo "== $name without the libraries of the system"
+        unpack $name
+        said=$(sh "/home/me/$name/install.sh" 2>&1)
+        code=$?
+        if [ "$IMAGE" = debian:11 ]; then
+            is "too old a system: exit code" $code 1
+            has "and it says so" "$said" "too old"
+        elif [ $code != 0 ]; then
+            has "it says which are missing" "$said" "libssl3"
+        else
+            echo "        this image has them all"
+        fi
+        [ $code = 0 ] ||
+            is "and changes nothing" "$(names "/home/me/$name")" "install.sh new uninstall.sh"
+        rm -rf "/home/me/${name:?}" /home/me/.local
+    done
     finish
 fi
 
 REPORTER=$PLACE/highraven-reporter
 HOOK=$PLACE/highraven-hook
-COLLECTOR=/home/me/collector/highraven-collector
+COLLECTOR=/home/me/collector/new/highraven-collector
 # Neither ps nor pgrep is in every image.
 reporter_pid() {
     local program
@@ -142,6 +164,179 @@ event() { # <session>
         "$1" | "$HOOK" --agent claude
 }
 
+running() { # <program>, of any folder here: its process ids
+    local program
+    for program in /proc/[0-9]*; do
+        case $(readlink "$program/exe" 2> /dev/null) in
+        /home/me/*/"$1") echo "${program#/proc/}" ;;
+        esac
+    done
+}
+one_runs() { [ "$(running "$1" | grep -c .)" = 1 ]; }
+another_runs() { one_runs "$1" && [ "$(running "$1")" != "$2" ]; }
+none_runs() { [ -z "$(running "$1")" ]; }
+# Every program, library and plugin finds all it needs. Alone, a library does not have the RPATH of
+# the programs, so ldd is told of lib/; that the programs find it themselves shows when they run. The
+# plugin for GNOME's own dialogs needs GTK 3, which is there wherever it is used.
+missing() { # <folder>
+    find "$1" -type f \( -name '*.so*' -o -perm -100 ! -name '*.sh' \) ! -name libqgtk3.so |
+        LD_LIBRARY_PATH="$1/lib" xargs ldd 2>&1 | grep -E 'not found|no version' | sort -u
+}
+of_the_build() { grep -rlE '/work/(build|src|apps)|/opt/qt|/opt/rh|/src/(src|apps)' "$1"; }
+has_sessions() { "$COLLECTOR" status | grep "^$1 sessions"; }
+is_there() { "$COLLECTOR" status; }
+
+if [ "$PART" = collector ]; then
+    PLACE=/home/me/highraven-collector
+    COLLECTOR=$PLACE/highraven-collector
+    rm -rf "$DATA"
+    echo "== The collector"
+    unpack highraven-collector
+    said=$(sh "$PLACE/install.sh" 2>&1)
+    is "installs" $? 0
+    has "and says what is left to do" "$said" "highraven-collector pair"
+    is "what is there" "$(LC_ALL=C names "$PLACE")" "LICENSE VERSION highraven-collector \
+highraven-collector.service install.sh lib licenses plugins uninstall.sh"
+    is "no library is missing" "$(missing "$PLACE")" ""
+    is "no path of the build" "$(of_the_build "$PLACE")" ""
+    is "nothing that draws" "$(find "$PLACE" | grep -i -E 'gui|widgets|platforms|xcb')" ""
+    is "it starts nothing by itself" "$(running highraven-collector)" ""
+    "$COLLECTOR" run > /tmp/collector 2>&1 &
+    works "runs, and answers /healthz" until_true is_there
+    key=$(sha256sum "$DATA/collector/identity.pem")
+
+    old=$(running highraven-collector)
+    unpack highraven-collector
+    is "unpacking changes nothing that runs" "$(running highraven-collector)" "$old"
+    works "upgrades" sh "$PLACE/install.sh"
+    works "and runs again" until_true another_runs highraven-collector "$old"
+    works "and answers" until_true is_there
+    is "as the same collector" "$(sha256sum "$DATA/collector/identity.pem")" "$key"
+
+    # With a stand-in for systemd, which no container has: it starts the service again itself.
+    mkdir -p /home/me/bin
+    cat > /home/me/bin/systemctl <<-END
+		#!/bin/sh
+		echo "\$*" >> /tmp/systemctl
+		[ "\$2" != start ] || "$COLLECTOR" run > /dev/null 2>&1 &
+	END
+    chmod 755 /home/me/bin/systemctl
+    old=$(running highraven-collector)
+    unpack highraven-collector
+    works "upgrades as a service" env PATH="/home/me/bin:$PATH" sh "$PLACE/install.sh"
+    has "which systemd starts" "$(cat /tmp/systemctl)" "--user start highraven-collector"
+    works "and runs again" until_true another_runs highraven-collector "$old"
+
+    works "stops" "$COLLECTOR" stop
+    works "and has ended" until_true none_runs highraven-collector
+    is "the database is closed" "$(ls "$DATA"/collector/*-wal 2> /dev/null)" ""
+    unpack highraven-collector
+    works "upgrades then too" sh "$PLACE/install.sh"
+    sleep 1
+    is "and leaves it stopped" "$(running highraven-collector)" ""
+    unpack highraven-collector
+    mv "$PLACE/new" "$PLACE/swapping"
+    rm -rf "${PLACE:?}/lib"
+    echo highraven-collector > "$PLACE/was-running"
+    works "goes on after it was cut short" sh "$PLACE/install.sh"
+    works "and starts what ran" until_true is_there
+    works "removes" sh "$PLACE/uninstall.sh"
+    is "nothing is left over" "$(ls "$PLACE" 2> /dev/null)$(running highraven-collector)" ""
+    works "what it stored stays" test -f "$DATA/collector/identity.pem"
+    finish
+fi
+
+if [ "$PART" = desktop ]; then
+    PLACE=/home/me/highraven
+    REPORTER=$PLACE/highraven-reporter
+    HOOK=$PLACE/highraven-hook
+    COLLECTOR=$PLACE/highraven-collector
+    APPS="highraven-collector-tray highraven-reporter-tray highraven"
+    SHARE=/home/me/.local/share
+    rm -rf "$DATA" "$CLAUDE"
+    echo "== The desktop"
+    unpack highraven
+    works "installs" sh "$PLACE/install.sh"
+    is "no library is missing" "$(missing "$PLACE")" ""
+    is "no path of the build" "$(of_the_build "$PLACE")" ""
+    for name in $APPS highraven-reporter highraven-collector highraven-hook; do
+        works "$name --version" "$PLACE/$name" --version
+    done
+    is "three programs in the menu" "$(find $SHARE/applications -name 'highraven*' | grep -c .)" 3
+    is "with their icons" "$(find $SHARE/icons -name 'highraven*.png' | grep -c .)" 24
+    is "and their place" "$(grep '^Exec=' $SHARE/applications/highraven.desktop)" \
+        "Exec=\"$PLACE/highraven\""
+    if command -v desktop-file-validate > /dev/null; then
+        works "which are valid" desktop-file-validate $SHARE/applications/highraven*.desktop
+    fi
+
+    export QT_QPA_PLATFORM=offscreen
+    "$PLACE/highraven-collector-tray" > /tmp/collector-tray 2>&1 &
+    works "the collector's app runs" until_true is_there
+    "$PLACE/highraven-reporter-tray" > /tmp/reporter-tray 2>&1 &
+    works "Reporter's app runs and finds it" until_true reached
+    "$PLACE/highraven" > /tmp/ui 2>&1 &
+    works "High Raven runs" until_true one_runs highraven
+    works "the hook" event first
+    works "its event is at the collector" until_true has_sessions 1
+    for name in $APPS; do running "$name"; done > /tmp/old
+    unpack highraven
+    is "unpacking changes nothing that runs" "$(for name in $APPS; do running "$name"; done)" \
+        "$(cat /tmp/old)"
+    works "upgrades" sh "$PLACE/install.sh"
+    for name in $APPS; do
+        works "$name runs again" until_true another_runs "$name" "$(sed -n 1p /tmp/old)"
+        sed -i 1d /tmp/old
+    done
+    works "with what it had" until_true has_sessions 1
+    works "and Reporter finds the collector" until_true reached
+    is "High Raven complained of nothing" \
+        "$(grep -iE 'cannot|could not|no such|failed' /tmp/ui)" ""
+    is "no headless one beside them" \
+        "$(running highraven-reporter)$(running highraven-collector)" ""
+
+    # On a screen: the window is there, and has the name of its .desktop file.
+    if command -v Xvfb > /dev/null; then
+        Xvfb :7 -screen 0 1280x800x24 > /dev/null 2>&1 &
+        screen=$!
+        export DISPLAY=:7
+        works "X11 is there" until_true xprop -root
+        QT_QPA_PLATFORM=xcb "$PLACE/highraven" --data /tmp/x11 > /tmp/x11.log 2>&1 &
+        named() { xprop -name "High Raven (test: /tmp/x11)" WM_CLASS | grep '"highraven", "'; }
+        works "X11: the window and its name" until_true named
+        "$PLACE/highraven" --data /tmp/x11 quit > /dev/null 2>&1 || cat /tmp/x11.log
+        kill $screen
+        unset DISPLAY
+    fi
+    if command -v weston > /dev/null; then
+        export XDG_RUNTIME_DIR=/tmp/run-me
+        mkdir -m 700 $XDG_RUNTIME_DIR
+        # The option's value is written in two ways, by version.
+        case $(weston --version) in
+        "weston 9"* | "weston 1"[01]*) backend=headless-backend.so ;;
+        *) backend=headless ;;
+        esac
+        weston --backend=$backend --socket=check > /tmp/weston.log 2>&1 &
+        screen=$!
+        works "Wayland is there" until_true test -S $XDG_RUNTIME_DIR/check
+        WAYLAND_DISPLAY=check WAYLAND_DEBUG=1 QT_QPA_PLATFORM=wayland \
+            "$PLACE/highraven" --data /tmp/wayland > /tmp/wayland.log 2>&1 &
+        works "Wayland: the window has its name" until_true \
+            grep 'set_app_id("highraven")' /tmp/wayland.log
+        "$PLACE/highraven" --data /tmp/wayland quit > /dev/null 2>&1 || tail -n 5 /tmp/wayland.log
+        kill $screen
+        unset XDG_RUNTIME_DIR
+    fi
+
+    works "removes" sh "$PLACE/uninstall.sh"
+    is "nothing is left over" "$(ls "$PLACE" 2> /dev/null; find $SHARE -name 'highraven*')" ""
+    for name in $APPS highraven-reporter highraven-collector; do
+        works "$name has ended" until_true none_runs "$name"
+    done
+    works "what they stored stays" test -f "$DATA/reporter/collectors.json"
+    finish
+fi
+
 echo "== A first installation"
 unpack
 works "installs" sh "$PLACE/install.sh"
@@ -150,9 +345,7 @@ is "what is there" "$(LC_ALL=C names "$PLACE")" \
 is "the versions are one" "$("$REPORTER" --version) $("$HOOK" --version)" \
     "highraven-reporter $(cat "$PLACE/VERSION") highraven-hook $(cat "$PLACE/VERSION")"
 is "it starts nothing by itself" "$(reporter_pid)" ""
-# Alone, the plugin does not have the RPATH of the program, so ldd is told of lib/.
-is "no library is missing" "$(LD_LIBRARY_PATH="$PLACE/lib" ldd "$REPORTER" "$HOOK" \
-    "$PLACE"/plugins/*/* 2>&1 | grep 'not found')" ""
+is "no library is missing" "$(missing "$PLACE")" ""
 is "nothing that draws, and no collector" \
     "$(find "$PLACE" | grep -i -E 'gui|widgets|platforms|xcb|collector|sql|httpserver')" ""
 has "autostart says that there is nothing to start" "$("$REPORTER" autostart on 2>&1)" \
@@ -176,7 +369,9 @@ works "starts" "$REPORTER" start
 works "and takes what was spooled" until_true nothing_spooled
 
 echo "== A collector, over TLS"
-tar -xzf /collector.tar.gz -C /home/me
+mkdir /home/me/collector
+tar -xzf /archives/highraven-collector-[0-9]*-linux-x86_64.tar.gz -C /home/me/collector \
+    --strip-components=1
 (umask 077 && mkdir -p "$DATA/collector" &&
     echo '{"listen": "localhost", "port": 0}' > "$DATA/collector/config.json")
 "$COLLECTOR" run > /tmp/collector 2>&1 &
