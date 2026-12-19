@@ -3,6 +3,7 @@
 #include "secure/TestTls.h"
 
 #include <QSignalSpy>
+#include <QTcpServer>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -23,6 +24,7 @@ private slots:
     void pairsWithATypedAddress();
     void refusesATextThatIsNoAddress();
     void triesEveryAddressAtOnce();
+    void forgetsTheAddressesOfTheLastTry();
     void turnsAnotherCollectorAway();
     void saysWhyItFailed();
     void cancelsQuietly();
@@ -128,6 +130,33 @@ void CollectorPairerTest::triesEveryAddressAtOnce()
     pairer.connectTo(candidate);
     QTRY_COMPARE(paired.size(), 1);
     QCOMPARE(list().collectors.first().last->port, collector.port());
+}
+
+// Those that were still silent end with the next try, and must not count as its own.
+void CollectorPairerTest::forgetsTheAddressesOfTheLastTry()
+{
+    RunningCollector collector(folder(u"home"_s), u"Home"_s);
+    QTcpServer silent; // takes connections, and never says a word
+    QVERIFY(silent.listen(QHostAddress::LocalHost));
+    const HostPort nobody{u"127.0.0.1"_s, silent.serverPort()};
+    QString error;
+    const auto local = LocalPairing::read(collector.paths().dataFolder(App::Collector), &error);
+    CollectorPairer::Candidate candidate;
+    candidate.id = local->fingerprint;
+    candidate.places = {{u"127.0.0.1"_s, collector.port()}, nobody, nobody};
+    CollectorPairer pairer(*m_paths);
+    connect(&pairer, &CollectorPairer::numberReady, &pairer, &CollectorPairer::confirm);
+    QSignalSpy failed(&pairer, &CollectorPairer::failed);
+    QSignalSpy paired(&pairer, &CollectorPairer::paired);
+    pairer.connectTo(candidate);
+    QTRY_COMPARE(failed.size(), 1);
+    QVERIFY(failed.first().first().toString().contains("not open"_L1));
+
+    allowNext(collector->pairing());
+    candidate.places.removeLast();
+    pairer.connectTo(candidate);
+    QTRY_VERIFY(!paired.isEmpty() || failed.size() > 1);
+    QVERIFY2(failed.size() == 1, qPrintable(failed.last().first().toString()));
 }
 
 void CollectorPairerTest::turnsAnotherCollectorAway()

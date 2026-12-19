@@ -157,8 +157,10 @@ void CollectorPairer::cancel()
 {
     m_isPairing = false;
     m_waiting = 0;
-    for (auto &probe : m_probes)
+    for (auto &probe : m_probes) {
+        probe->stopTelling(this); // or its end would count as an answer of the next try
         probe.release()->deleteLater(); // one may be speaking
+    }
     m_probes.clear();
     if (!m_pairer)
         return;
