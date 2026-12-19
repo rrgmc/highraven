@@ -1,0 +1,511 @@
+#include "reporter/Commands.h"
+
+#include "platform/core/AppPaths.h"
+#include "platform/core/ChildProcess.h"
+#include "platform/core/Console.h"
+#include "platform/core/DetachedStart.h"
+#include "platform/core/InstanceLock.h"
+#include "platform/core/PrivateFiles.h"
+#include "platform/core/StartOptions.h"
+#include "reporter/ClaudeHooks.h"
+#include "reporter/Endpoint.h"
+#include "reporter/PullRequests.h"
+#include "reporter/ReporterChannel.h"
+#include "reporter/ReporterConfig.h"
+#include "reporter/SessionCommand.h"
+#include "reporter/Skill.h"
+#include "reporter/Spool.h"
+#include "reporter/Text.h"
+
+#include <QCommandLineParser>
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDeadlineTimer>
+#include <QDir>
+#include <QEventLoop>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLocale>
+#include <QNetworkAccessManager>
+#include <QNetworkProxy>
+#include <QNetworkReply>
+#include <QThread>
+
+#include <functional>
+#include <memory>
+
+namespace highraven
+{
+
+using namespace std::chrono_literals;
+using namespace Qt::StringLiterals;
+
+const char kReporterUsage[] =
+    "run|start|stop|status|install|uninstall|skill|summary|link|summarize [options]";
+
+namespace
+{
+
+constexpr int kDone = 0;
+constexpr int kFailed = 1;
+
+// For a Reporter that starts, or that stops with events in hand.
+constexpr auto kChangeTime = 15s;
+constexpr auto kAnswerTime = 3s;
+// Longer than the summary itself may take.
+constexpr auto kSummaryTime = 70s;
+
+QString native(const QString &path)
+{
+    return QDir::toNativeSeparators(path);
+}
+
+QString programBeside(const QString &name)
+{
+    const QFileInfo self(QCoreApplication::applicationFilePath());
+    const QString suffix =
+        self.suffix().compare("exe"_L1, Qt::CaseInsensitive) == 0 ? u".exe"_s : QString();
+    return self.absolutePath() + u'/' + name + suffix;
+}
+
+// One command with its options.
+class Command
+{
+public:
+    Command(const QString &program, const AppPaths &paths, const QStringList &arguments)
+        : m_program(program), m_paths(paths), m_arguments(arguments)
+    {
+    }
+
+    const AppPaths &paths() const { return m_paths; }
+
+    void option(const QString &name, const QString &value = {})
+    {
+        m_parser.addOption(QCommandLineOption(name, QString(), value));
+        m_usage += value.isEmpty() ? u" [--%1]"_s.arg(name) : u" [--%1 <%2>]"_s.arg(name, value);
+    }
+    // False when the arguments are something else; say so with wrong().
+    bool parse()
+    {
+        m_parser.setOptionsAfterPositionalArgumentsMode(QCommandLineParser::ParseAsOptions);
+        if (!m_parser.parse(m_arguments))
+            m_error = m_parser.errorText();
+        else if (const QStringList rest = m_parser.positionalArguments(); !rest.isEmpty())
+            m_error = u"unexpected argument \"%1\""_s.arg(rest.first());
+        return m_error.isEmpty();
+    }
+    QString value(const QString &name) const { return m_parser.value(name); }
+    QStringList values(const QString &name) const { return m_parser.values(name); }
+    bool isSet(const QString &name) const { return m_parser.isSet(name); }
+
+    int wrong(const QString &error = {}) const
+    {
+        return wrongUsage(m_program, error.isEmpty() ? m_error : error,
+                          m_arguments.first() + m_usage);
+    }
+    int failed(const QString &error) const
+    {
+        printErrorLine(m_program + u": "_s + error);
+        return kFailed;
+    }
+    static int done(const QString &line)
+    {
+        printLine(line);
+        return kDone;
+    }
+
+private:
+    QString m_program;
+    const AppPaths &m_paths;
+    QStringList m_arguments; // the command's name first, where the parser expects the program's
+    QCommandLineParser m_parser;
+    QString m_usage;
+    QString m_error;
+};
+
+// Whether Reporter runs: its lock says so, whatever it is doing.
+bool isRunning(const AppPaths &paths)
+{
+    InstanceLock lock(paths, App::Reporter);
+    return lock.take() == InstanceLock::Result::AlreadyRunning;
+}
+
+QJsonObject readEndpoint(const AppPaths &paths)
+{
+    QFile file(paths.reporterEndpointFile());
+    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object()
+                                          : QJsonObject();
+}
+
+bool startReporter(const AppPaths &paths, QString *error)
+{
+    return ensurePrivateFolder(paths.root(), error) &&
+           startDetached(programBeside(u"highraven-reporter"_s),
+                         paths.arguments() + QStringList{u"run"_s}, paths.root(), error);
+}
+
+int start(Command &command)
+{
+    if (!command.parse())
+        return command.wrong();
+    if (isRunning(command.paths()))
+        return Command::done(u"already running"_s);
+    QString error;
+    // It would say so where nobody looks.
+    if (!ReporterConfig::load(command.paths(), error) || !startReporter(command.paths(), &error))
+        return command.failed(error);
+    const QDeadlineTimer deadline(kChangeTime);
+    while (!deadline.hasExpired()) {
+        if (const auto status = askReporter(command.paths(), {{"do"_L1, "status"_L1}}, kAnswerTime))
+            return Command::done(
+                u"started, version %1"_s.arg(status->value("version"_L1).toString()));
+        QThread::msleep(50);
+    }
+    return command.failed(u"it did not start; its log may say why: %1"_s.arg(
+        native(command.paths().dataFolder(App::Reporter) + u"/reporter.log"_s)));
+}
+
+int stop(Command &command)
+{
+    if (!command.parse())
+        return command.wrong();
+    const AppPaths &paths = command.paths();
+    {
+        InstanceLock lock(paths, App::Reporter);
+        const InstanceLock::Result taken = lock.take();
+        if (taken == InstanceLock::Result::Failed)
+            return command.failed(lock.errorString());
+        if (taken == InstanceLock::Result::Taken) {
+            // It is meant to stay stopped, so hooks are kept from starting it.
+            QString error;
+            if (!Endpoint(paths).withdraw(true, &error))
+                return command.failed(error);
+            return Command::done(u"not running; hooks will not start it"_s);
+        }
+    }
+    if (!askReporter(paths, {{"do"_L1, "stop"_L1}}, kAnswerTime))
+        return command.failed(u"it runs, but does not answer"_s);
+    const QDeadlineTimer deadline(kChangeTime);
+    while (isRunning(paths)) { // which waits a little itself
+        if (deadline.hasExpired())
+            return command.failed(u"it has not stopped yet"_s);
+    }
+    return Command::done(u"stopped; hooks will not start it"_s);
+}
+
+QString ago(const QString &time)
+{
+    const QDateTime at = QDateTime::fromString(time, Qt::ISODate);
+    return at.isValid() ? at.toLocalTime().toString(u"yyyy-MM-dd HH:mm:ss"_s) : u"never"_s;
+}
+
+void printStatus(const QJsonObject &status, const AppPaths &paths)
+{
+    printLine(u"running: version %1, process %2, since %3 (data in %4)"_s.arg(
+        status.value("version"_L1).toString(), QString::number(status.value("pid"_L1).toInteger()),
+        ago(status.value("since"_L1).toString()), native(paths.dataFolder(App::Reporter))));
+    printLine(u"machine \"%1\", %2 sessions known, %3 events in hand"_s.arg(
+        status.value("machine"_L1).toString(),
+        QString::number(status.value("sessions"_L1).toInteger()),
+        QString::number(status.value("in_hand"_L1).toInteger())));
+    const QJsonArray collectors = status.value("collectors"_L1).toArray();
+    if (collectors.isEmpty())
+        printLine(u"no collector is set in its config.json, so nothing is sent anywhere"_s);
+    for (const QJsonValue &collector : collectors) {
+        printLine(u"collector \"%1\": %2, %3 events waiting (%4), last sent %5"_s.arg(
+            collector["name"_L1].toString(),
+            collector["reached"_L1].toBool() ? u"reached"_s : u"not reached"_s,
+            QString::number(collector["queued"_L1].toInteger()),
+            QLocale::c().formattedDataSize(collector["queued_bytes"_L1].toInteger()),
+            ago(collector["last_sent"_L1].toString())));
+        if (const qint64 lost =
+                collector["refused"_L1].toInteger() + collector["dropped"_L1].toInteger();
+            lost > 0)
+            printLine(u"  %1 events were refused or dropped; the log says which"_s.arg(lost));
+        if (const QString error = collector["last_error"_L1].toString(); !error.isEmpty())
+            printLine(u"  last error: "_s + error);
+    }
+    const QJsonObject summaries = status.value("summaries"_L1).toObject();
+    printLine(u"automatic summaries: %1, last sent %2"_s.arg(
+        summaries.value("automatic"_L1).toBool() ? u"on"_s : u"off"_s,
+        ago(summaries.value("last_sent"_L1).toString())));
+    if (const QString error = summaries.value("last_error"_L1).toString(); !error.isEmpty())
+        printLine(u"  last error: "_s + error);
+}
+
+ClaudeHooks hooksIn(const QString &folder, const Command &command)
+{
+    return ClaudeHooks(QFileInfo(folder).absoluteFilePath(),
+                       {.hook = programBeside(u"highraven-hook"_s),
+                        .account = command.value(u"account"_s),
+                        .dataOption = command.paths().arguments()});
+}
+
+int status(Command &command)
+{
+    command.option(u"dir"_s, u"config folder"_s);
+    command.option(u"account"_s, u"label"_s);
+    if (!command.parse())
+        return command.wrong();
+    const auto answer = askReporter(command.paths(), {{"do"_L1, "status"_L1}}, kAnswerTime);
+    if (answer)
+        printStatus(*answer, command.paths());
+    else if (isRunning(command.paths()))
+        printLine(u"running, but it does not answer"_s);
+    else if (readEndpoint(command.paths()).value("stopped"_L1).toBool())
+        printLine(u"stopped on purpose: hooks keep their events, and do not start it"_s);
+    else
+        printLine(u"not running: the next hook starts it"_s);
+    const QStringList folders = command.values(u"dir"_s);
+    for (const QString &folder : folders) {
+        QString error;
+        QString state;
+        switch (hooksIn(folder, command).state(&error)) {
+        case ClaudeHooks::State::Absent:
+            state = u"not installed"_s;
+            break;
+        case ClaudeHooks::State::Outdated:
+            state = u"not as `install` would write them now"_s;
+            break;
+        case ClaudeHooks::State::Installed:
+            state = u"installed"_s;
+            break;
+        case ClaudeHooks::State::Unreadable:
+            state = error;
+            break;
+        }
+        printLine(u"hooks in %1: %2"_s.arg(native(folder), state));
+    }
+    return answer ? kDone : kFailed;
+}
+
+int changeHooks(Command &command, bool install)
+{
+    command.option(u"dir"_s, u"config folder"_s);
+    command.option(u"agent"_s, u"claude"_s);
+    if (install)
+        command.option(u"account"_s, u"label"_s);
+    if (!command.parse())
+        return command.wrong();
+    if (const QString agent = command.value(u"agent"_s); !agent.isEmpty() && agent != "claude"_L1)
+        return command.wrong(u"the only agent is \"claude\""_s);
+    const QString folder = command.value(u"dir"_s);
+    if (folder.isEmpty())
+        return command.wrong(u"--dir names the agent's config folder, such as ~/.claude"_s);
+    if (!QFileInfo(folder).isDir()) // a typing error would make one that nothing reads
+        return command.failed(u"%1 is no folder"_s.arg(native(folder)));
+    const QString hook = programBeside(u"highraven-hook"_s);
+    if (install && !QFileInfo(hook).isExecutable())
+        return command.failed(u"the hook is missing: %1"_s.arg(native(hook)));
+
+    ClaudeHooks hooks(QFileInfo(folder).absoluteFilePath(),
+                      {.hook = hook,
+                       .account = install ? command.value(u"account"_s) : QString(),
+                       .dataOption = command.paths().arguments()});
+    const ClaudeHooks::Result result = install ? hooks.install() : hooks.uninstall();
+    if (!result.error.isEmpty())
+        return command.failed(result.error);
+    if (install) {
+        // The first start of a new program takes long on macOS, and an agent could end the hook
+        // before it runs. Whether this works changes nothing.
+        ChildCommand first;
+        first.program = hook;
+        first.arguments = {u"--version"_s};
+        first.limit = 10s;
+        runChild(first);
+    }
+    const QString settings = native(QFileInfo(folder).absoluteFilePath() + u"/settings.json"_s);
+    if (!result.backup.isEmpty())
+        printLine(u"the file as it was: %1"_s.arg(native(result.backup)));
+    if (!result.changed)
+        return Command::done(install ? u"%1 has the hooks already"_s.arg(settings)
+                                     : u"%1 has none of our hooks"_s.arg(settings));
+    return Command::done(install ? u"hooks installed in %1"_s.arg(settings)
+                                 : u"hooks removed from %1"_s.arg(settings));
+}
+
+int skill(Command &command)
+{
+    command.option(u"dir"_s, u"config folder"_s);
+    command.option(u"account"_s, u"label"_s);
+    command.option(u"force"_s);
+    if (!command.parse())
+        return command.wrong();
+    const SkillSetup setup{.program = programBeside(u"highraven-reporter"_s),
+                           .dataOption = command.paths().arguments(),
+                           .account = command.value(u"account"_s)};
+    QString error;
+    const QString folder = command.value(u"dir"_s);
+    if (folder.isEmpty()) {
+        const QString text = skillText(setup, &error);
+        return text.isEmpty() ? command.failed(error) : Command::done(text.trimmed());
+    }
+    if (!QFileInfo(folder).isDir())
+        return command.failed(u"%1 is no folder"_s.arg(native(folder)));
+    if (!writeSkill(folder, setup, command.isSet(u"force"_s), &error))
+        return command.failed(error);
+    return Command::done(u"skill written to %1"_s.arg(native(skillFile(folder))));
+}
+
+// Hands an event over as the hook does, with more time: to the running Reporter, else by the spool.
+// Says how in `how`.
+bool handOver(const AppPaths &paths, const HandOver &event, QString *how, QString *error)
+{
+    const QJsonObject endpoint = readEndpoint(paths);
+    const int port = endpoint.value("port"_L1).toInt();
+    if (port > 0 && isRunning(paths)) {
+        QNetworkAccessManager network;
+        network.setProxy(QNetworkProxy::NoProxy);
+        QNetworkRequest request(QUrl(u"http://127.0.0.1:%1/hook"_s.arg(port)));
+        request.setTransferTimeout(kAnswerTime);
+        request.setHeader(QNetworkRequest::ContentTypeHeader, u"application/json"_s);
+        request.setRawHeader("Authorization",
+                             "Bearer " + endpoint.value("token"_L1).toString().toUtf8());
+        const std::unique_ptr<QNetworkReply> reply(network.post(request, event.toJson()));
+        QEventLoop loop;
+        QObject::connect(reply.get(), &QNetworkReply::finished, &loop, &QEventLoop::quit);
+        if (!reply->isFinished())
+            loop.exec();
+        if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 202) {
+            *how = u"sent"_s;
+            return true;
+        }
+    }
+    if (!Spool(paths).write(event, error))
+        return false;
+    *how = u"kept until Reporter runs"_s;
+    // Whether it starts or not, the event is safe.
+    if (!endpoint.value("stopped"_L1).toBool() && !isRunning(paths))
+        startReporter(paths, nullptr);
+    return true;
+}
+
+void addSessionOptions(Command &command)
+{
+    command.option(u"session"_s, u"id"_s);
+    command.option(u"agent"_s, u"claude"_s);
+    command.option(u"account"_s, u"label"_s);
+}
+
+QString sessionOf(const Command &command)
+{
+    const QString given = command.value(u"session"_s).trimmed();
+    return given.isEmpty() ? qEnvironmentVariable("CLAUDE_CODE_SESSION_ID").trimmed() : given;
+}
+
+QString agentOf(const Command &command)
+{
+    const QString given = command.value(u"agent"_s);
+    return given.isEmpty() ? u"claude"_s : given;
+}
+
+const QString kNoSession = QStringLiteral("no session: run it in one, or name one with --session");
+
+int sendForSession(Command &command, SessionCommand event, const QString &what)
+{
+    event.agent = agentOf(command);
+    event.sessionId = sessionOf(command);
+    event.account = command.value(u"account"_s);
+    event.folder = QDir::currentPath();
+    if (event.sessionId.isEmpty())
+        return command.failed(kNoSession);
+    QString how;
+    QString error;
+    if (!handOver(command.paths(), event.handOver(), &how, &error))
+        return command.failed(error);
+    return Command::done(what + u' ' + how);
+}
+
+int summary(Command &command)
+{
+    command.option(u"text"_s, u"one line"_s);
+    addSessionOptions(command);
+    if (!command.parse())
+        return command.wrong();
+    SessionCommand event;
+    event.summary = cleanLine(withoutLocalPaths(command.value(u"text"_s)));
+    if (event.summary.isEmpty())
+        return command.wrong(u"--text is missing"_s);
+    return sendForSession(command, event, u"summary"_s);
+}
+
+int link(Command &command)
+{
+    command.option(u"pr"_s, u"address"_s);
+    addSessionOptions(command);
+    if (!command.parse())
+        return command.wrong();
+    SessionCommand event;
+    const QStringList given = command.values(u"pr"_s);
+    for (const QString &address : given) {
+        const QString found = pullRequestFrom(address);
+        if (found.isEmpty())
+            return command.wrong(
+                u"\"%1\" is not the address of a pull or merge request"_s.arg(cleanLine(address)));
+        if (!event.pullRequests.contains(found))
+            event.pullRequests.append(found);
+    }
+    if (event.pullRequests.isEmpty() || event.pullRequests.size() > kMaxPullRequests)
+        return command.wrong(u"--pr is needed, %1 times at most"_s.arg(kMaxPullRequests));
+    const qsizetype count = event.pullRequests.size();
+    return sendForSession(command, event,
+                          count == 1 ? u"link to the pull request"_s
+                                     : u"links to %1 pull requests"_s.arg(count));
+}
+
+int summarize(Command &command)
+{
+    command.option(u"session"_s, u"id"_s);
+    command.option(u"agent"_s, u"claude"_s);
+    command.option(u"dry-run"_s);
+    if (!command.parse())
+        return command.wrong();
+    const QString session = sessionOf(command);
+    if (session.isEmpty())
+        return command.failed(kNoSession);
+    const auto answer = askReporter(command.paths(),
+                                    {{"do"_L1, "summarize"_L1},
+                                     {"session"_L1, agentOf(command) + u':' + session},
+                                     {"dry_run"_L1, command.isSet(u"dry-run"_s)}},
+                                    kSummaryTime);
+    if (!answer)
+        return command.failed(u"Reporter does not run, or did not answer"_s);
+    if (!answer->value("ok"_L1).toBool())
+        return command.failed(answer->value("error"_L1).toString());
+    return Command::done(answer->value("summary"_L1).toString());
+}
+
+} // namespace
+
+int runReporterCommand(const QString &program, const AppPaths &paths, const QStringList &arguments)
+{
+    struct Known {
+        QLatin1StringView name;
+        std::function<int(Command &)> run;
+    };
+    const Known all[] = {
+        {"start"_L1, start},
+        {"stop"_L1, stop},
+        {"status"_L1, status},
+        {"install"_L1, [](Command &command) { return changeHooks(command, true); }},
+        {"uninstall"_L1, [](Command &command) { return changeHooks(command, false); }},
+        {"skill"_L1, skill},
+        {"summary"_L1, summary},
+        {"link"_L1, link},
+        {"summarize"_L1, summarize},
+    };
+    for (const Known &known : all) {
+        if (arguments.value(0) == known.name) {
+            Command command(program, paths, arguments);
+            return known.run(command);
+        }
+    }
+    return wrongUsage(program,
+                      arguments.isEmpty() ? u"expected a command"_s
+                                          : u"unknown command \"%1\""_s.arg(arguments.first()),
+                      QLatin1StringView(kReporterUsage));
+}
+
+} // namespace highraven

@@ -2,8 +2,9 @@
 // their numbers to "recorded" in the data folder. It ends when that folder holds "quit", or by
 // itself after two minutes.
 #include "platform/core/Console.h"
+#include "platform/core/InstanceLock.h"
 #include "platform/core/StartOptions.h"
-#include "reporter/Reporter.h"
+#include "reporter/Intake.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -27,10 +28,10 @@ public:
     void take(const HandOver &event) override
     {
         m_file.write(QByteArray::number(event.input[QStringLiteral("number")].toInt()) + '\n');
-        reporter->intake()->handled(event.id);
+        intake->handled(event.id);
     }
 
-    Reporter *reporter = nullptr;
+    Intake *intake = nullptr;
 
 private:
     QFile m_file;
@@ -43,11 +44,15 @@ int main(int argc, char *argv[])
     const QCoreApplication application(argc, argv);
     const StartOptions options = StartOptions::parse(programArguments(argc, argv));
     const AppPaths paths(options.dataFolder);
-    FileSink sink(paths);
-    Reporter reporter(paths, &sink);
-    sink.reporter = &reporter;
-    if (reporter.start() != InstanceLock::Result::Taken)
+    InstanceLock lock(paths, App::Reporter);
+    if (lock.take() != InstanceLock::Result::Taken)
         return 0;
+    FileSink sink(paths);
+    Intake intake(paths, sink, {.port = paths.ports().reporter});
+    sink.intake = &intake;
+    QString error;
+    if (!intake.start(&error))
+        return 1;
 
     // What came along from the session that the hook ran in.
     QFile variables(paths.root() + QStringLiteral("/variables"));
