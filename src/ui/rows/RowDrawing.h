@@ -74,7 +74,8 @@ struct RowPart {
         Badge,    // a text on a pale fill of its colour
         Icon,     // alone, in the look's colour
         Pill,     // an icon and a text, in an outline of its colour
-        Dot,      // filled with the colour
+        Dot,      // filled with the colour, or only an outline for a guess
+        Rail,     // the line that joins the dots of a timeline
         Arrow,    // of a group: `share` is 1 when it is open
         Meter,    // filled up to `share`
         Segments, // a bar made of `segments`, by their sizes
@@ -88,7 +89,7 @@ struct RowPart {
     QColor colour;                           // in place of the look's
     icons::Icon icon = icons::Icon::Unknown; // of an icon or a pill
     bool isItalic = false;
-    bool isGuess = false; // a badge that is only a broken outline
+    bool isGuess = false; // a badge or a dot that is only an outline
     bool isRight = false; // the text ends at the right edge
     qreal share = 0;
     std::vector<std::pair<QColor, int>> segments;
@@ -102,6 +103,7 @@ struct RowDrawing {
     QColor edge;            // a mark along the left side: look here
     bool isFaded = false;   // it is over
     bool isHeading = false; // of a group, a day or an hour
+    bool hasLine = true;    // under it
 
     const RowPart *partAt(const QPoint &position) const; // relative to the row
 };

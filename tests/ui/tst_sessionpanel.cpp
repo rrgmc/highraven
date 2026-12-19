@@ -416,7 +416,7 @@ private slots:
         QCOMPARE(box(1)->findText("then Project"), -1); // it is outside already
         choose(0, "State");                             // comes out from the third
         QCOMPARE(editor.group(), (QList{GroupLevel::State, GroupLevel::Machine}));
-        choose(1, "then nothing");
+        choose(1, "No subgroups");
         QCOMPARE(editor.group(), QList{GroupLevel::State});
         choose(0, "No groups");
         QVERIFY(editor.group().isEmpty());
@@ -429,7 +429,10 @@ private slots:
         settings.collapsed = {"project=a"};
         settings.stored = {{"later", 1}};
         PanelSettingsDialog dialog(live->data(), settings, nullptr);
-        dialog.findChild<QCheckBox *>("archived")->click();
+        // A switch takes a click on its text too.
+        auto *archived = dialog.findChild<QCheckBox *>("archived");
+        QTest::mouseClick(archived, Qt::LeftButton, Qt::NoModifier, QPoint(4, 4));
+        QVERIFY(archived->isChecked());
         dialog.findChild<QCheckBox *>("summaries")->click();
         auto *order = dialog.findChild<QComboBox *>("order");
         order->setCurrentIndex(order->findData(int(SessionOrder::Title)));

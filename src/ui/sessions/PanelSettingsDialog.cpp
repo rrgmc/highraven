@@ -2,15 +2,18 @@
 
 #include "ui/sessions/FilterForm.h"
 #include "ui/sessions/GroupEditor.h"
+#include "ui/style/Card.h"
+#include "ui/style/SwitchBox.h"
 
-#include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
-#include <QFormLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QScreen>
 #include <QScrollArea>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 namespace highraven
 {
@@ -39,26 +42,25 @@ void PanelSettingsDialog::build(const CollectorData &collector, const SessionFil
 
     auto *content = new QWidget;
     auto *column = new QVBoxLayout(content);
-    auto *hint = new QLabel(tr("Click a value to show only its sessions, and again to leave them "
-                               "out."),
+    column->setContentsMargins(16, 14, 16, 16);
+    column->setSpacing(6);
+    column->addWidget(Card::makeHeading(tr("Filter"), content));
+    auto *hint = new QLabel(tr("Click a value to show only its sessions. Click it again to leave "
+                               "them out."),
                             content);
     hint->setWordWrap(true);
     hint->setForegroundRole(QPalette::PlaceholderText);
     column->addWidget(hint);
     m_filter = new FilterForm(collector, filter, content);
+    column->addSpacing(2);
     column->addWidget(m_filter);
 
     if (isList) {
-        auto *line = new QFrame(content);
-        line->setFrameShape(QFrame::HLine);
-        line->setForegroundRole(QPalette::Mid);
-        column->addWidget(line);
-        auto *form = new QFormLayout;
-        form->setVerticalSpacing(10);
-        form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-        form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+        column->addSpacing(14);
+        column->addWidget(Card::makeHeading(tr("View"), content));
+        auto *form = new CardForm(content);
         m_group = new GroupEditor(m_settings.group, content);
-        form->addRow(tr("Group by:"), m_group);
+        form->addRow(tr("Group by"), m_group);
         m_order = new QComboBox(content);
         m_order->setObjectName(u"order"_s);
         m_order->setAttribute(Qt::WA_LayoutUsesWidgetRect); // in line with the groups
@@ -68,22 +70,18 @@ void PanelSettingsDialog::build(const CollectorData &collector, const SessionFil
                 m_order->setCurrentIndex(m_order->count() - 1);
         }
         m_order->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-        form->addRow(tr("Order:"), m_order);
-        auto *shown = new QVBoxLayout; // one field, so that the boxes are evenly spaced
-        shown->setSpacing(8);
+        form->addRow(tr("Sort by"), m_order);
         const auto add = [&](const QString &text, const QString &name, bool isOn) {
-            auto *box = new QCheckBox(text, content);
+            auto *box = new SwitchBox(text, content);
             box->setObjectName(name);
             box->setChecked(isOn);
-            box->setAttribute(Qt::WA_LayoutUsesWidgetRect);
-            shown->addWidget(box);
+            form->addRow(box);
             return box;
         };
-        m_summaries = add(tr("Summaries"), u"summaries"_s, m_settings.summaries);
-        m_ended = add(tr("Ended sessions"), u"ended"_s, m_settings.ended);
-        m_archived = add(tr("Archived sessions"), u"archived"_s, m_settings.archived);
-        form->addRow(tr("Show:"), shown);
-        column->addLayout(form);
+        m_summaries = add(tr("Show summaries"), u"summaries"_s, m_settings.summaries);
+        m_ended = add(tr("Show ended sessions"), u"ended"_s, m_settings.ended);
+        m_archived = add(tr("Show archived sessions"), u"archived"_s, m_settings.archived);
+        column->addWidget(form);
     }
     column->addStretch(1);
 
@@ -106,12 +104,18 @@ void PanelSettingsDialog::build(const CollectorData &collector, const SessionFil
 
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
     layout->addWidget(scroll, 1);
+    layout->addWidget(new Hairline(this));
     auto *foot = new QHBoxLayout;
-    foot->setContentsMargins(12, 4, 12, 12);
+    foot->setContentsMargins(16, 12, 16, 12);
     foot->addWidget(buttons);
     layout->addLayout(foot);
-    resize(560, isList ? 600 : 460);
+    // All of it, where the screen has the room.
+    constexpr int width = 600;
+    const int height =
+        content->layout()->totalHeightForWidth(width) + buttons->sizeHint().height() + 25;
+    resize(width, std::min(height, screen()->availableGeometry().height() * 4 / 5));
 }
 
 SessionFilter PanelSettingsDialog::filter() const

@@ -313,8 +313,12 @@ struct Pictures {
         panels.data.start();
         window.start();
         wait([&] { return panels.data.isLive(); });
-        for (const SessionPointer &known : panels.data.sessions().values())
-            panels.data.put(samples::withForge(known->session, currentTime()));
+        for (const SessionPointer &known : panels.data.sessions().values()) {
+            Session session = samples::withForge(known->session, currentTime());
+            if (session.id == "claude:release") // its details have the button that opens it
+                session.open.web = "https://claude.ai/code/session_01AB";
+            panels.data.put(session);
+        }
         auto *list = window.findChild<RowListView *>("sessionList");
         wait([&] { return list->model()->rowCount() > 10; });
         wait([&] {
