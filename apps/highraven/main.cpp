@@ -1,6 +1,8 @@
+#include "platform/channel/AutostartCommand.h"
 #include "platform/channel/SessionLink.h"
 #include "platform/channel/StopProgram.h"
 #include "platform/channel/UiChannel.h"
+#include "platform/core/Autostart.h"
 #include "platform/core/Console.h"
 #include "platform/core/InstanceLock.h"
 #include "platform/core/StartOptions.h"
@@ -24,6 +26,7 @@
 #include <QTimer>
 
 #include <optional>
+#include <utility>
 
 using namespace highraven;
 
@@ -41,10 +44,10 @@ int fail(const QString &message)
 }
 
 // Makes this the one UI of its user and data folder, or sends the one that runs `request`: then
-// gives the exit code. The other one may be ending, or only starting, so both are tried for a
-// while.
+// gives the exit code. Without a request (as with --hidden), a running one is left alone. The
+// other one may be ending, or only starting, so both are tried for a while.
 std::optional<int> takeThePlace(InstanceLock &lock, const AppPaths &paths,
-                                const QJsonObject &request)
+                                const std::optional<QJsonObject> &request)
 {
     const QDeadlineTimer deadline(startMs);
     do {
@@ -54,9 +57,11 @@ std::optional<int> takeThePlace(InstanceLock &lock, const AppPaths &paths,
         case InstanceLock::Result::Failed:
             return fail(lock.errorString());
         case InstanceLock::Result::AlreadyRunning:
+            if (!request)
+                return 0;
             break;
         }
-        const auto answer = uichannel::send(paths, request, answerMs);
+        const auto answer = uichannel::send(paths, *request, answerMs);
         if (answer != uichannel::Answer::NoUi)
             return 0;
     } while (!deadline.hasExpired());
@@ -75,12 +80,26 @@ int main(int argc, char *argv[])
         session = sessionOfLink(options.rest.first());
         options.rest.clear();
     }
+    // Started at sign-in: stays in the tray when it is in use.
+    const bool startHidden = options.rest == QStringList{QStringLiteral("--hidden")};
+    if (startHidden)
+        options.rest.clear();
     // For a setup that replaces the program.
     const bool isToQuit = options.rest == QStringList{QStringLiteral("quit")};
     if (isToQuit)
         options.rest.clear();
+    QStringList autostartArguments;
+    if (!options.rest.isEmpty() && options.rest.first() == QLatin1String("autostart"))
+        autostartArguments = std::exchange(options.rest, {});
     if (const auto code = options.answer(QStringLiteral("highraven")))
         return *code;
+    if (!autostartArguments.isEmpty()) {
+        const QCoreApplication application(argc, argv);
+        const AppPaths paths(options.dataFolder);
+        const auto autostart = systemAutostart(paths, App::Ui);
+        return runAutostartCommand(QStringLiteral("highraven"), paths, App::Ui, autostartArguments,
+                                   autostart.get());
+    }
     if (isToQuit) {
         const QCoreApplication application(argc, argv);
         QString error;
@@ -99,10 +118,14 @@ int main(int argc, char *argv[])
     if (!useSystemTls())
         return fail(QApplication::translate("main", "This system has no TLS that Qt can use."));
 
-    const QJsonObject request =
-        session.isEmpty()
-            ? uichannel::request(uichannel::show)
-            : uichannel::request(uichannel::openSession, {{QStringLiteral("id"), session}});
+    const std::optional<QJsonObject> request =
+        startHidden
+            ? std::nullopt
+            : std::optional<QJsonObject>(
+                  session.isEmpty()
+                      ? uichannel::request(uichannel::show)
+                      : uichannel::request(uichannel::openSession,
+                                           {{QStringLiteral("id"), session}}));
     InstanceLock lock(paths, App::Ui);
     if (const auto code = takeThePlace(lock, paths, request))
         return *code;
@@ -148,8 +171,9 @@ int main(int argc, char *argv[])
     });
 
     data.start();
-    window.useTray(systemTray(), std::make_unique<GlobalHotkey>());
-    window.start();
+    window.useTray(systemTray(), std::make_unique<GlobalHotkey>(),
+                   systemAutostart(paths, App::Ui));
+    window.start(startHidden);
     if (!session.isEmpty())
         sessions.open(session);
     return QApplication::exec();

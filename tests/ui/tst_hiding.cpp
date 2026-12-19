@@ -1,6 +1,7 @@
 #include "../platform_gui/FakeHotkey.h"
 #include "../tray/FakeTrayPlace.h"
 #include "FakePanels.h"
+#include "platform/core/Autostart.h"
 #include "ui/Banner.h"
 #include "ui/MainWindow.h"
 #include "ui/SettingsDialog.h"
@@ -53,6 +54,34 @@ bool endsTheProgram(const std::function<void()> &what)
 
 const QKeySequence key("Alt+Shift+H");
 
+struct FakeAutostartState {
+    Autostart::State state = Autostart::State::Off;
+    QString error;
+    int changes = 0;
+};
+
+class FakeAutostart : public Autostart
+{
+public:
+    explicit FakeAutostart(FakeAutostartState &data) : m_data(data) {}
+
+    State state() const override { return m_data.state; }
+    bool setOn(bool on, QString *error) override
+    {
+        ++m_data.changes;
+        if (!m_data.error.isEmpty()) {
+            if (error)
+                *error = m_data.error;
+            return false;
+        }
+        m_data.state = on ? State::On : State::Off;
+        return true;
+    }
+
+private:
+    FakeAutostartState &m_data;
+};
+
 } // namespace
 
 // Hiding to the tray (docs/design.md).
@@ -69,6 +98,7 @@ private slots:
             registry->add(std::make_unique<FakePanelType>(type));
         place.isThere = true;
         keys.ofAnother = {};
+        autostart = {};
     }
 
     void cleanup()
@@ -241,17 +271,103 @@ private slots:
         QVERIFY(QApplication::quitOnLastWindowClosed());
     }
 
+    void startAtSignInSetting()
+    {
+        // Without an Autostart (a test copy), the switch is disabled.
+        start({});
+        bool isDisabled = false;
+        QTimer::singleShot(0, this, [&] {
+            auto *dialog = window->findChild<SettingsDialog *>();
+            auto *box = dialog->findChild<QCheckBox *>("startAtSignIn");
+            isDisabled = box && !box->isEnabled() && !box->isChecked();
+            dialog->reject();
+        });
+        window->showSettings();
+        QVERIFY(isDisabled);
+
+        // With an Autostart, it reflects the system's state and changes it on OK.
+        start({}, true);
+        QTimer::singleShot(0, this, [&] {
+            auto *dialog = window->findChild<SettingsDialog *>();
+            auto *box = dialog->findChild<QCheckBox *>("startAtSignIn");
+            QVERIFY(box->isEnabled() && !box->isChecked());
+            box->click();
+            dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+        });
+        window->showSettings();
+        QCOMPARE(autostart.state, Autostart::State::On);
+        QCOMPARE(autostart.changes, 1);
+
+        // Failure keeps the dialog open and reverts the other changes.
+        autostart.error = QStringLiteral("denied");
+        bool stayedOpen = false;
+        QTimer::singleShot(0, this, [&] {
+            auto *dialog = window->findChild<SettingsDialog *>();
+            auto *box = dialog->findChild<QCheckBox *>("startAtSignIn");
+            auto *problem = dialog->findChild<QLabel *>("problem");
+            QVERIFY(box->isChecked());
+            dialog->findChild<QCheckBox *>("closeToTray")->click();
+            box->click();
+            dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+            stayedOpen = dialog->isVisible() && problem->isVisible() &&
+                         problem->text().contains("denied");
+            dialog->reject();
+        });
+        window->showSettings();
+        QVERIFY(stayedOpen);
+        QTRY_VERIFY(!place.icon);
+        QCOMPARE(autostart.state, Autostart::State::On);
+    }
+
+    void startsHiddenWhenTrayIsInUse()
+    {
+        // First detach a dashboard and save state.
+        start({.closeToTray = true});
+        const QString id = window->current();
+        window->detach(id);
+        window->save();
+
+        // Starting with --hidden keeps the main and detached windows hidden.
+        startHidden({.closeToTray = true});
+        QVERIFY(place.icon);
+        QVERIFY(!window->isVisible());
+        QVERIFY(!detached());
+        // Saving while still hidden keeps the detached dashboard in state.
+        window->save();
+
+        // Clicking the tray icon brings back both main and detached windows.
+        emit place.icon->triggered();
+        QVERIFY(window->isVisible());
+        QVERIFY(detached() && detached()->isVisible());
+        QCOMPARE(window->detached(), QStringList{id});
+    }
+
+    void startsVisibleWithoutTrayOptions()
+    {
+        startHidden({});
+        QVERIFY(window->isVisible());
+    }
+
 private:
     QString file() const { return folder->filePath("ui/config.json"); }
 
-    void start(const UiSettings &settings)
+    void start(const UiSettings &settings, bool withAutostart = false)
     {
         window.reset();
         QVERIFY(settings.save(file()));
         window = std::make_unique<MainWindow>(AppPaths(folder->path()), *registry);
-        window->useTray(place.place(), keys.hotkey());
+        window->useTray(place.place(), keys.hotkey(),
+                        withAutostart ? std::make_unique<FakeAutostart>(autostart) : nullptr);
         window->start();
         QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    }
+    void startHidden(const UiSettings &settings)
+    {
+        window.reset();
+        QVERIFY(settings.save(file()));
+        window = std::make_unique<MainWindow>(AppPaths(folder->path()), *registry);
+        window->useTray(place.place(), keys.hotkey(), std::make_unique<FakeAutostart>(autostart));
+        window->start(true);
     }
     static DetachedWindow *detached()
     {
@@ -266,6 +382,7 @@ private:
     std::unique_ptr<PanelRegistry> registry;
     testing::FakeTrayPlace place;
     testing::FakeHotkeys keys;
+    FakeAutostartState autostart;
     std::unique_ptr<MainWindow> window;
 };
 

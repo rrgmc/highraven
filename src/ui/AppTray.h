@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/core/Autostart.h"
 #include "platform/gui/GlobalHotkey.h"
 #include "platform/gui/TrayIcon.h"
 #include "tray/Tray.h"
@@ -28,7 +29,8 @@ public:
     };
 
     AppTray(const QString &name, Commands commands, TrayPlace place,
-            std::unique_ptr<GlobalHotkey> key, QObject *parent = nullptr);
+            std::unique_ptr<GlobalHotkey> key, Autostart *autostart = nullptr,
+            QObject *parent = nullptr);
     ~AppTray() override;
 
     // Takes the key, and shows or removes the icon. Gives what is wrong with the key, or an empty
@@ -39,6 +41,11 @@ public:
     bool isPossible() const { return m_place.isAvailable(); }
     // Without the icon a hidden window would be lost.
     bool isShown() const { return m_tray && m_tray->isShown(); }
+    // Still waiting for the taskbar at sign-in.
+    bool isWaiting() const { return m_tray && !m_tray->isShown() && !m_gaveUp; }
+
+signals:
+    void gaveUp();
 
 private:
     void lookAtQuitting() const;
@@ -47,7 +54,9 @@ private:
     const Commands m_commands;
     const TrayPlace m_place;
     const std::unique_ptr<GlobalHotkey> m_key;
+    Autostart *const m_autostart = nullptr;
     std::unique_ptr<Tray> m_tray;
+    bool m_gaveUp = false;
 };
 
 } // namespace highraven

@@ -1,5 +1,6 @@
 #include "ui/MainWindow.h"
 
+#include "platform/core/Autostart.h"
 #include "platform/gui/Desktop.h"
 #include "platform/gui/GlobalHotkey.h"
 #include "platform/gui/WindowPlacement.h"
@@ -45,6 +46,8 @@
 
 #include <algorithm>
 #include <map>
+#include <optional>
+#include <utility>
 
 namespace highraven
 {
@@ -107,8 +110,11 @@ struct MainWindow::Private {
     WindowKeeper *keeper = nullptr;
     QTimer saveSoon;
     UiSettings settings;
+    std::unique_ptr<Autostart> autostart;
     std::unique_ptr<AppTray> tray;
     QList<QPointer<QWidget>> hidden; // the other windows that hid with this one
+    bool pendingStart = false;       // started hidden, and not shown yet
+    bool detachedPending = false;    // state.detached has not been opened yet
     bool ending = false;             // closing a detached window does not put it back any more
 
     DashboardActions *actions = nullptr;
@@ -424,7 +430,8 @@ void MainWindow::Private::saveState()
     saveSoon.stop();
     state.open = tabs->dashboards();
     state.current = q->current();
-    state.detached = q->detached();
+    if (!detachedPending)
+        state.detached = q->detached();
     QString error;
     if (!state.save(&error))
         banner->say(MainWindow::tr("The state of the windows could not be saved: %1").arg(error));
@@ -510,8 +517,10 @@ MainWindow::~MainWindow()
     d->tabs->disconnect(this);
 }
 
-void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key)
+void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
+                         std::unique_ptr<Autostart> autostart)
 {
+    d->autostart = std::move(autostart);
     AppTray::Commands commands;
     commands.show = [this] { showInFront(); };
     commands.toggle = [this] { toggleApp(); };
@@ -534,15 +543,28 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key)
             QApplication::quit();
     };
     d->tray = std::make_unique<AppTray>(windowTitle(), std::move(commands), std::move(place),
-                                        std::move(key));
+                                        std::move(key), d->autostart.get());
+    connect(d->tray.get(), &AppTray::gaveUp, this, [this] {
+        if (!std::exchange(d->pendingStart, false))
+            return;
+        d->keeper->restore();
+        showMinimized();
+    });
     d->settings = UiSettings::load(d->settingsFile());
     if (const QString problem = d->tray->apply(d->settings, true); !problem.isEmpty())
         d->banner->say(problem);
     d->settingsAction->setVisible(true);
 }
 
-void MainWindow::start()
+void MainWindow::start(bool hidden)
 {
+    if (hidden && d->tray && d->settings.needsTray() &&
+        (d->tray->isShown() || d->tray->isWaiting())) {
+        d->pendingStart = true;
+        d->detachedPending = !d->state.detached.isEmpty();
+        desktop::setInDock(false);
+        return;
+    }
     d->keeper->restore();
     show();
     const QStringList detachedBefore = d->state.detached;
@@ -555,9 +577,15 @@ void MainWindow::start()
 
 void MainWindow::showInFront()
 {
+    d->pendingStart = false;
     if (!isVisible())
         d->keeper->restore();
     desktop::setInDock(true);
+    if (std::exchange(d->detachedPending, false)) {
+        const QStringList detachedBefore = d->state.detached;
+        for (const QString &id : detachedBefore)
+            detach(id);
+    }
     for (const auto &[id, detached] : d->windows) {
         if (!detached.window->isVisible())
             detached.keeper->restore();
@@ -604,7 +632,8 @@ void MainWindow::toggleApp()
 
 void MainWindow::save()
 {
-    d->keeper->save();
+    if (!d->pendingStart)
+        d->keeper->save();
     for (const auto &[id, detached] : d->windows)
         detached.keeper->save();
     d->saveState();
@@ -736,11 +765,22 @@ void MainWindow::showSettings()
 {
     if (!d->tray)
         return;
+    const std::optional<bool> wasAtSignIn =
+        d->autostart ? std::optional<bool>(d->autostart->state() == Autostart::State::On)
+                     : std::nullopt;
     SettingsDialog dialog(
-        d->settings, d->tray->isPossible(),
-        [this](const UiSettings &settings) {
+        d->settings, wasAtSignIn, d->tray->isPossible(),
+        [this, wasAtSignIn](const UiSettings &settings, bool startAtSignIn) {
             if (const QString problem = d->tray->apply(settings); !problem.isEmpty())
                 return problem;
+            if (d->autostart && wasAtSignIn && *wasAtSignIn != startAtSignIn) {
+                QString error;
+                if (!d->autostart->setOn(startAtSignIn, &error)) {
+                    d->tray->apply(d->settings, true);
+                    return error.isEmpty() ? tr("Starting at sign-in could not be changed.")
+                                           : error;
+                }
+            }
             d->settings = settings;
             QString error;
             return settings.save(d->settingsFile(), &error)

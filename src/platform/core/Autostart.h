@@ -3,6 +3,7 @@
 #include "platform/core/AppPaths.h"
 
 #include <QString>
+#include <QStringList>
 
 #include <memory>
 
@@ -14,6 +15,7 @@ struct AutostartEntry {
     QString id;      // "com.rangelreale.highraven.reporter"
     QString name;    // "High Raven Reporter"
     QString program; // its whole path
+    QStringList arguments = {};
 };
 
 // Starting one of our programs at logon (docs/platforms.md, "Starting at logon"). The state is the
@@ -38,11 +40,11 @@ public:
 // "on", "off", "other" or "refused", for what one program tells another.
 QString toText(Autostart::State state);
 
-// The program with the icon: what a person wants to have at sign-in.
+// The program that starts at sign-in: the UI, or the tray version of Reporter or the collector.
 AutostartEntry autostartEntry(App app);
 
-// The system's own, for Reporter or the collector. Null for a copy that stays off it (see
-// SystemChanges.h).
+// The system's own, for High Raven, Reporter or the collector. Null for a copy that stays off it
+// (see SystemChanges.h).
 std::unique_ptr<Autostart> systemAutostart(const AppPaths &paths, App app);
 
 // One per system; systemAutostart() calls it.
