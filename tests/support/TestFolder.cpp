@@ -12,17 +12,26 @@ namespace highraven
 namespace
 {
 
-// Only bound, and never listening, which would make a firewall ask.
 template <typename Socket>
-bool isFree(quint16 port)
+bool isFree(const QHostAddress &address, quint16 port)
 {
-    // One after the other: the first one would keep the port from the second.
-    for (const auto address : {QHostAddress::LocalHost, QHostAddress::AnyIPv4}) {
-        Socket socket;
-        if (!socket.bind(address, port, QAbstractSocket::DontShareAddress))
-            return false;
-    }
-    return true;
+    Socket socket;
+    return socket.bind(address, port, QAbstractSocket::DontShareAddress);
+}
+
+// Windows asks about the firewall, for each test in each folder, once a UDP port is bound on every
+// address. Loopback is enough: it is taken too when another program has the port on every one.
+bool isUdpFree(quint16 port)
+{
+    return isFree<QUdpSocket>(QHostAddress::LocalHost, port);
+}
+
+// Only bound, and never listening, which would make Windows ask. One after the other: the first one
+// would keep the port from the second.
+bool isTcpFree(quint16 port)
+{
+    return isFree<QTcpSocket>(QHostAddress::LocalHost, port) &&
+           isFree<QTcpSocket>(QHostAddress::AnyIPv4, port);
 }
 
 } // namespace
@@ -40,8 +49,7 @@ TestFolder::TestFolder(const QString &data)
         m_ports->setStaleLockTime(0); // only with the process that has it
         if (!m_ports->tryLock(0))
             continue;
-        if (isFree<QUdpSocket>(ports.discovery) && isFree<QTcpSocket>(ports.collector) &&
-            isFree<QTcpSocket>(ports.reporter))
+        if (isUdpFree(ports.discovery) && isTcpFree(ports.collector) && isTcpFree(ports.reporter))
             return;
     }
     qFatal("no free ports for a test copy");
