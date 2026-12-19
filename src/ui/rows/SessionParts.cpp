@@ -309,17 +309,111 @@ void SessionParts::addTag(RowLine &line, const Tag &tag)
     }
 }
 
-QString SessionParts::stateToolTip(const Session &session)
+RowPart *SessionParts::addState(RowLine &line, const Session &session, Time now)
+{
+    RowPart *badge = line.badge(texts::state(session), colourOf(session.state));
+    if (badge) {
+        badge->isGuess = session.mayNeedInput();
+        badge->toolTip = stateToolTip(session, now);
+    }
+    return badge;
+}
+
+void SessionParts::addAgent(RowLine &line, const Session &session)
+{
+    if (RowPart *icon = line.icon(icons::forAgent(session.agent), Look::SmallDim))
+        icon->toolTip = u"%1 %2"_s.arg(texts::agent(session.agent), session.agentVersion).trimmed();
+}
+
+QString SessionParts::howKnown(const Session &session, Time now)
+{
+    // The names are the agent's own, so they stand as they are.
+    if (session.mayNeedInput() && isSet(session.stateEventAt)) {
+        const QString tool = session.needs ? session.needs->tool : QString();
+        const QString event = u"%1 %2"_s.arg(session.stateEvent, tool).simplified();
+        const auto silent = std::chrono::duration_cast<std::chrono::seconds>(session.stateSince -
+                                                                             session.stateEventAt);
+        return tr("%1 at %2, and nothing after it for %3")
+            .arg(event.isEmpty() ? tr("a tool") : event, texts::moment(session.stateEventAt, now),
+                 texts::silence(silent.count()));
+    }
+    switch (session.stateOrigin) {
+    case EventOrigin::Text:
+        return tr("Read from what it wrote last");
+    case EventOrigin::Process:
+        return tr("Known from the agent's process");
+    case EventOrigin::Liveness:
+        return tr("Known from looking whether it is still there");
+    case EventOrigin::Protocol:
+        if (!session.stateEvent.isEmpty())
+            return tr("Known from %1, over the agent's protocol").arg(session.stateEvent);
+        break;
+    case EventOrigin::NotSaid:
+    case EventOrigin::Hook:
+    case EventOrigin::Timer:
+        break;
+    }
+    return session.stateEvent.isEmpty() ? QString() : tr("Known from %1").arg(session.stateEvent);
+}
+
+QStringList SessionParts::notReported(const Session &session)
+{
+    QStringList missing;
+    if (!session.capabilities)
+        return missing;
+    const Capabilities &can = *session.capabilities;
+    using Wait = Capabilities::Wait;
+    if (can.approval == Wait::Inferred)
+        missing << tr("waits for an approval (guessed from silence)");
+    else if (can.approval == Wait::None)
+        missing << tr("waits for an approval");
+    if (can.question == Wait::Inferred)
+        missing << tr("questions (guessed)");
+    else if (can.question == Wait::None)
+        missing << tr("questions");
+    if (!can.subagents)
+        missing << tr("subagents");
+    if (!can.background)
+        missing << tr("work that goes on after a turn");
+    if (!can.sessionEnd)
+        missing << tr("the end of a session");
+    if (can.tokens == Capabilities::TokenUse::None)
+        missing << tr("the use of tokens");
+    if (!can.contextWindow)
+        missing << tr("the context window");
+    return missing;
+}
+
+QString SessionParts::noTokens(const Session &session)
+{
+    return session.capabilities && session.capabilities->tokens == Capabilities::TokenUse::None
+               ? tr("No use of tokens from %1").arg(texts::agent(session.agent))
+               : QString();
+}
+
+QString SessionParts::noWindow(const Session &session)
+{
+    return session.capabilities && !session.capabilities->contextWindow
+               ? tr("No context window from %1").arg(texts::agent(session.agent))
+               : QString();
+}
+
+QString SessionParts::stateToolTip(const Session &session, Time now)
 {
     QStringList lines{
-        tr("%1 since %2").arg(texts::state(session.state), texts::fullMoment(session.stateSince))};
+        tr("%1 since %2").arg(texts::state(session), texts::fullMoment(session.stateSince))};
     if (session.state == SessionState::Background) {
         if (const QString waits = texts::background(session.subagents, session.waitPr);
             !waits.isEmpty())
             lines[0] += u" · "_s + waits;
     }
-    if (!session.stateEvent.isEmpty())
-        lines << tr("Known from %1").arg(session.stateEvent);
+    if (session.state == SessionState::Unknown)
+        lines << tr("Nothing has said yet what it is doing.");
+    const QString known = howKnown(session, now);
+    if (session.stateConfidence == Confidence::Inferred)
+        lines << (known.isEmpty() ? tr("This is a guess.") : tr("This is a guess: %1").arg(known));
+    else if (!known.isEmpty())
+        lines << known;
     return lines.join(u'\n');
 }
 
@@ -331,8 +425,11 @@ QColor SessionParts::contextColour(const Tokens &tokens)
                            : rowcolours::neutral;
 }
 
-QString SessionParts::tokensToolTip(const Tokens &tokens)
+QString SessionParts::tokensToolTip(const Session &session)
 {
+    if (!session.tokens)
+        return noTokens(session);
+    const Tokens &tokens = *session.tokens;
     const QLocale locale;
     QStringList lines;
     if (tokens.window > 0) {
@@ -341,6 +438,8 @@ QString SessionParts::tokensToolTip(const Tokens &tokens)
                           texts::percent(tokens.context, tokens.window));
     } else {
         lines << tr("Context: %1 tokens").arg(locale.toString(tokens.context));
+        if (const QString none = noWindow(session); !none.isEmpty())
+            lines << none;
     }
     lines << tr("Used so far, subagents included: input %1, cache writes %2, cache reads %3, "
                 "output %4")

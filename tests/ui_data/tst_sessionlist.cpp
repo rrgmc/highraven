@@ -94,13 +94,13 @@ private slots:
         QTest::addColumn<int>("order");
         QTest::addColumn<QStringList>("lines");
         QTest::newRow("needs input")
-            << int(SessionOrder::NeedsInput) << QStringList{"asks", "new", "old", "ended"};
-        QTest::newRow("last activity")
-            << int(SessionOrder::LastActivity) << QStringList{"ended", "new", "asks", "old"};
+            << int(SessionOrder::NeedsInput) << QStringList{"asks", "guess", "new", "old", "ended"};
+        QTest::newRow("last activity") << int(SessionOrder::LastActivity)
+                                       << QStringList{"ended", "new", "asks", "guess", "old"};
         QTest::newRow("start") << int(SessionOrder::Start)
-                               << QStringList{"old", "asks", "new", "ended"};
+                               << QStringList{"guess", "old", "asks", "new", "ended"};
         QTest::newRow("title") << int(SessionOrder::Title)
-                               << QStringList{"old", "ended", "new", "asks"};
+                               << QStringList{"old", "ended", "new", "asks", "guess"};
     }
     void orders()
     {
@@ -117,6 +117,11 @@ private slots:
         };
         add("old", SessionState::Working, "alpha", 10min, 9min);
         add("asks", SessionState::NeedsInput, "delta", 20min, 5min);
+        // One that may wait comes after those that do.
+        add("guess", SessionState::NeedsInput, "echo", 5min, 7min);
+        Session guess = data->find("guess")->session;
+        guess.stateConfidence = Confidence::Inferred;
+        put(guess);
         add("new", SessionState::Ready, "Charlie", 30min, 2min);
         add("ended", SessionState::Ended, "bravo", 40min, 1min);
         SessionListSettings settings = groupedBy({});

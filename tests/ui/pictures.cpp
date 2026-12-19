@@ -219,7 +219,7 @@ struct Pictures {
         take(window, "first-start");
         {
             SettingsDialog settings(
-                {.closeToTray = true, .globalKey = QKeySequence("Alt+Shift+H")}, false, true,
+                {.closeToTray = true, .globalKey = QKeySequence("Alt+Shift+H")}, true, true,
                 [](const UiSettings &, bool) { return QString(); }, &window);
             settings.show();
             take(settings, "settings");
@@ -362,8 +362,12 @@ struct Pictures {
         menu.adjustSize();
         take(menu, "session-menu");
 
-        for (const char *id : {"checkout", "release", "nobody"}) {
-            SessionDetails *details = panels.windows.open(QStringLiteral("claude:") + id);
+        for (const auto &[agent, id] :
+             {std::pair{"claude", "checkout"}, std::pair{"claude", "release"},
+              std::pair{"claude", "nobody"}, std::pair{"codex", "import"},
+              std::pair{"antigravity", "tides"}}) {
+            SessionDetails *details =
+                panels.windows.open(QLatin1String(agent) + QLatin1Char(':') + QLatin1String(id));
             auto *timeline = details->findChild<RowListView *>("timeline");
             if (QLatin1String(id) != "nobody")
                 wait([&] { return timeline->model()->rowCount() > 1; });

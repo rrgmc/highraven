@@ -56,6 +56,12 @@ Situation asked(const QString &subagent = {})
     return {State::NeedsInput, Needs{u"question"_s, u"Which one?"_s, {}, subagent}, true, 0, false};
 }
 
+// Waits only because it was silent for too long.
+Situation guessed(State from, const QString &subagent = {})
+{
+    return {State::NeedsInput, Needs{u"approval"_s, {}, u"run"_s, subagent}, false, 0, false, from};
+}
+
 } // namespace
 
 // Every rule of docs/protocol.md, "States", one row each.
@@ -88,7 +94,8 @@ void StateRulesTest::leadsTo_data()
     row("a turn starts", an(TurnStart), in(State::Idle), State::Working);
     row("a turn starts after an error", an(TurnStart), in(State::Error), State::Working);
     row("a tool ends", an(ToolEnd), in(State::NeedsInput), State::Working);
-    row("a tool starts", an(ToolStart), in(State::NeedsInput), nothing);
+    row("a tool starts", an(ToolStart), in(State::NeedsInput), State::Working);
+    row("a subagent's tool starts", an(ToolStart, u"a1"_s), in(State::Ready, 1), State::Background);
     row("the context is compacted", an(ContextCompact), in(State::Working), nothing);
 
     row("a permission is needed", asking(InputRequired, {}), in(State::Working), State::NeedsInput);
@@ -134,6 +141,28 @@ void StateRulesTest::leadsTo_data()
     row("another subagent's tool", an(ToolEnd, u"a2"_s), asked(u"a1"_s), nothing);
     row("a subagent's tool after an error", an(ToolEnd, u"a1"_s), in(State::Error, 1), nothing);
     row("a subagent's tool after the end", an(ToolEnd, u"a1"_s), in(State::Ended), nothing);
+
+    row("it goes on after a guess", an(ToolStart), guessed(State::Working), State::Working);
+    row("compaction after a guess", an(ContextCompact), guessed(State::Working), State::Working);
+    row("a subagent of it starts", an(SubagentStart, u"a1"_s), guessed(State::Working),
+        State::Working);
+    row("another one's tool leaves a guess", an(ToolEnd, u"a1"_s), guessed(State::Working),
+        nothing);
+    row("my agent's tool leaves a subagent's", an(ToolEnd), guessed(State::Working, u"a1"_s),
+        nothing);
+    row("the silent subagent goes on", an(ToolEnd, u"a1"_s), guessed(State::Working, u"a1"_s),
+        State::Working);
+    row("it goes on in the background", an(ToolEnd, u"a1"_s), guessed(State::Background, u"a1"_s),
+        State::Background);
+    row("the silent subagent ends", an(SubagentEnd, u"a1"_s), guessed(State::Background, u"a1"_s),
+        State::Ready);
+    row("it ends in the turn", an(SubagentEnd, u"a1"_s), guessed(State::Working, u"a1"_s),
+        State::Working);
+    row("the turn ends all the same", an(TurnEnd), guessed(State::Working, u"a1"_s), State::Ready);
+    row("my prompt ends a subagent's guess", an(TurnStart), guessed(State::Background, u"a1"_s),
+        State::Working);
+    row("it is asked for after a guess", asking(InputRequired, {}), guessed(State::Working),
+        State::NeedsInput);
 
     row("the session closes", an(SessionEnd), in(State::Working, 2), State::Ended);
     row("a summary", an(Summary), in(State::Ended), nothing);

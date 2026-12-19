@@ -28,6 +28,7 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 | Possibly stuck | 20 min | a `working` session with no event for that long. A crash leaves no event, so this is its only sign. One long tool call also sends nothing |
 | Possibly stuck in the background | 20 min | the same for `background` with subagents, with its own setting |
 | Subagent gone quiet | 1 h | an open subagent is dropped when the session's next event comes |
+| Silent tool | 20 s | a tool that began, with nothing since, [counts as waiting for me](protocol.md#guessed-waits). Only where the agent cannot announce an approval. An event can bring a time of its own |
 | CI wait | 2 h | the wait ends, and the session is `ready` |
 | Stale | 12 h | a session that has not ended, with no event. Stale wins over stuck |
 | Archive ended | 1 h | after a session's end |
@@ -36,7 +37,8 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 
 - `0` turns a rule off.
 - A stuck spell and the end of a CI wait are read from the clock, so nothing is logged for them, and a collector that was off at that moment still gives them their right time.
-- A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the notification delay.
+- A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the notification delay. For a silent tool there is a timer of its own, so that it shows in time and nothing ticks faster without one.
+- In `config.json` they are `rules`: `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `stale`, `archive_ended`, `archive_idle` and `keep_events`, each a text such as `"20s"`, `"2h"` or `"35d"`.
 - Any event newer than a session's last one brings it back from the archive; a late one does not. Bringing it back by hand restarts its clock, so the next tick does not archive it again.
 - Sessions are never deleted.
 
@@ -97,11 +99,12 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 
 - **What notifies:** needs input. Errors, possibly stuck, `ci_failed` and `pr_merged` can be turned on. A session that finishes its turn never does.
 - **When:** a wait starts with the event that put the session in its state, by that event's time, and ends with the first newer event that moves it out. It notifies once, when it is older than 1 minute (a setting) and still there, so a prompt answered at once never does. Coming back starts a new wait.
+- **A guess** ([a wait that the agent did not announce](protocol.md#guessed-waits)) is a kind of its own, `may_need_input`, and notifies only once it is older than 3 minutes. It is on as long as needs input is, and can be turned off alone. When the agent then does say that it waits, that is a new wait, and notifies as one.
 - Possibly stuck notifies once per spell.
 - **Never:** archived and stale sessions, and those known only from a summary.
 - **A restart repeats nothing:** what notified is stored with the session. A kind that is turned on, or that an upgrade adds, counts what is already waiting as notified. So does bringing a session back from the archive by hand.
 - A notice is also an entry of the activity feed and of the session's history, with its kind.
-- Set in `config.json`: `"notify": {"needs_input": true, "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "after": "1m", "computers": "in_use"}`, which shows the defaults.
+- Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "after": "1m", "computers": "in_use"}`, which shows the defaults.
 - The same question asked again after an answer is a new wait, and notifies again.
 
 A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one, and the ID of the event that began the wait. The notice is sent as these separate fields, never as finished text, so that each machine can show it [in its own style](reporter.md#notifications). The simple style reads:
@@ -109,7 +112,7 @@ A notice carries its ID, the session, the kind, the time, the title, project and
 > **Needs input: Fix the tray icon**
 > Should I merge it? (example/shop, laptop)
 
-Never a prompt, a reply or a summary.
+A guess reads "May need input: …" instead. Never a prompt, a reply or a summary.
 
 ### The computer in use
 
@@ -133,7 +136,7 @@ For the phone. Off until an address is set, and meant for a server of my own on 
 
 - Set in `config.json`: `"ntfy": {"address": "http://ntfy.example/topic", "token": "…"}`. The token may be left out.
 - Publish as JSON to the server's root, with the topic in the body, so titles need no header encoding. No redirect is followed, and no proxy used.
-- The priority is high for needs input. The question is never sent.
+- The priority is high for needs input, but not for a guess. The question is never sent.
 - A failed post is logged and dropped. One goes out at a time, with 10 s each.
 
 ## Pull requests and CI

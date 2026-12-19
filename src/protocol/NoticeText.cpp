@@ -20,6 +20,8 @@ QString heading(const QString &kind)
 {
     if (kind == "needs_input"_L1)
         return words("Needs input");
+    if (kind == "may_need_input"_L1)
+        return words("May need input");
     if (kind == "error"_L1)
         return words("Error");
     if (kind == "stuck"_L1)
