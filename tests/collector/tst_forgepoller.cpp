@@ -50,6 +50,7 @@ private slots:
     void looksAgainWhereItHadNoAccess();
     void forgetsARemovedToken();
     void dropsTheAnswerOfAReplacedToken();
+    void testsTokensWithoutSessions();
 
 private:
     std::unique_ptr<ForgeRig> m_rig;
@@ -670,7 +671,7 @@ void ForgePollerTest::takesANewTokenAtOnce()
     QCOMPARE(poller.tokens().last().state, u"new"_s);
     QCOMPARE(m_rig->itemsAfter(0s), 1);
     QCOMPARE(poller.tokens().last().state, u"works"_s);
-    QCOMPARE(poller.tokens().first().state, u"new"_s);
+    QCOMPARE(poller.tokens().first().state, u"works"_s);
     QCOMPARE(m_rig->forge(s).first().pulls.first().number, 12);
 }
 
@@ -735,6 +736,81 @@ void ForgePollerTest::dropsTheAnswerOfAReplacedToken()
     QTRY_VERIFY(!m_rig->poller->isAsking());
     QCOMPARE(m_rig->poller->tokens().first().state, u"new"_s);
     QVERIFY(m_rig->poller->troubles().isEmpty());
+}
+
+void ForgePollerTest::testsTokensWithoutSessions()
+{
+    ForgePoller &poller = *m_rig->poller;
+    // Good tokens for both GitHub and GitLab show "works" with no sessions at all, and are not
+    // checked again once they have answered.
+    m_rig->poll();
+    QCOMPARE(poller.tokens().size(), 2);
+    QCOMPARE(poller.tokens().at(0).state, u"works"_s);
+    QCOMPARE(poller.tokens().at(1).state, u"works"_s);
+    QVERIFY(m_rig->board->forgeTroubles().isEmpty());
+    QCOMPARE(m_rig->github.takeCalls().size(), 1);
+    QCOMPARE(m_rig->gitlab.takeRequests().size(), 1);
+    m_rig->pass(15s);
+    m_rig->poll();
+    QCOMPARE(m_rig->github.takeCalls().size(), 0);
+    QCOMPARE(m_rig->gitlab.takeRequests().size(), 0);
+
+    // Wrong tokens show "rejected" and raise the banner, without leaking the token.
+    QSignalSpy troubles(&*m_rig->board, &Board::forgeTroublesChanged);
+    QJsonObject badGitLab = m_rig->gitLabEntry();
+    badGitLab.insert("token"_L1, u"BAD-GL-SECRET"_s);
+    const ForgeConfig bad = ForgeRig::configOf({m_rig->gitHubEntry(u"BAD-GH-SECRET"_s), badGitLab});
+    poller.setConfig(bad);
+    QTest::ignoreMessage(QtWarningMsg,
+                         QRegularExpression(u"^github.com \\(fallback\\): the token is refused"_s));
+    QTest::ignoreMessage(QtWarningMsg,
+                         QRegularExpression(u"^gitlab.example \\(team\\): the token is refused"_s));
+    m_rig->poll();
+    QCOMPARE(poller.tokens().at(0).state, u"rejected"_s);
+    QCOMPARE(poller.tokens().at(1).state, u"rejected"_s);
+    QVERIFY(!troubles.isEmpty());
+    QCOMPARE(m_rig->board->forgeTroubles().size(), 2);
+    QCOMPARE(m_rig->board->forgeTroubles().at(0).trouble, u"rejected"_s);
+    QCOMPARE(m_rig->board->forgeTroubles().at(1).trouble, u"rejected"_s);
+
+    // Saving a token again tests it again without a session.
+    m_rig->github.tokens.insert("BAD-GH-SECRET", {});
+    m_rig->gitlab.tokens.insert("BAD-GL-SECRET", {});
+    poller.setConfig(bad, bad.entries().at(0).id());
+    m_rig->poll();
+    QCOMPARE(poller.tokens().at(0).state, u"works"_s);
+    QCOMPARE(poller.tokens().at(1).state, u"rejected"_s);
+    QCOMPARE(m_rig->board->forgeTroubles().size(), 1);
+    poller.setConfig(bad, bad.entries().at(1).id());
+    m_rig->poll();
+    QCOMPARE(poller.tokens().at(1).state, u"works"_s);
+    QVERIFY(m_rig->board->forgeTroubles().isEmpty());
+
+    // An unreachable host shows "failed" ("no answer"), and is tried again without a session.
+    m_rig->github.always = FakeReply{502, "<html>", {}, {}};
+    m_rig->gitlab.instead = [](const FakeGitLab::Request &) {
+        return FakeReply{502, "<html>", {}, {}};
+    };
+    const ForgeConfig fresh =
+        ForgeRig::configOf({m_rig->gitHubEntry(u"SECRET-1"_s), m_rig->gitLabEntry()});
+    poller.setConfig(fresh);
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^github.com \\(fallback\\): .*502"_s));
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^gitlab.example \\(team\\): .*502"_s));
+    m_rig->poll();
+    QCOMPARE(poller.tokens().at(0).state, u"failed"_s);
+    QCOMPARE(poller.tokens().at(1).state, u"failed"_s);
+    QVERIFY(m_rig->board->forgeTroubles().isEmpty());
+    m_rig->github.takeCalls();
+    m_rig->gitlab.takeRequests();
+
+    m_rig->github.always.reset();
+    m_rig->gitlab.instead = {};
+    m_rig->pass(15s);
+    m_rig->poll();
+    QCOMPARE(m_rig->github.takeCalls().size(), 1);
+    QCOMPARE(m_rig->gitlab.takeRequests().size(), 1);
+    QCOMPARE(poller.tokens().at(0).state, u"works"_s);
+    QCOMPARE(poller.tokens().at(1).state, u"works"_s);
 }
 
 QTEST_GUILESS_MAIN(ForgePollerTest)

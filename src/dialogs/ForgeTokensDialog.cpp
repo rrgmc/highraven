@@ -168,6 +168,10 @@ void ForgeTokensDialog::showTokens(const QList<ForgeToken> &tokens)
         const QString name = nameOf(token, tokens);
         auto *item = new QTreeWidgetItem(m_list, {name, stateOf(token)});
         item->setToolTip(0, name);
+        if (token.state == "works"_L1) {
+            item->setToolTip(1, tr("The host accepted the token. A missing repository or "
+                                   "permission shows as \"no access\" on a session."));
+        }
         if (token.id == chosen)
             item->setSelected(true);
     }

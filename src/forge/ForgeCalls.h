@@ -26,6 +26,8 @@ public:
 
     // `key` names the entry. Does nothing when a call for it goes on, or after stop().
     void ask(int key, const ForgeEntry &entry, const QList<ForgeItem> &items);
+    // Checks whether the forge accepts the token, without asking about any repository.
+    void check(int key, const ForgeEntry &entry);
     bool isAsking(int key) const;
 
     // Drops every call, with no more answered(). Waits for their threads, which end at once, but

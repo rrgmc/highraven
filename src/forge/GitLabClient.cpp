@@ -100,6 +100,7 @@ public:
     Call(const ForgeEntry &entry, ForgeHttp &http) : m_entry(entry), m_http(http) {}
 
     ForgeResult ask(const ForgeItem &item);
+    void check();
 
     std::optional<ForgeQuota> quota() const { return m_quota; }
     std::optional<std::chrono::seconds> retryAfter() const { return m_retryAfter; }
@@ -231,6 +232,17 @@ ForgeResult Call::ask(const ForgeItem &item)
         result.commit = commit(*project, item.headSha);
     result.kind = ForgeResult::Kind::Answered;
     return result;
+}
+
+void Call::check()
+{
+    const Page page = get(u"/user"_s);
+    if (page.kind == Page::Kind::Forbidden)
+        throw CallEnded{Outcome::Failed, u"it answers with status 403"_s};
+    if (page.kind == Page::Kind::Missing)
+        throw CallEnded{Outcome::Failed, u"it answers with status 404"_s};
+    if (!page.json.isObject())
+        throw CallEnded{Outcome::Failed, u"the answer is not a JSON object"_s};
 }
 
 std::optional<ForgePull> Call::pull(const QString &project, int number)
@@ -367,6 +379,24 @@ ForgeAnswer askGitLab(const ForgeEntry &entry, const QList<ForgeItem> &items, Fo
         }
         if (failed > 0 && failed == items.size())
             answer.outcome = Outcome::Failed;
+    } catch (const CallEnded &ended) {
+        answer.outcome = ended.outcome;
+        answer.error = forLog(ended.error, entry);
+    }
+    answer.quota = call.quota();
+    answer.retryAfter = call.retryAfter();
+    return answer;
+}
+
+ForgeAnswer checkGitLab(const ForgeEntry &entry, ForgeHttp &http)
+{
+    ForgeAnswer answer = noAnswer(Outcome::Answered, 0);
+    Call call(entry, http);
+    try {
+        call.check();
+    } catch (const ItemFailed &failure) {
+        answer.outcome = Outcome::Failed;
+        answer.error = forLog(failure.error, entry);
     } catch (const CallEnded &ended) {
         answer.outcome = ended.outcome;
         answer.error = forLog(ended.error, entry);

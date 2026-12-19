@@ -13,6 +13,9 @@ namespace highraven
 // Both wait for the answers, so they belong to a thread of their own (ForgeCalls).
 ForgeAnswer askGitHub(const ForgeEntry &entry, const QList<ForgeItem> &items, ForgeHttp &http);
 ForgeAnswer askGitLab(const ForgeEntry &entry, const QList<ForgeItem> &items, ForgeHttp &http);
+// Checks whether the forge accepts the entry's token, without asking about any repository.
+ForgeAnswer checkGitHub(const ForgeEntry &entry, ForgeHttp &http);
+ForgeAnswer checkGitLab(const ForgeEntry &entry, ForgeHttp &http);
 
 // How many items one call takes.
 int maxItems(ForgeKind kind);

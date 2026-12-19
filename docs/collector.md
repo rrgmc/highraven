@@ -169,6 +169,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 - An entry can give the address of the forge's API with `"api": "https://…"`, when it is not where the kind has it.
 - The file can be edited by hand as well, and is read at the next start, or at the next change in the dialog. A change there writes the file again: only `forges` is different, but the keys are in the order of the alphabet.
 - A redirect to another address is never followed, so a token goes only to the host it is for.
+- When a token is added, changed, saved again, or when the collector starts, the collector tests it at once even without a session (`{ viewer { login } }` on GitHub, `GET /user` on GitLab), and tries again on the next tick when the host did not answer. This checks that the host accepts the token; a missing repository or permission shows as "no access" on a session's line.
 - **GitHub:** a fine-grained token, read-only: Actions, Commit statuses, Contents, Pull requests and Metadata. Without Contents, a pushed commit reads as missing. There is no permission for checks, and none was needed on public repositories.
 - **GitLab:** `read_api`.
 
