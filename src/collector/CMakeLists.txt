@@ -5,6 +5,7 @@ highraven_add_library(highraven_collector_core
     Api.cpp Api.h
     Board.cpp Board.h
     Collector.cpp Collector.h
+    ClaimDesk.cpp ClaimDesk.h
     CollectorConfig.cpp CollectorConfig.h
     ForgeNews.cpp ForgeNews.h
     ForgePlan.cpp ForgePlan.h

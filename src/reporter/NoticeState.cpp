@@ -45,14 +45,11 @@ void NoticeState::setOff(bool off)
     m_lastIds.clear();
 }
 
-bool NoticeState::isNew(const QString &wait)
+void NoticeState::setShown(const QString &wait)
 {
-    if (m_shown.contains(wait))
-        return false;
     m_shown.append(wait);
     if (m_shown.size() > kMaxShown)
         m_shown.remove(0, m_shown.size() - kMaxShown);
-    return true;
 }
 
 std::optional<qint64> NoticeState::lastId(const QString &collector) const

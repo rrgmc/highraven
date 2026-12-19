@@ -2,6 +2,7 @@
 
 #include "TestBoard.h"
 #include "collector/Api.h"
+#include "collector/ClaimDesk.h"
 #include "collector/LiveStream.h"
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
@@ -15,6 +16,8 @@
 #include <QNetworkAccessManager>
 #include <QNetworkProxy>
 #include <QNetworkReply>
+
+#include <optional>
 
 namespace highraven::testing
 {
@@ -32,12 +35,16 @@ public:
     explicit TestServer(const LiveStream::Timing &timing = {},
                         const QTimeZone &timeZone = QTimeZone::UTC,
                         const QtHttpServer::Limits &limits = {}, quint16 port = 0,
-                        const CollectorIdentity &key = identity())
-        : board({}, timeZone),
+                        const CollectorIdentity &key = identity(), const NoticeRules &notices = {})
+        : board({}, timeZone, notices),
           stream(*board, timing),
           machines(board.store(), [this] { return board.time(); }),
           pairing(key.fingerprint(), QStringLiteral("Home"), machines),
-          m_api(*board, stream, machines, pairing, QStringLiteral("Home")),
+          claims(ClaimDesk::Timing{.gather = std::chrono::milliseconds(50),
+                                   .collect = std::chrono::milliseconds(50),
+                                   .askAgain = std::chrono::milliseconds(10)},
+                 [this] { return claimTime ? *claimTime : std::chrono::steady_clock::now(); }),
+          m_api(*board, stream, machines, pairing, claims, QStringLiteral("Home")),
           server([this](const HttpRequest &request) { return m_api.answer(request); },
                  [this](const RequestHead &head, const QHostAddress &from) {
                      return m_api.admit(head, from);
@@ -108,6 +115,9 @@ public:
     LiveStream stream;
     Machines machines;
     PairingDesk pairing;
+    // The clock of the claims, for a test that moves it itself.
+    std::optional<ClaimDesk::Time> claimTime;
+    ClaimDesk claims;
 
 private:
     Api m_api;

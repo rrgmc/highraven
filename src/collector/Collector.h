@@ -17,6 +17,7 @@ namespace highraven
 
 class Api;
 class Board;
+class ClaimDesk;
 class DiscoveryResponder;
 class ForgePoller;
 class HttpServer;
@@ -95,6 +96,7 @@ private:
     std::unique_ptr<PairingDesk> m_pairing;
     std::unique_ptr<ForgePoller> m_forges;
     std::unique_ptr<LiveStream> m_stream;
+    std::unique_ptr<ClaimDesk> m_claims;
     std::unique_ptr<Api> m_api;
     std::unique_ptr<HttpServer> m_server;
     std::unique_ptr<DiscoveryResponder> m_discovery;

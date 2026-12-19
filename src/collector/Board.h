@@ -151,6 +151,7 @@ private:
     static void countAsTold(Member &member, const QList<Wait> &waits);
     void watchKinds(Time now);
     static void addToFeed(Member &member, const Notice &notice);
+    bool mustClaim() const { return m_settings.notices.computers == NoticeRules::Computers::InUse; }
     Session described(const Member &member, Time now) const;
     SessionCategory categoryOf(const Member &member) const;
     bool isStale(const Session &session, Time now) const;

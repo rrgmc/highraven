@@ -16,6 +16,7 @@ QJsonObject Notice::toJson() const
     put(json, "machine"_L1, machine);
     put(json, "question"_L1, question);
     put(json, "wait_event_id"_L1, waitEventId);
+    put(json, "claim"_L1, mustClaim);
     return json;
 }
 
@@ -31,6 +32,7 @@ Notice Notice::fromJson(const QJsonObject &json)
     notice.machine = json.value("machine"_L1).toString();
     notice.question = json.value("question"_L1).toString();
     notice.waitEventId = json.value("wait_event_id"_L1).toString();
+    notice.mustClaim = json.value("claim"_L1).toBool();
     return notice;
 }
 

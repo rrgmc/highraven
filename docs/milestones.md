@@ -206,7 +206,8 @@ Done when a question left unanswered for a minute shows one notification on the 
 **As built** (tests, and on macOS 27 both icons for a moment with a scratch folder: no notification, registry value or logon entry was made for real):
 
 - [The rules](collector.md#notifications) are decided from the events and a clock that is passed in. [ntfy](collector.md#ntfy) was tested against a fake server only.
-- **Two machines that are both on each show the notification:** every Reporter shows what its collector says, each wait once. The documents do not say how to know the machine in use, so nothing chooses one. A notice also stays when its wait ends; taking it back is for [M11](#m11-custom-notifications).
+- **Only the machine in use shows the notification** ([how it is chosen](collector.md#the-computer-in-use)), and each wait shows once. A setting makes every machine show it. Tested with two Reporters on one real collector in one process. How long ago a machine was used was passed in by the tests; the real time was not tried on two machines.
+- A notice stays when its wait ends; taking it back is for [M11](#m11-custom-notifications).
 - [After a move](reporter.md#notifications) nothing has to be connected first, since Reporter listens to every collector. Tested between two real collectors in one process, over the paired connections of M4.
 - [The tray version takes over](design.md#reporter) from a headless one while hooks call, and loses no event (`tst_scriptedday`). On macOS it was also tried with the real programs, while 1,519 hooks ran: both changes took under a second, and no event was lost.
 - [Starting at logon](platforms.md#starting-at-logon) uses a LaunchAgent on macOS, not `SMAppService`, which needs a signed app.
@@ -214,7 +215,7 @@ Done when a question left unanswered for a minute shows one notification on the 
 - Every test runs with `HIGHRAVEN_NO_SYSTEM` set, which keeps our programs off the notifications, the registry and the logon entries. So does `--data`.
 - **Not tried:** a hook on a Mac in a session with no desktop, such as over SSH. It starts the tray version there too, which may not be able to run; the events then wait in the spool.
 
-**What you must try.** Notifications and starting at logon are off in a test copy, so this needs programs run without `--data`. They keep their files in `~/.highraven` (on Windows `%USERPROFILE%\.highraven`). Steps 3 and 8 write to the registry, or to `~/Library/LaunchAgents`; step 12 takes that out again.
+**What you must try.** Notifications and starting at logon are off in a test copy, so this needs programs run without `--data`. They keep their files in `~/.highraven` (on Windows `%USERPROFILE%\.highraven`). Steps 3 and 8 write to the registry, or to `~/Library/LaunchAgents`; step 14 takes that out again.
 
 1. Start `highraven-collector run` in a terminal and `highraven-collector-tray` after it. The terminal one ends, and one icon shows. Do the same with `highraven-reporter run` and `highraven-reporter-tray`. On macOS the tray versions are bundles, started with `open <folder>/highraven-reporter-tray.app`; Reporter's asks at its first start whether it may show notifications: allow it.
 2. Look at both icons in a light and a dark taskbar or menu bar, and open both menus. Stop the collector: Reporter's icon gets a dot within some seconds, and its menu says why.
@@ -227,7 +228,9 @@ Done when a question left unanswered for a minute shows one notification on the 
 9. End Reporter's tray version by force, then use a session: the hook starts the tray version again. On macOS use Activity Monitor, as an app without a Dock icon is not in the Force Quit window; launchd starts it again by itself, if it had started it at sign-in.
 10. macOS: with no logon entry, end Reporter's tray version by force and use a session, so that a hook starts it. Check that a notification shows and that a click works.
 11. Set an `ntfy` address of your own server, and see the notice on the phone, without the question.
-12. Untick both, and stop both programs from their menus. On Windows the keys `AppUserModelId\RangelReale.HighRaven` and `highraven` stay under `HKEY_CURRENT_USER\Software\Classes`; delete them to leave nothing.
+12. With two computers that follow the same collector, and Reporter's tray version on both: let a session ask something, use one computer, and leave the other alone for a minute. The notification shows on the one in use only, about two seconds after it is due. Then use the other one, and let a session ask again: now it shows there.
+13. Set `"notify": {"computers": "all"}` in the collector's `config.json` and start it again. The next notification shows on both. Take it out again afterwards.
+14. Untick both, and stop both programs from their menus. On Windows the keys `AppUserModelId\RangelReale.HighRaven` and `highraven` stay under `HKEY_CURRENT_USER\Software\Classes`; delete them to leave nothing.
 
 ## M8 GitHub and GitLab
 

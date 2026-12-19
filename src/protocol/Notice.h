@@ -20,6 +20,9 @@ struct Notice {
     QString machine;
     QString question;    // when the session waits on one
     QString waitEventId; // the ID of the event that began the wait, the same on every collector
+    // A machine asks before it shows it, so that only the one in use does (docs/protocol.md,
+    // "Claiming a notice"). One that does not know this shows it.
+    bool mustClaim = false;
 
     QJsonObject toJson() const;
     static Notice fromJson(const QJsonObject &json);

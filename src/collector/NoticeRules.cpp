@@ -62,6 +62,15 @@ std::optional<NoticeRules> NoticeRules::fromJson(const QJsonValue &json, QString
             rules.after = *after;
             continue;
         }
+        if (it.key() == "computers"_L1) {
+            const QString computers = it.value().toString();
+            if (computers != "in_use"_L1 && computers != "all"_L1) {
+                error = u"\"computers\" in \"notify\" is not \"in_use\" or \"all\""_s;
+                return std::nullopt;
+            }
+            rules.computers = computers == "all"_L1 ? Computers::All : Computers::InUse;
+            continue;
+        }
         const NamedKind *kind = kindOf(it.key());
         if (!kind) {
             error = u"unknown notice \"%1\" in \"notify\""_s.arg(it.key());

@@ -695,6 +695,7 @@ Notice Board::addNotice(Notice notice)
         addToFeed(member->second, notice);
     emit noticeAdded();
     emit activityChanged();
+    notice.mustClaim = mustClaim();
     return notice;
 }
 
@@ -714,7 +715,11 @@ void Board::addToFeed(Member &member, const Notice &notice)
 
 QList<Notice> Board::noticesAfter(qint64 id) const
 {
-    return m_store.noticesAfter(id, now() - kNoticesFor);
+    QList<Notice> notices = m_store.noticesAfter(id, now() - kNoticesFor);
+    // Not stored: it goes by the setting of now.
+    for (Notice &notice : notices)
+        notice.mustClaim = mustClaim();
+    return notices;
 }
 
 QList<ForgeTrouble> Board::forgeTroubles() const

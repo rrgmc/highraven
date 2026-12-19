@@ -5,6 +5,8 @@
 #include <QJsonArray>
 #include <QTest>
 
+#include <limits>
+
 using namespace highraven;
 using namespace highraven::testing;
 using namespace Qt::StringLiterals;
@@ -16,6 +18,20 @@ namespace
 QJsonObject batch(const QList<Event> &events)
 {
     return {{"events"_L1, toJsonArray(events)}};
+}
+
+Notice question()
+{
+    Notice notice;
+    notice.kind = u"needs_input"_s;
+    notice.time = kNoon;
+    notice.sessionId = u"claude:s1"_s;
+    return notice;
+}
+
+QString claimPath(qint64 notice)
+{
+    return u"/notices/%1/claim"_s.arg(notice);
 }
 
 } // namespace
@@ -41,6 +57,9 @@ private slots:
     void archives();
     void editsCategories();
     void givesNotices();
+    void letsOneMachineShowANotice();
+    void refusesOddClaims();
+    void asksNobodyWhenAllShowThem();
     void givesWhatTheForgesSay();
     void knowsItsPathsAndMethods();
     void survivesADatabaseError();
@@ -300,6 +319,88 @@ void ApiTest::givesNotices()
     const auto answer = server.get(u"/notices?since=1"_s);
     QCOMPARE(answer.json["notices"_L1].toArray(), QJsonArray{notice.toJson()});
     QCOMPARE(answer.json["newest"_L1].toInteger(), 2);
+}
+
+// Two machines, each with its Reporter's token.
+void ApiTest::letsOneMachineShowANotice()
+{
+    TestServer server;
+    server.claimTime = ClaimDesk::Time(1000h);
+    server.machines.add(
+        {u"desktop"_s, TokenHash::of("the desktop's"), TokenHash::of("its UI's"), false});
+    const auto claim = [&server](qint64 id, const QByteArray &token, const QJsonObject &body) {
+        QNetworkRequest request = server.request(claimPath(id));
+        request.setRawHeader("Authorization", "Bearer " + token);
+        const auto answer = server.send("POST", request, QJsonDocument(body).toJson());
+        return answer.status == 200 ? answer.json : QJsonObject{{"status"_L1, answer.status}};
+    };
+    const QByteArray laptop = kReporterToken.toUtf8();
+    const QByteArray desktop = "the desktop's";
+    const QJsonObject yes{{"show"_L1, true}};
+    const QJsonObject no{{"show"_L1, false}};
+    const QJsonObject wait{{"wait_ms"_L1, 50}};
+
+    const qint64 first = server.board->addNotice(question()).id;
+    QCOMPARE(server.get(u"/notices"_s).json["notices"_L1][0]["claim"_L1], QJsonValue(true));
+    QCOMPARE(claim(first, laptop, {{"idle_ms"_L1, 90000}}), wait);
+    QCOMPARE(claim(first, desktop, {{"idle_ms"_L1, 1500}, {"shown"_L1, false}}), wait);
+    *server.claimTime += 50ms;
+    QCOMPARE(claim(first, laptop, {{"idle_ms"_L1, 0}}), (QJsonObject{{"wait_ms"_L1, 10}}));
+    QCOMPARE(claim(first, desktop, {{"idle_ms"_L1, 1550}}), yes);
+    QCOMPARE(claim(first, laptop, {{"idle_ms"_L1, 0}}), no);
+
+    // The laptop has shown this one before it came here.
+    const qint64 second = server.board->addNotice(question()).id;
+    QCOMPARE(claim(second, desktop, {{"idle_ms"_L1, 0}}), wait);
+    QCOMPARE(claim(second, laptop, {{"shown"_L1, true}}), no);
+    QCOMPARE(claim(second, desktop, {{"idle_ms"_L1, 0}}), no);
+
+    // Not for what is no machine, and nothing else is open to Reporter's token with it.
+    QCOMPARE(claim(second, kOwnerToken.toUtf8(), {{"idle_ms"_L1, 0}}),
+             (QJsonObject{{"status"_L1, 403}}));
+    QNetworkRequest asReporter = server.request(u"/sessions"_s);
+    asReporter.setRawHeader("Authorization", "Bearer " + laptop);
+    QCOMPARE(server.send("GET", asReporter, {}).status, 403);
+}
+
+void ApiTest::refusesOddClaims()
+{
+    TestServer server;
+    const QString path = claimPath(server.board->addNotice(question()).id);
+    for (const QJsonObject &body :
+         {QJsonObject{{"idle_ms"_L1, -1}}, QJsonObject{{"idle_ms"_L1, u"1"_s}},
+          QJsonObject{{"idle_ms"_L1, QJsonValue::Null}}, QJsonObject{{"shown"_L1, 1}}}) {
+        QCOMPARE(server.send("POST", path, body).status, 400);
+    }
+    QCOMPARE(server.send("POST", server.request(path), "[]").status, 400);
+    QCOMPARE(server.claims.claimants(1), 0);
+    const QJsonObject good{{"idle_ms"_L1, std::numeric_limits<qint64>::max()}};
+    QCOMPARE(server.send("POST", path, good).status, 200);
+    QCOMPARE(server.claims.claimants(1), 1);
+
+    QCOMPARE(server.get(path).status, 405);
+    for (const QString &other :
+         {claimPath(2), claimPath(0), claimPath(-1), claimPath(std::numeric_limits<qint64>::min()),
+          u"/notices/x/claim"_s, u"/notices/1"_s, u"/notices/"_s, u"/notices//claim"_s}) {
+        QCOMPARE(server.send("POST", other, good).status, 404);
+    }
+    // Over an hour later, nobody is told of it any more.
+    server.board.setTime(kNoon + 61min);
+    QCOMPARE(server.send("POST", path, good).status, 404);
+}
+
+// The collector was started with another setting after the machine got the notice.
+void ApiTest::asksNobodyWhenAllShowThem()
+{
+    NoticeRules rules;
+    rules.computers = NoticeRules::Computers::All;
+    TestServer server({}, QTimeZone::UTC, {}, 0, TestServer::identity(), rules);
+    const QString path = claimPath(server.board->addNotice(question()).id);
+    QVERIFY(!server.get(u"/notices"_s).json["notices"_L1][0].toObject().contains("claim"_L1));
+    QCOMPARE(server.send("POST", path, {{"idle_ms"_L1, 5000}}).json,
+             (QJsonObject{{"show"_L1, true}}));
+    QCOMPARE(server.send("POST", path, {{"shown"_L1, true}}).json,
+             (QJsonObject{{"show"_L1, false}}));
 }
 
 void ApiTest::givesWhatTheForgesSay()

@@ -79,6 +79,7 @@ void Notices::stop()
         return;
     m_running = false;
     save();
+    m_claims.clear();
     m_sources.clear();
 }
 
@@ -86,6 +87,7 @@ bool Notices::setOn(bool on, QString *error)
 {
     if (on == isOn())
         return true;
+    m_claims.clear();
     m_sources.clear();
     m_state.setOff(!on);
     const bool saved = m_state.save(error);
@@ -174,15 +176,61 @@ void Notices::show(const Source &source, const Notice &notice)
     const QString wait = notice.waitEventId.isEmpty()
                              ? source.id.toString() + u'#' + QString::number(notice.id)
                              : notice.waitEventId;
-    if (m_state.isNew(wait))
-        m_presenter->show(notice);
+    CollectorLink *link = notice.mustClaim ? m_collectors.link(source.id) : nullptr;
+    if (m_state.wasShown(wait)) {
+        // Another computer may hear of it from this collector for the first time.
+        if (link)
+            NoticeClaim::tellShown(*link, notice);
+        return;
+    }
+    if (std::ranges::any_of(m_claims, [&wait](const auto &claim) { return claim->wait() == wait; }))
+        return;
+    // With our notifications turned off in the system, another computer has to show it.
+    if (link && m_presenter->setting() != Notifier::Setting::Off) {
+        claim(*link, notice, wait);
+        return;
+    }
+    m_state.setShown(wait);
+    m_presenter->show(notice);
+}
+
+void Notices::claim(CollectorLink &link, const Notice &notice, const QString &wait)
+{
+    const auto &claim =
+        m_claims.emplace_back(std::make_unique<NoticeClaim>(link, notice, wait, m_options.idle));
+    connect(claim.get(), &NoticeClaim::decided, this,
+            [this, claim = claim.get()](bool show) { decided(claim, show); });
+    claim->start(m_options.claimLimit);
+}
+
+void Notices::decided(const NoticeClaim *claim, bool show)
+{
+    const auto it =
+        std::ranges::find_if(m_claims, [claim](const auto &one) { return one.get() == claim; });
+    if (it == m_claims.end())
+        return;
+    NoticeClaim *done = it->release(); // it is telling us this, so it goes later
+    m_claims.erase(it);
+    done->deleteLater();
+    // Also when another computer shows it, so that it does not show here after a move.
+    m_state.setShown(done->wait());
+    if (show)
+        m_presenter->show(done->notice());
+    save();
 }
 
 void Notices::save()
 {
     for (const Source &source : m_sources) {
-        if (const auto id = source.stream->lastId())
-            m_state.setLastId(source.id.toString(), *id);
+        auto id = source.stream->lastId();
+        if (!id)
+            continue;
+        // After a restart the collector tells again of what is not decided yet.
+        for (const auto &claim : m_claims) {
+            if (claim->collector() == source.id)
+                id = std::min(*id, claim->notice().id - 1);
+        }
+        m_state.setLastId(source.id.toString(), *id);
     }
     if (QString error; !m_state.save(&error))
         qCWarning(reporterLog).noquote() << "cannot remember the notices:" << error;

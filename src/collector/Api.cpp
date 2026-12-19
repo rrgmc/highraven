@@ -1,6 +1,7 @@
 #include "collector/Api.h"
 
 #include "collector/Board.h"
+#include "collector/ClaimDesk.h"
 #include "collector/LiveStream.h"
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
@@ -13,6 +14,8 @@
 #include <QJsonDocument>
 #include <QLoggingCategory>
 
+#include <algorithm>
+#include <chrono>
 #include <functional>
 #include <utility>
 #include <vector>
@@ -27,6 +30,8 @@ namespace
 
 constexpr int kPageSize = 100;
 constexpr int kMaxPageSize = 1000;
+// Longer than that nobody has used a machine anyway, and it is far from what a clock can count.
+constexpr std::chrono::milliseconds kLongestIdle = std::chrono::hours(10 * 365 * 24);
 // Far more than a machine's queue sends at once.
 constexpr qsizetype kMaxBody = 16 * 1024 * 1024;
 // From anyone, who has not shown a token. The largest message of pairing has 400 bytes.
@@ -169,8 +174,13 @@ std::optional<QString> between(const QString &path, QLatin1StringView start, QLa
 } // namespace
 
 Api::Api(Board &board, LiveStream &stream, Machines &machines, PairingDesk &pairing,
-         const QString &name)
-    : m_board(board), m_stream(stream), m_machines(machines), m_pairing(pairing), m_name(name)
+         ClaimDesk &claims, const QString &name)
+    : m_board(board),
+      m_stream(stream),
+      m_machines(machines),
+      m_pairing(pairing),
+      m_claims(claims),
+      m_name(name)
 {
 }
 
@@ -261,8 +271,10 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
 {
     const QString &path = request.path;
     const bool isOfPairing = path == "/pairing"_L1 || path.startsWith("/pairing/"_L1);
+    const bool isOfANotice = path.startsWith("/notices/"_L1);
     const bool allowed = path == "/events"_L1                            ? access.sendEvents
                          : path == "/notices"_L1 || path == "/stream"_L1 ? access.readNotices
+                         : isOfANotice                                   ? access.claimNotices()
                          : isOfPairing                                   ? access.openPairing
                                                                          : access.everything;
     if (!allowed)
@@ -280,6 +292,8 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
                                            {"newest"_L1, m_board.newestNoticeId()}});
                           }}});
     }
+    if (isOfANotice)
+        return noticeRoute(request, access);
     if (path == "/activity"_L1) {
         return byMethod(request,
                         {{"GET", [&] {
@@ -353,6 +367,45 @@ HttpResponse Api::addEvents(const HttpRequest &request)
     }
     m_board.apply(events);
     return json({{"refused"_L1, refused}});
+}
+
+// Which machine shows it. Answered at once: a machine that is to wait asks again.
+HttpResponse Api::noticeRoute(const HttpRequest &request, const Access &access)
+{
+    const auto number = between(request.path, "/notices/"_L1, "/claim"_L1);
+    bool isNumber = false;
+    const qint64 id = number ? number->toLongLong(&isNumber) : 0;
+    if (!isNumber || id <= 0)
+        return noSuchPath();
+    return byMethod(
+        request, {{"POST", [&] {
+                       const QJsonObject body = bodyOf(request);
+                       ClaimDesk::Claim claim{access.machine, std::nullopt, false};
+                       if (const QJsonValue idle = body.value("idle_ms"_L1); !idle.isUndefined()) {
+                           const qint64 since = idle.toInteger(-1);
+                           if (since < 0)
+                               refuse(u"\"idle_ms\" is not a number of milliseconds"_s);
+                           claim.idle = std::min(std::chrono::milliseconds(since), kLongestIdle);
+                       }
+                       if (const QJsonValue shown = body.value("shown"_L1); !shown.isUndefined()) {
+                           if (!shown.isBool())
+                               refuse(u"\"shown\" is not true or false"_s);
+                           claim.shown = shown.toBool();
+                       }
+                       // Only for a notice that there is, so nobody can fill the desk with others.
+                       const QList<Notice> notices = m_board.noticesAfter(id - 1);
+                       if (notices.isEmpty() || notices.first().id != id) {
+                           throw RequestError(RequestError::Kind::NotFound,
+                                              u"there is no such notice"_s);
+                       }
+                       // The setting has changed since the machine got it.
+                       if (!notices.first().mustClaim)
+                           return json({{"show"_L1, !claim.shown}});
+                       const ClaimDesk::Verdict verdict = m_claims.claim(id, claim);
+                       if (verdict.wait)
+                           return json({{"wait_ms"_L1, qint64(verdict.wait->count())}});
+                       return json({{"show"_L1, verdict.show}});
+                   }}});
 }
 
 HttpResponse Api::openStream(const HttpRequest &request, const Access &access)

@@ -16,6 +16,9 @@ highraven_add_test(tst_board
 highraven_add_test(tst_notices
     SOURCES tst_notices.cpp Events.h TestBoard.h
     LIBRARIES highraven_collector_core)
+highraven_add_test(tst_claimdesk
+    SOURCES tst_claimdesk.cpp
+    LIBRARIES highraven_collector_core)
 highraven_add_test(tst_ntfy
     SOURCES tst_ntfy.cpp
     LIBRARIES highraven_collector_core)

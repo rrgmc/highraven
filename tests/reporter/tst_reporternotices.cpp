@@ -1,5 +1,6 @@
 // Reporter's notifications, over the streams of one or two real collectors that it is paired with,
-// with a fake in the place of the system that shows them.
+// with a fake in the place of the system that shows them. Every computer shows them here; for the
+// one in use see tst_noticeclaims.
 #include "../collector/TestServer.h"
 #include "FakeCollector.h"
 #include "FakeNotifier.h"
@@ -72,8 +73,11 @@ private:
 
     std::unique_ptr<TestServer> serve(const QString &name, quint16 port = 0) const
     {
+        NoticeRules rules;
+        rules.computers = NoticeRules::Computers::All;
         return std::make_unique<TestServer>(LiveStream::Timing{}, QTimeZone::UTC,
-                                            QtHttpServer::Limits{}, port, testIdentity(name));
+                                            QtHttpServer::Limits{}, port, testIdentity(name),
+                                            rules);
     }
     void addCollector(const QString &name);
     void pair(); // with those that were added, in that order

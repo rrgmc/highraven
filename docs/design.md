@@ -49,6 +49,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Collector's key | RSA: Windows' own TLS refuses a server with an elliptic-curve key ([platforms.md](platforms.md#the-http-server)) | Proposed |
 | Where every app keeps its files | `.highraven` in the home folder, on every system ([why not AppData](platforms.md#the-desktop-apps-private-folders), [what is in it](#files-and-the-test-mode)) | Proposed |
 | Notifications | Simple ones in the first version; very customizable ones later ([M11](milestones.md#m11-custom-notifications)) | Decided |
+| Where they show | On the computer in use only, with a setting for all of them ([how](collector.md#the-computer-in-use)) | Decided |
 | Default ports | UDP 47610 for discovery, TCP 47611 for the collector, TCP 47612 for Reporter on loopback | Proposed |
 
 ## The apps
@@ -216,6 +217,8 @@ Both may decide that the same session needs me.
 
 - Reporter shows the notices of the collector it currently follows, and no other.
 - A notice carries the ID of the event that began the wait. Reporter remembers the waits it has shown, so moving to another collector does not repeat one.
+- That collector decides [which computer shows it](collector.md#the-computer-in-use): the one in use. After a move, a computer that has shown a wait says so to the next collector, and the others stay quiet.
+- Computers that follow different collectors each show a notice. One collector cannot know what another decides.
 - Late events update the board and the history, and never notify about a wait that is already over.
 - ntfy is sent by the collector itself, so Reporter cannot filter it. It is off unless turned on, and belongs on the home collector only.
 
@@ -356,9 +359,9 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 ## Security and privacy
 
-- **What leaves a machine:** titles, states, project, machine and account names, the session's folder, repository names, branches, commits and pull request links, one-line summaries, the question a session asks, and token counts. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
+- **What leaves a machine:** titles, states, project, machine and account names, the session's folder, repository names, branches, commits and pull request links, one-line summaries, the question a session asks, and token counts. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
 - **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on. A question never goes to ntfy.
-- **Tokens:** a forge's token is read-only and stays in the collector's config file. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events and reads notices, and the UI's does everything. The collector keeps only their hashes.
+- **Tokens:** a forge's token is read-only and stays in the collector's config file. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events, and reads and claims notices, and the UI's does everything. The collector keeps only their hashes.
 - **Reporter listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.
 - **Files that hold prompts, replies or tokens** are readable by their owner only: mode 600, or a protected access list on Windows.
 

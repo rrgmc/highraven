@@ -2,6 +2,7 @@
 
 #include "collector/Api.h"
 #include "collector/Board.h"
+#include "collector/ClaimDesk.h"
 #include "collector/CollectorConfig.h"
 #include "collector/ForgePoller.h"
 #include "collector/LiveStream.h"
@@ -94,6 +95,7 @@ InstanceLock::Result Collector::start()
         m_ntfy.reset();
         m_server.reset();
         m_api.reset();
+        m_claims.reset();
         m_stream.reset();
         m_pairing.reset();
         m_machines.reset();
@@ -165,7 +167,9 @@ void Collector::open(const CollectorConfig &config)
                                                                    settings.clock});
     m_stream = std::make_unique<LiveStream>(*m_board, LiveStream::Timing());
     connect(m_machines.get(), &Machines::removed, m_stream.get(), &LiveStream::dismiss);
-    m_api = std::make_unique<Api>(*m_board, *m_stream, *m_machines, *m_pairing, config.name);
+    m_claims = std::make_unique<ClaimDesk>(ClaimDesk::Timing());
+    m_api =
+        std::make_unique<Api>(*m_board, *m_stream, *m_machines, *m_pairing, *m_claims, config.name);
     m_server = std::make_unique<QtHttpServer>(
         [this](const HttpRequest &request) { return m_api->answer(request); },
         [this](const RequestHead &head, const QHostAddress &from) {

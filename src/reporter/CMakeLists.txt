@@ -18,6 +18,7 @@ highraven_add_library(highraven_reporter_core
     Intake.cpp Intake.h
     JsonText.cpp JsonText.h
     Log.cpp Log.h
+    NoticeClaim.cpp NoticeClaim.h
     NoticePresenter.cpp NoticePresenter.h
     NoticeState.cpp NoticeState.h
     NoticeStream.cpp NoticeStream.h
