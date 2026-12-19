@@ -1,11 +1,9 @@
 #pragma once
 
 #include "protocol/SessionFilter.h"
-
-#include <QWidget>
+#include "ui/style/Card.h"
 
 class QComboBox;
-class QFormLayout;
 
 namespace highraven
 {
@@ -16,7 +14,7 @@ class ValueChip;
 // The filter of a panel (docs/design.md, "Panel settings"): for each field the values that there
 // are, each of which can be asked for or left out. A value that no session has any more stays, and
 // is marked.
-class FilterForm : public QWidget
+class FilterForm : public CardForm
 {
     Q_OBJECT
 
@@ -34,6 +32,7 @@ private:
     struct Value {
         QString value;
         QString text;
+        QColor dot;
     };
     struct Field {
         SessionFilter::Field SessionFilter::*member;
@@ -44,7 +43,6 @@ private:
                   SessionFilter::Field SessionFilter::*member);
 
     SessionFilter m_filter; // as it was given
-    QFormLayout *m_form = nullptr;
     QList<Field> m_fields;
     QComboBox *m_age = nullptr;
 };

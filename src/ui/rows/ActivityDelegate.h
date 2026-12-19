@@ -6,25 +6,23 @@
 namespace highraven
 {
 
-// A line of the activity feed, or of one session's timeline, which does not name the session.
+// A line of the activity feed. Those of one session's timeline are drawn by TimelineDelegate.
 class ActivityDelegate : public RowDelegate
 {
     Q_OBJECT
 
 public:
-    enum class Names { Shown, Hidden };
+    explicit ActivityDelegate(const ActivityModel &model, QObject *parent = nullptr);
 
-    ActivityDelegate(const ActivityModel &model, Names names, QObject *parent = nullptr);
+    // The colour that marks an entry: the state after it, but for what is not about the state.
+    static QColor markOf(const Activity &entry);
 
     RowDrawing arrange(const QModelIndex &index, int width, int viewWidth,
                        const RowStyle &style) const override;
     int heightOf(const QModelIndex &index, int viewWidth, const RowStyle &style) const override;
 
 private:
-    bool hasSecondLine(int viewWidth) const;
-
     const ActivityModel &m_model;
-    const bool m_showsNames;
 };
 
 } // namespace highraven

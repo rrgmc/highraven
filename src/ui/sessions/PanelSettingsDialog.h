@@ -38,6 +38,7 @@ private:
     void build();
     void showSettings(const SessionListSettings &settings);
     void updateSaved();
+    void fit();
 
     const CollectorData &m_collector;
     const bool m_isList;
