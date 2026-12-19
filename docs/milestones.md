@@ -196,6 +196,7 @@ Done when a question left unanswered for a minute shows one notification on the 
 - `highraven:session/<id>` opens a session from a click on Windows.
 - Every test runs with `HIGHRAVEN_NO_SYSTEM` set, which keeps our programs off the notifications, the registry and the logon entries. So does `--data`.
 - "Pair a machine…" and "Connect to a collector…" are not in the menus yet (M4).
+- **Not tried:** a hook on a Mac in a session with no desktop, such as over SSH. It starts the tray version there too, which may not be able to run; the events then wait in the spool.
 
 **What you must try.** Notifications and starting at logon are off in a test copy, so this needs programs run without `--data`. They keep their files in `~/.highraven` (on Windows `%USERPROFILE%\.highraven`). Steps 3 and 8 write to the registry, or to `~/Library/LaunchAgents`; step 12 takes that out again.
 
