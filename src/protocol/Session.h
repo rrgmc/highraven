@@ -71,7 +71,7 @@ struct Session {
     QList<Repo> repos;     // most recently touched first
     QList<PullLink> pulls; // most recently linked first
     std::optional<Tokens> tokens;
-    QList<RepoStatus> forge; // what the forges say about them; none until M8
+    QList<RepoStatus> forge; // what the forges say about them
     QJsonObject agentData;   // the agent's own data, under its name in the JSON
 
     // Worked out by the collector when it answers.
