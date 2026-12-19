@@ -7,6 +7,7 @@ highraven_add_library(highraven_platform_core
     ChildProcess.cpp ChildProcess.h
     Console.h
     DetachedStart.h
+    EcAppLog.cpp EcAppLog.h
     InstanceLock.cpp InstanceLock.h
     LaunchAgentAutostart.cpp LaunchAgentAutostart.h
     LineReader.cpp LineReader.h
@@ -30,7 +31,9 @@ highraven_add_library(highraven_platform_core
     SystemFolders.h
     UserRegistry.h
     XdgAutostart.cpp XdgAutostart.h)
-target_link_libraries(highraven_platform_core PUBLIC highraven_version Qt6::Core)
+target_link_libraries(highraven_platform_core
+    PUBLIC highraven_version Qt6::Core
+    PRIVATE ecapplogcpp-static)
 
 if(WIN32)
     target_sources(highraven_platform_core PRIVATE
