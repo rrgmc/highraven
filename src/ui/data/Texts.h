@@ -13,6 +13,7 @@ namespace highraven::texts
 {
 
 QString state(SessionState state);        // "Needs input"
+QString state(const Session &session);    // also "May need you", for a guess
 QString agent(const QString &agent);      // "Claude Code"
 QString app(const QString &agent);        // "Claude", its own app or page
 QString uncategorized();                  // the name of no category
@@ -25,6 +26,7 @@ QString notLive(const CollectorData &data, Time now);
 // How long ago, or how long.
 QString age(Time then, Time now); // "now", "3 min", "2 h", "5 d"
 QString duration(qint64 seconds); // "0 min", "45 min", "1 h 5 min"
+QString silence(qint64 seconds);  // "20 s", "2 min"
 QString timeLeft(int seconds);    // "<1 min", "~3 min"
 
 // On this computer's clock.
@@ -46,6 +48,8 @@ QString howToOpen(const QString &agent);
 QString needInput(int count);
 // Which token does not work, what that means and when it is tried again, in sentences.
 QString forgeTrouble(const ForgeTrouble &trouble, Time now);
+// "May need you", for an entry whose state is a guess.
+QString state(const Activity &entry);
 // What happened, in a few words: "Started", "was working".
 QString activity(const Activity &entry);
 

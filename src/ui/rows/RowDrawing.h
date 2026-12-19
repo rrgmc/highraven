@@ -72,6 +72,7 @@ struct RowPart {
     enum class Kind {
         Text,
         Badge,    // a text on a pale fill of its colour
+        Icon,     // alone, in the look's colour
         Pill,     // an icon and a text, in an outline of its colour
         Dot,      // filled with the colour
         Arrow,    // of a group: `share` is 1 when it is open
@@ -85,8 +86,9 @@ struct RowPart {
     QString text;
     Look look = Look::Plain;
     QColor colour;                           // in place of the look's
-    icons::Icon icon = icons::Icon::Unknown; // of a pill
+    icons::Icon icon = icons::Icon::Unknown; // of an icon or a pill
     bool isItalic = false;
+    bool isGuess = false; // a badge that is only a broken outline
     bool isRight = false; // the text ends at the right edge
     qreal share = 0;
     std::vector<std::pair<QColor, int>> segments;
@@ -108,7 +110,8 @@ struct RowDrawing {
 QColor colourOf(SessionState state);
 namespace rowcolours
 {
-inline const QColor attention{0xd9, 0x77, 0x06}; // waits on me
+inline const QColor attention{0xd9, 0x77, 0x06};   // waits on me
+inline const QColor guess{0xd9, 0x77, 0x06, 0x70}; // may wait on me: only for an edge
 inline const QColor bad{0xdc, 0x26, 0x26};
 inline const QColor good{0x16, 0xa3, 0x4a};
 inline const QColor busy{0x25, 0x63, 0xeb};
@@ -138,6 +141,7 @@ public:
     // Quieter than a badge: it names something, and says nothing of how it goes.
     RowPart *pill(const QString &text, icons::Icon icon, const QColor &colour, int maxWidth = -1);
     RowPart *dot(const QColor &colour);
+    RowPart *icon(icons::Icon icon, Look look);
     RowPart *shape(RowPart::Kind kind, int width, int height);
     int badgeWidth(const QString &text) const;
     int pillWidth(const QString &text) const;

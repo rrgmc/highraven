@@ -16,10 +16,10 @@ class Maker
 {
 public:
     Maker(QList<Event> &events, const QString &id, const QString &project, const QString &machine,
-          const QString &account, const QString &title)
+          const QString &account, const QString &title, const QString &agent = u"claude"_s)
         : m_events(events)
     {
-        m_base.agent = u"claude"_s;
+        m_base.agent = agent;
         m_base.agentVersion = u"2.1.0"_s;
         m_base.sessionId = id;
         m_base.project = project;
@@ -231,6 +231,46 @@ QList<Event> events(Time now)
         made.turn(now - 70min, now - 42min);
         made.summary(now - 42min, u"New address and opening hours."_s);
         made.add(EventType::SessionEnd, now - 40min).reason = u"exit"_s;
+    }
+    {
+        // Of an agent that says when it waits for me.
+        Maker made(events, u"import"_s, u"example/tools"_s, u"laptop"_s, u"work"_s,
+                   u"Import the old address book"_s, u"codex"_s);
+        made.start(now - 55min);
+        Capabilities can;
+        can.background = false;
+        can.title = u"first_prompt"_s;
+        events.last().capabilities = can;
+        made.work(now - 55min, now - 4min);
+        made.tokens(88000, 272000);
+        events.last().tokens->model = u"gpt-5-codex"_s;
+        Event &asks = made.add(EventType::InputRequired, now - 4min);
+        asks.nativeEvent = u"PermissionRequest"_s;
+        asks.origin = EventOrigin::Hook;
+        asks.confidence = Confidence::Announced;
+        asks.needs = Needs{u"approval"_s, {}, u"Bash"_s, {}};
+    }
+    {
+        // Of one that does not: it is guessed from its silence.
+        Maker made(events, u"tides"_s, u"example/site"_s, u"desktop"_s, u"home"_s,
+                   u"Draw the tides as a chart"_s, u"antigravity"_s);
+        made.start(now - 40min);
+        Capabilities can;
+        can.approval = Capabilities::Wait::Inferred;
+        can.sessionEnd = false;
+        can.tokens = Capabilities::TokenUse::PerTurn;
+        can.contextWindow = false;
+        can.title = u"first_prompt"_s;
+        events.last().capabilities = can;
+        made.turn(now - 40min, now - 15min);
+        made.tokens(31000, 0);
+        events.last().tokens->model = u"gemini-3-pro"_s;
+        made.work(now - 12min, now - 7min);
+        Event &runs = made.add(EventType::ToolStart, now - 7min);
+        runs.nativeEvent = u"PreToolUse"_s;
+        runs.origin = EventOrigin::Hook;
+        runs.tool = u"run_command"_s;
+        runs.worryAfter = 20s;
     }
     {
         // Known from its summary only.

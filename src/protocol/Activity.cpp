@@ -36,6 +36,7 @@ QJsonObject Activity::toJson() const
                      {"kind"_L1, toText(kind)},
                      {"state"_L1, toText(state)},
                      {"session"_L1, sessionId}};
+    put(json, "inferred"_L1, isInferred);
     if (from)
         json.insert("from"_L1, toText(*from));
     put(json, "summary"_L1, summary);
@@ -59,6 +60,7 @@ Activity Activity::fromJson(const QJsonObject &json)
         activityKindFromText(json.value("kind"_L1).toString()).value_or(ActivityKind::State);
     activity.state =
         sessionStateFromText(json.value("state"_L1).toString()).value_or(SessionState::Unknown);
+    activity.isInferred = json.value("inferred"_L1).toBool();
     activity.from = sessionStateFromText(json.value("from"_L1).toString());
     activity.summary = json.value("summary"_L1).toString();
     activity.summarySource = summarySourceFromText(json.value("summary_source"_L1).toString());

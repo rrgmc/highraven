@@ -47,7 +47,7 @@ No existing tool watched several agents' sessions, started anywhere, across mach
 - **Stop reasons.** Antigravity's `NO_TOOL_CALL` is `end_turn`, `USER_CANCELED` is `cancelled` (documented, but a cancel sent no `Stop`), `MAX_INVOCATIONS` is `max_turn_requests`. Cursor's `completed`, `aborted` and `error` map the same way.
 - **Codex's reviews.** A `PermissionRequest` is no `input.required` when the transcript's last `turn_context` has `approvals_reviewer` `auto_review`.
 - **Codex's questions** stay open after the tool's `PostToolUse` and even after `Stop`. The answer comes as a `UserPromptSubmit` that begins with `<send_user_message_question_reply>`, which ends the wait and is no new turn.
-- **Repeats.** The collector drops a second `turn.end` or `input.required` with the same `turn_id`: Codex Desktop was reported to send old ones again, with new hook calls and so new event IDs. This was not seen.
+- **Repeats.** The collector drops a `turn.end` or `input.required` that is sent again with the same `turn_id` ([the rule](protocol.md#repeats)): Codex Desktop was reported to send old ones again, with new hook calls and so new event IDs. This was not seen.
 - **`fullyIdle` false** on Antigravity's `Stop` is `background`. `continuationActive` is something else: a `Stop` hook made the agent go on.
 - **A cancelled turn** of Antigravity sends nothing, so the session would stay `working`. While a turn is open and silent, Reporter looks at the end of its transcript: a last step with the status `CANCELED` is a `turn.end` with `cancelled`.
 
@@ -55,9 +55,9 @@ The names of events, states and fields were chosen to line up with CESP, AG-UI, 
 
 ## Where a state came from
 
-Each state change stores its `source` (`hook`, `protocol`, `timer`, `text`, `process` or `liveness`), whether it was `announced` or `inferred`, and the agent's own event. The details window can then explain a state:
+Each state change stores its `origin` (`hook`, `protocol`, `timer`, `text`, `process` or `liveness`), whether it was `announced` or `inferred`, and the agent's own event ([protocol.md](protocol.md#how-it-is-known)). The details window can then explain a state:
 
-> needs input (inferred): `PreToolUse` `run_command` at 14:02, no `PostToolUse` for 20 s
+> This is a guess: `PreToolUse` `run_command` at 14:02, and nothing after it for 20 s
 
 A timer may infer a wait, or move a silent session to `unknown` or stale. It never makes one `ready` or `ended`: an end needs `session.end` or a dead process.
 
@@ -65,7 +65,7 @@ A timer may infer a wait, or move a silent session to `unknown` or stale. It nev
 
 ## Capabilities
 
-Each adapter says what its agent can report, with `session.start`, since it changes by version. The collector has defaults for a session it never saw start.
+Each adapter says what its agent can report, with the first event that it sees of a session, since it changes by version. What an agent does not say counts as reported in full, so there is one default and no list of agents ([protocol.md](protocol.md#capabilities)).
 
 ```jsonc
 "capabilities": {
@@ -117,7 +117,13 @@ Every agent stops at the first rung it has:
 Codex comes first, since it announces nearly everything and so shapes the adapters' interface. Antigravity is next, because it has been seen running; Gemini CLI has not.
 
 - [ ] **A0 Checks.** Install each agent on a test machine with a hook that logs every event. Codex: mostly [done](codex.md); left are turns in the terminal UI, the IDE extension, macOS, a usage limit in the middle of a turn, and `async` hooks. Gemini CLI: `BeforeTool` for `ask_user`, `AfterAgent` on cancel and on errors, hooks inside subagents. Antigravity: mostly [done](antigravity.md); left are scheduled tasks, the IDE, the terminal UI, macOS, and a `PreToolUse` hook that prints nothing. Grok: what `Notification` carries, and which Claude hooks fire. Cursor: whether `stop` has token counts. Each finding moves a cell in the tables above, before any adapter is written.
-- [ ] **A1 Agents in the UI.** The source and confidence of a state, `unknown`, capabilities, and the agent's icon. The agent as a filter and a level of grouping is built.
+- [x] **A1 Agents in the UI.** The source and confidence of a state, `unknown`, capabilities, and the agent's icon. The agent as a filter and a level of grouping is built.
+
+  **As built** (checked on Windows 11 and in a Debian 13 container, with invented events only: no adapter sends the new fields yet):
+  - The collector's side of rung 3 and of the repeats came with it: [guessed waits](protocol.md#guessed-waits) and [repeats](protocol.md#repeats). Each subagent has a timer of its own.
+  - The field is `origin`, since `source` already says how a session was opened. An adapter fills `origin`, `confidence`, `capabilities`, `tool.start` with `tool`, `worry_after_ms` and `turn_id`.
+  - A guess notifies by default, after 3 minutes; `may_need_input` in the collector's `notify` turns it off.
+  - The protocol has no field yet for work in the background that is neither a subagent nor a wait on CI. Antigravity's `fullyIdle` needs one (A4).
 - [ ] **A2 Liveness.**
 - [ ] **A3 The adapters' interface, and Codex.** Built together, so that a second agent shows where the line runs. Reporter chooses an adapter only to read a hook today. Claude's alone are still: installing and checking the hooks (`Commands`), the transcript's tokens (`Transcript`, used by the session cache), the names of tools (`ToolCall`, `Questions`, `PullRequests`, `CiWaits`), worktree folders (`Projects`), and `CLAUDE_CONFIG_DIR` in the hook. They move behind the interface, and nothing changes for Claude. Codex is the closest to Claude: hooks for everything, tokens with the window, `turn_id`. Its own parts are the trust step, reviews by a model, and answers that look like prompts.
 - [ ] **A4 Antigravity.** Hooks, the approval timer, `fullyIdle`, cancelled turns from the transcript. First try a `PreToolUse` hook that prints nothing: the answer decides whether ours may stay silent.
@@ -141,5 +147,5 @@ Codex comes first, since it announces nearly everything and so shapes the adapte
 
 ## Open questions
 
-- The timer's length per agent, and whether inferred waits should notify by default at all.
+- The timer's length per agent. Whether inferred waits should notify by default at all: they do for now, and use will show.
 - Whether summaries of another vendor's sessions should use Claude's allowance.

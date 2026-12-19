@@ -24,6 +24,7 @@ struct Activity {
     Time time{};
     ActivityKind kind = ActivityKind::State;
     SessionState state = SessionState::Unknown; // after it
+    bool isInferred = false;                    // that state is a guess
     std::optional<SessionState> from;           // before it, for State
     QString summary;                            // for Summary
     SummarySource summarySource = SummarySource::None;

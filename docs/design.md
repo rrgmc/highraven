@@ -298,8 +298,11 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 ### A session's line
 
-- **Always:** the state's badge, the title, the category's badge in its colour (italic when it comes from the project's default), the project, machine and account that its groups don't already name, and the age.
+- **Always:** the state's badge, the agent's icon (unless a group names the agent), the title, the category's badge in its colour (italic when it comes from the project's default), the project, machine and account that its groups don't already name, and the age.
 - **The project, machine and account** are pills: an outline with the field's icon and colour, and its name in the tooltip. They are not filled, because filled badges say how a session is doing, in colours much like these. When room is short the longest are cut first, then the last are left out. Activity and Hours show the same pills on every line, as they have no groups that name them; the digest behind Hours has no account.
+- **The agent's icon** is a small drawing of our own, never its maker's logo, with the name and version in the tooltip. An agent that we have no drawing for gets a robot. The icons are in `src/ui/style/Icons.cpp`.
+- **A guessed wait** ([protocol.md](protocol.md#guessed-waits)) reads "May need you", in a broken outline instead of a filled badge, with a paler edge. Filters, groups, counts and the order treat it as one that needs input, except that "needs input first" puts it after the certain ones. The state's tooltip says what the guess is made from.
+- **What an agent cannot report** is a dash in its column, with the reason in the tooltip, such as "No context window from Antigravity". An empty place means that there is no number yet.
 - **The question,** under the title, when the session waits on one.
 - **The summary,** under the title, cut to the row's width with the full text in the tooltip, then its age and a **manual** badge for an on-demand one. A summary older than the session's last prompt is dimmed: the session has moved on.
 - **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.
@@ -314,6 +317,8 @@ Default grouping: project, then machine. Groups holding a session that needs inp
 ### Session details
 
 A double click on a session, or a click on a notification, opens its **details window**: the timeline, the summary, repositories, pull requests and checks, tokens, and working time. There is one window per session; opening it again brings it to the front. No dashboard changes.
+
+For a guessed wait it says what the guess is made from: "PreToolUse run_command at 14:02, and nothing after it for 20 s". The names are the agent's own, and only shown. **Not reported** lists what the agent's [capabilities](protocol.md#capabilities) lack. Neither is there for an agent that never said them, which counts as reporting everything.
 
 When the current collector does not know the session, as with a notification from before a switch, the window says so and names the collector. It does not ask the others; another collector can be chosen by hand.
 

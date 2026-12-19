@@ -4,6 +4,7 @@
 #include "protocol/Json.h"
 #include "protocol/PullRequestUrl.h"
 
+#include <QJsonDocument>
 #include <QRegularExpression>
 
 #include <algorithm>
@@ -18,12 +19,35 @@ namespace
 {
 
 constexpr qsizetype kMaxPulls = 50; // the most recently linked
+constexpr qsizetype kMaxPastTurns = 20;
 
 // How a session started and why it ended are shown only when they are plain words, never free text.
 QString plainWord(const QString &text)
 {
     static const QRegularExpression pattern(u"^[a-z][a-z_]{0,23}\\z"_s);
     return pattern.match(text).hasMatch() ? text : QString();
+}
+
+bool isNewProcess(const Event &event)
+{
+    return event.type == EventType::SessionStart &&
+           (event.source == "startup"_L1 || event.source == "resume"_L1);
+}
+
+// What a turn's end or a question says, to know it when it comes again. Empty for anything else,
+// and without a turn's ID, since nothing then tells the same one from a new one.
+QString saying(const Event &event)
+{
+    if (event.turnId.isEmpty() ||
+        (event.type != EventType::TurnEnd && event.type != EventType::InputRequired))
+        return {};
+    QJsonObject said{{"type"_L1, toText(event.type)}, {"turn"_L1, event.turnId}};
+    put(said, "subagent"_L1, event.subagentId);
+    put(said, "stop_reason"_L1, event.stopReason);
+    put(said, "wait_pr"_L1, event.waitPr);
+    if (event.needs)
+        said.insert("needs"_L1, event.needs->toJson());
+    return QString::fromUtf8(QJsonDocument(said).toJson(QJsonDocument::Compact));
 }
 
 qint64 toSeconds(std::chrono::milliseconds duration)
@@ -52,6 +76,24 @@ QJsonObject SessionTimeline::toBase() const
     put(base, "state_event_id"_L1, m_stateEventId);
     if (!m_stretches.empty())
         put(base, "stretch_from"_L1, m_stretches.back().from);
+    QJsonArray calls;
+    for (auto it = m_calls.cbegin(); it != m_calls.cend(); ++it) {
+        QJsonObject call{{"event_id"_L1, it->eventId},
+                         {"at"_L1, timeToText(it->at)},
+                         {"worry_at"_L1, timeToText(it->worryAt)}};
+        put(call, "subagent"_L1, it.key());
+        put(call, "native_event"_L1, it->nativeEvent);
+        put(call, "tool"_L1, it->tool);
+        calls.append(call);
+    }
+    if (!calls.isEmpty())
+        base.insert("calls"_L1, calls);
+    if (m_guessedFrom)
+        base.insert("guessed_from"_L1, toText(*m_guessedFrom));
+    put(base, "turn"_L1, m_turn);
+    put(base, "turn_ended"_L1, m_turnEnded);
+    put(base, "past_turns"_L1, m_pastTurns);
+    put(base, "last_said"_L1, m_lastSaid);
     return base;
 }
 
@@ -73,6 +115,19 @@ SessionTimeline SessionTimeline::fromBase(const QJsonObject &base)
                                     {json.value("type"_L1).toString(),
                                      timeAt(json, "started_at"_L1), timeAt(json, "last_at"_L1)});
     }
+    const QJsonArray calls = base.value("calls"_L1).toArray();
+    for (const auto &value : calls) {
+        const QJsonObject json = value.toObject();
+        timeline.m_calls.insert(
+            json.value("subagent"_L1).toString(),
+            {json.value("event_id"_L1).toString(), json.value("native_event"_L1).toString(),
+             json.value("tool"_L1).toString(), timeAt(json, "at"_L1), timeAt(json, "worry_at"_L1)});
+    }
+    timeline.m_guessedFrom = sessionStateFromText(base.value("guessed_from"_L1).toString());
+    timeline.m_turn = base.value("turn"_L1).toString();
+    timeline.m_turnEnded = base.value("turn_ended"_L1).toBool();
+    timeline.m_pastTurns = textsAt(base, "past_turns"_L1);
+    timeline.m_lastSaid = base.value("last_said"_L1).toString();
     if (const Time from = timeAt(base, "stretch_from"_L1); isSet(from))
         timeline.mark(from);
     return timeline;
@@ -81,6 +136,15 @@ SessionTimeline SessionTimeline::fromBase(const QJsonObject &base)
 bool SessionTimeline::isNext(const Event &event) const
 {
     return !isSet(m_last.time) || (happenedBefore(m_last, event) && event.time >= m_derivedUntil);
+}
+
+bool SessionTimeline::isRepeat(const Event &event) const
+{
+    const QString said = saying(event);
+    if (said.isEmpty())
+        return false;
+    // A subagent can ask for something long after the turn that started it.
+    return said == m_lastSaid || (event.subagentId.isEmpty() && m_pastTurns.contains(event.turnId));
 }
 
 void SessionTimeline::apply(const Event &event, const Rules &rules)
@@ -93,7 +157,8 @@ void SessionTimeline::apply(const Event &event, const Rules &rules)
     m_session.id = event.sessionKey();
     m_session.agent = event.agent;
     if (!isAside(event)) {
-        act(event, rules);
+        if (!isRepeat(event))
+            act(event, rules);
         return;
     }
     if (!isSet(m_session.startedAt) && event.type != EventType::CiWaitEnd)
@@ -119,8 +184,12 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     const bool isFirst = !isSet(m_session.startedAt);
     const bool wasStuck = m_session.stuck;
     const SessionState previous = m_session.state;
+    const bool wasGuessed = m_session.mayNeedInput();
 
+    rememberTurn(event);
     describe(event);
+    if (event.capabilities)
+        m_session.capabilities = event.capabilities;
     if (!event.agentVersion.isEmpty())
         m_session.agentVersion = event.agentVersion;
     for (auto it = event.agentData.begin(); it != event.agentData.end(); ++it)
@@ -145,6 +214,7 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     m_session.stuck = false;
 
     follow(event, rules);
+    watch(event, rules);
     const QString wait = ciWaitAfter(event, m_session.waitPr);
     if (wait != m_session.waitPr)
         m_session.waitSince = wait.isEmpty() ? kNoTime : event.time;
@@ -157,13 +227,22 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     before.asked = m_asked;
     before.subagents = m_session.subagents;
     before.waitsOnCi = !wait.isEmpty();
+    before.guessedFrom = m_guessedFrom;
+    bool isAnnouncedNow = false;
     if (const auto state = stateAfter(event, before)) {
-        if (isFirst || *state != previous) {
+        // What the agent says itself is another wait than the one that was only guessed.
+        isAnnouncedNow = wasGuessed && *state == SessionState::NeedsInput &&
+                         event.confidence != Confidence::Inferred;
+        if (isFirst || *state != previous || isAnnouncedNow) {
             m_session.stateSince = event.time;
             m_stateEventId = event.id;
         }
+        m_guessedFrom.reset();
         m_session.state = *state;
         m_session.stateEvent = event.nativeEvent;
+        m_session.stateOrigin = event.origin;
+        m_session.stateConfidence = event.confidence;
+        m_session.stateEventAt = kNoTime;
         m_session.needs = *state == SessionState::NeedsInput ? event.needs : std::nullopt;
         m_asked = *state == SessionState::NeedsInput && isQuestion(event);
     } else if (isFirst) {
@@ -177,7 +256,7 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     } else if (event.type == EventType::SessionEnd) {
         if (isFirst || previous != SessionState::Ended)
             add(event.time, ActivityKind::End).detail = plainWord(event.reason);
-    } else if (isFirst || wasStuck || m_session.state != previous) {
+    } else if (isFirst || wasStuck || m_session.state != previous || isAnnouncedNow) {
         // A stuck spell has a visible end, also when the state is the same again.
         addStateEntry(event.time, previous);
     }
@@ -215,9 +294,7 @@ void SessionTimeline::follow(const Event &event, const Rules &rules)
         m_subagents.removeIf(
             [&](const auto &it) { return event.time - it.value().lastAt > rules.subagentQuiet; });
     }
-    const bool isNewProcess = event.type == EventType::SessionStart &&
-                              (event.source == "startup"_L1 || event.source == "resume"_L1);
-    if (event.type == EventType::SessionEnd || isNewProcess) {
+    if (event.type == EventType::SessionEnd || isNewProcess(event)) {
         m_subagents.clear();
     } else if (!event.subagentId.isEmpty()) {
         const auto it = m_subagents.find(event.subagentId);
@@ -231,6 +308,85 @@ void SessionTimeline::follow(const Event &event, const Rules &rules)
     m_session.subagents = static_cast<int>(m_subagents.size());
 }
 
+// Which tools may be waiting for my approval: only where the agent says that it cannot announce
+// one.
+void SessionTimeline::watch(const Event &event, const Rules &rules)
+{
+    const bool isGuessed =
+        m_session.capabilities && m_session.capabilities->approval == Capabilities::Wait::Inferred;
+    if (!isGuessed || rules.silentTool <= 0ms || event.type == EventType::SessionEnd ||
+        isNewProcess(event)) {
+        m_calls.clear();
+        return;
+    }
+    // Each is cleared by the one that began it, so that a subagent at work does not hide that
+    // another one waits. One that is never heard of again goes with its subagent.
+    m_calls.removeIf([&](const auto &it) {
+        return speaksFor(event, it.key()) ||
+               (rules.subagentQuiet > 0ms && event.time - it.value().at > rules.subagentQuiet);
+    });
+    if (event.type == EventType::ToolStart) {
+        const auto limit = event.worryAfter > 0ms ? event.worryAfter : rules.silentTool;
+        m_calls.insert(event.subagentId,
+                       {event.id, event.nativeEvent, event.tool, event.time, event.time + limit});
+    }
+}
+
+void SessionTimeline::rememberTurn(const Event &event)
+{
+    m_lastSaid = saying(event);
+    if (event.turnId.isEmpty() || !event.subagentId.isEmpty())
+        return;
+    if (event.turnId != m_turn) {
+        m_pastTurns.removeAll(event.turnId); // it goes on after all
+        if (m_turnEnded)
+            m_pastTurns.append(m_turn);
+        if (m_pastTurns.size() > kMaxPastTurns)
+            m_pastTurns.removeFirst();
+        m_turn = event.turnId;
+        m_turnEnded = false;
+    }
+    if (event.type == EventType::TurnEnd || event.type == EventType::TurnError)
+        m_turnEnded = true;
+}
+
+Time SessionTimeline::nextGuess() const
+{
+    // Elsewhere nothing runs, or I am needed already. Then it counts once that is over.
+    if (m_session.state != SessionState::Working && m_session.state != SessionState::Background)
+        return kNoTime;
+    Time next{};
+    for (const Call &call : m_calls) {
+        const Time at = std::max(call.worryAt, m_session.lastEventAt);
+        if (!isSet(next) || at < next)
+            next = at;
+    }
+    return next;
+}
+
+// The one that was silent the longest, when several are due at once.
+void SessionTimeline::guessAWait(Time time)
+{
+    const auto silent =
+        std::min_element(m_calls.begin(), m_calls.end(),
+                         [](const Call &a, const Call &b) { return a.worryAt < b.worryAt; });
+    const SessionState previous = m_session.state;
+    m_guessedFrom = previous;
+    m_session.state = SessionState::NeedsInput;
+    m_session.stateSince = time;
+    m_session.stateEvent = silent->nativeEvent;
+    m_session.stateOrigin = EventOrigin::Timer;
+    m_session.stateConfidence = Confidence::Inferred;
+    m_session.stateEventAt = silent->at;
+    m_session.needs = Needs{u"approval"_s, {}, silent->tool, silent.key()};
+    m_session.stuck = false;
+    m_asked = false;
+    m_stateEventId = silent->eventId;
+    m_calls.erase(silent); // once for each
+    mark(time);
+    addStateEntry(time, previous);
+}
+
 bool SessionTimeline::advance(Time now, const Rules &rules)
 {
     bool changed = false;
@@ -242,16 +398,23 @@ bool SessionTimeline::advance(Time now, const Rules &rules)
         if (!m_session.waitPr.isEmpty() && rules.ciWait > 0ms)
             waitEndsAt = m_session.waitSince + rules.ciWait;
 
-        const bool getsStuck = isSet(stuckAt) && stuckAt <= now;
-        const bool waitEnds = isSet(waitEndsAt) && waitEndsAt <= now;
-        if (!getsStuck && !waitEnds)
+        const Time guessAt = nextGuess();
+
+        // The earliest comes first.
+        Time next{};
+        for (const Time at : {waitEndsAt, guessAt, stuckAt}) {
+            if (isSet(at) && at <= now && (!isSet(next) || at < next))
+                next = at;
+        }
+        if (!isSet(next))
             return changed;
         changed = true;
-        if (waitEnds && (!getsStuck || waitEndsAt <= stuckAt)) {
-            m_derivedUntil = std::max(m_derivedUntil, waitEndsAt);
+        m_derivedUntil = std::max(m_derivedUntil, next);
+        if (next == waitEndsAt) {
             endCiWait(waitEndsAt, u"cap"_s);
+        } else if (next == guessAt) {
+            guessAWait(guessAt);
         } else {
-            m_derivedUntil = std::max(m_derivedUntil, stuckAt);
             m_session.stuck = true;
             add(stuckAt, ActivityKind::Stuck);
             mark(stuckAt);
@@ -268,6 +431,8 @@ void SessionTimeline::endCiWait(Time time, const QString &reason)
     m_session.state = SessionState::Ready;
     m_session.stateSince = time;
     m_session.stateEvent.clear();
+    m_session.stateOrigin = EventOrigin::NotSaid;
+    m_session.stateConfidence = Confidence::NotSaid;
     m_stateEventId.clear();
     mark(time);
     addStateEntry(time, SessionState::Background);
@@ -291,6 +456,7 @@ SessionTimeline::Entry &SessionTimeline::add(Time time, ActivityKind kind)
     entry.time = time;
     entry.kind = kind;
     entry.state = m_session.state;
+    entry.isInferred = m_session.mayNeedInput();
     return m_entries.emplace_back(std::move(entry));
 }
 

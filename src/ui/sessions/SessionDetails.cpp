@@ -369,8 +369,8 @@ void SessionDetails::show(const SessionPointer &known)
         RowDrawing drawing;
         drawing.height = style.lineHeight();
         RowLine line(drawing, style, 0, width, 0, drawing.height);
-        if (RowPart *state = line.badge(texts::state(of.state), colourOf(of.state)))
-            state->toolTip = SessionParts::stateToolTip(of);
+        SessionParts::addState(line, of, now);
+        SessionParts::addAgent(line, of);
         for (const SessionParts::Tag &tag : SessionParts::tagsOf(of))
             SessionParts::addTag(line, tag);
         if (of.category.id != 0)
@@ -384,10 +384,21 @@ void SessionDetails::show(const SessionPointer &known)
 
     const bool asks = session.state == SessionState::NeedsInput && session.needs;
     if (asks) {
-        m_question->setText(!session.needs->message.isEmpty() ? session.needs->message
-                            : !session.needs->tool.isEmpty()
-                                ? tr("It wants to use %1.").arg(session.needs->tool)
-                                : tr("It does not say for what."));
+        QString text = !session.needs->message.isEmpty() ? session.needs->message
+                       : !session.needs->tool.isEmpty()
+                           ? (session.mayNeedInput() ? tr("It may wait for a yes to use %1.")
+                                                     : tr("It wants to use %1."))
+                                 .arg(session.needs->tool)
+                           : tr("It does not say for what.");
+        // Only a guess has to be explained. The rest is in the tooltip of the state.
+        if (session.mayNeedInput()) {
+            const QString why = SessionParts::howKnown(session, now);
+            text += u'\n' +
+                    (why.isEmpty() ? tr("This is a guess.") : tr("This is a guess: %1.").arg(why));
+        }
+        m_question->setText(text);
+        m_questionSection.heading->setText(session.mayNeedInput() ? tr("May wait for you")
+                                                                  : tr("Waits for an answer"));
     }
     m_questionSection.setVisible(asks);
 
@@ -414,9 +425,9 @@ void SessionDetails::show(const SessionPointer &known)
     });
     m_reposSection.setVisible(repos > 0);
 
-    if (session.tokens)
-        m_tokens->setText(SessionParts::tokensToolTip(*session.tokens));
-    m_tokensSection.setVisible(session.tokens.has_value());
+    const QString tokens = SessionParts::tokensToolTip(session);
+    m_tokens->setText(tokens);
+    m_tokensSection.setVisible(!tokens.isEmpty());
     showTimes();
 
     showOpen();
@@ -438,6 +449,7 @@ void SessionDetails::show(const SessionPointer &known)
     add(tr("Category:"), category);
     add(tr("Folder:"), session.cwd);
     add(tr("Agent:"), u"%1 %2"_s.arg(texts::agent(session.agent), session.agentVersion).trimmed());
+    add(tr("Not reported:"), SessionParts::notReported(session).join(", "_L1));
     // Only a session that could have it.
     if (session.state != SessionState::Ended && !m_openButton->isVisibleTo(this))
         add(tr("Open in %1:").arg(texts::app(session.agent)), texts::howToOpen(session.agent));
