@@ -175,7 +175,7 @@ The first version shows simple notifications, in one fixed look. Later they beco
 | Command of `highraven-reporter` | What |
 |---|---|
 | `run` | Reporter in the foreground |
-| `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries and the last error (the notifications), and with `--dir <config folder>` whether the hooks are in it |
+| `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries, notifications and the last error, and with `--dir <config folder>` whether the hooks are in it |
 | `autostart on`, `off`, `status` | starting the tray version at logon. The running Reporter does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. `highraven-collector` has the same command |
 | `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe |
 | `pair`, `collectors` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address; list and rank them |
