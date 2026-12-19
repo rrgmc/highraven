@@ -96,6 +96,11 @@ SessionQueues::SessionQueues(const AppPaths &paths, const ReporterConfig &config
 
 SessionQueues::~SessionQueues() = default;
 
+void SessionQueues::followConfig()
+{
+    m_throttle.setInterval(m_config.heartbeat);
+}
+
 void SessionQueues::setHandled(std::function<void(const QString &)> handled)
 {
     m_handled = std::move(handled);

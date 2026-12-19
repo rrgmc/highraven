@@ -5,6 +5,7 @@
 #include "platform/core/PrivateFiles.h"
 #include "reporter/Endpoint.h"
 #include "reporter/HandOver.h"
+#include "reporter/TrackingPause.h"
 
 #include <QElapsedTimer>
 #include <QFile>
@@ -84,6 +85,8 @@ private slots:
     void sendsNothingToAStranger();
     void spoolsAnEndingFirst();
     void takesItBackWhenItArrived();
+    void doesNothingWhilePaused();
+    void aDamagedSettingPausesNothing();
     void skipsOurOwnSummaries();
     void refusesWhatIsNoEvent_data();
     void refusesWhatIsNoEvent();
@@ -236,6 +239,50 @@ void HookProcessTest::takesItBackWhenItArrived()
             runChild(command(copy, {QStringLiteral("--spool-first")}, hookInput(i))).succeeded());
     QTRY_COMPARE(sink.numbers(), (QList<int>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}));
     QTRY_COMPARE(copy.spoolFiles(), QStringList());
+}
+
+// Neither sent, with Reporter running, nor kept for later, and Reporter is not started.
+void HookProcessTest::doesNothingWhilePaused()
+{
+    const HookCopy copy;
+    QString error;
+    QVERIFY2(setTrackingPaused(copy.paths(), true, &error), qPrintable(error));
+    QVERIFY(isTrackingPaused(copy.paths()));
+    const QStringList endingToo{QStringLiteral("--spool-first")};
+    for (const QStringList &more : {QStringList(), endingToo}) {
+        // An input that no pipe takes whole, so the hook has to read it.
+        const ChildResult result = runChild(command(copy, more, hookInput(1, 1024 * 1024)));
+        QVERIFY(result.succeeded());
+        QCOMPARE(result.output, QByteArray());
+        QCOMPARE(result.errorOutput, QByteArray());
+    }
+    QVERIFY(!QFile::exists(copy.paths().spoolFolder()));
+
+    InstanceLock lock(copy.paths(), App::Reporter);
+    QCOMPARE(lock.take(), InstanceLock::Result::Taken);
+    RecordingSink sink;
+    Intake intake(copy.paths(), sink, {});
+    sink.intake = &intake;
+    QVERIFY(intake.start(&error));
+    QVERIFY(runChild(command(copy, {}, hookInput(2))).succeeded());
+    QVERIFY2(setTrackingPaused(copy.paths(), false, &error), qPrintable(error));
+    QVERIFY(!isTrackingPaused(copy.paths()));
+    QVERIFY(runChild(command(copy, {}, hookInput(3))).succeeded());
+    QTRY_COMPARE(sink.numbers(), QList<int>{3});
+}
+
+void HookProcessTest::aDamagedSettingPausesNothing()
+{
+    const HookCopy copy;
+    QVERIFY(ensurePrivateFolder(copy.paths().dataFolder(App::Reporter)));
+    QFile file(copy.paths().hookSettingsFile());
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("{\"disabled\": true");
+    file.close();
+    const ChildResult result = runChild(command(copy));
+    QVERIFY(result.succeeded());
+    QVERIFY2(result.errorOutput.contains("hook.json"), result.errorOutput);
+    QVERIFY(spooled(copy));
 }
 
 void HookProcessTest::skipsOurOwnSummaries()
