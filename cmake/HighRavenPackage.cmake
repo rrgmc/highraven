@@ -1,6 +1,6 @@
-# What `cmake --install` puts on a computer, and the installer that `cpack -C Release` makes of it in
-# the build folder: a setup on Windows, a disk image on macOS (docs/install.md). Linux comes later
-# (docs/milestones.md, M9).
+# What `cmake --install` puts on a computer, and the setup that `cpack -C Release` makes of it on
+# Windows. On macOS packaging/macos/package.sh makes the installer (docs/install.md). Linux comes
+# later (docs/milestones.md, M9).
 
 set(CPACK_PACKAGE_NAME highraven)
 set(CPACK_PACKAGE_VENDOR "Rangel Reale")

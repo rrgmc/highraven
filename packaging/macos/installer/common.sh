@@ -1,0 +1,30 @@
+# shellcheck shell=sh
+# shellcheck disable=SC2034 # used by the scripts that read this
+# For the scripts of the installer, which run as root. Reporter, the collector and the window belong
+# to the user who is signed in, so what is about them runs as that user. Nothing here may fail the
+# installation: the apps are there without it.
+
+APPS=/Applications
+# What is to run when all is in place, a name on each line.
+TO_START="/Library/Application Support/High Raven/to-start"
+
+USER_NAME=$(stat -f %Su /dev/console 2> /dev/null || true)
+USER_ID=$(id -u "$USER_NAME" 2> /dev/null || true)
+
+# With nobody signed in, as in an installation over SSH, the console belongs to root.
+has_user() { [ -n "$USER_ID" ] && [ "$USER_ID" != 0 ]; }
+
+as_user() { launchctl asuser "$USER_ID" sudo -u "$USER_NAME" -H "$@"; }
+
+# The programs of an app, by the path that they were started with. A test copy is elsewhere.
+is_running() { # <app without .app>
+    pgrep -u "$USER_ID" -f "^$1\\.app/Contents/MacOS/highraven" > /dev/null
+}
+
+name_of() { # <reporter | collector | ui>
+    case $1 in
+    reporter) echo "High Raven Reporter" ;;
+    collector) echo "High Raven Collector" ;;
+    ui) echo "High Raven" ;;
+    esac
+}

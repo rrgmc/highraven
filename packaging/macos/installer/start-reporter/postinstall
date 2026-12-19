@@ -1,0 +1,9 @@
+#!/bin/sh
+# Ticked: "Start Reporter when I sign in". This also starts it now.
+
+. "$(dirname "$0")/common.sh"
+
+if has_user; then
+    as_user "$APPS/High Raven Reporter.app/Contents/MacOS/highraven-reporter" autostart on || true
+fi
+exit 0
