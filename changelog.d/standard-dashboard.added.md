@@ -1,1 +1,0 @@
-- **New Standard Dashboard**, in the Dashboard menu and in the menu of the tabs, makes a dashboard like the one High Raven starts with: sessions, Activity and Hours.

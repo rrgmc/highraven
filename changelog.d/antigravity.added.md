@@ -1,2 +1,0 @@
-- Reporter follows Google Antigravity too, its desktop app and its command line: sessions show with their state, questions, plans to review, subagents, repositories, pull requests and tokens. **Coding Agents...** installs its hooks, and so does `highraven-reporter install --agent antigravity`.
-- Antigravity does not say when it waits for an approval, so a tool that stays silent shows as "May need you" after a while. A turn that ends while a command goes on shows as working in the background, not as ready.

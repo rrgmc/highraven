@@ -1,1 +1,0 @@
-- The dashboards can stay at hand without a place among the open windows. **File > Settings...** has a switch to keep High Raven in the notification area or the menu bar when its window is closed, one for when it is minimised, and a key that shows or hides it from any program. All three are off at first.

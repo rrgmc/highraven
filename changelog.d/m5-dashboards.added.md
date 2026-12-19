@@ -1,3 +1,0 @@
-- Dashboards as tabs along the top of the window, each with panels side by side, stacked or in tabs.
-- Editing a layout (`F2`): drag panels and tabs, split cells, start from a ready layout, undo and redo.
-- Dashboards can have a colour, be closed and opened again, be detached into windows of their own, and be exported and imported.

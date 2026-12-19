@@ -1,1 +1,0 @@
-- Reporter for Linux without a window, for WSL and for servers where sessions run: an archive that is unpacked in the home folder and needs no administrator.

@@ -1,4 +1,0 @@
-- A computer can be paired with several collectors, by comparing a six-digit number on both sides: in the UI, or with the `pair` commands. Nobody has to copy a token.
-- Each collector gets every session of the computer. One of them is the main one, which the window and the notifications follow. While it is away, you are asked before another one is used, and it catches up when it is back.
-- The collector can be reached over the network, always over HTTPS, and is found by itself when its address changes.
-- The paired machines can be listed and removed, and categories can be copied from another collector.

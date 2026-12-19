@@ -7,6 +7,9 @@ set -eu
 [ $# -gt 0 ] || set -- linux
 JOBS=${JOBS:-8}
 
+# tst_nothinglost starts 300 hooks at once, and some versions of Docker allow 1,024 open files.
+ulimit -Sn 65536 2> /dev/null || ulimit -Sn "$(ulimit -Hn)"
+
 tar -C /src --exclude=./build --exclude=./.qt --exclude=./.git --exclude=./.claude \
     --exclude=./local -cf - . | tar -C /work -xf -
 cd /work

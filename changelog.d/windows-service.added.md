@@ -1,1 +1,0 @@
-- The collector can run as a Windows service, with nobody signed in: `highraven-collector service install`, in an administrator's terminal. `--move-data` moves the collector that you use already into it, and the computers stay paired.
