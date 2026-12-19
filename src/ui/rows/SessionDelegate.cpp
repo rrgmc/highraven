@@ -117,7 +117,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     if (session.state == SessionState::Error || hasFailed)
         drawing.edge = rowcolours::bad;
     else if (session.state == SessionState::NeedsInput)
-        drawing.edge = rowcolours::attention;
+        drawing.edge = session.mayNeedInput() ? rowcolours::guess : rowcolours::attention;
 
     const int left = textLeft(row);
     const int right = width - kRight;
@@ -136,13 +136,20 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
                                           style.width(u"23 h 59 min"_s, Look::SmallDim)))
             worked->toolTip = SessionParts::timesToolTip(times);
         const int countWidth = style.width(u"999k"_s, Look::SmallDim);
+        // Where a number never comes, a dash says so: an empty place looks like none yet.
+        const auto missing = [&](const QString &why, int columnWidth) {
+            RowPart *part = into.column(why.isEmpty() ? QString() : QStringLiteral(u"\u2013"),
+                                        Look::SmallFaint, isNarrow ? 0 : columnWidth);
+            if (part)
+                part->toolTip = why;
+        };
         if (!session.tokens || session.tokens->context <= 0) {
-            into.column({}, Look::SmallDim, isNarrow ? 0 : countWidth);
-            into.column({}, Look::SmallDim, isNarrow ? 0 : kMeterWidth);
+            missing(SessionParts::noTokens(session), countWidth);
+            missing({}, kMeterWidth);
             return;
         }
         const Tokens &tokens = *session.tokens;
-        const QString toolTip = SessionParts::tokensToolTip(tokens);
+        const QString toolTip = SessionParts::tokensToolTip(session);
         const QColor colour = SessionParts::contextColour(tokens);
         if (RowPart *count =
                 into.column(texts::count(tokens.context), Look::SmallDim, countWidth)) {
@@ -151,7 +158,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
                 count->colour = colour;
         }
         if (tokens.window <= 0) {
-            into.column({}, Look::SmallDim, isNarrow ? 0 : kMeterWidth);
+            missing(SessionParts::noWindow(session), kMeterWidth);
             return;
         }
         if (RowPart *meter = into.columnShape(RowPart::Kind::Meter, kMeterWidth, kMeterHeight)) {
@@ -163,10 +170,12 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     if (!isNarrow)
         numbers(line);
 
-    const QColor stateColour = colourOf(session.state);
-    if (RowPart *state = width < kTiny ? line.dot(stateColour)
-                                       : line.badge(texts::state(session.state), stateColour))
-        state->toolTip = SessionParts::stateToolTip(session);
+    if (width >= kTiny)
+        SessionParts::addState(line, session, now);
+    else if (RowPart *dot = line.dot(colourOf(session.state)))
+        dot->toolTip = SessionParts::stateToolTip(session, now);
+    if (row.showsAgent && width >= kTiny)
+        SessionParts::addAgent(line, session);
 
     // The title gives way to what stands after it, as far as a third of the room.
     std::vector<SessionParts::Tag> tags = SessionParts::tagsOf(session);

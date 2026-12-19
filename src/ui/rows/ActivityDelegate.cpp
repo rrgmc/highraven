@@ -35,7 +35,7 @@ QColor markOf(const Activity &entry)
 // "Working", or what happened when that is not a change of state.
 QString headOf(const Activity &entry)
 {
-    return entry.kind == ActivityKind::State ? texts::state(entry.state) : texts::activity(entry);
+    return entry.kind == ActivityKind::State ? texts::state(entry) : texts::activity(entry);
 }
 
 } // namespace
@@ -105,7 +105,8 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
         second.text(more, Look::SmallDim);
         FieldPills::add(second, fields);
     } else {
-        line.badge(head, markOf(entry));
+        if (RowPart *badge = line.badge(head, markOf(entry)))
+            badge->isGuess = entry.kind == ActivityKind::State && entry.isInferred;
         if (m_showsNames) {
             const int needed = more.isEmpty() ? 0 : style.width(more, Look::SmallDim) + 8;
             const int room = line.room();

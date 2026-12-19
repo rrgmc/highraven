@@ -38,6 +38,7 @@ struct SessionRow {
     // Of a session.
     SessionPointer session;
     std::vector<SessionField> fields; // of its project, machine and account, in this order
+    bool showsAgent = true;           // no group names it
     bool showsCategory = true;
     bool showsSummary = true;
 
