@@ -278,4 +278,4 @@ Looks and behaviour of my own, beyond what M7 shows, on code made to be customiz
 
 ## M12 Phone and tablet apps
 
-Native viewers for Android and iOS, after the first version. The design and its steps, V0 to V5, are in [mobile.md](mobile.md#steps).
+Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [mobile.md](mobile.md#steps). V0, the checks on real devices, needs only M4 and comes soon, since its answers could change the pairing. The rest comes after the first version.

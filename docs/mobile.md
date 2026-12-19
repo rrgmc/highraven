@@ -16,6 +16,9 @@ The facts about Android, iOS and ntfy come from their documentation and forums i
 | Where views are kept | On each device, with no sync | Decided |
 | What a viewer may change | Archive a session and set its category, nothing else | Decided |
 | Notifications | ntfy, with a tap that opens the session. No push of our own in the first version | Decided |
+| While I am at a computer | A setting of the collector: [always, or only when away](#only-when-away) | Decided |
+| Installing on iOS | From Xcode, on one's own devices. No TestFlight and no App Store | Decided |
+| When | V0 soon, as it could change the design. The rest after the first version | Decided |
 | Interface toolkits | Jetpack Compose and SwiftUI | Proposed |
 | Pairing | A QR code says where the collector is and which key it has; then the same six digits and two yeses as [any machine](design.md#pairing-a-machine) | Proposed |
 | Collector shown | Chosen by hand, and kept | Proposed |
@@ -156,10 +159,24 @@ Decided by its token in `AccessList`, as for the others:
 The collector already sends [ntfy](collector.md#ntfy) notices, and the ntfy app shows them. One thing is added: the notice carries the link `highraven:session/<id>` in `click`, so a tap opens the session in our app. When the shown collector does not know the session, the app says so and names the collector.
 
 - **The rules do not change.** ntfy is off until an address is set, and never carries the question.
-- **On iOS, an ntfy server of one's own needs ntfy.sh** to wake the phone at once (`upstream-base-url`). What goes there is a request to look, with the message's ID and no text. Without it, notices can come hours late. The install steps have to say so.
-- **The phone and the computer both notify:** the collector sends ntfy whichever computer is in use.
+- **On iPhones and iPads, an ntfy server of one's own needs ntfy.sh** to wake the device at once (`upstream-base-url`). What goes there is a request to look, with the message's ID and no text. Without it, notices can come hours late. The install steps have to say so.
+- **The phone and the computer both notify,** unless the collector is set to [only when away](#only-when-away).
 
-**A push of our own** would look better and need no second app. It needs credentials of Apple and Google on the collector, and the notice would pass through their servers. It is left for later, and would carry no text, only a request to fetch the notice.
+### Only when away
+
+`"when"` in the `ntfy` part of the collector's `config.json`: `"always"`, the default and what it does today, or `"away"`.
+
+With `away`, a notice goes to ntfy only when no computer was used in the last **5 minutes** (`"away_after"`). The collector learns that from the [claims](protocol.md#claiming-a-notice) that the computers send for the notice, so they report nothing more than today:
+
+- It waits for the claims' decision, then sends when the latest input is older than the limit.
+- **With no claim within 5 s it sends:** no computer is on, or none follows this collector. It also sends when no computer can tell when it was used. Better twice than never.
+- It looks once. Whoever leaves the desk just after a notice does not get it on the phone.
+- It needs `"computers": "in_use"`, the default, as there are no claims without it. With `"all"`, the collector refuses `away` at start, and says why.
+- A computer that follows another collector is not seen, so its user counts as away.
+
+### Push of our own
+
+It would look better and need no second app. It needs credentials of Apple and Google on the collector, and the notice would pass through their servers. It is left for later, and would carry no text, only a request to fetch the notice.
 
 ## One meaning, three languages
 
@@ -186,7 +203,9 @@ Sharing the code itself was considered. A C++ library without Qt, or one in Kotl
 
 ## Steps
 
-**V0 Checks.** Two throwaway apps, on a real Android phone and a real iPhone, against a real collector:
+Real devices are an Android phone and an iPad. The iPad in split screen also shows the phone's layout. iPhones and Android tablets are only tried in the simulator and the emulator.
+
+**V0 Checks.** Two throwaway apps, on the real devices, against a real collector:
 
 - a connection that accepts only the fingerprint, by local address, by name and over Tailscale, and refuses another key before it sends anything;
 - what the local network permission asks, also for a Tailscale address, and what a refusal looks like;
@@ -196,28 +215,27 @@ Sharing the code itself was considered. A C++ library without Qt, or one in Kotl
 
 Done when each answer is in [platforms.md](platforms.md), and this document is changed where one calls for it.
 
-**V1 Collector.** The viewer kind with its token and rights, the QR code in the dialog and the terminal, the link in ntfy notices, and the shared cases with the C++ tests that run them. Done when a test client pairs as a viewer, and is refused everything in the right column [above](#what-a-viewer-may-do).
+**V1 Collector.** The viewer kind with its token and rights, the QR code in the dialog and the terminal, the link in ntfy notices, [only when away](#only-when-away), and the shared cases with the C++ tests that run them. Done when a test client pairs as a viewer, and is refused everything in the right column [above](#what-a-viewer-may-do).
 
 **V2 Android, phone.** Pairing, the connection, views with their form, the three screens, the details, and the two changes. Done when it shows what the desktop shows for the same settings, and a day of use needed no restart.
 
 **V3 Android, tablet.** Browse, board, and moving between the layouts as the window changes.
 
-**V4 iOS.** The same on iPhone and iPad.
+**V4 iOS.** The same on the iPad, and on an iPhone in the simulator.
 
-**V5 Packages.** Signing, and a way to install and upgrade each app ([open](#open-questions)).
+**V5 Packages.** A signed APK in the releases for Android. For iOS, the steps to build and install it from Xcode: an app signed with a free Apple account runs for 7 days, with a paid one for a year.
 
 V0 comes first, since a refusal by App Transport Security would change how pairing or the certificate works. V1 can begin beside it, apart from the QR code. V4 can start after V2.
 
 ## Open questions
 
-- **How the apps are installed.** Android can install a signed APK from the releases. iOS needs a paid developer account, and then TestFlight, whose builds expire after 90 days, or the App Store.
-- **The license and the App Store.** Its terms are widely held to conflict with the GPLv3. The author can allow it for code of their own, so decide before taking contributions to `mobile/ios`.
 - **Opening a session in the agent's own app.** Claude sessions can be driven remotely from a phone, so a button in the details would be the natural way to answer a question. Today an event says only that remote control is on (`remote_control`), not the session's address. To look into after V2.
 
 ## Not in the first version
 
 - A web page.
 - Answering a question, or controlling a session in any other way.
+- TestFlight and the App Store, whose terms are widely held to conflict with the GPLv3. The author can allow them for code of their own, so decide that before taking contributions to `mobile/ios`.
 - Push of our own, widgets, Live Activities, and watch apps.
 - Syncing views, or taking them from a desktop dashboard. The shared format keeps both possible.
 - Managing categories, machines or the collector.
