@@ -235,7 +235,8 @@ void IntakeTest::keepsWhatTakesLongInTheSpool()
     Intake intake(*m_paths, recorder, {.spoolInterval = 20ms});
     QVERIFY2(intake.start(&m_error), qPrintable(m_error));
     QCOMPARE(post(eventOf(1), intake.port()), QByteArray("202"));
-    QTRY_COMPARE(spoolFiles().size(), 1);
+    // Not spoolFiles(), which has the one that is still being written as well.
+    QTRY_COMPARE(Spool(*m_paths).files().size(), 1);
     const auto kept = HandOver::fromJson(*Spool::read(Spool(*m_paths).files().first()));
     QVERIFY(kept);
     QCOMPARE(kept->id, idOf(1));
