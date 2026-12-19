@@ -122,7 +122,7 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 ## M4 Pairing and several collectors
 
 - Keys, the certificate, [pairing](design.md#pairing-a-machine) by comparing a number, revoking, and HTTPS checked by fingerprint.
-- The ranked list, discovery, and moving between collectors.
+- The list, discovery, a main collector for each computer, and a yes before another one is used.
 - A queue per collector, with the 30 days and the size limit.
 
 **As built, the first part** (what stands alone, in `src/secure` and `src/discovery`; checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
@@ -143,6 +143,7 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 - `src/dialogs` has the dialogs, which the UI and the menus of the trays open: `ConnectDialog`, `CollectorsDialog`, `MachinesDialog` and `PairMachineDialog`.
 - `tst_severalcollectors` runs two collectors and a Reporter as the real programs on loopback: paired by the commands, the preferred one stopped and back with nothing doubled, a collector with another key at a known address, a machine removed and paired again, and a changed port found by discovery.
 - Measured on macOS with the real programs on loopback: when the preferred collector stopped or was killed, the UI showed the other one after 1 s. Reporter took 15 s there, as a test copy has no notifications and so no stream whose end it notices. With them on it moves at once too (`tst_reporternotices`). Both left a frozen one after 21 s. The way back took 61 to 80 s, the steady minute included.
+- **[The main collector](design.md#the-main-collector)** replaced moving to the next one by itself. `CollectorWatch::offered` says whom to ask about, `useInstead` is the yes, and `OfferBanner` asks in the main window. The times above are from before: the yes takes the place of the move, and the way back is the same.
 - The notices of M7 come over the paired connections, a collector and a Reporter on one computer pair by themselves, and the menus of both icons have the pairing dialogs.
 
 **To try it between two computers** (nothing here was done on a real network):
@@ -152,7 +153,7 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 3. On the other computer (B), choose **Connect to a collector…** in the UI or in the menu of Reporter's icon. A must be in the list as open: that is the real broadcast, which has never been tried. If it is not, type A's address, which tells a blocked broadcast from a blocked port.
 4. Compare the numbers, and say yes on both. A lists B, and B's UI shows A's sessions.
 5. Give B a collector of its own (`highraven-collector run`). It pairs by itself, and takes the second place under **Collectors…**.
-6. Take B off the network and work there for a while. B's UI moves to its own collector within seconds. Back on the network, A gets what it missed, with nothing doubled, and B's UI returns to it after about a minute.
+6. Take B off the network and work there for a while. After 10 s B's window says that A does not answer, and offers B's own collector. After a minute a notification says it too. Say yes in the window, and see that notifications come again. Back on the network, A gets what it missed, with nothing doubled, and B returns to it after about a minute. The next time it asks again: use **Use … Until … Is Back** in the menu of Reporter's icon then.
 7. Give A another address, such as with another network, and see that B finds it again within a minute or so.
 8. On A, remove B under **Paired machines…**. B's UI says so at once. Pair it again, and see that A lists it once.
 9. On B, choose **Manage categories…**, then **Copy…**.
@@ -242,7 +243,7 @@ The [poller](collector.md#pull-requests-and-ci), the pull request chips and chec
 - `src/forge` asks the forges, with no Qt beyond Core and Network, and knows nothing of sessions. In `src/collector`, `ForgePoller` decides what to ask and when, `ForgeStore` keeps the answers, and `ForgeNews` finds the notices and the ends of waits.
 - The board only holds a `ForgeView`, so the sessions carry what the forges say wherever they go, and everything works without a poller.
 - `NoticeRules` reads `notify` in `config.json`, for these kinds and those of M7.
-- The panels show the pull requests and checks with no change. They do not say yet when a token is refused: `GET /forges` and the stream's `forges` have it.
+- The panels show the pull requests and checks with no change. A line at the top of the main window names each token that is rejected or rate limited, and when it is tried again.
 
 Still to do, with real tokens:
 
@@ -250,7 +251,7 @@ Still to do, with real tokens:
 2. Put them in the collector's `config.json` under [`forges`](collector.md#tokens-and-forges), and start it again. Its log says when one is refused.
 3. In a session with an open pull request, see its number, title and checks in the panels within a minute, for a public and a private GitHub repository and for GitLab. Compare the counts and the review with the web page, once for a pull request with over 100 checks.
 4. Open a session in a repository that the token cannot see ("no access"), and in one with a commit that is not pushed ("not pushed").
-5. Put a wrong token in and start again: the log names its host, the sessions say that the token fails, and the collector goes on.
+5. Put a wrong token in and start again: the log names its host, the sessions say that the token fails, the main window names the host at its top, and the collector goes on.
 6. Turn on `notify`, let a check fail and merge a pull request: one notice each in `GET /notices`, and none after a restart.
 7. Let a session turn on auto-merge and end its turn: it stays in the background, and is ready within a minute after the merge.
 8. As they come by: a place in a real merge queue, a GitLab merge train, a merge request and a pull request from a fork, a path with capitals, and GitLab's rate limit headers.

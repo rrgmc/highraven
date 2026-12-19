@@ -115,7 +115,7 @@ The menu has **Archive** and **Category**, the two [changes a viewer may make](#
 - With no collector reachable, the last copy stays, and changes are disabled until it answers.
 - A change of network connects again at once, instead of waiting for the old connection to fail.
 - **One copy of the sessions** serves every view and column, as [on the desktop](design.md#data-in-the-ui).
-- **Several collectors** can be paired, and one is shown, chosen by hand. The desktop follows a ranked list because a laptop has a collector of its own, and a phone does not.
+- **Several collectors** can be paired, and one is shown, chosen by hand. The desktop has [a main one](design.md#the-main-collector) and a stand-in because a laptop has a collector of its own, and a phone does not.
 - **Away from home** the way in is Tailscale or a similar private network, as [everywhere](design.md#the-collector-on-a-server).
 
 ## Pairing

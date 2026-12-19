@@ -13,6 +13,7 @@ Tray::Tray(Program program, TrayPlace place, const Timing &timing, QObject *pare
     fillMenu();
     connect(&m_menu, &QMenu::aboutToShow, this, [this] {
         look();
+        lookAtCommands();
         lookAtSwitches();
     });
     m_look.setInterval(m_timing.look);
@@ -20,6 +21,7 @@ Tray::Tray(Program program, TrayPlace place, const Timing &timing, QObject *pare
     m_retry.setInterval(m_timing.retry);
     connect(&m_retry, &QTimer::timeout, this, &Tray::tryToShow);
     look();
+    lookAtCommands();
     lookAtSwitches();
     tryToShow();
 }
@@ -34,8 +36,11 @@ void Tray::fillMenu()
     QAction *open = m_menu.addAction(tr("&Open High Raven"));
     connect(open, &QAction::triggered, this, [this] { m_program.openUi(); });
     m_menu.setDefaultAction(open); // what a click on the icon does
-    for (const Command &entry : m_program.commands)
-        connect(m_menu.addAction(entry.text), &QAction::triggered, this, entry.run);
+    for (const Command &entry : m_program.commands) {
+        QAction *action = m_menu.addAction(entry.text);
+        connect(action, &QAction::triggered, this, entry.run);
+        m_commands.append(action);
+    }
     m_menu.addSeparator();
     for (const Switch &entry : m_program.switches) {
         QAction *action = m_menu.addAction(entry.text);
@@ -104,6 +109,18 @@ void Tray::look()
     if (newPicture)
         m_icon->setIcon(trayPicture(m_program.app, view.health, m_place.oneColour));
     m_icon->setToolTip(trayToolTip(m_program.name, view));
+}
+
+void Tray::lookAtCommands()
+{
+    for (qsizetype i = 0; i < m_commands.size(); ++i) {
+        const auto &changingText = m_program.commands[i].changingText;
+        if (!changingText)
+            continue;
+        const QString text = changingText();
+        m_commands[i]->setText(text);
+        m_commands[i]->setVisible(!text.isEmpty());
+    }
 }
 
 // Only when the menu opens: asking the system about the logon entry is slow on macOS.

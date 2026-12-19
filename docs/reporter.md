@@ -146,7 +146,7 @@ One line per session, written on its own machine, saying what is being worked on
 
 - One queue per paired collector, on disk, oldest first. Events go out in batches, each kept until the collector has answered for it.
 - Each collector has its own connection (`CollectorLink` in `src/paired`, the same for the UI), which looks for it at its last address, at those set by hand, and where [discovery](collector.md#discovery) finds its fingerprint, all at the same time. It is asked for `/healthz` every 5 s, doubling to 30 s, with 5 s to answer, and holds up nothing else. Its queue goes out when it is back.
-- **Which one is followed** is decided by `CollectorRanking`, with no clock or network in it: [the highest one that answers](design.md#finding-and-preferring), down at once and up after a steady minute. At the start, the better ones have 3 s to answer before a lower one is taken.
+- **Which one is followed** is decided by `CollectorRanking`, with no clock or network in it: [the main one, or the one that the user agreed to while that is away](design.md#the-main-collector), and back after a steady minute. At the start, the main one has 3 s to answer before its stand-in is taken. The yes is `stand_in` in `reporter/collectors.json`, with the main one that it is for, so another main one ends it too.
 - A newer event never overtakes the queue.
 - A refused event is dropped and logged. A batch refused as a whole (`400`, `413`) is sent again one event at a time, and only the wrong one is dropped. Everything else is tried again, a refused token too.
 - Nothing is sent, not even the token, before the connection has shown the paired fingerprint. No redirect is followed.
@@ -157,7 +157,7 @@ One line per session, written on its own machine, saying what is being worked on
 
 ## Notifications
 
-Reporter follows the live stream of one collector ([which one](design.md#finding-and-preferring)) and shows its notices natively ([platforms.md](platforms.md#notifications)).
+Reporter follows the live stream of one collector ([which one](design.md#the-main-collector)) and shows its notices natively ([platforms.md](platforms.md#notifications)).
 
 - It shows what it receives and decides nothing, except to skip a wait it has already shown, and a notice that is over 10 minutes old: after a sleep the collector tells of the last hour, and by then most waits are over.
 - **Only the computer in use shows it.** When a notice says so, Reporter asks the collector first, and says how long ago this computer was used ([how it is decided](collector.md#the-computer-in-use)). That takes about 1.5 s. Without an answer within 5 s, or with an error, it shows the notice: better twice than never. With `"computers": "all"` in the collector's `notify`, every Reporter shows it at once.
@@ -167,6 +167,7 @@ Reporter follows the live stream of one collector ([which one](design.md#finding
 - **How long ago a computer was used** comes from the system ([platforms.md](platforms.md#the-last-input)), only at that moment. On Linux it cannot be told, so a Linux desktop always shows the notice too.
 - `"notifications": {"machines": ["laptop"]}` in `config.json` limits a Reporter to the sessions of some machines, and its tray menu turns all of them off. The switch is kept across restarts, and turning it on starts from then on.
 - **It listens to every paired collector, and shows what the followed one says.** So after a move nothing has to be connected first. What the next one said in the 2 minutes before the move is shown then, unless it was shown already.
+- **It says once that the main collector is away,** when another one has been on offer for a minute. A restart, or a network that comes back after a sleep, takes less. A click opens the UI, which asks. This notice is Reporter's own (`main_away`), and no collector sends it.
 - The streams go over the same connections as the events ([Sending](#sending)), with the paired key and Reporter's token, and the same `CollectorWatch` says which one is followed. A collector that is paired, removed or put in another order counts at once, with no restart.
 - `reporter/notices.json` keeps the switch, the last 1,000 waits shown, and the last notice of each collector, by its fingerprint. So a restart, or a tray version that takes over, repeats nothing and loses nothing.
 - **A test copy shows none,** and registers nothing with the system.
@@ -186,7 +187,7 @@ The first version shows simple notifications, in one fixed look. Later they beco
 | `autostart on`, `off`, `status` | starting the tray version at logon. The running Reporter does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. `highraven-collector` has the same command |
 | `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe |
 | `pair [<address>]` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address |
-| `collectors` | list them in their order, with whether each answers. `collectors first <which>` prefers one, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
+| `collectors` | list them in their order, with whether each answers. `collectors main <which>` makes one the main one, `collectors use <which>` uses another one until the main one is back, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
 | `summary`, `link` | run by a session |
 | `summarize --session <id> [--dry-run]` | the automatic summary, once, by hand |
 | `skill` | write the skill into a config folder (`--dir`), or print it; a file someone else wrote is kept, unless `--force` |

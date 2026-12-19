@@ -1,7 +1,10 @@
 #include "platform/gui/AppPicture.h"
 
+#include <QFile>
+#include <QHash>
 #include <QImageReader>
 #include <QTest>
+#include <QtEndian>
 
 #include <algorithm>
 
@@ -14,6 +17,8 @@ class AppPictureTest : public QObject
 private slots:
     void theFileIsTheDrawing_data();
     void theFileIsTheDrawing();
+    void macReadsTheSmallSizes_data() { theFileIsTheDrawing_data(); }
+    void macReadsTheSmallSizes();
     void macLeavesRoom();
 };
 
@@ -53,6 +58,26 @@ void AppPictureTest::theFileIsTheDrawing()
                  qPrintable(
                      QStringLiteral("%1 pixels wide: differs by %2").arg(file.width()).arg(worst)));
     }
+}
+
+// macOS shows noise for a PNG at 16 and 32 pixels: there it wants the channels, after "ARGB".
+void AppPictureTest::macReadsTheSmallSizes()
+{
+    QFile file(
+        QStringLiteral(HIGHRAVEN_RESOURCES "/%1.icns").arg(QLatin1String(QTest::currentDataTag())));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QByteArray all = file.readAll();
+    QHash<QByteArray, QByteArray> entries;
+    for (qsizetype at = 8; at + 8 <= all.size();) {
+        const quint32 size = qFromBigEndian<quint32>(all.constData() + at + 4);
+        QVERIFY(size >= 8 && at + size <= all.size());
+        entries.insert(all.sliced(at, 4), all.sliced(at + 8, size - 8));
+        at += size;
+    }
+    QCOMPARE(entries.size(), 10);
+    QVERIFY(entries.value("ic04").startsWith("ARGB"));
+    QVERIFY(entries.value("ic05").startsWith("ARGB"));
+    QVERIFY(entries.value("ic10").startsWith("\x89PNG"));
 }
 
 void AppPictureTest::macLeavesRoom()

@@ -8,7 +8,7 @@ namespace highraven
 class CollectorData;
 
 // Which collector the window shows and whether it answers, with the menu to choose another
-// (docs/design.md, "Finding and preferring"). One in every window that shows a dashboard.
+// (docs/design.md, "The main collector"). One in every window that shows a dashboard.
 class CollectorButton : public QToolButton
 {
     Q_OBJECT
@@ -19,6 +19,7 @@ public:
 private:
     void refresh();
     void fillMenu();
+    void pick(const QString &id);
     QString stateText() const;
 
     CollectorData &m_data;

@@ -182,7 +182,7 @@ In the collector's config file, readable by its owner only, and never on a comma
 | the forge does not have the commit | "not pushed" |
 | network error | again at the next tick, with half as many items per query until one works, in case one of them is the reason |
 
-What was known before stays on the screen meanwhile. Token trouble is in [`GET /forges`](protocol.md#api) and on the stream, by host and owners, never with the token.
+What was known before stays on the screen meanwhile. Token trouble is in [`GET /forges`](protocol.md#api) and on the stream, by host and owners, never with the token. The UI shows it in a line at the top of the main window until it is dismissed, and in the tooltip of the collector's button.
 
 ### GitHub
 

@@ -32,7 +32,7 @@ struct KnownCollector {
     bool operator==(const KnownCollector &) const = default;
 };
 
-// The collectors that this computer is paired with, the preferred one first. Reporter, the UI and
+// The collectors that this computer is paired with, the main one first. Reporter, the UI and
 // the commands share the one file, so pairing in any of them is pairing for all, and the collector
 // knows this computer as one machine.
 //
@@ -41,8 +41,16 @@ struct KnownCollector {
 class PairedList
 {
 public:
+    // The user's word to use another collector while the main one is away.
+    struct StandIn {
+        Fingerprint id;
+        Fingerprint insteadOf; // the main one then; with another main one it counts no more
+
+        bool operator==(const StandIn &) const = default;
+    };
     struct Content {
         QList<KnownCollector> collectors;
+        std::optional<StandIn> standIn;
         // Collectors of this computer that the user has taken off the list, so that it is not
         // paired with them by itself again.
         QList<Fingerprint> declined;
@@ -55,6 +63,10 @@ public:
         void add(const KnownCollector &collector);
         // Takes it off the list. False when it is not on it.
         bool remove(const Fingerprint &id);
+        // Puts it first. False when it is not on the list.
+        bool makeMain(const Fingerprint &id);
+        // Uses it until the main one is back. False when it is not on the list, or the main one.
+        bool useInstead(const Fingerprint &id);
 
         bool operator==(const Content &) const = default;
     };

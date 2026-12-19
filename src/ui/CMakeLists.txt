@@ -3,7 +3,9 @@ highraven_add_library(highraven_ui
     Banner.cpp Banner.h
     CollectorButton.cpp CollectorButton.h
     CollectorCommands.cpp CollectorCommands.h
+    ForgeBanner.cpp ForgeBanner.h
     MainWindow.cpp MainWindow.h
+    OfferBanner.cpp OfferBanner.h
     WindowMenu.cpp WindowMenu.h
     dashboard/Dashboard.cpp dashboard/Dashboard.h
     dashboard/DashboardActions.cpp dashboard/DashboardActions.h

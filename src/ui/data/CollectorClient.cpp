@@ -1,5 +1,6 @@
 #include "ui/data/CollectorClient.h"
 
+#include "protocol/Json.h"
 #include "ui/data/CollectorChoice.h"
 
 #include <QJsonDocument>
@@ -172,6 +173,9 @@ void CollectorClient::take(const EventStreamParser::Message &message)
         emit categoriesChanged(Categories::fromJson(data));
     } else if (message.event == "activity") {
         emit activityChanged();
+    } else if (message.event == "forges") {
+        emit forgeTroublesChanged(
+            fromJsonArray<ForgeTrouble>(data.value(QLatin1StringView("troubles")).toArray()));
     } else if (message.event == "removed") {
         closeStream();
         m_wait = m_timing.lastRetry;

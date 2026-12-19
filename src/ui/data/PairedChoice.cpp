@@ -8,7 +8,7 @@ namespace highraven
 namespace
 {
 
-CollectorEntry entryOf(const CollectorLink &link)
+CollectorEntry entryOf(const CollectorLink &link, bool isMain)
 {
     QString problem;
     switch (link.state()) {
@@ -28,7 +28,7 @@ CollectorEntry entryOf(const CollectorLink &link)
         break;
     }
     return {link.id().toString(), link.name(), link.place() ? link.place()->toString() : QString(),
-            link.isAnswering(), problem};
+            link.isAnswering(),   problem,     isMain};
 }
 
 } // namespace
@@ -57,14 +57,37 @@ QList<CollectorEntry> PairedChoice::collectors() const
 {
     QList<CollectorEntry> all;
     for (const auto &link : m_watch.links())
-        all.append(entryOf(*link));
+        all.append(entryOf(*link, link.get() == m_watch.main()));
     return all;
 }
 
 std::optional<CollectorEntry> PairedChoice::current() const
 {
     const CollectorLink *link = m_watch.current();
-    return link ? std::optional(entryOf(*link)) : std::nullopt;
+    return link ? std::optional(entryOf(*link, link == m_watch.main())) : std::nullopt;
+}
+
+std::optional<CollectorEntry> PairedChoice::offered() const
+{
+    const CollectorLink *link = m_watch.offered();
+    return link ? std::optional(entryOf(*link, false)) : std::nullopt;
+}
+
+QString PairedChoice::useInstead(const QString &id)
+{
+    const auto fingerprint = Fingerprint::fromString(id);
+    QString error;
+    if (fingerprint && m_watch.useInstead(*fingerprint, &error))
+        m_watch.chooseAutomatically();
+    return error;
+}
+
+QString PairedChoice::useMain()
+{
+    QString error;
+    m_watch.useMain(&error);
+    m_watch.chooseAutomatically();
+    return error;
 }
 
 void PairedChoice::choose(const QString &id)

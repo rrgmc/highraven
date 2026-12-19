@@ -22,7 +22,7 @@ private slots:
     void initTestCase() { QVERIFY(useSystemTls()); }
     void init() { m_folder = std::make_unique<QTemporaryDir>(); }
     void none();
-    void movesAndComesBack();
+    void asksBeforeAnotherOne();
     void byHand();
     void tellsThatItWasRemoved();
 
@@ -59,7 +59,7 @@ void PairedChoiceTest::none()
     QCOMPARE(data.collectorName(), u"Laptop"_s);
 }
 
-void PairedChoiceTest::movesAndComesBack()
+void PairedChoiceTest::asksBeforeAnotherOne()
 {
     RunningCollector home(folder(u"home"_s), u"Home"_s);
     RunningCollector office(folder(u"office"_s), u"Office"_s);
@@ -73,13 +73,23 @@ void PairedChoiceTest::movesAndComesBack()
     QCOMPARE(data.collectorName(), u"Home"_s);
     moved.clear();
     home.stop();
-    QTRY_COMPARE_WITH_TIMEOUT(data.collectorName(), u"Office"_s, 30000);
+    // After ten seconds, so that a restart of the collector asks nothing.
+    QTRY_VERIFY_WITH_TIMEOUT(choice.offered(), 45000);
+    QCOMPARE(choice.offered()->name, u"Office"_s);
+    QCOMPARE(data.collectorName(), u"Home"_s);
+    QVERIFY(moved.isEmpty());
+    QCOMPARE(choice.useInstead(choice.offered()->id), QString());
+    QCOMPARE(data.collectorName(), u"Office"_s);
     QTRY_VERIFY(data.isLive());
     QCOMPARE(moved.size(), 1);
     QVERIFY(choice.isAutomatic());
+    QVERIFY(!choice.offered());
     const auto entries = choice.collectors();
     QCOMPARE(entries.size(), 2);
+    QVERIFY(entries.first().isMain && !entries.last().isMain);
     QVERIFY(!entries.first().isAnswering && !entries.first().problem.isEmpty());
+    QCOMPARE(choice.useMain(), QString());
+    QCOMPARE(data.collectorName(), u"Home"_s);
 }
 
 void PairedChoiceTest::byHand()
@@ -100,7 +110,8 @@ void PairedChoiceTest::byHand()
     QCOMPARE(data.collectorName(), u"Office"_s); // it was chosen
     office.startAgain();
     QTRY_VERIFY_WITH_TIMEOUT(data.isLive(), 30000);
-    choice.chooseAutomatically();
+    QCOMPARE(choice.useMain(), QString());
+    QVERIFY(choice.isAutomatic());
     QTRY_VERIFY(data.isLive() && data.collectorName() == "Home"_L1);
 }
 

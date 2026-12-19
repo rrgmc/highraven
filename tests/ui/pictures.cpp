@@ -1,6 +1,7 @@
 // Draws the windows to picture files, to look at them without taking the screen or the keyboard.
 // Not a test: build the target highraven_pictures and run it with a folder for the pictures. It
 // uses the real platform, whose fonts and style the offscreen one does not have, but shows nothing.
+#include "../collector/FakeForges.h"
 #include "../collector/TestServer.h"
 #include "RealPanels.h"
 #include "dialogs/CollectorsDialog.h"
@@ -305,6 +306,18 @@ struct Pictures {
             return feed && feed->model()->rowCount() > 10;
         });
         take(window, "sessions");
+        testing::FakeForges forges;
+        forges.trouble = {
+            {"github.com", "github", {"example"}, "rejected", now + std::chrono::hours(1)},
+            {"gitlab.example", "gitlab", {}, "rate_limited", now + std::chrono::minutes(20)}};
+        server.board->setForges(&forges);
+        server.board->tellForgeTroubles();
+        wait([&] { return !panels.data.forgeTroubles().isEmpty(); });
+        take(window, "sessions-token-trouble");
+        forges.trouble.clear();
+        server.board->tellForgeTroubles();
+        wait([&] { return panels.data.forgeTroubles().isEmpty(); });
+        server.board->setForges(nullptr);
         window.resize(1500, 900);
         take(window, "sessions-wide");
         auto *panel = window.findChild<SessionListPanel *>();
@@ -361,9 +374,13 @@ struct Pictures {
         take(categories, "categories");
         categories.hide();
 
+        panels.choice.known.append({"two", "Laptop", server.place(), true, {}});
+        panels.choice.offer = 1;
+        emit panels.choice.changed();
+        take(window, "main-collector-away");
+        panels.choice.offer = -1;
         panels.choice.known[0].name = "The collector in the room under the stairs, beside it";
-        panels.choice.known.append(
-            {"two", "The office on the other side of the long street", server.place(), true, {}});
+        panels.choice.known[1].name = "The office on the other side of the long street";
         panels.choice.known.append({"three", "Attic", {}, false, "does not answer"});
         emit panels.choice.changed();
         CategoriesDialog several(panels.data, &window);

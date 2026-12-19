@@ -18,6 +18,16 @@ struct Tr {
     Q_DECLARE_TR_FUNCTIONS(highraven::ReporterTray)
 };
 
+// For an entry of the menu, where "&" would mark a key.
+QString shortened(const QString &name)
+{
+    constexpr qsizetype kMost = 30;
+    QString text = name;
+    if (text.size() > kMost)
+        text = text.first(kMost - 3) + QStringLiteral("...");
+    return text.replace(u'&', QStringLiteral("&&"));
+}
+
 Tray::Switch notifications(Reporter &reporter)
 {
     return {.text = Tr::tr("Show &notifications"),
@@ -50,6 +60,29 @@ Tray::Switch autostart(Reporter &reporter)
                 }};
 }
 
+// docs/design.md, "The main collector".
+Tray::Command useOffered(Reporter &reporter)
+{
+    return {.text = {},
+            .run =
+                [&reporter] {
+                    CollectorWatch &collectors = reporter.collectors();
+                    const CollectorLink *offered = collectors.offered();
+                    QString error;
+                    if (offered && !collectors.useInstead(offered->id(), &error))
+                        qWarning("cannot use another collector: %s", qPrintable(error));
+                },
+            .changingText =
+                [&reporter] {
+                    const CollectorWatch &collectors = reporter.collectors();
+                    const CollectorLink *offered = collectors.offered();
+                    if (!offered)
+                        return QString();
+                    return Tr::tr("&Use %1 Until %2 Is Back")
+                        .arg(shortened(offered->name()), shortened(collectors.main()->name()));
+                }};
+}
+
 // docs/design.md, "Pairing a machine".
 Tray::Command connectTo(Reporter &reporter, const AppPaths &paths)
 {
@@ -70,7 +103,7 @@ Tray::Program reporterTray(Reporter &reporter, const AppPaths &paths)
             .name = paths.titled(QStringLiteral("High Raven Reporter")),
             .look = [&reporter] { return reporterView(reporter.status()); },
             .openUi = [&reporter] { reporter.openUi(); },
-            .commands = {connectTo(reporter, paths)},
+            .commands = {useOffered(reporter), connectTo(reporter, paths)},
             .switches = {notifications(reporter), autostart(reporter)},
             .stopText = Tr::tr("S&top Reporter"),
             .stop = [&reporter] { reporter.quitOnPurpose(); }};

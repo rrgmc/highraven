@@ -83,7 +83,7 @@ private slots:
     void nothingPairsByEnter();
     void machines();
     void noPairingElsewhere();
-    void collectorsInTheirOrder();
+    void whichOneIsMain();
     void addressesByHand();
     void takesOneOff();
     void goWhileTheyAsk();
@@ -275,7 +275,7 @@ void CollectorDialogsTest::noPairingElsewhere()
     QVERIFY(!button(other, u"pairMachine"_s));
 }
 
-void CollectorDialogsTest::collectorsInTheirOrder()
+void CollectorDialogsTest::whichOneIsMain()
 {
     RunningCollector home(folder(u"home"_s), u"Home"_s);
     RunningCollector office(folder(u"office"_s), u"Office"_s);
@@ -288,14 +288,13 @@ void CollectorDialogsTest::collectorsInTheirOrder()
     dialog.show();
     auto *found = dialog.findChild<QTreeWidget *>(u"collectors"_s);
     QCOMPARE(found->topLevelItemCount(), 2);
-    QTRY_COMPARE(found->topLevelItem(0)->text(2), u"in use"_s);
+    QTRY_COMPARE(found->topLevelItem(0)->text(2), u"main, in use"_s);
     QTRY_COMPARE(found->topLevelItem(1)->text(2), u"answers"_s);
     QCOMPARE(found->topLevelItem(0)->text(0), u"Home"_s);
-    QVERIFY(!button(dialog, u"moveUp"_s)->isEnabled());
+    QVERIFY(!button(dialog, u"makeMain"_s)->isEnabled());
 
     found->setCurrentItem(found->topLevelItem(1));
-    QVERIFY(!button(dialog, u"moveDown"_s)->isEnabled());
-    button(dialog, u"moveUp"_s)->click();
+    button(dialog, u"makeMain"_s)->click();
     QCOMPARE(found->topLevelItem(0)->text(0), u"Office"_s);
     QVERIFY(found->topLevelItem(0)->isSelected()); // it stays the one that is meant
     QCOMPARE(list().collectors.first().name, u"Office"_s);

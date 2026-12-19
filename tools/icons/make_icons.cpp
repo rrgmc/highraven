@@ -2,7 +2,8 @@
 //
 // Writes an .ico (Windows) and an .icns (macOS) for each program with a window or a tray into the
 // folder given, under the program's name, from the drawings in src/platform/gui/AppPicture.cpp.
-// Both are written by hand with PNG entries: Qt writes neither format with several sizes.
+// Both are written by hand, as Qt writes neither format with several sizes. The entries are PNG,
+// except the two smallest of the .icns.
 
 #include "platform/gui/AppPicture.h"
 
@@ -68,6 +69,41 @@ QByteArray ico(App app)
     return header + images;
 }
 
+// The four channels one after the other, each packed: a byte up to 127 says that its number plus
+// one plain bytes follow, and one from 128 that the next byte repeats its number minus 125 times.
+QByteArray packedArgb(App app, int size)
+{
+    const QImage image =
+        appPicture(app, size, IconGrid::Mac).convertToFormat(QImage::Format_ARGB32);
+    QByteArray out("ARGB", 4);
+    for (const int shift : {24, 16, 8, 0}) {
+        QByteArray channel;
+        for (int y = 0; y < size; ++y)
+            for (int x = 0; x < size; ++x)
+                channel.append(char(image.pixel(x, y) >> shift & 0xff));
+        const auto runAt = [&channel](qsizetype at) {
+            qsizetype end = at;
+            while (end < channel.size() && end - at < 130 && channel[end] == channel[at])
+                ++end;
+            return end - at;
+        };
+        for (qsizetype at = 0; at < channel.size();) {
+            if (const qsizetype run = runAt(at); run >= 3) {
+                out.append(char(run + 125));
+                out.append(channel[at]);
+                at += run;
+                continue;
+            }
+            const qsizetype start = at;
+            while (at < channel.size() && at - start < 128 && runAt(at) < 3)
+                ++at;
+            out.append(char(at - start - 1));
+            out.append(channel.constData() + start, at - start);
+        }
+    }
+    return out;
+}
+
 QByteArray icns(App app)
 {
     struct Entry {
@@ -75,12 +111,16 @@ QByteArray icns(App app)
         int size;
     };
     constexpr Entry entries[] = {
-        {"icp4", 16},  {"ic11", 32},  {"icp5", 32},  {"ic12", 64},  {"ic07", 128},
+        {"ic04", 16},  {"ic11", 32},  {"ic05", 32},  {"ic12", 64},  {"ic07", 128},
         {"ic13", 256}, {"ic08", 256}, {"ic14", 512}, {"ic09", 512}, {"ic10", 1024},
     };
     QByteArray body;
     for (const Entry &entry : entries) {
-        const QByteArray data = png(app, entry.size, IconGrid::Mac);
+        // macOS shows noise for a PNG at 16 and 32 pixels, and wants packed channels there.
+        const bool isPacked =
+            entry.type[2] == '0' && (entry.type[3] == '4' || entry.type[3] == '5');
+        const QByteArray data =
+            isPacked ? packedArgb(app, entry.size) : png(app, entry.size, IconGrid::Mac);
         body.append(entry.type, 4);
         appendBig(body, quint32(8 + data.size()));
         body.append(data);

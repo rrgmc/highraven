@@ -50,7 +50,8 @@ private slots:
     void init();
     void pairsOnceWithTheCollectorOfThisComputer();
     void leavesAnOwnOneAloneThatWasTakenOff();
-    void followsTheNextOne();
+    void usesAnotherOneOnceTheUserSaysSo();
+    void endsTheYesWhenTheMainOneIsBack();
     void staysWhileItsStreamLives();
     void findsItAgainAtAnotherPort();
     void triesTheAddressesByHand();
@@ -118,27 +119,75 @@ void CollectorWatchTest::leavesAnOwnOneAloneThatWasTakenOff()
     QVERIFY(watch.links().empty());
 }
 
-void CollectorWatchTest::followsTheNextOne()
+// Reporter and the UI, as one: the yes is in the list that both read.
+void CollectorWatchTest::usesAnotherOneOnceTheUserSaysSo()
 {
     RunningCollector home(folder(u"home"_s), u"Home"_s);
     RunningCollector laptop(folder(u"laptop"_s), u"Laptop"_s);
     QVERIFY(store({pairedWith(home, u"Home"_s), pairedWith(laptop, u"Laptop"_s)}));
-    CollectorWatch watch(*m_paths, TokenKind::Ui, quick());
-    QSignalSpy moved(&watch, &CollectorWatch::currentChanged);
-    QVERIFY(watch.start());
-    QTRY_VERIFY(watch.current());
-    QCOMPARE(watch.current()->name(), u"Home"_s);
+    auto now = std::make_shared<CollectorRanking::Time>(1000s);
+    const auto clock = [now] { return *now; };
+    CollectorWatch ui(*m_paths, TokenKind::Ui, quick(), clock);
+    CollectorWatch reporter(*m_paths, TokenKind::Reporter, quick(), clock);
+    QVERIFY(ui.start() && reporter.start());
+    QTRY_VERIFY(ui.main()->isAnswering() && reporter.main()->isAnswering());
+    QTRY_VERIFY(ui.links().back()->isAnswering() && reporter.links().back()->isAnswering());
+    QCOMPARE(ui.current()->name(), u"Home"_s);
     home.stop();
-    QTRY_COMPARE_WITH_TIMEOUT(watch.current()->name(), u"Laptop"_s, 15000);
-    QVERIFY(watch.current()->isAnswering());
-    QCOMPARE(moved.size(), 2);
-    // Back, but not for a minute yet (CollectorRanking has tests of its own for that).
+    for (CollectorWatch *watch : {&ui, &reporter})
+        QTRY_COMPARE_WITH_TIMEOUT(watch->main()->state(), CollectorLink::State::Silent, 15000);
+    QVERIFY(!ui.offered());
+    *now += 11s;
+    QSignalSpy told(&ui, &CollectorWatch::stateChanged);
+    ui.decide();
+    QVERIFY(ui.offered());
+    QCOMPARE(ui.offered()->name(), u"Laptop"_s);
+    QVERIFY(!told.isEmpty());
+    QCOMPARE(ui.current()->name(), u"Home"_s);
+    QCOMPARE(reporter.current()->name(), u"Home"_s);
+
+    QString error;
+    QVERIFY2(ui.useInstead(ui.offered()->id(), &error), qPrintable(error));
+    QCOMPARE(ui.current()->name(), u"Laptop"_s);
+    QVERIFY(!ui.offered());
+    QTRY_COMPARE_WITH_TIMEOUT(reporter.current()->name(), u"Laptop"_s, 15000);
+    QVERIFY2(reporter.useMain(&error), qPrintable(error));
+    QCOMPARE(reporter.current()->name(), u"Home"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(ui.current()->name(), u"Home"_s, 15000);
+}
+
+void CollectorWatchTest::endsTheYesWhenTheMainOneIsBack()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    RunningCollector laptop(folder(u"laptop"_s), u"Laptop"_s);
+    QVERIFY(store({pairedWith(home, u"Home"_s), pairedWith(laptop, u"Laptop"_s)}));
+    home.stop();
+    const PairedList list(*m_paths);
+    const auto isAgreed = [&list] {
+        QString error;
+        return list.load(&error)->standIn.has_value();
+    };
+    QString error;
+    QVERIFY(list.change(
+        [](PairedList::Content &content) { content.useInstead(content.collectors.last().id); },
+        &error));
+    auto now = std::make_shared<CollectorRanking::Time>(1000s);
+    CollectorWatch watch(*m_paths, TokenKind::Ui, quick(), [now] { return *now; });
+    QVERIFY(watch.start()); // as after a restart
+    QTRY_VERIFY_WITH_TIMEOUT(watch.current() && watch.current()->name() == "Laptop"_L1, 15000);
+    QVERIFY(isAgreed());
     home.startAgain();
-    QTRY_VERIFY_WITH_TIMEOUT(watch.links().front()->isAnswering(), 15000);
+    QTRY_VERIFY_WITH_TIMEOUT(watch.main()->isAnswering(), 15000);
     QCOMPARE(watch.current()->name(), u"Laptop"_s);
-    watch.choose(watch.links().front()->id());
+    QVERIFY(isAgreed());
+    *now += 61s;
+    watch.decide();
     QCOMPARE(watch.current()->name(), u"Home"_s);
-    QVERIFY(!watch.isAutomatic());
+    QTRY_VERIFY(!isAgreed());
+    // So the next time it stays there until the user is asked again.
+    home.stop();
+    QTRY_COMPARE_WITH_TIMEOUT(watch.main()->state(), CollectorLink::State::Silent, 15000);
+    QCOMPARE(watch.current()->name(), u"Home"_s);
 }
 
 // Strangers can take all the room for new connections. The open ones go on, so it is there.
@@ -181,18 +230,19 @@ void CollectorWatchTest::staysWhileItsStreamLives()
         QTRY_VERIFY(answer);
     } while (answer->result == PinnedAnswer::Result::Answered && !deadline.hasExpired());
     QCOMPARE(answer->result, PinnedAnswer::Result::Unreachable);
-    QSignalSpy moved(&watch, &CollectorWatch::currentChanged);
+    bool wasLost = false;
+    connect(&link, &CollectorLink::stateChanged, this,
+            [&] { wasLost = wasLost || !link.isAnswering(); });
     QTest::qWait(1500); // it looks every 50 ms, and a search would take a second
     QVERIFY(stream);
-    QVERIFY(moved.isEmpty());
-    QCOMPARE(watch.current()->name(), u"Home"_s);
+    QVERIFY(!wasLost);
     QVERIFY(link.isAnswering());
 
     // A stream that has ended says nothing for it any more.
     comeBack.stop();
     strangers.clear();
     home.stop();
-    QTRY_COMPARE_WITH_TIMEOUT(watch.current()->name(), u"Laptop"_s, 15000);
+    QTRY_VERIFY_WITH_TIMEOUT(wasLost, 15000);
 }
 
 void CollectorWatchTest::findsItAgainAtAnotherPort()

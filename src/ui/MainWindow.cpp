@@ -3,6 +3,8 @@
 #include "platform/gui/Desktop.h"
 #include "platform/gui/WindowPlacement.h"
 #include "ui/Banner.h"
+#include "ui/ForgeBanner.h"
+#include "ui/OfferBanner.h"
 #include "ui/WindowMenu.h"
 #include "ui/dashboard/DashboardActions.h"
 #include "ui/dashboard/DashboardDialog.h"
@@ -195,6 +197,10 @@ void MainWindow::Private::buildWindow()
     column->setSpacing(0);
     banner = new Banner(central);
     column->addWidget(banner);
+    if (services.data) {
+        column->addWidget(new OfferBanner(services.data->choice(), central));
+        column->addWidget(new ForgeBanner(*services.data, central));
+    }
     stack = new QStackedWidget(central);
     column->addWidget(stack, 1);
 

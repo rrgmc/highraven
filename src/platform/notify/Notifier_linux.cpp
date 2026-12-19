@@ -8,6 +8,8 @@
 #include <QMutex>
 #include <QObject>
 
+#include <optional>
+
 namespace highraven
 {
 
@@ -64,13 +66,14 @@ public:
 private slots:
     void invoked(uint number, const QString & /*action*/)
     {
-        QString session;
+        std::optional<QString> session; // empty for a notice without one
         {
             const QMutexLocker lock(&m_mutex);
-            session = m_sessions.value(number);
+            if (const auto it = m_sessions.constFind(number); it != m_sessions.constEnd())
+                session = *it;
         }
-        if (!session.isEmpty())
-            clicked(session);
+        if (session)
+            clicked(*session);
     }
     void closed(uint number, uint /*reason*/)
     {

@@ -82,6 +82,16 @@ void CollectorWatch::chooseAutomatically()
     emit stateChanged();
 }
 
+bool CollectorWatch::useInstead(const Fingerprint &id, QString *error)
+{
+    return change([&id](PairedList::Content &content) { content.useInstead(id); }, error);
+}
+
+bool CollectorWatch::useMain(QString *error)
+{
+    return change([](PairedList::Content &content) { content.standIn.reset(); }, error);
+}
+
 void CollectorWatch::lookNow()
 {
     readWhenChanged();
@@ -195,6 +205,8 @@ void CollectorWatch::apply(const PairedList::Content &content)
     // Those that are left were taken off the list. One of them may be the one that is speaking.
     std::vector<std::unique_ptr<CollectorLink>> gone = std::exchange(m_links, std::move(links));
     m_ranking.setOrder(order, m_clock());
+    m_ranking.setStandIn(content.standIn ? std::optional(content.standIn->id) : std::nullopt,
+                         m_clock());
 
     QList<std::pair<Fingerprint, QString>> after;
     for (const auto &link : m_links)
@@ -227,15 +239,31 @@ void CollectorWatch::decide()
 {
     const CollectorRanking::Time now = m_clock();
     const Fingerprint current = m_ranking.current(now);
-    if (const auto next = m_ranking.nextLook()) {
+    if (const auto next = m_ranking.nextLook(now)) {
         m_decide.start(std::max(std::chrono::ceil<std::chrono::milliseconds>(*next - now), 1ms));
     } else {
         m_decide.stop();
     }
-    if (current == m_current)
+    const auto offered = m_ranking.offered(now);
+    const bool isNewOffer = std::exchange(m_offered, offered) != offered;
+    const bool hasMoved = std::exchange(m_current, current) != current;
+    if (hasMoved)
+        emit currentChanged();
+    if (isNewOffer)
+        emit stateChanged();
+    // The main one is back, so the yes has done its work. Later, as this can be in the middle of
+    // reading the list.
+    if (m_ranking.isStandInOver(now))
+        QMetaObject::invokeMethod(this, &CollectorWatch::endStandIn, Qt::QueuedConnection);
+}
+
+void CollectorWatch::endStandIn()
+{
+    // It may have gone again meanwhile.
+    if (!m_ranking.isStandInOver(m_clock()))
         return;
-    m_current = current;
-    emit currentChanged();
+    if (QString error; !useMain(&error))
+        qWarning("cannot note that the main collector is back: %s", qPrintable(error));
 }
 
 } // namespace highraven

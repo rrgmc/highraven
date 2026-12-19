@@ -20,6 +20,8 @@ void CollectorRanking::setOrder(const QList<Fingerprint> &order, Time now)
     m_entries = entries;
     if (m_chosen && !find(*m_chosen))
         m_chosen.reset();
+    if (m_standIn && (!find(*m_standIn) || m_entries.first().id == *m_standIn))
+        m_standIn.reset();
     if (!find(m_current))
         m_current = {};
     m_pickNow = true;
@@ -40,6 +42,40 @@ void CollectorRanking::noteSilence(const Fingerprint &id, Time now)
         entry->state = State::Silent;
         entry->since = now;
     }
+}
+
+void CollectorRanking::setStandIn(const std::optional<Fingerprint> &id, Time now)
+{
+    const bool isOne = id && find(*id) && m_entries.first().id != *id;
+    const std::optional<Fingerprint> standIn = isOne ? id : std::nullopt;
+    if (standIn == m_standIn)
+        return;
+    m_standIn = standIn;
+    m_standInSince = now;
+    m_pickNow = true;
+    m_pickSince = now;
+}
+
+bool CollectorRanking::isStandInOver(Time now) const
+{
+    if (!m_standIn || m_chosen)
+        return false;
+    const Entry &main = m_entries.first();
+    return main.state == State::Answering && m_current == main.id &&
+           now - std::max(main.since, m_standInSince) >= kSteady;
+}
+
+std::optional<Fingerprint> CollectorRanking::offered(Time now) const
+{
+    if (m_chosen || m_entries.isEmpty())
+        return std::nullopt;
+    const Entry &main = m_entries.first();
+    if (main.state != State::Silent || now - main.since < kOfferAfter)
+        return std::nullopt;
+    if (m_standIn && isAnswering(*m_standIn))
+        return std::nullopt;
+    const auto best = std::ranges::find(m_entries, State::Answering, &Entry::state);
+    return best == m_entries.end() ? std::nullopt : std::optional(best->id);
 }
 
 void CollectorRanking::choose(const Fingerprint &id)
@@ -63,35 +99,33 @@ Fingerprint CollectorRanking::current(Time now)
         m_current = *m_chosen;
         return m_current;
     }
+    if (m_entries.isEmpty()) {
+        m_current = {};
+        return m_current;
+    }
+    const QList<Entry> candidates = this->candidates();
+    const auto followed = std::ranges::find(candidates, m_current, &Entry::id);
+    if (followed == candidates.end())
+        m_current = {};
     // The best that answers, as far as it can be said.
-    const auto best = std::ranges::find(m_entries, State::Answering, &Entry::state);
-    const bool isWaiting = now - m_pickSince < kFirstWait &&
-                           std::any_of(
-                               m_entries.begin(), best,
-                               [](const Entry &entry) { return entry.state == State::Unknown; });
-    const Entry *followed = find(m_current);
+    const auto best = std::ranges::find(candidates, State::Answering, &Entry::state);
     if (m_pickNow) {
-        if (isWaiting)
-            return m_current;
-        if (best != m_entries.end()) {
+        // For the main one, which may only have been asked just now.
+        const bool isEarly =
+            candidates.first().state == State::Unknown && now - m_pickSince < kFirstWait;
+        if (best != candidates.end() && !isEarly) {
             m_current = best->id;
             m_pickNow = false;
         }
-    } else if (!followed || followed->state != State::Answering) {
-        if (best != m_entries.end())
+    } else if (followed == candidates.end() || followed->state != State::Answering) {
+        if (best != candidates.end())
             m_current = best->id;
-    } else {
-        for (const Entry &entry : std::as_const(m_entries)) {
-            if (entry.id == m_current)
-                break;
-            if (entry.state == State::Answering && now - entry.since >= kSteady) {
-                m_current = entry.id;
-                break;
-            }
-        }
+    } else if (const Entry &main = candidates.first();
+               main.state == State::Answering && now - main.since >= kSteady) {
+        m_current = main.id;
     }
-    if (m_current.isNull() && !m_entries.isEmpty())
-        m_current = m_entries.first().id;
+    if (m_current.isNull())
+        m_current = candidates.first().id;
     return m_current;
 }
 
@@ -101,22 +135,27 @@ bool CollectorRanking::isAnswering(const Fingerprint &id) const
     return entry && entry->state == State::Answering;
 }
 
-std::optional<CollectorRanking::Time> CollectorRanking::nextLook() const
+std::optional<CollectorRanking::Time> CollectorRanking::nextLook(Time now) const
 {
-    if (m_chosen)
+    if (m_chosen || m_entries.isEmpty())
         return std::nullopt;
-    std::optional<Time> next;
-    if (m_pickNow && std::ranges::find(m_entries, State::Unknown, &Entry::state) != m_entries.end())
-        next = m_pickSince + kFirstWait;
+    const Entry &main = m_entries.first();
+    Time next = m_pickSince + kFirstWait;
+    if (main.state == State::Answering)
+        next = (m_standIn ? std::max(main.since, m_standInSince) : main.since) + kSteady;
+    else if (main.state == State::Silent)
+        next = main.since + kOfferAfter;
+    return next > now ? std::optional(next) : std::nullopt;
+}
+
+QList<CollectorRanking::Entry> CollectorRanking::candidates() const
+{
+    QList<Entry> candidates;
     for (const Entry &entry : m_entries) {
-        if (entry.id == m_current)
-            break;
-        if (entry.state == State::Answering) {
-            const Time steady = entry.since + kSteady;
-            next = next ? std::min(*next, steady) : steady;
-        }
+        if (candidates.isEmpty() || entry.id == m_standIn)
+            candidates.append(entry);
     }
-    return next;
+    return candidates;
 }
 
 CollectorRanking::Entry *CollectorRanking::find(const Fingerprint &id)
