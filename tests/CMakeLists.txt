@@ -1,0 +1,11 @@
+# One folder for each library in src/, and for what only shows in the finished programs.
+add_subdirectory(support)
+add_subdirectory(hook)
+add_subdirectory(protocol)
+add_subdirectory(platform_core)
+add_subdirectory(platform_gui)
+add_subdirectory(reporter)
+add_subdirectory(collector)
+add_subdirectory(ui)
+add_subdirectory(programs)
+add_subdirectory(links)

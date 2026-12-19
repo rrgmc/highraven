@@ -1,0 +1,17 @@
+# Helpers for the tests that start our programs.
+highraven_add_library(highraven_test_support Program.cpp Program.h)
+target_include_directories(highraven_test_support PUBLIC ${PROJECT_SOURCE_DIR}/tests)
+target_link_libraries(highraven_test_support PUBLIC Qt6::Core)
+if(WIN32)
+    target_sources(highraven_test_support PRIVATE Program_windows.cpp)
+else()
+    target_sources(highraven_test_support PRIVATE Program_posix.cpp)
+endif()
+foreach(program highraven highraven-reporter-tray highraven-reporter highraven-collector-tray
+        highraven-collector highraven-hook)
+    string(APPEND programs "{\"${program}\", \"$<TARGET_FILE:${program}>\"},\n")
+    add_dependencies(highraven_test_support ${program})
+endforeach()
+# Where the programs are: macOS puts some in bundles.
+file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/ProgramFiles.inc CONTENT "${programs}")
+target_include_directories(highraven_test_support PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>)
