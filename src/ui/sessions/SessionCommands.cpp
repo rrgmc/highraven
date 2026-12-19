@@ -4,6 +4,7 @@
 #include "protocol/PullRequestUrl.h"
 #include "ui/data/CollectorChoice.h"
 #include "ui/data/Texts.h"
+#include "ui/sessions/AccountsDialog.h"
 #include "ui/sessions/CategoriesDialog.h"
 #include "ui/style/Icons.h"
 
@@ -179,19 +180,29 @@ void SessionCommands::addPulls(QMenu *menu, const Session &session)
     }
 }
 
-void SessionCommands::addManageCategories(QMenu *menu, CollectorData &data)
+void SessionCommands::addManage(QMenu *menu, CollectorData &data)
 {
     const QPointer<QWidget> parent = menu->parentWidget();
-    QAction *action = menu->addAction(tr("Manage Categories..."), &data, [&data, parent] {
-        manageCategories(data, parent ? parent->window() : nullptr);
-    });
-    action->setObjectName(u"manageCategories"_s);
-    action->setMenuRole(QAction::NoRole);
+    const auto add = [&](const QString &text, const QString &name,
+                         void (*open)(CollectorData &, QWidget *)) {
+        QAction *action = menu->addAction(text, &data, [&data, parent, open] {
+            open(data, parent ? parent->window() : nullptr);
+        });
+        action->setObjectName(name);
+        action->setMenuRole(QAction::NoRole);
+    };
+    add(tr("Manage Categories..."), u"manageCategories"_s, &SessionCommands::manageCategories);
+    add(tr("Name Accounts..."), u"nameAccounts"_s, &SessionCommands::manageAccounts);
 }
 
 void SessionCommands::manageCategories(CollectorData &data, QWidget *parent)
 {
     CategoriesDialog(data, parent).exec();
+}
+
+void SessionCommands::manageAccounts(CollectorData &data, QWidget *parent)
+{
+    AccountsDialog(data, parent).exec();
 }
 
 } // namespace highraven

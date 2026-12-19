@@ -196,7 +196,7 @@ QWidget *SessionDetails::makeInfo()
         SessionCommands::addCategory(menu, m_data, {m_known});
         SessionCommands::addProjectCategory(menu, m_data, m_known->session.project);
         menu->addSeparator();
-        SessionCommands::addManageCategories(menu, m_data);
+        SessionCommands::addManage(menu, m_data);
     });
     commands->addWidget(m_categoryButton);
     m_archiveButton = button(info, u"archiveButton"_s);

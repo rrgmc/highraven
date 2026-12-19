@@ -53,6 +53,7 @@ highraven_add_library(highraven_ui
     rows/RowListView.cpp rows/RowListView.h
     rows/SessionDelegate.cpp rows/SessionDelegate.h
     rows/SessionParts.cpp rows/SessionParts.h
+    sessions/AccountsDialog.cpp sessions/AccountsDialog.h
     sessions/CategoriesDialog.cpp sessions/CategoriesDialog.h
     sessions/CategoryDialog.cpp sessions/CategoryDialog.h
     sessions/CopyCategoriesDialog.cpp sessions/CopyCategoriesDialog.h
