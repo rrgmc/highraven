@@ -10,5 +10,8 @@ class AppPaths;
 // with HIGHRAVEN_NO_SYSTEM set, as every test does: whatever a test does wrong, the desktop of
 // whoever runs it stays as it is.
 bool maySetUpSystem(const AppPaths &paths);
+// The same for what a test copy may do as well, since it does it only when told to, and under names
+// of its own: being a Windows service.
+bool maySetUpSystem();
 
 } // namespace highraven

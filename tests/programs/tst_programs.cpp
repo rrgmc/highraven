@@ -97,6 +97,8 @@ private slots:
     void stopsByCommand();
     void keepsItsFilesInOneFolder();
     void collectorTellsItsStatus();
+    void serviceCommands_data();
+    void serviceCommands();
 };
 
 void ProgramsTest::version_data()
@@ -470,6 +472,47 @@ void ProgramsTest::collectorTellsItsStatus()
     const QStringList files = contents(paths.dataFolder(App::Collector));
     QVERIFY(files.contains(QStringLiteral("collector.db")));
     QVERIFY2(!files.contains(QStringLiteral("collector.db-wal")), qPrintable(files.join(u' ')));
+}
+
+void ProgramsTest::serviceCommands_data()
+{
+    QTest::addColumn<QStringList>("command");
+    QTest::addColumn<int>("exitCode");
+    QTest::addColumn<QByteArray>("says");
+#ifdef _WIN32
+    // The tests may change nothing of the system, whoever runs them.
+    QTest::newRow("install") << QStringList{"install"} << 1 << QByteArray("HIGHRAVEN_NO_SYSTEM");
+    QTest::newRow("move") << QStringList{"install", "--move-data"} << 1
+                          << QByteArray("HIGHRAVEN_NO_SYSTEM");
+    QTest::newRow("uninstall") << QStringList{"uninstall"} << 1
+                               << QByteArray("HIGHRAVEN_NO_SYSTEM");
+    QTest::newRow("start") << QStringList{"start"} << 1 << QByteArray("HIGHRAVEN_NO_SYSTEM");
+    QTest::newRow("status") << QStringList{"status"} << 1
+                            << QByteArray("there is no service HighRavenCollector-");
+    QTest::newRow("run by hand") << QStringList{"run"} << 1 << QByteArray("only Windows");
+    QTest::newRow("nothing") << QStringList{} << 2 << QByteArray("usage: ");
+    QTest::newRow("unknown") << QStringList{"restart"} << 2 << QByteArray("usage: ");
+    QTest::newRow("too much") << QStringList{"install", "--data", "x"} << 2
+                              << QByteArray("usage: ");
+#else
+    QTest::newRow("install") << QStringList{"install"} << 1 << QByteArray("for Windows");
+#endif
+}
+
+void ProgramsTest::serviceCommands()
+{
+    QFETCH(QStringList, command);
+    QFETCH(int, exitCode);
+    QFETCH(QByteArray, says);
+    const QTemporaryDir folder;
+    Program program(
+        kCollector,
+        QStringList{QStringLiteral("--data"), folder.path(), QStringLiteral("service")} + command);
+    QVERIFY(program.run());
+    const QByteArray said = program.output() + program.errorOutput();
+    QVERIFY2(program.process().exitCode() == exitCode, said);
+    QVERIFY2(said.contains(says), said);
+    QCOMPARE(contents(folder.path()), QStringList());
 }
 
 QTEST_GUILESS_MAIN(ProgramsTest)

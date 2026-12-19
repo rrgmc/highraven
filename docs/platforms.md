@@ -104,6 +104,31 @@ The entry stays, so it has to be looked for, or the menu would say "on":
 
 These come from the systems' behaviour as documented or known, and were not tried on real ones yet (M7). On macOS 27.3 the list has lines such as `"<label>" => disabled`, and `launchctl print` has `pid = ` for a job exactly when it runs (77 jobs). Whether switching an app off under Login Items puts it in that list is still to be tried.
 
+## Windows services
+
+How [the collector's service](collector.md#the-windows-service) depends on Windows. **Seen** are only the parts that need no administrator, on Windows 11 (10.0.26300). The rest is from Microsoft's documentation until `packaging/windows/check-service.ps1` has run.
+
+Seen:
+
+- **The ID of a service's account** is the SHA-1 of the service's name, in capitals and UTF-16, as five numbers after `S-1-5-80`. So its files can be made private to it before there is a service. `sc showsid <name>` gives the same one, also for a service that does not exist.
+- **Every user can look at a service,** its state and its command line included, so nothing secret may be on that.
+- **Every user can make folders in `C:\ProgramData`,** and stays the owner, who can change who may open them. So a folder that is there already proves nothing about who filled it.
+- **`%LOCALAPPDATA%\Programs`** is open to its user, administrators and SYSTEM. A service's account cannot even read a program there.
+- `StartServiceCtrlDispatcher` fails at once in a program that was started by hand (error 1063).
+
+From the documentation:
+
+- **A virtual account** is named `NT SERVICE\<service>`, with no password. Windows loads a profile for it, where [Schannel's copy of the key](#windows-schannel) goes. That stays in `C:\Windows\ServiceProfiles` after the service is removed.
+- **The dispatcher blocks its thread,** and the service's main function and the controls come on threads of Windows. Qt keeps the main thread, so the dispatcher has one of its own.
+- **Report each state in time,** with a number that counts up while starting or stopping. "Stopped" is the last report, when everything is closed: the process may be ended right after it.
+- **Restarting after a failure** is for crashes only, unless `SERVICE_CONFIG_FAILURE_ACTIONS_FLAG` is set. Then a stop with an exit code other than 0 counts too.
+- **At a shutdown** a service gets a few seconds. One that takes `SERVICE_CONTROL_PRESHUTDOWN` is told before the others, and has a time of its own (`SERVICE_CONFIG_PRESHUTDOWN_INFO`).
+- **A console program as a service** also gets the console's events. `CTRL_LOGOFF_EVENT` comes when any user signs out, and is no reason to end.
+- **A path with spaces and no quotes** makes Windows try `C:\Program.exe` first.
+- **Services may act as a user that connects to them** (`SeImpersonatePrivilege`), which has been turned into the rights of SYSTEM. `SERVICE_CONFIG_REQUIRED_PRIVILEGES_INFO` takes away what is not on its list.
+- **The firewall asks nobody** for a service. It just blocks it.
+- **A file that an administrator makes** can belong to the user and not to the group, depending on a policy, and the user's other programs could then change who may open it. `TokenOwner` sets it for the process.
+
 ## Programs without a console on Windows
 
 - Started from a terminal, they have no stdout unless it is redirected. `AttachConsole(ATTACH_PARENT_PROCESS)` borrows the terminal's. Give it back at once, or closing the terminal ends the program.

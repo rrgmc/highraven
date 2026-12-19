@@ -7,7 +7,12 @@ namespace highraven
 
 bool maySetUpSystem(const AppPaths &paths)
 {
-    return !paths.isTest() && !qEnvironmentVariableIsSet("HIGHRAVEN_NO_SYSTEM");
+    return !paths.isTest() && maySetUpSystem();
+}
+
+bool maySetUpSystem()
+{
+    return !qEnvironmentVariableIsSet("HIGHRAVEN_NO_SYSTEM");
 }
 
 } // namespace highraven
