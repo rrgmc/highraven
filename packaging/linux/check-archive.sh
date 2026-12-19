@@ -368,6 +368,9 @@ works "writes the skill" "$REPORTER" skill --dir "$CLAUDE"
 has "they run the hook from here" "$(cat "$CLAUDE/settings.json")" "$HOOK"
 mkdir .codex && works "installs those of Codex" "$REPORTER" install --agent codex
 has "which run it too" "$(cat .codex/*.json)" "$HOOK"
+mkdir -p .gemini/config && echo '{"other": {"Stop": []}}' > .gemini/config/hooks.json
+works "installs those of Antigravity" "$REPORTER" install --agent antigravity
+has "which run it too" "$(cat .gemini/config/hooks.json)" "$HOOK"
 works "a hook starts Reporter" event first
 works "Reporter runs" until_true runs
 works "and takes its event" until_true nothing_spooled
@@ -443,10 +446,12 @@ echo mine > "$PLACE/mine.txt"
 works "removes" sh "$PLACE/uninstall.sh"
 is "only its own files" "$(names "$PLACE")" mine.txt
 is "nothing runs" "$(reporter_pid)" ""
-is "the hooks and the skill are out" "$(cat "$CLAUDE/settings.json" .codex/*.json 2> /dev/null |
+is "the hooks and the skill are out" "$(cat "$CLAUDE/settings.json" .codex/*.json .gemini/config/*.json \
+    2> /dev/null |
     grep highraven-hook)$(
     find "$CLAUDE/skills" -name SKILL.md 2> /dev/null)" ""
 has "the rest of the settings stays" "$(cat "$CLAUDE/settings.json")" some-model
+has "and the other hooks of Antigravity" "$(cat .gemini/config/hooks.json)" '"other"'
 works "what it stored stays" test -f "$DATA/reporter/collectors.json"
 "$COLLECTOR" stop > /dev/null
 finish

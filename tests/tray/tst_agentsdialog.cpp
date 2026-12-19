@@ -45,6 +45,7 @@ private slots:
     void showsWhatWentWrong();
     void takesAFolderFromElsewhere();
     void bothAgents();
+    void antigravity();
     void asksOnlyOnce();
 
 private:
@@ -282,6 +283,27 @@ void AgentsDialogTest::bothAgents()
     dialog.addFolder(other);
     QCOMPARE(list->indexOfTopLevelItem(list->currentItem()), 2);
     QCOMPARE(textOf(dialog, 2, 0), u"Codex"_s);
+}
+
+void AgentsDialogTest::antigravity()
+{
+    QVERIFY(QDir().mkpath(m_home + u"/.gemini/config"_s));
+    QVERIFY(QDir().mkpath(m_home + u"/.gemini/antigravity-cli"_s)); // which has been used
+    AgentsDialog dialog(*m_paths, m_home);
+    dialog.show();
+    auto *list = part<QTreeWidget>(dialog, "folders");
+    QCOMPARE(list->topLevelItemCount(), 1);
+    QCOMPARE(textOf(dialog, 0, 0), u"Antigravity"_s);
+    list->setCurrentItem(list->topLevelItem(0));
+    QVERIFY(!part<QCheckBox>(dialog, "skill")->isVisible());
+    part<QPushButton>(dialog, "setUp")->click();
+    QTRY_COMPARE(textOf(dialog, 0, 3), u"installed"_s);
+    QFile hooks(m_home + u"/.gemini/config/hooks.json"_s);
+    QVERIFY(hooks.open(QIODevice::ReadOnly));
+    QVERIFY(hooks.readAll().contains("--agent antigravity"));
+    hooks.close();
+    part<QPushButton>(dialog, "removeHooks")->click();
+    QTRY_COMPARE(textOf(dialog, 0, 3), u"not installed"_s);
 }
 
 void AgentsDialogTest::asksOnlyOnce()

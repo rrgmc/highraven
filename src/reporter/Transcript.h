@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QDateTime>
 #include <QHash>
 #include <QJsonObject>
 #include <QList>
@@ -12,8 +13,9 @@ namespace highraven
 {
 
 // Counting tokens in the transcripts that agents keep, a JSON object on each line. Only the counts,
-// the model's name, who answers approvals, which turn failed and the session's ID for remote use
-// are taken from them: nothing else of a transcript goes anywhere.
+// the model's name, who answers approvals, which turn failed or was broken off and the session's ID
+// for remote use are taken from them, and the last reply where the agent's hook does not have it.
+// Nothing else of a transcript goes anywhere, and the reply never leaves the machine.
 
 struct TokenUse {
     qint64 input = 0; // without the cache
@@ -49,6 +51,7 @@ struct TranscriptRead {
     // Whether the last turn that began has a model, and not me, answer its approvals.
     std::optional<bool> reviewed;
     QString failedTurn; // the last new one that ended with an error
+    QString reply;      // the last one, when the turn can end with it: only for this machine
     bool anyReply = false;
     bool restarted = false; // the file had become shorter, so it was read from its start
     bool pending = false;   // it ends in a line that is still being written
@@ -59,13 +62,38 @@ enum class TranscriptKind {
     Subagent
 };
 
+// A step of a transcript whose agent numbers them.
+struct TranscriptStep {
+    enum class End {
+        BrokenOff, // by me
+        Failed,    // or I declined it
+        Other
+    };
+    qint64 number = 0;
+    End end = End::Other;
+};
+
 // How one agent writes its transcripts.
 struct TranscriptFormat {
     // A line longer than 64 KB counts only with one of these in its first 64 KB.
     QList<QByteArray> marks;
     // Adds what a whole line says.
     void (*addLine)(const QByteArray &line, TranscriptKind kind, TranscriptRead &read);
+    // The step that a whole line is, or null for an agent whose hooks say when a turn is broken
+    // off.
+    std::optional<TranscriptStep> (*stepOf)(const QByteArray &line) = nullptr;
 };
+
+// The last line of a transcript, and when it was written.
+struct TranscriptEnd {
+    QDateTime written;
+    qint64 size = 0;
+    std::optional<TranscriptStep> step; // none while the line is not whole, or too long to look at
+};
+
+// Nothing when the file cannot be read. The step is left out when the file is as in `before`.
+std::optional<TranscriptEnd> readTranscriptEnd(const QString &path, const TranscriptFormat &format,
+                                               const std::optional<TranscriptEnd> &before = {});
 
 // Reads a transcript from `position` to its last whole line. Nothing when it cannot be read.
 std::optional<TranscriptRead> readTranscript(const QString &path,

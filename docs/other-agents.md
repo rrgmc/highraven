@@ -35,7 +35,7 @@ No existing tool watched several agents' sessions, started anywhere, across mach
 | Event | Codex | Gemini CLI | Antigravity | Cursor |
 |---|---|---|---|---|
 | `session.start` | `SessionStart` | `SessionStart` | `SessionStart` (not when resumed) | `sessionStart` |
-| `turn.start` | `UserPromptSubmit` | `BeforeAgent` | `PreInvocation` with `invocationNum` 0 | `beforeSubmitPrompt` |
+| `turn.start` | `UserPromptSubmit` | `BeforeAgent` | `PreInvocation` with `invocationNum` 0, when it is a prompt | `beforeSubmitPrompt` |
 | `input.required` | `PermissionRequest`, `PreToolUse` `request_user_input_async` | `Notification` `ToolPermission`, `ask_user` | `PreToolUse` `ask_question`; approvals by timer | none |
 | `tool.start`, `tool.end` | `PreToolUse`, `PostToolUse` | `BeforeTool`, `AfterTool` | `PreToolUse`, `PostToolUse` | `preToolUse`, `postToolUse(Failure)` |
 | `turn.end` | `Stop`, `Interrupt` | `AfterAgent` | `Stop`; a cancel from the transcript | `stop` |
@@ -48,8 +48,8 @@ No existing tool watched several agents' sessions, started anywhere, across mach
 - **Codex's reviews.** A `PermissionRequest` is no `input.required` when the transcript's last `turn_context` has `approvals_reviewer` `auto_review`.
 - **Codex's questions** stay open after the tool's `PostToolUse` and even after `Stop`. The answer comes as a `UserPromptSubmit` that begins with `<send_user_message_question_reply>`, which ends the wait and is no new turn.
 - **Repeats.** The collector drops a `turn.end` or `input.required` that is sent again with the same `turn_id` ([the rule](protocol.md#repeats)): Codex Desktop was reported to send old ones again, with new hook calls and so new event IDs. This was not seen.
-- **`fullyIdle` false** on Antigravity's `Stop` is `background`. `continuationActive` is something else: a `Stop` hook made the agent go on.
-- **A cancelled turn** of Antigravity sends nothing, so the session would stay `working`. While a turn is open and silent, Reporter looks at the end of its transcript: a last step with the status `CANCELED` is a `turn.end` with `cancelled`.
+- **`fullyIdle` false** on Antigravity's `Stop` is a `turn.end` with [`background`](protocol.md#background). When that work is over, the agent goes on by itself, which is a `tool.end`. `continuationActive` is something else: a `Stop` hook made the agent go on.
+- **A cancelled turn** of Antigravity sends nothing, so the session would stay `working`. While a turn is open and silent, Reporter [looks at the end of its transcript](reporter.md#turns-that-end-without-a-word): a last step with the status `CANCELED`, or the open call with the status `ERROR`, is a `turn.end` with `cancelled`.
 
 The names of events, states and fields were chosen to line up with CESP, AG-UI, ACP, A2A and MCP Tasks where those have one.
 
@@ -105,7 +105,7 @@ Every agent stops at the first rung it has:
 
 - **One adapter per agent** behind one interface: turn a hook call into neutral events, say the capabilities, read the token use, and install, remove and check the hooks. An agent's quirks live in its adapter and its part of the session cache.
 - **The agent is named on the command line** (`--agent codex`), written by the installer. Claude's and Gemini's inputs look alike, and Gemini even sets `CLAUDE_PROJECT_DIR`. One check stays: a hook installed for Claude that gets camelCase `hookEventName` is Grok reading Claude's settings, and is reported as `grok`.
-- **The hook's rules matter more here.** Gemini and Antigravity read stdout as a decision, and Codex gives `SessionEnd` 1 s. Antigravity before 2.41.1 denied a tool call whose `PreToolUse` hook answered without a decision. Our hook writes nothing: whether that counts must be tried, and if it does, `--agent antigravity` has to answer `{"decision":"allow"}`.
+- **The hook's rules matter more here.** Gemini and Antigravity read stdout as a decision, and Codex gives `SessionEnd` 1 s. Our hook writes nothing, and with Antigravity 1.6.1 [that decides nothing](antigravity.md#what-printing-nothing-does): the tool goes on, and so does my approval. Versions before 2.41.1 of its app could not be tried.
 - **Install** also prints what no installer can do, such as trusting the hooks in Codex's `/hooks`. Codex skips an untrusted hook in silence, so `status` asks `codex app-server` (`hooks/list`) and says when that step is missing.
 - **Tools** are mapped to `shell`, `edit` and `read`, so that repositories, pull request links and CI waits work for all.
 - **Liveness.** The hook sends the processes above it, the adapter picks the agent's, and Reporter, which stays running, watches it and sends `session.end` with `process_exit` ([how](reporter.md#when-the-process-ends)). This is the only end Antigravity has, and it also ends crashed sessions of every agent. Antigravity's app runs all of its conversations in one process, so a conversation that is merely left open has no end. Codex in a terminal runs its sessions in a shared background process that outlives them, so there the end is `SessionEnd`; its app sends none when it closes, so there the process is.
@@ -116,14 +116,14 @@ Every agent stops at the first rung it has:
 
 Codex comes first, since it announces nearly everything and so shapes the adapters' interface. Antigravity is next, because it has been seen running; Gemini CLI has not.
 
-- [ ] **A0 Checks.** Install each agent on a test machine with a hook that logs every event. Codex: mostly [done](codex.md); left are turns in the terminal UI, the IDE extension, macOS, and a real usage limit in the middle of a turn. Gemini CLI: `BeforeTool` for `ask_user`, `AfterAgent` on cancel and on errors, hooks inside subagents. Antigravity: mostly [done](antigravity.md); left are scheduled tasks, the IDE, the terminal UI, macOS, and a `PreToolUse` hook that prints nothing. Grok: what `Notification` carries, and which Claude hooks fire. Cursor: whether `stop` has token counts. Each finding moves a cell in the tables above, before any adapter is written.
+- [ ] **A0 Checks.** Install each agent on a test machine with a hook that logs every event. Codex: mostly [done](codex.md); left are turns in the terminal UI, the IDE extension, macOS, and a real usage limit in the middle of a turn. Gemini CLI: `BeforeTool` for `ask_user`, `AfterAgent` on cancel and on errors, hooks inside subagents. Antigravity: mostly [done](antigravity.md); left are scheduled tasks, the IDE, the terminal UI and macOS. Grok: what `Notification` carries, and which Claude hooks fire. Cursor: whether `stop` has token counts. Each finding moves a cell in the tables above, before any adapter is written.
 - [x] **A1 Agents in the UI.** The source and confidence of a state, `unknown`, capabilities, and the agent's icon. The agent as a filter and a level of grouping is built.
 
   **As built** (checked on Windows 11 and in a Debian 13 container, with invented events only):
   - The collector's side of rung 3 and of the repeats came with it: [guessed waits](protocol.md#guessed-waits) and [repeats](protocol.md#repeats). Each subagent has a timer of its own.
   - The field is `origin`, since `source` already says how a session was opened. An adapter fills `origin`, `confidence`, `capabilities`, `tool.start` with `tool`, `worry_after_ms` and `turn_id`.
   - A guess notifies by default, after 3 minutes; `may_need_input` in the collector's `notify` turns it off.
-  - The protocol has no field yet for work in the background that is neither a subagent nor a wait on CI. Antigravity's `fullyIdle` needs one (A4).
+  - Work in the background that is neither a subagent nor a wait on CI got its field with A4.
 - [x] **A2 Liveness.** The end of a session whose process is gone, for Claude Code and Codex.
 
   **As built** (checked on Windows 11, in a Debian 13 container and on macOS 27.3, with a stand-in for the agent):
@@ -138,10 +138,25 @@ Codex comes first, since it announces nearly everything and so shapes the adapte
   - Seen with sessions of Codex 0.179.0 and a stand-in for the model. Sessions with OpenAI's models, and a question over `request_user_input_async`, are still to be seen with these hooks.
   - It sends `origin`, `confidence`, `turn_id`, and the capabilities: everything but work that goes on after a turn. That its app sends no end of a session when it closes is not among them, as its command line does: there [the process is the end](reporter.md#when-the-process-ends).
   - After a declined approval, a second one for the same tool with nothing in between counts as a repeat, and does not notify again.
-- [ ] **A4 Antigravity.** Hooks, the approval timer, `fullyIdle`, cancelled turns from the transcript. First try a `PreToolUse` hook that prints nothing: the answer decides whether ours may stay silent.
+- [x] **A4 Antigravity.** Hooks, the approval timer, `fullyIdle`, cancelled turns from the transcript.
+
+  **As built** (seen with real sessions of `agy` 1.6.1 over ACP on Windows 11):
+  - Our hook stays silent for this agent too: printing nothing [lets the tool go on](antigravity.md#what-printing-nothing-does), and my approval still comes.
+  - `turn.end` has a new field, [`background`](protocol.md#background), for work that has no events of its own.
+  - A `tool.start` [waits 1 s in Reporter](reporter.md#a-tool-that-is-about-to-run), so quick tools send none. A command's `WaitMsBeforeAsync` and 5 s more is the time for which its silence means nothing.
+  - Cancelled turns and approvals declined over ACP are [found in the transcript](reporter.md#turns-that-end-without-a-word), 3 to 10 s later.
+  - A plan to review shows as a question, "Please review implementation_plan.md".
+  - The hooks are a group of their own in `hooks.json`, so there is one set for the app and the command line.
+  - Not seen: the desktop app, the IDE, the terminal UI and `agy server` with these hooks, macOS, Linux, and versions that refuse a tool when a hook gives no decision.
 - [ ] **A5 Gemini CLI.** Hooks, `ask_user`, tokens, and the session ID that changes on fallback (linked by `transcript_path`).
 - [ ] **A6 Cursor and Grok.**
-- [ ] **A7 Questions from the reply.** Rung 4 for Codex and Antigravity. The rule for a closing "?" is built and works on any reply that an adapter gives; Antigravity's has to come from its transcript.
+- [x] **A7 Questions from the reply.** Rung 4 for Codex and Antigravity, with the rule for a closing "?".
+
+  **As built:**
+  - The question goes out with the `turn.end`, as [a guess](reporter.md#a-turns-end): it shows as "may need you", and notifies after 3 minutes. One that the agent asks itself wins, and is certain.
+  - Claude Code's stays certain, as it was: its events do not say how they are known.
+  - A summary that is written for the turn does not answer it yet.
+  - Seen with real sessions of `agy` 1.6.1. For Codex with invented events only.
 
 ## Later
 

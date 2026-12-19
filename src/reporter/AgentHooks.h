@@ -17,10 +17,11 @@ struct HookedEvent {
     QString matcher{};       // which of its cases, such as which tools; empty for all
     bool spoolFirst = false; // the agent gives this one so little time that it is made safe first
     bool async = false;      // the session is not to wait for it, where only some are so
+    bool flat = false;       // it has no cases, and its entries stand in its list themselves
 };
 
-// The file in which an agent keeps its hooks, which can hold more than these: {"hooks": {"<event>":
-// [{"matcher": "<matcher>", "hooks": [<entry>, <entry>]}]}}.
+// The file in which an agent keeps its hooks, which can hold more than these: {"<container>":
+// {"<event>": [{"matcher": "<matcher>", "hooks": [<entry>, <entry>]}], "<flat event>": [<entry>]}}.
 struct HooksFormat {
     QString agent; // for --agent
     QString file;  // its name in the config folder
@@ -31,6 +32,10 @@ struct HooksFormat {
                                        QString *error);
     // The other way: what an entry runs, or nothing when it runs no command.
     QStringList (*words)(const QJsonObject &entry);
+    // What holds the events: for all hooks of the agent, or a group of hooks that is ours and can
+    // have settings beside its events.
+    QString container = QStringLiteral("hooks");
+    bool isNamedGroup = false;
 };
 
 // Our hooks in the file of one of an agent's config folders. Only our own entries are ever written,

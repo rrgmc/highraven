@@ -16,7 +16,7 @@ This document holds the decisions and the shape of the whole. The details are in
 | [reporter.md](reporter.md) | the hook and Reporter: queues, repositories, tokens, summaries |
 | [collector.md](collector.md) | the collector: storage, clocks, history, notification rules, GitHub and GitLab |
 | [claude-code.md](claude-code.md) | how Claude Code behaves: hooks, their limits, the transcript |
-| [codex.md](codex.md) | the same for Codex |
+| [codex.md](codex.md), [antigravity.md](antigravity.md) | the same for Codex and Antigravity |
 | [platforms.md](platforms.md) | how Windows and macOS behave: notifications, detached processes, starting at logon |
 | [other-agents.md](other-agents.md) | Codex, Gemini CLI, Antigravity, Cursor and Grok |
 | [mobile.md](mobile.md) | the phone and tablet apps: views instead of dashboards, pairing, what they may change |

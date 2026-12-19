@@ -526,6 +526,7 @@ ActivityPage Board::pageOf(QList<Place> &places, const QString &before, int limi
         activity.detail = place.entry->detail;
         activity.subagents = place.entry->subagents;
         activity.waitPr = place.entry->waitPr;
+        activity.background = place.entry->background;
         activity.sessionId = session.id;
         activity.title = session.title;
         activity.project = session.project;

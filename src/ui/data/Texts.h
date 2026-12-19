@@ -41,7 +41,7 @@ QString filter(const SessionFilter &filter);
 QString maxAge(std::chrono::seconds age); // "last 24 h"
 
 // "waits on CI", "2 subagents", for a session in the background. Empty otherwise.
-QString background(int subagents, const QString &waitPr);
+QString background(int subagents, const QString &waitPr, bool otherWork);
 // What a session of this agent needs, so that it can be opened from here.
 QString howToOpen(const QString &agent);
 // "1 needs input", "3 need input".

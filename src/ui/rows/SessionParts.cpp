@@ -409,7 +409,8 @@ QString SessionParts::stateToolTip(const Session &session, Time now)
     QStringList lines{
         tr("%1 since %2").arg(texts::state(session), texts::fullMoment(session.stateSince))};
     if (session.state == SessionState::Background) {
-        if (const QString waits = texts::background(session.subagents, session.waitPr);
+        if (const QString waits =
+                texts::background(session.subagents, session.waitPr, session.background);
             !waits.isEmpty())
             lines[0] += u" · "_s + waits;
     }

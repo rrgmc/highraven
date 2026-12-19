@@ -1,5 +1,6 @@
 #include "reporter/Agent.h"
 
+#include "reporter/AntigravityAdapter.h"
 #include "reporter/ClaudeAdapter.h"
 #include "reporter/CodexAdapter.h"
 
@@ -10,7 +11,7 @@ void Agent::addRemoteLinks(Event &, const QString &) const {}
 
 QList<const Agent *> allAgents()
 {
-    return {&claudeAgent(), &codexAgent()};
+    return {&claudeAgent(), &codexAgent(), &antigravityAgent()};
 }
 
 const Agent *agentNamed(const QString &name)

@@ -20,6 +20,7 @@ struct Situation {
     bool waitsOnCi = false;            // this event counted
     // The wait is a guess from silence, and this is the state that it took the place of.
     std::optional<SessionState> guessedFrom = std::nullopt;
+    bool hasOtherWork = false; // see hasOtherWorkAfter(), this event counted
 };
 
 // Whether what `event` asks for is a question, which a reminder and the work of other subagents
@@ -35,6 +36,10 @@ bool speaksFor(const Event &event, const QString &subagentId);
 
 // The wait on CI after `event`, as Event::waitPr has it, where `current` is the one before it.
 QString ciWaitAfter(const Event &event, const QString &current);
+
+// Whether something other than a subagent or CI goes on after `event`, as Event::background has it,
+// where `current` is what was so before it.
+bool hasOtherWorkAfter(const Event &event, bool current);
 
 // Whether `event` says only something about the session, such as a summary: it leaves the state,
 // the clocks, the archive and the title alone.

@@ -79,18 +79,25 @@ bool isKind(const JsonNode &node, JsonNode::Kind kind, const QString &name, QStr
     return false;
 }
 
-// Where one of our entries is, below "hooks".
+// Where one of our entries is, below the container.
 struct Place {
     qsizetype event = 0;
-    qsizetype group = 0;
+    qsizetype group = 0; // or, when it is flat, the entry itself
     qsizetype entry = 0;
+    bool flat = false;
     QString matcher; // of its group; empty when that leaves nothing out
 };
 
 struct Found {
-    qsizetype hooks = -1; // the place of "hooks" in the root, or -1
+    qsizetype hooks = -1; // the place of the container in the root, or -1
     QList<Place> places;
 };
+
+// An empty matcher and this one leave nothing out.
+QString plainMatcher(const QString &matcher)
+{
+    return matcher == u"*" ? QString() : matcher;
+}
 
 // Looks at the whole file, and refuses one with another shape.
 bool look(const HooksFormat &format, const JsonText &json, const QString &dataFolder, Found *found,
@@ -107,18 +114,22 @@ bool look(const HooksFormat &format, const JsonText &json, const QString &dataFo
         return false;
     }
     const QString hooksName = QStringLiteral("hooks");
-    if (!find(json.root(), hooksName, &found->hooks, error))
+    if (!find(json.root(), format.container, &found->hooks, error))
         return false;
     if (found->hooks < 0)
         return true;
     const JsonNode &hooks = json.root().members[found->hooks].value;
-    if (!isKind(hooks, Kind::Object, hooksName, error))
+    if (!isKind(hooks, Kind::Object, format.container, error))
         return false;
     for (qsizetype event = 0; event < hooks.members.size(); ++event) {
         const JsonNode::Member &member = hooks.members[event];
         qsizetype place = 0;
-        if (!find(hooks, member.name, &place, error) ||
-            !isKind(member.value, Kind::Array, member.name, error))
+        if (!find(hooks, member.name, &place, error))
+            return false;
+        if (format.isNamedGroup && member.value.kind != Kind::Array &&
+            member.value.kind != Kind::Object)
+            continue; // a setting
+        if (!isKind(member.value, Kind::Array, member.name, error))
             return false;
         for (qsizetype group = 0; group < member.value.members.size(); ++group) {
             const JsonNode &groupNode = member.value.members[group].value;
@@ -128,8 +139,11 @@ bool look(const HooksFormat &format, const JsonText &json, const QString &dataFo
                 !find(groupNode, hooksName, &list, error) ||
                 !find(groupNode, QStringLiteral("matcher"), &matcher, error))
                 return false;
-            if (list < 0)
+            if (list < 0) {
+                if (ourArguments(format, json.valueOf(groupNode), dataFolder))
+                    found->places.append({event, group, 0, true, {}});
                 continue;
+            }
             const JsonNode &entries = groupNode.members[list].value;
             if (!isKind(entries, Kind::Array, hooksName, error))
                 return false;
@@ -137,8 +151,7 @@ bool look(const HooksFormat &format, const JsonText &json, const QString &dataFo
                 matcher < 0 ? QString() : json.valueOf(groupNode.members[matcher].value).toString();
             for (qsizetype entry = 0; entry < entries.members.size(); ++entry) {
                 if (ourArguments(format, json.valueOf(entries.members[entry].value), dataFolder))
-                    found->places.append(
-                        {event, group, entry, matches == u"*" ? QString() : matches});
+                    found->places.append({event, group, entry, false, plainMatcher(matches)});
             }
         }
     }
@@ -161,17 +174,27 @@ const JsonNode &entriesNode(const JsonText &json, const Found &found, const Plac
     Q_UNREACHABLE();
 }
 
+const JsonNode &entryNode(const JsonText &json, const Found &found, const Place &place)
+{
+    return place.flat ? eventNode(json, found, place).members[place.group].value
+                      : entriesNode(json, found, place).members[place.entry].value;
+}
+
 // Takes out one of our entries, then each thing around it that held nothing else.
 void removeEntry(JsonText &json, const Found &found, const Place &place)
 {
     const JsonNode &hooks = json.root().members[found.hooks].value;
     const JsonNode &event = eventNode(json, found, place);
-    const JsonNode &entries = entriesNode(json, found, place);
-    if (entries.members.size() > 1)
-        json.remove(entries, place.entry);
+    // The settings of a group are nothing without its events.
+    const auto events =
+        std::count_if(hooks.members.begin(), hooks.members.end(), [](const JsonNode::Member &one) {
+            return one.value.kind == JsonNode::Kind::Array;
+        });
+    if (!place.flat && entriesNode(json, found, place).members.size() > 1)
+        json.remove(entriesNode(json, found, place), place.entry);
     else if (event.members.size() > 1)
         json.remove(event, place.group);
-    else if (hooks.members.size() > 1)
+    else if (events > 1)
         json.remove(hooks, place.event);
     else
         json.remove(json.root(), found.hooks);
@@ -220,7 +243,8 @@ std::optional<QByteArray> AgentHooks::installed(const QByteArray &text, QString 
             const QString event = json.root().members[found.hooks].value.members[place.event].name;
             const bool used = std::any_of(
                 m_format.events.begin(), m_format.events.end(), [&](const HookedEvent &known) {
-                    return event == known.name && place.matcher == known.matcher;
+                    return event == known.name && place.flat == known.flat &&
+                           place.matcher == plainMatcher(known.matcher);
                 });
             if (used && !seen.contains(place.event)) {
                 seen.append(place.event);
@@ -243,9 +267,9 @@ std::optional<QByteArray> AgentHooks::installed(const QByteArray &text, QString 
         const QByteArray matcher = event.matcher.isEmpty()
                                        ? QByteArray()
                                        : R"("matcher":)" + jsonText(event.matcher) + ',';
-        const QByteArray group = '{' + matcher + R"("hooks":[)" + entry + "]}";
+        const QByteArray group = event.flat ? entry : '{' + matcher + R"("hooks":[)" + entry + "]}";
         if (found.hooks < 0) {
-            json.append(json.root(), "{}", QStringLiteral("hooks"));
+            json.append(json.root(), "{}", m_format.container);
             if (!again())
                 return std::nullopt;
         }
@@ -257,7 +281,7 @@ std::optional<QByteArray> AgentHooks::installed(const QByteArray &text, QString 
             std::find_if(found.places.cbegin(), found.places.cend(),
                          [&](const Place &candidate) { return candidate.event == index; });
         if (place != found.places.cend()) {
-            const JsonNode &node = entriesNode(json, found, *place).members[place->entry].value;
+            const JsonNode &node = entryNode(json, found, *place);
             if (json.valueOf(node) == QJsonDocument::fromJson(entry).object())
                 continue;
             json.replace(node, entry);
@@ -308,7 +332,7 @@ AgentHooks::Result AgentHooks::change(Edit edit)
         const auto after = (this->*edit)(empty ? QByteArrayLiteral("{\n}\n") : before, &error);
         if (!after)
             return failed(error);
-        if (*after == before || (empty && !after->contains("hooks")))
+        if (*after == before || (empty && !after->contains(jsonText(m_format.container))))
             return {};
 
         if (m_beforeWriting)
@@ -389,8 +413,7 @@ QString AgentHooks::account() const
     QString error;
     if (!look(m_format, json, dataFolder, &found, &error) || found.places.isEmpty())
         return {};
-    const Place &place = found.places.first();
-    const JsonNode &node = entriesNode(json, found, place).members[place.entry].value;
+    const JsonNode &node = entryNode(json, found, found.places.first());
     const QStringList arguments =
         ourArguments(m_format, json.valueOf(node), dataFolder).value_or(QStringList());
     const qsizetype option = arguments.indexOf(QStringLiteral("--account"));

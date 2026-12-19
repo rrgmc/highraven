@@ -44,6 +44,7 @@ QJsonObject Activity::toJson() const
     put(json, "detail"_L1, detail);
     put(json, "subagents"_L1, qint64(subagents));
     put(json, "wait_pr"_L1, waitPr);
+    put(json, "background"_L1, background);
     put(json, "title"_L1, title);
     put(json, "project"_L1, project);
     put(json, "machine"_L1, machine);
@@ -67,6 +68,7 @@ Activity Activity::fromJson(const QJsonObject &json)
     activity.detail = json.value("detail"_L1).toString();
     activity.subagents = json.value("subagents"_L1).toInt();
     activity.waitPr = json.value("wait_pr"_L1).toString();
+    activity.background = json.value("background"_L1).toBool();
     activity.sessionId = json.value("session"_L1).toString();
     activity.title = json.value("title"_L1).toString();
     activity.project = json.value("project"_L1).toString();

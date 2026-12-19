@@ -274,6 +274,7 @@ QJsonObject Event::toJson() const
         json.insert("open"_L1, open->toJson());
     put(json, "pr_urls"_L1, prUrls);
     put(json, "wait_pr"_L1, waitPr);
+    put(json, "background"_L1, background);
     if (tokens)
         json.insert("tokens"_L1, tokens->toJson());
     put(json, "summary"_L1, summary);
@@ -349,8 +350,10 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
         if (after.count() > 0)
             event.worryAfter = std::clamp(after, kLeastWorryAfter, kMostWorryAfter);
     }
-    if (is(EventType::TurnEnd))
+    if (is(EventType::TurnEnd)) {
         event.stopReason = text(json, "stop_reason"_L1, kMaxWord);
+        event.background = json.value("background"_L1).toBool();
+    }
     if (is(EventType::TurnEnd, EventType::CiWaitEnd))
         event.waitPr = cleanWait(json.value("wait_pr"_L1).toString().trimmed());
     if (is(EventType::TurnEnd, EventType::SubagentEnd)) {

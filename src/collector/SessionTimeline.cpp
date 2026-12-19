@@ -45,6 +45,7 @@ QString saying(const Event &event)
     put(said, "subagent"_L1, event.subagentId);
     put(said, "stop_reason"_L1, event.stopReason);
     put(said, "wait_pr"_L1, event.waitPr);
+    put(said, "background"_L1, event.background);
     if (event.needs)
         said.insert("needs"_L1, event.needs->toJson());
     return QString::fromUtf8(QJsonDocument(said).toJson(QJsonDocument::Compact));
@@ -219,6 +220,7 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     if (wait != m_session.waitPr)
         m_session.waitSince = wait.isEmpty() ? kNoTime : event.time;
     m_session.waitPr = wait;
+    m_session.background = hasOtherWorkAfter(event, m_session.background);
 
     Situation before;
     if (!isFirst)
@@ -227,6 +229,7 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     before.asked = m_asked;
     before.subagents = m_session.subagents;
     before.waitsOnCi = !wait.isEmpty();
+    before.hasOtherWork = m_session.background;
     before.guessedFrom = m_guessedFrom;
     bool isAnnouncedNow = false;
     if (const auto state = stateAfter(event, before)) {
@@ -426,7 +429,7 @@ void SessionTimeline::endCiWait(Time time, const QString &reason)
 {
     m_session.waitPr.clear();
     m_session.waitSince = kNoTime;
-    if (m_session.state != SessionState::Background || m_session.subagents > 0)
+    if (m_session.state != SessionState::Background || worksInBackground())
         return;
     m_session.state = SessionState::Ready;
     m_session.stateSince = time;
@@ -444,7 +447,7 @@ Rules::Duration SessionTimeline::stuckLimit(const Rules &rules) const
 {
     if (m_session.state == SessionState::Working)
         return rules.stuck;
-    if (m_session.state == SessionState::Background && m_session.subagents > 0)
+    if (m_session.state == SessionState::Background && worksInBackground())
         return rules.backgroundStuck;
     return 0ms;
 }
@@ -467,6 +470,7 @@ void SessionTimeline::addStateEntry(Time time, SessionState from)
     if (m_session.state == SessionState::Background) {
         entry.subagents = m_session.subagents;
         entry.waitPr = m_session.waitPr;
+        entry.background = m_session.background;
     }
 }
 
@@ -482,7 +486,7 @@ SessionTimeline::Spent SessionTimeline::spent() const
     case SessionState::Working:
         return m_session.stuck ? Spent::Idle : Spent::Working;
     case SessionState::Background:
-        return m_session.stuck || m_session.subagents == 0 ? Spent::Idle : Spent::Working;
+        return m_session.stuck || !worksInBackground() ? Spent::Idle : Spent::Working;
     case SessionState::Idle:
     case SessionState::Unknown:
         break;

@@ -32,6 +32,7 @@ private slots:
     void installsAndUninstalls();
     void uninstallsEverywhere();
     void installsForCodex();
+    void installsForAntigravity();
     void installsNowhereElse();
     void writesTheSkill();
     void theSkillsCommandLine_data();
@@ -282,6 +283,40 @@ void ReporterCommandsTest::installsForCodex()
     QVERIFY(!hooks.open(QIODevice::ReadOnly) || !hooks.readAll().contains("highraven"));
     said = run({u"status"_s, u"--dir"_s, claude});
     QVERIFY2(said.output.endsWith(": installed"_L1), qPrintable(said.output));
+}
+
+void ReporterCommandsTest::installsForAntigravity()
+{
+    const QString folder = at(u"antigravity home"_s);
+    QVERIFY(QDir().mkpath(folder));
+    const QString name = folder + u"/hooks.json"_s;
+    const auto write = [&name](const QByteArray &text) {
+        QFile file(name);
+        return file.open(QIODevice::WriteOnly) && file.write(text) == text.size();
+    };
+    const auto text = [&name] {
+        QFile file(name);
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const QStringList there{u"--agent"_s, u"antigravity"_s, u"--dir"_s, folder};
+    const QByteArray broken = "{\"other\": ";
+    QVERIFY(write(broken));
+    Said said = run(QStringList{u"install"_s} + there);
+    QCOMPARE(said.code, 1);
+    QVERIFY(!said.error.isEmpty());
+    QCOMPARE(text(), broken);
+
+    const QByteArray other = "{\n  \"other\": {\"Stop\": []}\n}\n";
+    QVERIFY(write(other));
+    said = run(QStringList{u"install"_s} + there);
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QVERIFY2(said.output.contains("Restart Antigravity"_L1), qPrintable(said.output));
+    QVERIFY(text().contains("--agent antigravity"));
+    said = run({u"status"_s, u"--dir"_s, folder}); // it is known
+    QVERIFY2(said.output.contains(": installed"_L1), qPrintable(said.output));
+
+    QCOMPARE(run({u"uninstall"_s}).code, 0);
+    QCOMPARE(text(), other);
 }
 
 void ReporterCommandsTest::installsNowhereElse()

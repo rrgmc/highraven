@@ -26,6 +26,13 @@ namespace
 
 constexpr qsizetype kMaxPrompt = 2000;
 constexpr qsizetype kMaxReply = 4000;
+QByteArray hashOf(const QString &text)
+{
+    return QCryptographicHash::hash(text.trimmed().toUtf8(), QCryptographicHash::Sha256)
+        .toHex()
+        .first(32);
+}
+
 constexpr qsizetype kMaxRepositories = 10; // of one session, as the protocol takes them
 constexpr auto kKeep = 24h;
 constexpr auto kKeepWithProcess = 24h * 30;
@@ -69,6 +76,7 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         model = read.model;
     if (read.window > 0 && event.subagentId.isEmpty())
         window = read.window;
+    noteTurn(read);
     switch (event.type) {
     case EventType::TurnStart:
         if (read.asksForSummary) { // not a turn of the session's work, so its waits go on
@@ -121,15 +129,69 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
             question.clear();
             questionOpen = false;
         }
-        if (const QString text = shortened(read.reply, kMaxReply);
-            !text.isEmpty() && !summaryTurn) {
-            reply = text;
-            ++changes;
-            changed = true;
-        }
+        noteReply(read.reply);
         return;
     default:
         return;
+    }
+}
+
+void CachedSession::noteReply(const QString &text)
+{
+    const QString last = shortened(text, kMaxReply);
+    if (last.isEmpty() || summaryTurn)
+        return;
+    reply = last;
+    ++changes;
+    changed = true;
+}
+
+bool CachedSession::goesOn(const AgentEvent &read) const
+{
+    return read.mayGoOnByItself && turnLeftWork && hashOf(read.prompt) == lastPrompt;
+}
+
+// What says whether the turn is still open, and where its transcript was when it last went on.
+void CachedSession::noteTurn(const AgentEvent &read)
+{
+    const Event &event = read.event;
+    if (!event.subagentId.isEmpty())
+        return;
+    switch (event.type) {
+    case EventType::SessionStart:
+        if (event.source == QLatin1StringView(kSourceCompact))
+            return;
+        openTurn.reset();
+        turnLeftWork = false;
+        turnOver = false;
+        return;
+    case EventType::TurnStart:
+        if (read.mayGoOnByItself)
+            lastPrompt = hashOf(read.prompt);
+        break;
+    case EventType::TurnEnd:
+    case EventType::TurnError:
+        openTurn.reset();
+        turnLeftWork = event.background;
+        turnOver = read.mayGoOnByItself;
+        return;
+    case EventType::ToolEnd:
+        // Such as a server, for which the turn did not say that anything goes on.
+        if (turnOver && read.knownSteps < 0)
+            turnLeftWork = true;
+        break;
+    case EventType::ToolStart:
+    case EventType::InputRequired:
+        break;
+    default:
+        return;
+    }
+    if (read.knownSteps >= 0) {
+        openTurn = {read.transcript, read.knownSteps, -1};
+        turnLeftWork = false;
+        turnOver = false;
+    } else if (openTurn) {
+        openTurn->callStep = read.callStep;
     }
 }
 
@@ -186,7 +248,8 @@ void CachedSession::summarizedByHand(const QDateTime &at)
 bool CachedSession::isWorthAFile() const
 {
     return hasSomethingToSummarize() || summaryAsked || summaryTurn || !question.isEmpty() ||
-           process || !waits.isEmpty() || !repositories.isEmpty() || tokens.total() != TokenUse();
+           process || openTurn || turnLeftWork || !waits.isEmpty() || !repositories.isEmpty() ||
+           tokens.total() != TokenUse();
 }
 
 QJsonObject CachedSession::toJson() const
@@ -230,6 +293,14 @@ QJsonObject CachedSession::toJson() const
     if (capabilities)
         json.insert("capabilities"_L1, capabilities->toJson());
     put(json, "failed_turn"_L1, failedTurn);
+    put(json, "last_prompt"_L1, QString::fromLatin1(lastPrompt));
+    put(json, "turn_left_work"_L1, turnLeftWork);
+    put(json, "turn_over"_L1, turnOver);
+    if (openTurn) {
+        json.insert("open_turn"_L1, QJsonObject{{"transcript"_L1, openTurn->transcript},
+                                                {"known_steps"_L1, openTurn->knownSteps},
+                                                {"call_step"_L1, openTurn->callStep}});
+    }
     QJsonArray waiting;
     for (const CiWait &wait : waits)
         waiting.append(QJsonObject{{"kind"_L1, int(wait.kind)}, {"pr"_L1, wait.pullRequest}});
@@ -283,6 +354,14 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     if (json.value("capabilities"_L1).isObject())
         session.capabilities = Capabilities::fromJson(json.value("capabilities"_L1).toObject());
     session.failedTurn = json.value("failed_turn"_L1).toString();
+    session.lastPrompt = json.value("last_prompt"_L1).toString().toLatin1();
+    session.turnLeftWork = json.value("turn_left_work"_L1).toBool();
+    session.turnOver = json.value("turn_over"_L1).toBool();
+    if (const QJsonValue turn = json.value("open_turn"_L1); turn.isObject()) {
+        session.openTurn =
+            OpenTurn{turn["transcript"_L1].toString(), turn["known_steps"_L1].toInteger(),
+                     turn["call_step"_L1].toInteger(-1)};
+    }
     const QJsonArray waits = json.value("waits"_L1).toArray();
     for (const QJsonValue &value : waits) {
         const int kind = value["kind"_L1].toInt(-1);

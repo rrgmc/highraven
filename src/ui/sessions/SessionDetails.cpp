@@ -375,7 +375,7 @@ void SessionDetails::show(const SessionPointer &known)
             SessionParts::addTag(line, tag);
         if (of.category.id != 0)
             SessionParts::addTag(line, SessionParts::categoryTag(of.category));
-        if (const QString waits = texts::background(of.subagents, of.waitPr);
+        if (const QString waits = texts::background(of.subagents, of.waitPr, of.background);
             of.state == SessionState::Background)
             line.text(waits, Look::SmallDim);
         line.text(tr("since %1").arg(texts::moment(of.stateSince, now)), Look::SmallDim);

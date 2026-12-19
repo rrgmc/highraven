@@ -48,6 +48,8 @@ private slots:
     void repositories();
     void pullRequests();
     void aSubagentsQuestion();
+    void afterAToolThatBegan();
+    void aSubagentAfterTheTurn();
     void off();
     void aClockSetBack();
 };
@@ -124,6 +126,29 @@ void ThrottleTest::aSubagentsQuestion()
     QVERIFY(throttle.passes(tool(kStart + 40s, u"a2"_s)));
     QVERIFY(throttle.passes(tool(kStart + 41s, u"a1"_s)));
     QVERIFY(!throttle.passes(tool(kStart + 42s, u"a1"_s)));
+}
+
+// Its start would look like a wait if its end were held back.
+void ThrottleTest::afterAToolThatBegan()
+{
+    Throttle throttle(30s);
+    QVERIFY(throttle.passes(made(EventType::TurnStart, kStart)));
+    QVERIFY(throttle.passes(made(EventType::ToolStart, kStart + 1s, u"a1"_s)));
+    QVERIFY(!throttle.passes(tool(kStart + 2s))); // of another one
+    QVERIFY(throttle.passes(tool(kStart + 3s, u"a1"_s)));
+    QVERIFY(!throttle.passes(tool(kStart + 4s, u"a1"_s)));
+}
+
+// That a subagent works is no sign that the session itself does again.
+void ThrottleTest::aSubagentAfterTheTurn()
+{
+    Throttle throttle(30s);
+    QVERIFY(throttle.passes(made(EventType::TurnStart, kStart)));
+    QVERIFY(throttle.passes(made(EventType::TurnEnd, kStart + 1s)));
+    QVERIFY(throttle.passes(tool(kStart + 2s, u"a1"_s)));
+    QVERIFY(!throttle.passes(tool(kStart + 3s, u"a1"_s)));
+    QVERIFY(throttle.passes(tool(kStart + 4s)));
+    QVERIFY(!throttle.passes(tool(kStart + 5s)));
 }
 
 void ThrottleTest::off()
