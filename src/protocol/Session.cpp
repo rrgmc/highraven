@@ -66,6 +66,8 @@ QJsonObject Session::toJson() const
         json.insert("repos"_L1, toJsonArray(repos));
     if (!pulls.isEmpty())
         json.insert("pulls"_L1, toJsonArray(pulls));
+    if (!forge.isEmpty())
+        json.insert("forge"_L1, toJsonArray(forge));
     if (tokens)
         json.insert("tokens"_L1, tokens->toJson());
     put(json, "stuck"_L1, stuck);
@@ -106,6 +108,7 @@ Session Session::fromJson(const QJsonObject &json)
     session.summarySource = summarySourceFromText(json.value("summary_source"_L1).toString());
     session.repos = fromJsonArray<Repo>(json.value("repos"_L1).toArray());
     session.pulls = fromJsonArray<PullLink>(json.value("pulls"_L1).toArray());
+    session.forge = fromJsonArray<RepoStatus>(json.value("forge"_L1).toArray());
     if (json.value("tokens"_L1).isObject())
         session.tokens = Tokens::fromJson(json.value("tokens"_L1).toObject());
     session.agentData = json.value(session.agent).toObject();
