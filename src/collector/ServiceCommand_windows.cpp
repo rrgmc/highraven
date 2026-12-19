@@ -5,6 +5,7 @@
 #include "collector/MachineCommands.h"
 #include "collector/ServiceInstall.h"
 #include "collector/StatusCommand.h"
+#include "platform/channel/ProgramChannel.h"
 #include "platform/core/Administrator.h"
 #include "platform/core/ChildProcess.h"
 #include "platform/core/Console.h"
@@ -26,6 +27,7 @@
 namespace highraven
 {
 
+using namespace std::chrono_literals;
 using namespace Qt::StringLiterals;
 
 namespace
@@ -35,6 +37,8 @@ namespace
 // the reason can pass, such as a port in use.
 constexpr quint32 kCannotStart = 1;
 constexpr quint32 kRunsAlready = 2;
+
+constexpr auto kAnswerTime = 2s;
 
 const QString kUsage = u"install [--move-data [<folder>]]|uninstall|start|stop|status|pair|"
                        "machines [remove <number or name>]|run"_s;
@@ -91,6 +95,11 @@ public:
             move = CollectorMove::prepare(*from, &m_error);
             if (!move)
                 return failed();
+        } else if (!m_places.data.isTest() &&
+                   askProgram(AppPaths(), App::Collector, {{"do"_L1, "status"_L1}}, kAnswerTime)) {
+            m_error = u"your own collector runs, and has the port. Stop it first, and to keep what "
+                      "it knows, add --move-data"_s;
+            return failed();
         }
         if (!work() || !makeDataFolder())
             return failed();

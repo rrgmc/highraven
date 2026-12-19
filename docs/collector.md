@@ -300,7 +300,7 @@ Without an administrator's rights a command says that it needs them, and changes
 
 **This computer's own programs** cannot read the service's `pairing.json`, and that stays so: whoever can read it may do everything. They pair as any other computer does, once, with `service pair` and **Connect to a Collector…**. The UI then has no **Pair a Machine…** for it; that is `service pair` too.
 
-**A collector that was there** goes on in the service with `--move-data`: its key, its database and its settings move, so every computer stays paired, this one as well. It has to be stopped first. The old files are put aside in `collector\moved` and not deleted, and the collector no longer starts at sign-in. When the service does not start, nothing is moved. Without the option, the service is a new collector.
+**A collector that was there** goes on in the service with `--move-data`: its key, its database and its settings move, so every computer stays paired, this one as well. It has to be stopped first. The old files are put aside in `collector\moved` and not deleted, and the collector no longer starts at sign-in. When the service does not start, nothing is moved. Without the option, the service is a new collector, and `install` refuses while yours runs.
 
 **The tray version beside it** has other files, so its lock does not stop it, but the port does: it says that the service runs, and ends. Only one of the two can be the collector of a computer with the default ports.
 
