@@ -31,6 +31,10 @@ public:
     // `dataFolder` is what --data gave, or nothing for the installed copy.
     explicit AppPaths(const std::optional<QString> &dataFolder = std::nullopt);
 
+    // An installed copy that keeps its files in `root`, in place of the home folder: the one that
+    // runs as a Windows service. It has the default ports.
+    static AppPaths installedIn(const QString &root);
+
     bool isTest() const { return m_test; }
     // Absolute and clean, with forward slashes.
     QString root() const { return m_root; }
