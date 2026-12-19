@@ -1,0 +1,3 @@
+# Only the setup script goes into an image; the sources are mounted (tools/linux/Dockerfile).
+*
+!scripts
