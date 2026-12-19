@@ -303,7 +303,7 @@ Not built yet: it comes with [M12](milestones.md#m12-phone-and-tablet-apps), in 
 **Open in Claude**, in the details and in the menu of a session's row, opens the running session in the agent's own app or web page. There its question can be answered, so High Raven itself still only watches. The button names the agent, and the account when there is more than one, since the page is expected to open only for the account that owns the session ([to be checked](mobile.md#steps)).
 
 - **It shows only while the session has an address.** For Claude that is while [Remote Control](claude-code.md#remote-control) is on. Without it there is no button, and the details say why.
-- **The address comes from Reporter,** as a neutral field of the event, `open_url`: the hook passes on the ID that it sees, and Claude's adapter makes the address. Every event says it, and an empty one says that there is none any more, so a button does not outlive the connection. An ended session has none.
+- **The address comes from Reporter,** as a neutral field of the event, `open_url`: the hook passes on the ID that it sees, and Claude's adapter makes the address. Claude's [Desktop sessions](claude-code.md#remote-control) give their hooks none, so without one the adapter takes it from the last `bridge-session` line of the transcript, which Reporter reads for the tokens at the end of a turn, and here also at a question. That line is not documented: when it is missing or looks different, there is no button. Every event says it, and an empty one says that there is none any more, so a button does not outlive the connection. An ended session has none.
 - The apps open only `https` addresses, and only on a click.
 - It works from every computer and phone, not only where the session runs.
 

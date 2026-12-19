@@ -210,7 +210,7 @@ From the start of the app's process to the full list, on the phone over Wi-Fi: *
 - iOS on a real iPad, so also App Transport Security with a local address or a name, and its local network permission.
 - Tailscale on both systems, left out for now: the key check, App Transport Security and whether its address needs the permission.
 - The stream for an hour, a real change of network, and a real time in the background.
-- The address of a session with Remote Control on, on both systems, and whether hooks get its ID.
+- The address of a session with Remote Control on, on both systems. (Where its ID comes from is in [claude-code.md](claude-code.md#remote-control).)
 - ntfy on the iPad, and a tap on its notice, left out for now.
 - The time from opening over mobile data, which needs a way in from outside such as Tailscale.
 - The notice service through a night, its other types (`remoteMessaging`, `connectedDevice`), the battery exemption, and a restart of the phone.
