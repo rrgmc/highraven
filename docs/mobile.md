@@ -129,7 +129,7 @@ The desktop finds collectors by [UDP broadcast](collector.md#discovery). On iOS 
 - **The code holds no secret.** A photo of it lets nobody in: pairing must be open, and the collector's user must say yes.
 - **The digits stay.** The code proves the collector to the phone. The digits prove the phone to the collector's user, or someone else on the network could ask at that moment and be allowed by mistake.
 - The code is a link, `highraven:pair?…`, so the phone's own camera can open the app with it.
-- **A collector with a new address** is found by scanning its code again: the app knows the fingerprint, and only takes the new address. A fixed address or a name avoids that.
+- **A collector with a new address** is found by scanning its code again: the app knows the fingerprint, and only takes the new address. A fixed address, or a name in the network's DNS, avoids that. A `.local` name does not: an Android phone [did not resolve it](platforms.md#android), so the code carries addresses.
 - **Without a camera, or from a container** that does not know its address outside, the address is typed. Then the digits prove both sides, as between two computers.
 
 ### What changes in the protocol
@@ -221,7 +221,8 @@ Sharing the code itself was considered. A C++ library without Qt, or one in Kotl
 | Built on | any of the three systems | a Mac only |
 | Camera | for the code only, asked for when scanning | the same |
 
-- A refused permission is explained, with a button to the system's settings, since the connection then fails like a collector that is off.
+- **The local network on Android:** the app says why before it asks, since the [system's question](platforms.md#android) speaks of nearby devices only. Before each connection it looks whether it has the permission: without it, connecting fails like a collector that is off.
+- A refused permission is explained, with a button to the system's settings. After a refusal for good the system shows no question any more, so that button is the only way.
 - The collector offers TLS 1.2 only [on some systems](platforms.md#tls), so the apps must accept it.
 - Both apps follow the system's light or dark look and text size, and work with TalkBack and VoiceOver.
 

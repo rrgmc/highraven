@@ -167,22 +167,26 @@ Measured on macOS 27.3, Apple silicon, with the classes of `src/secure` in a pro
 
 ## Phones and tablets
 
-The answers of the [V0 checks](mobile.md#steps), with the programs in `probes/v0`. **No real device yet:** so far an emulator with Android 16 (API 36.1), and an iPad simulator with iOS 27.0 on macOS 27.3, built with Xcode 27.3. All were connected over loopback, so the times say little about a phone. What is still open is [below](#not-tried-yet).
+The answers of the [V0 checks](mobile.md#steps), with the programs in `probes/v0`. **Android is from a real phone,** a Samsung with Android 17 (API 37.0), on the collector's own network, and from an emulator with Android 16 (API 36.1). **iOS is from a simulator only:** an iPad with iOS 27.0 on macOS 27.3, built with Xcode 27.3, connected over loopback. What is still open is [below](#not-tried-yet).
 
 The check of the key was watched from the server's side: a server with another key and a certificate of the same kind, which ends TLS itself and counts the bytes of the request that reach it. As a control it also gave its own fingerprint to the app, and then it got the request each time.
 
 ### Android
 
-Android 16 in the emulator, the app made for API 37, with OkHttp 5.3.2.
+The app is made for API 37, with OkHttp 5.3.2. What names no version was seen on Android 17 and 16.
 
 - **A trust manager of one's own that knows one fingerprint is enough.** With a wrong key the connection ended in the handshake, with TLS 1.3 and with 1.2, and 0 bytes of a request arrived. `certificate.publicKey.encoded` is the SubjectPublicKeyInfo that the [fingerprint](design.md#identity-and-pairing) is made of.
 - **One `SSLContext` for each fingerprint.** It keeps TLS sessions by host and port, and a resumed one is not checked again. With one each, the wrong key was refused also just after another client had accepted it.
-- **`ACCESS_LOCAL_NETWORK` does not exist on Android 16.** Asking for it is answered with no at once, and nothing shows. So ask only from API 37 on.
-- **A refusal is silent.** With the restriction switched on for a test (`RESTRICT_LOCAL_NETWORK`, which goes by `NEARBY_WIFI_DEVICES` on Android 16), each connection failed after the whole time limit, 10 s, with the `SocketTimeoutException` of a computer that is off. Nothing names the permission, so the app has to look with `checkSelfPermission` first. Once allowed, the next connection worked, with no new start.
-- **A change of network:** the default network's callback told of it at once, and the stream was back 0.1 s (mobile) and 0.9 s (Wi-Fi) later.
-- **A frozen app** finds its stream broken when it goes on (`Software caused connection abort`).
+- **A `.local` name did not resolve** on the phone (Android 17): `UnknownHostException`, in the app and in the phone's own shell, while the computer answered for that name. An address worked. So a collector is reached by its address, or by a name that the network's DNS knows.
+- **Android 17 never asks for `ACCESS_LOCAL_NETWORK` by itself.** The app has to ask, or every connection to a local address fails.
+- **Without the permission the failure is silent.** Each connection ended after the whole time limit, 10 s, with the `SocketTimeoutException` of a computer that is off. Nothing names the permission, so the app has to look with `checkSelfPermission` first. Once allowed, the next connection worked, with no new start.
+- **The question does not mention the local network.** It is the one for nearby devices: whether the app may find, connect to and determine the relative position of devices nearby. So the app has to say before it why it asks.
+- **Refused for good, it is never asked again.** Further requests were answered with no within 0.2 s, with nothing shown, and `shouldShowRequestPermissionRationale` was false. Only the app's page in the system's settings helps then. The permission had been taken away before that refusal, so how often a new app may ask was not seen.
+- **`ACCESS_LOCAL_NETWORK` does not exist on Android 16.** Asking for it is answered with no at once, and nothing shows. So ask only from API 37 on. The restriction can be tried there with `RESTRICT_LOCAL_NETWORK`, which goes by `NEARBY_WIFI_DEVICES`, and failed in the same way.
+- **A change of network** (emulator): the default network's callback told of it at once, and the stream was back 0.1 s (mobile) and 0.9 s (Wi-Fi) later.
+- **A frozen app** (emulator) finds its stream broken when it goes on (`Software caused connection abort`).
 - **A link `highraven:session/<id>`** opens the app, and the one that runs gets it in `onNewIntent` (`singleTask`). The colon in the session's ID needs no encoding.
-- **A foreground service of the type `specialUse`** kept a stream of notices. One came 0.15 s after the collector made it.
+- **A foreground service of the type `specialUse`** kept a stream of notices in the emulator. One came 0.15 s after the collector made it.
 
 ### iOS
 
@@ -198,15 +202,16 @@ iOS 27.0 in the simulator, with `URLSession` and, beside it, Network.framework.
 
 600 invented sessions, with summaries of 200 characters and no pull requests, are **465 KB, not compressed**. With gzip they would be 20 KB, but invented ones are much alike, so real ones would shrink less.
 
+From the start of the app's process to the full list, on the phone over Wi-Fi: **0.8 to 1.0 s, and 2.0 s the first time,** in five cold starts. That is with the list asked for only after the stream's `reset`. The answer itself took 0.35 to 1.1 s of it, and reading its JSON 23 to 37 ms.
+
 ### Not tried yet
 
-- Anything on a real device.
-- A name or an address outside this computer, so also App Transport Security with a local address, and Tailscale on both systems.
-- The local network permission of Android 17 and of iOS, and whether a Tailscale address needs it.
+- iOS on a real iPad, so also App Transport Security with a local address or a name, and its local network permission.
+- Tailscale on both systems, left out for now: the key check, App Transport Security and whether its address needs the permission.
 - The stream for an hour, a real change of network, and a real time in the background.
 - The address of a session with Remote Control on, on both systems, and whether hooks get its ID.
-- ntfy on the iPad, and a tap on its notice, if it is wanted.
-- The time from opening at home and over mobile data.
+- ntfy on the iPad, and a tap on its notice, left out for now.
+- The time from opening over mobile data, which needs a way in from outside such as Tailscale.
 - The notice service through a night, its other types (`remoteMessaging`, `connectedDevice`), the battery exemption, and a restart of the phone.
 
 ## Qt
