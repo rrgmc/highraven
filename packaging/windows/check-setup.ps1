@@ -65,6 +65,8 @@ $environment = @{
     USERPROFILE = $userHome; HIGHRAVEN_NO_SYSTEM = '1'; QT_QPA_PLATFORM = 'offscreen'
     QT_QPA_PLATFORM_PLUGIN_PATH = (Join-Path $Qt 'plugins\platforms')
     QT_PLUGIN_PATH = $null; CLAUDECODE = $null
+    # Or PowerShell writes it to the current folder, when the home folder is a new one.
+    PSModuleAnalysisCachePath = (Join-Path $base 'modules')
     # As on a computer with no Qt and no compiler.
     PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
 }
