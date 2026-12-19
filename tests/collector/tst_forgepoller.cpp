@@ -454,13 +454,13 @@ void ForgePollerTest::waitsForTheQuota()
 void ForgePollerTest::asksLessWithLittleQuota()
 {
     Script s(u"s1"_s);
-    m_rig->github.tokens["SECRET-1"] = {false, 5000, 400, kNoon + 20min, {}};
+    m_rig->github.tokens["SECRET-1"] = {false, 5000, 400, kNoon + 20min};
     m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
     m_rig->poll();
     QCOMPARE(m_rig->itemsAfter(1min), 0); // a check runs, yet
     QCOMPARE(m_rig->itemsAfter(4min), 1);
     QVERIFY(m_rig->board->forgeTroubles().isEmpty());
-    m_rig->github.tokens["SECRET-1"] = {false, 5000, 5000, kNoon + 80min, {}};
+    m_rig->github.tokens["SECRET-1"] = {false, 5000, 5000, kNoon + 80min};
     QCOMPARE(m_rig->itemsAfter(15min), 1);
     QCOMPARE(m_rig->itemsAfter(1min), 1);
     QCOMPARE(m_rig->itemsAfter(1min), 1);

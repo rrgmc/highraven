@@ -88,7 +88,7 @@ FakeReply FakeGitHub::answer(const FakeRequest &request)
         }
     }
     QJsonArray errors = moreErrors;
-    QJsonObject json{{"data"_L1, data(*known, call, errors)}};
+    QJsonObject json{{"data"_L1, data(call, errors)}};
     if (!errors.isEmpty())
         json.insert("errors"_L1, errors);
     m_calls.append(call);
@@ -96,7 +96,7 @@ FakeReply FakeGitHub::answer(const FakeRequest &request)
     return reply;
 }
 
-QJsonObject FakeGitHub::data(const FakeToken &token, Call &call, QJsonArray &errors)
+QJsonObject FakeGitHub::data(Call &call, QJsonArray &errors)
 {
     QJsonObject data;
     for (int i = 0; i < 64; ++i) { // more than a query ever has
@@ -111,7 +111,7 @@ QJsonObject FakeGitHub::data(const FakeToken &token, Call &call, QJsonArray &err
                        : QJsonValue(QJsonValue::Undefined);
         };
         const QString path = variable("o"_L1).toString() + u'/' + variable("n"_L1).toString();
-        if (!repositories.contains(path) || (token.sees && !token.sees->contains(path))) {
+        if (!repositories.contains(path)) {
             data.insert(alias, QJsonValue());
             errors.append(QJsonObject{{"type"_L1, "NOT_FOUND"_L1},
                                       {"path"_L1, QJsonArray{alias}},

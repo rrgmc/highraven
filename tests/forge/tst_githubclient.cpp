@@ -373,7 +373,7 @@ void GitHubClientTest::saysWhenTheQuotaIsSpent()
 
 void GitHubClientTest::readsTheQuota()
 {
-    m_forge->tokens["SECRET"] = {false, 5000, 500, kNoon, {}};
+    m_forge->tokens["SECRET"] = {false, 5000, 500, kNoon};
     const ForgeAnswer answer = ask({pullItem(u"example/shop"_s, 7)});
     QVERIFY(answer.quota);
     QCOMPARE(answer.quota->limit, 5000);

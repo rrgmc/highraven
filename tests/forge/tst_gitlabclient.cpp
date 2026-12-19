@@ -262,13 +262,14 @@ void GitLabClientTest::readsAForksPipelineInTheFork()
 void GitLabClientTest::readsThePlaceInTheMergeTrain()
 {
     auto &project = m_forge->projects[kPath];
-    project.train = QList<int>{3, 7, 9};
+    project.hasTrains = true;
+    project.train = {3, 7, 9};
     QCOMPARE(askOne(pullItem(kPath, 7)).pull.value_or(ForgePull{}).mergeQueue,
              0); // not set to merge by itself
     project.mergeRequests[7].autoMerge = true;
     QCOMPARE(askOne(pullItem(kPath, 7)).pull.value_or(ForgePull{}).mergeQueue, 2);
     QVERIFY(m_forge->takeRequests().last().path.endsWith("/merge_trains/release%2F1.0"));
-    project.train = std::nullopt;
+    project.hasTrains = false;
     const ForgeResult without = askOne(pullItem(kPath, 7));
     QCOMPARE(without.kind, Kind::Answered);
     QCOMPARE(without.pull->mergeQueue, 0);
@@ -358,7 +359,7 @@ void GitLabClientTest::saysWhenTheTokenIsRefused()
 
 void GitLabClientTest::keepsWhatItHasWhenTheQuotaIsSpent()
 {
-    m_forge->tokens["SECRET"] = {false, 600, 2, kNoon, {}};
+    m_forge->tokens["SECRET"] = {false, 600, 2, kNoon};
     const ForgeAnswer answer = ask({pullItem(kPath, 7), pullItem(kPath, 7)});
     QCOMPARE(answer.outcome, Outcome::RateLimited);
     QCOMPARE(answer.results.at(0).kind, Kind::Answered);

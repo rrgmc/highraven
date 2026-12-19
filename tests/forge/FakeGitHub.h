@@ -6,7 +6,6 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QMap>
-#include <QSet>
 
 #include <optional>
 
@@ -19,7 +18,6 @@ struct FakeToken {
     int limit = 0; // 0 sends no headers about it
     int remaining = 0;
     Time resetAt{};
-    std::optional<QSet<QString>> sees; // the repositories; nothing is all of them
 };
 
 // GitHub's GraphQL address with invented repositories. It reads the queries that the client makes,
@@ -84,7 +82,7 @@ public:
 
 private:
     FakeReply answer(const FakeRequest &request);
-    QJsonObject data(const FakeToken &token, Call &call, QJsonArray &errors);
+    QJsonObject data(Call &call, QJsonArray &errors);
     QJsonObject pullJson(const QString &path, int number) const;
     QJsonValue rollup(const QList<Check> &checks) const;
 

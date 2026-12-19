@@ -74,8 +74,7 @@ FakeReply FakeGitLab::answer(const FakeRequest &request)
             path = it.key();
     }
     FakeReply reply = missing();
-    if (!path.isEmpty() && parts.first() == "projects"_L1 &&
-        (!token->sees || token->sees->contains(path))) {
+    if (!path.isEmpty() && parts.first() == "projects"_L1) {
         reply = projects[path].isForbidden
                     ? FakeReply{403, R"({"message": "403 Forbidden"})", {}, {}}
                     : project(path, parts.sliced(2), QUrlQuery(QString::fromLatin1(made.query)));
@@ -150,9 +149,9 @@ FakeReply FakeGitLab::project(const QString &path, const QStringList &rest, cons
             });
         return isPushed ? json({{"id"_L1, rest.at(2)}}) : missing();
     }
-    if (rest.size() == 2 && rest.first() == "merge_trains"_L1 && project.train) {
+    if (rest.size() == 2 && rest.first() == "merge_trains"_L1 && project.hasTrains) {
         QJsonArray all;
-        for (const int number : *project.train)
+        for (const int number : project.train)
             all.append(QJsonObject{{"merge_request"_L1, QJsonObject{{"iid"_L1, number}}}});
         return page(all, query);
     }
