@@ -53,8 +53,7 @@ public:
     bool isAutomatic() const { return !m_chosen; }
 
     // The one to follow. When neither the main one nor its stand-in answers, the one that was
-    // followed last, or else the main one, so that there is one to speak of. Null only without any,
-    // or while the first choice waits.
+    // followed last, or else the main one, so that there is one to speak of. Null only without any.
     Fingerprint current(Time now);
     // Whether the one that current() gives answers.
     bool isAnswering(const Fingerprint &id) const;

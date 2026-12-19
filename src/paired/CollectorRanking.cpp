@@ -99,6 +99,10 @@ Fingerprint CollectorRanking::current(Time now)
         m_current = *m_chosen;
         return m_current;
     }
+    if (m_entries.isEmpty()) {
+        m_current = {};
+        return m_current;
+    }
     const QList<Entry> candidates = this->candidates();
     const auto followed = std::ranges::find(candidates, m_current, &Entry::id);
     if (followed == candidates.end())
@@ -107,10 +111,9 @@ Fingerprint CollectorRanking::current(Time now)
     const auto best = std::ranges::find(candidates, State::Answering, &Entry::state);
     if (m_pickNow) {
         // For the main one, which may only have been asked just now.
-        if (now - m_pickSince < kFirstWait && best != candidates.end() &&
-            candidates.first().state == State::Unknown)
-            return m_current;
-        if (best != candidates.end()) {
+        const bool isEarly =
+            candidates.first().state == State::Unknown && now - m_pickSince < kFirstWait;
+        if (best != candidates.end() && !isEarly) {
             m_current = best->id;
             m_pickNow = false;
         }
@@ -121,7 +124,7 @@ Fingerprint CollectorRanking::current(Time now)
                main.state == State::Answering && now - main.since >= kSteady) {
         m_current = main.id;
     }
-    if (m_current.isNull() && !candidates.isEmpty())
+    if (m_current.isNull())
         m_current = candidates.first().id;
     return m_current;
 }

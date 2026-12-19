@@ -135,7 +135,7 @@ void CollectorWatchTest::usesAnotherOneOnceTheUserSaysSo()
     QCOMPARE(ui.current()->name(), u"Home"_s);
     home.stop();
     for (CollectorWatch *watch : {&ui, &reporter})
-        QTRY_VERIFY_WITH_TIMEOUT(!watch->main()->isAnswering(), 15000);
+        QTRY_COMPARE_WITH_TIMEOUT(watch->main()->state(), CollectorLink::State::Silent, 15000);
     QVERIFY(!ui.offered());
     *now += 11s;
     QSignalSpy told(&ui, &CollectorWatch::stateChanged);
@@ -186,7 +186,7 @@ void CollectorWatchTest::endsTheYesWhenTheMainOneIsBack()
     QTRY_VERIFY(!isAgreed());
     // So the next time it stays there until the user is asked again.
     home.stop();
-    QTRY_VERIFY_WITH_TIMEOUT(!watch.main()->isAnswering(), 15000);
+    QTRY_COMPARE_WITH_TIMEOUT(watch.main()->state(), CollectorLink::State::Silent, 15000);
     QCOMPARE(watch.current()->name(), u"Home"_s);
 }
 
@@ -242,8 +242,7 @@ void CollectorWatchTest::staysWhileItsStreamLives()
     comeBack.stop();
     strangers.clear();
     home.stop();
-    QTRY_VERIFY_WITH_TIMEOUT(!link.isAnswering(), 15000);
-    QVERIFY(wasLost);
+    QTRY_VERIFY_WITH_TIMEOUT(wasLost, 15000);
 }
 
 void CollectorWatchTest::findsItAgainAtAnotherPort()
