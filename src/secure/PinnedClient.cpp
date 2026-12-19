@@ -108,8 +108,11 @@ void PinnedReply::end(Result reason, const QString &error)
     m_answer.result = reason;
     m_answer.error = error;
     m_answer.body.clear(); // half an answer is none
-    m_reply->abort();      // finish() runs before it returns
-    finish();              // unless it had ended, and the next address is being looked up
+    // finish() runs before either returns. This may be gone then, if a slot deleted the client.
+    if (m_reply->isFinished()) // also while the next address is being looked up
+        finish();
+    else
+        m_reply->abort();
 }
 
 void PinnedReply::finish()
