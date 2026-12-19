@@ -121,7 +121,7 @@ These come from the systems' behaviour as documented or known, and were not trie
 
 ## Windows services
 
-How [the collector's service](collector.md#the-windows-service) depends on Windows. **Seen** are only the parts that need no administrator, on Windows 11 (10.0.26300). The rest is from Microsoft's documentation until `packaging/windows/check-service.ps1` has run.
+How [the collector's service](collector.md#the-windows-service) depends on Windows. **Seen** is what was tried on Windows 11 (10.0.26300), by hand and with `packaging/windows/check-service.ps1` as administrator (December 2026). The rest is from Microsoft's documentation.
 
 Seen:
 
@@ -130,6 +130,9 @@ Seen:
 - **Every user can make folders in `C:\ProgramData`,** and stays the owner, who can change who may open them. So a folder that is there already proves nothing about who filled it.
 - **`%LOCALAPPDATA%\Programs`** is open to its user, administrators and SYSTEM. A service's account cannot even read a program there.
 - `StartServiceCtrlDispatcher` fails at once in a program that was started by hand (error 1063).
+- **A service with a virtual account** installs and runs with no password asked for, from a path with spaces in quotes, and opens files that only it, administrators and SYSTEM may open.
+- **With `SeChangeNotifyPrivilege` as its only privilege** it still listens, answers over HTTPS and writes its database.
+- **After its process is killed** Windows starts it again by itself. After a stop that was asked for, it does not.
 
 From the documentation:
 
