@@ -13,7 +13,10 @@ highraven_add_library(highraven_platform_core
     LogFile.cpp LogFile.h
     PrivateFiles.h
     PrivateWrite.cpp PrivateWrite.h
+    ProcessIdentity.cpp ProcessIdentity.h
     ProcessTree.h
+    ProcessWait.h
+    ProcessWatch.cpp ProcessWatch.h
     Programs.cpp Programs.h
     Resident.cpp Resident.h
     RunKeyAutostart.cpp RunKeyAutostart.h
@@ -37,7 +40,9 @@ if(WIN32)
         DetachedStart_windows.cpp
         InstanceLock_windows.cpp
         PrivateFiles_windows.cpp
+        ProcessIdentity_windows.cpp
         ProcessTree_windows.cpp
+        ProcessWait_windows.cpp
         Programs_windows.cpp
         ServiceControl_windows.cpp
         ServiceRun_windows.cpp
@@ -55,8 +60,10 @@ else()
         StopSignals_posix.cpp
         SystemFolders_posix.cpp)
     if(APPLE)
-        target_sources(highraven_platform_core PRIVATE Autostart_mac.cpp Programs_mac.cpp)
+        target_sources(highraven_platform_core PRIVATE
+            Autostart_mac.cpp ProcessIdentity_mac.cpp ProcessWait_mac.cpp Programs_mac.cpp)
     else()
-        target_sources(highraven_platform_core PRIVATE Autostart_linux.cpp Programs_linux.cpp)
+        target_sources(highraven_platform_core PRIVATE
+            Autostart_linux.cpp ProcessIdentity_linux.cpp ProcessWait_linux.cpp Programs_linux.cpp)
     endif()
 endif()

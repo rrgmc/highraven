@@ -3,6 +3,7 @@ set(CMAKE_AUTOMOC OFF)
 
 set(sources
     HandOver.cpp HandOver.h
+    HookAncestors.h
     HookJson.cpp HookJson.h
     HookOptions.cpp HookOptions.h
     HookOutput.h
@@ -11,10 +12,16 @@ set(sources
     HookSpool.cpp HookSpool.h
     HookSystem.cpp HookSystem.h)
 if(WIN32)
-    list(APPEND sources HookOutput_windows.cpp HookSocket_windows.cpp HookSystem_windows.cpp)
-    set(system Ws2_32 User32 Advapi32)
+    list(APPEND sources HookAncestors_windows.cpp HookOutput_windows.cpp HookSocket_windows.cpp
+        HookSystem_windows.cpp)
+    set(system Ws2_32 User32 Advapi32 ntdll)
 else()
     list(APPEND sources HookOutput_posix.cpp HookSocket_posix.cpp HookSystem_posix.cpp)
+    if(APPLE)
+        list(APPEND sources HookAncestors_mac.cpp)
+    else()
+        list(APPEND sources HookAncestors_linux.cpp)
+    endif()
     set(system)
 endif()
 

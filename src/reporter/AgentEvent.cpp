@@ -12,7 +12,10 @@ std::optional<AgentEvent> readAgentEvent(const HandOver &handOver)
     if (handOver.agent == kSessionCommandAgent)
         return readSessionCommand(handOver);
     const Agent *agent = agentNamed(handOver.agent);
-    return agent ? agent->read(handOver) : std::nullopt;
+    auto read = agent ? agent->read(handOver) : std::nullopt;
+    if (read)
+        read->process = agent->process(handOver);
+    return read;
 }
 
 void addRemoteLinks(Event &event, const QString &remoteSession)

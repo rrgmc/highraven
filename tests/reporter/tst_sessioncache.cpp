@@ -70,6 +70,7 @@ private slots:
     void writesOnlyWhatChanged();
     void goesWithItsSession();
     void goesAfterADay();
+    void staysWhileItsProcessIsKnown();
     void dropsABrokenFile();
 
 private:
@@ -230,6 +231,9 @@ void SessionCacheTest::survivesARestart()
         session.summaryAsked = session.summaryTurn = true;
         session.model = u"some-model"_s;
         session.window = 5;
+        session.newest = Time(std::chrono::milliseconds(kMorning.toMSecsSinceEpoch() + 1));
+        session.process = ProcessIdentity{4711, u"134253720000000000"_s, u"here"_s};
+        session.localLink = u"app://s1"_s;
         cache.save(u"claude:s1"_s);
         before = session.toJson();
     }
@@ -246,6 +250,8 @@ void SessionCacheTest::survivesARestart()
     QCOMPARE(session->waits.size(), 1);
     QCOMPARE(session->repositories, (QList<CachedSession::Repository>{{u"/shop"_s, kMorning}}));
     QCOMPARE(session->summaryByHand, kMorning);
+    QCOMPARE(session->process, (ProcessIdentity{4711, u"134253720000000000"_s, u"here"_s}));
+    QCOMPARE(session->localLink, u"app://s1"_s);
     QJsonObject after = session->toJson();
     for (QJsonObject *json : {&before, &after})
         json->remove("last_event"_L1);
@@ -309,6 +315,28 @@ void SessionCacheTest::goesAfterADay()
     QVERIFY(later.load(kMorning.addDays(2), nullptr));
     QVERIFY(!later.find(u"claude:s1"_s));
     QCOMPARE(files().size(), 0);
+}
+
+// Until somebody notices its end, which may be at the next start of the computer.
+void SessionCacheTest::staysWhileItsProcessIsKnown()
+{
+    SessionCache cache(*m_paths);
+    QVERIFY(cache.load(kMorning, nullptr));
+    for (const QString &id : {u"here"_s, u"elsewhere"_s}) {
+        CachedSession &session = cache.at(u"claude:"_s + id);
+        session.agent = u"claude"_s;
+        session.id = id;
+        session.lastEvent = kMorning;
+        session.process = ProcessIdentity{4711, u"1"_s, processPlace()};
+        if (id == "elsewhere"_L1)
+            session.process->place += u" elsewhere"_s; // which nobody watches here
+        cache.save(u"claude:"_s + id);
+    }
+    QCOMPARE(files().size(), 2); // worth a file with nothing else
+    cache.prune(kMorning.addDays(29));
+    QCOMPARE(cache.keys(), QStringList{u"claude:here"_s});
+    cache.prune(kMorning.addDays(30));
+    QCOMPARE(cache.keys(), QStringList());
 }
 
 void SessionCacheTest::dropsABrokenFile()

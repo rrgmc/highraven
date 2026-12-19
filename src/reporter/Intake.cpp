@@ -15,6 +15,8 @@
 #include <QSet>
 #include <QTimer>
 
+#include <utility>
+
 namespace highraven
 {
 
@@ -103,6 +105,12 @@ public:
         m_inHand.clear();
     }
 
+    void afterEvents(std::function<void()> then)
+    {
+        m_afterEvents.append(std::move(then));
+        lookAtSpool();
+    }
+
     void handled(const QString &id)
     {
         const InHand item = m_inHand.take(id);
@@ -165,10 +173,19 @@ private:
                 takeFile(m_files.dequeue());
             else if (!m_waiting.isEmpty())
                 give(*m_waiting.dequeue().event, {});
-            else
+            else {
+                tellThatAllIsGiven();
                 return;
+            }
         }
         m_step.start(0);
+    }
+
+    void tellThatAllIsGiven()
+    {
+        // The same way as the events, so behind them.
+        for (const auto &then : std::exchange(m_afterEvents, {}))
+            QMetaObject::invokeMethod(&m_owner, then, Qt::QueuedConnection);
     }
 
     // Whether a spooled event began before the one that arrived first.
@@ -256,6 +273,7 @@ private:
     QQueue<Spool::File> m_files; // the ones that nobody has yet
     QHash<QString, InHand> m_inHand;
     QSet<QString> m_versions;
+    QList<std::function<void()>> m_afterEvents;
 };
 
 Intake::Intake(const AppPaths &paths, HandOverSink &sink, const Options &options, QObject *parent)
@@ -282,6 +300,16 @@ bool Intake::start(QString *error)
     m_taking = m_port != 0;
     m_stopped = !m_taking;
     return m_taking;
+}
+
+void Intake::afterEvents(std::function<void()> then)
+{
+    QMetaObject::invokeMethod(
+        m_worker,
+        [worker = m_worker, then = std::move(then)]() mutable {
+            worker->afterEvents(std::move(then));
+        },
+        Qt::QueuedConnection);
 }
 
 void Intake::handled(const QString &id)

@@ -1,5 +1,6 @@
 #include "hook/HandOver.h"
 
+#include "hook/HookAncestors.h"
 #include "hook/HookJson.h"
 #include "hook/HookOptions.h"
 #include "hook/HookPaths.h"
@@ -65,7 +66,7 @@ std::string isoTime(std::int64_t microseconds)
 }
 
 std::string handOverBody(const HookOptions &options, const std::string &id, std::int64_t at,
-                         std::string_view input)
+                         const std::vector<HookProcess> &ancestors, std::string_view input)
 {
     std::string body = "{\"id\":" + jsonString(id) + ",\"at\":" + jsonString(isoTime(at)) +
                        ",\"agent\":" + jsonString(options.agent);
@@ -86,6 +87,19 @@ std::string handOverBody(const HookOptions &options, const std::string &id, std:
         body += ",\"remote_session\":" + jsonString(*remote);
     if (const auto session = ofClaude("CLAUDE_CODE_HOST_SESSION_ID"))
         body += ",\"app_session\":" + jsonString(*session);
+    if (!ancestors.empty()) {
+        body += ",\"processes\":[";
+        for (const HookProcess &process : ancestors) {
+            if (body.back() != '[')
+                body += ',';
+            body += "{\"id\":" + std::to_string(process.id) +
+                    ",\"started\":" + jsonString(process.started) +
+                    ",\"program\":" + jsonString(process.program) + '}';
+        }
+        body += ']';
+        if (const std::string place = hookProcessPlace(); !place.empty())
+            body += ",\"process_place\":" + jsonString(place);
+    }
     body += ",\"version\":" + jsonString(kVersion) + ",\"input\":";
     body += input;
     return body + '}';

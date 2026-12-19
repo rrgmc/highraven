@@ -21,8 +21,10 @@ class RecordingEventSink : public EventSink
 public:
     bool send(const Event &event) override
     {
-        if (isFull)
+        if (isFull) {
+            ++refused;
             return false;
+        }
         events.append(event);
         return true;
     }
@@ -40,6 +42,7 @@ public:
 
     QList<Event> events;
     bool isFull = false;
+    int refused = 0; // while it was full
 };
 
 // What the work on events needs, in a folder of its own.

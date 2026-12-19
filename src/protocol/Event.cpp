@@ -262,6 +262,7 @@ QJsonObject Event::toJson() const
         json.insert("capabilities"_L1, capabilities->toJson());
     put(json, "source"_L1, source);
     put(json, "reason"_L1, reason);
+    put(json, "last_seen_at"_L1, lastSeenAt);
     put(json, "stop_reason"_L1, stopReason);
     if (needs)
         json.insert("needs"_L1, needs->toJson());
@@ -334,6 +335,8 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
         event.source = text(json, "source"_L1, kMaxWord);
     if (is(EventType::SessionEnd, EventType::CiWaitEnd))
         event.reason = text(json, "reason"_L1, kMaxWord);
+    if (is(EventType::SessionEnd))
+        event.lastSeenAt = timeAt(json, "last_seen_at"_L1);
     if (is(EventType::SubagentStart, EventType::SubagentEnd))
         event.subagentType = text(json, "subagent_type"_L1, kMaxWord);
     if (is(EventType::InputRequired) ||

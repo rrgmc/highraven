@@ -18,6 +18,7 @@ namespace highraven
 {
 
 class CollectorWatch;
+class Liveness;
 class Notices;
 class Outbox;
 class ProgramChannel;
@@ -90,6 +91,7 @@ private:
     std::unique_ptr<Summaries> m_summaries;
     std::unique_ptr<SessionQueues> m_queues;
     std::unique_ptr<Intake> m_intake;
+    std::unique_ptr<Liveness> m_liveness;
     std::unique_ptr<Notices> m_notices;
     std::unique_ptr<UiOpener> m_ui;
     std::unique_ptr<ProgramChannel> m_channel;

@@ -3,6 +3,7 @@
 #include <QByteArray>
 #include <QDateTime>
 #include <QJsonObject>
+#include <QList>
 #include <QString>
 
 #include <optional>
@@ -21,7 +22,16 @@ struct HandOver {
     bool remoteControl = false;
     QString remoteSession; // the ID of Remote Control, when the hook sees one
     QString appSession;    // the ID in the agent's desktop app, when it runs there
-    QString version;       // the hook's
+    // What ran the hook, its parent first; empty when an older hook did not say, or could not.
+    struct Process {
+        qint64 id = 0;
+        QString started;
+        QString program; // its path, or only a name
+        friend bool operator==(const Process &, const Process &) = default;
+    };
+    QList<Process> processes;
+    QString processPlace; // where these IDs mean something (platform/core/ProcessIdentity.h)
+    QString version;      // the hook's
     QJsonObject input;
 
     // Not sent: when Reporter got it, and whether it came through the spool.

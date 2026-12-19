@@ -63,6 +63,16 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 - The same hook, left installed for 11 hours of normal work on Windows, logged over 3,700 events. Every hook that reached its own code delivered its event, one of them through the spool.
 - **The Desktop app's hooks see a private `%LOCALAPPDATA%` and registry** on Windows ([platforms.md](platforms.md#the-desktop-apps-private-folders)).
 
+## Processes
+
+Seen on Windows 11 above real hooks, with sessions of the desktop app:
+
+- **Each session has a `claude.exe` of its own.** Its hooks are direct children of it, with no shell between. In a terminal and with `claude -p` it is the program that was started, which was not looked at.
+- That process is below the app's own `Claude.exe`, which has the same name but for its capital. So the nearest one above the hook is the session's.
+- **macOS, in a terminal** (2.1.353): above a shell of the session are `zsh`, then `~/.local/share/claude/versions/bundles/<version>/claude.app/Contents/MacOS/claude`, then the terminal's shell. The list ends there, at a process of root's. Seen from the session's own shell, not from a hook.
+- macOS gives no path for a program whose file was deleted while it runs, only its short name. In the layout above that is still `claude`. Where the file itself has the version as its name it would be that version, and the end of such a session would not be noticed. Whether Claude Code deletes a version that still runs was not seen.
+- A session started by another session's command has both above it, and shells between them.
+
 ## Forwarding time
 
 A small native hook that posts its input to a listener on loopback, on Windows, over 844 calls in an hour of normal work: from the process's creation to the event's arrival, p50 35 ms, p90 44, p99 60, at most 119. Starting the process took about 18 ms of it, and the request 2.6 ms. None reached the 200 ms limit.

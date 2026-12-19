@@ -25,7 +25,7 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 
 | Rule | Default | What happens |
 |---|---|---|
-| Possibly stuck | 20 min | a `working` session with no event for that long. A crash leaves no event, so this is its only sign. One long tool call also sends nothing |
+| Possibly stuck | 20 min | a `working` session with no event for that long. Where Reporter does not know [the agent's process](reporter.md#when-the-process-ends), this is the only sign of a crash. One long tool call also sends nothing |
 | Possibly stuck in the background | 20 min | the same for `background` with subagents, with its own setting |
 | Subagent gone quiet | 1 h | an open subagent is dropped when the session's next event comes |
 | Silent tool | 20 s | a tool that began, with nothing since, [counts as waiting for me](protocol.md#guessed-waits). Only where the agent cannot announce an approval. An event can bring a time of its own |

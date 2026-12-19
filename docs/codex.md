@@ -1,6 +1,6 @@
 # How Codex behaves
 
-What an adapter for OpenAI Codex can rely on. Seen in December 2026 on Windows 11, with a hook on its events: the command line 0.179.0 through `codex app-server` and `codex exec`, and the desktop app 26.1215. Not seen: turns in the terminal UI, the IDE extension, macOS. What only the docs say is marked so. What is marked (stand-in) was seen on 0.179.0 with an invented model on the same computer in the place of OpenAI's, so Codex's own part is real and the model's answers are not.
+What an adapter for OpenAI Codex can rely on. Seen in December 2026 on Windows 11, with a hook on its events: the command line 0.179.0 through `codex app-server` and `codex exec`, and the desktop app 26.1215. Of the terminal UI only the first turn of a session was seen (stand-in). Not seen: the IDE extension, macOS. What only the docs say is marked so. What is marked (stand-in) was seen on 0.179.0 with an invented model on the same computer in the place of OpenAI's, so Codex's own part is real and the model's answers are not.
 
 Reference: <https://learn.chatgpt.com/codex/hooks.md>
 
@@ -69,6 +69,11 @@ Every hook has `session_id`, `transcript_path`, `cwd` and `model`, and all but `
 
 - A session in the app runs in a `codex.exe` below `ChatGPT.exe`, one for all of them.
 - **A session in the terminal runs in a shared background process,** `codex app-server --managed-daemon`. It stays after the terminal closes. So the process above the hook says nothing about the terminal's session.
+- That process is a `codex.exe` in `packages/app-server-daemon/releases/<version>` of `CODEX_HOME`. Beside it runs `codex app-server daemon pid-update-loop`. **The first terminal's `codex` starts both,** so it is above the hooks of every terminal's session until it ends (0.179.0, Windows, stand-in).
+- **When the terminal's `codex` is killed, the turn goes on** in the shared process, and no hook says anything in the 12 s after it. When the shared process is killed, nothing does either (stand-in). Such a session stays `working`, until it looks stuck.
+- **`codex --no-daemon`, and `codex exec`, run in a `codex.exe` of their own,** right below what started them. So does a terminal session with `--dangerously-bypass-hook-trust` (stand-in). Their end is the session's: killed ones ended in Reporter with `process_exit`, at the moment of the kill, and those killed while Reporter was stopped ended when it started again.
+- Above each hook is the `powershell.exe` that Codex starts for it, and then that `codex.exe`.
+- To try the shared process, `CODEX_HOME` must be short: its socket is in there, and at about 108 characters the process does not start.
 
 ## Tokens
 

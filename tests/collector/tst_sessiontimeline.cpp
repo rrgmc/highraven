@@ -87,6 +87,7 @@ private slots:
     void asksAgainInTheSameTurn();
     void withoutATurnNothingIsARepeat();
     void endsOnce();
+    void endsWithItsProcess();
     void showsOnlyPlainReasons();
     void countsTime();
     void knowsItsPast();
@@ -661,6 +662,31 @@ void SessionTimelineTest::endsOnce()
     Script s(u"s1"_s);
     QCOMPARE(told(after({s.start(kNoon), s.end(kNoon + 1min), s.end(kNoon + 2min)})),
              u"start idle (startup); end ended"_s);
+}
+
+// Reporter found its process gone, some time after the last sign of it.
+void SessionTimelineTest::endsWithItsProcess()
+{
+    Script s(u"s1"_s);
+    Event end = s.end(kNoon + 2h);
+    end.reason = u"process_exit"_s;
+    end.origin = EventOrigin::Liveness;
+    end.nativeEvent.clear();
+    end.lastSeenAt = kNoon + 5min;
+    const Event late = s.tool(kNoon + 4min);
+    const QList<Event> events{s.start(kNoon, u"startup"_s), s.turn(kNoon + 1min), late, end};
+    const SessionTimeline timeline = after(events);
+    QCOMPARE(told(timeline), u"start idle (startup); state working<idle; stuck working; "
+                             "end ended (process_exit)"_s);
+    QCOMPARE(timeline.session().state, State::Ended);
+    QCOMPARE(timeline.session().stateOrigin, EventOrigin::Liveness);
+    QVERIFY(timeline.session().stateEventAt == kNoon + 5min);
+
+    // The user resumes it, and it has nothing of that left.
+    const Session again = after(events + QList{s.turn(kNoon + 3h)}).session();
+    QCOMPARE(again.state, State::Working);
+    QVERIFY(!isSet(again.stateEventAt));
+    QCOMPARE(again.stateOrigin, EventOrigin::NotSaid);
 }
 
 void SessionTimelineTest::showsOnlyPlainReasons()

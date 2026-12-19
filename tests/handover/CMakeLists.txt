@@ -11,4 +11,4 @@ endforeach()
 # Measures the hand-over. Run by hand, on a quiet machine: `task bench-hook`.
 highraven_add_program(hook_bench
     SOURCES hook_bench.cpp HookCopy.cpp HookCopy.h
-    LIBRARIES highraven_test_support highraven_reporter_core)
+    LIBRARIES highraven_test_support highraven_reporter_core highraven_hook_core_for_tests)

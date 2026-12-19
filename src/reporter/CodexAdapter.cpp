@@ -65,6 +65,15 @@ Needs question(const ToolCall &call)
             .subagentId = {}};
 }
 
+// The sessions of the terminal are in a background process that all terminals share. It outlives
+// them, and is replaced at an update while they go on. What started it was Codex itself, or is
+// gone. Otherwise the process ends with its sessions, such as the one below Codex's app.
+bool endsWithItsSessions(const QString &path, const QString &parent)
+{
+    return !parent.isEmpty() && programName(parent) != "codex"_L1 &&
+           !path.contains("app-server-daemon"_L1);
+}
+
 class CodexAgent : public Agent
 {
 public:
@@ -73,6 +82,12 @@ public:
     std::optional<AgentEvent> read(const HandOver &handOver) const override
     {
         return readCodexEvent(handOver);
+    }
+    SessionProcess process(const HandOver &handOver) const override
+    {
+        return agentProcess(
+            handOver, [](const QString &path) { return programName(path) == "codex"_L1; },
+            endsWithItsSessions);
     }
     // Not that work in a terminal of its own goes on after a turn.
     std::optional<Capabilities> capabilities() const override

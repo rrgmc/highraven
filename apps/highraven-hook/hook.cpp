@@ -1,6 +1,7 @@
 #include "hook.h"
 
 #include "hook/HandOver.h"
+#include "hook/HookAncestors.h"
 #include "hook/HookJson.h"
 #include "hook/HookOptions.h"
 #include "hook/HookOutput.h"
@@ -77,6 +78,8 @@ void handOverEvent(const HookOptions &options)
         return;
     const std::int64_t at = hookProcessStart();
     const std::string id = hookRandomId();
+    // Before the wait for the input: what started the hook can end at any moment.
+    const std::vector<HookProcess> ancestors = hookAncestors();
     const auto input = hookReadInput(kInputLimit);
     if (!input) {
         complain("the input is too long");
@@ -88,7 +91,7 @@ void handOverEvent(const HookOptions &options)
         return;
     }
 
-    const std::string body = handOverBody(options, id, at, object);
+    const std::string body = handOverBody(options, id, at, ancestors, object);
     HookSpool spool(paths.spoolFolder(), at, id);
     if (options.spoolFirst)
         spool.write(body);

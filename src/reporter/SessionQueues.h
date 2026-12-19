@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/core/ProcessIdentity.h"
 #include "reporter/AgentEvent.h"
 #include "reporter/Aside.h"
 #include "reporter/HandOver.h"
@@ -15,6 +16,7 @@
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <optional>
 
 namespace highraven
 {
@@ -59,6 +61,12 @@ public:
     void setHandled(std::function<void(const QString &id)> handled);
     void take(const HandOver &event) override;
 
+    // `process`, which ran the session, has ended at `at`; or, when that is not `known`, some time
+    // before that. Ends the session after the events that wait, unless one of them shows that it
+    // goes on in another process, or has ended by itself.
+    void endSession(const QString &key, const ProcessIdentity &process, const QDateTime &at,
+                    bool known);
+
     // Whether nothing waits and nothing is being handled.
     bool isIdle() const;
     // The events that wait or are being handled.
@@ -66,12 +74,20 @@ public:
 
 signals:
     void becameIdle();
+    // The processes of the sessions in the cache are others now.
+    void processesChanged();
 
 private:
     struct Waiting {
         QString id;
         AgentEvent read;
-        qint64 arrived = 0; // m_clock's time
+        qint64 arrived = 0;                                 // m_clock's time
+        std::optional<ProcessIdentity> gone = std::nullopt; // from endSession()
+    };
+    // How a session ended, for what still comes from it.
+    struct End {
+        Time time{};
+        std::optional<ProcessIdentity> gone; // ended by endSession()
     };
     struct Queue {
         QList<Waiting> waiting;
@@ -92,6 +108,10 @@ private:
     void findRepositories(const WorkPointer &work);
     void record(const WorkPointer &work, const std::optional<Found> &found);
     void addTurnEnd(Event &event, const CachedSession &session, const QString &reply) const;
+    bool isAlreadyEnded(const AgentEvent &read) const;
+    void noteProcess(CachedSession &session, const AgentEvent &read);
+    bool fillInEnd(Event &event, const ProcessIdentity &gone) const;
+    void forget(const QString &key);
     static bool saysNothingOfAWait(const AgentEvent &read, CachedSession &session, bool hasGoneOn);
     bool goesOut(AgentEvent &read, CachedSession &session, bool hasGoneOn);
     void askForNames(const WorkPointer &work);
@@ -113,6 +133,7 @@ private:
     Throttle m_throttle;
     std::function<void(const QString &)> m_handled;
     QHash<QString, Queue> m_queues;
+    QHash<QString, End> m_ends; // of the last day
     QElapsedTimer m_clock;
     QTimer m_prune;
     Aside m_aside; // ends first, so nothing comes back to a half-gone object

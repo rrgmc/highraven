@@ -59,7 +59,8 @@ struct Session {
     QString stateEvent;
     EventOrigin stateOrigin = EventOrigin::NotSaid;
     Confidence stateConfidence = Confidence::NotSaid;
-    // For a state that the silence after an event led to: when that event happened.
+    // For a state that the silence after an event led to: when that event happened. For an end
+    // whose time is not known: when the session was last heard of.
     Time stateEventAt{};
     std::optional<Needs> needs; // while the state is NeedsInput
     int subagents = 0;          // running now

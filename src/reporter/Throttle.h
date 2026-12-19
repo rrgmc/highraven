@@ -22,6 +22,8 @@ public:
 
     // Whether to send an event. Every event that happens goes through here, in order.
     bool passes(const Event &event);
+    // The session has ended.
+    void forget(const QString &key) { m_beats.remove(key); }
     // Forgets the sessions with nothing for a day.
     void prune(Time now);
 

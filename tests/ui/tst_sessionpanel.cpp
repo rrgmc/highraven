@@ -567,6 +567,16 @@ private slots:
         session.capabilities->contextWindow = false;
         QCOMPARE(dashes(), QStringList{"No context window from Codex"});
 
+        session.state = SessionState::Ended;
+        session.stateConfidence = Confidence::NotSaid;
+        session.stateOrigin = EventOrigin::Liveness;
+        session.stateEvent.clear();
+        QVERIFY(partsOf(RowPart::Kind::Badge).front().toolTip.endsWith("Its process ended"));
+        session.stateEventAt = session.lastEventAt;
+        QVERIFY(partsOf(RowPart::Kind::Badge)
+                    .front()
+                    .toolTip.contains("Its process was gone by then. It was last heard of at "));
+
         session.agent = "another";
         session.state = SessionState::Unknown;
         session.stateConfidence = Confidence::NotSaid;

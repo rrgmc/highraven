@@ -28,6 +28,7 @@ constexpr qsizetype kMaxPrompt = 2000;
 constexpr qsizetype kMaxReply = 4000;
 constexpr qsizetype kMaxRepositories = 10; // of one session, as the protocol takes them
 constexpr auto kKeep = 24h;
+constexpr auto kKeepWithProcess = 24h * 30;
 // A repository that is worked in all the time is not written again with every event.
 constexpr auto kTouchAgain = 10min;
 
@@ -185,7 +186,7 @@ void CachedSession::summarizedByHand(const QDateTime &at)
 bool CachedSession::isWorthAFile() const
 {
     return hasSomethingToSummarize() || summaryAsked || summaryTurn || !question.isEmpty() ||
-           !waits.isEmpty() || !repositories.isEmpty() || tokens.total() != TokenUse();
+           process || !waits.isEmpty() || !repositories.isEmpty() || tokens.total() != TokenUse();
 }
 
 QJsonObject CachedSession::toJson() const
@@ -201,6 +202,15 @@ QJsonObject CachedSession::toJson() const
         const qint64 at = lastEvent.toMSecsSinceEpoch() / hour * hour;
         json.insert("last_event"_L1, toText(QDateTime::fromMSecsSinceEpoch(at + hour)));
     }
+    if (newest != Time())
+        json.insert("newest"_L1, qint64(newest.time_since_epoch().count()));
+    if (process) {
+        json.insert("process"_L1, QJsonObject{{"id"_L1, process->id},
+                                              {"started"_L1, process->started},
+                                              {"place"_L1, process->place}});
+    }
+    if (localLink)
+        json.insert("local_link"_L1, *localLink);
     if (!prompts.isEmpty())
         json.insert("prompts"_L1, QJsonArray::fromStringList(prompts));
     put(json, "reply"_L1, reply);
@@ -248,6 +258,14 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     session.folder = json.value("folder"_L1).toString();
     session.lastEvent = timeAt(json, "last_event"_L1);
     session.lastEventId = json.value("last_event_id"_L1).toString();
+    session.newest = Time(std::chrono::milliseconds(json.value("newest"_L1).toInteger()));
+    if (const QJsonValue process = json.value("process"_L1); process.isObject()) {
+        session.process =
+            ProcessIdentity{process["id"_L1].toInteger(), process["started"_L1].toString(),
+                            process["place"_L1].toString()};
+    }
+    if (json.contains("local_link"_L1))
+        session.localLink = json.value("local_link"_L1).toString();
     session.prompts = json.value("prompts"_L1).toVariant().toStringList();
     session.reply = json.value("reply"_L1).toString();
     session.changes = json.value("changes"_L1).toInteger();
@@ -346,7 +364,10 @@ void SessionCache::prune(const QDateTime &now)
 {
     const QStringList all = keys();
     for (const QString &key : all) {
-        if (!(m_sessions[key].session.lastEvent + kKeep > now))
+        const CachedSession &session = m_sessions[key].session;
+        // In another container than before nobody can tell whether it still runs.
+        const bool isWatched = session.process && session.process->place == processPlace();
+        if (!(session.lastEvent + (isWatched ? kKeepWithProcess : kKeep) > now))
             remove(key);
     }
 }

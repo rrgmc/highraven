@@ -12,6 +12,21 @@ Findings about Windows and macOS that the apps depend on, seen on Windows 11 and
 
 **macOS and Linux.** A process in a session of its own (`setsid`) gets neither the `SIGTERM` nor the `SIGKILL` that `claude -p` sends its hooks' process group. `QProcess::startDetached` makes one. On macOS Reporter, started by a hook or by `highraven-reporter start`, went on after its terminal and that terminal's process group were gone (M3). Give our own children a process group, and end the group on a timeout. A program among them that starts a session of its own leaves the group and is not ended; on Windows the job has no such way out.
 
+## The end of another program's process
+
+How the hook and Reporter know the process of an agent, and notice its end (`src/hook/HookAncestors*`, `src/platform/core/ProcessWatch*`). An ID alone is not enough: the systems use it again.
+
+| | Windows | Linux | macOS |
+|---|---|---|---|
+| the parent | `NtQueryInformationProcess` | `/proc/<id>/stat` | `proc_pidinfo` |
+| its start | `GetProcessTimes` | field 22 of `stat`, with the boot's ID, since it counts from the boot | `proc_pidinfo` |
+| its end | a wait on its handle, which also says when it was | a `pidfd` (Linux 5.3) | a look every 5 s |
+
+- **On Windows a parent's ID can belong to another process** by now: the system keeps the number and not the process. One that started after its child is not its parent. On macOS and Linux a process whose parent ends gets another, `init` or the like.
+- **A process that has ended can still be there:** on Windows while a program holds its handle, on Linux and macOS until its parent asks how it ended. Its exit code or state says so.
+- **Where nothing tells of the end,** as on Linux where a container forbids `pidfd_open`, Reporter looks every 5 s.
+- **In a container the IDs are others.** The hook sends the machine's ID and the PID namespace, and a Reporter elsewhere takes the process for one that it cannot see.
+
 ## The Desktop app's private folders
 
 On Windows the Claude Desktop app is a packaged (MSIX) app, and every program that its sessions start, hooks included, sees a private version of some places. Seen in M0 with the app 19.39161, by writing from such a program and reading from one started with Explorer as its parent:
