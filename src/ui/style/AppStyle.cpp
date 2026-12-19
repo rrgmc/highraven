@@ -18,6 +18,8 @@
 #include <QToolBar>
 #include <QToolButton>
 
+#include <algorithm>
+
 namespace highraven
 {
 
@@ -98,6 +100,21 @@ bool isFlatToolButton(const QStyleOption *option, const QWidget *widget)
     if (!(option->state & QStyle::State_AutoRaise))
         return false;
     return !widget || !qobject_cast<const QToolBar *>(widget->parentWidget());
+}
+
+bool verticalTabs(QTabBar::Shape shape)
+{
+    return shape == QTabBar::RoundedWest || shape == QTabBar::RoundedEast ||
+           shape == QTabBar::TriangularWest || shape == QTabBar::TriangularEast;
+}
+
+// Whether a close button lies under the arrows that scroll the tabs, which are see-through.
+bool isUnderArrows(const QTabBar *bar, const QWidget *button)
+{
+    const auto children = bar->findChildren<QToolButton *>(Qt::FindDirectChildrenOnly);
+    return std::ranges::any_of(children, [button](const QToolButton *arrow) {
+        return arrow->isVisible() && arrow->geometry().intersects(button->geometry());
+    });
 }
 
 // The tab that holds a close button, or -1.
@@ -224,6 +241,8 @@ void AppStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *optio
         // mouse is over the button itself.
         const auto *owner =
             widget ? qobject_cast<const QTabBar *>(widget->parentWidget()) : nullptr;
+        if (owner && isUnderArrows(owner, widget))
+            return;
         const bool selected = option->state & State_Selected;
         bool shown = selected || (option->state & State_MouseOver);
         if (!shown && widget) {
@@ -269,6 +288,15 @@ QSize AppStyle::sizeFromContents(ContentsType type, const QStyleOption *option, 
     if (type == CT_TabBarTab) {
         QSize tabSize = QProxyStyle::sizeFromContents(type, option, size, widget);
         tabSize.setHeight(qMax(tabSize.height(), size.height() + 12));
+        // The macOS style asks for less than the name then needs, most of all beside an icon.
+        const auto *tab = qstyleoption_cast<const QStyleOptionTab *>(option);
+        if (tab && !verticalTabs(tab->shape)) {
+            QStyleOptionTab whole = *tab;
+            whole.rect = QRect(QPoint(), tabSize);
+            const int room = subElementRect(SE_TabBarTabText, &whole, widget).width();
+            const int text = tab->fontMetrics.size(Qt::TextShowMnemonic, tab->text).width();
+            tabSize.rwidth() += qMax(0, text - room);
+        }
         return tabSize;
     }
     return QProxyStyle::sizeFromContents(type, option, size, widget);
