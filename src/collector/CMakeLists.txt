@@ -5,6 +5,7 @@ highraven_add_library(highraven_collector_core
     Api.cpp Api.h
     Board.cpp Board.h
     Collector.cpp Collector.h
+    CollectorConfig.cpp CollectorConfig.h
     HttpServer.h
     LiveStream.cpp LiveStream.h
     Migrations.cpp Migrations.h
@@ -13,6 +14,7 @@ highraven_add_library(highraven_collector_core
     SessionTimeline.cpp SessionTimeline.h
     SocketOptions.h
     StateRules.cpp StateRules.h
+    StatusCommand.cpp StatusCommand.h
     Store.cpp Store.h
     StoreError.h)
 target_link_libraries(highraven_collector_core PUBLIC
