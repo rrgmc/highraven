@@ -17,6 +17,8 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M10 Other agents](#m10-other-agents) | M3, M6 |
 | [ ] | [M11 Custom notifications](#m11-custom-notifications) | M7 |
 
+No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
+
 M0 comes first, because each of its checks could change the design. M5 depends only on M1, so it can run beside M2 to M4.
 
 ## M0 Checks
@@ -25,14 +27,14 @@ Small throwaway programs, run on real machines.
 
 - **Hook:** its time from process start to the event's arrival, on Windows and macOS. The mark to meet is p50 35 ms and p99 60 ms on Windows, which a small native program reached ([claude-code.md](claude-code.md#forwarding-time)). No event is lost with Reporter stopped, during `claude -p` on macOS, or when a session closes on Windows.
 - **Live stream:** Qt's HTTP server in a container with no display, over HTTPS with the key checked by fingerprint, with several clients connected for hours, some of them dropped without closing.
-- **Tray and notifications:** on Windows, macOS, and Linux with GNOME and KDE: the icon, its menu, and a click on one of several notifications opening the right session. On macOS, also what a headless Reporter can show.
+- **Tray and notifications:** on Windows and macOS: the icon, its menu, and a click on one of several notifications opening the right session. On macOS, also what a headless Reporter can show.
 
 | Check | Windows | macOS | Linux |
 |---|---|---|---|
 | Hook: time | [done](claude-code.md#forwarding-time) | [done](claude-code.md#forwarding-time) | not asked for |
 | Hook: nothing lost | `claude -p` and a stopped Reporter [done](claude-code.md#how-hooks-are-killed); closing a terminal or Desktop session is being logged | [done](claude-code.md#how-hooks-are-killed) | not asked for |
 | Live stream | short run [done](platforms.md#the-http-server) | not asked for | [done](platforms.md#the-http-server) in a container, except for the hours-long run |
-| Tray and notifications | [done](platforms.md#windows), except for a person's click on one of several | [done](platforms.md#macos): the tray version notifies, a headless one does not | the probe builds; to do on GNOME and KDE |
+| Tray and notifications | [done](platforms.md#windows) | [done](platforms.md#macos): the tray version notifies, a headless one does not | not tested; the probe builds |
 
 The programs are in `probes/m0`, each with its driver.
 

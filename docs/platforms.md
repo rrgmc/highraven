@@ -1,6 +1,6 @@
 # How the systems behave
 
-Findings about Windows and macOS that the apps depend on, seen on Windows 11 and macOS 27.3 in December 2026. Linux is still to check in [M0](milestones.md#m0-checks).
+Findings about Windows and macOS that the apps depend on, seen on Windows 11 and macOS 27.3 in December 2026. The Linux desktop is not tested ([decision](design.md#decisions)); what is said about it comes from documentation, or from code that only was built.
 
 ## Processes that outlive the hook
 
@@ -37,6 +37,7 @@ Toasts through WinRT.
 - **The app ID** needs only a registry key, `HKCU\Software\Classes\AppUserModelId\<id>` with `DisplayName` and optionally `IconUri`. No Start menu shortcut is needed.
 - **Register it before the first toast.** Windows remembers an ID's name from its first toast, and keeps showing the old one.
 - **A click** can open a URL (protocol activation) with no COM activator in the program. An address of our own works the same way (M0): Windows starts the program registered for it under `HKCU\Software\Classes`, which hands the session to the UI already running over a local socket. The window comes to the front when the new process first calls `AllowSetForegroundWindow` for the running one.
+- **A click names its notification** (M0): with three showing, a click on the middle one opened its own session, with the window in front.
 - Notices of one app are grouped in the notification centre.
 - `Show` succeeds even when nothing appears. Only `IToastNotifier.Setting` tells that the user turned the app's notifications off, which the tray menu should say.
 - Until an ID's first toast, `Setting` fails with "element not found". That means "not known yet", not "off".

@@ -31,6 +31,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Main UI | Qt Widgets | Decided |
 | Apps | Separate: Reporter, collector, UI, and a small hook | Decided |
 | Tray | Reporter and collector are tray apps on every platform, each also with a headless command-line version | Decided |
+| Linux | The headless collector is tested, in a container. The desktop apps are kept building, but nobody tries them on a Linux desktop in M0 to M11 | Decided |
 | HTTP server | Qt's own, in the tray and the headless collector | Decided |
 | Web page | None in the first version; the phone gets ntfy notifications, and the JSON API stays complete | Decided |
 | Several collectors | Each has a fixed ID, and each machine ranks the ones it knows | Decided |
