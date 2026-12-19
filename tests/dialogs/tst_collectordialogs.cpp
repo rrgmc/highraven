@@ -1,6 +1,9 @@
 #include "../paired/RunningCollector.h"
+#include "collector/CollectorConfig.h"
 #include "dialogs/CollectorsDialog.h"
 #include "dialogs/ConnectDialog.h"
+#include "dialogs/ForgeTokenDialog.h"
+#include "dialogs/ForgeTokensDialog.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
 #include "protocol/ProtocolVersion.h"
@@ -9,6 +12,7 @@
 
 #include <QAbstractButton>
 #include <QApplication>
+#include <QComboBox>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -82,6 +86,8 @@ private slots:
     void refusedThere();
     void nothingPairsByEnter();
     void machines();
+    void tokens();
+    void mistakesInAToken();
     void noPairingElsewhere();
     void whichOneIsMain();
     void addressesByHand();
@@ -265,6 +271,94 @@ void CollectorDialogsTest::machines()
 
     collector.stop();
     QTRY_VERIFY_WITH_TIMEOUT(textOf(dialog, u"problem"_s).contains("does not answer"_L1), 30000);
+}
+
+void CollectorDialogsTest::tokens()
+{
+    RunningCollector collector(folder(u"this"_s), u"Home"_s);
+    const auto client = ownerOf(collector);
+    ForgeTokensDialog dialog(client.get(), u"Home"_s);
+    dialog.show();
+    auto *found = dialog.findChild<QTreeWidget *>(u"tokens"_s);
+    auto *add = button(dialog, u"addToken"_s);
+    QVERIFY(!add->isEnabled());
+    QTRY_VERIFY(add->isEnabled());
+    QCOMPARE(found->topLevelItemCount(), 0);
+    const auto editor = [&] {
+        return QPointer<ForgeTokenDialog>(dialog.findChild<ForgeTokenDialog *>());
+    };
+    const auto enter = [&](const QString &name, const QString &text) {
+        editor()->findChild<QLineEdit *>(name)->setText(text);
+    };
+
+    add->click();
+    QVERIFY(editor());
+    QCOMPARE(editor()->findChild<QLineEdit *>(u"host"_s)->text(), u"github.com"_s);
+    QCOMPARE(editor()->findChild<QLineEdit *>(u"token"_s)->echoMode(), QLineEdit::Password);
+    enter(u"token"_s, u" SECRET-1 "_s);
+    button(*editor(), u"save"_s)->click();
+    QTRY_VERIFY(!editor());
+    QCOMPARE(found->topLevelItemCount(), 1);
+    QCOMPARE(found->topLevelItem(0)->text(0), u"github.com: all repositories"_s);
+    QCOMPARE(found->topLevelItem(0)->text(1), u"not used yet"_s);
+    const auto stored = [&] {
+        QString error;
+        return CollectorConfig::load(collector.paths(), error)->forges.entries();
+    };
+    QCOMPARE(stored().first().token, QByteArray("SECRET-1"));
+
+    // For some owners only, with the token as it is.
+    found->setCurrentItem(found->topLevelItem(0));
+    button(dialog, u"editToken"_s)->click();
+    QCOMPARE(editor()->findChild<QLineEdit *>(u"token"_s)->text(), QString());
+    enter(u"owners"_s, u"example-org,  example-work"_s);
+    button(*editor(), u"save"_s)->click();
+    QTRY_VERIFY(!editor());
+    QCOMPARE(found->topLevelItem(0)->text(0), u"github.com: example-org, example-work"_s);
+    QCOMPARE(stored().first().owners, (QStringList{u"example-org"_s, u"example-work"_s}));
+    QCOMPARE(stored().first().token, QByteArray("SECRET-1"));
+
+    found->setCurrentItem(found->topLevelItem(0));
+    auto *remove = button(dialog, u"removeToken"_s);
+    answerNext(u"confirmRemove"_s, QMessageBox::RejectRole);
+    remove->click();
+    QTRY_VERIFY(!dialog.findChild<QMessageBox *>());
+    QCOMPARE(stored().size(), 1);
+    answerNext(u"confirmRemove"_s, QMessageBox::DestructiveRole);
+    remove->click();
+    QTRY_COMPARE(found->topLevelItemCount(), 0);
+    QVERIFY(stored().isEmpty());
+}
+
+void CollectorDialogsTest::mistakesInAToken()
+{
+    const ForgeToken all{u"1"_s, u"github.com"_s, u"github"_s, {}, {}, u"works"_s, {}};
+    const ForgeToken some{u"2"_s, u"github.com"_s, u"github"_s, {}, {u"Example"_s}, u"works"_s, {}};
+    const auto problem = [](const QWidget &dialog) {
+        button(dialog, u"save"_s)->click();
+        return textOf(dialog, u"problem"_s);
+    };
+    ForgeTokenDialog adding(nullptr, {}, {all, some});
+    auto *host = adding.findChild<QLineEdit *>(u"host"_s);
+    auto *owners = adding.findChild<QLineEdit *>(u"owners"_s);
+    QVERIFY(problem(adding).contains("token is missing"_L1));
+    adding.findChild<QLineEdit *>(u"token"_s)->setText(u"SECRET"_s);
+    QVERIFY(problem(adding).contains("already a token for all"_L1));
+    owners->setText(u"example"_s);
+    QVERIFY(problem(adding).contains("already a token for example"_L1));
+    host->clear();
+    QVERIFY(problem(adding).contains("host is missing"_L1));
+    // The host follows the service until somebody types one.
+    auto *kind = adding.findChild<QComboBox *>(u"kind"_s);
+    kind->setCurrentIndex(1);
+    QCOMPARE(host->text(), u"gitlab.com"_s);
+    host->setText(u"https://gitlab.example/"_s);
+    kind->setCurrentIndex(0);
+    QCOMPARE(host->text(), u"https://gitlab.example/"_s);
+
+    ForgeTokenDialog editing(nullptr, some, {all, some});
+    editing.findChild<QLineEdit *>(u"host"_s)->setText(u"forge.example"_s);
+    QVERIFY(problem(editing).contains("enter the token again"_L1));
 }
 
 void CollectorDialogsTest::noPairingElsewhere()

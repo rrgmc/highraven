@@ -325,7 +325,7 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 - **What the user looks at stays in its place** when sessions come, go or move, and so does the selection.
 - **A change shows when the collector tells it,** never before, so every window and every computer shows the same.
 - **Archived sessions** are in the copy only while a panel shows them. The details window asks the collector for a session that the copy does not have.
-- **Which collector** comes through `CollectorChoice` (in `src/ui/data`): `PairedChoice` gives the paired ones. With none, the panels offer **Connect to a collector…**. The button in the window has the choice, the list with its order and addresses, the machines, and on the collector's own computer **Pair a machine…**. The dialogs are in `src/dialogs`, which the tray menus use too.
+- **Which collector** comes through `CollectorChoice` (in `src/ui/data`): `PairedChoice` gives the paired ones. With none, the panels offer **Connect to a collector…**. The button in the window has the choice, the list with its order and addresses, the machines, the tokens for GitHub and GitLab, and on the collector's own computer **Pair a machine…**. The dialogs are in `src/dialogs`, which the tray menus use too.
 
 ### Storage
 
@@ -384,7 +384,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 - **What leaves a machine:** titles, states, project, machine and account names, the session's folder, repository names, branches, commits and pull request links, one-line summaries, the question a session asks, token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
 - **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on. A question never goes to ntfy.
-- **Tokens:** a forge's token is read-only and stays in the collector's config file. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events, and reads and claims notices, and the UI's does everything. The collector keeps only their hashes.
+- **Tokens:** a forge's token is read-only and stays in the collector's config file. The UI of a paired machine can add, replace and remove one, but the collector never gives it back. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events, and reads and claims notices, and the UI's does everything. The collector keeps only their hashes.
 - **Reporter listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.
 - **Files that hold prompts, replies or tokens** are readable by their owner only: mode 600, or a protected access list on Windows.
 

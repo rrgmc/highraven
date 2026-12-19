@@ -230,7 +230,7 @@ The same for Reporter and the collector, each with its own icon.
 
 - **The icon shows the state by its shape, not only its colour,** since macOS gives it one colour: plain when all is well, pale while starting, a dot when something waits (a collector that is not reached, or none paired), and an exclamation mark for trouble (events lost, a database that fails).
 - The first lines of the menu say the same in words, and so does the tool tip.
-- The menu opens High Raven, pairs (**Connect to a Collector…** in Reporter's, **Pair a Machine…** in the collector's), installs the hooks (**Claude Code…** in Reporter's), turns the notifications on and off and says whether they show only while the computer is in use (Reporter's), turns starting at logon on and off, and stops the program. Stopping Reporter here keeps hooks from starting it again. In a test copy the switches are grey.
+- The menu opens High Raven, pairs (**Connect to a Collector…** in Reporter's, **Pair a Machine…** in the collector's), changes the tokens for GitHub and GitLab (the collector's), installs the hooks (**Claude Code…** in Reporter's), turns the notifications on and off and says whether they show only while the computer is in use (Reporter's), turns starting at logon on and off, and stops the program. Stopping Reporter here keeps hooks from starting it again. In a test copy the switches are grey.
 - A click on the icon opens High Raven on Windows and Linux. On macOS it opens the menu.
 - With no place for an icon, it looks again every 2 s for a minute, then goes on without one.
 

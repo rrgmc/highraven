@@ -1,3 +1,3 @@
-- The pull request, review and checks of each session's repositories, from GitHub and GitLab, with the time left and the failed checks by name. Read-only tokens go in the collector's `config.json`, and the window says which one does not work.
+- The pull request, review and checks of each session's repositories, from GitHub and GitLab, with the time left and the failed checks by name. Add read-only tokens under **GitHub and GitLab...**, in the collector's menu in the window or in the menu of the collector's icon. They count at once, and the window says which one does not work.
 - A session that waits on CI is ready as soon as its pull request is merged, closed or fails a check.
 - Optional notices when a check fails and when a pull request is merged, off by default.

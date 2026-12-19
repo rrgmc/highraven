@@ -244,14 +244,15 @@ The [poller](collector.md#pull-requests-and-ci), the pull request chips and chec
 - The board only holds a `ForgeView`, so the sessions carry what the forges say wherever they go, and everything works without a poller.
 - `NoticeRules` reads `notify` in `config.json`, for these kinds and those of M7.
 - The panels show the pull requests and checks with no change. A line at the top of the main window names each token that is rejected or rate limited, and when it is tried again.
+- `ForgeSettings` changes the tokens in `config.json` for the dialogs in `src/dialogs`, and `ForgePoller` goes on with them without a restart.
 
 Still to do, with real tokens:
 
 1. Make the tokens. GitHub: a fine-grained one, read-only, with Actions, Commit statuses, Contents, Pull requests and Metadata, for the repositories to watch. GitLab: one with `read_api`.
-2. Put them in the collector's `config.json` under [`forges`](collector.md#tokens-and-forges), and start it again. Its log says when one is refused.
+2. Add them under **GitHub and GitLab…** in the UI or in the menu of the collector's icon. The list says when one works or is rejected, once a session has a repository that it is for.
 3. In a session with an open pull request, see its number, title and checks in the panels within a minute, for a public and a private GitHub repository and for GitLab. Compare the counts and the review with the web page, once for a pull request with over 100 checks.
 4. Open a session in a repository that the token cannot see ("no access"), and in one with a commit that is not pushed ("not pushed").
-5. Put a wrong token in and start again: the log names its host, the sessions say that the token fails, the main window names the host at its top, and the collector goes on.
+5. Put a wrong token in: the log names its host, the sessions say that the token fails, the main window names the host at its top, and the collector goes on.
 6. Turn on `notify`, let a check fail and merge a pull request: one notice each in `GET /notices`, and none after a restart.
 7. Let a session turn on auto-merge and end its turn: it stays in the background, and is ready within a minute after the merge.
 8. As they come by: a place in a real merge queue, a GitLab merge train, a merge request and a pull request from a fork, a path with capitals, and GitLab's rate limit headers.
