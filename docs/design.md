@@ -120,6 +120,8 @@ One resident process per user per machine sees every event of that machine, in o
 
 **Only Reporter shows notifications.** The collector's tray app shows none, so a machine running both never shows one twice. A click opens the UI at that session.
 
+**On macOS only the tray version of Reporter shows them.** A headless one could, but each click would also bring up an error from macOS ([platforms.md](platforms.md#macos)). It shows none, and its `status` says so. The tray version is the main program of an app bundle marked as a background app (`LSUIElement`), since notifications need a bundle, and macOS starts its main program when an old notification is clicked.
+
 ### The collector on a server
 
 Qt's HTTP server needs no GUI and runs under `QCoreApplication`, so the same server code runs in the tray app, in a container, as a systemd unit and as a Windows service. To plan for:
@@ -322,7 +324,6 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 ## Open questions
 
-- **Notifications of a headless Reporter on macOS.** They show, and the click arrives, but macOS adds an error that the app "is not open anymore" ([platforms.md](platforms.md#macos)). Unless marking the bundle as a background app removes it, only the tray version notifies on macOS. Whichever Reporter runs there, it lives in an app bundle, since notifications need one, and the bundle's main program is the tray version, because macOS starts that when an old notification is clicked.
 - **The name's trademark.** On 2026-12-18 a web search found no product or trademark called High Raven, and `highraven.app`, `highraven.dev` and the npm and PyPI packages were free. `highraven.com` and the GitHub account `highraven` are taken; the account `high-raven` was free. Before the first release (M9), search the official trademark databases: the bundle identifier and the data folders are hard to change once installed.
 - **The queue's size limit,** next to its 30 days. Set it from the size of real events in M3.
 - **Events older than the collector keeps.** The event log keeps 14 days by default, and a queue can deliver events 30 days old. Two things follow, to settle in M2: a collector must remember event IDs for at least as long as a queue can repeat them, and after a long trip the home collector's history either loses its first weeks or the log must keep longer. Its hourly digests also miss those hours, since an hour is built once.

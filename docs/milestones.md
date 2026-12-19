@@ -32,7 +32,7 @@ Small throwaway programs, run on real machines.
 | Hook: time | [done](claude-code.md#forwarding-time) | [done](claude-code.md#forwarding-time) | not asked for |
 | Hook: nothing lost | `claude -p` and a stopped Reporter [done](claude-code.md#how-hooks-are-killed); closing a terminal or Desktop session is being logged | [done](claude-code.md#how-hooks-are-killed) | not asked for |
 | Live stream | short run [done](platforms.md#the-http-server) | not asked for | [done](platforms.md#the-http-server) in a container, except for the hours-long run |
-| Tray and notifications | [done](platforms.md#windows), except for a person's click on one of several | [done](platforms.md#macos) for the tray app; being checked: the error on a headless program's click, and a click that opens another app | the probe builds; to do on GNOME and KDE |
+| Tray and notifications | [done](platforms.md#windows), except for a person's click on one of several | [done](platforms.md#macos): the tray version notifies, a headless one does not | the probe builds; to do on GNOME and KDE |
 
 The programs are in `probes/m0`, each with its driver.
 
@@ -93,7 +93,7 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 
 - Both tray apps, and starting at logon, with the native icon on macOS, and the tray tried again while the taskbar starts.
 - A window that a click opens comes to the current virtual desktop or Space.
-- The [notification rules](collector.md#notifications) on the collector, and Reporter's native notifications, with a click opening the session in the UI. One simple look; custom ones are M11.
+- The [notification rules](collector.md#notifications) on the collector, and Reporter's native notifications, with a click opening the session in the UI, also when the UI is already running (M0 only tried opening another app, not handing it a session on macOS). On macOS from the tray version only. One simple look; custom ones are M11.
 - ntfy.
 
 Done when a question left unanswered for a minute shows one notification on the machine in use, on Windows and macOS, also right after moving to another collector.

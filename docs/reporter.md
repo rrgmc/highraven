@@ -37,6 +37,7 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
 
 - A hook that found nothing listening starts Reporter, at most once a minute per machine, whatever the number of hooks (a small file with the time, under a lock).
 - When Reporter is set to start at logon, the hook starts that entry, so its options are kept.
+- Without such an entry, on macOS the hook starts the tray version when it is installed: a headless one [shows no notifications there](design.md#reporter). How to start the bundle from a hook is still to be tried.
 - Stopping it from its menu or with `stop` leaves a mark that keeps hooks from starting it. The next start or logon clears it. A crash or a sign-out leaves none.
 - The started process does not inherit the session's variables (`CLAUDE_CONFIG_DIR`, `CLAUDECODE`, the `CLAUDE_CODE_*` ones, `CLAUDE_PROJECT_DIR`, `CLAUDE_ENV_FILE`), since it serves every session.
 
