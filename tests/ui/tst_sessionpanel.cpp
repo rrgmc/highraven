@@ -485,6 +485,13 @@ private slots:
         PullStatus pull;
         pull.url = "https://github.com/example/shop/pull/7";
         pull.number = 7;
+        pull.state = "open";
+        pull.review = "approved";
+        pull.polledAt = live->now();
+        Checks checks;
+        checks.running = checks.total = 3;
+        checks.etaSeconds = 600;
+        pull.checks = checks;
         RepoStatus status;
         status.repo = "github.com/example/shop";
         status.pulls = {pull};
@@ -493,17 +500,27 @@ private slots:
         QCoreApplication::processEvents();
         const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
         const RowStyle &style = delegate->styleOf(*list());
-        for (const int width : {120, 300, 500, 900}) {
+        bool hasTime = false;
+        for (int width = 120; width < 900; width += 20) {
             for (int row = 0; row < list()->model()->rowCount(); ++row) {
                 const QModelIndex index = list()->model()->index(row, 0);
                 const RowDrawing drawing = delegate->arrange(index, width, width, style);
                 QCOMPARE(drawing.height, delegate->heightOf(index, width, style));
+                int bars = 0;
                 for (const RowPart &part : drawing.parts) {
                     QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
                     QVERIFY(part.rect.bottom() < drawing.height);
+                    bars += part.kind == RowPart::Kind::Segments ? 1 : 0;
+                    // The time left is whole, and only after its bar.
+                    if (part.text.startsWith(QLatin1Char('~'))) {
+                        QVERIFY(bars > 0);
+                        QVERIFY2(part.text.endsWith(" min"), qPrintable(part.text));
+                        hasTime = true;
+                    }
                 }
             }
         }
+        QVERIFY(hasTime); // in the wide ones
     }
 
 private:

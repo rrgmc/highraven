@@ -129,6 +129,7 @@ public:
     RowPart *dot(const QColor &colour);
     RowPart *shape(RowPart::Kind kind, int width, int height);
     int badgeWidth(const QString &text) const;
+    int textWidth(const QString &text, Look look) const { return m_style.width(text, look); }
 
     // From the right, in a column of this width, so that they line up from row to row.
     RowPart *column(const QString &text, Look look, int width);
