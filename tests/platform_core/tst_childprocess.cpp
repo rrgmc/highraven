@@ -14,6 +14,14 @@
 #include <cstdlib>
 #include <cstring>
 
+#ifdef __SANITIZE_THREAD__ // GCC
+#define HIGHRAVEN_THREAD_SANITIZER 1
+#elif defined(__has_feature) // Clang
+#if __has_feature(thread_sanitizer)
+#define HIGHRAVEN_THREAD_SANITIZER 1
+#endif
+#endif
+
 using namespace highraven;
 using namespace std::chrono_literals;
 using End = ChildResult::End;
@@ -185,6 +193,9 @@ void ChildProcessTest::saysWhenItDidNotStart_data()
 void ChildProcessTest::saysWhenItDidNotStart()
 {
     QFETCH(bool, blocking);
+#ifdef HIGHRAVEN_THREAD_SANITIZER
+    QSKIP("Qt waits here for a signal that the thread sanitizer holds back (docs/platforms.md)");
+#endif
     const QTemporaryDir folder;
     ChildCommand command;
     command.program = folder.filePath(QStringLiteral("missing"));
