@@ -1,0 +1,81 @@
+# XcodeGen spec of the V0 probe. Make the project with `xcodegen` in this folder.
+#
+# One program, three apps: they differ only in their App Transport Security settings, which a system
+# reads from the Info.plist and no program can change while it runs.
+name: V0
+
+options:
+  deploymentTarget:
+    iOS: "17.0"
+
+configFiles:
+  Debug: Base.xcconfig
+  Release: Base.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    GENERATE_INFOPLIST_FILE: NO
+    MARKETING_VERSION: "0.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targetTemplates:
+  Probe:
+    type: application
+    platform: iOS
+    sources: [Probe]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rrgmc.highraven.v0.${kind}
+    scheme: {}
+    info:
+      path: Info-${kind}.plist
+      properties:
+        CFBundleDisplayName: V0 ${kind}
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSLocalNetworkUsageDescription: The probe connects to the test collector on this network.
+
+targets:
+  # No exception at all.
+  V0Strict:
+    templates: [Probe]
+    templateAttributes: { kind: strict }
+    info:
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: setup
+            CFBundleURLSchemes: [highraven-v0-strict]
+  # NSAllowsLocalNetworking: .local names, names without a dot, and addresses. This one also takes
+  # the links of a notice.
+  V0Local:
+    templates: [Probe]
+    templateAttributes: { kind: local }
+    info:
+      properties:
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        CFBundleURLTypes:
+          - CFBundleURLName: links
+            CFBundleURLSchemes: [highraven, highraven-v0-local]
+  # NSAllowsArbitraryLoads: no App Transport Security.
+  V0Any:
+    templates: [Probe]
+    templateAttributes: { kind: any }
+    info:
+      properties:
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        CFBundleURLTypes:
+          - CFBundleURLName: setup
+            CFBundleURLSchemes: [highraven-v0-any]

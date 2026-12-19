@@ -192,7 +192,9 @@ From the [documentation](https://code.claude.com/docs/en/remote-control) in Dece
 
 - A session with Remote Control on can be used from claude.ai and the Claude app, which can also answer its permission prompts and questions. Its address is `https://claude.ai/code/<id>`.
 - `CLAUDE_CODE_BRIDGE_SESSION_ID` holds that ID, as `session_…`, in hooks and in the Bash tool, while the connection is there, since 2.1.199. It is not in the hook's input. The documentation never puts the two together into an address.
-- **Seen:** 47 of 166 sessions in a recorded log had the variable in their hooks. But a Desktop session with Remote Control on did not have it in its Bash tool.
+- **Seen:** 47 of 166 sessions in a recorded log had the variable in their hooks. **A terminal session has it and a Desktop session does not** (2.1.353 and 2.1.352, Windows): turned on and off with `/remote-control`, `UserPromptSubmit` and `Stop` had it in the terminal only while it was on, and in Desktop never. Nor did the Bash tool of two Desktop sessions with it on. VS Code was not tried.
+- **The transcript has the ID too,** in terminal and Desktop sessions alike (2.1.352, not documented): a line of the type `bridge-session`, whose `bridgeSessionId` is `cse_` and 24 letters and digits. They are the same 24 as in `session_…`: in the terminal, the line after it (`system`, `bridge_status`) has the address, `https://claude.ai/code/session_…`. When Remote Control is turned off, another such line has an empty ID, so the last one tells how it is. In Desktop both were there before the next `UserPromptSubmit`.
+- **The address opens the session on an Android phone** (Android 17, Claude app 1.261217.19, the same account signed in): the app took it instead of the browser, showed that session with its waiting question, and the question could be answered there. Without the Claude app it opens as a web page in the default browser, as on an iPad with iPadOS 17, which that app no longer supports.
 - It is turned on for a session with `/remote-control`, or for all of them in `/config`. It needs a claude.ai plan, not an API key.
 - The Claude app can send a push of its own when such a session needs an answer, turned on in `/config`.
 - **Links to a local session:** `vscode://anthropic.claude-code/open?session=<id>` opens one of the folder that VS Code has open. `claude-cli://` only starts new ones. `claude --resume` on a session that is still open starts a second process on the same transcript. `claude --desktop --resume <id>` opens one in the desktop app, but does not move one that is open in a terminal or still runs. The desktop app's own links are below.
@@ -209,6 +211,6 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 
 ## Not checked yet
 
-- A session over Remote Control: whether every event arrives as from a local one, and when the variable is missing.
+- A session over Remote Control: whether every event arrives as from a local one. Whether the hooks of VS Code get the variable.
 - The GitHub MCP server from the command line, and `gh pr merge`'s output when it puts a pull request in a merge queue.
 - The desktop app's links with a session of another account than the app's, and whether they raise its window when it is hidden or closed.

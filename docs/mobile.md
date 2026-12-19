@@ -87,7 +87,7 @@ Up to three columns side by side, each with one view, Activity or Hours. It is f
 - There are as many columns as fit at about 300 dp each. The others are reached by swiping.
 - Each column's header chooses what it shows. That is the whole configuration: no splits, tabs or sizes.
 - A tap on a session opens its details over the board.
-- A setting keeps the screen on while the board shows.
+- A setting keeps the screen on while the board shows, off at first. An old iPad [lost charge](platforms.md#not-tried-yet) that way even on its charger, so its energy use is measured in V4.
 
 ### A session's row
 
@@ -129,7 +129,7 @@ The desktop finds collectors by [UDP broadcast](collector.md#discovery). On iOS 
 - **The code holds no secret.** A photo of it lets nobody in: pairing must be open, and the collector's user must say yes.
 - **The digits stay.** The code proves the collector to the phone. The digits prove the phone to the collector's user, or someone else on the network could ask at that moment and be allowed by mistake.
 - The code is a link, `highraven:pair?…`, so the phone's own camera can open the app with it.
-- **A collector with a new address** is found by scanning its code again: the app knows the fingerprint, and only takes the new address. A fixed address or a name avoids that.
+- **A collector with a new address** is found by scanning its code again: the app knows the fingerprint, and only takes the new address. A fixed address, or a name in the network's DNS, avoids that. A `.local` name does not: an Android phone [did not resolve it](platforms.md#android), so the code carries addresses.
 - **Without a camera, or from a container** that does not know its address outside, the address is typed. Then the digits prove both sides, as between two computers.
 
 ### What changes in the protocol
@@ -217,11 +217,12 @@ Sharing the code itself was considered. A C++ library without Qt, or one in Kotl
 | | Android | iOS |
 |---|---|---|
 | Reaching the local network | from Android 17, for apps that target it, `ACCESS_LOCAL_NETWORK` is asked for at run time | the system asks at first use; the app says why in `NSLocalNetworkUsageDescription` |
-| Checking the key | a trust manager of our own that accepts only the fingerprint | the server trust challenge of `URLSession`; App Transport Security may refuse first, above all for names outside the local network |
+| Checking the key | a trust manager of our own that accepts only the fingerprint | the server trust challenge of `URLSession`; App Transport Security [let local addresses and `.local` names through](platforms.md#ios), and a name outside the local network is still to be tried |
 | Built on | any of the three systems | a Mac only |
 | Camera | for the code only, asked for when scanning | the same |
 
-- A refused permission is explained, with a button to the system's settings, since the connection then fails like a collector that is off.
+- **The local network on Android:** the app says why before it asks, since the [system's question](platforms.md#android) speaks of nearby devices only. Before each connection it looks whether it has the permission: without it, connecting fails like a collector that is off.
+- A refused permission is explained, with a button to the system's settings. After a refusal for good neither system shows its question again, so that is the only way. On an iPad the button [did not open the app's own page](platforms.md#ios), so the text names the way there: Settings > Privacy & Security > Local Network.
 - The collector offers TLS 1.2 only [on some systems](platforms.md#tls), so the apps must accept it.
 - Both apps follow the system's light or dark look and text size, and work with TalkBack and VoiceOver.
 
@@ -247,7 +248,7 @@ Done when each answer is in [platforms.md](platforms.md), and this document is c
 
 **V3 Android, tablet.** Browse, board, and moving between the layouts as the window changes.
 
-**V4 iOS.** The same on the iPad, and on an iPhone in the simulator.
+**V4 iOS.** The same on the iPad, and on an iPhone in the simulator. Its energy use with the board open for an hour is measured on the iPad.
 
 **V5 Packages.** A signed APK in the releases for Android. For iOS, the steps to build and install it from Xcode: an app signed with a free Apple account runs for 7 days, with a paid one for a year.
 

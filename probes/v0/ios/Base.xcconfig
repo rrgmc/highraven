@@ -1,0 +1,4 @@
+// The team that signs, for a real device. Make Local.xcconfig with the line
+//   DEVELOPMENT_TEAM = <your team's ID>
+// or choose the team in Xcode, under Signing & Capabilities.
+#include? "Local.xcconfig"
