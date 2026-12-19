@@ -150,6 +150,11 @@ From the documentation:
 - Borrowing replaces the standard handles, and giving back leaves them invalid: look up once, at the start, what the program was started with (M1).
 - The terminal does not wait for them, so its prompt shows before their output.
 
+## The Windows firewall
+
+- **It asks about a program** that listens on TCP, or that only binds a UDP port, on every address. On loopback it never asks. It asks again for each path, so for every test in every new build folder.
+- **Loopback shows most ports that are in use:** binding `127.0.0.1` alone, with `SO_EXCLUSIVEADDRUSE`, fails when another program has the port on `0.0.0.0`. It does not fail for a TCP port that is taken on `::` for IPv4 as well (Windows 11).
+
 ## The thread sanitizer
 
 - **It needs a Qt built with it.** With the prebuilt one it reported races in correct programs (M1): signals queued to another thread, and `QThreadPool`. Some reports point at our own code, so hiding them would hide real ones. `tools/linux/build-qt-tsan.sh` builds Qt once, without GLib.
