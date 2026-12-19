@@ -133,6 +133,7 @@ Measured on macOS 27.3, Apple silicon, with the classes of `src/secure` in a pro
 - The key and the certificate need only Security and CoreFoundation: `SecKeyCreateRandomKey` with `kSecAttrIsPermanent` false, its PKCS#1 form, and a certificate encoded by hand. Qt loads both, and OpenSSL verifies them.
 - **Apple's signing hides one kind of damage.** A changed private exponent still gave the right signature (24 of 24), because the signature is worked out from the other numbers. Any other changed number of the key, the primes included, was refused (24 of 24 each). So `CollectorIdentity` opens a file whose private exponent alone is damaged. It serves as before on macOS, but `EVP_PKEY_check` would refuse it on Linux.
 - **Qt tries only the first address of a name when that one refuses at once.** "localhost" is `::1` first on macOS, so a server on `127.0.0.1` was never reached, and neither would be any name with both kinds of address. `PinnedClient` asks the other addresses itself, as long as nothing can have been sent.
+- **On Windows a refused address takes about 4 s,** and Qt tries a name's other kind of address by itself when the first has not answered after 0.3 s: 8 s for "localhost". So `PinnedClient` asks the other addresses itself only after a refusal that came within a second.
 - OpenSSL is not shipped. If it is ever needed, `libssl.3` and `libcrypto.3` in the bundle's `Contents/Frameworks` are enough for Qt to use it.
 
 ### Linux (OpenSSL)

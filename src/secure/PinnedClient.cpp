@@ -10,6 +10,15 @@
 namespace highraven
 {
 
+namespace
+{
+
+// Qt asks the other kind of address too when the first has not answered after 0.3 s. A refusal that
+// took longer than this, as on Windows, where one takes seconds, has been tried at both already.
+constexpr std::chrono::milliseconds kAtOnce{1000};
+
+} // namespace
+
 using Result = PinnedAnswer::Result;
 
 std::optional<QJsonObject> PinnedAnswer::json() const
@@ -34,6 +43,7 @@ void PinnedReply::start(const QString &host, Ask ask)
 {
     m_host = host;
     m_ask = std::move(ask);
+    m_started.start();
     m_limit.start();
     askAt(host);
 }
@@ -58,7 +68,7 @@ bool PinnedReply::askAtNextAddress()
         return false;
     if (!m_lookedUp) {
         m_lookedUp = true;
-        if (!QHostAddress(m_host).isNull())
+        if (!QHostAddress(m_host).isNull() || m_started.durationElapsed() > kAtOnce)
             return false;
         QHostInfo::lookupHost(m_host, this, [this](const QHostInfo &info) {
             m_addresses = info.addresses();

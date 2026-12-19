@@ -2,6 +2,7 @@
 
 #include "secure/Fingerprint.h"
 
+#include <QElapsedTimer>
 #include <QHostAddress>
 #include <QHttpHeaders>
 #include <QJsonObject>
@@ -70,6 +71,7 @@ private:
     void end(PinnedAnswer::Result reason, const QString &error);
 
     QNetworkReply *m_reply = nullptr;
+    QElapsedTimer m_started;
     QString m_host;
     Ask m_ask;
     QList<QHostAddress> m_addresses; // of the host, not tried yet
@@ -95,7 +97,8 @@ class PinnedClient : public QObject
     Q_OBJECT
 
 public:
-    struct TrustFirst {};
+    struct TrustFirst {
+    };
 
     // Only a server with this key. A null fingerprint accepts none.
     explicit PinnedClient(const Fingerprint &expected, QObject *parent = nullptr);

@@ -291,12 +291,16 @@ void PinnedClientTest::saysWhenNobodyAnswers()
     const quint16 port = closed.serverPort();
     closed.close();
     PinnedClient client(home());
-    // A name is looked up again, for its other addresses.
+    // A name is looked up again for its other addresses, but not where Qt has tried them already:
+    // Windows takes about 4 s to refuse each one, so trying them twice would pass the usual limit.
     for (const char *host : {"127.0.0.1", "localhost"}) {
         client.setAddress(QString::fromLatin1(host), port);
-        const PinnedAnswer got = waitFor(client.send("GET", "/"));
+        QElapsedTimer timer;
+        timer.start();
+        const PinnedAnswer got = waitFor(client.send("GET", "/", {}, 30s));
         QCOMPARE(got.result, Result::Unreachable);
         QVERIFY(!got.error.isEmpty());
+        QVERIFY2(timer.elapsed() < 10000, qPrintable(QString::number(timer.elapsed())));
     }
     // It ends once, whenever the client goes: before the first try fails, or during the rest.
     for (const int wait : {0, 1, 2, 5}) {
