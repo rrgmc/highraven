@@ -15,6 +15,9 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M8 GitHub and GitLab](#m8-github-and-gitlab) | M3, M6 |
 | [ ] | [M9 Packages](#m9-packages) | M7 |
 | [ ] | [M10 Other agents](#m10-other-agents) | M3, M6 |
+| [ ] | [M11 Custom notifications](#m11-custom-notifications) | M7 |
+
+No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
 M0 comes first, because each of its checks could change the design. M5 depends only on M1, so it can run beside M2 to M4.
 
@@ -24,7 +27,16 @@ Small throwaway programs, run on real machines.
 
 - **Hook:** its time from process start to the event's arrival, on Windows and macOS. The mark to meet is p50 35 ms and p99 60 ms on Windows, which a small native program reached ([claude-code.md](claude-code.md#forwarding-time)). No event is lost with Reporter stopped, during `claude -p` on macOS, or when a session closes on Windows.
 - **Live stream:** Qt's HTTP server in a container with no display, over HTTPS with the key checked by fingerprint, with several clients connected for hours, some of them dropped without closing.
-- **Tray and notifications:** on Windows, macOS, and Linux with GNOME and KDE: the icon, its menu, and a click on one of several notifications opening the right session. On macOS, also what a headless Reporter can show.
+- **Tray and notifications:** on Windows and macOS: the icon, its menu, and a click on one of several notifications opening the right session. On macOS, also what a headless Reporter can show.
+
+| Check | Windows | macOS | Linux |
+|---|---|---|---|
+| Hook: time | [done](claude-code.md#forwarding-time) | [done](claude-code.md#forwarding-time) | not asked for |
+| Hook: nothing lost | `claude -p` and a stopped Reporter [done](claude-code.md#how-hooks-are-killed); closing a terminal or Desktop session is being logged | [done](claude-code.md#how-hooks-are-killed) | not asked for |
+| Live stream | short run [done](platforms.md#the-http-server) | not asked for | [done](platforms.md#the-http-server) in a container, except for the hours-long run |
+| Tray and notifications | [done](platforms.md#windows) | [done](platforms.md#macos): the tray version notifies, a headless one does not | not tested; the probe builds |
+
+The programs are in `probes/m0`, each with its driver.
 
 Done when each check has its answer written down, in [claude-code.md](claude-code.md), [platforms.md](platforms.md) or here, and the design is changed where an answer calls for it.
 
@@ -32,7 +44,8 @@ Done when each check has its answer written down, in [claude-code.md](claude-cod
 
 - The repository: CMake with presets, the Qt setup scripts, the GPLv3 `LICENSE`, formatting, and the commands in `CLAUDE.md`.
 - The libraries, split so that headless code never sees the GUI: the protocol, Reporter, the collector, the UI, and the platform code behind its own headers.
-- All six executables, each starting and printing its version.
+- All six executables, each starting and printing its version, with the `--data <folder>` test mode.
+- Qt pinned at 6.10.3, as in the other apps.
 - CI on Windows, macOS and Linux, with the address and thread sanitizers where the compiler has them.
 - The check that the headless programs link no Qt Gui or Widgets, and that the hook links no Qt at all.
 
@@ -59,17 +72,18 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 
 ## M4 Pairing and several collectors
 
-- Keys, the certificate, pairing and revoking, and HTTPS checked by fingerprint.
+- Keys, the certificate, [pairing](design.md#pairing-a-machine) by comparing a number, revoking, and HTTPS checked by fingerprint.
 - The ranked list, discovery, and moving between collectors.
 - A queue per collector, with the 30 days and the size limit.
 
-Done when a laptop with its own collector is taken off the network, keeps a live board, and the home collector catches up on return with nothing doubled.
+Done when a laptop with its own collector is taken off the network, keeps a live board, and the home collector catches up on return with nothing doubled; and when a new machine is paired without copying or typing a key.
 
 ## M5 UI: dashboards and layout
 
 - [Mirante's layout code](design.md#what-is-copied-from-mirante) with its tests, passing before the first panel is written.
 - The dashboard tabs, the dashboard list, detached windows, storage, export and import, undo.
 - A placeholder panel, and the unknown panel.
+- Window positions per monitor setup, and the macOS look ([the Qt 6 guide](platforms.md#from-the-qt-6-guide)).
 
 ## M6 UI: panels
 
@@ -79,8 +93,9 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 
 ## M7 Trays and notifications
 
-- Both tray apps, and starting at logon.
-- The [notification rules](collector.md#notifications) on the collector, and Reporter's native notifications, with a click opening the session in the UI.
+- Both tray apps, and starting at logon, with the native icon on macOS, and the tray tried again while the taskbar starts.
+- A window that a click opens comes to the current virtual desktop or Space.
+- The [notification rules](collector.md#notifications) on the collector, and Reporter's native notifications, with a click opening the session in the UI, also when the UI is already running (M0 only tried opening another app, not handing it a session on macOS). On macOS from the tray version only. One simple look; custom ones are M11.
 - ntfy.
 
 Done when a question left unanswered for a minute shows one notification on the machine in use, on Windows and macOS, also right after moving to another collector.
@@ -100,3 +115,12 @@ The [poller](collector.md#pull-requests-and-ci), the pull request chips and chec
 ## M10 Other agents
 
 The adapters and their own steps are in [other-agents.md](other-agents.md#steps).
+
+## M11 Custom notifications
+
+Looks and behaviour of my own, beyond what M7 shows, on code made to be customized. A proposal, to design when its turn comes:
+
+- **Styles** turn a notice into what to show: lines, icon, colour, image, sound, buttons, how long it stays, what it replaces. Rules on the notice's fields (kind, project, category, machine) choose one. Both are settings, not code, with an editor in the UI.
+- **Presenters** show it, one per system behind M7's interface, and leave out what that system cannot do. Windows of our own, drawn with Qt, can be one more.
+- **Buttons** name an action from one list (open the session, snooze, mute the session).
+- A notice is replaced when its session moves on, and withdrawn when the question is answered.

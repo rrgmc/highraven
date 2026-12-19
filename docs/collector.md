@@ -93,7 +93,7 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 - **A restart repeats nothing:** what notified is stored with the session. An upgrade that adds a kind counts what is already waiting as notified.
 - The same question asked again after an answer is a new wait, and notifies again.
 
-A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one, and the ID of the event that began the wait. It reads:
+A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one, and the ID of the event that began the wait. The notice is sent as these separate fields, never as finished text, so that each machine can show it [in its own style](reporter.md#notifications). The simple style reads:
 
 > **Needs input: Fix the tray icon**
 > Should I merge it? (example/shop, laptop)
@@ -188,6 +188,7 @@ So that a machine whose address changes is still found. Reporters and the UI sen
 - UDP, to `255.255.255.255`, each interface's own broadcast address, and `127.0.0.1`, sent again after a third of a second. Wait the whole second and take every answer.
 - A collector answers only private or link-local addresses inside the subnet of one of its interfaces, and this machine. Never public ones, so it cannot be used to reflect traffic. At most one answer a second per sender, and 32 in all.
 - One that listens on loopback only answers only this machine.
+- The answer also holds the collector's name and whether it is open for [pairing](design.md#pairing-a-machine), for the list a new machine picks from.
 - The answer holds no secret. The fingerprint says who it claims to be, and the HTTPS connection proves it.
 - Only when the last address fails, and at most once a minute while nothing answers.
 - Broadcasts do not cross subnets or Tailscale. For those, the address is set by hand.

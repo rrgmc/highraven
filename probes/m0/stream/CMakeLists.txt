@@ -1,0 +1,10 @@
+# Throwaway programs for M0 (docs/milestones.md): the live stream on Qt's HTTP server, and its clients.
+cmake_minimum_required(VERSION 3.21)
+project(highraven_m0_stream CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+find_package(Qt6 REQUIRED COMPONENTS Core Network HttpServer)
+add_executable(m0-stream server.cpp)
+target_link_libraries(m0-stream PRIVATE Qt6::Core Qt6::Network Qt6::HttpServer)
+add_executable(m0-client client.cpp)
+target_link_libraries(m0-client PRIVATE Qt6::Core Qt6::Network)

@@ -151,7 +151,7 @@ HTTPS with JSON bodies. Every request carries the machine's token and the protoc
 | `GET /hours?day=…` | a day's digests with each hour's working times |
 | `GET /notices?since=…` | the notices of the last hour |
 | `GET /stream` | the live stream |
-| `POST /pair`, `GET`, `DELETE /machines/{id}` | pairing, the paired machines, and revoking one |
+| `POST /pair`, `GET`, `DELETE /machines/{id}` | [pairing](design.md#pairing-a-machine), the paired machines, and revoking one. `/pair` needs no token, and is refused unless pairing is open |
 
 - **Batches in one transaction** also settle a small race: when a queue delivers the event that began a wait and the one that ended it, the notification tick never sees the session between the two.
 - **A refused event is dropped by Reporter,** not queued again, so the collector refuses only what is malformed. Anything else is a failure to retry.
@@ -163,7 +163,7 @@ Server-sent events. Proposed content: `session` (one session as `GET /sessions` 
 To get right from the start:
 
 - **A slow client never holds up the collector.** Each client has a small set of pending changes, and changes fold into it before it is served. Wait about 250 ms before writing, so a burst of events goes out as one.
-- **Drop a client** that does not take a write within 10 s. It reconnects.
+- **Drop a client** that does not take a write within 10 s. It reconnects. Also limit how long sent data may stay unacknowledged to 30 s, or a client whose network vanished stays for minutes ([platforms.md](platforms.md#the-http-server)).
 - **Send a comment line every 25 s,** so proxies keep a quiet stream open, and no write timeout on the server may cut the stream.
 - **Shutting down ends every stream first,** or the server waits for clients that never leave.
 - **Notices carry IDs.** A client that reconnects with `Last-Event-ID` gets the notices it missed, for at most the last hour. Without one, it starts at the newest. IDs are never used again, even after old notices are deleted.

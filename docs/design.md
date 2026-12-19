@@ -26,10 +26,12 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Topic | Decision | |
 |---|---|---|
 | Language | All C++ (C++20), with Qt 6 | Decided |
+| Qt version | 6.10.3, the one my other Qt apps use. All of them move to a newer one together, never this one alone ([what that needs](platforms.md#qt)) | Decided |
 | License | GPLv3 | Decided |
 | Main UI | Qt Widgets | Decided |
 | Apps | Separate: Reporter, collector, UI, and a small hook | Decided |
 | Tray | Reporter and collector are tray apps on every platform, each also with a headless command-line version | Decided |
+| Linux | The headless collector is tested, in a container. The desktop apps are kept building, but nobody tries them on a Linux desktop in M0 to M11 | Decided |
 | HTTP server | Qt's own, in the tray and the headless collector | Decided |
 | Web page | None in the first version; the phone gets ntfy notifications, and the JSON API stays complete | Decided |
 | Several collectors | Each has a fixed ID, and each machine ranks the ones it knows | Decided |
@@ -43,6 +45,10 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Name | High Raven; `highraven` in executables, package names, the bundle identifier and data folders | Decided |
 | Event format | Agent-neutral from the start ([protocol.md](protocol.md)) | Proposed |
 | Collector ID | The fingerprint of its key | Proposed |
+| Pairing | Pick a collector from a list, compare a six-digit number, click Allow. No key or token is ever shown, copied or typed | Proposed |
+| Collector's key | RSA: Windows' own TLS refuses a server with an elliptic-curve key ([platforms.md](platforms.md#the-http-server)) | Proposed |
+| Where Reporter and the hook keep their files | `.highraven` in the home folder, on every system ([why not AppData](platforms.md#the-desktop-apps-private-folders)) | Proposed |
+| Notifications | Simple ones in the first version; very customizable ones later ([M11](milestones.md#m11-custom-notifications)) | Decided |
 | Default ports | UDP 47610 for discovery, TCP 47611 for the collector, TCP 47612 for Reporter on loopback | Proposed |
 
 ## The apps
@@ -85,7 +91,8 @@ The per-machine app is called **Reporter**, not "agent": that word already means
 - **The tray and the headless version share one library.** The tray adds only an icon and a menu. A lock file lets only one of the two run for the same user and data folder.
 - **The libraries behind the headless programs never link Qt Gui or Widgets.** A test checks it, since one careless include would bring graphics libraries to the server.
 - **The collector does not host Reporter.** On the collector's machine Reporter is an ordinary client over loopback.
-- **The apps work without a tray.** GNOME shows tray icons only with an extension. With no tray available, the tray apps keep running, and the UI shows their state.
+- **The apps work without a tray.** GNOME shows tray icons only with an extension. With no tray available, after trying for a minute at sign-in, the tray apps keep running, and the UI shows their state.
+- **Every app takes `--data <folder>`**, a test mode that keeps all its state, locks and ports apart from the installed copy ([platforms.md](platforms.md#from-the-qt-6-guide)).
 - **Versions.** Machines are upgraded at different times. Every request says which protocol version it speaks, and a newer collector accepts older Reporters. An app that meets a version it cannot speak to says so by name, and never drops data for it.
 
 ### The hook
@@ -98,9 +105,10 @@ Claude Code runs the hook once per event, so it does as little as it can:
 
 Reporter empties the spool folder in order when it starts, and before it handles a newer event of the same session. The ID makes a doubled hand-over harmless: when Reporter took the event but its answer came too late, the spooled copy has the same ID and is dropped.
 
-Four rules follow from how Claude Code and the systems behave ([claude-code.md](claude-code.md), [platforms.md](platforms.md)):
+Five rules follow from how Claude Code and the systems behave ([claude-code.md](claude-code.md), [platforms.md](platforms.md)):
 
 - it never writes to stdout, and always exits 0;
+- on Windows it is built without a console, which saves 10 ms of every call;
 - it survives the `SIGTERM` that `claude -p` sends its hooks at once on macOS, until the event is handed over or spooled;
 - on Windows, Reporter is started with Explorer as its parent, outside the hook's job, or it dies with the session;
 - when Reporter was stopped on purpose, the hook does not start it again, and only spools.
@@ -112,6 +120,8 @@ The spool holds hook input, which includes prompts and replies. It is readable b
 One resident process per user per machine sees every event of that machine, in order and with no deadline from Claude Code. It keeps one queue per session so events stay in order, waits for a late question when a turn ends, reads token use from the transcript, runs the summaries (two at once, under the session's own account), finds repositories and pull request links, and keeps a queue per collector. Details in [reporter.md](reporter.md).
 
 **Only Reporter shows notifications.** The collector's tray app shows none, so a machine running both never shows one twice. A click opens the UI at that session.
+
+**On macOS only the tray version of Reporter shows them.** A headless one could, but each click would also bring up an error from macOS ([platforms.md](platforms.md#macos)). It shows none, and its `status` says so. The tray version is the main program of an app bundle marked as a background app (`LSUIElement`), since notifications need a bundle, and macOS starts its main program when an old notification is clicked.
 
 ### The collector on a server
 
@@ -130,15 +140,29 @@ The server sits behind a small interface of our own, so it can be replaced witho
 ### Identity and pairing
 
 - A collector makes a key and a self-signed certificate when it first starts. **Its ID is the key's fingerprint**, so it stays the same when its address changes, and another program cannot claim it.
-- **Pairing happens once per machine and collector.** "Pair a machine…" in the collector's tray menu, or `highraven-collector pair`, gives a short text with the collector's addresses, its fingerprint and a code that works once, for a few minutes. Pasting it into Reporter or the UI on the other machine finishes it. The collector gives each machine a token of its own, which can be revoked alone.
+- **Pairing happens once per machine and collector**, and covers Reporter and the UI of that machine together ([the steps](#pairing-a-machine)). The collector gives each machine a token of its own, which can be revoked alone.
 - **All traffic is HTTPS, checked against that fingerprint.** No certificate authority is involved.
 
 Without this, the first program that answers discovery would get the token and the events. That may pass on a home network, but not on a network someone else runs, which is where a laptop's collector is for.
 
+### Pairing a machine
+
+Keys and tokens are the programs' business. Nobody sees one, copies one, or opens a config file to pair.
+
+1. On the collector, **Pair a machine…** in its tray menu opens pairing for five minutes. Outside them a collector refuses every request, so a stranger on the network cannot make it ask.
+2. On the other machine, **Connect to a collector…**, in Reporter's tray menu and in the UI, lists by name the collectors that discovery finds open for pairing. The UI offers it by itself when the machine has none.
+3. Picking one shows the same six-digit number on both machines. When they match, **Allow** on the collector finishes it.
+
+- **The number is compared, never typed.** Both sides compute it from both keys and from a random value each, and each commits to its value before it sees the other's. So a program in between cannot make both machines show the same number. It proves the collector's fingerprint as well, which the machine then keeps.
+- **On the collector's own machine there are no steps:** Reporter and the UI pair over loopback, through a file that only their user can read.
+- **When discovery cannot find it** (Tailscale, another subnet, a container), the list has a field for a name or address. The rest is the same.
+- **With no display,** `highraven-collector pair` and `highraven-reporter pair` do the same in a terminal: a list, the number, and a yes or no.
+- **Paired machines** are listed by name in the collector's tray and in the UI, with when each was last heard from and a **Remove** button.
+
 ### Finding and preferring
 
 - Each machine keeps a **ranked list** of the collectors it is paired with. For each one it knows the last address that worked, any address set by hand (such as a Tailscale name, which discovery cannot find), and what [LAN discovery](collector.md#discovery) answers.
-- Discovery waits for every answer within its second, instead of taking the first, and considers only paired fingerprints.
+- Discovery waits for every answer within its second, instead of taking the first, and considers only paired fingerprints, except to list collectors for pairing.
 - The UI and the notifications follow the **highest-ranked collector that answers**. They move down the list when it stops answering, and back up once a better one has answered steadily for a minute.
 - In the UI, a collector can also be chosen by hand. The window always shows which one it is on, and whether that was chosen or automatic.
 
@@ -241,7 +265,7 @@ When the current collector does not know the session, as with a notification fro
 
 ### Storage
 
-Each dashboard is a JSON file in the app's own folder: ID, name, colour, order and layout. Open tabs, window positions and the current dashboard are kept apart from it, so an exported dashboard is only the dashboard. Importing gives it new IDs.
+Each dashboard is a JSON file in the app's own folder: ID, name, colour, order and layout. Open tabs, window positions (one set per monitor setup) and the current dashboard are kept apart from it, so an exported dashboard is only the dashboard. Importing gives it new IDs.
 
 ```jsonc
 {

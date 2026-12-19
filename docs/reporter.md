@@ -37,6 +37,7 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
 
 - A hook that found nothing listening starts Reporter, at most once a minute per machine, whatever the number of hooks (a small file with the time, under a lock).
 - When Reporter is set to start at logon, the hook starts that entry, so its options are kept.
+- Without such an entry, on macOS the hook starts the tray version when it is installed: a headless one [shows no notifications there](design.md#reporter). How to start the bundle from a hook is still to be tried.
 - Stopping it from its menu or with `stop` leaves a mark that keeps hooks from starting it. The next start or logon clears it. A crash or a sign-out leaves none.
 - The started process does not inherit the session's variables (`CLAUDE_CONFIG_DIR`, `CLAUDECODE`, the `CLAUDE_CODE_*` ones, `CLAUDE_PROJECT_DIR`, `CLAUDE_ENV_FILE`), since it serves every session.
 
@@ -145,6 +146,11 @@ Reporter follows the live stream of one collector ([which one](design.md#finding
 
 - It shows what it receives and decides nothing, except to skip a wait it has already shown.
 - A setting limits it to the sessions of some machines, and the tray menu turns it off.
+
+The first version shows simple notifications, in one fixed look. Later they become very customizable ([M11](milestones.md#m11-custom-notifications)). Two things keep that open, and nothing more is built for it now:
+
+- a notice stays data (kind, session, reason, project, question, times) until the code that shows it, and is never passed around as finished text;
+- each system's native code sits behind one small interface.
 - Notices go through a short queue to one thread, so a slow system call never holds the stream.
 
 ## Commands
@@ -155,7 +161,7 @@ Reporter follows the live stream of one collector ([which one](design.md#finding
 | `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries, notifications and the last error |
 | `autostart on`, `autostart off` | starting at logon |
 | `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe |
-| `pair`, `collectors` | pair with a collector, list and rank them |
+| `pair`, `collectors` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address; list and rank them |
 | `summary`, `link` | run by a session |
 | `summarize --session <id> [--dry-run]` | the automatic summary, once, by hand |
 | `skill` | write the skill into a config folder; a file someone else wrote is kept |
