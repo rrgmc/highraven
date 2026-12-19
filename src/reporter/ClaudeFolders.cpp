@@ -94,13 +94,16 @@ ClaudeFolder lookAtClaudeFolder(const AppPaths &paths, const QString &folder)
 ClaudeHooks::Result installClaudeHooks(const AppPaths &paths, const QString &folder,
                                        const QString &account)
 {
+    ClaudeHooks::Result result;
     const QString hook = programFile(u"highraven-hook"_s);
-    if (!QFileInfo(hook).isExecutable())
-        return {.error = u"the hook is missing: %1"_s.arg(QDir::toNativeSeparators(hook))};
+    if (!QFileInfo(hook).isExecutable()) {
+        result.error = u"the hook is missing: %1"_s.arg(QDir::toNativeSeparators(hook));
+        return result;
+    }
     // First, so that none is forgotten.
-    if (QString error; !noteAgentFolder(paths, folder, &error))
-        return {.error = error};
-    const ClaudeHooks::Result result = hooksIn(paths, folder, account).install();
+    if (!noteAgentFolder(paths, folder, &result.error))
+        return result;
+    result = hooksIn(paths, folder, account).install();
     if (result.error.isEmpty()) {
         ChildCommand first;
         first.program = hook;
