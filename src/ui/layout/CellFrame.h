@@ -59,6 +59,7 @@ signals:
     void dragStarted(); // the header was dragged in edit mode
     // The maximise button was clicked, or the header was double-clicked.
     void maximiseRequested();
+    void editModeChanged(bool on);
 
 protected:
     void paintEvent(QPaintEvent *event) override;

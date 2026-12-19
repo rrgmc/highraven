@@ -217,6 +217,8 @@ QString CellFrame::counts() const
 
 void CellFrame::setEditMode(bool on)
 {
+    if (d->editMode == on)
+        return;
     d->editMode = on;
     d->header->editMode = on;
     if (on)
@@ -224,6 +226,7 @@ void CellFrame::setEditMode(bool on)
     else
         d->header->unsetCursor();
     update();
+    emit editModeChanged(on);
 }
 
 bool CellFrame::editMode() const

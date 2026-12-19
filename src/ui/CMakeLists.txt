@@ -3,6 +3,10 @@ highraven_add_library(highraven_ui
     MainWindow.cpp MainWindow.h
     dashboard/Dashboard.cpp dashboard/Dashboard.h
     dashboard/DashboardStore.cpp dashboard/DashboardStore.h
+    dashboard/DashboardPage.cpp dashboard/DashboardPage.h
+    dashboard/LayoutEditor.cpp dashboard/LayoutEditor.h
+    dashboard/PanelCellFactory.cpp dashboard/PanelCellFactory.h
+    dashboard/PanelTypeList.cpp dashboard/PanelTypeList.h
     dashboard/UiState.cpp dashboard/UiState.h
     layout/CellFactory.h
     layout/CellFrame.cpp layout/CellFrame.h
