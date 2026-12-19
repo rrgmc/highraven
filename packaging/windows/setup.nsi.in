@@ -58,7 +58,7 @@ Var CollectorAtLogon
 !define MUI_COMPONENTSPAGE_SMALLDESC
 !define MUI_FINISHPAGE_NOAUTOCLOSE
 !define MUI_FINISHPAGE_TITLE "High Raven is installed"
-!define MUI_FINISHPAGE_TEXT "It sees the sessions of this computer once its hooks are in Claude Code's settings. In a terminal, for each config folder:$\r$\n$\r$\n& '$INSTDIR\highraven-reporter.exe' install --dir $$HOME\.claude$\r$\n$\r$\nIcons of Reporter and of the collector show beside the clock."
+!define MUI_FINISHPAGE_TEXT "Icons of Reporter and of the collector show beside the clock.$\r$\n$\r$\nReporter sees the sessions of the Claude Code accounts that you choose: in the window that opens when it starts for the first time, or later with Claude Code in the menu of its icon."
 !define MUI_FINISHPAGE_TEXT_LARGE
 !define MUI_FINISHPAGE_RUN ""
 !define MUI_FINISHPAGE_RUN_TEXT "Start High Raven"
@@ -252,7 +252,9 @@ Section "Collector" SecCollector
   CreateShortcut "$SMPROGRAMS\$Title\High Raven Collector.lnk" "$INSTDIR\highraven-collector-tray.exe"
 SectionEnd
 
-Section "Start the collector when I sign in" SecCollectorStart
+; Off until it is chosen: one computer has the collector that always runs, and others start theirs
+; when they are away from it.
+Section /o "Start the collector when I sign in" SecCollectorStart
 SectionEnd
 
 ; Only a choice that has changed is carried out, so that what the user did elsewhere stays. The
@@ -287,6 +289,7 @@ SectionEnd
     !insertmacro UnselectSection ${section}
   ${Else}
     StrCpy ${result} 1
+    !insertmacro SelectSection ${section}
   ${EndIf}
 !macroend
 
@@ -353,7 +356,7 @@ FunctionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "The dashboards, and Reporter: it tells of the sessions on this computer, and shows the notifications."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecReporterStart} "Its icon then always shows beside the clock."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecCollector} "Stores the sessions of all your computers, and serves them to the dashboards. Needed on one of them, the one that is always on. On a laptop it is for the time away from that one."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecCollectorStart} "So that it always answers."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecCollectorStart} "So that it always answers. For the computer that is always on."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 ; ---- Removing

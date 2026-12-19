@@ -16,6 +16,19 @@ namespace highraven
 
 using namespace Qt::StringLiterals;
 
+namespace
+{
+
+bool write(const AppPaths &paths, const QStringList &folders, QString *error)
+{
+    const QJsonObject json{{"folders"_L1, QJsonArray::fromStringList(folders)}};
+    return ensurePrivateFolder(paths.dataFolder(App::Reporter), error) &&
+           writePrivateFile(paths.agentFoldersFile(),
+                            QJsonDocument(json).toJson(QJsonDocument::Indented), error);
+}
+
+} // namespace
+
 QStringList agentFolders(const AppPaths &paths)
 {
     QFile file(paths.agentFoldersFile());
@@ -37,10 +50,14 @@ bool noteAgentFolder(const AppPaths &paths, const QString &folder, QString *erro
     if (folders.contains(path))
         return true;
     folders.append(path);
-    const QJsonObject json{{"folders"_L1, QJsonArray::fromStringList(folders)}};
-    return ensurePrivateFolder(paths.dataFolder(App::Reporter), error) &&
-           writePrivateFile(paths.agentFoldersFile(),
-                            QJsonDocument(json).toJson(QJsonDocument::Indented), error);
+    return write(paths, folders, error);
+}
+
+void startAgentFolders(const AppPaths &paths)
+{
+    QString error;
+    if (!QFile::exists(paths.agentFoldersFile()) && !write(paths, {}, &error))
+        qWarning("cannot write the list of config folders: %s", qPrintable(error));
 }
 
 } // namespace highraven

@@ -201,8 +201,8 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 - The folders that have our hooks or skill are noted in `reporter/agent-folders.json`.
 - A file that is not valid JSON, has the same key twice, or has another shape than Claude Code's is refused and left alone.
 - The old file is kept beside it as `settings.json.<time>.highraven-backup`, readable by its owner only, whenever something changes. Claude Code writes this file too, so it is read once more right before it is replaced.
-
 - The hook is then started once with `--version`: the first start of a new program is slow on macOS, and an agent could end the hook before it runs.
+- **Claude Code…** in the menu of Reporter's icon does the same in a window (`src/tray/ClaudeDialog`, over `src/reporter/ClaudeFolders`, which the commands use too). It lists `.claude` and the folders beside it, or in `.config`, that Claude Code has used, with those noted. It opens by itself once, when no folder was ever noted, and at each start while the hooks of a noted one are out of date. A test copy opens it only from the menu.
 
 ## Configuration and log
 
@@ -226,7 +226,7 @@ The same for Reporter and the collector, each with its own icon.
 
 - **The icon shows the state by its shape, not only its colour,** since macOS gives it one colour: plain when all is well, pale while starting, a dot when something waits (a collector that is not reached, or none paired), and an exclamation mark for trouble (events lost, a database that fails).
 - The first lines of the menu say the same in words, and so does the tool tip.
-- The menu opens High Raven, pairs (**Connect to a Collector…** in Reporter's, **Pair a Machine…** in the collector's), turns the notifications on and off (Reporter's), turns starting at logon on and off, and stops the program. Stopping Reporter here keeps hooks from starting it again. In a test copy the two switches are grey.
+- The menu opens High Raven, pairs (**Connect to a Collector…** in Reporter's, **Pair a Machine…** in the collector's), installs the hooks (**Claude Code…** in Reporter's), turns the notifications on and off (Reporter's), turns starting at logon on and off, and stops the program. Stopping Reporter here keeps hooks from starting it again. In a test copy the two switches are grey.
 - A click on the icon opens High Raven on Windows and Linux. On macOS it opens the menu.
 - With no place for an icon, it looks again every 2 s for a minute, then goes on without one.
 
