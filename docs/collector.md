@@ -26,7 +26,7 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 | Rule | Default | What happens |
 |---|---|---|
 | Possibly stuck | 20 min | a `working` session with no event for that long. Where Reporter does not know [the agent's process](reporter.md#when-the-process-ends), this is the only sign of a crash. One long tool call also sends nothing |
-| Possibly stuck in the background | 20 min | the same for `background` with subagents, with its own setting |
+| Possibly stuck in the background | 20 min | the same for `background` with subagents or a task of its own, with its own setting |
 | Subagent gone quiet | 1 h | an open subagent is dropped when the session's next event comes |
 | Silent tool | 20 s | a tool that began, with nothing since, [counts as waiting for me](protocol.md#guessed-waits). Only where the agent cannot announce an approval. An event can bring a time of its own |
 | CI wait | 2 h | the wait ends, and the session is `ready` |
@@ -76,7 +76,7 @@ A session's timeline is the same entries for that session alone.
 
 From a session's first event to its end, or now, each stretch is one of three:
 
-- **Working:** `working`, or `background` while subagents run.
+- **Working:** `working`, or `background` while subagents or a task of its own run.
 - **Waiting on me:** `needs_input`, `ready` or `error`.
 - **Idle:** the rest: `idle`, a turn that waits only on CI, and a working spell from the moment it became possibly stuck, so a crashed session does not run up hours.
 

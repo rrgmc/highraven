@@ -151,7 +151,8 @@ none)
     case $NAME in
     highraven)
         echo "  start High Raven Reporter from the menu, and High Raven Collector on one computer"
-        echo "  $HERE/highraven-reporter install --dir ~/.claude    # Codex: install --agent codex"
+        echo "  $HERE/highraven-reporter install --dir ~/.claude"
+        echo "    # for others: install --agent codex, or install --agent antigravity"
         ;;
     highraven-collector)
         echo "  $HERE/highraven-collector run, or the service of systemd"
@@ -161,7 +162,8 @@ none)
         echo "  in WSL, first a name of its own: \"machine\" in ~/.highraven/reporter/config.json"
         echo "  $HERE/highraven-reporter start"
         echo "  $HERE/highraven-reporter pair"
-        echo "  $HERE/highraven-reporter install --dir ~/.claude    # Codex: install --agent codex"
+        echo "  $HERE/highraven-reporter install --dir ~/.claude"
+        echo "    # for others: install --agent codex, or install --agent antigravity"
         ;;
     esac
     ;;

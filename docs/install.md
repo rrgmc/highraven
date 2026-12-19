@@ -16,7 +16,7 @@ To upgrade, start the setup of the new version. It stops what runs, keeps your c
 
 The collector can also run as a [Windows service](#the-collector-as-a-windows-service), with nobody signed in.
 
-To remove it, use **Settings > Apps**. That takes the hooks out of the settings of Claude Code and Codex too. What High Raven has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
+To remove it, use **Settings > Apps**. That takes the hooks out of the settings of Claude Code, Codex and Antigravity too. What High Raven has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
 
 ### The collector as a Windows service
 
@@ -43,7 +43,7 @@ macOS 13 or newer, Apple silicon or Intel.
 
 To upgrade, open the new one. It stops what runs, keeps your choices, and starts it again. Leaving the collector out then leaves the one that is there. What starts at sign-in is changed in the menu of each icon.
 
-To remove it, open **Uninstall High Raven** in the folder `/Library/Application Support/High Raven`. In the Finder, **Go > Go to Folder…** takes you there. It takes the hooks out of the settings of Claude Code and Codex, and the apps out of the sign-in entries first. Without that, every session shows an error for the missing program, so do not just drag the apps to the Trash.
+To remove it, open **Uninstall High Raven** in the folder `/Library/Application Support/High Raven`. In the Finder, **Go > Go to Folder…** takes you there. It takes the hooks out of the settings of Claude Code, Codex and Antigravity, and the apps out of the sign-in entries first. Without that, every session shows an error for the missing program, so do not just drag the apps to the Trash.
 
 What High Raven has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
 
@@ -89,7 +89,7 @@ sudo dnf install openssl3-libs krb5-libs dbus-libs         # Fedora 45, whose ow
    ~/highraven-reporter/highraven-reporter pair
    ```
 
-4. Put the hooks into each config folder of Claude Code: `~/highraven-reporter/highraven-reporter install --dir ~/.claude`. For Codex it is `install --agent codex`, and [a step in Codex itself](#the-hooks).
+4. Put the hooks into each config folder of Claude Code: `~/highraven-reporter/highraven-reporter install --dir ~/.claude`. For Codex it is `install --agent codex`, and [a step in Codex itself](#the-hooks). For Antigravity it is `install --agent antigravity`.
 
 Leave the folder where it is: the hooks hold its path. After moving it, do step 4 again.
 
@@ -156,7 +156,7 @@ docker exec -it highraven-collector highraven-collector pair
 
 To upgrade, unpack the new version and run its `install.sh`, as the first time. Unpacking changes nothing that is in use. `install.sh` then stops what runs, replaces it and starts it again, also the service of the collector, and a Reporter that you had stopped stays stopped. Sessions go on, and their events wait until then.
 
-To remove it, run `uninstall.sh` in its folder, such as `sh ~/highraven-reporter/uninstall.sh`. It takes the hooks out of the settings of Claude Code and Codex first, and the programs out of the menu. For the service of the collector, do this before:
+To remove it, run `uninstall.sh` in its folder, such as `sh ~/highraven-reporter/uninstall.sh`. It takes the hooks out of the settings of Claude Code, Codex and Antigravity first, and the programs out of the menu. For the service of the collector, do this before:
 
 ```sh
 systemctl --user disable --now highraven-collector
@@ -186,6 +186,8 @@ On a computer without a display, or in a script, the commands do the same, with 
 ```
 
 **Codex** is in the same window, or `install --agent codex` without `--dir`. It skips new hooks until you trust them once: type `/hooks` in Codex, or open **Settings > Hooks** in its app. `status --agent codex` says whether that is still to do. After an update that changes the hooks, trust them again.
+
+**Antigravity** is there too, or `install --agent antigravity`. Its app and its command line share one file of hooks, so one step covers both. Restart the app after it. Use version 2.41.1 of the app, or 1.5.30 of `agy`, or a newer one: an older one may refuse its tools because of a hook. It does not say when it waits for an approval, so that shows as **May need you** once a tool has been silent for a while.
 
 ## More computers
 

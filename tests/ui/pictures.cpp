@@ -587,9 +587,13 @@ struct Pictures {
         for (const QString &one : {main, work, broken})
             QDir().mkpath(one + "/projects");
         QDir().mkpath(home + "/.codex/sessions");
+        QDir().mkpath(home + "/.gemini/config");
+        QDir().mkpath(home + "/.gemini/antigravity");
         QString error;
         if (!setUpAgentFolder(paths, {"claude", main}, "personal", true, &error) ||
-            !setUpAgentFolder(paths, {"codex", home + "/.codex"}, "personal", false, &error))
+            !setUpAgentFolder(paths, {"codex", home + "/.codex"}, "personal", false, &error) ||
+            !setUpAgentFolder(paths, {"antigravity", home + "/.gemini/config"}, "personal", false,
+                              &error))
             qWarning("%s", qPrintable(error));
         AgentHooks(
             claudeHooks(), work,
@@ -603,7 +607,7 @@ struct Pictures {
         dialog.show();
         auto *list = dialog.findChild<QTreeWidget *>();
         const QStringList names{"claude-installed", "claude-broken", "claude-outdated",
-                                "codex-installed"};
+                                "codex-installed", "antigravity-installed"};
         for (int row = 0; row < list->topLevelItemCount(); ++row) {
             list->setCurrentItem(list->topLevelItem(row));
             take(dialog, names.value(row));

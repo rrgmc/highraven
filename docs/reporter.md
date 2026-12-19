@@ -1,6 +1,6 @@
 # The hook and Reporter
 
-What runs on every machine. The decisions are in [design.md](design.md#the-apps), the events in [protocol.md](protocol.md), and the facts about the agents in [claude-code.md](claude-code.md) and [codex.md](codex.md).
+What runs on every machine. The decisions are in [design.md](design.md#the-apps), the events in [protocol.md](protocol.md), and the facts about the agents in [claude-code.md](claude-code.md), [codex.md](codex.md) and [antigravity.md](antigravity.md).
 
 The rule above all others: **a session is never slowed down, broken or changed by being watched.** A failure here costs an event, never a turn.
 
@@ -50,7 +50,7 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
 - When Reporter is set to start at logon, the hook starts the same program as that entry, the tray version. It has no time to ask the system, so `reporter/start.json` names the program: `{"program": "…"}`. Reporter writes it when it starts and when the entry changes, and removes it when there is none. A program that is not there any more counts as none.
 - Without such an entry, on macOS the hook starts the tray version when it is installed: a headless one [shows no notifications there](design.md#reporter). It starts the program inside the bundle directly; whether its notifications then work is still to be tried.
 - Stopping it from its menu or with `stop` leaves a mark that keeps hooks from starting it. The next start or logon clears it. A crash or a sign-out leaves none.
-- The started process does not inherit the session's variables (`CLAUDE_CONFIG_DIR`, `CLAUDECODE`, the `CLAUDE_CODE_*` ones, `CLAUDE_PROJECT_DIR`, `CLAUDE_ENV_FILE`, the `CODEX_*` ones), since it serves every session.
+- The started process does not inherit the session's variables (`CLAUDE_CONFIG_DIR`, `CLAUDECODE`, the `CLAUDE_CODE_*` ones, `CLAUDE_PROJECT_DIR`, `CLAUDE_ENV_FILE`, the `CODEX_*` and `ANTIGRAVITY_*` ones), since it serves every session.
 
 ## Handling an event
 
@@ -71,11 +71,11 @@ One `Agent` (`src/reporter/Agent.h`) for each, found by the name that the hook b
 - how its transcripts are read: which lines count, and what a line adds;
 - the project of a worktree that it made itself;
 - [which process](#when-the-process-ends) above the hook ends with the session, if any;
-- which file holds its hooks, which events we use, and how a command is written there; the editing of the file is the same for all;
+- which file holds its hooks, which events we use, how a command is written there, and whether ours are in a group with our name; the editing of the file is the same for all;
 - which config folders there are, and which one is meant when none is named;
 - what the user still has to do after installing, and whether the agent runs the hooks.
 
-What a hook cannot say, the event marks as being in the transcript. Reporter reads it and then drops the event or sends it: whether a model answers an approval, and whether a failed request ended the turn.
+What a hook cannot say, the event marks as being in the transcript. Reporter reads it and then drops the event or sends it: whether a model answers an approval, and whether a failed request ended the turn. Antigravity's reply is only there too.
 
 ### What still waits
 
@@ -89,6 +89,21 @@ A tool's end that is kept back and has a pull request link goes out as `pr.link`
 
 - **A `Stop` is held for 300 ms** from its arrival. A `PostToolUse` of the main thread that arrives meanwhile goes first, unless a new prompt, start, end or stop came before it. That is how a question or a wait armed at the last moment is not missed. Each move is logged with its gap, to see whether 300 ms is right. The turn's end then takes the time of that tool's end when it was the earlier one, since the collector goes by the time.
 - **The transcript read waits** up to 3 s for the turn's last reply to be whole, trying again every 20 ms. Not for a turn that was broken off: its reply may never come.
+
+- **Work that goes on after it** is `background` on the event, when the agent says so. Antigravity starts again by itself when that work is over, in a way that looks like my last prompt sent once more. Then it goes out as a `tool.end`, and is no new prompt. A real prompt with the same words just then is taken for it too. The end of a tool that comes after such an agent's turn says nothing of the session, so it is not sent.
+
+### A tool that is about to run
+
+Only [an agent that cannot announce an approval](protocol.md#guessed-waits) has a hook before every tool, and sends `tool.start` with the time for which silence means nothing. It waits 1 s here: when the tool has ended by then, nothing was asked, and it is dropped. So a session that reads a hundred files does not send a hundred events. A later `tool.start` that went out lets the tool's end pass the throttle, or the collector would guess a wait that is over.
+
+### Turns that end without a word
+
+Antigravity says nothing when I cancel a turn, or decline an approval over ACP. Its transcript does, so Reporter looks there (`src/reporter/BrokenTurns`):
+
+- **Only while a turn is open and silent.** The first look is 3 s after the session's last event, and the next ones each after a tenth of the silence so far, between 3 s and 5 min. A wait of an hour is some 60 looks.
+- **Only at the last line,** and only when the file has changed since the last look. A look has 2 s.
+- **What counts:** a step that was cancelled and is not older than the turn, or the failed step of the very call that nothing was heard of since. A tool that fails is no end. The line has to be 2 s old, since another one may follow it.
+- The end is a `turn.end` with `cancelled` and the origin `text`. It has the time of that line, and the same ID for the same turn, so one that is sent again after a crash counts once. When the session goes on meanwhile, nothing is sent.
 
 ### What can block
 
@@ -104,6 +119,7 @@ An agent that is killed or crashes says nothing, and some never do. So Reporter 
 |---|---|
 | Claude Code | the nearest program `claude`, or one in its `claude/versions` folder. There is [one for each session](claude-code.md#processes) |
 | Codex | the nearest `codex`, unless it is [the one that all terminals share](codex.md#processes): its parent is another `codex`, or gone, or its path has `app-server-daemon`. There only `SessionEnd` counts |
+| Antigravity | the nearest `agy` or `language_server`. The app runs all of its conversations in one, so its end ends them all. Not the `agy server` that all terminals share: its parent is another `agy`, or gone. Such a session has no end |
 
 - **Only shells may be between** the hook and the agent. Any other program means that it is not known, since it can itself run inside another session. So Claude Code run by `node`, as an npm package, has no end by its process.
 - **A process is its ID and its start,** since IDs are used again, on Linux with the boot too. One that cannot be looked at, as another user's or in another container, is not gone: nothing is known of it.
@@ -118,7 +134,9 @@ An agent that is killed or crashes says nothing, and some never do. So Reporter 
 
 - the first after any state but `working`, so that approving a permission clears the wait at once;
 - one that carries a pull request link, or a changed list of repositories or branches;
-- a subagent's first after its own question, which the tools of the others do not use up.
+- a subagent's first after its own question, which the tools of the others do not use up;
+- the end of a tool whose [start went out](#a-tool-that-is-about-to-run);
+- the session's own first after its turn ended, also when a subagent has worked since.
 
 ## The session cache
 
@@ -128,7 +146,8 @@ Per session, in a file readable by its owner only, and **never sent**:
 - whether either changed since the last summary, and when summaries were tried and sent;
 - the open question, and the CI waits;
 - the repositories, the transcript positions, the token totals, and the ID of Remote Control;
-- the process that runs it, the time of its newest event, and its link in the agent's own app.
+- the process that runs it, the time of its newest event, and its link in the agent's own app;
+- for an agent whose turns can end without a word: the open turn's place in the transcript, and a hash of the last prompt.
 
 An entry goes when the session ends, or after 24 hours without an event. With a process to watch it stays for 30 days, or the end of a session that was left open over a weekend would be missed. Nothing that outlives the session may create it again.
 
@@ -189,7 +208,7 @@ One line per session, written on its own machine, saying what is being worked on
 ### On demand
 
 - A skill, `/highraven-summary`, has the session's own Claude write its status and run `highraven-reporter summary --text '…'`. It knows the whole conversation, and costs no extra call.
-- The command finds the session in `CLAUDE_CODE_SESSION_ID`, or Codex's `CODEX_SESSION_ID`. The skill itself is for Claude Code only.
+- The command finds the session in `CLAUDE_CODE_SESSION_ID`, Codex's `CODEX_SESSION_ID`, or Antigravity's `ANTIGRAVITY_CONVERSATION_ID`. The skill itself is for Claude Code only.
 - **When the command could not run,** such as in plan mode, the skill still ends its reply with exactly those lines. A prompt that starts with the skill's name marks the session, and on the turn's `Stop` the reply goes out as the summary. The command clears the mark, so a turn never sends two.
 - That turn is not cached and starts no automatic summary.
 
@@ -237,7 +256,7 @@ The first version shows simple notifications, in one fixed look. Later they beco
 | `run` | Reporter in the foreground |
 | `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries, notifications and the last error, and with `--dir <config folder>` or `--agent codex` whether the hooks are in it, and whether Codex runs them |
 | `autostart on`, `off`, `status` | starting the tray version at logon. The running Reporter does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. Where the tray version is not installed, as with the archive for Linux, `on` says so. `highraven-collector` has the same command |
-| `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude\|codex --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. For Codex, `--dir` can be left out: then it is `CODEX_HOME`, or `~/.codex`. `uninstall` without `--dir` takes our hooks and our skill out of every folder that had them, or with `--agent` out of that agent's, as an installer needs: a hook whose program is gone shows an error in every session |
+| `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude\|codex\|antigravity --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. For Codex, `--dir` can be left out: then it is `CODEX_HOME`, or `~/.codex`. For Antigravity too: it is `~/.gemini/config`. `uninstall` without `--dir` takes our hooks and our skill out of every folder that had them, or with `--agent` out of that agent's, as an installer needs: a hook whose program is gone shows an error in every session |
 | `pair [<address>]` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address |
 | `collectors` | list them in their order, with whether each answers. `collectors main <which>` makes one the main one, `collectors use <which>` uses another one until the main one is back, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
 | `summary`, `link` | run by a session |
@@ -248,14 +267,15 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 
 ### Installing the hooks
 
-- Only `settings.json` of the folder given is changed, or Codex's `hooks.json`, and in it only our own entries: those that run a program named `highraven-hook` with the same `--data`. So a hook whose program has moved is put right, and an installed copy and a test copy leave each other's alone.
+- Only `settings.json` of the folder given is changed, or the `hooks.json` of Codex or Antigravity, and in it only our own entries: those that run a program named `highraven-hook` with the same `--data`. So a hook whose program has moved is put right, and an installed copy and a test copy leave each other's alone.
 - Every other byte stays, with its order, spaces and line ends. `uninstall` takes out what `install` put in.
 - The folders that have our hooks or skill are noted in `reporter/agent-folders.json`, each with its agent.
 - A file that is not valid JSON, has the same key twice, or has another shape than the agent's is refused and left alone.
 - The old file is kept beside it as `settings.json.<time>.highraven-backup`, readable by its owner only, whenever something changes. Claude Code writes this file too, so it is read once more right before it is replaced.
+- **Antigravity's file has named groups,** and ours is `highraven`. Every other group stays as it is. What somebody else wrote into ours, such as `"enabled": false`, stays until `uninstall` takes the group out, and `status` says when the group is turned off.
 - **Codex runs a hook only after the user has trusted it.** `install` says so. `status` asks `codex app-server`, for 10 s at most, and says how many are skipped or turned off. Without an answer it says that it does not know.
 - The hook is then started once with `--version`: the first start of a new program is slow on macOS, and an agent could end the hook before it runs.
-- **Coding Agents…** in the menu of Reporter's icon does the same in a window (`src/tray/AgentsDialog`, over `src/reporter/AgentSetup`, which the commands use too). It lists `.claude` and the folders beside it, or in `.config`, that Claude Code has used, `.codex` and the folders beside it that Codex has used, with those noted. It does not ask Codex about trust, only says what is left to do. It opens by itself once, when no folder was ever noted, and at each start while the hooks of a noted one are out of date. A test copy opens it only from the menu.
+- **Coding Agents…** in the menu of Reporter's icon does the same in a window (`src/tray/AgentsDialog`, over `src/reporter/AgentSetup`, which the commands use too). It lists `.claude` and the folders beside it, or in `.config`, that Claude Code has used, `.codex` and the folders beside it that Codex has used, `.gemini/config` where Antigravity has been used, with those noted. It does not ask Codex about trust, only says what is left to do. It opens by itself once, when no folder was ever noted, and at each start while the hooks of a noted one are out of date. A test copy opens it only from the menu.
 
 ## Configuration and log
 

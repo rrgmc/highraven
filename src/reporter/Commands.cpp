@@ -250,7 +250,7 @@ void printStatus(const QJsonObject &status, const AppPaths &paths)
         printLine(u"  last error: "_s + error);
 }
 
-// "claude|codex"
+// Such as "claude|codex".
 QString agentNames(const QString &between)
 {
     QStringList names;

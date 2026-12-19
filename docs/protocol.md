@@ -114,6 +114,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `repos` | any but `session.end` | the repositories the session works in ([reporter.md](reporter.md#repositories)): `[{"dir", "repo", "branch", "head_sha", "touched_at"}]`, at most 10 |
 | `last_seen_at` | `session.end` | when the session was last heard of. It is there only when nobody knows when the session ended: some time between the two |
 | `pr_urls` | `tool.end`, `pr.link` | pull or merge request URLs, at most 5 |
+| `background` | `turn.end` | `true` when the agent says that something it began goes on, and that it will go on itself when that is over: a command, or anything else that has no events of its own. Left out otherwise |
 | `wait_pr` | `turn.end` | the CI wait the turn left armed: the pull request's URL, or `ci` when it is not known |
 | `tokens` | `turn.end`, `subagent.end` | `model`, `context`, `window`, and the totals `input`, `cache_write`, `cache_read`, `output`, subagents included |
 | `summary`, `summary_source` | `summary` | one line of at most 300 characters; `auto` or `manual` |
@@ -128,7 +129,7 @@ The question and the summary are cleaned the same way on both sides: runs of whi
 | `working` | a turn is running |
 | `needs_input` | blocked on me, with a reason, and the question when there is one |
 | `ready` | the turn ended, my move |
-| `background` | the turn ended, and work goes on: subagents, or a wait on CI |
+| `background` | the turn ended, and work goes on: subagents, a task of its own, or a wait on CI |
 | `error` | the turn failed |
 | `ended` | the session closed |
 | `unknown` | events arrive, but none has said yet what the session is doing |
@@ -142,7 +143,7 @@ The question and the summary are cleaned the same way on both sides: runs of whi
 | `session.start` | `idle`; with source `compact`, no change: the session goes on with what it was doing |
 | `turn.start`, `tool.start`, `tool.end` | `working` |
 | `input.required` | `needs_input` |
-| `turn.end` | `needs_input` when it carries a question; else `error` when `stop_reason` is `error`; else `background` when subagents run or CI is awaited; else `ready` |
+| `turn.end` | `needs_input` when it carries a question; else `error` when `stop_reason` is `error`; else `background` when it carries that, subagents run or CI is awaited; else `ready` |
 | `turn.idle` | as a `turn.end` without a question, except for an open question, below |
 | `turn.error` | `error` |
 | `session.end` | `ended` |
@@ -182,19 +183,20 @@ An agent can send an old event again, with a hook call and so an ID of its own. 
 
 Dropped means that it changes nothing, not even the time of the last activity. It stays in the log.
 
-**A real second one counts,** since something comes between the two: the work in the background that ended, or the answer to the first question. An adapter whose agent wakes up without any event has to send one, or use another `turn_id`. Antigravity's second `Stop` follows a `PreInvocation`, which is a `turn.start`, and its hooks give no turn ID, so there the rule drops nothing. Without a `turn_id` no event is a repeat.
+**A real second one counts,** since something comes between the two: the work in the background that ended, or the answer to the first question. An adapter whose agent wakes up without any event has to send one, or use another `turn_id`. Antigravity's second `Stop` follows a `PreInvocation`, which is a `tool.end`, and its hooks give no turn ID, so there the rule drops nothing. Without a `turn_id` no event is a repeat.
 
 ### Background
 
 - The collector keeps each session's subagents: `subagent.start` opens one, `subagent.end` ends it.
+- A `turn.end` with `background` makes the session `background` too, for work that has no events of its own. That lasts until the session's own next event that says what it does: the agent goes on, I send a prompt, or it ends. Neither a subagent's end nor the end of a CI wait makes it `ready` before. An older collector does not know the field and shows `ready`; an older Reporter does not send it.
 - A `turn.end` or `turn.idle` with any open makes the session `background`, not `ready`.
 - An event from inside a subagent (it carries `subagent_id`) after the turn has ended makes the session `background`, not `working`. While the turn runs, it is `working` as usual. It never clears an error, an end, or a question the turn ended with.
 - A `subagent.start` in a `ready` or `idle` session makes it `background`.
 - A subagent can start again after its end, when the session sends it more work. It is open again until its next end.
-- The last `subagent.end` makes a `background` session `ready`, unless it also waits on CI.
+- The last `subagent.end` makes a `background` session `ready`, unless it also waits on CI or on a task of its own.
 - A subagent whose end is lost is dropped when the session's next event comes after an hour without one from it (a setting), when the session ends, or when a new process starts (`session.start` with `startup` or `resume`).
 
-Known limits: a background shell command has no event when it ends, so a session waiting only on one shows `ready`. A permission that a background subagent asks for after the turn ended leaves the session `working`, not `background`, once approved.
+Known limits: Claude Code and Codex do not say that a shell command goes on in the background, so a session of theirs waiting only on one shows `ready`. A permission that a background subagent asks for after the turn ended leaves the session `working`, not `background`, once approved.
 
 ### Waiting on CI
 
@@ -204,7 +206,7 @@ A turn often ends while GitHub works: the session turned on auto-merge, joined a
 - The wait ends at the next `turn.start`, `turn.error` or `session.end`; when the [poller](collector.md#pull-requests-and-ci) sees the pull request merged, closed, or failing a check in a poll made since the wait began; or after 2 hours (a setting).
 - When the poller ends the wait, the collector logs an event of its own, `ci.wait.end`, with the reason, so the feed can say why, and leaves the session's last activity alone. Reporters cannot send that event.
 - The 2 hours need no event: they are read from the clock, like a stuck spell, and the feed gives `cap` as the reason.
-- A session in `background` only for CI is never possibly stuck. With subagents too, it can be.
+- A session in `background` only for CI is never possibly stuck. With subagents or a task of its own too, it can be.
 - Only waits that the session armed itself are seen.
 
 ### What says nothing about the state
