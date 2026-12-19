@@ -28,6 +28,11 @@ TokenUse useOf(const QJsonObject &counts)
 // that was forked begin with what the other one had used.
 void addCount(const QJsonObject &info, TranscriptRead &read)
 {
+    const QJsonValue input = info["total_token_usage"_L1]["input_tokens"_L1];
+    if (!read.check.expect(Reading::Tokens,
+                           input.isDouble() && info.value("last_token_usage"_L1).isObject(),
+                           u"a token_count in the transcript has no total and last use"_s))
+        return;
     const QJsonObject lastCounts = info.value("last_token_usage"_L1).toObject();
     const TokenUse total = useOf(info.value("total_token_usage"_L1).toObject());
     const TokenUse last = useOf(lastCounts);
@@ -65,8 +70,12 @@ void addLine(const QByteArray &line, TranscriptKind, TranscriptRead &read)
     if (type != "event_msg"_L1)
         return;
     const QString event = payload.value("type"_L1).toString();
-    if (event == "token_count"_L1 && payload.value("info"_L1).isObject())
-        addCount(payload.value("info"_L1).toObject(), read);
+    const QJsonValue info = payload.value("info"_L1);
+    if (event == "token_count"_L1 && info.isObject())
+        addCount(info.toObject(), read);
+    else if (event == "token_count"_L1) // null when it has no counts
+        read.check.expect(Reading::Tokens, info.isNull(),
+                          u"a token_count in the transcript has no info"_s);
     else if (event == "task_complete"_L1 && payload.value("error"_L1).isObject())
         read.failedTurn = payload.value("turn_id"_L1).toString();
 }

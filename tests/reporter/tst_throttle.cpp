@@ -47,6 +47,7 @@ private slots:
     void afterAWaitAtOnce();
     void repositories();
     void pullRequests();
+    void tasks();
     void aSubagentsQuestion();
     void afterAToolThatBegan();
     void aSubagentAfterTheTurn();
@@ -117,6 +118,16 @@ void ThrottleTest::pullRequests()
 
 // The question ends only with the same subagent's next event (docs/protocol.md, "Questions"), so
 // the others' tools must not use up the one that passes.
+void ThrottleTest::tasks()
+{
+    Throttle throttle(30s);
+    QVERIFY(throttle.passes(made(EventType::TurnStart, kStart)));
+    Event changed = tool(kStart + 1s);
+    changed.tasks.emplace(); // that there is none any more is news too
+    QVERIFY(throttle.passes(changed));
+    QVERIFY(!throttle.passes(tool(kStart + 2s)));
+}
+
 void ThrottleTest::aSubagentsQuestion()
 {
     Throttle throttle(30s);

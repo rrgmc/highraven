@@ -18,6 +18,9 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver);
 // links away with anything else.
 void addClaudeRemoteLinks(Event &event, const QString &remoteSession);
 
+// What both kinds of ID have behind their "session_" or "cse_", or empty for anything else.
+QString claudeRemoteId(const QString &remoteSession);
+
 // The skill that has a session write its own summary, as it is typed: /highraven-summary.
 inline const QString kSummarySkill = QStringLiteral("highraven-summary");
 

@@ -241,6 +241,14 @@ void printStatus(const QJsonObject &status, const AppPaths &paths)
         if (const QString error = collector["last_error"_L1].toString(); !error.isEmpty())
             printLine(u"  last error: "_s + error);
     }
+    const QJsonArray unreadable = status.value("unreadable"_L1).toArray();
+    for (const QJsonValue &problem : unreadable) {
+        printLine(u"cannot read %1 of %2 since %3: %4"_s.arg(
+            problem["what"_L1].toString(), problem["agent"_L1].toString(),
+            ago(problem["since"_L1].toString()), problem["why"_L1].toString()));
+    }
+    if (!unreadable.isEmpty())
+        printLine(u"  an update may have changed how it writes that; the rest goes on"_s);
     printNotifications(status.value("notifications"_L1).toObject());
     const QJsonObject summaries = status.value("summaries"_L1).toObject();
     printLine(u"automatic summaries: %1, last sent %2"_s.arg(

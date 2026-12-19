@@ -31,6 +31,16 @@ public:
 
     // What a hook's input says. Nothing when that is nothing of a session.
     virtual std::optional<AgentEvent> read(const HandOver &handOver) const = 0;
+    // The fields of a hook's input that name the event and the session. They are in all of them, so
+    // without one the agent writes its hooks in another way now.
+    struct HookFields {
+        QLatin1StringView event;
+        QLatin1StringView session;
+    };
+    virtual HookFields hookFields() const
+    {
+        return {QLatin1StringView("hook_event_name"), QLatin1StringView("session_id")};
+    }
     // The process whose end is also the end of the session that a hook came from, out of those
     // above the hook. A wrong one ends a session that goes on, so where it is not sure there is
     // none.

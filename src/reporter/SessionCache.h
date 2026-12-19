@@ -4,6 +4,8 @@
 #include "protocol/Capabilities.h"
 #include "protocol/Time.h"
 #include "reporter/CiWaits.h"
+#include "reporter/FormatCheck.h"
+#include "reporter/TaskList.h"
 #include "reporter/Transcript.h"
 
 #include <QDateTime>
@@ -81,6 +83,10 @@ struct CachedSession {
     };
     std::optional<OpenTurn> openTurn;
     QList<CiWait> waits;
+    TaskList tasks;
+    bool tasksChanged = false; // since the collector was told of them
+    QStringList unreadable;    // what cannot be read of it, as Event::unreadable
+    bool unreadableChanged = false;
     QList<Repository> repositories; // the most recently touched first
     SessionTokens tokens;
     QString model;
@@ -88,6 +94,8 @@ struct CachedSession {
 
     // Takes what an event says of the session. Keeps the last `maxPrompts` prompts.
     void record(const AgentEvent &event, int maxPrompts);
+    // What was and what was not as it is known to be.
+    void note(const FormatCheck &check);
     // The whole last reply of a turn, when it came from the transcript.
     void noteReply(const QString &text);
     // Whether the turn that seems to begin is the last one, which goes on by itself.
