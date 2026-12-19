@@ -1,6 +1,6 @@
 # How Codex behaves
 
-What an adapter for OpenAI Codex can rely on. Seen in December 2026 on Windows 11, with a hook on 13 of its 14 events: the command line 0.179.0 through `codex app-server` and `codex exec`, and the desktop app 26.1215. Not seen: turns in the terminal UI, the IDE extension, macOS, compaction, an error or a usage limit in the middle of a turn. What only the docs say is marked so.
+What an adapter for OpenAI Codex can rely on. Seen in December 2026 on Windows 11, with a hook on its events: the command line 0.179.0 through `codex app-server` and `codex exec`, and the desktop app 26.1215. Not seen: turns in the terminal UI, the IDE extension, macOS. What only the docs say is marked so. What is marked (stand-in) was seen on 0.179.0 with an invented model on the same computer in the place of OpenAI's, so Codex's own part is real and the model's answers are not.
 
 Reference: <https://learn.chatgpt.com/codex/hooks.md>
 
@@ -8,11 +8,31 @@ Reference: <https://learn.chatgpt.com/codex/hooks.md>
 
 - `hooks.json` in `CODEX_HOME` (`~/.codex`) holds them for the command line and the app. Its shape is Claude's: an event, a list of groups, a list of commands.
 - The running app picked up new hooks without a restart.
-- On Windows they run through `powershell.exe`, in the session's folder. A hook gets no variable that names the session.
+- On Windows they run through `powershell.exe`, in the session's folder. A path in quotes is only a text there, so ours are written `& 'C:\my folder\highraven-hook.exe' --agent codex`, with a single quote doubled. That works with spaces and quotes in the path, and prompts in other alphabets arrive whole.
+- A hook gets no variable that names the session. It has `CODEX_HOME` when Codex was started with it. Commands that Codex's shell tool runs have `CODEX_SESSION_ID`, `CODEX_HOME` and more.
 - Printing nothing and exiting with 0 changes nothing.
-- A hook holds the session up. Each step with one took about a quarter of a second, with a hook that itself needs under 0.1 s. `async` avoids that, for at most 8 at a time and not for `SessionEnd` (docs; not tried).
+- A hook holds the session up. Each step with one took about a quarter of a second, with a hook that itself needs under 0.1 s.
+- **`async` is not worth it** (stand-in). Such hooks start in no fixed order: one of a request to the model came before the prompt's. At most 8 run at a time, and the ninth waited 2 s. At the end of `codex exec` those still running are lost, and of a whole short session only `SessionEnd` arrived. We use it for `PostModelRequest` alone, where only a failure counts.
+- `matcher` works on the tools' hooks. On `PostModelRequest` it does not pick the `status`.
 
-**Each hook must be trusted once,** in `/hooks` on the command line or under Settings > Hooks in the app (docs). Trust belongs to the hook's exact definition, so a changed command must be trusted again (docs). An untrusted hook is skipped, and over the app server nothing warned about it. `hooks/list` of `codex app-server` gives a `trustStatus` for each, so `status` can tell.
+**Each hook must be trusted once,** in `/hooks` on the command line or under Settings > Hooks in the app (docs). Trust belongs to the hook's exact definition, so a changed command must be trusted again (docs). An untrusted hook is skipped, and over the app server nothing warned about it. `hooks/list` of `codex app-server` gives a `trustStatus` for each (`untrusted`, `trusted`, `modified`, `managed`), so `status` can tell. It answers in 0.1 s, or 0.7 s at first. Its input must stay open until then: it leaves at the end of it, answered or not.
+
+### Events used
+
+| Hook | Event |
+|---|---|
+| `SessionStart` | `session.start` |
+| `UserPromptSubmit` | `turn.start`; the answer to a question is a `tool.end` |
+| `PermissionRequest` | `input.required`, unless a model reviews |
+| `PreToolUse`, only for `^request_user_input` | `input.required` |
+| `PostToolUse` | `tool.end`, except of `request_user_input_async` |
+| `PostModelRequest`, `async` | `turn.error` when it failed and the transcript says that the turn ended so |
+| `Stop`, `Interrupt` | `turn.end`, with `end_turn` or `cancelled` |
+| `SubagentStart`, `SubagentStop` | `subagent.start`, `subagent.end` |
+| `PreCompact` | `context.compact` |
+| `SessionEnd` | `session.end`, spooled first |
+
+There is no hook before the other tools, since each would hold the session up and say nothing new.
 
 ## What happens, and what the hooks say
 
@@ -21,21 +41,28 @@ Every hook has `session_id`, `transcript_path`, `cwd` and `model`, and all but `
 | What happens | Hooks |
 |---|---|
 | First prompt | `SessionStart` with `source` `startup`, then `UserPromptSubmit` with the `prompt` |
-| A resumed session | `SessionStart` with `resume`, at its first prompt |
-| A tool | `PreToolUse`, `PostToolUse`; a command is `Bash`, in PowerShell too |
+| A resumed session | `SessionStart` with `resume`, at its first prompt; a forked one has `fork` (stand-in) |
+| A tool | `PreToolUse`, `PostToolUse`; a command is `Bash`, in PowerShell too, and its output a plain text. `apply_patch` has the whole patch in `command`. An MCP tool is `mcp__<server>__<tool>` |
 | Waiting on an approval | `PermissionRequest`, just before the question shows |
 | Approval given | nothing until the next call of the model or the command's end |
+| Several calls in one reply | they run at once, and more than one can wait on an approval (stand-in) |
 | Approval declined | no `PostToolUse`; the turn goes on and ends with `Stop` |
 | Turn cancelled, also from an approval | `Interrupt` |
 | Turn done | `Stop` with `last_assistant_message` |
 | A question | `PreToolUse` and at once `PostToolUse` for `request_user_input_async`, with the question and its options |
-| Subagent | `SubagentStart`, `SubagentStop` with `agent_id`; `session_id` is the parent's |
+| A question in plan mode | `PreToolUse` for `request_user_input`, and `PostToolUse` only with the answer (stand-in) |
+| A request to the model fails | `PostModelRequest` with `status` `failed`, for each try that is not repeated in silence, and no `Stop` (stand-in) |
+| Compaction | `PreCompact` and `PostCompact` with `trigger`; no prompt and no `Stop` (stand-in, by hand) |
+| Subagent | `SubagentStart`, `SubagentStop` with `agent_id`; `session_id` is the parent's. Its first prompt is a `UserPromptSubmit` with an `agent_id`, and the parent's `Stop` can come first (stand-in) |
 | Session closed | `SessionEnd`, also for a terminal session that never had a prompt and so no `SessionStart` |
 | **App closed, or process killed** | **nothing**, not for a running turn and not for an idle session |
 
 - **An approval is not always mine.** With automatic review ("Approve for me" in the app), `PermissionRequest` comes just the same, and a model answers it seconds later. The hook does not say so. The transcript does: the last `turn_context` has `approvals_reviewer`, which is `auto_review` or `user`.
+- **An approval does not say which call it is about.** It has no `tool_use_id`, only the same `tool_name` and `command` as the call. The transcript gets the calls' outputs, and then a `token_count`, once all calls of that reply are over, declined ones too (stand-in).
 - **A question does not stop the turn.** The tool returns at once, so its `PostToolUse` is no answer. In the app the agent then waited with a tool of its own, and over the app server the turn ended with the question still open.
 - **The answer is a `UserPromptSubmit`** that begins with `<send_user_message_question_reply>`. In the app it had the `turn_id` of the running turn. It is neither a new turn nor a title.
+- **A failed request does not say whether the turn is over.** The transcript does: `task_complete` with the `turn_id` and an `error`, such as `usage_limit_exceeded` (stand-in). `codex exec` ends the session right after it, so there the error is often not seen.
+- Codex's own worktrees are in `worktrees/<id>/<project>` of `CODEX_HOME` (stand-in).
 - `permission_mode` was `default` everywhere, in plan mode too.
 
 ## Processes
@@ -47,6 +74,8 @@ Every hook has `session_id`, `transcript_path`, `cwd` and `model`, and all but `
 
 - The transcript has a `token_count` after each reply: the total, the last reply and `model_context_window`. `PostModelRequest` gives the use of one request, without the window.
 - `input_tokens` **includes** the cached ones, which Claude's does not: take `cached_input_tokens` off.
+- **Count the differences of the total** (`total_token_usage`), since the same `token_count` can come twice. The file of a forked session begins with the total of the other one. After a compaction the last reply's counts are 0, with only `total_tokens`, a guess at what is left (all stand-in).
+- A subagent has a transcript of its own, in `agent_transcript_path`.
 - The transcript also has `task_complete` and `turn_aborted`. After the app was closed in the middle of a turn it has neither.
 
 ## The app server

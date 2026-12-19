@@ -84,14 +84,14 @@ void addLinks(const QString &text, QStringList &links)
 
 QStringList pullRequestsOf(const ToolCall &call)
 {
-    if (call.tool == u"mcp__ccd_pr__bind_pr") // its answer names it in words only
-        return pullRequestsIn(call.input[u"url"].toString());
+    if (!call.pullRequest.isEmpty())
+        return pullRequestsIn(call.pullRequest);
     // Not update_pull_request: to edit one does not make it the session's.
     const bool server = call.tool.startsWith(QLatin1StringView("mcp__")) &&
                         (call.tool.endsWith(QLatin1StringView("create_pull_request")) ||
                          call.tool.endsWith(QLatin1StringView("create_merge_request")) ||
                          call.tool.endsWith(QLatin1StringView("pull_request_read")));
-    if (!server && !namesPullRequests(call.shellCommand()))
+    if (!server && !namesPullRequests(call.command))
         return {};
     QStringList links;
     for (const QString &text : call.responseTexts())

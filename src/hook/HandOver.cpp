@@ -71,14 +71,20 @@ std::string handOverBody(const HookOptions &options, const std::string &id, std:
                        ",\"agent\":" + jsonString(options.agent);
     if (!options.account.empty())
         body += ",\"account\":" + jsonString(options.account);
-    if (const auto folder = hookVariable("CLAUDE_CONFIG_DIR"))
+    // One agent can have been started by another, whose variables say nothing of its sessions.
+    const bool isClaude = options.agent == "claude";
+    const auto ofClaude = [isClaude](const char *name) {
+        return isClaude ? hookVariable(name) : std::nullopt;
+    };
+    if (const auto folder =
+            options.agent == "codex" ? hookVariable("CODEX_HOME") : ofClaude("CLAUDE_CONFIG_DIR"))
         body += ",\"config_dir\":" + jsonString(*folder);
-    const auto remote = hookVariable("CLAUDE_CODE_BRIDGE_SESSION_ID");
+    const auto remote = ofClaude("CLAUDE_CODE_BRIDGE_SESSION_ID");
     body += ",\"remote_control\":";
     body += remote ? "true" : "false";
     if (remote)
         body += ",\"remote_session\":" + jsonString(*remote);
-    if (const auto session = hookVariable("CLAUDE_CODE_HOST_SESSION_ID"))
+    if (const auto session = ofClaude("CLAUDE_CODE_HOST_SESSION_ID"))
         body += ",\"app_session\":" + jsonString(*session);
     body += ",\"version\":" + jsonString(kVersion) + ",\"input\":";
     body += input;

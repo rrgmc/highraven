@@ -97,13 +97,12 @@ QStringList commandFolders(const QString &command, const QString &folder)
 QStringList toolPaths(const ToolCall &call, const QString &folder)
 {
     QStringList paths;
-    for (const QLatin1StringView field : {QLatin1StringView("file_path"), QLatin1StringView("path"),
-                                          QLatin1StringView("notebook_path")}) {
-        const QString path = resolvedPath(call.input[field].toString(), folder);
+    for (const QString &given : call.paths) {
+        const QString path = resolvedPath(given, folder);
         if (!path.isEmpty())
             paths.append(path);
     }
-    return paths + commandFolders(call.shellCommand(), folder);
+    return paths + commandFolders(call.command, folder);
 }
 
 QStringList touchedRepositories(const ToolCall &call, const QString &folder)

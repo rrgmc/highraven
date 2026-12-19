@@ -29,13 +29,6 @@ void addTexts(const QJsonValue &value, QStringList &texts)
 
 } // namespace
 
-QString ToolCall::shellCommand() const
-{
-    if (tool != u"Bash" && tool != u"PowerShell")
-        return {};
-    return input[u"command"].toString();
-}
-
 QStringList ToolCall::responseTexts() const
 {
     QStringList texts;

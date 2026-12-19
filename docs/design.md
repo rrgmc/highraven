@@ -16,6 +16,7 @@ This document holds the decisions and the shape of the whole. The details are in
 | [reporter.md](reporter.md) | the hook and Reporter: queues, repositories, tokens, summaries |
 | [collector.md](collector.md) | the collector: storage, clocks, history, notification rules, GitHub and GitLab |
 | [claude-code.md](claude-code.md) | how Claude Code behaves: hooks, their limits, the transcript |
+| [codex.md](codex.md) | the same for Codex |
 | [platforms.md](platforms.md) | how Windows and macOS behave: notifications, detached processes, starting at logon |
 | [other-agents.md](other-agents.md) | Codex, Gemini CLI, Antigravity, Cursor and Grok |
 | [mobile.md](mobile.md) | the phone and tablet apps: views instead of dashboards, pairing, what they may change |
@@ -120,13 +121,13 @@ Every file of every app hangs from one folder, the **root**: `.highraven` in the
 
 ### The hook
 
-Claude Code runs the hook once per event, so it does as little as it can:
+The agent runs the hook once per event, so it does as little as it can:
 
-1. Read stdin, and add what only its own process knows (the account label, `CLAUDE_CONFIG_DIR`, the bridge variable), plus a new random ID for the event.
+1. Read stdin, and add what only its own process knows (the account label, the config folder in `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, the bridge variable), plus a new random ID for the event.
 2. Post it to Reporter on loopback, with the local token, within 200 ms. On a `202` it is done.
 3. With no answer, write the event to the spool folder as a file of its own (written under another name, then renamed, so no lock is needed), and start Reporter detached, at most once a minute.
 
-The hook knows nothing of any agent: its command line names the agent and the account, and `--spool-first` swaps steps 2 and 3 for an event whose hooks have little time. Started with `HIGHRAVEN_SUMMARY` set, it does nothing.
+The hook knows nothing of any agent but the names of those variables: its command line names the agent and the account, and `--spool-first` swaps steps 2 and 3 for an event whose hooks have little time. Started with `HIGHRAVEN_SUMMARY` set, it does nothing.
 
 Reporter empties the spool folder in order when it starts, and before it handles a newer event of the same session. The ID makes a doubled hand-over harmless: when Reporter took the event but its answer came too late, the spooled copy has the same ID and is dropped.
 
@@ -142,7 +143,7 @@ The spool holds hook input, which includes prompts and replies. It is readable b
 
 ### Reporter
 
-One resident process per user per machine sees every event of that machine, in order and with no deadline from Claude Code. It keeps one queue per session so events stay in order, waits for a late question when a turn ends, reads token use from the transcript, runs the summaries (two at once, under the session's own account), finds repositories and pull request links, and keeps a queue per collector. Details in [reporter.md](reporter.md).
+One resident process per user per machine sees every event of that machine, in order and with no deadline from Claude Code. It keeps one queue per session so events stay in order, waits for a late question when a turn ends, reads token use from the transcript, runs the summaries (two at once, under the session's own account, or the usual one of Claude for another agent's), finds repositories and pull request links, and keeps a queue per collector. Details in [reporter.md](reporter.md).
 
 **Only Reporter shows notifications.** The collector's tray app shows none, so a machine running both never shows one twice. A click opens the UI at that session.
 

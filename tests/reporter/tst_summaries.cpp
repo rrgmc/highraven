@@ -26,6 +26,7 @@ private slots:
     void writesOne();
     void theCall();
     void ofItsOwnAccount();
+    void ofAnotherAgent();
     void offUnlessAskedFor();
     void notTooOften();
     void twoAtOnce();
@@ -193,6 +194,36 @@ void SummariesTest::ofItsOwnAccount()
     QTRY_COMPARE(m_fixture->sink.events.size(), 1);
     QCOMPARE(calls().value(0)["environment"_L1]["CLAUDE_CONFIG_DIR"_L1].toString(),
              u"/config/work"_s);
+}
+
+// Claude Code writes it, with its usual account.
+void SummariesTest::ofAnotherAgent()
+{
+    m_environment.insert(u"CLAUDE_CONFIG_DIR"_s, u"/somebody/else"_s);
+    start();
+    CachedSession &codex = m_fixture->cache.at(u"codex:s1"_s);
+    codex = m_fixture->cache.at(u"claude:s1"_s);
+    codex.agent = u"codex"_s;
+    codex.id = u"s1"_s;
+    codex.configFolder = u"/home/me/.codex-work"_s;
+    codex.lastEvent = QDateTime::currentDateTimeUtc();
+    codex.record(
+        *readAgentEvent(codexHook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix the cart"_L1}})),
+        5);
+    codex.record(
+        *readAgentEvent(codexHook(2, u"Stop"_s, {{"last_assistant_message"_L1, "Fixed."_L1}})), 5);
+    Event end = session(u"s2"_s);
+    end.agent = u"codex"_s;
+    end.sessionId = u"s1"_s;
+    m_summaries->consider(u"codex:s1"_s, end);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 1);
+    QCOMPARE(m_fixture->sink.events[0].agent, u"codex"_s);
+    const QJsonObject call = calls().value(0);
+    QVERIFY(!call["environment"_L1].toObject().contains("CLAUDE_CONFIG_DIR"_L1));
+    const QString arguments =
+        QString::fromUtf8(QJsonDocument(call["arguments"_L1].toArray()).toJson());
+    QVERIFY(arguments.contains("a Codex session"_L1));
+    QVERIFY(!arguments.contains("Claude Code"_L1));
 }
 
 void SummariesTest::offUnlessAskedFor()

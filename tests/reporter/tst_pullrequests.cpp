@@ -1,7 +1,7 @@
 // Links to pull requests, and the waits on CI that a call turns on and off.
 #include "reporter/CiWaits.h"
+#include "reporter/ClaudeTools.h"
 #include "reporter/PullRequests.h"
-#include "reporter/ToolCall.h"
 
 #include <QJsonArray>
 #include <QTest>
@@ -19,9 +19,8 @@ const QString kMerge =
 ToolCall shell(const char *command, const QString &output = {}, const QString &errors = {},
                const char *tool = "Bash")
 {
-    return {QString::fromLatin1(tool),
-            {{"command", QString::fromUtf8(command)}},
-            QJsonObject{{"stdout", output}, {"stderr", errors}, {"interrupted", false}}};
+    return claudeCall(QString::fromLatin1(tool), {{"command", QString::fromUtf8(command)}},
+                      QJsonObject{{"stdout", output}, {"stderr", errors}, {"interrupted", false}});
 }
 
 // A call of an MCP server, whose answer is a list of texts.
@@ -30,7 +29,7 @@ ToolCall server(const QString &tool, const QStringList &texts, const QJsonObject
     QJsonArray answer;
     for (const QString &text : texts)
         answer.append(QJsonObject{{"type", "text"}, {"text", text}});
-    return {tool, input, answer};
+    return claudeCall(tool, input, answer);
 }
 
 } // namespace
@@ -149,7 +148,7 @@ void PullRequestsTest::findsLinks()
     QFETCH(QJsonObject, input);
     QFETCH(QJsonValue, response);
     QFETCH(QStringList, links);
-    QCOMPARE(pullRequestsOf({tool, input, response}), links);
+    QCOMPARE(pullRequestsOf(claudeCall(tool, input, response)), links);
 }
 
 void PullRequestsTest::takesFiveAtMost()
@@ -256,7 +255,7 @@ void PullRequestsTest::findsChanges()
     QFETCH(QJsonObject, input);
     QFETCH(QJsonValue, response);
     QFETCH(QList<CiWaitChange>, changes);
-    QCOMPARE(ciWaitChanges({tool, input, response}), changes);
+    QCOMPARE(ciWaitChanges(claudeCall(tool, input, response)), changes);
 }
 
 void PullRequestsTest::makesChanges_data()

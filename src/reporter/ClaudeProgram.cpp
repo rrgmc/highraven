@@ -1,5 +1,8 @@
 #include "reporter/ClaudeProgram.h"
 
+#include "reporter/Agent.h"
+#include "reporter/AgentProgram.h"
+#include "reporter/ClaudeAdapter.h"
 #include "reporter/SessionCache.h"
 #include "reporter/Text.h"
 
@@ -16,13 +19,14 @@ namespace
 {
 
 // One line each and without % or !, so that they pass through cmd.exe.
+// %1 is the agent.
 const QString kSystemPrompt = QStringLiteral(
-    "You write the status line of a Claude Code session for a dashboard. Reply with one line of "
+    "You write the status line of a %1 session for a dashboard. Reply with one line of "
     "plain text, at most 300 characters: what is being worked on and where it stands, or what it "
     "is waiting for. No preamble, no markdown, no quotes. Never include secrets, credentials, "
     "keys, file contents or local folder paths: name the project or file instead.");
 const QString kInstruction = QStringLiteral(
-    "Write the one-line status of the Claude Code session whose recent prompts and last reply are "
+    "Write the one-line status of the %1 session whose recent prompts and last reply are "
     "given as input.");
 
 } // namespace
@@ -37,27 +41,9 @@ QString findClaude(const QString &configured, const QProcessEnvironment &environ
                 QDir::toNativeSeparators(configured));
         return found;
     }
-    QStringList folders;
-    const QStringList path =
-        environment.value(u"PATH"_s).split(QDir::listSeparator(), Qt::SkipEmptyParts);
-    for (const QString &folder : path) {
-        // Never from wherever this happens to run.
-        if (QDir::isAbsolutePath(folder))
-            folders.append(folder);
-    }
-    if (!folders.isEmpty()) {
-        const QStringList names = claudeNames();
-        for (const QString &name : names) {
-            if (const QString found = QStandardPaths::findExecutable(name, folders);
-                !found.isEmpty())
-                return found;
-        }
-    }
-    const QStringList places = claudePlaces(environment);
-    for (const QString &place : places) {
-        if (const QFileInfo file(place); file.isFile() && file.isExecutable())
-            return place;
-    }
+    if (const QString found = findProgram(claudeNames(), claudePlaces(environment), environment);
+        !found.isEmpty())
+        return found;
     if (error)
         *error = QStringLiteral("claude was not found; name it as \"claude\" in the \"summaries\" "
                                 "of Reporter's config.json");
@@ -68,6 +54,8 @@ std::optional<ChildCommand> summaryCommand(const QString &program, const QString
                                            const CachedSession &session,
                                            const QProcessEnvironment &environment, QString *error)
 {
+    const Agent *agent = agentNamed(session.agent);
+    const QString title = agent ? agent->title() : u"coding"_s;
     const QStringList arguments{u"-p"_s,
                                 u"--model"_s,
                                 model,
@@ -76,26 +64,27 @@ std::optional<ChildCommand> summaryCommand(const QString &program, const QString
                                 u"--setting-sources"_s,
                                 QString(),
                                 u"--system-prompt"_s,
-                                kSystemPrompt,
+                                kSystemPrompt.arg(title),
                                 u"--strict-mcp-config"_s,
                                 u"--disable-slash-commands"_s,
                                 u"--tools"_s,
                                 QString(),
                                 u"--no-session-persistence"_s,
-                                kInstruction};
+                                kInstruction.arg(title)};
     auto command = programCommand(program, arguments, environment, error);
     if (!command)
         return std::nullopt;
     QProcessEnvironment variables = environment;
     variables.insert(u"HIGHRAVEN_SUMMARY"_s, u"1"_s); // our own hook does nothing then
-    // The session's account pays for its summary.
-    if (session.configFolder.isEmpty())
+    // The session's account pays for its summary, and the usual one for another agent's.
+    const QString folder = session.agent == claudeAgent().name() ? session.configFolder : QString();
+    if (folder.isEmpty())
         variables.remove(u"CLAUDE_CONFIG_DIR"_s);
     else
-        variables.insert(u"CLAUDE_CONFIG_DIR"_s, session.configFolder);
+        variables.insert(u"CLAUDE_CONFIG_DIR"_s, folder);
     // What a service manager gives as the PATH may lack the program beside it that runs it (node).
-    const QString folder = QDir::toNativeSeparators(QFileInfo(program).absolutePath());
-    variables.insert(u"PATH"_s, folder + QDir::listSeparator() + variables.value(u"PATH"_s));
+    const QString beside = QDir::toNativeSeparators(QFileInfo(program).absolutePath());
+    variables.insert(u"PATH"_s, beside + QDir::listSeparator() + variables.value(u"PATH"_s));
     command->environment = variables;
     command->input = summaryInput(session);
     command->outputLimit = 64 * 1024;
