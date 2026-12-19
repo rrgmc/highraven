@@ -75,7 +75,8 @@ public:
     {
         if (!m_responder || !m_socket)
             return;
-        m_responder->writeEndChunked({});
+        // Qt warns about an empty last chunk. An empty line says nothing to a reader of events.
+        m_responder->writeEndChunked("\n");
         m_socket->disconnectFromHost();
     }
 

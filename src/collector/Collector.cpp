@@ -5,9 +5,11 @@
 #include "collector/CollectorConfig.h"
 #include "collector/LiveStream.h"
 #include "collector/QtHttpServer.h"
+#include "platform/core/PrivateFiles.h"
 
 #include <QDir>
 #include <QEventLoop>
+#include <QFile>
 #include <QLoggingCategory>
 
 namespace highraven
@@ -94,8 +96,16 @@ InstanceLock::Result Collector::start()
 
 void Collector::open(const CollectorConfig &config)
 {
-    m_store = std::make_unique<Store>(
-        QDir(m_paths.dataFolder(App::Collector)).filePath(u"collector.db"_s));
+    const QString file = QDir(m_paths.dataFolder(App::Collector)).filePath(u"collector.db"_s);
+    // Before SQLite makes it, readable by all. Its -wal and -shm files get the same mode.
+    QFile database(file);
+    if (!database.open(QIODevice::ReadWrite))
+        throw StoreError(u"%1: %2"_s.arg(file, database.errorString()));
+    database.close();
+    QString error;
+    if (!makePrivate(file, &error))
+        throw StoreError(error);
+    m_store = std::make_unique<Store>(file);
     Board::Settings settings = Board::defaultSettings();
     settings.rules = config.rules;
     m_board = std::make_unique<Board>(*m_store, settings);

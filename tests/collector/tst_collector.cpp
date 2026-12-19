@@ -1,5 +1,6 @@
 #include "collector/Collector.h"
 #include "collector/CollectorConfig.h"
+#include "platform/core/PrivateFiles.h"
 
 #include <QDir>
 #include <QNetworkAccessManager>
@@ -91,6 +92,7 @@ void CollectorTest::endsTheStreamsAndClosesTheDatabase()
     QCOMPARE(stream->error(), QNetworkReply::NoError);
     const QStringList files = QDir(m_paths->dataFolder(App::Collector)).entryList(QDir::Files);
     QVERIFY2(files.contains("collector.db"_L1), qPrintable(files.join(u' ')));
+    QVERIFY(isPrivate(QDir(m_paths->dataFolder(App::Collector)).filePath(u"collector.db"_s)));
     QVERIFY2(files.filter(u"-wal"_s).isEmpty(), qPrintable(files.join(u' ')));
 }
 
