@@ -70,6 +70,22 @@ private slots:
     void collectsPullRequests();
     void asksOnlyForWhatIsOpen();
     void remembersWhichEventSetTheState();
+    void guessesThatASilentToolWaits();
+    void guessesOnlyWhereNothingIsAnnounced();
+    void theEventSaysWhenToWorry();
+    void anyLaterEventDisarmsIt();
+    void asidesDoNotDisarmIt();
+    void eachSubagentIsSilentByItself();
+    void aSubagentAtWorkExplainsTheSilence();
+    void aGuessWaitsUntilTheQuestionIsOver();
+    void anAnnouncedWaitTakesThePlaceOfAGuess();
+    void aGuessIsNoLongerStuck();
+    void aGuessNeverMakesItReady();
+    void dropsWhatATurnSaysAgain();
+    void aTurnCanEndTwice();
+    void dropsWhatAnOldTurnSays();
+    void asksAgainInTheSameTurn();
+    void withoutATurnNothingIsARepeat();
     void endsOnce();
     void showsOnlyPlainReasons();
     void countsTime();
@@ -240,7 +256,7 @@ void SessionTimelineTest::compactionChangesNothing()
 void SessionTimelineTest::startsUnknown()
 {
     Script s(u"s1"_s);
-    const SessionTimeline timeline = after({s.event(EventType::ToolStart, kNoon)});
+    const SessionTimeline timeline = after({s.event(EventType::ContextCompact, kNoon)});
     QCOMPARE(timeline.session().state, State::Unknown);
     QVERIFY(timeline.session().startedAt == kNoon);
 }
@@ -367,6 +383,279 @@ void SessionTimelineTest::remembersWhichEventSetTheState()
     QCOMPARE(timeline.stateEventId(), wait.id);
 }
 
+void SessionTimelineTest::guessesThatASilentToolWaits()
+{
+    Script s(u"s1"_s);
+    const Event call = s.call(kNoon + 1min);
+    SessionTimeline timeline = after({s.turn(kNoon), call}, kNoon + 80s - 1ms);
+    QCOMPARE(timeline.session().state, State::Working);
+    QVERIFY(timeline.nextGuess() == kNoon + 80s);
+    QVERIFY(timeline.advance(kNoon + 80s, {}));
+    const Session &session = timeline.session();
+    QCOMPARE(session.state, State::NeedsInput);
+    QVERIFY(session.mayNeedInput());
+    QCOMPARE(session.stateOrigin, EventOrigin::Timer);
+    QCOMPARE(session.stateEvent, u"Native:tool.start"_s);
+    QVERIFY(session.stateEventAt == kNoon + 1min);
+    QVERIFY(session.stateSince == kNoon + 80s);
+    QCOMPARE(session.needs->reason, u"approval"_s);
+    QCOMPARE(session.needs->tool, u"run"_s);
+    QCOMPARE(timeline.stateEventId(), call.id);
+    QVERIFY(timeline.entries().back().isInferred);
+    // Once, however long it lasts.
+    QVERIFY(!isSet(timeline.nextGuess()));
+    QVERIFY(!timeline.advance(kNoon + 5h, {}));
+    timeline.apply(s.tool(kNoon + 5h), {});
+    QCOMPARE(timeline.session().state, State::Working);
+    QVERIFY(!isSet(timeline.session().stateEventAt));
+    QCOMPARE(timeline.session().stateOrigin, EventOrigin::NotSaid);
+    QCOMPARE(told(timeline), u"state working<unknown; state needs_input<working; "
+                             "state working<needs_input"_s);
+}
+
+void SessionTimelineTest::guessesOnlyWhereNothingIsAnnounced()
+{
+    Script s(u"s1"_s);
+    Event call = s.call(kNoon);
+    Rules off;
+    off.silentTool = 0ms;
+    QCOMPARE(after({call}, kNoon + 10min, off).session().state, State::Working);
+    call.worryAfter = 5s; // also then
+    QCOMPARE(after({call}, kNoon + 10min, off).session().state, State::Working);
+    for (const auto approval : {Capabilities::Wait::Announced, Capabilities::Wait::None}) {
+        call.capabilities->approval = approval;
+        QCOMPARE(after({call}, kNoon + 10min).session().state, State::Working);
+    }
+    call.capabilities.reset();
+    QCOMPARE(after({call}, kNoon + 10min).session().state, State::Working);
+    // The newest one counts.
+    QCOMPARE(
+        after({s.call(kNoon - 1min), s.tool(kNoon - 1min), call}, kNoon + 10min).session().state,
+        State::NeedsInput);
+}
+
+void SessionTimelineTest::theEventSaysWhenToWorry()
+{
+    Script s(u"s1"_s);
+    Event call = s.call(kNoon);
+    call.worryAfter = 5s;
+    QVERIFY(after({call}, kNoon + 1h).session().stateSince == kNoon + 5s);
+    call.worryAfter = 90s;
+    QCOMPARE(after({call}, kNoon + 89s).session().state, State::Working);
+    QVERIFY(after({call}, kNoon + 1h).session().stateSince == kNoon + 90s);
+}
+
+void SessionTimelineTest::anyLaterEventDisarmsIt()
+{
+    Script s(u"s1"_s);
+    const Event call = s.call(kNoon);
+    for (const EventType type :
+         {EventType::TurnStart, EventType::ToolEnd, EventType::TurnEnd, EventType::TurnIdle,
+          EventType::TurnError, EventType::ContextCompact, EventType::SubagentStart,
+          EventType::SessionStart, EventType::SessionEnd}) {
+        Event next = s.event(type, kNoon + 10s);
+        next.subagentId = type == EventType::SubagentStart ? u"a1"_s : QString();
+        const SessionTimeline timeline = after({call, next}, kNoon + 10min);
+        QVERIFY2(timeline.session().state != State::NeedsInput, qPrintable(toText(type)));
+    }
+    // The next tool has a time of its own.
+    QVERIFY(after({call, s.call(kNoon + 10s)}, kNoon + 10min).session().stateSince == kNoon + 30s);
+    // And when it was a guess already, the event says that it goes on.
+    const SessionTimeline gone =
+        after({call, s.event(EventType::ContextCompact, kNoon + 1min)}, kNoon + 10min);
+    QCOMPARE(gone.session().state, State::Working);
+}
+
+void SessionTimelineTest::asidesDoNotDisarmIt()
+{
+    Script s(u"s1"_s);
+    QCOMPARE(after({s.call(kNoon), s.summary(kNoon + 10s, u"Adding a cart"_s)}, kNoon + 1min)
+                 .session()
+                 .state,
+             State::NeedsInput);
+}
+
+void SessionTimelineTest::eachSubagentIsSilentByItself()
+{
+    Script s(u"s1"_s);
+    QList<Event> events{s.turn(kNoon), s.subagent(EventType::SubagentStart, kNoon, u"a1"_s),
+                        s.subagent(EventType::SubagentStart, kNoon, u"a2"_s),
+                        s.call(kNoon + 1s, u"a1"_s)};
+    // The other one works on, which says nothing about the first.
+    for (int i = 2; i < 60; i += 2)
+        events.append(s.tool(kNoon + std::chrono::seconds(i), u"a2"_s));
+    SessionTimeline timeline = after(events, kNoon + 1min);
+    QVERIFY(timeline.session().mayNeedInput());
+    QCOMPARE(timeline.session().needs->subagentId, u"a1"_s);
+    QVERIFY(timeline.session().stateSince == kNoon + 21s);
+    QCOMPARE(timeline.entries().size(), std::size_t(2));
+    timeline.apply(s.tool(kNoon + 2min, u"a1"_s), {});
+    QCOMPARE(timeline.session().state, State::Working);
+    // After the turn it is the background that waits, and goes on.
+    const QList<Event> background{s.turn(kNoon),
+                                  s.subagent(EventType::SubagentStart, kNoon, u"a1"_s),
+                                  s.call(kNoon + 1s, u"a1"_s), s.turnEnd(kNoon + 5s)};
+    QVERIFY(after(background, kNoon + 1min).session().mayNeedInput());
+    QCOMPARE(after(background + QList{s.tool(kNoon + 1min, u"a1"_s)}).session().state,
+             State::Background);
+    QCOMPARE(after(background + QList{s.subagent(EventType::SubagentEnd, kNoon + 1min, u"a1"_s)})
+                 .session()
+                 .state,
+             State::Ready);
+}
+
+// The tool that starts a subagent is silent for as long as that works.
+void SessionTimelineTest::aSubagentAtWorkExplainsTheSilence()
+{
+    Script s(u"s1"_s);
+    const QList<Event> events{s.call(kNoon),
+                              s.subagent(EventType::SubagentStart, kNoon + 1s, u"a1"_s),
+                              s.tool(kNoon + 3min, u"a1"_s)};
+    QCOMPARE(after(events, kNoon + 4min).entries().size(), std::size_t(1));
+    // Also when starting it had to be approved first.
+    const QList<Event> late{s.call(kNoon),
+                            s.subagent(EventType::SubagentStart, kNoon + 1min, u"a1"_s)};
+    QCOMPARE(after(late, kNoon + 2min).session().state, State::Working);
+}
+
+void SessionTimelineTest::aGuessWaitsUntilTheQuestionIsOver()
+{
+    Script s(u"s1"_s);
+    QList<Event> events{s.turn(kNoon), s.call(kNoon + 1s, u"a1"_s),
+                        s.ask(kNoon + 2s, u"Which one?"_s, u"a2"_s)};
+    const SessionTimeline asking = after(events, kNoon + 1min);
+    QVERIFY(!asking.session().mayNeedInput());
+    QCOMPARE(asking.session().needs->message, u"Which one?"_s);
+    QVERIFY(!isSet(asking.nextGuess()));
+    const SessionTimeline answered =
+        after(events + QList{s.tool(kNoon + 2min, u"a2"_s)}, kNoon + 2min);
+    QVERIFY(answered.session().mayNeedInput());
+    QVERIFY(answered.session().stateSince == kNoon + 2min);
+}
+
+void SessionTimelineTest::anAnnouncedWaitTakesThePlaceOfAGuess()
+{
+    Script s(u"s1"_s);
+    const Event asks = s.ask(kNoon + 1min, {});
+    const SessionTimeline timeline = after({s.call(kNoon), asks});
+    QCOMPARE(timeline.session().state, State::NeedsInput);
+    QVERIFY(!timeline.session().mayNeedInput());
+    QCOMPARE(timeline.stateEventId(), asks.id);
+    QVERIFY(timeline.session().stateSince == kNoon + 1min);
+    QVERIFY(!timeline.entries().back().isInferred);
+}
+
+void SessionTimelineTest::aGuessIsNoLongerStuck()
+{
+    Script s(u"s1"_s);
+    Event call = s.call(kNoon);
+    call.worryAfter = 30min;
+    SessionTimeline timeline = after({call}, kNoon + 25min);
+    QVERIFY(timeline.session().stuck);
+    timeline.advance(kNoon + 2h, {});
+    QVERIFY(!timeline.session().stuck);
+    QVERIFY(timeline.session().mayNeedInput());
+}
+
+void SessionTimelineTest::aGuessNeverMakesItReady()
+{
+    Script s(u"s1"_s);
+    for (const EventType type : {EventType::TurnEnd, EventType::TurnError, EventType::SessionEnd}) {
+        const Event last = s.event(type, kNoon + 5s);
+        const State state = after({s.call(kNoon), last}).session().state;
+        QCOMPARE(after({s.call(kNoon), last}, kNoon + 10min).session().state, state);
+    }
+    QVERIFY(after({s.call(kNoon)}, kNoon + 30 * 24h).session().mayNeedInput());
+}
+
+namespace
+{
+
+Event ofTurn(Event event, const QString &turn)
+{
+    event.turnId = turn;
+    return event;
+}
+
+} // namespace
+
+void SessionTimelineTest::dropsWhatATurnSaysAgain()
+{
+    Script s(u"s1"_s);
+    const QList<Event> events{ofTurn(s.turn(kNoon), u"t1"_s),
+                              ofTurn(s.turnEnd(kNoon + 1min), u"t1"_s)};
+    const Event again = ofTurn(s.turnEnd(kNoon + 2h), u"t1"_s);
+    QVERIFY(after(events).isRepeat(again));
+    const SessionTimeline timeline = after(events + QList{again});
+    QVERIFY(timeline.session().lastEventAt == kNoon + 1min); // not even a sign of life
+    QCOMPARE(timeline.entries().size(), std::size_t(2));
+    // Something else of it is no repeat.
+    const Event asks = ofTurn(s.question(kNoon + 2h, u"Which one?"_s), u"t1"_s);
+    QCOMPARE(after(events + QList{asks}).session().state, State::NeedsInput);
+    QVERIFY(!after(events).isRepeat(ofTurn(s.turn(kNoon + 2h), u"t1"_s)));
+}
+
+// Work in the background wakes the agent, and the same turn ends again.
+void SessionTimelineTest::aTurnCanEndTwice()
+{
+    Script s(u"s1"_s);
+    QList<Event> events{ofTurn(s.turn(kNoon), u"t1"_s),
+                        s.subagent(EventType::SubagentStart, kNoon + 1s, u"a1"_s),
+                        ofTurn(s.turnEnd(kNoon + 1min), u"t1"_s),
+                        s.subagent(EventType::SubagentEnd, kNoon + 5min, u"a1"_s),
+                        ofTurn(s.tool(kNoon + 6min), u"t1"_s)};
+    QCOMPARE(after(events).session().state, State::Working);
+    events << ofTurn(s.turnEnd(kNoon + 7min), u"t1"_s);
+    QCOMPARE(after(events).session().state, State::Ready);
+    QVERIFY(after(events).session().lastEventAt == kNoon + 7min);
+}
+
+void SessionTimelineTest::dropsWhatAnOldTurnSays()
+{
+    Script s(u"s1"_s);
+    const QList<Event> events{
+        ofTurn(s.turn(kNoon), u"t1"_s), ofTurn(s.ask(kNoon + 1min, {}), u"t1"_s),
+        ofTurn(s.turnEnd(kNoon + 2min), u"t1"_s), ofTurn(s.turn(kNoon + 3min), u"t2"_s)};
+    for (const Event &old : {s.turnEnd(kNoon + 4min), s.ask(kNoon + 4min, {}),
+                             s.question(kNoon + 4min, u"Which one?"_s)})
+        QCOMPARE(after(events + QList{ofTurn(old, u"t1"_s)}).session().state, State::Working);
+    // A subagent of the old turn can still ask.
+    QCOMPARE(
+        after(events + QList{ofTurn(s.ask(kNoon + 4min, {}, u"a1"_s), u"t1"_s)}).session().state,
+        State::NeedsInput);
+    // The old turn goes on after all, and then its end counts.
+    QCOMPARE(after(events + QList{ofTurn(s.tool(kNoon + 4min), u"t1"_s),
+                                  ofTurn(s.turnEnd(kNoon + 5min), u"t1"_s)})
+                 .session()
+                 .state,
+             State::Ready);
+    // The end of a turn that never ended is no repeat.
+    QCOMPARE(after({ofTurn(s.turn(kNoon), u"t1"_s), ofTurn(s.turn(kNoon + 1min), u"t2"_s),
+                    ofTurn(s.turnEnd(kNoon + 2min), u"t1"_s)})
+                 .session()
+                 .state,
+             State::Ready);
+}
+
+void SessionTimelineTest::asksAgainInTheSameTurn()
+{
+    Script s(u"s1"_s);
+    const Event second = ofTurn(s.ask(kNoon + 3min, {}), u"t1"_s);
+    const SessionTimeline timeline =
+        after({ofTurn(s.turn(kNoon), u"t1"_s), ofTurn(s.ask(kNoon + 1min, {}), u"t1"_s),
+               ofTurn(s.tool(kNoon + 2min), u"t1"_s), second});
+    QCOMPARE(timeline.session().state, State::NeedsInput);
+    QCOMPARE(timeline.stateEventId(), second.id);
+}
+
+void SessionTimelineTest::withoutATurnNothingIsARepeat()
+{
+    Script s(u"s1"_s);
+    QVERIFY(after({s.turn(kNoon), s.turnEnd(kNoon + 1min), s.turnEnd(kNoon + 2min)})
+                .session()
+                .lastEventAt == kNoon + 2min);
+}
+
 void SessionTimelineTest::endsOnce()
 {
     Script s(u"s1"_s);
@@ -439,6 +728,15 @@ void SessionTimelineTest::goesOnFromItsBase()
                               s.subagent(EventType::SubagentEnd, kNoon + 8min, u"a1"_s),
                               s.turnEnd(kNoon + 9min, kPull),
                               s.summary(kNoon + 10min, u"Adding a cart"_s),
+                              ofTurn(s.turn(kNoon + 11min), u"t1"_s),
+                              s.call(kNoon + 12min),
+                              s.call(kNoon + 12min + 10s, u"a2"_s),
+                              s.tool(kNoon + 14min),
+                              s.tool(kNoon + 15min, u"a2"_s),
+                              ofTurn(s.turnEnd(kNoon + 16min), u"t1"_s),
+                              ofTurn(s.turnEnd(kNoon + 17min), u"t1"_s),
+                              ofTurn(s.turn(kNoon + 18min), u"t2"_s),
+                              ofTurn(s.turnEnd(kNoon + 19min), u"t1"_s),
                               s.end(kNoon + 5h)};
     const SessionTimeline whole = after(events);
     for (qsizetype cut = 1; cut < events.size(); ++cut) {

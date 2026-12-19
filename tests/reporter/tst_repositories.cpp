@@ -2,9 +2,9 @@
 #include "platform/core/AppPaths.h"
 #include "platform/core/ChildProcess.h"
 #include "platform/core/PrivateFiles.h"
+#include "reporter/ClaudeTools.h"
 #include "reporter/GitRepository.h"
 #include "reporter/Projects.h"
-#include "reporter/ToolCall.h"
 #include "reporter/ToolPaths.h"
 
 #include <QDir>
@@ -267,7 +267,7 @@ void RepositoriesTest::findsWhatACallTouches()
     makeRepository(shop, "main", kCommit1);
     makeRepository(api, "main", kCommit2);
     const auto touched = [](const QString &folder, const char *tool, const QJsonObject &input) {
-        return touchedRepositories({QString::fromLatin1(tool), input, {}}, folder);
+        return touchedRepositories(claudeCall(QString::fromLatin1(tool), input, {}), folder);
     };
     QCOMPARE(touched(m_base, "", {}), QStringList());
     QCOMPARE(touched(shop + "/src", "", {}), QStringList{shop});
@@ -285,10 +285,10 @@ void RepositoriesTest::staysAwayFromOtherServers()
 {
     QElapsedTimer time;
     time.start();
-    QCOMPARE(touchedRepositories(
-                 {QStringLiteral("Read"), {{"file_path", "//server.invalid/share/shop/a.cpp"}}, {}},
-                 m_base),
-             QStringList());
+    QCOMPARE(
+        touchedRepositories(
+            claudeCall("Read", {{"file_path", "//server.invalid/share/shop/a.cpp"}}, {}), m_base),
+        QStringList());
     QVERIFY(time.elapsed() < 1000); // a name that is not there takes seconds
 }
 

@@ -3,6 +3,7 @@
 #include "ui/style/PaintedIconEngine.h"
 
 #include <QGuiApplication>
+#include <QHash>
 #include <QPainterPath>
 #include <QPalette>
 
@@ -183,6 +184,49 @@ void draw(QPainter *p, Icon which)
         p->drawPath(shoulders);
         break;
     }
+    case Icon::Agent: // a small robot
+        p->drawRoundedRect(QRectF(2.8, 5.4, 10.4, 7.8), 1.6, 1.6);
+        p->drawLine(QPointF(8, 5.4), QPointF(8, 2.6));
+        dot(p, QPointF(5.9, 9.2), 1);
+        dot(p, QPointF(10.1, 9.2), 1);
+        break;
+    case Icon::AgentClaude: { // it talks
+        QPainterPath bubble;
+        bubble.addRoundedRect(QRectF(2.2, 2.8, 11.6, 8), 2, 2);
+        p->drawPath(bubble);
+        p->drawPolyline(line({{5, 10.8}, {5, 13.6}, {8, 10.8}}));
+        break;
+    }
+    case Icon::AgentCodex: // code
+        p->drawPolyline(line({{5, 4.4}, {1.8, 8}, {5, 11.6}}));
+        p->drawPolyline(line({{11, 4.4}, {14.2, 8}, {11, 11.6}}));
+        p->drawLine(QPointF(9.2, 3.4), QPointF(6.8, 12.6));
+        break;
+    case Icon::AgentGemini: { // the twins
+        QPainterPath twins;
+        twins.moveTo(3, 2.8);
+        twins.quadTo(8, 5.2, 13, 2.8);
+        twins.moveTo(3, 13.2);
+        twins.quadTo(8, 10.8, 13, 13.2);
+        p->drawPath(twins);
+        p->drawLine(QPointF(6.2, 4), QPointF(6.2, 12));
+        p->drawLine(QPointF(9.8, 4), QPointF(9.8, 12));
+        break;
+    }
+    case Icon::AgentAntigravity: // up from the ground
+        p->drawLine(QPointF(3, 13.4), QPointF(13, 13.4));
+        p->drawLine(QPointF(8, 10.6), QPointF(8, 2.8));
+        p->drawPolyline(line({{4.6, 6.2}, {8, 2.8}, {11.4, 6.2}}));
+        break;
+    case Icon::AgentCursor: // of a text
+        p->drawLine(QPointF(8, 3.8), QPointF(8, 12.2));
+        p->drawPolyline(line({{5.4, 2.6}, {8, 3.8}, {10.6, 2.6}}));
+        p->drawPolyline(line({{5.4, 13.4}, {8, 12.2}, {10.6, 13.4}}));
+        break;
+    case Icon::AgentGrok: // it looks closely
+        p->drawEllipse(QPointF(7, 7), 4.2, 4.2);
+        p->drawLine(QPointF(10.1, 10.1), QPointF(13.4, 13.4));
+        break;
     }
 }
 
@@ -242,6 +286,19 @@ private:
 };
 
 } // namespace
+
+Icon forAgent(const QString &agent)
+{
+    static const QHash<QString, Icon> known{
+        {QStringLiteral("claude"), Icon::AgentClaude},
+        {QStringLiteral("codex"), Icon::AgentCodex},
+        {QStringLiteral("gemini"), Icon::AgentGemini},
+        {QStringLiteral("antigravity"), Icon::AgentAntigravity},
+        {QStringLiteral("cursor"), Icon::AgentCursor},
+        {QStringLiteral("grok"), Icon::AgentGrok},
+    };
+    return known.value(agent, Icon::Agent);
+}
 
 QIcon icon(Icon which)
 {

@@ -6,6 +6,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <array>
 #include <memory>
 #include <thread>
 #include <vector>
@@ -187,22 +188,27 @@ void PairedListTest::remembersAnOwnOneThatWasTakenOff()
 // Reporter and the UI both write it.
 void PairedListTest::losesNoChangeOfAnother()
 {
+    std::array<QStringList, 4> errors;
     std::vector<std::thread> writers;
     for (int writer = 0; writer < 4; ++writer) {
-        writers.emplace_back([this, writer] {
+        writers.emplace_back([this, writer, &failed = errors[writer]] {
             const PairedList list(*m_paths);
             for (int i = 0; i < 5; ++i) {
                 QString error;
-                list.change(
+                const bool done = list.change(
                     [&](PairedList::Content &content) {
                         content.add(made(u"%1-%2"_s.arg(writer).arg(i)));
                     },
                     &error);
+                if (!done)
+                    failed.append(error);
             }
         });
     }
     for (std::thread &writer : writers)
         writer.join();
+    for (const QStringList &failed : errors)
+        QCOMPARE(failed.join(u'\n'), QString());
     QCOMPARE(load().collectors.size(), 20);
 }
 

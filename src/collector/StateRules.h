@@ -18,6 +18,8 @@ struct Situation {
     bool asked = false;                // that wait is a question: see isQuestion()
     int subagents = 0;                 // still running, this event counted
     bool waitsOnCi = false;            // this event counted
+    // The wait is a guess from silence, and this is the state that it took the place of.
+    std::optional<SessionState> guessedFrom = std::nullopt;
 };
 
 // Whether what `event` asks for is a question, which a reminder and the work of other subagents
@@ -26,6 +28,10 @@ bool isQuestion(const Event &event);
 
 // The state that `event` leads to. Nothing when it leaves the state, and an open question, alone.
 std::optional<SessionState> stateAfter(const Event &event, const Situation &before);
+
+// Whether `event` shows that the subagent, or with an empty ID the session's own agent, is not
+// silent any more. A subagent that starts is also a sign of the one that started it.
+bool speaksFor(const Event &event, const QString &subagentId);
 
 // The wait on CI after `event`, as Event::waitPr has it, where `current` is the one before it.
 QString ciWaitAfter(const Event &event, const QString &current);

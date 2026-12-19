@@ -12,8 +12,11 @@ namespace highraven
 
 struct HandOver;
 
-// What an agent's hook says, read by that agent's adapter. The neutral event is what leaves the
-// machine; the rest is for the work on it here, and never sent.
+// Event::stopReason of a turn that its user broke off.
+inline const QString kStopCancelled = QStringLiteral("cancelled");
+
+// What an agent's hook says, read by that agent's adapter (Agent.h). The neutral event is what
+// leaves the machine; the rest is for the work on it here, and never sent.
 struct AgentEvent {
     // With its ID, time, session and folder, and what the input alone says. No machine, project or
     // repositories yet.
@@ -28,12 +31,20 @@ struct AgentEvent {
     QString reply;                // TurnEnd: the whole last reply
     std::optional<ToolCall> call; // ToolEnd
     // ToolEnd: the call says what the turn will end by asking me, or with an empty text that it
-    // asks nothing.
+    // asks nothing. InputRequired: what it asks, when that is asked until I answer it, whatever
+    // the session does meanwhile; a ToolEnd with an empty text is the answer.
     std::optional<QString> question;
 
     QString transcript; // the session's
-    // The hook could not say whether the session can be opened remotely: its transcript does.
+    // What the hook could not say, and the transcript does: whether the session can be opened
+    // remotely; whether a model answers this InputRequired, so that nobody has to; whether this
+    // TurnError has ended the turn `turn`, or a new try went on with it.
     bool remoteInTranscript = false;
+    bool reviewInTranscript = false;
+    bool failureInTranscript = false;
+    // The same for an approval and for the end of the call that it was about, where the agent can
+    // run several at once.
+    QString callId;
     QString subagentTranscript; // SubagentEnd: the subagent's own
     QString model;              // as the hook says, when it does
     qint64 window = 0;

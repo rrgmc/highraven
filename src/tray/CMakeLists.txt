@@ -7,7 +7,7 @@ target_link_libraries(highraven_tray PUBLIC highraven_platform_gui)
 
 # Each over the library of its program.
 highraven_add_library(highraven_reporter_tray_core
-    ClaudeDialog.cpp ClaudeDialog.h
+    AgentsDialog.cpp AgentsDialog.h
     ReporterTray.cpp ReporterTray.h
     TrayDialog.h)
 target_link_libraries(highraven_reporter_tray_core PUBLIC

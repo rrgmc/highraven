@@ -1,8 +1,8 @@
 // Titles, questions and other texts that leave the machine.
+#include "reporter/ClaudeTools.h"
 #include "reporter/Questions.h"
 #include "reporter/ShellCommand.h"
 #include "reporter/Text.h"
-#include "reporter/ToolCall.h"
 
 #include <QJsonArray>
 #include <QTest>
@@ -168,7 +168,7 @@ void SessionTextTest::findsWhatIsAsked()
     QFETCH(QString, tool);
     QFETCH(QJsonObject, input);
     QFETCH(QString, question);
-    QCOMPARE(askedQuestion({tool, input, {}}), question);
+    QCOMPARE(askedQuestion(claudeCall(tool, input, {})), question);
 }
 
 void SessionTextTest::findsTheQuestionOfAReply_data()

@@ -23,6 +23,8 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
   "agent": "claude",
   "agent_version": "2.1.352",          // when the agent says
   "native_event": "Stop",              // the agent's own event name
+  "origin": "hook", "confidence": "announced", // how it is known: below
+  "capabilities": { … },               // what the agent can report: below
   "machine": "laptop",                 // from Reporter's config, not the host name
   "account": "work",
   "session_id": "…",                   // the agent's own ID
@@ -38,6 +40,35 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
 
 - **The session's key** is the pair (agent, the agent's own session ID), written `claude:<id>` in the API, which treats it as opaque. The machine and the account are attributes for grouping, not part of the key.
 - **The title** is the custom one when the session has it (`title_source` `custom`), else the first line of its first prompt (`prompt`), at most 80 characters. A custom title always wins; a prompt title is used only while the session has none.
+
+### How it is known
+
+| Field | What |
+|---|---|
+| `native_event` | the agent's own name of the event behind this one. It is only shown: no rule compares it |
+| `origin` | where it comes from: `hook`, `protocol` (the agent's own protocol, as a side source), `timer`, `text` (read from a reply or a transcript), `process` (the agent's process) or `liveness` (looking whether the session is still there) |
+| `confidence` | `announced` when the agent said it, `inferred` when it is a guess |
+
+Each may be left out, and then nothing is known of it: an event without `confidence` counts as announced. An unknown value is as one left out, and never a reason to refuse the event. `origin` is not called `source`, because that says how a session was opened.
+
+### Capabilities
+
+What the agent can report, since that differs by agent and by version:
+
+```jsonc
+"capabilities": {
+  "needs": { "approval": "announced", "question": "inferred" }, // announced | inferred | none
+  "subagents": true, "session_end": true,
+  "tokens": "per_turn",      // none | per_turn | totals
+  "context_window": false,   // whether the size of the model's window is known
+  "background": false,       // whether it says that work goes on after a turn
+  "title": "first_prompt"    // where titles come from, a word
+}
+```
+
+- **Any event may carry it,** and the newest one of a session counts. Reporter sends it with the first event that it sees of a session, whichever that is: a resumed session of some agents has no `session.start`.
+- **What is left out, or not known here, counts as reported in full** (`announced`, `true`, `totals`). So a session whose agent never said anything has no rule or note of its own. This one default serves every agent, and the collector needs no list of them.
+- It is always written whole, since that something is missing has to be said.
 
 ### Links
 
@@ -70,7 +101,7 @@ One hook call can make two events, such as a turn's end and the summary taken fr
 | `summary` | a one-line summary | Reporter |
 | `pr.link` | pull requests linked by hand | Reporter |
 
-The other agents' events are in [other-agents.md](other-agents.md#events). `tool.start` exists in the protocol for them, and is sent only where a rule needs it.
+The other agents' events are in [other-agents.md](other-agents.md#events). `tool.start` (a tool is about to run) exists in the protocol for them, and is sent only where a rule needs it.
 
 ### Fields by type
 
@@ -78,7 +109,8 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 |---|---|---|
 | `stop_reason` | `turn.end` | `end_turn`, `cancelled`, `max_tokens`, `max_turn_requests`, `refusal` or `error` (the Agent Client Protocol's names, plus `error`) |
 | `needs` | `input.required`, `turn.end` | `reason` (`approval`, `question`, `confirmation`, `auth`, `other`; an agent's own are prefixed, such as `claude:elicitation`), `message` (the question), `tool`, `subagent_id` |
-| `tool` | `tool.end` | the tool's name |
+| `tool` | `tool.start`, `tool.end` | the tool's name, as the agent has it |
+| `worry_after_ms` | `tool.start` | for how long silence after it means nothing, when the agent says how long it waits for the tool. Between 1 s and 1 h. Reporter adds what the agent needs beyond its own limit |
 | `repos` | any but `session.end` | the repositories the session works in ([reporter.md](reporter.md#repositories)): `[{"dir", "repo", "branch", "head_sha", "touched_at"}]`, at most 10 |
 | `pr_urls` | `tool.end`, `pr.link` | pull or merge request URLs, at most 5 |
 | `wait_pr` | `turn.end` | the CI wait the turn left armed: the pull request's URL, or `ci` when it is not known |
@@ -107,7 +139,7 @@ The question and the summary are cleaned the same way on both sides: runs of whi
 | Event | State |
 |---|---|
 | `session.start` | `idle`; with source `compact`, no change: the session goes on with what it was doing |
-| `turn.start`, `tool.end` | `working` |
+| `turn.start`, `tool.start`, `tool.end` | `working` |
 | `input.required` | `needs_input` |
 | `turn.end` | `needs_input` when it carries a question; else `error` when `stop_reason` is `error`; else `background` when subagents run or CI is awaited; else `ready` |
 | `turn.idle` | as a `turn.end` without a question, except for an open question, below |
@@ -123,6 +155,33 @@ Only an event newer than the one that set the state can change it.
 - An `input.required` with no message does not replace a wait that has one. Claude Code sends a plain permission notice a few seconds after the question's own event, about the same wait.
 - Any other newer event that changes the state ends the question.
 - A question that a subagent asked ends only with that subagent's own events, or the session's: the other subagents go on working meanwhile.
+
+### Guessed waits
+
+Some agents announce no approval: a tool is about to run, and then nothing comes. For a session whose [capabilities](#capabilities) say that approval is `inferred`, the collector guesses the wait from that silence:
+
+- A `tool.start` starts a timer, of 20 s (`silent_tool` in the [rules](collector.md#clocks)) or of the event's own `worry_after_ms`. With the rule at `0` there is no guess at all.
+- When it passes, the session is `needs_input` with the reason `approval` and the tool, its confidence is `inferred` and its origin `timer`. It is so from the moment when the timer passed, and `state_event_at` says when the tool began.
+- **Any later event of the same agent stops the timer, or ends the guess,** whatever the event says: the session goes back to what it was, and from there the event counts as usual. A `summary` and a `pr.link` do not, as they say nothing about what runs.
+- **Each subagent has a timer of its own,** and so has the session itself. One that works on says nothing about another that is silent, so its tools neither stop the other's timer nor end the guess about it. My prompt and the turn's end do end it, since they are about the whole session.
+- **A `subagent.start` also stops the session's own timer:** the tool that started it is silent for as long as it works.
+- While a session waits for me already, or nothing runs, a timer that passes waits too. It counts once the session works again.
+- An `input.required` after a guess is a wait of its own, which begins then.
+- With several tools at once only the last one is watched, and the end of any of them stops the timer. So a wait can be missed, rather than shown where there is none.
+- A timer never makes a session `ready` or `ended`, and never touches one whose approvals are announced, or cannot be known (`none`).
+
+It is worked out from the events and the clock like everything else, so a late `tool.end` takes a guess back as if it had never been there. The time is the machine's own: one whose clock is behind by some seconds is guessed at that much too early.
+
+### Repeats
+
+An agent can send an old event again, with a hook call and so an ID of its own. When the agent gives its turns an ID, the collector drops a `turn.end` or `input.required`:
+
+- that says the same as the last one of its turn, when nothing else came after that one;
+- of a turn that has ended, when another turn has begun since. Not one from a subagent: that can still ask for something.
+
+Dropped means that it changes nothing, not even the time of the last activity. It stays in the log.
+
+**A real second one counts,** since something comes between the two: the work in the background that ended, or the answer to the first question. An adapter whose agent wakes up without any event has to send one, or use another `turn_id`. Antigravity's second `Stop` follows a `PreInvocation`, which is a `turn.start`, and its hooks give no turn ID, so there the rule drops nothing. Without a `turn_id` no event is a repeat.
 
 ### Background
 
@@ -183,6 +242,8 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 - **A page goes on** from the `cursor` of its last entry, in `before`. `log_start` says how far back the log reaches, and `start_is_cut` that a session began before it.
 - **The filter** is JSON in the query: `state`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`.
 - **Times** are UTC with milliseconds, and durations are whole seconds (`worked_seconds`, `waiting_seconds`, `idle_seconds`).
+
+**A session says how its state is known:** `state_event` (the agent's own name of the event), `state_origin` and `state_confidence`, as in [the event](#how-it-is-known). `state_event_at` is there only for a guess: when the event happened after which nothing came. `capabilities` is left out while its agent never said them. An entry of the feed has `"inferred": true` when its state is a guess.
 
 The JSON of sessions, categories, entries, hours and notices is written and read by `src/protocol`, which every app uses.
 

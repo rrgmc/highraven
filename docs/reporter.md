@@ -1,6 +1,6 @@
 # The hook and Reporter
 
-What runs on every machine. The decisions are in [design.md](design.md#the-apps), the events in [protocol.md](protocol.md), and the facts about Claude Code in [claude-code.md](claude-code.md).
+What runs on every machine. The decisions are in [design.md](design.md#the-apps), the events in [protocol.md](protocol.md), and the facts about the agents in [claude-code.md](claude-code.md) and [codex.md](codex.md).
 
 The rule above all others: **a session is never slowed down, broken or changed by being watched.** A failure here costs an event, never a turn.
 
@@ -14,7 +14,7 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
   "at": "…",              // when the hook started
   "agent": "claude",      // from the command line, never guessed from the input
   "account": "work",      // --account
-  "config_dir": "…",      // CLAUDE_CONFIG_DIR, or absent
+  "config_dir": "…",      // CLAUDE_CONFIG_DIR, or Codex's CODEX_HOME, or absent
   "remote_control": false,
   "remote_session": "…",  // CLAUDE_CODE_BRIDGE_SESSION_ID, or absent
   "app_session": "…",     // CLAUDE_CODE_HOST_SESSION_ID, or absent
@@ -29,6 +29,7 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
 - **The hook sends only while Reporter holds its lock** (`reporter/instance.lock`). After a crash the file still names the old port, and a program that took it would get prompts. The system gives the lock back with the process, however it ends, so the hook tries it first: free means that Reporter does not run. That costs under a millisecond. Reporter tries its own lock for 50 ms, since a hook can hold it for some microseconds.
 - Reporter's listener has a thread of its own, so an answer never waits for the work on another event. An event that was answered but not yet handled is spooled when Reporter stops.
 - **What takes longer than 20 ms is in the spool meanwhile,** and its file goes when it is handled. A turn's end is held, and waits for its transcript, so without this a Reporter that is killed then would lose the one event that says the turn is over. What was answered in the last 20 ms before such an end is lost: writing every event first would cost every tool call a write to disk.
+- An agent can be started by another one, whose variables its hooks then have too. So the hook sends only those of the agent on its command line.
 - A hook and a Reporter of different versions still work together. Reporter logs the difference once.
 
 ### The spool
@@ -37,7 +38,7 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
 - Reporter takes the files in order when it starts, when an event of a session with spooled files arrives, and on a look every 30 s.
 - Past its size limit, 256 MB, the hook deletes the oldest files first.
 - A file is deleted only when its event was handled. Reporter keeps the last 20,000 IDs that it handled in `reporter/handled-ids`, so an event that came both ways counts once, also across a restart.
-- A `SessionEnd` hook has 1.5 s for everything: it spools first, and starts Reporter only with time left.
+- A `SessionEnd` hook has 1.5 s for everything, and Codex's 1 s: it spools first, and starts Reporter only with time left.
 
 ### Starting Reporter
 
@@ -45,7 +46,7 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
 - When Reporter is set to start at logon, the hook starts the same program as that entry, the tray version. It has no time to ask the system, so `reporter/start.json` names the program: `{"program": "…"}`. Reporter writes it when it starts and when the entry changes, and removes it when there is none. A program that is not there any more counts as none.
 - Without such an entry, on macOS the hook starts the tray version when it is installed: a headless one [shows no notifications there](design.md#reporter). It starts the program inside the bundle directly; whether its notifications then work is still to be tried.
 - Stopping it from its menu or with `stop` leaves a mark that keeps hooks from starting it. The next start or logon clears it. A crash or a sign-out leaves none.
-- The started process does not inherit the session's variables (`CLAUDE_CONFIG_DIR`, `CLAUDECODE`, the `CLAUDE_CODE_*` ones, `CLAUDE_PROJECT_DIR`, `CLAUDE_ENV_FILE`), since it serves every session.
+- The started process does not inherit the session's variables (`CLAUDE_CONFIG_DIR`, `CLAUDECODE`, the `CLAUDE_CODE_*` ones, `CLAUDE_PROJECT_DIR`, `CLAUDE_ENV_FILE`, the `CODEX_*` ones), since it serves every session.
 
 ## Handling an event
 
@@ -57,10 +58,32 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
 6. Add repositories, the question, the CI wait and tokens, as they apply.
 7. Put it on the queue of every paired collector.
 
+### The agents
+
+One `Agent` (`src/reporter/Agent.h`) for each, found by the name that the hook brings. It says:
+
+- what a hook's input means, as a neutral event, with what the rest of Reporter needs: the prompt, the reply, the question, and the tool call as a command line, the paths in it, a pull request it makes the session's, and waits on CI;
+- what it can report at all ([capabilities](protocol.md#capabilities)), when that is not everything: it goes out with the first event of each session, and again when it changes;
+- how its transcripts are read: which lines count, and what a line adds;
+- the project of a worktree that it made itself;
+- which file holds its hooks, which events we use, and how a command is written there; the editing of the file is the same for all;
+- which config folders there are, and which one is meant when none is named;
+- what the user still has to do after installing, and whether the agent runs the hooks.
+
+What a hook cannot say, the event marks as being in the transcript. Reporter reads it and then drops the event or sends it: whether a model answers an approval, and whether a failed request ended the turn.
+
+### What still waits
+
+[Codex asks without stopping](codex.md#what-happens-and-what-the-hooks-say), and a tool's end tells the collector that nothing is asked any more. So while such a question is open, Reporter keeps the session's own tool ends back. The answer, another prompt, or breaking the turn off ends it. A turn that ends meanwhile ends with the question.
+
+Codex also runs several tool calls at once, and one can wait for an approval while another ends. Reporter remembers which calls wait, by tool and command, and keeps the end of any other one back. A declined call has no end of its own: it is over once the transcript shows another reply of the model. Of a subagent, any end of its own tools counts.
+
+A tool's end that is kept back and has a pull request link goes out as `pr.link`.
+
 ### A turn's end
 
 - **A `Stop` is held for 300 ms** from its arrival. A `PostToolUse` of the main thread that arrives meanwhile goes first, unless a new prompt, start, end or stop came before it. That is how a question or a wait armed at the last moment is not missed. Each move is logged with its gap, to see whether 300 ms is right. The turn's end then takes the time of that tool's end when it was the earlier one, since the collector goes by the time.
-- **The transcript read waits** up to 3 s for the turn's last reply to be whole, trying again every 20 ms.
+- **The transcript read waits** up to 3 s for the turn's last reply to be whole, trying again every 20 ms. Not for a turn that was broken off: its reply may never come.
 
 ### What can block
 
@@ -121,7 +144,7 @@ A session's pull requests come from its own actions, so reading someone else's d
 
 - On `Stop`, read the transcript from where the last read stopped, add each new reply's use once, and take the context size from the last reply. On `SubagentStop`, add the subagent's file: it counts towards the use, not the context.
 - Keep the position and the last reply's ID per file. Skip a line over 64 KB unless its start shows a reply. Leave a line still being written for the next read. Read a file that got shorter from its start.
-- The model and the window come from the hook's input.
+- The model and the window come from the hook's input. Codex's window is in its transcript, and its counts are [totals](codex.md#tokens), so what is added is the difference from the last ones.
 - The same read finds whether a session in Claude's desktop app has [Remote Control](claude-code.md#remote-control) on, for its [links](protocol.md#links): its hooks do not say. For this it is also read when such a session asks something, without waiting for a reply.
 - Counts, the model's name and that ID leave the machine, and nothing else of the transcript. There is no cost in money: subscriptions do not bill by token.
 
@@ -136,12 +159,13 @@ One line per session, written on its own machine, saying what is being worked on
 - Two at once; the rest wait, one per session. 60 s each.
 - The instruction asks for one line of plain text of at most 300 characters, with no preamble and no secrets, file contents or local folder paths. The first non-empty line of the output is the summary.
 - It goes out after its `Stop`. The end of the session ends its call, so a lone `claude -p` gets no summary. A run cancelled when Reporter stops counts as a try.
+- **A session of another agent** is summarized by Claude Code too, under its usual account, and the instruction names the agent.
 - Off by default, set per machine: it uses the account's allowance, though little of it (about 2,200 tokens of Haiku each).
 
 ### On demand
 
 - A skill, `/highraven-summary`, has the session's own Claude write its status and run `highraven-reporter summary --text '…'`. It knows the whole conversation, and costs no extra call.
-- The command finds the session in `CLAUDE_CODE_SESSION_ID`.
+- The command finds the session in `CLAUDE_CODE_SESSION_ID`, or Codex's `CODEX_SESSION_ID`. The skill itself is for Claude Code only.
 - **When the command could not run,** such as in plan mode, the skill still ends its reply with exactly those lines. A prompt that starts with the skill's name marks the session, and on the turn's `Stop` the reply goes out as the summary. The command clears the mark, so a turn never sends two.
 - That turn is not cached and starts no automatic summary.
 
@@ -187,9 +211,9 @@ The first version shows simple notifications, in one fixed look. Later they beco
 | Command of `highraven-reporter` | What |
 |---|---|
 | `run` | Reporter in the foreground |
-| `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries, notifications and the last error, and with `--dir <config folder>` whether the hooks are in it |
+| `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries, notifications and the last error, and with `--dir <config folder>` or `--agent codex` whether the hooks are in it, and whether Codex runs them |
 | `autostart on`, `off`, `status` | starting the tray version at logon. The running Reporter does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. Where the tray version is not installed, as with the archive for Linux, `on` says so. `highraven-collector` has the same command |
-| `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. `uninstall` without `--dir` takes our hooks and our skill out of every folder that had them, as an installer needs: a hook whose program is gone shows an error in every session |
+| `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude\|codex --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. For Codex, `--dir` can be left out: then it is `CODEX_HOME`, or `~/.codex`. `uninstall` without `--dir` takes our hooks and our skill out of every folder that had them, or with `--agent` out of that agent's, as an installer needs: a hook whose program is gone shows an error in every session |
 | `pair [<address>]` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address |
 | `collectors` | list them in their order, with whether each answers. `collectors main <which>` makes one the main one, `collectors use <which>` uses another one until the main one is back, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
 | `summary`, `link` | run by a session |
@@ -200,13 +224,14 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 
 ### Installing the hooks
 
-- Only `settings.json` of the folder given is changed, and in it only our own entries: those that run a program named `highraven-hook` with the same `--data`. So a hook whose program has moved is put right, and an installed copy and a test copy leave each other's alone.
+- Only `settings.json` of the folder given is changed, or Codex's `hooks.json`, and in it only our own entries: those that run a program named `highraven-hook` with the same `--data`. So a hook whose program has moved is put right, and an installed copy and a test copy leave each other's alone.
 - Every other byte stays, with its order, spaces and line ends. `uninstall` takes out what `install` put in.
-- The folders that have our hooks or skill are noted in `reporter/agent-folders.json`.
-- A file that is not valid JSON, has the same key twice, or has another shape than Claude Code's is refused and left alone.
+- The folders that have our hooks or skill are noted in `reporter/agent-folders.json`, each with its agent.
+- A file that is not valid JSON, has the same key twice, or has another shape than the agent's is refused and left alone.
 - The old file is kept beside it as `settings.json.<time>.highraven-backup`, readable by its owner only, whenever something changes. Claude Code writes this file too, so it is read once more right before it is replaced.
+- **Codex runs a hook only after the user has trusted it.** `install` says so. `status` asks `codex app-server`, for 10 s at most, and says how many are skipped or turned off. Without an answer it says that it does not know.
 - The hook is then started once with `--version`: the first start of a new program is slow on macOS, and an agent could end the hook before it runs.
-- **Claude Code…** in the menu of Reporter's icon does the same in a window (`src/tray/ClaudeDialog`, over `src/reporter/ClaudeFolders`, which the commands use too). It lists `.claude` and the folders beside it, or in `.config`, that Claude Code has used, with those noted. It opens by itself once, when no folder was ever noted, and at each start while the hooks of a noted one are out of date. A test copy opens it only from the menu.
+- **Coding Agents…** in the menu of Reporter's icon does the same in a window (`src/tray/AgentsDialog`, over `src/reporter/AgentSetup`, which the commands use too). It lists `.claude` and the folders beside it, or in `.config`, that Claude Code has used, `.codex` and the folders beside it that Codex has used, with those noted. It does not ask Codex about trust, only says what is left to do. It opens by itself once, when no folder was ever noted, and at each start while the hooks of a noted one are out of date. A test copy opens it only from the menu.
 
 ## Configuration and log
 
@@ -230,7 +255,7 @@ The same for Reporter and the collector, each with its own icon.
 
 - **The icon shows the state by its shape, not only its colour,** since macOS gives it one colour: plain when all is well, pale while starting, a dot when something waits (a collector that is not reached, or none paired), and an exclamation mark for trouble (events lost, a database that fails).
 - The first lines of the menu say the same in words, and so does the tool tip.
-- The menu opens High Raven, pairs (**Connect to a Collector…** in Reporter's, **Pair a Machine…** in the collector's), changes the tokens for GitHub and GitLab (the collector's), installs the hooks (**Claude Code…** in Reporter's), turns the notifications on and off and says whether they show only while the computer is in use (Reporter's), turns starting at logon on and off, and stops the program. Stopping Reporter here keeps hooks from starting it again. In a test copy the switches are grey.
+- The menu opens High Raven, pairs (**Connect to a Collector…** in Reporter's, **Pair a Machine…** in the collector's), changes the tokens for GitHub and GitLab (the collector's), installs the hooks (**Coding Agents…** in Reporter's), turns the notifications on and off and says whether they show only while the computer is in use (Reporter's), turns starting at logon on and off, and stops the program. Stopping Reporter here keeps hooks from starting it again. In a test copy the switches are grey.
 - A click on the icon opens High Raven on Windows and Linux. On macOS it opens the menu.
 - With no place for an icon, it looks again every 2 s for a minute, then goes on without one.
 

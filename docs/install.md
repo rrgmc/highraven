@@ -77,7 +77,7 @@ To remove it, run `sh ~/highraven-reporter/uninstall.sh`. It takes the hooks out
 
 Reporter hears of the sessions once its hooks are in the agent's settings. Each account of Claude Code has a config folder of its own, such as `.claude` in your home folder, and each needs them once.
 
-1. Choose **Claude Code…** in the menu of Reporter's icon. The window also opens by itself when Reporter starts for the first time, and when the hooks have to be put right, as after moving the apps.
+1. Choose **Coding Agents…** in the menu of Reporter's icon. The window also opens by itself when Reporter starts for the first time, and when the hooks have to be put right, as after moving the apps.
 2. Pick an account. With more than one, give each a label, which the dashboards show.
 3. Press **Install Hooks**. With **Add the command /highraven-summary** ticked, a session can also send its status when you type that.
 
@@ -92,6 +92,8 @@ On a computer without a display, or in a script, the commands do the same, with 
 ```sh
 "/Applications/High Raven Reporter.app/Contents/MacOS/highraven-reporter" install --dir ~/.claude
 ```
+
+**Codex** is in the same window, or `install --agent codex` without `--dir`. It skips new hooks until you trust them once: type `/hooks` in Codex, or open **Settings > Hooks** in its app. `status --agent codex` says whether that is still to do. After an update that changes the hooks, trust them again.
 
 ## More computers
 

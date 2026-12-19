@@ -1,0 +1,17 @@
+#pragma once
+
+#include "reporter/ToolCall.h"
+
+namespace highraven
+{
+
+// Claude Code's tools, its desktop app's among them, whose names begin with mcp__ccd_.
+
+// A call with what its tool's name says of it.
+ToolCall claudeCall(const QString &tool, const QJsonObject &input, const QJsonValue &response);
+
+// The question that a call puts to the user, as one line without local paths, or empty: the first
+// one of AskUserQuestion, or the "ask" of the desktop app's tool for the end of a turn.
+QString askedQuestion(const ToolCall &call);
+
+} // namespace highraven

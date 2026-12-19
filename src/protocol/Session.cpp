@@ -51,6 +51,9 @@ QJsonObject Session::toJson() const
     put(json, "state"_L1, toText(state));
     put(json, "state_since"_L1, stateSince);
     put(json, "state_event"_L1, stateEvent);
+    put(json, "state_origin"_L1, toText(stateOrigin));
+    put(json, "state_confidence"_L1, toText(stateConfidence));
+    put(json, "state_event_at"_L1, stateEventAt);
     if (needs)
         json.insert("needs"_L1, needs->toJson());
     put(json, "subagents"_L1, qint64(subagents));
@@ -72,6 +75,8 @@ QJsonObject Session::toJson() const
         json.insert("tokens"_L1, tokens->toJson());
     if (!open.isEmpty())
         json.insert("open"_L1, open.toJson());
+    if (capabilities)
+        json.insert("capabilities"_L1, capabilities->toJson());
     put(json, "stuck"_L1, stuck);
     put(json, "stale"_L1, stale);
     put(json, "archived"_L1, archived);
@@ -97,6 +102,9 @@ Session Session::fromJson(const QJsonObject &json)
         sessionStateFromText(json.value("state"_L1).toString()).value_or(SessionState::Unknown);
     session.stateSince = timeAt(json, "state_since"_L1);
     session.stateEvent = json.value("state_event"_L1).toString();
+    session.stateOrigin = eventOriginFromText(json.value("state_origin"_L1).toString());
+    session.stateConfidence = confidenceFromText(json.value("state_confidence"_L1).toString());
+    session.stateEventAt = timeAt(json, "state_event_at"_L1);
     if (json.value("needs"_L1).isObject())
         session.needs = Needs::fromJson(json.value("needs"_L1).toObject());
     session.subagents = json.value("subagents"_L1).toInt();
@@ -114,6 +122,8 @@ Session Session::fromJson(const QJsonObject &json)
     if (json.value("tokens"_L1).isObject())
         session.tokens = Tokens::fromJson(json.value("tokens"_L1).toObject());
     session.open = OpenLinks::fromJson(json.value("open"_L1).toObject());
+    if (json.value("capabilities"_L1).isObject())
+        session.capabilities = Capabilities::fromJson(json.value("capabilities"_L1).toObject());
     session.agentData = json.value(session.agent).toObject();
     session.stuck = json.value("stuck"_L1).toBool();
     session.stale = json.value("stale"_L1).toBool();

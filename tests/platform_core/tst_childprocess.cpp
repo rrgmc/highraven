@@ -50,6 +50,17 @@ ChildCommand child(const QStringList &arguments)
                      qgetenv("CHILD_TEST").constData());
         std::exit(3);
     }
+    // Answers the first line after a moment, and then says whether its stdin has ended already.
+    if (what == u"answer") {
+        while (std::getchar() != '\n')
+            ;
+        std::puts("thinking");
+        std::fflush(stdout);
+        QThread::msleep(100);
+        std::puts("answer");
+        std::fflush(stdout);
+        std::exit(std::getchar() == EOF ? 0 : 4);
+    }
     if (what == u"much") {
         for (int i = 0; i < 1000; ++i)
             std::puts("0123456789012345678901234567890123456789012345678901234567890123456789");
@@ -121,6 +132,8 @@ class ChildProcessTest : public QObject
 private slots:
     void givesInputFolderAndEnvironment_data();
     void givesInputFolderAndEnvironment();
+    void keepsItsInputOpen_data();
+    void keepsItsInputOpen();
     void keepsALimitedOutput_data();
     void keepsALimitedOutput();
     void saysWhenItDidNotStart_data();
@@ -169,6 +182,27 @@ void ChildProcessTest::givesInputFolderAndEnvironment()
     QCOMPARE(QDir(QString::fromLocal8Bit(said[0])).canonicalPath(),
              QDir(folder.path()).canonicalPath());
     QCOMPARE(said[1], QByteArray("yes"));
+}
+
+void ChildProcessTest::keepsItsInputOpen_data()
+{
+    bothWays();
+}
+
+void ChildProcessTest::keepsItsInputOpen()
+{
+    QFETCH(bool, blocking);
+    ChildCommand command = child({QStringLiteral("answer")});
+    command.input = "question\n";
+    command.inputUntil = "answer";
+    const ChildResult result = run(command, blocking);
+    QVERIFY(result.succeeded()); // it ends only when its input does
+    QVERIFY(result.output.contains("thinking"));
+    QVERIFY(result.output.contains("answer"));
+    // What never comes does not hold it up for ever.
+    command.inputUntil = "something else";
+    command.limit = 500ms;
+    QCOMPARE(run(command, blocking).end, End::TimedOut);
 }
 
 void ChildProcessTest::keepsALimitedOutput_data()

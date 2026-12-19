@@ -52,6 +52,7 @@ private slots:
     void survivesARestart();
     void tellsWhatChanged();
     void archivesAndBringsBack();
+    void aRepeatBringsNothingBack();
     void aSummaryLeavesTheArchiveAlone();
     void aPlaceholderStaysOutOfSight();
     void goesStale();
@@ -160,6 +161,24 @@ void BoardTest::tellsWhatChanged()
     board.setTime(kNoon + 1h);
     board->tick();
     QCOMPARE(activity.count(), 3);
+}
+
+void BoardTest::aRepeatBringsNothingBack()
+{
+    TestBoard board;
+    Script s(u"s1"_s);
+    const auto ended = [&s](Time time) {
+        Event event = s.turnEnd(time);
+        event.turnId = u"t1"_s;
+        return event;
+    };
+    board->apply({s.turn(kNoon), ended(kNoon + 1min)});
+    board->setArchived(s.key(), true);
+    board.setTime(kNoon + 2h);
+    board->apply({ended(kNoon + 2h)});
+    QVERIFY(board->session(s.key()).archived);
+    board->apply({s.turn(kNoon + 2h)});
+    QVERIFY(!board->session(s.key()).archived);
 }
 
 void BoardTest::archivesAndBringsBack()

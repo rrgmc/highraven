@@ -4,6 +4,7 @@
 #include "secure/PrivateStore.h"
 #include "secure/ShownName.h"
 
+#include <QDeadlineTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -11,6 +12,7 @@
 #include <QJsonObject>
 #include <QLockFile>
 #include <QSysInfo>
+#include <QThread>
 
 #include <algorithm>
 
@@ -25,6 +27,24 @@ namespace
 constexpr int kVersion = 1;
 // For a change of another program, which takes some milliseconds.
 constexpr int kLockWait = 5000;
+constexpr int kLookEvery = 20;
+constexpr int kMostRefusals = 50; // one after another
+
+// QLockFile's own wait is not enough. It gives up at once when the system refuses the file, which
+// Windows also does for a moment while another program lets go of it. And its pauses grow to
+// seconds, in which others can take the lock again and again.
+bool takeLock(QLockFile &lock)
+{
+    const QDeadlineTimer deadline(kLockWait);
+    int refusals = 0;
+    while (!lock.tryLock(0)) {
+        refusals = lock.error() == QLockFile::LockFailedError ? 0 : refusals + 1;
+        if (deadline.hasExpired() || refusals > kMostRefusals)
+            return false;
+        QThread::msleep(kLookEvery);
+    }
+    return true;
+}
 
 std::optional<HostPort> placeFrom(const QJsonValue &value)
 {
@@ -184,7 +204,7 @@ bool PairedList::change(const std::function<void(Content &)> &change, QString *e
     if (!ensurePrivateFolder(QFileInfo(m_path).absolutePath(), error))
         return false;
     QLockFile lock(m_path + u".lock"_s);
-    if (!lock.tryLock(kLockWait)) {
+    if (!takeLock(lock)) {
         *error = u"%1 is in use by another program"_s.arg(m_path);
         return false;
     }

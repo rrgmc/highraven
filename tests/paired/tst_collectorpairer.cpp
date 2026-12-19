@@ -1,10 +1,10 @@
 #include "RunningCollector.h"
 #include "paired/CollectorPairer.h"
 #include "secure/TestTls.h"
+#include "support/TestFolder.h"
 
 #include <QSignalSpy>
 #include <QTcpServer>
-#include <QTemporaryDir>
 #include <QTest>
 
 using namespace highraven;
@@ -38,13 +38,13 @@ private:
         return PairedList(*m_paths).load(&error).value_or(PairedList::Content());
     }
 
-    std::unique_ptr<QTemporaryDir> m_folder;
+    std::unique_ptr<TestFolder> m_folder;
     std::unique_ptr<AppPaths> m_paths;
 };
 
 void CollectorPairerTest::init()
 {
-    m_folder = std::make_unique<QTemporaryDir>();
+    m_folder = std::make_unique<TestFolder>(u"this"_s);
     m_paths = std::make_unique<AppPaths>(folder(u"this"_s));
 }
 

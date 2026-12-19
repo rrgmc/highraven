@@ -12,8 +12,9 @@
 #include "dialogs/PairMachineDialog.h"
 #include "platform/gui/AppPicture.h"
 #include "platform/gui/GuiApplication.h"
+#include "reporter/ClaudeHooks.h"
 #include "samples/SampleSessions.h"
-#include "tray/ClaudeDialog.h"
+#include "tray/AgentsDialog.h"
 #include "tray/Tray.h"
 #include "tray/TrayPicture.h"
 #include "ui/CollectorButton.h"
@@ -176,7 +177,7 @@ struct Pictures {
         };
         program.openUi = [] {};
         program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
-                            {.text = "Claude C&ode...", .run = [] {}}};
+                            {.text = "Coding &Agents...", .run = [] {}}};
         program.switches = {
             {.text = "Show &notifications", .state = [] { return true; }, .set = {}},
             {.text = "Only &when I use this computer", .state = [] { return true; }, .set = {}},
@@ -218,8 +219,8 @@ struct Pictures {
         take(window, "first-start");
         {
             SettingsDialog settings(
-                {.closeToTray = true, .globalKey = QKeySequence("Alt+Shift+H")}, true,
-                [](const UiSettings &) { return QString(); }, &window);
+                {.closeToTray = true, .globalKey = QKeySequence("Alt+Shift+H")}, true, true,
+                [](const UiSettings &, bool) { return QString(); }, &window);
             settings.show();
             take(settings, "settings");
         }
@@ -361,8 +362,12 @@ struct Pictures {
         menu.adjustSize();
         take(menu, "session-menu");
 
-        for (const char *id : {"checkout", "release", "nobody"}) {
-            SessionDetails *details = panels.windows.open(QStringLiteral("claude:") + id);
+        for (const auto &[agent, id] :
+             {std::pair{"claude", "checkout"}, std::pair{"claude", "release"},
+              std::pair{"claude", "nobody"}, std::pair{"codex", "import"},
+              std::pair{"antigravity", "tides"}}) {
+            SessionDetails *details =
+                panels.windows.open(QLatin1String(agent) + QLatin1Char(':') + QLatin1String(id));
             auto *timeline = details->findChild<RowListView *>("timeline");
             if (QLatin1String(id) != "nobody")
                 wait([&] { return timeline->model()->rowCount() > 1; });
@@ -564,14 +569,14 @@ struct Pictures {
         settle();
     }
 
-    // The hooks of Claude Code's accounts. The hook has to be built, beside this program.
+    // The hooks of the agents' accounts. The hook has to be built, beside this program.
     void accounts() const
     {
         const QTemporaryDir folderOfThem;
         const AppPaths paths(folderOfThem.filePath(QStringLiteral("data")));
         const QString home = folderOfThem.filePath(QStringLiteral("home"));
         QDir().mkpath(home);
-        ClaudeDialog none(paths, home);
+        AgentsDialog none(paths, home);
         none.show();
         take(none, "claude-none");
         none.hide();
@@ -581,21 +586,24 @@ struct Pictures {
         const QString broken = home + "/.claude-with-a-long-name-for-an-account-of-somebody";
         for (const QString &one : {main, work, broken})
             QDir().mkpath(one + "/projects");
+        QDir().mkpath(home + "/.codex/sessions");
         QString error;
-        if (!setUpClaudeFolder(paths, main, "personal", true, &error))
+        if (!setUpAgentFolder(paths, {"claude", main}, "personal", true, &error) ||
+            !setUpAgentFolder(paths, {"codex", home + "/.codex"}, "personal", false, &error))
             qWarning("%s", qPrintable(error));
-        ClaudeHooks(
-            work,
+        AgentHooks(
+            claudeHooks(), work,
             {.hook = home + "/highraven-hook", .account = "work", .dataOption = paths.arguments()})
             .install();
         QFile settings(broken + "/settings.json");
         if (settings.open(QIODevice::WriteOnly))
             settings.write("{");
         settings.close();
-        ClaudeDialog dialog(paths, home);
+        AgentsDialog dialog(paths, home);
         dialog.show();
         auto *list = dialog.findChild<QTreeWidget *>();
-        const QStringList names{"claude-installed", "claude-broken", "claude-outdated"};
+        const QStringList names{"claude-installed", "claude-broken", "claude-outdated",
+                                "codex-installed"};
         for (int row = 0; row < list->topLevelItemCount(); ++row) {
             list->setCurrentItem(list->topLevelItem(row));
             take(dialog, names.value(row));

@@ -4,10 +4,10 @@
 #include "paired/CollectorWatch.h"
 #include "secure/TestTls.h"
 #include "secure/Tls.h"
+#include "support/TestFolder.h"
 
 #include <QSignalSpy>
 #include <QTcpSocket>
-#include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
 
@@ -72,13 +72,13 @@ private:
             [&](PairedList::Content &content) { content.collectors = collectors; }, &error);
     }
 
-    std::unique_ptr<QTemporaryDir> m_folder;
+    std::unique_ptr<TestFolder> m_folder;
     std::unique_ptr<AppPaths> m_paths; // of the programs that follow
 };
 
 void CollectorWatchTest::init()
 {
-    m_folder = std::make_unique<QTemporaryDir>();
+    m_folder = std::make_unique<TestFolder>(u"this"_s);
     m_paths = std::make_unique<AppPaths>(folder(u"this"_s));
 }
 

@@ -1,4 +1,4 @@
-#include "reporter/Transcript.h"
+#include "reporter/ClaudeTranscript.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -81,7 +81,7 @@ void TranscriptTest::countsEachReplyOnce()
                   reply("msg_a", "claude-x", kUseA, "text") +
                   reply("msg_side", "claude-small", kUseC, "x", true) +
                   reply("msg_b", "claude-y", kUseB) + half);
-    const auto read = readTranscript(path, {}, TranscriptKind::Session);
+    const auto read = readTranscript(path, {}, TranscriptKind::Session, claudeTranscript());
     QVERIFY(read);
     QCOMPARE(read->use, sum({kUseA, kUseB}));
     QCOMPARE(read->context, 6203);
@@ -92,7 +92,7 @@ void TranscriptTest::countsEachReplyOnce()
     QCOMPARE(read->position.offset, QFile(path).size() - half.size());
     QCOMPARE(read->position.lastReply, QStringLiteral("msg_b"));
 
-    const auto all = readTranscript(path, {}, TranscriptKind::Subagent);
+    const auto all = readTranscript(path, {}, TranscriptKind::Subagent, claudeTranscript());
     QVERIFY(all);
     QCOMPARE(all->use, sum({kUseA, kUseC, kUseB}));
 }
@@ -102,20 +102,23 @@ void TranscriptTest::goesOnWhereItStopped()
     const QString path = file("on.jsonl");
     const QByteArray line = reply("msg_b", "claude-x", kUseB);
     add(path, reply("msg_a", "claude-x", kUseA) + line.first(100));
-    const auto first = readTranscript(path, {}, TranscriptKind::Session);
+    const auto first = readTranscript(path, {}, TranscriptKind::Session, claudeTranscript());
     QVERIFY(first && first->pending);
     QCOMPARE(first->use, kUseA);
     add(path, line.sliced(100) + reply("msg_b", "claude-x", kUseB, "more"));
-    const auto second = readTranscript(path, first->position, TranscriptKind::Session);
+    const auto second =
+        readTranscript(path, first->position, TranscriptKind::Session, claudeTranscript());
     QVERIFY(second && !second->pending);
     QCOMPARE(second->use, kUseB);
-    const auto third = readTranscript(path, second->position, TranscriptKind::Session);
+    const auto third =
+        readTranscript(path, second->position, TranscriptKind::Session, claudeTranscript());
     QVERIFY(third && !third->anyReply);
     QCOMPARE(third->use, TokenUse());
     QCOMPARE(third->position, second->position);
     // Another part of the reply that was counted last.
     add(path, reply("msg_b", "claude-x", kUseB, "and more"));
-    const auto fourth = readTranscript(path, third->position, TranscriptKind::Session);
+    const auto fourth =
+        readTranscript(path, third->position, TranscriptKind::Session, claudeTranscript());
     QVERIFY(fourth && fourth->anyReply);
     QCOMPARE(fourth->use, TokenUse());
     QCOMPARE(fourth->context, kUseB.context());
@@ -125,7 +128,7 @@ void TranscriptTest::countsALongReply()
 {
     const QString path = file("long.jsonl");
     add(path, reply("msg_a", "claude-x", kUseA, QByteArray(300 * 1024, 'y')) + prompt("ok"));
-    const auto read = readTranscript(path, {}, TranscriptKind::Session);
+    const auto read = readTranscript(path, {}, TranscriptKind::Session, claudeTranscript());
     QVERIFY(read);
     QCOMPARE(read->use, kUseA);
     QCOMPARE(read->position.offset, QFile(path).size());
@@ -140,14 +143,15 @@ void TranscriptTest::skipsLongLines()
     add(path, "{\"shape\":\"" + QByteArray(200 * 1024, 'x') + "\"}\n" + "{\"shape\":\"" +
                   QByteArray(100 * 1024, 'x') + "\",\"inner\":" + quoted + "}\n" +
                   reply("msg_a", "claude-x", kUseA));
-    const auto read = readTranscript(path, {}, TranscriptKind::Session);
+    const auto read = readTranscript(path, {}, TranscriptKind::Session, claudeTranscript());
     QVERIFY(read);
     QCOMPARE(read->use, kUseA);
     QCOMPARE(read->position.offset, QFile(path).size());
     QVERIFY(!read->pending);
     // One that is still being written.
     add(path, QByteArray(200 * 1024, 'z'));
-    const auto next = readTranscript(path, read->position, TranscriptKind::Session);
+    const auto next =
+        readTranscript(path, read->position, TranscriptKind::Session, claudeTranscript());
     QVERIFY(next && next->pending);
     QCOMPARE(next->position, read->position);
 }
@@ -157,22 +161,23 @@ void TranscriptTest::startsAgainWhenTheFileIsShorter()
     const QString path = file("shorter.jsonl");
     add(path, reply("msg_a", "m", kUseA) + reply("msg_b", "m", kUseB));
     SessionTokens tokens;
-    QVERIFY(tokens.readSession(path));
+    QVERIFY(tokens.readSession(path, claudeTranscript()));
     add(path, reply("msg_c", "m", kUseC), QIODevice::WriteOnly);
-    const auto read = tokens.readSession(path);
+    const auto read = tokens.readSession(path, claudeTranscript());
     QVERIFY(read && read->restarted);
     QCOMPARE(tokens.total(), kUseC);
 }
 
 void TranscriptTest::readsNothingThatIsNotThere()
 {
-    QVERIFY(!readTranscript(file("none.jsonl"), {}, TranscriptKind::Session));
+    QVERIFY(!readTranscript(file("none.jsonl"), {}, TranscriptKind::Session, claudeTranscript()));
     SessionTokens tokens;
-    QVERIFY(!tokens.readSession(file("none.jsonl")));
-    QVERIFY(!tokens.readSubagent(QStringLiteral("a"), file("none.jsonl")));
+    QVERIFY(!tokens.readSession(file("none.jsonl"), claudeTranscript()));
+    QVERIFY(!tokens.readSubagent(QStringLiteral("a"), file("none.jsonl"), claudeTranscript()));
     QCOMPARE(tokens.total(), TokenUse());
     add(file("broken.jsonl"), "{\"role\":\"assistant\"\n\n[]\n\"role\":\"assistant\"\n");
-    const auto read = readTranscript(file("broken.jsonl"), {}, TranscriptKind::Session);
+    const auto read =
+        readTranscript(file("broken.jsonl"), {}, TranscriptKind::Session, claudeTranscript());
     QVERIFY(read && !read->anyReply);
 }
 
@@ -185,12 +190,13 @@ void TranscriptTest::addsUpASession()
     add(agent1, reply("msg_x", "claude-small", kUseC, "x", true));
     add(agent2, reply("msg_y", "claude-small", kUseC, "y", true));
     SessionTokens tokens;
-    QVERIFY(tokens.readSession(session));
+    QVERIFY(tokens.readSession(session, claudeTranscript()));
     add(session, reply("msg_b", "claude-x", kUseB));
-    QVERIFY(tokens.readSession(session));
-    QVERIFY(tokens.readSubagent(QStringLiteral("1"), agent1));
-    QVERIFY(tokens.readSubagent(QStringLiteral("2"), agent2));
-    QVERIFY(tokens.readSubagent(QStringLiteral("1"), agent1)); // nothing new in it
+    QVERIFY(tokens.readSession(session, claudeTranscript()));
+    QVERIFY(tokens.readSubagent(QStringLiteral("1"), agent1, claudeTranscript()));
+    QVERIFY(tokens.readSubagent(QStringLiteral("2"), agent2, claudeTranscript()));
+    QVERIFY(
+        tokens.readSubagent(QStringLiteral("1"), agent1, claudeTranscript())); // nothing new in it
     QCOMPARE(tokens.total(), sum({kUseA, kUseB, kUseC, kUseC}));
     QCOMPARE(tokens.context(), kUseB.context()); // the session's own
     QCOMPARE(tokens.model(), QStringLiteral("claude-x"));
@@ -205,23 +211,23 @@ void TranscriptTest::findsRemoteControl()
     const QString session = file("remote.jsonl");
     SessionTokens tokens;
     add(session, reply("msg_a", "claude-x", kUseA));
-    QVERIFY(tokens.readSession(session));
+    QVERIFY(tokens.readSession(session, claudeTranscript()));
     QCOMPARE(tokens.remoteSession(), QString());
     add(session, bridge("cse_01AB") + reply("msg_b", "claude-x", kUseB) + bridge("cse_01AB"));
-    QVERIFY(tokens.readSession(session));
+    QVERIFY(tokens.readSession(session, claudeTranscript()));
     QCOMPARE(tokens.remoteSession(), QStringLiteral("cse_01AB"));
     QCOMPARE(tokens.total(), sum({kUseA, kUseB}));
 
     // What is said about it is no line of its own. No line says that nothing changed.
     add(session, prompt(R"(\"type\":\"bridge-session\",\"bridgeSessionId\":\"cse_x\")") +
                      reply("msg_c", "claude-x", kUseC));
-    QVERIFY(tokens.readSession(session));
+    QVERIFY(tokens.readSession(session, claudeTranscript()));
     QCOMPARE(tokens.remoteSession(), QStringLiteral("cse_01AB"));
     tokens = SessionTokens::fromJson(tokens.toJson());
     QCOMPARE(tokens.remoteSession(), QStringLiteral("cse_01AB"));
 
     add(session, bridge("")); // turned off
-    QVERIFY(tokens.readSession(session));
+    QVERIFY(tokens.readSession(session, claudeTranscript()));
     QCOMPARE(tokens.remoteSession(), QString());
 }
 
@@ -232,8 +238,8 @@ void TranscriptTest::keepsItAcrossARestart()
     add(session, reply("msg_a", "claude-x", kUseA));
     add(agent, reply("msg_x", "claude-small", kUseC, "x", true));
     SessionTokens before;
-    QVERIFY(before.readSession(session));
-    QVERIFY(before.readSubagent(QStringLiteral("1"), agent));
+    QVERIFY(before.readSession(session, claudeTranscript()));
+    QVERIFY(before.readSubagent(QStringLiteral("1"), agent, claudeTranscript()));
     const QByteArray text = QJsonDocument(before.toJson()).toJson();
     // Positions and counts, and nothing that was said.
     QVERIFY(!text.contains("content"));
@@ -241,8 +247,8 @@ void TranscriptTest::keepsItAcrossARestart()
     SessionTokens after = SessionTokens::fromJson(QJsonDocument::fromJson(text).object());
     QCOMPARE(after.toJson(), before.toJson());
     add(session, reply("msg_a", "claude-x", kUseA, "more") + reply("msg_b", "claude-y", kUseB));
-    QVERIFY(after.readSession(session));
-    QVERIFY(after.readSubagent(QStringLiteral("1"), agent));
+    QVERIFY(after.readSession(session, claudeTranscript()));
+    QVERIFY(after.readSubagent(QStringLiteral("1"), agent, claudeTranscript()));
     QCOMPARE(after.total(), sum({kUseA, kUseB, kUseC}));
     QCOMPARE(after.model(), QStringLiteral("claude-y"));
     QCOMPARE(SessionTokens::fromJson({}).total(), TokenUse());

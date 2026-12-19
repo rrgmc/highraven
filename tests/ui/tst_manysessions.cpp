@@ -1,6 +1,6 @@
 // Several hundred sessions in ten panels must stay quick. The limits are wide, for slow machines,
-// and do not count with a sanitizer. The times themselves are printed, to be read in a quiet run of
-// this test alone.
+// wider in Debug, and do not count with a sanitizer. The times themselves are printed, to be read
+// in a quiet run of this test alone.
 #include "LivePanels.h"
 #include "samples/SampleSessions.h"
 
@@ -23,6 +23,8 @@ bool isWithin(qint64 ms, qint64 limit)
 {
 #ifdef HIGHRAVEN_SANITIZED
     limit *= 100;
+#elif defined(QT_DEBUG)
+    limit *= 10;
 #endif
     return ms < limit;
 }

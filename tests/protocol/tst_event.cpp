@@ -51,6 +51,11 @@ private slots:
     void agentDataNeverTakesAFieldsPlace();
     void dropsTooMuchAgentData();
     void ordersASession();
+    void namesEveryOrigin();
+    void toleratesOddOrigins();
+    void boundsTheWorry_data();
+    void boundsTheWorry();
+    void readsCapabilities();
 };
 
 void EventTest::namesEveryType()
@@ -92,6 +97,13 @@ void EventTest::keepsEveryField()
             "time":"2026-12-18T10:30:00.000Z"})",
         R"({"v":1,"id":"e6","type":"summary","agent":"claude","machine":"laptop",
             "session_id":"s1","summary":"Adding a cart","summary_source":"manual",
+            "time":"2026-12-18T10:30:00.000Z"})",
+        R"({"v":1,"id":"e7","type":"tool.start","agent":"other","machine":"laptop",
+            "session_id":"s1","native_event":"Before","origin":"hook","confidence":"announced",
+            "tool":"run","worry_after_ms":8000,"capabilities":{
+                "needs":{"approval":"inferred","question":"none"},"subagents":false,
+                "session_end":false,"tokens":"per_turn","context_window":false,
+                "background":false,"title":"first_prompt"},
             "time":"2026-12-18T10:30:00.000Z"})",
     };
     for (const QByteArray &text : texts) {
@@ -291,6 +303,72 @@ void EventTest::ordersASession()
     QVERIFY(!happenedBefore(turn, turn));
     QVERIFY(happenedBefore(make(EventType::ToolEnd, u"a"_s, time),
                            make(EventType::ToolEnd, u"b"_s, time)));
+}
+
+void EventTest::namesEveryOrigin()
+{
+    for (int i = 1; i <= static_cast<int>(EventOrigin::Liveness); ++i) {
+        const auto origin = static_cast<EventOrigin>(i);
+        QVERIFY2(!toText(origin).isEmpty(), QByteArray::number(i));
+        QCOMPARE(eventOriginFromText(toText(origin)), origin);
+    }
+    QCOMPARE(toText(EventOrigin::NotSaid), QString());
+}
+
+// From a newer Reporter, or a broken one: never a reason to refuse an event.
+void EventTest::toleratesOddOrigins()
+{
+    QJsonObject json = minimal();
+    for (const QJsonValue &odd : {QJsonValue(u"telepathy"_s), QJsonValue(5), QJsonValue()}) {
+        json.insert("origin"_L1, odd);
+        json.insert("confidence"_L1, odd);
+        json.insert("capabilities"_L1, odd);
+        json.insert("worry_after_ms"_L1, odd);
+        const auto event = Event::fromJson(json);
+        QVERIFY(event);
+        QCOMPARE(event->toJson(), minimal());
+    }
+}
+
+void EventTest::boundsTheWorry_data()
+{
+    QTest::addColumn<QString>("type");
+    QTest::addColumn<QJsonValue>("value");
+    QTest::addColumn<qint64>("expected");
+    QTest::newRow("as it is") << u"tool.start"_s << QJsonValue(8000) << qint64(8000);
+    QTest::newRow("too short") << u"tool.start"_s << QJsonValue(1) << qint64(1000);
+    QTest::newRow("too long") << u"tool.start"_s << QJsonValue(qint64(1) << 60) << qint64(3600000);
+    QTest::newRow("negative") << u"tool.start"_s << QJsonValue(-5) << qint64(0);
+    QTest::newRow("no number") << u"tool.start"_s << QJsonValue(u"8s"_s) << qint64(0);
+    QTest::newRow("another type") << u"tool.end"_s << QJsonValue(8000) << qint64(0);
+}
+
+void EventTest::boundsTheWorry()
+{
+    QFETCH(const QString, type);
+    QFETCH(const QJsonValue, value);
+    const auto event = Event::fromJson(with(minimal(type), "worry_after_ms"_L1, value));
+    QVERIFY(event);
+    QTEST(qint64(event->worryAfter.count()), "expected");
+}
+
+void EventTest::readsCapabilities()
+{
+    // What is not said, or not known here, is as for an agent that reports everything.
+    const QJsonObject said{{"needs"_L1, QJsonObject{{"approval"_L1, "sometimes"_L1}}},
+                           {"tokens"_L1, 7},
+                           {"context_window"_L1, false},
+                           {"title"_L1, QString(500, u'x')},
+                           {"new"_L1, true}};
+    const auto event = Event::fromJson(with(minimal(), "capabilities"_L1, said));
+    QVERIFY(event && event->capabilities);
+    Capabilities expected;
+    expected.contextWindow = false;
+    expected.title = QString(100, u'x');
+    QCOMPARE(event->capabilities->toJson(), expected.toJson());
+    QVERIFY(Event::fromJson(with(minimal(), "capabilities"_L1, QJsonObject()))->capabilities ==
+            Capabilities());
+    QVERIFY(!Event::fromJson(minimal())->capabilities);
 }
 
 QTEST_GUILESS_MAIN(EventTest)

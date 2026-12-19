@@ -72,12 +72,14 @@ QString told(TestBoard &board)
     QList<Activity> entries = board->activity({}, 10'000).entries;
     std::reverse(entries.begin(), entries.end());
     for (const Activity &entry : std::as_const(entries)) {
-        QString line =
-            u"  %1  %2  %3"_s.arg(clock(entry.time), entry.sessionId.sliced(7), toText(entry.kind));
+        QString line = u"  %1  %2  %3"_s.arg(clock(entry.time), entry.sessionId.section(u':', 1),
+                                             toText(entry.kind));
         if (entry.kind == ActivityKind::Summary)
             line += u" \"%1\""_s.arg(entry.summary);
         else if (entry.kind == ActivityKind::State)
             line += u" %1 -> %2"_s.arg(toText(*entry.from), toText(entry.state));
+        if (entry.isInferred)
+            line += u", guessed"_s;
         if (entry.subagents > 0)
             line += u", %1 subagents"_s.arg(entry.subagents);
         if (!entry.waitPr.isEmpty())
@@ -89,8 +91,8 @@ QString told(TestBoard &board)
     lines << QString() << u"Sessions"_s;
     const QList<Session> sessions = board->sessions(true);
     for (const Session &session : sessions) {
-        QString line =
-            u"  %1 \"%2\": %3"_s.arg(session.id.sliced(7), session.title, toText(session.state));
+        QString line = u"  %1 \"%2\": %3"_s.arg(session.id.section(u':', 1), session.title,
+                                                toText(session.state));
         for (const auto &[is, name] : {std::pair{session.stuck, u"stuck"_s},
                                        {session.stale, u"stale"_s},
                                        {session.archived, u"archived"_s}})

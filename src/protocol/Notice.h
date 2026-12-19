@@ -12,7 +12,7 @@ namespace highraven
 // these separate fields, never as finished text.
 struct Notice {
     qint64 id = 0; // grows, and is never used again
-    QString kind;  // "needs_input", "error", "stuck", "ci_failed", "pr_merged"
+    QString kind;  // "needs_input", "may_need_input", "error", "stuck", "ci_failed", "pr_merged"
                    // and Reporter's own "main_away", which no collector sends
     Time time{};
     QString sessionId;

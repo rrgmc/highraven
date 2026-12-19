@@ -17,6 +17,9 @@ struct Rules {
     Duration backgroundStuck = std::chrono::minutes(20);
     Duration subagentQuiet = std::chrono::hours(1);
     Duration ciWait = std::chrono::hours(2);
+    // How long a tool may be silent before it counts as waiting for my approval, where the agent
+    // announces none.
+    Duration silentTool = std::chrono::seconds(20);
     Duration stale = std::chrono::hours(12);
     Duration archiveEnded = std::chrono::hours(1);
     Duration archiveIdle = std::chrono::days(7);

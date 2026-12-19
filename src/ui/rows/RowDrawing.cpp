@@ -239,6 +239,17 @@ RowPart *RowLine::dot(const QColor &colour)
     return part;
 }
 
+RowPart *RowLine::icon(icons::Icon icon, Look look)
+{
+    const int side = m_style.metrics(Look::Small).height();
+    RowPart *part = shape(RowPart::Kind::Icon, side, side);
+    if (part) {
+        part->icon = icon;
+        part->look = look;
+    }
+    return part;
+}
+
 RowPart *RowLine::shape(RowPart::Kind kind, int width, int height)
 {
     RowPart part;
@@ -329,11 +340,24 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                       part.isRight ? Qt::AlignRight : Qt::AlignLeft);
             break;
         case RowPart::Kind::Badge:
-            painter.setPen(Qt::NoPen);
-            painter.setBrush(style.fill(part.colour));
-            painter.drawRoundedRect(rect, 4, 4);
+            if (part.isGuess) {
+                QPen pen(style.inked(part.colour), 1);
+                pen.setDashPattern({3, 2});
+                painter.setPen(pen);
+                painter.setBrush(Qt::NoBrush);
+                painter.drawRoundedRect(QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
+            } else {
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(style.fill(part.colour));
+                painter.drawRoundedRect(rect, 4, 4);
+            }
             paintText(painter, part, rect.adjusted(kBadgePadding - 1, 0, -kBadgePadding + 1, 0),
                       style, style.inked(part.colour), Qt::AlignHCenter);
+            break;
+        case RowPart::Kind::Icon:
+            icons::paint(painter, rect, part.icon,
+                         part.colour.isValid() ? style.inked(part.colour)
+                                               : style.colour(part.look));
             break;
         case RowPart::Kind::Pill: {
             QColor outline = part.colour;
