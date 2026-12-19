@@ -54,6 +54,13 @@ function(highraven_add_program target)
             MACOSX_BUNDLE_GUI_IDENTIFIER com.rangelreale.${identifier}
             MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
             MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
+        # The linker signs the program alone, under its file name. Notifications need the bundle
+        # signed as a whole, with its own identifier (docs/platforms.md, "Notifications").
+        if(APPLE)
+            add_custom_command(TARGET ${target} POST_BUILD
+                COMMAND /usr/bin/codesign --force --sign - "$<TARGET_BUNDLE_DIR:${target}>"
+                VERBATIM)
+        endif()
     endif()
 endfunction()
 
