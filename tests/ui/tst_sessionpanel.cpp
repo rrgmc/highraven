@@ -89,7 +89,7 @@ private slots:
         click("example/shop");
         QCOMPARE(titles(), (QStringList{"example/shop", "example/site", "laptop", "Third"}));
         QCOMPARE(saved.size(), 1);
-        const QJsonObject settings = panel->settings();
+        const QJsonObject settings = panel->saved(); // without asking to save
         click("Third");
         QCOMPARE(saved.size(), 1);
 
@@ -325,6 +325,9 @@ private slots:
         QVERIFY(!panel->settings().contains("filter") ||
                 panel->settings().value("filter").toObject().isEmpty());
 
+        // That lasts until the program ends, unless it is saved.
+        QCOMPARE(panel->saved(), (QJsonObject{{"filter", only("project", "nothing")}}));
+
         // A category that the collector does not have is named, and not lost.
         panel->setSettings({{"filter", only("category", "Gone")}});
         auto *note = panel->findChild<QLabel *>("panelNote");
@@ -332,6 +335,85 @@ private slots:
         QCOMPARE(note->text(), QStringLiteral("Home has no category \"Gone\"."));
         live->board().addCategory("gone", {});
         QTRY_VERIFY(!note->isVisible());
+    }
+
+    void savingAndReverting()
+    {
+        QVERIFY(live->connect());
+        for (const char *type : {"sessions", "activity", "hours"}) {
+            panel = live->make(type, {{"filter", only("project", "example/shop")}});
+            show();
+            auto *button = qobject_cast<QToolButton *>(panel->headerWidget());
+            QVERIFY(button);
+            const auto command = [&](const QString &name, bool isEnabled) {
+                QMenu menu;
+                panel->addMenuActions(&menu);
+                auto *action = menu.findChild<QAction *>(name);
+                QVERIFY(action);
+                QCOMPARE(action->isEnabled(), isEnabled);
+                action->trigger();
+            };
+            const auto project = [&](const QJsonObject &settings) {
+                return SessionFilter::fromJson(settings.value("filter").toObject()).project.include;
+            };
+            // The form, with what is chosen in it and how it is left.
+            const auto edit = [&](const QString &chip, const char *leaveBy) {
+                bool isWarned = false;
+                inDialog("panelSettingsDialog", [&](QWidget *dialog) {
+                    dialog->findChild<QPushButton *>("clearFilter")->click();
+                    chipOf(*dialog, "filterProject", chip)->click();
+                    isWarned = dialog->findChild<QWidget *>("notSaved")->isVisible();
+                    if (leaveBy)
+                        dialog->findChild<QPushButton *>(leaveBy)->click();
+                    else
+                        qobject_cast<QDialog *>(dialog)->accept();
+                });
+                button->click();
+                return isWarned;
+            };
+            QVERIFY(!button->toolTip().contains("not saved"));
+            command("saveSettings", false);
+            command("revertSettings", false);
+
+            QVERIFY(edit("example/site", nullptr));
+            QCOMPARE(project(panel->settings()), QStringList{"example/site"});
+            QCOMPARE(project(panel->saved()), QStringList{"example/shop"});
+            QVERIFY(button->toolTip().contains("not saved"));
+            command("revertSettings", true);
+            QCOMPARE(project(panel->settings()), QStringList{"example/shop"});
+            QVERIFY(!button->toolTip().contains("not saved"));
+
+            QVERIFY(edit("example/site", nullptr));
+            command("saveSettings", true);
+            QCOMPARE(project(panel->saved()), QStringList{"example/site"});
+            QVERIFY(!button->toolTip().contains("not saved"));
+
+            QVERIFY(edit("example/shop", "save"));
+            QCOMPARE(project(panel->settings()), QStringList{"example/shop"});
+            QCOMPARE(project(panel->saved()), QStringList{"example/shop"});
+            QVERIFY(!edit("example/shop", nullptr)); // the same again
+            panel.reset();
+        }
+    }
+
+    // The closed groups are saved at once, and nothing that is not saved with them.
+    void collapsingSavesNothingElse()
+    {
+        start();
+        QMenu menu;
+        panel->addMenuActions(&menu);
+        actionOf(menu, "Summaries")->trigger();
+        click("example/shop");
+        const SessionListSettings saved = SessionListSettings::fromJson(panel->saved());
+        QVERIFY(saved.summaries);
+        QCOMPARE(saved.collapsed.size(), 1);
+        QVERIFY(!panel->settings().value("summaries").toBool());
+
+        menu.clear();
+        panel->addMenuActions(&menu);
+        actionOf(menu, "Revert to Saved")->trigger();
+        QVERIFY(panel->settings().value("summaries").toBool());
+        QCOMPARE(titles(), (QStringList{"example/shop", "example/site", "laptop", "Third"}));
     }
 
     void withoutTheCollector()
@@ -428,7 +510,9 @@ private slots:
         SessionListSettings settings;
         settings.collapsed = {"project=a"};
         settings.stored = {{"later", 1}};
-        PanelSettingsDialog dialog(live->data(), settings, nullptr);
+        PanelSettingsDialog dialog(live->data(), settings, settings, nullptr);
+        QVERIFY(dialog.findChild<QWidget *>("notSaved")->isHidden());
+        QVERIFY(!dialog.findChild<QPushButton *>("save")->isEnabled());
         dialog.findChild<QCheckBox *>("archived")->click();
         dialog.findChild<QCheckBox *>("summaries")->click();
         auto *order = dialog.findChild<QComboBox *>("order");
@@ -438,9 +522,39 @@ private slots:
         QCOMPARE(chosen.order, SessionOrder::Title);
         QCOMPARE(chosen.collapsed, settings.collapsed);
         QCOMPARE(chosen.toJson().value("later").toInt(), 1);
+        // It says that this is not saved, and goes back, also to a value that is gone.
+        QVERIFY(!dialog.findChild<QWidget *>("notSaved")->isHidden());
+        QVERIFY(dialog.findChild<QPushButton *>("save")->isEnabled());
+        SessionListSettings saved = settings;
+        saved.filter.project.include = {"example/gone"};
+        PanelSettingsDialog other(live->data(), chosen, saved, nullptr);
+        QVERIFY(!other.findChild<QWidget *>("notSaved")->isHidden());
+        other.findChild<QPushButton *>("revertToSaved")->click();
+        QVERIFY(other.findChild<QWidget *>("notSaved")->isHidden());
+        QCOMPARE(other.settings().filter, saved.filter);
+        QCOMPARE(other.settings().order, saved.order);
+        QVERIFY(!other.settings().archived && other.settings().summaries);
+        QVERIFY(!other.isToSave());
         // The other panels have only a filter.
-        const PanelSettingsDialog filter(live->data(), SessionFilter(), nullptr);
+        const PanelSettingsDialog filter(live->data(), SessionFilter(), SessionFilter(), nullptr);
         QVERIFY(!filter.findChild<QComboBox *>("order"));
+    }
+
+    // The order and the case of the values change nothing in what a filter lets in.
+    void sameFilters()
+    {
+        SessionFilter a;
+        a.project.include = {"shop", "site"};
+        a.category.exclude = {"work"};
+        SessionFilter b;
+        b.project.include = {"site", "shop"};
+        b.category.exclude = {"Work"};
+        QVERIFY(isSame(a, b));
+        b.maxAge = std::chrono::hours(1);
+        QVERIFY(!isSame(a, b));
+        b = a;
+        std::swap(b.project.include, b.project.exclude);
+        QVERIFY(!isSame(a, b));
     }
 
     void managingCategories()
@@ -813,7 +927,7 @@ private:
     {
         return {{field, QJsonObject{{"include", QJsonArray{value}}}}};
     }
-    static ValueChip *chipOf(const FilterForm &form, const QString &field, const QString &value)
+    static ValueChip *chipOf(const QWidget &form, const QString &field, const QString &value)
     {
         for (ValueChip *chip : form.findChild<QWidget *>(field)->findChildren<ValueChip *>()) {
             if (chip->value() == value)

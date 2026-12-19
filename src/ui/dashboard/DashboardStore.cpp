@@ -205,18 +205,21 @@ void DashboardStore::setPanel(const QString &dashboard, const Panel &panel)
     Dashboard *target = findForChange(dashboard);
     if (!target)
         return;
-    bool different = false;
+    bool toWrite = false;
+    bool toShow = false;
     layout::forEachPanel(target->layout, [&](Panel &stored) {
-        if (stored.id != panel.id ||
-            (stored.title == panel.title && stored.settings == panel.settings))
+        if (stored.id != panel.id)
             return;
+        toWrite |= stored.title != panel.title || stored.settings != panel.settings;
+        toShow |= stored.unsaved != panel.unsaved;
         stored.title = panel.title;
         stored.settings = panel.settings;
-        different = true;
+        stored.unsaved = panel.unsaved;
     });
-    if (!different)
+    if (!toWrite && !toShow)
         return;
-    changed(dashboard);
+    if (toWrite)
+        changed(dashboard);
     emit layoutChanged(dashboard);
 }
 

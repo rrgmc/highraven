@@ -1,0 +1,1 @@
+- A change of a panel's filter, groups, order or switches now lasts until High Raven closes, unless you save it: every start shows the saved ones. **Save** and **Revert to Saved** are in the filter form and in the panel's menu, and the form warns while something is not saved.

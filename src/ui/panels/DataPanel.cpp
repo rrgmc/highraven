@@ -1,8 +1,10 @@
 #include "ui/panels/DataPanel.h"
 
 #include "ui/CollectorCommands.h"
+#include "ui/data/PanelSettings.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/RowListView.h"
+#include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/style/Icons.h"
 #include "ui/style/MessageView.h"
 #include "ui/style/NoteBar.h"
@@ -65,6 +67,43 @@ void DataPanel::addMenuActions(QMenu *menu)
 {
     QAction *edit = menu->addAction(tr("Filter..."), this, [this] { editSettings(); });
     edit->setObjectName(u"editFilter"_s);
+    addSaveActions(menu);
+}
+
+void DataPanel::addSaveActions(QMenu *menu)
+{
+    const bool isChanged = !isSaved();
+    QAction *save =
+        menu->addAction(tr("Save Changes"), this, [this] { change(settings(), Keep::Saved); });
+    save->setObjectName(u"saveSettings"_s);
+    save->setEnabled(isChanged);
+    QAction *revert = menu->addAction(tr("Revert to Saved"), this, [this] { change(saved()); });
+    revert->setObjectName(u"revertSettings"_s);
+    revert->setEnabled(isChanged);
+}
+
+void DataPanel::setSaved(const QJsonObject &settings)
+{
+    PanelWidget::setSaved(settings);
+    updateState();
+}
+
+void DataPanel::change(const QJsonObject &settings, Keep keep)
+{
+    if (keep == Keep::Saved)
+        setSaved(settings);
+    setSettings(settings);
+    emit settingsChanged();
+}
+
+void DataPanel::editFilter(FilterSettings settings)
+{
+    PanelSettingsDialog dialog(collector(), settings.filter,
+                               FilterSettings::fromJson(saved()).filter, window());
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    settings.filter = dialog.filter();
+    change(settings.toJson(), dialog.isToSave() ? Keep::Saved : Keep::UntilTheEnd);
 }
 
 QString DataPanel::note() const
@@ -88,8 +127,10 @@ void DataPanel::updateState()
 {
     const bool isFiltered = !filter().isEmpty();
     m_filterButton->setIcon(icons::icon(isFiltered ? icons::Icon::FilterOn : icons::Icon::Filter));
-    m_filterButton->setToolTip(isFiltered ? tr("Filter: %1").arg(texts::filter(filter()))
-                                          : tr("Filter"));
+    QString toolTip = isFiltered ? tr("Filter: %1").arg(texts::filter(filter())) : tr("Filter");
+    if (!isSaved())
+        toolTip += u'\n' + tr("Changed, and not saved");
+    m_filterButton->setToolTip(toolTip);
     const QString text = note();
     m_note->setText(text);
     m_note->setVisible(!text.isEmpty());
@@ -131,8 +172,8 @@ void DataPanel::updateState()
             auto *resume = new QPushButton(CollectorCommands::pauseText(true));
             resume->setObjectName(u"resume"_s);
             connect(
-                resume, &QPushButton::clicked, this,
-                [this] { m_services.data.setPaused(false); }, Qt::QueuedConnection);
+                resume, &QPushButton::clicked, this, [this] { m_services.data.setPaused(false); },
+                Qt::QueuedConnection);
             view->addWidget(resume);
         }
         // The way in, for a computer that has none, or that was taken off the list.

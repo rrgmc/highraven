@@ -227,10 +227,16 @@ private slots:
         store.setPanel(id, a);
         QCOMPARE(spy.count(), 2);
 
+        // Nor is one that is not saved.
+        a.unsaved = QJsonObject{{"filter", "for a while"}};
+        store.setPanel(id, a);
+        QCOMPARE(spy.count(), 3);
+
         store.undo(id);
         QCOMPARE(panelIds(*store.layout(id)), (QStringList{"a", "b"}));
-        QCOMPARE(layout::findPanel(*store.layout(id), "a")->settings.value("filter").toString(),
-                 QStringLiteral("now"));
+        const Panel *kept = layout::findPanel(*store.layout(id), "a");
+        QCOMPARE(kept->settings.value("filter").toString(), QStringLiteral("now"));
+        QCOMPARE(kept->shownSettings().value("filter").toString(), QStringLiteral("for a while"));
         QVERIFY(!store.canUndo(id));
         QVERIFY(store.canRedo(id));
         store.redo(id);

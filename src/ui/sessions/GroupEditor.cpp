@@ -68,6 +68,7 @@ void GroupEditor::choose(int level, int index)
             m_group.append(picked);
     }
     show();
+    emit changed();
 }
 
 } // namespace highraven
