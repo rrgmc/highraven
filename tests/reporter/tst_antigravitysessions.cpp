@@ -87,6 +87,7 @@ private slots:
     void aPlanToReview();
     void aSlowCommand();
     void aNewPromptBesideWork();
+    void aServer();
     void aSubagent();
     void theReplyStaysHere();
     void aReplyBrokenOff();
@@ -331,6 +332,24 @@ void AntigravitySessionsTest::aNewPromptBesideWork()
     take(5, "PreInvocation", model(0, 6, "And now this"));
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(sent(), u"turn.start turn.end turn.start turn.end turn.start"_s);
+}
+
+// The turn's end says nothing of it, and its own end comes whenever that is.
+void AntigravitySessionsTest::aServer()
+{
+    take(1, "PreInvocation", model(0, 1));
+    transcript(reply(3, "Started."));
+    take(2, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    take(60, "PostToolUse", command("serve"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end"_s);
+    QCOMPARE(state(), u"ready"_s);
+    take(61, "PreInvocation", model(0, 5)); // when the agent hears of it
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end tool.end"_s);
+    QCOMPARE(state(), u"working"_s);
+    QCOMPARE(cached()->prompts.size(), 1);
 }
 
 // The parent wakes up before the subagent's own end.

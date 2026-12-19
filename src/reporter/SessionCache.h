@@ -70,7 +70,8 @@ struct CachedSession {
     QString failedTurn;                       // the last one whose error was reported
 
     QByteArray lastPrompt;     // a hash of it, to know it when the agent names it again
-    bool turnLeftWork = false; // the last turn ended while something that it began goes on
+    bool turnLeftWork = false; // something that it began went on after the last turn's end
+    bool turnOver = false;     // the agent says when the next one begins, or when it goes on
     // What BrokenTurns needs, for an agent that says nothing of a turn that is broken off.
     struct OpenTurn {
         QString transcript;

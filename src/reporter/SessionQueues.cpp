@@ -535,7 +535,7 @@ bool SessionQueues::goesOut(AgentEvent &read, CachedSession &session, bool hasGo
 {
     // The end of what went on after the turn: what the session then does comes with its next turn.
     const bool isLeftWork = read.event.type == EventType::ToolEnd &&
-                            read.event.subagentId.isEmpty() && session.turnLeftWork;
+                            read.event.subagentId.isEmpty() && session.turnOver;
     if (isLeftWork || saysNothingOfAWait(read, session, hasGoneOn)) {
         if (read.event.prUrls.isEmpty())
             return false;

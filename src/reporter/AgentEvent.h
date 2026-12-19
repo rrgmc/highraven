@@ -29,7 +29,8 @@ struct AgentEvent {
 
     QString prompt; // TurnStart: what I wrote
     // TurnStart: the agent says the same when it goes on by itself, because work that its last turn
-    // left in the background is over. Then the prompt is still the last one.
+    // left in the background is over. Then the prompt is still the last one. TurnEnd: such an agent
+    // always says when it goes on, so a tool that ends before that is one that was left.
     bool mayGoOnByItself = false;
     // The prompt runs our own skill, so the turn's reply is a summary (docs/reporter.md, "On
     // demand").

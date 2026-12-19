@@ -227,6 +227,7 @@ std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver)
         }
         event.stopReason = stopReason(reason);
         event.background = goesOn;
+        read.mayGoOnByItself = true;
         read.replyInTranscript = event.stopReason != kStopCancelled;
         break;
     }

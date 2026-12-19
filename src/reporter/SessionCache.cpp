@@ -163,6 +163,7 @@ void CachedSession::noteTurn(const AgentEvent &read)
             return;
         openTurn.reset();
         turnLeftWork = false;
+        turnOver = false;
         return;
     case EventType::TurnStart:
         if (read.mayGoOnByItself)
@@ -172,9 +173,14 @@ void CachedSession::noteTurn(const AgentEvent &read)
     case EventType::TurnError:
         openTurn.reset();
         turnLeftWork = event.background;
+        turnOver = read.mayGoOnByItself;
         return;
-    case EventType::ToolStart:
     case EventType::ToolEnd:
+        // Such as a server, for which the turn did not say that anything goes on.
+        if (turnOver && read.knownSteps < 0)
+            turnLeftWork = true;
+        break;
+    case EventType::ToolStart:
     case EventType::InputRequired:
         break;
     default:
@@ -183,6 +189,7 @@ void CachedSession::noteTurn(const AgentEvent &read)
     if (read.knownSteps >= 0) {
         openTurn = {read.transcript, read.knownSteps, -1};
         turnLeftWork = false;
+        turnOver = false;
     } else if (openTurn) {
         openTurn->callStep = read.callStep;
     }
@@ -288,6 +295,7 @@ QJsonObject CachedSession::toJson() const
     put(json, "failed_turn"_L1, failedTurn);
     put(json, "last_prompt"_L1, QString::fromLatin1(lastPrompt));
     put(json, "turn_left_work"_L1, turnLeftWork);
+    put(json, "turn_over"_L1, turnOver);
     if (openTurn) {
         json.insert("open_turn"_L1, QJsonObject{{"transcript"_L1, openTurn->transcript},
                                                 {"known_steps"_L1, openTurn->knownSteps},
@@ -348,6 +356,7 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     session.failedTurn = json.value("failed_turn"_L1).toString();
     session.lastPrompt = json.value("last_prompt"_L1).toString().toLatin1();
     session.turnLeftWork = json.value("turn_left_work"_L1).toBool();
+    session.turnOver = json.value("turn_over"_L1).toBool();
     if (const QJsonValue turn = json.value("open_turn"_L1); turn.isObject()) {
         session.openTurn =
             OpenTurn{turn["transcript"_L1].toString(), turn["known_steps"_L1].toInteger(),
