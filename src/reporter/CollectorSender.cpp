@@ -93,7 +93,7 @@ void CollectorSender::stop()
     }
 }
 
-QNetworkRequest CollectorSender::request(const QString &path) const
+QNetworkRequest CollectorSender::request(const QString &path, std::chrono::milliseconds limit) const
 {
     QUrl address = m_collector.address;
     QString base = address.path();
@@ -101,7 +101,7 @@ QNetworkRequest CollectorSender::request(const QString &path) const
         base.chop(1);
     address.setPath(base + path);
     QNetworkRequest request(address);
-    request.setTransferTimeout(m_options.answerLimit);
+    request.setTransferTimeout(limit);
     request.setRawHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
     return request;
 }
@@ -111,7 +111,7 @@ void CollectorSender::ask()
 {
     if (!m_started || m_reply)
         return;
-    m_reply = m_network.get(request(u"/healthz"_s));
+    m_reply = m_network.get(request(u"/healthz"_s, m_options.askLimit));
     connect(m_reply, &QNetworkReply::finished, this, [this, reply = m_reply.data()] {
         m_reply = nullptr;
         reply->deleteLater();
@@ -157,7 +157,7 @@ void CollectorSender::sendNext()
     QJsonArray events;
     for (const QJsonObject &event : batch.events)
         events.append(event);
-    QNetworkRequest post = request(u"/events"_s);
+    QNetworkRequest post = request(u"/events"_s, m_options.answerLimit);
     post.setHeader(QNetworkRequest::ContentTypeHeader, u"application/json"_s);
     post.setRawHeader("Authorization", "Bearer " + m_collector.token.toUtf8());
     m_reply = m_network.post(

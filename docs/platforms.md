@@ -10,7 +10,7 @@ Findings about Windows and macOS that the apps depend on, seen on Windows 11 and
 - A job that kills its members when closed is also the right tool for our own children: `claude` and everything it starts end together on a timeout.
 - Start `git` and `claude` with `CREATE_NO_WINDOW`. A program without a console of its own otherwise opens a console window for each.
 
-**macOS and Linux.** A process in a session of its own (`setsid`) gets neither the `SIGTERM` nor the `SIGKILL` that `claude -p` sends its hooks' process group. Give our own children a process group, and end the group on a timeout. A program among them that starts a session of its own leaves the group and is not ended; on Windows the job has no such way out.
+**macOS and Linux.** A process in a session of its own (`setsid`) gets neither the `SIGTERM` nor the `SIGKILL` that `claude -p` sends its hooks' process group. `QProcess::startDetached` makes one. On macOS Reporter, started by a hook or by `highraven-reporter start`, went on after its terminal and that terminal's process group were gone (M3). Give our own children a process group, and end the group on a timeout. A program among them that starts a session of its own leaves the group and is not ended; on Windows the job has no such way out.
 
 ## The Desktop app's private folders
 
@@ -91,7 +91,7 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 - With that Qt the same programs gave no report, and real races were found every time, also one behind a queued signal. A race is missed when one of Qt's own locks happens to order the two threads, so let a test's threads overlap.
 - **Qt's network client still gives reports** with that Qt, in correct programs: `QNetworkAccessManager` has a thread of its own, which races with the main one when a reply is deleted and when the thread starts (M2). `tools/linux/tsan.supp` names the four functions of Qt, and nothing wider. On the Mac the tests of M2 gave no report without that file.
 - It also needs the kernel's random addresses off (`setarch -R`), which Docker's default seccomp profile forbids.
-- On the Mac the prebuilt Qt is used, so expect such reports there, and believe the container. The programs of M1 gave none, as they have no threads of their own yet. A correct test program with a signal queued to another thread did give one, which pointed at its own code and not at Qt. So `tst_intake`, `tst_hookprocess` and `tst_nothinglost` fail there with it (M3). Each report is about data that Qt's queued calls carry between the two threads of `Intake`. The container gives none.
+- On the Mac the prebuilt Qt is used, so expect such reports there, and believe the container. The programs of M1 gave none, as they have no threads of their own yet. A correct test program with a signal queued to another thread did give one, which pointed at its own code and not at Qt. So the tests over `Intake` and `Aside` fail there with it, and those that run Reporter itself (M3). Each report is about data that Qt's queued calls carry between two threads of those. The container gives none.
 - On the Mac every Qt program takes 2 s to start with this sanitizer, so `tst_programs`, which starts many, takes a minute.
 - **A `QProcess` whose program does not exist hangs** under it on Linux (M3, Qt 6.10.3). The child is gone, but Qt waits in a blocking `read` for its `SIGCHLD` handler, which the sanitizer seems to hold back meanwhile. Builds without it, and with the address sanitizer, are fine, so only that test is skipped there.
 
@@ -167,6 +167,7 @@ The [guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-gu
 - **Tab names** are cut by the macOS style, which asks for a tab narrower than it then needs, by 16 points beside an icon. `AppStyle` adds what is missing (M5).
 - **`grab()` of a window with a unified toolbar** is see-through on macOS, so draw it over the window's colour (M5).
 - **A refused connection goes unnoticed over plain HTTP** on macOS 27.3 with Qt 6.10.3 (M6). When Qt asks the refused socket again, the system says that it is already connected. `QTcpSocket` then reports `connected` and an error right after it, and `QNetworkAccessManager` nothing at all: a request without a time limit waits for ever. Give every request one. Over TLS the error arrives.
+- **`QProcess` can miss the end of a child that was frozen** on macOS (M3, Qt 6.10.3). It happens when another child ends while this one is stopped by `SIGSTOP`. Freeze only programs that are nobody's children.
 - **The system font of macOS has digits of different widths,** so make a column of times as wide as its widest digits (M6).
 - **Boxes and buttons reach out of their place in a layout** with the macOS style, and a container of their size cuts them. `Qt::WA_LayoutUsesWidgetRect` prevents it (M6).
 - **The alternate base colour** of the dark theme of macOS is too light to write on (M6).

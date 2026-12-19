@@ -31,7 +31,10 @@ public:
     struct Options {
         std::chrono::milliseconds firstPause{5000};
         std::chrono::milliseconds longestPause{30000};
-        std::chrono::milliseconds answerLimit{30000};
+        // Who it is takes no time to say. Over plain HTTP, Qt on macOS does not tell of a refused
+        // connection (docs/platforms.md, "Qt"), so there only this limit notices it.
+        std::chrono::milliseconds askLimit{5000};
+        std::chrono::milliseconds answerLimit{30000}; // for events
         qsizetype batchEvents = 500;
         qint64 batchBytes = 4 * 1024 * 1024; // a collector takes 16 MB
         SendQueue::Limits limits;
@@ -64,7 +67,7 @@ private:
     void sent(QNetworkReply *reply, const SendQueue::Batch &batch);
     void logRefused(const QJsonObject &answer, const SendQueue::Batch &batch);
     void tryLater(const QString &error);
-    QNetworkRequest request(const QString &path) const;
+    QNetworkRequest request(const QString &path, std::chrono::milliseconds limit) const;
     void keepTidy();
 
     ReporterConfig::Collector m_collector;
