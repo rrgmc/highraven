@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/Activity.h"
+#include "protocol/ForgeTrouble.h"
 #include "protocol/SessionFilter.h"
 #include "ui/data/CollectorData.h"
 
@@ -37,6 +38,8 @@ QString maxAge(std::chrono::seconds age); // "last 24 h"
 QString background(int subagents, const QString &waitPr);
 // "1 needs input", "3 need input".
 QString needInput(int count);
+// Which token does not work, what that means and when it is tried again, in sentences.
+QString forgeTrouble(const ForgeTrouble &trouble, Time now);
 // What happened, in a few words: "Started", "was working".
 QString activity(const Activity &entry);
 

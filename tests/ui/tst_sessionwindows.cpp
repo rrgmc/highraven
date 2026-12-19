@@ -1,6 +1,8 @@
 // Activity, Hours, the details windows and the button of the collector, over the real collector.
+#include "../collector/FakeForges.h"
 #include "LivePanels.h"
 #include "samples/SampleSessions.h"
+#include "ui/Banner.h"
 #include "ui/CollectorButton.h"
 #include "ui/MainWindow.h"
 #include "ui/data/ActivityModel.h"
@@ -259,6 +261,54 @@ private slots:
         QVERIFY(retry);
         retry->trigger();
         QTRY_VERIFY(live->data().isLive());
+    }
+
+    void saysWhichTokenDoesNotWork()
+    {
+        FakeForges forges;
+        live->board().setForges(&forges);
+        const QTemporaryDir folder;
+        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
+        window.start();
+        auto *banner = window.findChild<Banner *>("forgeBanner");
+        QVERIFY(banner);
+        QVERIFY(live->connect());
+        QVERIFY(!banner->isVisible());
+
+        const auto tell = [&](const QList<ForgeTrouble> &troubles) {
+            forges.trouble = troubles;
+            live->board().tellForgeTroubles();
+            return QTest::qWaitFor([&] { return live->data().forgeTroubles() == troubles; });
+        };
+        const Time now = currentTime();
+        const ForgeTrouble github{"github.com", "github", {"example"}, "rejected", now + 1h};
+        const ForgeTrouble gitlab{"gitlab.example", "gitlab", {}, "rate_limited", now + 1h};
+        QVERIFY(tell({github}));
+        QVERIFY(banner->isVisible());
+        QCOMPARE(banner->text(), texts::forgeTrouble(github, now));
+        QVERIFY(window.findChild<CollectorButton *>()->toolTip().contains(banner->text()));
+
+        // Dismissed, it stays away while the collector only tries again. Another one is news.
+        banner->findChild<QToolButton *>()->click();
+        QVERIFY(!banner->isVisible());
+        ForgeTrouble later = github;
+        later.until += 1h;
+        QVERIFY(tell({later}));
+        QVERIFY(!banner->isVisible());
+        QVERIFY(tell({later, gitlab}));
+        QVERIFY(banner->isVisible());
+        QCOMPARE(banner->text(), texts::forgeTrouble(gitlab, now));
+        QVERIFY(tell({}));
+        QVERIFY(!banner->isVisible());
+        QVERIFY(tell({github})); // it worked meanwhile
+        QVERIFY(banner->isVisible());
+
+        // Without the collector nobody knows.
+        live->panels.choice.known[0].address = "127.0.0.1:1";
+        live->data().client().reconnect();
+        QTRY_VERIFY(!banner->isVisible());
+        window.close();
+        live->board().setForges(nullptr);
     }
 
     void copiesCategories()

@@ -221,6 +221,37 @@ QString needInput(int count)
     return count == 1 ? tr("1 needs input") : tr("%1 need input").arg(count);
 }
 
+QString forgeTrouble(const ForgeTrouble &trouble, Time now)
+{
+    const QString owners = trouble.owners.join(", "_L1);
+    // The time can be over while the collector is asking.
+    const QString until = trouble.until > now ? moment(trouble.until, now) : QString();
+    if (trouble.trouble == "rate_limited"_L1) {
+        const QString what =
+            owners.isEmpty()
+                ? tr("%1 takes no more questions for now.").arg(trouble.host)
+                : tr("%1 takes no more questions about %2 for now.").arg(trouble.host, owners);
+        return what + u' ' +
+               (until.isEmpty()
+                    ? tr("Its pull requests and checks can be out of date.")
+                    : tr("Its pull requests and checks can be out of date until %1.").arg(until));
+    }
+    QString what;
+    if (trouble.trouble == "rejected"_L1)
+        what = owners.isEmpty()
+                   ? tr("%1 rejects the collector's token.").arg(trouble.host)
+                   : tr("%1 rejects the collector's token for %2.").arg(trouble.host, owners);
+    else // from a newer collector
+        what =
+            owners.isEmpty()
+                ? tr("The collector's token for %1 does not work.").arg(trouble.host)
+                : tr("The collector's token for %1, %2, does not work.").arg(trouble.host, owners);
+    what += u' ' + tr("Its pull requests and checks are out of date.");
+    if (!until.isEmpty())
+        what += u' ' + tr("Next try: %1.").arg(until);
+    return what;
+}
+
 QString activity(const Activity &entry)
 {
     switch (entry.kind) {

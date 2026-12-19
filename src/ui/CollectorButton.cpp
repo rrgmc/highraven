@@ -51,6 +51,7 @@ CollectorButton::CollectorButton(CollectorData &collector, QWidget *parent)
     setMenu(new QMenu(this));
     connect(menu(), &QMenu::aboutToShow, this, &CollectorButton::fillMenu);
     connect(&collector, &CollectorData::stateChanged, this, &CollectorButton::refresh);
+    connect(&collector, &CollectorData::forgeTroublesChanged, this, &CollectorButton::refresh);
     refresh();
 }
 
@@ -87,6 +88,10 @@ void CollectorButton::refresh()
     }
     if (m_data.isLoaded() && !m_data.isLive())
         lines << tr("What is shown is from %1").arg(texts::moment(m_data.asOf(), currentTime()));
+    if (m_data.isLive()) {
+        for (const ForgeTrouble &trouble : m_data.forgeTroubles())
+            lines << texts::forgeTrouble(trouble, currentTime());
+    }
     setToolTip(lines.join(u'\n'));
     setAccessibleName(lines.first() + ", "_L1 + lines.at(1));
 }

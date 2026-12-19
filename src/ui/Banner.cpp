@@ -22,7 +22,10 @@ Banner::Banner(QWidget *parent) : QFrame(parent), m_text(new QLabel(this))
     close->setToolTip(tr("Dismiss"));
     close->setAccessibleName(close->toolTip());
     close->setAutoRaise(true);
-    connect(close, &QToolButton::clicked, this, &QWidget::hide);
+    connect(close, &QToolButton::clicked, this, [this] {
+        hide();
+        emit dismissed();
+    });
     auto *row = new QHBoxLayout(this);
     row->setContentsMargins(10, 4, 4, 4);
     row->addWidget(m_text, 1);

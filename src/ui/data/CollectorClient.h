@@ -2,6 +2,7 @@
 
 #include "protocol/Category.h"
 #include "protocol/EventStreamParser.h"
+#include "protocol/ForgeTrouble.h"
 #include "protocol/Session.h"
 #include "secure/PinnedClient.h"
 
@@ -80,6 +81,7 @@ signals:
     void sessionChanged(const highraven::Session &session);
     void categoriesChanged(const highraven::Categories &categories);
     void activityChanged();
+    void forgeTroublesChanged(const QList<highraven::ForgeTrouble> &troubles);
 
 private:
     PinnedReply *ask(const QByteArray &method, const QByteArray &path, const QJsonObject &body,

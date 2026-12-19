@@ -19,6 +19,9 @@ public:
     void say(const QString &text, const QString &details = {}); // the details are the tooltip
     QString text() const;
 
+signals:
+    void dismissed(); // by the user
+
 protected:
     void paintEvent(QPaintEvent *event) override;
 

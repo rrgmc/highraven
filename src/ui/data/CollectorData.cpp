@@ -56,6 +56,11 @@ CollectorData::CollectorData(CollectorChoice &choice, const CollectorClient::Tim
                     emit categoriesChanged();
             });
     connect(&m_client, &CollectorClient::activityChanged, this, &CollectorData::activityChanged);
+    connect(&m_client, &CollectorClient::forgeTroublesChanged, this,
+            [this](const QList<ForgeTrouble> &troubles) {
+                CollectorClient::cancel(std::exchange(m_forgesReply, nullptr)); // this is newer
+                setForgeTroubles(troubles);
+            });
     connect(&m_client, &CollectorClient::stateChanged, this, [this] {
         if (m_client.state() != CollectorClient::State::Connected) {
             stopLoading();
@@ -140,6 +145,25 @@ void CollectorData::load()
                 m_loadedCategories = Categories::fromJson(answer.json);
             loaded();
         });
+    loadForgeTroubles();
+}
+
+void CollectorData::loadForgeTroubles()
+{
+    m_forgesReply = m_client.get(u"/forges"_s, {}, this, [this](const auto &answer) {
+        m_forgesReply = nullptr;
+        if (answer.ok())
+            setForgeTroubles(
+                fromJsonArray<ForgeTrouble>(answer.json.value("troubles"_L1).toArray()));
+        else
+            qWarning("cannot load what is wrong with the tokens: %s", qPrintable(answer.error));
+    });
+}
+
+void CollectorData::setForgeTroubles(const QList<ForgeTrouble> &troubles)
+{
+    if (std::exchange(m_forgeTroubles, troubles) != troubles)
+        emit forgeTroublesChanged();
 }
 
 void CollectorData::stopLoading()
@@ -147,6 +171,7 @@ void CollectorData::stopLoading()
     m_loading = false;
     CollectorClient::cancel(std::exchange(m_sessionsReply, nullptr));
     CollectorClient::cancel(std::exchange(m_categoriesReply, nullptr));
+    CollectorClient::cancel(std::exchange(m_forgesReply, nullptr));
     m_loadedSessions.reset();
     m_loadedCategories.reset();
     m_meanwhile.clear();
@@ -220,6 +245,7 @@ void CollectorData::forget()
     m_changed.clear();
     m_live = false;
     m_loadedAt = m_lostAt = kNoTime;
+    setForgeTroubles({});
     emit reloaded();
     emit stateChanged();
 }

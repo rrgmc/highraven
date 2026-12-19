@@ -1,5 +1,6 @@
 // The copy of the sessions and the models of the feed and the hours, against the collector's own
 // library.
+#include "../collector/FakeForges.h"
 #include "Fakes.h"
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
@@ -348,6 +349,33 @@ private slots:
         }
     }
 
+    // It loads what was there before, follows the stream, and knows nothing of another collector's.
+    void troublesOfTheTokens()
+    {
+        FakeForges forges;
+        forges.trouble = {{"github.com", "github", {"example"}, "rejected", currentTime() + 1h}};
+        server->board->setForges(&forges);
+        data->start();
+        QTRY_COMPARE(data->forgeTroubles(), forges.trouble);
+
+        QSignalSpy changed(data.get(), &CollectorData::forgeTroublesChanged);
+        forges.trouble.append({"gitlab.example", "gitlab", {}, "rate_limited", currentTime()});
+        server->board->tellForgeTroubles();
+        QTRY_COMPARE(data->forgeTroubles(), forges.trouble);
+        QCOMPARE(changed.size(), 1);
+        data->client().reconnect(); // the same again is no news
+        QTRY_VERIFY(!data->isLive());
+        QTRY_VERIFY(data->isLive());
+        QCOMPARE(data->forgeTroubles(), forges.trouble);
+        QCOMPARE(changed.size(), 1);
+
+        TestServer other;
+        choice->known.append({"two", "The office", other.place(), true, {}});
+        choice->choose("two");
+        QVERIFY(data->forgeTroubles().isEmpty());
+        server->board->setForges(nullptr);
+    }
+
     void words()
     {
         const Time now = currentTime();
@@ -367,6 +395,23 @@ private slots:
         QCOMPARE(texts::background(2, "https://github.com/example/shop/pull/12"),
                  QStringLiteral("2 subagents, waits on CI of #12"));
         QCOMPARE(texts::background(0, "ci"), QStringLiteral("waits on CI"));
+
+        const Time soon = now + 1min;
+        const QString then = texts::moment(soon, now);
+        QCOMPARE(texts::forgeTrouble({"github.com", "github", {}, "rejected", soon}, now),
+                 "github.com rejects the collector's token. Its pull requests and checks are out "
+                 "of date. Next try: " +
+                     then + '.');
+        QCOMPARE(
+            texts::forgeTrouble({"gitlab.example", "gitlab", {"a", "b/c"}, "rejected", now}, now),
+            QStringLiteral("gitlab.example rejects the collector's token for a, b/c. Its pull "
+                           "requests and checks are out of date."));
+        QCOMPARE(texts::forgeTrouble({"github.com", "github", {"a"}, "rate_limited", soon}, now),
+                 "github.com takes no more questions about a for now. Its pull requests and checks "
+                 "can be out of date until " +
+                     then + '.');
+        QVERIFY(texts::forgeTrouble({"github.com", "github", {}, "something", now}, now)
+                    .contains("does not work"));
 
         SessionFilter filter;
         filter.state = {{"working"}, {"ended"}};

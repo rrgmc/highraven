@@ -241,7 +241,7 @@ The [poller](collector.md#pull-requests-and-ci), the pull request chips and chec
 - `src/forge` asks the forges, with no Qt beyond Core and Network, and knows nothing of sessions. In `src/collector`, `ForgePoller` decides what to ask and when, `ForgeStore` keeps the answers, and `ForgeNews` finds the notices and the ends of waits.
 - The board only holds a `ForgeView`, so the sessions carry what the forges say wherever they go, and everything works without a poller.
 - `NoticeRules` reads `notify` in `config.json`, for these kinds and those of M7.
-- The panels show the pull requests and checks with no change. They do not say yet when a token is refused: `GET /forges` and the stream's `forges` have it.
+- The panels show the pull requests and checks with no change. A line at the top of the main window names each token that is rejected or rate limited, and when it is tried again.
 
 Still to do, with real tokens:
 
@@ -249,7 +249,7 @@ Still to do, with real tokens:
 2. Put them in the collector's `config.json` under [`forges`](collector.md#tokens-and-forges), and start it again. Its log says when one is refused.
 3. In a session with an open pull request, see its number, title and checks in the panels within a minute, for a public and a private GitHub repository and for GitLab. Compare the counts and the review with the web page, once for a pull request with over 100 checks.
 4. Open a session in a repository that the token cannot see ("no access"), and in one with a commit that is not pushed ("not pushed").
-5. Put a wrong token in and start again: the log names its host, the sessions say that the token fails, and the collector goes on.
+5. Put a wrong token in and start again: the log names its host, the sessions say that the token fails, the main window names the host at its top, and the collector goes on.
 6. Turn on `notify`, let a check fail and merge a pull request: one notice each in `GET /notices`, and none after a restart.
 7. Let a session turn on auto-merge and end its turn: it stays in the background, and is ready within a minute after the merge.
 8. As they come by: a place in a real merge queue, a GitLab merge train, a merge request and a pull request from a fork, a path with capitals, and GitLab's rate limit headers.
