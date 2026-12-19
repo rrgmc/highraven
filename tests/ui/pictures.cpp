@@ -8,6 +8,7 @@
 #include "dialogs/ConnectDialog.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
+#include "platform/gui/AppPicture.h"
 #include "platform/gui/GuiApplication.h"
 #include "samples/SampleSessions.h"
 #include "tray/Tray.h"
@@ -119,6 +120,26 @@ void drawTrayIcons(const QString &file, bool dark)
         qWarning("cannot write %s", qPrintable(file));
 }
 
+// The app icons at the sizes of their files, on a taskbar of this theme.
+void drawAppIcons(const QString &file, bool dark)
+{
+    QImage sheet(720, 3 * 280, QImage::Format_ARGB32_Premultiplied);
+    sheet.fill(dark ? QColor(0x20, 0x20, 0x20) : QColor(0xf0, 0xf0, 0xf0));
+    QPainter painter(&sheet);
+    int y = 12;
+    for (const App app : {App::Ui, App::Reporter, App::Collector}) {
+        int x = 12;
+        for (const int size : {16, 20, 24, 32, 40, 48, 64, 128, 256}) {
+            painter.drawImage(x, y, appPicture(app, size));
+            x += size + 8;
+        }
+        y += 280;
+    }
+    painter.end();
+    if (!sheet.save(file))
+        qWarning("cannot write %s", qPrintable(file));
+}
+
 struct Pictures {
     QDir folder;
     QString theme;
@@ -139,6 +160,7 @@ struct Pictures {
 
     void trays() const
     {
+        drawAppIcons(folder.filePath(theme + "-app-icons.png"), theme == "dark");
         drawTrayIcons(folder.filePath(theme + "-tray-icons.png"), theme == "dark");
         Tray::Program program;
         program.app = App::Reporter;

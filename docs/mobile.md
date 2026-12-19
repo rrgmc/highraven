@@ -1,0 +1,265 @@
+# Phone and tablet apps
+
+Status: design, written 2026-12-19, for [M12](milestones.md#m12-phone-and-tablet-apps). Nothing is built. What it changes in the [protocol](protocol.md) and the [collector](collector.md) goes into those documents when it is built.
+
+Two native apps, one for Android and one for iOS, that show a collector's sessions on a phone or a tablet. They are **viewers**: they report nothing, and no session runs on them.
+
+The facts about Android, iOS and ntfy come from their documentation and forums in December 2026, not from running anything. [V0](#steps) checks them first.
+
+## Decisions
+
+| Topic | Decision | |
+|---|---|---|
+| Apps | Two native ones: Kotlin on Android, Swift on iOS | Decided |
+| Devices | Phones and tablets, with the same app | Decided |
+| Dashboards | None. [Saved views](#views) take their place | Decided |
+| Where views are kept | On each device, with no sync | Decided |
+| What a viewer may change | Archive a session and set its category, nothing else | Decided |
+| Notifications | The apps show them by themselves: on Android also when closed, with a background service; on iOS only while open, with ntfy as an option for the rest | Decided |
+| While I am at a computer | A setting of the collector: [always, or only when away](#only-when-away) | Decided |
+| Installing on iOS | From Xcode, on one's own devices. No TestFlight and no App Store | Decided |
+| When | V0 soon, as it could change the design. The rest after the first version | Decided |
+| Interface toolkits | Jetpack Compose and SwiftUI | Proposed |
+| Pairing | A QR code says where the collector is and which key it has; then the same six digits and two yeses as [any machine](design.md#pairing-a-machine) | Proposed |
+| Collector shown | Chosen by hand, and kept | Proposed |
+| Oldest systems | Android 10 and iOS 17 | Proposed |
+| Place in the repository | `mobile/android` and `mobile/ios` | Proposed |
+| Order | Android first, then iOS to the settled design | Proposed |
+
+## Why no dashboards
+
+A desktop dashboard is two things: a **layout** (splits, tabs and cells, changed by dragging) and, in each cell, a **panel** with its settings (filter, grouping, order).
+
+- The layout needs room. On a phone one panel fills the screen, and splitting or dragging cells by finger is slow and easy to get wrong.
+- The settings are what makes a dashboard one's own, and they fit any screen.
+
+So the apps take the settings and leave the layout on the desktop.
+
+## Views
+
+A **view** is a name and a panel's type and settings, in the [format of the desktop's dashboards](design.md#storage):
+
+```jsonc
+{
+  "version": 1,
+  "views": [
+    { "id": "…", "name": "Now", "type": "sessions",
+      "settings": { "filter": { "state": { "exclude": ["ended"] } }, "group": ["state"], "order": "needs_input" } },
+    { "id": "…", "name": "Client work", "type": "sessions",
+      "settings": { "filter": { "category": { "include": ["Client work"] } }, "group": ["project"] } }
+  ]
+}
+```
+
+- **The first start makes two:** "Now", by state and without the ended ones, so that what needs me is on top; and "By project", by project and then machine.
+- Views are added, renamed, reordered, duplicated and deleted. The last one cannot be deleted.
+- The filter, grouping and order mean exactly what they do on the [desktop](design.md#panel-settings), with the same form: a tap goes from "any" to "only this" to "not this".
+- Keys and types that a version does not know are kept, as on the desktop.
+- Activity and Hours are not views. Each is one screen with a filter of its own.
+
+## Screens
+
+**The width of the window decides, not the device.** A tablet in split screen gets the phone's layout, and an unfolded phone gets the tablet's.
+
+| Window | Layout |
+|---|---|
+| Narrow (Android: below 600 dp; iOS: compact width) | [Phone](#phone) |
+| Wide | [Browse](#tablet-browse), or [Board](#tablet-board) when chosen |
+
+Turning the device or resizing the window keeps the view, the selected session and the place in the list.
+
+### Phone
+
+- **At the bottom:** Sessions, Activity and Hours.
+- **Sessions** shows one view. The others are chips along the top, and a swipe goes to the next.
+- A tap on a session opens its [details](#a-session) over the whole screen.
+- The top bar names the collector, and says when the data is old.
+
+### Tablet: browse
+
+Three columns: the views with Activity and Hours below them, the list, and the details of the selected session. Where three do not fit, the first one folds away.
+
+### Tablet: board
+
+Up to three columns side by side, each with one view, Activity or Hours. It is for a tablet that stands beside the desk.
+
+- There are as many columns as fit at about 300 dp each. The others are reached by swiping.
+- Each column's header chooses what it shows. That is the whole configuration: no splits, tabs or sizes.
+- A tap on a session opens its details over the board.
+- A setting keeps the screen on while the board shows.
+
+### A session's row
+
+What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form:
+
+1. the title and the age;
+2. the question, when the session waits on one, else the summary, at most two lines;
+3. the project, machine and account that the groups don't name, the category, and the context size;
+4. the most recent repository's pull request and checks, with "+2" for the others.
+
+Possibly stuck, stale and failing checks show as they do there. There are no tooltips, so what the desktop has in them is in the details.
+
+### A session
+
+From the top: the state and its question in full, the summary, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
+
+The menu has **Archive** and **Category**, the two [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too. As on the desktop, the row changes when the collector says so, not before.
+
+**A question cannot be answered here.** The apps only watch, like [the rest](design.md#not-in-the-first-version).
+
+## Connection
+
+- **Only while the app is open.** Phones end the connections of an app in the background, so none is kept there. The one exception is Android's [service for notifications](#android-the-background-service).
+- **On opening,** the last copy shows at once, marked with its time. The [live stream](protocol.md#the-live-stream) begins with `reset`, which loads everything again, so nothing that was missed needs special care.
+- With no collector reachable, the last copy stays, and changes are disabled until it answers.
+- A change of network connects again at once, instead of waiting for the old connection to fail.
+- **One copy of the sessions** serves every view and column, as [on the desktop](design.md#data-in-the-ui).
+- **Several collectors** can be paired, and one is shown, chosen by hand. The desktop has [a main one](design.md#the-main-collector) and a stand-in because a laptop has a collector of its own, and a phone does not.
+- **Away from home** the way in is Tailscale or a similar private network, as [everywhere](design.md#the-collector-on-a-server).
+
+## Pairing
+
+The desktop finds collectors by [UDP broadcast](collector.md#discovery). On iOS that needs an entitlement that Apple grants on request, so neither app uses it.
+
+1. **Pair a machine…** on the collector also shows a QR code while pairing is open. `highraven-collector pair` draws it in the terminal.
+2. The app scans it, and now knows the collector's addresses, port, name and fingerprint. It accepts only that key, from the first connection on.
+3. Both show the same six digits. **Allow** there and **They match** here finish it, with the [messages of today](protocol.md#the-messages).
+
+- **The code holds no secret.** A photo of it lets nobody in: pairing must be open, and the collector's user must say yes.
+- **The digits stay.** The code proves the collector to the phone. The digits prove the phone to the collector's user, or someone else on the network could ask at that moment and be allowed by mistake.
+- The code is a link, `highraven:pair?…`, so the phone's own camera can open the app with it.
+- **A collector with a new address** is found by scanning its code again: the app knows the fingerprint, and only takes the new address. A fixed address or a name avoids that.
+- **Without a camera, or from a container** that does not know its address outside, the address is typed. Then the digits prove both sides, as between two computers.
+
+### What changes in the protocol
+
+- `start` gets `"kind": "viewer"`, and the collector's question says that a viewer asks. Without it, the caller is a machine.
+- `collect` answers a viewer with one `viewer_token` (`hrv_…`), and no token for a Reporter or a UI.
+- An older collector does not know `kind` and gives the two tokens of a machine. The app then removes itself (`DELETE /machines/this`), keeps neither, and says that the collector needs an upgrade.
+- Viewers are listed under **Paired machines…**, marked as such, with the same **Remove**. That is what to do when a phone is lost.
+
+## What a viewer may do
+
+Decided by its token in `AccessList`, as for the others:
+
+| May | May not |
+|---|---|
+| read sessions, histories, categories, the activity, the hours and the forges' troubles | send events |
+| follow the live stream, with its notices, or the notices alone | claim notices, so it never counts as [the computer in use](collector.md#the-computer-in-use) |
+| archive a session, set a session's category | change the categories themselves, or a project's default |
+| remove itself | see, pair or remove machines |
+
+**On the device:**
+
+- The token is in the Keychain, or encrypted with a key from the Android Keystore.
+- The last copy of the sessions holds titles, questions and summaries. It is in the app's own storage and left out of backups. Removing the collector deletes it.
+
+## Notifications
+
+A computer has Reporter, which always runs and keeps a connection to the collector. A phone's system stops an app soon after one leaves it, so each system needs its own answer:
+
+| | App open | App closed |
+|---|---|---|
+| **Android** | the app | the app, with [its background service](#android-the-background-service) turned on |
+| **iOS** | the app | [ntfy](#ntfy), when set up; else nothing |
+
+- **The collector still decides alone** what notifies and when ([the rules](collector.md#notifications)). A viewer gets the notices with the live stream and shows them. It never claims one, so it never counts as a computer in use.
+- **A tap opens the session.** The notice shows the question too, as it comes straight from the collector. What the lock screen shows of it is up to the system's settings.
+- Only the notices of the shown collector, each once, by its ID. After a lost connection, `Last-Event-ID` brings those of the last hour.
+- Every viewer that is connected shows the notice. A device can turn its own off.
+
+### Android: the background service
+
+A setting in the app, off at first. A foreground service keeps a stream of notices alone, like the one that Reporter's token gets, so no session is sent while nobody looks.
+
+- Android shows a lasting notification while it runs, such as "Connected to Home". When the collector has not answered for some minutes, it says so there, and makes no sound.
+- It connects again when the network changes, and starts again with the phone.
+- The service's type cannot be `dataSync`, which Android 15 and later stops after 6 hours a day. Which type fits, and whether the app has to be exempt from battery optimisation to keep its connection in a sleeping phone, is for [V0](#steps).
+- Away from home it needs the private network, as the rest of the app does.
+
+### ntfy
+
+The way to notify an iPhone or iPad whose app is closed. It stays [as it is](collector.md#ntfy): sent by the collector, off until an address is set, and never with the question. One thing is added: the link `highraven:session/<id>` in `click`, so a tap opens the session in our app. When the shown collector does not know the session, the app says so and names the collector.
+
+- **An ntfy server of one's own needs ntfy.sh** to wake an iPhone or iPad at once (`upstream-base-url`). What goes there is a request to look, with the message's ID and no text. Without it, notices can come hours late. The install steps have to say so.
+- A phone with both the service and ntfy gets each notice twice. Set up one of them.
+
+### Only when away
+
+`"phones"` in the `notify` part of the collector's `config.json`, for the viewers and ntfy together: `"always"`, the default, or `"away"`.
+
+With `away`, a notice goes to them only when no computer was used in the last **5 minutes** (`"away_after"`). The collector learns that from the [claims](protocol.md#claiming-a-notice) that the computers send for the notice, so they report nothing more than today:
+
+- It waits for the claims' decision, then sends when the latest input is older than the limit.
+- **With no claim within 5 s it sends:** no computer is on, or none follows this collector. It also sends when no computer can tell when it was used. Better twice than never.
+- It looks once. Whoever leaves the desk just after a notice does not get it on the phone.
+- What was held back is marked so, and a viewer that connects later does not get it either.
+- It needs `"computers": "in_use"`, the default, as there are no claims without it. With `"all"`, the collector refuses `away` at start, and says why.
+- A computer that follows another collector is not seen, so its user counts as away.
+
+### Push of our own
+
+The collector could ask Apple to wake the app, with no ntfy. That needs a paid developer account and its push key on the collector, and the request would pass through Apple's servers. It is left for later, and would carry no text, only a request to fetch the notice.
+
+## One meaning, three languages
+
+`src/protocol` is C++ with Qt, so the apps cannot use it. Each writes its own version of reading the JSON, filtering, grouping, ordering, the short texts ("252k", "4 min") and the pairing number. Three versions drift apart unless something compares them:
+
+- **Shared cases** in `tests/cases`: JSON files, each with an input and the expected result, such as a list of sessions, a view's settings and the groups that come out.
+- The C++ tests, the Android unit tests and the iOS tests all run the same files. A rule changes there first.
+- Like every fixture, they are invented.
+
+Sharing the code itself was considered. A C++ library without Qt, or one in Kotlin for both phones, would add a second build to each app for about 2,000 lines that seldom change.
+
+## Systems
+
+| | Android | iOS |
+|---|---|---|
+| Reaching the local network | from Android 17, for apps that target it, `ACCESS_LOCAL_NETWORK` is asked for at run time | the system asks at first use; the app says why in `NSLocalNetworkUsageDescription` |
+| Checking the key | a trust manager of our own that accepts only the fingerprint | the server trust challenge of `URLSession`; App Transport Security may refuse first, above all for names outside the local network |
+| Built on | any of the three systems | a Mac only |
+| Camera | for the code only, asked for when scanning | the same |
+
+- A refused permission is explained, with a button to the system's settings, since the connection then fails like a collector that is off.
+- The collector offers TLS 1.2 only [on some systems](platforms.md#tls), so the apps must accept it.
+- Both apps follow the system's light or dark look and text size, and work with TalkBack and VoiceOver.
+
+## Steps
+
+Real devices are an Android phone and an iPad. The iPad in split screen also shows the phone's layout. iPhones and Android tablets are only tried in the simulator and the emulator.
+
+**V0 Checks.** Two throwaway apps, on the real devices, against a real collector:
+
+- a connection that accepts only the fingerprint, by local address, by name and over Tailscale, and refuses another key before it sends anything;
+- what the local network permission asks, also for a Tailscale address, and what a refusal looks like;
+- the live stream for an hour with the screen on, through a change of network, and after the app was in the background;
+- Android: a background service with a stream of notices through a night with the screen off and the phone unplugged, with each notice's delay, the battery it used, the service type and whether the battery exemption was needed; and again after a restart of the phone;
+- iOS, only if ntfy is wanted: a tap on an ntfy notice with a `highraven:` link, and how late the notice comes;
+- how long opening takes with 600 sessions, at home and over mobile data.
+
+Done when each answer is in [platforms.md](platforms.md), and this document is changed where one calls for it.
+
+**V1 Collector.** The viewer kind with its token and rights, the QR code in the dialog and the terminal, notices for viewers, the link in ntfy notices, [only when away](#only-when-away), and the shared cases with the C++ tests that run them. Done when a test client pairs as a viewer, and is refused everything in the right column [above](#what-a-viewer-may-do).
+
+**V2 Android, phone.** Pairing, the connection, views with their form, the three screens, the details, the two changes, and the notifications with their service. Done when it shows what the desktop shows for the same settings, and a day of use needed no restart.
+
+**V3 Android, tablet.** Browse, board, and moving between the layouts as the window changes.
+
+**V4 iOS.** The same on the iPad, and on an iPhone in the simulator.
+
+**V5 Packages.** A signed APK in the releases for Android. For iOS, the steps to build and install it from Xcode: an app signed with a free Apple account runs for 7 days, with a paid one for a year.
+
+V0 comes first, since a refusal by App Transport Security would change how pairing or the certificate works. V1 can begin beside it, apart from the QR code. V4 can start after V2.
+
+## Open questions
+
+- **Opening a session in the agent's own app.** Claude sessions can be driven remotely from a phone, so a button in the details would be the natural way to answer a question. Today an event says only that remote control is on (`remote_control`), not the session's address. To look into after V2.
+
+## Not in the first version
+
+- A web page.
+- Answering a question, or controlling a session in any other way.
+- TestFlight and the App Store, whose terms are widely held to conflict with the GPLv3. The author can allow them for code of their own, so decide that before taking contributions to `mobile/ios`.
+- Push of our own, widgets, Live Activities, and watch apps.
+- Syncing views, or taking them from a desktop dashboard. The shared format keeps both possible.
+- Managing categories, machines or the collector.

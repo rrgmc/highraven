@@ -18,6 +18,7 @@ This document holds the decisions and the shape of the whole. The details are in
 | [claude-code.md](claude-code.md) | how Claude Code behaves: hooks, their limits, the transcript |
 | [platforms.md](platforms.md) | how Windows and macOS behave: notifications, detached processes, starting at logon |
 | [other-agents.md](other-agents.md) | Codex, Gemini CLI, Antigravity, Cursor and Grok |
+| [mobile.md](mobile.md) | the phone and tablet apps: views instead of dashboards, pairing, what they may change |
 
 In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a default taken while writing; change it here before building.
 
@@ -35,6 +36,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | HTTP server | Qt's own, in the tray and the headless collector | Decided |
 | Web page | None in the first version; the phone gets ntfy notifications, and the JSON API stays complete | Decided |
 | Several collectors | Each has a fixed ID, and each machine has a main one. Another one is used only after a yes, until the main one is back ([how](#the-main-collector)) | Decided |
+| Phone and tablet | Two native apps that only view, after the first version ([mobile.md](mobile.md)). They have saved views, not dashboards | Decided |
 | Categories and archive | Separate on each collector, never synced | Decided |
 | Dashboards | Several, as tabs along the top; panels laid out as in Mirante | Decided |
 | Dashboard storage | On each computer, with export and import | Decided |
@@ -93,6 +95,7 @@ The per-machine app is called **Reporter**, not "agent": that word already means
 - **The libraries behind the headless programs never link Qt Gui or Widgets.** A test checks it, since one careless include would bring graphics libraries to the server.
 - **The collector does not host Reporter.** On the collector's machine Reporter is an ordinary client over loopback.
 - **The apps work without a tray.** GNOME shows tray icons only with an extension. With no tray available, after trying for a minute at sign-in, the tray apps keep running, and the UI shows their state.
+- **Each program with a window or a tray has its own app icon, and the three are a family:** the moon in a night sky, and before it a raven on a summit (the UI), a raven's head (Reporter) or a stack (the collector). The last two are what their [tray icons](reporter.md#the-tray) show, which have no background and change with the state. Up to 32 pixels each is a simpler drawing with larger parts. They are drawn in `src/platform/gui/AppPicture.cpp`, and the target `highraven_icons` makes the `.ico` and `.icns` files in `resources/` from them. On macOS the windows set no icon: it would take the place of the bundle's in the Dock, which has the margin that macOS wants.
 - **Every app takes `--data <folder>`**, a test mode that keeps all its state, locks and ports apart from the installed copy ([how](#files-and-the-test-mode)).
 - **Versions.** Machines are upgraded at different times. Every request says which protocol version it speaks, and a newer collector accepts older Reporters. An app that meets a version it cannot speak to says so by name, and never drops data for it.
 
@@ -375,7 +378,8 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 ## Not in the first version
 
-- A web page, or any board on the phone.
+- A web page.
+- The [phone and tablet apps](mobile.md), which come after it.
 - Syncing categories, archives or dashboards.
 - Importing data from another tool: a collector starts empty.
 - Panels from different collectors side by side.

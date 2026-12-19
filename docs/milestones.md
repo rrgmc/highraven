@@ -16,6 +16,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M9 Packages](#m9-packages) | M7 |
 | [ ] | [M10 Other agents](#m10-other-agents) | M3, M6 |
 | [ ] | [M11 Custom notifications](#m11-custom-notifications) | M7 |
+| [ ] | [M12 Phone and tablet apps](#m12-phone-and-tablet-apps) | M4, M6, M7 |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -258,6 +259,7 @@ Still to do, with real tokens:
 ## M9 Packages
 
 - An installer per system, with the apps as options.
+- On Linux, a `.desktop` file for each program with a window, and the app icon: Wayland shows a window's icon only from there.
 - A package and a container for the headless collector, and the Windows service.
 - The macOS apps signed with a Developer ID and notarised.
 - Upgrading in place while the apps run.
@@ -275,3 +277,7 @@ Looks and behaviour of my own, beyond what M7 shows, on code made to be customiz
 - **Presenters** show it, one per system behind M7's interface, and leave out what that system cannot do. Windows of our own, drawn with Qt, can be one more.
 - **Buttons** name an action from one list (open the session, snooze, mute the session).
 - A notice is replaced when its session moves on, and withdrawn when the question is answered.
+
+## M12 Phone and tablet apps
+
+Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [mobile.md](mobile.md#steps). V0, the checks on real devices, needs only M4 and comes soon, since its answers could change the pairing. The rest comes after the first version.
