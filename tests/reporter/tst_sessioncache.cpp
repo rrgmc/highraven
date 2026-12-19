@@ -285,7 +285,7 @@ void SessionCacheTest::goesWithItsSession()
 
 void SessionCacheTest::goesAfterADay()
 {
-    const auto fill = [this](SessionCache &cache) {
+    const auto fill = [](SessionCache &cache) {
         CachedSession &session = cache.at(u"claude:s1"_s);
         session.agent = u"claude"_s;
         session.id = u"s1"_s;

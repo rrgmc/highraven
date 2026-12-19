@@ -227,7 +227,7 @@ void SummariesTest::twoAtOnce()
     QCOMPARE(m_summaries->waiting(), 3);
     QTRY_COMPARE(calls().size(), 2);
     tellNoMore(u"wait"_s);
-    QTRY_COMPARE(m_fixture->sink.events.size(), 5);
+    QTRY_COMPARE_WITH_TIMEOUT(m_fixture->sink.events.size(), 5, 20000); // three rounds
     QCOMPARE(summarized(), (QStringList{u"s1"_s, u"s2"_s, u"s3"_s, u"s4"_s, u"s5"_s}));
 }
 

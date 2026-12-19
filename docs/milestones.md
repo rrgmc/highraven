@@ -103,6 +103,7 @@ Headless.
 - The queue on disk is a class for one collector, and Reporter makes one for each in its config. M4 adds how they are found and paired.
 - Real sessions of `claude -p` on Windows gave the right events, tokens, an automatic summary, and a summary and a link sent from inside the session ([claude-code.md](claude-code.md#seen-with-reporter)).
 - Left for M7: `autostart`, and starting Reporter through its logon entry or the tray version. Until then a hook starts the headless one, and nothing shows notifications.
+- On macOS the same day runs through, and besides it was tried that Reporter outlives its terminal, that a summary's `claude` ends with all it started, at its limit and when Reporter stops, and that `claude` is found with the short `PATH` that launchd gives. That last one was an imitation, not a real launchd job.
 - Not tried: a real sleep of the machine, an interactive session, the Desktop app, and the skill inside a real session.
 
 **Trying it for a day** (Windows; on macOS the same without `.exe`):
