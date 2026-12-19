@@ -33,6 +33,21 @@ HookEndpoint HookEndpoint::read(const HookPaths &paths)
     return endpoint;
 }
 
+std::filesystem::path hookReporterToStart(const std::filesystem::path &file)
+{
+    const auto text = hookReadFile(file, 64 * 1024);
+    if (!text)
+        return {};
+    const auto name = jsonText(jsonField(jsonObject(*text), "program").value_or(""));
+    if (!name || name->empty())
+        return {};
+    std::filesystem::path program(std::u8string(name->begin(), name->end()));
+    std::error_code error;
+    if (!program.is_absolute() || !std::filesystem::is_regular_file(program, error))
+        return {};
+    return program.make_preferred();
+}
+
 std::string isoTime(std::int64_t microseconds)
 {
     using namespace std::chrono;

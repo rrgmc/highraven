@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <string_view>
 
@@ -18,6 +19,10 @@ struct HookEndpoint {
 
     static HookEndpoint read(const HookPaths &paths);
 };
+
+// The program that start.json names (reporter/ReporterStart.h). Empty when there is none, or it is
+// not there any more.
+std::filesystem::path hookReporterToStart(const std::filesystem::path &file);
 
 // The body of the request, which is also the content of a spool file (docs/reporter.md, "The
 // hand-over"). `input` is the agent's JSON, put in unchanged.

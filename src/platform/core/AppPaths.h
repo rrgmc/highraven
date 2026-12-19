@@ -46,6 +46,8 @@ public:
     QString spoolFolder() const;
     // The port and the token of the running Reporter, for the hook (docs/reporter.md).
     QString reporterEndpointFile() const;
+    // Which program hooks start in its place when it does not run (reporter/ReporterStart.h).
+    QString reporterStartFile() const;
 
     // The name of an app's QLocalServer. The whole machine shares such names, so it holds a mark
     // made from the root, which is different for every user and every --data folder.

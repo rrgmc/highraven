@@ -129,4 +129,21 @@ std::optional<std::string_view> jsonField(std::string_view object, std::string_v
     return std::nullopt;
 }
 
+std::optional<std::string> jsonText(std::string_view value)
+{
+    if (value.size() < 2 || value.front() != '"' || value.back() != '"')
+        return std::nullopt;
+    value = value.substr(1, value.size() - 2);
+    std::string text;
+    for (std::size_t i = 0; i < value.size(); ++i) {
+        if (value[i] == '\\') {
+            ++i;
+            if (i == value.size() || (value[i] != '"' && value[i] != '\\' && value[i] != '/'))
+                return std::nullopt;
+        }
+        text += value[i];
+    }
+    return text;
+}
+
 } // namespace highraven
