@@ -9,6 +9,8 @@
 #include <QThread>
 #include <QTimer>
 
+#include <atomic>
+
 using namespace highraven;
 using uichannel::Answer;
 
@@ -19,7 +21,8 @@ constexpr int longMs = 10000;
 
 Answer sendFromThread(const AppPaths &paths, const QJsonObject &request, int timeoutMs = longMs)
 {
-    Answer answer = Answer::NoUi;
+    // Atomic for the thread sanitizer, which does not see that QThread::wait() orders the two.
+    std::atomic answer = Answer::NoUi;
     const std::unique_ptr<QThread> thread(
         QThread::create([&] { answer = uichannel::send(paths, request, timeoutMs); }));
     QSignalSpy finished(thread.get(), &QThread::finished);
@@ -79,7 +82,7 @@ private slots:
     void waitsForAUiThatStarts()
     {
         UiChannelServer server(*paths, handler());
-        Answer answer = Answer::NoUi;
+        std::atomic answer = Answer::NoUi; // atomic as above
         const std::unique_ptr<QThread> thread(QThread::create([&] {
             answer = uichannel::send(*paths, uichannel::request(uichannel::show), longMs);
         }));
@@ -88,7 +91,7 @@ private slots:
         QTimer::singleShot(150, this, [&] { QVERIFY(server.listen()); });
         QVERIFY(finished.wait(longMs * 2));
         thread->wait();
-        QCOMPARE(answer, Answer::Done);
+        QCOMPARE(answer.load(), Answer::Done);
     }
 
     void badRequests()

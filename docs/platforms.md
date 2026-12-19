@@ -180,6 +180,10 @@ The [guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-gu
 - **The app's menu on macOS** holds the About and Quit of the window in front only, so every window's menu bar needs both actions (M5).
 - **Tab names** are cut by the macOS style, which asks for a tab narrower than it then needs, by 16 points beside an icon. `AppStyle` adds what is missing (M5).
 - **`grab()` of a window with a unified toolbar** is see-through on macOS, so draw it over the window's colour (M5).
+- **A refused connection goes unnoticed over plain HTTP** on macOS 27.3 with Qt 6.10.3 (M6). When Qt asks the refused socket again, the system says that it is already connected. `QTcpSocket` then reports `connected` and an error right after it, and `QNetworkAccessManager` nothing at all: a request without a time limit waits for ever. Give every request one. Over TLS the error arrives.
+- **The system font of macOS has digits of different widths,** so make a column of times as wide as its widest digits (M6).
+- **Boxes and buttons reach out of their place in a layout** with the macOS style, and a container of their size cuts them. `Qt::WA_LayoutUsesWidgetRect` prevents it (M6).
+- **The alternate base colour** of the dark theme of macOS is too light to write on (M6).
 - **Check boxes in item views** are misplaced on macOS 27 up to Qt 6.10: look at the filter form there.
 - **SVG and WebP images** need the `qtsvg` archive and the `qtimageformats` module in the setup scripts and the package, or they load as nothing, with no error.
 - **The Windows setup** must read the start-at-sign-in choice before the old version's uninstaller removes it, and start the apps through `explorer.exe`, since the setup itself is elevated.

@@ -168,7 +168,8 @@ private slots:
         }
         QTRY_COMPARE(session(*one).category.id, work.id);
         QCOMPARE(session(*one).category.source, SessionCategory::Source::Manual);
-        QVERIFY(actionOf(*menuOf("First"), "Client && work")->isChecked());
+        // The lists hear of a change a moment after the data has it.
+        QTRY_VERIFY(actionOf(*menuOf("First"), "Client && work")->isChecked());
         actionOf(*menuOf("First"), "The Project's Default")->trigger();
         QTRY_COMPARE(session(*one).category.id, qint64(0));
 

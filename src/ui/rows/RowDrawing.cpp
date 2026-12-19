@@ -45,6 +45,11 @@ RowStyle::RowStyle(const QFont &font, const QPalette &palette)
       m_lineHeight(m_metrics.height() + 4),
       m_smallLineHeight(m_smallMetrics.height() + 4)
 {
+    // Not every font has digits of one width: the system font of macOS does not.
+    for (char16_t digit = u'0'; digit <= u'9'; ++digit) {
+        const QString two(2, QChar(digit));
+        m_clockWidth = std::max(m_clockWidth, width(two + u':' + two, Look::Small));
+    }
 }
 
 bool RowStyle::isFor(const QFont &font, const QPalette &palette) const

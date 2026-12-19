@@ -35,7 +35,7 @@ private slots:
         QVERIFY2(choice.current(), qPrintable(choice.problem()));
         CollectorData data(choice);
         data.start(); // before there is a collector
-        QTRY_COMPARE(data.client().state(), CollectorClient::State::Offline);
+        QTRY_COMPARE_WITH_TIMEOUT(data.client().state(), CollectorClient::State::Offline, 30000);
         QVERIFY(!data.isLoaded());
         {
             Program collector("highraven-collector", arguments());
@@ -89,9 +89,11 @@ private slots:
         QVERIFY(ui.stop());
         QCOMPARE(ui.process().exitCode(), 0);
 #endif
-        // Qt's platform without a screen says what it cannot do.
+        // Qt's platform without a screen says what it cannot do, and on macOS that its font is
+        // slow.
         for (const QByteArray &line : ui.errorOutput().split('\n'))
-            QVERIFY2(line.trimmed().isEmpty() || line.startsWith("This plugin does not support"),
+            QVERIFY2(line.trimmed().isEmpty() || line.startsWith("This plugin does not support") ||
+                         line.startsWith("qt.qpa.fonts:"),
                      line.constData());
         QVERIFY(collector.stop());
     }

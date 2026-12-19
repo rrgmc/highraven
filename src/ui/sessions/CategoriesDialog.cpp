@@ -113,7 +113,7 @@ const Category *CategoriesDialog::current() const
     return nullptr;
 }
 
-CollectorData::Done CategoriesDialog::done()
+CollectorData::Done CategoriesDialog::answered()
 {
     return [self = QPointer(this)](const CollectorClient::Answer &answer) {
         if (!self)
@@ -145,7 +145,7 @@ void CategoriesDialog::remove()
     question.setDefaultButton(QMessageBox::Cancel);
     question.exec();
     if (question.clickedButton() == yes)
-        m_data.deleteCategory(category.id, done());
+        m_data.deleteCategory(category.id, answered());
 }
 
 void CategoriesDialog::move(int by)
@@ -158,7 +158,7 @@ void CategoriesDialog::move(int by)
     if (from < 0 || to < 0 || from >= ids.size() || to >= ids.size())
         return;
     ids.move(from, to);
-    m_data.orderCategories(ids, done());
+    m_data.orderCategories(ids, answered());
 }
 
 } // namespace highraven

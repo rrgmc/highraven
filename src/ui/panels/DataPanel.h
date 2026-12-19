@@ -6,7 +6,6 @@
 
 #include <QPointer>
 
-class QLabel;
 class QStackedWidget;
 class QToolButton;
 class QVBoxLayout;
@@ -14,6 +13,7 @@ class QVBoxLayout;
 namespace highraven
 {
 
+class NoteBar;
 class RowListView;
 class SessionWindows;
 
@@ -73,7 +73,7 @@ private:
 
     PanelServices m_services;
     QPointer<QToolButton> m_filterButton;
-    QLabel *m_note = nullptr;
+    NoteBar *m_note = nullptr;
     QVBoxLayout *m_top = nullptr;
     QStackedWidget *m_stack = nullptr;
     QWidget *m_list = nullptr;
