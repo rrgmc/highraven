@@ -265,7 +265,7 @@ Still to do, with real tokens:
 - Upgrading in place while the apps run.
 - Install steps for each system, and the [trademark search](design.md#open-questions) before the first release.
 
-**Built so far:** the Windows setup, the macOS disk image, the [install steps](install.md), upgrading in place, and a [workflow](../.github/workflows/release.yml) that makes a GitHub release of both from a version tag, with the disk image signed and notarised. The Windows setup is not signed. Still to do: Linux, the container, the Windows service, the trademark search, and a first release.
+**Built so far:** the Windows setup, the macOS installer, the [install steps](install.md), upgrading in place, and a [workflow](../.github/workflows/release.yml) that makes a GitHub release of both from a version tag, with the macOS installer signed and notarised. The Windows setup is not signed. Still to do: Linux, the container, the Windows service, the trademark search, and a first release.
 
 ## M10 Other agents
 

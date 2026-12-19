@@ -1,6 +1,6 @@
 # Installing High Raven
 
-The setup for Windows and the disk image for macOS are the files of a [release](https://github.com/rrgmc/highraven/releases). The one for macOS is signed and notarised, the one for Windows is not signed yet. There is no package for Linux yet: [build it](../README.md#build).
+The installers for Windows and macOS are the files of a [release](https://github.com/rrgmc/highraven/releases). The one for macOS is signed and notarised, the one for Windows is not signed yet. There is no package for Linux yet: [build it](../README.md#build).
 
 ## Windows
 
@@ -20,17 +20,13 @@ To remove it, use **Settings > Apps**. That takes the hooks out of Claude Code's
 
 macOS 13 or newer, Apple silicon or Intel.
 
-1. Open `highraven-<version>-macos.dmg` and drag the three apps onto **Applications**: High Raven (the dashboards), High Raven Reporter and High Raven Collector. Keep them in one folder, where they look for each other. The collector can be left out on a computer that does not need one.
-2. Open High Raven Reporter, High Raven Collector if this computer is to have one, then High Raven. Allow the notifications, and the connections to the local network.
-3. To have Reporter always there, choose **Start when I sign in** in the menu of its icon. Do the same for the collector on the computer that is always on.
+1. Open `highraven-<version>-macos.pkg`. It asks for an administrator's password, as it installs in `/Applications`.
+2. Choose whether this computer has a collector. Keep it on the computer that is always on, which is also the one when there is only one, and tick **Start the collector when I sign in** there. On a laptop it is for the time away from that one.
+3. High Raven starts. Allow the notifications, and the connections to the local network.
 
-To upgrade, quit the three apps from their menus, drag the new ones over them, choose **Replace**, and open them again.
+To upgrade, open the new one. It stops what runs, keeps your choices, and starts it again. Leaving the collector out then leaves the one that is there. What starts at sign-in is changed in the menu of each icon.
 
-To remove it, first take the hooks out, or every session shows an error for the missing program: with **Claude Code…** in the menu of Reporter's icon, or with the command below. Then turn **Start when I sign in** off in both menus, quit the apps, and delete them.
-
-```sh
-"/Applications/High Raven Reporter.app/Contents/MacOS/highraven-reporter" uninstall
-```
+To remove it, open **Uninstall High Raven** in the folder `/Library/Application Support/High Raven`. In the Finder, **Go > Go to Folder…** takes you there. It takes the hooks out of Claude Code's settings and the apps out of the sign-in entries first. Without that, every session shows an error for the missing program, so do not just drag the apps to the Trash.
 
 What High Raven has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
 
@@ -64,8 +60,8 @@ High Raven and Reporter find the collector of their own computer by themselves. 
 
 ## Making the installers
 
-`task package` makes the one of the system it runs on, in `build/<preset>`: on Windows with [NSIS](https://nsis.sourceforge.io) 3, on macOS with nothing more. A release makes both when a tag such as `v1.2.3` is pushed (`.github/workflows/release.yml`), whose number must be the one in `CMakeLists.txt`. There the disk image is signed with a Developer ID and notarised, with the secrets of the GitHub environment `release`.
+`task package` makes the one of the system it runs on, in `build/<preset>`: on Windows with [NSIS](https://nsis.sourceforge.io) 3, on macOS with nothing more. A release makes both when a tag such as `v1.2.3` is pushed (`.github/workflows/release.yml`), whose number must be the one in `CMakeLists.txt`. There the apps and the macOS installer are signed with a Developer ID and the installer is notarised, with the secrets of the GitHub environment `release`. `MACOS_CERTIFICATES_P12_B64` there holds two certificates: "Developer ID Application" and "Developer ID Installer".
 
-A disk image made with `task package` is signed for the Mac that made it only. On another one, allow it in Terminal after copying: `xattr -dr com.apple.quarantine "/Applications/High Raven"*.app`.
+The macOS installer that `task package` makes is not signed. A Mac that downloaded it refuses to open it until it is allowed under **System Settings > Privacy & Security**. What it offers is in `packaging/macos/installer`.
 
 On Windows, `packaging/windows/check-setup.ps1 <setup> <Qt folder>` installs a test copy in a temporary folder, upgrades it in use and removes it.
