@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=High Raven
+Comment=A dashboard of AI coding sessions across several computers
+Exec=highraven
+Icon=highraven
+Terminal=false
+Categories=Development;Qt;
+StartupWMClass=highraven

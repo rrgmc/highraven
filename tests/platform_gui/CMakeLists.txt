@@ -11,6 +11,8 @@ highraven_add_test(tst_globalhotkey
 highraven_add_test(tst_guiapplication
     SOURCES tst_guiapplication.cpp
     LIBRARIES highraven_platform_gui)
+target_compile_definitions(tst_guiapplication PRIVATE
+    HIGHRAVEN_DESKTOP_FILES="${PROJECT_SOURCE_DIR}/packaging/linux/desktop")
 
 highraven_add_test(tst_windowplacement
     SOURCES tst_windowplacement.cpp
