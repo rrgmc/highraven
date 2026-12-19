@@ -1,8 +1,15 @@
 # Reporter (docs/reporter.md), shared by its tray and headless programs. Never Qt Gui or Widgets.
 highraven_add_library(highraven_reporter_core
+    AgentEvent.cpp AgentEvent.h
+    Aside.cpp Aside.h
     CiWaits.cpp CiWaits.h
+    ClaudeAdapter.cpp ClaudeAdapter.h
     ClaudeHooks.cpp ClaudeHooks.h
+    ClaudeProgram.cpp ClaudeProgram.h
+    CollectorSender.cpp CollectorSender.h
+    Commands.cpp Commands.h
     Endpoint.cpp Endpoint.h
+    EventSink.h
     GitRepository.cpp GitRepository.h
     HandOver.cpp HandOver.h
     HandledIds.cpp HandledIds.h
@@ -10,20 +17,30 @@ highraven_add_library(highraven_reporter_core
     Intake.cpp Intake.h
     JsonText.cpp JsonText.h
     Log.cpp Log.h
+    Outbox.cpp Outbox.h
     Projects.cpp Projects.h
     PullRequests.cpp PullRequests.h
     Questions.cpp Questions.h
     Reporter.cpp Reporter.h
+    ReporterChannel.cpp ReporterChannel.h
+    ReporterConfig.cpp ReporterConfig.h
+    SendQueue.cpp SendQueue.h
+    SessionCache.cpp SessionCache.h
+    SessionCommand.cpp SessionCommand.h
+    SessionQueues.cpp SessionQueues.h
     ShellCommand.cpp ShellCommand.h
+    Skill.cpp Skill.h
     Spool.cpp Spool.h
+    Summaries.cpp Summaries.h
     Text.cpp Text.h
+    Throttle.cpp Throttle.h
     ToolCall.cpp ToolCall.h
     ToolPaths.cpp ToolPaths.h
     Transcript.cpp Transcript.h)
 if(WIN32)
-    target_sources(highraven_reporter_core PRIVATE ToolPaths_windows.cpp)
+    target_sources(highraven_reporter_core PRIVATE ClaudeProgram_windows.cpp ToolPaths_windows.cpp)
 else()
-    target_sources(highraven_reporter_core PRIVATE ToolPaths_posix.cpp)
+    target_sources(highraven_reporter_core PRIVATE ClaudeProgram_posix.cpp ToolPaths_posix.cpp)
 endif()
 target_link_libraries(highraven_reporter_core PUBLIC
     highraven_platform_core highraven_protocol Qt6::Core Qt6::Network)

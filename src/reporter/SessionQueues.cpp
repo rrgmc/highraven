@@ -1,0 +1,482 @@
+#include "reporter/SessionQueues.h"
+
+#include "reporter/EventSink.h"
+#include "reporter/GitRepository.h"
+#include "reporter/Log.h"
+#include "reporter/PullRequests.h"
+#include "reporter/Questions.h"
+#include "reporter/ReporterConfig.h"
+#include "reporter/SessionCache.h"
+#include "reporter/Summaries.h"
+#include "reporter/Text.h"
+#include "reporter/ToolPaths.h"
+
+#include <QTimeZone>
+
+#include <algorithm>
+
+namespace highraven
+{
+
+using namespace std::chrono_literals;
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+constexpr qint64 kForgetQueueMs = std::chrono::milliseconds(24h).count();
+// A tool's end that began after the turn's end, and still goes before it.
+constexpr auto kOverlap = 2s;
+
+Time toTime(const QDateTime &time)
+{
+    return Time(std::chrono::milliseconds(time.toMSecsSinceEpoch()));
+}
+
+QDateTime toDateTime(Time time)
+{
+    return QDateTime::fromMSecsSinceEpoch(time.time_since_epoch().count(), QTimeZone::UTC);
+}
+
+// What begins or ends something: a tool's end behind it belongs to what comes after.
+bool isBoundary(const Event &event)
+{
+    switch (event.type) {
+    case EventType::SessionStart:
+    case EventType::TurnStart:
+    case EventType::TurnEnd:
+    case EventType::TurnError:
+    case EventType::SessionEnd:
+        return true;
+    default:
+        return false;
+    }
+}
+
+} // namespace
+
+// The event being handled in a session.
+struct SessionQueues::Work {
+    QString key;
+    QString id; // the hand-over's
+    AgentEvent read;
+    QStringList repositories; // the folders of event.repos, in the same order
+};
+
+// What the files say of the repositories that an event touches, and of those known before.
+struct SessionQueues::Found {
+    QStringList touched;
+    QHash<QString, GitHead> heads;
+};
+
+SessionQueues::SessionQueues(const AppPaths &paths, const ReporterConfig &config,
+                             SessionCache &cache, EventSink &sink, Summaries *summaries,
+                             const Options &options, QObject *parent)
+    : QObject(parent),
+      m_config(config),
+      m_cache(cache),
+      m_sink(sink),
+      m_summaries(summaries),
+      m_options(options),
+      m_projects(paths, options.askForRemote),
+      m_throttle(config.heartbeat),
+      m_handled([](const QString &) {})
+{
+    m_clock.start();
+    connect(&m_prune, &QTimer::timeout, this, &SessionQueues::prune);
+    m_prune.start(1h);
+}
+
+SessionQueues::~SessionQueues() = default;
+
+void SessionQueues::setHandled(std::function<void(const QString &)> handled)
+{
+    m_handled = std::move(handled);
+}
+
+void SessionQueues::take(const HandOver &handOver)
+{
+    auto read = readAgentEvent(handOver);
+    if (!read) {
+        m_handled(handOver.id); // it says nothing that anyone needs
+        return;
+    }
+    const QString key = read->event.sessionKey();
+    m_queues[key].waiting.append({handOver.id, std::move(*read), m_clock.elapsed()});
+    advance(key);
+}
+
+bool SessionQueues::isIdle() const
+{
+    return count() == 0;
+}
+
+int SessionQueues::count() const
+{
+    qsizetype count = 0;
+    for (const Queue &queue : m_queues)
+        count += queue.waiting.size() + (queue.busy ? 1 : 0);
+    return int(count);
+}
+
+// Begins the next event of a session, unless one is being handled or the next one is held.
+void SessionQueues::advance(const QString &key)
+{
+    Queue &queue = m_queues[key];
+    if (queue.busy || queue.waiting.isEmpty())
+        return;
+    if (qint64 remaining = 0; isHeld(queue, &remaining)) {
+        if (!queue.hold) {
+            queue.hold = std::make_shared<QTimer>();
+            queue.hold->setSingleShot(true);
+            queue.hold->setTimerType(Qt::PreciseTimer);
+            connect(queue.hold.get(), &QTimer::timeout, this, [this, key] { advance(key); });
+        }
+        if (!queue.hold->isActive())
+            queue.hold->start(std::chrono::milliseconds(remaining));
+        return;
+    }
+    if (queue.hold)
+        queue.hold->stop();
+    if (queue.waiting.first().read.event.type == EventType::TurnEnd)
+        takeToolsFirst(queue);
+
+    Waiting next = queue.waiting.takeFirst();
+    Event &event = next.read.event;
+    // The collector goes by the time, so a tool's end that was handled first must not be newer: it
+    // would set the session working again.
+    if (event.type == EventType::TurnEnd && queue.lastTool > event.time &&
+        queue.lastTool - event.time < kOverlap)
+        event.time = queue.lastTool;
+    if (event.type == EventType::ToolEnd && event.subagentId.isEmpty())
+        queue.lastTool = std::max(queue.lastTool, event.time);
+    queue.busy = true;
+    queue.lastUsed = m_clock.elapsed();
+
+    const auto work = std::make_shared<Work>();
+    work->key = key;
+    work->id = next.id;
+    work->read = std::move(next.read);
+    findRepositories(work);
+}
+
+// The hooks of one session overlap, so a tool's end can arrive a moment after the turn's end that
+// follows it, with the question that the turn ends in.
+bool SessionQueues::isHeld(const Queue &queue, qint64 *remaining) const
+{
+    const Waiting &first = queue.waiting.first();
+    if (first.read.event.type != EventType::TurnEnd)
+        return false;
+    *remaining = first.arrived + m_options.hold.count() - m_clock.elapsed();
+    if (*remaining <= 0)
+        return false;
+    // Nothing that comes after one of these can go first any more.
+    return std::none_of(queue.waiting.cbegin() + 1, queue.waiting.cend(),
+                        [](const Waiting &waiting) { return isBoundary(waiting.read.event); });
+}
+
+void SessionQueues::takeToolsFirst(Queue &queue)
+{
+    const qint64 arrived = queue.waiting.first().arrived;
+    qsizetype place = 0;
+    for (qsizetype i = 1; i < queue.waiting.size(); ++i) {
+        const Waiting &waiting = queue.waiting[i];
+        const Event &event = waiting.read.event;
+        const qint64 gap = waiting.arrived - arrived;
+        if (isBoundary(event) || gap > m_options.hold.count())
+            break;
+        if (event.type != EventType::ToolEnd || !event.subagentId.isEmpty())
+            continue;
+        qCInfo(reporterLog).noquote().nospace()
+            << event.sessionId.first(std::min<qsizetype>(event.sessionId.size(), 8))
+            << ": a turn's end was held; the end of " << event.tool << " arrived " << gap
+            << " ms after it and goes first";
+        queue.waiting.move(i, place++);
+    }
+}
+
+void SessionQueues::findRepositories(const WorkPointer &work)
+{
+    const Event &event = work->read.event;
+    if (event.cwd.isEmpty() || event.type == EventType::SessionEnd) {
+        record(work, std::nullopt);
+        return;
+    }
+    QStringList known;
+    if (const CachedSession *session = m_cache.find(work->key)) {
+        for (const CachedSession::Repository &repository : session->repositories)
+            known.append(repository.folder);
+    }
+    const auto find = [call = work->read.call.value_or(ToolCall()), folder = event.cwd, known] {
+        Found found;
+        found.touched = touchedRepositories(call, folder);
+        for (const QString &repository : known + found.touched) {
+            if (!found.heads.contains(repository))
+                found.heads.insert(repository, readHead(repository));
+        }
+        return found;
+    };
+    m_aside.run(m_options.filesLimit, find, [this, work](const std::optional<Found> &found) {
+        if (!found)
+            qCWarning(reporterLog)
+                << "the repositories of event" << work->id << "took too long to read";
+        record(work, found);
+    });
+}
+
+// Everything that needs no waiting: the cache, and what an event says from it.
+void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &found)
+{
+    AgentEvent &read = work->read;
+    Event &event = read.event;
+    event.machine = m_config.machine;
+    if (event.account.isEmpty())
+        event.account = m_config.accountOf(read.configFolder, read.transcript);
+
+    if (event.type == EventType::SessionEnd) {
+        m_cache.remove(work->key);
+        if (m_summaries)
+            m_summaries->forget(work->key);
+        m_throttle.passes(event);
+        askForNames(work);
+        return;
+    }
+    const bool isCommand =
+        event.type == EventType::Summary || event.type == EventType::PullRequestLink;
+    CachedSession *session = isCommand ? m_cache.find(work->key) : &m_cache.at(work->key);
+    if (isCommand) {
+        if (session) {
+            if (event.account.isEmpty())
+                event.account = session->account;
+            if (event.type == EventType::Summary)
+                session->summarizedByHand(toDateTime(event.time));
+            m_cache.save(work->key);
+        }
+        askForNames(work);
+        return;
+    }
+
+    if (session->lastEventId != work->id) {
+        session->agent = event.agent;
+        session->id = event.sessionId;
+        if (!event.account.isEmpty())
+            session->account = event.account;
+        session->configFolder = read.configFolder;
+        if (!event.cwd.isEmpty())
+            session->folder = event.cwd;
+        // By this machine's clock, not the event's time, which a queue can make old.
+        session->lastEvent = QDateTime::currentDateTimeUtc();
+        session->lastEventId = work->id;
+        session->record(read, m_config.summaries.prompts);
+    }
+    if (found) {
+        session->touch(found->touched, toDateTime(event.time));
+        event.repos.emplace();
+        for (const CachedSession::Repository &repository : std::as_const(session->repositories)) {
+            const GitHead head = found->heads.value(repository.folder);
+            event.repos->append({.dir = relativeRepository(repository.folder, event.cwd),
+                                 .repo = {}, // asked for once it is known that the event goes out
+                                 .branch = head.branch,
+                                 .headSha = head.commit,
+                                 .touchedAt = toTime(repository.touched)});
+            work->repositories.append(repository.folder);
+        }
+    }
+    if (read.call)
+        event.prUrls = pullRequestsOf(*read.call);
+    if (event.type == EventType::TurnEnd)
+        addTurnEnd(event, *session, read.reply);
+    m_cache.save(work->key);
+
+    if (!m_throttle.passes(event)) {
+        end(work, true);
+        return;
+    }
+    askForNames(work);
+}
+
+void SessionQueues::addTurnEnd(Event &event, const CachedSession &session,
+                               const QString &reply) const
+{
+    QString question = session.question;
+    if (question.isEmpty() && !session.summaryTurn)
+        question = replyQuestion(reply);
+    if (!question.isEmpty())
+        event.needs =
+            Needs{.reason = u"question"_s, .message = question, .tool = {}, .subagentId = {}};
+    event.waitPr = waitedFor(session.waits);
+}
+
+// Asks git for the projects that are not known yet, all at once.
+void SessionQueues::askForNames(const WorkPointer &work)
+{
+    QStringList folders = work->repositories;
+    if (const QString &cwd = work->read.event.cwd; !cwd.isEmpty() && !folders.contains(cwd))
+        folders.append(cwd);
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    folders.removeIf(
+        [&](const QString &folder) { return m_projects.known(folder, now).has_value(); });
+    if (folders.isEmpty()) {
+        addNames(work);
+        return;
+    }
+    const auto left = std::make_shared<qsizetype>(folders.size());
+    for (const QString &folder : std::as_const(folders)) {
+        m_aside.run(
+            m_options.gitLimit, [ask = m_options.askForRemote, folder] { return ask(folder); },
+            [this, work, left, folder](const std::optional<std::optional<QString>> &remote) {
+                m_projects.remember(folder, remote.value_or(std::nullopt),
+                                    QDateTime::currentDateTimeUtc());
+                if (--*left == 0)
+                    addNames(work);
+            });
+    }
+}
+
+void SessionQueues::addNames(const WorkPointer &work)
+{
+    Event &event = work->read.event;
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    if (!event.cwd.isEmpty())
+        event.project = m_projects.known(event.cwd, now).value_or(Project()).name;
+    for (qsizetype i = 0; i < work->repositories.size(); ++i)
+        (*event.repos)[i].repo =
+            m_projects.known(work->repositories[i], now).value_or(Project()).repository;
+    readTokens(work);
+}
+
+void SessionQueues::readTokens(const WorkPointer &work)
+{
+    const AgentEvent &read = work->read;
+    const bool ofSession = read.event.type == EventType::TurnEnd && !read.transcript.isEmpty();
+    const bool ofSubagent = read.event.type == EventType::SubagentEnd &&
+                            !read.subagentTranscript.isEmpty() && !read.event.subagentId.isEmpty();
+    if (!ofSession && !ofSubagent) {
+        finish(work);
+        return;
+    }
+    QElapsedTimer since;
+    since.start();
+    readTokensAgain(work, since, false);
+}
+
+// The last reply of a turn may not be in the file yet, or not whole.
+void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer &since,
+                                    bool anyReply)
+{
+    struct Reading {
+        SessionTokens tokens;
+        std::optional<TranscriptRead> read;
+    };
+    const CachedSession *session = m_cache.find(work->key);
+    if (!session) {
+        finish(work);
+        return;
+    }
+    const bool ofSession = work->read.event.type == EventType::TurnEnd;
+    const auto look = [tokens = session->tokens, ofSession, id = work->read.event.subagentId,
+                       path = ofSession ? work->read.transcript
+                                        : work->read.subagentTranscript]() mutable {
+        Reading reading;
+        reading.read = ofSession ? tokens.readSession(path) : tokens.readSubagent(id, path);
+        reading.tokens = std::move(tokens);
+        return reading;
+    };
+    m_aside.run(
+        m_options.transcriptLimit, look,
+        [this, work, since, anyReply, ofSession](std::optional<Reading> reading) {
+            CachedSession *session = m_cache.find(work->key);
+            if (!reading || !reading->read || !session) { // no such file, or too slow
+                finish(work);
+                return;
+            }
+            session->tokens = std::move(reading->tokens);
+            const bool found = anyReply || reading->read->anyReply;
+            const bool whole = found && !reading->read->pending;
+            if (ofSession && !whole && !since.hasExpired(m_options.transcriptWait.count())) {
+                QTimer::singleShot(
+                    m_options.transcriptPause, Qt::PreciseTimer, this,
+                    [this, work, since, found] { readTokensAgain(work, since, found); });
+                return;
+            }
+            m_cache.save(work->key);
+            const TokenUse total = session->tokens.total();
+            work->read.event.tokens =
+                Tokens{.model = session->model.isEmpty() ? session->tokens.model() : session->model,
+                       .context = session->tokens.context(),
+                       .window = session->window,
+                       .input = total.input,
+                       .cacheWrite = total.cacheWrite,
+                       .cacheRead = total.cacheRead,
+                       .output = total.output};
+            finish(work);
+        });
+}
+
+void SessionQueues::finish(const WorkPointer &work)
+{
+    const AgentEvent &read = work->read;
+    const Event &event = read.event;
+    bool safe = m_sink.send(event);
+    CachedSession *session = m_cache.find(work->key);
+    if (event.type == EventType::TurnEnd && session) {
+        if (session->summaryAsked) {
+            // The skill's command did not send it, so the reply, which is the same lines, does.
+            Event summary;
+            summary.id = event.id.section(u'-', 0, 0) + u"-summary"_s;
+            summary.type = EventType::Summary;
+            summary.agent = event.agent;
+            summary.nativeEvent = event.nativeEvent;
+            summary.machine = event.machine;
+            summary.account = event.account;
+            summary.sessionId = event.sessionId;
+            summary.time = event.time;
+            summary.cwd = event.cwd;
+            summary.project = event.project;
+            summary.summary = cleanLine(withoutLocalPaths(read.reply));
+            summary.summarySource = SummarySource::Manual;
+            if (!summary.summary.isEmpty())
+                safe = m_sink.send(summary) && safe;
+            session->summarizedByHand(QDateTime::currentDateTimeUtc());
+            m_cache.save(work->key);
+        } else if (m_summaries && !session->summaryTurn) {
+            m_summaries->consider(work->key, event);
+        }
+    }
+    end(work, safe);
+}
+
+void SessionQueues::end(const WorkPointer &work, bool safe)
+{
+    if (safe)
+        m_handled(work->id);
+    else
+        qCWarning(reporterLog) << "event" << work->id << "could not be queued";
+    Queue &queue = m_queues[work->key];
+    queue.busy = false;
+    if (work->read.event.type == EventType::SessionEnd && queue.waiting.isEmpty())
+        m_queues.remove(work->key);
+    // From the event loop, so that a long queue does not become a deep stack.
+    QMetaObject::invokeMethod(
+        this,
+        [this, key = work->key] {
+            if (m_queues.contains(key))
+                advance(key);
+            if (isIdle())
+                emit becameIdle();
+        },
+        Qt::QueuedConnection);
+}
+
+void SessionQueues::prune()
+{
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    m_cache.prune(now);
+    m_throttle.prune(toTime(now));
+    const qint64 clock = m_clock.elapsed();
+    m_queues.removeIf([clock](const auto &queue) {
+        return !queue->busy && queue->waiting.isEmpty() && queue->lastUsed + kForgetQueueMs < clock;
+    });
+}
+
+} // namespace highraven

@@ -1,0 +1,413 @@
+#include "QueueFixture.h"
+#include "reporter/SessionCommand.h"
+#include "reporter/SessionQueues.h"
+
+#include <QJsonArray>
+#include <QSemaphore>
+#include <QSignalSpy>
+#include <QTest>
+
+#include <memory>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace std::chrono_literals;
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+// Whatever is not to happen in a test has this much time not to happen.
+constexpr auto kNever = 60s;
+
+// A line of a transcript: a reply that read `input` tokens and wrote `output`.
+QByteArray replyLine(const char *id, int input, int output)
+{
+    return QByteArray(R"({"message":{"model":"claude-x","id":")") + id +
+           R"(","type":"message","role":"assistant","content":[],"usage":{"input_tokens":)" +
+           QByteArray::number(input) + R"(,"output_tokens":)" + QByteArray::number(output) +
+           R"(}},"type":"assistant"})" + "\n";
+}
+
+} // namespace
+
+class SessionQueuesTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init();
+    void inTheOrderTheyCame();
+    void sessionsGoOnBesideEachOther();
+    void gitThatHangs();
+    void saysWhereItWorks();
+    void holdsATurnsEnd();
+    void holdsNoLongerThanNeeded();
+    void theHoldEnds();
+    void subagentsToolsHoldNothing();
+    void waitsForTheLastReply();
+    void waitsNotForEver();
+    void countsSubagents();
+    void repliesThatAsk();
+    void heartbeatsStayHere();
+    void anEndForgets();
+    void theSkillsReply();
+    void theSkillsCommand();
+    void commandsOfUnknownSessions();
+    void theSameEventAgain();
+    void aQueueThatIsFull();
+    void manyAtOnce();
+
+private:
+    void start(SessionQueues::Options options);
+    void take(const HandOver &event) { m_queues->take(event); }
+    bool isDone() { return m_queues->isIdle(); }
+
+    std::unique_ptr<QueueFixture> m_fixture;
+    std::unique_ptr<SessionQueues> m_queues;
+    QStringList m_handled;
+    SessionQueues::Options m_options;
+};
+
+void SessionQueuesTest::init()
+{
+    m_queues.reset();
+    m_fixture = std::make_unique<QueueFixture>();
+    m_handled.clear();
+    m_options = {};
+    m_options.hold = 20ms;
+    m_options.askForRemote = [](const QString &) { return std::optional(QString()); };
+    start(m_options);
+}
+
+void SessionQueuesTest::start(SessionQueues::Options options)
+{
+    m_queues = std::make_unique<SessionQueues>(m_fixture->paths, m_fixture->config,
+                                               m_fixture->cache, m_fixture->sink, nullptr, options);
+    m_queues->setHandled([this](const QString &id) { m_handled.append(id); });
+}
+
+void SessionQueuesTest::inTheOrderTheyCame()
+{
+    const QSignalSpy idle(m_queues.get(), &SessionQueues::becameIdle);
+    take(hook(1, u"SessionStart"_s));
+    take(hook(2, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix it"_L1}}));
+    take(hook(3, u"PermissionRequest"_s, {{"tool_name"_L1, "Bash"_L1}}));
+    take(hook(4, u"PostToolUse"_s, {{"tool_name"_L1, "Bash"_L1}}));
+    take(hook(5, u"Notification"_s)); // says nothing, and is done all the same
+    take(hook(6, u"Stop"_s));
+    QVERIFY(!m_queues->isIdle());
+    QTRY_COMPARE(idle.size(), 1);
+    QCOMPARE(m_fixture->sink.types(),
+             u"session.start turn.start input.required tool.end turn.end"_s);
+    m_handled.sort();
+    QCOMPARE(m_handled.size(), 6);
+    const Event &prompt = m_fixture->sink.events[1];
+    QCOMPARE(prompt.machine, u"laptop"_s);
+    QCOMPARE(prompt.account, u"work"_s);
+    QCOMPARE(prompt.title, u"Fix it"_s);
+}
+
+void SessionQueuesTest::sessionsGoOnBesideEachOther()
+{
+    const auto gate = std::make_shared<QSemaphore>();
+    m_options.gitLimit = kNever;
+    m_options.askForRemote = [gate](const QString &folder) {
+        if (folder.endsWith("slow"_L1))
+            gate->acquire();
+        return std::optional(QString());
+    };
+    start(m_options);
+    take(hook(1, u"SessionStart"_s, {{"cwd"_L1, m_fixture->at(u"slow"_s)}}));
+    take(hook(2, u"SessionStart"_s, {{"cwd"_L1, m_fixture->at(u"fast"_s)}}, u"s2"_s));
+    take(hook(3, u"UserPromptSubmit"_s, {}, u"s2"_s));
+    take(hook(4, u"UserPromptSubmit"_s));
+    QTRY_COMPARE(m_fixture->sink.types(u"s2"_s), u"session.start turn.start"_s);
+    QCOMPARE(m_fixture->sink.types(), QString());
+    QCOMPARE(m_queues->count(), 2);
+    gate->release();
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.types(), u"session.start turn.start"_s);
+}
+
+void SessionQueuesTest::gitThatHangs()
+{
+    const auto gate = std::make_shared<QSemaphore>();
+    m_options.gitLimit = 20ms;
+    m_options.askForRemote = [gate](const QString &) {
+        gate->acquire();
+        return std::optional(u"https://github.com/example/shop"_s);
+    };
+    start(m_options);
+    const QJsonObject where{{"cwd"_L1, m_fixture->at(u"shop"_s)}};
+    take(hook(1, u"SessionStart"_s, where));
+    QTRY_COMPARE(m_fixture->sink.events.size(), 1);
+    QCOMPARE(m_fixture->sink.events[0].project, QString());
+    take(hook(2, u"UserPromptSubmit"_s, where)); // and it is not asked again at once
+    QTRY_COMPARE(m_fixture->sink.events.size(), 2);
+    QCOMPARE(gate->available(), 0);
+    m_queues.reset(); // with git still hanging
+    gate->release();
+}
+
+void SessionQueuesTest::saysWhereItWorks()
+{
+    const QString commit(40, u'a');
+    for (const char *name : {"shop", "tools"}) {
+        const QString git = QString::fromLatin1(name) + u"/.git/"_s;
+        m_fixture->write(git + u"HEAD"_s, "ref: refs/heads/main\n");
+        m_fixture->write(git + u"refs/heads/main"_s, commit.toLatin1() + '\n');
+    }
+    m_options.askForRemote = [](const QString &folder) {
+        return std::optional(u"https://github.com/example/"_s + QFileInfo(folder).fileName());
+    };
+    start(m_options);
+    const QString shop = m_fixture->at(u"shop"_s);
+    take(hook(1, u"UserPromptSubmit"_s, {{"cwd"_L1, shop}}));
+    take(hook(2, u"PostToolUse"_s,
+              {{"cwd"_L1, shop},
+               {"tool_name"_L1, "Edit"_L1},
+               {"tool_input"_L1, QJsonObject{{"file_path"_L1, m_fixture->at(u"tools/a.txt"_s)}}}}));
+    QTRY_COMPARE(m_fixture->sink.events.size(), 2);
+    const Event &first = m_fixture->sink.events[0];
+    QCOMPARE(first.project, u"example/shop"_s);
+    const Event &second = m_fixture->sink.events[1];
+    QVERIFY(second.repos);
+    const auto tools =
+        std::find_if(second.repos->cbegin(), second.repos->cend(),
+                     [](const Repo &repo) { return repo.repo == "github.com/example/tools"_L1; });
+    QVERIFY(tools != second.repos->cend());
+    QCOMPARE(tools->branch, u"main"_s);
+    QCOMPARE(tools->headSha, commit);
+    QCOMPARE(tools->dir, u"tools"_s); // no path to it
+}
+
+// The end of the turn's last tool call comes a moment after the turn's end, with the question that
+// the turn ends in.
+void SessionQueuesTest::holdsATurnsEnd()
+{
+    m_options.hold = 300ms;
+    start(m_options);
+    take(hook(1, u"UserPromptSubmit"_s, {}, u"s1-of-many"_s));
+    take(hook(2, u"Stop"_s, {{"last_assistant_message"_L1, "Ready."_L1}}, u"s1-of-many"_s,
+              kMorning.addMSecs(100)));
+    QTRY_COMPARE(m_handled.size(), 1);
+    QTest::ignoreMessage(
+        QtInfoMsg,
+        QRegularExpression(u"s1-of-ma: a turn's end was held; the end of "
+                           "mcp__ccd_turn__wrap_up arrived \\d+ ms after it and goes first"_s));
+    take(hook(3, u"PostToolUse"_s,
+              {{"tool_name"_L1, "mcp__ccd_turn__wrap_up"_L1},
+               {"tool_input"_L1, QJsonObject{{"ask"_L1, "Merge it?"_L1}}}},
+              u"s1-of-many"_s, kMorning.addMSecs(130)));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_handled.last(), u"00000000000000000000000000000002"_s);
+    const Event end = m_fixture->sink.events.last();
+    QCOMPARE(end.type, EventType::TurnEnd);
+    QVERIFY(end.needs);
+    QCOMPARE(end.needs->message, u"Merge it?"_s);
+    // So that the collector, which goes by the time, does not see it work again.
+    QCOMPARE(end.time, timeFromText(u"2026-12-18T09:00:00.130Z"));
+}
+
+void SessionQueuesTest::holdsNoLongerThanNeeded()
+{
+    m_options.hold = kNever;
+    start(m_options);
+    take(hook(1, u"Stop"_s));
+    take(hook(2, u"UserPromptSubmit"_s, {}, u"s1"_s, kMorning.addSecs(1)));
+    take(hook(3, u"PostToolUse"_s, {}, u"s1"_s, kMorning.addSecs(2))); // of the next turn
+    QTRY_COMPARE(m_handled.size(), 3);
+    QCOMPARE(m_handled.first(), u"00000000000000000000000000000001"_s);
+    QCOMPARE(m_fixture->sink.types(), u"turn.end turn.start"_s);
+}
+
+void SessionQueuesTest::theHoldEnds()
+{
+    take(hook(1, u"Stop"_s));
+    QTRY_COMPARE(m_handled.size(), 1);
+    take(hook(2, u"PostToolUse"_s, {}, u"s1"_s, kMorning.addSecs(5)));
+    QTRY_COMPARE(m_fixture->sink.types(), u"turn.end tool.end"_s);
+    QCOMPARE(m_fixture->sink.events[0].time, timeFromText(u"2026-12-18T09:00:00Z"));
+}
+
+void SessionQueuesTest::subagentsToolsHoldNothing()
+{
+    m_options.hold = 100ms;
+    start(m_options);
+    take(hook(1, u"Stop"_s));
+    take(hook(2, u"PostToolUse"_s, {{"agent_id"_L1, "a1"_L1}}));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_handled.first(), u"00000000000000000000000000000001"_s);
+}
+
+void SessionQueuesTest::waitsForTheLastReply()
+{
+    m_options.transcriptWait = kNever;
+    start(m_options);
+    m_fixture->write(u"t.jsonl"_s, replyLine("msg_a", 10, 1));
+    const QJsonObject input{{"transcript_path"_L1, m_fixture->at(u"t.jsonl"_s)}};
+    take(hook(1, u"Stop"_s, input));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.events[0].tokens->input, 10);
+    QCOMPARE(m_fixture->sink.events[0].tokens->model, u"claude-x"_s);
+
+    take(hook(2, u"UserPromptSubmit"_s, input));
+    take(hook(3, u"Stop"_s, input));
+    take(hook(4, u"SessionEnd"_s, {{"reason"_L1, "other"_L1}}));
+    QTRY_COMPARE(m_fixture->sink.events.size(), 2);
+    QTest::qWait(100);
+    QCOMPARE(m_fixture->sink.events.size(), 2); // it waits, and so does what follows
+    const QByteArray line = replyLine("msg_b", 25, 3);
+    m_fixture->write(u"t.jsonl"_s, line.first(50), QIODevice::Append);
+    QTest::qWait(60);
+    QCOMPARE(m_fixture->sink.events.size(), 2);
+    m_fixture->write(u"t.jsonl"_s, line.sliced(50), QIODevice::Append);
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.types(), u"turn.end turn.start turn.end session.end"_s);
+    const Tokens tokens = *m_fixture->sink.events[2].tokens;
+    QCOMPARE(tokens.input, 35);
+    QCOMPARE(tokens.output, 4);
+    QCOMPARE(tokens.context, 25);
+}
+
+void SessionQueuesTest::waitsNotForEver()
+{
+    m_options.transcriptWait = 50ms;
+    start(m_options);
+    m_fixture->write(u"t.jsonl"_s, "{}\n");
+    take(hook(1, u"Stop"_s, {{"transcript_path"_L1, m_fixture->at(u"t.jsonl"_s)}}));
+    take(hook(2, u"Stop"_s, {{"transcript_path"_L1, m_fixture->at(u"missing.jsonl"_s)}}, u"s2"_s));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.types(), u"turn.end"_s);
+    QCOMPARE(m_fixture->sink.types(u"s2"_s), u"turn.end"_s);
+}
+
+void SessionQueuesTest::countsSubagents()
+{
+    m_options.transcriptWait = 0ms;
+    start(m_options);
+    m_fixture->write(u"t.jsonl"_s, replyLine("msg_a", 10, 1));
+    m_fixture->write(u"a1.jsonl"_s, replyLine("msg_s", 100, 5));
+    take(hook(
+        1, u"SubagentStop"_s,
+        {{"agent_id"_L1, "a1"_L1}, {"agent_transcript_path"_L1, m_fixture->at(u"a1.jsonl"_s)}}));
+    take(hook(2, u"Stop"_s, {{"transcript_path"_L1, m_fixture->at(u"t.jsonl"_s)}}));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.events[0].tokens->input, 100);
+    QCOMPARE(m_fixture->sink.events[1].tokens->input, 110);
+    QCOMPARE(m_fixture->sink.events[1].tokens->context, 10); // the session's own
+}
+
+void SessionQueuesTest::repliesThatAsk()
+{
+    take(hook(1, u"Stop"_s, {{"last_assistant_message"_L1, "Built it. Shall I merge?"_L1}}));
+    QTRY_VERIFY(isDone());
+    QVERIFY(m_fixture->sink.events[0].needs);
+    QCOMPARE(m_fixture->sink.events[0].needs->reason, u"question"_s);
+}
+
+void SessionQueuesTest::heartbeatsStayHere()
+{
+    take(hook(1, u"UserPromptSubmit"_s));
+    for (int i = 2; i <= 10; ++i)
+        take(
+            hook(i, u"PostToolUse"_s, {{"tool_name"_L1, "Read"_L1}}, u"s1"_s, kMorning.addSecs(i)));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.types(), u"turn.start"_s);
+    QCOMPARE(m_handled.size(), 10);
+    take(hook(11, u"PostToolUse"_s, {{"tool_name"_L1, "Read"_L1}}, u"s1"_s, kMorning.addSecs(31)));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.types(), u"turn.start tool.end"_s);
+}
+
+void SessionQueuesTest::anEndForgets()
+{
+    take(hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix it"_L1}}));
+    QTRY_VERIFY(isDone());
+    QVERIFY(m_fixture->cache.find(u"claude:s1"_s));
+    take(hook(2, u"SessionEnd"_s));
+    QTRY_VERIFY(isDone());
+    QVERIFY(!m_fixture->cache.find(u"claude:s1"_s));
+    QCOMPARE(m_fixture->sink.types(), u"turn.start session.end"_s);
+}
+
+// The skill ends in a reply with the summary. Its command did not come, so the reply is taken.
+void SessionQueuesTest::theSkillsReply()
+{
+    take(hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "/highraven-summary"_L1}}));
+    take(hook(2, u"Stop"_s, {{"last_assistant_message"_L1, "The cart works.\nTests next."_L1}}));
+    take(hook(3, u"Stop"_s, {{"last_assistant_message"_L1, "Something else."_L1}}));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.types(), u"turn.start turn.end summary turn.end"_s);
+    const Event &summary = m_fixture->sink.events[2];
+    QCOMPARE(summary.summary, u"The cart works. Tests next."_s);
+    QCOMPARE(summary.summarySource, SummarySource::Manual);
+    QCOMPARE(summary.id, u"00000000000000000000000000000002-summary"_s);
+    QCOMPARE(summary.account, u"work"_s);
+}
+
+void SessionQueuesTest::theSkillsCommand()
+{
+    SessionCommand command;
+    command.agent = u"claude"_s;
+    command.sessionId = u"s1"_s;
+    command.summary = u"The cart works."_s;
+    take(hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "/highraven-summary"_L1}}));
+    take(command.handOver());
+    take(hook(3, u"Stop"_s, {{"last_assistant_message"_L1, "The cart works."_L1}}));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.types(), u"turn.start summary turn.end"_s); // once
+    QCOMPARE(m_fixture->sink.events[1].account, u"work"_s);              // known here
+}
+
+void SessionQueuesTest::commandsOfUnknownSessions()
+{
+    SessionCommand command;
+    command.agent = u"claude"_s;
+    command.sessionId = u"s9"_s;
+    command.pullRequests = {u"https://github.com/example/shop/pull/3"_s};
+    take(command.handOver());
+    QTRY_COMPARE(m_fixture->sink.types(u"s9"_s), u"pr.link"_s);
+    QVERIFY(!m_fixture->cache.find(u"claude:s9"_s)); // it needs no memory
+}
+
+// Such as after a crash between its sending and its file's end.
+void SessionQueuesTest::theSameEventAgain()
+{
+    for (int i = 0; i < 2; ++i)
+        take(hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix it"_L1}}));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->cache.find(u"claude:s1"_s)->prompts.size(), 1);
+    QCOMPARE(m_fixture->sink.events.size(), 2);
+    QCOMPARE(m_fixture->sink.events[0].id, m_fixture->sink.events[1].id); // counted once
+}
+
+void SessionQueuesTest::aQueueThatIsFull()
+{
+    m_fixture->sink.isFull = true;
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"could not be queued"_s));
+    take(hook(1, u"UserPromptSubmit"_s));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_handled.size(), 0); // so the intake spools it
+}
+
+void SessionQueuesTest::manyAtOnce()
+{
+    int number = 0;
+    for (int i = 0; i < 50; ++i) {
+        for (int session = 0; session < 40; ++session)
+            take(hook(++number, u"SubagentStart"_s, {{"agent_id"_L1, "a"_L1}},
+                      u"many-%1"_s.arg(session)));
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(isDone(), 30000);
+    QCOMPARE(m_fixture->sink.events.size(), number);
+    QHash<QString, QString> last;
+    for (const Event &event : std::as_const(m_fixture->sink.events)) {
+        QVERIFY(last.value(event.sessionId) < event.id);
+        last[event.sessionId] = event.id;
+    }
+}
+
+QTEST_GUILESS_MAIN(SessionQueuesTest)
+#include "tst_sessionqueues.moc"

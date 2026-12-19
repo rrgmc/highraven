@@ -168,6 +168,17 @@ std::optional<std::string> hookReadFile(const std::filesystem::path &path, std::
     return data;
 }
 
+bool hookLockIsHeld(const std::filesystem::path &file)
+{
+    const int handle = ::open(file.c_str(), O_RDONLY | O_CLOEXEC);
+    if (handle < 0)
+        return false;
+    // Shared, so that hooks never take each other for Reporter.
+    const bool held = ::flock(handle, LOCK_SH | LOCK_NB) != 0 && errno == EWOULDBLOCK;
+    ::close(handle); // and the lock with it
+    return held;
+}
+
 bool hookClaim(const std::filesystem::path &file, std::int64_t now, std::int64_t interval)
 {
     const int handle = ::open(file.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);

@@ -56,6 +56,7 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 - **Nothing was lost in 60 `claude -p` sessions on macOS** (M0, macOS 27.3, Claude Code 2.1.353): in each group of 20, all 90 starts, prompts, tools, stops and ends arrived. In the first group a listener ran. In the second none did, and all 90 events were spooled. In the third the first hook started the listener with `setsid`; it emptied the spool and was still running after the last session.
 - The M0 hook usually ends before the `SIGTERM` comes, so those sessions do not test it. Sent by hand to a hook still waiting for its input, the signal was ignored and the event was spooled, 10 times out of 10.
 - The M3 hook outlasts a `SIGTERM` sent 2 ms or more after its start: 250 events out of 250 were spooled, with the input written after the signal (macOS 27.3 on Apple silicon). Sent within 1 ms it ends the process, because the hook's own code does not run yet. The very first start after an install or an update is slower ([below](#forwarding-time)), so a `SIGTERM` can end that one.
+- One start with `--version`, as `install` makes, is enough for that first start (macOS 27.3 on Apple silicon). A newly signed hook took 164 to 197 ms the first time and about 10 ms the second. Ended 5 or 50 ms after its first start it lost the event, 16 times out of 16. After `install` it lost none of 16. So whatever replaces the hook must start it once too: a package's update (M9), or a build.
 - **Windows:** hooks in exec form run in a job that kills its members when it closes. Closing a session, `claude -p` ending and closing a session in the Desktop app all kill a running hook and every process whose parent is the hook, even one started detached or broken away from the job. A child started with Explorer as its parent survives ([platforms.md](platforms.md#processes-that-outlive-the-hook)).
 - **Nothing was lost in 84 `claude -p` sessions on Windows** (M0): every start, prompt, tool, stop and end arrived. In 20 of them nothing listened and all 90 events were spooled; in 20 more the first hook started the listener, which emptied the spool and outlived the session.
 - **The Desktop app's hooks see a private `%LOCALAPPDATA%` and registry** on Windows ([platforms.md](platforms.md#the-desktop-apps-private-folders)).
@@ -169,6 +170,17 @@ claude -p --model haiku --settings '{"disableAllHooks": true}' --setting-sources
 - `CLAUDE_CONFIG_DIR` decides which account pays.
 - **Finding `claude`:** the configured path, the `PATH`, then where the installers put it (`~/.local/bin`; `%APPDATA%\npm` on Windows; `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin` elsewhere).
 - **On Windows** prefer `claude.exe` to `claude.cmd`. A `.cmd` runs only through `cmd.exe`, whose quoting differs: each argument must be quoted for the C runtime, then every `cmd.exe` metacharacter escaped twice. Run it in a job that kills its members when closed, so a timeout ends everything it started.
+
+## Seen with Reporter
+
+Six sessions of `claude -p` on Haiku, Windows 11, Claude Code 2.1.352:
+
+- The tokens that Reporter counts from the transcripts are those that `claude -p --output-format json` reports, to the last one. With a subagent, they match a separate count over both transcripts.
+- The hook input gave a window of 1,000,000 for Haiku.
+- A subagent in the background gives two turns: a `Stop` while it works, its `SubagentStop`, then a `UserPromptSubmit` that nobody typed, and the second `Stop`.
+- `SessionEnd` comes 0.3 to 0.4 s after the only `Stop`, before any summary can be written.
+- With `--setting-sources ""` and `--settings <file>` only the hooks of that file run: its debug log names no other.
+- A prompt goes before `--allowedTools`, which takes all that follows it.
 
 ## Not checked yet
 

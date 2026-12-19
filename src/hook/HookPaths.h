@@ -22,6 +22,8 @@ public:
     const std::filesystem::path &root() const { return m_root; }
     std::filesystem::path spoolFolder() const;
     std::filesystem::path reporterEndpointFile() const;
+    // The lock that Reporter holds as long as it runs (platform/core/InstanceLock.h).
+    std::filesystem::path reporterLockFile() const;
 
 private:
     std::filesystem::path m_root;

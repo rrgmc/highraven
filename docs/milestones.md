@@ -92,10 +92,29 @@ Headless.
 **As built, the first part** (what needs neither the neutral events nor a collector):
 
 - The hook, the hand-over, the spool and Reporter's receiving side work together: 1,830 real hooks, 300 at once, with Reporter running, stopped, restarted, absent, slow and busy, and each event arrives exactly once (`tst_nothinglost`). The [times](claude-code.md#forwarding-time) are well under M0's.
-- The receiving side gives each event to a `HandOverSink`, which the session queues will be. Until there is one, Reporter does not listen, so the hooks spool.
-- Projects, repositories, pull request links, CI waits, questions, titles and tokens are classes of their own in `src/reporter`, not called by anything yet.
-- `ClaudeHooks` installs, removes and checks the hooks in a config folder. Its commands come with the second part. It was only tried on scratch folders.
-- Left for the second part: the adapter, the session queues and cache, the throttle, the 300 ms and 3 s waits at a turn's end, summaries, sending, and starting Reporter through its logon entry or the tray version.
+- The receiving side gives each event to a `HandOverSink`, which the session queues are.
+- `ClaudeHooks` installs, removes and checks the hooks in a config folder. It was only tried on scratch folders.
+
+**As built, the second part:**
+
+- A scripted day runs through the real hook, Reporter and collector (`tst_scriptedday`, about 5 s): 30 sessions with subagents, questions, a CI wait, an error and ends; the collector stopped and started; Reporter started by a hook, killed, stopped on purpose, and frozen while hooks call; events from nine hours earlier, as after a night's sleep. Every event arrives once, and every session ends in the right state.
+- It found one fault: a Reporter killed while it held a turn's end lost it, and the session stayed "working". What takes longer than 20 ms is now in the spool meanwhile. Only what was answered in the last 20 ms before such an end can still be lost.
+- The hook sends only while Reporter holds its lock, so a program that takes the port after a crash gets nothing.
+- The queue on disk is a class for one collector, and Reporter makes one for each in its config. M4 adds how they are found and paired.
+- Real sessions of `claude -p` on Windows gave the right events, tokens, an automatic summary, and a summary and a link sent from inside the session ([claude-code.md](claude-code.md#seen-with-reporter)).
+- Left for M7: `autostart`, and starting Reporter through its logon entry or the tray version. Until then a hook starts the headless one, and nothing shows notifications.
+- On macOS the same day runs through, and besides it was tried that Reporter outlives its terminal, that a summary's `claude` ends with all it started, at its limit and when Reporter stops, and that `claude` is found with the short `PATH` that launchd gives. That last one was an imitation, not a real launchd job.
+- Not tried: a real sleep of the machine, an interactive session, the Desktop app, and the skill inside a real session.
+
+**Trying it for a day** (Windows; on macOS the same without `.exe`):
+
+1. Build, and copy the programs out of the build folder, with the Qt files beside them, to a folder of their own: `<programs>`. The hooks point there, and a build cannot replace programs that run.
+2. Write `~/.highraven/collector/config.json`: `{"token": "<a long random text>"}`. Start `highraven-collector run` in a terminal, and leave it open.
+3. Write `~/.highraven/reporter/config.json`: `{"collectors": [{"name": "home", "address": "http://127.0.0.1:47611", "token": "<the same text>"}]}`. Add `"summaries": {"automatic": true}` to try those; they use the account's allowance.
+4. For each Claude account: `highraven-reporter install --dir <config folder> --account <label>`, and for `/highraven-summary` also `highraven-reporter skill --dir <config folder> --account <label>`. Other hooks in the file stay, and the old file is kept beside it.
+5. `highraven-reporter start`, then work in new sessions. `highraven-reporter status --dir <config folder>` shows the queue, the last error and the hooks.
+6. See the states in the UI once M6 is in, or with `curl -H "Highraven-Protocol: 1" -H "Authorization: Bearer <the text>" http://127.0.0.1:47611/sessions`. Stop and start each program now and then, and let the machine sleep.
+7. To undo it: `highraven-reporter uninstall --dir <config folder>` for each account, then `highraven-reporter stop`, and delete `<config folder>/skills/highraven-summary`.
 
 Done when a day of normal work on Windows and macOS shows the right states, with no event lost across a restart of Reporter, a restart of the collector and a machine going to sleep.
 

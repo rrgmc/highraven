@@ -1,7 +1,8 @@
 # Helpers for the tests that start our programs.
-highraven_add_library(highraven_test_support Program.cpp Program.h)
+highraven_add_library(highraven_test_support Program.cpp Program.h TestFolder.cpp TestFolder.h)
 target_include_directories(highraven_test_support PUBLIC ${PROJECT_SOURCE_DIR}/tests)
-target_link_libraries(highraven_test_support PUBLIC Qt6::Core)
+target_link_libraries(highraven_test_support PUBLIC Qt6::Core PRIVATE
+    highraven_platform_core Qt6::Network)
 if(WIN32)
     target_sources(highraven_test_support PRIVATE Program_windows.cpp)
 else()

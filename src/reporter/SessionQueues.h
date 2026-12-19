@@ -1,0 +1,118 @@
+#pragma once
+
+#include "reporter/AgentEvent.h"
+#include "reporter/Aside.h"
+#include "reporter/HandOver.h"
+#include "reporter/Projects.h"
+#include "reporter/Throttle.h"
+
+#include <QElapsedTimer>
+#include <QHash>
+#include <QList>
+#include <QObject>
+#include <QTimer>
+
+#include <chrono>
+#include <functional>
+#include <memory>
+
+namespace highraven
+{
+
+class EventSink;
+class SessionCache;
+class Summaries;
+struct CachedSession;
+struct GitHead;
+struct ReporterConfig;
+
+// The work on every event (docs/reporter.md, "Handling an event"). The events of one session are
+// handled one at a time, in the order they came; sessions go on beside each other. All of it is in
+// one thread, driven by its event loop: what can block runs aside, and every wait has a limit, so
+// nothing that hangs holds up more than its own session, and that only for a while.
+class SessionQueues : public QObject, public HandOverSink
+{
+    Q_OBJECT
+
+public:
+    struct Options {
+        // How long a turn's end waits for a tool's end that its hook overtook.
+        std::chrono::milliseconds hold{300};
+        // How long it waits for its last reply to be in the transcript, and how often it looks.
+        std::chrono::milliseconds transcriptWait{3000};
+        std::chrono::milliseconds transcriptPause{20};
+        // Finding and reading repositories, and one reading of a transcript. Git has 2 s of its
+        // own.
+        std::chrono::milliseconds filesLimit{2000};
+        std::chrono::milliseconds gitLimit{2500};
+        std::chrono::milliseconds transcriptLimit{5000};
+        Projects::AskForRemote askForRemote = highraven::askForRemote;
+    };
+
+    // All of these must outlive it. `summaries` may be null.
+    SessionQueues(const AppPaths &paths, const ReporterConfig &config, SessionCache &cache,
+                  EventSink &sink, Summaries *summaries, const Options &options,
+                  QObject *parent = nullptr);
+    ~SessionQueues() override;
+
+    // Called with the ID of an event whose work is safe.
+    void setHandled(std::function<void(const QString &id)> handled);
+    void take(const HandOver &event) override;
+
+    // Whether nothing waits and nothing is being handled.
+    bool isIdle() const;
+    // The events that wait or are being handled.
+    int count() const;
+
+signals:
+    void becameIdle();
+
+private:
+    struct Waiting {
+        QString id;
+        AgentEvent read;
+        qint64 arrived = 0; // m_clock's time
+    };
+    struct Queue {
+        QList<Waiting> waiting;
+        bool busy = false;
+        std::shared_ptr<QTimer> hold; // shared only because a QHash copies
+        Time lastTool{};              // of the session's own
+        qint64 lastUsed = 0;
+    };
+    struct Work;
+    struct Found;
+    using WorkPointer = std::shared_ptr<Work>;
+
+    void advance(const QString &key);
+    bool isHeld(const Queue &queue, qint64 *remaining) const;
+    void takeToolsFirst(Queue &queue);
+
+    // The steps of one event, each of which calls the next.
+    void findRepositories(const WorkPointer &work);
+    void record(const WorkPointer &work, const std::optional<Found> &found);
+    void addTurnEnd(Event &event, const CachedSession &session, const QString &reply) const;
+    void askForNames(const WorkPointer &work);
+    void addNames(const WorkPointer &work);
+    void readTokens(const WorkPointer &work);
+    void readTokensAgain(const WorkPointer &work, const QElapsedTimer &since, bool anyReply);
+    void finish(const WorkPointer &work);
+    void end(const WorkPointer &work, bool safe);
+
+    void prune();
+
+    const ReporterConfig &m_config;
+    SessionCache &m_cache;
+    EventSink &m_sink;
+    Summaries *m_summaries;
+    Options m_options;
+    Projects m_projects;
+    Throttle m_throttle;
+    std::function<void(const QString &)> m_handled;
+    QHash<QString, Queue> m_queues;
+    QElapsedTimer m_clock;
+    QTimer m_prune;
+    Aside m_aside; // ends first, so nothing comes back to a half-gone object
+};
+
+} // namespace highraven

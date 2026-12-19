@@ -8,7 +8,7 @@
 namespace highraven
 {
 
-QString shortened(const QString &text, int length)
+QString shortened(const QString &text, qsizetype length)
 {
     const QString trimmed = text.trimmed();
     if (trimmed.size() <= length)
@@ -16,7 +16,7 @@ QString shortened(const QString &text, int length)
     // A character can take two places in a QString, and must not be cut in half.
     qsizetype place = 0;
     qsizetype cut = 0;
-    for (int count = 0; place < trimmed.size(); ++count) {
+    for (qsizetype count = 0; place < trimmed.size(); ++count) {
         if (count == length - 1)
             cut = place;
         if (count == length)
@@ -26,11 +26,6 @@ QString shortened(const QString &text, int length)
         place += pair ? 2 : 1;
     }
     return trimmed;
-}
-
-QString cleanLine(const QString &text)
-{
-    return shortened(text.simplified(), kMaxLine);
 }
 
 QString withoutLocalPaths(const QString &text)

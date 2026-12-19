@@ -9,5 +9,8 @@ race:QHttpThreadDelegate::~QHttpThreadDelegate
 race:QThread::started
 # Two HTTP threads ask for the system's locale at the same time.
 race:QHttpNetworkConnectionPrivate::prepareRequest
+# QApplication::notify looks for the gesture manager on the HTTP thread too, while the main thread
+# makes it for the first scroll area.
+race:QGestureManager::instance
 # At exit, the TLS plugins lock in another order than when they were loaded.
 deadlock:QTlsBackend::~QTlsBackend
