@@ -9,7 +9,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M2 Protocol and collector](#m2-protocol-and-collector) | M0 (live stream), M1 |
 | [ ] | [M3 Hook and Reporter](#m3-hook-and-reporter) | M0 (hook), M2 |
 | [ ] | [M4 Pairing and several collectors](#m4-pairing-and-several-collectors) | M3 |
-| [ ] | [M5 UI: dashboards and layout](#m5-ui-dashboards-and-layout) | M1 |
+| [x] | [M5 UI: dashboards and layout](#m5-ui-dashboards-and-layout) | M1 |
 | [ ] | [M6 UI: panels](#m6-ui-panels) | M2, M5 |
 | [ ] | [M7 Trays and notifications](#m7-trays-and-notifications) | M0 (tray), M3, M4, M6 |
 | [ ] | [M8 GitHub and GitLab](#m8-github-and-gitlab) | M3, M6 |
@@ -95,6 +95,15 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 - A placeholder panel, and the unknown panel.
 - One UI per user and data folder: a second start shows the first one's window.
 - Window positions per monitor setup, and the macOS look ([the Qt 6 guide](platforms.md#from-the-qt-6-guide)).
+
+**As built** (checked on Windows 11 and in a Debian 13 container; the Mac is still to build it):
+
+- A new panel kind is a `PanelType` and a `PanelWidget` (`src/ui/panels/PanelType.h` describes both), added to the `PanelRegistry` in `apps/highraven/main.cpp`. The Sessions, Activity and Hours panels are placeholders under the IDs they will have, so M6 replaces them without touching a dashboard's file.
+- Dashboards are changed only through `DashboardStore`, which saves them and keeps the undo steps; the windows follow its signals. A panel's widget lives as long as it is shown: a filter, an edit of the layout, maximising and detaching never make it again.
+- [The channel to the running UI](design.md#one-ui) is in `src/platform/channel`, with no Gui, so Reporter can use it for a clicked notification (M7).
+- Closing the main window ends the program, with its detached windows, which come back at the next start.
+- The target `highraven_pictures` draws the windows to files, in both themes, without showing them: `cmake --build --preset <preset> --target highraven_pictures`, then run it with a folder.
+- Dragging was tested with made-up drag events, not with a mouse, and bringing a window over from another virtual desktop was not tried.
 
 ## M6 UI: panels
 

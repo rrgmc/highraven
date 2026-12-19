@@ -216,23 +216,27 @@ Both may decide that the same session needs me.
 
 - The window is a **row of tabs along the top**, one per dashboard, over the current dashboard. There is no tree on the left.
 - The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a colour, shown as a dot on its tab. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
-- "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back.
+- "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program; the dashboards that were detached then are detached again at the next start.
 - The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right.
+
+### One UI
+
+One UI runs per user and data folder. A second start asks the first one to show its window, over a local socket that only the user can open, and ends. A message is one line of JSON, such as `{"do":"show"}`; a clicked notification will send `{"do":"openSession","id":"..."}` the same way. The UI speaks first and gives its process ID, because on Windows the caller must let that process take the keyboard before it asks.
 
 ### Panels and layout
 
 A dashboard's layout is a tree of three kinds of node, nested in any combination: **splits**, **tab groups** and **cells**. A cell holds one panel, or is empty. The behaviour is Mirante's ([its description](https://github.com/rrgmc/mirante-core/blob/master/docs/ui.md#editing-layouts)):
 
 - **Locked by default.** The lock button or `F2` turns editing on for the current dashboard. Splits can be resized while locked.
-- **Dragging.** A cell is dragged by its header, a tab by its tab, a tab group by the empty part of its bar. Five zones show on the cell under the cursor: an edge splits it on that side, and the centre makes a tab, or fills an empty cell. Holding `Ctrl` replaces the cell's content. Dropping on a tab bar inserts a tab there, and holding over a tab opens it.
-- **Menus.** Split right, split down, wrap in tabs, add tab, clear cell and remove cell; on a tab, rename, move, delete and ungroup.
+- **Dragging.** A cell is dragged by its header, a tab by its tab, a tab group by the empty part of its bar. Five zones show on the cell under the cursor: an edge splits it on that side, and the centre makes a tab, or fills an empty cell. Holding `Ctrl` replaces the cell's content. Dropping on a tab bar inserts a tab there, and holding over a tab opens it; holding over a dashboard's tab opens that dashboard, so a panel can move there.
+- **Menus.** Split right, split down, wrap in tabs, add tab, duplicate panel, clear cell and remove cell; on a tab, rename, move, delete and ungroup. The menu of a panel also renames and maximises it, and has the panel's own commands, locked or not.
 - **Maximise** shows one cell over the whole dashboard, and back.
 - **Starting layouts:** full, two side by side, two stacked, grid of four, one large with two small, tabs.
 
 Two things differ from Mirante:
 
-- **Adding a panel.** Mirante drags items in from its tree. Here an **Add panel** button lists the panel types: a click adds one, and a drag places it with the same drop zones. An empty cell shows the same list.
-- **The panel belongs to its cell.** In Mirante a cell refers to an item that exists by itself. Here the panel's type, title and settings are saved in the layout, so duplicating a panel makes an independent copy, and removing the cell removes its settings. The confirmation stays, and layout edits can be undone.
+- **Adding a panel.** Mirante drags items in from its tree. Here an **Add panel** button lists the panel types: a click adds one, in the first empty cell or else beside the largest one, and a drag places it with the same drop zones. An empty cell shows the same list.
+- **The panel belongs to its cell.** In Mirante a cell refers to an item that exists by itself. Here the panel's type, title and settings are saved in the layout, so duplicating a panel makes an independent copy, and removing the cell removes its settings. The confirmation stays, and layout edits can be undone while editing is on. Undo brings back where the panels were, not their settings, and a panel moved between two dashboards goes back in both.
 
 The lock protects only the layout: a panel's filter, grouping and order can be changed while it is on.
 
@@ -283,7 +287,7 @@ When the current collector does not know the session, as with a notification fro
 
 ### Storage
 
-Each dashboard is a JSON file in the app's own folder: ID, name, colour, order and layout. Open tabs, window positions (one set per monitor setup) and the current dashboard are kept apart from it, so an exported dashboard is only the dashboard. Importing gives it new IDs.
+Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`: ID, name, colour, order and layout. Open tabs, detached dashboards, window positions (one set per monitor setup) and the current dashboard are kept apart from it, in `ui/state.json`, so an exported dashboard is only the dashboard. Importing gives it new IDs. Keys that a version does not know are written back, and a file that it cannot read is left alone and mentioned in the window.
 
 ```jsonc
 {
@@ -316,6 +320,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 | `src/layout/LayoutEditor.*`, `DragMime.*` | adapted: they edit through Mirante's model and item types |
 | `src/layout/CellFrame.*`, `HeaderPill.*` | adapted: the header shows the panel type, the title, counts and the menu |
 | `src/layout/CellFactory.h` | copied; the app's factory makes panels from the registry |
+| `src/ui/AppStyle.*`, `RootTabBar.*`, `RootDashboardsDialog.*`, `DetachedWindow.*`, `ColourChooser.*` | adapted, for the same look and the same tab row |
 | their tests in `tests/core/` and `tests/layout/` | copied with them, and passing before the first panel is written |
 | `TaskCell`, task dashboards, the preview slot, workspace sync, web views, modules | left out |
 
