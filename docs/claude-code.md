@@ -199,11 +199,11 @@ From the [documentation](https://code.claude.com/docs/en/remote-control) in Dece
 
 ### Links to a session in the desktop app
 
-Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says otherwise. The documentation names only links that start a new session, so any of these can change. Not tried on a Mac.
+Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says otherwise. The documentation names only links that start a new session, so any of these can change. On a Mac (macOS 27.3, app 19.39161.4) the first two work the same, by the app's log.
 
-- **`claude://claude.ai/epitaxy/<app's id>`** brings a session that is in the app to the front. The ID is `local_…`, and the app gives out this link itself. The environment of the app's sessions has the ID in `CLAUDE_CODE_HOST_SESSION_ID`, and hooks inherit it: seen in `SessionStart`, `UserPromptSubmit` and `Stop` of a `claude -p` that had been given the variable, not yet in a hook of a Desktop session. A terminal session has none.
+- **`claude://claude.ai/epitaxy/<app's id>`** brings a session that is in the app to the front. The ID is `local_…`, and the app gives out this link itself. The environment of the app's sessions has the ID in `CLAUDE_CODE_HOST_SESSION_ID`, and hooks inherit it: seen in `SessionStart`, `UserPromptSubmit` and `Stop` of a `claude -p` that had been given the variable, not yet in a hook of a Desktop session. A terminal session has none. A `claude -p` that a Desktop session runs inherits the ID too, so its link goes to that session.
 - **`claude://claude.ai/code/session_…`**, with the Remote Control ID, opens a terminal session on the same computer without taking it over: the app focused that ID, and the terminal kept the session. For a session that is in the app, it goes to that session. Whether a question can be answered there was not looked at.
-- **`https://claude.ai/code/session_…`** goes to the default browser on Windows, since the app registers only `claude://`.
+- **`https://claude.ai/code/session_…`** goes to the default browser, on a Mac too, since the app takes only `claude://` links.
 - **`claude://resume?session=<Claude Code's id>`** goes to a session that is already in the app, with no duplicate. **Do not use it for a terminal session.** The app takes the session over even while the terminal has it open, both when idle and when waiting on a question. The question stays in the terminal, and both can then write to one transcript. From the app's code, it refuses only while Claude is working.
 - `~/.claude/sessions/<pid>.json` has `entrypoint`, `status`, `hostSessionId` (the app's ID) and `bridgeSessionId` (the Remote Control ID) of each running session, in terminal and Desktop alike. It is not documented.
 
@@ -211,4 +211,4 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 
 - A session over Remote Control: whether every event arrives as from a local one, and when the variable is missing.
 - The GitHub MCP server from the command line, and `gh pr merge`'s output when it puts a pull request in a merge queue.
-- The desktop app's links on a Mac, and with a session of another account than the app's.
+- The desktop app's links with a session of another account than the app's, and whether they raise its window when it is hidden or closed.
