@@ -1,6 +1,9 @@
 # The functions that make every library, program and test, so that all get the same options.
 
 option(HIGHRAVEN_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
+# Tried on Windows and Linux. On Linux the build runs in a container with ccache, which serves files
+# best without them, and which then also finds a file that forgets an include.
+option(HIGHRAVEN_PRECOMPILE "Compile with precompiled Qt and standard headers" ${WIN32})
 set(HIGHRAVEN_SANITIZE "" CACHE STRING "Sanitizers for gcc and clang: address,undefined or thread")
 
 function(highraven_compile_options target)
@@ -108,6 +111,9 @@ function(highraven_add_test test)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "SOURCES;LIBRARIES")
     qt_add_executable(${test} ${arg_SOURCES})
     target_link_libraries(${test} PRIVATE ${arg_LIBRARIES} Qt6::Test)
+    # Two macros with the folders of each test, which no two tests could share a precompiled header
+    # with. Without them QFINDTESTDATA looks beside the test's source file.
+    set_target_properties(${test} PROPERTIES QT_SKIP_DEFAULT_TESTCASE_DIRS ON)
     highraven_compile_options(${test})
     # TAP: the plain logger prints nothing to a pipe on Windows.
     add_test(NAME ${test} COMMAND ${test} -o -,tap)

@@ -18,6 +18,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake)
 include(HighRavenQt)
 include(HighRavenTargets)
+include(HighRavenPrecompiled)
 
 enable_testing()
 
@@ -25,5 +26,9 @@ add_subdirectory(src)
 add_subdirectory(apps)
 add_subdirectory(tests)
 add_subdirectory(tools/icons)
+
+if(HIGHRAVEN_PRECOMPILE)
+    highraven_precompile_headers()
+endif()
 
 include(HighRavenPackage)
