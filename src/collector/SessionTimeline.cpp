@@ -134,6 +134,8 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
         m_session.repos = *event.repos;
     if (event.tokens)
         m_session.tokens = event.tokens;
+    if (event.open)
+        m_session.open = *event.open;
     link(event);
     if (isFirst)
         m_session.startedAt = event.time;

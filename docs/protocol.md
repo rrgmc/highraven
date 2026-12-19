@@ -30,6 +30,7 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
   "turn_id": "…",                      // when the agent has one
   "time": "2026-12-18T10:30:00Z",
   "cwd": "…", "project": "example/shop", "title": "…", "title_source": "custom",
+  "open": { "web": "…", "app": "…", "local": "…" }, // where it can be opened: below
   // more fields, by type: below
   "claude": { "remote_control": true } // an agent's own data, under its name
 }
@@ -37,6 +38,18 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
 
 - **The session's key** is the pair (agent, the agent's own session ID), written `claude:<id>` in the API, which treats it as opaque. The machine and the account are attributes for grouping, not part of the key.
 - **The title** is the custom one when the session has it (`title_source` `custom`), else the first line of its first prompt (`prompt`), at most 80 characters. A custom title always wins; a prompt title is used only while the session has none.
+
+### Links
+
+`open` says where the session can be opened in its agent's own app or page ([design.md](design.md#opening-a-session-in-its-own-app)). Each field is absent when there is none:
+
+| Field | Opens | For Claude |
+|---|---|---|
+| `web` | a page, on any computer or phone | `https://claude.ai/code/session_…` |
+| `app` | the agent's app, on any computer that has it | `claude://claude.ai/code/session_…` |
+| `local` | the agent's app, only on the session's own machine | `claude://claude.ai/epitaxy/local_…` |
+
+Every event of the session's own carries it, and it takes the place of what was there: `{}` says that there is none any more. A link of any other form is dropped on both sides. `GET /sessions` gives it as it is.
 
 One hook call can make two events, such as a turn's end and the summary taken from its reply. Their IDs come from the hook's ID and a fixed suffix, so a retry makes the same ones.
 

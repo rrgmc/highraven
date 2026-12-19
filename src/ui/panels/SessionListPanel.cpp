@@ -158,6 +158,7 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
             QAction *details = menu->addAction(
                 tr("Details..."), this, [this, id = session.id] { services().windows.open(id); });
             menu->setDefaultAction(details);
+            SessionCommands::addOpen(menu, collector(), session);
             SessionCommands::addPulls(menu, session);
             menu->addSeparator();
         }

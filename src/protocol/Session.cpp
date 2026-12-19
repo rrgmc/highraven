@@ -70,6 +70,8 @@ QJsonObject Session::toJson() const
         json.insert("forge"_L1, toJsonArray(forge));
     if (tokens)
         json.insert("tokens"_L1, tokens->toJson());
+    if (!open.isEmpty())
+        json.insert("open"_L1, open.toJson());
     put(json, "stuck"_L1, stuck);
     put(json, "stale"_L1, stale);
     put(json, "archived"_L1, archived);
@@ -111,6 +113,7 @@ Session Session::fromJson(const QJsonObject &json)
     session.forge = fromJsonArray<RepoStatus>(json.value("forge"_L1).toArray());
     if (json.value("tokens"_L1).isObject())
         session.tokens = Tokens::fromJson(json.value("tokens"_L1).toObject());
+    session.open = OpenLinks::fromJson(json.value("open"_L1).toObject());
     session.agentData = json.value(session.agent).toObject();
     session.stuck = json.value("stuck"_L1).toBool();
     session.stale = json.value("stale"_L1).toBool();

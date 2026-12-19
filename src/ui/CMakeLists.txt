@@ -55,6 +55,7 @@ highraven_add_library(highraven_ui
     sessions/CopyCategoriesDialog.cpp sessions/CopyCategoriesDialog.h
     sessions/FilterForm.cpp sessions/FilterForm.h
     sessions/GroupEditor.cpp sessions/GroupEditor.h
+    sessions/OpenPlan.cpp sessions/OpenPlan.h
     sessions/PanelSettingsDialog.cpp sessions/PanelSettingsDialog.h
     sessions/SessionCommands.cpp sessions/SessionCommands.h
     sessions/SessionDetails.cpp sessions/SessionDetails.h

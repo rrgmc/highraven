@@ -9,8 +9,9 @@
 namespace highraven
 {
 
-// Counting tokens in the transcripts that Claude Code keeps. Only the counts and the model's name
-// are taken from them: nothing else of a transcript goes anywhere.
+// Counting tokens in the transcripts that Claude Code keeps. Only the counts, the model's name and
+// the session's ID of Remote Control are taken from them: nothing else of a transcript goes
+// anywhere.
 
 struct TokenUse {
     qint64 input = 0; // without the cache
@@ -38,6 +39,8 @@ struct TranscriptRead {
     TokenUse use;       // of the replies that are new
     qint64 context = 0; // of the last one
     QString model;      // of the last one
+    // What the last new line about Remote Control says: its ID, or empty when it was turned off.
+    std::optional<QString> remoteSession;
     bool anyReply = false;
     bool restarted = false; // the file had become shorter, so it was read from its start
     bool pending = false;   // it ends in a line that is still being written
@@ -66,6 +69,8 @@ public:
     // Of the last reply of the session itself.
     qint64 context() const { return m_context; }
     QString model() const { return m_model; }
+    // The session's ID of Remote Control, while it is on.
+    QString remoteSession() const { return m_remoteSession; }
 
     // To keep across a restart.
     QJsonObject toJson() const;
@@ -82,6 +87,7 @@ private:
     QHash<QString, File> m_subagents;
     qint64 m_context = 0;
     QString m_model;
+    QString m_remoteSession;
 };
 
 } // namespace highraven

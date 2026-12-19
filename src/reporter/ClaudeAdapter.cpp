@@ -5,6 +5,7 @@
 #include "reporter/Text.h"
 
 #include <QDir>
+#include <QRegularExpression>
 
 #include <algorithm>
 
@@ -65,7 +66,28 @@ QString cleanPath(const QJsonValue &path)
     return text.isEmpty() ? text : QDir::cleanPath(QDir::fromNativeSeparators(text));
 }
 
+// The desktop app's own link to a session that runs in it.
+QString localLink(const QString &appSession)
+{
+    static const QRegularExpression known(
+        QRegularExpression::anchoredPattern(u"local_[A-Za-z0-9-]+"_s));
+    return known.match(appSession).hasMatch() ? u"claude://claude.ai/epitaxy/"_s + appSession
+                                              : QString();
+}
+
 } // namespace
+
+void addClaudeRemoteLinks(Event &event, const QString &remoteSession)
+{
+    static const QRegularExpression known(
+        QRegularExpression::anchoredPattern(u"(?:session|cse)_([A-Za-z0-9]+)"_s));
+    if (!event.open)
+        event.open.emplace();
+    const QString id = known.match(remoteSession).captured(1);
+    const QString place = u"//claude.ai/code/session_"_s + id;
+    event.open->web = id.isEmpty() ? QString() : u"https:"_s + place;
+    event.open->app = id.isEmpty() ? QString() : u"claude:"_s + place;
+}
 
 std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
 {
@@ -102,6 +124,13 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         event.agentData.insert("remote_control"_L1, true);
     if (event.sessionId.isEmpty())
         return std::nullopt;
+    event.open = OpenLinks{.web = {}, .app = {}, .local = localLink(handOver.appSession)};
+    // The app still has a session that ended, and nothing connects to one.
+    if (event.type != EventType::SessionEnd) {
+        addClaudeRemoteLinks(event, handOver.remoteSession);
+        read.remoteInTranscript =
+            !handOver.appSession.isEmpty() && handOver.remoteSession.isEmpty();
+    }
     if (const QString title = input.value("session_title"_L1).toString();
         !title.trimmed().isEmpty()) {
         event.title = title;

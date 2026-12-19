@@ -134,6 +134,12 @@ void bringAllToFront()
     [NSApp arrangeInFront:nil];
 }
 
+bool hasProgramFor(const QString &scheme)
+{
+    NSURL *url = [NSURL URLWithString:(scheme + QLatin1String(":")).toNSString()];
+    return url && [NSWorkspace.sharedWorkspace URLForApplicationToOpenURL:url] != nil;
+}
+
 void install()
 {
     qApp->installEventFilter(new DialogFilter(qApp));

@@ -1,6 +1,8 @@
 // The session list as a widget, over the real collector: what it shows, its menus, dragging, and
 // the dialogs that change it.
 #include "LivePanels.h"
+#include "UrlSink.h"
+#include "platform/gui/Desktop.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/panels/SessionListPanel.h"
@@ -152,6 +154,42 @@ private slots:
         // Two quick clicks on it are not a double click on the row.
         QTest::mouseDClick(list()->viewport(), Qt::LeftButton, Qt::NoModifier, link);
         QVERIFY(!windowNamed("sessionDetails"));
+    }
+
+    void opensItInItsApp()
+    {
+        Event open = one->turn(live->now());
+        open.open =
+            OpenLinks{"https://claude.ai/code/session_01AB", "claude://claude.ai/code/session_01AB",
+                      "claude://claude.ai/epitaxy/local_1a"};
+        live->board().apply({open});
+        live->panels.choice.self = "laptop"; // where the session is
+        start();
+        QVERIFY(!menuOf("Second")->findChild<QAction *>("openInApp")); // has no links
+
+        UrlSink sink;
+        const auto menu = menuOf("First");
+        auto *item = menu->findChild<QAction *>("openInApp");
+        QVERIFY(item);
+        QCOMPARE(item->text(), QStringLiteral("Open in Claude"));
+        item->trigger();
+        // The app is on this computer, or it is not.
+        const bool hasApp = desktop::hasProgramFor("claude");
+        QCOMPARE(sink.opened, QUrl(hasApp ? open.open->local : open.open->web));
+        auto *page = menu->findChild<QAction *>("openPage");
+        QCOMPARE(page != nullptr, hasApp);
+        if (page) {
+            page->trigger();
+            QCOMPARE(sink.opened, QUrl(open.open->web));
+        }
+
+        // With a second account, it says which one the app must show.
+        Script other("other");
+        Event start = other.start(live->now());
+        start.account = "home";
+        live->board().apply({start});
+        QTRY_COMPARE(menuOf("First")->findChild<QAction *>("openInApp")->text(),
+                     QStringLiteral("Open in Claude (work)"));
     }
 
     void categoriesFromTheMenu()

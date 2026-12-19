@@ -48,6 +48,7 @@ private slots:
     void waitsForTheLastReply();
     void waitsNotForEver();
     void countsSubagents();
+    void findsWhereToOpenIt();
     void repliesThatAsk();
     void heartbeatsStayHere();
     void anEndForgets();
@@ -281,6 +282,53 @@ void SessionQueuesTest::waitsNotForEver()
     QTRY_VERIFY(isDone());
     QCOMPARE(m_fixture->sink.types(), u"turn.end"_s);
     QCOMPARE(m_fixture->sink.types(u"s2"_s), u"turn.end"_s);
+}
+
+void SessionQueuesTest::findsWhereToOpenIt()
+{
+    m_options.transcriptWait = kNever;
+    start(m_options);
+    const auto inApp = [this](int number, const QString &name) {
+        HandOver event = hook(number, name, {{"transcript_path"_L1, m_fixture->at(u"t.jsonl"_s)}});
+        event.appSession = u"local_1a"_s;
+        return event;
+    };
+    const auto open = [this] { return *m_fixture->sink.events.last().open; };
+    const QString web = u"https://claude.ai/code/session_01AB"_s;
+    const QString local = u"claude://claude.ai/epitaxy/local_1a"_s;
+    m_fixture->write(u"t.jsonl"_s,
+                     R"({"type":"bridge-session","sessionId":"s1","bridgeSessionId":"cse_01AB"})"
+                     "\n");
+    take(inApp(1, u"UserPromptSubmit"_s));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(open(), (OpenLinks{{}, {}, local})); // nothing has read the transcript yet
+
+    // A question reads it, and does not wait for a reply.
+    take(inApp(2, u"PermissionRequest"_s));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.types(), u"turn.start input.required"_s);
+    QCOMPARE(open().web, web);
+    QCOMPARE(open().local, local);
+    QVERIFY(!m_fixture->sink.events.last().tokens);
+
+    // Later events know it, until it is turned off.
+    take(inApp(3, u"UserPromptSubmit"_s));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(open().web, web);
+    m_fixture->write(u"t.jsonl"_s,
+                     R"({"type":"bridge-session","sessionId":"s1","bridgeSessionId":""})"
+                     "\n" +
+                         replyLine("msg_a", 10, 1),
+                     QIODevice::Append);
+    take(inApp(4, u"Stop"_s));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.events.last().tokens->input, 10);
+    QCOMPARE(open(), (OpenLinks{{}, {}, local}));
+
+    // In a terminal the hook itself says it, whatever the transcript once said.
+    take(hook(5, u"UserPromptSubmit"_s));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(open(), OpenLinks());
 }
 
 void SessionQueuesTest::countsSubagents()

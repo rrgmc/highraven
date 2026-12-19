@@ -19,6 +19,7 @@ private slots:
     void whatSaysNothing_data();
     void whatSaysNothing();
     void common();
+    void links();
     void titles();
     void questions();
     void theTurnsEnd();
@@ -117,6 +118,44 @@ void ClaudeAdapterTest::common()
     QCOMPARE(readAgentEvent(event)->event.agentData, (QJsonObject{{"remote_control"_L1, true}}));
     QCOMPARE(readAgentEvent(hook(1, u"SessionEnd"_s, {{"reason"_L1, "clear"_L1}}))->event.reason,
              u"clear"_s);
+}
+
+void ClaudeAdapterTest::links()
+{
+    const OpenLinks remote{
+        u"https://claude.ai/code/session_01AB"_s, u"claude://claude.ai/code/session_01AB"_s, {}};
+    const QString local = u"claude://claude.ai/epitaxy/local_1a-2b"_s;
+
+    // In a terminal, without Remote Control and with it.
+    HandOver event = hook(1, u"Stop"_s);
+    QCOMPARE(readAgentEvent(event)->event.open, OpenLinks());
+    QVERIFY(!readAgentEvent(event)->remoteInTranscript);
+    event.remoteSession = u"session_01AB"_s;
+    QCOMPARE(readAgentEvent(event)->event.open, remote);
+    QVERIFY(!readAgentEvent(event)->remoteInTranscript);
+
+    // In the desktop app, whose hooks do not say whether Remote Control is on.
+    event.remoteSession.clear();
+    event.appSession = u"local_1a-2b"_s;
+    auto read = readAgentEvent(event);
+    QCOMPARE(read->event.open, (OpenLinks{{}, {}, local}));
+    QVERIFY(read->remoteInTranscript);
+    addRemoteLinks(read->event, u"cse_01AB"_s); // as the transcript writes it
+    QCOMPARE(read->event.open, (OpenLinks{remote.web, remote.app, local}));
+    addRemoteLinks(read->event, {});
+    QCOMPARE(read->event.open, (OpenLinks{{}, {}, local}));
+
+    // What ended is still in the app, and nothing connects to it.
+    HandOver end = hook(1, u"SessionEnd"_s);
+    end.appSession = event.appSession;
+    end.remoteSession = u"session_01AB"_s;
+    QCOMPARE(readAgentEvent(end)->event.open, (OpenLinks{{}, {}, local}));
+    QVERIFY(!readAgentEvent(end)->remoteInTranscript);
+
+    // Not the IDs that are known.
+    event.appSession = u"local_1a/../x"_s;
+    event.remoteSession = u"session_01AB?q=x"_s;
+    QCOMPARE(readAgentEvent(event)->event.open, OpenLinks());
 }
 
 void ClaudeAdapterTest::titles()

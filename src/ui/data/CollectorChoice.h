@@ -68,6 +68,9 @@ public:
     // of that kind, as in tests.
     virtual CollectorWatch *watch() { return nullptr; }
 
+    // What this computer calls itself to a collector. Empty when not known, as in tests.
+    virtual QString machine() const { return {}; }
+
     // The user asks: look now who answers.
     virtual void lookNow() {}
     // While paused nothing looks, and none is offered.

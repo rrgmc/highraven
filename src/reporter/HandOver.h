@@ -19,7 +19,9 @@ struct HandOver {
     QString account;   // the label of --account, or empty
     QString configDir; // CLAUDE_CONFIG_DIR, or empty
     bool remoteControl = false;
-    QString version; // the hook's
+    QString remoteSession; // the ID of Remote Control, when the hook sees one
+    QString appSession;    // the ID in the agent's desktop app, when it runs there
+    QString version;       // the hook's
     QJsonObject input;
 
     // Not sent: when Reporter got it, and whether it came through the spool.
