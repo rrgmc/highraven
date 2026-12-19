@@ -1,6 +1,6 @@
 # Installing High Raven
 
-The setup for Windows and the disk image for macOS are the files of a [release](https://github.com/rrgmc/highraven/releases). They are not signed yet, so both systems warn about them. There is no package for Linux yet: [build it](../README.md#build).
+The setup for Windows and the disk image for macOS are the files of a [release](https://github.com/rrgmc/highraven/releases). The one for macOS is signed and notarised, the one for Windows is not signed yet. There is no package for Linux yet: [build it](../README.md#build).
 
 ## Windows
 
@@ -21,18 +21,12 @@ To remove it, use **Settings > Apps**. That takes the hooks out of Claude Code's
 macOS 13 or newer, Apple silicon or Intel.
 
 1. Open `highraven-<version>-macos.dmg` and drag the folder **High Raven** onto **Applications**. It has three apps: High Raven (the dashboards), High Raven Reporter and High Raven Collector. Keep them in one folder. The collector can be left out on a computer that does not need one.
-2. macOS refuses to open apps that it does not know. Allow the folder once, in Terminal:
-
-   ```sh
-   xattr -dr com.apple.quarantine "/Applications/High Raven"
-   ```
-
-3. Open High Raven Reporter, High Raven Collector if this computer is to have one, then High Raven. Allow the notifications, and the connections to the local network.
-4. To have the first two always there, choose **Start at Login** in the menu of each icon.
+2. Open High Raven Reporter, High Raven Collector if this computer is to have one, then High Raven. Allow the notifications, and the connections to the local network.
+3. To have the first two always there, choose **Start when I sign in** in the menu of each icon.
 
 To upgrade, quit the three apps from their menus, drag the new folder over the old one, and open them again.
 
-To remove it, first take the hooks out, or every session shows an error for the missing program. Then turn **Start at Login** off in both menus, quit the apps, and delete the folder:
+To remove it, first take the hooks out, or every session shows an error for the missing program. Then turn **Start when I sign in** off in both menus, quit the apps, and delete the folder:
 
 ```sh
 "/Applications/High Raven/High Raven Reporter.app/Contents/MacOS/highraven-reporter" uninstall
@@ -62,6 +56,8 @@ High Raven and Reporter find the collector of their own computer by themselves. 
 
 ## Making the installers
 
-`task package` makes the one of the system it runs on, in `build/<preset>`: on Windows with [NSIS](https://nsis.sourceforge.io) 3, on macOS with nothing more. A release makes both when a tag such as `v1.2.3` is pushed (`.github/workflows/release.yml`), whose number must be the one in `CMakeLists.txt`.
+`task package` makes the one of the system it runs on, in `build/<preset>`: on Windows with [NSIS](https://nsis.sourceforge.io) 3, on macOS with nothing more. A release makes both when a tag such as `v1.2.3` is pushed (`.github/workflows/release.yml`), whose number must be the one in `CMakeLists.txt`. There the disk image is signed with a Developer ID and notarised, with the secrets of the GitHub environment `release`.
+
+A disk image made with `task package` is signed for the Mac that made it only. On another one, allow it in Terminal after copying: `xattr -dr com.apple.quarantine "/Applications/High Raven"`.
 
 On Windows, `packaging/windows/check-setup.ps1 <setup> <Qt folder>` installs a test copy in a temporary folder, upgrades it in use and removes it.

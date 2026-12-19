@@ -198,7 +198,9 @@ The [guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-gu
 - **The alternate base colour** of the dark theme of macOS is too light to write on (M6).
 - **Check boxes in item views** are misplaced on macOS 27 up to Qt 6.10: look at the filter form there.
 - **SVG and WebP images** need the `qtsvg` archive and the `qtimageformats` module in the setup scripts and the package, or they load as nothing, with no error.
-- **The Windows setup** must read the start-at-sign-in choice before the old version's uninstaller removes it, and start the apps through `explorer.exe`, since the setup itself is elevated.
+- **The Windows setup** must read the start-at-sign-in choice before the old version's uninstaller removes it. This one installs for one user, so it is not elevated and starts the apps itself.
+- **`windeployqt --exclude-plugins`** of 6.10.3 says that it skips a plugin, and copies it all the same. So the install step deletes the ones that are not needed.
+- **PowerShell 5.1** does not wait for a program without a console, such as the hook, nor gives its exit code, unless its output is read.
 
 ### The HTTP server
 

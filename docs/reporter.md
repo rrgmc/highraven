@@ -185,7 +185,7 @@ The first version shows simple notifications, in one fixed look. Later they beco
 | `run` | Reporter in the foreground |
 | `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries, notifications and the last error, and with `--dir <config folder>` whether the hooks are in it |
 | `autostart on`, `off`, `status` | starting the tray version at logon. The running Reporter does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. `highraven-collector` has the same command |
-| `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe |
+| `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. `uninstall` without `--dir` takes our hooks and our skill out of every folder that had them, as an installer needs: a hook whose program is gone shows an error in every session |
 | `pair [<address>]` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address |
 | `collectors` | list them in their order, with whether each answers. `collectors main <which>` makes one the main one, `collectors use <which>` uses another one until the main one is back, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
 | `summary`, `link` | run by a session |
@@ -198,6 +198,7 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 
 - Only `settings.json` of the folder given is changed, and in it only our own entries: those that run a program named `highraven-hook` with the same `--data`. So a hook whose program has moved is put right, and an installed copy and a test copy leave each other's alone.
 - Every other byte stays, with its order, spaces and line ends. `uninstall` takes out what `install` put in.
+- The folders that have our hooks or skill are noted in `reporter/agent-folders.json`.
 - A file that is not valid JSON, has the same key twice, or has another shape than Claude Code's is refused and left alone.
 - The old file is kept beside it as `settings.json.<time>.highraven-backup`, readable by its owner only, whenever something changes. Claude Code writes this file too, so it is read once more right before it is replaced.
 
@@ -233,4 +234,5 @@ The same for Reporter and the collector, each with its own icon.
 
 - Stopping takes no new events, gives those in hand 3 s, and spools the rest. Windows gives a program 5 s at a sign-out.
 - On Windows a running program cannot be replaced, so an upgrade stops Reporter, replaces the files and starts it. Hooks spool meanwhile, and nothing is lost.
-- The hook can be running at any moment too. The installer must cope with its file being in use.
+- The hook can be running at any moment too. So the Windows setup writes the new one beside it and swaps the names: a running program can be renamed, though not replaced.
+- An installer stops everything with `highraven-reporter stop`, `highraven-collector stop` and `highraven quit`, which keeps its windows for the next start. A hook that got no answer in time can start Reporter once more just then, so the setup asks again while it waits.

@@ -1,6 +1,6 @@
 # Design
 
-Status: design, written 2026-12-18. Built so far: the skeleton (M1). The order of work is in [milestones.md](milestones.md).
+Status: design, written 2026-12-18. What is built, and the order of work, is in [milestones.md](milestones.md).
 
 High Raven shows every AI coding session running across several computers: which ones are working, which are waiting for me, which are done, and what each is about. It is a set of native C++ apps:
 
