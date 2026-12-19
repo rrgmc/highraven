@@ -1,3 +1,9 @@
+highraven_add_test(tst_apppicture
+    SOURCES tst_apppicture.cpp
+    LIBRARIES highraven_platform_gui)
+target_compile_definitions(tst_apppicture PRIVATE
+    HIGHRAVEN_RESOURCES="${PROJECT_SOURCE_DIR}/resources")
+
 highraven_add_test(tst_guiapplication
     SOURCES tst_guiapplication.cpp
     LIBRARIES highraven_platform_gui)

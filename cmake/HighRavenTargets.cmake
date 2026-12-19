@@ -52,8 +52,21 @@ function(highraven_add_program target)
             MACOSX_BUNDLE ON
             MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_BINARY_DIR}/Info.plist.in
             MACOSX_BUNDLE_GUI_IDENTIFIER com.rangelreale.${identifier}
+            MACOSX_BUNDLE_ICON_FILE ${target}.icns
             MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
             MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
+        # The icon has the name of the program. The target `highraven_icons` makes it (tools/icons).
+        if(WIN32)
+            set(icon ${PROJECT_SOURCE_DIR}/resources/${target}.ico)
+            set(script ${CMAKE_CURRENT_BINARY_DIR}/${target}.rc)
+            file(CONFIGURE OUTPUT ${script} CONTENT "IDI_ICON1 ICON \"${icon}\"\n" @ONLY)
+            target_sources(${target} PRIVATE ${script})
+            set_source_files_properties(${script} PROPERTIES OBJECT_DEPENDS ${icon})
+        elseif(APPLE)
+            set(icon ${PROJECT_SOURCE_DIR}/resources/${target}.icns)
+            target_sources(${target} PRIVATE ${icon})
+            set_source_files_properties(${icon} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+        endif()
         # The linker signs the program alone, under its file name. Notifications need the bundle
         # signed as a whole, with its own identifier (docs/platforms.md, "Notifications").
         if(APPLE)
