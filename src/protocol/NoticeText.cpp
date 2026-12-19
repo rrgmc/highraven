@@ -15,8 +15,9 @@ QString words(const char *text)
     return QCoreApplication::translate("Notice", text);
 }
 
-// Of a kind that this version does not know, only the title shows.
-QString heading(const QString &kind)
+} // namespace
+
+QString noticeHeading(const QString &kind)
 {
     if (kind == "needs_input"_L1)
         return words("Needs input");
@@ -35,12 +36,10 @@ QString heading(const QString &kind)
     return {};
 }
 
-} // namespace
-
 QString noticeTitle(const Notice &notice)
 {
     const QString title = notice.title.isEmpty() ? words("a session") : notice.title;
-    const QString kind = heading(notice.kind);
+    const QString kind = noticeHeading(notice.kind);
     return kind.isEmpty() ? title : kind + u": "_s + title;
 }
 
