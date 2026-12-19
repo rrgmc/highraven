@@ -26,3 +26,8 @@ endfunction()
 
 add_tls_test(tst_collectoridentity)
 add_tls_test(tst_pinnedclient)
+add_tls_test(tst_machinepairer)
+
+foreach(test tst_pairing tst_tokens)
+    highraven_add_test(${test} SOURCES ${test}.cpp LIBRARIES highraven_secure)
+endforeach()
