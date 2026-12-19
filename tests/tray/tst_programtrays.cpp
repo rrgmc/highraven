@@ -2,15 +2,25 @@
 #include "../reporter/FakeNotifier.h"
 #include "FakeTrayPlace.h"
 #include "collector/Collector.h"
+#include "collector/PairingDesk.h"
+#include "dialogs/ConnectDialog.h"
+#include "dialogs/MachinesDialog.h"
+#include "dialogs/PairMachineDialog.h"
+#include "paired/CollectorWatch.h"
 #include "platform/channel/UiChannel.h"
 #include "reporter/Notices.h"
 #include "reporter/Reporter.h"
+#include "secure/Tls.h"
 #include "support/TestFolder.h"
 #include "tray/CollectorTray.h"
 #include "tray/ReporterTray.h"
 
+#include <QApplication>
 #include <QJsonDocument>
+#include <QLineEdit>
+#include <QPushButton>
 #include <QTest>
+#include <QTreeWidget>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -44,6 +54,19 @@ QAction *entry(const QMenu &menu, const QString &part)
     return nullptr;
 }
 
+// The dialogs of that kind that show.
+template <typename Dialog>
+QList<Dialog *> shownOf()
+{
+    QList<Dialog *> shown;
+    const QWidgetList windows = QApplication::topLevelWidgets();
+    for (QWidget *window : windows) {
+        if (auto *dialog = qobject_cast<Dialog *>(window); dialog && dialog->isVisible())
+            shown.append(dialog);
+    }
+    return shown;
+}
+
 } // namespace
 
 class ProgramTraysTest : public QObject
@@ -51,6 +74,7 @@ class ProgramTraysTest : public QObject
     Q_OBJECT
 
 private slots:
+    void initTestCase() { QVERIFY(useSystemTls()); }
     void init()
     {
         m_folder = std::make_unique<TestFolder>();
@@ -60,6 +84,7 @@ private slots:
     void reporterOfATestCopy();
     void aClickOpensTheSession();
     void collector();
+    void pairsFromTheMenus();
 
 private:
     std::unique_ptr<TestFolder> m_folder;
@@ -78,7 +103,7 @@ void ProgramTraysTest::reporter()
     QCOMPARE(reporter.status().value("tray"_L1), QJsonValue(true));
     FakeTrayPlace place;
     Tray tray(reporterTray(reporter, *m_paths), place.place(), Tray::Timing());
-    QVERIFY(place.icon->toolTip.contains("No collector is set"_L1));
+    QVERIFY(place.icon->toolTip.contains("No collector is paired"_L1));
     QVERIFY(tray.menu().actions().first()->text() != "High Raven Reporter"_L1); // a test copy
 
     QAction *notifications = entry(tray.menu(), u"Show notifications"_s);
@@ -142,11 +167,57 @@ void ProgramTraysTest::collector()
     FakeTrayPlace place;
     Tray tray(collectorTray(collector, *m_paths), place.place(), Tray::Timing());
     QVERIFY(place.icon->toolTip.contains("Listening at"_L1));
-    QVERIFY(!entry(tray.menu(), u"No token"_s)->isEnabled());
+    QVERIFY(!entry(tray.menu(), u"No machine is paired"_s)->isEnabled());
     QAction *autostart = entry(tray.menu(), u"sign in"_s);
     autostart->trigger();
     QVERIFY(autostart->isChecked());
     QCOMPARE(collector.autostart()->state(), Autostart::State::On);
+}
+
+// Neither dialog holds up its program, so both can be in this one.
+void ProgramTraysTest::pairsFromTheMenus()
+{
+    const TestFolder other;
+    const AppPaths there(other.path());
+    Collector collector(there, Collector::Options());
+    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+    Reporter reporter(*m_paths, Reporter::Options());
+    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    FakeTrayPlace place;
+    auto collectorIcon =
+        std::make_unique<Tray>(collectorTray(collector, there), place.place(), Tray::Timing());
+    FakeTrayPlace otherPlace;
+    Tray reporterIcon(reporterTray(reporter, *m_paths), otherPlace.place(), Tray::Timing());
+
+    entry(collectorIcon->menu(), u"Pair a Machine"_s)->trigger();
+    QTRY_VERIFY(collector.pairing().isOpen());
+    entry(reporterIcon.menu(), u"Connect to a Collector"_s)->trigger();
+    entry(reporterIcon.menu(), u"Connect to a Collector"_s)->trigger(); // the same one again
+    QCOMPARE(shownOf<ConnectDialog>().size(), 1);
+    ConnectDialog *connecting = shownOf<ConnectDialog>().first();
+    connecting->findChild<QLineEdit *>(u"address"_s)
+        ->setText(u"127.0.0.1:%1"_s.arg(collector.port()));
+    connecting->findChild<QPushButton *>(u"next"_s)->click();
+    PairMachineDialog *allowing = shownOf<PairMachineDialog>().value(0);
+    QVERIFY(allowing);
+    auto *yes = allowing->findChild<QPushButton *>(u"allow"_s);
+    QTRY_VERIFY(yes->isVisible() && yes->isEnabled());
+    yes->click();
+    connecting->findChild<QPushButton *>(u"next"_s)->click();
+    QTRY_COMPARE(shownOf<ConnectDialog>().size(), 0);
+    QTRY_COMPARE(reporter.collectors().links().size(), std::size_t(1));
+    QTRY_VERIFY(reporter.collectors().links().front()->isAnswering());
+    QCOMPARE(collector.status()["machines"_L1].toInteger(), 1);
+
+    entry(collectorIcon->menu(), u"Paired Machines"_s)->trigger();
+    QCOMPARE(shownOf<MachinesDialog>().size(), 1);
+    const auto *machines = shownOf<MachinesDialog>().first()->findChild<QTreeWidget *>();
+    QTRY_COMPARE(machines->topLevelItemCount(), 1);
+
+    // The dialogs go with their icon, before the collector that they speak to.
+    collectorIcon.reset();
+    QCOMPARE(shownOf<MachinesDialog>().size(), 0);
+    QCOMPARE(shownOf<PairMachineDialog>().size(), 0);
 }
 
 QTEST_MAIN(ProgramTraysTest)

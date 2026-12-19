@@ -1,0 +1,124 @@
+#include "../paired/RunningCollector.h"
+#include "paired/CollectorPairer.h"
+#include "secure/Tls.h"
+#include "ui/data/CollectorData.h"
+#include "ui/data/PairedChoice.h"
+
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+
+// The UI's choice of a collector, over real ones that this computer is paired with.
+class PairedChoiceTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase() { QVERIFY(useSystemTls()); }
+    void init() { m_folder = std::make_unique<QTemporaryDir>(); }
+    void none();
+    void movesAndComesBack();
+    void byHand();
+    void tellsThatItWasRemoved();
+
+private:
+    QString folder(const QString &name) const { return m_folder->filePath(name); }
+    AppPaths paths() const { return AppPaths(folder(u"this"_s)); }
+    static CollectorLink::Timing quick() { return {50ms, 50ms, 200ms, 5s}; }
+    void pairWith(RunningCollector &collector)
+    {
+        allowNext(collector->pairing());
+        CollectorPairer pairer(paths());
+        connect(&pairer, &CollectorPairer::numberReady, &pairer, &CollectorPairer::confirm);
+        QSignalSpy paired(&pairer, &CollectorPairer::paired);
+        QVERIFY(pairer.connectTo(u"127.0.0.1:%1"_s.arg(collector.port())));
+        QTRY_COMPARE(paired.size(), 1);
+    }
+
+    std::unique_ptr<QTemporaryDir> m_folder;
+};
+
+void PairedChoiceTest::none()
+{
+    PairedChoice choice(paths(), quick());
+    CollectorData data(choice);
+    data.start();
+    QVERIFY(!choice.current());
+    QCOMPARE(data.client().state(), CollectorClient::State::NoCollector);
+    QTRY_VERIFY2(data.client().problem().contains("not paired"_L1),
+                 qPrintable(data.client().problem()));
+    // The one of this computer comes by itself, as soon as it runs.
+    RunningCollector own(folder(u"this"_s), u"Laptop"_s);
+    choice.lookNow();
+    QTRY_VERIFY_WITH_TIMEOUT(data.isLive(), 30000);
+    QCOMPARE(data.collectorName(), u"Laptop"_s);
+}
+
+void PairedChoiceTest::movesAndComesBack()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    RunningCollector office(folder(u"office"_s), u"Office"_s);
+    pairWith(home);
+    pairWith(office);
+    PairedChoice choice(paths(), quick());
+    CollectorData data(choice);
+    QSignalSpy moved(&choice, &CollectorChoice::currentChanged);
+    data.start();
+    QTRY_VERIFY(data.isLive());
+    QCOMPARE(data.collectorName(), u"Home"_s);
+    moved.clear();
+    home.stop();
+    QTRY_COMPARE_WITH_TIMEOUT(data.collectorName(), u"Office"_s, 30000);
+    QTRY_VERIFY(data.isLive());
+    QCOMPARE(moved.size(), 1);
+    QVERIFY(choice.isAutomatic());
+    const auto entries = choice.collectors();
+    QCOMPARE(entries.size(), 2);
+    QVERIFY(!entries.first().isAnswering && !entries.first().problem.isEmpty());
+}
+
+void PairedChoiceTest::byHand()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    RunningCollector office(folder(u"office"_s), u"Office"_s);
+    pairWith(home);
+    pairWith(office);
+    PairedChoice choice(paths(), quick());
+    CollectorData data(choice);
+    data.start();
+    QTRY_VERIFY(data.isLive());
+    choice.choose(choice.collectors().last().id);
+    QVERIFY(!choice.isAutomatic());
+    QTRY_VERIFY(data.isLive() && data.collectorName() == "Office"_L1);
+    office.stop();
+    QTRY_VERIFY_WITH_TIMEOUT(!data.isLive(), 30000);
+    QCOMPARE(data.collectorName(), u"Office"_s); // it was chosen
+    office.startAgain();
+    QTRY_VERIFY_WITH_TIMEOUT(data.isLive(), 30000);
+    choice.chooseAutomatically();
+    QTRY_VERIFY(data.isLive() && data.collectorName() == "Home"_L1);
+}
+
+void PairedChoiceTest::tellsThatItWasRemoved()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    pairWith(home);
+    PairedChoice choice(paths(), quick());
+    CollectorData data(choice);
+    data.start();
+    QTRY_VERIFY(data.isLive());
+    home->machines().remove(home->machines().list().first().id);
+    QTRY_COMPARE(data.client().state(), CollectorClient::State::Refused);
+    QVERIFY2(data.client().problem().contains("removed"_L1), qPrintable(data.client().problem()));
+    pairWith(home);
+    choice.lookNow();
+    QTRY_VERIFY_WITH_TIMEOUT(data.isLive(), 30000);
+}
+
+QTEST_GUILESS_MAIN(PairedChoiceTest)
+#include "tst_pairedchoice.moc"

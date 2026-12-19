@@ -55,7 +55,7 @@ TrayView reporterView(const QJsonObject &status)
     for (const QJsonValue &collector : collectors)
         addCollector(view, collector.toObject());
     if (collectors.isEmpty()) {
-        view.lines << Tr::tr("No collector is set");
+        view.lines << Tr::tr("No collector is paired");
         worsen(view, TrayView::Health::Waiting);
     }
     const QJsonObject notices = status.value("notifications"_L1).toObject();
@@ -68,15 +68,17 @@ TrayView reporterView(const QJsonObject &status)
 TrayView collectorView(const QJsonObject &status)
 {
     TrayView view{.health = TrayView::Health::Good, .lines = {}};
-    view.lines << Tr::tr("Listening at %1").arg(status.value("address"_L1).toString());
+    view.lines << Tr::tr("Listening at %1").arg(status.value("place"_L1).toString());
     const qint64 sessions = status.value("sessions"_L1).toInteger();
     const qint64 waiting = status.value("waiting"_L1).toInteger();
     view.lines << (sessions == 1 ? Tr::tr("1 session") : Tr::tr("%1 sessions").arg(sessions)) +
                       (waiting > 0 ? Tr::tr(", %1 waiting for you").arg(waiting) : QString());
-    if (!status.value("has_token"_L1).toBool()) {
-        view.lines << Tr::tr("No token is set, so it refuses every request");
-        worsen(view, TrayView::Health::Trouble);
-    }
+    const qint64 machines = status.value("machines"_L1).toInteger();
+    view.lines << (machines == 0   ? Tr::tr("No machine is paired")
+                   : machines == 1 ? Tr::tr("1 paired machine")
+                                   : Tr::tr("%1 paired machines").arg(machines));
+    if (status.value("pairing"_L1).toBool())
+        view.lines << Tr::tr("Open for pairing");
     if (!status.value("ntfy_error"_L1).toString().isEmpty()) {
         view.lines << Tr::tr("The last notice did not reach ntfy");
         worsen(view, TrayView::Health::Waiting);

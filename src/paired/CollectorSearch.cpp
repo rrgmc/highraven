@@ -1,0 +1,42 @@
+#include "paired/CollectorSearch.h"
+
+#include <QLoggingCategory>
+
+namespace highraven
+{
+
+void aimAt(CollectorSeeker &seeker, const AppPaths &paths)
+{
+    if (paths.isTest()) {
+        const QHostAddress here(QHostAddress::LocalHost);
+        seeker.setTargets(here, {here});
+    }
+}
+
+CollectorSearch::CollectorSearch(const AppPaths &paths, QObject *parent)
+    : QObject(parent), m_seeker(paths.ports().discovery)
+{
+    aimAt(m_seeker, paths);
+    connect(&m_seeker, &CollectorSeeker::finished, this,
+            [this](const QList<FoundCollector> &found, const QString &error) {
+                if (!error.isEmpty())
+                    qInfo("cannot look for collectors: %s", qPrintable(error));
+                m_found = found;
+                emit finished(m_found);
+            });
+}
+
+void CollectorSearch::ask()
+{
+    if (m_seeker.isRunning())
+        return;
+    const Clock::time_point now = Clock::now();
+    if (m_asked && now - *m_asked < m_pause) {
+        QMetaObject::invokeMethod(this, [this] { emit finished(m_found); }, Qt::QueuedConnection);
+        return;
+    }
+    m_asked = now;
+    m_seeker.start();
+}
+
+} // namespace highraven

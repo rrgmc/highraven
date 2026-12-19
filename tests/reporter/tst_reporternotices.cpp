@@ -1,12 +1,14 @@
-// Reporter's notifications, over the streams of one or two real collectors, with a fake in the
-// place of the system that shows them.
+// Reporter's notifications, over the streams of one or two real collectors that it is paired with,
+// with a fake in the place of the system that shows them.
 #include "../collector/TestServer.h"
+#include "FakeCollector.h"
 #include "FakeNotifier.h"
+#include "paired/CollectorWatch.h"
 #include "platform/core/PrivateFiles.h"
 #include "reporter/Notices.h"
+#include "secure/TestTls.h"
 
 #include <QSignalSpy>
-#include <QTcpServer>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -59,21 +61,33 @@ private slots:
     void saysWhatIsWrong();
     void aWrongTokenGetsNothing();
     void noticesOneThatNeverAnswers();
+    void hearsOfThoseThatArePairedLater();
+    void goesOnWhenItIsPairedAgain();
+    void oneNotificationForAQuestion();
     void withoutANotifier();
 
 private:
+    using Clock = CollectorRanking::Time;
+
+    std::unique_ptr<TestServer> serve(const QString &name, quint16 port = 0) const
+    {
+        return std::make_unique<TestServer>(LiveStream::Timing{}, QTimeZone::UTC,
+                                            QtHttpServer::Limits{}, port, testIdentity(name));
+    }
     void addCollector(const QString &name);
+    void pair(); // with those that were added, in that order
     void start();
     void startAndWait(); // until it follows the best
     QString from() const { return m_notices->status().value("from"_L1).toString(); }
 
     std::unique_ptr<QTemporaryDir> m_folder;
     std::unique_ptr<AppPaths> m_paths;
-    ReporterConfig m_config;
+    ReporterConfig::Notifications m_config;
     std::vector<std::unique_ptr<TestServer>> m_collectors;
+    QList<KnownCollector> m_known;
     Shown m_shown;
-    std::shared_ptr<FollowedCollector::Time> m_clock =
-        std::make_shared<FollowedCollector::Time>(1000s);
+    std::shared_ptr<Clock> m_clock = std::make_shared<Clock>(1000s);
+    std::unique_ptr<CollectorWatch> m_watch;
     std::unique_ptr<Notices> m_notices;
 };
 
@@ -83,6 +97,7 @@ void ReporterNoticesTest::init()
     m_paths = std::make_unique<AppPaths>(m_folder->path());
     QVERIFY(ensurePrivateFolder(m_paths->dataFolder(App::Reporter)));
     m_config = {};
+    m_known.clear();
     m_shown.list.clear();
     m_shown.setting = Notifier::Setting::On;
     m_shown.fails = false;
@@ -91,34 +106,56 @@ void ReporterNoticesTest::init()
 void ReporterNoticesTest::cleanup()
 {
     m_notices.reset();
+    m_watch.reset();
     m_collectors.clear();
 }
 
 void ReporterNoticesTest::addCollector(const QString &name)
 {
-    m_collectors.push_back(std::make_unique<TestServer>());
-    ReporterConfig::Collector collector;
-    collector.name = name;
-    collector.address = m_collectors.back()->url({});
-    collector.token = kToken;
-    m_config.collectors.append(collector);
+    m_collectors.push_back(serve(name));
+    KnownCollector known;
+    known.id = testIdentity(name).fingerprint();
+    known.name = name;
+    known.reporterToken = kReporterToken.toUtf8();
+    known.uiToken = kToken.toUtf8();
+    known.last = HostPort{u"127.0.0.1"_s, m_collectors.back()->server.port()};
+    m_known.append(known);
+}
+
+void ReporterNoticesTest::pair()
+{
+    QString error;
+    const bool done = PairedList(*m_paths).change(
+        [this](PairedList::Content &list) { list.collectors = m_known; }, &error);
+    QVERIFY2(done, qPrintable(error));
+    if (m_watch)
+        m_watch->lookNow();
 }
 
 void ReporterNoticesTest::start()
 {
+    const auto clock = [clock = m_clock] { return *clock; };
+    m_notices.reset();
+    m_watch.reset();
+    pair();
+    m_watch = std::make_unique<CollectorWatch>(
+        *m_paths, TokenKind::Reporter,
+        CollectorLink::Timing{.lookEvery = 1s, .firstPause = 20ms, .lastPause = 50ms}, clock);
+    QString error;
+    QVERIFY2(m_watch->start(&error), qPrintable(error));
     Notices::Options options;
     options.timing = quick();
-    options.clock = [clock = m_clock] { return *clock; };
+    options.clock = clock;
     options.now = [] { return kNoon; };
     m_notices = std::make_unique<Notices>(
-        *m_paths, m_config, std::make_unique<FakeNotifier>(m_shown), QString(), options);
+        *m_paths, m_config, *m_watch, std::make_unique<FakeNotifier>(m_shown), QString(), options);
     m_notices->start();
 }
 
 void ReporterNoticesTest::startAndWait()
 {
     start();
-    QTRY_COMPARE(from(), m_config.collectors.first().name);
+    QTRY_COMPARE(from(), m_known.first().name);
 }
 
 void ReporterNoticesTest::showsWhatComes()
@@ -164,7 +201,7 @@ void ReporterNoticesTest::eachWaitOnce()
 void ReporterNoticesTest::onlySomeMachines()
 {
     addCollector(u"home"_s);
-    m_config.notifications.machines = {u"Laptop"_s};
+    m_config.machines = {u"Laptop"_s};
     startAndWait();
     Board &board = *m_collectors[0]->board;
     board.addNotice(notice(u"elsewhere"_s, u"e1"_s, u"server"_s));
@@ -217,7 +254,8 @@ void ReporterNoticesTest::worksAtOnceAfterAMove()
     // The spare one is first with this, and the one at home goes before it says it.
     m_collectors[1]->board->addNotice(notice(u"two"_s, u"e2"_s));
     m_collectors[0].reset();
-    QTRY_COMPARE(from(), u"spare"_s); // no time has passed on the clock
+    // No time has passed on the clock, but Windows takes 2 s to say that a port was closed.
+    QTRY_COMPARE_WITH_TIMEOUT(from(), u"spare"_s, 30000);
     QTRY_COMPARE(m_shown.titles(), (QStringList{u"one"_s, u"two"_s}));
     m_collectors[1]->board->addNotice(notice(u"three"_s, u"e3"_s));
     QTRY_COMPARE(m_shown.titles(), (QStringList{u"one"_s, u"two"_s, u"three"_s}));
@@ -231,17 +269,16 @@ void ReporterNoticesTest::movesBackAfterASteadyMinute()
     startAndWait();
     QTRY_COMPARE(m_collectors[1]->stream.clientCount(), 1);
     m_collectors[0].reset();
-    QTRY_COMPARE(from(), u"spare"_s);
-    m_collectors[0] = std::make_unique<TestServer>(LiveStream::Timing{}, QTimeZone::UTC, port);
-    // Windows takes 2 s to say that a port was closed, and the stream tries again after that.
+    QTRY_COMPARE_WITH_TIMEOUT(from(), u"spare"_s, 30000);
+    m_collectors[0] = serve(u"home"_s, port);
     QTRY_COMPARE_WITH_TIMEOUT(m_collectors[0]->stream.clientCount(), 1, 30000);
     for (const auto &collector : m_collectors)
         collector->board->addNotice(notice(u"one"_s, u"e1"_s));
     QTRY_COMPARE(m_shown.titles(), QStringList{u"one"_s});
-    m_notices->update();
+    m_watch->decide();
     QCOMPARE(from(), u"spare"_s);
     *m_clock += 61s;
-    m_notices->update();
+    m_watch->decide();
     QCOMPARE(from(), u"home"_s);
     m_collectors[0]->board->addNotice(notice(u"two"_s, u"e2"_s));
     QTRY_COMPARE(m_shown.titles(), (QStringList{u"one"_s, u"two"_s}));
@@ -271,43 +308,149 @@ void ReporterNoticesTest::saysWhatIsWrong()
 void ReporterNoticesTest::aWrongTokenGetsNothing()
 {
     addCollector(u"home"_s);
-    m_config.collectors[0].token = u"wrong"_s;
-    NoticeStream stream(m_config.collectors[0], quick());
-    QSignalSpy reached(&stream, &NoticeStream::reached);
-    QSignalSpy failed(&stream, &NoticeStream::failed);
-    stream.start({});
-    QTRY_VERIFY(failed.size() >= 2); // it tries again
-    const QString why = failed.value(0).value(0).toString();
-    QVERIFY2(why.contains("401"_L1), qPrintable(why));
-    QVERIFY(reached.isEmpty());
+    m_known[0].reporterToken = "wrong";
+    start();
+    QTRY_COMPARE(m_watch->links().front()->state(), CollectorLink::State::Refused);
+    m_collectors[0]->board->addNotice(notice(u"one"_s, u"e1"_s));
+    QCOMPARE(m_collectors[0]->stream.clientCount(), 0);
+    QCOMPARE(from(), QString());
 }
 
-// On macOS a refused connection looks like this too, so nothing but the time limit ends it.
 void ReporterNoticesTest::noticesOneThatNeverAnswers()
 {
-    QTcpServer silent;
-    QVERIFY(silent.listen(QHostAddress::LocalHost, 0));
-    ReporterConfig::Collector collector;
-    collector.name = u"silent"_s;
-    collector.address = QUrl(u"http://127.0.0.1:%1"_s.arg(silent.serverPort()));
+    FakeCollector silent; // but says that it is well
+    silent.events = [](const FakeCollector::Request &) { return std::nullopt; };
+    silent.listen();
+    m_known = {silent.known()};
+    start();
     NoticeStream::Timing timing = quick();
-    timing.firstAnswer = 50ms;
-    NoticeStream stream(collector, timing);
+    timing.firstAnswer = 100ms;
+    NoticeStream stream(*m_watch->links().front(), timing);
     QSignalSpy failed(&stream, &NoticeStream::failed);
     stream.start({});
     QTRY_VERIFY(failed.size() >= 2);
+    QVERIFY(!stream.isReached());
+}
+
+// Without a restart: the list is a file that the UI and the commands change too.
+void ReporterNoticesTest::hearsOfThoseThatArePairedLater()
+{
+    start();
+    QCOMPARE(from(), QString());
+    addCollector(u"home"_s);
+    m_collectors[0]->board->addNotice(notice(u"from before"_s, u"e0"_s));
+    pair();
+    QTRY_COMPARE(from(), u"home"_s);
+    m_collectors[0]->board->addNotice(notice(u"one"_s, u"e1"_s));
+    QTRY_COMPARE(m_shown.titles(), QStringList{u"one"_s});
+
+    addCollector(u"spare"_s);
+    pair();
+    QTRY_COMPARE(m_collectors[1]->stream.clientCount(), 1);
+    QTRY_VERIFY(m_watch->links().back()->isAnswering());
+    QCOMPARE(from(), u"home"_s);
+    // Taken off the list.
+    m_known.removeFirst();
+    pair();
+    QTRY_COMPARE(from(), u"spare"_s);
+    QTRY_COMPARE(m_collectors[0]->stream.clientCount(), 0);
+    m_collectors[0]->board->addNotice(notice(u"not ours any more"_s, u"e2"_s));
+    m_collectors[1]->board->addNotice(notice(u"two"_s, u"e3"_s));
+    QTRY_COMPARE(m_shown.titles(), (QStringList{u"one"_s, u"two"_s}));
+}
+
+// The collector's user removes this computer, and pairs it again.
+void ReporterNoticesTest::goesOnWhenItIsPairedAgain()
+{
+    addCollector(u"home"_s);
+    startAndWait();
+    Machines &machines = m_collectors[0]->machines;
+    QVERIFY(machines.remove(machines.list().first().id));
+    QTRY_COMPARE(m_watch->links().front()->state(), CollectorLink::State::Removed);
+    QCOMPARE(m_collectors[0]->stream.clientCount(), 0);
+    QCOMPARE(from(), QString());
+    m_known[0].reporterToken = "another";
+    machines.add({u"laptop"_s, TokenHash::of("another"), TokenHash::of("for the UI"), false});
+    pair();
+    QTRY_COMPARE(from(), u"home"_s);
+    m_collectors[0]->board->addNotice(notice(u"one"_s, u"e1"_s));
+    QTRY_COMPARE(m_shown.titles(), QStringList{u"one"_s});
+}
+
+// The whole way: both collectors have the events of a session, and each decides by its own clock
+// that the question was left alone for a minute.
+void ReporterNoticesTest::oneNotificationForAQuestion()
+{
+    addCollector(u"home"_s);
+    addCollector(u"spare"_s);
+    startAndWait();
+    QTRY_COMPARE(m_collectors[1]->stream.clientCount(), 1);
+    const auto happens = [this](const QList<Event> &events) {
+        for (const auto &collector : m_collectors) {
+            if (collector)
+                collector->board->apply(events);
+        }
+    };
+    const auto tick = [](TestServer &collector, Time time) {
+        collector.board.setTime(time);
+        collector.board->tick();
+    };
+    // Something that comes after all that the collector has said: then all of it was seen.
+    const auto settle = [this](int collector, const QString &mark) {
+        m_collectors[std::size_t(collector)]->board->addNotice(notice(mark, mark));
+        QTRY_COMPARE(m_shown.titles().value(m_shown.titles().size() - 1), mark);
+    };
+    const auto questions = [this] {
+        QStringList all;
+        for (const Notice &one : m_shown.notices()) {
+            if (!one.question.isEmpty())
+                all.append(one.question);
+        }
+        return all;
+    };
+
+    Script s(u"s1"_s);
+    happens({s.turn(kNoon), s.question(kNoon + 10s, u"First?"_s)});
+    for (const auto &collector : m_collectors)
+        tick(*collector, kNoon + 69s);
+    settle(0, u"not yet"_s);
+    QCOMPARE(questions(), QStringList());
+    for (const auto &collector : m_collectors)
+        tick(*collector, kNoon + 70s);
+    settle(0, u"after the first"_s);
+    QCOMPARE(questions(), QStringList{u"First?"_s});
+
+    // The one at home tells of this one and goes. The other one tells of it after the move.
+    happens({s.turn(kNoon + 2min), s.question(kNoon + 2min, u"Second?"_s)});
+    tick(*m_collectors[0], kNoon + 3min);
+    QTRY_COMPARE(questions().size(), 2);
+    // And this one is only asked: the minute ends after the move.
+    Script other(u"s2"_s);
+    happens({other.turn(kNoon + 3min), other.question(kNoon + 3min, u"Third?"_s)});
+    m_collectors[0].reset();
+    QTRY_COMPARE_WITH_TIMEOUT(from(), u"spare"_s, 30000);
+    tick(*m_collectors[1], kNoon + 3min + 59s);
+    settle(1, u"after the move"_s);
+    QCOMPARE(questions(), (QStringList{u"First?"_s, u"Second?"_s}));
+    tick(*m_collectors[1], kNoon + 4min);
+    tick(*m_collectors[1], kNoon + 10min);
+    settle(1, u"at the end"_s);
+    QCOMPARE(questions(), (QStringList{u"First?"_s, u"Second?"_s, u"Third?"_s}));
 }
 
 void ReporterNoticesTest::withoutANotifier()
 {
     addCollector(u"home"_s);
-    m_notices =
-        std::make_unique<Notices>(*m_paths, m_config, nullptr, u"a test"_s, Notices::Options());
+    start();
+    QTRY_COMPARE(m_collectors[0]->stream.clientCount(), 1);
+    m_notices = std::make_unique<Notices>(*m_paths, m_config, *m_watch, nullptr, u"a test"_s,
+                                          Notices::Options());
     m_notices->start();
+    QTRY_COMPARE(m_collectors[0]->stream.clientCount(), 0);
     QVERIFY(!m_notices->canShow());
     QCOMPARE(m_notices->status().value("why_none"_L1), "a test"_L1);
     QCOMPARE(m_collectors[0]->stream.clientCount(), 0);
 }
 
-QTEST_GUILESS_MAIN(ReporterNoticesTest)
+HIGHRAVEN_TLS_TEST_MAIN(ReporterNoticesTest)
 #include "tst_reporternotices.moc"

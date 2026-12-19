@@ -4,6 +4,7 @@
 #include "platform/core/StartOptions.h"
 #include "platform/gui/GuiApplication.h"
 #include "reporter/Reporter.h"
+#include "secure/Tls.h"
 #include "tray/ReporterTray.h"
 
 #include <QApplication>
@@ -18,6 +19,10 @@ int main(int argc, char *argv[])
         return *code;
 
     const QApplication application(argc, argv);
+    if (!useSystemTls()) {
+        printErrorLine(program + QStringLiteral(": this system has no TLS that Qt can use"));
+        return 1;
+    }
     const AppPaths paths(options.dataFolder);
     setUpGuiApplication(paths, App::Reporter);
     QApplication::setQuitOnLastWindowClosed(false);

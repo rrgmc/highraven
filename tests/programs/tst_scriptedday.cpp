@@ -1,25 +1,22 @@
 // A day of several sessions through the real programs: the hook, Reporter and the collector, with
 // all that can happen to them meanwhile. No event may be lost or counted twice, and every session
 // must end in the state that its agent left it in.
+#include "paired/CollectorWatch.h"
 #include "platform/channel/ProgramChannel.h"
 #include "platform/core/AppPaths.h"
 #include "platform/core/InstanceLock.h"
 #include "platform/core/PrivateFiles.h"
 #include "platform/core/PrivateWrite.h"
-#include "protocol/ProtocolVersion.h"
 #include "reporter/Spool.h"
+#include "support/AskCollector.h"
 #include "support/Program.h"
 #include "support/TestFolder.h"
 
 #include <QDeadlineTimer>
 #include <QDir>
-#include <QEventLoop>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QNetworkAccessManager>
-#include <QNetworkProxy>
-#include <QNetworkReply>
 #include <QProcessEnvironment>
 #include <QSqlDatabase>
 #include <QSqlQuery>
@@ -36,8 +33,6 @@ using namespace Qt::StringLiterals;
 
 namespace
 {
-
-const QString kToken = u"a-token-for-tests"_s;
 
 const QHash<QString, QString> kTypes{{u"SessionStart"_s, u"session.start"_s},
                                      {u"UserPromptSubmit"_s, u"turn.start"_s},
@@ -110,31 +105,32 @@ private:
     TestFolder m_folder{u"data"_s};
     std::unique_ptr<AppPaths> m_paths;
     std::unique_ptr<Program> m_collector;
-    std::unique_ptr<Program> m_tray; // until it is killed
-    QNetworkAccessManager m_network;
+    std::unique_ptr<Program> m_tray;           // until it is killed
     std::map<QString, QStringList> m_expected; // by session, the types in their order
 };
 
 void ScriptedDayTest::initTestCase()
 {
-    m_network.setProxy(QNetworkProxy::NoProxy);
     m_paths = std::make_unique<AppPaths>(at(u"data"_s));
     QVERIFY(QDir().mkpath(at(u"home"_s)));
     QVERIFY(QDir().mkpath(at(u"shop/.git"_s)));
     const auto write = [](const QString &file, const QByteArray &text) {
         return ensurePrivateFolder(QFileInfo(file).path()) && writePrivateFile(file, text);
     };
-    QVERIFY(write(m_paths->configFile(App::Collector),
-                  QJsonDocument(QJsonObject{{"token"_L1, kToken}}).toJson()));
-    const QJsonObject collector{
-        {"name"_L1, "home"_L1},
-        {"address"_L1, u"http://127.0.0.1:%1"_s.arg(m_paths->ports().collector)},
-        {"token"_L1, kToken}};
     QVERIFY(write(m_paths->configFile(App::Reporter),
                   QJsonDocument(QJsonObject{{"machine"_L1, "laptop"_L1},
-                                            {"collectors"_L1, QJsonArray{collector}},
                                             {"heartbeat_seconds"_L1, 0}}) // so that all are sent
                       .toJson()));
+
+    // Paired on an earlier day, by itself, as they share a computer: without a collector, events
+    // are for nobody.
+    QVERIFY(useSystemTls());
+    startCollector();
+    CollectorWatch watch(*m_paths, TokenKind::Reporter);
+    QString error;
+    QVERIFY2(watch.start(&error), qPrintable(error));
+    QTRY_VERIFY_WITH_TIMEOUT(watch.current() && watch.current()->isAnswering(), 30000);
+    stopCollector();
 }
 
 void ScriptedDayTest::init()
@@ -239,16 +235,9 @@ bool ScriptedDayTest::isAllSent() const
 
 QJsonObject ScriptedDayTest::session(const QString &id)
 {
-    QNetworkRequest request(
-        QUrl(u"http://127.0.0.1:%1/sessions/claude:%2"_s.arg(m_paths->ports().collector).arg(id)));
-    request.setRawHeader("Authorization", "Bearer " + kToken.toUtf8());
-    request.setRawHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
-    const std::unique_ptr<QNetworkReply> reply(m_network.get(request));
-    QEventLoop loop;
-    connect(reply.get(), &QNetworkReply::finished, &loop, &QEventLoop::quit);
-    if (!reply->isFinished())
-        loop.exec();
-    return QJsonDocument::fromJson(reply->readAll()).object();
+    return testing::askCollector(*m_paths, "GET", "/sessions/claude:" + id.toUtf8())
+        .json()
+        .value_or(QJsonObject());
 }
 
 // Nothing runs yet. The first event waits in the spool, and brings Reporter up.

@@ -1,0 +1,66 @@
+#pragma once
+
+#include "paired/CollectorPairer.h"
+
+#include <QDialog>
+#include <QTimer>
+
+class QLabel;
+class QLineEdit;
+class QPushButton;
+class QStackedWidget;
+class QTreeWidget;
+
+namespace highraven
+{
+
+// "Connect to a Collector…": the collectors that answer on the network, or an address, then the
+// number to compare. accept() once they are paired: collector() is the new one, and it is already
+// in the list that Reporter and the UI share.
+class ConnectDialog : public QDialog
+{
+    Q_OBJECT
+
+public:
+    explicit ConnectDialog(const AppPaths &paths, QWidget *parent = nullptr);
+
+    const KnownCollector &collector() const { return m_collector; }
+
+    // What the search and the pairing say, also for pictures and tests.
+    void showFound(const QList<highraven::CollectorPairer::Candidate> &candidates,
+                   const QString &error);
+    void showNumber(const QString &number, const QString &collectorName);
+
+protected:
+    void showEvent(QShowEvent *event) override;
+    void done(int result) override;
+
+private:
+    enum class Step { Choosing, Connecting, Comparing, Waiting };
+
+    void setStep(Step step);
+    void next();
+    void update();
+    void say(const QString &problem);
+    const CollectorPairer::Candidate *chosen() const;
+
+    CollectorPairer m_pairer;
+    QList<CollectorPairer::Candidate> m_candidates;
+    KnownCollector m_collector;
+    Step m_step = Step::Choosing;
+    bool m_hasSought = false;
+    QTimer m_again;
+
+    QStackedWidget *m_pages = nullptr;
+    QTreeWidget *m_list = nullptr;
+    QLabel *m_hint = nullptr;
+    QLineEdit *m_address = nullptr;
+    QLabel *m_question = nullptr;
+    QLabel *m_number = nullptr;
+    QLabel *m_state = nullptr;
+    QLabel *m_problem = nullptr;
+    QPushButton *m_next = nullptr;
+    QPushButton *m_cancel = nullptr;
+};
+
+} // namespace highraven

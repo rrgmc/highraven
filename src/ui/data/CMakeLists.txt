@@ -6,11 +6,11 @@ highraven_add_library(highraven_ui_data
     CollectorClient.cpp CollectorClient.h
     CollectorData.cpp CollectorData.h
     HoursModel.cpp HoursModel.h
-    LocalCollector.cpp LocalCollector.h
+    PairedChoice.cpp PairedChoice.h
     PanelSettings.cpp PanelSettings.h
     Refresher.cpp Refresher.h
     RowModel.h
     SessionListModel.cpp SessionListModel.h
     Texts.cpp Texts.h)
 target_link_libraries(highraven_ui_data PUBLIC
-    highraven_platform_core highraven_protocol Qt6::Core Qt6::Network)
+    highraven_paired highraven_platform_core highraven_protocol highraven_secure Qt6::Core Qt6::Network)

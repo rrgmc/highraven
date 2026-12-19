@@ -1,0 +1,79 @@
+#pragma once
+
+#include "paired/HostPort.h"
+#include "platform/core/AppPaths.h"
+#include "secure/Fingerprint.h"
+#include "secure/Tokens.h"
+
+#include <QList>
+#include <QString>
+
+#include <functional>
+#include <optional>
+
+namespace highraven
+{
+
+// A collector that this computer is paired with.
+struct KnownCollector {
+    Fingerprint id;
+    QString name;
+    bool isLocal = false; // it paired as the collector of this computer
+    QByteArray reporterToken;
+    QByteArray uiToken;
+    std::optional<HostPort> last; // where it answered last
+    QList<HostPort> byHand;       // told by the user, such as a Tailscale name
+
+    const QByteArray &token(TokenKind kind) const
+    {
+        return kind == TokenKind::Reporter ? reporterToken : uiToken;
+    }
+
+    bool operator==(const KnownCollector &) const = default;
+};
+
+// The collectors that this computer is paired with, the preferred one first. Reporter, the UI and
+// the commands share the one file, so pairing in any of them is pairing for all, and the collector
+// knows this computer as one machine.
+//
+// Only its owner can read it: it holds the tokens. Every change is made under a lock to what the
+// file holds then, and replaces it whole.
+class PairedList
+{
+public:
+    struct Content {
+        QList<KnownCollector> collectors;
+        // Collectors of this computer that the user has taken off the list, so that it is not
+        // paired with them by itself again.
+        QList<Fingerprint> declined;
+
+        const KnownCollector *find(const Fingerprint &id) const;
+        KnownCollector *find(const Fingerprint &id);
+        // In place of the one with the same key, with its rank and its addresses. A new one goes to
+        // the end, but before the collectors of this computer: one elsewhere normally has every
+        // machine, and one's own only this.
+        void add(const KnownCollector &collector);
+        // Takes it off the list. False when it is not on it.
+        bool remove(const Fingerprint &id);
+
+        bool operator==(const Content &) const = default;
+    };
+
+    explicit PairedList(const AppPaths &paths) : m_path(paths.collectorsFile()) {}
+
+    QString path() const { return m_path; }
+    // Empty without a file. Nothing for one that cannot be read, or is damaged, or that others can
+    // read, and says why in `error`.
+    std::optional<Content> load(QString *error) const;
+    // False, with the reason, when nothing was changed.
+    bool change(const std::function<void(Content &)> &change, QString *error) const;
+
+private:
+    QString m_path;
+};
+
+// What this computer calls itself to a collector: the name in Reporter's config.json, or the
+// system's.
+QString machineName(const AppPaths &paths);
+
+} // namespace highraven

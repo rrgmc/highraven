@@ -49,6 +49,10 @@ public:
     // Which program hooks start in its place when it does not run (reporter/ReporterStart.h).
     QString reporterStartFile() const;
 
+    // The collectors that this computer is paired with, with the tokens for them. Reporter and the
+    // UI share it (paired/PairedList.h).
+    QString collectorsFile() const;
+
     // The name of an app's QLocalServer. The whole machine shares such names, so it holds a mark
     // made from the root, which is different for every user and every --data folder.
     QString socketName(App app) const;

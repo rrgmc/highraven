@@ -181,6 +181,12 @@ PinnedClient::~PinnedClient()
     qDeleteAll(findChildren<PinnedReply *>(Qt::FindDirectChildrenOnly));
 }
 
+void PinnedClient::stopTelling(const QObject *receiver)
+{
+    for (PinnedReply *reply : findChildren<PinnedReply *>(Qt::FindDirectChildrenOnly))
+        disconnect(reply, nullptr, receiver, nullptr);
+}
+
 void PinnedClient::setAddress(const QString &host, quint16 port)
 {
     m_host = host;

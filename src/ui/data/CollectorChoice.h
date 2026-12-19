@@ -3,29 +3,28 @@
 #include <QList>
 #include <QObject>
 #include <QString>
-#include <QUrl>
 
 #include <optional>
-
-class QNetworkReply;
-class QNetworkRequest;
 
 namespace highraven
 {
 
+class CollectorWatch;
+class PinnedClient;
+
 // One collector that the UI can show.
 struct CollectorEntry {
-    QString id;   // fixed, also when its name or address changes
-    QString name; // for the user
-    QUrl address; // "http://127.0.0.1:47611"
+    QString id;      // fixed, also when its name or address changes
+    QString name;    // for the user
+    QString address; // "192.0.2.7:47611", where it answered last; empty when nobody knows
+    bool isAnswering = false;
+    QString problem; // in words, when it does not answer, or does not let us in
 
     bool operator==(const CollectorEntry &) const = default;
 };
 
-// Which collector the UI shows, and how to be let in (docs/design.md, "Finding and preferring").
-// The whole UI shows one at a time. The client asks this for everything that depends on which
-// collector it is, so several paired ones, over HTTPS, are another class behind this interface (M4)
-// and nothing else changes.
+// Which collector the UI shows, and how to reach it (docs/design.md, "Finding and preferring"). The
+// whole UI shows one at a time.
 class CollectorChoice : public QObject
 {
     Q_OBJECT
@@ -35,7 +34,8 @@ public:
 
     // Those that can be chosen, the preferred one first.
     virtual QList<CollectorEntry> collectors() const = 0;
-    // The one in use. None while there is nothing to connect to: see problem().
+    // The one in use. None while there is nothing to connect to: see problem(). It may be one that
+    // does not answer, when none does.
     virtual std::optional<CollectorEntry> current() const = 0;
 
     // Whether the best one that answers is used, or one chosen by hand.
@@ -43,25 +43,33 @@ public:
     virtual void choose(const QString &id) = 0;
     virtual void chooseAutomatically() = 0;
 
-    // In words, why there is none, or what is wrong with the settings. Empty when all is well.
+    // In words, why there is none, or what is wrong with the list. Empty when all is well.
     virtual QString problem() const = 0;
 
-    // Called before each new connection: the place to read the settings again, or to look for
-    // another address.
-    virtual void refresh() = 0;
-    // How the connection to the current one went, for moving to another.
-    virtual void reached() {}
+    // Sends requests to one of them, with the address, the token and the check of its key. Null
+    // when it is not known. Only for now: do not keep it.
+    virtual PinnedClient *client(const QString &id) = 0;
+    PinnedClient *client()
+    {
+        const auto now = current();
+        return now ? client(now->id) : nullptr;
+    }
+
+    // The paired collectors behind it, for the dialogs that change them. Null when there are none
+    // of that kind, as in tests.
+    virtual CollectorWatch *watch() { return nullptr; }
+
+    // The user asks: look now who answers.
+    virtual void lookNow() {}
+    // The connection to the current one was lost, or refused.
     virtual void failed() {}
 
-    // Puts what the current collector asks for into a request: the token, and its TLS settings.
-    virtual void authorise(QNetworkRequest &request) const = 0;
-    // A request that has just been sent, to check whom it reaches: connect to its sslErrors().
-    virtual void watch(QNetworkReply * /*reply*/) const {}
-
 signals:
-    void changed(); // anything above, but for the connection
-    // Another collector, or another address or token for the same one: connect again.
+    void changed(); // anything above
+    // Another collector, or another token for the same one: connect again.
     void currentChanged();
+    // The current one is found, after it was not: no need to wait for the next attempt.
+    void currentAnswers();
 };
 
 } // namespace highraven

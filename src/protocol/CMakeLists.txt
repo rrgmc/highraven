@@ -8,6 +8,7 @@ highraven_add_library(highraven_protocol
     ForgeTrouble.cpp ForgeTrouble.h
     Hours.cpp Hours.h
     Json.cpp Json.h
+    Machine.cpp Machine.h
     Names.h
     Notice.cpp Notice.h
     NoticeText.cpp NoticeText.h

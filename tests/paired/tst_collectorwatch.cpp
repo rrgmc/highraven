@@ -1,0 +1,262 @@
+#include "RunningCollector.h"
+#include "paired/CollectorPairer.h"
+#include "paired/CollectorWatch.h"
+#include "secure/TestTls.h"
+#include "secure/Tls.h"
+
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+
+namespace
+{
+
+// Quick, so that the tests need not wait.
+CollectorLink::Timing quick()
+{
+    return {50ms, 50ms, 200ms, 5s};
+}
+
+KnownCollector pairedWith(const RunningCollector &collector, const QString &name)
+{
+    KnownCollector known;
+    QString error;
+    const auto local = LocalPairing::read(collector.paths().dataFolder(App::Collector), &error);
+    known.id = local->fingerprint;
+    known.name = name;
+    known.reporterToken = "r-" + name.toUtf8();
+    known.uiToken = "u-" + name.toUtf8();
+    known.last = HostPort{u"127.0.0.1"_s, collector.port()};
+    collector->machines().add(
+        {u"this one"_s, TokenHash::of(known.reporterToken), TokenHash::of(known.uiToken), false});
+    return known;
+}
+
+} // namespace
+
+class CollectorWatchTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init();
+    void pairsOnceWithTheCollectorOfThisComputer();
+    void leavesAnOwnOneAloneThatWasTakenOff();
+    void followsTheNextOne();
+    void findsItAgainAtAnotherPort();
+    void triesTheAddressesByHand();
+    void givesNothingToAnotherKey();
+    void saysThatItWasRemoved();
+    void takesWhatAnotherProgramPaired();
+    void goesOnWithADamagedList();
+    void tellsWhoIsFollowed();
+
+private:
+    QString folder(const QString &name) const { return m_folder->filePath(name); }
+    bool store(const QList<KnownCollector> &collectors)
+    {
+        QString error;
+        return PairedList(*m_paths).change(
+            [&](PairedList::Content &content) { content.collectors = collectors; }, &error);
+    }
+
+    std::unique_ptr<QTemporaryDir> m_folder;
+    std::unique_ptr<AppPaths> m_paths; // of the programs that follow
+};
+
+void CollectorWatchTest::init()
+{
+    m_folder = std::make_unique<QTemporaryDir>();
+    m_paths = std::make_unique<AppPaths>(folder(u"this"_s));
+}
+
+void CollectorWatchTest::pairsOnceWithTheCollectorOfThisComputer()
+{
+    RunningCollector own(folder(u"this"_s), u"Own"_s);
+    CollectorWatch reporter(*m_paths, TokenKind::Reporter, quick());
+    CollectorWatch ui(*m_paths, TokenKind::Ui, quick());
+    QVERIFY(reporter.start() && ui.start());
+    for (const CollectorWatch *watch : {&reporter, &ui}) {
+        QTRY_VERIFY(watch->current() && watch->current()->isAnswering());
+        QCOMPARE(watch->current()->name(), u"Own"_s);
+        QVERIFY(watch->current()->collector().isLocal);
+    }
+    // One entry, whose removal ends both.
+    QCOMPARE(own->machines().list().size(), 1);
+    QVERIFY(own->machines().list().first().isLocal);
+    own->machines().remove(1);
+    for (const CollectorWatch *watch : {&reporter, &ui})
+        QTRY_COMPARE(watch->current()->state(), CollectorLink::State::Removed);
+    // And it is not paired again behind the user's back.
+    QTest::qWait(300);
+    reporter.lookNow();
+    QVERIFY(own->machines().list().isEmpty());
+}
+
+void CollectorWatchTest::leavesAnOwnOneAloneThatWasTakenOff()
+{
+    RunningCollector own(folder(u"this"_s), u"Own"_s);
+    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    QVERIFY(watch.start());
+    QTRY_VERIFY(watch.current() && watch.current()->isAnswering());
+    QString error;
+    QVERIFY2(watch.forget(watch.current()->id(), &error), qPrintable(error));
+    QVERIFY(watch.links().empty());
+    QVERIFY(!watch.current());
+    QTRY_VERIFY(own->machines().list().isEmpty()); // it was told
+    watch.lookNow();
+    QTest::qWait(300);
+    QVERIFY(watch.links().empty());
+}
+
+void CollectorWatchTest::followsTheNextOne()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    RunningCollector laptop(folder(u"laptop"_s), u"Laptop"_s);
+    QVERIFY(store({pairedWith(home, u"Home"_s), pairedWith(laptop, u"Laptop"_s)}));
+    CollectorWatch watch(*m_paths, TokenKind::Ui, quick());
+    QSignalSpy moved(&watch, &CollectorWatch::currentChanged);
+    QVERIFY(watch.start());
+    QTRY_VERIFY(watch.current());
+    QCOMPARE(watch.current()->name(), u"Home"_s);
+    home.stop();
+    QTRY_COMPARE_WITH_TIMEOUT(watch.current()->name(), u"Laptop"_s, 15000);
+    QVERIFY(watch.current()->isAnswering());
+    QCOMPARE(moved.size(), 2);
+    // Back, but not for a minute yet (CollectorRanking has tests of its own for that).
+    home.startAgain();
+    QTRY_VERIFY_WITH_TIMEOUT(watch.links().front()->isAnswering(), 15000);
+    QCOMPARE(watch.current()->name(), u"Laptop"_s);
+    watch.choose(watch.links().front()->id());
+    QCOMPARE(watch.current()->name(), u"Home"_s);
+    QVERIFY(!watch.isAutomatic());
+}
+
+void CollectorWatchTest::findsItAgainAtAnotherPort()
+{
+    // In the same folder, as a test copy asks for collectors at a port of its own.
+    RunningCollector own(folder(u"this"_s), u"Own"_s);
+    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    QVERIFY(watch.start());
+    QTRY_VERIFY(watch.current() && watch.current()->isAnswering());
+    const quint16 before = own.port();
+    own.start(0);
+    QVERIFY(own.port() != before);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        watch.current()->isAnswering() && watch.current()->place()->port == own.port(), 20000);
+    QCOMPARE(watch.current()->client().port(), own.port());
+    QString error;
+    QCOMPARE(PairedList(*m_paths).load(&error)->collectors.first().last->port, own.port());
+    QCOMPARE(own->machines().list().size(), 1);
+}
+
+void CollectorWatchTest::triesTheAddressesByHand()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    KnownCollector known = pairedWith(home, u"Home"_s);
+    known.byHand = {{u"localhost"_s, 1}, {u"localhost"_s, home.port()}};
+    known.last.reset();
+    QVERIFY(store({known}));
+    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    QVERIFY(watch.start());
+    QTRY_VERIFY(watch.links().front()->isAnswering());
+    QCOMPARE(watch.links().front()->place(), (HostPort{u"localhost"_s, home.port()}));
+}
+
+void CollectorWatchTest::givesNothingToAnotherKey()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    const KnownCollector known = pairedWith(home, u"Home"_s);
+    home.stop();
+    ListeningServer other(serverTls(testIdentity(u"other"_s)));
+    KnownCollector moved = known;
+    moved.last = HostPort{u"127.0.0.1"_s, other.port()};
+    QVERIFY(store({moved}));
+    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    QVERIFY(watch.start());
+    QTRY_COMPARE_WITH_TIMEOUT(watch.links().front()->state(), CollectorLink::State::Silent, 15000);
+    QVERIFY2(watch.links().front()->error().contains("another"_L1),
+             qPrintable(watch.links().front()->error()));
+    // Its key is looked at before anything is said.
+    QCOMPARE(other.received(), QByteArray());
+}
+
+void CollectorWatchTest::saysThatItWasRemoved()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    QVERIFY(store({pairedWith(home, u"Home"_s)}));
+    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    QVERIFY(watch.start());
+    QTRY_VERIFY(watch.links().front()->isAnswering());
+    home->machines().remove(1);
+    QTRY_COMPARE(watch.links().front()->state(), CollectorLink::State::Removed);
+
+    // Paired again, it goes on by itself, as the same entry.
+    allowNext(home->pairing());
+    CollectorPairer pairer(*m_paths);
+    QSignalSpy paired(&pairer, &CollectorPairer::paired);
+    connect(&pairer, &CollectorPairer::numberReady, &pairer, &CollectorPairer::confirm);
+    QVERIFY(pairer.connectTo(u"127.0.0.1:%1"_s.arg(home.port())));
+    QTRY_COMPARE(paired.size(), 1);
+    QTRY_VERIFY(watch.links().front()->isAnswering());
+    QCOMPARE(watch.links().size(), 1);
+    QCOMPARE(home->machines().list().size(), 1);
+}
+
+void CollectorWatchTest::takesWhatAnotherProgramPaired()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    QVERIFY(watch.start());
+    QVERIFY(watch.links().empty());
+    QSignalSpy changed(&watch, &CollectorWatch::listChanged);
+    QVERIFY(store({pairedWith(home, u"Home"_s)}));
+    QTRY_VERIFY_WITH_TIMEOUT(watch.current() && watch.current()->isAnswering(), 10000);
+    QVERIFY(!changed.isEmpty());
+}
+
+void CollectorWatchTest::goesOnWithADamagedList()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    const KnownCollector known = pairedWith(home, u"Home"_s);
+    QVERIFY(store({known}));
+    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    QVERIFY(watch.start());
+    QTRY_VERIFY(watch.links().front()->isAnswering());
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^the paired collectors: "_s));
+    QFile file(m_paths->collectorsFile());
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write("{");
+    file.close();
+    watch.lookNow();
+    QVERIFY(!watch.error().isEmpty());
+    QCOMPARE(watch.links().size(), 1);
+}
+
+void CollectorWatchTest::tellsWhoIsFollowed()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    RunningCollector laptop(folder(u"laptop"_s), u"Laptop"_s);
+    const KnownCollector first = pairedWith(home, u"Home"_s);
+    const KnownCollector second = pairedWith(laptop, u"Laptop"_s);
+    QVERIFY(store({first, second}));
+    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    QVERIFY(watch.start());
+    QTRY_VERIFY(watch.current() && watch.links().back()->isAnswering());
+    QSignalSpy moved(&watch, &CollectorWatch::currentChanged);
+    QVERIFY(store({second, first})); // the user's new order
+    QTRY_COMPARE_WITH_TIMEOUT(watch.current()->name(), u"Laptop"_s, 10000);
+    QCOMPARE(moved.size(), 1);
+    QVERIFY(store({first}));
+    QTRY_COMPARE_WITH_TIMEOUT(watch.links().size(), 1, 10000);
+    QCOMPARE(watch.current()->name(), u"Home"_s);
+    QCOMPARE(moved.size(), 2);
+}
+
+HIGHRAVEN_TLS_TEST_MAIN(CollectorWatchTest)
+#include "tst_collectorwatch.moc"

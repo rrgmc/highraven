@@ -1,19 +1,32 @@
 #include "collector/CollectorConfig.h"
 
 #include "platform/core/PrivateFiles.h"
+#include "secure/ShownName.h"
 
 #include <QFile>
+#include <QHostAddress>
 #include <QJsonDocument>
 #include <QLoggingCategory>
+#include <QSysInfo>
 
 namespace highraven
 {
 
 using namespace Qt::StringLiterals;
 
+namespace
+{
+
+const QString kOnlyHere = u"127.0.0.1"_s;
+
+} // namespace
+
 std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QString &error)
 {
     CollectorConfig config;
+    config.name = toShownName(QSysInfo::machineHostName().section(u'.', 0, 0));
+    if (paths.isTest())
+        config.listen = kOnlyHere;
     QFile file(paths.configFile(App::Collector));
     if (!file.exists())
         return config;
@@ -31,7 +44,21 @@ std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QStr
         return fail(u"it is not a JSON object"_s);
 
     const QJsonObject json = document.object();
-    config.token = json.value("token"_L1).toString().trimmed();
+    if (const QJsonValue name = json.value("name"_L1); !name.isUndefined()) {
+        config.name = name.toString().trimmed();
+        if (!isShownName(config.name))
+            return fail(u"\"name\" is not a name of one line and at most 64 characters"_s);
+    }
+    if (const QJsonValue listen = json.value("listen"_L1); !listen.isUndefined()) {
+        config.listen = listen.toString(u"?"_s).trimmed();
+        if (config.listen == "localhost"_L1)
+            config.listen = kOnlyHere;
+        else if (config.listen == "*"_L1)
+            config.listen.clear();
+        else if (!config.listen.isEmpty() && QHostAddress(config.listen).isNull())
+            return fail(u"\"listen\" is not an address of this computer, \"localhost\", or "
+                        "\"*\" for all of them"_s);
+    }
     if (const QJsonValue port = json.value("port"_L1); !port.isUndefined()) {
         const int number = port.toInt(-1);
         if (number < 0 || number > 65535)
@@ -56,7 +83,7 @@ std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QStr
     config.forges = *forges;
 
     if (!isPrivate(file.fileName())) {
-        const bool hasTokens = !config.token.isEmpty() || !config.forges.entries().isEmpty();
+        const bool hasTokens = !config.forges.entries().isEmpty();
         if (QString why; !makePrivate(file.fileName(), &why) && hasTokens)
             return fail(u"it holds tokens, and cannot be kept from others: "_s + why);
         if (hasTokens)

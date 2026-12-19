@@ -39,6 +39,8 @@ public:
     // Starts with a `reset`, after which the client loads everything. `lastNotice` is the newest
     // notice that it has, when it said so: it gets the later ones of the last hour.
     void add(HttpStream *stream, const Access &access, std::optional<qint64> lastNotice);
+    // The machine was removed: tells each of its streams, and ends them.
+    void dismiss(qint64 machine);
     // Ends every stream properly and takes no more.
     void end();
     bool hasEnded() const { return m_ended; }
@@ -53,6 +55,7 @@ private:
 
     struct Client {
         HttpStream *stream = nullptr; // null once it is closed
+        qint64 machine = 0;
         bool onlyNotices = false;
         qint64 lastNotice = 0;
         // What it has not been told yet.

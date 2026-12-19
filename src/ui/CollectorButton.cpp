@@ -1,5 +1,6 @@
 #include "ui/CollectorButton.h"
 
+#include "ui/CollectorCommands.h"
 #include "ui/data/CollectorChoice.h"
 #include "ui/data/CollectorData.h"
 #include "ui/data/Texts.h"
@@ -82,7 +83,7 @@ void CollectorButton::refresh()
     QStringList lines{current ? tr("Collector: %1").arg(name) : name, stateText()};
     if (current) {
         lines << (choice.isAutomatic() ? tr("Chosen automatically") : tr("Chosen by hand"));
-        lines << current->address.toString();
+        lines << current->address;
     }
     if (m_data.isLoaded() && !m_data.isLive())
         lines << tr("What is shown is from %1").arg(texts::moment(m_data.asOf(), currentTime()));
@@ -119,18 +120,26 @@ void CollectorButton::fillMenu()
     }
     for (const CollectorEntry &collector : collectors) {
         const bool isCurrent = current && current->id == collector.id;
-        QAction *action = add(isCurrent && choice.isAutomatic() ? tr("%1 (now)").arg(collector.name)
-                                                                : collector.name,
-                              isCurrent && !choice.isAutomatic());
+        // Names can be long. What one does not say for itself goes after it.
+        const QString name = fontMetrics().elidedText(collector.name, Qt::ElideMiddle, 260);
+        const QString text = !collector.isAnswering && !collector.problem.isEmpty()
+                                 ? tr("%1 (%2)").arg(name, collector.problem)
+                             : isCurrent && choice.isAutomatic() ? tr("%1 (now)").arg(name)
+                                                                 : name;
+        QAction *action = add(text, isCurrent && !choice.isAutomatic());
         connect(action, &QAction::triggered, &choice,
                 [&choice, id = collector.id] { choice.choose(id); });
     }
     menu->addSeparator();
     if (!m_data.isLive()) {
-        QAction *retry =
-            menu->addAction(tr("Try Again Now"), &m_data, [this] { m_data.client().reconnect(); });
+        QAction *retry = menu->addAction(tr("Try Again Now"), &m_data, [this] {
+            m_data.choice().lookNow();
+            m_data.client().reconnect();
+        });
         retry->setObjectName(u"reconnect"_s);
     }
+    CollectorCommands::fill(menu, m_data);
+    menu->addSeparator();
     SessionCommands::addManageCategories(menu, m_data);
 }
 

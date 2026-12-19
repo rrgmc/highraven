@@ -105,8 +105,8 @@ private:
     bool m_live = false;
 
     // A load under way: both answers, and what the stream said meanwhile, which is newer.
-    QPointer<QNetworkReply> m_sessionsReply;
-    QPointer<QNetworkReply> m_categoriesReply;
+    QPointer<PinnedReply> m_sessionsReply;
+    QPointer<PinnedReply> m_categoriesReply;
     std::optional<QList<Session>> m_loadedSessions;
     std::optional<Categories> m_loadedCategories;
     QHash<QString, Session> m_meanwhile;

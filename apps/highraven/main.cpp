@@ -6,9 +6,10 @@
 #include "platform/core/StopSignals.h"
 #include "platform/gui/Desktop.h"
 #include "platform/gui/GuiApplication.h"
+#include "secure/Tls.h"
 #include "ui/MainWindow.h"
 #include "ui/data/CollectorData.h"
-#include "ui/data/LocalCollector.h"
+#include "ui/data/PairedChoice.h"
 #include "ui/panels/DataPanelTypes.h"
 #include "ui/panels/PanelRegistry.h"
 #include "ui/sessions/SessionWindows.h"
@@ -79,6 +80,9 @@ int main(int argc, char *argv[])
     QApplication::setStyle(new AppStyle);
     desktop::install();
 
+    if (!useSystemTls())
+        return fail(QApplication::translate("main", "This system has no TLS that Qt can use."));
+
     const QJsonObject request =
         session.isEmpty()
             ? uichannel::request(uichannel::show)
@@ -87,7 +91,7 @@ int main(int argc, char *argv[])
     if (const auto code = takeThePlace(lock, paths, request))
         return *code;
 
-    LocalCollector choice(paths);
+    PairedChoice choice(paths);
     CollectorData data(choice);
     SessionWindows sessions(data);
     PanelRegistry registry;

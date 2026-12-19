@@ -67,6 +67,7 @@ void LiveStream::add(HttpStream *stream, const Access &access, std::optional<qin
 {
     const auto client = std::make_shared<Client>();
     client->stream = stream;
+    client->machine = access.machine;
     client->onlyNotices = !access.everything;
     // An ID from the future is another database's.
     const qint64 newest = m_board.newestNoticeId();
@@ -85,6 +86,24 @@ void LiveStream::add(HttpStream *stream, const Access &access, std::optional<qin
     // At once: the client waits for it.
     QHash<QString, QByteArray> sessions;
     flushTo(*client, sessions);
+}
+
+void LiveStream::dismiss(qint64 machine)
+{
+    for (const auto &client : Clients(m_clients)) {
+        if (!client->stream || client->machine != machine)
+            continue;
+        HttpStream *stream = client->stream;
+        remove(client.get()); // it gets no change any more, also if it does not read this
+        disconnect(stream, nullptr, this, nullptr);
+        // One that is behind would hold the connection open.
+        if (stream->unsent() > 0) {
+            stream->abort();
+            continue;
+        }
+        stream->write(message("removed", {}));
+        stream->end();
+    }
 }
 
 void LiveStream::end()

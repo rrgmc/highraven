@@ -3,6 +3,7 @@
 #include "secure/StoredKey.h"
 #include "secure/Tls.h"
 
+#include <QCoreApplication>
 #include <QEventLoop>
 #include <QTemporaryDir>
 
@@ -30,6 +31,7 @@ void forgetTestIdentities()
         if (!removeStoredKey(identity, &error))
             qWarning("A key is left in the key store: %s", qPrintable(error));
     }
+    madeIdentities().clear();
 }
 
 const CollectorIdentity &testIdentity(const QString &name)
@@ -44,6 +46,9 @@ const CollectorIdentity &testIdentity(const QString &name)
         CollectorIdentity::open(folder.path(), CollectorIdentity::WhenMissing::Create, &error);
     if (!identity)
         qFatal("No identity: %s", qPrintable(error));
+    // So a test program that says nothing about TLS leaves nothing behind either.
+    if (made.empty())
+        qAddPostRoutine(forgetTestIdentities);
     return made.emplace(name, *identity).first->second;
 }
 
@@ -59,7 +64,7 @@ PinnedAnswer waitFor(PinnedReply *reply)
     return answer;
 }
 
-TestServer::TestServer(const CollectorIdentity &identity, Handler handler)
+TlsTestServer::TlsTestServer(const CollectorIdentity &identity, Handler handler)
     : m_server(new QSslServer(this)), m_handler(std::move(handler))
 {
     m_server->setSslConfiguration(serverTls(identity));
@@ -67,7 +72,8 @@ TestServer::TestServer(const CollectorIdentity &identity, Handler handler)
         qFatal("The test's server cannot listen");
 }
 
-bool TestServer::handleRequest(const QHttpServerRequest &request, QHttpServerResponder &responder)
+bool TlsTestServer::handleRequest(const QHttpServerRequest &request,
+                                  QHttpServerResponder &responder)
 {
     ++m_requests;
     m_handler(request, std::move(responder));

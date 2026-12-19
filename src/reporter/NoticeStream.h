@@ -2,22 +2,24 @@
 
 #include "protocol/EventStreamParser.h"
 #include "protocol/Notice.h"
-#include "reporter/ReporterConfig.h"
 
-#include <QNetworkAccessManager>
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
 
 #include <chrono>
-
-class QNetworkReply;
+#include <optional>
 
 namespace highraven
 {
 
-// Listens to one collector's live stream for its notices (docs/protocol.md, "The live stream"), and
-// connects again whenever it breaks. First the collector is asked who it is, without the token.
+class CollectorLink;
+class PinnedReply;
+struct PinnedAnswer;
+
+// Listens to one paired collector's live stream for its notices (docs/protocol.md, "The live
+// stream"), and again whenever it breaks, as long as the collector answers. Whether it does, and
+// where, is the link's work, and so are its key and the token.
 class NoticeStream : public QObject
 {
     Q_OBJECT
@@ -26,52 +28,51 @@ public:
     struct Timing {
         std::chrono::milliseconds firstPause{2000};
         std::chrono::milliseconds longestPause{30000};
-        // A collector begins its answer at once. Over plain HTTP, Qt on macOS does not say when a
-        // connection is refused (docs/platforms.md, "Qt"), so only this limit notices that.
+        // A collector begins its answer at once.
         std::chrono::milliseconds firstAnswer{5000};
         // Then it writes a comment every 25 s at least, so after this it is gone.
         std::chrono::milliseconds silence{60000};
     };
 
-    NoticeStream(const ReporterConfig::Collector &collector, const Timing &timing,
-                 QObject *parent = nullptr);
+    // The link must outlive this.
+    NoticeStream(CollectorLink &link, const Timing &timing, QObject *parent = nullptr);
     ~NoticeStream() override;
 
     // Goes on after the notice `lastId`; without one, from now on.
     void start(std::optional<qint64> lastId);
     void stop();
 
-    QString name() const { return m_collector.name; }
     bool isReached() const { return m_reached; }
     // The last notice that was seen, or the newest one there was at the beginning.
     std::optional<qint64> lastId() const { return m_lastId; }
 
 signals:
     void reached();
-    void lost();
     // An attempt ended, or the stream did. It tries again by itself.
     void failed(const QString &why);
     void received(const highraven::Notice &notice);
 
 private:
-    void ask();
+    void linkChanged();
     void listen();
-    void read();
+    void read(const QByteArray &data);
     void take(const EventStreamParser::Message &message);
+    void ended(const PinnedAnswer &answer);
     void breakOff(const QString &why);
     void drop();
-    QNetworkRequest request(const QString &path) const;
 
-    const ReporterConfig::Collector m_collector;
+    CollectorLink &m_link;
     const Timing m_timing;
-    QNetworkAccessManager m_network;
-    QPointer<QNetworkReply> m_reply;
+    QPointer<PinnedReply> m_reply;
+    int m_status = 0; // of the reply, once it has one
     EventStreamParser m_parser;
-    QTimer m_silence;
+    QTimer m_firstAnswer;
     QTimer m_retry;
     std::chrono::milliseconds m_pause;
     std::optional<qint64> m_lastId;
     QString m_said; // the last problem, logged once
+    bool m_started = false;
+    bool m_wasAnswering = false; // the link
     bool m_reached = false;
 };
 

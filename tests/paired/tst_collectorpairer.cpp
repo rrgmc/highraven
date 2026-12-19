@@ -1,0 +1,229 @@
+#include "RunningCollector.h"
+#include "paired/CollectorPairer.h"
+#include "secure/TestTls.h"
+
+#include <QSignalSpy>
+#include <QTcpServer>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace Qt::StringLiterals;
+
+using Candidates = QList<CollectorPairer::Candidate>;
+
+// "Connect to a collector…", with a real collector and no window.
+class CollectorPairerTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init();
+    void findsAndPairs();
+    void pairsWithATypedAddress();
+    void refusesATextThatIsNoAddress();
+    void triesEveryAddressAtOnce();
+    void forgetsTheAddressesOfTheLastTry();
+    void turnsAnotherCollectorAway();
+    void saysWhyItFailed();
+    void cancelsQuietly();
+    void takesItsOldEntryOff();
+
+private:
+    QString folder(const QString &name) const { return m_folder->filePath(name); }
+    PairedList::Content list() const
+    {
+        QString error;
+        return PairedList(*m_paths).load(&error).value_or(PairedList::Content());
+    }
+
+    std::unique_ptr<QTemporaryDir> m_folder;
+    std::unique_ptr<AppPaths> m_paths;
+};
+
+void CollectorPairerTest::init()
+{
+    m_folder = std::make_unique<QTemporaryDir>();
+    m_paths = std::make_unique<AppPaths>(folder(u"this"_s));
+}
+
+void CollectorPairerTest::findsAndPairs()
+{
+    // In this folder, as a test copy asks at a port of its own.
+    RunningCollector collector(folder(u"this"_s), u"Home"_s);
+    CollectorPairer pairer(*m_paths);
+    QSignalSpy found(&pairer, &CollectorPairer::found);
+    pairer.seek();
+    QTRY_COMPARE(found.size(), 1);
+    auto candidates = found.first().first().value<Candidates>();
+    QCOMPARE(candidates.size(), 1);
+    QCOMPARE(candidates.first().name, u"Home"_s);
+    QVERIFY(!candidates.first().isOpen && !candidates.first().isPaired);
+
+    collector->pairing().open();
+    pairer.seek();
+    QTRY_COMPARE(found.size(), 2);
+    candidates = found.last().first().value<Candidates>();
+    QVERIFY(candidates.first().isOpen);
+
+    QSignalSpy number(&pairer, &CollectorPairer::numberReady);
+    QSignalSpy paired(&pairer, &CollectorPairer::paired);
+    pairer.connectTo(candidates.first());
+    QVERIFY(pairer.isPairing());
+    QTRY_COMPARE(number.size(), 1);
+    QCOMPARE(number.first().at(1).toString(), u"Home"_s);
+    const PairingState::Request request = collector->pairing().state().request;
+    QCOMPARE(request.number, number.first().first().toString());
+    QCOMPARE(request.machine, machineName(*m_paths));
+    pairer.confirm();
+    QTest::qWait(50);
+    QVERIFY(paired.isEmpty()); // one yes is not enough
+    QVERIFY(collector->pairing().allow(request.id));
+    QTRY_COMPARE(paired.size(), 1);
+    QVERIFY(!pairer.isPairing());
+
+    const PairedList::Content content = list();
+    QCOMPARE(content.collectors.size(), 1);
+    QCOMPARE(content.collectors.first(), paired.first().first().value<KnownCollector>());
+    QVERIFY(collector->machines()
+                .accessOf("Bearer " + content.collectors.first().uiToken, true)
+                .everything);
+    pairer.seek();
+    QTRY_COMPARE(found.size(), 3);
+    QVERIFY(found.last().first().value<Candidates>().first().isPaired);
+}
+
+void CollectorPairerTest::pairsWithATypedAddress()
+{
+    RunningCollector collector(folder(u"home"_s), u"Home"_s);
+    allowNext(collector->pairing());
+    CollectorPairer pairer(*m_paths);
+    connect(&pairer, &CollectorPairer::numberReady, &pairer, &CollectorPairer::confirm);
+    QSignalSpy paired(&pairer, &CollectorPairer::paired);
+    QVERIFY(pairer.connectTo(u"localhost:%1"_s.arg(collector.port())));
+    QTRY_COMPARE(paired.size(), 1);
+    // Kept, as discovery may not find it there.
+    QCOMPARE(list().collectors.first().byHand,
+             (QList<HostPort>{{u"localhost"_s, collector.port()}}));
+}
+
+void CollectorPairerTest::refusesATextThatIsNoAddress()
+{
+    CollectorPairer pairer(*m_paths);
+    QVERIFY(!pairer.connectTo(u"my home"_s));
+    QVERIFY(!pairer.isPairing());
+}
+
+void CollectorPairerTest::triesEveryAddressAtOnce()
+{
+    RunningCollector collector(folder(u"home"_s), u"Home"_s);
+    allowNext(collector->pairing());
+    QString error;
+    const auto local = LocalPairing::read(collector.paths().dataFolder(App::Collector), &error);
+    CollectorPairer::Candidate candidate;
+    candidate.id = local->fingerprint;
+    candidate.places = {{u"127.0.0.1"_s, 1}, {u"127.0.0.1"_s, collector.port()}};
+    CollectorPairer pairer(*m_paths);
+    connect(&pairer, &CollectorPairer::numberReady, &pairer, &CollectorPairer::confirm);
+    QSignalSpy paired(&pairer, &CollectorPairer::paired);
+    pairer.connectTo(candidate);
+    QTRY_COMPARE(paired.size(), 1);
+    QCOMPARE(list().collectors.first().last->port, collector.port());
+}
+
+// Those that were still silent end with the next try, and must not count as its own.
+void CollectorPairerTest::forgetsTheAddressesOfTheLastTry()
+{
+    RunningCollector collector(folder(u"home"_s), u"Home"_s);
+    QTcpServer silent; // takes connections, and never says a word
+    QVERIFY(silent.listen(QHostAddress::LocalHost));
+    const HostPort nobody{u"127.0.0.1"_s, silent.serverPort()};
+    QString error;
+    const auto local = LocalPairing::read(collector.paths().dataFolder(App::Collector), &error);
+    CollectorPairer::Candidate candidate;
+    candidate.id = local->fingerprint;
+    candidate.places = {{u"127.0.0.1"_s, collector.port()}, nobody, nobody};
+    CollectorPairer pairer(*m_paths);
+    connect(&pairer, &CollectorPairer::numberReady, &pairer, &CollectorPairer::confirm);
+    QSignalSpy failed(&pairer, &CollectorPairer::failed);
+    QSignalSpy paired(&pairer, &CollectorPairer::paired);
+    pairer.connectTo(candidate);
+    QTRY_COMPARE(failed.size(), 1);
+    QVERIFY(failed.first().first().toString().contains("not open"_L1));
+
+    allowNext(collector->pairing());
+    candidate.places.removeLast();
+    pairer.connectTo(candidate);
+    QTRY_VERIFY(!paired.isEmpty() || failed.size() > 1);
+    QVERIFY2(failed.size() == 1, qPrintable(failed.last().first().toString()));
+}
+
+void CollectorPairerTest::turnsAnotherCollectorAway()
+{
+    RunningCollector collector(folder(u"home"_s), u"Home"_s);
+    collector->pairing().open();
+    CollectorPairer::Candidate candidate;
+    candidate.id = testIdentity().fingerprint();
+    candidate.places = {{u"127.0.0.1"_s, collector.port()}};
+    CollectorPairer pairer(*m_paths);
+    QSignalSpy failed(&pairer, &CollectorPairer::failed);
+    pairer.connectTo(candidate);
+    QTRY_COMPARE(failed.size(), 1);
+    QVERIFY(failed.first().first().toString().contains("Another collector"_L1));
+    QVERIFY(collector->pairing().state().request.id.isEmpty());
+}
+
+void CollectorPairerTest::saysWhyItFailed()
+{
+    RunningCollector collector(folder(u"home"_s), u"Home"_s);
+    const QString address = u"127.0.0.1:%1"_s.arg(collector.port());
+    CollectorPairer pairer(*m_paths);
+    QSignalSpy failed(&pairer, &CollectorPairer::failed);
+    QVERIFY(pairer.connectTo(address));
+    QTRY_COMPARE(failed.size(), 1);
+    QVERIFY(failed.last().first().toString().contains("not open"_L1));
+
+    collector->pairing().open();
+    QSignalSpy number(&pairer, &CollectorPairer::numberReady);
+    QVERIFY(pairer.connectTo(address));
+    QTRY_COMPARE(number.size(), 1);
+    QTRY_VERIFY(!collector->pairing().state().request.id.isEmpty());
+    collector->pairing().refuse(collector->pairing().state().request.id);
+    QTRY_COMPARE(failed.size(), 2);
+    QVERIFY(failed.last().first().toString().contains("refused"_L1));
+    QVERIFY(list().collectors.isEmpty());
+}
+
+void CollectorPairerTest::cancelsQuietly()
+{
+    RunningCollector collector(folder(u"home"_s), u"Home"_s);
+    collector->pairing().open();
+    CollectorPairer pairer(*m_paths);
+    QSignalSpy failed(&pairer, &CollectorPairer::failed);
+    QSignalSpy number(&pairer, &CollectorPairer::numberReady);
+    QVERIFY(pairer.connectTo(u"127.0.0.1:%1"_s.arg(collector.port())));
+    QTRY_COMPARE(number.size(), 1);
+    pairer.cancel();
+    QTRY_VERIFY(collector->pairing().state().request.id.isEmpty()); // it was told
+    QVERIFY(failed.isEmpty());
+}
+
+void CollectorPairerTest::takesItsOldEntryOff()
+{
+    RunningCollector collector(folder(u"home"_s), u"Home"_s);
+    CollectorPairer pairer(*m_paths);
+    connect(&pairer, &CollectorPairer::numberReady, &pairer, &CollectorPairer::confirm);
+    QSignalSpy paired(&pairer, &CollectorPairer::paired);
+    for (int i = 1; i <= 2; ++i) {
+        allowNext(collector->pairing());
+        QVERIFY(pairer.connectTo(u"127.0.0.1:%1"_s.arg(collector.port())));
+        QTRY_COMPARE(paired.size(), i);
+        QCOMPARE(collector->machines().list().size(), 1);
+        QCOMPARE(list().collectors.size(), 1);
+    }
+    QCOMPARE(collector->machines().list().first().id, 2);
+}
+
+HIGHRAVEN_TLS_TEST_MAIN(CollectorPairerTest)
+#include "tst_collectorpairer.moc"

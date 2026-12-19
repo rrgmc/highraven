@@ -140,7 +140,7 @@ A turn often ends while GitHub works: the session turned on auto-merge, joined a
 
 ## API
 
-HTTPS with JSON bodies (plain HTTP on loopback until M4). Every request carries the token (`Authorization: Bearer …`) and the protocol version (`Highraven-Protocol: 1`). `GET /healthz` needs neither, and answers `{"app": "highraven-collector", "version", "protocol"}`.
+HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#identity-and-pairing). Every request carries the token (`Authorization: Bearer …`) and the protocol version (`Highraven-Protocol: 1`). `GET /healthz` needs neither, and answers `{"app": "highraven-collector", "version", "protocol", "name"}`; with a token it answers 401 to one that is not valid, so it tells a machine whether it is still paired.
 
 | Request | What |
 |---|---|
@@ -156,12 +156,15 @@ HTTPS with JSON bodies (plain HTTP on loopback until M4). Every request carries 
 | `GET /notices?since=…` | the notices of the last hour after that ID, oldest first, and the newest ID: `{"notices", "newest"}` |
 | `GET /forges` | the forge tokens that do not work now: `{"troubles": [{"host", "kind", "owners", "trouble", "until"}]}`. `trouble` is `rejected` or `rate_limited`, no `owners` means the host's fallback, and `until` is when it is tried again |
 | `GET /stream` | the live stream |
-| `POST /pair`, `GET`, `DELETE /machines/{id}` | [pairing](#pairing), the paired machines, and revoking one. `/pair` needs no token, and is refused unless pairing is open |
+| `POST /pair` | [pairing](#pairing), from the machine. It needs no token, and is refused unless pairing is open |
+| `GET /machines` | the paired machines: `{"machines": [{"id", "name", "local", "you", "paired_at", "last_heard"}]}`, where `you` marks the one that asks |
+| `DELETE /machines/{id}` | revoke one. With `this` in place of the ID, the one that asks: what a machine sends when its user takes the collector off the list |
+| `GET`, `POST`, `DELETE /pairing`, `PUT /pairing/{id}` | pairing, from the collector's own user: look, open, close, and `{"allow": true}` for the request with that ID. Each answers with the state: whether it is open, for how long, why not, and the machine that asks with its number |
 
 - **Batches in one transaction** also settle a small race: when a queue delivers the event that began a wait and the one that ended it, the notification tick never sees the session between the two.
 - **A refused event is dropped by Reporter,** not queued again, so the collector refuses only what is malformed. Anything else is a failure to retry. An event older than the log is not refused either: it is taken and changes nothing.
 - **A newer protocol is never dropped:** a batch with one event of a higher `v` is answered 426 as a whole, and waits in the queue until the collector is upgraded.
-- **What a caller may do** comes from [its token](#tokens) alone, in one place: send events, read notices, or everything.
+- **What a caller may do** comes from [its token](#tokens) alone, in one place: send events, read notices, or everything. `/pairing` takes only [the owner's token](#the-collectors-own-machine).
 - **A page goes on** from the `cursor` of its last entry, in `before`. `log_start` says how far back the log reaches, and `start_is_cut` that a session began before it.
 - **The filter** is JSON in the query: `state`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`.
 - **Times** are UTC with milliseconds, and durations are whole seconds (`worked_seconds`, `waiting_seconds`, `idle_seconds`).
@@ -189,10 +192,12 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 |---|---|---|
 | 400 | `bad_request` | malformed, or no protocol version |
 | 401 | `unauthorized` | no token, or a wrong one |
+| 401 | `removed` | the token of a machine that was removed: it has to be paired again |
 | 403 | `forbidden` | the token does not open this |
 | 404, 405 | `not_found`, `method_not_allowed` | no such route or thing; `Allow` says what the route takes |
 | 409 | `conflict` | a category's name is taken |
-| 413 | `too_large` | a body over 16 MB |
+| 413 | `too_large` | a body over 16 MB, or over 4 KB without a valid token |
+| 431 | | a head over 32 KB. The connection is closed |
 | 426 | `protocol_version` | another protocol; `version` is the collector's |
 | 500 | `store` | the database failed, and nothing has changed: try again |
 | 503 | `stopping` | the collector is stopping: try again |
@@ -209,6 +214,7 @@ Server-sent events:
 | `activity` | empty: the feed has something new |
 | `forges` | the tokens that do not work now, as `GET /forges` gives them. Only when that changes |
 | `notice` | one notice, with its ID as the event's |
+| `removed` | the machine was removed. The stream ends, and the client must not try again with this token |
 
 A caller that may only read notices gets `reset` and `notice`.
 
@@ -219,6 +225,16 @@ Its rules:
 - **Send a comment line every 25 s,** so proxies keep a quiet stream open, and no write timeout on the server may cut the stream.
 - **Shutting down ends every stream first,** or the server waits for clients that never leave.
 - **Notices carry IDs.** A client that reconnects with `Last-Event-ID` gets the notices it missed, for at most the last hour. Without one, it starts at the newest. IDs are never used again, even after old notices are deleted.
+
+### What a stranger can make it hold
+
+Anyone on the network reaches the port, and Qt's HTTP server reads a whole body before our code sees it ([platforms.md](platforms.md#the-http-server)). So a guard (`RequestGuard`) reads each connection first, and passes a request on only when its head is whole and what it announces is allowed:
+
+- **Without a valid token:** a body of 4 KB, which is more than pairing needs, and 10 s for the whole request.
+- **With one:** 16 MB, and 60 s without a byte.
+- **64 connections** that have not shown a valid token yet, 16 from one address. More are closed at once. A connection stops counting with its first valid token, and those from the collector's own computer are counted apart.
+
+So strangers together can make it hold a few megabytes. What they cannot do is end the connections that paired machines have, or keep out the programs beside the collector. What they can do, from four addresses or more and only while they go on, is delay a new connection: nobody can tell whose it is before its token. The events wait in their queue meanwhile. A machine's regular look is such a new connection too. So during a flood its programs can take the collector for silent and follow the next one, although their streams there still work (seen on macOS, M4).
 
 ## Pairing
 
@@ -294,6 +310,8 @@ Reporter and the UI pair with the collector beside them without any step. Each t
 
 - The client connects to `127.0.0.1` and accepts only the fingerprint from the file, so a program of another user that took the port gets nothing, not even the secret.
 - The collector takes it from loopback only. It does not need to be open for pairing, and can be used again: Reporter and the UI may both ask.
+- **It is one machine for the collector,** however often it pairs: a new `local` takes the place of the last one. Reporter and the UI look in [the list they share](design.md#pairing-a-machine) first, and only one at a time may pair.
+- **The owner's token** is made from the same secret. It opens everything, from loopback only, and is how `status`, `pair`, `machines` and the UI beside the collector open pairing. It changes with each start.
 - A file that others can open is not used.
 
 ### Tokens

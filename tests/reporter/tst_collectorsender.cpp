@@ -1,5 +1,6 @@
 #include "FakeCollector.h"
 #include "QueueFixture.h"
+#include "paired/CollectorWatch.h"
 #include "reporter/Outbox.h"
 
 #include <QTest>
@@ -49,7 +50,7 @@ class CollectorSenderTest : public QObject
 private slots:
     void init();
     void sends();
-    void showsNoTokenToAStranger();
+    void sendsNothingToAnotherKey();
     void followsNoRedirect();
     void waitsForItsCollector();
     void triesAgain_data();
@@ -59,25 +60,33 @@ private slots:
     void inBatches();
     void keepsItAcrossARestart();
     void eachCollectorOnItsOwn();
-    void aPathInTheAddress();
+    void oneThatIsPairedLater();
+    void oneThatIsForgotten();
+    void oneThatRemovedThisMachine();
     void anEventThatIsWrong();
 
 private:
-    void start(const QList<ReporterConfig::Collector> &collectors = {});
+    // Also again, as a Reporter that is started again.
+    void start(const QList<KnownCollector> &collectors = {});
+    void pair(const QList<KnownCollector> &collectors)
+    {
+        QString error;
+        const bool done =
+            PairedList(m_fixture->paths)
+                .change([&](PairedList::Content &all) { all.collectors = collectors; }, &error);
+        QVERIFY2(done, qPrintable(error));
+        if (m_watch)
+            m_watch->lookNow();
+    }
     void send(int first, int last)
     {
         for (int i = first; i <= last; ++i)
             QVERIFY(m_outbox->send(numbered(i)));
     }
     const CollectorSender &sender() const { return *m_outbox->senders().front(); }
-    ReporterConfig::Collector collector(const QString &path = {}) const
-    {
-        return {
-            .name = u"home"_s, .address = QUrl(m_collector->address() + path), .token = u"t0ken"_s};
-    }
-
     std::unique_ptr<QueueFixture> m_fixture;
     std::unique_ptr<FakeCollector> m_collector;
+    std::unique_ptr<CollectorWatch> m_watch;
     std::unique_ptr<Outbox> m_outbox;
     CollectorSender::Options m_options;
 };
@@ -85,6 +94,7 @@ private:
 void CollectorSenderTest::init()
 {
     m_outbox.reset();
+    m_watch.reset();
     m_fixture = std::make_unique<QueueFixture>();
     m_collector = std::make_unique<FakeCollector>();
     m_collector->listen();
@@ -93,14 +103,17 @@ void CollectorSenderTest::init()
     m_options.longestPause = 40ms;
 }
 
-void CollectorSenderTest::start(const QList<ReporterConfig::Collector> &collectors)
+void CollectorSenderTest::start(const QList<KnownCollector> &collectors)
 {
     m_outbox.reset();
-    m_outbox = std::make_unique<Outbox>(
-        m_fixture->paths,
-        collectors.isEmpty() ? QList<ReporterConfig::Collector>{collector()} : collectors,
-        m_options);
+    m_watch.reset();
+    pair(collectors.isEmpty() ? QList<KnownCollector>{m_collector->known()} : collectors);
+    m_watch = std::make_unique<CollectorWatch>(
+        m_fixture->paths, TokenKind::Reporter,
+        CollectorLink::Timing{.lookEvery = 1min, .firstPause = 10ms, .lastPause = 40ms});
     QString error;
+    QVERIFY2(m_watch->start(&error), qPrintable(error));
+    m_outbox = std::make_unique<Outbox>(m_fixture->paths, *m_watch, m_options);
     QVERIFY2(m_outbox->start(&error), qPrintable(error));
 }
 
@@ -110,17 +123,16 @@ void CollectorSenderTest::sends()
     send(1, 3);
     QTRY_COMPARE(m_collector->taken, ids(1, 3));
     QTRY_COMPARE(sender().queue().count(), 0);
-    QVERIFY(sender().isReached());
+    QVERIFY(sender().link().isAnswering());
     QVERIFY(sender().lastSent().isValid());
     QCOMPARE(sender().lastError(), QString());
 
     const FakeCollector::Request &first = m_collector->requests.first();
     QCOMPARE(first.path, "/healthz");
-    QVERIFY(!first.headers.contains("authorization"));
     const FakeCollector::Request &post = m_collector->requests[1];
     QCOMPARE(post.method, "POST");
     QCOMPARE(post.path, "/events");
-    QCOMPARE(post.headers.value("authorization"), "Bearer t0ken");
+    QCOMPARE(post.headers.value("authorization"), "Bearer reporter-home");
     QCOMPARE(post.headers.value("highraven-protocol"), "1");
     QCOMPARE(post.headers.value("content-type"), "application/json");
     send(4, 4); // and nothing is asked again while all is well
@@ -132,30 +144,29 @@ void CollectorSenderTest::sends()
         std::count_if(m_collector->requests.cbegin(), m_collector->requests.cend(), isQuestion), 1);
 }
 
-void CollectorSenderTest::showsNoTokenToAStranger()
+void CollectorSenderTest::sendsNothingToAnotherKey()
 {
-    m_collector->health = [](const FakeCollector::Request &) {
-        return FakeCollector::Answer{.body = R"({"app":"something else"})"};
-    };
-    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"is no collector"_s));
-    start();
+    FakeCollector other(u"other"_s);
+    other.listen();
+    KnownCollector moved = m_collector->known();
+    moved.last = other.known().last;
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"another program or collector"_s));
+    start({moved});
     send(1, 1);
-    QTRY_VERIFY(m_collector->requests.size() > 3);
-    for (const FakeCollector::Request &request : std::as_const(m_collector->requests)) {
-        QCOMPARE(request.path, "/healthz");
-        QVERIFY(!request.headers.contains("authorization"));
-    }
+    QTRY_VERIFY(!sender().lastError().isEmpty());
+    QCOMPARE(other.requests.size(), 0);
     QCOMPARE(sender().queue().count(), 1);
-    QVERIFY(sender().lastError().contains("is no collector"_L1));
 }
 
 void CollectorSenderTest::followsNoRedirect()
 {
-    FakeCollector other;
+    FakeCollector other(u"other"_s);
     other.listen();
     m_collector->events = [&other](const FakeCollector::Request &) {
-        return FakeCollector::Answer{
-            .status = 307, .headers = "Location: " + other.address().toLatin1() + "/events\r\n"};
+        return FakeCollector::Answer{.status = 307,
+                                     .headers = "Location: https://" +
+                                                other.known().last->toString().toLatin1() +
+                                                "/events\r\n"};
     };
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"answered 307"_s));
     start();
@@ -171,19 +182,18 @@ void CollectorSenderTest::waitsForItsCollector()
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot be sent to"_s)); // once
     start();
     send(1, 5);
-    QTRY_VERIFY(!sender().lastError().isEmpty());
-    QTest::qWait(100);
-    QVERIFY(!sender().isReached());
+    QTRY_VERIFY_WITH_TIMEOUT(!sender().lastError().isEmpty(), 20000);
+    QVERIFY(!sender().link().isAnswering());
     m_collector->listen();
-    QTRY_COMPARE(m_collector->taken, ids(1, 5));
+    QTRY_COMPARE_WITH_TIMEOUT(m_collector->taken, ids(1, 5), 20000);
     QTRY_VERIFY(sender().lastError().isEmpty());
     // It goes away again, in the middle of a day.
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot be sent to"_s));
     m_collector->close();
     send(6, 8);
-    QTRY_VERIFY(!sender().isReached());
+    QTRY_VERIFY_WITH_TIMEOUT(!sender().link().isAnswering(), 20000);
     m_collector->listen();
-    QTRY_COMPARE(m_collector->taken, ids(1, 8));
+    QTRY_COMPARE_WITH_TIMEOUT(m_collector->taken, ids(1, 8), 20000);
 }
 
 void CollectorSenderTest::triesAgain_data()
@@ -200,7 +210,7 @@ void CollectorSenderTest::triesAgain()
 {
     QFETCH(int, status);
     QFETCH(bool, cut);
-    m_options.answerLimit = 100ms;
+    m_options.answerLimit = 1s; // a new connection with its keys included
     int failures = 0;
     m_collector->events =
         [&](const FakeCollector::Request &) -> std::optional<FakeCollector::Answer> {
@@ -211,7 +221,7 @@ void CollectorSenderTest::triesAgain()
         return FakeCollector::Answer{
             .status = status, .body = R"({"refused":[],"message":"no"})", .cut = cut};
     };
-    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot be sent to"_s));
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"did not take events"_s));
     start();
     send(1, 3);
     QTRY_COMPARE(m_collector->taken, ids(1, 3));
@@ -224,7 +234,7 @@ void CollectorSenderTest::triesAgain()
 void CollectorSenderTest::dropsWhatIsRefused()
 {
     m_collector->isAway = true; // until all three wait
-    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"is no collector"_s));
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot be sent to: .* answered 502"_s));
     m_collector->events = [](const FakeCollector::Request &request) {
         return FakeCollector::Answer{.body = R"({"refused":[{"index":1,"id":")" +
                                              request.ids().value(1).toLatin1() +
@@ -245,7 +255,7 @@ void CollectorSenderTest::dropsWhatIsRefused()
 void CollectorSenderTest::findsTheOneThatIsWrong()
 {
     m_collector->isAway = true;
-    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"is no collector"_s));
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot be sent to: .* answered 502"_s));
     m_collector->events = [](const FakeCollector::Request &request) {
         if (request.ids().contains(idOf(3)))
             return FakeCollector::Answer{.status = 413, .body = R"({"message":"too large"})"};
@@ -265,7 +275,7 @@ void CollectorSenderTest::inBatches()
 {
     m_options.batchEvents = 10;
     m_collector->isAway = true;
-    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"is no collector"_s));
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot be sent to: .* answered 502"_s));
     start();
     send(1, 95);
     QTRY_VERIFY(!sender().lastError().isEmpty());
@@ -278,7 +288,7 @@ void CollectorSenderTest::inBatches()
 void CollectorSenderTest::keepsItAcrossARestart()
 {
     m_collector->isAway = true;
-    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"is no collector"_s));
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot be sent to: .* answered 502"_s));
     start();
     send(1, 5);
     QTRY_VERIFY(!sender().lastError().isEmpty());
@@ -290,30 +300,73 @@ void CollectorSenderTest::keepsItAcrossARestart()
 
 void CollectorSenderTest::eachCollectorOnItsOwn()
 {
-    FakeCollector second;
+    FakeCollector second(u"work"_s);
     second.listen();
     m_collector->isAway = true;
-    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"is no collector"_s));
-    ReporterConfig::Collector away = collector();
-    start({away, {.name = u"work"_s, .address = QUrl(second.address()), .token = u"other"_s}});
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot be sent to: .* answered 502"_s));
+    start({m_collector->known(), second.known()});
     send(1, 3);
     QTRY_COMPARE(second.taken, ids(1, 3));
     QCOMPARE(sender().queue().count(), 3);
     for (const FakeCollector::Request &request : std::as_const(second.requests))
-        QVERIFY(request.headers.value("authorization") != "Bearer t0ken");
+        QCOMPARE(request.headers.value("authorization"), "Bearer reporter-work");
     QTRY_VERIFY(!sender().lastError().isEmpty());
     m_collector->isAway = false;
     QTRY_COMPARE(m_collector->taken, ids(1, 3));
     QCOMPARE(second.taken, ids(1, 3));
 }
 
-void CollectorSenderTest::aPathInTheAddress()
+// Pairing while Reporter runs, such as from the UI.
+void CollectorSenderTest::oneThatIsPairedLater()
 {
-    start({collector(u"/raven/"_s)});
-    send(1, 1);
-    QTRY_COMPARE(m_collector->taken, ids(1, 1));
-    QCOMPARE(m_collector->requests[0].path, "/raven/healthz");
-    QCOMPARE(m_collector->requests[1].path, "/raven/events");
+    FakeCollector second(u"work"_s);
+    second.listen();
+    start();
+    send(1, 2);
+    pair({m_collector->known(), second.known()});
+    QTRY_COMPARE(m_outbox->senders().size(), 2);
+    send(3, 4);
+    QTRY_COMPARE(second.taken, ids(3, 4));
+    QTRY_COMPARE(m_collector->taken, ids(1, 4));
+}
+
+void CollectorSenderTest::oneThatIsForgotten()
+{
+    FakeCollector second(u"work"_s);
+    second.listen();
+    second.isAway = true;
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot be sent to: .* answered 502"_s));
+    start({m_collector->known(), second.known()});
+    send(1, 2);
+    const QDir queues(m_fixture->paths.dataFolder(App::Reporter) + u"/queues"_s);
+    QCOMPARE(queues.entryList(QDir::Dirs | QDir::NoDotAndDotDot).size(), 2);
+    QTRY_VERIFY(!m_outbox->senders().back()->lastError().isEmpty());
+    pair({m_collector->known()});
+    QTRY_COMPARE(m_outbox->senders().size(), 1);
+    QCOMPARE(queues.entryList(QDir::Dirs | QDir::NoDotAndDotDot).size(), 1);
+    send(3, 3);
+    QTRY_COMPARE(m_collector->taken, ids(1, 3));
+}
+
+// Its queue stays for when it is paired again, with other tokens.
+void CollectorSenderTest::oneThatRemovedThisMachine()
+{
+    const auto whatATokenGets = [](const FakeCollector::Request &request) {
+        return request.headers.value("authorization") == "Bearer new"
+                   ? FakeCollector::healthy()
+                   : FakeCollector::Answer{.status = 401, .body = R"({"error":"removed"})"};
+    };
+    m_collector->health = whatATokenGets;
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"was removed from the collector"_s));
+    start();
+    send(1, 2);
+    QTRY_COMPARE(sender().link().state(), CollectorLink::State::Removed);
+    QVERIFY(m_collector->taken.isEmpty());
+    QCOMPARE(sender().queue().count(), 2);
+    KnownCollector again = m_collector->known();
+    again.reporterToken = "new";
+    pair({again});
+    QTRY_COMPARE(m_collector->taken, ids(1, 2));
 }
 
 void CollectorSenderTest::anEventThatIsWrong()
@@ -326,5 +379,5 @@ void CollectorSenderTest::anEventThatIsWrong()
     QCOMPARE(sender().queue().count(), 0);
 }
 
-QTEST_GUILESS_MAIN(CollectorSenderTest)
+HIGHRAVEN_TLS_TEST_MAIN(CollectorSenderTest)
 #include "tst_collectorsender.moc"

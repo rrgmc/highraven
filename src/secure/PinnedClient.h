@@ -108,6 +108,10 @@ public:
     // Ends what is running with Aborted.
     ~PinnedClient() override;
 
+    // Nothing that is running tells `receiver` any more. For the destructor of an object that owns
+    // the client: it would hear of the end when parts of it are gone already.
+    void stopTelling(const QObject *receiver);
+
     // The host may be a name or an address. For the requests from now on.
     void setAddress(const QString &host, quint16 port);
     QString host() const { return m_host; }

@@ -6,11 +6,14 @@
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/Texts.h"
+#include "ui/sessions/CopyCategoriesDialog.h"
 #include "ui/sessions/SessionDetails.h"
 
 #include <QCalendarWidget>
 #include <QLabel>
+#include <QListWidget>
 #include <QMenuBar>
+#include <QPushButton>
 #include <QScrollBar>
 #include <QSplitter>
 #include <QTemporaryDir>
@@ -198,7 +201,7 @@ private slots:
 
         // And not any more with another collector.
         TestServer other;
-        live->panels.choice.known.append({"two", "Office", other.url({})});
+        live->panels.choice.known.append({"two", "Office", other.place(), true, {}});
         live->panels.choice.choose("two");
         QTRY_VERIFY(messageOf(*details).contains("Office does not know this session"));
         QVERIFY(!details->known());
@@ -207,15 +210,15 @@ private slots:
 
     void detailsWithoutTheCollector()
     {
-        live->panels.choice.known[0].address = QUrl("http://127.0.0.1:1");
+        live->panels.choice.known[0].address = "127.0.0.1:1";
         live->data().start();
         SessionDetails *details = live->panels.windows.open("claude:checkout");
         QTRY_VERIFY(messageOf(*details).contains("Home does not answer"));
-        live->panels.choice.known[0].address = live->server.url({});
+        live->panels.choice.known[0].address = live->server.place();
         live->data().client().reconnect();
         QTRY_VERIFY(details->known());
 
-        live->panels.choice.known[0].address = QUrl("http://127.0.0.1:1");
+        live->panels.choice.known[0].address = "127.0.0.1:1";
         live->data().client().reconnect();
         auto *note = details->findChild<QLabel *>("panelNote");
         QTRY_VERIFY(note->isVisible());
@@ -234,7 +237,7 @@ private slots:
         QVERIFY(button.toolTip().contains("Chosen automatically"));
 
         TestServer other;
-        live->panels.choice.known.append({"two", "The office", other.url({})});
+        live->panels.choice.known.append({"two", "The office", other.place(), true, {}});
         QMenu *menu = button.menu();
         emit menu->aboutToShow();
         QVERIFY(menu->findChild<QAction *>("automatic")->isChecked());
@@ -247,15 +250,45 @@ private slots:
         emit menu->aboutToShow();
         QVERIFY(actionOf(*menu, "The office")->isChecked());
 
-        live->panels.choice.known[1].address = QUrl("http://127.0.0.1:1");
+        live->panels.choice.known[1].address = "127.0.0.1:1";
         live->data().client().reconnect();
         QTRY_VERIFY(button.toolTip().contains("Does not answer"));
         emit menu->aboutToShow();
-        live->panels.choice.known[1].address = other.url({});
+        live->panels.choice.known[1].address = other.place();
         QAction *retry = menu->findChild<QAction *>("reconnect");
         QVERIFY(retry);
         retry->trigger();
         QTRY_VERIFY(live->data().isLive());
+    }
+
+    void copiesCategories()
+    {
+        live->board().addCategory("Client work", "#3b82f6");
+        QVERIFY(live->connect());
+        TestServer other;
+        other.board->addCategory("client WORK", "#ef4444");
+        other.board->addCategory("Side projects", "#22c55e");
+        other.board->addCategory("Music", "#a855f7");
+        QVERIFY(!CopyCategoriesDialog::isPossible(live->data()));
+        live->panels.choice.known.append({"two", "The office", other.place(), true, {}});
+        QVERIFY(CopyCategoriesDialog::isPossible(live->data()));
+
+        CopyCategoriesDialog dialog(live->data());
+        dialog.show();
+        auto *list = dialog.findChild<QListWidget *>("categories");
+        QTRY_COMPARE(list->count(), 3);
+        QVERIFY(list->item(0)->text().contains("already here"));
+        auto *copy = dialog.findChild<QPushButton *>("copy");
+        QTRY_VERIFY(copy->isEnabled());
+        copy->click();
+        QTRY_COMPARE(dialog.result(), int(QDialog::Accepted));
+        const QList<Category> &now = live->data().categories().categories;
+        QTRY_COMPARE(now.size(), 3);
+        QCOMPARE(now[0].colour, QStringLiteral("#3b82f6")); // as it was
+        QCOMPARE(now[1].name, QStringLiteral("Side projects"));
+        QCOMPARE(now[1].colour, QStringLiteral("#22c55e"));
+        QCOMPARE(now[2].name, QStringLiteral("Music"));
+        QCOMPARE(other.board->categories().categories.size(), 3); // nothing went there
     }
 
     // The whole window, as the program makes it.

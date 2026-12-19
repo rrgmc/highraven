@@ -3,7 +3,11 @@
 #include "TestBoard.h"
 #include "collector/Api.h"
 #include "collector/LiveStream.h"
+#include "collector/Machines.h"
+#include "collector/PairingDesk.h"
 #include "collector/QtHttpServer.h"
+#include "secure/TestServer.h"
+#include "secure/Tls.h"
 
 #include <QEventLoop>
 #include <QJsonDocument>
@@ -15,28 +19,54 @@
 namespace highraven::testing
 {
 
-inline const QString kToken = QStringLiteral("a-token-for-tests");
+// Of the one machine that is paired with it, and that has the ID 1.
+inline const QString kToken = QStringLiteral("a-token-for-tests"); // the UI's
+inline const QString kReporterToken = QStringLiteral("a-reporter-token-for-tests");
+// Of the collector's own user, on its own computer.
+inline const QString kOwnerToken = QStringLiteral("an-owner-token-for-tests");
 
-// The whole collector but its start, on a free port, or on the one given.
+// The whole collector but its start, over HTTPS on a free port, or on the one given.
 class TestServer
 {
 public:
     explicit TestServer(const LiveStream::Timing &timing = {},
-                        const QTimeZone &timeZone = QTimeZone::UTC, quint16 port = 0)
+                        const QTimeZone &timeZone = QTimeZone::UTC,
+                        const QtHttpServer::Limits &limits = {}, quint16 port = 0,
+                        const CollectorIdentity &key = identity())
         : board({}, timeZone),
           stream(*board, timing),
-          m_api(*board, stream, AccessList(kToken)),
-          server([this](const HttpRequest &request) { return m_api.answer(request); })
+          machines(board.store(), [this] { return board.time(); }),
+          pairing(key.fingerprint(), QStringLiteral("Home"), machines),
+          m_api(*board, stream, machines, pairing, QStringLiteral("Home")),
+          server([this](const HttpRequest &request) { return m_api.answer(request); },
+                 [this](const RequestHead &head, const QHostAddress &from) {
+                     return m_api.admit(head, from);
+                 },
+                 serverTls(key), limits)
     {
+        machines.add({QStringLiteral("laptop"), TokenHash::of(kReporterToken.toUtf8()),
+                      TokenHash::of(kToken.toUtf8()), false});
+        machines.setOwner(TokenHash::of(kOwnerToken.toUtf8()));
+        QObject::connect(&machines, &Machines::removed, &stream, &LiveStream::dismiss);
         m_network.setProxy(QNetworkProxy::NoProxy);
         if (!server.listen(QHostAddress::LocalHost, port))
             qFatal("cannot listen: %s", qPrintable(server.errorString()));
     }
 
+    static const CollectorIdentity &identity()
+    {
+        static const bool hasTls = useSystemTls();
+        if (!hasTls)
+            qFatal("this system has no TLS");
+        return testIdentity();
+    }
+
     QUrl url(const QString &path) const
     {
-        return QUrl(QStringLiteral("http://127.0.0.1:%1%2").arg(server.port()).arg(path));
+        return QUrl(QStringLiteral("https://127.0.0.1:%1%2").arg(server.port()).arg(path));
     }
+
+    QString place() const { return QStringLiteral("127.0.0.1:%1").arg(server.port()); }
 
     QNetworkRequest request(const QString &path) const
     {
@@ -58,6 +88,7 @@ public:
         typed.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
         QNetworkReply *reply = m_network.sendCustomRequest(typed, method, body);
         reply->setParent(&m_network);
+        reply->ignoreSslErrors(); // PinnedClient has tests of its own for the key
         QEventLoop loop;
         QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
         loop.exec();
@@ -75,6 +106,8 @@ public:
 
     TestBoard board;
     LiveStream stream;
+    Machines machines;
+    PairingDesk pairing;
 
 private:
     Api m_api;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "collector/RequestGuard.h"
+
 #include <QByteArray>
 #include <QHostAddress>
 #include <QHttpHeaders>
@@ -20,6 +22,10 @@ struct HttpRequest {
     QUrlQuery query;
     QHttpHeaders headers;
     QByteArray body;
+    QHostAddress from;
+    // The client wants to send a larger body than was admitted, so this has none. It is only asked
+    // what to answer.
+    bool isTooLarge = false;
 };
 
 // An answer that stays open: server-sent events. The server owns it. It is there until `closed`,
@@ -63,11 +69,18 @@ class HttpServer : public QObject
 public:
     using Handler = std::function<HttpResponse(const HttpRequest &)>;
 
+    // What is asked before a request's body comes.
+    struct Admission {
+        bool isKnown = false; // it shows a token that is right
+        qint64 maxBody = 0;
+    };
+    using Admit = std::function<Admission(const RequestHead &head, const QHostAddress &from)>;
+
     using QObject::QObject;
 
-    // Port 0 takes a free one. On failure see errorString().
+    // Once for each address. Port 0 takes a free one. On failure see errorString().
     virtual bool listen(const QHostAddress &address, quint16 port) = 0;
-    virtual quint16 port() const = 0;
+    virtual quint16 port() const = 0; // of the first address
     virtual QString errorString() const = 0;
     // Takes no new connection any more. The open ones go on.
     virtual void stopListening() = 0;

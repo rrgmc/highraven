@@ -66,6 +66,12 @@ void NoticeState::setLastId(const QString &collector, qint64 id)
     m_lastIds.insert(collector, id);
 }
 
+void NoticeState::keepOnly(const QStringList &collectors)
+{
+    m_lastIds.removeIf(
+        [&collectors](const auto &last) { return !collectors.contains(last.key()); });
+}
+
 bool NoticeState::save(QString *error)
 {
     QJsonObject last;

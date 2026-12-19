@@ -1,6 +1,9 @@
 #include "tray/CollectorTray.h"
 
 #include "collector/Collector.h"
+#include "dialogs/MachinesDialog.h"
+#include "dialogs/PairMachineDialog.h"
+#include "tray/TrayDialog.h"
 
 #include <QCoreApplication>
 
@@ -30,15 +33,41 @@ Tray::Switch autostart(Collector &collector)
                 }};
 }
 
+// docs/design.md, "Pairing a machine".
+Tray::Command pairMachine(const AppPaths &paths)
+{
+    return {.text = Tr::tr("&Pair a Machine..."),
+            .run = TrayDialog([paths]() -> std::unique_ptr<QDialog> {
+                auto owner = PairMachineDialog::ownerOf(paths);
+                return owner ? std::make_unique<PairMachineDialog>(std::move(owner)) : nullptr;
+            })};
+}
+
+Tray::Command pairedMachines(const Collector &collector, const AppPaths &paths)
+{
+    return {.text = Tr::tr("Paired &Machines..."),
+            .run = TrayDialog([&collector, paths]() -> std::unique_ptr<QDialog> {
+                auto owner = PairMachineDialog::ownerOf(paths);
+                if (!owner)
+                    return nullptr;
+                auto dialog =
+                    std::make_unique<MachinesDialog>(owner.get(), collector.name(), [paths] {
+                        return PairMachineDialog::ownerOf(paths);
+                    });
+                owner.release()->setParent(dialog.get());
+                return dialog;
+            })};
+}
+
 } // namespace
 
-// "Pair a machine..." (docs/design.md, "Pairing a machine") joins these entries.
 Tray::Program collectorTray(Collector &collector, const AppPaths &paths)
 {
     return {.app = App::Collector,
             .name = paths.titled(QStringLiteral("High Raven Collector")),
             .look = [&collector] { return collectorView(collector.status()); },
             .openUi = [&collector] { collector.openUi(); },
+            .commands = {pairMachine(paths), pairedMachines(collector, paths)},
             .switches = {autostart(collector)},
             .stopText = Tr::tr("S&top the collector"),
             .stop = [] { QCoreApplication::quit(); }};

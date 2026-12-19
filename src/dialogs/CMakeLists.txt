@@ -1,0 +1,10 @@
+# The dialogs about collectors and machines (docs/design.md, "Several collectors"): connecting to a
+# collector, pairing a machine, and the lists of both. For the UI and for the menus of the trays.
+highraven_add_library(highraven_dialogs
+    CollectorsDialog.cpp CollectorsDialog.h
+    ConnectDialog.cpp ConnectDialog.h
+    DialogParts.cpp DialogParts.h
+    MachinesDialog.cpp MachinesDialog.h
+    PairMachineDialog.cpp PairMachineDialog.h)
+target_link_libraries(highraven_dialogs PUBLIC
+    highraven_paired highraven_protocol highraven_secure Qt6::Widgets)

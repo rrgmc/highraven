@@ -1,0 +1,254 @@
+#include "paired/PairedList.h"
+#include "platform/core/PrivateFiles.h"
+
+#include <QDir>
+#include <QFile>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include <memory>
+#include <thread>
+#include <vector>
+
+using namespace highraven;
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+KnownCollector made(const QString &name, bool isLocal = false)
+{
+    KnownCollector collector;
+    collector.id = Fingerprint::ofPublicKey(name.toUtf8());
+    collector.name = name;
+    collector.isLocal = isLocal;
+    collector.reporterToken = "hrr_" + name.toUtf8();
+    collector.uiToken = "hru_" + name.toUtf8();
+    return collector;
+}
+
+QStringList namesOf(const PairedList::Content &content)
+{
+    QStringList names;
+    for (const KnownCollector &collector : content.collectors)
+        names.append(collector.name);
+    return names;
+}
+
+} // namespace
+
+class PairedListTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init();
+    void isEmptyWithoutAFile();
+    void keepsEverything();
+    void isReadableByItsOwnerOnly();
+    void refusesADamagedFile_data();
+    void refusesADamagedFile();
+    void ranksANewOne();
+    void replacesOnePairedAgain();
+    void remembersAnOwnOneThatWasTakenOff();
+    void losesNoChangeOfAnother();
+    void readsPlaces_data();
+    void readsPlaces();
+    void namesTheMachine();
+
+private:
+    PairedList::Content load()
+    {
+        QString error;
+        const auto content = PairedList(*m_paths).load(&error);
+        if (!content)
+            qWarning("%s", qPrintable(error));
+        return content.value_or(PairedList::Content());
+    }
+
+    std::unique_ptr<QTemporaryDir> m_folder;
+    std::unique_ptr<AppPaths> m_paths;
+};
+
+void PairedListTest::init()
+{
+    m_folder = std::make_unique<QTemporaryDir>();
+    m_paths = std::make_unique<AppPaths>(m_folder->path());
+}
+
+void PairedListTest::isEmptyWithoutAFile()
+{
+    QString error;
+    const auto content = PairedList(*m_paths).load(&error);
+    QVERIFY(content && content->collectors.isEmpty());
+    QVERIFY(error.isEmpty());
+}
+
+void PairedListTest::keepsEverything()
+{
+    KnownCollector home = made(u"Home \u00e9\u4e2d"_s);
+    home.last = HostPort{u"192.0.2.7"_s, 47611};
+    home.byHand = {{u"home.example"_s, 47611}, {u"2001:db8::7"_s, 1234}};
+    const KnownCollector own = made(u"laptop"_s, true);
+    QString error;
+    QVERIFY2(PairedList(*m_paths).change(
+                 [&](PairedList::Content &content) {
+                     content.add(home);
+                     content.add(own);
+                     content.declined.append(Fingerprint::ofPublicKey("old"));
+                 },
+                 &error),
+             qPrintable(error));
+    const PairedList::Content content = load();
+    QCOMPARE(content.collectors, (QList<KnownCollector>{home, own}));
+    QCOMPARE(content.declined, QList{Fingerprint::ofPublicKey("old")});
+}
+
+void PairedListTest::isReadableByItsOwnerOnly()
+{
+    QString error;
+    const PairedList list(*m_paths);
+    QVERIFY(
+        list.change([](PairedList::Content &content) { content.add(made(u"home"_s)); }, &error));
+    QVERIFY(isPrivate(list.path()));
+    QVERIFY(isPrivate(QFileInfo(list.path()).path()));
+}
+
+void PairedListTest::refusesADamagedFile_data()
+{
+    QTest::addColumn<QByteArray>("text");
+    QTest::newRow("nothing") << QByteArray();
+    QTest::newRow("no JSON") << QByteArray("{");
+    QTest::newRow("a newer one") << QByteArray(R"({"version": 2, "collectors": []})");
+    QTest::newRow("an entry") << QByteArray(R"({"version": 1, "collectors": [{"name": "x"}]})");
+}
+
+// Never read as "no collectors", which the next change would then write over it.
+void PairedListTest::refusesADamagedFile()
+{
+    QFETCH(const QByteArray, text);
+    QString error;
+    const PairedList list(*m_paths);
+    QVERIFY(
+        list.change([](PairedList::Content &content) { content.add(made(u"home"_s)); }, &error));
+    QFile file(list.path());
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write(text);
+    file.close();
+    QVERIFY(!list.load(&error));
+    QVERIFY2(error.contains("collectors.json"_L1), qPrintable(error));
+    QVERIFY(!list.change([](PairedList::Content &content) { content.add(made(u"x"_s)); }, &error));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), text);
+}
+
+void PairedListTest::ranksANewOne()
+{
+    PairedList::Content content;
+    content.add(made(u"own"_s, true));
+    content.add(made(u"home"_s));
+    content.add(made(u"office"_s));
+    QCOMPARE(namesOf(content), (QStringList{u"home"_s, u"office"_s, u"own"_s}));
+    content.add(made(u"own 2"_s, true));
+    QCOMPARE(content.collectors.last().name, u"own 2"_s);
+}
+
+void PairedListTest::replacesOnePairedAgain()
+{
+    PairedList::Content content;
+    KnownCollector home = made(u"home"_s);
+    home.byHand = {{u"home.example"_s, 47611}};
+    content.add(home);
+    content.add(made(u"office"_s));
+    KnownCollector again = made(u"home"_s);
+    again.name = u"new name"_s;
+    again.uiToken = "hru_new";
+    again.byHand = {{u"192.0.2.7"_s, 47611}};
+    content.add(again);
+    QCOMPARE(namesOf(content), (QStringList{u"new name"_s, u"office"_s}));
+    QCOMPARE(content.collectors.first().uiToken, QByteArray("hru_new"));
+    QCOMPARE(content.collectors.first().byHand.size(), 2);
+}
+
+void PairedListTest::remembersAnOwnOneThatWasTakenOff()
+{
+    PairedList::Content content;
+    const KnownCollector own = made(u"own"_s, true);
+    content.add(own);
+    content.add(made(u"home"_s));
+    QVERIFY(content.remove(own.id));
+    QVERIFY(content.remove(made(u"home"_s).id));
+    QVERIFY(!content.remove(own.id));
+    QCOMPARE(content.declined, QList{own.id});
+    content.add(own); // by hand
+    QVERIFY(content.declined.isEmpty());
+}
+
+// Reporter and the UI both write it.
+void PairedListTest::losesNoChangeOfAnother()
+{
+    std::vector<std::thread> writers;
+    for (int writer = 0; writer < 4; ++writer) {
+        writers.emplace_back([this, writer] {
+            const PairedList list(*m_paths);
+            for (int i = 0; i < 5; ++i) {
+                QString error;
+                list.change(
+                    [&](PairedList::Content &content) {
+                        content.add(made(u"%1-%2"_s.arg(writer).arg(i)));
+                    },
+                    &error);
+            }
+        });
+    }
+    for (std::thread &writer : writers)
+        writer.join();
+    QCOMPARE(load().collectors.size(), 20);
+}
+
+void PairedListTest::readsPlaces_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<QString>("place"); // empty for none
+    QTest::newRow("a name") << u" home "_s << u"home:47611"_s;
+    QTest::newRow("a port") << u"home.example:1234"_s << u"home.example:1234"_s;
+    QTest::newRow("an address") << u"192.0.2.7"_s << u"192.0.2.7:47611"_s;
+    QTest::newRow("a link") << u"https://192.0.2.7:1234/"_s << u"192.0.2.7:1234"_s;
+    QTest::newRow("IPv6") << u"2001:db8::7"_s << u"[2001:db8::7]:47611"_s;
+    QTest::newRow("IPv6 and a port") << u"[2001:db8::7]:1234"_s << u"[2001:db8::7]:1234"_s;
+    QTest::newRow("nothing") << u" "_s << QString();
+    QTest::newRow("words") << u"my home"_s << QString();
+    QTest::newRow("a path") << u"home/x"_s << QString();
+    QTest::newRow("a user") << u"me@home"_s << QString();
+    QTest::newRow("a wrong port") << u"home:99999"_s << QString();
+    QTest::newRow("no port") << u"home:0"_s << QString();
+}
+
+void PairedListTest::readsPlaces()
+{
+    QFETCH(const QString, text);
+    QFETCH(const QString, place);
+    const auto read = HostPort::parse(text, 47611);
+    QCOMPARE(read ? read->toString() : QString(), place);
+    if (read)
+        QCOMPARE(HostPort::parse(read->toString(), 0), read);
+}
+
+void PairedListTest::namesTheMachine()
+{
+    const QString system = machineName(*m_paths);
+    QVERIFY(!system.isEmpty());
+    QVERIFY(QDir().mkpath(m_paths->dataFolder(App::Reporter)));
+    QFile file(m_paths->configFile(App::Reporter));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(R"({"heartbeat_seconds": 5})");
+    file.close();
+    QCOMPARE(machineName(*m_paths), system);
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write(R"({"machine": " work laptop "})");
+    file.close();
+    QCOMPARE(machineName(*m_paths), u"work laptop"_s);
+}
+
+QTEST_GUILESS_MAIN(PairedListTest)
+#include "tst_pairedlist.moc"

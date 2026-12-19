@@ -1,48 +1,45 @@
 #pragma once
 
-#include "reporter/ReporterConfig.h"
 #include "reporter/SendQueue.h"
+#include "secure/PinnedClient.h"
 
 #include <QDateTime>
-#include <QNetworkAccessManager>
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
 
 #include <chrono>
 
-class QNetworkReply;
-
 namespace highraven
 {
 
+class CollectorLink;
+
 // Sends one collector its events, oldest first, from a queue of its own on disk. A newer event
-// never overtakes the queue. Each Reporter has one of these for every collector, and none waits for
-// another.
+// never overtakes the queue. Reporter has one of these for every paired collector, and none waits
+// for another.
 //
 // An event leaves the queue when the collector has answered for it: taken, or refused, which is
-// logged. Whatever else goes wrong is tried again: first the collector is asked who it is
-// (/healthz, without the token), every 5 s and then less often, up to every 30 s.
+// logged. Whatever else goes wrong is tried again. Whether the collector is there, and where, is
+// the link's work.
 class CollectorSender : public QObject
 {
     Q_OBJECT
 
 public:
     struct Options {
+        // After an answer that is none, such as "busy": from the first to the longest, doubling.
         std::chrono::milliseconds firstPause{5000};
         std::chrono::milliseconds longestPause{30000};
-        // Who it is takes no time to say. Over plain HTTP, Qt on macOS does not tell of a refused
-        // connection (docs/platforms.md, "Qt"), so there only this limit notices it.
-        std::chrono::milliseconds askLimit{5000};
-        std::chrono::milliseconds answerLimit{30000}; // for events
+        std::chrono::milliseconds answerLimit{30000};
         qsizetype batchEvents = 500;
         qint64 batchBytes = 4 * 1024 * 1024; // a collector takes 16 MB
         SendQueue::Limits limits;
     };
 
-    // `folder` is the queue's.
-    CollectorSender(const ReporterConfig::Collector &collector, const QString &folder,
-                    const Options &options, QObject *parent = nullptr);
+    // `folder` is the queue's. The link must outlive this.
+    CollectorSender(CollectorLink &link, const QString &folder, const Options &options,
+                    QObject *parent = nullptr);
     ~CollectorSender() override;
 
     // Opens the queue, and begins to send what waits in it.
@@ -52,35 +49,31 @@ public:
     // Sends nothing more. What is in the queue stays there.
     void stop();
 
-    QString name() const { return m_collector.name; }
+    const CollectorLink &link() const { return m_link; }
     const SendQueue &queue() const { return m_queue; }
-    bool isReached() const { return m_reached; }
     // When it last took events, and the last thing that went wrong; empty while all is well.
     QDateTime lastSent() const { return m_lastSent; }
-    QString lastError() const { return m_lastError; }
+    QString lastError() const;
     qint64 refused() const { return m_refused; }
 
 private:
-    void ask();
-    void asked(QNetworkReply *reply);
+    void linkChanged();
     void sendNext();
-    void sent(QNetworkReply *reply, const SendQueue::Batch &batch);
+    void sent(const PinnedAnswer &answer, const SendQueue::Batch &batch);
     void logRefused(const QJsonObject &answer, const SendQueue::Batch &batch);
     void tryLater(const QString &error);
-    QNetworkRequest request(const QString &path, std::chrono::milliseconds limit) const;
     void keepTidy();
 
-    ReporterConfig::Collector m_collector;
+    CollectorLink &m_link;
     Options m_options;
     SendQueue m_queue;
-    QNetworkAccessManager m_network;
-    QPointer<QNetworkReply> m_reply; // of the one request at a time
-    QTimer m_retry;
+    QPointer<PinnedReply> m_reply; // of the one request at a time
+    QTimer m_retry;                // runs while it waits
     QTimer m_tidy;
     std::chrono::milliseconds m_pause{0};
     qsizetype m_batchEvents = 0; // fewer while a batch is refused as a whole
     bool m_started = false;
-    bool m_reached = false;
+    bool m_wasAnswering = false;
     QDateTime m_lastSent;
     QString m_lastError;
     qint64 m_refused = 0;

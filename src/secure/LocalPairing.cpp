@@ -18,6 +18,11 @@ QString LocalPairing::fileIn(const QString &collectorFolder)
     return collectorFolder + "/pairing.json"_L1;
 }
 
+QByteArray LocalPairing::ownerToken() const
+{
+    return "hro_" + secret.toHex();
+}
+
 std::optional<LocalPairing> LocalPairing::write(const QString &collectorFolder, quint16 port,
                                                 const Fingerprint &fingerprint, QString *error)
 {

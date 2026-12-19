@@ -34,6 +34,8 @@ void Tray::fillMenu()
     QAction *open = m_menu.addAction(tr("&Open High Raven"));
     connect(open, &QAction::triggered, this, [this] { m_program.openUi(); });
     m_menu.setDefaultAction(open); // what a click on the icon does
+    for (const Command &entry : m_program.commands)
+        connect(m_menu.addAction(entry.text), &QAction::triggered, this, entry.run);
     m_menu.addSeparator();
     for (const Switch &entry : m_program.switches) {
         QAction *action = m_menu.addAction(entry.text);

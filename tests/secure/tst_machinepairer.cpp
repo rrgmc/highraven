@@ -57,7 +57,7 @@ public:
     QStringList steps;
     bool silent = false;
     CollectorPairing pairing;
-    TestServer server;
+    TlsTestServer server;
 };
 
 // The machine's side, and what it said.
@@ -288,7 +288,7 @@ void MachinePairerTest::saysWhyItFailed()
     QFETCH(int, status);
     QFETCH(QByteArray, body);
     QFETCH(Failure, why);
-    TestServer server(testIdentity(), [&](const QHttpServerRequest &, auto &&responder) {
+    TlsTestServer server(testIdentity(), [&](const QHttpServerRequest &, auto &&responder) {
         responder.write(body, "application/json",
                         static_cast<QHttpServerResponder::StatusCode>(status));
     });

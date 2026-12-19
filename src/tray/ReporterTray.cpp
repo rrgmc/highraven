@@ -1,7 +1,10 @@
 #include "tray/ReporterTray.h"
 
+#include "dialogs/ConnectDialog.h"
+#include "paired/CollectorWatch.h"
 #include "reporter/Notices.h"
 #include "reporter/Reporter.h"
+#include "tray/TrayDialog.h"
 
 #include <QCoreApplication>
 
@@ -47,15 +50,27 @@ Tray::Switch autostart(Reporter &reporter)
                 }};
 }
 
+// docs/design.md, "Pairing a machine".
+Tray::Command connectTo(Reporter &reporter, const AppPaths &paths)
+{
+    return {.text = Tr::tr("&Connect to a Collector..."),
+            .run = TrayDialog([&reporter, paths] {
+                auto dialog = std::make_unique<ConnectDialog>(paths);
+                QObject::connect(dialog.get(), &QDialog::accepted, &reporter,
+                                 [&reporter] { reporter.collectors().lookNow(); });
+                return dialog;
+            })};
+}
+
 } // namespace
 
-// "Connect to a collector..." (docs/design.md, "Pairing a machine") joins these entries.
 Tray::Program reporterTray(Reporter &reporter, const AppPaths &paths)
 {
     return {.app = App::Reporter,
             .name = paths.titled(QStringLiteral("High Raven Reporter")),
             .look = [&reporter] { return reporterView(reporter.status()); },
             .openUi = [&reporter] { reporter.openUi(); },
+            .commands = {connectTo(reporter, paths)},
             .switches = {notifications(reporter), autostart(reporter)},
             .stopText = Tr::tr("S&top Reporter"),
             .stop = [&reporter] { reporter.quitOnPurpose(); }};

@@ -1,11 +1,10 @@
 #include "reporter/NoticeStream.h"
 
-#include "protocol/ProtocolVersion.h"
+#include "paired/CollectorLink.h"
 #include "reporter/Log.h"
 
+#include <QHttpHeaders>
 #include <QJsonDocument>
-#include <QNetworkProxy>
-#include <QNetworkReply>
 
 #include <algorithm>
 
@@ -14,25 +13,14 @@ namespace highraven
 
 using namespace Qt::StringLiterals;
 
-namespace
+NoticeStream::NoticeStream(CollectorLink &link, const Timing &timing, QObject *parent)
+    : QObject(parent), m_link(link), m_timing(timing), m_pause(timing.firstPause)
 {
-
-int statusOf(const QNetworkReply &reply)
-{
-    return reply.attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-}
-
-} // namespace
-
-NoticeStream::NoticeStream(const ReporterConfig::Collector &collector, const Timing &timing,
-                           QObject *parent)
-    : QObject(parent), m_collector(collector), m_timing(timing), m_pause(timing.firstPause)
-{
-    m_network.setProxy(QNetworkProxy::NoProxy);
     m_retry.setSingleShot(true);
-    connect(&m_retry, &QTimer::timeout, this, &NoticeStream::ask);
-    m_silence.setSingleShot(true);
-    connect(&m_silence, &QTimer::timeout, this, [this] { breakOff(u"it does not answer"_s); });
+    connect(&m_retry, &QTimer::timeout, this, &NoticeStream::listen);
+    m_firstAnswer.setSingleShot(true);
+    connect(&m_firstAnswer, &QTimer::timeout, this, [this] { breakOff(u"it does not answer"_s); });
+    connect(&link, &CollectorLink::stateChanged, this, &NoticeStream::linkChanged);
 }
 
 NoticeStream::~NoticeStream()
@@ -43,12 +31,14 @@ NoticeStream::~NoticeStream()
 void NoticeStream::start(std::optional<qint64> lastId)
 {
     m_lastId = lastId;
-    m_pause = m_timing.firstPause;
-    m_retry.start(0);
+    m_started = true;
+    m_wasAnswering = false;
+    linkChanged();
 }
 
 void NoticeStream::stop()
 {
+    m_started = false;
     m_retry.stop();
     m_reached = false;
     drop();
@@ -56,72 +46,53 @@ void NoticeStream::stop()
 
 void NoticeStream::drop()
 {
-    m_silence.stop();
+    m_firstAnswer.stop();
     m_parser.clear();
-    if (QNetworkReply *reply = m_reply) {
+    m_status = 0;
+    if (PinnedReply *reply = m_reply) {
         m_reply = nullptr;
         reply->disconnect(this);
         reply->abort();
-        reply->deleteLater();
     }
 }
 
-QNetworkRequest NoticeStream::request(const QString &path) const
+void NoticeStream::linkChanged()
 {
-    QUrl address = m_collector.address;
-    QString base = address.path();
-    while (base.endsWith(u'/'))
-        base.chop(1);
-    address.setPath(base + path);
-    QNetworkRequest request(address);
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
-                         QNetworkRequest::ManualRedirectPolicy);
-    request.setAttribute(QNetworkRequest::CacheLoadControlAttribute,
-                         QNetworkRequest::AlwaysNetwork);
-    request.setRawHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
-    return request;
-}
-
-void NoticeStream::ask()
-{
-    drop();
-    QNetworkRequest health = request(u"/healthz"_s);
-    health.setTransferTimeout(m_timing.firstAnswer);
-    m_reply = m_network.get(health);
-    connect(m_reply, &QNetworkReply::finished, this, [this] {
-        const QJsonObject answer = QJsonDocument::fromJson(m_reply->readAll()).object();
-        if (answer.value("app"_L1) == "highraven-collector"_L1)
-            listen();
-        else
-            breakOff(statusOf(*m_reply) == 0 ? m_reply->errorString() : u"it is no collector"_s);
-    });
+    if (!m_started)
+        return;
+    const bool isAnswering = m_link.isAnswering();
+    // A stream that is open goes on: it notices by itself when it is over.
+    if (isAnswering && !m_wasAnswering && !m_reply) {
+        m_pause = m_timing.firstPause;
+        m_retry.start(0);
+    } else if (!isAnswering) {
+        m_retry.stop();
+    }
+    m_wasAnswering = isAnswering;
 }
 
 void NoticeStream::listen()
 {
     drop();
-    QNetworkRequest stream = request(u"/stream"_s);
-    stream.setRawHeader("Accept", "text/event-stream");
-    stream.setRawHeader("Authorization", "Bearer " + m_collector.token.toUtf8());
+    QHttpHeaders headers;
     if (m_lastId)
-        stream.setRawHeader("Last-Event-ID", QByteArray::number(*m_lastId));
-    m_reply = m_network.get(stream);
-    connect(m_reply, &QNetworkReply::readyRead, this, &NoticeStream::read);
-    connect(m_reply, &QNetworkReply::finished, this, [this] {
-        const int status = statusOf(*m_reply);
-        breakOff(status == 200 || status == 0 ? u"it ended the stream"_s
-                                              : u"it answered with status %1"_s.arg(status));
+        headers.append("Last-Event-ID", QByteArray::number(*m_lastId));
+    m_reply = m_link.client().follow("/stream", headers, m_timing.silence);
+    connect(m_reply, &PinnedReply::opened, this, [this](int status) {
+        m_firstAnswer.stop();
+        m_status = status;
     });
-    m_silence.start(m_timing.firstAnswer);
+    connect(m_reply, &PinnedReply::received, this, &NoticeStream::read);
+    connect(m_reply, &PinnedReply::finished, this, &NoticeStream::ended);
+    m_firstAnswer.start(m_timing.firstAnswer);
 }
 
-void NoticeStream::read()
+void NoticeStream::read(const QByteArray &data)
 {
-    if (statusOf(*m_reply) != 200)
+    if (m_status != 200)
         return;
-    m_silence.start(m_timing.silence);
-    const QPointer<QNetworkReply> reply = m_reply;
-    const bool makesSense = m_parser.add(reply->readAll(), [this, &reply](const auto &message) {
+    const QPointer<PinnedReply> reply = m_reply;
+    const bool makesSense = m_parser.add(data, [this, &reply](const auto &message) {
         if (m_reply && m_reply == reply) // what it led to may have stopped this
             take(message);
     });
@@ -145,6 +116,10 @@ void NoticeStream::take(const EventStreamParser::Message &message)
         }
         return;
     }
+    if (message.event == "removed") {
+        breakOff(u"this computer was removed from it"_s);
+        return;
+    }
     if (message.event != "notice")
         return;
     Notice notice = Notice::fromJson(QJsonDocument::fromJson(message.data).object());
@@ -153,19 +128,28 @@ void NoticeStream::take(const EventStreamParser::Message &message)
     emit received(notice);
 }
 
+void NoticeStream::ended(const PinnedAnswer &answer)
+{
+    const int status = m_status > 0 ? m_status : answer.status;
+    breakOff(status == 200 ? u"it ended the stream"_s
+             : status == 0 ? answer.error
+                           : u"it answered with status %1"_s.arg(status));
+}
+
 void NoticeStream::breakOff(const QString &why)
 {
     drop();
     if (m_said != why) {
         m_said = why;
         qCInfo(reporterLog).noquote()
-            << "no notices from collector" << m_collector.name << "for now:" << why;
+            << "no notices from collector" << m_link.name() << "for now:" << why;
     }
-    m_retry.start(m_pause);
-    m_pause = std::min(m_pause * 2, m_timing.longestPause);
-    if (m_reached) {
-        m_reached = false;
-        emit lost();
+    m_reached = false;
+    if (m_link.isAnswering()) {
+        m_retry.start(m_pause);
+        m_pause = std::min(m_pause * 2, m_timing.longestPause);
+        // It may be gone. Then another one is followed as soon as that is known.
+        m_link.lookNow();
     }
     emit failed(why);
 }

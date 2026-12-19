@@ -1,18 +1,24 @@
 #include "Events.h"
 #include "collector/Collector.h"
 #include "collector/CollectorConfig.h"
+#include "collector/Machines.h"
+#include "collector/PairingDesk.h"
+#include "discovery/CollectorSeeker.h"
 #include "forge/FakeServer.h"
 #include "platform/core/PrivateFiles.h"
+#include "protocol/ProtocolVersion.h"
+#include "secure/KeyStores.h"
+#include "secure/LocalPairing.h"
+#include "secure/OwnerClient.h"
+#include "secure/TestTls.h"
 
 #include <QDir>
 #include <QElapsedTimer>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QNetworkAccessManager>
-#include <QNetworkProxy>
-#include <QNetworkReply>
 #include <QRegularExpression>
+#include <QSignalSpy>
 #include <QTcpServer>
 #include <QTemporaryDir>
 #include <QTest>
@@ -36,12 +42,16 @@ private slots:
     void refusesAWrongConfig();
     void readsItsConfig();
     void saysThatThePortIsTaken();
+    void keepsItsKey();
+    void doesNotStartWithoutTheKeyThatMachinesKnow();
+    void leavesNoKeyInTheKeyStore();
+    void answersDiscoveryOnLoopback();
     void keepsItsConfigFromOthers();
     void stopsWhileAForgeDoesNotAnswer();
 
 private:
     // On a free port, unless the test says another.
-    void configure(const QByteArray &json = R"({"token": "a-token-for-tests", "port": 0})");
+    void configure(const QByteArray &json = R"({"name": "Home", "port": 0})");
 
     std::unique_ptr<QTemporaryDir> m_folder;
     std::unique_ptr<AppPaths> m_paths;
@@ -79,27 +89,33 @@ void CollectorTest::startsWithoutAConfig()
     QString error;
     const auto config = CollectorConfig::load(*m_paths, error);
     QVERIFY(config);
-    QVERIFY(config->token.isEmpty());
+    QVERIFY(!config->name.isEmpty());
+    QCOMPARE(config->listen, u"127.0.0.1"_s); // a test copy is nobody else's business
     QVERIFY(!config->port);
 }
 
 void CollectorTest::endsTheStreamsAndClosesTheDatabase()
 {
     configure();
-    QNetworkAccessManager network;
-    network.setProxy(QNetworkProxy::NoProxy);
-    std::unique_ptr<QNetworkReply> stream;
+    QString error;
+    std::unique_ptr<PinnedClient> client;
+    bool isOpen = false;
+    std::optional<PinnedAnswer> end;
     {
         Collector collector(*m_paths, {});
         QCOMPARE(collector.start(), InstanceLock::Result::Taken);
-        QNetworkRequest request(QUrl(collector.address() + u"/stream"_s));
-        request.setRawHeader("Authorization", "Bearer a-token-for-tests");
-        request.setRawHeader("Highraven-Protocol", "1");
-        stream.reset(network.get(request));
-        QTRY_VERIFY(stream->bytesAvailable() > 0);
+        client = ownerClient(m_paths->dataFolder(App::Collector), &error);
+        QVERIFY2(client, qPrintable(error));
+        QCOMPARE(client->port(), collector.port());
+        client->setHeader(kProtocolHeader, "1");
+        PinnedReply *stream = client->follow("/stream");
+        connect(stream, &PinnedReply::received, this, [&isOpen] { isOpen = true; });
+        connect(stream, &PinnedReply::finished, this,
+                [&end](const PinnedAnswer &answer) { end = answer; });
+        QTRY_VERIFY(isOpen);
     }
-    QTRY_VERIFY(stream->isFinished());
-    QCOMPARE(stream->error(), QNetworkReply::NoError);
+    QTRY_VERIFY(end);
+    QCOMPARE(end->result, PinnedAnswer::Result::Answered);
     const QStringList files = QDir(m_paths->dataFolder(App::Collector)).entryList(QDir::Files);
     QVERIFY2(files.contains("collector.db"_L1), qPrintable(files.join(u' ')));
     QVERIFY(isPrivate(QDir(m_paths->dataFolder(App::Collector)).filePath(u"collector.db"_s)));
@@ -113,6 +129,8 @@ void CollectorTest::refusesAWrongConfig_data()
     QTest::newRow("not json") << QByteArray("{token") << u"at character"_s;
     QTest::newRow("a list") << QByteArray("[]") << u"not a JSON object"_s;
     QTest::newRow("a port") << QByteArray(R"({"port": 70000})") << u"\"port\""_s;
+    QTest::newRow("a name") << QByteArray(R"({"name": ""})") << u"\"name\""_s;
+    QTest::newRow("an address") << QByteArray(R"({"listen": "home"})") << u"\"listen\""_s;
     QTest::newRow("a kind of notice") << QByteArray(R"({"notify": {"ci": true}})") << u"\"ci\""_s;
     QTest::newRow("a forge") << QByteArray(
                                     R"({"forges": [{"host": "github.com", "token": "SECRET"}]})")
@@ -144,11 +162,12 @@ void CollectorTest::refusesAWrongConfig()
 
 void CollectorTest::readsItsConfig()
 {
-    configure(R"({"token": " a ", "port": 1234, "rules": {"stuck": "5m"}})");
+    configure(R"({"name": " Home ", "listen": "*", "port": 1234, "rules": {"stuck": "5m"}})");
     QString error;
     const auto config = CollectorConfig::load(*m_paths, error);
     QVERIFY2(config, qPrintable(error));
-    QCOMPARE(config->token, u"a"_s);
+    QCOMPARE(config->name, u"Home"_s);
+    QVERIFY(config->listen.isEmpty());
     QCOMPARE(config->port, quint16(1234));
     QVERIFY(config->rules.stuck == std::chrono::minutes(5));
     QVERIFY(config->forges.entries().isEmpty());
@@ -173,6 +192,82 @@ void CollectorTest::saysThatThePortIsTaken()
              qPrintable(collector.errorString()));
 }
 
+void CollectorTest::keepsItsKey()
+{
+    configure();
+    QList<Fingerprint> keys;
+    QList<QByteArray> secrets;
+    for (int i = 0; i < 2; ++i) {
+        Collector collector(*m_paths, Collector::Options());
+        QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+        QString error;
+        const auto local = LocalPairing::read(m_paths->dataFolder(App::Collector), &error);
+        QVERIFY2(local, qPrintable(error));
+        QCOMPARE(local->port, collector.port());
+        keys.append(local->fingerprint);
+        secrets.append(local->secret);
+    }
+    QCOMPARE(keys.at(0), keys.at(1));
+    QVERIFY(secrets.at(0) != secrets.at(1));
+}
+
+void CollectorTest::doesNotStartWithoutTheKeyThatMachinesKnow()
+{
+    configure();
+    {
+        Collector collector(*m_paths, Collector::Options());
+        QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+        collector.machines().add({u"laptop"_s, TokenHash::of("r"), TokenHash::of("u"), false});
+    }
+    QVERIFY(QFile::remove(CollectorIdentity::fileIn(m_paths->dataFolder(App::Collector))));
+    Collector collector(*m_paths, Collector::Options());
+    QCOMPARE(collector.start(), InstanceLock::Result::Failed);
+    QVERIFY2(collector.errorString().contains("key"_L1), qPrintable(collector.errorString()));
+}
+
+// On Windows every connection leaves a copy there.
+void CollectorTest::leavesNoKeyInTheKeyStore()
+{
+    configure();
+    QString error;
+    {
+        Collector collector(*m_paths, Collector::Options());
+        QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+        const auto client = ownerClient(m_paths->dataFolder(App::Collector), &error);
+        QCOMPARE(waitFor(client->send("GET", "/healthz")).status, 200);
+    }
+    const auto identity = CollectorIdentity::open(m_paths->dataFolder(App::Collector),
+                                                  CollectorIdentity::WhenMissing::Refuse, &error);
+    QVERIFY2(identity, qPrintable(error));
+    const QStringList places = placesInKeyStores(*identity);
+    QVERIFY2(places.isEmpty(), qPrintable(places.join(u", "_s)));
+}
+
+void CollectorTest::answersDiscoveryOnLoopback()
+{
+    configure();
+    Collector collector(*m_paths, Collector::Options());
+    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+    const auto seek = [this] {
+        CollectorSeeker seeker(m_paths->ports().discovery);
+        seeker.setTargets(QHostAddress::LocalHost, {QHostAddress::LocalHost});
+        seeker.setWait(std::chrono::milliseconds(300));
+        QSignalSpy finished(&seeker, &CollectorSeeker::finished);
+        seeker.start();
+        return finished.wait() ? finished.first().first().value<QList<FoundCollector>>()
+                               : QList<FoundCollector>();
+    };
+    QList<FoundCollector> found = seek();
+    QCOMPARE(found.size(), 1);
+    QCOMPARE(found.first().answer.port, collector.port());
+    QCOMPARE(found.first().answer.name, u"Home"_s);
+    QVERIFY(!found.first().answer.isOpenForPairing);
+    collector.pairing().open();
+    found = seek(); // from another port, so the limit of one answer a second is another's
+    QCOMPARE(found.size(), 1);
+    QVERIFY(found.first().answer.isOpenForPairing);
+}
+
 void CollectorTest::keepsItsConfigFromOthers()
 {
     configure(R"({"forges": [{"host": "github.com", "kind": "github", "token": "SECRET"}]})");
@@ -192,10 +287,8 @@ void CollectorTest::stopsWhileAForgeDoesNotAnswer()
                             {"kind"_L1, "github"_L1},
                             {"api"_L1, forge.address()},
                             {"token"_L1, "SECRET"_L1}};
-    configure(QJsonDocument(QJsonObject{{"token"_L1, "a-token-for-tests"_L1},
-                                        {"port"_L1, 0},
-                                        {"forges"_L1, QJsonArray{entry}}})
-                  .toJson());
+    configure(
+        QJsonDocument(QJsonObject{{"port"_L1, 0}, {"forges"_L1, QJsonArray{entry}}}).toJson());
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"is plain HTTP"_s));
     auto collector = std::make_unique<Collector>(*m_paths, Collector::Options());
     QCOMPARE(collector->start(), InstanceLock::Result::Taken);
@@ -205,16 +298,13 @@ void CollectorTest::stopsWhileAForgeDoesNotAnswer()
     Event event = Script(u"s1"_s).turn(now);
     event.repos =
         QList<Repo>{{u"."_s, u"github.com/example/shop"_s, u"main"_s, QString(40, u'a'), now}};
-    QNetworkAccessManager network;
-    network.setProxy(QNetworkProxy::NoProxy);
-    QNetworkRequest request(QUrl(collector->address() + u"/events"_s));
-    request.setRawHeader("Authorization", "Bearer a-token-for-tests");
-    request.setRawHeader("Highraven-Protocol", "1");
-    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-    const std::unique_ptr<QNetworkReply> reply(network.post(
-        request, QJsonDocument(QJsonObject{{"events"_L1, QJsonArray{event.toJson()}}}).toJson()));
-    QTRY_VERIFY(reply->isFinished());
-    QCOMPARE(reply->error(), QNetworkReply::NoError);
+    QString error;
+    const auto client = ownerClient(m_paths->dataFolder(App::Collector), &error);
+    QVERIFY2(client, qPrintable(error));
+    client->setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
+    QCOMPARE(waitFor(client->send("POST", "/events", {{"events"_L1, QJsonArray{event.toJson()}}}))
+                 .status,
+             200);
 
     QTRY_COMPARE_WITH_TIMEOUT(asked, 1, 30'000); // by its own clock
     QElapsedTimer taken;
@@ -223,5 +313,5 @@ void CollectorTest::stopsWhileAForgeDoesNotAnswer()
     QVERIFY2(taken.elapsed() < 5000, "stopping waited for the forge");
 }
 
-QTEST_GUILESS_MAIN(CollectorTest)
+HIGHRAVEN_TLS_TEST_MAIN(CollectorTest)
 #include "tst_collector.moc"

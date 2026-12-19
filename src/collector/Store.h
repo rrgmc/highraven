@@ -97,7 +97,8 @@ public:
     void setLogStart(Time time);
 
 private:
-    friend class ForgeStore; // the tables for GitHub and GitLab
+    friend class ForgeStore;   // the tables for GitHub and GitLab
+    friend class MachineStore; // the paired machines
 
     QString setting(const QString &name) const;
     void setSetting(const QString &name, const QString &value);

@@ -33,11 +33,17 @@ public:
         // Gives what went wrong, or an empty text.
         std::function<QString(bool on)> set;
     };
+    // An entry that does something, such as opening a dialog.
+    struct Command {
+        QString text;
+        std::function<void()> run;
+    };
     struct Program {
         App app;
         QString name; // "High Raven Reporter", with the folder of a test copy
         std::function<TrayView()> look;
         std::function<void()> openUi;
+        QList<Command> commands;
         QList<Switch> switches;
         QString stopText;
         std::function<void()> stop;

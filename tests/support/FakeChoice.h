@@ -1,21 +1,26 @@
 #pragma once
 
+#include "paired/HostPort.h"
+#include "protocol/ProtocolVersion.h"
+#include "secure/PinnedClient.h"
 #include "ui/data/CollectorChoice.h"
 
-#include <QNetworkRequest>
 #include <QStringList>
 
 namespace highraven::testing
 {
 
-// A choice that the test makes.
+// A choice that the test makes, among servers that all have the same key and take the same token.
 class FakeChoice : public CollectorChoice
 {
 public:
-    explicit FakeChoice(const QUrl &address = {}, const QString &token = {}) : m_token(token)
+    explicit FakeChoice(const QString &address = {}, const QString &token = {},
+                        const Fingerprint &key = {})
+        : m_client(key), m_token(token)
     {
+        m_client.setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
         if (!address.isEmpty())
-            known = {{QStringLiteral("one"), QStringLiteral("Home"), address}};
+            known = {{QStringLiteral("one"), QStringLiteral("Home"), address, true, {}}};
     }
 
     QList<CollectorEntry> collectors() const override { return known; }
@@ -43,10 +48,18 @@ public:
     {
         return known.isEmpty() ? QStringLiteral("there is none") : QString();
     }
-    void refresh() override {}
-    void authorise(QNetworkRequest &request) const override
+    using CollectorChoice::client;
+    PinnedClient *client(const QString &id) override
     {
-        request.setRawHeader("Authorization", "Bearer " + m_token.toUtf8());
+        for (const CollectorEntry &entry : std::as_const(known)) {
+            if (entry.id != id)
+                continue;
+            const HostPort place = HostPort::parse(entry.address, 1).value_or(HostPort());
+            m_client.setAddress(place.host, place.port);
+            m_client.setToken(m_token.toUtf8());
+            return &m_client;
+        }
+        return nullptr;
     }
     void setToken(const QString &token) { m_token = token; }
 
@@ -55,6 +68,7 @@ public:
     bool automatic = true;
 
 private:
+    PinnedClient m_client;
     QString m_token;
 };
 

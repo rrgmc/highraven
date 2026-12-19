@@ -198,7 +198,7 @@ void TrayTest::reporterViews_data()
     QTest::addColumn<QString>("line");
     const QJsonObject good{{"name"_L1, "home"_L1}, {"reached"_L1, true}};
     QTest::newRow("good") << reporter(good) << Health::Good << u"home: connected"_s;
-    QTest::newRow("none") << QJsonObject() << Health::Waiting << u"No collector is set"_s;
+    QTest::newRow("none") << QJsonObject() << Health::Waiting << u"No collector is paired"_s;
     QTest::newRow("starting") << reporter({{"name"_L1, "home"_L1}}) << Health::Starting
                               << u"home: connecting..."_s;
     QTest::newRow("away") << reporter({{"name"_L1, "home"_L1},
@@ -226,14 +226,18 @@ void TrayTest::reporterViews()
 
 void TrayTest::collectorViews()
 {
-    QJsonObject status{{"address"_L1, "http://127.0.0.1:1"_L1},
+    QJsonObject status{{"place"_L1, "port 1 of every address"_L1},
                        {"sessions"_L1, 3},
                        {"waiting"_L1, 1},
-                       {"has_token"_L1, true}};
+                       {"machines"_L1, 2}};
     const TrayView view = collectorView(status);
     QCOMPARE(view.health, Health::Good);
-    QCOMPARE(view.lines, (QStringList{u"Listening at http://127.0.0.1:1"_s,
-                                      u"3 sessions, 1 waiting for you"_s}));
+    QCOMPARE(view.lines, (QStringList{u"Listening at port 1 of every address"_s,
+                                      u"3 sessions, 1 waiting for you"_s, u"2 paired machines"_s}));
+    status["pairing"_L1] = true;
+    status["machines"_L1] = 0;
+    QCOMPARE(collectorView(status).lines.mid(2),
+             (QStringList{u"No machine is paired"_s, u"Open for pairing"_s}));
     status["ntfy_error"_L1] = u"x"_s;
     QCOMPARE(collectorView(status).health, Health::Waiting);
     status["last_error"_L1] = u"disk full"_s;

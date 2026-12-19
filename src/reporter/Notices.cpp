@@ -1,6 +1,10 @@
 #include "reporter/Notices.h"
 
+#include "paired/CollectorWatch.h"
 #include "reporter/Log.h"
+
+#include <algorithm>
+#include <utility>
 
 namespace highraven
 {
@@ -14,7 +18,6 @@ namespace
 // How long what a collector says is held while another one is followed: for as long as it takes to
 // see that the other one is gone, or to trust a better one again.
 constexpr auto kHold = 2min;
-constexpr auto kLookEvery = 1s;
 // After a sleep the collector tells of the last hour, and by then most waits are over.
 constexpr auto kTooOld = 10min;
 
@@ -33,11 +36,12 @@ QString toText(Notifier::Setting setting)
 
 } // namespace
 
-Notices::Notices(const AppPaths &paths, const ReporterConfig &config,
-                 std::unique_ptr<Notifier> notifier, const QString &whyNone, Options options,
-                 QObject *parent)
+Notices::Notices(const AppPaths &paths, const ReporterConfig::Notifications &config,
+                 CollectorWatch &collectors, std::unique_ptr<Notifier> notifier,
+                 const QString &whyNone, Options options, QObject *parent)
     : QObject(parent),
       m_config(config),
+      m_collectors(collectors),
       m_whyNone(whyNone),
       m_options(std::move(options)),
       m_state(paths)
@@ -54,8 +58,8 @@ Notices::Notices(const AppPaths &paths, const ReporterConfig &config,
             qCWarning(reporterLog).noquote() << "a notification did not show:" << error;
         });
     }
-    m_look.setInterval(kLookEvery);
-    connect(&m_look, &QTimer::timeout, this, &Notices::update);
+    connect(&collectors, &CollectorWatch::listChanged, this, &Notices::listen);
+    connect(&collectors, &CollectorWatch::currentChanged, this, &Notices::follow);
 }
 
 Notices::~Notices()
@@ -74,7 +78,6 @@ void Notices::stop()
     if (!m_running)
         return;
     m_running = false;
-    m_look.stop();
     save();
     m_sources.clear();
 }
@@ -83,72 +86,80 @@ bool Notices::setOn(bool on, QString *error)
 {
     if (on == isOn())
         return true;
-    m_look.stop();
     m_sources.clear();
     m_state.setOff(!on);
     const bool saved = m_state.save(error);
-    if (m_running)
-        listen();
+    listen();
     return saved;
 }
 
 void Notices::listen()
 {
-    if (!m_presenter || !isOn())
+    if (!m_running || !m_presenter || !isOn())
         return;
-    m_followed =
-        std::make_unique<FollowedCollector>(int(m_config.collectors.size()), m_options.clock());
-    for (const ReporterConfig::Collector &collector : m_config.collectors) {
-        const int index = int(m_sources.size());
-        Source &source = m_sources.emplace_back();
-        source.stream = std::make_unique<NoticeStream>(collector, m_options.timing);
-        connect(source.stream.get(), &NoticeStream::reached, this, [this, index] {
-            m_followed->reached(index, m_options.clock());
-            save(); // so that a restart goes on from here
-            update();
-        });
-        connect(source.stream.get(), &NoticeStream::lost, this, [this, index] {
-            m_followed->lost(index, m_options.clock());
-            update();
-        });
-        connect(source.stream.get(), &NoticeStream::received, this,
-                [this, index](const Notice &notice) { take(index, notice); });
-        source.stream->start(m_state.lastId(collector.name));
-    }
-}
-
-void Notices::update()
-{
-    if (m_sources.empty())
-        return;
-    const FollowedCollector::Time now = m_options.clock();
-    const int before = m_followed->current();
-    const int current = m_followed->update(now);
-    if (current >= 0 && current != before) {
-        Source &source = m_sources.at(std::size_t(current));
-        qCInfo(reporterLog).noquote() << "notices now come from collector" << source.stream->name();
-        for (const Source::Held &held : std::exchange(source.held, {})) {
-            if (now - held.at <= kHold)
-                show(source, held.notice);
+    std::vector<Source> before = std::exchange(m_sources, {});
+    QStringList ids;
+    for (const auto &link : m_collectors.links()) {
+        const Fingerprint id = link->id();
+        ids.append(id.toString());
+        const auto known = std::ranges::find(before, id, &Source::id);
+        if (known != before.end()) {
+            m_sources.push_back(std::move(*known));
+            m_sources.back().name = link->name();
+            continue;
         }
-        save();
+        Source &source = m_sources.emplace_back();
+        source.id = id;
+        source.name = link->name();
+        source.stream = std::make_unique<NoticeStream>(*link, m_options.timing);
+        // So that a restart goes on from here.
+        connect(source.stream.get(), &NoticeStream::reached, this, &Notices::save);
+        connect(source.stream.get(), &NoticeStream::received, this,
+                [this, id](const Notice &notice) { take(id, notice); });
+        source.stream->start(m_state.lastId(ids.back()));
     }
-    if (m_followed->isSettled())
-        m_look.stop();
-    else if (!m_look.isActive())
-        m_look.start();
+    // One that is paired again later starts with what comes then.
+    m_state.keepOnly(ids);
+    follow();
 }
 
-void Notices::take(int index, const Notice &notice)
+Notices::Source *Notices::find(const Fingerprint &id)
 {
-    Source &source = m_sources.at(std::size_t(index));
-    const FollowedCollector::Time now = m_options.clock();
-    update();
-    if (index == m_followed->current()) {
-        show(source, notice);
+    const auto it = std::ranges::find(m_sources, id, &Source::id);
+    return it == m_sources.end() ? nullptr : &*it;
+}
+
+Notices::Source *Notices::followed()
+{
+    const CollectorLink *link = m_collectors.current();
+    return link ? find(link->id()) : nullptr;
+}
+
+// Also what it said before it was known that the last one is gone.
+void Notices::follow()
+{
+    Source *source = followed();
+    if (!source)
+        return;
+    const CollectorRanking::Time now = m_options.clock();
+    for (const Source::Held &held : std::exchange(source->held, {})) {
+        if (now - held.at <= kHold)
+            show(*source, held.notice);
+    }
+    save();
+}
+
+void Notices::take(const Fingerprint &id, const Notice &notice)
+{
+    Source *source = find(id);
+    if (!source)
+        return;
+    if (source == followed()) {
+        show(*source, notice);
     } else {
-        std::erase_if(source.held, [now](const auto &held) { return now - held.at > kHold; });
-        source.held.push_back({notice, now});
+        const CollectorRanking::Time now = m_options.clock();
+        std::erase_if(source->held, [now](const auto &held) { return now - held.at > kHold; });
+        source->held.push_back({notice, now});
     }
     save();
 }
@@ -157,11 +168,11 @@ void Notices::show(const Source &source, const Notice &notice)
 {
     if (m_options.now() - notice.time > kTooOld)
         return;
-    if (const auto &machines = m_config.notifications.machines;
+    if (const auto &machines = m_config.machines;
         !machines.isEmpty() && !machines.contains(notice.machine, Qt::CaseInsensitive))
         return;
     const QString wait = notice.waitEventId.isEmpty()
-                             ? source.stream->name() + u'#' + QString::number(notice.id)
+                             ? source.id.toString() + u'#' + QString::number(notice.id)
                              : notice.waitEventId;
     if (m_state.isNew(wait))
         m_presenter->show(notice);
@@ -171,7 +182,7 @@ void Notices::save()
 {
     for (const Source &source : m_sources) {
         if (const auto id = source.stream->lastId())
-            m_state.setLastId(source.stream->name(), *id);
+            m_state.setLastId(source.id.toString(), *id);
     }
     if (QString error; !m_state.save(&error))
         qCWarning(reporterLog).noquote() << "cannot remember the notices:" << error;
@@ -179,13 +190,16 @@ void Notices::save()
 
 QJsonObject Notices::status() const
 {
-    const int current = m_sources.empty() ? -1 : m_followed->current();
+    const CollectorLink *current = m_collectors.current();
+    const auto source =
+        current ? std::ranges::find(m_sources, current->id(), &Source::id) : m_sources.end();
+    const bool isReached = source != m_sources.end() && source->stream->isReached();
     if (m_presenter)
         m_presenter->look(); // for the next time
     return {
         {"on"_L1, isOn()},
         {"why_none"_L1, m_whyNone},
-        {"from"_L1, current < 0 ? QString() : m_sources.at(std::size_t(current)).stream->name()},
+        {"from"_L1, isReached ? source->name : QString()},
         {"system"_L1, toText(m_presenter ? m_presenter->setting() : Notifier::Setting::Unknown)},
         {"last_shown"_L1, m_lastShown.isValid() ? m_lastShown.toString(Qt::ISODate) : QString()},
         {"last_error"_L1, m_lastError}};

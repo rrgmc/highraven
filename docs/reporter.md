@@ -145,13 +145,15 @@ One line per session, written on its own machine, saying what is being worked on
 ## Sending
 
 - One queue per paired collector, on disk, oldest first. Events go out in batches, each kept until the collector has answered for it.
-- A collector that does not answer is asked for `/healthz` every 5 s, doubling to 30 s, without holding up anything else. One that says nothing has 5 s to answer, which on macOS also goes for [a refused connection](platforms.md#qt). Its queue goes out when it is back.
+- Each collector has its own connection (`CollectorLink` in `src/paired`, the same for the UI), which looks for it at its last address, at those set by hand, and where [discovery](collector.md#discovery) finds its fingerprint, all at the same time. It is asked for `/healthz` every 5 s, doubling to 30 s, with 5 s to answer, and holds up nothing else. Its queue goes out when it is back.
+- **Which one is followed** is decided by `CollectorRanking`, with no clock or network in it: [the highest one that answers](design.md#finding-and-preferring), down at once and up after a steady minute. At the start, the better ones have 3 s to answer before a lower one is taken.
 - A newer event never overtakes the queue.
 - A refused event is dropped and logged. A batch refused as a whole (`400`, `413`) is sent again one event at a time, and only the wrong one is dropped. Everything else is tried again, a refused token too.
-- The token is shown only to what `/healthz` says is a collector, and no redirect is followed.
+- Nothing is sent, not even the token, before the connection has shown the paired fingerprint. No redirect is followed.
+- **A collector that has removed this machine** gets nothing more, and is not paired with again by itself. Its queue waits within its limits, for when the user pairs it again.
 - **Limits: 30 days and 256 MB per collector,** the oldest first. Real events are about 560 bytes each, 2,400 at most, and a busy day had some 4,200 of them, so 30 such days fill under a third of it.
-- The queue is files of JSON lines, 4 MB each, in `reporter/queues/<collector>`, with the place of the last event sent in a file beside them. After a crash some events can go twice, which the collector does not count twice.
-- With no collector set, events are dropped, and `status` says so.
+- The queue is files of JSON lines, 4 MB each, in `reporter/queues/<the first 16 digits of its fingerprint>`, with the place of the last event sent in a file beside them. After a crash some events can go twice, which the collector does not count twice.
+- With no collector paired, events are dropped, and `status` says so. A queue goes when its collector is taken off the list.
 
 ## Notifications
 
@@ -159,9 +161,9 @@ Reporter follows the live stream of one collector ([which one](design.md#finding
 
 - It shows what it receives and decides nothing, except to skip a wait it has already shown, and a notice that is over 10 minutes old: after a sleep the collector tells of the last hour, and by then most waits are over.
 - **Every Reporter that follows the collector shows it,** so two machines that are both on each show one. `"notifications": {"machines": ["laptop"]}` in `config.json` limits a Reporter to the sessions of some machines, and its tray menu turns all of them off. The switch is kept across restarts, and turning it on starts from then on.
-- **It listens to every collector, and shows what the followed one says.** So after a move nothing has to be connected first. What the next one said in the 2 minutes before the move is shown then, unless it was shown already.
-- The followed one is the best that answers. With none, the best has 5 s to answer before a lesser one is taken.
-- `reporter/notices.json` keeps the switch, the last 1,000 waits shown, and the last notice of each collector. So a restart, or a tray version that takes over, repeats nothing and loses nothing.
+- **It listens to every paired collector, and shows what the followed one says.** So after a move nothing has to be connected first. What the next one said in the 2 minutes before the move is shown then, unless it was shown already.
+- The streams go over the same connections as the events ([Sending](#sending)), with the paired key and Reporter's token, and the same `CollectorWatch` says which one is followed. A collector that is paired, removed or put in another order counts at once, with no restart.
+- `reporter/notices.json` keeps the switch, the last 1,000 waits shown, and the last notice of each collector, by its fingerprint. So a restart, or a tray version that takes over, repeats nothing and loses nothing.
 - **A test copy shows none,** and registers nothing with the system.
 - Notices go through a short queue to one thread, so a slow system call never holds the stream.
 
@@ -178,7 +180,8 @@ The first version shows simple notifications, in one fixed look. Later they beco
 | `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries, notifications and the last error, and with `--dir <config folder>` whether the hooks are in it |
 | `autostart on`, `off`, `status` | starting the tray version at logon. The running Reporter does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. `highraven-collector` has the same command |
 | `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe |
-| `pair`, `collectors` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address; list and rank them |
+| `pair [<address>]` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address |
+| `collectors` | list them in their order, with whether each answers. `collectors first <which>` prefers one, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
 | `summary`, `link` | run by a session |
 | `summarize --session <id> [--dry-run]` | the automatic summary, once, by hand |
 | `skill` | write the skill into a config folder (`--dir`), or print it; a file someone else wrote is kept, unless `--force` |
@@ -200,12 +203,13 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 
 | Key | What | Default |
 |---|---|---|
-| `machine` | this machine's name | the system's |
-| `collectors` | `[{"name", "address", "token"}]`; plain `http` only to this machine. By hand until M4 | none |
+| `machine` | this machine's name, which a collector learns when they pair | the system's |
 | `accounts` | `{"<config folder>": "<label>"}`, for hooks without `--account` | none |
 | `heartbeat_seconds` | the throttle; 0 sends every tool's end | 30 |
 | `notifications` | `machines`: whose sessions' notices show here | all |
 | `summaries` | `automatic`, `interval_minutes`, `model`, `claude` (the program), `prompts` (how many are kept) | off, 15, `haiku`, found, 5 |
+
+The paired collectors are in `reporter/collectors.json`, with their tokens, readable by its owner only. Programs change it, not people. Reporter does not start with one that it cannot read, and then the hooks' events wait in the spool.
 
 What Reporter logs is in `reporter/reporter.log` too, since a program that a hook started has no stderr. Past 1 MB it becomes `reporter.log.1`. It holds no prompts and no replies.
 
@@ -213,9 +217,9 @@ What Reporter logs is in `reporter/reporter.log` too, since a program that a hoo
 
 The same for Reporter and the collector, each with its own icon.
 
-- **The icon shows the state by its shape, not only its colour,** since macOS gives it one colour: plain when all is well, pale while starting, a dot when something waits (a collector that is not reached, or none set), and an exclamation mark for trouble (events lost, a database that fails, no token).
+- **The icon shows the state by its shape, not only its colour,** since macOS gives it one colour: plain when all is well, pale while starting, a dot when something waits (a collector that is not reached, or none paired), and an exclamation mark for trouble (events lost, a database that fails).
 - The first lines of the menu say the same in words, and so does the tool tip.
-- The menu opens High Raven, turns the notifications on and off (Reporter's), turns starting at logon on and off, and stops the program. Stopping Reporter here keeps hooks from starting it again. In a test copy the two switches are grey.
+- The menu opens High Raven, pairs (**Connect to a Collector…** in Reporter's, **Pair a Machine…** in the collector's), turns the notifications on and off (Reporter's), turns starting at logon on and off, and stops the program. Stopping Reporter here keeps hooks from starting it again. In a test copy the two switches are grey.
 - A click on the icon opens High Raven on Windows and Linux. On macOS it opens the menu.
 - With no place for an icon, it looks again every 2 s for a minute, then goes on without one.
 

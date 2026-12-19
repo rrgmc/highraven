@@ -201,7 +201,9 @@ Seen in M0 with Qt 6.10.3, in a Debian 13 container and on Windows.
 - **A client that stops reading** was dropped after 10 s, while three others on the same server saw at most 2 ms of delay.
 - **A client whose network vanishes** shows only once the system's send buffer is full: 3 minutes at 1 KB every 2 s, and far longer on a quiet stream. Set the system's limit on unacknowledged data (`TCP_USER_TIMEOUT` on Linux, `TCP_MAXRT` on Windows, `TCP_RXT_CONNDROPTIME` on macOS): with 30 s it was noticed after 31 s.
 - **`SIGTERM`:** ending the streams first, then leaving the event loop, gave exit code 0 in about a second with five clients connected.
-- **The server reads a request's whole body before the route sees it,** and Qt 6.10 has no setting to limit it (M2). The collector answers 413 over 16 MB, but has already held it in memory. So once it listens on the network (M4), check `Content-Length` before the body, or accept that anyone who reaches the port can make it use memory.
+- **The server reads a request's whole body before the route sees it,** and Qt 6.10.3 has no setting to limit the head or the body (`QHttpServerConfiguration` has none, M4). So the collector reads each connection before Qt does, and [lets only so much through](protocol.md#what-a-stranger-can-make-it-hold).
+- **A `QSslServer` ends a connection that has not finished its handshake after 5 s** by itself (seen on macOS, M4).
+- **A `QSslServer` tells of a connection only after its handshake** (M4), so a client that refuses the certificate was never there for the server, and limits on open connections have to count them before.
 - **`TCP_USER_TIMEOUT` and its like are set on the socket's descriptor** once the connection is made: Qt has no option for them. On macOS the collector's accepted connection read back the 30 s (M2).
 - **`writeEndChunked` with no data prints a warning,** so end a stream with an empty line.
 - **SQLite makes its file readable by everyone.** Make an empty one with the right mode first; the `-wal` and `-shm` files follow it.

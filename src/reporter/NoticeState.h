@@ -12,7 +12,7 @@ namespace highraven
 class AppPaths;
 
 // What Reporter must not forget about notices, in reporter/notices.json: whether I turned them off,
-// which waits it has shown, and how far it read in each collector's.
+// which waits it has shown, and how far it read in each collector's, by their fingerprints.
 class NoticeState
 {
 public:
@@ -26,6 +26,8 @@ public:
 
     std::optional<qint64> lastId(const QString &collector) const;
     void setLastId(const QString &collector, qint64 id);
+    // Forgets the others.
+    void keepOnly(const QStringList &collectors);
 
     // False when it could not be written.
     bool save(QString *error = nullptr);

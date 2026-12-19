@@ -8,7 +8,7 @@ SQLite, in the collector's data folder. Times are stored so that they sort as te
 
 | Table | What |
 |---|---|
-| `machines` (M4) | name, the hashes of its [two tokens](protocol.md#tokens), whether it is the collector's own, when last heard from |
+| `machines` | name, the hashes of its [two tokens](protocol.md#tokens), whether it is the collector's own, when paired, last heard from and removed. A removed one keeps its row, so that it can be told so |
 | `events` | the log: each event as it came, with its ID, session and time |
 | `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it |
 | `categories`, `project_categories` | my labels, and the projects' defaults |
@@ -221,17 +221,21 @@ So that a machine whose address changes is still found. Reporters and the UI sen
 `config.json` in the collector's data folder, readable by its owner only:
 
 ```json
-{"token": "…", "port": 47611, "rules": {"stuck": "20m", "keep_events": "35d"},
+{"name": "Home", "listen": "*", "port": 47611,
+ "rules": {"stuck": "20m", "keep_events": "35d"},
  "notify": {"ci_failed": true, "pr_merged": true},
  "forges": [{"host": "github.com", "kind": "github", "token": "…"}]}
 ```
 
-- `token` is set by hand until M4. Without one, nothing but `/healthz` answers.
+- No file is needed. `name` is what people see in lists, and is the computer's name by default.
+- `listen` is `"*"` for every address, which is the default, `"localhost"` for a collector that only serves its own computer, or one address. It always listens on loopback as well, for the programs beside it. A test copy (`--data`) keeps to loopback unless the file says otherwise.
+- Its key is in `identity.pem`, readable by its owner only. Losing it makes it another collector, and every machine has to be paired again. `pairing.json` is for [the programs beside it](protocol.md#the-collectors-own-machine).
 - `notify` and `ntfy` are described under [Notifications](#notifications).
 - `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `ci_wait`, `stale`, `archive_ended`, `archive_idle`, `keep_events`. An unknown name or a wrong value stops the start with a message.
 - `forges` has the [tokens](#tokens-and-forges) for GitHub and GitLab.
 - A file that others can read is made private at the next start, with a warning when it holds a token. The collector does not start when that fails.
 - `highraven-collector run` serves until it is stopped, and `status` says whether it runs, where, and which version. `autostart on`, `off` and `status` are about starting the tray version at logon.
+- `highraven-collector pair` opens it for pairing, shows the number of the machine that asks, and takes a yes or no. Ctrl+C closes it. `machines` lists the paired ones, and `machines remove <number or name>` revokes one. All of them ask the running collector.
 
 ## Running as a service
 

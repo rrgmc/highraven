@@ -1,6 +1,8 @@
 #include "ui/sessions/CategoriesDialog.h"
 
+#include "ui/data/CollectorChoice.h"
 #include "ui/sessions/CategoryDialog.h"
+#include "ui/sessions/CopyCategoriesDialog.h"
 #include "ui/style/Icons.h"
 
 #include <QDialogButtonBox>
@@ -48,6 +50,10 @@ CategoriesDialog::CategoriesDialog(CollectorData &collector, QWidget *parent)
     side->addSpacing(12);
     m_up = add(tr("Move Up"), u"moveUp"_s, [this] { move(-1); });
     m_down = add(tr("Move Down"), u"moveDown"_s, [this] { move(1); });
+    side->addSpacing(12);
+    m_copy = add(tr("Copy..."), u"copyCategories"_s,
+                 [this] { CopyCategoriesDialog(m_data, this).exec(); });
+    m_copy->setToolTip(tr("Copy categories from another collector"));
     side->addStretch(1);
 
     auto *row = new QHBoxLayout;
@@ -95,6 +101,8 @@ void CategoriesDialog::update()
     const int row = m_list->currentRow();
     const bool live = m_data.isLive();
     m_new->setEnabled(live);
+    m_copy->setVisible(m_data.choice().collectors().size() > 1);
+    m_copy->setEnabled(CopyCategoriesDialog::isPossible(m_data));
     m_edit->setEnabled(live && row >= 0);
     m_delete->setEnabled(live && row >= 0);
     m_up->setEnabled(live && row > 0);

@@ -11,8 +11,9 @@ namespace highraven::testing
 
 // The program's own panels, with a collector or with none. It must outlive every panel.
 struct RealPanels {
-    explicit RealPanels(const QUrl &collector = {}, const QString &token = {})
-        : choice(collector, token), data(choice, timing()), windows(data)
+    explicit RealPanels(const QString &collector = {}, const QString &token = {},
+                        const Fingerprint &key = {})
+        : choice(collector, token, key), data(choice, timing()), windows(data)
     {
         addDataPanels(registry, {data, windows});
     }

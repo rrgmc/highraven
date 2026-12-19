@@ -2,6 +2,8 @@
 
 #include "collector/Board.h"
 #include "collector/LiveStream.h"
+#include "collector/Machines.h"
+#include "collector/PairingDesk.h"
 #include "protocol/Json.h"
 #include "protocol/ProtocolVersion.h"
 
@@ -27,6 +29,8 @@ constexpr int kPageSize = 100;
 constexpr int kMaxPageSize = 1000;
 // Far more than a machine's queue sends at once.
 constexpr qsizetype kMaxBody = 16 * 1024 * 1024;
+// From anyone, who has not shown a token. The largest message of pairing has 400 bytes.
+constexpr qsizetype kMaxStrangersBody = 4 * 1024;
 
 HttpResponse json(const QJsonObject &object, int status = 200)
 {
@@ -62,6 +66,21 @@ HttpResponse tooNew()
                  {"message"_L1, u"this collector is older than the client"_s},
                  {"version"_L1, protocolVersion()}},
                 426);
+}
+
+HttpResponse unauthorized(const Access &access)
+{
+    HttpResponse response =
+        access.wasRemoved
+            ? failure(401, "removed"_L1, u"this machine was removed from the collector"_s)
+            : failure(401, "unauthorized"_L1, u"the token is missing or wrong"_s);
+    response.headers.append(QHttpHeaders::WellKnownHeader::WWWAuthenticate, "Bearer");
+    return response;
+}
+
+QByteArray authorizationOf(const QHttpHeaders &headers)
+{
+    return headers.value(QHttpHeaders::WellKnownHeader::Authorization).toByteArray();
 }
 
 using Methods = std::vector<std::pair<QByteArray, std::function<HttpResponse()>>>;
@@ -149,28 +168,65 @@ std::optional<QString> between(const QString &path, QLatin1StringView start, QLa
 
 } // namespace
 
-Api::Api(Board &board, LiveStream &stream, AccessList accessList)
-    : m_board(board), m_stream(stream), m_accessList(std::move(accessList))
+Api::Api(Board &board, LiveStream &stream, Machines &machines, PairingDesk &pairing,
+         const QString &name)
+    : m_board(board), m_stream(stream), m_machines(machines), m_pairing(pairing), m_name(name)
 {
+}
+
+HttpServer::Admission Api::admit(const RequestHead &head, const QHostAddress &from)
+{
+    const bool isKnown =
+        !m_machines.accessOf(authorizationOf(head.headers), from.isLoopback()).isNone();
+    return {isKnown, isKnown ? kMaxBody : kMaxStrangersBody};
+}
+
+HttpResponse Api::healthz(const HttpRequest &request)
+{
+    // It needs no token, and says so when there is one that does not work (any more).
+    const QByteArray authorization = authorizationOf(request.headers);
+    if (!authorization.isEmpty()) {
+        const Access access = m_machines.accessOf(authorization, request.from.isLoopback());
+        if (access.isNone())
+            return unauthorized(access);
+    }
+    return byMethod(request, {{"GET", [this] {
+                                   return json({{"app"_L1, "highraven-collector"_L1},
+                                                {"version"_L1, QLatin1String(kVersion)},
+                                                {"protocol"_L1, protocolVersion()},
+                                                {"name"_L1, m_name}});
+                               }}});
+}
+
+// Whoever asks has no token yet. CollectorPairing decides everything.
+HttpResponse Api::pair(const HttpRequest &request)
+{
+    if (request.isTooLarge)
+        return failure(413, "too_large"_L1, u"no message of pairing is that large"_s);
+    return byMethod(request,
+                    {{"POST", [&] {
+                          const QJsonDocument message = QJsonDocument::fromJson(request.body);
+                          if (!message.isObject()) {
+                              return failure(400, "bad_request"_L1,
+                                             u"the body is not a JSON object"_s);
+                          }
+                          const CollectorPairing::Answer answer =
+                              m_pairing.answer(message.object(), request.from.isLoopback());
+                          return json(answer.body, answer.status);
+                      }}});
 }
 
 HttpResponse Api::answer(const HttpRequest &request)
 {
-    if (request.path == "/healthz"_L1) {
-        return byMethod(request, {{"GET", [] {
-                                       return json({{"app"_L1, "highraven-collector"_L1},
-                                                    {"version"_L1, QLatin1String(kVersion)},
-                                                    {"protocol"_L1, protocolVersion()}});
-                                   }}});
-    }
+    if (request.path == "/healthz"_L1 && !request.isTooLarge)
+        return healthz(request);
+    if (request.path == "/pair"_L1)
+        return pair(request);
 
-    const Access access = m_accessList.accessOf(
-        request.headers.value(QHttpHeaders::WellKnownHeader::Authorization).toByteArray());
-    if (access.isNone()) {
-        HttpResponse response = failure(401, "unauthorized"_L1, u"the token is missing or wrong"_s);
-        response.headers.append(QHttpHeaders::WellKnownHeader::WWWAuthenticate, "Bearer");
-        return response;
-    }
+    const Access access =
+        m_machines.accessOf(authorizationOf(request.headers), request.from.isLoopback());
+    if (access.isNone())
+        return unauthorized(access);
     bool isNumber = false;
     const int version = request.headers.value(kProtocolHeader).toInt(&isNumber);
     if (!isNumber || version < 1) {
@@ -179,7 +235,7 @@ HttpResponse Api::answer(const HttpRequest &request)
     }
     if (version > protocolVersion())
         return tooNew();
-    if (request.body.size() > kMaxBody)
+    if (request.isTooLarge)
         return failure(413, "too_large"_L1, u"the body has over 16 MB"_s);
 
     try {
@@ -204,8 +260,10 @@ HttpResponse Api::answer(const HttpRequest &request)
 HttpResponse Api::route(const HttpRequest &request, const Access &access)
 {
     const QString &path = request.path;
+    const bool isOfPairing = path == "/pairing"_L1 || path.startsWith("/pairing/"_L1);
     const bool allowed = path == "/events"_L1                            ? access.sendEvents
                          : path == "/notices"_L1 || path == "/stream"_L1 ? access.readNotices
+                         : isOfPairing                                   ? access.openPairing
                                                                          : access.everything;
     if (!allowed)
         return failure(403, "forbidden"_L1, u"this token does not allow that"_s);
@@ -253,13 +311,16 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
         return categoryRoute(request);
     if (path.startsWith("/projects/"_L1))
         return projectRoute(request);
+    if (path == "/machines"_L1 || path.startsWith("/machines/"_L1))
+        return machineRoute(request, access);
+    if (isOfPairing)
+        return pairingRoute(request);
     if (path == "/forges"_L1) {
         return byMethod(request,
                         {{"GET", [&] {
                               return json({{"troubles"_L1, toJsonArray(m_board.forgeTroubles())}});
                           }}});
     }
-    // M4 adds /pair and /machines.
     return noSuchPath();
 }
 
@@ -406,6 +467,59 @@ HttpResponse Api::projectRoute(const HttpRequest &request)
                                                               value.isNull() ? 0 : idIn(value));
                                    return nothing();
                                }}});
+}
+
+HttpResponse Api::machineRoute(const HttpRequest &request, const Access &access)
+{
+    if (request.path == "/machines"_L1) {
+        return byMethod(request,
+                        {{"GET", [&] {
+                              return json(
+                                  {{"machines"_L1, toJsonArray(m_machines.list(access.machine))}});
+                          }}});
+    }
+    const QString name = request.path.sliced("/machines/"_L1.size());
+    bool isNumber = false;
+    // A machine does not know its own ID, and says "this" to leave.
+    const qint64 id = name == "this"_L1 ? access.machine : name.toLongLong(&isNumber);
+    if (id == 0)
+        return noSuchPath();
+    return byMethod(request, {{"DELETE", [&] {
+                                   if (!m_machines.remove(id)) {
+                                       throw RequestError(RequestError::Kind::NotFound,
+                                                          u"there is no such machine"_s);
+                                   }
+                                   return nothing();
+                               }}});
+}
+
+HttpResponse Api::pairingRoute(const HttpRequest &request)
+{
+    const auto state = [this] { return json(m_pairing.state().toJson()); };
+    if (request.path == "/pairing"_L1) {
+        return byMethod(request, {{"GET", state},
+                                  {"POST",
+                                   [&] {
+                                       m_pairing.open();
+                                       return state();
+                                   }},
+                                  {"DELETE", [&] {
+                                       m_pairing.close();
+                                       return state();
+                                   }}});
+    }
+    const QString id = request.path.sliced("/pairing/"_L1.size());
+    return byMethod(request,
+                    {{"PUT", [&] {
+                          const QJsonValue allow = bodyOf(request).value("allow"_L1);
+                          if (!allow.isBool())
+                              refuse(u"\"allow\" is not true or false"_s);
+                          if (!(allow.toBool() ? m_pairing.allow(id) : m_pairing.refuse(id))) {
+                              throw RequestError(RequestError::Kind::NotFound,
+                                                 u"that request is over"_s);
+                          }
+                          return state();
+                      }}});
 }
 
 } // namespace highraven

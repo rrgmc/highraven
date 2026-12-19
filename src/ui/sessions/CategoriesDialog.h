@@ -36,6 +36,7 @@ private:
     QPushButton *m_delete = nullptr;
     QPushButton *m_up = nullptr;
     QPushButton *m_down = nullptr;
+    QPushButton *m_copy = nullptr; // from another collector
     QLabel *m_problem = nullptr;
 };
 

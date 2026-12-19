@@ -10,26 +10,38 @@ namespace highraven
 
 class Board;
 class LiveStream;
+class Machines;
+class PairingDesk;
 
 // The collector's API (docs/protocol.md, "API"): from a request to the board and back.
 class Api
 {
 public:
-    Api(Board &board, LiveStream &stream, AccessList accessList);
+    // `name` is the collector's.
+    Api(Board &board, LiveStream &stream, Machines &machines, PairingDesk &pairing,
+        const QString &name);
 
+    // How much the caller of a request may send with it.
+    HttpServer::Admission admit(const RequestHead &head, const QHostAddress &from);
     HttpResponse answer(const HttpRequest &request);
 
 private:
+    HttpResponse healthz(const HttpRequest &request);
+    HttpResponse pair(const HttpRequest &request);
     HttpResponse route(const HttpRequest &request, const Access &access);
     HttpResponse addEvents(const HttpRequest &request);
     HttpResponse openStream(const HttpRequest &request, const Access &access);
     HttpResponse sessionRoute(const HttpRequest &request);
     HttpResponse categoryRoute(const HttpRequest &request);
     HttpResponse projectRoute(const HttpRequest &request);
+    HttpResponse machineRoute(const HttpRequest &request, const Access &access);
+    HttpResponse pairingRoute(const HttpRequest &request);
 
     Board &m_board;
     LiveStream &m_stream;
-    AccessList m_accessList;
+    Machines &m_machines;
+    PairingDesk &m_pairing;
+    const QString m_name;
 };
 
 } // namespace highraven
