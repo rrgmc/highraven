@@ -1,0 +1,1 @@
+- On Windows, a collector that was just paired or removed could be missed until Reporter or High Raven started again, when another program had the list open at that moment.
