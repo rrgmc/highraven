@@ -48,6 +48,7 @@ Toasts through WinRT.
 Through the system's UserNotifications framework, from an app bundle. Seen in M0 on macOS 27.3 with Qt 6.10.3 and a bundle signed ad hoc:
 
 - **Ad hoc signing is enough** for a locally built app. macOS asked once for permission, and did not ask again after a rebuild. A Developer ID was not tried.
+- **Sign the bundle, not only its program.** The linker signs the program by itself, under its file name and without the `Info.plist`. The build then signs each bundle ad hoc, as M0 did by hand, so the signature has the bundle's identifier (M7). Whether notifications work without that was not tried.
 - **The name and icon are the bundle's.** Without an icon of its own the app gets a blank placeholder.
 - **A click names its notification.** With three showing, a click on the middle one brought the window to the front at the right session: with the window open, from Notification Center with the window closed, and with the window on another Space, where macOS switched to the window's Space.
 - **A click on a notification of an app that has ended starts the app,** and the new process gets the click. Set the delegate at the start, before the event loop runs, or the click is lost. macOS starts it as a plain launch of the bundle, not with the arguments of the process that ended.
@@ -91,7 +92,7 @@ The entry stays, so it has to be looked for, or the menu would say "on":
 - **Windows:** Task Manager and the Settings write a value of the same name under `…\CurrentVersion\Explorer\StartupApproved\Run`, 12 bytes whose first is odd for "off". Deleting it allows the entry again.
 - **macOS:** `launchctl print-disabled gui/<uid>` lists the job as disabled. `launchctl enable` allows it again.
 
-These come from the systems' behaviour as documented or known, and were not tried on real ones yet (M7).
+These come from the systems' behaviour as documented or known, and were not tried on real ones yet (M7). On macOS 27.3 the list has lines such as `"<label>" => disabled`, and `launchctl print` has `pid = ` for a job exactly when it runs (77 jobs). Whether switching an app off under Login Items puts it in that list is still to be tried.
 
 ## Programs without a console on Windows
 
@@ -105,7 +106,7 @@ These come from the systems' behaviour as documented or known, and were not trie
 - With that Qt the same programs gave no report, and real races were found every time, also one behind a queued signal. A race is missed when one of Qt's own locks happens to order the two threads, so let a test's threads overlap.
 - **Qt's network client still gives reports** with that Qt, in correct programs: `QNetworkAccessManager` has a thread of its own, which races with the main one when a reply is deleted and when the thread starts (M2). `tools/linux/tsan.supp` names the functions of Qt, one by one, and nothing wider. On the Mac the tests of M2 gave no report without that file.
 - It also needs the kernel's random addresses off (`setarch -R`), which Docker's default seccomp profile forbids.
-- On the Mac the prebuilt Qt is used, so expect such reports there, and believe the container. The programs of M1 gave none, as they have no threads of their own yet. A correct test program with a signal queued to another thread did give one, which pointed at its own code and not at Qt. So the tests over `Intake`, `Aside` and `ForgeCalls` fail there with it, and those that run Reporter itself (M3). Each report is about data that Qt's queued calls carry between two threads of those. The container gives none.
+- On the Mac the prebuilt Qt is used, so expect such reports there, and believe the container. The programs of M1 gave none, as they have no threads of their own yet. A correct test program with a signal queued to another thread did give one, which pointed at its own code and not at Qt. So the tests over `Intake`, `Aside`, `ForgeCalls`, `NoticePresenter` and `UiOpener` fail there with it, and those that run Reporter itself (M3). Each report is about data that Qt's queued calls carry between two threads of those. The container gives none.
 - On the Mac every Qt program takes 2 s to start with this sanitizer, so `tst_programs`, which starts many, takes a minute.
 - **A `QProcess` whose program does not exist hangs** under it on Linux (M3, Qt 6.10.3). The child is gone, but Qt waits in a blocking `read` for its `SIGCHLD` handler, which the sanitizer seems to hold back meanwhile. Builds without it, and with the address sanitizer, are fine, so only that test is skipped there.
 
