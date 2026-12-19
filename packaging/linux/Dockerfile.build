@@ -1,0 +1,32 @@
+# Builds, tests and packs High Raven for Linux, on the oldest system that the pinned Qt itself runs
+# on: Qt 6.10.3 needs glibc 2.34 and the libstdc++ of gcc 11, which is what AlmaLinux 9 has. Its
+# newer compiler puts what that libstdc++ lacks into the programs, so they need nothing newer
+# either. The sources are mounted when it runs, and make-archives.sh does the work.
+#   task package-linux
+FROM --platform=linux/amd64 almalinux:9
+
+# The second group is what Qt Gui and its plugins load: some of it goes into the archive of the
+# desktop apps (cmake/HighRavenPackage_linux.cmake), and the rest has to be found there.
+RUN dnf install -y dnf-plugins-core epel-release \
+    && dnf config-manager --set-enabled crb \
+    && dnf install -y --setopt=install_weak_deps=False \
+        binutils ccache cmake file gcc-toolset-14-gcc-c++ git-core ninja-build openssl-devel \
+        patchelf python3 brotli glib2 krb5-libs \
+        dbus-libs dejavu-sans-fonts fontconfig freetype gtk3 libX11-xcb libglvnd-devel \
+        libwayland-client libwayland-cursor libwayland-egl libxkbcommon libxkbcommon-x11 \
+        xcb-util xcb-util-cursor xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util-wm \
+    && dnf clean all
+
+RUN python3 -m venv /opt/uv && /opt/uv/bin/pip install --no-cache-dir uv \
+    && ln -s /opt/uv/bin/uvx /opt/uv/bin/uv /usr/local/bin/
+
+ENV QT_ROOT=/opt/qt LANG=C.UTF-8 CCACHE_DIR=/ccache
+COPY scripts/setup.sh /opt/highraven/scripts/setup.sh
+RUN sh /opt/highraven/scripts/setup.sh && rm -rf /root/.cache/uv
+
+# Not root, as in tools/linux/Dockerfile.
+RUN useradd -m dev && mkdir /highraven-build /ccache /out \
+    && chown dev:dev /highraven-build /ccache /out
+USER dev
+WORKDIR /highraven-build
+ENTRYPOINT ["bash", "/src/packaging/linux/make-archives.sh"]

@@ -1,0 +1,23 @@
+# A systemd unit that runs the collector for one user. docs/install.md says more.
+#   mkdir -p ~/.config/systemd/user
+#   cp highraven-collector.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now highraven-collector
+#   loginctl enable-linger      # from the start of the computer on, not only while signed in
+
+[Unit]
+Description=High Raven collector
+
+[Service]
+# Where the archive was unpacked. %h is the home folder.
+ExecStart=%h/.local/opt/highraven-collector/highraven-collector run
+Environment=LANG=C.UTF-8
+# After a crash only: `highraven-collector stop` lasts. The delays grow with systemd 254 or newer,
+# and older ones ignore the last two lines.
+Restart=on-failure
+RestartSec=5s
+RestartSteps=6
+RestartMaxDelaySec=5min
+
+[Install]
+WantedBy=default.target

@@ -9,6 +9,7 @@ vars:
   BUILD_DIR: build/{{.PRESET}}
   BIN_DIR: '{{.ROOT_DIR}}/{{.BUILD_DIR}}/bin/{{.CONFIG}}'
   JOBS: '{{.JOBS | default 8}}'
+  LINUX_ARCHIVES: build/linux-archives
 
 tasks:
   default:
@@ -57,8 +58,15 @@ tasks:
       - '"{{.BIN_DIR}}/hook_bench" {{.CLI_ARGS}}'
 
   package:
-    desc: 'Make the installer in the build folder: the Windows setup (needs NSIS), or the macOS package, unsigned'
-    platforms: [windows, darwin]
+    desc: 'Make the installer in the build folder: the Windows setup (needs NSIS), the macOS package, unsigned, or the Linux archives'
+    cmds:
+      - task: package-linux
+        platforms: [linux]
+      - task: package-here
+        platforms: [windows, darwin]
+
+  package-here:
+    internal: true
     deps: [build]
     dir: '{{.BUILD_DIR}}'
     cmds:
@@ -70,6 +78,29 @@ tasks:
         platforms: [darwin]
       - cmd: sh "{{.ROOT_DIR}}/packaging/macos/package.sh" install highraven-macos.pkg -
         platforms: [darwin]
+
+  package-linux:
+    desc: 'Build, test and pack the three Linux archives in a container, into build/linux-archives'
+    cmds:
+      - docker build -t highraven-linux-build -f packaging/linux/Dockerfile.build .
+      - cmake -E make_directory {{.LINUX_ARCHIVES}}
+      - cmd: chmod 777 {{.LINUX_ARCHIVES}} # the user in the container has another number
+        platforms: [linux]
+      - >-
+        docker run --rm -e JOBS={{.JOBS}} -v "{{.ROOT_DIR}}:/src:ro"
+        -v "{{.ROOT_DIR}}/{{.LINUX_ARCHIVES}}:/out" -v highraven-linux-ccache:/ccache
+        highraven-linux-build
+
+  container-linux:
+    desc: "Make the collector's container image, highraven-collector, from its archive (task package-linux first)"
+    cmds:
+      - docker build -t highraven-collector -f packaging/linux/Dockerfile {{.LINUX_ARCHIVES}}
+
+  check-linux:
+    desc: 'Try the archives on clean systems, and the container image (needs both of them, and bash)'
+    cmds:
+      - bash packaging/linux/check-archives.sh {{.LINUX_ARCHIVES}}
+      - bash packaging/linux/check-container.sh highraven-collector {{.LINUX_ARCHIVES}}
 
   run:
     desc: 'Build and start a test copy of a program, its files in the build folder (task run -- highraven-reporter run)'
