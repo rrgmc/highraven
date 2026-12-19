@@ -381,8 +381,9 @@ event third
 works "gets an event" until_true sent
 loaded=$(awk '{ print $6 }' "/proc/$(reporter_pid)/maps" | grep '\.so' | sort -u)
 has "Qt's TLS is from the archive" "$loaded" "$PLACE/plugins/tls/libqopensslbackend.so"
+# Version 3, as the Kerberos of Fedora 45 loads version 4 beside it.
 is "OpenSSL is the system's" \
-    "$(echo "$loaded" | grep -E '/lib(ssl|crypto)\.so' | grep -v -c "^$PLACE")" 2
+    "$(echo "$loaded" | grep -E '/lib(ssl|crypto)\.so\.3' | grep -v -c "^$PLACE")" 2
 is "Qt, ICU, GLib and Brotli are from the archive" \
     "$(echo "$loaded" | grep -E '/lib(Qt6|icu|glib|brotli)' | grep -v "^$PLACE")" ""
 echo "        from the system: $(echo "$loaded" | grep -v "^$PLACE" | sed 's#.*/##' | paste -sd ' ')"
