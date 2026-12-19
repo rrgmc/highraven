@@ -11,7 +11,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network)
 if(WIN32)
   set(native notify_windows.cpp TrayIcon.cpp)
 elseif(APPLE)
-  set(native notify_mac.mm TrayIcon_mac.mm)
+  set(native notify_mac.mm TrayIcon_mac.mm TrayIcon.h) # moc finds a header by itself only beside a source of the same name
   add_compile_options(-fobjc-arc)
 else()
   set(native notify_linux.cpp TrayIcon.cpp)

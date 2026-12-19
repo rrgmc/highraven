@@ -42,12 +42,13 @@ public:
         n.title = title.toNSString();
         n.body = body.toNSString();
         n.userInfo = @{@"session" : session.toNSString()};
+        const QString id = session; // a block keeps a reference as a reference, and it runs after the caller's string is gone
         UNNotificationRequest *r = [UNNotificationRequest requestWithIdentifier:session.toNSString() content:n trigger:nil];
         [[UNUserNotificationCenter currentNotificationCenter]
             addNotificationRequest:r
              withCompletionHandler:^(NSError *error) {
                  const QString s = error ? "failed: " + QString::fromNSString(error.localizedDescription) : QString("handed over");
-                 dispatch_async(dispatch_get_main_queue(), ^{ log("notice " + session + " " + s); });
+                 dispatch_async(dispatch_get_main_queue(), ^{ log("notice " + id + " " + s); });
              }];
     }
     QString status() override { return status_; }

@@ -44,7 +44,17 @@ Toasts through WinRT.
 
 ### macOS
 
-- A signed app bundle can use the system's notification framework and handle the click itself. That is the plan, and it is to check in M0, along with what a headless Reporter can show.
+Through the system's UserNotifications framework, from an app bundle. Seen in M0 on macOS 27.3 with Qt 6.10.3 and a bundle signed ad hoc:
+
+- **Ad hoc signing is enough** for a locally built app. macOS asked once for permission, and did not ask again after a rebuild. A Developer ID was not tried.
+- **The name and icon are the bundle's.** Without an icon of its own the app gets a blank placeholder.
+- **A click names its notification.** With three showing, a click on the middle one brought the window to the front at the right session: with the window open, from Notification Center with the window closed, and with the window on another Space, where macOS switched to the window's Space.
+- **A click on a notification of an app that has ended starts the app,** and the new process gets the click. Set the delegate at the start, before the event loop runs, or the click is lost. macOS starts it as a plain launch of the bundle, not with the arguments of the process that ended.
+- **A headless program inside the bundle** (`QCoreApplication`, no icon) shows notifications too, under the bundle's name, and gets the click. It was the same started from a terminal and from a LaunchAgent. The permission had been given to the bundle before; asking for it headless was not tried.
+- **But each click on a headless program's notification also shows an error,** "The application … is not open anymore". The likely cause is that macOS tries to bring the app to the front, and a program without `NSApplication` does not answer. Marking the bundle as a background app (`LSUIElement`), or running `NSApplication` with no icon, might avoid it; neither was tried.
+- **A headless program may get a Dock icon.** macOS listed it as an ordinary foreground app, and a Dock icon was seen during the headless checks and was gone after them. When it came was not noticed.
+- A headless program needs `QT_EVENT_DISPATCHER_CORE_FOUNDATION=1`, set before `QCoreApplication`, because the framework's callbacks use the system's run loop.
+- **Callbacks run later and on another thread.** An Objective-C block keeps a C++ reference as a reference, so copy a `const QString &` into a local before the block uses it. The probe crashed on this.
 - **`osascript`** shows a notification under Script Editor's name, and a click opens Script Editor. It is only a last resort.
 - **`terminal-notifier`** opens a URL on a click, and replaces older notices of the same group. Homebrew's build is signed ad hoc, so macOS refuses its notices until the app is registered with `lsregister -f`, opened once, and allowed in the settings.
 - With the screen locked, the content is hidden by the preview setting. Under Focus, notices are held and shown afterwards.
@@ -78,6 +88,8 @@ Toasts through WinRT.
 - Qt's tray icon on Windows needs a window and a message loop, not a console.
 - **The macOS icon is a native `NSStatusItem`.** Up to Qt 6.10, `QSystemTrayIcon` aborts when clicked on macOS 27 (fixed in 6.12). Copy the tray class of the earlier apps, which builds the native menu from the `QMenu`: `src/ui/TrayIcon*` in [favdir](https://github.com/rrgmc/favdir), or mirante-core's `src/platform/Tray*`, which also tells a left click from a right one. Its `NotifierMac.mm` shows notifications and reports which one was clicked.
 - **Moving to Qt 6.12** waits until every app can. On 2026-12-18 aqtinstall 3.3.0 could not install 6.12.1 for Windows (Qt changed its folders there), and did not offer WebEngine for it on any system, which other apps need. After the move, drop the native icon only if 6.12 proves as good.
+- The native icon of favdir worked in M0 on macOS 27.3 with Qt 6.10.3: the icon showed, a click opened the menu, and its items ran.
+- With `AUTOMOC`, list `TrayIcon.h` among the sources: moc finds a header by itself only beside a source of the same name, and `TrayIcon_mac.mm` is not one.
 - `QSystemTrayIcon::messageClicked` does not say which message it was.
 - Check again after every Qt upgrade whatever needed a workaround.
 
@@ -88,7 +100,7 @@ The [guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-gu
 - **The tray may not be there yet at sign-in.** Windows says there is none while the taskbar starts. Try again every 2 s for a minute before going on without an icon.
 - **A test mode from the start.** `--data <folder>` moves the settings, the data, the cache and the spool into that folder, adds it to the names of the single-instance locks and sockets, and takes its own ports. Without it the installed copy swallows every trial run. A test copy shows its folder in its title and tray, and stays off the logon entry and the notifications' registration.
 - **Windows started at sign-in have a stale environment.** Start `claude`, `git` and the UI with a fresh one (`CreateEnvironmentBlock`, the user's token, not inheriting), and look bare commands up on its `PATH`. It also holds none of a session's variables.
-- **Bringing a window to the front** takes more than raising it: restore it when minimised, then move it to the current virtual desktop (`IVirtualDesktopManager`) or Space (`NSWindowCollectionBehaviorMoveToActiveSpace`). A click on a notification depends on it, and M0 tried it on one desktop only.
+- **Bringing a window to the front** takes more than raising it: restore it when minimised, then move it to the current virtual desktop (`IVirtualDesktopManager`) or Space (`NSWindowCollectionBehaviorMoveToActiveSpace`). A click on a notification depends on it. In M0 macOS switched to the window's Space by itself; on Windows it was tried on one desktop only.
 - **Window positions are kept per monitor setup,** not with `saveGeometry()` alone, which opens windows on the wrong screen after a monitor was away. Save on hiding to the tray too, and not when the setup changed while hidden. Detached dashboards and details windows need it as much as the main one.
 - **Dialogs** are centred on the screen of their window, and on macOS kept at the normal level. Wrapped text needs `totalHeightForWidth`.
 - **Check boxes in item views** are misplaced on macOS 27 up to Qt 6.10: look at the filter form there.
