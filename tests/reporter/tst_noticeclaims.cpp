@@ -151,6 +151,7 @@ public:
     }
     QString from() const { return m_notices->status().value("from"_L1).toString(); }
     QString system() const { return m_notices->status().value("system"_L1).toString(); }
+    bool setOnlyInUse(bool only) { return m_notices->setOnlyInUse(only); }
     bool isDeciding() const { return m_notices->isDeciding(); }
     QStringList titles() const { return shown.titles(); }
 
@@ -197,6 +198,7 @@ private slots:
     void aloneItShowsThemAll();
     void whoCannotTellShowsItToo();
     void everyComputerWhenSetSo();
+    void alwaysOnAComputerThatIsSetSo();
     void leavesItToAnotherWhenItWouldNotShow();
     void showsItWithoutAVerdict_data();
     void showsItWithoutAVerdict();
@@ -276,6 +278,45 @@ void NoticeClaimsTest::everyComputerWhenSetSo()
     QTRY_COMPARE(m_laptop->titles(), QStringList{u"one"_s});
     QTRY_COMPARE(m_desktop->titles(), QStringList{u"one"_s});
     QCOMPARE(home.claims.claimants(id), 0);
+}
+
+// The switch in its menu. The others decide among themselves as before.
+void NoticeClaimsTest::alwaysOnAComputerThatIsSetSo()
+{
+    Server home(u"home"_s);
+    home.stopTheClock();
+    m_desktop->idle = 10h;
+    m_laptop->start({home.known()});
+    m_desktop->start({home.known()});
+    QVERIFY(m_desktop->setOnlyInUse(false));
+    const qint64 first = home.tell(u"one"_s, u"e1"_s);
+    QTRY_COMPARE(m_desktop->titles(), QStringList{u"one"_s}); // at once
+    QTRY_COMPARE(home.claims.claimants(first), 1);
+    QVERIFY(m_laptop->isDeciding());
+    // Told again, it must not say that it has shown it: the one in use would stay quiet.
+    home.tell(u"one again"_s, u"e1"_s);
+    const qint64 second = home.tell(u"two"_s, u"e2"_s);
+    QTRY_COMPARE(m_desktop->titles(), (QStringList{u"one"_s, u"two"_s}));
+    QTRY_COMPARE(home.claims.claimants(second), 1);
+    home.pass();
+    QTRY_COMPARE(m_laptop->titles().size(), 2);
+    QCOMPARE(m_desktop->titles().size(), 2);
+
+    m_desktop->startNotices(); // it is remembered
+    QTRY_VERIFY(m_desktop->hears(home));
+    const qint64 third = home.tell(u"three"_s, u"e3"_s);
+    QTRY_COMPARE(m_desktop->titles().size(), 3);
+    QTRY_COMPARE(home.claims.claimants(third), 1);
+    home.pass();
+    QTRY_COMPARE(m_laptop->titles().size(), 3);
+
+    QVERIFY(m_desktop->setOnlyInUse(true));
+    const qint64 fourth = home.tell(u"four"_s, u"e4"_s);
+    QTRY_COMPARE(home.claims.claimants(fourth), 2);
+    home.pass();
+    QTRY_COMPARE(m_laptop->titles().size(), 4);
+    QTRY_VERIFY(!m_desktop->isDeciding());
+    QCOMPARE(m_desktop->titles().size(), 3);
 }
 
 // Because of its settings, or because the user has turned ours off in the system.
