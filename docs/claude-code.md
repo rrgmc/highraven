@@ -185,6 +185,18 @@ claude -p --model haiku --settings '{"disableAllHooks": true}' --setting-sources
 - **Finding `claude`:** the configured path, the `PATH`, then where the installers put it (`~/.local/bin`; `%APPDATA%\npm` on Windows; `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin` elsewhere).
 - **On Windows** prefer `claude.exe` to `claude.cmd`. A `.cmd` runs only through `cmd.exe`, whose quoting differs: each argument must be quoted for the C runtime, then every `cmd.exe` metacharacter escaped twice. Run it in a job that kills its members when closed, so a timeout ends everything it started.
 
+## The plan's limits
+
+How much of a subscription is used, for [M13](milestones.md#m13-account-usage). Tried on Windows 11 with Claude Code 2.1.353 and one account:
+
+- **`claude -p "/usage" --output-format json` answers without a model:** `num_turns` and `total_cost_usd` are 0, and `local_command` is `usage`. It took 12 s, and 5 s with `--model haiku --setting-sources "" --strict-mcp-config --tools ""`, one run each.
+- **The limits are text, in `result`,** one line each: `Current week (all models): 40% used · day 3 of 7 · resets Jan 2, 3pm (Europe/Lisbon)`, and another for one model. No year, and the time in the zone that it names. That account had no line for a 5-hour limit.
+- The same text goes on with what used the most, by the names of skills, subagents, plugins and MCP servers.
+- **Git Bash makes a path of `/usage`,** and then the call is an ordinary prompt that costs tokens. Set `MSYS_NO_PATHCONV=1` to try it there. A program that starts `claude` itself is not affected. An answer without `local_command` was not this command.
+- Not tried: `--disable-slash-commands`, which the summaries use, so leave it out here.
+- **The status line's command gets them as JSON,** `rate_limits` with `five_hour` and `seven_day`, each with `used_percentage` and `resets_at` ([documentation](https://code.claude.com/docs/en/statusline)). It is for Pro, Max and Ultra, after the first reply, and each can be missing. It is the user's own command, so using it would mean wrapping theirs, and the documentation does not say whether it runs in `claude -p` or in the Desktop app.
+- **Hooks do not get them,** by the [documentation](https://code.claude.com/docs/en/hooks).
+
 ## Seen with Reporter
 
 Six sessions of `claude -p` on Haiku, Windows 11, Claude Code 2.1.352:
