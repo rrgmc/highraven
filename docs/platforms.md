@@ -212,6 +212,7 @@ Seen in M0 with Qt 6.10.3, in a Debian 13 container and on Windows.
 - **`SIGTERM`:** ending the streams first, then leaving the event loop, gave exit code 0 in about a second with five clients connected.
 - **The server reads a request's whole body before the route sees it,** and Qt 6.10.3 has no setting to limit the head or the body (`QHttpServerConfiguration` has none, M4). So the collector reads each connection before Qt does, and [lets only so much through](protocol.md#what-a-stranger-can-make-it-hold).
 - **A `QSslServer` ends a connection that has not finished its handshake after 5 s** by itself (seen on macOS, M4).
+- **It stops accepting at 30 unfinished handshakes** (`maxPendingConnections`, Qt 6.10.3), and every other client then hangs until one of them is given up. Set it far above a limit of your own (M4).
 - **A `QSslServer` tells of a connection only after its handshake** (M4), so a client that refuses the certificate was never there for the server, and limits on open connections have to count them before.
 - **`TCP_USER_TIMEOUT` and its like are set on the socket's descriptor** once the connection is made: Qt has no option for them. On macOS the collector's accepted connection read back the 30 s (M2).
 - **`writeEndChunked` with no data prints a warning,** so end a stream with an empty line.

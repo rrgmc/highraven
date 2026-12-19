@@ -72,6 +72,7 @@ private:
 
     QNetworkReply *m_reply = nullptr;
     QElapsedTimer m_started;
+    QElapsedTimer m_heard; // the last part of a stream; invalid before the first
     QString m_host;
     Ask m_ask;
     QList<QHostAddress> m_addresses; // of the host, not tried yet
@@ -137,6 +138,8 @@ public:
     // connection and the first byte included.
     PinnedReply *follow(const QByteArray &path, const QHttpHeaders &headers = {},
                         std::chrono::milliseconds silence = std::chrono::seconds(60));
+    // Whether a stream that follow() gave is open, and something came on it within this time.
+    bool hasLiveStream(std::chrono::milliseconds within) const;
 
 private:
     PinnedClient(const Fingerprint &expected, bool trustFirst, QObject *parent);

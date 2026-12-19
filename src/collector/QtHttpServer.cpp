@@ -160,7 +160,12 @@ private:
 class QtHttpServer::Listener : public QSslServer
 {
 public:
-    explicit Listener(QtHttpServer &owner) : m_owner(owner) {}
+    explicit Listener(QtHttpServer &owner) : m_owner(owner)
+    {
+        // Qt counts those that have not finished their handshake, and by default takes no more at
+        // 30. Then a new client would hang until one of them is given up. hasRoomFor() decides.
+        setMaxPendingConnections(4 * owner.m_limits.strangers);
+    }
 
 protected:
     void incomingConnection(qintptr handle) override
