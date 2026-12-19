@@ -25,6 +25,7 @@ python probes/v0/v0.py run <scratch folder> --bin build/windows/bin/Release
 - **Addresses:** the local one, `<computer>.local`, and those of Tailscale when it runs on this computer. Add or replace one with `--address local=<address>`.
 - **`--listen 127.0.0.1`** is enough for an emulator, with `--address emulator=10.0.2.2`.
 - **`--tick 60`** changes a session every minute, so that the stream has something to say. **`--question 600`** makes a notice every ten minutes.
+- The port depends on the folder alone, so it stays the same.
 - Stop it with Ctrl+C. Killed, the collector leaves a copy of its key in the user's key store until its next start.
 
 **The impostor** is what proves the key check. It listens on 29999 with TLS 1.3 and on 30000 with 1.2 only, with a certificate of the same kind and another key. It ends TLS itself, so it logs what a client really sent:
@@ -44,7 +45,7 @@ On Windows, in a PowerShell run as administrator, for the collector's port that 
 New-NetFirewallRule -DisplayName "High Raven V0" -Direction Inbound -Action Allow -Protocol TCP -LocalPort <port>,29999,30000 -RemoteAddress LocalSubnet,100.64.0.0/10
 ```
 
-`100.64.0.0/10` is Tailscale. If Windows asks about the programs when they start, cancel: its answer would be a rule that stays. Afterwards: `Remove-NetFirewallRule -DisplayName "High Raven V0"`, and delete the rules that a cancelled question left for `highraven-collector.exe` and `python.exe`, which block them.
+`100.64.0.0/10` is Tailscale. Add the rule before the first start. If Windows asks about a program all the same, allow it on private networks: Cancel makes a rule that blocks the program, and that one wins over this one. Afterwards: `Remove-NetFirewallRule -DisplayName "High Raven V0"`.
 
 ## Android
 

@@ -165,6 +165,49 @@ Measured on macOS 27.3, Apple silicon, with the classes of `src/secure` in a pro
 
 - OpenSSL corrects a damaged prime of an RSA key without a word when it signs, so a good signature does not show that the key file is whole. `EVP_PKEY_check` does.
 
+## Phones and tablets
+
+The answers of the [V0 checks](mobile.md#steps), with the programs in `probes/v0`. **No real device yet:** so far an emulator with Android 16 (API 36.1), and an iPad simulator with iOS 27.0 on macOS 27.3, built with Xcode 27.3. All were connected over loopback, so the times say little about a phone. What is still open is [below](#not-tried-yet).
+
+The check of the key was watched from the server's side: a server with another key and a certificate of the same kind, which ends TLS itself and counts the bytes of the request that reach it. As a control it also gave its own fingerprint to the app, and then it got the request each time.
+
+### Android
+
+Android 16 in the emulator, the app made for API 37, with OkHttp 5.3.2.
+
+- **A trust manager of one's own that knows one fingerprint is enough.** With a wrong key the connection ended in the handshake, with TLS 1.3 and with 1.2, and 0 bytes of a request arrived. `certificate.publicKey.encoded` is the SubjectPublicKeyInfo that the [fingerprint](design.md#identity-and-pairing) is made of.
+- **One `SSLContext` for each fingerprint.** It keeps TLS sessions by host and port, and a resumed one is not checked again. With one each, the wrong key was refused also just after another client had accepted it.
+- **`ACCESS_LOCAL_NETWORK` does not exist on Android 16.** Asking for it is answered with no at once, and nothing shows. So ask only from API 37 on.
+- **A refusal is silent.** With the restriction switched on for a test (`RESTRICT_LOCAL_NETWORK`, which goes by `NEARBY_WIFI_DEVICES` on Android 16), each connection failed after the whole time limit, 10 s, with the `SocketTimeoutException` of a computer that is off. Nothing names the permission, so the app has to look with `checkSelfPermission` first. Once allowed, the next connection worked, with no new start.
+- **A change of network:** the default network's callback told of it at once, and the stream was back 0.1 s (mobile) and 0.9 s (Wi-Fi) later.
+- **A frozen app** finds its stream broken when it goes on (`Software caused connection abort`).
+- **A link `highraven:session/<id>`** opens the app, and the one that runs gets it in `onNewIntent` (`singleTask`). The colon in the session's ID needs no encoding.
+- **A foreground service of the type `specialUse`** kept a stream of notices. One came 0.15 s after the collector made it.
+
+### iOS
+
+iOS 27.0 in the simulator, with `URLSession` and, beside it, Network.framework.
+
+- **The server trust challenge is enough** where App Transport Security lets the connection through. With a wrong key, `URLSession` and Network.framework both ended the connection in the handshake, with TLS 1.3 and 1.2, and 0 bytes of a request arrived.
+- **App Transport Security did not refuse** `127.0.0.1`, `localhost` or a `.local` name that led to loopback, also with nothing about it in the `Info.plist`. This says nothing yet about other addresses.
+- **`bytes(for:)` asks in another place.** It did not use the delegate's `urlSession(_:didReceive:)`, and the system refused the certificate (-1202). It connects when `urlSession(_:task:didReceive:)` answers as well.
+- **The request's `timeoutInterval` wins over the session's.** A stream needs more than the 25 s between the collector's comments, set on the request itself.
+- The simulator does not ask for the local network.
+
+### GET /sessions
+
+600 invented sessions, with summaries of 200 characters and no pull requests, are **465 KB, not compressed**. With gzip they would be 20 KB, but invented ones are much alike, so real ones would shrink less.
+
+### Not tried yet
+
+- Anything on a real device.
+- A name or an address outside this computer, so also App Transport Security with a local address, and Tailscale on both systems.
+- The local network permission of Android 17 and of iOS, and whether a Tailscale address needs it.
+- The stream for an hour, a real change of network, and a real time in the background.
+- ntfy, and a tap on its notice.
+- The time from opening at home and over mobile data.
+- The notice service through a night, its other types (`remoteMessaging`, `connectedDevice`), the battery exemption, and a restart of the phone.
+
 ## Qt
 
 - Qt's tray icon on Windows needs a window and a message loop, not a console.
