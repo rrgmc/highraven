@@ -246,17 +246,21 @@ void SummariesTest::theNewestOfASession()
     QTRY_COMPARE(summarized(), (QStringList{u"s1"_s, u"s1"_s, u"s2"_s}));
 }
 
+// Such as at the end of a `claude -p`, right after its only turn.
 void SummariesTest::endsWithItsSession()
 {
-    tell(u"wait"_s);
+    tell(u"hang"_s);
     for (const QString &id : {u"s1"_s, u"s2"_s, u"s3"_s})
         consider(id);
-    m_fixture->cache.remove(u"claude:s1"_s); // while it runs
-    m_fixture->cache.remove(u"claude:s3"_s); // while it waits
-    tellNoMore(u"wait"_s);
-    QTRY_VERIFY(m_summaries->running() == 0 && m_summaries->waiting() == 0);
-    QCOMPARE(summarized(), QStringList{u"s2"_s});
-    QCOMPARE(calls().size(), 2);
+    QTRY_VERIFY(calls().size() >= 2);
+    for (const QString &key : {u"claude:s1"_s, u"claude:s3"_s}) { // one runs, one waits
+        m_fixture->cache.remove(key);
+        m_summaries->forget(key);
+    }
+    QCOMPARE(m_summaries->waiting(), 0);
+    QTRY_COMPARE(m_summaries->running(), 1); // and the other session's call goes on
+    QCOMPARE(m_summaries->lastError(), QString());
+    QCOMPARE(m_fixture->sink.events.size(), 0);
 }
 
 void SummariesTest::failures_data()

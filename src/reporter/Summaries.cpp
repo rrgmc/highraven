@@ -20,6 +20,8 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
+const QString kEnded = QStringLiteral("the session has ended");
+
 QString whyNothing(const ChildResult &result, std::chrono::milliseconds limit)
 {
     QString error;
@@ -109,6 +111,18 @@ void Summaries::write(const QString &key, bool dryRun, Done done)
     startNext();
 }
 
+void Summaries::forget(const QString &key)
+{
+    for (qsizetype i = m_waiting.size(); i-- > 0;) {
+        if (m_waiting[i].key == key)
+            m_waiting.takeAt(i).done({}, kEnded);
+    }
+    for (const Run &run : m_runs) {
+        if (run.job.key == key)
+            run.process->cancel(); // finish() does the rest
+    }
+}
+
 void Summaries::cancel()
 {
     QList<Job> jobs = std::exchange(m_waiting, {});
@@ -143,7 +157,7 @@ void Summaries::start(Job job)
     const QDateTime now = QDateTime::currentDateTimeUtc();
     // While it waited the session can have ended, or got a summary some other way.
     if (!session || (!job.byHand && !session->isSummaryDue(m_config.summaries.interval, now))) {
-        job.done({}, u"the session has ended"_s);
+        job.done({}, kEnded);
         return;
     }
     // Before the call, so that one which fails, or is cut off, is not made again and again.
@@ -183,6 +197,11 @@ void Summaries::finish(ChildProcess *process, const ChildResult &result)
     m_runs.erase(found);
     run.process.release()->deleteLater(); // this is its own signal
 
+    if (!m_cache.find(run.job.key)) {
+        run.job.done({}, kEnded);
+        startNext();
+        return;
+    }
     const QString summary = result.succeeded() ? summaryIn(result.output) : QString();
     if (summary.isEmpty())
         fail(run.job, whyNothing(result, m_options.limit));
@@ -196,11 +215,7 @@ void Summaries::finish(ChildProcess *process, const ChildResult &result)
 void Summaries::send(const Run &run, const QString &summary)
 {
     m_lastError.clear();
-    CachedSession *session = m_cache.find(run.job.key);
-    if (!session) { // it ended meanwhile, and nothing more is said of it
-        run.job.done({}, u"the session has ended"_s);
-        return;
-    }
+    CachedSession *session = m_cache.find(run.job.key); // finish() saw that it is there
     const QDateTime now = QDateTime::currentDateTimeUtc();
     Event event = run.job.event;
     event.type = EventType::Summary;

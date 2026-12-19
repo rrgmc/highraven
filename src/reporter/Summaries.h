@@ -50,6 +50,10 @@ public:
     using Done = std::function<void(const QString &summary, const QString &error)>;
     void write(const QString &key, bool dryRun, Done done);
 
+    // The session ended, and nothing more is said of it: ends its call, or forgets the one that
+    // waits. Call it once the session is out of the cache.
+    void forget(const QString &key);
+
     // Ends the calls that run and forgets those that wait. They count as tried.
     void cancel();
 

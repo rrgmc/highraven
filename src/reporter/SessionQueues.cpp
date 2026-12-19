@@ -235,6 +235,8 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
 
     if (event.type == EventType::SessionEnd) {
         m_cache.remove(work->key);
+        if (m_summaries)
+            m_summaries->forget(work->key);
         m_throttle.passes(event);
         askForNames(work);
         return;
