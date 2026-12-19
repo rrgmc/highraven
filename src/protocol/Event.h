@@ -140,8 +140,11 @@ struct Event {
     // What the agent can report. On the first event of a session that Reporter sees, whatever its
     // type, and again when it changes: the newest one counts.
     std::optional<Capabilities> capabilities;
-    QString source;     // SessionStart: how it was opened
-    QString reason;     // SessionEnd and CiWaitEnd: why
+    QString source; // SessionStart: how it was opened
+    QString reason; // SessionEnd and CiWaitEnd: why
+    // SessionEnd: the last sign of the session, when all that is known is that it had ended by
+    // `time`. Not set when `time` is when it ended.
+    Time lastSeenAt{};
     QString stopReason; // TurnEnd: "end_turn", "cancelled", …
     std::optional<Needs> needs;
     QString tool; // ToolStart and ToolEnd: the agent's own name for it

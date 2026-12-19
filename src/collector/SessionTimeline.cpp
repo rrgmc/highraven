@@ -242,7 +242,7 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
         m_session.stateEvent = event.nativeEvent;
         m_session.stateOrigin = event.origin;
         m_session.stateConfidence = event.confidence;
-        m_session.stateEventAt = kNoTime;
+        m_session.stateEventAt = event.lastSeenAt;
         m_session.needs = *state == SessionState::NeedsInput ? event.needs : std::nullopt;
         m_asked = *state == SessionState::NeedsInput && isQuestion(event);
     } else if (isFirst) {

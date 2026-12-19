@@ -92,6 +92,9 @@ void EventTest::keepsEveryField()
             "session_id":"s1","source":"resume","time":"2026-12-18T10:30:00.000Z"})",
         R"({"v":1,"id":"e4","type":"session.end","agent":"claude","machine":"laptop",
             "session_id":"s1","reason":"logout","open":{},"time":"2026-12-18T10:30:00.000Z"})",
+        R"({"v":1,"id":"e8","type":"session.end","agent":"claude","machine":"laptop",
+            "session_id":"s1","reason":"process_exit","origin":"liveness",
+            "last_seen_at":"2026-12-18T09:12:00.000Z","time":"2026-12-18T10:30:00.000Z"})",
         R"({"v":1,"id":"e5","type":"tool.end","agent":"claude","machine":"laptop",
             "session_id":"s1","tool":"Bash","pr_urls":["https://github.com/example/shop/pull/4"],
             "time":"2026-12-18T10:30:00.000Z"})",
@@ -158,6 +161,7 @@ void EventTest::dropsWhatTheTypeDoesNotHave()
 {
     QJsonObject json = minimal(u"turn.start"_s);
     json.insert("reason"_L1, u"x"_s);
+    json.insert("last_seen_at"_L1, u"2026-12-18T09:12:00.000Z"_s);
     json.insert("source"_L1, u"x"_s);
     json.insert("stop_reason"_L1, u"x"_s);
     json.insert("tool"_L1, u"x"_s);

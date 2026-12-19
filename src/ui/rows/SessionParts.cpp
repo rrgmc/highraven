@@ -343,6 +343,12 @@ QString SessionParts::howKnown(const Session &session, Time now)
     case EventOrigin::Process:
         return tr("Known from the agent's process");
     case EventOrigin::Liveness:
+        if (session.state == SessionState::Ended) {
+            return isSet(session.stateEventAt)
+                       ? tr("Its process was gone by then. It was last heard of at %1")
+                             .arg(texts::moment(session.stateEventAt, now))
+                       : tr("Its process ended");
+        }
         return tr("Known from looking whether it is still there");
     case EventOrigin::Protocol:
         if (!session.stateEvent.isEmpty())
