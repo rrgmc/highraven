@@ -39,6 +39,7 @@ private slots:
     void staysWithTheOneChosenByHand();
     void followsANewMainOneAtOnce();
     void forgetsOneThatIsGone();
+    void beginsAgainAfterAPause();
 
 private:
     using Time = CollectorRanking::Time;
@@ -292,6 +293,32 @@ void CollectorRankingTest::forgetsOneThatIsGone()
     QCOMPARE(m_ranking.current(m_start + 4s), kOffice);
     m_ranking.setOrder({}, m_start + 5s);
     QVERIFY(m_ranking.current(m_start + 5s).isNull());
+}
+
+// What answered before it is not taken to have answered all the while.
+void CollectorRankingTest::beginsAgainAfterAPause()
+{
+    useTheLaptop();
+    m_ranking.noteAnswer(kHome, m_start + 30s);
+    QCOMPARE(m_ranking.current(m_start + 40s), kLaptop);
+    m_ranking.forgetAnswers(m_start + 40s);
+    const Time later = m_start + 5h;
+    QCOMPARE(m_ranking.current(later), kLaptop);
+    QVERIFY(!m_ranking.isStandInOver(later));
+    QVERIFY(!m_ranking.offered(later));
+
+    m_ranking.forgetAnswers(later);
+    m_ranking.noteAnswer(kLaptop, later + 10ms);
+    m_ranking.noteSilence(kHome, later + 20ms);
+    QCOMPARE(m_ranking.current(later + 20ms), kLaptop);
+    QVERIFY(!m_ranking.isStandInOver(later + 1h));
+    // Without the yes it is as after a start: the main one, and the question after ten seconds.
+    m_ranking.setStandIn(std::nullopt, later + 1min);
+    m_ranking.forgetAnswers(later + 1h);
+    m_ranking.noteAnswer(kOffice, later + 1h);
+    m_ranking.noteSilence(kHome, later + 1h + 5s);
+    QVERIFY(!m_ranking.offered(later + 1h + 14s));
+    QCOMPARE(m_ranking.offered(later + 1h + 15s), kOffice);
 }
 
 QTEST_GUILESS_MAIN(CollectorRankingTest)

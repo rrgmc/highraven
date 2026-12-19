@@ -36,6 +36,7 @@ QColor colourOf(CollectorClient::State state, bool isLive)
     case CollectorClient::State::Offline:
     case CollectorClient::State::Refused:
         return rowcolours::bad;
+    case CollectorClient::State::Paused:
     case CollectorClient::State::NoCollector:
         break;
     }
@@ -68,6 +69,8 @@ QString CollectorButton::stateText() const
         return m_data.isLive() ? tr("Connected") : tr("Loading...");
     case CollectorClient::State::Connecting:
         return tr("Connecting...");
+    case CollectorClient::State::Paused:
+        return tr("Paused");
     case CollectorClient::State::Offline:
         return tr("Does not answer: %1").arg(client.problem());
     case CollectorClient::State::Refused:
@@ -83,7 +86,9 @@ void CollectorButton::refresh()
     const CollectorChoice &choice = m_data.choice();
     const auto current = choice.current();
     const QString name = current ? current->name : tr("No collector");
-    setText(fontMetrics().elidedText(name, Qt::ElideRight, kWidestName).replace(u'&', u"&&"_s));
+    const QString shown =
+        fontMetrics().elidedText(name, Qt::ElideRight, kWidestName).replace(u'&', u"&&"_s);
+    setText(m_data.isPaused() ? tr("%1 (paused)").arg(shown) : shown);
     setIcon(icons::colourDot(colourOf(m_data.client().state(), m_data.isLive())));
 
     QStringList lines{current ? tr("Collector: %1").arg(name) : name, stateText()};
@@ -135,14 +140,19 @@ void CollectorButton::fillMenu()
         QStringList notes;
         if (collector.isMain && collectors.size() > 1)
             notes << tr("main");
-        if (!collector.isAnswering && !collector.problem.isEmpty())
+        if (!m_data.isPaused() && !collector.isAnswering && !collector.problem.isEmpty())
             notes << collector.problem;
         QAction *action =
             add(notes.isEmpty() ? name : tr("%1 (%2)").arg(name, notes.join(", "_L1)), isCurrent);
+        // Who answers is not known while paused, and so not what a pick would mean.
+        action->setEnabled(!m_data.isPaused());
         connect(action, &QAction::triggered, this, [this, id = collector.id] { pick(id); });
     }
     menu->addSeparator();
-    if (!m_data.isLive()) {
+    QAction *pause = menu->addAction(CollectorCommands::pauseText(m_data.isPaused()), &m_data,
+                                     [this] { m_data.setPaused(!m_data.isPaused()); });
+    pause->setObjectName(u"pause"_s);
+    if (!m_data.isLive() && !m_data.isPaused()) {
         QAction *retry = menu->addAction(tr("Try Again Now"), &m_data, [this] {
             m_data.choice().lookNow();
             m_data.client().reconnect();

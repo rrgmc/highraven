@@ -72,8 +72,7 @@ QString DataPanel::note() const
     const CollectorData &known = m_services.data;
     QStringList parts;
     if (known.isLoaded() && !known.isLive()) {
-        parts << tr("%1 does not answer. This is from %2.")
-                     .arg(known.collectorName(), texts::moment(known.asOf(), currentTime()));
+        parts << texts::notLive(known, currentTime());
     } else if (const QString problem = error(); !problem.isEmpty()) {
         parts << problem;
     }
@@ -107,6 +106,8 @@ void DataPanel::updateState()
     else if (state == CollectorClient::State::Connecting ||
              state == CollectorClient::State::Connected)
         message.title = tr("Loading...");
+    else if (state == CollectorClient::State::Paused)
+        message = {tr("Paused"), tr("Nothing is loaded until you resume."), false};
     else if (state == CollectorClient::State::NoCollector)
         message = {tr("No collector"), known.client().problem(), false};
     else
@@ -125,6 +126,14 @@ void DataPanel::updateState()
                 change, &QPushButton::clicked, this, [this] { editSettings(); },
                 Qt::QueuedConnection);
             view->addWidget(change);
+        }
+        if (state == CollectorClient::State::Paused) {
+            auto *resume = new QPushButton(CollectorCommands::pauseText(true));
+            resume->setObjectName(u"resume"_s);
+            connect(
+                resume, &QPushButton::clicked, this,
+                [this] { m_services.data.setPaused(false); }, Qt::QueuedConnection);
+            view->addWidget(resume);
         }
         // The way in, for a computer that has none, or that was taken off the list.
         if ((state == CollectorClient::State::NoCollector ||

@@ -100,6 +100,18 @@ void CollectorWatch::lookNow()
         link->lookNow();
 }
 
+void CollectorWatch::setPaused(bool paused)
+{
+    if (std::exchange(m_isPaused, paused) == paused)
+        return;
+    // Else an answer from before would count as one that has lasted the whole pause.
+    m_ranking.forgetAnswers(m_clock());
+    for (const auto &link : m_links)
+        link->setPaused(paused);
+    decide();
+    emit stateChanged();
+}
+
 bool CollectorWatch::change(const std::function<void(PairedList::Content &)> &change,
                             QString *error)
 {
@@ -199,6 +211,7 @@ void CollectorWatch::apply(const PairedList::Content &content)
             if (!done)
                 qWarning("cannot note where a collector is: %s", qPrintable(error));
         });
+        link->setPaused(m_isPaused);
         link->start();
         links.push_back(std::move(link));
     }

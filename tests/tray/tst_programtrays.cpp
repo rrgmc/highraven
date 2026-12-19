@@ -13,6 +13,7 @@
 #include "reporter/Reporter.h"
 #include "secure/Tls.h"
 #include "support/TestFolder.h"
+#include "tray/ClaudeDialog.h"
 #include "tray/CollectorTray.h"
 #include "tray/ReporterTray.h"
 
@@ -210,6 +211,10 @@ void ProgramTraysTest::pairsFromTheMenus()
     entry(reporterIcon.menu(), u"Connect to a Collector"_s)->trigger();
     entry(reporterIcon.menu(), u"Connect to a Collector"_s)->trigger(); // the same one again
     QCOMPARE(shownOf<ConnectDialog>().size(), 1);
+    QCOMPARE(shownOf<ClaudeDialog>().size(), 0); // in no test by itself
+    entry(reporterIcon.menu(), u"Claude Code"_s)->trigger();
+    QCOMPARE(shownOf<ClaudeDialog>().size(), 1);
+    shownOf<ClaudeDialog>().first()->close();
     ConnectDialog *connecting = shownOf<ConnectDialog>().first();
     connecting->findChild<QLineEdit *>(u"address"_s)
         ->setText(u"127.0.0.1:%1"_s.arg(collector.port()));

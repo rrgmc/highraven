@@ -36,6 +36,9 @@ public:
     void setOrder(const QList<Fingerprint> &order, Time now);
     void noteAnswer(const Fingerprint &id, Time now);
     void noteSilence(const Fingerprint &id, Time now);
+    // Nobody has looked for a while, or will: which of them answer is unknown again. The order, the
+    // user's words and the one that is followed stay.
+    void forgetAnswers(Time now);
 
     // The one that the user wants while the main one is away, or none.
     void setStandIn(const std::optional<Fingerprint> &id, Time now);

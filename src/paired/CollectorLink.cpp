@@ -54,14 +54,29 @@ CollectorLink::~CollectorLink()
 
 void CollectorLink::start()
 {
-    m_next.start(0);
+    if (!m_isPaused)
+        m_next.start(0);
 }
 
 void CollectorLink::lookNow()
 {
     m_pause = m_timing.firstPause;
-    if (m_probes.empty() && !m_isSearching) // else it is looking
+    if (!m_isPaused && m_probes.empty() && !m_isSearching) // else it is looking
         m_next.start(0);
+}
+
+void CollectorLink::setPaused(bool paused)
+{
+    if (std::exchange(m_isPaused, paused) == paused)
+        return;
+    if (!paused) {
+        lookNow();
+        return;
+    }
+    m_next.stop();
+    dropProbes();
+    m_isSearching = false;
+    setState(State::Looking);
 }
 
 void CollectorLink::update(const KnownCollector &collector)

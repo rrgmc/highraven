@@ -44,6 +44,16 @@ void CollectorRanking::noteSilence(const Fingerprint &id, Time now)
     }
 }
 
+void CollectorRanking::forgetAnswers(Time now)
+{
+    for (Entry &entry : m_entries) {
+        entry.state = State::Unknown;
+        entry.since = now;
+    }
+    m_pickNow = true;
+    m_pickSince = now;
+}
+
 void CollectorRanking::setStandIn(const std::optional<Fingerprint> &id, Time now)
 {
     const bool isOne = id && find(*id) && m_entries.first().id != *id;

@@ -8,6 +8,7 @@
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/Texts.h"
+#include "ui/panels/SessionListPanel.h"
 #include "ui/sessions/CopyCategoriesDialog.h"
 #include "ui/sessions/SessionDetails.h"
 
@@ -302,6 +303,49 @@ private slots:
         QCOMPARE(button.text(), QStringLiteral("The office"));
         QVERIFY(live->panels.choice.automatic);
         QVERIFY(button.toolTip().contains("Used until \"Home\" is back"));
+    }
+
+    void pausesAndResumes()
+    {
+        const QTemporaryDir folder;
+        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
+        window.start();
+        auto *button = window.findChild<CollectorButton *>();
+        auto *pause = window.findChild<QAction *>("pauseUpdates");
+        QVERIFY(pause);
+        QCOMPARE(pause->text(), QStringLiteral("Pause Updates"));
+        // Before there is anything to show, the panels have the way back.
+        pause->trigger();
+        live->data().start();
+        QTRY_VERIFY(window.findChild<QPushButton *>("resume"));
+        QCOMPARE(button->text(), QStringLiteral("Home (paused)"));
+        window.findChild<QPushButton *>("resume")->click();
+        QTRY_VERIFY(live->data().isLive());
+        QCOMPARE(button->text(), QStringLiteral("Home"));
+        auto *list = window.findChild<RowListView *>("sessionList");
+        QTRY_VERIFY(list->model()->rowCount() > 10);
+        const int rows = list->model()->rowCount();
+
+        QMenu *menu = button->menu();
+        emit menu->aboutToShow();
+        menu->findChild<QAction *>("pause")->trigger();
+        QVERIFY(live->data().isPaused());
+        QCOMPARE(pause->text(), QStringLiteral("Resume Updates"));
+        QVERIFY(button->toolTip().contains("Paused"));
+        auto *note = window.findChild<SessionListPanel *>()->findChild<QLabel *>("panelNote");
+        QVERIFY(note->isVisible());
+        QVERIFY2(note->text().startsWith("Paused. This is from "), qPrintable(note->text()));
+        QCOMPARE(list->model()->rowCount(), rows);
+
+        emit menu->aboutToShow();
+        QVERIFY(!menu->findChild<QAction *>("reconnect"));
+        QVERIFY(!actionOf(*menu, "Home")->isEnabled());
+        QCOMPARE(menu->findChild<QAction *>("pause")->text(), QStringLiteral("Resume Updates"));
+        menu->findChild<QAction *>("pause")->trigger();
+        QTRY_VERIFY(live->data().isLive());
+        QVERIFY(!note->isVisible());
+        QCOMPARE(pause->text(), QStringLiteral("Pause Updates"));
+        window.close();
     }
 
     void asksBeforeAnotherCollector()

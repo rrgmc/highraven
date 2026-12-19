@@ -83,7 +83,7 @@ CollectorClient::CollectorClient(CollectorChoice &choice, const Timing &timing, 
             m_stream->abort(); // then streamEnded()
     });
     connect(&choice, &CollectorChoice::currentChanged, this, [this] {
-        if (!m_started)
+        if (!m_started || m_paused)
             return;
         closeStream();
         setState(m_choice.current() ? State::Connecting : State::NoCollector, m_choice.problem());
@@ -106,8 +106,25 @@ void CollectorClient::start()
     reconnect();
 }
 
+void CollectorClient::setPaused(bool paused)
+{
+    if (std::exchange(m_paused, paused) == paused)
+        return;
+    if (paused) {
+        m_retry.stop();
+        closeStream();
+        setState(State::Paused);
+    } else {
+        setState(m_choice.current() ? State::Connecting : State::NoCollector, m_choice.problem());
+        if (m_started)
+            reconnect();
+    }
+}
+
 void CollectorClient::reconnect()
 {
+    if (m_paused)
+        return;
     m_wait = m_timing.firstRetry;
     m_retry.start(0);
 }

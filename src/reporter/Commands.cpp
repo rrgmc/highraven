@@ -10,7 +10,7 @@
 #include "platform/core/Programs.h"
 #include "platform/core/StartOptions.h"
 #include "reporter/AgentFolders.h"
-#include "reporter/ClaudeHooks.h"
+#include "reporter/ClaudeFolders.h"
 #include "reporter/CollectorCommands.h"
 #include "reporter/Endpoint.h"
 #include "reporter/PullRequests.h"
@@ -300,14 +300,11 @@ int uninstallEverywhere(const Command &command)
     for (const QString &folder : folders) {
         if (!QFileInfo(folder).isDir())
             continue;
-        ClaudeHooks hooks(folder, {.hook = programFile(u"highraven-hook"_s),
-                                   .account = {},
-                                   .dataOption = command.paths().arguments()});
-        const ClaudeHooks::Result result = hooks.uninstall();
-        QString error = result.error;
-        if (error.isEmpty() && removeSkill(folder, &error)) {
-            printLine(result.changed ? u"hooks removed from %1"_s.arg(native(folder))
-                                     : u"%1 has none of our hooks"_s.arg(native(folder)));
+        bool changed = false;
+        QString error;
+        if (clearClaudeFolder(command.paths(), folder, &error, &changed)) {
+            printLine(changed ? u"hooks removed from %1"_s.arg(native(folder))
+                              : u"%1 has none of our hooks"_s.arg(native(folder)));
             continue;
         }
         command.failed(u"%1: %2"_s.arg(native(folder), error));
@@ -335,29 +332,14 @@ int changeHooks(Command &command, bool install)
         return command.wrong(u"--dir names the agent's config folder, such as ~/.claude"_s);
     if (!QFileInfo(folder).isDir()) // a typing error would make one that nothing reads
         return command.failed(u"%1 is no folder"_s.arg(native(folder)));
-    const QString hook = programFile(u"highraven-hook"_s);
-    if (install && !QFileInfo(hook).isExecutable())
-        return command.failed(u"the hook is missing: %1"_s.arg(native(hook)));
-
-    ClaudeHooks hooks(QFileInfo(folder).absoluteFilePath(),
-                      {.hook = hook,
-                       .account = install ? command.value(u"account"_s) : QString(),
-                       .dataOption = command.paths().arguments()});
-    // First, so that none is forgotten.
-    if (QString error; install && !noteAgentFolder(command.paths(), folder, &error))
-        return command.failed(error);
-    const ClaudeHooks::Result result = install ? hooks.install() : hooks.uninstall();
+    const ClaudeHooks::Result result =
+        install
+            ? installClaudeHooks(command.paths(), folder, command.value(u"account"_s))
+            : ClaudeHooks(QFileInfo(folder).absoluteFilePath(),
+                          {.hook = {}, .account = {}, .dataOption = command.paths().arguments()})
+                  .uninstall();
     if (!result.error.isEmpty())
         return command.failed(result.error);
-    if (install) {
-        // The first start of a new program takes long on macOS, and an agent could end the hook
-        // before it runs. Whether this works changes nothing.
-        ChildCommand first;
-        first.program = hook;
-        first.arguments = {u"--version"_s};
-        first.limit = 10s;
-        runChild(first);
-    }
     const QString settings = native(QFileInfo(folder).absoluteFilePath() + u"/settings.json"_s);
     if (!result.backup.isEmpty())
         printLine(u"the file as it was: %1"_s.arg(native(result.backup)));
