@@ -11,7 +11,8 @@ namespace highraven
 {
 
 // A paired machine has two tokens for its collector. Reporter's sends events and reads notices,
-// and the UI's reads and edits everything (docs/protocol.md, "Tokens").
+// which includes asking whether to show one, and the UI's reads and edits everything
+// (docs/protocol.md, "Tokens").
 enum class TokenKind { Reporter, Ui };
 
 // 32 secure random bytes as base64url text, after "hrr_" or "hru_" for the kind.

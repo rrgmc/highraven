@@ -63,6 +63,7 @@ private slots:
     void finishingATurnIsQuiet();
     void showsInTheFeed();
     void ticksOftenEnough();
+    void saysWhetherToAsk();
     void readsItsSettings();
     void refusesWrongSettings_data();
     void refusesWrongSettings();
@@ -345,12 +346,35 @@ void NoticesTest::ticksOftenEnough()
     QVERIFY(board->tickInterval() == 1s);
 }
 
+// By the setting of now, not by the one that the notice was made with.
+void NoticesTest::saysWhetherToAsk()
+{
+    NoticeRules all;
+    all.computers = NoticeRules::Computers::All;
+    TestBoard board;
+    Notice notice;
+    notice.kind = u"needs_input"_s;
+    notice.time = kNoon;
+    QVERIFY(board->addNotice(notice).mustClaim);
+    QVERIFY(board->noticesAfter(0).first().mustClaim);
+    QVERIFY(board->noticesAfter(0).first().toJson().contains("claim"_L1));
+    board.reopen(all);
+    QVERIFY(!board->addNotice(notice).mustClaim);
+    const QList<Notice> notices = board->noticesAfter(0);
+    QCOMPARE(notices.size(), 2);
+    for (const Notice &known : notices) {
+        QVERIFY(!known.mustClaim);
+        QVERIFY(!known.toJson().contains("claim"_L1));
+    }
+}
+
 void NoticesTest::readsItsSettings()
 {
     QString error;
     const auto defaults = NoticeRules::fromJson(QJsonValue(QJsonValue::Undefined), error);
     QVERIFY(defaults);
     QVERIFY(defaults->isOn(u"needs_input"));
+    QVERIFY(defaults->computers == NoticeRules::Computers::InUse);
     for (const QString &kind : {u"error"_s, u"stuck"_s, u"ci_failed"_s, u"pr_merged"_s, u"x"_s})
         QVERIFY2(!defaults->isOn(kind), qPrintable(kind));
     const auto rules = NoticeRules::fromJson(
@@ -360,6 +384,12 @@ void NoticesTest::readsItsSettings()
     QVERIFY(!rules->isOn(u"needs_input"));
     QVERIFY(rules->isOn(u"ci_failed"));
     QVERIFY(rules->after == 90s);
+    for (const auto &[text, computers] : {std::pair{u"all"_s, NoticeRules::Computers::All},
+                                          std::pair{u"in_use"_s, NoticeRules::Computers::InUse}}) {
+        const auto read = NoticeRules::fromJson(QJsonObject{{"computers"_L1, text}}, error);
+        QVERIFY2(read, qPrintable(error));
+        QVERIFY(read->computers == computers);
+    }
 }
 
 void NoticesTest::refusesWrongSettings_data()
@@ -370,6 +400,10 @@ void NoticesTest::refusesWrongSettings_data()
     QTest::newRow("a kind that is none") << QJsonValue(QJsonObject{{"done"_L1, true}}) << u"done"_s;
     QTest::newRow("no bool") << QJsonValue(QJsonObject{{"stuck"_L1, 1}}) << u"stuck"_s;
     QTest::newRow("no time") << QJsonValue(QJsonObject{{"after"_L1, 60}}) << u"after"_s;
+    QTest::newRow("no such computers")
+        << QJsonValue(QJsonObject{{"computers"_L1, u"some"_s}}) << u"computers"_s;
+    QTest::newRow("no text for computers")
+        << QJsonValue(QJsonObject{{"computers"_L1, true}}) << u"computers"_s;
 }
 
 void NoticesTest::refusesWrongSettings()

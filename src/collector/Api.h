@@ -9,6 +9,7 @@ namespace highraven
 {
 
 class Board;
+class ClaimDesk;
 class LiveStream;
 class Machines;
 class PairingDesk;
@@ -19,7 +20,7 @@ class Api
 public:
     // `name` is the collector's.
     Api(Board &board, LiveStream &stream, Machines &machines, PairingDesk &pairing,
-        const QString &name);
+        ClaimDesk &claims, const QString &name);
 
     // How much the caller of a request may send with it.
     HttpServer::Admission admit(const RequestHead &head, const QHostAddress &from);
@@ -30,6 +31,7 @@ private:
     HttpResponse pair(const HttpRequest &request);
     HttpResponse route(const HttpRequest &request, const Access &access);
     HttpResponse addEvents(const HttpRequest &request);
+    HttpResponse noticeRoute(const HttpRequest &request, const Access &access);
     HttpResponse openStream(const HttpRequest &request, const Access &access);
     HttpResponse sessionRoute(const HttpRequest &request);
     HttpResponse categoryRoute(const HttpRequest &request);
@@ -41,6 +43,7 @@ private:
     LiveStream &m_stream;
     Machines &m_machines;
     PairingDesk &m_pairing;
+    ClaimDesk &m_claims;
     const QString m_name;
 };
 

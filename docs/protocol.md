@@ -154,6 +154,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET /activity?before=…&limit=…&filter=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector |
 | `GET /hours?day=…&filter=…` | a day's digests with each hour's working times |
 | `GET /notices?since=…` | the notices of the last hour after that ID, oldest first, and the newest ID: `{"notices", "newest"}` |
+| `POST /notices/{id}/claim` | [whether this machine shows the notice](#claiming-a-notice) |
 | `GET /forges` | the forge tokens that do not work now: `{"troubles": [{"host", "kind", "owners", "trouble", "until"}]}`. `trouble` is `rejected` or `rate_limited`, no `owners` means the host's fallback, and `until` is when it is tried again |
 | `GET /stream` | the live stream |
 | `POST /pair` | [pairing](#pairing), from the machine. It needs no token, and is refused unless pairing is open |
@@ -164,7 +165,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 - **Batches in one transaction** also settle a small race: when a queue delivers the event that began a wait and the one that ended it, the notification tick never sees the session between the two.
 - **A refused event is dropped by Reporter,** not queued again, so the collector refuses only what is malformed. Anything else is a failure to retry. An event older than the log is not refused either: it is taken and changes nothing.
 - **A newer protocol is never dropped:** a batch with one event of a higher `v` is answered 426 as a whole, and waits in the queue until the collector is upgraded.
-- **What a caller may do** comes from [its token](#tokens) alone, in one place: send events, read notices, or everything. `/pairing` takes only [the owner's token](#the-collectors-own-machine).
+- **What a caller may do** comes from [its token](#tokens) alone, in one place: send events, read and claim notices, or everything. `/pairing` takes only [the owner's token](#the-collectors-own-machine).
 - **A page goes on** from the `cursor` of its last entry, in `before`. `log_start` says how far back the log reaches, and `start_is_cut` that a session began before it.
 - **The filter** is JSON in the query: `state`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`.
 - **Times** are UTC with milliseconds, and durations are whole seconds (`worked_seconds`, `waiting_seconds`, `idle_seconds`).
@@ -183,6 +184,27 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 | `commit` | the head commit, when its branch has no pull request: `sha`, `default` (it is on the default branch), `checks`, `status`, `polled_at` |
 
 `checks` is `{"state", "total", "passed", "failed", "running", "queued", "skipped", "failing": [{"name", "url"}], "eta_seconds"}`. The time left is the one at `polled_at`, and is left out when it is not known.
+
+### Claiming a notice
+
+With `"claim": true` in a notice, from the stream or from `GET /notices`, a machine asks before it shows it, so that only [the computer in use](collector.md#the-computer-in-use) does. Without it, the machine shows the notice at once.
+
+| `POST /notices/{id}/claim` | |
+|---|---|
+| `idle_ms` | how long ago the machine was last used, in milliseconds. Left out when it cannot tell |
+| `shown` | `true` when this wait was shown already, there or on another machine. Left out, it is `false` |
+
+The answer is one of two, and comes at once:
+
+- `{"wait_ms": 1500}`: not decided yet. Ask the same again after that time.
+- `{"show": true}` or `{"show": false}`.
+
+Its rules:
+
+- A machine that gets neither within **5 s**, for whatever reason, shows the notice: no answer, an error, or the 404 of a collector that does not know this path.
+- Asking again is harmless. The first claim of a machine counts, and the winner gets its yes as often as it asks.
+- Only for a notice of the last hour. Another one is answered 404.
+- It takes the token of a machine, since the collector must know who asks.
 
 ### Errors
 
@@ -316,6 +338,6 @@ Reporter and the UI pair with the collector beside them without any step. Each t
 
 ### Tokens
 
-- `hrr_` (Reporter's) or `hru_` (the UI's), and 32 secure random bytes as 43 characters of base64url. Reporter's sends events and reads notices; the UI's reads and changes everything. What a token may do comes from the collector's list, never from its first letters. Removing a machine revokes both.
+- `hrr_` (Reporter's) or `hru_` (the UI's), and 32 secure random bytes as 43 characters of base64url. Reporter's sends events, and reads and claims notices; the UI's reads and changes everything. What a token may do comes from the collector's list, never from its first letters. Removing a machine revokes both.
 - The collector keeps `sha256:` and the hash in hexadecimal, never the token. A token is too long to guess, so it needs no salt and no slow hash. Hashes are compared in constant time.
 - On the machine, tokens are in files that only the user can read. They are never in a log or on a command line.

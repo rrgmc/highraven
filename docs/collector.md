@@ -101,7 +101,7 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 - **Never:** archived and stale sessions, and those known only from a summary.
 - **A restart repeats nothing:** what notified is stored with the session. A kind that is turned on, or that an upgrade adds, counts what is already waiting as notified. So does bringing a session back from the archive by hand.
 - A notice is also an entry of the activity feed and of the session's history, with its kind.
-- Set in `config.json`: `"notify": {"needs_input": true, "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "after": "1m"}`, which shows the defaults.
+- Set in `config.json`: `"notify": {"needs_input": true, "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "after": "1m", "computers": "in_use"}`, which shows the defaults.
 - The same question asked again after an answer is a new wait, and notifies again.
 
 A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one, and the ID of the event that began the wait. The notice is sent as these separate fields, never as finished text, so that each machine can show it [in its own style](reporter.md#notifications). The simple style reads:
@@ -110,6 +110,22 @@ A notice carries its ID, the session, the kind, the time, the title, project and
 > Should I merge it? (example/shop, laptop)
 
 Never a prompt, a reply or a summary.
+
+### The computer in use
+
+Only the computer in use shows a notice: the one with the latest keyboard or mouse input. `"computers": "all"` in `notify` makes every computer show it.
+
+The choice is made when there is a notice, so no computer reports all the time what its user does. The notice says that it has to be asked for, and every Reporter that would show it [sends a claim](protocol.md#claiming-a-notice) with how long ago its computer was used.
+
+- **1.5 s after the first claim** the collector decides. The latest input wins, and the first claim on a tie.
+- A computer that cannot tell how long ago it was used shows it too.
+- When a computer says that the wait was shown already, nobody else shows it. After a move to another collector the same wait can come again.
+- **A claim that comes later gets no,** such as one from a computer that was asleep.
+- **Unless nobody has won:** when the winner does not come for its answer within a second, the next computer that asks shows it.
+- **Better twice than never.** Without an answer in time, Reporter shows the notice. So after a restart of the collector, which forgets the claims, two computers can show the same one.
+- The claims are in memory only: the last 200 notices, for 15 minutes. The times are dropped when it is decided, and are never stored or logged.
+
+The collector chooses among the computers that follow it. Computers that follow different collectors each show the notice.
 
 ### ntfy
 

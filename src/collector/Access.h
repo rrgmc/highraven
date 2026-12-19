@@ -12,8 +12,9 @@ namespace highraven
 // the first two, and the UI's the first three.
 struct Access {
     bool sendEvents = false;
-    bool readNotices = false; // GET /notices, and a stream of nothing else
-    bool everything = false;  // read and change all the rest
+    // GET /notices, a stream of nothing else, and, for a machine, asking whether to show one.
+    bool readNotices = false;
+    bool everything = false; // read and change all the rest
     // Open pairing and allow a machine: only for this computer's own user, who is at the screen
     // that shows the number.
     bool openPairing = false;
@@ -22,6 +23,7 @@ struct Access {
     // The token was right once. Its machine was removed, and is told so.
     bool wasRemoved = false;
 
+    bool claimNotices() const { return readNotices && machine != 0; }
     bool isNone() const { return !sendEvents && !readNotices && !everything && !openPairing; }
 };
 
