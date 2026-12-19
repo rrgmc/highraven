@@ -112,6 +112,15 @@ final class PinnedSession: NSObject, URLSessionDataDelegate {
         }
     }
 
+    /// `bytes(for:)` asks only here, not at the session's method above: without this the system judges
+    /// the certificate by itself, and refuses it.
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
+        urlSession(session, didReceive: challenge, completionHandler: completionHandler)
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
         guard let last = metrics.transactionMetrics.last else { return }
         func after(_ date: Date?) -> String {

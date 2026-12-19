@@ -62,6 +62,8 @@ final class Model: ObservableObject {
                 await ask(collector, setup, host, setup.port, "  collector", wanted: true)
                 await ask(collector, setup, host, new, "  impostor, TLS 1.3", wanted: false)
                 await ask(collector, setup, host, old, "  impostor, TLS 1.2", wanted: false)
+                // The live stream's way, which asks about the key in another place.
+                await ask(collector, setup, host, new, "  impostor, as a stream", wanted: false, asStream: true)
                 // The impostor with its own fingerprint: it must log these two requests, or its
                 // silence about the others proves nothing.
                 await ask(impostor, setup, host, new, "  control, TLS 1.3", wanted: true)
@@ -83,7 +85,8 @@ final class Model: ObservableObject {
     }
 
     private func ask(
-        _ client: PinnedSession, _ setup: Setup, _ host: Setup.Host, _ port: Int, _ what: String, wanted: Bool
+        _ client: PinnedSession, _ setup: Setup, _ host: Setup.Host, _ port: Int, _ what: String, wanted: Bool,
+        asStream: Bool = false
     ) async {
         guard let request = setup.request(host, port: port, "/healthz") else {
             return log("\(what): not an address")
@@ -92,7 +95,15 @@ final class Model: ObservableObject {
         var isAnswered = false
         var result: String
         do {
-            let (data, answer) = try await client.session.data(for: request)
+            var data = Data()
+            let answer: URLResponse
+            if asStream {
+                let (bytes, response) = try await client.session.bytes(for: request)
+                for try await byte in bytes { data.append(byte) }
+                answer = response
+            } else {
+                (data, answer) = try await client.session.data(for: request)
+            }
             isAnswered = true
             result = "status \((answer as? HTTPURLResponse)?.statusCode ?? 0), "
                 + String(decoding: data.prefix(60), as: UTF8.self)
@@ -161,10 +172,10 @@ final class Model: ObservableObject {
     }
 
     private func watchNetwork() {
-        monitor.pathUpdateHandler = { path in
+        monitor.pathUpdateHandler = { [weak self] path in
             let kinds = path.availableInterfaces.map { "\($0.name) \($0.type)" }.joined(separator: " + ")
             let text = "\(path.status), \(kinds)"
-            Task { @MainActor [weak self] in
+            Task { @MainActor in
                 guard let self, text != self.lastPath else { return }
                 let isFirst = self.lastPath.isEmpty
                 self.lastPath = text

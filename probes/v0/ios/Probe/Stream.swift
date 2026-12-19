@@ -11,6 +11,7 @@ final class Stream {
     private let setup: Setup
     private let host: Setup.Host
     // The collector sends a comment every 25 s, so more silence than this is a dead connection.
+    private let silence: TimeInterval = 40
     private let pinned: PinnedSession
     private let onReset: () -> Void
     private var loop: Task<Void, Never>?
@@ -27,7 +28,7 @@ final class Stream {
         self.setup = setup
         self.host = host
         self.onReset = onReset
-        pinned = PinnedSession(setup.fingerprint, silence: 40)
+        pinned = PinnedSession(setup.fingerprint, silence: silence)
         loop = Task { await run() }
     }
 
@@ -83,7 +84,8 @@ final class Stream {
     }
 
     private func read() async throws {
-        guard let request = setup.request(host, "/stream") else { return }
+        guard var request = setup.request(host, "/stream") else { return }
+        request.timeoutInterval = silence  // the request's own limit wins over the session's
         let begin = now()
         let (bytes, answer) = try await pinned.session.bytes(for: request)
         let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
