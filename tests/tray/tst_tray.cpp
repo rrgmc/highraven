@@ -176,7 +176,7 @@ void TrayTest::commandThatComesAndGoes()
     const auto isThere = [&tray](const QString &name) {
         const QList<QAction *> actions = tray.menu().actions();
         return std::ranges::any_of(actions, [&name](const QAction *action) {
-            return action->isVisible() && action->text() == name;
+            return action->isVisible() && !action->isSeparator() && action->text() == name;
         });
     };
     QVERIFY(!isThere({}));

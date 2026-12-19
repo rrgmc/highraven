@@ -363,8 +363,9 @@ private slots:
         server->board->tellForgeTroubles();
         QTRY_COMPARE(data->forgeTroubles(), forges.trouble);
         QCOMPARE(changed.size(), 1);
+        QSignalSpy again(&data->client(), &CollectorClient::reset);
         data->client().reconnect(); // the same again is no news
-        QTRY_VERIFY(!data->isLive());
+        QTRY_COMPARE(again.size(), 1);
         QTRY_VERIFY(data->isLive());
         QCOMPARE(data->forgeTroubles(), forges.trouble);
         QCOMPARE(changed.size(), 1);

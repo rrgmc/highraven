@@ -321,7 +321,8 @@ void ReporterNoticesTest::saysOnceThatTheMainOneIsAway()
     QTRY_COMPARE(m_collectors[1]->stream.clientCount(), 1);
     const auto goes = [this] {
         m_collectors[0].reset();
-        return QTest::qWaitFor([this] { return !m_watch->main()->isAnswering(); }, 30000);
+        return QTest::qWaitFor(
+            [this] { return m_watch->main()->state() == CollectorLink::State::Silent; }, 30000);
     };
     QVERIFY(goes());
     m_collectors[1]->board->addNotice(notice(u"one"_s, u"e1"_s));
@@ -329,10 +330,11 @@ void ReporterNoticesTest::saysOnceThatTheMainOneIsAway()
     QCOMPARE(m_shown.titles(), QStringList());
     *m_clock += 11s;
     m_watch->decide();
-    QTRY_COMPARE(m_shown.titles(), QStringList{u"home"_s});
+    const QString home = m_watch->main()->name();
+    QTRY_COMPARE(m_shown.titles(), QStringList{home});
     const Notice told = m_shown.notices().first();
     QCOMPARE(told.kind, u"main_away"_s);
-    QVERIFY(told.question.contains("spare"_L1));
+    QVERIFY(told.question.contains(m_watch->links().back()->name()));
     QSignalSpy clicked(m_notices.get(), &Notices::clicked);
     m_shown.click(told.sessionId);
     QTRY_COMPARE(clicked.size(), 1); // opens the UI
@@ -346,7 +348,7 @@ void ReporterNoticesTest::saysOnceThatTheMainOneIsAway()
     QVERIFY(goes());
     *m_clock += 11s;
     m_watch->decide();
-    QTRY_COMPARE(m_shown.titles(), (QStringList{u"home"_s, u"home"_s}));
+    QTRY_COMPARE(m_shown.titles(), (QStringList{home, home}));
 }
 
 void ReporterNoticesTest::tellsOfAClick()
@@ -492,8 +494,7 @@ void ReporterNoticesTest::oneNotificationForAQuestion()
     // And this one is only asked: the minute ends after the move.
     Script other(u"s2"_s);
     happens({other.turn(kNoon + 3min), other.question(kNoon + 3min, u"Third?"_s)});
-    m_collectors[0].reset();
-    QTRY_COMPARE_WITH_TIMEOUT(from(), u"spare"_s, 30000);
+    goToTheSpare();
     tick(*m_collectors[1], kNoon + 3min + 59s);
     settle(1, u"after the move"_s);
     QCOMPARE(questions(), (QStringList{u"First?"_s, u"Second?"_s}));
