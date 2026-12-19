@@ -1,11 +1,60 @@
+#include "platform/channel/UiChannel.h"
 #include "platform/core/Console.h"
+#include "platform/core/InstanceLock.h"
 #include "platform/core/StartOptions.h"
+#include "platform/core/StopSignals.h"
+#include "platform/gui/Desktop.h"
 #include "platform/gui/GuiApplication.h"
 #include "ui/MainWindow.h"
+#include "ui/panels/PanelRegistry.h"
+#include "ui/panels/PlaceholderPanel.h"
+#include "ui/style/AppStyle.h"
 
 #include <QApplication>
+#include <QDeadlineTimer>
+#include <QMessageBox>
+
+#include <optional>
 
 using namespace highraven;
+
+namespace
+{
+
+constexpr int answerMs = 1000;
+constexpr int startMs = 10000;
+
+int fail(const QString &message)
+{
+    printErrorLine(message);
+    QMessageBox::critical(nullptr, QApplication::applicationDisplayName(), message);
+    return 1;
+}
+
+// Makes this the one UI of its user and data folder, or asks the one that runs to show its window:
+// then gives the exit code. The other one may be ending, or only starting, so both are tried for a
+// while.
+std::optional<int> takeThePlace(InstanceLock &lock, const AppPaths &paths)
+{
+    const QDeadlineTimer deadline(startMs);
+    do {
+        switch (lock.take()) {
+        case InstanceLock::Result::Taken:
+            return std::nullopt;
+        case InstanceLock::Result::Failed:
+            return fail(lock.errorString());
+        case InstanceLock::Result::AlreadyRunning:
+            break;
+        }
+        const auto answer = uichannel::send(paths, uichannel::request(uichannel::show), answerMs);
+        if (answer != uichannel::Answer::NoUi)
+            return 0;
+    } while (!deadline.hasExpired());
+    return fail(QApplication::translate("main", "High Raven is already running, but it does not "
+                                                "answer."));
+}
+
+} // namespace
 
 int main(int argc, char *argv[])
 {
@@ -16,7 +65,30 @@ int main(int argc, char *argv[])
     const QApplication application(argc, argv);
     const AppPaths paths(options.dataFolder);
     setUpGuiApplication(paths, App::Ui);
-    MainWindow window(paths);
-    window.show();
+    QApplication::setStyle(new AppStyle);
+    desktop::install();
+
+    InstanceLock lock(paths, App::Ui);
+    if (const auto code = takeThePlace(lock, paths))
+        return *code;
+
+    PanelRegistry registry;
+    addPlaceholderPanels(registry);
+    MainWindow window(paths, registry);
+
+    UiChannelServer channel(paths, [&window](const QString &action, const QJsonObject &) {
+        window.showInFront();
+        return action == QLatin1String(uichannel::show);
+    });
+    if (!channel.listen())
+        printErrorLine(channel.errorString()); // only a second start misses it
+
+    const StopSignals signals_;
+    QObject::connect(&signals_, &StopSignals::stopRequested, &window, [&window] {
+        window.save();
+        QApplication::exit(0);
+    });
+
+    window.start();
     return QApplication::exec();
 }
