@@ -9,6 +9,7 @@
 #include "protocol/ProtocolVersion.h"
 #include "secure/OwnerClient.h"
 #include "secure/Tls.h"
+#include "support/TestFolder.h"
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -18,7 +19,6 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSignalSpy>
-#include <QTemporaryDir>
 #include <QTest>
 #include <QTreeWidget>
 
@@ -113,13 +113,13 @@ private:
         disconnect(&collector->pairing(), &PairingDesk::changed, nullptr, nullptr);
     }
 
-    std::unique_ptr<QTemporaryDir> m_folder;
+    std::unique_ptr<TestFolder> m_folder;
     std::unique_ptr<AppPaths> m_paths;
 };
 
 void CollectorDialogsTest::init()
 {
-    m_folder = std::make_unique<QTemporaryDir>();
+    m_folder = std::make_unique<TestFolder>(u"this"_s);
     m_paths = std::make_unique<AppPaths>(folder(u"this"_s));
     QString error;
     QVERIFY(writePrivate(m_paths->configFile(App::Reporter), R"({"machine": "laptop"})", &error));
