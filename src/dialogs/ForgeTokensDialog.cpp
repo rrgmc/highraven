@@ -144,7 +144,8 @@ void ForgeTokensDialog::ask(const QByteArray &method, const QByteArray &path)
                     say({});
                 if (answer.result == PinnedAnswer::Result::Answered && answer.status == 200)
                     showTokens(fromJsonArray<ForgeToken>(json.value("tokens"_L1).toArray()));
-                m_refresh.start(5s);
+                // One that is gone already shows as that at once.
+                m_refresh.start(!isList && answer.status == 404 ? 0s : 5s);
             });
 }
 
