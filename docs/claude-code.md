@@ -195,9 +195,20 @@ From the [documentation](https://code.claude.com/docs/en/remote-control) in Dece
 - **Seen:** 47 of 166 sessions in a recorded log had the variable in their hooks. But a Desktop session with Remote Control on did not have it in its Bash tool.
 - It is turned on for a session with `/remote-control`, or for all of them in `/config`. It needs a claude.ai plan, not an API key.
 - The Claude app can send a push of its own when such a session needs an answer, turned on in `/config`.
-- **Links to a local session:** `claude --desktop --resume <id>` opens one in the desktop app, but does not move one that is open in a terminal or still runs. `vscode://anthropic.claude-code/open?session=<id>` opens one of the folder that VS Code has open. `claude-cli://` only starts new ones. The desktop app's own `claude://` links are not documented, and take an ID of the app's, which hooks do not get. `claude --resume` on a session that is still open starts a second process on the same transcript.
+- **Links to a local session:** `vscode://anthropic.claude-code/open?session=<id>` opens one of the folder that VS Code has open. `claude-cli://` only starts new ones. `claude --resume` on a session that is still open starts a second process on the same transcript. `claude --desktop --resume <id>` opens one in the desktop app, but does not move one that is open in a terminal or still runs. The desktop app's own links are below.
+
+### Links to a session in the desktop app
+
+Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says otherwise. The documentation names only links that start a new session, so any of these can change. Not tried on a Mac.
+
+- **`claude://claude.ai/epitaxy/<app's id>`** brings a session that is in the app to the front. The ID is `local_…`, and the app gives out this link itself. The environment of the app's sessions has the ID in `CLAUDE_CODE_HOST_SESSION_ID`, and hooks inherit it: seen in `SessionStart`, `UserPromptSubmit` and `Stop` of a `claude -p` that had been given the variable, not yet in a hook of a Desktop session. A terminal session has none.
+- **`claude://claude.ai/code/session_…`**, with the Remote Control ID, opens a terminal session on the same computer without taking it over: the app focused that ID, and the terminal kept the session. For a session that is in the app, it goes to that session. Whether a question can be answered there was not looked at.
+- **`https://claude.ai/code/session_…`** goes to the default browser on Windows, since the app registers only `claude://`.
+- **`claude://resume?session=<Claude Code's id>`** goes to a session that is already in the app, with no duplicate. **Do not use it for a terminal session.** The app takes the session over even while the terminal has it open, both when idle and when waiting on a question. The question stays in the terminal, and both can then write to one transcript. From the app's code, it refuses only while Claude is working.
+- `~/.claude/sessions/<pid>.json` has `entrypoint`, `status`, `hostSessionId` (the app's ID) and `bridgeSessionId` (the Remote Control ID) of each running session, in terminal and Desktop alike. It is not documented.
 
 ## Not checked yet
 
 - A session over Remote Control: whether every event arrives as from a local one, and when the variable is missing.
 - The GitHub MCP server from the command line, and `gh pr merge`'s output when it puts a pull request in a merge queue.
+- The desktop app's links on a Mac, and with a session of another account than the app's.
