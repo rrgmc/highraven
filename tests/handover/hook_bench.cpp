@@ -3,7 +3,7 @@
 //
 //     hook_bench [hooks for each line, 200 by default]
 #include "handover/HookCopy.h"
-#include "platform/core/PrivateFiles.h"
+#include "platform/core/InstanceLock.h"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -45,7 +45,9 @@ bool measure(const char *title, int count, int together, qsizetype size, bool li
 {
     const HookCopy copy;
     RecordingSink sink;
-    if (!ensurePrivateFolder(copy.paths().dataFolder(App::Reporter)))
+    // The hook sends only while Reporter's lock is held.
+    InstanceLock lock(copy.paths(), App::Reporter);
+    if (listening && lock.take() != InstanceLock::Result::Taken)
         return false;
     Intake intake(copy.paths(), sink, {});
     sink.intake = &intake;

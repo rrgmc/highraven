@@ -29,6 +29,9 @@ public:
     bool stop();
     // Ends it the hard way, as a crash would.
     bool kill();
+    // Stops it in the middle of whatever it does, as a machine's sleep would, and lets it go on.
+    bool freeze();
+    bool goOn();
 
     QByteArray output();
     QByteArray errorOutput();
@@ -41,5 +44,8 @@ private:
     QByteArray m_output;
     QByteArray m_errorOutput;
 };
+
+// Ends a program the hard way that a test caused to run without starting it itself.
+bool killProcess(qint64 id);
 
 } // namespace highraven

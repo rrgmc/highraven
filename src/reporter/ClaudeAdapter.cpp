@@ -1,0 +1,166 @@
+#include "reporter/ClaudeAdapter.h"
+
+#include "reporter/HandOver.h"
+#include "reporter/Questions.h"
+#include "reporter/Text.h"
+
+#include <QDir>
+
+#include <algorithm>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+struct HookName {
+    QLatin1StringView name;
+    EventType type;
+};
+
+constexpr HookName kHooks[] = {
+    {"SessionStart"_L1, EventType::SessionStart},
+    {"UserPromptSubmit"_L1, EventType::TurnStart},
+    {"PermissionRequest"_L1, EventType::InputRequired},
+    {"PostToolUse"_L1, EventType::ToolEnd},
+    {"Stop"_L1, EventType::TurnEnd},
+    {"StopFailure"_L1, EventType::TurnError},
+    {"SubagentStart"_L1, EventType::SubagentStart},
+    {"SubagentStop"_L1, EventType::SubagentEnd},
+    {"PreCompact"_L1, EventType::ContextCompact},
+    {"SessionEnd"_L1, EventType::SessionEnd},
+};
+
+// The notifications that say something of the session's state; the others do not.
+std::optional<EventType> notificationType(const QString &type, Needs &needs)
+{
+    if (type == "idle_prompt"_L1)
+        return EventType::TurnIdle;
+    if (type == "permission_prompt"_L1)
+        needs.reason = u"approval"_s;
+    else if (type == "elicitation_dialog"_L1 || type == "elicitation_url_dialog"_L1)
+        needs.reason = u"claude:elicitation"_s;
+    else if (type == "agent_needs_input"_L1)
+        needs.reason = u"other"_s;
+    else
+        return std::nullopt;
+    return EventType::InputRequired;
+}
+
+// "/highraven-summary", alone or with more behind it.
+bool runsOurSkill(const QString &prompt)
+{
+    const QString command = u'/' + kSummarySkill;
+    const QStringView text = QStringView(prompt).trimmed();
+    return text.startsWith(command) &&
+           (text.size() == command.size() || text[command.size()].isSpace());
+}
+
+QString cleanPath(const QJsonValue &path)
+{
+    const QString text = path.toString();
+    return text.isEmpty() ? text : QDir::cleanPath(QDir::fromNativeSeparators(text));
+}
+
+} // namespace
+
+std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
+{
+    const QJsonObject &input = handOver.input;
+    const QString hook = input.value("hook_event_name"_L1).toString();
+    AgentEvent read;
+    Event &event = read.event;
+    event.nativeEvent = hook;
+    Needs needs;
+    if (hook == "Notification"_L1) {
+        const QString type = input.value("notification_type"_L1).toString();
+        const auto found = notificationType(type, needs);
+        if (!found)
+            return std::nullopt;
+        event.type = *found;
+        event.nativeEvent += u':' + type;
+    } else {
+        const auto found =
+            std::find_if(std::begin(kHooks), std::end(kHooks),
+                         [&hook](const HookName &known) { return known.name == hook; });
+        if (found == std::end(kHooks))
+            return std::nullopt;
+        event.type = found->type;
+    }
+
+    event.id = eventId(handOver, "event");
+    event.agent = handOver.agent;
+    event.sessionId = input.value("session_id"_L1).toString();
+    event.time = Time(std::chrono::milliseconds(handOver.at.toMSecsSinceEpoch()));
+    event.account = handOver.account;
+    event.subagentId = input.value("agent_id"_L1).toString();
+    event.cwd = cleanPath(input.value("cwd"_L1));
+    if (handOver.remoteControl)
+        event.agentData.insert("remote_control"_L1, true);
+    if (event.sessionId.isEmpty())
+        return std::nullopt;
+    if (const QString title = input.value("session_title"_L1).toString();
+        !title.trimmed().isEmpty()) {
+        event.title = title;
+        event.titleSource = TitleSource::Custom;
+    }
+
+    read.configFolder = handOver.configDir;
+    read.transcript = input.value("transcript_path"_L1).toString();
+    read.model = input.value("model"_L1).toString();
+    read.window =
+        input.value("context_window"_L1).toObject().value("context_window_size"_L1).toInteger();
+
+    const ToolCall call{.tool = input.value("tool_name"_L1).toString(),
+                        .input = input.value("tool_input"_L1).toObject(),
+                        .response = input.value("tool_response"_L1)};
+    switch (event.type) {
+    case EventType::SessionStart:
+        event.source = input.value("source"_L1).toString();
+        break;
+    case EventType::TurnStart:
+        read.prompt = input.value("prompt"_L1).toString();
+        read.asksForSummary = runsOurSkill(read.prompt);
+        if (event.title.isEmpty() && !read.asksForSummary) {
+            event.title = promptTitle(read.prompt);
+            event.titleSource = TitleSource::Prompt;
+        }
+        break;
+    case EventType::InputRequired:
+        if (hook == "PermissionRequest"_L1) {
+            needs.message = askedQuestion(call);
+            needs.reason = needs.message.isEmpty() ? u"approval"_s : u"question"_s;
+            needs.tool = call.tool;
+        }
+        needs.subagentId = event.subagentId;
+        event.needs = needs;
+        break;
+    case EventType::ToolEnd:
+        event.tool = call.tool;
+        read.call = call;
+        // The other tool with a question, AskUserQuestion, has its answer once it ends.
+        if (call.tool == "mcp__ccd_turn__wrap_up"_L1)
+            read.question = askedQuestion(call);
+        break;
+    case EventType::TurnEnd:
+        event.stopReason = u"end_turn"_s;
+        read.reply = input.value("last_assistant_message"_L1).toString();
+        break;
+    case EventType::SubagentStart:
+    case EventType::SubagentEnd:
+        event.subagentType = input.value("agent_type"_L1).toString();
+        read.subagentTranscript = input.value("agent_transcript_path"_L1).toString();
+        break;
+    case EventType::SessionEnd:
+        event.reason = input.value("reason"_L1).toString();
+        break;
+    default:
+        break;
+    }
+    return read;
+}
+
+} // namespace highraven

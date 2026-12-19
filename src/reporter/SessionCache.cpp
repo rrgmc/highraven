@@ -1,0 +1,314 @@
+#include "reporter/SessionCache.h"
+
+#include "platform/core/AppPaths.h"
+#include "platform/core/PrivateFiles.h"
+#include "platform/core/PrivateWrite.h"
+#include "reporter/AgentEvent.h"
+#include "reporter/Log.h"
+#include "reporter/Text.h"
+
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+
+#include <algorithm>
+
+namespace highraven
+{
+
+using namespace std::chrono_literals;
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+constexpr qsizetype kMaxPrompt = 2000;
+constexpr qsizetype kMaxReply = 4000;
+constexpr qsizetype kMaxRepositories = 10; // of one session, as the protocol takes them
+constexpr auto kKeep = 24h;
+// A repository that is worked in all the time is not written again with every event.
+constexpr auto kTouchAgain = 10min;
+
+#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
+constexpr Qt::CaseSensitivity kPathCase = Qt::CaseInsensitive;
+#else
+constexpr Qt::CaseSensitivity kPathCase = Qt::CaseSensitive;
+#endif
+
+QString toText(const QDateTime &time)
+{
+    return time.isValid() ? time.toUTC().toString(Qt::ISODateWithMs) : QString();
+}
+
+QDateTime timeAt(const QJsonObject &json, QLatin1StringView key)
+{
+    return QDateTime::fromString(json.value(key).toString(), Qt::ISODateWithMs);
+}
+
+void put(QJsonObject &json, QLatin1StringView key, const QString &text)
+{
+    if (!text.isEmpty())
+        json.insert(key, text);
+}
+
+void put(QJsonObject &json, QLatin1StringView key, bool yes)
+{
+    if (yes)
+        json.insert(key, true);
+}
+
+} // namespace
+
+void CachedSession::record(const AgentEvent &read, int maxPrompts)
+{
+    const Event &event = read.event;
+    if (!read.model.isEmpty() && event.subagentId.isEmpty())
+        model = read.model;
+    if (read.window > 0 && event.subagentId.isEmpty())
+        window = read.window;
+    switch (event.type) {
+    case EventType::TurnStart:
+        if (read.asksForSummary) { // not a turn of the session's work, so its waits go on
+            summaryAsked = true;
+            summaryTurn = true;
+            return;
+        }
+        question.clear();
+        waits.clear();
+        summaryAsked = false;
+        summaryTurn = false;
+        if (const QString prompt = shortened(read.prompt, kMaxPrompt); !prompt.isEmpty()) {
+            prompts.append(prompt);
+            ++changes;
+            changed = true;
+        }
+        while (prompts.size() > std::max(maxPrompts, 0))
+            prompts.removeFirst();
+        return;
+    case EventType::ToolEnd:
+        if (read.question)
+            question = *read.question;
+        if (read.call)
+            waits = withChanges(waits, ciWaitChanges(*read.call));
+        return;
+    case EventType::TurnEnd:
+        if (const QString text = shortened(read.reply, kMaxReply);
+            !text.isEmpty() && !summaryTurn) {
+            reply = text;
+            ++changes;
+            changed = true;
+        }
+        return;
+    default:
+        return;
+    }
+}
+
+void CachedSession::touch(const QStringList &touched, const QDateTime &at)
+{
+    repositories.removeIf([&at](const Repository &known) { return known.touched + kKeep < at; });
+    // Backwards, so that the first one ends up in front.
+    for (auto root = touched.crbegin(); root != touched.crend(); ++root) {
+        const auto known = std::find_if(repositories.begin(), repositories.end(),
+                                        [&root](const Repository &repository) {
+                                            return repository.folder.compare(*root, kPathCase) == 0;
+                                        });
+        if (known != repositories.end()) {
+            if (known->touched + kTouchAgain > at)
+                continue;
+            repositories.erase(known);
+        }
+        repositories.prepend({*root, at});
+    }
+    if (repositories.size() > kMaxRepositories)
+        repositories.resize(kMaxRepositories);
+}
+
+bool CachedSession::isSummaryDue(std::chrono::minutes interval, const QDateTime &now) const
+{
+    if (!changed || !hasSomethingToSummarize())
+        return false;
+    const auto isOld = [&](const QDateTime &time) {
+        // A time in the future is from before the clock was set back.
+        return !time.isValid() || time > now || time + interval <= now;
+    };
+    return isOld(summaryTried) && isOld(summarySent) && isOld(summaryByHand);
+}
+
+void CachedSession::summarized(qint64 ofChanges, const QDateTime &at)
+{
+    summarySent = at;
+    if (changes == ofChanges)
+        changed = false;
+}
+
+void CachedSession::summarizedByHand(const QDateTime &at)
+{
+    summaryByHand = at;
+    summaryAsked = false;
+    changed = false;
+}
+
+bool CachedSession::isWorthAFile() const
+{
+    return hasSomethingToSummarize() || summaryAsked || summaryTurn || !question.isEmpty() ||
+           !waits.isEmpty() || !repositories.isEmpty() || tokens.total() != TokenUse();
+}
+
+QJsonObject CachedSession::toJson() const
+{
+    QJsonObject json{{"agent"_L1, agent}, {"id"_L1, id}, {"changes"_L1, changes}};
+    put(json, "account"_L1, account);
+    put(json, "config_folder"_L1, configFolder);
+    put(json, "folder"_L1, folder);
+    put(json, "last_event_id"_L1, lastEventId);
+    if (lastEvent.isValid()) {
+        // To the hour, so that an event that changes nothing else does not write the file.
+        const qint64 hour = std::chrono::milliseconds(1h).count();
+        const qint64 at = lastEvent.toMSecsSinceEpoch() / hour * hour;
+        json.insert("last_event"_L1, toText(QDateTime::fromMSecsSinceEpoch(at + hour)));
+    }
+    if (!prompts.isEmpty())
+        json.insert("prompts"_L1, QJsonArray::fromStringList(prompts));
+    put(json, "reply"_L1, reply);
+    put(json, "changed"_L1, changed);
+    put(json, "summary_tried"_L1, toText(summaryTried));
+    put(json, "summary_sent"_L1, toText(summarySent));
+    put(json, "summary_by_hand"_L1, toText(summaryByHand));
+    put(json, "summary_asked"_L1, summaryAsked);
+    put(json, "summary_turn"_L1, summaryTurn);
+    put(json, "question"_L1, question);
+    QJsonArray waiting;
+    for (const CiWait &wait : waits)
+        waiting.append(QJsonObject{{"kind"_L1, int(wait.kind)}, {"pr"_L1, wait.pullRequest}});
+    if (!waiting.isEmpty())
+        json.insert("waits"_L1, waiting);
+    QJsonArray touched;
+    for (const Repository &repository : repositories) {
+        touched.append(QJsonObject{{"folder"_L1, repository.folder},
+                                   {"touched"_L1, toText(repository.touched)}});
+    }
+    if (!touched.isEmpty())
+        json.insert("repositories"_L1, touched);
+    json.insert("tokens"_L1, tokens.toJson());
+    put(json, "model"_L1, model);
+    json.insert("window"_L1, window);
+    return json;
+}
+
+CachedSession CachedSession::fromJson(const QJsonObject &json)
+{
+    CachedSession session;
+    session.agent = json.value("agent"_L1).toString();
+    session.id = json.value("id"_L1).toString();
+    session.account = json.value("account"_L1).toString();
+    session.configFolder = json.value("config_folder"_L1).toString();
+    session.folder = json.value("folder"_L1).toString();
+    session.lastEvent = timeAt(json, "last_event"_L1);
+    session.lastEventId = json.value("last_event_id"_L1).toString();
+    session.prompts = json.value("prompts"_L1).toVariant().toStringList();
+    session.reply = json.value("reply"_L1).toString();
+    session.changes = json.value("changes"_L1).toInteger();
+    session.changed = json.value("changed"_L1).toBool();
+    session.summaryTried = timeAt(json, "summary_tried"_L1);
+    session.summarySent = timeAt(json, "summary_sent"_L1);
+    session.summaryByHand = timeAt(json, "summary_by_hand"_L1);
+    session.summaryAsked = json.value("summary_asked"_L1).toBool();
+    session.summaryTurn = json.value("summary_turn"_L1).toBool();
+    session.question = json.value("question"_L1).toString();
+    const QJsonArray waits = json.value("waits"_L1).toArray();
+    for (const QJsonValue &value : waits) {
+        const int kind = value["kind"_L1].toInt(-1);
+        if (kind >= int(CiWait::Kind::AutoMerge) && kind <= int(CiWait::Kind::MergeQueue))
+            session.waits.append({CiWait::Kind(kind), value["pr"_L1].toString()});
+    }
+    const QJsonArray repositories = json.value("repositories"_L1).toArray();
+    for (const QJsonValue &value : repositories) {
+        session.repositories.append(
+            {value["folder"_L1].toString(), timeAt(value.toObject(), "touched"_L1)});
+    }
+    session.tokens = SessionTokens::fromJson(json.value("tokens"_L1).toObject());
+    session.model = json.value("model"_L1).toString();
+    session.window = json.value("window"_L1).toInteger();
+    return session;
+}
+
+SessionCache::SessionCache(const AppPaths &paths)
+    : m_folder(paths.dataFolder(App::Reporter) + u"/sessions"_s)
+{
+}
+
+bool SessionCache::load(const QDateTime &now, QString *error)
+{
+    if (!ensurePrivateFolder(m_folder, error))
+        return false;
+    const QStringList names = QDir(m_folder).entryList({u"*.json"_s}, QDir::Files);
+    for (const QString &name : names) {
+        const QString path = m_folder + u'/' + name;
+        QFile file(path);
+        const QByteArray text = file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        file.close();
+        CachedSession session = CachedSession::fromJson(QJsonDocument::fromJson(text).object());
+        const QString key = session.agent + u':' + session.id;
+        if (session.agent.isEmpty() || session.id.isEmpty() || fileOf(key) != path) {
+            qCWarning(reporterLog) << "dropping a broken session file:" << name;
+            QFile::remove(path);
+            continue;
+        }
+        m_sessions.insert(key, {std::move(session), text});
+    }
+    prune(now);
+    return true;
+}
+
+CachedSession *SessionCache::find(const QString &key)
+{
+    const auto entry = m_sessions.find(key);
+    return entry == m_sessions.end() ? nullptr : &entry->session;
+}
+
+CachedSession &SessionCache::at(const QString &key)
+{
+    return m_sessions[key].session;
+}
+
+void SessionCache::save(const QString &key)
+{
+    const auto entry = m_sessions.find(key);
+    if (entry == m_sessions.end() || (entry->written.isEmpty() && !entry->session.isWorthAFile()))
+        return;
+    const QByteArray text = QJsonDocument(entry->session.toJson()).toJson(QJsonDocument::Compact);
+    if (text == entry->written)
+        return;
+    QString error;
+    if (writePrivateFile(fileOf(key), text, &error))
+        entry->written = text;
+    else
+        qCWarning(reporterLog) << "cannot keep a session:" << error;
+}
+
+void SessionCache::remove(const QString &key)
+{
+    if (m_sessions.remove(key))
+        QFile::remove(fileOf(key));
+}
+
+void SessionCache::prune(const QDateTime &now)
+{
+    const QStringList all = keys();
+    for (const QString &key : all) {
+        if (!(m_sessions[key].session.lastEvent + kKeep > now))
+            remove(key);
+    }
+}
+
+// The agent's own ID can hold anything, so it is no file name.
+QString SessionCache::fileOf(const QString &key) const
+{
+    const QByteArray hash = QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha256);
+    return m_folder + u'/' + QString::fromLatin1(hash.toHex().first(32)) + u".json"_s;
+}
+
+} // namespace highraven

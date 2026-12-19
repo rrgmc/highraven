@@ -75,7 +75,11 @@ void handOverEvent(const HookOptions &options)
 
     const HookEndpoint endpoint = HookEndpoint::read(paths);
     int status = 0;
-    const HandOverResult result = handOver(endpoint, body, hookNow() + kHandOverTime, &status);
+    // After a crash endpoint.json still names the old port, which any program can have taken since.
+    // So nothing is sent unless Reporter's lock says that it runs.
+    const HandOverResult result = hookLockIsHeld(paths.reporterLockFile())
+                                      ? handOver(endpoint, body, hookNow() + kHandOverTime, &status)
+                                      : HandOverResult::NoAnswer;
     if (result == HandOverResult::Taken) {
         if (spool.written())
             spool.remove();

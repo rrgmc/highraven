@@ -1,27 +1,182 @@
 #include "reporter/Reporter.h"
 
+#include "platform/core/LogFile.h"
+#include "reporter/Log.h"
+#include "reporter/Outbox.h"
+#include "reporter/ReporterChannel.h"
+#include "reporter/SessionCache.h"
+#include "reporter/SessionQueues.h"
+#include "reporter/Summaries.h"
+
+#include <highraven/Version.h>
+
+#include <QCoreApplication>
+#include <QEventLoop>
+#include <QJsonArray>
+#include <QTimer>
+
 namespace highraven
 {
 
-Reporter::Reporter(const AppPaths &paths, HandOverSink *sink, QObject *parent)
-    : QObject(parent), m_paths(paths), m_sink(sink), m_lock(paths, App::Reporter)
+using namespace std::chrono_literals;
+using namespace Qt::StringLiterals;
+
+namespace
 {
+
+// For the events in hand when it stops. Windows ends a program 5 s after it said that the user
+// signs out, and what is not done goes to the spool, so nothing is lost with less.
+constexpr auto kStopTime = 3s;
+
+QString toText(const QDateTime &time)
+{
+    return time.isValid() ? time.toUTC().toString(Qt::ISODate) : QString();
+}
+
+} // namespace
+
+Reporter::Reporter(const AppPaths &paths, QObject *parent)
+    : QObject(parent), m_paths(paths), m_lock(paths, App::Reporter)
+{
+}
+
+Reporter::~Reporter()
+{
+    stop();
 }
 
 InstanceLock::Result Reporter::start()
 {
     const InstanceLock::Result result = m_lock.take();
     m_error = m_lock.errorString();
-    if (result != InstanceLock::Result::Taken || !m_sink)
+    if (result != InstanceLock::Result::Taken)
         return result;
-    m_intake = std::make_unique<Intake>(m_paths, *m_sink,
+    logToFile(m_paths.dataFolder(App::Reporter) + u"/reporter.log"_s);
+    if (startWork())
+        return result;
+    qCWarning(reporterLog).noquote() << "cannot start:" << m_error;
+    m_channel.reset();
+    m_intake.reset();
+    m_queues.reset();
+    m_outbox.reset();
+    m_lock.release();
+    return InstanceLock::Result::Failed;
+}
+
+bool Reporter::startWork()
+{
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    const auto config = ReporterConfig::load(m_paths, m_error);
+    if (!config)
+        return false;
+    m_config = *config;
+    m_cache = std::make_unique<SessionCache>(m_paths);
+    if (!m_cache->load(now, &m_error))
+        return false;
+    m_outbox = std::make_unique<Outbox>(m_paths, m_config.collectors, CollectorSender::Options());
+    if (!m_outbox->start(&m_error))
+        return false;
+    m_summaries =
+        std::make_unique<Summaries>(m_paths, m_config, *m_cache, *m_outbox, Summaries::Options());
+    m_queues = std::make_unique<SessionQueues>(m_paths, m_config, *m_cache, *m_outbox,
+                                               m_summaries.get(), SessionQueues::Options());
+    m_channel = std::make_unique<ReporterChannel>(
+        m_paths, [this](const QJsonObject &request, const ReporterChannel::Answer &done) {
+            answer(request, done);
+        });
+    if (!m_channel->listen(&m_error))
+        return false;
+    // Last: from here on events come.
+    m_intake = std::make_unique<Intake>(m_paths, *m_queues,
                                         Intake::Options{.port = m_paths.ports().reporter});
-    if (!m_intake->start(&m_error)) {
-        m_intake.reset();
-        m_lock.release();
-        return InstanceLock::Result::Failed;
+    m_queues->setHandled([this](const QString &id) { m_intake->handled(id); });
+    if (!m_intake->start(&m_error))
+        return false;
+    m_since = now;
+    m_running = true;
+    qCInfo(reporterLog).noquote() << "started, version" << kVersion << "on port" << m_intake->port()
+                                  << "with" << m_config.collectors.size() << "collectors";
+    return true;
+}
+
+void Reporter::stop()
+{
+    if (!m_running)
+        return;
+    m_running = false;
+    m_intake->stopTaking(m_onPurpose ? Intake::Stop::OnPurpose : Intake::Stop::Ending);
+    // What the intake gave before that is still on its way here.
+    QCoreApplication::sendPostedEvents(m_intake.get());
+    if (!m_queues->isIdle()) {
+        QEventLoop loop;
+        connect(m_queues.get(), &SessionQueues::becameIdle, &loop, &QEventLoop::quit);
+        QTimer::singleShot(kStopTime, &loop, &QEventLoop::quit);
+        loop.exec();
     }
-    return result;
+    const int left = m_queues->count();
+    m_intake->stop(); // spools them
+    m_channel->close();
+    m_summaries->cancel();
+    m_outbox->stop();
+    qCInfo(reporterLog) << "stopped," << left << "events back in the spool";
+}
+
+void Reporter::quitOnPurpose()
+{
+    m_onPurpose = true;
+    QCoreApplication::quit();
+}
+
+void Reporter::answer(const QJsonObject &request,
+                      const std::function<void(const QJsonObject &)> &done)
+{
+    const QString action = request.value("do"_L1).toString();
+    if (action == "status"_L1) {
+        done(status());
+    } else if (action == "stop"_L1) {
+        done({{"ok"_L1, true}});
+        // Once the answer is on its way.
+        QTimer::singleShot(50ms, this, &Reporter::quitOnPurpose);
+    } else if (action == "summarize"_L1) {
+        m_summaries->write(
+            request.value("session"_L1).toString(), request.value("dry_run"_L1).toBool(),
+            [done](const QString &summary, const QString &error) {
+                done(error.isEmpty() ? QJsonObject{{"ok"_L1, true}, {"summary"_L1, summary}}
+                                     : QJsonObject{{"ok"_L1, false}, {"error"_L1, error}});
+            });
+    } else {
+        done({{"ok"_L1, false}, {"error"_L1, u"unknown"_s}});
+    }
+}
+
+QJsonObject Reporter::status() const
+{
+    QJsonArray collectors;
+    for (const auto &sender : m_outbox->senders()) {
+        const SendQueue &queue = sender->queue();
+        collectors.append(QJsonObject{{"name"_L1, sender->name()},
+                                      {"reached"_L1, sender->isReached()},
+                                      {"queued"_L1, queue.count()},
+                                      {"queued_bytes"_L1, queue.bytes()},
+                                      {"dropped"_L1, queue.dropped()},
+                                      {"refused"_L1, sender->refused()},
+                                      {"last_sent"_L1, toText(sender->lastSent())},
+                                      {"last_error"_L1, sender->lastError()}});
+    }
+    return {{"ok"_L1, true},
+            {"version"_L1, QLatin1StringView(kVersion)},
+            {"pid"_L1, QCoreApplication::applicationPid()},
+            {"since"_L1, toText(m_since)},
+            {"machine"_L1, m_config.machine},
+            {"port"_L1, m_intake->port()},
+            {"sessions"_L1, m_cache->keys().size()},
+            {"in_hand"_L1, m_queues->count()},
+            {"collectors"_L1, collectors},
+            {"summaries"_L1, QJsonObject{{"automatic"_L1, m_config.summaries.automatic},
+                                         {"running"_L1, m_summaries->running()},
+                                         {"waiting"_L1, m_summaries->waiting()},
+                                         {"last_sent"_L1, toText(m_summaries->lastSent())},
+                                         {"last_error"_L1, m_summaries->lastError()}}}};
 }
 
 } // namespace highraven

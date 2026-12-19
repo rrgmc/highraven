@@ -47,6 +47,10 @@ bool hookWriteFile(const std::filesystem::path &path, std::string_view data);
 // Reads a small file. A reader never stops Reporter from replacing it.
 std::optional<std::string> hookReadFile(const std::filesystem::path &path, std::size_t limit);
 
+// Whether another process holds the lock of `file`, as an InstanceLock of platform/core takes it.
+// The system gives a lock back when its process ends, however it ends. Never waits.
+bool hookLockIsHeld(const std::filesystem::path &file);
+
 // Whether this process may do what `file` guards, which happens at most once in `interval`
 // microseconds for all processes together. The time goes into the file, under a lock that is never
 // waited for: who finds it taken is refused.

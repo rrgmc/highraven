@@ -1,6 +1,7 @@
 #include "platform/core/Console.h"
 #include "platform/core/Resident.h"
 #include "platform/core/StartOptions.h"
+#include "reporter/Commands.h"
 #include "reporter/Reporter.h"
 
 #include <QCoreApplication>
@@ -10,16 +11,17 @@ using namespace highraven;
 int main(int argc, char *argv[])
 {
     const QString program = QStringLiteral("highraven-reporter");
-    const QString usage = QStringLiteral("run");
     const StartOptions options = StartOptions::parse(programArguments(argc, argv));
-    if (const auto code = options.answer(program, usage))
+    if (const auto code = options.answer(program, QLatin1StringView(kReporterUsage)))
         return *code;
-    if (options.rest != QStringList{QStringLiteral("run")})
-        return wrongUsage(program, QStringLiteral("expected a command"), usage);
 
     const QCoreApplication application(argc, argv);
     const AppPaths paths(options.dataFolder);
+    if (options.rest != QStringList{QStringLiteral("run")})
+        return runReporterCommand(program, paths, options.rest);
     Reporter reporter(paths);
     const InstanceLock::Result started = reporter.start();
-    return runResident(program, paths, started, reporter.errorString());
+    const int code = runResident(program, paths, started, reporter.errorString());
+    reporter.stop();
+    return code;
 }

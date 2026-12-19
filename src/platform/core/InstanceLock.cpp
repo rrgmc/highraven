@@ -2,8 +2,20 @@
 
 #include "platform/core/PrivateFiles.h"
 
+#include <QThread>
+
 namespace highraven
 {
+
+namespace
+{
+
+// A hook looks whether Reporter runs by trying its lock, and holds it for some microseconds then
+// (hook/HookSystem.h). So a lock that is taken is tried again for a moment.
+constexpr int kTries = 10;
+constexpr unsigned long kPauseMs = 5;
+
+} // namespace
 
 InstanceLock::InstanceLock(const AppPaths &paths, App app)
     : m_folder(paths.dataFolder(app)), m_file(paths.lockFile(app))
@@ -22,7 +34,12 @@ InstanceLock::Result InstanceLock::take()
     m_error.clear();
     if (!ensurePrivateFolder(m_folder, &m_error))
         return Result::Failed;
-    return takeFile();
+    Result result = takeFile();
+    for (int tries = 1; result == Result::AlreadyRunning && tries < kTries; ++tries) {
+        QThread::msleep(kPauseMs);
+        result = takeFile();
+    }
+    return result;
 }
 
 } // namespace highraven
