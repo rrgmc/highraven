@@ -15,7 +15,7 @@ The facts about Android, iOS and ntfy come from their documentation and forums i
 | Dashboards | None. [Saved views](#views) take their place | Decided |
 | Where views are kept | On each device, with no sync | Decided |
 | What a viewer may change | Archive a session and set its category, nothing else | Decided |
-| Notifications | ntfy, with a tap that opens the session. No push of our own in the first version | Decided |
+| Notifications | The apps show them by themselves: on Android also when closed, with a background service; on iOS only while open, with ntfy as an option for the rest | Decided |
 | While I am at a computer | A setting of the collector: [always, or only when away](#only-when-away) | Decided |
 | Installing on iOS | From Xcode, on one's own devices. No TestFlight and no App Store | Decided |
 | When | V0 soon, as it could change the design. The rest after the first version | Decided |
@@ -109,7 +109,7 @@ The menu has **Archive** and **Category**, the two [changes a viewer may make](#
 
 ## Connection
 
-- **Only while the app is open.** Phones end the connections of an app in the background, so none is kept there.
+- **Only while the app is open.** Phones end the connections of an app in the background, so none is kept there. The one exception is Android's [service for notifications](#android-the-background-service).
 - **On opening,** the last copy shows at once, marked with its time. The [live stream](protocol.md#the-live-stream) begins with `reset`, which loads everything again, so nothing that was missed needs special care.
 - With no collector reachable, the last copy stays, and changes are disabled until it answers.
 - A change of network connects again at once, instead of waiting for the old connection to fail.
@@ -145,7 +145,7 @@ Decided by its token in `AccessList`, as for the others:
 | May | May not |
 |---|---|
 | read sessions, histories, categories, the activity, the hours and the forges' troubles | send events |
-| follow the live stream, without notices | read or claim notices, so it never counts as [the computer in use](collector.md#the-computer-in-use) |
+| follow the live stream, with its notices, or the notices alone | claim notices, so it never counts as [the computer in use](collector.md#the-computer-in-use) |
 | archive a session, set a session's category | change the categories themselves, or a project's default |
 | remove itself | see, pair or remove machines |
 
@@ -156,27 +156,50 @@ Decided by its token in `AccessList`, as for the others:
 
 ## Notifications
 
-The collector already sends [ntfy](collector.md#ntfy) notices, and the ntfy app shows them. One thing is added: the notice carries the link `highraven:session/<id>` in `click`, so a tap opens the session in our app. When the shown collector does not know the session, the app says so and names the collector.
+A computer has Reporter, which always runs and keeps a connection to the collector. A phone's system stops an app soon after one leaves it, so each system needs its own answer:
 
-- **The rules do not change.** ntfy is off until an address is set, and never carries the question.
-- **On iPhones and iPads, an ntfy server of one's own needs ntfy.sh** to wake the device at once (`upstream-base-url`). What goes there is a request to look, with the message's ID and no text. Without it, notices can come hours late. The install steps have to say so.
-- **The phone and the computer both notify,** unless the collector is set to [only when away](#only-when-away).
+| | App open | App closed |
+|---|---|---|
+| **Android** | the app | the app, with [its background service](#android-the-background-service) turned on |
+| **iOS** | the app | [ntfy](#ntfy), when set up; else nothing |
+
+- **The collector still decides alone** what notifies and when ([the rules](collector.md#notifications)). A viewer gets the notices with the live stream and shows them. It never claims one, so it never counts as a computer in use.
+- **A tap opens the session.** The notice shows the question too, as it comes straight from the collector. What the lock screen shows of it is up to the system's settings.
+- Only the notices of the shown collector, each once, by its ID. After a lost connection, `Last-Event-ID` brings those of the last hour.
+- Every viewer that is connected shows the notice. A device can turn its own off.
+
+### Android: the background service
+
+A setting in the app, off at first. A foreground service keeps a stream of notices alone, like the one that Reporter's token gets, so no session is sent while nobody looks.
+
+- Android shows a lasting notification while it runs, such as "Connected to Home". When the collector has not answered for some minutes, it says so there, and makes no sound.
+- It connects again when the network changes, and starts again with the phone.
+- The service's type cannot be `dataSync`, which Android 15 and later stops after 6 hours a day. Which type fits, and whether the app has to be exempt from battery optimisation to keep its connection in a sleeping phone, is for [V0](#steps).
+- Away from home it needs the private network, as the rest of the app does.
+
+### ntfy
+
+The way to notify an iPhone or iPad whose app is closed. It stays [as it is](collector.md#ntfy): sent by the collector, off until an address is set, and never with the question. One thing is added: the link `highraven:session/<id>` in `click`, so a tap opens the session in our app. When the shown collector does not know the session, the app says so and names the collector.
+
+- **An ntfy server of one's own needs ntfy.sh** to wake an iPhone or iPad at once (`upstream-base-url`). What goes there is a request to look, with the message's ID and no text. Without it, notices can come hours late. The install steps have to say so.
+- A phone with both the service and ntfy gets each notice twice. Set up one of them.
 
 ### Only when away
 
-`"when"` in the `ntfy` part of the collector's `config.json`: `"always"`, the default and what it does today, or `"away"`.
+`"phones"` in the `notify` part of the collector's `config.json`, for the viewers and ntfy together: `"always"`, the default, or `"away"`.
 
-With `away`, a notice goes to ntfy only when no computer was used in the last **5 minutes** (`"away_after"`). The collector learns that from the [claims](protocol.md#claiming-a-notice) that the computers send for the notice, so they report nothing more than today:
+With `away`, a notice goes to them only when no computer was used in the last **5 minutes** (`"away_after"`). The collector learns that from the [claims](protocol.md#claiming-a-notice) that the computers send for the notice, so they report nothing more than today:
 
 - It waits for the claims' decision, then sends when the latest input is older than the limit.
 - **With no claim within 5 s it sends:** no computer is on, or none follows this collector. It also sends when no computer can tell when it was used. Better twice than never.
 - It looks once. Whoever leaves the desk just after a notice does not get it on the phone.
+- What was held back is marked so, and a viewer that connects later does not get it either.
 - It needs `"computers": "in_use"`, the default, as there are no claims without it. With `"all"`, the collector refuses `away` at start, and says why.
 - A computer that follows another collector is not seen, so its user counts as away.
 
 ### Push of our own
 
-It would look better and need no second app. It needs credentials of Apple and Google on the collector, and the notice would pass through their servers. It is left for later, and would carry no text, only a request to fetch the notice.
+The collector could ask Apple to wake the app, with no ntfy. That needs a paid developer account and its push key on the collector, and the request would pass through Apple's servers. It is left for later, and would carry no text, only a request to fetch the notice.
 
 ## One meaning, three languages
 
@@ -210,14 +233,15 @@ Real devices are an Android phone and an iPad. The iPad in split screen also sho
 - a connection that accepts only the fingerprint, by local address, by name and over Tailscale, and refuses another key before it sends anything;
 - what the local network permission asks, also for a Tailscale address, and what a refusal looks like;
 - the live stream for an hour with the screen on, through a change of network, and after the app was in the background;
-- a tap on an ntfy notice with a `highraven:` link, on both systems;
+- Android: a background service with a stream of notices through a night with the screen off and the phone unplugged, with each notice's delay, the battery it used, the service type and whether the battery exemption was needed; and again after a restart of the phone;
+- iOS, only if ntfy is wanted: a tap on an ntfy notice with a `highraven:` link, and how late the notice comes;
 - how long opening takes with 600 sessions, at home and over mobile data.
 
 Done when each answer is in [platforms.md](platforms.md), and this document is changed where one calls for it.
 
-**V1 Collector.** The viewer kind with its token and rights, the QR code in the dialog and the terminal, the link in ntfy notices, [only when away](#only-when-away), and the shared cases with the C++ tests that run them. Done when a test client pairs as a viewer, and is refused everything in the right column [above](#what-a-viewer-may-do).
+**V1 Collector.** The viewer kind with its token and rights, the QR code in the dialog and the terminal, notices for viewers, the link in ntfy notices, [only when away](#only-when-away), and the shared cases with the C++ tests that run them. Done when a test client pairs as a viewer, and is refused everything in the right column [above](#what-a-viewer-may-do).
 
-**V2 Android, phone.** Pairing, the connection, views with their form, the three screens, the details, and the two changes. Done when it shows what the desktop shows for the same settings, and a day of use needed no restart.
+**V2 Android, phone.** Pairing, the connection, views with their form, the three screens, the details, the two changes, and the notifications with their service. Done when it shows what the desktop shows for the same settings, and a day of use needed no restart.
 
 **V3 Android, tablet.** Browse, board, and moving between the layouts as the window changes.
 

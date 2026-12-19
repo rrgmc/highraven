@@ -258,6 +258,7 @@ Still to do, with real tokens:
 ## M9 Packages
 
 - An installer per system, with the apps as options.
+- On Linux, a `.desktop` file for each program with a window, and the app icon: Wayland shows a window's icon only from there.
 - A package and a container for the headless collector, and the Windows service.
 - The macOS apps signed with a Developer ID and notarised.
 - Upgrading in place while the apps run.

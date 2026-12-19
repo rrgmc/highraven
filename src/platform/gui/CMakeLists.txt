@@ -1,6 +1,7 @@
 # What differs between the systems and is seen: the tray, notifications, windows. The headless
 # programs never link it.
 highraven_add_library(highraven_platform_gui
+    AppPicture.cpp AppPicture.h
     Desktop.cpp Desktop.h
     GuiApplication.cpp GuiApplication.h
     TrayIcon.h
