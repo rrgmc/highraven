@@ -1,0 +1,13 @@
+# The version, for every part, the hook included: no Qt.
+configure_file(Version.h.in ${CMAKE_BINARY_DIR}/generated/highraven/Version.h @ONLY)
+add_library(highraven_version INTERFACE)
+target_include_directories(highraven_version INTERFACE ${CMAKE_BINARY_DIR}/generated)
+
+# From the bottom up: a library links only ones above it in this list.
+add_subdirectory(hook)          # no Qt
+add_subdirectory(protocol)      # Core
+add_subdirectory(platform/core) # Core
+add_subdirectory(platform/gui)  # Widgets
+add_subdirectory(reporter)      # Core, Network
+add_subdirectory(collector)     # Core, Network, HttpServer, Sql
+add_subdirectory(ui)            # Widgets, Network, Svg
