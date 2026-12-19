@@ -60,6 +60,8 @@ private slots:
     void endsAWaitOnCiAtItsLimit();
     void endsAWaitOnCiForAReason();
     void aWaitOnCiIsNeverStuck();
+    void otherWorkKeepsItInTheBackground();
+    void otherWorkCanBeStuck();
     void keepsTheClockOfTheSameWait();
     void compactionChangesNothing();
     void startsUnknown();
@@ -234,6 +236,35 @@ void SessionTimelineTest::aWaitOnCiIsNeverStuck()
 {
     Script s(u"s1"_s);
     QVERIFY(!after({s.turn(kNoon), s.turnEnd(kNoon + 1min, kPull)}, kNoon + 1h).session().stuck);
+}
+
+void SessionTimelineTest::otherWorkKeepsItInTheBackground()
+{
+    Script s(u"s1"_s);
+    QList<Event> events{s.turn(kNoon), s.turnEndAtWork(kNoon + 1min)};
+    const SessionTimeline before = after(events);
+    QCOMPARE(before.session().state, State::Background);
+    QVERIFY(before.session().background);
+    QVERIFY(before.entries().back().background);
+    // The base keeps it, for when the events are deleted.
+    QVERIFY(SessionTimeline::fromBase(before.toBase()).session().background);
+
+    // It is over: the agent goes on by itself, and ends again.
+    events << s.tool(kNoon + 4min) << s.turnEnd(kNoon + 5min);
+    const SessionTimeline timeline = after(events);
+    QCOMPARE(timeline.session().state, State::Ready);
+    QVERIFY(!timeline.session().background);
+    QCOMPARE(told(timeline), u"state working<unknown; state background<working; "
+                             "state working<background; state ready<working"_s);
+    QCOMPARE(timeline.timesIn(kNoon, kNoon + 5min).worked, 300);
+}
+
+void SessionTimelineTest::otherWorkCanBeStuck()
+{
+    Script s(u"s1"_s);
+    const QList<Event> events{s.turn(kNoon), s.turnEndAtWork(kNoon + 1min)};
+    QVERIFY(!after(events, kNoon + 20min).session().stuck);
+    QVERIFY(after(events, kNoon + 22min).session().stuck);
 }
 
 void SessionTimelineTest::keepsTheClockOfTheSameWait()

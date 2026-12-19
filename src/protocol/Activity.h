@@ -34,6 +34,7 @@ struct Activity {
     // What a Background entry waits on.
     int subagents = 0;
     QString waitPr;
+    bool background = false;
 
     // The session, as it is now.
     QString sessionId;

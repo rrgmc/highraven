@@ -73,6 +73,7 @@ private slots:
     void leadsTo_data();
     void leadsTo();
     void followsTheWaitOnCi();
+    void followsOtherWork();
     void readsRules();
     void refusesOddRules();
     void looksOftenEnough();
@@ -192,6 +193,27 @@ void StateRulesTest::followsTheWaitOnCi()
     QCOMPARE(ciWaitAfter(an(EventType::ToolEnd, u"a1"_s), wait), wait);
     end.needs = Needs{u"question"_s, u"Which one?"_s, {}, {}};
     QCOMPARE(ciWaitAfter(end, {}), QString());
+}
+
+void StateRulesTest::followsOtherWork()
+{
+    Event end = an(EventType::TurnEnd);
+    end.background = true;
+    QVERIFY(hasOtherWorkAfter(end, false));
+    QVERIFY(!hasOtherWorkAfter(an(EventType::TurnEnd), true)); // the next end, when all is over
+    QVERIFY(hasOtherWorkAfter(an(EventType::TurnIdle), true));
+    QVERIFY(hasOtherWorkAfter(an(EventType::ToolEnd, u"a1"_s), true));
+    QVERIFY(hasOtherWorkAfter(an(EventType::SubagentEnd, u"a1"_s), true));
+    for (const EventType type :
+         {EventType::TurnStart, EventType::ToolStart, EventType::ToolEnd, EventType::TurnError,
+          EventType::SessionStart, EventType::SessionEnd})
+        QVERIFY2(!hasOtherWorkAfter(an(type), true), qPrintable(toText(type)));
+    end.needs = Needs{u"question"_s, u"Which one?"_s, {}, {}}; // which wins
+    QVERIFY(!hasOtherWorkAfter(end, false));
+
+    const Situation atWork{.state = SessionState::Background, .hasOtherWork = true};
+    QCOMPARE(stateAfter(an(EventType::TurnEnd), atWork), SessionState::Background);
+    QCOMPARE(stateAfter(an(EventType::SubagentEnd, u"a1"_s), atWork), std::nullopt);
 }
 
 void StateRulesTest::readsRules()

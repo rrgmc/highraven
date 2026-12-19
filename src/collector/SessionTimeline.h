@@ -33,6 +33,7 @@ public:
         QString detail;
         int subagents = 0;
         QString waitPr;
+        bool background = false;
     };
 
     // How the session was at some moment.
@@ -112,6 +113,8 @@ private:
     void mark(Time time);
     Spent spent() const;
     Rules::Duration stuckLimit(const Rules &rules) const;
+    // Whether there is more than a wait on CI.
+    bool worksInBackground() const { return m_session.subagents > 0 || m_session.background; }
     void describe(const Event &event);
     void link(const Event &event);
     void follow(const Event &event, const Rules &rules); // the subagents

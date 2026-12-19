@@ -65,6 +65,7 @@ struct Session {
     std::optional<Needs> needs; // while the state is NeedsInput
     int subagents = 0;          // running now
     QString waitPr;             // the CI wait: an address, kWaitOnCi, or empty
+    bool background = false;    // something else that the last turn started goes on
     Time waitSince{};
 
     // Not set for a session that is known only from a summary.

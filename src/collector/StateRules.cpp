@@ -16,8 +16,9 @@ bool isAnyOf(const std::optional<SessionState> &state, auto... candidates)
 // The turn ended, or a minute has passed since it did.
 SessionState afterTheTurn(const Situation &before)
 {
-    return before.subagents > 0 || before.waitsOnCi ? SessionState::Background
-                                                    : SessionState::Ready;
+    return before.subagents > 0 || before.waitsOnCi || before.hasOtherWork
+               ? SessionState::Background
+               : SessionState::Ready;
 }
 
 // Something in the session works.
@@ -71,7 +72,7 @@ std::optional<SessionState> stateByType(const Event &event, const Situation &bef
         return std::nullopt;
     case EventType::SubagentEnd:
         if (isAnyOf(before.state, SessionState::Background) && before.subagents == 0 &&
-            !before.waitsOnCi)
+            !before.waitsOnCi && !before.hasOtherWork)
             return SessionState::Ready;
         return std::nullopt;
     case EventType::SessionEnd:
@@ -109,7 +110,9 @@ std::optional<SessionState> stateAfter(const Event &event, const Situation &befo
                              .needs = std::nullopt,
                              .asked = false,
                              .subagents = before.subagents,
-                             .waitsOnCi = before.waitsOnCi};
+                             .waitsOnCi = before.waitsOnCi,
+                             .guessedFrom = std::nullopt,
+                             .hasOtherWork = before.hasOtherWork};
         const auto state = stateByType(event, real);
         return state ? state : before.guessedFrom;
     }
@@ -135,6 +138,25 @@ QString ciWaitAfter(const Event &event, const QString &current)
     case EventType::TurnError:
     case EventType::SessionEnd:
         return {};
+    default:
+        return current;
+    }
+}
+
+bool hasOtherWorkAfter(const Event &event, bool current)
+{
+    switch (event.type) {
+    case EventType::TurnEnd:
+        return event.background && !event.needs && event.stopReason != QLatin1String(kStopError);
+    case EventType::SessionStart:
+        return current && event.source == QLatin1String(kSourceCompact);
+    case EventType::TurnStart:
+    case EventType::ToolStart:
+    case EventType::ToolEnd:
+        return current && !event.subagentId.isEmpty();
+    case EventType::TurnError:
+    case EventType::SessionEnd:
+        return false;
     default:
         return current;
     }

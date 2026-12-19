@@ -77,6 +77,7 @@ void EventTest::keepsEveryField()
             "turn_id":"t1","time":"2026-12-18T10:30:00.125Z","cwd":"/code/shop",
             "project":"example/shop","title":"Add a cart","title_source":"custom",
             "stop_reason":"end_turn","wait_pr":"https://github.com/example/shop/pull/4",
+            "background":true,
             "needs":{"reason":"question","message":"Which one?","tool":"Ask","subagent_id":"a1"},
             "repos":[{"dir":".","repo":"github.com/example/shop","branch":"cart",
                       "head_sha":"0123abcd","touched_at":"2026-12-18T10:29:00.000Z"}],
@@ -167,6 +168,7 @@ void EventTest::dropsWhatTheTypeDoesNotHave()
     json.insert("tool"_L1, u"x"_s);
     json.insert("summary"_L1, u"x"_s);
     json.insert("wait_pr"_L1, u"ci"_s);
+    json.insert("background"_L1, true);
     json.insert("needs"_L1, QJsonObject{{"reason"_L1, "question"_L1}});
     json.insert("tokens"_L1, QJsonObject{{"input"_L1, 5}});
     json.insert("pr_urls"_L1, QJsonArray{"https://github.com/example/shop/pull/4"_L1});

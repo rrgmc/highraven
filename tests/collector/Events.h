@@ -73,6 +73,13 @@ public:
         made.waitPr = waitPr;
         return made;
     }
+    // Something that is neither a subagent nor CI goes on.
+    Event turnEndAtWork(Time time)
+    {
+        Event made = event(EventType::TurnEnd, time);
+        made.background = true;
+        return made;
+    }
     Event question(Time time, const QString &message)
     {
         Event made = event(EventType::TurnEnd, time);

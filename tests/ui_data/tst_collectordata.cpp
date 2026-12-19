@@ -454,9 +454,11 @@ private slots:
         QCOMPARE(texts::count(26000000), QStringLiteral("26M"));
         QCOMPARE(texts::timeLeft(-5), QStringLiteral("<1 min"));
         QCOMPARE(texts::timeLeft(121), QStringLiteral("~3 min"));
-        QCOMPARE(texts::background(2, "https://github.com/example/shop/pull/12"),
+        QCOMPARE(texts::background(2, "https://github.com/example/shop/pull/12", false),
                  QStringLiteral("2 subagents, waits on CI of #12"));
-        QCOMPARE(texts::background(0, "ci"), QStringLiteral("waits on CI"));
+        QCOMPARE(texts::background(0, "ci", false), QStringLiteral("waits on CI"));
+        QCOMPARE(texts::background(0, {}, true), QStringLiteral("a background task"));
+        QCOMPARE(texts::background(1, {}, true), QStringLiteral("1 subagent, a background task"));
 
         const Time soon = now + 1min;
         const QString then = texts::moment(soon, now);

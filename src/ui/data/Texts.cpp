@@ -248,11 +248,13 @@ QString filter(const SessionFilter &filter)
     return parts.join(", "_L1);
 }
 
-QString background(int subagents, const QString &waitPr)
+QString background(int subagents, const QString &waitPr, bool otherWork)
 {
     QStringList parts;
     if (subagents > 0)
         parts << (subagents == 1 ? tr("1 subagent") : tr("%1 subagents").arg(subagents));
+    if (otherWork)
+        parts << tr("a background task");
     if (waitPr == QLatin1StringView(kWaitOnCi))
         parts << tr("waits on CI");
     else if (!waitPr.isEmpty())
@@ -337,7 +339,8 @@ QString activity(const Activity &entry)
         return tr("the wait on CI is over: closed");
     if (entry.detail == "failed"_L1)
         return tr("the wait on CI is over: a check failed");
-    if (const QString waits = background(entry.subagents, entry.waitPr); !waits.isEmpty())
+    if (const QString waits = background(entry.subagents, entry.waitPr, entry.background);
+        !waits.isEmpty())
         return waits;
     // It was a guess until the agent said so itself.
     if (entry.from == entry.state && entry.state == SessionState::NeedsInput)
@@ -366,7 +369,8 @@ WorkTimes timesAt(const KnownSession &known, Time now)
         (session.stuck ? times.idle : times.worked) += since;
         break;
     case SessionState::Background:
-        (session.subagents > 0 && !session.stuck ? times.worked : times.idle) += since;
+        ((session.subagents > 0 || session.background) && !session.stuck ? times.worked
+                                                                         : times.idle) += since;
         break;
     case SessionState::NeedsInput:
     case SessionState::Ready:

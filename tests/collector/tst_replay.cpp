@@ -82,6 +82,8 @@ QString told(TestBoard &board)
             line += u", guessed"_s;
         if (entry.subagents > 0)
             line += u", %1 subagents"_s.arg(entry.subagents);
+        if (entry.background)
+            line += u", other work"_s;
         if (!entry.waitPr.isEmpty())
             line += u", waits on CI"_s;
         if (!entry.detail.isEmpty())

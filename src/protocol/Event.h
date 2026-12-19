@@ -155,6 +155,9 @@ struct Event {
     std::optional<OpenLinks> open;    // empty links say that there are none any more
     QStringList prUrls;
     QString waitPr; // TurnEnd: the wait on CI it left armed, an address or kWaitOnCi
+    // TurnEnd: something that it started, and that is neither a subagent nor a wait on CI, goes on.
+    // The agent goes on by itself once that is over.
+    bool background = false;
     std::optional<Tokens> tokens;
     QString summary;
     SummarySource summarySource = SummarySource::None;
