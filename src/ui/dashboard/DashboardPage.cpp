@@ -87,10 +87,11 @@ DashboardPage::DashboardPage(const DashboardServices &services, const QString &d
 
 DashboardPage::~DashboardPage()
 {
-    // The view goes before the factory that it uses.
+    // The view goes before the factory that it uses. It still knows a maximised cell, which is this
+    // page's by now, so that one goes after it.
     disconnect(qApp, nullptr, this, nullptr);
-    delete m_maximised.data();
     delete m_view;
+    delete m_maximised.data();
 }
 
 void DashboardPage::focusMovedTo(QWidget *widget)
