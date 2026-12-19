@@ -183,18 +183,26 @@ void whenReopened(std::function<void()> show)
 {
     static HighravenReopenHandler *handler = nil;
     handler = [[HighravenReopenHandler alloc] initWithCallback:std::move(show)];
-    // AppKit sets a handler of its own while the app starts, so this one comes after it.
+    const auto take = [] {
+        [NSAppleEventManager.sharedAppleEventManager
+            setEventHandler:handler
+                andSelector:@selector(handleReopen:withReplyEvent:)
+              forEventClass:kCoreEventClass
+                 andEventID:kAEReopenApplication];
+    };
+    // AppKit sets a handler of its own while the app starts, so this one comes after it. Anything
+    // that looked at the events before, such as a message box, has ended that start already.
+    if (NSRunningApplication.currentApplication.finishedLaunching) {
+        take();
+        return;
+    }
     __block id observer = [NSNotificationCenter.defaultCenter
         addObserverForName:NSApplicationDidFinishLaunchingNotification
                     object:nil
                      queue:nil
                 usingBlock:^(NSNotification *) {
                     [NSNotificationCenter.defaultCenter removeObserver:observer];
-                    [NSAppleEventManager.sharedAppleEventManager
-                        setEventHandler:handler
-                            andSelector:@selector(handleReopen:withReplyEvent:)
-                          forEventClass:kCoreEventClass
-                             andEventID:kAEReopenApplication];
+                    take();
                 }];
 }
 
