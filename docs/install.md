@@ -44,8 +44,10 @@ They need 64 bits (x86-64) and glibc 2.34: Ubuntu 22.04, Debian 12, RHEL or Alma
 
 ```sh
 sudo apt install libssl3 libgssapi-krb5-2 libdbus-1-3      # Ubuntu, Debian
-sudo dnf install openssl-libs krb5-libs dbus-libs          # Fedora, RHEL
+sudo dnf install 'libssl.so.3()(64bit)' krb5-libs dbus-libs # Fedora, RHEL
 ```
+
+The first name there is the library itself, since Fedora 45 has OpenSSL 4 and keeps version 3 in another package.
 
 ### Reporter in WSL or on a server
 

@@ -96,7 +96,7 @@ names() { ls "$@" | paste -sd ' '; }
 
 # The packages that docs/install.md names. The last ones of the desktop show windows with no screen.
 DEBIAN="libssl3 libgssapi-krb5-2 libdbus-1-3"
-FEDORA="openssl-libs krb5-libs dbus-libs"
+FEDORA="libssl.so.3()(64bit) krb5-libs dbus-libs"
 if [ "$PART" = desktop-packages ]; then
     DEBIAN="libegl1 libfontconfig1 libfreetype6 libgl1 libglib2.0-0 libwayland-client0 \
         libwayland-cursor0 libx11-xcb1 libxcb-randr0 libxcb-render0 libxcb-shape0 libxcb-shm0 \

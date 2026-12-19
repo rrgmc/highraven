@@ -171,6 +171,7 @@ Found while making the archives (M9, Qt 6.10.3):
 
 - **The prebuilt Qt needs glibc 2.34** and the libstdc++ of gcc 11 (`GLIBCXX_3.4.29`): it is built on RHEL 9. So nothing older than Ubuntu 22.04, Debian 12 or RHEL 9 can run it, whatever our own programs are built on.
 - **What it loads without a window:** ICU 73, which comes with it and is 39 of the 52 MB, and from the system GLib, Brotli, zlib, Zstandard, Kerberos and D-Bus. Its TLS plugin loads OpenSSL 3 only when it is first used, so a program starts without OpenSSL and then has no TLS.
+- **Fedora 45 has OpenSSL 4,** and version 3 only in the package `openssl3-libs`, which older ones do not have. `dnf install 'libssl.so.3()(64bit)'` finds the right one on each.
 - **What it loads with one,** besides: GLib again, which there is the desktop's, since GTK and Qt share it, and X11, Wayland, OpenGL, fontconfig and FreeType, which are the system's too. Only the small `xcb-util` libraries are copied, above all `libxcb-cursor`: Qt's X11 plugin does not start without it, and many desktops lack it.
 - **CMake links a program that uses Qt Gui with `libOpenGL`,** though Qt itself uses `libGL`, and a system may have only the latter. `OpenGL_GL_PREFERENCE` set to `LEGACY` prevents it (`cmake/HighRavenQt.cmake`). The linker's `--as-needed` does not: it keeps a library that has what another one misses.
 - **Qt's plugin for TIFF images** needs `libtiff.so.5`, which newer systems no longer have, so it is left out.
