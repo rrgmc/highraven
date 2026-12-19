@@ -12,8 +12,8 @@ namespace highraven
 {
 
 // Counting tokens in the transcripts that agents keep, a JSON object on each line. Only the counts,
-// the model's name and the session's ID for remote use are taken from them: nothing else of a
-// transcript goes anywhere.
+// the model's name, who answers approvals, which turn failed and the session's ID for remote use
+// are taken from them: nothing else of a transcript goes anywhere.
 
 struct TokenUse {
     qint64 input = 0; // without the cache
@@ -32,6 +32,7 @@ struct TokenUse {
 struct TranscriptPosition {
     qint64 offset = 0; // after the last whole line
     QString lastReply;
+    std::optional<TokenUse> total; // the last one, where the agent writes the session's use so far
 
     friend bool operator==(const TranscriptPosition &, const TranscriptPosition &) = default;
 };
@@ -40,10 +41,14 @@ struct TranscriptRead {
     TranscriptPosition position;
     TokenUse use;       // of the replies that are new
     qint64 context = 0; // of the last one
+    qint64 window = 0;  // of its model, when the transcript says
     QString model;      // of the last one
     // What the last new line about remote use says: the session's ID for it, or empty when it was
     // turned off.
     std::optional<QString> remoteSession;
+    // Whether the last turn that began has a model, and not me, answer its approvals.
+    std::optional<bool> reviewed;
+    QString failedTurn; // the last new one that ended with an error
     bool anyReply = false;
     bool restarted = false; // the file had become shorter, so it was read from its start
     bool pending = false;   // it ends in a line that is still being written
@@ -81,9 +86,15 @@ public:
     TokenUse total() const;
     // Of the last reply of the session itself.
     qint64 context() const { return m_context; }
+    // Of its model, or 0 when the transcript does not say.
+    qint64 window() const { return m_window; }
     QString model() const { return m_model; }
     // The session's ID for remote use, while that is on.
     QString remoteSession() const { return m_remoteSession; }
+    // Whether a model, and not me, answers the approvals of the turn that began last.
+    bool isReviewed() const { return m_reviewed; }
+    // The ID of the last turn that ended with an error.
+    QString failedTurn() const { return m_failedTurn; }
 
     // To keep across a restart.
     QJsonObject toJson() const;
@@ -100,8 +111,11 @@ private:
     File m_session;
     QHash<QString, File> m_subagents;
     qint64 m_context = 0;
+    qint64 m_window = 0;
     QString m_model;
     QString m_remoteSession;
+    bool m_reviewed = false;
+    QString m_failedTurn;
 };
 
 } // namespace highraven

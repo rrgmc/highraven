@@ -71,6 +71,11 @@ public:
     // The label in our hooks that are there, or empty.
     QString account() const;
 
+    QString folder() const { return m_folder; }
+    QString file() const { return m_file; }
+    // Whether an entry of such a file is one of these hooks, in whatever form.
+    bool isOurs(const QJsonObject &entry) const;
+
     // For tests: called between reading the file and replacing it.
     void setBeforeWriting(void (*call)(const QString &file)) { m_beforeWriting = call; }
 

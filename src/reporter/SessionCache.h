@@ -48,6 +48,10 @@ struct CachedSession {
     bool summaryTurn = false; // the turn of that prompt, whose reply is no work of the session
 
     QString question; // asked through a tool, for the turn's end
+    // It was announced already, and waits for its answer while the session goes on.
+    bool questionOpen = false;
+    bool waitedElse = false; // something else was announced after it
+    QString failedTurn;      // the last one whose error was reported
     QList<CiWait> waits;
     QList<Repository> repositories; // the most recently touched first
     SessionTokens tokens;

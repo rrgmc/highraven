@@ -125,6 +125,10 @@ public:
         }
         return false;
     }
+    QString sessionOfShell() const override
+    {
+        return qEnvironmentVariable("CLAUDE_CODE_SESSION_ID").trimmed();
+    }
     bool takesSkill() const override { return true; }
 };
 

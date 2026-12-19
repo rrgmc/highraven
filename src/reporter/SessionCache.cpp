@@ -76,6 +76,7 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
             return;
         }
         question.clear();
+        questionOpen = false;
         waits.clear();
         summaryAsked = false;
         summaryTurn = false;
@@ -88,12 +89,27 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
             prompts.removeFirst();
         return;
     case EventType::ToolEnd:
-        if (read.question)
+        if (read.question) {
             question = *read.question;
+            questionOpen = false;
+        }
         if (read.call)
             waits = withChanges(waits, ciWaitChanges(*read.call));
         return;
+    case EventType::InputRequired:
+        if (read.question) {
+            question = *read.question;
+            questionOpen = true;
+            waitedElse = false;
+        } else if (questionOpen) {
+            waitedElse = true;
+        }
+        return;
     case EventType::TurnEnd:
+        if (event.stopReason == kStopCancelled) { // by me, so I have seen what it asked
+            question.clear();
+            questionOpen = false;
+        }
         if (const QString text = shortened(read.reply, kMaxReply);
             !text.isEmpty() && !summaryTurn) {
             reply = text;
@@ -185,6 +201,9 @@ QJsonObject CachedSession::toJson() const
     put(json, "summary_asked"_L1, summaryAsked);
     put(json, "summary_turn"_L1, summaryTurn);
     put(json, "question"_L1, question);
+    put(json, "question_open"_L1, questionOpen);
+    put(json, "waited_else"_L1, waitedElse);
+    put(json, "failed_turn"_L1, failedTurn);
     QJsonArray waiting;
     for (const CiWait &wait : waits)
         waiting.append(QJsonObject{{"kind"_L1, int(wait.kind)}, {"pr"_L1, wait.pullRequest}});
@@ -223,6 +242,9 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     session.summaryAsked = json.value("summary_asked"_L1).toBool();
     session.summaryTurn = json.value("summary_turn"_L1).toBool();
     session.question = json.value("question"_L1).toString();
+    session.questionOpen = json.value("question_open"_L1).toBool();
+    session.waitedElse = json.value("waited_else"_L1).toBool();
+    session.failedTurn = json.value("failed_turn"_L1).toString();
     const QJsonArray waits = json.value("waits"_L1).toArray();
     for (const QJsonValue &value : waits) {
         const int kind = value["kind"_L1].toInt(-1);

@@ -115,7 +115,12 @@ std::optional<TranscriptRead> SessionTokens::readSession(const QString &path,
     if (found && found->anyReply) {
         m_context = found->context;
         m_model = found->model;
+        m_window = found->window;
     }
+    if (found && found->reviewed)
+        m_reviewed = *found->reviewed;
+    if (found && !found->failedTurn.isEmpty())
+        m_failedTurn = found->failedTurn;
     if (found && (found->remoteSession || found->restarted))
         m_remoteSession = found->remoteSession.value_or(QString());
     return found;
@@ -142,9 +147,12 @@ TokenUse SessionTokens::total() const
 QJsonObject SessionTokens::toJson() const
 {
     const auto fileToJson = [](const File &file) {
-        return QJsonObject{{QStringLiteral("offset"), file.position.offset},
-                           {QStringLiteral("last_reply"), file.position.lastReply},
-                           {QStringLiteral("use"), useToJson(file.use)}};
+        QJsonObject json{{QStringLiteral("offset"), file.position.offset},
+                         {QStringLiteral("last_reply"), file.position.lastReply},
+                         {QStringLiteral("use"), useToJson(file.use)}};
+        if (file.position.total)
+            json.insert(QStringLiteral("total"), useToJson(*file.position.total));
+        return json;
     };
     QJsonObject subagents;
     for (auto file = m_subagents.cbegin(); file != m_subagents.cend(); ++file)
@@ -153,14 +161,20 @@ QJsonObject SessionTokens::toJson() const
             {QStringLiteral("subagents"), subagents},
             {QStringLiteral("context"), m_context},
             {QStringLiteral("model"), m_model},
-            {QStringLiteral("remote_session"), m_remoteSession}};
+            {QStringLiteral("remote_session"), m_remoteSession},
+            {QStringLiteral("window"), m_window},
+            {QStringLiteral("reviewed"), m_reviewed},
+            {QStringLiteral("failed_turn"), m_failedTurn}};
 }
 
 SessionTokens SessionTokens::fromJson(const QJsonObject &object)
 {
     const auto fileFromJson = [](const QJsonObject &file) {
-        return File{{file[u"offset"].toInteger(), file[u"last_reply"].toString()},
-                    useFromJson(file[u"use"].toObject())};
+        File read{.position = {file[u"offset"].toInteger(), file[u"last_reply"].toString(), {}},
+                  .use = useFromJson(file[u"use"].toObject())};
+        if (file[u"total"].isObject())
+            read.position.total = useFromJson(file[u"total"].toObject());
+        return read;
     };
     SessionTokens tokens;
     tokens.m_session = fileFromJson(object[u"session"].toObject());
@@ -170,6 +184,9 @@ SessionTokens SessionTokens::fromJson(const QJsonObject &object)
     tokens.m_context = object[u"context"].toInteger();
     tokens.m_model = object[u"model"].toString();
     tokens.m_remoteSession = object[u"remote_session"].toString();
+    tokens.m_window = object[u"window"].toInteger();
+    tokens.m_reviewed = object[u"reviewed"].toBool();
+    tokens.m_failedTurn = object[u"failed_turn"].toString();
     return tokens;
 }
 

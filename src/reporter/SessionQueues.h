@@ -92,6 +92,7 @@ private:
     void findRepositories(const WorkPointer &work);
     void record(const WorkPointer &work, const std::optional<Found> &found);
     void addTurnEnd(Event &event, const CachedSession &session, const QString &reply) const;
+    bool goesOutBesideAQuestion(Event &event, CachedSession &session) const;
     void askForNames(const WorkPointer &work);
     void addNames(const WorkPointer &work);
     void readTokens(const WorkPointer &work);

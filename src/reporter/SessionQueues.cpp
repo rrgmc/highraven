@@ -247,6 +247,10 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         askForNames(work);
         return;
     }
+    if (read.failureInTranscript && !m_cache.find(work->key)) {
+        end(work, true); // it came after the session's end, which says more
+        return;
+    }
     const bool isCommand =
         event.type == EventType::Summary || event.type == EventType::PullRequestLink;
     CachedSession *session = isCommand ? m_cache.find(work->key) : &m_cache.at(work->key);
@@ -295,9 +299,10 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         addTurnEnd(event, *session, read.reply);
     if (read.remoteInTranscript)
         addRemoteLinks(event, session->tokens.remoteSession());
+    const bool goesOut = goesOutBesideAQuestion(event, *session);
     m_cache.save(work->key);
 
-    if (!m_throttle.passes(event)) {
+    if (!goesOut || !m_throttle.passes(event)) {
         end(work, true);
         return;
     }
@@ -308,12 +313,32 @@ void SessionQueues::addTurnEnd(Event &event, const CachedSession &session,
                                const QString &reply) const
 {
     QString question = session.question;
-    if (question.isEmpty() && !session.summaryTurn)
+    if (question.isEmpty() && !session.questionOpen && !session.summaryTurn)
         question = replyQuestion(reply);
-    if (!question.isEmpty())
+    if (!question.isEmpty() || session.questionOpen)
         event.needs =
             Needs{.reason = u"question"_s, .message = question, .tool = {}, .subagentId = {}};
     event.waitPr = waitedFor(session.waits);
+}
+
+// A tool's end says that the session works, and so that nothing is asked any more. While a question
+// is still open, which the agent did not stop for, it goes out only as what else it says.
+bool SessionQueues::goesOutBesideAQuestion(Event &event, CachedSession &session) const
+{
+    if (event.type != EventType::ToolEnd || !session.questionOpen || !event.subagentId.isEmpty())
+        return true;
+    if (!event.prUrls.isEmpty()) {
+        event.type = EventType::PullRequestLink;
+        return true;
+    }
+    if (!session.waitedElse)
+        return false;
+    // Such as an approval, which is over: the question is what is left.
+    session.waitedElse = false;
+    event.type = EventType::InputRequired;
+    event.needs =
+        Needs{.reason = u"question"_s, .message = session.question, .tool = {}, .subagentId = {}};
+    return true;
 }
 
 // Asks git for the projects that are not known yet, all at once.
@@ -357,10 +382,12 @@ void SessionQueues::addNames(const WorkPointer &work)
 void SessionQueues::readTokens(const WorkPointer &work)
 {
     const AgentEvent &read = work->read;
-    // At a question, for where it can be answered.
-    const bool asks = read.event.type == EventType::InputRequired && read.remoteInTranscript;
+    // At a question, for where it can be answered, and whether it has to be.
+    const bool asks = read.event.type == EventType::InputRequired &&
+                      (read.remoteInTranscript || read.reviewInTranscript);
     const bool ofSession =
-        (read.event.type == EventType::TurnEnd || asks) && !read.transcript.isEmpty();
+        (read.event.type == EventType::TurnEnd || asks || read.failureInTranscript) &&
+        !read.transcript.isEmpty();
     const bool ofSubagent = read.event.type == EventType::SubagentEnd &&
                             !read.subagentTranscript.isEmpty() && !read.event.subagentId.isEmpty();
     if (!ofSession && !ofSubagent) {
@@ -372,7 +399,7 @@ void SessionQueues::readTokens(const WorkPointer &work)
     readTokensAgain(work, since, false);
 }
 
-// The last reply of a turn may not be in the file yet, or not whole.
+// The last reply of a turn, or its error, may not be in the file yet, or not whole.
 void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer &since,
                                     bool anyReply)
 {
@@ -397,42 +424,57 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
         reading.tokens = std::move(tokens);
         return reading;
     };
-    m_aside.run(m_options.transcriptLimit, look,
-                [this, work, since, anyReply, ofSession](std::optional<Reading> reading) {
-                    const bool ofTurn = work->read.event.type == EventType::TurnEnd;
-                    CachedSession *session = m_cache.find(work->key);
-                    if (!reading || !reading->read || !session) { // no such file, or too slow
-                        finish(work);
-                        return;
-                    }
-                    session->tokens = std::move(reading->tokens);
-                    const bool found = anyReply || reading->read->anyReply;
-                    const bool whole = found && !reading->read->pending;
-                    if (ofTurn && !whole && !since.hasExpired(m_options.transcriptWait.count())) {
-                        QTimer::singleShot(
-                            m_options.transcriptPause, Qt::PreciseTimer, this,
-                            [this, work, since, found] { readTokensAgain(work, since, found); });
-                        return;
-                    }
-                    m_cache.save(work->key);
-                    if (work->read.remoteInTranscript && ofSession)
-                        addRemoteLinks(work->read.event, session->tokens.remoteSession());
-                    if (ofSession && !ofTurn) { // a question, and the turn is still to be counted
-                        finish(work);
-                        return;
-                    }
-                    const TokenUse total = session->tokens.total();
-                    work->read.event.tokens =
-                        Tokens{.model = session->model.isEmpty() ? session->tokens.model()
-                                                                 : session->model,
-                               .context = session->tokens.context(),
-                               .window = session->window,
-                               .input = total.input,
-                               .cacheWrite = total.cacheWrite,
-                               .cacheRead = total.cacheRead,
-                               .output = total.output};
-                    finish(work);
-                });
+    m_aside.run(
+        m_options.transcriptLimit, look,
+        [this, work, since, anyReply, ofSession](std::optional<Reading> reading) {
+            const AgentEvent &event = work->read;
+            const bool ofTurn = event.event.type == EventType::TurnEnd;
+            CachedSession *session = m_cache.find(work->key);
+            if (!reading || !reading->read || !session) { // no such file, or too slow
+                finish(work);
+                return;
+            }
+            session->tokens = std::move(reading->tokens);
+            const bool found = anyReply || reading->read->anyReply;
+            const bool whole = found && !reading->read->pending;
+            const bool failed = !event.turn.isEmpty() && session->tokens.failedTurn() == event.turn;
+            // A turn that was broken off may have had no reply.
+            const bool waits = event.failureInTranscript
+                                   ? !failed
+                                   : ofTurn && !whole && event.event.stopReason != kStopCancelled;
+            if (waits && !since.hasExpired(m_options.transcriptWait.count())) {
+                QTimer::singleShot(
+                    m_options.transcriptPause, Qt::PreciseTimer, this,
+                    [this, work, since, found] { readTokensAgain(work, since, found); });
+                return;
+            }
+            // Another try goes on with the turn, or an earlier one has reported it.
+            const bool noFailure =
+                event.failureInTranscript && (!failed || session->failedTurn == event.turn);
+            if (event.failureInTranscript && failed)
+                session->failedTurn = event.turn;
+            m_cache.save(work->key);
+            if (noFailure || (event.reviewInTranscript && session->tokens.isReviewed())) {
+                end(work, true);
+                return;
+            }
+            if (work->read.remoteInTranscript && ofSession)
+                addRemoteLinks(work->read.event, session->tokens.remoteSession());
+            if (ofSession && !ofTurn) { // a question, and the turn is still to be counted
+                finish(work);
+                return;
+            }
+            const TokenUse total = session->tokens.total();
+            work->read.event.tokens =
+                Tokens{.model = session->model.isEmpty() ? session->tokens.model() : session->model,
+                       .context = session->tokens.context(),
+                       .window = session->window > 0 ? session->window : session->tokens.window(),
+                       .input = total.input,
+                       .cacheWrite = total.cacheWrite,
+                       .cacheRead = total.cacheRead,
+                       .output = total.output};
+            finish(work);
+        });
 }
 
 void SessionQueues::finish(const WorkPointer &work)

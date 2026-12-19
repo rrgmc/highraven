@@ -1,6 +1,7 @@
 #include "reporter/Agent.h"
 
 #include "reporter/ClaudeAdapter.h"
+#include "reporter/CodexAdapter.h"
 
 namespace highraven
 {
@@ -9,7 +10,7 @@ void Agent::addRemoteLinks(Event &, const QString &) const {}
 
 QList<const Agent *> allAgents()
 {
-    return {&claudeAgent()};
+    return {&claudeAgent(), &codexAgent()};
 }
 
 const Agent *agentNamed(const QString &name)

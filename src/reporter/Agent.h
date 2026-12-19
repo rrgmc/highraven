@@ -48,6 +48,16 @@ public:
     virtual QStringList foldersIn(const QString &home) const = 0;
     // Whether it has used a folder as its config folder. Not sure: a new one is empty.
     virtual bool hasUsed(const QString &folder) const = 0;
+    // The one that it uses when nobody says which, for what is told no folder. Empty when the user
+    // has to say.
+    virtual QString usualFolder() const { return {}; }
+    // What is left for the user to do once the hooks are in, for a dialog, or empty.
+    virtual QString afterInstall() const { return {}; }
+    // Asks the agent itself, within a limit, whether it runs the hooks that are in its folder.
+    // Gives what there is to say of them, or an empty text when all is well or nothing to ask.
+    virtual QString trust(const AgentHooks &) const { return {}; }
+    // The session that a command runs in, as the agent's shells say it, or empty.
+    virtual QString sessionOfShell() const = 0;
     // Whether our skill, which has a session write its own summary, works in it.
     virtual bool takesSkill() const { return false; }
 };

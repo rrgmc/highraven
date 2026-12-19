@@ -373,6 +373,11 @@ AgentHooks::State AgentHooks::state(QString *error) const
     return installed(text, &why) == text ? State::Installed : State::Outdated;
 }
 
+bool AgentHooks::isOurs(const QJsonObject &entry) const
+{
+    return ourArguments(m_format, entry, dataFolderOf(m_setup.dataOption)).has_value();
+}
+
 QString AgentHooks::account() const
 {
     QFile file(m_file);
