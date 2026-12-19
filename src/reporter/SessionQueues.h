@@ -21,6 +21,7 @@
 namespace highraven
 {
 
+class AccountIds;
 class EventSink;
 class SessionCache;
 class Summaries;
@@ -53,10 +54,10 @@ public:
         Projects::AskForRemote askForRemote = highraven::askForRemote;
     };
 
-    // All of these must outlive it. `summaries` may be null.
+    // All of these must outlive it. `summaries` and `accounts` may be null.
     SessionQueues(const AppPaths &paths, const ReporterConfig &config, SessionCache &cache,
-                  EventSink &sink, Summaries *summaries, const Options &options,
-                  QObject *parent = nullptr);
+                  EventSink &sink, Summaries *summaries, AccountIds *accounts,
+                  const Options &options, QObject *parent = nullptr);
     ~SessionQueues() override;
 
     // Called with the ID of an event whose work is safe.
@@ -119,6 +120,7 @@ private:
     void record(const WorkPointer &work, const std::optional<Found> &found);
     void addTurnEnd(Event &event, const CachedSession &session) const;
     void addReplyQuestion(Event &event, const CachedSession &session, const QString &reply) const;
+    void addAccount(AgentEvent &read, bool isOfHook) const;
     bool isAlreadyEnded(const AgentEvent &read) const;
     void noteProcess(CachedSession &session, const AgentEvent &read);
     bool fillInEnd(Event &event, const ProcessIdentity &gone) const;
@@ -140,6 +142,7 @@ private:
     SessionCache &m_cache;
     EventSink &m_sink;
     Summaries *m_summaries;
+    AccountIds *m_accounts;
     Options m_options;
     Projects m_projects;
     Throttle m_throttle;

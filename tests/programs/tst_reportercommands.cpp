@@ -195,7 +195,7 @@ void ReporterCommandsTest::installsAndUninstalls()
     QVERIFY(settings.open(QIODevice::WriteOnly));
     settings.write(before);
     settings.close();
-    const QStringList there{u"--dir"_s, folder, u"--account"_s, u"work"_s};
+    const QStringList there{u"--dir"_s, folder};
 
     Said said = run(QStringList{u"install"_s} + there);
     QVERIFY2(said.code == 0, qPrintable(said.error));
@@ -261,7 +261,7 @@ void ReporterCommandsTest::installsForCodex()
     QCOMPARE(said.code, 1);
     QVERIFY2(said.error.contains("is no folder"_L1), qPrintable(said.error));
     QVERIFY(QDir().mkpath(folder));
-    said = run({u"install"_s, u"--agent"_s, u"codex"_s, u"--account"_s, u"work"_s});
+    said = run({u"install"_s, u"--agent"_s, u"codex"_s});
     QVERIFY2(said.code == 0, qPrintable(said.error));
     QVERIFY2(said.output.contains("hooks.json"_L1), qPrintable(said.output));
     QVERIFY2(said.output.contains("/hooks in Codex"_L1), qPrintable(said.output));
@@ -270,7 +270,7 @@ void ReporterCommandsTest::installsForCodex()
     QVERIFY(hooks.readAll().contains("--agent codex"));
     hooks.close();
 
-    said = run({u"status"_s, u"--dir"_s, folder, u"--account"_s, u"work"_s}); // it is known
+    said = run({u"status"_s, u"--dir"_s, folder}); // it is known
     QVERIFY2(said.output.contains(": installed"_L1), qPrintable(said.output));
 #ifdef Q_OS_WIN // elsewhere one can be in a folder that every user has
     QVERIFY2(said.output.contains("is not known: codex was not found"_L1), qPrintable(said.output));
@@ -330,14 +330,14 @@ void ReporterCommandsTest::writesTheSkill()
 {
     const QString folder = at(u"config"_s);
     QVERIFY(QDir().mkpath(folder));
-    Said said = run({u"skill"_s, u"--dir"_s, folder, u"--account"_s, u"my work"_s});
+    Said said = run({u"skill"_s, u"--dir"_s, folder});
     QVERIFY2(said.code == 0, qPrintable(said.error));
     QFile file(skillFile(folder));
     QVERIFY(file.open(QIODevice::ReadOnly));
     const QByteArray text = file.readAll();
     file.close();
     QVERIFY(text.startsWith("---\nname: highraven-summary\n"));
-    QVERIFY(text.contains(" summary --account 'my work' --text 'TEXT'"));
+    QVERIFY(text.contains(" summary --text 'TEXT'"));
     QVERIFY(!text.contains('\\')); // which bash would take away
     QCOMPARE(text.count('%'), 0);
     QCOMPARE(run({u"skill"_s, u"--dir"_s, folder}).code, 0); // over our own
@@ -392,6 +392,7 @@ void ReporterCommandsTest::summaryWithoutReporter()
     QCOMPARE(run({u"stop"_s}).code, 0);
     QVERIFY(run({u"summary"_s, u"--text"_s, u"x"_s}).error.contains("no session"_L1));
     QCOMPARE(spooled().size(), 0);
+    // With a label, as the skill of an older version has it.
     const Said said = run({u"summary"_s, u"--account"_s, u"work"_s, u"--text"_s,
                            u"The cart works;\n tests are in /home/someone/shop"_s},
                           u"s1"_s);

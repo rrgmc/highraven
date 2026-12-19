@@ -3,6 +3,7 @@
 #include "reporter/SessionCommand.h"
 
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QTest>
 
 using namespace highraven;
@@ -19,6 +20,8 @@ private slots:
     void whatSaysNothing_data();
     void whatSaysNothing();
     void common();
+    void theAppsAccount_data();
+    void theAppsAccount();
     void links();
     void titles();
     void questions();
@@ -106,7 +109,6 @@ void ClaudeAdapterTest::common()
     event.configDir = u"/config"_s;
     const auto read = readAgentEvent(event);
     QCOMPARE(read->event.sessionKey(), u"claude:s1"_s);
-    QCOMPARE(read->event.account, u"work"_s);
     QCOMPARE(read->event.cwd, u"/work/shop"_s);
     QCOMPARE(read->event.source, u"resume"_s);
     QCOMPARE(timeToText(read->event.time), u"2026-12-18T09:00:00.123Z"_s);
@@ -118,6 +120,53 @@ void ClaudeAdapterTest::common()
     QCOMPARE(readAgentEvent(event)->event.agentData, (QJsonObject{{"remote_control"_L1, true}}));
     QCOMPARE(readAgentEvent(hook(1, u"SessionEnd"_s, {{"reason"_L1, "clear"_L1}}))->event.reason,
              u"clear"_s);
+}
+
+void ClaudeAdapterTest::theAppsAccount_data()
+{
+    QTest::addColumn<QStringList>("above"); // of the hook, the nearest first
+    QTest::addColumn<bool>("isApps");
+    QTest::addColumn<bool>("isUnsure");
+    const QString shell = u"C:\\x\\bash.exe"_s;
+    const QString session = u"C:\\x\\claude-code\\2.1.352\\claude.exe"_s;
+    const QString app = u"C:\\x\\WindowsApps\\Claude_1\\app\\Claude.exe"_s;
+    const QString macSession = u"/x/claude-code/2.1/claude.app/Contents/MacOS/claude"_s;
+    const QString macApp = u"/Applications/Claude.app/Contents/MacOS/Claude"_s;
+    QTest::newRow("the app's") << QStringList{session, app, app} << true << false;
+    QTest::newRow("its hook in a shell") << QStringList{shell, session, app} << true << false;
+    QTest::newRow("started by one") << QStringList{session, session, app} << false << false;
+    QTest::newRow("started in a shell of one")
+        << QStringList{session, shell, session, app} << false << false;
+    QTest::newRow("the app's, on a Mac")
+        << QStringList{macSession, u"/Applications/Claude.app/Contents/Helpers/disclaimer"_s,
+                       macApp}
+        << true << false;
+    QTest::newRow("started by one, on a Mac")
+        << QStringList{u"/x/.local/bin/claude"_s, macSession, macApp} << false << false;
+    QTest::newRow("nothing is known") << QStringList() << false << true;
+}
+
+// What an app's session starts has its variables too, and signs in by its own config folder.
+void ClaudeAdapterTest::theAppsAccount()
+{
+    QFETCH(QStringList, above);
+    QFETCH(bool, isApps);
+    QFETCH(bool, isUnsure);
+    HandOver event = hook(1, u"Stop"_s);
+    for (const QString &program : above)
+        event.processes.append({100 + event.processes.size(), u"1"_s, program});
+    QVERIFY(!readAgentEvent(event)->appAccount); // a terminal's has no such variables
+    QVERIFY(!readAgentEvent(event)->isAccountUnsure);
+    event.appEmail = u"someone@example.com"_s;
+    event.appOrganization = u"1a-2b"_s;
+    const auto read = readAgentEvent(event);
+    QCOMPARE(read->appAccount.has_value(), isApps);
+    QCOMPARE(read->isAccountUnsure, isUnsure);
+    if (isApps) {
+        QCOMPARE(read->appAccount->email, event.appEmail);
+        QCOMPARE(read->appAccount->organization, event.appOrganization);
+    }
+    QVERIFY(!QJsonDocument(read->event.toJson()).toJson().contains("someone"));
 }
 
 void ClaudeAdapterTest::links()
@@ -259,7 +308,6 @@ void ClaudeAdapterTest::commands()
     SessionCommand command;
     command.agent = u"claude"_s;
     command.sessionId = u"s1"_s;
-    command.account = u"work"_s;
     command.folder = u"/work/shop"_s;
     command.summary = u"The cart works;\n tests are left in /home/someone/shop/tests"_s;
     const HandOver made = command.handOver();

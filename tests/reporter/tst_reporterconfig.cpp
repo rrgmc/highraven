@@ -18,7 +18,6 @@ private slots:
     void everything();
     void mistakesShow_data();
     void mistakesShow();
-    void accounts();
 
 private:
     std::optional<ReporterConfig> load(const QByteArray &text);
@@ -56,8 +55,7 @@ void ReporterConfigTest::everything()
         "summaries": {"automatic": true, "interval_minutes": 5, "model": "small",
                       "claude": "/opt/claude", "prompts": 3},
         "from_the_future": 1})");
-    QVERIFY2(config || m_error.contains("accounts"_L1), qPrintable(m_error));
-#ifndef Q_OS_WIN // where that is no whole path
+    QVERIFY2(config, qPrintable(m_error)); // "accounts" was for an older version
     QCOMPARE(config->machine, u"laptop"_s);
     QCOMPARE(config->heartbeat, 0s);
     QVERIFY(config->summaries.automatic);
@@ -65,7 +63,6 @@ void ReporterConfigTest::everything()
     QCOMPARE(config->summaries.model, u"small"_s);
     QCOMPARE(config->summaries.claude, u"/opt/claude"_s);
     QCOMPARE(config->summaries.prompts, 3);
-#endif
 }
 
 void ReporterConfigTest::mistakesShow_data()
@@ -79,8 +76,6 @@ void ReporterConfigTest::mistakesShow_data()
                                << u"automatic"_s;
     QTest::newRow("interval") << QByteArray(R"({"summaries": {"interval_minutes": -1}})")
                               << u"interval"_s;
-    QTest::newRow("part of a path")
-        << QByteArray(R"({"accounts": {"work": "work"}})") << u"accounts"_s;
 }
 
 void ReporterConfigTest::mistakesShow()
@@ -90,18 +85,6 @@ void ReporterConfigTest::mistakesShow()
     QVERIFY(!load(text));
     QVERIFY2(m_error.contains(says), qPrintable(m_error));
     QVERIFY(m_error.contains("config.json"_L1));
-}
-
-void ReporterConfigTest::accounts()
-{
-    ReporterConfig config;
-    config.accounts = {{u"/config/work"_s, u"work"_s}, {u"/config/home"_s, u"home"_s}};
-    QCOMPARE(config.accountOf(u"/config/home"_s, {}), u"home"_s);
-    QCOMPARE(config.accountOf({}, u"/config/work/projects/a.jsonl"_s), u"work"_s);
-    // Where the transcript is says more than a variable.
-    QCOMPARE(config.accountOf(u"/config/home"_s, u"/config/work/projects/a.jsonl"_s), u"work"_s);
-    QCOMPARE(config.accountOf(u"/config/workshop"_s, {}), QString());
-    QCOMPARE(config.accountOf({}, {}), QString());
 }
 
 QTEST_GUILESS_MAIN(ReporterConfigTest)

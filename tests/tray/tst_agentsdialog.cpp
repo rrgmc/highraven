@@ -11,7 +11,6 @@
 #include <QDir>
 #include <QFile>
 #include <QLabel>
-#include <QLineEdit>
 #include <QPushButton>
 #include <QTest>
 #include <QTreeWidget>
@@ -126,47 +125,38 @@ void AgentsDialogTest::installsChangesAndRemoves()
     AgentsDialog dialog(*m_paths, m_home);
     dialog.show();
     auto *list = part<QTreeWidget>(dialog, "folders");
-    auto *label = part<QLineEdit>(dialog, "account");
     auto *skill = part<QCheckBox>(dialog, "skill");
     auto *setUp = part<QPushButton>(dialog, "setUp");
     auto *remove = part<QPushButton>(dialog, "removeHooks");
     QCOMPARE(list->topLevelItemCount(), 2);
-    QCOMPARE(label->text(), QString());
     QVERIFY(setUp->isEnabled() && !remove->isEnabled());
 
     list->setCurrentItem(list->topLevelItem(1));
-    QCOMPARE(label->text(), u"work"_s); // from its name
     QVERIFY(skill->isChecked());
     setUp->click();
     QVERIFY(!setUp->isEnabled()); // while it works
-    QTRY_COMPARE(textOf(dialog, 1, 3), u"installed"_s);
-    QCOMPARE(textOf(dialog, 1, 2), u"work"_s);
+    QTRY_COMPARE(textOf(dialog, 1, 2), u"installed"_s);
     QCOMPARE(list->currentItem(), list->topLevelItem(1));
-    QCOMPARE(lookAtAgentFolder(*m_paths, {kClaude, work}).label, u"work"_s);
     QVERIFY(settings(work).contains("highraven-hook"));
     QVERIFY(QFile::exists(skillFile(work)));
     QVERIFY(!settings(main).contains("highraven"));
     QVERIFY(!setUp->isEnabled()); // nothing to change
     QCOMPARE(agentFolders(*m_paths), QList<AgentFolder>({{kClaude, work}}));
 
-    label->setText(u"the office"_s);
     skill->setChecked(false);
     QCOMPARE(setUp->text(), u"Update Hooks"_s);
     setUp->click();
-    QTRY_COMPARE(textOf(dialog, 1, 2), u"the office"_s);
-    QVERIFY(!settings(work).contains("\"work\""));
-    QVERIFY(!QFile::exists(skillFile(work)));
+    QTRY_VERIFY(!QFile::exists(skillFile(work)) && !setUp->isEnabled());
 
     list->setCurrentItem(list->topLevelItem(0));
     setUp->click();
-    QTRY_COMPARE(textOf(dialog, 0, 3), u"installed"_s);
-    QVERIFY(!settings(main).contains("--account"));
+    QTRY_COMPARE(textOf(dialog, 0, 2), u"installed"_s);
     remove->click();
-    QTRY_COMPARE(textOf(dialog, 0, 3), u"not installed"_s);
+    QTRY_COMPARE(textOf(dialog, 0, 2), u"not installed"_s);
     QVERIFY(!settings(main).contains("highraven"));
     QVERIFY(settings(main).contains(R"("model": "some-model")"));
     QVERIFY(!QFile::exists(skillFile(main)));
-    QCOMPARE(textOf(dialog, 1, 3), u"installed"_s);
+    QCOMPARE(textOf(dialog, 1, 2), u"installed"_s);
 }
 
 // As on a Mac whose apps were moved, where every session shows an error until this is done.
@@ -176,7 +166,6 @@ void AgentsDialogTest::putsRightWhatHasMoved()
     QString error;
     AgentHooks moved(claudeHooks(), main,
                      {.hook = m_folder->filePath(u"old place/highraven-hook"_s),
-                      .account = u"home"_s,
                       .dataOption = m_paths->arguments()});
     QVERIFY(moved.install().error.isEmpty());
     QVERIFY(noteAgentFolder(*m_paths, {kClaude, main}, &error));
@@ -184,13 +173,11 @@ void AgentsDialogTest::putsRightWhatHasMoved()
 
     AgentsDialog dialog(*m_paths, m_home);
     dialog.show();
-    QCOMPARE(textOf(dialog, 0, 3), u"out of date"_s);
-    QCOMPARE(part<QLineEdit>(dialog, "account")->text(), u"home"_s);
+    QCOMPARE(textOf(dialog, 0, 2), u"out of date"_s);
     QVERIFY(!part<QCheckBox>(dialog, "skill")->isChecked()); // it has none
     part<QPushButton>(dialog, "setUp")->click();
-    QTRY_COMPARE(textOf(dialog, 0, 3), u"installed"_s);
+    QTRY_COMPARE(textOf(dialog, 0, 2), u"installed"_s);
     QVERIFY(!settings(main).contains("old place"));
-    QCOMPARE(textOf(dialog, 0, 2), u"home"_s);
     QVERIFY(!agentFoldersNeedALook(*m_paths, m_home));
 }
 
@@ -201,7 +188,7 @@ void AgentsDialogTest::leavesABrokenFileAlone()
     write(main + u"/settings.json"_s, broken);
     AgentsDialog dialog(*m_paths, m_home);
     dialog.show();
-    QCOMPARE(textOf(dialog, 0, 3), u"cannot be read"_s);
+    QCOMPARE(textOf(dialog, 0, 2), u"cannot be read"_s);
     QVERIFY(part<QLabel>(dialog, "hint")->text().contains("JSON"_L1));
     QVERIFY(!part<QPushButton>(dialog, "setUp")->isEnabled());
     QVERIFY(!part<QPushButton>(dialog, "removeHooks")->isEnabled());
@@ -211,14 +198,14 @@ void AgentsDialogTest::leavesABrokenFileAlone()
 void AgentsDialogTest::showsWhatWentWrong()
 {
     const QString main = account(u".claude"_s);
-    AgentsDialog dialog(*m_paths, m_home);
+    const AppPaths paths(m_folder->filePath(u"Ann's data"_s)); // the skill cannot have it
+    AgentsDialog dialog(paths, m_home);
     dialog.show();
-    part<QLineEdit>(dialog, "account")->setText(u"Ann's"_s); // the skill cannot have it
     part<QPushButton>(dialog, "setUp")->click();
     auto *result = part<QLabel>(dialog, "result");
     QTRY_VERIFY(result->text().contains("quote"_L1));
     QCOMPARE(settings(main), QByteArray());
-    QCOMPARE(textOf(dialog, 0, 3), u"not installed"_s);
+    QCOMPARE(textOf(dialog, 0, 2), u"not installed"_s);
     QVERIFY(part<QPushButton>(dialog, "setUp")->isEnabled());
 }
 
@@ -236,7 +223,7 @@ void AgentsDialogTest::takesAFolderFromElsewhere()
     QCOMPARE(list->currentItem(), list->topLevelItem(1));
     QVERIFY(part<QLabel>(dialog, "hint")->isVisible()); // it does not look like one
     part<QPushButton>(dialog, "setUp")->click();
-    QTRY_COMPARE(textOf(dialog, 1, 3), u"installed"_s);
+    QTRY_COMPARE(textOf(dialog, 1, 2), u"installed"_s);
     QVERIFY(settings(other).contains("highraven-hook"));
 
     const AgentsDialog again(*m_paths, m_home);
@@ -258,25 +245,24 @@ void AgentsDialogTest::bothAgents()
     QCOMPARE(textOf(dialog, 1, 0), u"Codex"_s);
     QVERIFY(skill->isVisible());
     // However long the folders' names are, what is said of them shows.
-    QVERIFY(list->columnViewportPosition(3) + list->columnWidth(3) <= list->viewport()->width());
+    QVERIFY(list->columnViewportPosition(2) + list->columnWidth(2) <= list->viewport()->width());
 
     list->setCurrentItem(list->topLevelItem(1));
-    QCOMPARE(part<QLineEdit>(dialog, "account")->text(), u"work"_s);
     QVERIFY(!skill->isVisible()); // Codex has no such skill
     part<QPushButton>(dialog, "setUp")->click();
-    QTRY_COMPARE(textOf(dialog, 1, 3), u"installed"_s);
+    QTRY_COMPARE(textOf(dialog, 1, 2), u"installed"_s);
     QVERIFY(hint->isVisible() && hint->text().contains("/hooks"_L1)); // to trust them
     QFile hooks(codex + u"/hooks.json"_s);
     QVERIFY(hooks.open(QIODevice::ReadOnly));
     const QByteArray text = hooks.readAll();
     hooks.close();
-    QVERIFY(text.contains("--agent codex --account work"));
+    QVERIFY(text.contains("--agent codex"));
     QVERIFY(!QFile::exists(skillFile(codex)));
     QCOMPARE(settings(claude), QByteArray());
     QCOMPARE(agentFolders(*m_paths), QList<AgentFolder>({{kCodex, codex}}));
 
     part<QPushButton>(dialog, "removeHooks")->click();
-    QTRY_COMPARE(textOf(dialog, 1, 3), u"not installed"_s);
+    QTRY_COMPARE(textOf(dialog, 1, 2), u"not installed"_s);
     // One from elsewhere, by its name.
     const QString other = m_folder->filePath(u"codex two"_s);
     QVERIFY(QDir().mkpath(other));
@@ -297,13 +283,13 @@ void AgentsDialogTest::antigravity()
     list->setCurrentItem(list->topLevelItem(0));
     QVERIFY(!part<QCheckBox>(dialog, "skill")->isVisible());
     part<QPushButton>(dialog, "setUp")->click();
-    QTRY_COMPARE(textOf(dialog, 0, 3), u"installed"_s);
+    QTRY_COMPARE(textOf(dialog, 0, 2), u"installed"_s);
     QFile hooks(m_home + u"/.gemini/config/hooks.json"_s);
     QVERIFY(hooks.open(QIODevice::ReadOnly));
     QVERIFY(hooks.readAll().contains("--agent antigravity"));
     hooks.close();
     part<QPushButton>(dialog, "removeHooks")->click();
-    QTRY_COMPARE(textOf(dialog, 0, 3), u"not installed"_s);
+    QTRY_COMPARE(textOf(dialog, 0, 2), u"not installed"_s);
 }
 
 void AgentsDialogTest::asksOnlyOnce()

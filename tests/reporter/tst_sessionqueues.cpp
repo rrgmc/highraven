@@ -3,6 +3,7 @@
 #include "reporter/SessionQueues.h"
 
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QSemaphore>
 #include <QSignalSpy>
 #include <QTest>
@@ -55,6 +56,7 @@ private slots:
     void anEndForgets();
     void theSkillsReply();
     void theSkillsCommand();
+    void theAccountStays();
     void commandsOfUnknownSessions();
     void theSameEventAgain();
     void aQueueThatIsFull();
@@ -84,8 +86,9 @@ void SessionQueuesTest::init()
 
 void SessionQueuesTest::start(SessionQueues::Options options)
 {
-    m_queues = std::make_unique<SessionQueues>(m_fixture->paths, m_fixture->config,
-                                               m_fixture->cache, m_fixture->sink, nullptr, options);
+    m_queues =
+        std::make_unique<SessionQueues>(m_fixture->paths, m_fixture->config, m_fixture->cache,
+                                        m_fixture->sink, nullptr, &m_fixture->accounts, options);
     m_queues->setHandled([this](const QString &id) { m_handled.append(id); });
 }
 
@@ -106,7 +109,8 @@ void SessionQueuesTest::inTheOrderTheyCame()
     QCOMPARE(m_handled.size(), 6);
     const Event &prompt = m_fixture->sink.events[1];
     QCOMPARE(prompt.machine, u"laptop"_s);
-    QCOMPARE(prompt.account, u"work"_s);
+    QCOMPARE(prompt.accountPlace, u"~/.claude"_s);
+    QVERIFY(!prompt.accountId.isEmpty());
     QCOMPARE(prompt.title, u"Fix it"_s);
 }
 
@@ -425,7 +429,8 @@ void SessionQueuesTest::theSkillsReply()
     QCOMPARE(summary.summary, u"The cart works. Tests next."_s);
     QCOMPARE(summary.summarySource, SummarySource::Manual);
     QCOMPARE(summary.id, u"00000000000000000000000000000002-summary"_s);
-    QCOMPARE(summary.account, u"work"_s);
+    QCOMPARE(summary.accountPlace, u"~/.claude"_s);
+    QVERIFY(!summary.accountId.isEmpty());
 }
 
 void SessionQueuesTest::theSkillsCommand()
@@ -439,7 +444,38 @@ void SessionQueuesTest::theSkillsCommand()
     take(hook(3, u"Stop"_s, {{"last_assistant_message"_L1, "The cart works."_L1}}));
     QTRY_VERIFY(isDone());
     QCOMPARE(m_fixture->sink.types(), u"turn.start summary turn.end"_s); // once
-    QCOMPARE(m_fixture->sink.events[1].account, u"work"_s);              // known here
+    // Known here, from the hooks: the command was not told it.
+    QCOMPARE(m_fixture->sink.events[1].accountId, m_fixture->sink.events[0].accountId);
+    QVERIFY(!m_fixture->sink.events[1].accountId.isEmpty());
+}
+
+// An event whose processes are hidden may be the app's or not.
+void SessionQueuesTest::theAccountStays()
+{
+    HandOver first = hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix it"_L1}});
+    first.appEmail = u"someone@example.com"_s;
+    first.processes = {{10, u"1"_s, u"C:\\x\\claude.exe"_s}, {9, u"1"_s, u"C:\\x\\Claude.exe"_s}};
+    HandOver hidden = hook(2, u"PermissionRequest"_s, {{"tool_name"_L1, "Bash"_L1}});
+    hidden.appEmail = first.appEmail;
+    HandOver unknown = hook(3, u"UserPromptSubmit"_s, {{"prompt"_L1, "x"_L1}}, u"s2"_s);
+    unknown.appEmail = first.appEmail;
+    take(first);
+    take(hidden);
+    take(unknown);
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.events.size(), 3);
+    const auto of = [this](const QString &session) {
+        QStringList places;
+        for (const Event &event : std::as_const(m_fixture->sink.events)) {
+            if (event.sessionId == session)
+                places.append(event.accountPlace);
+        }
+        return places;
+    };
+    QCOMPARE(of(u"s1"_s), QStringList({u"Claude Desktop"_s, u"Claude Desktop"_s}));
+    QCOMPARE(of(u"s2"_s), QStringList{u"~/.claude"_s}); // all that can be said of it
+    for (const Event &event : std::as_const(m_fixture->sink.events))
+        QVERIFY(!QJsonDocument(event.toJson()).toJson().contains("someone"));
 }
 
 void SessionQueuesTest::commandsOfUnknownSessions()

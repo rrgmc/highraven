@@ -49,7 +49,6 @@ class AgentHooks
 public:
     struct Setup {
         QString hook;           // the hook's program, an absolute path
-        QString account;        // the label of --account, or empty
         QStringList dataOption; // AppPaths::arguments()
     };
 
@@ -73,8 +72,6 @@ public:
         Unreadable // the file is broken, or not what it should be
     };
     State state(QString *error = nullptr) const;
-    // The label in our hooks that are there, or empty.
-    QString account() const;
 
     QString folder() const { return m_folder; }
     QString file() const { return m_file; }

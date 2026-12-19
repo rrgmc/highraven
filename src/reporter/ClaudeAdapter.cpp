@@ -87,6 +87,35 @@ bool isClaude(const QString &path)
            path.contains("/claude/versions/"_L1);
 }
 
+// The desktop app's own program, or a helper inside it. Claude Code's program has the same name in
+// small letters, on macOS in a "claude.app" of its own.
+bool isDesktopApp(const QString &path)
+{
+    return path.contains("/Claude.app/"_L1) || path.endsWith("\\Claude.exe"_L1) ||
+           path == "Claude.exe"_L1;
+}
+
+// The app's sessions run under the app's sign-in, not the config folder's. Its variables do not say
+// which those are, since what such a session starts inherits them and signs in by its folder. But
+// only the app's own session runs directly below the app.
+void readAppAccount(const HandOver &handOver, AgentEvent &read)
+{
+    if (handOver.appEmail.isEmpty())
+        return;
+    const QList<HandOver::Process> &above = handOver.processes;
+    const auto session =
+        std::find_if(above.begin(), above.end(),
+                     [](const HandOver::Process &process) { return isClaude(process.program); });
+    if (session == above.end()) {
+        read.isAccountUnsure = true;
+        return;
+    }
+    if (session + 1 != above.end() && isDesktopApp((session + 1)->program)) {
+        read.appAccount = AgentEvent::AppAccount{handOver.appEmail, handOver.appOrganization,
+                                                 u"Claude Desktop"_s};
+    }
+}
+
 class ClaudeAgent : public Agent
 {
 public:
@@ -194,7 +223,6 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     event.agent = handOver.agent;
     event.sessionId = input.value("session_id"_L1).toString();
     event.time = Time(std::chrono::milliseconds(handOver.at.toMSecsSinceEpoch()));
-    event.account = handOver.account;
     event.subagentId = input.value("agent_id"_L1).toString();
     event.cwd = cleanPath(input.value("cwd"_L1));
     if (handOver.remoteControl)
@@ -215,6 +243,7 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     }
 
     read.configFolder = handOver.configDir;
+    readAppAccount(handOver, read);
     read.transcript = input.value("transcript_path"_L1).toString();
     read.model = input.value("model"_L1).toString();
     read.window =
