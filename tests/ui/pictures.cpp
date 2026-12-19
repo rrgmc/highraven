@@ -172,9 +172,11 @@ struct Pictures {
                             .lines = {"home: connected", "laptop: not reached, 12 events wait"}};
         };
         program.openUi = [] {};
-        program.commands = {{.text = "&Connect to a Collector...", .run = [] {}}};
+        program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
+                            {.text = "Claude C&ode...", .run = [] {}}};
         program.switches = {
             {.text = "Show &notifications", .state = [] { return true; }, .set = {}},
+            {.text = "Only &when I use this computer", .state = [] { return true; }, .set = {}},
             {.text = "Start when I &sign in", .state = [] { return false; }, .set = {}}};
         program.stopText = "S&top Reporter";
         program.stop = [] {};

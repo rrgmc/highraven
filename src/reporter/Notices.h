@@ -35,7 +35,9 @@ class CollectorWatch;
 // collector").
 //
 // The collector can say that only the computer in use is to show a notice. Then this asks it first,
-// and shows the notice when the answer is yes, or when there is none in time.
+// and shows the notice when the answer is yes, or when there is none in time. Unless the user wants
+// them all on this computer: then it shows each at once and tells nobody, so that the one in use is
+// chosen among the others.
 class Notices : public QObject
 {
     Q_OBJECT
@@ -71,11 +73,15 @@ public:
     // My switch, kept across restarts.
     bool isOn() const { return !m_state.isOff(); }
     bool setOn(bool on, QString *error = nullptr);
+    // Whether it leaves a notice to another computer that is in use. Kept across restarts too.
+    bool isOnlyInUse() const { return !m_state.isAlways(); }
+    bool setOnlyInUse(bool only, QString *error = nullptr);
 
     // The collector has yet to say whether this computer shows a notice.
     bool isDeciding() const { return !m_claims.empty(); }
 
-    // For `status`: {"on", "why_none", "from", "system", "last_shown", "last_error"}.
+    // For `status`: {"on", "only_in_use", "why_none", "from", "system", "last_shown",
+    // "last_error"}.
     QJsonObject status() const;
 
 signals:

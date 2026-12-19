@@ -30,6 +30,7 @@ NoticeState::NoticeState(const AppPaths &paths)
         return;
     const QJsonObject json = QJsonDocument::fromJson(file.readAll()).object();
     m_off = json.value("off"_L1).toBool();
+    m_always = json.value("always"_L1).toBool();
     const QJsonArray shown = json.value("shown"_L1).toArray();
     for (const QJsonValue &wait : shown)
         m_shown.append(wait.toString());
@@ -74,8 +75,10 @@ bool NoticeState::save(QString *error)
     QJsonObject last;
     for (auto it = m_lastIds.cbegin(); it != m_lastIds.cend(); ++it)
         last.insert(it.key(), it.value());
-    const QJsonObject json{
-        {"off"_L1, m_off}, {"shown"_L1, QJsonArray::fromStringList(m_shown)}, {"last"_L1, last}};
+    const QJsonObject json{{"off"_L1, m_off},
+                           {"always"_L1, m_always},
+                           {"shown"_L1, QJsonArray::fromStringList(m_shown)},
+                           {"last"_L1, last}};
     return writePrivateFile(m_file, QJsonDocument(json).toJson(QJsonDocument::Compact), error);
 }
 
