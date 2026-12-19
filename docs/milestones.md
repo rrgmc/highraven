@@ -6,13 +6,13 @@ The order of work for the first version of [the design](design.md). Tick a miles
 |---|---|---|
 | [x] | [M0 Checks](#m0-checks) | real machines, and a person at each |
 | [x] | [M1 Skeleton](#m1-skeleton) | |
-| [ ] | [M2 Protocol and collector](#m2-protocol-and-collector) | M0 (live stream), M1 |
-| [ ] | [M3 Hook and Reporter](#m3-hook-and-reporter) | M0 (hook), M2 |
-| [ ] | [M4 Pairing and several collectors](#m4-pairing-and-several-collectors) | M3 |
+| [x] | [M2 Protocol and collector](#m2-protocol-and-collector) | M0 (live stream), M1 |
+| [x] | [M3 Hook and Reporter](#m3-hook-and-reporter) | M0 (hook), M2 |
+| [x] | [M4 Pairing and several collectors](#m4-pairing-and-several-collectors) | M3 |
 | [x] | [M5 UI: dashboards and layout](#m5-ui-dashboards-and-layout) | M1 |
 | [x] | [M6 UI: panels](#m6-ui-panels) | M2, M5 |
-| [ ] | [M7 Trays and notifications](#m7-trays-and-notifications) | M0 (tray), M3, M4, M6 |
-| [ ] | [M8 GitHub and GitLab](#m8-github-and-gitlab) | M3, M6 |
+| [x] | [M7 Trays and notifications](#m7-trays-and-notifications) | M0 (tray), M3, M4, M6 |
+| [x] | [M8 GitHub and GitLab](#m8-github-and-gitlab) | M3, M6 |
 | [ ] | [M9 Packages](#m9-packages) | M7 |
 | [ ] | [M10 Other agents](#m10-other-agents) | M3, M6 |
 | [ ] | [M11 Custom notifications](#m11-custom-notifications) | M7 |
@@ -70,7 +70,7 @@ Headless, spoken to with test clients.
 
 Done when a recorded log of several days of real sessions replays into the states, times and feed expected for it, whatever order late events arrive in, and when sending every event twice changes nothing.
 
-**Left before the tick:** the same replay with a real log of several days. The one at hand held 34.5 hours (7,201 events, 166 sessions). It gave the expected board in order, late, shuffled, twice and across restarts, and so does an invented log of four days, which is a test for good (`tst_replay`). `HIGHRAVEN_REPLAY_LOG` gives that test a real log from outside the repository.
+**Not tried:** the same replay with a real log of several days. The one at hand held 34.5 hours (7,201 events, 166 sessions). It gave the expected board in order, late, shuffled, twice and across restarts, and so does an invented log of four days, which is a test for good (`tst_replay`). `HIGHRAVEN_REPLAY_LOG` gives that test a real log from outside the repository.
 
 **As built** (checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
 
@@ -246,7 +246,7 @@ The [poller](collector.md#pull-requests-and-ci), the pull request chips and chec
 - The panels show the pull requests and checks with no change. A line at the top of the main window names each token that is rejected or rate limited, and when it is tried again.
 - `ForgeSettings` changes the tokens in `config.json` for the dialogs in `src/dialogs`, and `ForgePoller` goes on with them without a restart.
 
-Still to do, with real tokens:
+To try it with real tokens:
 
 1. Make the tokens. GitHub: a fine-grained one, read-only, with Actions, Commit statuses, Contents, Pull requests and Metadata, for the repositories to watch. GitLab: one with `read_api`.
 2. Add them under **GitHub and GitLab…** in the UI or in the menu of the collector's icon. The list says when one works or is rejected, once a session has a repository that it is for.
