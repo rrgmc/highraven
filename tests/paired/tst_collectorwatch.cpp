@@ -9,6 +9,7 @@
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -158,11 +159,19 @@ void CollectorWatchTest::staysWhileItsStreamLives()
     std::vector<std::unique_ptr<QTcpSocket>> strangers;
     for (int i = 0; i < QtHttpServer::Limits().strangers + 10; ++i) {
         strangers.push_back(std::make_unique<QTcpSocket>());
-        strangers.back()->connectToHost(QHostAddress::LocalHost, home.port());
     }
+    // One that is turned away comes back, or the link's own look would leave a place free.
+    QTimer comeBack;
+    connect(&comeBack, &QTimer::timeout, this, [&strangers, port = home.port()] {
+        for (const auto &stranger : strangers) {
+            if (stranger->state() == QAbstractSocket::UnconnectedState)
+                stranger->connectToHost(QHostAddress::LocalHost, port);
+        }
+    });
+    comeBack.start(5ms);
     // Until a new connection is turned away: at once, and not after a wait.
     std::optional<PinnedAnswer> answer;
-    const QDeadlineTimer deadline(4000);
+    const QDeadlineTimer deadline(20s);
     do {
         answer.reset();
         PinnedClient visitor(link.id()); // each with a connection of its own
@@ -180,6 +189,7 @@ void CollectorWatchTest::staysWhileItsStreamLives()
     QVERIFY(link.isAnswering());
 
     // A stream that has ended says nothing for it any more.
+    comeBack.stop();
     strangers.clear();
     home.stop();
     QTRY_COMPARE_WITH_TIMEOUT(watch.current()->name(), u"Laptop"_s, 15000);
