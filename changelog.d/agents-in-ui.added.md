@@ -1,0 +1,2 @@
+- Each session shows the icon of its agent, and its details say what that agent cannot report, instead of leaving a blank.
+- A session whose agent does not announce that it waits shows as **May need you** when it has been silent for too long in the middle of something. It notifies after 3 minutes, as "May need input: …", and the collector's settings can change that time or turn it off.
