@@ -53,11 +53,11 @@ std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QStr
 
     if (!isPrivate(file.fileName())) {
         const bool hasTokens = !config.token.isEmpty() || !config.forges.entries().isEmpty();
+        if (QString why; !makePrivate(file.fileName(), &why) && hasTokens)
+            return fail(u"it holds tokens, and cannot be kept from others: "_s + why);
         if (hasTokens)
             qWarning("config.json was open to others than you. It is not any more, but if somebody "
                      "else uses this computer, replace the tokens in it");
-        if (QString why; !makePrivate(file.fileName(), &why) && hasTokens)
-            return fail(u"it holds tokens, and cannot be kept from others: "_s + why);
     }
     return config;
 }
