@@ -88,8 +88,8 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 
 - **It needs a Qt built with it.** With the prebuilt one it reported races in correct programs (M1): signals queued to another thread, and `QThreadPool`. Some reports point at our own code, so hiding them would hide real ones. `tools/linux/build-qt-tsan.sh` builds Qt once, without GLib.
 - With that Qt the same programs gave no report, and real races were found every time, also one behind a queued signal. A race is missed when one of Qt's own locks happens to order the two threads, so let a test's threads overlap.
-- It also needs the kernel's random addresses off (`setarch -R`), which Docker's default seccomp profile forbids.
 - **Qt's network client still gives reports** with that Qt, in correct programs: `QNetworkAccessManager` has a thread of its own, which races with the main one when a reply is deleted and when the thread starts (M2). `tools/linux/tsan.supp` names the four functions of Qt, and nothing wider.
+- It also needs the kernel's random addresses off (`setarch -R`), which Docker's default seccomp profile forbids.
 - On the Mac the prebuilt Qt is used, so expect such reports there, and believe the container.
 
 ## Files
