@@ -1,0 +1,200 @@
+#include "collector/LiveStream.h"
+
+#include "collector/Board.h"
+
+#include <QHash>
+#include <QJsonDocument>
+#include <QLoggingCategory>
+
+#include <algorithm>
+
+namespace highraven
+{
+
+using namespace std::chrono_literals;
+
+namespace
+{
+
+// With more sessions than this to tell, loading them all is cheaper.
+constexpr qsizetype kMaxSessions = 200;
+
+// One server-sent event. The data is one line: compact JSON has no line breaks.
+QByteArray message(const QByteArray &event, const QJsonObject &data,
+                   std::optional<qint64> id = std::nullopt)
+{
+    QByteArray text = "event: " + event + '\n';
+    if (id)
+        text += "id: " + QByteArray::number(*id) + '\n';
+    return text + "data: " + QJsonDocument(data).toJson(QJsonDocument::Compact) + "\n\n";
+}
+
+} // namespace
+
+LiveStream::LiveStream(Board &board, const Timing &timing, QObject *parent)
+    : QObject(parent), m_board(board), m_timing(timing)
+{
+    m_gather.setSingleShot(true);
+    m_gather.setInterval(timing.gather);
+    connect(&m_gather, &QTimer::timeout, this, &LiveStream::flush);
+    m_look.setInterval(std::clamp(std::min(timing.comment, timing.patience) / 10, 10ms, 1000ms));
+    connect(&m_look, &QTimer::timeout, this, &LiveStream::look);
+
+    connect(&board, &Board::sessionsChanged, this, [this](const QSet<QString> &ids) {
+        note([&ids](Client &client) {
+            client.sessions.unite(ids);
+            if (client.sessions.size() > kMaxSessions) {
+                client.sessions.clear();
+                client.reset = true;
+            }
+        });
+    });
+    connect(&board, &Board::categoriesChanged, this,
+            [this] { note([](Client &client) { client.categories = true; }); });
+    connect(&board, &Board::activityChanged, this,
+            [this] { note([](Client &client) { client.activity = true; }); });
+    connect(&board, &Board::noticeAdded, this, [this] {
+        for (const auto &client : m_clients)
+            client->notices = true;
+        gather();
+    });
+}
+
+void LiveStream::add(HttpStream *stream, const Access &access, std::optional<qint64> lastNotice)
+{
+    const auto client = std::make_shared<Client>();
+    client->stream = stream;
+    client->onlyNotices = !access.everything;
+    // An ID from the future is another database's.
+    const qint64 newest = m_board.newestNoticeId();
+    client->lastNotice = std::min(lastNotice.value_or(newest), newest);
+    client->written = client->progressed = Clock::now();
+    m_clients.push_back(client);
+
+    Client *key = client.get();
+    connect(stream, &HttpStream::closed, this, [this, key] { remove(key); });
+    connect(stream, &HttpStream::progressed, this, [this, key] {
+        key->progressed = Clock::now();
+        if (key->hasNews() && key->stream->unsent() == 0)
+            gather();
+    });
+    m_look.start();
+    // At once: the client waits for it.
+    QHash<QString, QByteArray> sessions;
+    flushTo(*client, sessions);
+}
+
+void LiveStream::end()
+{
+    m_ended = true;
+    m_gather.stop();
+    m_look.stop();
+    for (const auto &client : Clients(m_clients)) {
+        if (client->stream)
+            client->stream->end();
+    }
+}
+
+void LiveStream::remove(const Client *client)
+{
+    const auto it = std::find_if(m_clients.begin(), m_clients.end(),
+                                 [client](const auto &known) { return known.get() == client; });
+    if (it == m_clients.end())
+        return;
+    (*it)->stream = nullptr;
+    m_clients.erase(it);
+    if (m_clients.empty())
+        m_look.stop();
+    emit clientLeft();
+}
+
+template <typename Change>
+void LiveStream::note(Change change)
+{
+    for (const auto &client : m_clients) {
+        if (!client->onlyNotices)
+            change(*client);
+    }
+    gather();
+}
+
+void LiveStream::gather()
+{
+    if (!m_ended && !m_clients.empty() && !m_gather.isActive())
+        m_gather.start();
+}
+
+void LiveStream::flush()
+{
+    QHash<QString, QByteArray> sessions; // each is written down once, for all clients
+    // A copy: a client can leave meanwhile.
+    for (const auto &client : Clients(m_clients)) {
+        // One that is behind keeps folding its changes until it has caught up.
+        if (client->stream && client->hasNews() && client->stream->unsent() == 0)
+            flushTo(*client, sessions);
+    }
+}
+
+void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
+{
+    // Reading the board can bring new changes, which then go out with the next write.
+    const bool reset = std::exchange(client.reset, false);
+    const bool notices = std::exchange(client.notices, false);
+    const bool categories = std::exchange(client.categories, false);
+    const bool activity = std::exchange(client.activity, false);
+    const QSet<QString> changed = std::exchange(client.sessions, {});
+    QByteArray text;
+    try {
+        if (reset) {
+            // With the cursor, so that a client that leaves right after it still goes on from here.
+            text += message("reset", {}, client.lastNotice);
+        } else {
+            for (const QString &id : changed) {
+                auto it = sessions.find(id);
+                if (it == sessions.end())
+                    it = sessions.insert(id, message("session", m_board.session(id).toJson()));
+                text += *it;
+            }
+            if (categories)
+                text += message("categories", m_board.categories().toJson());
+            if (activity)
+                text += message("activity", {});
+        }
+        if (notices) {
+            const QList<Notice> missed = m_board.noticesAfter(client.lastNotice);
+            for (const Notice &notice : missed) {
+                text += message("notice", notice.toJson(), notice.id);
+                client.lastNotice = notice.id;
+            }
+        }
+    } catch (const StoreError &error) {
+        qWarning("cannot read what changed: %s", qPrintable(error.message()));
+        // Nothing is lost: it loads everything again once this works. look() tries again.
+        client.reset = client.notices = true;
+        return;
+    }
+    if (text.isEmpty())
+        return;
+    client.written = client.progressed = Clock::now();
+    client.stream->write(text);
+}
+
+void LiveStream::look()
+{
+    const Clock::time_point now = Clock::now();
+    for (const auto &client : Clients(m_clients)) {
+        if (!client->stream)
+            continue;
+        if (client->stream->unsent() > 0) {
+            if (now - client->progressed >= m_timing.patience)
+                client->stream->abort();
+        } else if (client->hasNews()) {
+            gather();
+        } else if (now - client->written >= m_timing.comment) {
+            client->written = client->progressed = now;
+            client->stream->write(": still here\n\n");
+        }
+    }
+}
+
+} // namespace highraven

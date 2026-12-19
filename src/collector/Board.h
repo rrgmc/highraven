@@ -1,0 +1,151 @@
+#pragma once
+
+#include "collector/Rules.h"
+#include "collector/SessionTimeline.h"
+#include "collector/Store.h"
+#include "protocol/Activity.h"
+#include "protocol/Hours.h"
+#include "protocol/Notice.h"
+#include "protocol/SessionFilter.h"
+
+#include <QDate>
+#include <QObject>
+#include <QSet>
+#include <QTimeZone>
+
+#include <functional>
+#include <map>
+#include <stdexcept>
+
+namespace highraven
+{
+
+// What a request asked for is not possible: the caller's mistake, not the database's.
+class RequestError : public std::runtime_error
+{
+public:
+    enum class Kind { Invalid, NotFound, Conflict };
+
+    RequestError(Kind kind, const QString &message)
+        : std::runtime_error(message.toStdString()), m_kind(kind)
+    {
+    }
+    Kind kind() const { return m_kind; }
+    QString message() const { return QString::fromUtf8(what()); }
+
+private:
+    Kind m_kind;
+};
+
+// The collector's knowledge: every session with its timeline in memory, over the Store that keeps
+// what it is made from. It knows nothing of HTTP. The signals come after the change is stored.
+//
+// Every function throws a StoreError when the database fails, and then nothing has changed; those
+// that take a request's values also throw a RequestError.
+class Board : public QObject
+{
+    Q_OBJECT
+
+public:
+    struct Settings {
+        Rules rules;
+        std::function<Time()> clock; // what time it is now
+        QTimeZone timeZone;          // of the days and the hours
+    };
+
+    // The system's clock and time zone.
+    static Settings defaultSettings();
+
+    // Goes through the whole log once.
+    Board(Store &store, Settings settings, QObject *parent = nullptr);
+
+    // Logs the events and puts each in its place, all in one transaction. An event that is there
+    // already, or older than the log, changes nothing.
+    void apply(const QList<Event> &events);
+    // Ends a session's wait on CI, for what the collector itself found out. `reason` is "merged",
+    // "closed" or "failed". With `waitPr`, only a wait on that pull request ends.
+    void endCiWait(const QString &sessionId, const QString &waitPr, const QString &reason);
+
+    // The most recently active first.
+    QList<Session> sessions(bool withArchived);
+    Session session(const QString &id);
+    void setArchived(const QString &id, bool archived);
+    // Nothing clears it, so that the project's default counts again; 0 is Uncategorized.
+    void setSessionCategory(const QString &id, std::optional<qint64> categoryId);
+
+    const Categories &categories() const { return m_categories; }
+    // An empty colour takes one that no category has.
+    Category addCategory(const QString &name, const QString &colour);
+    // What is not given stays as it is.
+    Category updateCategory(qint64 id, const std::optional<QString> &name,
+                            const std::optional<QString> &colour);
+    void deleteCategory(qint64 id);
+    // `ids` names every category once.
+    void orderCategories(const QList<qint64> &ids);
+    // 0 removes the default.
+    void setProjectCategory(const QString &project, qint64 categoryId);
+
+    // The entries older than the one that the cursor `before` names; empty starts at the newest.
+    ActivityPage activity(const QString &before, int limit, const SessionFilter &filter = {});
+    SessionHistory history(const QString &sessionId, const QString &before, int limit);
+    // An invalid day is today.
+    HoursDay hours(QDate day, const SessionFilter &filter = {});
+
+    // For M7, which decides what to tell. Gives the notice its ID.
+    Notice addNotice(Notice notice);
+    // The notices after `id` of the last hour, oldest first.
+    QList<Notice> noticesAfter(qint64 id) const;
+    qint64 newestNoticeId() const { return m_store.newestNoticeId(); }
+
+    // Applies the clocks (docs/collector.md, "Clocks"). To be called every tickInterval().
+    void tick();
+    // Deletes some of what the log keeps no longer. True while there is more to delete.
+    bool prune();
+
+signals:
+    void sessionsChanged(const QSet<QString> &ids);
+    void categoriesChanged();
+    void activityChanged();
+    void noticeAdded();
+
+private:
+    struct Member {
+        SessionTimeline timeline;
+        bool archived = false;
+        Time unarchivedAt{};
+        bool isCategoryManual = false;
+        qint64 categoryId = 0;
+        bool stale = false; // as it was last told
+    };
+    using Members = std::map<QString, Member>;
+
+    struct Place; // of an entry in the feed
+
+    Time now() const { return m_settings.clock(); }
+    Member &member(const QString &id);
+    void load();
+    SessionTimeline rebuilt(const QString &id) const;
+    void settle(Time now);
+    void archiveWhatIsDue(Time now);
+    Session described(const Member &member, Time now) const;
+    SessionCategory categoryOf(const Member &member) const;
+    bool isStale(const Session &session, Time now) const;
+    ActivityPage pageOf(QList<Place> &places, const QString &before, int limit) const;
+    Hour hour(Time start, Time end, Time now, const SessionFilter &filter) const;
+    Time hourStart(Time time) const;
+    Time dayStart(QDate day) const;
+    QDate dateOf(Time time) const;
+    void requireCategory(qint64 id) const;
+    QString cleanCategoryName(const QString &name, qint64 ownId) const;
+    template <typename Change>
+    void changeCategories(Change change);
+
+    Store &m_store;
+    const Settings m_settings;
+    Members m_members;
+    Categories m_categories;
+    Time m_logStart{};
+    Time m_currentHour{};
+};
+
+} // namespace highraven

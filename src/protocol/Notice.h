@@ -1,0 +1,29 @@
+#pragma once
+
+#include "protocol/Time.h"
+
+#include <QJsonObject>
+#include <QString>
+
+namespace highraven
+{
+
+// Something the collector decided to tell me (docs/collector.md, "Notifications"). It is sent as
+// these separate fields, never as finished text.
+struct Notice {
+    qint64 id = 0; // grows, and is never used again
+    QString kind;  // "needs_input", "error", "stuck", "ci_failed", "pr_merged"
+    Time time{};
+    QString sessionId;
+    QString title;
+    QString project;
+    QString machine;
+    QString question;    // when the session waits on one
+    QString waitEventId; // the ID of the event that began the wait, the same on every collector
+
+    QJsonObject toJson() const;
+    static Notice fromJson(const QJsonObject &json);
+    bool operator==(const Notice &) const = default;
+};
+
+} // namespace highraven

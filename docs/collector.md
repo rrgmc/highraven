@@ -8,17 +8,17 @@ SQLite, in the collector's data folder. Times are stored so that they sort as te
 
 | Table | What |
 |---|---|
-| `machines` | name, token, when last heard from |
-| `sessions` | one row per session: identity, title, state and since when, last event, last prompt, question, summary, category, archive, repositories, tokens, CI wait |
-| `subagents` | per session: type, start, last event, end |
-| `events` | the raw log, with each event's ID |
+| `machines` (M4) | name, token, when last heard from |
+| `events` | the log: each event as it came, with its ID, session and time |
+| `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it |
 | `categories`, `project_categories` | my labels, and the projects' defaults |
-| `session_prs` | the pull requests each session linked |
 | `notices` | what was notified; IDs never used again |
-| `digests` | one row per hour that had news |
-| `pulls`, `commit_checks`, `branch_pulls`, `check_durations`, `forge_repos`, `forge_notices` | what GitHub and GitLab said |
+| `settings` | where the log starts |
+| `pulls`, `commit_checks`, `branch_pulls`, `check_durations`, `forge_repos`, `forge_notices` (M8) | what GitHub and GitLab said |
 
-Fields that follow their own clock (the repositories, the tokens, the summary) keep the time of the event that set them, so a late one never rolls them back.
+**A session is worked out, not stored.** Its state, title, times, subagents, feed entries and working time are one function of its base, its events in the order of their time, and the clock. An event in order takes one step; a late one builds its session again from the log. So the board cannot depend on the order of arrival, and no row can disagree with the log.
+
+The sessions are kept in memory. A start goes through the log once: 4.3 s for 180,000 events, about 35 busy days, with 60 MB of memory and a file of 170 MB.
 
 ## Clocks
 
@@ -31,12 +31,22 @@ Fields that follow their own clock (the repositories, the tokens, the summary) k
 | Stale | 12 h | a session that has not ended, with no event. Stale wins over stuck |
 | Archive ended | 1 h | after a session's end |
 | Archive idle | 7 days | after any session's last event |
-| Keep events | 14 days | older events, digests and notices are deleted, once an hour, in small batches |
+| Keep events | 35 days | older events and notices are deleted, once an hour, in small batches. What they made of a session goes into its base in the same transaction |
 
 - `0` turns a rule off.
+- A stuck spell and the end of a CI wait are read from the clock, so nothing is logged for them, and a collector that was off at that moment still gives them their right time.
 - A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the notification delay.
 - Any event newer than a session's last one brings it back from the archive; a late one does not. Bringing it back by hand restarts its clock, so the next tick does not archive it again.
 - Sessions are never deleted.
+
+### Late events
+
+A queue can deliver an event after 30 days. The log keeps 35, so:
+
+- every ID that a queue can repeat is still known, and nothing counts twice;
+- after a long trip the home collector's feed, working times and hours are whole, as if it had been there.
+
+An event older than the log (a queue from a machine with a wrong clock, or a shorter `keep_events`) is accepted and changes nothing: its session's base may already hold it. Keep `keep_events` above 30 days.
 
 ## Categories
 
@@ -59,8 +69,6 @@ One feed over all sessions, newest first: a session started, its state changed, 
 
 A session's timeline is the same entries for that session alone.
 
-Building it replays the log once after a start: 0.5 s for about 43,000 events was fast enough, and later reads come from memory.
-
 ## Working time
 
 From a session's first event to its end, or now, each stretch is one of three:
@@ -73,13 +81,13 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 
 ## Hours and the digest
 
-- **On the hour,** when at least one session's summary changed, the collector writes a digest: a line per changed session, grouped by machine and project, with its title, newest summary and state, and the number waiting on me, possibly stuck and ended. Quiet hours make none.
+- **Each hour** in which at least one session's summary changed has a digest: a line per changed session, grouped by machine and project, with its title, newest summary and state, and the number waiting on me, possibly stuck and ended. Quiet hours make none.
 
   > 10:00–11:00. laptop – example/shop: Fix the tray icon: icon fixed, waiting on review. 2 sessions need input; 3 ended.
 
 - It is put together, not written by a model: free, and always the same for the same input.
-- An hour is made once. After a restart the collector makes the hours it missed, at most 24 back.
-- **The Hours view** shows a day's digests with each session's working time in that hour, and the hour's total. Sessions that work at once add up, so a total can pass the hour. The current hour is built live by the same code.
+- **It is worked out when asked for, and not stored.** An hour tells what was so at its end. A late event corrects its hour, and there is nothing to catch up on after a restart.
+- **The Hours view** shows a day's digests with each session's working time in that hour, and the hour's total. Sessions that work at once add up, so a total can pass the hour. The current hour is told as of now.
 - A digest is never pushed as a notification.
 
 ## Notifications
@@ -195,8 +203,20 @@ So that a machine whose address changes is still found. Reporters and the UI sen
 - Not mDNS: Windows has a responder of its own on that port, and a second one is fragile.
 - The collector's machine needs an inbound rule for its UDP and TCP ports, on private networks only. The others need none.
 
+## Configuration and commands
+
+`config.json` in the collector's data folder, readable by its owner only:
+
+```json
+{"token": "…", "port": 47611, "rules": {"stuck": "20m", "keep_events": "35d"}}
+```
+
+- `token` is set by hand until M4. Without one, nothing but `/healthz` answers.
+- `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `ci_wait`, `stale`, `archive_ended`, `archive_idle`, `keep_events`. An unknown name or a wrong value stops the start with a message.
+- `highraven-collector run` serves until it is stopped, and `status` says whether it runs, where, and which version.
+
 ## Running as a service
 
 - **Windows service:** restart on failure, with growing delays. Tokens never go on its recorded command line. Its log is a file with a size limit.
 - **Container:** not root, with a volume for the data folder. `/healthz` is its health check. Broadcasts do not reach a container's own network, so discovery needs the host's, or an address set by hand.
-- **Everywhere:** stopping closes the database properly, leaving no `-wal` file behind.
+- **Everywhere:** stopping ends the streams first, waits up to a second for the clients to take it, and closes the database properly, leaving no `-wal` file behind.

@@ -83,6 +83,7 @@ private slots:
     void stopsWhenAsked_data();
     void stopsWhenAsked();
     void keepsItsFilesInOneFolder();
+    void collectorTellsItsStatus();
 };
 
 void ProgramsTest::version_data()
@@ -278,6 +279,39 @@ void ProgramsTest::keepsItsFilesInOneFolder()
         QVERIFY2(installed.waitForOutput("running for"), installed.errorOutput().constData());
         QCOMPARE(contents(home.path()), QStringList{QStringLiteral(".highraven")});
     }
+}
+
+void ProgramsTest::collectorTellsItsStatus()
+{
+    const QTemporaryDir folder;
+    const AppPaths paths(folder.path());
+    QVERIFY(QDir().mkpath(paths.dataFolder(App::Collector)));
+    QFile config(paths.configFile(App::Collector));
+    QVERIFY(config.open(QIODevice::WriteOnly));
+    config.write(R"({"token": "a-token-for-tests"})");
+    config.close();
+    const QStringList status{QStringLiteral("--data"), folder.path(), QStringLiteral("status")};
+
+    Program before(kCollector, status);
+    QVERIFY(before.run());
+    QCOMPARE(before.process().exitCode(), 1);
+    QVERIFY2(before.output().startsWith("not running"), before.output());
+
+    Program collector(kCollector, toRun(kCollector, folder.path()));
+    collector.start();
+    QVERIFY2(collector.waitForOutput("running for"), collector.errorOutput().constData());
+    Program during(kCollector, status);
+    QVERIFY(during.run());
+    QCOMPARE(during.process().exitCode(), 0);
+    const QByteArray said = during.output();
+    QVERIFY2(said.startsWith("running: version " + QByteArray(kVersion)), said);
+    QVERIFY2(said.contains("0 sessions"), said);
+
+    QVERIFY(collector.stop());
+    QCOMPARE(collector.process().exitCode(), 0);
+    const QStringList files = contents(paths.dataFolder(App::Collector));
+    QVERIFY(files.contains(QStringLiteral("collector.db")));
+    QVERIFY2(!files.contains(QStringLiteral("collector.db-wal")), qPrintable(files.join(u' ')));
 }
 
 QTEST_GUILESS_MAIN(ProgramsTest)

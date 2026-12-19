@@ -190,7 +190,7 @@ Reporter keeps **one queue per paired collector** and sends every event to each 
 
 - **Event IDs.** Each event's ID comes from the hook's ID, so it is the same on every collector and on every retry. A collector ignores an ID it already has.
 - **Pairing decides who reports where.** A collector that runs only on a laptop is normally paired with that laptop alone. Otherwise the other machines would keep a queue for a collector that is usually off.
-- **Limits.** Events wait for **30 days**, enough for a long trip, with a size limit as a safety net. Past either one, the oldest go first.
+- **Limits.** Events wait for **30 days**, enough for a long trip, with a size limit as a safety net. Past either one, the oldest go first. A collector keeps its log for 35 days, so it still knows every ID a queue can repeat, and a long trip leaves [no hole in its history](collector.md#late-events).
 - A newly paired collector gets events from then on, not the past.
 
 ### What "separate" means in use
@@ -350,7 +350,6 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 - **The name's trademark.** On 2026-12-18 a web search found no product or trademark called High Raven, and `highraven.app`, `highraven.dev` and the npm and PyPI packages were free. `highraven.com` and the GitHub account `highraven` are taken; the account `high-raven` was free. Before the first release (M9), search the official trademark databases: the bundle identifier and the data folders are hard to change once installed.
 - **The queue's size limit,** next to its 30 days. Set it from the size of real events in M3.
-- **Events older than the collector keeps.** The event log keeps 14 days by default, and a queue can deliver events 30 days old. Two things follow, to settle in M2: a collector must remember event IDs for at least as long as a queue can repeat them, and after a long trip the home collector's history either loses its first weeks or the log must keep longer. Its hourly digests also miss those hours, since an hour is built once.
 - **What a machine's token opens.** Reporter sends events and follows the notices; the UI reads everything and writes categories and the archive. One kind of token for both, or two, to settle in M4.
 
 ## Not in the first version

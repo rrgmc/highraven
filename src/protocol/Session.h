@@ -1,0 +1,89 @@
+#pragma once
+
+#include "protocol/Category.h"
+#include "protocol/Event.h"
+#include "protocol/SessionState.h"
+#include "protocol/Time.h"
+
+#include <QJsonObject>
+#include <QList>
+#include <QString>
+
+#include <optional>
+
+namespace highraven
+{
+
+// How a stretch of a session's life was spent, in seconds (docs/collector.md, "Working time").
+struct WorkTimes {
+    qint64 worked = 0;
+    qint64 waiting = 0; // on me
+    qint64 idle = 0;
+
+    bool isEmpty() const { return worked == 0 && waiting == 0 && idle == 0; }
+    void writeTo(QJsonObject &json) const; // worked_seconds, waiting_seconds, idle_seconds
+    static WorkTimes readFrom(const QJsonObject &json);
+    bool operator==(const WorkTimes &) const = default;
+};
+
+// A pull or merge request that a session linked.
+struct PullLink {
+    QString url;
+    QString repo; // "github.com/example/shop"
+    int number = 0;
+    Time linkedAt{}; // the last time
+
+    QJsonObject toJson() const;
+    static PullLink fromJson(const QJsonObject &json);
+    bool operator==(const PullLink &) const = default;
+};
+
+// One session, as GET /sessions and the live stream give it.
+struct Session {
+    QString id; // "claude:<the agent's ID>"; treat it as opaque
+    QString agent;
+    QString agentVersion;
+    QString machine;
+    QString account;
+    QString project;
+    QString cwd;
+    QString title;
+    TitleSource titleSource = TitleSource::None;
+
+    SessionState state = SessionState::Unknown;
+    Time stateSince{};
+    QString stateEvent;         // the agent's own name of the event that set it: how it is known
+    std::optional<Needs> needs; // while the state is NeedsInput
+    int subagents = 0;          // running now
+    QString waitPr;             // the CI wait: an address, kWaitOnCi, or empty
+    Time waitSince{};
+
+    // Not set for a session that is known only from a summary.
+    Time startedAt{};
+    Time lastEventAt{};
+    Time lastPromptAt{};
+
+    QString summary;
+    Time summaryAt{};
+    SummarySource summarySource = SummarySource::None;
+
+    QList<Repo> repos;     // most recently touched first
+    QList<PullLink> pulls; // most recently linked first
+    std::optional<Tokens> tokens;
+    QJsonObject agentData; // the agent's own data, under its name in the JSON
+
+    // Worked out by the collector when it answers.
+    bool stuck = false; // possibly
+    bool stale = false;
+    bool archived = false;
+    SessionCategory category;
+    WorkTimes times; // as far back as the log goes
+
+    // The session was asked something after its summary was written.
+    bool isSummaryOutdated() const { return !summary.isEmpty() && summaryAt < lastPromptAt; }
+
+    QJsonObject toJson() const;
+    static Session fromJson(const QJsonObject &json);
+};
+
+} // namespace highraven
