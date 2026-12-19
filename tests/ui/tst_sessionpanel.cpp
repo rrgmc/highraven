@@ -581,9 +581,21 @@ private slots:
         QCOMPARE(other.settings().order, saved.order);
         QVERIFY(!other.settings().archived && other.settings().summaries);
         QVERIFY(!other.isToSave());
-        // The other panels have only a filter.
-        const PanelSettingsDialog filter(live->data(), SessionFilter(), SessionFilter(), nullptr);
-        QVERIFY(!filter.findChild<QComboBox *>("order"));
+        // The other panels have a filter and the columns of their lines.
+        const FilterSettings stored = FilterSettings::fromJson({{"later", 1}});
+        const PanelSettingsDialog lines(live->data(), stored, stored,
+                                        {GroupLevel::Machine, GroupLevel::Account}, nullptr);
+        QVERIFY(!lines.findChild<QComboBox *>("order"));
+        QVERIFY(lines.findChild<QWidget *>("notSaved")->isHidden());
+        auto *account = lines.findChild<QCheckBox *>("accountColumn");
+        QVERIFY(account && !account->isChecked() && lines.findChild<QCheckBox *>("machineColumn"));
+        account->click();
+        QVERIFY(!lines.findChild<QWidget *>("notSaved")->isHidden());
+        const QJsonObject kept = lines.filterSettings().toJson();
+        QCOMPARE(kept, (QJsonObject{{"later", 1}, {"columns", QJsonArray{"account"}}}));
+        QCOMPARE(FilterSettings::fromJson(kept).columns, QList{GroupLevel::Account});
+        lines.findChild<QPushButton *>("revertToSaved")->click();
+        QCOMPARE(lines.filterSettings().toJson(), stored.stored);
     }
 
     // The order and the case of the values change nothing in what a filter lets in.
@@ -910,18 +922,6 @@ private slots:
         QVERIFY(hasTime); // in the wide ones
     }
 
-private:
-    void start(const QJsonObject &settings = {})
-    {
-        QVERIFY(live->connect());
-        panel = live->make("sessions", settings);
-        show();
-    }
-    void show()
-    {
-        panel->resize(700, 400);
-        panel->show();
-        QVERIFY(QTest::qWaitForWindowExposed(panel.get()));
     // Only the width changes, and with it the height of the rows. Nothing else makes this list lay
     // its rows out again, as the clock does in a panel.
     void newWidth()
@@ -944,6 +944,18 @@ private:
         QTRY_COMPARE_WITH_TIMEOUT(tops(), (QList{0, 20, 40}), 1000);
     }
 
+private:
+    void start(const QJsonObject &settings = {})
+    {
+        QVERIFY(live->connect());
+        panel = live->make("sessions", settings);
+        show();
+    }
+    void show()
+    {
+        panel->resize(700, 400);
+        panel->show();
+        QVERIFY(QTest::qWaitForWindowExposed(panel.get()));
     }
     RowListView *list() const { return panel->findChild<RowListView *>("sessionList"); }
     SessionListPanel *sessions() const { return qobject_cast<SessionListPanel *>(panel.get()); }

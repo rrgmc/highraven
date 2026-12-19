@@ -17,6 +17,7 @@ class NoteBar;
 class RowListView;
 class SessionWindows;
 struct FilterSettings;
+enum class GroupLevel;
 
 // What the panels over sessions work with. One set for the whole program.
 struct PanelServices {
@@ -49,8 +50,8 @@ protected:
 
     // Opens the form, and takes what it says.
     virtual void editSettings() = 0;
-    // The same for a panel that has only a filter.
-    void editFilter(FilterSettings settings);
+    // The same for a panel with a filter and, beside the project, these columns to choose from.
+    void editFilter(FilterSettings settings, const QList<GroupLevel> &columns);
     virtual SessionFilter filter() const = 0;
     // Whether what it shows is what is saved.
     virtual bool isSaved() const = 0;

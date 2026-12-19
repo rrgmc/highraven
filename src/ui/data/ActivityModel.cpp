@@ -2,6 +2,7 @@
 
 #include "ui/data/Texts.h"
 
+#include <QHash>
 #include <QJsonDocument>
 
 #include <algorithm>
@@ -11,6 +12,62 @@ namespace highraven
 {
 
 using namespace Qt::StringLiterals;
+
+namespace
+{
+
+struct Turn {
+    bool isOver = false;       // a later entry says how this spell of work went on
+    qint64 workedSeconds = -1; // of the spell that this entry ended
+};
+
+// For each entry, newest first, how it belongs to its session's spells of work. A filter can leave
+// entries out, so one ends a spell only when it says itself that the session was working.
+std::vector<Turn> turnsOf(const QList<Activity> &entries)
+{
+    struct Spell {
+        qsizetype last = 0; // its newest "working" entry
+        Time since{};
+        Time stuckAt{}; // silence is no work
+    };
+    std::vector<Turn> turns(size_t(entries.size()));
+    QHash<QString, Spell> spells;
+    for (qsizetype i = entries.size() - 1; i >= 0; --i) {
+        const Activity &entry = entries[i];
+        const auto spell = spells.find(entry.sessionId);
+        const bool isKnown = spell != spells.end();
+        if (entry.kind == ActivityKind::Stuck && isKnown)
+            spell->stuckAt = entry.time;
+        if (entry.kind != ActivityKind::State && entry.kind != ActivityKind::Start &&
+            entry.kind != ActivityKind::End)
+            continue;
+        const bool isWorking =
+            entry.kind == ActivityKind::State && entry.state == SessionState::Working;
+        const bool goesOn =
+            isKnown && (entry.kind == ActivityKind::End || entry.from == SessionState::Working);
+        if (goesOn) {
+            turns[size_t(spell->last)].isOver = true;
+            if (isSet(spell->stuckAt))
+                spell->since += entry.time - std::exchange(spell->stuckAt, kNoTime);
+        }
+        if (isWorking) {
+            if (goesOn)
+                spell->last = i;
+            else
+                spells.insert(entry.sessionId, {i, entry.time, kNoTime});
+            continue;
+        }
+        if (goesOn) {
+            turns[size_t(i)].workedSeconds =
+                std::chrono::duration_cast<std::chrono::seconds>(entry.time - spell->since).count();
+        }
+        if (isKnown)
+            spells.erase(spell);
+    }
+    return turns;
+}
+
+} // namespace
 
 ActivityModel::ActivityModel(CollectorData &data, QObject *parent)
     : ActivityModel(data, QString(), parent)
@@ -134,12 +191,19 @@ void ActivityModel::show()
     std::vector<ActivityRow> rows;
     rows.reserve(size_t(m_entries.size()) + 8);
     QDate day;
-    for (const Activity &entry : std::as_const(m_entries)) {
+    // A timeline has room for every entry.
+    const std::vector<Turn> turns =
+        m_session.isEmpty() ? turnsOf(m_entries) : std::vector<Turn>(size_t(m_entries.size()));
+    for (qsizetype i = 0; i < m_entries.size(); ++i) {
+        const Activity &entry = m_entries.at(i);
+        const Turn &turn = turns[size_t(i)];
+        if (turn.isOver)
+            continue;
         if (const QDate its = texts::dayOf(entry.time); its != day) {
             day = its;
-            rows.push_back({u"day:"_s + day.toString(Qt::ISODate), day, {}});
+            rows.push_back({u"day:"_s + day.toString(Qt::ISODate), day, {}, -1});
         }
-        rows.push_back({entry.cursor, {}, entry});
+        rows.push_back({entry.cursor, {}, entry, turn.workedSeconds});
     }
     setRows(std::move(rows));
 }

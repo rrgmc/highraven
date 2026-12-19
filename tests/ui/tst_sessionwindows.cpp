@@ -15,6 +15,10 @@
 #include "ui/sessions/SessionDetails.h"
 
 #include <QCalendarWidget>
+#include <QHash>
+#include <QJsonArray>
+#include <QHash>
+#include <QJsonArray>
 #include <QLabel>
 #include <QListWidget>
 #include <QMenuBar>
@@ -131,7 +135,7 @@ private slots:
         QVERIFY(!windowNamed("sessionDetails"));
     }
 
-    void fieldPills_data()
+    void columns_data()
     {
         QTest::addColumn<QString>("type");
         QTest::addColumn<QString>("name");
@@ -142,8 +146,9 @@ private slots:
         QTest::newRow("hours") << "hours" << "hoursList" << QStringList{"Project", "Machine"};
     }
 
-    // Each line says in pills what its session belongs to, inside of the row at every width.
-    void fieldPills()
+    // A line has no pills, and is as high at every width. Its columns are at the same place in
+    // each, and the project's is the last to go.
+    void columns()
     {
         QFETCH(QString, type);
         QFETCH(QString, name);
@@ -153,29 +158,50 @@ private slots:
         QTRY_VERIFY(view->model()->rowCount() > 1);
         const auto *delegate = qobject_cast<RowDelegate *>(view->itemDelegate());
         const RowStyle &style = delegate->styleOf(*view);
-        for (const int width : {120, 200, 300, 400, 479, 480, 559, 560, 700, 1600}) {
-            int lines = 0;
-            for (int row = 0; row < view->model()->rowCount(); ++row) {
-                const QModelIndex index = view->model()->index(row, 0);
-                const RowDrawing drawing = delegate->arrange(index, width, width, style);
-                QCOMPARE(drawing.height, delegate->heightOf(index, width, style));
-                QStringList shown;
-                for (const RowPart &part : drawing.parts) {
-                    QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
-                    QVERIFY(part.rect.bottom() < drawing.height);
-                    if (part.kind == RowPart::Kind::Pill)
-                        shown << part.toolTip.section(u':', 0, 0);
+        for (const bool isAll : {false, true}) {
+            if (isAll)
+                panel->setSettings({{"columns", QJsonArray{"machine", "account"}}});
+            const QStringList asked = isAll ? fields : fields.first(1);
+            for (const int width : {120, 200, 300, 400, 479, 480, 559, 560, 700, 1600}) {
+                int lines = 0;
+                QHash<QString, int> places;
+                for (int row = 0; row < view->model()->rowCount(); ++row) {
+                    const QModelIndex index = view->model()->index(row, 0);
+                    const RowDrawing drawing = delegate->arrange(index, width, width, style);
+                    QCOMPARE(drawing.height, delegate->heightOf(index, width, style));
+                    QCOMPARE(drawing.height, delegate->heightOf(index, 1600, style));
+                    QStringList shown;
+                    bool hasTitle = false;
+                    for (const RowPart &part : drawing.parts) {
+                        QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
+                        QVERIFY(part.rect.bottom() < drawing.height);
+                        QVERIFY(part.kind != RowPart::Kind::Pill);
+                        const bool isTitle =
+                            part.toolTip.contains(u'\n') &&
+                            (part.look == Look::Strong || part.look == Look::Plain);
+                        hasTitle = hasTitle || isTitle;
+                        const QString field = part.toolTip.section(u':', 0, 0);
+                        if (isTitle || part.look != Look::SmallDim || !fields.contains(field))
+                            continue;
+                        shown.prepend(field); // they are placed from the right
+                        QCOMPARE(places.value(field, part.rect.left()), part.rect.left());
+                        places.insert(field, part.rect.left());
+                    }
+                    if (drawing.isHeading) {
+                        QVERIFY(shown.isEmpty());
+                        continue;
+                    }
+                    ++lines;
+                    QVERIFY2(hasTitle || width < 200, qPrintable(QString::number(width)));
+                    for (const QString &field : shown)
+                        QVERIFY(asked.contains(field));
+                    if (width == 1600)
+                        QCOMPARE(shown, asked);
+                    if (width <= 200)
+                        QVERIFY(shown.isEmpty());
                 }
-                if (drawing.isHeading) {
-                    QVERIFY(shown.isEmpty());
-                    continue;
-                }
-                ++lines;
-                QCOMPARE(shown, fields.first(shown.size()));
-                if (width == 1600)
-                    QCOMPARE(shown, fields);
+                QVERIFY(lines > 0);
             }
-            QVERIFY(lines > 0);
         }
     }
 
