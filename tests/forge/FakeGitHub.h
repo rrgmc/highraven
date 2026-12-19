@@ -80,6 +80,8 @@ public:
     // The calls since the last time.
     QList<Call> takeCalls() { return std::exchange(m_calls, {}); }
 
+    qsizetype callCount() const { return m_calls.size(); }
+
 private:
     FakeReply answer(const FakeRequest &request);
     QJsonObject data(const FakeToken &token, Call &call, QJsonArray &errors);

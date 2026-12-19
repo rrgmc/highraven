@@ -199,15 +199,19 @@ ForgePull pullOf(const QJsonObject &json)
     return pull;
 }
 
-// The newest one that is the repository's own, or a fork's whose head is the very commit.
+// An open one, else the newest. It is the repository's own, or a fork's whose head is the very
+// commit.
 std::optional<ForgePull> branchPull(const QJsonArray &nodes, const QString &headSha)
 {
+    std::optional<ForgePull> best;
     for (const auto &node : nodes) {
         const ForgePull pull = pullOf(node.toObject());
-        if (!node["isCrossRepository"_L1].toBool() || pull.headSha == headSha)
-            return pull;
+        if (node["isCrossRepository"_L1].toBool() && pull.headSha != headSha)
+            continue;
+        if (!best || (best->state != "open"_L1 && pull.state == "open"_L1))
+            best = pull;
     }
-    return std::nullopt;
+    return best;
 }
 
 // What GitHub says went wrong under one alias.

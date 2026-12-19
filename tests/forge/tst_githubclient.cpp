@@ -230,6 +230,12 @@ void GitHubClientTest::findsThePullOfABranch()
     QVERIFY(result.commit);
     QCOMPARE(result.commit->checks.size(), 2);
 
+    // An open one wins, also when it was left alone for longer.
+    shop.pulls[5].updatedAt = kNoon + 1h;
+    QCOMPARE(
+        askOne(branchItem(u"example/shop"_s, u"cart"_s, kSha)).pull.value_or(ForgePull{}).number,
+        7);
+
     const ForgeResult none = askOne(branchItem(u"example/shop"_s, u"other"_s, kSha));
     QCOMPARE(none.kind, Kind::Answered);
     QVERIFY(!none.pull);

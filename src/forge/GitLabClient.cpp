@@ -125,7 +125,7 @@ private:
 
     Page get(const QString &path, const Parameters &parameters = {});
     std::optional<ForgePull> pull(const QString &project, int number);
-    // The number of the newest one; 0 when the branch has none.
+    // The number of an open one, else of the newest; 0 when the branch has none.
     std::optional<int> pullNumber(const QString &project, const QString &branch,
                                   const QString &headSha);
     ForgeCommit commit(const QString &project, const QString &sha);
@@ -266,17 +266,23 @@ std::optional<int> Call::pullNumber(const QString &project, const QString &branc
     if (!page.isFound())
         return std::nullopt;
     const QJsonArray array = page.list();
+    int merged = 0;
     for (const auto &json : array) {
+        const QString state = json["state"_L1].toString();
         // A fork can have a branch of the same name. Its merge request is this one only when its
         // head is the very commit.
         const QJsonValue source = json["source_project_id"_L1];
         const bool isOwn = !source.isDouble() || source == json["project_id"_L1];
-        if (json["state"_L1].toString() != "closed"_L1 &&
-            json["source_branch"_L1].toString() == branch &&
-            (isOwn || json["sha"_L1].toString().toLower() == headSha))
-            return json["iid"_L1].toInt();
+        if (state == "closed"_L1 || json["source_branch"_L1].toString() != branch ||
+            (!isOwn && json["sha"_L1].toString().toLower() != headSha))
+            continue;
+        const int number = json["iid"_L1].toInt();
+        if (state != "merged"_L1)
+            return number;
+        if (merged == 0)
+            merged = number;
     }
-    return 0;
+    return merged;
 }
 
 ForgeCommit Call::commit(const QString &project, const QString &sha)

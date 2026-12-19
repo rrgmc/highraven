@@ -222,6 +222,8 @@ void GitLabClientTest::findsTheMergeRequestOfABranch()
     closed.state = u"closed"_s;
     closed.updatedAt = kNoon + 1h;
     project.mergeRequests.insert(8, closed);
+    closed.state = u"merged"_s; // newer too, but not open
+    project.mergeRequests.insert(9, closed);
     const ForgeResult result = askOne(branchItem(kPath, u"cart"_s, kSha));
     QCOMPARE(result.kind, Kind::Answered);
     QCOMPARE(result.defaultBranch, u"main"_s);
