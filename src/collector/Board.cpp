@@ -1,0 +1,728 @@
+#include "collector/Board.h"
+
+#include "collector/StateRules.h"
+#include "protocol/Text.h"
+
+#include <QDateTime>
+#include <QRegularExpression>
+#include <QUuid>
+
+#include <algorithm>
+#include <tuple>
+#include <vector>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+
+namespace
+{
+
+constexpr qsizetype kMaxCategoryName = 64;
+// How many sessions one step of the pruning goes through, so that it never holds the event loop for
+// long.
+constexpr int kPruneSessions = 20;
+constexpr auto kNoticesFor = 1h;
+
+// For new categories, in this order.
+constexpr QLatin1StringView kColours[] = {
+    "#0d6efd"_L1, "#198754"_L1, "#d63384"_L1, "#fd7e14"_L1,
+    "#6f42c1"_L1, "#20c997"_L1, "#dc3545"_L1, "#6c757d"_L1,
+};
+
+QString unusedColour(const QList<Category> &categories)
+{
+    for (const QLatin1StringView colour : kColours) {
+        if (std::none_of(categories.begin(), categories.end(),
+                         [colour](const Category &c) { return c.colour == colour; }))
+            return colour;
+    }
+    return kColours[static_cast<std::size_t>(categories.size()) % std::size(kColours)];
+}
+
+QString cleanColour(const QString &colour)
+{
+    static const QRegularExpression pattern(u"^#[0-9a-f]{6}\\z"_s);
+    const QString clean = colour.trimmed().toLower();
+    if (!pattern.match(clean).hasMatch())
+        throw RequestError(RequestError::Kind::Invalid, u"the colour is not #rrggbb"_s);
+    return clean;
+}
+
+std::vector<Event> inOrder(std::vector<Event> events)
+{
+    std::sort(events.begin(), events.end(), happenedBefore);
+    return events;
+}
+
+} // namespace
+
+// Where an entry is in the feed. Two entries of the same time are ordered by session and number, so
+// that a page never skips or repeats one.
+struct Board::Place {
+    const SessionTimeline::Entry *entry;
+    const Member *member;
+
+    auto key() const
+    {
+        return std::tuple(entry->time, member->timeline.session().id, entry->number);
+    }
+    QString cursor() const
+    {
+        return u"%1.%2.%3"_s.arg(entry->time.time_since_epoch().count())
+            .arg(entry->number)
+            .arg(member->timeline.session().id);
+    }
+};
+
+Board::Settings Board::defaultSettings()
+{
+    return {Rules(),
+            [] {
+                return std::chrono::floor<std::chrono::milliseconds>(
+                    std::chrono::system_clock::now());
+            },
+            QTimeZone::systemTimeZone()};
+}
+
+Board::Board(Store &store, Settings settings, QObject *parent)
+    : QObject(parent), m_store(store), m_settings(std::move(settings))
+{
+    load();
+}
+
+void Board::load()
+{
+    m_categories = m_store.categories();
+    m_logStart = m_store.logStart();
+    const QList<Store::StoredSession> stored = m_store.sessions();
+    for (const Store::StoredSession &session : stored) {
+        Member &member = m_members[session.id];
+        member.archived = session.archived;
+        member.unarchivedAt = session.unarchivedAt;
+        member.isCategoryManual = session.isCategoryManual;
+        member.categoryId = session.categoryId;
+        if (!session.base.isEmpty())
+            member.timeline = SessionTimeline::fromBase(session.base);
+    }
+    // The log comes session by session, and the events of one time in no certain order.
+    std::vector<Event> events;
+    const auto finish = [&] {
+        if (events.empty())
+            return;
+        Member &member = m_members[events.front().sessionKey()];
+        for (const Event &event : inOrder(std::exchange(events, {})))
+            member.timeline.apply(event, m_settings.rules);
+    };
+    m_store.readEvents({}, [&](Event &&event) {
+        if (!events.empty() && events.front().sessionKey() != event.sessionKey())
+            finish();
+        events.push_back(std::move(event));
+    });
+    finish();
+
+    const Time time = now();
+    for (auto &[id, member] : m_members) {
+        member.timeline.trim(m_logStart);
+        member.timeline.advance(time, m_settings.rules);
+        member.stale = isStale(member.timeline.session(), time);
+    }
+    m_currentHour = hourStart(time);
+}
+
+// The session from what is stored, as it is after a late event.
+SessionTimeline Board::rebuilt(const QString &id) const
+{
+    SessionTimeline timeline;
+    const QJsonObject base = m_store.base(id);
+    if (!base.isEmpty())
+        timeline = SessionTimeline::fromBase(base);
+    std::vector<Event> events;
+    m_store.readEvents(id, [&events](Event &&event) { events.push_back(std::move(event)); });
+    for (const Event &event : inOrder(std::move(events)))
+        timeline.apply(event, m_settings.rules);
+    timeline.trim(m_logStart);
+    return timeline;
+}
+
+void Board::apply(const QList<Event> &events)
+{
+    std::map<QString, std::vector<Event>> added;
+    QSet<QString> unarchived;
+    {
+        Store::Transaction transaction(m_store);
+        QSet<QString> known;
+        for (const Event &event : events) {
+            // The log has forgotten that time, and with it whether it ever had this event.
+            if (event.time < m_logStart)
+                continue;
+            const QString id = event.sessionKey();
+            const auto member = m_members.find(id);
+            if (member == m_members.end() && !known.contains(id)) {
+                // Known only from a summary: kept out of sight until it does something itself.
+                m_store.addSession(id, true);
+                known.insert(id);
+            }
+            if (!m_store.addEvent(event))
+                continue;
+            added[id].push_back(event);
+            // Something new from the session itself brings it back from the archive.
+            if (!isAside(event) && (member == m_members.end() ||
+                                    event.time > member->second.timeline.session().lastEventAt))
+                unarchived.insert(id);
+        }
+        for (const QString &id : std::as_const(unarchived)) {
+            const auto member = m_members.find(id);
+            m_store.setArchived(id, false,
+                                member == m_members.end() ? kNoTime : member->second.unarchivedAt);
+        }
+        transaction.commit();
+    }
+    if (added.empty())
+        return;
+
+    const Time time = now();
+    QSet<QString> changed;
+    for (auto &[id, sessionEvents] : added) {
+        const bool isNew = !m_members.contains(id);
+        Member &member = m_members[id];
+        if (isNew)
+            member.archived = true;
+        if (unarchived.contains(id))
+            member.archived = false;
+        sessionEvents = inOrder(std::move(sessionEvents));
+        if (member.timeline.isNext(sessionEvents.front())) {
+            for (const Event &event : sessionEvents)
+                member.timeline.apply(event, m_settings.rules);
+        } else {
+            member.timeline = rebuilt(id);
+        }
+        member.timeline.advance(time, m_settings.rules);
+        member.stale = isStale(member.timeline.session(), time);
+        changed.insert(id);
+    }
+    emit sessionsChanged(changed);
+    emit activityChanged();
+}
+
+void Board::endCiWait(const QString &sessionId, const QString &waitPr, const QString &reason)
+{
+    const Session &session = member(sessionId).timeline.session();
+    if (session.waitPr.isEmpty() || (!waitPr.isEmpty() && waitPr != session.waitPr))
+        return;
+    Event event;
+    event.id = u"ci-wait-end:"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    event.type = EventType::CiWaitEnd;
+    event.agent = session.agent;
+    event.sessionId = session.id.sliced(session.agent.size() + 1);
+    event.machine = session.machine;
+    event.time = now();
+    event.reason = reason;
+    event.waitPr = session.waitPr;
+    apply({event});
+}
+
+Board::Member &Board::member(const QString &id)
+{
+    const auto it = m_members.find(id);
+    if (it == m_members.end())
+        throw RequestError(RequestError::Kind::NotFound, u"no session \"%1\""_s.arg(id));
+    return it->second;
+}
+
+bool Board::isStale(const Session &session, Time now) const
+{
+    const auto limit = m_settings.rules.stale;
+    return limit > 0ms && isSet(session.lastEventAt) && session.state != SessionState::Ended &&
+           now - session.lastEventAt >= limit;
+}
+
+SessionCategory Board::categoryOf(const Member &member) const
+{
+    using Source = SessionCategory::Source;
+    SessionCategory category;
+    if (member.isCategoryManual) {
+        category.source = Source::Manual;
+        category.id = member.categoryId;
+    } else if (const auto it = m_categories.projects.find(member.timeline.session().project);
+               it != m_categories.projects.end()) {
+        category.source = Source::Project;
+        category.id = it.value();
+    }
+    for (const Category &known : m_categories.categories) {
+        if (known.id == category.id) {
+            category.name = known.name;
+            category.colour = known.colour;
+        }
+    }
+    return category;
+}
+
+Session Board::described(const Member &member, Time now) const
+{
+    Session session = member.timeline.session();
+    session.archived = member.archived;
+    session.stale = isStale(session, now);
+    // Old news is not a crash to look at now.
+    session.stuck = session.stuck && !session.stale;
+    session.category = categoryOf(member);
+    session.times = member.timeline.timesIn(kNoTime, now);
+    return session;
+}
+
+// Brings every session up to `now`, and tells what that changed.
+void Board::settle(Time now)
+{
+    QSet<QString> changed;
+    bool hasNewEntries = false;
+    for (auto &[id, member] : m_members) {
+        const bool moved = member.timeline.advance(now, m_settings.rules);
+        const bool stale = isStale(member.timeline.session(), now);
+        if (moved || stale != member.stale)
+            changed.insert(id);
+        member.stale = stale;
+        hasNewEntries = hasNewEntries || moved;
+    }
+    if (!changed.isEmpty())
+        emit sessionsChanged(changed);
+    // A new hour changes what the hours show, without any event.
+    if (const Time hour = hourStart(now); hour != m_currentHour) {
+        m_currentHour = hour;
+        hasNewEntries = true;
+    }
+    if (hasNewEntries)
+        emit activityChanged();
+}
+
+QList<Session> Board::sessions(bool withArchived)
+{
+    const Time time = now();
+    settle(time);
+    QList<Session> all;
+    for (const auto &[id, member] : m_members) {
+        if (withArchived || !member.archived)
+            all.append(described(member, time));
+    }
+    std::stable_sort(all.begin(), all.end(), [](const Session &a, const Session &b) {
+        return a.lastEventAt > b.lastEventAt;
+    });
+    return all;
+}
+
+Session Board::session(const QString &id)
+{
+    const Time time = now();
+    settle(time);
+    return described(member(id), time);
+}
+
+void Board::setArchived(const QString &id, bool archived)
+{
+    Member &found = member(id);
+    // Bringing it back by hand starts its clock again, or the next tick would archive it.
+    const Time unarchivedAt = archived ? found.unarchivedAt : now();
+    m_store.setArchived(id, archived, unarchivedAt);
+    found.archived = archived;
+    found.unarchivedAt = unarchivedAt;
+    emit sessionsChanged({id});
+}
+
+void Board::setSessionCategory(const QString &id, std::optional<qint64> categoryId)
+{
+    Member &found = member(id);
+    const qint64 category = categoryId.value_or(0);
+    if (category != 0)
+        requireCategory(category);
+    m_store.setSessionCategory(id, categoryId.has_value(), category);
+    found.isCategoryManual = categoryId.has_value();
+    found.categoryId = category;
+    emit sessionsChanged({id});
+}
+
+void Board::requireCategory(qint64 id) const
+{
+    if (std::none_of(m_categories.categories.begin(), m_categories.categories.end(),
+                     [id](const Category &category) { return category.id == id; }))
+        throw RequestError(RequestError::Kind::Invalid, u"no category %1"_s.arg(id));
+}
+
+QString Board::cleanCategoryName(const QString &name, qint64 ownId) const
+{
+    const QString clean = cleanName(name.simplified(), kMaxCategoryName + 1);
+    if (clean.isEmpty())
+        throw RequestError(RequestError::Kind::Invalid, u"the name is empty"_s);
+    if (clean != cleanName(clean, kMaxCategoryName)) {
+        throw RequestError(RequestError::Kind::Invalid,
+                           u"the name has over %1 characters"_s.arg(kMaxCategoryName));
+    }
+    for (const Category &category : m_categories.categories) {
+        if (category.id != ownId && category.name.compare(clean, Qt::CaseInsensitive) == 0) {
+            throw RequestError(RequestError::Kind::Conflict,
+                               u"there is a category \"%1\""_s.arg(category.name));
+        }
+    }
+    return clean;
+}
+
+// Makes a change to the categories in the store, and tells which sessions it gave another one.
+template <typename Change>
+void Board::changeCategories(Change change)
+{
+    std::map<QString, SessionCategory> before;
+    for (const auto &[id, member] : m_members)
+        before.emplace(id, categoryOf(member));
+    change();
+    m_categories = m_store.categories();
+    QSet<QString> changed;
+    for (const auto &[id, member] : m_members) {
+        if (categoryOf(member) != before.at(id))
+            changed.insert(id);
+    }
+    emit categoriesChanged();
+    if (!changed.isEmpty())
+        emit sessionsChanged(changed);
+}
+
+Category Board::addCategory(const QString &name, const QString &colour)
+{
+    Category category{0, cleanCategoryName(name, 0),
+                      colour.isEmpty() ? unusedColour(m_categories.categories)
+                                       : cleanColour(colour)};
+    changeCategories([&] { category.id = m_store.addCategory(category.name, category.colour); });
+    return category;
+}
+
+Category Board::updateCategory(qint64 id, const std::optional<QString> &name,
+                               const std::optional<QString> &colour)
+{
+    for (Category category : std::as_const(m_categories.categories)) {
+        if (category.id != id)
+            continue;
+        if (name)
+            category.name = cleanCategoryName(*name, id);
+        if (colour)
+            category.colour = cleanColour(*colour);
+        changeCategories([&] { m_store.updateCategory(category); });
+        return category;
+    }
+    throw RequestError(RequestError::Kind::NotFound, u"no category %1"_s.arg(id));
+}
+
+void Board::deleteCategory(qint64 id)
+{
+    try {
+        requireCategory(id);
+    } catch (const RequestError &error) {
+        throw RequestError(RequestError::Kind::NotFound, error.message());
+    }
+    changeCategories([&] {
+        m_store.deleteCategory(id);
+        for (auto &[sessionId, member] : m_members) {
+            if (member.categoryId == id) {
+                member.categoryId = 0;
+                member.isCategoryManual = false;
+            }
+        }
+    });
+}
+
+void Board::orderCategories(const QList<qint64> &ids)
+{
+    QList<qint64> known;
+    for (const Category &category : std::as_const(m_categories.categories))
+        known.append(category.id);
+    if (!std::is_permutation(known.begin(), known.end(), ids.begin(), ids.end()))
+        throw RequestError(RequestError::Kind::Invalid,
+                           u"the order does not name every category once"_s);
+    changeCategories([&] { m_store.orderCategories(ids); });
+}
+
+void Board::setProjectCategory(const QString &project, qint64 categoryId)
+{
+    if (project.trimmed().isEmpty())
+        throw RequestError(RequestError::Kind::Invalid, u"the project is empty"_s);
+    if (categoryId != 0)
+        requireCategory(categoryId);
+    changeCategories([&] { m_store.setProjectCategory(project, categoryId); });
+}
+
+// The newest `limit` of `places` that are older than `before`.
+ActivityPage Board::pageOf(QList<Place> &places, const QString &before, int limit) const
+{
+    if (!before.isEmpty()) {
+        const qsizetype firstDot = before.indexOf(u'.');
+        const qsizetype secondDot = before.indexOf(u'.', firstDot + 1);
+        bool hasTime = false;
+        bool hasNumber = false;
+        const Time time{
+            std::chrono::milliseconds(before.first(qMax(firstDot, 0)).toLongLong(&hasTime))};
+        const quint32 number =
+            QStringView(before).mid(firstDot + 1, secondDot - firstDot - 1).toUInt(&hasNumber);
+        if (firstDot < 0 || secondDot < 0 || !hasTime || !hasNumber)
+            throw RequestError(RequestError::Kind::Invalid, u"\"before\" is not a cursor"_s);
+        const auto end = std::tuple(time, before.sliced(secondDot + 1), number);
+        places.removeIf([&end](const Place &place) { return place.key() >= end; });
+    }
+    const qsizetype count = qMin<qsizetype>(places.size(), limit);
+    std::partial_sort(places.begin(), places.begin() + count, places.end(),
+                      [](const Place &a, const Place &b) { return a.key() > b.key(); });
+
+    ActivityPage page;
+    page.logStart = m_logStart;
+    for (qsizetype i = 0; i < count; ++i) {
+        const Place &place = places.at(i);
+        const Session &session = place.member->timeline.session();
+        Activity activity;
+        activity.cursor = place.cursor();
+        activity.time = place.entry->time;
+        activity.kind = place.entry->kind;
+        activity.state = place.entry->state;
+        activity.from = place.entry->from;
+        activity.summary = place.entry->summary;
+        activity.summarySource = place.entry->summarySource;
+        activity.detail = place.entry->detail;
+        activity.subagents = place.entry->subagents;
+        activity.waitPr = place.entry->waitPr;
+        activity.sessionId = session.id;
+        activity.title = session.title;
+        activity.project = session.project;
+        activity.machine = session.machine;
+        activity.account = session.account;
+        page.entries.append(activity);
+    }
+    if (count < places.size() && count > 0)
+        page.more = page.entries.last().cursor;
+    return page;
+}
+
+ActivityPage Board::activity(const QString &before, int limit, const SessionFilter &filter)
+{
+    const Time time = now();
+    settle(time);
+    const Time oldest = filter.maxAge.count() > 0 ? time - filter.maxAge : kNoTime;
+    QList<Place> places;
+    for (const auto &[id, member] : m_members) {
+        Session session = member.timeline.session();
+        session.category = categoryOf(member);
+        for (const SessionTimeline::Entry &entry : member.timeline.entries()) {
+            if (entry.time >= oldest && filter.matches(session, entry.state))
+                places.append({&entry, &member});
+        }
+    }
+    return pageOf(places, before, limit);
+}
+
+SessionHistory Board::history(const QString &sessionId, const QString &before, int limit)
+{
+    const Time time = now();
+    settle(time);
+    const Member &found = member(sessionId);
+    QList<Place> places;
+    for (const SessionTimeline::Entry &entry : found.timeline.entries())
+        places.append({&entry, &found});
+
+    SessionHistory history;
+    history.page = pageOf(places, before, limit);
+    const Time start = found.timeline.session().startedAt;
+    history.startIsCut = isSet(start) && start < m_logStart;
+    if (const Time first = found.timeline.firstKnown(); isSet(first)) {
+        for (QDate day = dateOf(time); day >= dateOf(first); day = day.addDays(-1)) {
+            const WorkTimes times =
+                found.timeline.timesIn(dayStart(day), qMin(dayStart(day.addDays(1)), time));
+            if (!times.isEmpty())
+                history.days.append({day.toString(Qt::ISODate), times});
+        }
+    }
+    return history;
+}
+
+HoursDay Board::hours(QDate day, const SessionFilter &filter)
+{
+    const Time time = now();
+    settle(time);
+    const QDate today = dateOf(time);
+    Time first = time;
+    for (const auto &[id, member] : m_members) {
+        if (const Time known = member.timeline.firstKnown(); isSet(known))
+            first = std::min(first, known);
+    }
+    if (!day.isValid())
+        day = today;
+
+    HoursDay result;
+    result.day = day.toString(Qt::ISODate);
+    result.today = today.toString(Qt::ISODate);
+    result.firstDay = dateOf(first).toString(Qt::ISODate);
+    const Time end = dayStart(day.addDays(1));
+    for (Time start = hourStart(dayStart(day)); start < end && start <= time; start += 1h) {
+        if (start + 1h <= first)
+            continue;
+        Hour next = hour(start, start + 1h, time, filter);
+        if (next.isCurrent || !next.lines.isEmpty() || next.workedSeconds > 0)
+            result.hours.prepend(next);
+    }
+    return result;
+}
+
+// Everything in it is as of the end of the hour, so an hour is the same whenever it is asked for,
+// and a late event corrects it.
+Hour Board::hour(Time start, Time end, Time now, const SessionFilter &filter) const
+{
+    Hour hour;
+    hour.start = start;
+    hour.end = end;
+    hour.isCurrent = end > now;
+    const Time until = std::min(end, now);
+    const Rules &rules = m_settings.rules;
+    for (const auto &[id, member] : m_members) {
+        const SessionTimeline &timeline = member.timeline;
+        Session session = timeline.session();
+        session.category = categoryOf(member);
+        const auto moment = timeline.momentBefore(until);
+        const SessionState state = moment ? moment->state : session.state;
+        if (!filter.matches(session, state))
+            continue;
+        const bool isOldNews =
+            moment && ((rules.stale > 0ms && until - moment->lastEvent >= rules.stale) ||
+                       (moment->isLatest && member.archived));
+
+        const SessionTimeline::Entry *summary = nullptr;
+        bool ended = false;
+        for (const SessionTimeline::Entry &entry : timeline.entries()) {
+            if (entry.time < start || entry.time >= end)
+                continue;
+            if (entry.kind == ActivityKind::Summary)
+                summary = &entry;
+            ended = ended || entry.kind == ActivityKind::End;
+        }
+        if (summary) {
+            hour.lines.append({id, session.title, session.project, session.machine,
+                               summary->summary, summary->time, state,
+                               moment && moment->stuck && !isOldNews});
+        }
+        hour.ended += ended ? 1 : 0;
+        if (moment && !isOldNews) {
+            hour.needsInput += moment->state == SessionState::NeedsInput ? 1 : 0;
+            hour.stuck += moment->stuck ? 1 : 0;
+        }
+        const WorkTimes times = timeline.timesIn(start, until);
+        if (times.worked > 0) {
+            hour.workedSeconds += times.worked;
+            hour.sessions.append({id, session.title, session.project, session.machine, times});
+        }
+    }
+    std::stable_sort(hour.lines.begin(), hour.lines.end(),
+                     [](const DigestLine &a, const DigestLine &b) {
+                         return std::tie(a.machine, a.project, b.summaryAt) <
+                                std::tie(b.machine, b.project, a.summaryAt);
+                     });
+    std::stable_sort(
+        hour.sessions.begin(), hour.sessions.end(),
+        [](const HourSession &a, const HourSession &b) { return a.times.worked > b.times.worked; });
+    return hour;
+}
+
+QDate Board::dateOf(Time time) const
+{
+    return QDateTime::fromMSecsSinceEpoch(time.time_since_epoch().count(), m_settings.timeZone)
+        .date();
+}
+
+Time Board::dayStart(QDate day) const
+{
+    return Time(std::chrono::milliseconds(day.startOfDay(m_settings.timeZone).toMSecsSinceEpoch()));
+}
+
+// On the collector's own clock, also where that is not a whole number of hours from UTC.
+Time Board::hourStart(Time time) const
+{
+    const auto offset = std::chrono::seconds(m_settings.timeZone.offsetFromUtc(
+        QDateTime::fromMSecsSinceEpoch(time.time_since_epoch().count(), QTimeZone::UTC)));
+    return Time(std::chrono::floor<std::chrono::hours>(time + offset)) - offset;
+}
+
+Notice Board::addNotice(Notice notice)
+{
+    notice.id = m_store.addNotice(notice);
+    emit noticeAdded();
+    return notice;
+}
+
+QList<Notice> Board::noticesAfter(qint64 id) const
+{
+    return m_store.noticesAfter(id, now() - kNoticesFor);
+}
+
+void Board::tick()
+{
+    const Time time = now();
+    settle(time);
+    archiveWhatIsDue(time);
+}
+
+void Board::archiveWhatIsDue(Time now)
+{
+    const Rules &rules = m_settings.rules;
+    QSet<QString> due;
+    for (const auto &[id, member] : m_members) {
+        const Session &session = member.timeline.session();
+        const Time last = std::max(session.lastEventAt, member.unarchivedAt);
+        if (member.archived || !isSet(last))
+            continue;
+        const bool ended = rules.archiveEnded > 0ms && session.state == SessionState::Ended &&
+                           now - last >= rules.archiveEnded;
+        const bool idle = rules.archiveIdle > 0ms && now - last >= rules.archiveIdle;
+        if (ended || idle)
+            due.insert(id);
+    }
+    if (due.isEmpty())
+        return;
+    Store::Transaction transaction(m_store);
+    for (const QString &id : std::as_const(due))
+        m_store.setArchived(id, true, m_members.at(id).unarchivedAt);
+    transaction.commit();
+    for (const QString &id : std::as_const(due))
+        m_members.at(id).archived = true;
+    emit sessionsChanged(due);
+}
+
+// What the deleted events said stays in the session's base, so that it goes on as if they were
+// still there.
+bool Board::prune()
+{
+    const auto keep = m_settings.rules.keepEvents;
+    if (keep <= 0ms)
+        return false;
+    const Time cut = std::max(now() - keep, m_logStart);
+    const QStringList ids = m_store.sessionsWithEventsBefore(cut, kPruneSessions);
+    Store::Transaction transaction(m_store);
+    for (const QString &id : ids) {
+        const QJsonObject base = m_store.base(id);
+        SessionTimeline timeline;
+        if (!base.isEmpty())
+            timeline = SessionTimeline::fromBase(base);
+        std::vector<Event> events;
+        m_store.readEvents(
+            id, [&events](Event &&event) { events.push_back(std::move(event)); }, cut);
+        for (const Event &event : inOrder(std::move(events)))
+            timeline.apply(event, m_settings.rules);
+        m_store.setBase(id, timeline.toBase());
+        m_store.deleteEvents(id, cut);
+    }
+    m_store.deleteNotices(cut);
+    // Also when nothing was that old: from here on an event from before the cut is refused, so the
+    // log has to say so.
+    if (!ids.isEmpty())
+        m_store.setLogStart(cut);
+    transaction.commit();
+    if (ids.isEmpty())
+        return false;
+    m_logStart = cut;
+    for (auto &[id, member] : m_members)
+        member.timeline.trim(cut);
+    return ids.size() == kPruneSessions;
+}
+
+} // namespace highraven

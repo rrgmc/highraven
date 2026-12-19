@@ -1,3 +1,24 @@
 highraven_add_test(tst_collector
     SOURCES tst_collector.cpp
     LIBRARIES highraven_collector_core)
+highraven_add_test(tst_staterules
+    SOURCES tst_staterules.cpp
+    LIBRARIES highraven_collector_core)
+highraven_add_test(tst_sessiontimeline
+    SOURCES tst_sessiontimeline.cpp Events.h
+    LIBRARIES highraven_collector_core)
+highraven_add_test(tst_store
+    SOURCES tst_store.cpp Events.h
+    LIBRARIES highraven_collector_core)
+highraven_add_test(tst_board
+    SOURCES tst_board.cpp Events.h TestBoard.h
+    LIBRARIES highraven_collector_core)
+highraven_add_test(tst_api
+    SOURCES tst_api.cpp Events.h TestBoard.h TestServer.h
+    LIBRARIES highraven_collector_core)
+highraven_add_test(tst_livestream
+    SOURCES tst_livestream.cpp Events.h TestBoard.h TestServer.h
+    LIBRARIES highraven_collector_core)
+highraven_add_test(tst_replay
+    SOURCES tst_replay.cpp Events.h TestBoard.h
+    LIBRARIES highraven_collector_core)

@@ -7,4 +7,7 @@ namespace highraven
 // (docs/design.md, "Executables").
 int protocolVersion();
 
+// The request header that carries it.
+inline constexpr char kProtocolHeader[] = "Highraven-Protocol";
+
 } // namespace highraven

@@ -1,0 +1,13 @@
+# Reports of the thread sanitizer that are Qt's own (6.10.3), seen with a Qt built for it. They come
+# from the thread that QNetworkAccessManager starts, in correct programs. Each line names the one
+# function of Qt that races, never a library or a whole thread, so that a race of ours still shows.
+# Look at them again with every Qt upgrade.
+
+# The HTTP thread deletes its delegate while the main thread deletes the reply.
+race:QHttpThreadDelegate::~QHttpThreadDelegate
+# The manager connects to its thread's signals while the thread starts.
+race:QThread::started
+# Two HTTP threads ask for the system's locale at the same time.
+race:QHttpNetworkConnectionPrivate::prepareRequest
+# At exit, the TLS plugins lock in another order than when they were loaded.
+deadlock:QTlsBackend::~QTlsBackend

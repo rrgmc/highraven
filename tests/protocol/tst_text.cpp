@@ -1,0 +1,157 @@
+#include "protocol/PullRequestUrl.h"
+#include "protocol/Text.h"
+#include "protocol/Time.h"
+
+#include <QTest>
+
+using namespace highraven;
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+
+class TextTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void readsTimes_data();
+    void readsTimes();
+    void refusesOtherTimes_data();
+    void refusesOtherTimes();
+    void cleansLines_data();
+    void cleansLines();
+    void cutsLongLines();
+    void neverCutsACharacterInHalf();
+    void readsPullRequests_data();
+    void readsPullRequests();
+    void refusesOtherAddresses_data();
+    void refusesOtherAddresses();
+};
+
+void TextTest::readsTimes_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<QString>("expected");
+    QTest::newRow("utc") << u"2026-12-18T10:30:05Z"_s << u"2026-12-18T10:30:05.000Z"_s;
+    QTest::newRow("milliseconds") << u"2026-12-18T10:30:05.250Z"_s << u"2026-12-18T10:30:05.250Z"_s;
+    QTest::newRow("one digit") << u"2026-12-18T10:30:05.2Z"_s << u"2026-12-18T10:30:05.200Z"_s;
+    QTest::newRow("cut, not rounded")
+        << u"2026-12-18T10:30:05.9999999Z"_s << u"2026-12-18T10:30:05.999Z"_s;
+    QTest::newRow("west") << u"2026-12-18T22:30:05-03:00"_s << u"2026-12-19T01:30:05.000Z"_s;
+    QTest::newRow("east") << u"2026-12-18T02:30:05.1+05:30"_s << u"2026-12-17T21:00:05.100Z"_s;
+    QTest::newRow("leap day") << u"2028-02-29T00:00:00Z"_s << u"2028-02-29T00:00:00.000Z"_s;
+}
+
+void TextTest::readsTimes()
+{
+    QFETCH(const QString, text);
+    QFETCH(const QString, expected);
+    QCOMPARE(timeToText(timeFromText(text)), expected);
+}
+
+void TextTest::refusesOtherTimes_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::newRow("empty") << u""_s;
+    QTest::newRow("a date") << u"2026-12-18"_s;
+    QTest::newRow("no zone") << u"2026-12-18T10:30:05"_s;
+    QTest::newRow("no such day") << u"2026-02-29T10:30:05Z"_s;
+    QTest::newRow("no such hour") << u"2026-12-18T24:30:05Z"_s;
+    QTest::newRow("no digits") << u"2026-12-18T10:30:05.Z"_s;
+    QTest::newRow("more behind it") << u"2026-12-18T10:30:05Z!"_s;
+    QTest::newRow("words") << u"yesterday"_s;
+}
+
+void TextTest::refusesOtherTimes()
+{
+    QFETCH(const QString, text);
+    QVERIFY(!isSet(timeFromText(text)));
+    QCOMPARE(timeToText(timeFromText(text)), QString());
+}
+
+void TextTest::cleansLines_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<QString>("expected");
+    QTest::newRow("plain") << u"Add a cart"_s << u"Add a cart"_s;
+    QTest::newRow("lines") << u"  Add\n\n a\tcart \r\n"_s << u"Add a cart"_s;
+    QTest::newRow("controls") << u"Add\x1b[31m a\x07 cart"_s << u"Add[31m a cart"_s;
+    QTest::newRow("only space") << u" \n "_s << u""_s;
+}
+
+void TextTest::cleansLines()
+{
+    QFETCH(const QString, text);
+    QFETCH(const QString, expected);
+    QCOMPARE(cleanLine(text), expected);
+    QCOMPARE(cleanLine(cleanLine(text)), expected);
+}
+
+void TextTest::cutsLongLines()
+{
+    const QString exact(80, u'x');
+    QCOMPARE(cleanLine(exact, 80), exact);
+    const QString cut = cleanLine(exact + u'y', 80);
+    QCOMPARE(cut, QString(79, u'x') + u'…');
+    QCOMPARE(cleanLine(cut, 80), cut);
+    // No space before the mark.
+    QCOMPARE(cleanLine(u"one two three"_s, 5), u"one…"_s);
+}
+
+void TextTest::neverCutsACharacterInHalf()
+{
+    const QString wide = u"😀😀😀"_s; // each takes two places in a QString
+    QCOMPARE(cleanLine(wide, 3), wide);
+    QCOMPARE(cleanLine(wide, 2), u"😀…"_s);
+    QCOMPARE(cleanName(wide, 2), u"😀😀"_s);
+}
+
+void TextTest::readsPullRequests_data()
+{
+    QTest::addColumn<QString>("url");
+    QTest::addColumn<QString>("repo");
+    QTest::addColumn<int>("number");
+    QTest::newRow("github") << u"https://github.com/example/shop/pull/42"_s
+                            << u"github.com/example/shop"_s << 42;
+    QTest::newRow("host in capitals")
+        << u"https://GitHub.com/Example/Shop/pull/1"_s << u"github.com/Example/Shop"_s << 1;
+    QTest::newRow("gitlab") << u"https://gitlab.com/example/tools/cli/-/merge_requests/7"_s
+                            << u"gitlab.com/example/tools/cli"_s << 7;
+    QTest::newRow("own server") << u"http://git.example.test:8080/a/b/-/merge_requests/3"_s
+                                << u"git.example.test:8080/a/b"_s << 3;
+}
+
+void TextTest::readsPullRequests()
+{
+    QFETCH(const QString, url);
+    const auto parsed = PullRequestUrl::parse(url);
+    QVERIFY(parsed);
+    QCOMPARE(parsed->url, url);
+    QTEST(parsed->repo, "repo");
+    QTEST(parsed->number, "number");
+}
+
+void TextTest::refusesOtherAddresses_data()
+{
+    QTest::addColumn<QString>("url");
+    QTest::newRow("empty") << u""_s;
+    QTest::newRow("a page below") << u"https://github.com/example/shop/pull/42/files"_s;
+    QTest::newRow("a query") << u"https://github.com/example/shop/pull/42?w=1"_s;
+    QTest::newRow("a line break") << u"https://github.com/example/shop/pull/42\n"_s;
+    QTest::newRow("an issue") << u"https://github.com/example/shop/issues/42"_s;
+    QTest::newRow("zero") << u"https://github.com/example/shop/pull/0"_s;
+    QTest::newRow("a huge number") << u"https://github.com/example/shop/pull/1234567890"_s;
+    QTest::newRow("the folder above") << u"https://github.com/../shop/pull/1"_s;
+    QTest::newRow("another scheme") << u"javascript://github.com/example/shop/pull/1"_s;
+    QTest::newRow("a name and password") << u"https://me:pw@github.com/example/shop/pull/1"_s;
+    QTest::newRow("only a project") << u"https://gitlab.com/shop/-/merge_requests/1"_s;
+    QTest::newRow("very long") << u"https://github.com/example/%1/pull/1"_s.arg(QString(600, u'x'));
+}
+
+void TextTest::refusesOtherAddresses()
+{
+    QFETCH(const QString, url);
+    QVERIFY(!PullRequestUrl::parse(url));
+}
+
+QTEST_GUILESS_MAIN(TextTest)
+#include "tst_text.moc"

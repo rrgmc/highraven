@@ -1,0 +1,35 @@
+#pragma once
+
+#include <QJsonObject>
+#include <QString>
+
+#include <chrono>
+#include <optional>
+
+namespace highraven
+{
+
+// The limits of docs/collector.md, "Clocks". 0 turns a rule off.
+struct Rules {
+    using Duration = std::chrono::milliseconds;
+
+    Duration stuck = std::chrono::minutes(20);
+    Duration backgroundStuck = std::chrono::minutes(20);
+    Duration subagentQuiet = std::chrono::hours(1);
+    Duration ciWait = std::chrono::hours(2);
+    Duration stale = std::chrono::hours(12);
+    Duration archiveEnded = std::chrono::hours(1);
+    Duration archiveIdle = std::chrono::days(7);
+    // Longer than the 30 days that a queue waits: so every ID that a queue can repeat is still
+    // known, and the history of a long trip is whole.
+    Duration keepEvents = std::chrono::days(35);
+
+    // How often the clocks are looked at: a tenth of the stuck limits, between 1 and 30 s.
+    Duration tickInterval() const;
+
+    // Reads "rules" of config.json: {"stuck": "20m", "keep_events": "35d"}. What is not there keeps
+    // its default. Gives nothing for a wrong name or value, and says which in `error`.
+    static std::optional<Rules> fromJson(const QJsonObject &json, QString &error);
+};
+
+} // namespace highraven

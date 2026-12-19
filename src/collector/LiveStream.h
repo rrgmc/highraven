@@ -1,0 +1,92 @@
+#pragma once
+
+#include "collector/Access.h"
+#include "collector/HttpServer.h"
+
+#include <QObject>
+#include <QSet>
+#include <QTimer>
+
+#include <chrono>
+#include <memory>
+#include <optional>
+#include <vector>
+
+namespace highraven
+{
+
+class Board;
+
+// Tells every connected client what changes (docs/protocol.md, "The live stream"). The changes wait
+// with each client, folded together, until it has taken what it was sent before: so a slow one
+// never holds up the others, and never grows in memory.
+class LiveStream : public QObject
+{
+    Q_OBJECT
+
+public:
+    struct Timing {
+        // A burst of changes goes out as one write.
+        std::chrono::milliseconds gather = std::chrono::milliseconds(250);
+        // A comment keeps a quiet stream open through proxies.
+        std::chrono::milliseconds comment = std::chrono::seconds(25);
+        // A client that takes nothing for this long is dropped. It connects again.
+        std::chrono::milliseconds patience = std::chrono::seconds(10);
+    };
+
+    LiveStream(Board &board, const Timing &timing, QObject *parent = nullptr);
+
+    // Starts with a `reset`, after which the client loads everything. `lastNotice` is the newest
+    // notice that it has, when it said so: it gets the later ones of the last hour.
+    void add(HttpStream *stream, const Access &access, std::optional<qint64> lastNotice);
+    // Ends every stream properly and takes no more.
+    void end();
+    bool hasEnded() const { return m_ended; }
+    int clientCount() const { return static_cast<int>(m_clients.size()); }
+
+signals:
+    // A client left, or was dropped.
+    void clientLeft();
+
+private:
+    using Clock = std::chrono::steady_clock;
+
+    struct Client {
+        HttpStream *stream = nullptr; // null once it is closed
+        bool onlyNotices = false;
+        qint64 lastNotice = 0;
+        // What it has not been told yet.
+        bool reset = true;
+        bool notices = true;
+        bool categories = false;
+        bool activity = false;
+        QSet<QString> sessions;
+
+        Clock::time_point written;
+        Clock::time_point progressed;
+
+        bool hasNews() const
+        {
+            return reset || notices || categories || activity || !sessions.isEmpty();
+        }
+    };
+    using Clients = std::vector<std::shared_ptr<Client>>;
+
+    // Notes a change with every client that gets more than notices.
+    template <typename Change>
+    void note(Change change);
+    void gather();
+    void flush();
+    void flushTo(Client &client, QHash<QString, QByteArray> &sessions);
+    void look(); // at the clock
+    void remove(const Client *client);
+
+    Board &m_board;
+    const Timing m_timing;
+    Clients m_clients;
+    QTimer m_gather;
+    QTimer m_look;
+    bool m_ended = false;
+};
+
+} // namespace highraven
