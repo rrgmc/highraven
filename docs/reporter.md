@@ -145,7 +145,7 @@ One line per session, written on its own machine, saying what is being worked on
 ## Sending
 
 - One queue per paired collector, on disk, oldest first. Events go out in batches, each kept until the collector has answered for it.
-- A collector that does not answer is asked for `/healthz` every 5 s, doubling to 30 s, without holding up anything else. Its queue goes out when it is back.
+- A collector that does not answer is asked for `/healthz` every 5 s, doubling to 30 s, without holding up anything else. One that says nothing has 5 s to answer, which on macOS also goes for [a refused connection](platforms.md#qt). Its queue goes out when it is back.
 - A newer event never overtakes the queue.
 - A refused event is dropped and logged. A batch refused as a whole (`400`, `413`) is sent again one event at a time, and only the wrong one is dropped. Everything else is tried again, a refused token too.
 - The token is shown only to what `/healthz` says is a collector, and no redirect is followed.

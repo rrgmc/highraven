@@ -6,6 +6,7 @@
 #include "platform/core/InstanceLock.h"
 #include "platform/core/PrivateFiles.h"
 #include "support/Program.h"
+#include "support/TestFolder.h"
 
 #include <highraven/Version.h>
 
@@ -253,8 +254,8 @@ void ProgramsTest::oneOfEachApp()
 {
     QFETCH(QString, first);
     QFETCH(QString, second);
-    const QTemporaryDir folder;
-    const QTemporaryDir other;
+    const TestFolder folder;
+    const TestFolder other;
 
     Program holder(first, toRun(first, folder.path()));
     holder.start();
@@ -375,7 +376,7 @@ void ProgramsTest::stopsWhenAsked_data()
 void ProgramsTest::stopsWhenAsked()
 {
     QFETCH(QString, name);
-    const QTemporaryDir folder;
+    const TestFolder folder;
     Program program(name, toRun(name, folder.path()));
     program.start();
     QVERIFY2(waitUntilRunning(program, name, folder.path()), program.errorOutput().constData());
@@ -405,7 +406,7 @@ void ProgramsTest::keepsItsFilesInOneFolder()
 
 void ProgramsTest::collectorTellsItsStatus()
 {
-    const QTemporaryDir folder;
+    const TestFolder folder;
     const AppPaths paths(folder.path());
     QVERIFY(QDir().mkpath(paths.dataFolder(App::Collector)));
     QFile config(paths.configFile(App::Collector));

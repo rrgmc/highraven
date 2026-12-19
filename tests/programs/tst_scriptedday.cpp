@@ -9,6 +9,7 @@
 #include "protocol/ProtocolVersion.h"
 #include "reporter/Spool.h"
 #include "support/Program.h"
+#include "support/TestFolder.h"
 
 #include <QDeadlineTimer>
 #include <QDir>
@@ -22,7 +23,6 @@
 #include <QProcessEnvironment>
 #include <QSqlDatabase>
 #include <QSqlQuery>
-#include <QTemporaryDir>
 #include <QTest>
 #include <QUuid>
 
@@ -93,6 +93,7 @@ private:
     // One hook, from its start to its end.
     void hook(const QString &session, const QString &name, const QJsonObject &input = {});
     std::unique_ptr<Program> reporterCommand(const QString &command) const;
+    void tellReporter(const QString &command) const; // which must work
     void startCollector();
     void stopCollector();
     bool isReporterRunning() const;
@@ -106,10 +107,9 @@ private:
     QJsonObject session(const QString &id);
 
     bool m_failed = false;
-    QTemporaryDir m_folder;
+    TestFolder m_folder{u"data"_s};
     std::unique_ptr<AppPaths> m_paths;
     std::unique_ptr<Program> m_collector;
-    std::unique_ptr<Program> m_reporter; // only while the test started it itself
     QNetworkAccessManager m_network;
     std::map<QString, QStringList> m_expected; // by session, the types in their order
 };
@@ -144,8 +144,7 @@ void ScriptedDayTest::init()
 
 void ScriptedDayTest::cleanupTestCase()
 {
-    m_reporter.reset();
-    // The one that a hook started is nobody's child.
+    // The one that a hook or `start` started is nobody's child.
     if (isReporterRunning()) {
         reporterCommand(u"stop"_s)->run();
         if (isReporterRunning())
@@ -198,6 +197,13 @@ std::unique_ptr<Program> ScriptedDayTest::reporterCommand(const QString &command
 {
     return std::make_unique<Program>(
         u"highraven-reporter"_s, QStringList{u"--data"_s, at(u"data"_s), command}, at(u"home"_s));
+}
+
+void ScriptedDayTest::tellReporter(const QString &command) const
+{
+    const auto reporter = reporterCommand(command);
+    QVERIFY(reporter->run());
+    QVERIFY2(reporter->process().exitCode() == 0, reporter->errorOutput().constData());
 }
 
 void ScriptedDayTest::startCollector()
@@ -386,9 +392,7 @@ void ScriptedDayTest::theCollectorComesBack()
 // On purpose, so the hooks keep their events and leave it alone.
 void ScriptedDayTest::reporterIsStopped()
 {
-    const auto stop = reporterCommand(u"stop"_s);
-    QVERIFY(stop->run());
-    QVERIFY2(stop->process().exitCode() == 0, stop->errorOutput().constData());
+    tellReporter(u"stop"_s);
     hook(u"cut-off"_s, u"PostToolUse"_s, tool(u"Edit"_s));
     QVERIFY(!isReporterRunning());
     QCOMPARE(Spool(*m_paths).files().size(), 1);
@@ -408,21 +412,18 @@ void ScriptedDayTest::theMachineSleeps()
         event.input = QJsonDocument::fromJson(inputOf(name, u"sleeps"_s, {})).object();
         QVERIFY(Spool(*m_paths).write(event, nullptr));
     }
-    m_reporter = reporterCommand(u"run"_s);
-    m_reporter->start();
-    QVERIFY2(m_reporter->waitForOutput("running for"), m_reporter->errorOutput().constData());
+    tellReporter(u"start"_s);
     hook(u"sleeps"_s, u"PostToolUse"_s, tool(u"Bash"_s));
-    const qint64 received = reporterStatus()["pid"_L1].toInteger();
-    QCOMPARE(received, m_reporter->process().processId());
+    const qint64 id = reporterStatus()["pid"_L1].toInteger();
     QTRY_VERIFY(isAllSent());
 
     // It holds its lock and its port, but answers nobody, so a hook keeps its event after all. The
     // question reaches Reporter too, once it goes on: the same event by both ways.
-    QVERIFY(m_reporter->freeze());
+    QVERIFY(freezeProcess(id));
     hook(u"sleeps"_s, u"PostToolUse"_s, tool(u"Write"_s));
     hook(u"sleeps"_s, u"Stop"_s, reply(u"Good morning."_s));
     QCOMPARE(Spool(*m_paths).files().size(), 2);
-    QVERIFY(m_reporter->goOn());
+    QVERIFY(resumeProcess(id));
     QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), 30000);
 }
 
@@ -453,8 +454,8 @@ void ScriptedDayTest::everyEventOnce()
     const QJsonObject collector = reporterStatus()["collectors"_L1][0].toObject();
     QCOMPARE(collector["refused"_L1].toInt(-1), 0);
     QCOMPARE(collector["dropped"_L1].toInt(-1), 0);
-    QVERIFY(m_reporter->stop());
-    QCOMPARE(m_reporter->process().exitCode(), 0);
+    tellReporter(u"stop"_s);
+    QVERIFY(!isReporterRunning());
     stopCollector();
 
     std::map<QString, QStringList> logged;
