@@ -61,6 +61,7 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 - **`terminal-notifier`** opens a URL on a click, and replaces older notices of the same group. Homebrew's build is signed ad hoc, so macOS refuses its notices until the app is registered with `lsregister -f`, opened once, and allowed in the settings.
 - With the screen locked, the content is hidden by the preview setting. Under Focus, notices are held and shown afterwards.
 - The first connection of a new background program to the local network can fail once, most likely while macOS asks about or checks the access. Try again before reporting an error.
+- Discovery over loopback worked at once from an app of its own, with no question from the system (M4, macOS 27.3). Real broadcasts are still to be tried.
 
 ## Starting at logon
 
@@ -124,12 +125,14 @@ How the collector's HTTPS works on each system (M4, Qt 6.10.3). The collector ha
 
 ### macOS (Secure Transport)
 
-Measured on macOS 27.3, Apple silicon, with a program signed ad hoc and a key of 2048 bits:
+Measured on macOS 27.3, Apple silicon, with the classes of `src/secure` in a program signed ad hoc:
 
-- It works as it comes: the right fingerprint was answered, a wrong one failed in the handshake with no request reaching the server, and 20 of 20 new connections took about 7 ms each. It speaks TLS 1.2 at most.
-- **No prompt and no keychain item,** neither for the first build nor after a rebuild. This was seen with a scratch home folder and keychain, not with the real ones. Qt probably imports the key into memory only, which needs macOS 15: on 13 and 14 it may go into the default keychain and ask. Not tested there. `QT_SSL_USE_TEMPORARY_KEYCHAIN=1`, set before the first use of TLS, also works and left no files.
+- It works as it comes: the right fingerprint was answered, a wrong one failed in the handshake with no request reaching the server, and 20 of 20 new connections took about 9 ms each with the key of 3072 bits. It speaks TLS 1.2 at most.
+- **No prompt and no keychain item,** at the first start, the second one and after a rebuild. This was seen with a scratch home folder and keychain, and then with the user's own login keychain. Qt probably imports the key into memory only, which needs macOS 15: on 13 and 14 it may go into the default keychain and ask. Not tested there. `QT_SSL_USE_TEMPORARY_KEYCHAIN=1`, set before the first use of TLS, also works and left no files.
 - It works in a session of its own, with a bare environment and with no default keychain. Not tested: with nobody logged in, and from a real LaunchAgent.
 - The key and the certificate need only Security and CoreFoundation: `SecKeyCreateRandomKey` with `kSecAttrIsPermanent` false, its PKCS#1 form, and a certificate encoded by hand. Qt loads both, and OpenSSL verifies them.
+- **Apple's signing hides one kind of damage.** A changed private exponent still gave the right signature (24 of 24), because the signature is worked out from the other numbers. Any other changed number of the key, the primes included, was refused (24 of 24 each). So `CollectorIdentity` opens a file whose private exponent alone is damaged. It serves as before on macOS, but `EVP_PKEY_check` would refuse it on Linux.
+- **Qt tries only the first address of a name when that one refuses at once.** "localhost" is `::1` first on macOS, so a server on `127.0.0.1` was never reached, and neither would be any name with both kinds of address. `PinnedClient` asks the other addresses itself, as long as nothing can have been sent.
 - OpenSSL is not shipped. If it is ever needed, `libssl.3` and `libcrypto.3` in the bundle's `Contents/Frameworks` are enough for Qt to use it.
 
 ### Linux (OpenSSL)

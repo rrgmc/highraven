@@ -105,7 +105,7 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 - The ranked list, discovery, and moving between collectors.
 - A queue per collector, with the 30 days and the size limit.
 
-**As built, the first part** (what stands alone, in `src/secure` and `src/discovery`; checked on Windows 11 and in a Debian 13 container, not yet on macOS):
+**As built, the first part** (what stands alone, in `src/secure` and `src/discovery`; checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
 
 - The collector's key and certificate (`CollectorIdentity`), made by each system's own cryptography. A missing or damaged part is an error, never silently a new collector.
 - `PinnedClient` sends nothing before it has checked the server's fingerprint. A test server that keeps every decrypted byte got none from a client that expected another key.
