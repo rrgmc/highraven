@@ -9,6 +9,7 @@
 namespace highraven
 {
 
+class CollectorData;
 class DashboardStore;
 class LayoutEditor;
 class LayoutView;
@@ -22,6 +23,8 @@ struct DashboardServices {
     const PanelRegistry &registry;
     LayoutEditor &editor;
     LockState &locks;
+    // For the button that says which collector is shown. A window without one has no button.
+    CollectorData *data;
 };
 
 // One dashboard, shown. It follows the store and the lock, and moves whole between the main window

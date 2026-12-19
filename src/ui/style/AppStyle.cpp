@@ -225,6 +225,18 @@ void AppStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *optio
                              QPainter *painter, const QWidget *widget) const
 {
     switch (element) {
+    case PE_IndicatorCheckBox:
+    case PE_IndicatorRadioButton:
+        // In the dark Windows gives a window behind another the window's own
+        // colour as accent, and a ticked box its fill in it: none (Qt 6.10).
+        if (const auto *button = qstyleoption_cast<const QStyleOptionButton *>(option)) {
+            QStyleOptionButton fixed = *button;
+            fixed.palette.setColor(QPalette::Inactive, QPalette::Accent,
+                                   button->palette.color(QPalette::Active, QPalette::Accent));
+            QProxyStyle::drawPrimitive(element, &fixed, painter, widget);
+            return;
+        }
+        break;
     case PE_FrameTabBarBase: {
         // A hairline under the tabs instead of the platform's base.
         painter->save();

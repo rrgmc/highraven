@@ -225,7 +225,7 @@ Both may decide that the same session needs me.
 
 ### One UI
 
-One UI runs per user and data folder. A second start asks the first one to show its window, over a local socket that only the user can open, and ends. A message is one line of JSON, such as `{"do":"show"}`; a clicked notification will send `{"do":"openSession","id":"..."}` the same way. The UI speaks first and gives its process ID, because on Windows the caller must let that process take the keyboard before it asks.
+One UI runs per user and data folder. A second start asks the first one to show its window, over a local socket that only the user can open, and ends. A message is one line of JSON, such as `{"do":"show"}`. `{"do":"openSession","id":"..."}` opens a session's [details window](#session-details), also while the UI is still connecting: a clicked notification will send it. The UI speaks first and gives its process ID, because on Windows the caller must let that process take the keyboard before it asks.
 
 ### Panels and layout
 
@@ -250,6 +250,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Filter:** a form. State, project, machine, account, category and age, plus the agent kind once there is more than one. Each field can include or exclude values. Values of one field are alternatives, fields narrow each other, and an exclusion always wins.
 - **Categories are matched by name,** because each collector has its own. When the current collector has no category of that name, the panel says so instead of looking empty.
 - **A value that no longer exists,** such as a project with no sessions left, stays in the filter and is marked in the form.
+- **In the form,** each field shows its values as buttons. A click goes from "any" to "only this" to "not this". They are drawn by us: no native control has three such states, and Qt's check boxes in lists are misplaced on macOS 27.
 
 ### Panel types
 
@@ -271,9 +272,10 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **The summary,** under the title, cut to the row's width with the full text in the tooltip, then its age and a **manual** badge for an on-demand one. A summary older than the session's last prompt is dimmed: the session has moved on.
 - **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.
 - **Working time** beside the age, with the waiting and idle times in its tooltip.
-- **One line per repository,** most recently touched first: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment.
+- **One line per repository,** most recently touched first: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
 - **Attention:** a failing check on an open pull request gives the row the same edge as an error and a "checks failing" badge, without changing its state. The exception is a head commit on the default branch: that failure is the branch's, and would mark every session whose checkout sits on it.
 - **Possibly stuck** and **stale** badges; stale and ended rows are faded.
+- **In a narrow panel** (below 600 pixels) the category, the place and the numbers go to a line of their own, so that the title keeps its room.
 
 Default grouping: project, then machine. Groups holding a session that needs input come first, then by name; state groups go needs input, error, working, background, ready, idle, ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
 
@@ -287,7 +289,12 @@ When the current collector does not know the session, as with a notification fro
 
 - One live connection and one copy of the sessions serve every panel. Panels filter, group and order that copy themselves, so ten panels cost the collector the same as one.
 - Activity is loaded in pages, so its filter is applied by the collector, through the API.
-- With no collector reachable, the panels keep what they last showed, marked with its time.
+- With no collector reachable, the panels keep what they last showed, marked with its time. What would change something is disabled until it answers.
+- **Hidden panels do no work.** A panel in another tab, or on another dashboard, is brought up to date when it is shown.
+- **What the user looks at stays in its place** when sessions come, go or move, and so does the selection.
+- **A change shows when the collector tells it,** never before, so every window and every computer shows the same.
+- **Archived sessions** are in the copy only while a panel shows them. The details window asks the collector for a session that the copy does not have.
+- **Until M4** there is one collector, on this machine, over plain HTTP. The UI takes its address and token from `collector/config.json` of the same data folder, or from its own `ui/config.json`: `{"collector": {"name": "Home", "address": "http://127.0.0.1:47611", "token": "…"}}`. An address on another machine is refused, because plain HTTP would show the token to the network. `CollectorChoice` (in `src/ui/data`) is the interface behind which M4 puts the paired ones.
 
 ### Storage
 

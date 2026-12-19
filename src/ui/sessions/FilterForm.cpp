@@ -1,0 +1,167 @@
+#include "ui/sessions/FilterForm.h"
+
+#include "ui/data/CollectorData.h"
+#include "ui/data/Texts.h"
+#include "ui/sessions/ValueChip.h"
+#include "ui/style/FlowLayout.h"
+
+#include <QComboBox>
+#include <QFormLayout>
+#include <QLabel>
+
+#include <algorithm>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+QStringList valuesOf(const CollectorData &collector, QString Session::*member)
+{
+    QSet<QString> values;
+    for (const SessionPointer &known : collector.sessions())
+        values.insert(known->session.*member);
+    QStringList sorted = values.values();
+    std::ranges::sort(sorted, [](const QString &a, const QString &b) {
+        return QString::localeAwareCompare(a, b) < 0;
+    });
+    return sorted;
+}
+
+} // namespace
+
+FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filter, QWidget *parent)
+    : QWidget(parent), m_filter(filter), m_form(new QFormLayout(this))
+{
+    m_form->setContentsMargins(0, 0, 0, 0);
+    m_form->setVerticalSpacing(10);
+    m_form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    m_form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+
+    using enum SessionState;
+    QList<Value> states;
+    for (const SessionState state :
+         {NeedsInput, Error, Working, Background, Ready, Idle, Ended, Unknown})
+        states.append({toText(state), texts::state(state)});
+    addField(tr("State:"), u"filterState"_s, states, &SessionFilter::state);
+
+    QList<Value> categories;
+    for (const Category &category : collector.categories().categories)
+        categories.append({category.name, category.name});
+    categories.append({QString(), texts::uncategorized()});
+    addField(tr("Category:"), u"filterCategory"_s, categories, &SessionFilter::category);
+
+    const auto add = [&](const QString &name, const QString &objectName, QString Session::*of,
+                         SessionFilter::Field SessionFilter::*member, const QString &none) {
+        QList<Value> values;
+        const QStringList known = valuesOf(collector, of);
+        for (const QString &value : known)
+            values.append({value, value.isEmpty() ? none : value});
+        addField(name, objectName, values, member);
+    };
+    add(tr("Project:"), u"filterProject"_s, &Session::project, &SessionFilter::project,
+        tr("(no project)"));
+    add(tr("Machine:"), u"filterMachine"_s, &Session::machine, &SessionFilter::machine,
+        tr("(no machine)"));
+    add(tr("Account:"), u"filterAccount"_s, &Session::account, &SessionFilter::account,
+        tr("(no account)"));
+    const QStringList agents = valuesOf(collector, &Session::agent);
+    if (agents.size() > 1 || !filter.agent.isEmpty()) {
+        QList<Value> values;
+        for (const QString &agent : agents)
+            values.append({agent, texts::agent(agent)});
+        addField(tr("Agent:"), u"filterAgent"_s, values, &SessionFilter::agent);
+    }
+
+    m_age = new QComboBox(this);
+    m_age->setObjectName(u"filterAge"_s);
+    QList<qint64> ages{0, 3600, 4 * 3600, 24 * 3600, 3 * 86400, 7 * 86400, 30 * 86400};
+    const qint64 age = filter.maxAge.count();
+    if (!ages.contains(age)) {
+        ages.append(age);
+        std::ranges::sort(ages);
+    }
+    for (const qint64 seconds : ages)
+        m_age->addItem(texts::maxAge(std::chrono::seconds(seconds)), seconds);
+    m_age->setCurrentIndex(int(ages.indexOf(age)));
+    m_age->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    connect(m_age, &QComboBox::currentIndexChanged, this, &FilterForm::changed);
+    m_form->addRow(tr("Last active:"), m_age);
+}
+
+void FilterForm::addField(const QString &name, const QString &objectName, QList<Value> values,
+                          SessionFilter::Field SessionFilter::*member)
+{
+    // Categories are matched whatever their case.
+    const auto isSame = [&](const QString &a, const QString &b) {
+        return a.compare(b, member == &SessionFilter::category ? Qt::CaseInsensitive
+                                                               : Qt::CaseSensitive) == 0;
+    };
+    const SessionFilter::Field &field = m_filter.*member;
+    const qsizetype known = values.size();
+    for (const QString &value : field.include + field.exclude) {
+        if (std::ranges::none_of(values,
+                                 [&](const Value &other) { return isSame(other.value, value); }))
+            values.append({value, value});
+    }
+    auto *box = new QWidget(this);
+    box->setObjectName(objectName);
+    auto *flow = new FlowLayout(box);
+    Field made{member, {}};
+    for (qsizetype i = 0; i < values.size(); ++i) {
+        auto *chip = new ValueChip(values[i].value, values[i].text, box);
+        const auto has = [&](const QStringList &list) {
+            return std::ranges::any_of(
+                list, [&](const QString &value) { return isSame(value, values[i].value); });
+        };
+        chip->setGone(i >= known);
+        chip->setChoice(has(field.exclude)   ? ValueChip::Choice::Not
+                        : has(field.include) ? ValueChip::Choice::Only
+                                             : ValueChip::Choice::Any);
+        connect(chip, &ValueChip::choiceChanged, this, &FilterForm::changed);
+        flow->addWidget(chip);
+        made.chips.append(chip);
+    }
+    if (values.isEmpty()) {
+        auto *none = new QLabel(tr("none yet"), box);
+        none->setForegroundRole(QPalette::PlaceholderText);
+        flow->addWidget(none);
+    }
+    QSizePolicy policy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+    policy.setHeightForWidth(true);
+    box->setSizePolicy(policy);
+    m_form->addRow(name, box);
+    m_fields.append(made);
+}
+
+SessionFilter FilterForm::filter() const
+{
+    SessionFilter filter = m_filter; // with the fields that are not offered
+    for (const Field &field : m_fields) {
+        SessionFilter::Field chosen;
+        for (const ValueChip *chip : field.chips) {
+            if (chip->choice() == ValueChip::Choice::Only)
+                chosen.include << chip->value();
+            else if (chip->choice() == ValueChip::Choice::Not)
+                chosen.exclude << chip->value();
+        }
+        filter.*field.member = chosen;
+    }
+    filter.maxAge = std::chrono::seconds(m_age->currentData().toLongLong());
+    return filter;
+}
+
+void FilterForm::clear()
+{
+    for (const Field &field : std::as_const(m_fields)) {
+        for (ValueChip *chip : field.chips)
+            chip->setChoice(ValueChip::Choice::Any);
+    }
+    m_age->setCurrentIndex(0);
+    emit changed();
+}
+
+} // namespace highraven

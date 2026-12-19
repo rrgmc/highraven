@@ -1,0 +1,329 @@
+// Activity, Hours, the details windows and the button of the collector, over the real collector.
+#include "LivePanels.h"
+#include "samples/SampleSessions.h"
+#include "ui/CollectorButton.h"
+#include "ui/MainWindow.h"
+#include "ui/data/ActivityModel.h"
+#include "ui/data/HoursModel.h"
+#include "ui/data/Texts.h"
+#include "ui/sessions/SessionDetails.h"
+
+#include <QCalendarWidget>
+#include <QLabel>
+#include <QMenuBar>
+#include <QScrollBar>
+#include <QSplitter>
+#include <QTemporaryDir>
+#include <QToolButton>
+
+using namespace highraven;
+using namespace highraven::testing;
+
+class SessionWindowsTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase() { QApplication::setStyle(new AppStyle); }
+
+    void init()
+    {
+        live = std::make_unique<LivePanels>();
+        live->board().apply(samples::events(live->now()));
+        live->board().tick();
+    }
+
+    void cleanup()
+    {
+        panel.reset();
+        live.reset();
+    }
+
+    void activityInPages_data()
+    {
+        QTest::addColumn<bool>("isNewDay");
+        QTest::newRow("at any time") << false;
+        QTest::newRow("just after midnight") << true;
+    }
+
+    // It loads the next page as the view comes to the end.
+    void activityInPages()
+    {
+        QFETCH(bool, isNewDay);
+        if (isNewDay) {
+            live = std::make_unique<LivePanels>();
+            live->server.board.setTime(Time(
+                std::chrono::milliseconds(QDate::currentDate().startOfDay().toMSecsSinceEpoch())));
+        }
+        live->board().apply(samples::manyEvents(100, live->now()));
+        start("activity");
+        RowListView *list = this->list("activityList");
+        QTRY_VERIFY(list->model()->rowCount() > 1);
+        const int first = list->model()->rowCount();
+        QVERIFY(first <= ActivityModel::kPageSize + 3); // and the headings of the days
+        QTRY_VERIFY_WITH_TIMEOUT(scrollToEnd(list), 15000);
+        QVERIFY(list->model()->rowCount() > first);
+
+        // Something new comes at the top, and the view stays where it is.
+        const int rows = list->model()->rowCount();
+        const QString last = keyOf(list, rows - 1);
+        Script fresh("fresh");
+        live->board().apply({fresh.start(live->now())});
+        // The first of a day comes with the day's heading.
+        const auto *model = qobject_cast<ActivityModel *>(list->model());
+        QTRY_VERIFY(model->at(1) && model->at(1)->entry.sessionId == fresh.key());
+        const int end = model->rowCount() - 1;
+        QVERIFY(end == rows || end == rows + 1);
+        if (isNewDay)
+            QCOMPARE(end, rows + 1);
+        QCOMPARE(keyOf(list, end), last);
+        QVERIFY(list->visualRect(model->index(end, 0)).intersects(list->viewport()->rect()));
+    }
+
+    void activityOpensItsSession()
+    {
+        start("activity");
+        RowListView *list = this->list("activityList");
+        QTRY_VERIFY(list->model()->rowCount() > 1);
+        const auto *model = qobject_cast<ActivityModel *>(list->model());
+        const QPoint at = list->visualRect(model->index(1, 0)).center();
+        QTest::mouseDClick(list->viewport(), Qt::LeftButton, Qt::NoModifier, at);
+        auto *details = qobject_cast<SessionDetails *>(windowNamed("sessionDetails"));
+        QVERIFY(details);
+        QCOMPARE(details->session(), model->at(model->index(1, 0))->entry.sessionId);
+        details->close();
+        // The heading of the day opens nothing.
+        QTest::mouseDClick(list->viewport(), Qt::LeftButton, Qt::NoModifier,
+                           list->visualRect(model->index(0, 0)).center());
+        QVERIFY(!windowNamed("sessionDetails"));
+    }
+
+    void hoursOfOtherDays()
+    {
+        start("hours");
+        const auto *model = qobject_cast<HoursModel *>(list("hoursList")->model());
+        QTRY_VERIFY(model->isLoaded());
+        const auto button = [this](const char *name) {
+            return panel->findChild<QToolButton *>(name);
+        };
+        QCOMPARE(button("chooseDay")->text(), QStringLiteral("Today"));
+        QVERIFY(!button("nextDay")->isEnabled());
+        QVERIFY(button("today")->isHidden());
+        QVERIFY(panel->findChild<QLabel *>("dayWorked")->text().endsWith(" worked"));
+
+        const QDate today = model->today();
+        button("previousDay")->click();
+        QTRY_COMPARE(model->day(), today.addDays(-1));
+        QCOMPARE(button("chooseDay")->text(), QStringLiteral("Yesterday"));
+        QVERIFY(!model->isToday());
+        QVERIFY(button("nextDay")->isEnabled());
+
+        // The calendar offers what the collector still knows.
+        button("chooseDay")->click();
+        auto *calendar = qobject_cast<QCalendarWidget *>(windowNamed("dayCalendar"));
+        QVERIFY(calendar);
+        QCOMPARE(calendar->selectedDate(), today.addDays(-1));
+        QCOMPARE(calendar->maximumDate(), today);
+        QCOMPARE(calendar->minimumDate(), model->firstDay());
+        emit calendar->clicked(model->firstDay());
+        QTRY_COMPARE(model->day(), model->firstDay());
+        QVERIFY(!button("previousDay")->isEnabled());
+
+        button("today")->click();
+        QTRY_VERIFY(model->isToday() && model->day() == today);
+        QVERIFY(button("today")->isHidden());
+    }
+
+    void details()
+    {
+        QVERIFY(live->connect());
+        SessionDetails *details = live->panels.windows.open("claude:checkout");
+        QCOMPARE(live->panels.windows.open("claude:checkout"), details);
+        QVERIFY(QTest::qWaitForWindowExposed(details));
+        QCOMPARE(details->windowTitle(), QStringLiteral("Fix the login button on narrow phones"));
+        const auto text = [&](const char *name) {
+            const auto *label = details->findChild<QLabel *>(name);
+            return label->isVisible() ? label->text() : QString();
+        };
+        QVERIFY(text("question").startsWith("The old layout is still used"));
+        QVERIFY(text("summary").startsWith("Moved the button"));
+        QVERIFY(text("tokens").contains("claude-opus-5-5"));
+        QVERIFY(text("times").contains("working"));
+        auto *timeline = details->findChild<RowListView *>("timeline");
+        QTRY_VERIFY(timeline->model()->rowCount() > 5);
+
+        // It follows the session.
+        Script answered("checkout");
+        Event turn = answered.event(EventType::TurnStart, live->now());
+        turn.id = "another-turn";
+        live->board().apply({turn});
+        QTRY_VERIFY(details->findChild<QLabel *>("question")->isHidden());
+
+        auto *archive = details->findChild<QToolButton *>("archiveButton");
+        QCOMPARE(archive->text(), QStringLiteral("Archive"));
+        archive->click();
+        // It is gone from the copy, and the window still knows it.
+        QTRY_COMPARE(archive->text(), QStringLiteral("Bring Back"));
+        QVERIFY(!live->data().find("claude:checkout"));
+        archive->click();
+        QTRY_COMPARE(archive->text(), QStringLiteral("Archive"));
+
+        // Under each other when it is narrow.
+        auto *splitter = details->findChild<QSplitter *>();
+        QCOMPARE(splitter->orientation(), Qt::Horizontal);
+        details->resize(480, 700);
+        QTRY_COMPARE(splitter->orientation(), Qt::Vertical);
+
+        const QPointer<SessionDetails> guard(details);
+        QTest::keyClick(details, Qt::Key_Escape);
+        QTRY_VERIFY(!guard);
+    }
+
+    void detailsOfAnUnknownSession()
+    {
+        // Asked for before there is an answer, as by a click on a notification that starts the UI.
+        SessionDetails *details = live->panels.windows.open("claude:nobody/ever?");
+        QVERIFY(details->isVisible());
+        QVERIFY(!details->known());
+        QVERIFY(live->connect());
+        QTRY_VERIFY(messageOf(*details).contains("Home does not know this session"));
+
+        // Until it does.
+        Script late("nobody/ever?");
+        Event event = late.start(live->now());
+        event.title = "Here it is";
+        event.titleSource = TitleSource::Custom;
+        live->board().apply({event});
+        QTRY_COMPARE(details->windowTitle(), QStringLiteral("Here it is"));
+
+        // And not any more with another collector.
+        TestServer other;
+        live->panels.choice.known.append({"two", "Office", other.url({})});
+        live->panels.choice.choose("two");
+        QTRY_VERIFY(messageOf(*details).contains("Office does not know this session"));
+        QVERIFY(!details->known());
+        details->close();
+    }
+
+    void detailsWithoutTheCollector()
+    {
+        live->panels.choice.known[0].address = QUrl("http://127.0.0.1:1");
+        live->data().start();
+        SessionDetails *details = live->panels.windows.open("claude:checkout");
+        QTRY_VERIFY(messageOf(*details).contains("Home does not answer"));
+        live->panels.choice.known[0].address = live->server.url({});
+        live->data().client().reconnect();
+        QTRY_VERIFY(details->known());
+
+        live->panels.choice.known[0].address = QUrl("http://127.0.0.1:1");
+        live->data().client().reconnect();
+        auto *note = details->findChild<QLabel *>("panelNote");
+        QTRY_VERIFY(note->isVisible());
+        QVERIFY(details->known()); // with what it had
+        QVERIFY(!details->findChild<QToolButton *>("archiveButton")->isEnabled());
+        details->close();
+    }
+
+    void collectorButton()
+    {
+        CollectorButton button(live->data());
+        button.show();
+        QVERIFY(live->connect());
+        QCOMPARE(button.text(), QStringLiteral("Home"));
+        QVERIFY(button.toolTip().contains("Connected"));
+        QVERIFY(button.toolTip().contains("Chosen automatically"));
+
+        TestServer other;
+        live->panels.choice.known.append({"two", "The office", other.url({})});
+        QMenu *menu = button.menu();
+        emit menu->aboutToShow();
+        QVERIFY(menu->findChild<QAction *>("automatic")->isChecked());
+        QVERIFY(!menu->findChild<QAction *>("reconnect"));
+        actionOf(*menu, "The office")->trigger();
+        QCOMPARE(button.text(), QStringLiteral("The office"));
+        QTRY_VERIFY(live->data().isLive());
+        QVERIFY(live->data().sessions().isEmpty());
+        QVERIFY(button.toolTip().contains("Chosen by hand"));
+        emit menu->aboutToShow();
+        QVERIFY(actionOf(*menu, "The office")->isChecked());
+
+        live->panels.choice.known[1].address = QUrl("http://127.0.0.1:1");
+        live->data().client().reconnect();
+        QTRY_VERIFY(button.toolTip().contains("Does not answer"));
+        emit menu->aboutToShow();
+        live->panels.choice.known[1].address = other.url({});
+        QAction *retry = menu->findChild<QAction *>("reconnect");
+        QVERIFY(retry);
+        retry->trigger();
+        QTRY_VERIFY(live->data().isLive());
+    }
+
+    // The whole window, as the program makes it.
+    void mainWindow()
+    {
+        const QTemporaryDir folder;
+        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
+        live->panels.windows.setAppActions(window.appActions());
+        live->data().start();
+        window.start();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        auto *sessions = window.findChild<RowListView *>("sessionList");
+        auto *activity = window.findChild<RowListView *>("activityList");
+        QVERIFY(sessions && activity);
+        QTRY_VERIFY(sessions->model()->rowCount() > 10 && activity->model()->rowCount() > 10);
+        QVERIFY(window.findChild<CollectorButton *>()->isVisible());
+
+        // What a command could not do is said. Nothing that the user sees changed.
+        live->data().setArchived("claude:nobody", true);
+        QTRY_VERIFY(window.findChild<QWidget *>("banner")->isVisible());
+
+#ifndef Q_OS_MACOS
+        for (const QAction *action : window.menuBar()->actions())
+            QVERIFY(action->text() != "&Window");
+#else
+        auto *menu = window.findChild<QMenu *>("windowMenu");
+        QVERIFY(menu);
+        QCOMPARE(menu->actions().constFirst()->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_M));
+#endif
+        window.close();
+    }
+
+private:
+    void start(const QString &type)
+    {
+        QVERIFY(live->connect());
+        panel = live->make(type);
+        panel->resize(600, 400);
+        panel->show();
+        QVERIFY(QTest::qWaitForWindowExposed(panel.get()));
+    }
+    RowListView *list(const char *name) const { return panel->findChild<RowListView *>(name); }
+    static QString keyOf(const RowListView *view, int row)
+    {
+        return qobject_cast<RowModel *>(view->model())->keyAt(row);
+    }
+    // True once there is nothing more to load.
+    static bool scrollToEnd(RowListView *view)
+    {
+        view->scrollToBottom();
+        const auto *model = qobject_cast<ActivityModel *>(view->model());
+        return model->isComplete() &&
+               view->verticalScrollBar()->value() == view->verticalScrollBar()->maximum();
+    }
+    static QString messageOf(const SessionDetails &details)
+    {
+        const auto *message = details.findChild<QWidget *>("noSession");
+        if (!message || !message->isVisible())
+            return {};
+        QStringList texts;
+        for (const QLabel *label : message->findChildren<QLabel *>())
+            texts << label->text();
+        return texts.join(QLatin1Char('\n'));
+    }
+
+    std::unique_ptr<LivePanels> live;
+    std::unique_ptr<PanelWidget> panel;
+};
+
+QTEST_MAIN(SessionWindowsTest)
+#include "tst_sessionwindows.moc"

@@ -1,0 +1,286 @@
+// The session list without a widget: the filter, the groups, the order, and what changes it.
+#include "Fakes.h"
+#include "ui/data/SessionListModel.h"
+
+#include <QAbstractItemModelTester>
+#include <QJsonArray>
+#include <QMimeData>
+#include <QSignalSpy>
+#include <QTest>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace std::chrono_literals;
+
+namespace
+{
+
+// "[shop 2]" for a group, the ID for a session, both after a space for each group they are in.
+QStringList linesOf(const SessionListModel &model)
+{
+    QStringList lines;
+    for (const SessionRow &row : model.rows()) {
+        const QString text =
+            row.isGroup ? QStringLiteral("[%1 %2]").arg(row.label).arg(row.count) : row.key;
+        lines << QString(row.depth, u' ') + text;
+    }
+    return lines;
+}
+
+SessionListSettings groupedBy(const QList<GroupLevel> &group)
+{
+    SessionListSettings settings;
+    settings.group = group;
+    return settings;
+}
+
+} // namespace
+
+class SessionListTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init()
+    {
+        choice = std::make_unique<FakeChoice>();
+        data = std::make_unique<CollectorData>(*choice);
+        model = std::make_unique<SessionListModel>(*data);
+        tester = std::make_unique<QAbstractItemModelTester>(
+            model.get(), QAbstractItemModelTester::FailureReportingMode::QtTest);
+    }
+    void cleanup()
+    {
+        tester.reset();
+        model.reset();
+        data.reset();
+        choice.reset();
+    }
+
+    // Projects with a session that needs input come first, then by name, and none last.
+    void groupsByDefault()
+    {
+        put(madeSession("a", SessionState::Working, "zoo"));
+        put(madeSession("b", SessionState::Working, "Apple"));
+        put(madeSession("c", SessionState::NeedsInput, "melon", "desktop"));
+        put(madeSession("d", SessionState::Ready, "melon"));
+        put(madeSession("e", SessionState::Ready, ""));
+        show({});
+        QCOMPARE(linesOf(*model),
+                 (QStringList{"[melon 2]", " [desktop 1]", "  c", " [laptop 1]", "  d", "[Apple 1]",
+                              " [laptop 1]", "  b", "[zoo 1]", " [laptop 1]", "  a",
+                              "[(no project) 1]", " [laptop 1]", "  e"}));
+        QCOMPARE(model->sessionCount(), 5);
+        QCOMPARE(model->needsInputCount(), 1);
+        QCOMPARE(model->rows()[0].needsInput, 1);
+    }
+
+    void stateGroupsHaveTheirOrder()
+    {
+        using enum SessionState;
+        for (const SessionState state :
+             {Ended, Idle, Unknown, Ready, Background, Working, Error, NeedsInput})
+            put(madeSession(toText(state), state));
+        show(groupedBy({GroupLevel::State}));
+        QCOMPARE(
+            linesOf(*model),
+            (QStringList{"[Needs input 1]", " needs_input", "[Error 1]", " error", "[Working 1]",
+                         " working", "[Background 1]", " background", "[Ready 1]", " ready",
+                         "[Idle 1]", " idle", "[Ended 1]", " ended", "[Unknown 1]", " unknown"}));
+    }
+
+    void orders_data()
+    {
+        QTest::addColumn<int>("order");
+        QTest::addColumn<QStringList>("lines");
+        QTest::newRow("needs input")
+            << int(SessionOrder::NeedsInput) << QStringList{"asks", "new", "old", "ended"};
+        QTest::newRow("last activity")
+            << int(SessionOrder::LastActivity) << QStringList{"ended", "new", "asks", "old"};
+        QTest::newRow("start") << int(SessionOrder::Start)
+                               << QStringList{"old", "asks", "new", "ended"};
+        QTest::newRow("title") << int(SessionOrder::Title)
+                               << QStringList{"old", "ended", "new", "asks"};
+    }
+    void orders()
+    {
+        QFETCH(int, order);
+        QFETCH(QStringList, lines);
+        const Time now = currentTime();
+        const auto add = [&](const char *id, SessionState state, const char *title,
+                             std::chrono::minutes start, std::chrono::minutes last) {
+            Session session = madeSession(id, state);
+            session.title = title;
+            session.startedAt = now - start;
+            session.lastEventAt = now - last;
+            put(session);
+        };
+        add("old", SessionState::Working, "alpha", 10min, 9min);
+        add("asks", SessionState::NeedsInput, "delta", 20min, 5min);
+        add("new", SessionState::Ready, "Charlie", 30min, 2min);
+        add("ended", SessionState::Ended, "bravo", 40min, 1min);
+        SessionListSettings settings = groupedBy({});
+        settings.order = SessionOrder(order);
+        show(settings);
+        QCOMPARE(linesOf(*model), lines);
+    }
+
+    // What the groups name is not said again in each line.
+    void saysWhereItRuns()
+    {
+        put(madeSession("a"));
+        show(groupedBy({GroupLevel::Machine}));
+        QCOMPARE(model->rows()[1].where, QStringLiteral("example/shop · work"));
+        QVERIFY(model->rows()[1].showsCategory);
+        show(groupedBy({GroupLevel::Category, GroupLevel::Project, GroupLevel::Account}));
+        QCOMPARE(model->rows()[3].where, QStringLiteral("laptop"));
+        QVERIFY(!model->rows()[3].showsCategory);
+    }
+
+    void filters()
+    {
+        put(madeSession("a", SessionState::Working, "shop"));
+        put(madeSession("b", SessionState::Working, "site"));
+        put(madeSession("c", SessionState::Ended, "shop"));
+        Session old = madeSession("d", SessionState::Ready, "shop");
+        old.lastEventAt = currentTime() - 3h;
+        put(old);
+
+        SessionListSettings settings = groupedBy({});
+        settings.filter.project.include = {"shop"};
+        show(settings);
+        QCOMPARE(linesOf(*model), (QStringList{"a", "d", "c"}));
+        settings.ended = false;
+        show(settings);
+        QCOMPARE(linesOf(*model), (QStringList{"a", "d"}));
+        settings.filter.maxAge = 1h;
+        show(settings);
+        QCOMPARE(linesOf(*model), QStringList{"a"});
+        settings.filter.project.exclude = {"shop"}; // it always wins
+        show(settings);
+        QCOMPARE(linesOf(*model), QStringList());
+    }
+
+    void collapses()
+    {
+        put(madeSession("a", SessionState::Working, "shop"));
+        put(madeSession("b", SessionState::Working, "site"));
+        show({});
+        model->setCollapsed("project=shop", true);
+        QCOMPARE(linesOf(*model), (QStringList{"[shop 1]", "[site 1]", " [laptop 1]", "  b"}));
+        QVERIFY(model->rows()[0].isCollapsed);
+        QCOMPARE(model->sessionCount(), 2);
+
+        // It comes back collapsed, also after a start of the program.
+        const QJsonObject saved = model->settings().toJson();
+        show(SessionListSettings::fromJson(saved));
+        QCOMPARE(linesOf(*model).size(), 4);
+
+        model->setAllCollapsed(true);
+        QCOMPARE(linesOf(*model), (QStringList{"[shop 1]", "[site 1]"}));
+        model->setCollapsed("project=site", false);
+        QCOMPARE(linesOf(*model), (QStringList{"[shop 1]", "[site 1]", " [laptop 1]"}));
+        model->setAllCollapsed(false);
+        QCOMPARE(linesOf(*model).size(), 6);
+    }
+
+    // A change of one session tells the view about that one only.
+    void followsChanges()
+    {
+        for (int i = 0; i < 20; ++i)
+            put(madeSession(QString::number(i), SessionState::Working,
+                            QStringLiteral("p%1").arg(i % 4)));
+        show({});
+        const QSignalSpy reset(model.get(), &QAbstractItemModel::modelReset);
+        const QSignalSpy changed(model.get(), &QAbstractItemModel::dataChanged);
+        const QSignalSpy inserted(model.get(), &QAbstractItemModel::rowsInserted);
+
+        Session session = data->find("7")->session;
+        session.title = "Another title";
+        data->put(session);
+        QTRY_COMPARE(changed.size(), 1);
+        QCOMPARE(model->at(model->rowOf("7"))->session->session.title,
+                 QStringLiteral("Another title"));
+
+        data->put(madeSession("new", SessionState::Working, "p1"));
+        QTRY_COMPARE(inserted.size(), 1);
+        QCOMPARE(reset.size(), 0);
+    }
+
+    void doesNothingWhileHidden()
+    {
+        show({});
+        model->setActive(false);
+        const QSignalSpy told(data.get(), &CollectorData::sessionsChanged);
+        data->put(madeSession("a"));
+        QTRY_COMPARE(told.size(), 1);
+        QCOMPARE(model->rowCount(), 0);
+        model->setActive(true);
+        QCOMPARE(model->rowCount(), 3);
+    }
+
+    void dragsToAnotherCategory()
+    {
+        Session work = madeSession("a");
+        work.category = {7, "Work", "#4a7bd0", SessionCategory::Source::Manual};
+        put(work);
+        put(madeSession("b"));
+        show(groupedBy({GroupLevel::Category, GroupLevel::Project}));
+        QCOMPARE(linesOf(*model), (QStringList{"[Work 1]", " [example/shop 1]", "  a",
+                                               "[Uncategorized 1]", " [example/shop 1]", "  b"}));
+
+        const std::unique_ptr<QMimeData> mime(model->mimeData({model->index(5)}));
+        QVERIFY(mime);
+        const auto canDrop = [&](int row) {
+            return model->canDropMimeData(mime.get(), Qt::MoveAction, -1, -1, model->index(row));
+        };
+        QVERIFY(canDrop(0));
+        QVERIFY(canDrop(1)); // anything in the group stands for it
+        QVERIFY(canDrop(2));
+        QVERIFY(!canDrop(3));                         // it is there already
+        QVERIFY(!model->mimeData({model->index(0)})); // a group stays
+
+        // Without groups of categories there is nowhere to drop it.
+        show(groupedBy({GroupLevel::Project}));
+        QVERIFY(!canDrop(0));
+    }
+
+    void settingsKeepWhatTheyDoNotKnow()
+    {
+        const QJsonObject json{
+            {"filter", QJsonObject{{"colour", "red"},
+                                   {"state", QJsonObject{{"exclude", QJsonArray{"ended"}}}}}},
+            {"group", QJsonArray{"account", "planet", "account", "state"}},
+            {"order", "title"},
+            {"summaries", false},
+            {"later", 1}};
+        SessionListSettings settings = SessionListSettings::fromJson(json);
+        QCOMPARE(settings.group, (QList{GroupLevel::Account, GroupLevel::State}));
+        QCOMPARE(settings.order, SessionOrder::Title);
+        QCOMPARE(settings.filter.state.exclude, QStringList{"ended"});
+        QVERIFY(!settings.summaries);
+        QVERIFY(settings.ended);
+
+        settings.filter.state = {};
+        const QJsonObject written = settings.toJson();
+        QCOMPARE(written.value("later").toInt(), 1);
+        QCOMPARE(written.value("filter").toObject(), (QJsonObject{{"colour", "red"}}));
+        QCOMPARE(SessionListSettings::fromJson(written).toJson(), written);
+
+        // No groups is not the same as nothing said about them.
+        QVERIFY(SessionListSettings::fromJson({{"group", QJsonArray()}}).group.isEmpty());
+        QCOMPARE(SessionListSettings::fromJson({}).group.size(), 2);
+    }
+
+private:
+    void put(const Session &session) { data->put(session); }
+    void show(const SessionListSettings &settings) { model->setSettings(settings); }
+
+    std::unique_ptr<FakeChoice> choice;
+    std::unique_ptr<CollectorData> data;
+    std::unique_ptr<SessionListModel> model;
+    std::unique_ptr<QAbstractItemModelTester> tester;
+};
+
+QTEST_GUILESS_MAIN(SessionListTest)
+#include "tst_sessionlist.moc"

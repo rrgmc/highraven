@@ -1,0 +1,345 @@
+#include "SampleSessions.h"
+
+#include <chrono>
+
+namespace highraven::samples
+{
+
+using namespace std::chrono_literals;
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+// Makes one session's events, in the order of their time.
+class Maker
+{
+public:
+    Maker(QList<Event> &events, const QString &id, const QString &project, const QString &machine,
+          const QString &account, const QString &title)
+        : m_events(events)
+    {
+        m_base.agent = u"claude"_s;
+        m_base.agentVersion = u"2.1.0"_s;
+        m_base.sessionId = id;
+        m_base.project = project;
+        m_base.machine = machine;
+        m_base.account = account;
+        m_base.cwd = u"/projects/"_s + project.section(u'/', -1);
+        m_base.title = title;
+        m_base.titleSource = TitleSource::Custom;
+    }
+
+    Event &add(EventType type, Time time)
+    {
+        Event event = m_base;
+        event.id = u"%1-%2"_s.arg(event.sessionId).arg(++m_count);
+        event.type = type;
+        event.time = time;
+        event.nativeEvent = u"Sample"_s;
+        m_events.append(event);
+        return m_events.last();
+    }
+    void start(Time time) { add(EventType::SessionStart, time).source = u"startup"_s; }
+    // A turn that works until `end`, without going possibly stuck.
+    void work(Time start, Time end)
+    {
+        add(EventType::TurnStart, start);
+        for (Time time = start + 10min; time < end; time += 10min)
+            add(EventType::ToolEnd, time).tool = u"Bash"_s;
+    }
+    void turn(Time start, Time end)
+    {
+        work(start, end);
+        add(EventType::TurnEnd, end).stopReason = u"end_turn"_s;
+    }
+    void summary(Time time, const QString &text, SummarySource source = SummarySource::Auto)
+    {
+        Event &event = add(EventType::Summary, time);
+        event.summary = text;
+        event.summarySource = source;
+    }
+    void tokens(qint64 context, qint64 window = 200000)
+    {
+        Tokens tokens;
+        tokens.model = u"claude-opus-5-5"_s;
+        tokens.context = context;
+        tokens.window = window;
+        tokens.input = context / 7;
+        tokens.cacheWrite = context * 3;
+        tokens.cacheRead = context * 61;
+        tokens.output = context / 3;
+        m_events.last().tokens = tokens;
+    }
+    void repos(const QList<Repo> &repos) { m_events.last().repos = repos; }
+    void pull(Time time, const QString &url)
+    {
+        add(EventType::PullRequestLink, time).prUrls = QStringList{url};
+    }
+
+private:
+    QList<Event> &m_events;
+    Event m_base;
+    int m_count = 0;
+};
+
+Repo repo(const QString &name, const QString &branch, Time touched, const QString &dir = u"."_s)
+{
+    Repo repo;
+    repo.dir = dir;
+    repo.repo = u"github.com/"_s + name;
+    repo.branch = branch;
+    repo.headSha = u"0123456789abcdef0123456789abcdef01234567"_s;
+    repo.touchedAt = touched;
+    return repo;
+}
+
+QString pullUrl(const QString &repo, int number)
+{
+    return u"https://github.com/%1/pull/%2"_s.arg(repo).arg(number);
+}
+
+Checks checks(int passed, int failed, int running, int queued, int skipped = 0)
+{
+    Checks checks;
+    checks.state = failed > 0 ? u"failed"_s : running + queued > 0 ? u"running"_s : u"passed"_s;
+    checks.passed = passed;
+    checks.failed = failed;
+    checks.running = running;
+    checks.queued = queued;
+    checks.skipped = skipped;
+    checks.total = passed + failed + running + queued + skipped;
+    if (running > 0)
+        checks.etaSeconds = 170;
+    if (failed > 0)
+        checks.failing = {{u"linux / unit tests"_s, u"https://github.com/example/shop/actions"_s}};
+    return checks;
+}
+
+} // namespace
+
+QList<Event> events(Time now)
+{
+    QList<Event> events;
+    {
+        Maker made(events, u"checkout"_s, u"example/shop"_s, u"laptop"_s, u"work"_s,
+                   u"Fix the login button on narrow phones"_s);
+        made.start(now - 27h);
+        made.turn(now - 27h, now - 25h);
+        made.summary(now - 25h, u"The button wraps below 360 px; a test reproduces it."_s);
+        made.turn(now - 3h, now - 100min);
+        made.tokens(148000);
+        made.repos({repo(u"example/shop"_s, u"fix-login"_s, now - 8min),
+                    repo(u"example/shop-docs"_s, u"main"_s, now - 2h, u"docs"_s)});
+        made.summary(now - 100min,
+                     u"Moved the button into the form's own row and added the missing label. All "
+                     u"unit tests pass; the snapshot tests of the old layout were updated. Next: "
+                     u"the same on the registration page, which uses its own copy."_s);
+        made.pull(now - 99min, pullUrl(u"example/shop"_s, 123));
+        made.work(now - 30min, now - 8min);
+        Event &asks = made.add(EventType::InputRequired, now - 8min);
+        asks.needs = Needs{u"question"_s,
+                           u"The old layout is still used by the print view. Should I change that "
+                           u"too, or leave it as it is and open an issue for it, so that this "
+                           u"pull request stays small?"_s,
+                           {},
+                           {}};
+    }
+    {
+        Maker made(
+            events, u"prices"_s, u"example/shop"_s, u"desktop"_s, u"work"_s,
+            u"Round prices the same way in the cart, the invoice and the monthly report, and "
+            u"write down why the three differed"_s);
+        made.start(now - 2h);
+        made.work(now - 2h, now - 1min);
+        made.tokens(186000);
+        made.repos({repo(u"example/shop"_s, u"round-prices"_s, now - 2min)});
+        made.summary(now - 70min, u"Found three rounding functions; merging them into one."_s,
+                     SummarySource::Manual);
+        made.pull(now - 60min, pullUrl(u"example/shop"_s, 131));
+    }
+    {
+        Maker made(events, u"search"_s, u"example/shop"_s, u"laptop"_s, u"work"_s,
+                   u"Try the new search index"_s);
+        made.start(now - 5h);
+        made.turn(now - 5h, now - 290min);
+        made.work(now - 70min, now - 45min);
+        made.tokens(96000, 0);
+        made.repos({repo(u"example/shop"_s, u"search-index"_s, now - 45min)});
+    }
+    {
+        Maker made(events, u"release"_s, u"example/shop"_s, u"desktop"_s, u"work"_s,
+                   u"Prepare release 4.2"_s);
+        made.start(now - 4h);
+        made.work(now - 4h, now - 20min);
+        made.tokens(61000);
+        made.repos({repo(u"example/shop"_s, u"release-4.2"_s, now - 20min)});
+        made.pull(now - 25min, pullUrl(u"example/shop"_s, 140));
+        Event &end = made.add(EventType::TurnEnd, now - 12min);
+        end.waitPr = pullUrl(u"example/shop"_s, 140);
+        made.summary(now - 12min, u"The release branch is ready and waits on its checks."_s);
+    }
+    {
+        Maker made(events, u"site"_s, u"example/site"_s, u"laptop"_s, u"home"_s,
+                   u"Dark theme for the blog"_s);
+        made.start(now - 26h);
+        made.turn(now - 26h, now - 24h);
+        made.turn(now - 150min, now - 34min);
+        made.tokens(43000);
+        made.repos({repo(u"example/site"_s, u"dark-theme"_s, now - 40min)});
+        made.summary(now - 34min, u"Both themes work. The code blocks still use fixed colours."_s);
+        made.pull(now - 33min, pullUrl(u"example/site"_s, 18));
+    }
+    {
+        Maker made(events, u"feeds"_s, u"example/site"_s, u"server"_s, u"home"_s,
+                   u"Why does the feed miss posts?"_s);
+        made.start(now - 80min);
+        made.work(now - 80min, now - 6min);
+        made.tokens(12000);
+        for (const QString &id : {u"a"_s, u"b"_s}) {
+            Event &subagent = made.add(EventType::SubagentStart, now - 6min);
+            subagent.subagentId = id;
+            subagent.subagentType = u"Explore"_s;
+        }
+        made.add(EventType::TurnEnd, now - 5min);
+    }
+    {
+        Maker made(events, u"backup"_s, u"example/tools"_s, u"server"_s, u"home"_s,
+                   u"Nightly backups"_s);
+        made.start(now - 6h);
+        made.turn(now - 6h, now - 350min);
+        made.work(now - 25min, now - 20min);
+        made.add(EventType::TurnError, now - 19min).reason = u"overloaded"_s;
+        made.tokens(189000);
+    }
+    {
+        Maker made(events, u"notes"_s, u"example/tools"_s, u"desktop"_s, u"home"_s,
+                   u"Sort the notes by month"_s);
+        made.start(now - 50min);
+    }
+    {
+        Maker made(events, u"old"_s, u"example/tools"_s, u"laptop"_s, u"home"_s,
+                   u"Compare the two parsers"_s);
+        made.start(now - 40h);
+        made.turn(now - 40h, now - 38h);
+        made.summary(now - 38h, u"The second one is quicker on long files."_s);
+    }
+    {
+        Maker made(events, u"done"_s, u"example/site"_s, u"laptop"_s, u"home"_s,
+                   u"Update the contact page"_s);
+        made.start(now - 70min);
+        made.turn(now - 70min, now - 42min);
+        made.summary(now - 42min, u"New address and opening hours."_s);
+        made.add(EventType::SessionEnd, now - 40min).reason = u"exit"_s;
+    }
+    {
+        // Known from its summary only.
+        Maker made(events, u"unknown"_s, u"example/tools"_s, u"server"_s, u"home"_s,
+                   u"Renew the certificates"_s);
+        made.summary(now - 15min, u"Two of five are renewed."_s);
+    }
+    return events;
+}
+
+Session withForge(Session session, Time now)
+{
+    const QString id = session.id.section(u':', -1);
+    const auto add = [&](const QString &name, const QString &dir, const QList<PullStatus> &pulls) {
+        RepoStatus status;
+        status.repo = u"github.com/"_s + name;
+        status.dir = dir;
+        status.pulls = pulls;
+        session.forge.append(status);
+    };
+    const auto pull = [now](const QString &name, int number, const QString &title) {
+        PullStatus pull;
+        pull.url = pullUrl(name, number);
+        pull.number = number;
+        pull.title = title;
+        pull.state = u"open"_s;
+        pull.polledAt = now - 20s;
+        return pull;
+    };
+    if (id == "checkout"_L1) {
+        PullStatus open = pull(u"example/shop"_s, 123, u"Keep the login button in its row"_s);
+        open.review = u"approved"_s;
+        open.mergeable = u"mergeable"_s;
+        open.mergeQueue = 2;
+        open.checks = checks(14, 0, 3, 2, 4);
+        PullStatus merged = pull(u"example/shop"_s, 119, u"Show the label"_s);
+        merged.state = u"merged"_s;
+        add(u"example/shop"_s, u"."_s, {open, merged});
+    } else if (id == "prices"_L1) {
+        PullStatus open = pull(u"example/shop"_s, 131, u"One way to round"_s);
+        open.review = u"changes_requested"_s;
+        open.mergeable = u"conflicting"_s;
+        open.checks = checks(9, 2, 0, 0);
+        add(u"example/shop"_s, u"."_s, {open});
+    } else if (id == "release"_L1) {
+        PullStatus open = pull(u"example/shop"_s, 140, u"Release 4.2"_s);
+        open.draft = true;
+        open.checks = checks(3, 0, 5, 12);
+        add(u"example/shop"_s, u"."_s, {open});
+    } else if (id == "site"_L1) {
+        PullStatus merged = pull(u"example/site"_s, 18, u"Dark theme"_s);
+        merged.state = u"merged"_s;
+        add(u"example/site"_s, u"."_s, {merged});
+    } else if (id == "search"_L1) {
+        add(u"example/shop"_s, u"."_s, {});
+        session.forge.last().status = u"not_pushed"_s;
+    }
+    return session;
+}
+
+QList<Session> many(int count, Time now)
+{
+    using enum SessionState;
+    constexpr SessionState states[] = {Working, Ready,   NeedsInput, Background,
+                                       Idle,    Working, Error,      Ended};
+    QList<Session> sessions;
+    for (int i = 0; i < count; ++i) {
+        Session session;
+        session.id = u"claude:many-%1"_s.arg(i);
+        session.agent = u"claude"_s;
+        session.machine = u"machine-%1"_s.arg(i % 4);
+        session.account = u"account-%1"_s.arg(i % 3);
+        session.project = u"example/project-%1"_s.arg(i % 24);
+        session.title = u"Session number %1, which does something with a longer title"_s.arg(i);
+        session.titleSource = TitleSource::Custom;
+        session.state = states[size_t(i) % std::size(states)];
+        session.startedAt = now - 5h - std::chrono::seconds(i);
+        session.lastEventAt = session.stateSince = now - std::chrono::seconds(i * 37 % 9000);
+        session.summary = u"A summary of some length, as one of these has: what was done, what is "
+                          u"left, and what stands in the way of it. Number %1."_s.arg(i);
+        session.summaryAt = session.lastEventAt;
+        session.times = {3600 + i, 600, 1200};
+        Tokens tokens;
+        tokens.context = 1000 * (i % 200);
+        tokens.window = 200000;
+        session.tokens = tokens;
+        session.repos = {repo(u"example/project-%1"_s.arg(i % 24), u"branch-%1"_s.arg(i), now)};
+        if (session.state == NeedsInput)
+            session.needs = Needs{u"question"_s, u"Shall I go on with number %1?"_s.arg(i), {}, {}};
+        sessions.append(session);
+    }
+    return sessions;
+}
+
+QList<Event> manyEvents(int count, Time now)
+{
+    QList<Event> events;
+    for (int i = 0; i < count; ++i) {
+        const Time start = now - 3h - std::chrono::seconds(i * 13);
+        Maker made(events, u"many-%1"_s.arg(i), u"example/project-%1"_s.arg(i % 24),
+                   u"machine-%1"_s.arg(i % 4), u"account-%1"_s.arg(i % 3),
+                   u"Session number %1"_s.arg(i));
+        made.start(start);
+        made.turn(start, start + 30min);
+        made.summary(start + 30min, u"What number %1 did"_s.arg(i));
+        if (i % 3 == 0)
+            made.work(now - 5min, now - 1min);
+    }
+    return events;
+}
+
+} // namespace highraven::samples

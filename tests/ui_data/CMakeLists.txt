@@ -1,0 +1,7 @@
+# What the panels show, without a widget.
+highraven_add_test(tst_rowmodel SOURCES tst_rowmodel.cpp LIBRARIES highraven_ui_data)
+foreach(test tst_sessionlist tst_collectordata)
+    highraven_add_test(${test}
+        SOURCES ${test}.cpp Fakes.h
+        LIBRARIES highraven_ui_data highraven_collector_core)
+endforeach()

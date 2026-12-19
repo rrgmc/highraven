@@ -3,6 +3,7 @@
 #include "platform/gui/Desktop.h"
 #include "platform/gui/WindowPlacement.h"
 #include "ui/Banner.h"
+#include "ui/WindowMenu.h"
 #include "ui/dashboard/DashboardActions.h"
 #include "ui/dashboard/DashboardDialog.h"
 #include "ui/dashboard/DashboardFiles.h"
@@ -13,6 +14,7 @@
 #include "ui/dashboard/LayoutEditor.h"
 #include "ui/dashboard/ToolRow.h"
 #include "ui/dashboard/UiState.h"
+#include "ui/data/CollectorData.h"
 #include "ui/layout/LockState.h"
 #include "ui/panels/PanelRegistry.h"
 #include "ui/style/Icons.h"
@@ -89,7 +91,7 @@ struct MainWindow::Private {
     UiState state;
     LockState locks;
     LayoutEditor editor;
-    DashboardServices services{store, registry, editor, locks};
+    DashboardServices services;
 
     std::map<QString, DashboardPage *> pages; // those of the tabs that were shown so far
     std::map<QString, Detached> windows;
@@ -111,13 +113,14 @@ struct MainWindow::Private {
     QAction *quitAction = nullptr;
     QAction *aboutAction = nullptr;
 
-    Private(MainWindow *window, const AppPaths &p, const PanelRegistry &r)
+    Private(MainWindow *window, const AppPaths &p, const PanelRegistry &r, CollectorData *data)
         : q(window),
           paths(p),
           registry(r),
           store(p.dataFolder(App::Ui) + QStringLiteral("/dashboards")),
           state(p.dataFolder(App::Ui) + QStringLiteral("/state.json")),
-          editor(store, r)
+          editor(store, r),
+          services{store, r, editor, locks, data}
     {
     }
 
@@ -280,6 +283,7 @@ void MainWindow::Private::buildMenus()
     QMenu *view = q->menuBar()->addMenu(MainWindow::tr("&View"));
     view->addAction(action(MainWindow::tr("Full Screen"), QKeySequence::FullScreen,
                            [this] { q->setWindowState(q->windowState() ^ Qt::WindowFullScreen); }));
+    addMacWindowMenu(q);
 
     QMenu *help = q->menuBar()->addMenu(MainWindow::tr("&Help"));
     aboutAction = action(MainWindow::tr("About High Raven"), {}, [this] { about(); });
@@ -390,8 +394,9 @@ void MainWindow::Private::about()
             .arg(QLatin1String(kVersion), QLatin1String(qVersion())));
 }
 
-MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, QWidget *parent)
-    : QMainWindow(parent), d(std::make_unique<Private>(this, paths, registry))
+MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, CollectorData *data,
+                       QWidget *parent)
+    : QMainWindow(parent), d(std::make_unique<Private>(this, paths, registry, data))
 {
     setWindowTitle(paths.titled(QStringLiteral("High Raven")));
     resize(1200, 760);
@@ -404,6 +409,10 @@ MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, QWi
 
     connect(&d->store, &DashboardStore::failed, this,
             [this](const QString &message) { d->banner->say(message); });
+    if (data)
+        connect(data, &CollectorData::commandFailed, this, [this](const QString &message) {
+            d->banner->say(tr("The collector did not do that: %1").arg(message));
+        });
     connect(&d->store, &DashboardStore::detailsChanged, this, [this](const QString &id) {
         const Dashboard *dashboard = d->store.find(id);
         if (const int index = d->tabs->indexOf(id); index >= 0)
@@ -479,6 +488,11 @@ DashboardStore &MainWindow::store() const
 LockState &MainWindow::locks() const
 {
     return d->locks;
+}
+
+QList<QAction *> MainWindow::appActions() const
+{
+    return {d->quitAction, d->aboutAction};
 }
 
 void MainWindow::newDashboard()

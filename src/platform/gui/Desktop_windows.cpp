@@ -217,4 +217,8 @@ bool macLook()
     return false;
 }
 
+void zoom(QWidget * /*window*/) {}
+
+void bringAllToFront() {}
+
 } // namespace highraven::desktop

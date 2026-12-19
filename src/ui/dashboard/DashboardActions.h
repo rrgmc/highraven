@@ -33,8 +33,8 @@ public:
     QAction *details() const { return m_details; }
     QAction *exportFile() const { return m_export; }
 
-    // The buttons for the end of the tool row: those for editing, shown while the dashboard is
-    // unlocked, and the lock.
+    // The buttons for the end of the tool row: the collector, those for editing, shown while the
+    // dashboard is unlocked, and the lock.
     QWidget *makeButtons(QWidget *parent);
 
 private:

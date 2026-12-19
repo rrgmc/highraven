@@ -9,6 +9,7 @@
 namespace highraven
 {
 
+class CollectorData;
 class DashboardStore;
 class LockState;
 class PanelRegistry;
@@ -20,8 +21,10 @@ class MainWindow : public QMainWindow
     Q_OBJECT
 
 public:
-    // Reads the dashboards, or makes the first one. The registry must outlive the window.
-    MainWindow(const AppPaths &paths, const PanelRegistry &registry, QWidget *parent = nullptr);
+    // Reads the dashboards, or makes the first one. The registry and the data must outlive the
+    // window. Without data there is no button for the collector.
+    MainWindow(const AppPaths &paths, const PanelRegistry &registry, CollectorData *data = nullptr,
+               QWidget *parent = nullptr);
     ~MainWindow() override;
 
     // Shows the window where it was, and the detached ones. At the start of the program.
@@ -33,6 +36,8 @@ public:
 
     DashboardStore &store() const;
     LockState &locks() const;
+    // Quit and About, for the menu bar that the other windows have on macOS.
+    QList<QAction *> appActions() const;
 
     // The commands of the tabs. An unknown ID does nothing.
     void newDashboard();

@@ -1,0 +1,217 @@
+#include "ui/panels/SessionListPanel.h"
+
+#include "ui/data/Texts.h"
+#include "ui/rows/RowListView.h"
+#include "ui/rows/SessionDelegate.h"
+#include "ui/sessions/PanelSettingsDialog.h"
+#include "ui/sessions/SessionCommands.h"
+#include "ui/sessions/SessionWindows.h"
+
+#include <QActionGroup>
+#include <QGuiApplication>
+#include <QMenu>
+
+#include <algorithm>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *parent)
+    : DataPanel(services, parent), m_model(new SessionListModel(services.data, this))
+{
+    m_model->setActive(false); // until it is shown
+    m_view = new RowListView(m_model, new SessionDelegate(*m_model, services.data, this), this);
+    m_view->setObjectName(u"sessionList"_s);
+    m_view->setAccessibleName(tr("Sessions"));
+    m_view->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    m_view->setContextMenuPolicy(Qt::CustomContextMenu);
+    // Onto the group of another category. The model says where a session can go.
+    m_view->setDragDropMode(QAbstractItemView::DragDrop);
+    m_view->setDefaultDropAction(Qt::MoveAction);
+    m_view->setDragDropOverwriteMode(true); // onto a row, not between two
+    setList(m_view);
+    setFocusProxy(m_view);
+
+    connect(m_view, &QListView::clicked, this, [this](const QModelIndex &index) {
+        // Not while several are being chosen.
+        if (QGuiApplication::keyboardModifiers() == Qt::NoModifier)
+            toggle(index);
+    });
+    connect(m_view, &RowListView::rowOpened, this, &SessionListPanel::open);
+    connect(m_view, &RowListView::returnPressed, this, [this](const QModelIndex &index) {
+        const SessionRow *row = m_model->at(index);
+        if (row && row->isGroup)
+            toggle(index);
+        else
+            open(index);
+    });
+    connect(m_view, &RowListView::expandRequested, this,
+            [this](const QModelIndex &index, bool isExpanded) {
+                const SessionRow *row = m_model->at(index);
+                if (row && row->isGroup && row->isCollapsed == isExpanded)
+                    toggle(index);
+            });
+    connect(m_view, &QWidget::customContextMenuRequested, this, [this](const QPoint &position) {
+        QMenu menu(this);
+        fillMenu(&menu, m_view->indexAt(position));
+        menu.exec(m_view->viewport()->mapToGlobal(position));
+    });
+    connect(m_model, &SessionListModel::countsChanged, this, &PanelWidget::countsChanged);
+    connect(m_model, &RowModel::updated, this, &SessionListPanel::updateState);
+    // The ages go on in the rows that are in sight, and stand still without a collector.
+    const auto repaint = [this] { m_view->viewport()->update(); };
+    connect(&services.data, &CollectorData::clockTicked, this, repaint);
+    connect(&services.data, &CollectorData::stateChanged, this, repaint);
+}
+
+void SessionListPanel::setSettings(const QJsonObject &settings)
+{
+    m_model->setSettings(SessionListSettings::fromJson(settings));
+    updateState();
+}
+
+QString SessionListPanel::counts() const
+{
+    if (m_model->sessionCount() == 0)
+        return {};
+    const QString all = QString::number(m_model->sessionCount());
+    return m_model->needsInputCount() > 0
+               ? all + u" · "_s + texts::needInput(m_model->needsInputCount())
+               : all;
+}
+
+void SessionListPanel::change(const SessionListSettings &settings)
+{
+    m_model->setSettings(settings);
+    updateState();
+    emit settingsChanged();
+}
+
+void SessionListPanel::editSettings()
+{
+    PanelSettingsDialog dialog(collector(), m_model->settings(), window());
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    change(dialog.settings());
+}
+
+DataPanel::Message SessionListPanel::emptyMessage() const
+{
+    const SessionListSettings &settings = m_model->settings();
+    if (collector().sessions().isEmpty())
+        return {tr("No sessions yet"), tr("They show here as soon as an agent starts one."), false};
+    if (settings.filter.isEmpty())
+        return {tr("No sessions"), tr("The ended ones are hidden."), true};
+    return {tr("No session matches the filter"), texts::filter(settings.filter), true};
+}
+
+void SessionListPanel::collapse(const QString &path, bool isCollapsed)
+{
+    m_model->setCollapsed(path, isCollapsed);
+    emit settingsChanged();
+}
+
+void SessionListPanel::toggle(const QModelIndex &index)
+{
+    const SessionRow *row = m_model->at(index);
+    if (!row || !row->isGroup)
+        return;
+    const QString path = row->path; // the row goes meanwhile
+    collapse(path, !row->isCollapsed);
+}
+
+void SessionListPanel::open(const QModelIndex &index)
+{
+    if (const SessionRow *row = m_model->at(index); row && row->session)
+        services().windows.open(row->session->session.id);
+}
+
+QList<SessionPointer> SessionListPanel::selected() const
+{
+    QModelIndexList indexes = m_view->selectionModel()->selectedIndexes();
+    std::ranges::sort(indexes, {}, &QModelIndex::row);
+    QList<SessionPointer> sessions;
+    for (const QModelIndex &index : std::as_const(indexes)) {
+        if (const SessionRow *row = m_model->at(index); row && row->session)
+            sessions << row->session;
+    }
+    return sessions;
+}
+
+void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
+{
+    const SessionRow *row = m_model->at(index);
+    if (row && row->isGroup) {
+        menu->addAction(row->isCollapsed ? tr("Expand") : tr("Collapse"), this,
+                        [this, path = row->path, isCollapsed = row->isCollapsed] {
+                            collapse(path, !isCollapsed);
+                        });
+        if (row->level == GroupLevel::Project)
+            SessionCommands::addProjectCategory(menu, collector(), row->value);
+        menu->addSeparator();
+    } else if (row) {
+        const QList<SessionPointer> sessions = selected();
+        if (sessions.size() == 1) {
+            const Session &session = sessions.first()->session;
+            QAction *details = menu->addAction(
+                tr("Details..."), this, [this, id = session.id] { services().windows.open(id); });
+            menu->setDefaultAction(details);
+            SessionCommands::addPulls(menu, session);
+            menu->addSeparator();
+        }
+        SessionCommands::addCategory(menu, collector(), sessions);
+        if (sessions.size() == 1)
+            SessionCommands::addProjectCategory(menu, collector(),
+                                                sessions.first()->session.project);
+        SessionCommands::addArchive(menu, collector(), sessions);
+        menu->addSeparator();
+    }
+    if (!m_model->settings().group.isEmpty()) {
+        const auto all = [&](const QString &text, bool areCollapsed) {
+            menu->addAction(text, this, [this, areCollapsed] {
+                m_model->setAllCollapsed(areCollapsed);
+                emit settingsChanged();
+            });
+        };
+        all(tr("Expand All Groups"), false);
+        all(tr("Collapse All Groups"), true);
+    }
+    SessionCommands::addManageCategories(menu, collector());
+}
+
+void SessionListPanel::addMenuActions(QMenu *menu)
+{
+    QAction *edit = menu->addAction(tr("Filter and Groups..."), this, [this] { editSettings(); });
+    edit->setObjectName(u"editFilter"_s);
+
+    const SessionListSettings &settings = m_model->settings();
+    QMenu *order = menu->addMenu(tr("Order"));
+    auto *group = new QActionGroup(order);
+    for (const SessionOrder choice : kSessionOrders) {
+        QAction *action = order->addAction(nameOf(choice), this, [this, choice] {
+            SessionListSettings changed = m_model->settings();
+            changed.order = choice;
+            change(changed);
+        });
+        action->setCheckable(true);
+        action->setChecked(settings.order == choice);
+        group->addAction(action);
+    }
+    const auto add = [&](const QString &text, bool SessionListSettings::*member) {
+        QAction *action = menu->addAction(text, this, [this, member] {
+            SessionListSettings changed = m_model->settings();
+            changed.*member = !(changed.*member);
+            change(changed);
+        });
+        action->setCheckable(true);
+        action->setChecked(settings.*member);
+    };
+    add(tr("Summaries"), &SessionListSettings::summaries);
+    add(tr("Ended Sessions"), &SessionListSettings::ended);
+    add(tr("Archived Sessions"), &SessionListSettings::archived);
+    SessionCommands::addManageCategories(menu, collector());
+}
+
+} // namespace highraven
