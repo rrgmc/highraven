@@ -250,7 +250,7 @@ So that a machine whose address changes is still found. Reporters and the UI sen
 - `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `ci_wait`, `stale`, `archive_ended`, `archive_idle`, `keep_events`. An unknown name or a wrong value stops the start with a message.
 - `forges` has the [tokens](#tokens-and-forges) for GitHub and GitLab.
 - A file that others can read is made private at the next start, with a warning when it holds a token. The collector does not start when that fails.
-- `highraven-collector run` serves until it is stopped, and `status` says whether it runs, where, and which version. `autostart on`, `off` and `status` are about starting the tray version at logon.
+- `highraven-collector run` serves until it is stopped, `stop` stops the running one, and `status` says whether it runs, where, and which version. `autostart on`, `off` and `status` are about starting the tray version at logon.
 - `highraven-collector pair` opens it for pairing, shows the number of the machine that asks, and takes a yes or no. Ctrl+C closes it. `machines` lists the paired ones, and `machines remove <number or name>` revokes one. All of them ask the running collector.
 
 ## Running as a service

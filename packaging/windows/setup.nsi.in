@@ -144,6 +144,11 @@ Function ${un}stopAll
     ${If} $R3 == 0
       Return
     ${EndIf}
+    ; A hook that got no answer from Reporter in time can have started another one.
+    ${If} $R2 == 4
+    ${OrIf} $R2 == 12
+      !insertmacro command '"$INSTDIR\highraven-reporter.exe" stop'
+    ${EndIf}
     Sleep 500
     IntOp $R2 $R2 + 1
   ${Loop}

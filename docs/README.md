@@ -4,6 +4,7 @@ Start with the design, then the milestones. The rest is detail to read when work
 
 | Document | What |
 |---|---|
+| [install.md](install.md) | installing, upgrading and removing it, the hooks, pairing more computers, making the installers |
 | [design.md](design.md) | the decisions, the apps, several collectors, the UI, security, open questions |
 | [milestones.md](milestones.md) | the order of work, and when each step is done |
 | [protocol.md](protocol.md) | events, session states and their rules, the collector's API and live stream, pairing and tokens |
