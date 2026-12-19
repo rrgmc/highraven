@@ -121,6 +121,10 @@ The [guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-gu
 - **Bringing a window to the front** takes more than raising it: restore it when minimised, then move it to the current virtual desktop (`IVirtualDesktopManager`) or Space (`NSWindowCollectionBehaviorMoveToActiveSpace`). A click on a notification depends on it. In M0 macOS switched to the window's Space by itself; on Windows it was tried on one desktop only.
 - **Window positions are kept per monitor setup,** not with `saveGeometry()` alone, which opens windows on the wrong screen after a monitor was away. Save on hiding to the tray too, and not when the setup changed while hidden. Detached dashboards and details windows need it as much as the main one.
 - **Dialogs** are centred on the screen of their window, and on macOS kept at the normal level. Wrapped text needs `totalHeightForWidth`.
+- **A window that comes out of the Dock** does not bring its app to the front on macOS: `raise()` activates the app only for a window that is already on screen. Activate it with AppKit as well (M5).
+- **The app's menu on macOS** holds the About and Quit of the window in front only, so every window's menu bar needs both actions (M5).
+- **Tab names** are cut by the macOS style, which asks for a tab narrower than it then needs, by 16 points beside an icon. `AppStyle` adds what is missing (M5).
+- **`grab()` of a window with a unified toolbar** is see-through on macOS, so draw it over the window's colour (M5).
 - **Check boxes in item views** are misplaced on macOS 27 up to Qt 6.10: look at the filter form there.
 - **SVG and WebP images** need the `qtsvg` archive and the `qtimageformats` module in the setup scripts and the package, or they load as nothing, with no error.
 - **The Windows setup** must read the start-at-sign-in choice before the old version's uninstaller removes it, and start the apps through `explorer.exe`, since the setup itself is elevated.
