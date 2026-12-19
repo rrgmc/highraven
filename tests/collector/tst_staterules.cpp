@@ -211,7 +211,9 @@ void StateRulesTest::followsOtherWork()
     end.needs = Needs{u"question"_s, u"Which one?"_s, {}, {}}; // which wins
     QVERIFY(!hasOtherWorkAfter(end, false));
 
-    const Situation atWork{.state = SessionState::Background, .hasOtherWork = true};
+    Situation atWork;
+    atWork.state = SessionState::Background;
+    atWork.hasOtherWork = true;
     QCOMPARE(stateAfter(an(EventType::TurnEnd), atWork), SessionState::Background);
     QCOMPARE(stateAfter(an(EventType::SubagentEnd, u"a1"_s), atWork), std::nullopt);
 }
