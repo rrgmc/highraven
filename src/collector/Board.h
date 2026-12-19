@@ -114,6 +114,9 @@ public:
     // called every tickInterval().
     void tick();
     std::chrono::milliseconds tickInterval() const;
+    // How long until the next silent tool counts as waiting for me, which the ticks would tell
+    // late. Nothing when there is none. It changes only with sessionsChanged().
+    std::optional<std::chrono::milliseconds> untilNextGuess() const;
     // Deletes some of what the log keeps no longer. True while there is more to delete.
     bool prune();
 

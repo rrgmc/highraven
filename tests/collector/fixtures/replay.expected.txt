@@ -35,9 +35,23 @@ Activity
   03-04 14:12:00  quick  end (prompt_input_exit)
   03-04 14:30:00  docs  state working -> ready
   03-04 14:30:10  docs  summary "Handbook rewritten up to chapter 3"
+  03-04 15:00:00  wave  start (startup)
+  03-04 15:01:00  wave  state idle -> working
+  03-04 15:02:10  wave  state working -> needs_input, guessed
+  03-04 15:05:00  wave  state needs_input -> working
+  03-04 15:06:15  wave  state working -> background, 1 subagents
+  03-04 15:06:30  wave  state background -> needs_input, guessed
+  03-04 15:08:00  wave  state needs_input -> background, 1 subagents
+  03-04 15:09:00  wave  state background -> ready
+  03-04 15:10:00  wave  state ready -> working
+  03-04 15:12:00  wave  state working -> ready
   03-05 08:00:00  ghost  summary "Comparing two payment providers"
 
 Sessions
+  wave "draw the waves": ready, stale
+    worked 5:40, waiting 1103:20, idle 1:00
+    2026-03-05: worked 0:00, waiting 570:00, idle 0:00
+    2026-03-04: worked 5:40, waiting 533:20, idle 1:00
   docs "rewrite the handbook": ready, stale
     worked 60:00, waiting 1142:00, idle 3088:00
     2026-03-05: worked 0:00, waiting 570:00, idle 0:00
@@ -74,6 +88,7 @@ Hours
     laptop, example/shop: Orders migrated, 3 rows by hand (ready)
   03-04 14:00: worked 28 min, 0 need input, 0 stuck, 1 ended
     desktop, example/handbook: Handbook rewritten up to chapter 3 (ready)
+  03-04 15:00: worked 5 min, 0 need input, 0 stuck, 0 ended
   03-05 08:00: worked 0 min, 0 need input, 0 stuck, 0 ended
     laptop, example/shop: Comparing two payment providers (unknown)
   03-05 09:00: worked 0 min, 0 need input, 0 stuck, 0 ended

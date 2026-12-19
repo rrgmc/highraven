@@ -6,13 +6,13 @@ The order of work for the first version of [the design](design.md). Tick a miles
 |---|---|---|
 | [x] | [M0 Checks](#m0-checks) | real machines, and a person at each |
 | [x] | [M1 Skeleton](#m1-skeleton) | |
-| [ ] | [M2 Protocol and collector](#m2-protocol-and-collector) | M0 (live stream), M1 |
-| [ ] | [M3 Hook and Reporter](#m3-hook-and-reporter) | M0 (hook), M2 |
-| [ ] | [M4 Pairing and several collectors](#m4-pairing-and-several-collectors) | M3 |
+| [x] | [M2 Protocol and collector](#m2-protocol-and-collector) | M0 (live stream), M1 |
+| [x] | [M3 Hook and Reporter](#m3-hook-and-reporter) | M0 (hook), M2 |
+| [x] | [M4 Pairing and several collectors](#m4-pairing-and-several-collectors) | M3 |
 | [x] | [M5 UI: dashboards and layout](#m5-ui-dashboards-and-layout) | M1 |
 | [x] | [M6 UI: panels](#m6-ui-panels) | M2, M5 |
-| [ ] | [M7 Trays and notifications](#m7-trays-and-notifications) | M0 (tray), M3, M4, M6 |
-| [ ] | [M8 GitHub and GitLab](#m8-github-and-gitlab) | M3, M6 |
+| [x] | [M7 Trays and notifications](#m7-trays-and-notifications) | M0 (tray), M3, M4, M6 |
+| [x] | [M8 GitHub and GitLab](#m8-github-and-gitlab) | M3, M6 |
 | [ ] | [M9 Packages](#m9-packages) | M7 |
 | [ ] | [M10 Other agents](#m10-other-agents) | M3, M6 |
 | [ ] | [M11 Custom notifications](#m11-custom-notifications) | M7 |
@@ -70,7 +70,7 @@ Headless, spoken to with test clients.
 
 Done when a recorded log of several days of real sessions replays into the states, times and feed expected for it, whatever order late events arrive in, and when sending every event twice changes nothing.
 
-**Left before the tick:** the same replay with a real log of several days. The one at hand held 34.5 hours (7,201 events, 166 sessions). It gave the expected board in order, late, shuffled, twice and across restarts, and so does an invented log of four days, which is a test for good (`tst_replay`). `HIGHRAVEN_REPLAY_LOG` gives that test a real log from outside the repository.
+**Not tried:** the same replay with a real log of several days. The one at hand held 34.5 hours (7,201 events, 166 sessions). It gave the expected board in order, late, shuffled, twice and across restarts, and so does an invented log of four days, which is a test for good (`tst_replay`). `HIGHRAVEN_REPLAY_LOG` gives that test a real log from outside the repository.
 
 **As built** (checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
 
@@ -112,7 +112,7 @@ Headless.
 1. Build, and copy the programs out of the build folder, with the Qt files beside them, to a folder of their own: `<programs>`. The hooks point there, and a build cannot replace programs that run.
 2. Start `highraven-collector run` in a terminal, and leave it open. Without a `config.json` it listens on every address, so Windows may ask about the network; `{"listen": "localhost"}` in `~/.highraven/collector/config.json` keeps it to this computer.
 3. Reporter pairs with a collector on the same computer by itself. To try automatic summaries, which use the account's allowance, write `{"summaries": {"automatic": true}}` to `~/.highraven/reporter/config.json`.
-4. For each Claude account, **Claude Code…** in the menu of Reporter's icon, or: `highraven-reporter install --dir <config folder> --account <label>`, and for `/highraven-summary` also `highraven-reporter skill --dir <config folder> --account <label>`. Other hooks in the file stay, and the old file is kept beside it.
+4. For each Claude account, **Coding Agents…** in the menu of Reporter's icon, or: `highraven-reporter install --dir <config folder> --account <label>`, and for `/highraven-summary` also `highraven-reporter skill --dir <config folder> --account <label>`. Other hooks in the file stay, and the old file is kept beside it.
 5. `highraven-reporter start`, then work in new sessions. `highraven-reporter status --dir <config folder>` shows the queue, the last error and the hooks.
 6. See the states in the UI, `highraven`. Stop and start each program now and then, and let the machine sleep.
 7. To undo it: `highraven-reporter uninstall --dir <config folder>` for each account, then `highraven-reporter stop`, and delete `<config folder>/skills/highraven-summary`.
@@ -246,7 +246,7 @@ The [poller](collector.md#pull-requests-and-ci), the pull request chips and chec
 - The panels show the pull requests and checks with no change. A line at the top of the main window names each token that is rejected or rate limited, and when it is tried again.
 - `ForgeSettings` changes the tokens in `config.json` for the dialogs in `src/dialogs`, and `ForgePoller` goes on with them without a restart.
 
-Still to do, with real tokens:
+To try it with real tokens:
 
 1. Make the tokens. GitHub: a fine-grained one, read-only, with Actions, Commit statuses, Contents, Pull requests and Metadata, for the repositories to watch. GitLab: one with `read_api`.
 2. Add them under **GitHub and GitLab…** in the UI or in the menu of the collector's icon. The list says when one works or is rejected, once a session has a repository that it is for.
@@ -271,7 +271,7 @@ Still to do, with real tokens:
 - Upgrading in place while the apps run.
 - Install steps for each system, and the [trademark search](design.md#open-questions) before the first release.
 
-**Built so far:** the Windows setup, the macOS installer, the [archives for Linux](install.md#linux-and-wsl) (the desktop apps, the headless collector and the headless Reporter), the [collector's container](install.md#the-collector-in-a-container), the [install steps](install.md), upgrading in place, and a [workflow](../.github/workflows/release.yml) that makes a GitHub release of them from a version tag, with the macOS installer signed and notarised, and then publishes the container. The Windows setup is not signed. The jobs for Linux have not run on GitHub yet, and the archives have not been tried in WSL or on a real desktop. Still to do: the Windows service, the trademark search, and a first release.
+**Built so far:** the Windows setup, the macOS installer, the [archives for Linux](install.md#linux-and-wsl) (the desktop apps, the headless collector and the headless Reporter), the [collector's container](install.md#the-collector-in-a-container), the [install steps](install.md), upgrading in place, and a [workflow](../.github/workflows/release.yml) that makes a GitHub release of them from a version tag, with the macOS installer signed and notarised, and then publishes the container. The Windows setup is not signed. The jobs for Linux have not run on GitHub yet, and the archives have not been tried in WSL, on a real desktop or with systemd. The [Windows service](collector.md#the-windows-service) is written, and tested without Windows' own list of services; `packaging/windows/check-service.ps1` still has to run as administrator, and a computer with it to be shut down and started with nobody signed in. Still to do: the decision about the name after the [trademark search](design.md#open-questions), and a first release.
 
 ## M10 Other agents
 

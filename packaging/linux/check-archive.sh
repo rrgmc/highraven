@@ -16,7 +16,7 @@ if [ "${1-}" != inside ]; then
     archives=$(cd "$1" && pwd) || exit 2
     shift
     [ $# -gt 0 ] || set -- almalinux:9 ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 \
-        debian:12 debian:13 fedora:latest debian:11
+        debian:12 debian:13 fedora:44 fedora:latest debian:11
     export MSYS_NO_PATHCONV=1 # or Git Bash changes the paths of the container
     container=hr-linuxpkg-check-$$
     trap 'docker rm -f "$container" > /dev/null 2>&1' EXIT
@@ -96,7 +96,12 @@ names() { ls "$@" | paste -sd ' '; }
 
 # The packages that docs/install.md names. The last ones of the desktop show windows with no screen.
 DEBIAN="libssl3 libgssapi-krb5-2 libdbus-1-3"
-FEDORA="libssl.so.3()(64bit) krb5-libs dbus-libs"
+FEDORA="openssl-libs krb5-libs dbus-libs"
+# shellcheck disable=SC1091 # the system's
+if (. /etc/os-release && [ "$ID" = fedora ] && [ "$VERSION_ID" -ge 45 ]); then
+    FEDORA="openssl3-libs krb5-libs dbus-libs"
+fi
+[ "$PART" != packages ] || [ ! -e /tmp/has-them-all ] || exit 0
 if [ "$PART" = desktop-packages ]; then
     DEBIAN="libegl1 libfontconfig1 libfreetype6 libgl1 libglib2.0-0 libwayland-client0 \
         libwayland-cursor0 libx11-xcb1 libxcb-randr0 libxcb-render0 libxcb-shape0 libxcb-shm0 \
@@ -122,6 +127,7 @@ esac
 export HOME=/home/me
 cd /home/me || exit 1
 if [ "$PART" = before ]; then
+    touch /tmp/has-them-all
     for name in highraven-reporter highraven-collector highraven; do
         echo "== $name without the libraries of the system"
         unpack $name
@@ -135,6 +141,7 @@ if [ "$PART" = before ]; then
         else
             echo "        this image has them all"
         fi
+        [ $code = 0 ] || rm -f /tmp/has-them-all
         [ $code = 0 ] ||
             is "and changes nothing" "$(names "/home/me/$name")" "install.sh new uninstall.sh"
         rm -rf "/home/me/${name:?}" /home/me/.local
@@ -359,6 +366,8 @@ echo '{"model": "some-model"}' > "$CLAUDE/settings.json"
 works "installs the hooks" "$REPORTER" install --dir "$CLAUDE"
 works "writes the skill" "$REPORTER" skill --dir "$CLAUDE"
 has "they run the hook from here" "$(cat "$CLAUDE/settings.json")" "$HOOK"
+mkdir .codex && works "installs those of Codex" "$REPORTER" install --agent codex
+has "which run it too" "$(cat .codex/*.json)" "$HOOK"
 works "a hook starts Reporter" event first
 works "Reporter runs" until_true runs
 works "and takes its event" until_true nothing_spooled
@@ -381,8 +390,8 @@ event third
 works "gets an event" until_true sent
 loaded=$(awk '{ print $6 }' "/proc/$(reporter_pid)/maps" | grep '\.so' | sort -u)
 has "Qt's TLS is from the archive" "$loaded" "$PLACE/plugins/tls/libqopensslbackend.so"
-# Version 3, as the Kerberos of Fedora 45 loads version 4 beside it.
-is "OpenSSL is the system's" \
+# On Fedora 45 Kerberos brings OpenSSL 4 as well.
+is "OpenSSL 3 is the system's" \
     "$(echo "$loaded" | grep -E '/lib(ssl|crypto)\.so\.3' | grep -v -c "^$PLACE")" 2
 is "Qt, ICU, GLib and Brotli are from the archive" \
     "$(echo "$loaded" | grep -E '/lib(Qt6|icu|glib|brotli)' | grep -v "^$PLACE")" ""
@@ -434,7 +443,8 @@ echo mine > "$PLACE/mine.txt"
 works "removes" sh "$PLACE/uninstall.sh"
 is "only its own files" "$(names "$PLACE")" mine.txt
 is "nothing runs" "$(reporter_pid)" ""
-is "the hooks and the skill are out" "$(grep -r -l highraven-hook "$CLAUDE/settings.json")$(
+is "the hooks and the skill are out" "$(cat "$CLAUDE/settings.json" .codex/*.json 2> /dev/null |
+    grep highraven-hook)$(
     find "$CLAUDE/skills" -name SKILL.md 2> /dev/null)" ""
 has "the rest of the settings stays" "$(cat "$CLAUDE/settings.json")" some-model
 works "what it stored stays" test -f "$DATA/reporter/collectors.json"

@@ -28,6 +28,10 @@ RequestExecutionLevel user
 !define DEFAULT_FOLDER "$LOCALAPPDATA\Programs\@CPACK_PACKAGE_INSTALL_DIRECTORY@"
 !define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall"
 !define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
+; The collector's service has a program of its own, which only an administrator can change
+; (docs/collector.md, "The Windows service"). So this setup leaves it alone, and says so.
+!define SERVICE "SYSTEM\CurrentControlSet\Services\HighRavenCollector"
+!define SERVICE_PROGRAM "$PROGRAMFILES64\High Raven Collector\highraven-collector.exe"
 ; The exit code when programs could not be stopped.
 !define STILL_RUNNING 3
 
@@ -59,12 +63,12 @@ Var CollectorAtLogon
 !define MUI_FINISHPAGE_NOAUTOCLOSE
 !define MUI_FINISHPAGE_TITLE "High Raven is installed"
 ; A longer text is cut off, and so is a description of more than two lines further down.
-!define MUI_FINISHPAGE_TEXT "The icon of Reporter shows beside the clock. A collector that does not start when you sign in runs only when you open it.$\r$\n$\r$\nReporter sees the Claude Code accounts that you choose: in the window that opens the first time, or later with Claude Code in the menu of its icon."
+!define MUI_FINISHPAGE_TEXT "The icon of Reporter shows beside the clock. A collector that does not start when you sign in runs only when you open it.$\r$\n$\r$\nReporter sees the Claude Code and Codex accounts that you choose: in the window that opens the first time, or later with Coding Agents in its menu."
 !define MUI_FINISHPAGE_TEXT_LARGE
 !define MUI_FINISHPAGE_RUN ""
 !define MUI_FINISHPAGE_RUN_TEXT "Start High Raven"
 !define MUI_FINISHPAGE_RUN_FUNCTION startAll
-!define MUI_UNCONFIRMPAGE_TEXT_TOP "High Raven will be removed from this computer, and its hooks from the settings of Claude Code. What it has stored stays, in the folder .highraven of your home folder."
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "High Raven will be removed from this computer, and its hooks from the settings of Claude Code and Codex. What it has stored stays, in the folder .highraven of your home folder."
 
 !insertmacro MUI_PAGE_COMPONENTS
 !define MUI_PAGE_CUSTOMFUNCTION_PRE skipWhenInstalled
@@ -93,6 +97,18 @@ Var CollectorAtLogon
     ${Else}
       FileClose $R9
     ${EndIf}
+  ${EndIf}
+!macroend
+
+; Sets `result` to 1 when the collector is installed as a service. A test copy has no say in it.
+!macro hasService result
+  StrCpy ${result} 0
+  ${If} $Title == "High Raven"
+    ReadRegStr $R9 HKLM "${SERVICE}" "ImagePath"
+    ${If} $R9 != ""
+      StrCpy ${result} 1
+    ${EndIf}
+    ClearErrors
   ${EndIf}
 !macroend
 
@@ -271,6 +287,12 @@ Section "-end"
   !insertmacro applyAtLogon ${SecCollectorStart} $CollectorAtLogon "highraven-collector.exe"
   Delete "$INSTDIR\highraven-hook.old" ; when it ran until now
   Call startAgain
+  !insertmacro hasService $R0
+  ${If} $R0 == 1
+  ${AndIf} ${FileExists} "$INSTDIR\highraven-collector.exe"
+    DetailPrint 'The service of the collector keeps its version until this is run as administrator: "$INSTDIR\highraven-collector.exe" service install'
+    MessageBox MB_OK|MB_ICONINFORMATION "The collector runs here as a Windows service, which this setup cannot change. It goes on with the version it has.$\r$\n$\r$\nTo bring it to this version, give this command in a PowerShell that runs as administrator (Ctrl+C copies this message):$\r$\n$\r$\n& '$INSTDIR\highraven-collector.exe' service install" /SD IDOK
+  ${EndIf}
 SectionEnd
 
 !macro readAtLogon program result section
@@ -379,6 +401,13 @@ Section "Uninstall"
     Return
   ${EndIf}
 
+  !insertmacro hasService $R0
+  ${If} $R0 == 1
+    DetailPrint 'The service of the collector stays until this is run as administrator: "${SERVICE_PROGRAM}" service uninstall'
+    MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "The collector runs here as a Windows service, which stays and goes on running: only an administrator can remove it.$\r$\n$\r$\nTo remove it as well, give this command in a PowerShell that runs as administrator, now or later (Ctrl+C copies this message):$\r$\n$\r$\n& '${SERVICE_PROGRAM}' service uninstall$\r$\n$\r$\nRemove the rest of High Raven?" /SD IDOK IDOK withoutService
+    Abort
+  ${EndIf}
+  withoutService:
   Call un.stopAll
   DetailPrint "Taking the hooks out of the agents' settings"
   !insertmacro command '"$INSTDIR\highraven-reporter.exe" uninstall'

@@ -58,6 +58,10 @@ private slots:
     void neverForWhatIsOutOfSight();
     void aRestartRepeatsNothing();
     void aNewKindStartsWithWhatComes();
+    void tellsOfAGuessLater();
+    void leavesAGuessThatWasWrongAlone();
+    void aGuessCanStayQuiet();
+    void tellsWhatIsAnnouncedAfterAGuess();
     void errorsAndStuckOnlyWhenOn();
     void stuckOncePerSpell();
     void finishingATurnIsQuiet();
@@ -262,6 +266,67 @@ void NoticesTest::aNewKindStartsWithWhatComes()
     QCOMPARE(told(board), 1);
 }
 
+void NoticesTest::tellsOfAGuessLater()
+{
+    TestBoard board;
+    Script s(u"s1"_s);
+    const Event call = s.call(kNoon);
+    board->apply({call});
+    QVERIFY(board->untilNextGuess() == 20s);
+    tickAt(board, kNoon + 20s);
+    QVERIFY(!board->untilNextGuess());
+    QVERIFY(board->session(s.key()).mayNeedInput());
+    tickAt(board, kNoon + 3min + 19s);
+    QCOMPARE(told(board), 0);
+    tickAt(board, kNoon + 3min + 20s);
+    QCOMPARE(kinds(board), QStringList{u"may_need_input"_s});
+    const Notice notice = board->noticesAfter(0).first();
+    QCOMPARE(notice.waitEventId, call.id);
+    QCOMPARE(notice.question, QString());
+    const Activity newest = board->activity({}, 1).entries.first();
+    QCOMPARE(newest.kind, ActivityKind::Notice);
+    QVERIFY(newest.isInferred);
+    tickAt(board, kNoon + 5h);
+    board.reopen();
+    tickAt(board, kNoon + 6h);
+    QCOMPARE(told(board), 1);
+}
+
+void NoticesTest::leavesAGuessThatWasWrongAlone()
+{
+    TestBoard board;
+    Script s(u"s1"_s);
+    board->apply({s.call(kNoon)});
+    tickAt(board, kNoon + 3min);
+    board->apply({s.tool(kNoon + 3min)}); // it only took long
+    tickAt(board, kNoon + 10min);
+    QCOMPARE(told(board), 0);
+}
+
+void NoticesTest::aGuessCanStayQuiet()
+{
+    Script s(u"s1"_s);
+    NoticeRules off;
+    off.mayNeedInput = false;
+    NoticeRules noneAtAll;
+    noneAtAll.needsInput = false;
+    for (const NoticeRules &rules : {off, noneAtAll}) {
+        TestBoard board({}, QTimeZone::UTC, rules);
+        board->apply({s.call(kNoon)});
+        tickAt(board, kNoon + 1h);
+        QCOMPARE(told(board), 0);
+    }
+}
+
+void NoticesTest::tellsWhatIsAnnouncedAfterAGuess()
+{
+    TestBoard board;
+    Script s(u"s1"_s);
+    board->apply({s.call(kNoon), s.ask(kNoon + 1min, u"May I?"_s)});
+    tickAt(board, kNoon + 2min);
+    QCOMPARE(kinds(board), QStringList{u"needs_input"_s});
+}
+
 void NoticesTest::errorsAndStuckOnlyWhenOn()
 {
     for (const bool on : {false, true}) {
@@ -384,6 +449,15 @@ void NoticesTest::readsItsSettings()
     QVERIFY(!rules->isOn(u"needs_input"));
     QVERIFY(rules->isOn(u"ci_failed"));
     QVERIFY(rules->after == 90s);
+    QVERIFY(defaults->isOn(u"may_need_input"));
+    QVERIFY(!rules->isOn(u"may_need_input")); // only with the other
+    QVERIFY(defaults->afterFor(u"may_need_input") == 3min);
+    QVERIFY(defaults->afterFor(u"needs_input") == 1min);
+    const auto later =
+        NoticeRules::fromJson(QJsonObject{{"may_need_input_after"_L1, u"10m"_s}}, error);
+    QVERIFY2(later, qPrintable(error));
+    QVERIFY(later->afterFor(u"may_need_input") == 10min);
+    QVERIFY(later->after == 1min);
     for (const auto &[text, computers] : {std::pair{u"all"_s, NoticeRules::Computers::All},
                                           std::pair{u"in_use"_s, NoticeRules::Computers::InUse}}) {
         const auto read = NoticeRules::fromJson(QJsonObject{{"computers"_L1, text}}, error);
@@ -400,6 +474,8 @@ void NoticesTest::refusesWrongSettings_data()
     QTest::newRow("a kind that is none") << QJsonValue(QJsonObject{{"done"_L1, true}}) << u"done"_s;
     QTest::newRow("no bool") << QJsonValue(QJsonObject{{"stuck"_L1, 1}}) << u"stuck"_s;
     QTest::newRow("no time") << QJsonValue(QJsonObject{{"after"_L1, 60}}) << u"after"_s;
+    QTest::newRow("no time for a guess")
+        << QJsonValue(QJsonObject{{"may_need_input_after"_L1, false}}) << u"may_need_input_after"_s;
     QTest::newRow("no such computers")
         << QJsonValue(QJsonObject{{"computers"_L1, u"some"_s}}) << u"computers"_s;
     QTest::newRow("no text for computers")
@@ -427,6 +503,8 @@ void NoticesTest::writesTheSimpleStyle()
     QCOMPARE(noticeBody(notice), u"Should I merge it? (example/shop, laptop)"_s);
     notice.question.clear();
     QCOMPARE(noticeBody(notice), u"example/shop, laptop"_s);
+    notice.kind = u"may_need_input"_s;
+    QCOMPARE(noticeTitle(notice), u"May need input: Fix the tray icon"_s);
     notice.project.clear();
     QCOMPARE(noticeBody(notice), u"laptop"_s);
     notice.kind = u"from_the_future"_s;

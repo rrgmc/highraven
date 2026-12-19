@@ -145,7 +145,7 @@ void Board::watchKinds(Time now)
 {
     const QStringList before = m_store.watchedKinds();
     QStringList watched;
-    for (const QString &kind : {u"needs_input"_s, u"error"_s, u"stuck"_s}) {
+    for (const QString &kind : {u"needs_input"_s, u"may_need_input"_s, u"error"_s, u"stuck"_s}) {
         if (m_settings.notices.isOn(kind))
             watched.append(kind);
     }
@@ -200,7 +200,8 @@ void Board::apply(const QList<Event> &events)
             added[id].push_back(event);
             // Something new from the session itself brings it back from the archive.
             if (!isAside(event) && (member == m_members.end() ||
-                                    event.time > member->second.timeline.session().lastEventAt))
+                                    (event.time > member->second.timeline.session().lastEventAt &&
+                                     !member->second.timeline.isRepeat(event))))
                 unarchived.insert(id);
         }
         for (const QString &id : std::as_const(unarchived)) {
@@ -518,6 +519,7 @@ ActivityPage Board::pageOf(QList<Place> &places, const QString &before, int limi
         activity.time = place.entry->time;
         activity.kind = place.entry->kind;
         activity.state = place.entry->state;
+        activity.isInferred = place.entry->isInferred;
         activity.from = place.entry->from;
         activity.summary = place.entry->summary;
         activity.summarySource = place.entry->summarySource;
@@ -709,6 +711,7 @@ void Board::addToFeed(Member &member, const Notice &notice)
     entry.kind = ActivityKind::Notice;
     const auto moment = member.timeline.momentBefore(notice.time);
     entry.state = moment ? moment->state : member.timeline.session().state;
+    entry.isInferred = notice.kind == "may_need_input"_L1;
     entry.detail = notice.kind;
     member.notices.push_back(entry);
 }
@@ -743,9 +746,22 @@ void Board::tick()
 
 std::chrono::milliseconds Board::tickInterval() const
 {
-    const std::chrono::milliseconds quarter = m_settings.notices.after / 4;
+    const NoticeRules &notices = m_settings.notices;
+    const std::chrono::milliseconds quarter =
+        std::min(notices.after, notices.mayNeedInputAfter) / 4;
     return std::max<std::chrono::milliseconds>(std::min(m_settings.rules.tickInterval(), quarter),
                                                1s);
+}
+
+std::optional<std::chrono::milliseconds> Board::untilNextGuess() const
+{
+    Time next{};
+    for (const auto &[id, member] : m_members) {
+        const Time guess = member.timeline.nextGuess();
+        if (isSet(guess) && (!isSet(next) || guess < next))
+            next = guess;
+    }
+    return isSet(next) ? std::optional(next - now()) : std::nullopt;
 }
 
 // What the session waits for and was not told, in the kinds that are on. A wait counts as told when
@@ -783,7 +799,9 @@ void Board::tellWhatIsDue(Time now)
         if (member.archived)
             continue;
         QList<Wait> due = untoldWaits(member, now);
-        due.removeIf([&](const Wait &wait) { return now - wait.since < m_settings.notices.after; });
+        due.removeIf([&](const Wait &wait) {
+            return now - wait.since < m_settings.notices.afterFor(wait.kind);
+        });
         if (due.isEmpty())
             continue;
         const Session &session = member.timeline.session();

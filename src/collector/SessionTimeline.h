@@ -6,6 +6,8 @@
 
 #include <QHash>
 #include <QJsonObject>
+#include <QMap>
+#include <QStringList>
 
 #include <vector>
 
@@ -24,6 +26,7 @@ public:
         Time time;
         ActivityKind kind;
         SessionState state;
+        bool isInferred = false;
         std::optional<SessionState> from;
         QString summary;
         SummarySource summarySource = SummarySource::None;
@@ -50,9 +53,12 @@ public:
     bool isNext(const Event &event) const;
     // Adds the next event.
     void apply(const Event &event, const Rules &rules);
-    // Applies what comes from the clock alone, up to `now`: possibly stuck, and the end of a wait
-    // on CI at its limit. True when something changed. Without it the session is as of its last
-    // event.
+    // Whether `event`, the next one, only says again what an earlier one of its turn said: it
+    // changes nothing (docs/protocol.md, "Repeats").
+    bool isRepeat(const Event &event) const;
+    // Applies what comes from the clock alone, up to `now`: possibly stuck, a tool that is silent
+    // for too long, and the end of a wait on CI at its limit. True when something changed. Without
+    // it the session is as of its last event.
     bool advance(Time now, const Rules &rules);
     // Forgets what happened before `cut`, as the log does.
     void trim(Time cut);
@@ -60,8 +66,11 @@ public:
     // As of the last advance(). What the collector alone knows (the archive, the category, stale,
     // the times) is not filled in.
     const Session &session() const { return m_session; }
-    // The event that put the session in its state; empty when the clock or a wait's end did.
+    // The event that put the session in its state, or after which it was silent for too long; empty
+    // when the clock or a wait's end did.
     const QString &stateEventId() const { return m_stateEventId; }
+    // When a tool that is silent now counts as waiting for me; kNoTime for never.
+    Time nextGuess() const;
     const std::vector<Entry> &entries() const { return m_entries; }
 
     // Within [from, to), where `to` is at most the time of the last advance().
@@ -89,6 +98,15 @@ private:
         Time lastAt;
     };
 
+    // A tool that began and was not heard of since.
+    struct Call {
+        QString eventId;
+        QString nativeEvent;
+        QString tool;
+        Time at;
+        Time worryAt;
+    };
+
     Entry &add(Time time, ActivityKind kind);
     void addStateEntry(Time time, SessionState from);
     void mark(Time time);
@@ -97,6 +115,9 @@ private:
     void describe(const Event &event);
     void link(const Event &event);
     void follow(const Event &event, const Rules &rules); // the subagents
+    void watch(const Event &event, const Rules &rules);  // the silent tools
+    void rememberTurn(const Event &event);
+    void guessAWait(Time time);
     void act(const Event &event, const Rules &rules);
     void endCiWait(Time time, const QString &reason);
 
@@ -104,8 +125,15 @@ private:
     bool m_asked = false;
     QString m_stateEventId;
     QHash<QString, Subagent> m_subagents; // the running ones
-    Event m_last;                         // only what isNext() compares
-    Time m_derivedUntil{};                // the last change that advance() made
+    // By subagent, with an empty ID for the session's own agent: one tool each, the last.
+    QMap<QString, Call> m_calls;
+    std::optional<SessionState> m_guessedFrom; // the state that a guessed wait took the place of
+    QString m_turn;                            // the ID of the latest turn, when the agent has one
+    bool m_turnEnded = false;
+    QStringList m_pastTurns; // that ended before another one began; the newest last
+    QString m_lastSaid;      // the turn's end or the question that nothing came after
+    Event m_last;            // only what isNext() compares
+    Time m_derivedUntil{};   // the last change that advance() made
     std::vector<Entry> m_entries;
     quint32 m_nextNumber = 0;
     std::vector<Stretch> m_stretches;

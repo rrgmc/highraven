@@ -42,6 +42,8 @@ constexpr auto kPruneEvery = 1h;
 // Between two steps of the pruning, for the requests that wait.
 constexpr auto kPruneStep = 100ms;
 constexpr auto kFirstPrune = 1min;
+// At least, between two looks at the silent tools.
+constexpr auto kGuessStep = 50ms;
 // How long stopping waits for the clients to take the end of their streams.
 constexpr auto kGoodbye = 1s;
 constexpr auto kNtfyLimit = 10s;
@@ -61,6 +63,7 @@ Collector::Collector(const AppPaths &paths, Options options, QObject *parent)
 Collector::~Collector()
 {
     m_tick.stop();
+    m_guess.stop();
     m_prune.stop();
     if (m_channel)
         m_channel->close();
@@ -248,21 +251,42 @@ void Collector::forgetStoredKey()
 
 void Collector::startClocks()
 {
-    connect(&m_tick, &QTimer::timeout, this, [this] {
-        try {
-            m_board->tick();
-            m_clockError.clear();
-        } catch (const StoreError &error) {
-            m_clockError = error.message();
-            qWarning("cannot archive or notify: %s", qPrintable(error.message()));
-        }
-    });
+    connect(&m_tick, &QTimer::timeout, this, &Collector::tick);
     m_tick.start(m_board->tickInterval());
+    m_guess.setSingleShot(true);
+    // The usual kind comes up to 5% early, when nothing is due yet. Looked at again in any case:
+    // the timer and the clock need not agree.
+    m_guess.setTimerType(Qt::PreciseTimer);
+    connect(&m_guess, &QTimer::timeout, this, [this] {
+        tick();
+        awaitNextGuess();
+    });
+    connect(m_board.get(), &Board::sessionsChanged, this, &Collector::awaitNextGuess);
+    awaitNextGuess();
     m_prune.setSingleShot(true);
     connect(&m_prune, &QTimer::timeout, this, &Collector::prune);
     m_prune.start(kFirstPrune);
 
     m_forges->start();
+}
+
+void Collector::tick()
+{
+    try {
+        m_board->tick();
+        m_clockError.clear();
+    } catch (const StoreError &error) {
+        m_clockError = error.message();
+        qWarning("cannot archive or notify: %s", qPrintable(error.message()));
+    }
+}
+
+void Collector::awaitNextGuess()
+{
+    if (const auto next = m_board->untilNextGuess())
+        m_guess.start(std::max<std::chrono::milliseconds>(*next, kGuessStep));
+    else
+        m_guess.stop();
 }
 
 void Collector::prune()

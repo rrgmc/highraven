@@ -73,7 +73,8 @@ if [ -d new ]; then
         refuse
         echo "Some libraries of the system may be missing. As an administrator:"
         echo "  Ubuntu, Debian:  apt install libssl3 libgssapi-krb5-2 libdbus-1-3"
-        echo "  Fedora, RHEL:    dnf install 'libssl.so.3()(64bit)' krb5-libs dbus-libs"
+        echo "  RHEL, Fedora:    dnf install openssl-libs krb5-libs dbus-libs"
+        echo "  Fedora 45 on:    dnf install openssl3-libs krb5-libs dbus-libs"
         [ "$NAME" != highraven ] || echo "and what docs/install.md names for a desktop."
         exit 1
     fi
@@ -150,7 +151,7 @@ none)
     case $NAME in
     highraven)
         echo "  start High Raven Reporter from the menu, and High Raven Collector on one computer"
-        echo "  $HERE/highraven-reporter install --dir ~/.claude"
+        echo "  $HERE/highraven-reporter install --dir ~/.claude    # Codex: install --agent codex"
         ;;
     highraven-collector)
         echo "  $HERE/highraven-collector run, or the service of systemd"
@@ -160,7 +161,7 @@ none)
         echo "  in WSL, first a name of its own: \"machine\" in ~/.highraven/reporter/config.json"
         echo "  $HERE/highraven-reporter start"
         echo "  $HERE/highraven-reporter pair"
-        echo "  $HERE/highraven-reporter install --dir ~/.claude"
+        echo "  $HERE/highraven-reporter install --dir ~/.claude    # Codex: install --agent codex"
         ;;
     esac
     ;;

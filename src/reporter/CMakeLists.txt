@@ -1,13 +1,22 @@
 # Reporter (docs/reporter.md), shared by its tray and headless programs. Never Qt Gui or Widgets.
 highraven_add_library(highraven_reporter_core
+    Agent.cpp Agent.h
     AgentEvent.cpp AgentEvent.h
     AgentFolders.cpp AgentFolders.h
+    AgentHooks.cpp AgentHooks.h
+    AgentProgram.cpp AgentProgram.h
+    AgentSetup.cpp AgentSetup.h
     Aside.cpp Aside.h
     CiWaits.cpp CiWaits.h
     ClaudeAdapter.cpp ClaudeAdapter.h
-    ClaudeFolders.cpp ClaudeFolders.h
     ClaudeHooks.cpp ClaudeHooks.h
     ClaudeProgram.cpp ClaudeProgram.h
+    ClaudeTools.cpp ClaudeTools.h
+    ClaudeTranscript.cpp ClaudeTranscript.h
+    CodexAdapter.cpp CodexAdapter.h
+    CodexHooks.cpp CodexHooks.h
+    CodexTools.cpp CodexTools.h
+    CodexTranscript.cpp CodexTranscript.h
     CollectorCommands.cpp CollectorCommands.h
     CollectorSender.cpp CollectorSender.h
     Commands.cpp Commands.h
@@ -46,9 +55,11 @@ highraven_add_library(highraven_reporter_core
     ToolPaths.cpp ToolPaths.h
     Transcript.cpp Transcript.h)
 if(WIN32)
-    target_sources(highraven_reporter_core PRIVATE ClaudeProgram_windows.cpp ToolPaths_windows.cpp)
+    target_sources(highraven_reporter_core PRIVATE
+        AgentProgram_windows.cpp ClaudeProgram_windows.cpp CodexHooks_windows.cpp ToolPaths_windows.cpp)
 else()
-    target_sources(highraven_reporter_core PRIVATE ClaudeProgram_posix.cpp ToolPaths_posix.cpp)
+    target_sources(highraven_reporter_core PRIVATE
+        AgentProgram_posix.cpp ClaudeProgram_posix.cpp CodexHooks_posix.cpp ToolPaths_posix.cpp)
 endif()
 target_link_libraries(highraven_reporter_core PUBLIC
     highraven_paired highraven_platform_channel highraven_platform_core highraven_platform_notify

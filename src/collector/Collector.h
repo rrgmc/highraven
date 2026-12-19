@@ -78,6 +78,8 @@ private:
     void answerDiscovery(const CollectorConfig &config);
     void forgetStoredKey();
     void startClocks();
+    void tick();
+    void awaitNextGuess();
     void prune();
     void sendToPhone();
 
@@ -107,6 +109,7 @@ private:
     std::unique_ptr<ProgramChannel> m_channel;
     qint64 m_sentToPhone = 0; // the last notice
     QTimer m_tick;
+    QTimer m_guess; // for the moment at which a silent tool counts as waiting
     QTimer m_prune;
 };
 

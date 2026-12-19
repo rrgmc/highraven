@@ -14,7 +14,24 @@ It installs for your user alone, in `%LOCALAPPDATA%\Programs\HighRaven`, and nee
 
 To upgrade, start the setup of the new version. It stops what runs, keeps your choices, and starts it again. Sessions go on, and their events wait until then.
 
-To remove it, use **Settings > Apps**. That takes the hooks out of Claude Code's settings too. What High Raven has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
+The collector can also run as a [Windows service](#the-collector-as-a-windows-service), with nobody signed in.
+
+To remove it, use **Settings > Apps**. That takes the hooks out of the settings of Claude Code and Codex too. What High Raven has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
+
+### The collector as a Windows service
+
+For a computer that is always on, where nobody may be signed in. Install High Raven with **Collector** ticked first, and leave **Start the collector when I sign in** off. Then open a terminal with **Run as administrator**:
+
+1. With a collector that you use already, stop it from the menu of its icon and move it, so that the computers stay paired:
+
+   ```powershell
+   & "$env:LOCALAPPDATA\Programs\HighRaven\highraven-collector.exe" service install --move-data
+   ```
+
+   For a new one, leave out `--move-data`. Then pair each computer, this one as well: give `service pair` in the same way, and choose **Connect to a Collector…** there.
+2. For the other computers, give the `New-NetFirewallRule` command that it prints.
+
+After an upgrade of High Raven, give `service install` again, which the setup reminds you of. `service status` says whether it runs, and `service uninstall` removes it. Its data stays in `C:\ProgramData\High Raven`. When the administrator is another user, write the whole path of your own folder in place of `$env:LOCALAPPDATA`; a collector can then not be moved. [More about the service](collector.md#the-windows-service).
 
 ## macOS
 
@@ -26,7 +43,7 @@ macOS 13 or newer, Apple silicon or Intel.
 
 To upgrade, open the new one. It stops what runs, keeps your choices, and starts it again. Leaving the collector out then leaves the one that is there. What starts at sign-in is changed in the menu of each icon.
 
-To remove it, open **Uninstall High Raven** in the folder `/Library/Application Support/High Raven`. In the Finder, **Go > Go to Folder…** takes you there. It takes the hooks out of Claude Code's settings and the apps out of the sign-in entries first. Without that, every session shows an error for the missing program, so do not just drag the apps to the Trash.
+To remove it, open **Uninstall High Raven** in the folder `/Library/Application Support/High Raven`. In the Finder, **Go > Go to Folder…** takes you there. It takes the hooks out of the settings of Claude Code and Codex, and the apps out of the sign-in entries first. Without that, every session shows an error for the missing program, so do not just drag the apps to the Trash.
 
 What High Raven has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
 
@@ -44,10 +61,9 @@ They need 64 bits (x86-64) and glibc 2.34: Ubuntu 22.04, Debian 12, RHEL or Alma
 
 ```sh
 sudo apt install libssl3 libgssapi-krb5-2 libdbus-1-3      # Ubuntu, Debian
-sudo dnf install 'libssl.so.3()(64bit)' krb5-libs dbus-libs # Fedora, RHEL
+sudo dnf install openssl-libs krb5-libs dbus-libs          # RHEL, Fedora up to 44
+sudo dnf install openssl3-libs krb5-libs dbus-libs         # Fedora 45, whose own OpenSSL is 4
 ```
-
-The first name there is the library itself, since Fedora 45 has OpenSSL 4 and keeps version 3 in another package.
 
 ### Reporter in WSL or on a server
 
@@ -73,7 +89,7 @@ The first name there is the library itself, since Fedora 45 has OpenSSL 4 and ke
    ~/highraven-reporter/highraven-reporter pair
    ```
 
-4. Put the hooks into each config folder of Claude Code: `~/highraven-reporter/highraven-reporter install --dir ~/.claude`.
+4. Put the hooks into each config folder of Claude Code: `~/highraven-reporter/highraven-reporter install --dir ~/.claude`. For Codex it is `install --agent codex`, and [a step in Codex itself](#the-hooks).
 
 Leave the folder where it is: the hooks hold its path. After moving it, do step 4 again.
 
@@ -140,7 +156,7 @@ docker exec -it highraven-collector highraven-collector pair
 
 To upgrade, unpack the new version and run its `install.sh`, as the first time. Unpacking changes nothing that is in use. `install.sh` then stops what runs, replaces it and starts it again, also the service of the collector, and a Reporter that you had stopped stays stopped. Sessions go on, and their events wait until then.
 
-To remove it, run `uninstall.sh` in its folder, such as `sh ~/highraven-reporter/uninstall.sh`. It takes the hooks out of Claude Code's settings first, and the programs out of the menu. For the service of the collector, do this before:
+To remove it, run `uninstall.sh` in its folder, such as `sh ~/highraven-reporter/uninstall.sh`. It takes the hooks out of the settings of Claude Code and Codex first, and the programs out of the menu. For the service of the collector, do this before:
 
 ```sh
 systemctl --user disable --now highraven-collector
@@ -153,7 +169,7 @@ What High Raven has stored stays in `.highraven` in your home folder: delete tha
 
 Reporter hears of the sessions once its hooks are in the agent's settings. Each account of Claude Code has a config folder of its own, such as `.claude` in your home folder, and each needs them once.
 
-1. Choose **Claude Code…** in the menu of Reporter's icon. The window also opens by itself when Reporter starts for the first time, and when the hooks have to be put right, as after moving the apps.
+1. Choose **Coding Agents…** in the menu of Reporter's icon. The window also opens by itself when Reporter starts for the first time, and when the hooks have to be put right, as after moving the apps.
 2. Pick an account. With more than one, give each a label, which the dashboards show.
 3. Press **Install Hooks**. With **Add the command /highraven-summary** ticked, a session can also send its status when you type that.
 
@@ -168,6 +184,8 @@ On a computer without a display, or in a script, the commands do the same, with 
 ```sh
 "/Applications/High Raven Reporter.app/Contents/MacOS/highraven-reporter" install --dir ~/.claude
 ```
+
+**Codex** is in the same window, or `install --agent codex` without `--dir`. It skips new hooks until you trust them once: type `/hooks` in Codex, or open **Settings > Hooks** in its app. `status --agent codex` says whether that is still to do. After an update that changes the hooks, trust them again.
 
 ## More computers
 
@@ -191,7 +209,7 @@ To see them beside the sessions, give the collector a token that can only read:
 
 The macOS installer that `task package` makes is not signed. A Mac that downloaded it refuses to open it until it is allowed under **System Settings > Privacy & Security**. What it offers is in `packaging/macos/installer`.
 
-On Windows, `packaging/windows/check-setup.ps1 <setup> <Qt folder>` installs a test copy in a temporary folder, upgrades it in use and removes it.
+On Windows, `packaging/windows/check-setup.ps1 <setup> <Qt folder>` installs a test copy in a temporary folder, upgrades it in use and removes it. `packaging/windows/check-service.ps1 <folder with the programs>` does the same for the collector's service, and needs an administrator's terminal.
 
 On macOS, `bash packaging/macos/check-package.sh <installer>` looks at what is in the installer and what it offers, and tries its scripts and the uninstaller on stand-ins in a temporary folder. It installs nothing.
 

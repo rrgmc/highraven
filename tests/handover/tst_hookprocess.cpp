@@ -272,7 +272,7 @@ void HookProcessTest::outlastsATermination()
 {
 #ifdef _WIN32
     QSKIP("only on systems with signals");
-#endif
+#else
     const HookCopy copy;
     QProcess hook;
     hook.start(copy.hook(), copy.arguments());
@@ -288,6 +288,7 @@ void HookProcessTest::outlastsATermination()
     QCOMPARE(hook.exitStatus(), QProcess::NormalExit);
     QCOMPARE(hook.exitCode(), 0);
     QVERIFY(spooled(copy));
+#endif
 }
 
 // The agent may end everything its hook started when the hook is done, and so does runChild().

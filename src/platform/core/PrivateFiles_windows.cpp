@@ -36,9 +36,19 @@ const wchar_t *wide(const QString &text)
     return reinterpret_cast<const wchar_t *>(text.utf16());
 }
 
-// The signed-in user's ID, as "S-1-5-…".
-QString userSid()
+// Set once at most, at the start of a command.
+QString &otherOwner()
 {
+    static QString sid;
+    return sid;
+}
+
+// Whose files they are, as "S-1-5-…": the user's who runs this, unless keepFilesPrivateTo() named
+// another account.
+QString ownerSid()
+{
+    if (!otherOwner().isEmpty())
+        return otherOwner();
     HANDLE token = nullptr;
     if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
         return {};
@@ -55,15 +65,15 @@ QString userSid()
     return QString::fromWCharArray(text);
 }
 
-// Full access for the user, SYSTEM and Administrators, and nothing inherited from above.
+// Full access for the owner, SYSTEM and Administrators, and nothing inherited from above.
 LocalMemory privateDescriptor(bool folder)
 {
-    const QString user = userSid();
-    if (user.isEmpty())
+    const QString owner = ownerSid();
+    if (owner.isEmpty())
         return nullptr;
     const QString inherit = folder ? QStringLiteral("OICI") : QString();
     const QString text =
-        QStringLiteral("D:P(A;%1;FA;;;%2)(A;%1;FA;;;SY)(A;%1;FA;;;BA)").arg(inherit, user);
+        QStringLiteral("D:P(A;%1;FA;;;%2)(A;%1;FA;;;SY)(A;%1;FA;;;BA)").arg(inherit, owner);
     PSECURITY_DESCRIPTOR descriptor = nullptr;
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(wide(text), SDDL_REVISION_1,
                                                               &descriptor, nullptr))
@@ -123,7 +133,7 @@ bool isPrivate(const QString &path)
     const LocalMemory owned(descriptor);
     if (!list) // no list at all: everyone may do everything
         return false;
-    const QStringList allowed{userSid(), QStringLiteral("S-1-5-18"),
+    const QStringList allowed{ownerSid(), QStringLiteral("S-1-5-18"),
                               QStringLiteral("S-1-5-32-544")};
     for (DWORD i = 0; i < list->AceCount; ++i) {
         void *entry = nullptr;
@@ -139,6 +149,11 @@ bool isPrivate(const QString &path)
             return false;
     }
     return true;
+}
+
+void keepFilesPrivateTo(const QString &accountSid)
+{
+    otherOwner() = accountSid;
 }
 
 } // namespace highraven

@@ -242,9 +242,9 @@ void HookFilesTest::isNeverTakenForReporter()
 
 void HookFilesTest::knowsTheSessionsVariables()
 {
-    for (const char *name :
-         {"CLAUDE_CONFIG_DIR", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_PROJECT_DIR",
-          "CLAUDE_ENV_FILE", "ANTHROPIC_API_KEY", "HIGHRAVEN_SUMMARY"})
+    for (const char *name : {"CLAUDE_CONFIG_DIR", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT",
+                             "CLAUDE_PROJECT_DIR", "CLAUDE_ENV_FILE", "ANTHROPIC_API_KEY",
+                             "CODEX_HOME", "CODEX_SESSION_ID", "HIGHRAVEN_SUMMARY"})
         QVERIFY2(hookIsSessionVariable(name), name);
     for (const char *name : {"PATH", "HOME", "USERPROFILE", "", "=C:"})
         QVERIFY2(!hookIsSessionVariable(name), name);

@@ -56,9 +56,10 @@ struct Order {
         switch (order) {
         case SessionOrder::NeedsInput: {
             const auto part = [](const Session &session) {
-                return session.state == SessionState::NeedsInput ? 0
-                       : session.state == SessionState::Ended    ? 2
-                                                                 : 1;
+                return session.mayNeedInput()                      ? 1 // after what is certain
+                       : session.state == SessionState::NeedsInput ? 0
+                       : session.state == SessionState::Ended      ? 3
+                                                                   : 2;
             };
             if (part(a) != part(b))
                 return part(a) < part(b);
@@ -136,6 +137,7 @@ private:
             row.fields.push_back({GroupLevel::Machine, session.machine});
         if (!m_groupsAccount && !session.account.isEmpty())
             row.fields.push_back({GroupLevel::Account, session.account});
+        row.showsAgent = !m_settings.group.contains(GroupLevel::Agent);
         row.showsCategory = !m_groupsCategory;
         row.showsSummary = m_settings.summaries;
         row.category = category;

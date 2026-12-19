@@ -4,14 +4,14 @@
 
 #include <QString>
 
-// Invented hooks of Claude Code for Reporter's tests.
+// Invented hooks of the agents for Reporter's tests.
 namespace highraven::testing
 {
 
 inline const QDateTime kMorning =
     QDateTime::fromString(QStringLiteral("2026-12-18T09:00:00.000Z"), Qt::ISODateWithMs);
 
-// One hook's event, with an ID made from `number`.
+// One event of a hook of Claude Code, with an ID made from `number`.
 inline HandOver hook(int number, const QString &name, QJsonObject input = {},
                      const QString &session = QStringLiteral("s1"), const QDateTime &at = kMorning)
 {
@@ -24,6 +24,16 @@ inline HandOver hook(int number, const QString &name, QJsonObject input = {},
     event.input = std::move(input);
     event.input.insert(QStringLiteral("hook_event_name"), name);
     event.input.insert(QStringLiteral("session_id"), session);
+    return event;
+}
+
+// The same of a hook of Codex.
+inline HandOver codexHook(int number, const QString &name, const QJsonObject &input = {},
+                          const QString &session = QStringLiteral("s1"),
+                          const QDateTime &at = kMorning)
+{
+    HandOver event = hook(number, name, input, session, at);
+    event.agent = QStringLiteral("codex");
     return event;
 }
 

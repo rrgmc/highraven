@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QLockFile>
 #include <QString>
 #include <QTemporaryDir>
 
@@ -10,7 +11,7 @@ namespace highraven
 
 // A temporary folder for a test copy of our programs. Such a copy gets its ports from the name of
 // its data folder, and another program of the computer can have them, so this is one whose ports
-// are free.
+// are free. They stay this folder's as long as it lives, also for tests that run at the same time.
 class TestFolder
 {
 public:
@@ -22,6 +23,7 @@ public:
 
 private:
     std::unique_ptr<QTemporaryDir> m_folder;
+    std::unique_ptr<QLockFile> m_ports;
 };
 
 } // namespace highraven

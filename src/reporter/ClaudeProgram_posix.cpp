@@ -19,13 +19,4 @@ QStringList claudePlaces(const QProcessEnvironment &)
             u"/opt/homebrew/bin/claude"_s, u"/usr/local/bin/claude"_s};
 }
 
-std::optional<ChildCommand> programCommand(const QString &program, const QStringList &arguments,
-                                           const QProcessEnvironment &, QString *)
-{
-    ChildCommand command;
-    command.program = program;
-    command.arguments = arguments;
-    return command;
-}
-
 } // namespace highraven

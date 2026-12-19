@@ -29,20 +29,11 @@ bool isOn(const QStringList &arguments, const QString &flag)
     return on;
 }
 
-QString firstPullRequest(const QStringList &texts)
-{
-    for (const QString &text : texts) {
-        if (const QStringList links = pullRequestsIn(text); !links.isEmpty())
-            return links.first();
-    }
-    return kUnknownPullRequest;
-}
-
 QList<CiWaitChange> shellChanges(const ToolCall &call)
 {
     using Kind = CiWait::Kind;
     QList<CiWaitChange> changes;
-    for (const QStringList &words : splitCommand(call.shellCommand())) {
+    for (const QStringList &words : splitCommand(call.command)) {
         for (qsizetype i = 0; i + 2 < words.size(); ++i) {
             const QString name = commandName(words[i]);
             const bool gh = name == u"gh" && words[i + 1] == u"pr";
@@ -74,17 +65,18 @@ QList<CiWaitChange> shellChanges(const ToolCall &call)
 
 } // namespace
 
+QString firstPullRequest(const QStringList &texts)
+{
+    for (const QString &text : texts) {
+        if (const QStringList links = pullRequestsIn(text); !links.isEmpty())
+            return links.first();
+    }
+    return kUnknownPullRequest;
+}
+
 QList<CiWaitChange> ciWaitChanges(const ToolCall &call)
 {
-    const bool autoMerge = call.tool == u"mcp__ccd_pr__set_auto_merge";
-    if (!autoMerge && call.tool != u"mcp__ccd_pr__set_monitor")
-        return shellChanges(call);
-    const QJsonValue on = call.input[autoMerge ? u"enabled" : u"auto_fix"];
-    if (!on.isBool())
-        return {}; // such as a monitor of the comments alone
-    return {{on.toBool(),
-             {autoMerge ? CiWait::Kind::AutoMerge : CiWait::Kind::Monitor,
-              firstPullRequest({call.input[u"url"].toString()})}}};
+    return call.waits + shellChanges(call);
 }
 
 QList<CiWait> withChanges(QList<CiWait> waits, const QList<CiWaitChange> &changes)

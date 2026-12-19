@@ -39,10 +39,22 @@ public:
     // Italic when it comes from the project's default.
     static Tag categoryTag(const SessionCategory &category);
     static void addTag(RowLine &line, const Tag &tag);
+    // "Needs input" in its colour, or "May need you" in a broken outline.
+    static RowPart *addState(RowLine &line, const Session &session, Time now);
+    // The icon of its agent, whose name and version are in the tooltip.
+    static void addAgent(RowLine &line, const Session &session);
 
-    static QString stateToolTip(const Session &session);
+    static QString stateToolTip(const Session &session, Time now);
+    // Why the state is thought to be so: "Known from Stop", or what a guess is made from.
+    static QString howKnown(const Session &session, Time now);
+    // What its agent cannot report, in words: "the context window". Empty when it never said.
+    static QStringList notReported(const Session &session);
+    // "No context window from Antigravity", in place of a number that never comes. Empty when the
+    // agent reports it, or did not say.
+    static QString noTokens(const Session &session);
+    static QString noWindow(const Session &session);
     // The context's numbers in full, the totals and the model.
-    static QString tokensToolTip(const Tokens &tokens);
+    static QString tokensToolTip(const Session &session);
     static QString timesToolTip(const WorkTimes &times);
     static QString failingToolTip(const Session &session);
 

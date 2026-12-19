@@ -15,7 +15,7 @@ Qt 6.10.3 comes from `scripts/setup.ps1` or `setup.sh`, into `$QT_ROOT` or `.qt/
 - `task linux` builds and tests in a Debian 13 container, plain and with both sanitizers; `task linux -- linux-tsan` runs one. The first thread sanitizer run builds Qt with it, which takes minutes. On a Mac, `task sanitize`.
 - On Windows the Qt headers are precompiled (`cmake/HighRavenPrecompiled.cmake`), so a file that forgets an include still compiles there: `task linux` finds it, or `-DHIGHRAVEN_PRECOMPILE=OFF` for a Windows file. `windows-ninja`, the preset of the release, has only Release.
 - There is no CI for a change, only for a release, so run these before a merge. Warnings are errors. `task format` runs clang-format.
-- `task package` makes the installer. After a change to `cmake/HighRavenPackage*` or `packaging/`, run `packaging/windows/check-setup.ps1` on the Windows one, `packaging/macos/check-package.sh` on the macOS one, and `task linux-package check-linux-package linux-container` for the Linux archives and the container, which works on any system with Docker. A tag `vX.Y.Z` makes the release (`.github/workflows/release.yml`).
+- `task package` makes the installer. After a change to `cmake/HighRavenPackage*` or `packaging/`, run `packaging/windows/check-setup.ps1` on the Windows one, `packaging/macos/check-package.sh` on the macOS one, and `task linux-package check-linux-package linux-container` for the Linux archives and the container, which works on any system with Docker. After one to the Windows service, ask the user to run `packaging/windows/check-service.ps1`, which needs an administrator. A tag `vX.Y.Z` makes the release (`.github/workflows/release.yml`).
 - `task run -- highraven-reporter run` starts a test copy with `--data`.
 
 ## Layout

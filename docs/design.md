@@ -16,6 +16,7 @@ This document holds the decisions and the shape of the whole. The details are in
 | [reporter.md](reporter.md) | the hook and Reporter: queues, repositories, tokens, summaries |
 | [collector.md](collector.md) | the collector: storage, clocks, history, notification rules, GitHub and GitLab |
 | [claude-code.md](claude-code.md) | how Claude Code behaves: hooks, their limits, the transcript |
+| [codex.md](codex.md) | the same for Codex |
 | [platforms.md](platforms.md) | how Windows and macOS behave: notifications, detached processes, starting at logon |
 | [other-agents.md](other-agents.md) | Codex, Gemini CLI, Antigravity, Cursor and Grok |
 | [mobile.md](mobile.md) | the phone and tablet apps: views instead of dashboards, pairing, what they may change |
@@ -115,18 +116,18 @@ Every file of every app hangs from one folder, the **root**: `.highraven` in the
 - **Socket names** are shared by the whole machine, so they hold a mark made from the root's path. Two ways of writing one folder give the same mark.
 - `--data` without a folder is an error, and never means the installed copy. The hook then does nothing, and exits 0.
 - The common options come first, before a command: `highraven-reporter --data <folder> run`. What follows the command is the command's own.
-- A service or a container that wants its files elsewhere moves the home folder, not `--data`, which would change its ports too.
+- A service or a container that wants its files elsewhere moves the home folder, not `--data`, which would change its ports too. The Windows service has [a root of its own](collector.md#the-windows-service), in `C:\ProgramData`.
 - On Windows Qt's own file dialog remembers its last folders in the registry, under `QtProject`, also in a test copy. Nothing else of a test copy is outside its folder.
 
 ### The hook
 
-Claude Code runs the hook once per event, so it does as little as it can:
+The agent runs the hook once per event, so it does as little as it can:
 
-1. Read stdin, and add what only its own process knows (the account label, `CLAUDE_CONFIG_DIR`, the bridge variable), plus a new random ID for the event.
+1. Read stdin, and add what only its own process knows (the account label, the config folder in `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, the bridge variable), plus a new random ID for the event.
 2. Post it to Reporter on loopback, with the local token, within 200 ms. On a `202` it is done.
 3. With no answer, write the event to the spool folder as a file of its own (written under another name, then renamed, so no lock is needed), and start Reporter detached, at most once a minute.
 
-The hook knows nothing of any agent: its command line names the agent and the account, and `--spool-first` swaps steps 2 and 3 for an event whose hooks have little time. Started with `HIGHRAVEN_SUMMARY` set, it does nothing.
+The hook knows nothing of any agent but the names of those variables: its command line names the agent and the account, and `--spool-first` swaps steps 2 and 3 for an event whose hooks have little time. Started with `HIGHRAVEN_SUMMARY` set, it does nothing.
 
 Reporter empties the spool folder in order when it starts, and before it handles a newer event of the same session. The ID makes a doubled hand-over harmless: when Reporter took the event but its answer came too late, the spooled copy has the same ID and is dropped.
 
@@ -142,7 +143,7 @@ The spool holds hook input, which includes prompts and replies. It is readable b
 
 ### Reporter
 
-One resident process per user per machine sees every event of that machine, in order and with no deadline from Claude Code. It keeps one queue per session so events stay in order, waits for a late question when a turn ends, reads token use from the transcript, runs the summaries (two at once, under the session's own account), finds repositories and pull request links, and keeps a queue per collector. Details in [reporter.md](reporter.md).
+One resident process per user per machine sees every event of that machine, in order and with no deadline from Claude Code. It keeps one queue per session so events stay in order, waits for a late question when a turn ends, reads token use from the transcript, runs the summaries (two at once, under the session's own account, or the usual one of Claude for another agent's), finds repositories and pull request links, and keeps a queue per collector. Details in [reporter.md](reporter.md).
 
 **Only Reporter shows notifications.** The collector's tray app shows none, so a machine running both never shows one twice. A click opens the UI at that session.
 
@@ -298,8 +299,11 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 ### A session's line
 
-- **Always:** the state's badge, the title, the category's badge in its colour (italic when it comes from the project's default), the project, machine and account that its groups don't already name, and the age.
+- **Always:** the state's badge, the agent's icon (unless a group names the agent), the title, the category's badge in its colour (italic when it comes from the project's default), the project, machine and account that its groups don't already name, and the age.
 - **The project, machine and account** are pills: an outline with the field's icon and colour, and its name in the tooltip. They are not filled, because filled badges say how a session is doing, in colours much like these. When room is short the longest are cut first, then the last are left out. Activity and Hours show the same pills on every line, as they have no groups that name them; the digest behind Hours has no account.
+- **The agent's icon** is a small drawing of our own, never its maker's logo, with the name and version in the tooltip. An agent that we have no drawing for gets a robot. The icons are in `src/ui/style/Icons.cpp`.
+- **A guessed wait** ([protocol.md](protocol.md#guessed-waits)) reads "May need you", in a broken outline instead of a filled badge, with a paler edge. Filters, groups, counts and the order treat it as one that needs input, except that "needs input first" puts it after the certain ones. The state's tooltip says what the guess is made from.
+- **What an agent cannot report** is a dash in its column, with the reason in the tooltip, such as "No context window from Antigravity". An empty place means that there is no number yet.
 - **The question,** under the title, when the session waits on one.
 - **The summary,** under the title, cut to the row's width with the full text in the tooltip, then its age and a **manual** badge for an on-demand one. A summary older than the session's last prompt is dimmed: the session has moved on.
 - **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.
@@ -314,6 +318,8 @@ Default grouping: project, then machine. Groups holding a session that needs inp
 ### Session details
 
 A double click on a session, or a click on a notification, opens its **details window**: the timeline, the summary, repositories, pull requests and checks, tokens, and working time. There is one window per session; opening it again brings it to the front. No dashboard changes.
+
+For a guessed wait it says what the guess is made from: "PreToolUse run_command at 14:02, and nothing after it for 20 s". The names are the agent's own, and only shown. **Not reported** lists what the agent's [capabilities](protocol.md#capabilities) lack. Neither is there for an agent that never said them, which counts as reporting everything.
 
 When the current collector does not know the session, as with a notification from before a switch, the window says so and names the collector. It does not ask the others; another collector can be chosen by hand.
 
@@ -406,7 +412,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 ## Open questions
 
-- **The name's trademark.** On 2026-12-18 a web search found no product or trademark called High Raven, and `highraven.app`, `highraven.dev` and the npm and PyPI packages were free. `highraven.com` and the GitHub account `highraven` are taken; the account `high-raven` was free. Before the first release (M9), search the official trademark databases: the bundle identifier and the data folders are hard to change once installed.
+- **The name's trademark.** On 2026-12-18 a web search found no product or trademark called High Raven, and `highraven.app`, `highraven.dev` and the npm and PyPI packages were free. `highraven.com` and the GitHub account `highraven` are taken; the account `high-raven` was free. On 2026-12-19 the official databases were searched: the US one (USPTO) has no mark "High Raven" or "Highraven", live or dead, and TMview, which covers the EU, WIPO and most national offices, has one with that name, `highraven`, registered in the Benelux (1504324) for food bars and drinks, not software. Many live marks for software are called "Raven" alone (USPTO, classes 9 and 42), so the risk is in that word. This was a search for the name, not legal advice. Decide before the first release (M9) whether to keep it: the bundle identifier and the data folders are hard to change once installed.
 
 ## Not in the first version
 
