@@ -76,8 +76,8 @@ Done when a recorded log of several days of real sessions replays into the state
 - [A session is worked out, not stored](collector.md#storage): one function of its events in the order of their time, and of the clock. That is what makes the order of arrival not matter.
 - [The digests are not stored either](collector.md#hours-and-the-digest), so a late event corrects its hour.
 - The log is kept 35 days, longer than a queue can wait ([late events](collector.md#late-events)).
-- Until M4 the collector listens on loopback, in plain HTTP, with [one token set by hand](collector.md#configuration-and-commands). `AccessList::accessOf` is the one place that says what a token may do.
-- Left for their milestones: pairing, certificates and `/machines` (M4), deciding and sending notices (M7; their store, route and stream event are there), the forges (M8; `Board::endCiWait` is what the poller calls).
+- `AccessList::accessOf` is the one place that says what a token may do.
+- Left for their milestones: HTTPS, pairing and `/machines` (M4), deciding and sending notices (M7; their store, route and stream event are there), the forges (M8; `Board::endCiWait` is what the poller calls).
 - The server is behind an interface of our own (`src/collector/HttpServer.h`), so Qt's can be replaced.
 
 ## M3 Hook and Reporter
@@ -87,7 +87,7 @@ Headless.
 - The hook, the hand-over and the spool.
 - Claude's adapter, with `install`, `uninstall` and `status` for its hooks ([reporter.md](reporter.md#commands)).
 - The session queues, the session cache, the throttle, projects, repositories, pull request links, CI waits, tokens and summaries.
-- The offline queue to one collector, on loopback or with a token set by hand until M4.
+- The offline queue to one collector.
 
 **As built, the first part** (what needs neither the neutral events nor a collector):
 
@@ -109,11 +109,11 @@ Headless.
 **Trying it for a day** (Windows; on macOS the same without `.exe`):
 
 1. Build, and copy the programs out of the build folder, with the Qt files beside them, to a folder of their own: `<programs>`. The hooks point there, and a build cannot replace programs that run.
-2. Write `~/.highraven/collector/config.json`: `{"token": "<a long random text>"}`. Start `highraven-collector run` in a terminal, and leave it open.
-3. Write `~/.highraven/reporter/config.json`: `{"collectors": [{"name": "home", "address": "http://127.0.0.1:47611", "token": "<the same text>"}]}`. Add `"summaries": {"automatic": true}` to try those; they use the account's allowance.
+2. Start `highraven-collector run` in a terminal, and leave it open. Without a `config.json` it listens on every address, so Windows may ask about the network; `{"listen": "localhost"}` in `~/.highraven/collector/config.json` keeps it to this computer.
+3. Reporter pairs with a collector on the same computer by itself. To try automatic summaries, which use the account's allowance, write `{"summaries": {"automatic": true}}` to `~/.highraven/reporter/config.json`.
 4. For each Claude account: `highraven-reporter install --dir <config folder> --account <label>`, and for `/highraven-summary` also `highraven-reporter skill --dir <config folder> --account <label>`. Other hooks in the file stay, and the old file is kept beside it.
 5. `highraven-reporter start`, then work in new sessions. `highraven-reporter status --dir <config folder>` shows the queue, the last error and the hooks.
-6. See the states in the UI once M6 is in, or with `curl -H "Highraven-Protocol: 1" -H "Authorization: Bearer <the text>" http://127.0.0.1:47611/sessions`. Stop and start each program now and then, and let the machine sleep.
+6. See the states in the UI, `highraven`. Stop and start each program now and then, and let the machine sleep.
 7. To undo it: `highraven-reporter uninstall --dir <config folder>` for each account, then `highraven-reporter stop`, and delete `<config folder>/skills/highraven-summary`.
 
 Done when a day of normal work on Windows and macOS shows the right states, with no event lost across a restart of Reporter, a restart of the collector and a machine going to sleep.
@@ -141,7 +141,7 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 - `src/paired` is what Reporter and the UI share: the list of collectors, the connection to each, the ranking, and pairing from the machine's side. `CollectorWatch::currentChanged` tells that another collector is followed, and [M7's notifications](reporter.md#notifications) go by it. The UI has the same in `CollectorChoice::currentChanged`.
 - `src/dialogs` has the dialogs, which the UI and the menus of the trays open: `ConnectDialog`, `CollectorsDialog`, `MachinesDialog` and `PairMachineDialog`.
 - `tst_severalcollectors` runs two collectors and a Reporter as the real programs on loopback: paired by the commands, the preferred one stopped and back with nothing doubled, a collector with another key at a known address, a machine removed and paired again, and a changed port found by discovery.
-- The notices of M7 come over the paired connections. This replaces what the trial steps of M3 and M7 say about a `token` in `config.json`: there is none, a collector and a Reporter on one computer pair by themselves, and the menus of both icons have the pairing dialogs.
+- The notices of M7 come over the paired connections, a collector and a Reporter on one computer pair by themselves, and the menus of both icons have the pairing dialogs.
 
 **To try it between two computers** (nothing here was done on a real network):
 
@@ -184,7 +184,7 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 **As built** (checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
 
 - Everything that needs no widget is in `src/ui/data`, a library of its own (`highraven_ui_data`): the connection, the copy of the sessions, and the models of the lists. The widgets are in `src/ui/rows`, `src/ui/sessions` and `src/ui/panels`.
-- [Until M4](design.md#data-in-the-ui) the one collector comes from a config file. M4 writes another `CollectorChoice`, which gives the collectors, the one in use and the authorisation of a request. The button in the window, its menu and the panels work with any.
+- [`CollectorChoice`](design.md#data-in-the-ui) gives the collectors and the one in use. M4 wrote the one that uses the paired collectors. The button in the window, its menu and the panels work with any.
 - [Pull requests in a session](protocol.md#pull-requests-in-a-session) have their format in `src/protocol` and their place in the rows. M8 only has to fill them in.
 - `{"do":"openSession","id":"…"}` opens the details window, for the notifications of M7.
 - With 600 sessions in ten panels on the Windows PC, a change of one session costs each panel about 1 ms, and 5 to 6 ms to paint it. Filling all ten takes 55 to 80 ms (`tst_manysessions` prints them).
@@ -206,17 +206,16 @@ Done when a question left unanswered for a minute shows one notification on the 
 
 - [The rules](collector.md#notifications) are decided from the events and a clock that is passed in. [ntfy](collector.md#ntfy) was tested against a fake server only.
 - **Two machines that are both on each show the notification:** every Reporter shows what its collector says, each wait once. The documents do not say how to know the machine in use, so nothing chooses one. A notice also stays when its wait ends; taking it back is for [M11](#m11-custom-notifications).
-- [After a move](reporter.md#notifications) nothing has to be connected first, since Reporter listens to every collector. Tested between two real collectors in one process, over plain HTTP. The certificates and tokens of M4 are still to join it.
+- [After a move](reporter.md#notifications) nothing has to be connected first, since Reporter listens to every collector. Tested between two real collectors in one process, over the paired connections of M4.
 - [The tray version takes over](design.md#reporter) from a headless one while hooks call, and loses no event (`tst_scriptedday`). On macOS it was also tried with the real programs, while 1,519 hooks ran: both changes took under a second, and no event was lost.
 - [Starting at logon](platforms.md#starting-at-logon) uses a LaunchAgent on macOS, not `SMAppService`, which needs a signed app.
 - `highraven:session/<id>` opens a session from a click on Windows.
 - Every test runs with `HIGHRAVEN_NO_SYSTEM` set, which keeps our programs off the notifications, the registry and the logon entries. So does `--data`.
-- "Pair a machine…" and "Connect to a collector…" are not in the menus yet (M4).
 - **Not tried:** a hook on a Mac in a session with no desktop, such as over SSH. It starts the tray version there too, which may not be able to run; the events then wait in the spool.
 
 **What you must try.** Notifications and starting at logon are off in a test copy, so this needs programs run without `--data`. They keep their files in `~/.highraven` (on Windows `%USERPROFILE%\.highraven`). Steps 3 and 8 write to the registry, or to `~/Library/LaunchAgents`; step 12 takes that out again.
 
-1. Put a `config.json` with the same token in `collector` and in `reporter` there (as in M3's trial), then start `highraven-collector run` in a terminal and `highraven-collector-tray` after it. The terminal one ends, and one icon shows. Do the same with `highraven-reporter run` and `highraven-reporter-tray`. On macOS the tray versions are bundles, started with `open <folder>/highraven-reporter-tray.app`; Reporter's asks at its first start whether it may show notifications: allow it.
+1. Start `highraven-collector run` in a terminal and `highraven-collector-tray` after it. The terminal one ends, and one icon shows. Do the same with `highraven-reporter run` and `highraven-reporter-tray`. On macOS the tray versions are bundles, started with `open <folder>/highraven-reporter-tray.app`; Reporter's asks at its first start whether it may show notifications: allow it.
 2. Look at both icons in a light and a dark taskbar or menu bar, and open both menus. Stop the collector: Reporter's icon gets a dot within some seconds, and its menu says why.
 3. With the hooks installed, let a session ask something and leave it for a minute. One notification shows, named "High Raven".
 4. Click it with the UI closed, then one with the UI open, one with the UI minimised, and one with the UI on another virtual desktop or Space. The session's window comes to the front where you are.
