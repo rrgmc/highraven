@@ -17,8 +17,8 @@ namespace highraven
 //
 // - An auto-raise tool button outside a toolbar is flat. A rounded fill shows
 //   when the mouse is over it, and a stronger one when it is pressed or on.
-// - A tab is a rounded fill, light when the mouse is over it and stronger
-//   when it is the current tab. Its text keeps the normal text colour.
+// - A tab is a rounded fill, light when the mouse is over it, and in the
+//   highlight colour when it is the current tab.
 // - A tab's close button is on the right. It shows on the current tab and on
 //   the tab under the mouse only.
 // - Form layouts fill their dialog and sit at its top left, as on Windows and

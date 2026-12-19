@@ -158,6 +158,10 @@ CellFrame::CellFrame(QWidget *parent) : QFrame(parent), d(std::make_unique<Priva
     connect(d->menuButton, &QToolButton::clicked, this, [this] {
         emit menuRequested(d->menuButton->mapToGlobal(QPoint(0, d->menuButton->height())));
     });
+    // Without it the header would change its height.
+    QSizePolicy keepsItsPlace = d->menuButton->sizePolicy();
+    keepsItsPlace.setRetainSizeWhenHidden(true);
+    d->menuButton->setSizePolicy(keepsItsPlace);
     d->headerLayout->addWidget(d->menuButton);
 
     d->maximiseButton = headerButton(QStringLiteral("maximiseButton"), d->header);
@@ -282,6 +286,11 @@ void CellFrame::setHeaderWidget(QWidget *widget)
 void CellFrame::setMaximiseButtonVisible(bool visible)
 {
     d->maximiseButton->setVisible(visible);
+}
+
+void CellFrame::setMenuButtonVisible(bool visible)
+{
+    d->menuButton->setVisible(visible);
 }
 
 void CellFrame::setMaximised(bool maximised)

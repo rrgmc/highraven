@@ -51,6 +51,15 @@ QColor selectedTabText(const QPalette &palette)
     return palette.color(QPalette::Active, QPalette::HighlightedText);
 }
 
+// The arrow of a button that only opens a menu, after its text.
+constexpr int menuArrowSpace = 10;
+
+bool hasMenuArrow(const QStyleOptionToolButton &button)
+{
+    return (button.features & QStyleOptionToolButton::HasMenu) &&
+           !(button.subControls & QStyle::SC_ToolButtonMenu);
+}
+
 // The fills drawn on the current tab, such as its close button's hover, use
 // its text colour instead of the window text.
 QColor fillOn(const QPalette &palette, bool onSelectedTab, int alpha)
@@ -129,19 +138,21 @@ void AppStyle::drawComplexControl(ComplexControl control, const QStyleOptionComp
     QStyleOptionToolButton label = *button;
     label.rect = subControlRect(CC_ToolButton, button, SC_ToolButton, widget);
     label.state &= ~(State_Sunken | State_On | State_Raised);
+    if (hasMenuArrow(*button))
+        label.rect.setRight(label.rect.right() - menuArrowSpace);
     drawControl(CE_ToolButtonLabel, &label, painter, widget);
 
-    // The menu arrow: beside the label for a split button, in the corner for
-    // a button that opens its menu at once.
+    // The menu arrow: in its own part of a split button, or after the label of
+    // one that opens its menu at once.
     QStyleOption arrow = *button;
     arrow.state &= ~(State_Sunken | State_On);
     if (button->subControls & SC_ToolButtonMenu) {
         arrow.rect = subControlRect(CC_ToolButton, button, SC_ToolButtonMenu, widget);
         drawPrimitive(PE_IndicatorArrowDown, &arrow, painter, widget);
-    } else if (button->features & QStyleOptionToolButton::HasMenu) {
-        const int size = 6;
-        arrow.rect =
-            QRect(button->rect.right() - size - 1, button->rect.bottom() - size - 1, size, size);
+    } else if (hasMenuArrow(*button)) {
+        const int size = 8;
+        arrow.rect = QRect(button->rect.right() - size - 5,
+                           button->rect.center().y() - size / 2 + 1, size, size);
         drawPrimitive(PE_IndicatorArrowDown, &arrow, painter, widget);
     }
 }
@@ -251,8 +262,10 @@ QSize AppStyle::sizeFromContents(ContentsType type, const QStyleOption *option, 
                                  const QWidget *widget) const
 {
     // A flat tool button needs no room for a bevel.
-    if (type == CT_ToolButton && option && isFlatToolButton(option, widget))
-        return size + QSize(10, 8);
+    if (type == CT_ToolButton && option && isFlatToolButton(option, widget)) {
+        const auto *button = qstyleoption_cast<const QStyleOptionToolButton *>(option);
+        return size + QSize(button && hasMenuArrow(*button) ? 10 + menuArrowSpace : 10, 8);
+    }
     if (type == CT_TabBarTab) {
         QSize tabSize = QProxyStyle::sizeFromContents(type, option, size, widget);
         tabSize.setHeight(qMax(tabSize.height(), size.height() + 12));

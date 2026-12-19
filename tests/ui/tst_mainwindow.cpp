@@ -1,8 +1,27 @@
+#include "FakePanels.h"
+#include "ui/Banner.h"
 #include "ui/MainWindow.h"
+#include "ui/dashboard/DashboardFiles.h"
+#include "ui/dashboard/DashboardPage.h"
+#include "ui/dashboard/DashboardStore.h"
+#include "ui/dashboard/DashboardTabBar.h"
+#include "ui/dashboard/DashboardsDialog.h"
+#include "ui/dashboard/DetachedWindow.h"
+#include "ui/layout/CellFrame.h"
+#include "ui/layout/LayoutView.h"
+#include "ui/layout/LockState.h"
+#include "ui/panels/PlaceholderPanel.h"
 
+#include <QAction>
 #include <QDir>
+#include <QListWidget>
+#include <QPointer>
+#include <QPushButton>
+#include <QSignalSpy>
+#include <QStackedWidget>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QToolButton>
 
 using namespace highraven;
 
@@ -11,19 +30,310 @@ class MainWindowTest : public QObject
     Q_OBJECT
 
 private slots:
-    void titleNamesATestCopy();
+    void init()
+    {
+        folder = std::make_unique<QTemporaryDir>();
+        registry = std::make_unique<PanelRegistry>();
+        addPlaceholderPanels(*registry);
+        addFakePanels(*registry);
+    }
+
+    void cleanup()
+    {
+        window.reset();
+        registry.reset();
+    }
+
+    void titleNamesATestCopy()
+    {
+        start();
+        QVERIFY(window->windowTitle().startsWith(QStringLiteral("High Raven")));
+        QVERIFY(window->windowTitle().contains(QDir::toNativeSeparators(folder->path())));
+    }
+
+    void firstStart()
+    {
+        start();
+        QCOMPARE(window->openTabs().size(), 1);
+        const LayoutNode &layout = window->store().dashboards().front().layout;
+        QCOMPARE(layout.kind, LayoutNode::Kind::Split);
+        QCOMPARE(layout.children[0].panel->type, QStringLiteral("sessions"));
+        QCOMPARE(layout.children[1].titles, (std::vector<QString>{"Activity", "Hours"}));
+        QVERIFY(!window->locks().isUnlocked(window->current()));
+        // The second start finds it.
+        const QStringList ids = window->openTabs();
+        start();
+        QCOMPARE(window->openTabs(), ids);
+        QCOMPARE(window->store().dashboards().size(), std::size_t(1));
+    }
+
+    void tabs()
+    {
+        start();
+        const QString first = window->current();
+        window->findChild<QToolButton *>("newDashboardButton")->click();
+        const QString second = window->current();
+        QVERIFY(second != first);
+        QVERIFY(window->locks().isUnlocked(second)); // an empty one is there to be filled
+        window->newDashboard();
+        const QString third = window->current();
+        QVERIFY(window->store().find(third)->name != window->store().find(second)->name);
+
+        // Dragged to another place, which the files keep.
+        tabBar()->moveTab(2, 0);
+        QCOMPARE(window->openTabs(), (QStringList{third, first, second}));
+        QCOMPARE(window->store().dashboards().front().id, third);
+
+        window->store().setDetails(first, "R&D", "#4a7bd0");
+        QCOMPARE(tabBar()->tabText(1), QStringLiteral("R&&D"));
+        QVERIFY(!tabBar()->tabIcon(1).isNull());
+
+        // Closing keeps the dashboard, and opening puts it back in its place.
+        emit tabBar() -> tabCloseRequested(1);
+        QCOMPARE(window->openTabs(), (QStringList{third, second}));
+        QCOMPARE(window->store().dashboards().size(), std::size_t(3));
+        window->openDashboard(first);
+        QCOMPARE(window->openTabs(), (QStringList{third, first, second}));
+        QCOMPARE(window->current(), first);
+
+        window->closeTab(second);
+        start();
+        QCOMPARE(window->openTabs(), (QStringList{third, first}));
+        QCOMPARE(window->current(), first);
+
+        // None open.
+        window->closeTab(third);
+        window->closeTab(first);
+        QCOMPARE(window->current(), QString());
+        QVERIFY(window->findChild<QWidget *>("nothingOpen")->isVisible());
+        start();
+        QVERIFY(window->openTabs().isEmpty());
+        QVERIFY(window->findChild<QWidget *>("nothingOpen")->isVisible());
+    }
+
+    void editing()
+    {
+        start();
+        const QString id = window->current();
+        auto *buttons = window->findChild<QWidget *>("editButtons");
+        auto *undo = window->findChild<QToolButton *>("undoButton");
+        QVERIFY(!buttons->isVisible());
+        window->activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(window.get()));
+        QTest::keyClick(window.get(), Qt::Key_F2);
+        QVERIFY(window->locks().isUnlocked(id));
+        QVERIFY(buttons->isVisible());
+        QVERIFY(page()->view()->editMode());
+        QVERIFY(!undo->isEnabled());
+
+        // The Add Panel button lists the types; a click adds one.
+        window->findChild<QToolButton *>("addPanelButton")->click();
+        auto *popup = window->findChild<QWidget *>("panelTypePopup");
+        QVERIFY(popup && popup->isVisible());
+        popup->findChild<QAbstractButton *>("panelType_alpha")->click();
+        const auto count = [&] { return layout::cellPaths(*window->store().layout(id)).size(); };
+        QCOMPARE(count(), std::size_t(4));
+        QVERIFY(undo->isEnabled());
+        QTest::keySequence(window.get(), QKeySequence::Undo);
+        QCOMPARE(count(), std::size_t(3));
+        QVERIFY(window->findChild<QToolButton *>("redoButton")->isEnabled());
+
+        // Undo is part of editing.
+        QTest::keySequence(window.get(), QKeySequence::Redo);
+        QTest::keyClick(window.get(), Qt::Key_F2);
+        QVERIFY(!window->locks().isUnlocked(id));
+        QTest::keySequence(window.get(), QKeySequence::Undo);
+        QCOMPARE(count(), std::size_t(4));
+        // Locked again at the next start.
+        window->locks().setUnlocked(id, true);
+        start();
+        QVERIFY(!window->locks().isUnlocked(id));
+    }
+
+    void detach()
+    {
+        start();
+        const QString id = window->store().add(named("Beside", panelCell("a")));
+        window->openDashboard(id);
+        const QPointer<QWidget> panel = panelOf(page());
+        window->detach(id);
+        QCOMPARE(window->detached(), QStringList{id});
+        QVERIFY(!window->openTabs().contains(id));
+        DetachedWindow *other = detachedWindow();
+        QVERIFY(other && other->isVisible());
+        QCOMPARE(other->windowTitle(), QStringLiteral("Beside"));
+        QVERIFY(panel && panel->window() == other); // moved, not made again
+        window->store().setDetails(id, "Renamed", {});
+        QCOMPARE(other->windowTitle(), QStringLiteral("Renamed"));
+        // Opening it raises its window, with no tab.
+        window->openDashboard(id);
+        QCOMPARE(window->detached(), QStringList{id});
+        QVERIFY(!window->openTabs().contains(id));
+        // Its lock and keys are its own.
+        other->findChild<QToolButton *>("lockButton")->click();
+        QVERIFY(window->locks().isUnlocked(id));
+        QVERIFY(!window->locks().isUnlocked(window->current()));
+        window->locks().setUnlocked(id, false);
+
+        // It comes back with the next start.
+        other->resize(700, 500);
+        start();
+        QCOMPARE(window->detached(), QStringList{id});
+        other = detachedWindow();
+        QCOMPARE(other->size(), QSize(700, 500));
+
+        // Closing it puts the dashboard back.
+        const QPointer<DetachedWindow> guard(other);
+        other->close();
+        QCOMPARE(window->detached(), QStringList());
+        QCOMPARE(window->current(), id);
+        QVERIFY(panelOf(page())->isVisible());
+        QTRY_VERIFY(!guard);
+    }
+
+    void deleting()
+    {
+        start();
+        const QString first = window->current();
+        const QString beside = window->store().add(named("Beside", panelCell("a")));
+        const QString closed = window->store().add(named("Closed", panelCell("b")));
+        window->detach(beside);
+
+        bool asked = false;
+        QTimer::singleShot(0, this, [&] {
+            auto *list = window->findChild<DashboardsDialog *>();
+            QVERIFY(list);
+            auto *items = list->findChild<QListWidget *>();
+            QCOMPARE(items->count(), 3);
+            QCOMPARE(items->item(1)->text(), QStringLiteral("Beside"));
+            QCOMPARE(items->item(2)->text(), QStringLiteral("Closed (closed)"));
+            bool answer = false;
+            list->setConfirm([&](const QString &) {
+                asked = true;
+                return answer;
+            });
+            auto *remove = list->findChild<QPushButton *>("deleteButton");
+            items->setCurrentRow(1);
+            remove->click();
+            QVERIFY(asked);
+            QCOMPARE(items->count(), 3);
+            answer = true;
+            remove->click(); // closes its window
+            QCOMPARE(items->count(), 2);
+            QCOMPARE(items->currentItem()->text(), QStringLiteral("Closed (closed)"));
+            items->setCurrentRow(0);
+            remove->click(); // closes its tab
+            QCOMPARE(items->count(), 1);
+            list->findChild<QPushButton *>("openButton")->click();
+        });
+        window->showDashboards();
+        QVERIFY(asked);
+        QVERIFY(window->detached().isEmpty());
+        QCOMPARE(window->openTabs(), QStringList{closed});
+        QVERIFY(!window->store().find(first));
+        QTRY_VERIFY(!detachedWindow());
+    }
+
+    void exportAndImport()
+    {
+        start();
+        const QString id = window->current();
+        const QString file = folder->filePath("mine.json");
+        QString error;
+        QVERIFY2(dashboardfiles::write(window->store(), id, file, &error), qPrintable(error));
+        const QString copy = dashboardfiles::read(window->store(), file, &error);
+        QVERIFY2(!copy.isEmpty(), qPrintable(error));
+        QVERIFY(copy != id);
+        QCOMPARE(window->store().find(copy)->name, window->store().find(id)->name);
+        QVERIFY(dashboardfiles::read(window->store(), folder->filePath("none"), &error).isEmpty());
+        QVERIFY(!error.isEmpty());
+    }
+
+    // Losing what the windows look like shows every dashboard, and loses none.
+    void withoutState()
+    {
+        start();
+        window->newDashboard();
+        window->closeTab(window->current());
+        const std::size_t count = window->store().dashboards().size();
+        window->close();
+        window.reset();
+        QVERIFY(QFile::remove(folder->filePath("ui/state.json")));
+        start();
+        QCOMPARE(std::size_t(window->openTabs().size()), count);
+    }
+
+    void saysWhatItCouldNotRead()
+    {
+        QVERIFY(QDir(folder->path()).mkpath("ui/dashboards"));
+        QFile bad(folder->filePath("ui/dashboards/bad.json"));
+        QVERIFY(bad.open(QIODevice::WriteOnly));
+        bad.write("not json");
+        bad.close();
+        start();
+        QVERIFY(window->findChild<Banner *>()->isVisible());
+        QCOMPARE(window->openTabs().size(), 1);
+        QVERIFY(bad.exists());
+    }
+
+    // The tabs and the buttons stay reachable.
+    void narrow()
+    {
+        start();
+        for (int i = 0; i < 6; ++i)
+            window->newDashboard();
+        window->resize(1, 1);               // as small as it goes
+        QTRY_VERIFY(window->width() < 700); // the test fonts are wide
+        auto *lock = window->findChild<QToolButton *>("lockButton");
+        QTRY_VERIFY(lock->isVisible() &&
+                    window->rect().contains(lock->mapTo(window.get(), lock->rect().center())));
+        QVERIFY(tabBar()->isVisible());
+    }
+
+private:
+    // Ends the window that is there, as quitting does, and starts it again.
+    void start()
+    {
+        if (window)
+            window->close();
+        window.reset();
+        window = std::make_unique<MainWindow>(AppPaths(folder->path()), *registry);
+        window->start();
+        QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    }
+    static Dashboard named(const QString &name, const LayoutNode &layout)
+    {
+        Dashboard dashboard;
+        dashboard.name = name;
+        dashboard.layout = layout;
+        return dashboard;
+    }
+    DashboardTabBar *tabBar() const { return window->findChild<DashboardTabBar *>(); }
+    DashboardPage *page() const
+    {
+        for (DashboardPage *page : window->findChildren<DashboardPage *>()) {
+            if (page->isVisible())
+                return page;
+        }
+        return nullptr;
+    }
+    static QWidget *panelOf(const DashboardPage *page)
+    {
+        return qobject_cast<CellFrame *>(page->view()->cellAt({}))->body();
+    }
+    static DetachedWindow *detachedWindow()
+    {
+        for (QWidget *widget : QApplication::topLevelWidgets()) {
+            if (auto *window = qobject_cast<DetachedWindow *>(widget))
+                return window;
+        }
+        return nullptr;
+    }
+
+    std::unique_ptr<QTemporaryDir> folder;
+    std::unique_ptr<PanelRegistry> registry;
+    std::unique_ptr<MainWindow> window;
 };
-
-void MainWindowTest::titleNamesATestCopy()
-{
-    QCOMPARE(MainWindow(AppPaths()).windowTitle(), QStringLiteral("High Raven"));
-
-    const QTemporaryDir folder;
-    MainWindow window(AppPaths(folder.path()));
-    QVERIFY(window.windowTitle().contains(QDir::toNativeSeparators(folder.path())));
-    window.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&window));
-}
 
 QTEST_MAIN(MainWindowTest)
 #include "tst_mainwindow.moc"

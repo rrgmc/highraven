@@ -71,7 +71,7 @@ MessageView::MessageView(const QIcon &icon, const QString &title, const QString 
 
 void MessageView::addWidget(QWidget *widget)
 {
-    m_layout->addWidget(widget);
+    m_layout->addWidget(widget, 0, Qt::AlignHCenter);
     widget->show();
     fit();
 }

@@ -1,12 +1,20 @@
 # The dashboards (docs/design.md, "The UI").
 highraven_add_library(highraven_ui
+    Banner.cpp Banner.h
     MainWindow.cpp MainWindow.h
     dashboard/Dashboard.cpp dashboard/Dashboard.h
+    dashboard/DashboardActions.cpp dashboard/DashboardActions.h
+    dashboard/DashboardDialog.cpp dashboard/DashboardDialog.h
+    dashboard/DashboardFiles.cpp dashboard/DashboardFiles.h
     dashboard/DashboardStore.cpp dashboard/DashboardStore.h
     dashboard/DashboardPage.cpp dashboard/DashboardPage.h
+    dashboard/DashboardTabBar.cpp dashboard/DashboardTabBar.h
+    dashboard/DashboardsDialog.cpp dashboard/DashboardsDialog.h
+    dashboard/DetachedWindow.cpp dashboard/DetachedWindow.h
     dashboard/LayoutEditor.cpp dashboard/LayoutEditor.h
     dashboard/PanelCellFactory.cpp dashboard/PanelCellFactory.h
     dashboard/PanelTypeList.cpp dashboard/PanelTypeList.h
+    dashboard/ToolRow.cpp dashboard/ToolRow.h
     dashboard/UiState.cpp dashboard/UiState.h
     layout/CellFactory.h
     layout/CellFrame.cpp layout/CellFrame.h
@@ -25,6 +33,7 @@ highraven_add_library(highraven_ui
     panels/PlaceholderPanel.cpp panels/PlaceholderPanel.h
     panels/UnknownPanel.cpp panels/UnknownPanel.h
     style/AppStyle.cpp style/AppStyle.h
+    style/ColourChooser.cpp style/ColourChooser.h
     style/Colours.h
     style/Icons.cpp style/Icons.h
     style/MessageView.cpp style/MessageView.h

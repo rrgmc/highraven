@@ -51,6 +51,8 @@ public:
 
     // Off in an empty cell.
     void setMaximiseButtonVisible(bool visible);
+    // Off in a cell whose menu has nothing to offer.
+    void setMenuButtonVisible(bool visible);
     // Switches the button between "Maximise" and "Restore".
     void setMaximised(bool maximised);
 

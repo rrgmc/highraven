@@ -114,7 +114,10 @@ void PanelCellFactory::fillEmptyCell(CellFrame *frame)
             [this, frame](const QString &type) { emit panelDragStarted(frame, type); });
 
     frame->setBody(body);
-    const auto showPage = [body](bool editing) { body->setCurrentIndex(editing ? 1 : 0); };
+    const auto showPage = [frame, body](bool editing) {
+        body->setCurrentIndex(editing ? 1 : 0);
+        frame->setMenuButtonVisible(editing);
+    };
     showPage(frame->editMode());
     connect(frame, &CellFrame::editModeChanged, body, showPage);
 }
