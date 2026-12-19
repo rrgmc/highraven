@@ -1,0 +1,416 @@
+; The Windows setup of High Raven. CPack fills in its names between at signs
+; (cmake/HighRavenPackage_windows.cmake), and packaging/windows/check-setup.ps1 tries the result.
+;
+; - For the user who runs it, with no administrator: everything else of High Raven is the user's too.
+; - An upgrade stops what runs from its folder, and nothing that runs from another one, and starts it
+;   again at the end. Hooks go on meanwhile: theirs is the one program that is never missing.
+; - Removing High Raven takes the hooks out of the agents' settings first, as one whose program is
+;   gone shows an error in every session. The user's data stays.
+;
+; Options: /S asks nothing, /D=<folder> comes last, and /TEST is for a copy that leaves the
+; installed one alone: it has a name of its own wherever Windows keeps one.
+
+Unicode true
+ManifestDPIAware true
+SetCompressor /SOLID lzma
+RequestExecutionLevel user
+
+!include MUI2.nsh
+!include LogicLib.nsh
+!include FileFunc.nsh
+!include Sections.nsh
+!include WinVer.nsh
+!include x64.nsh
+!include "@CPACK_TOPLEVEL_DIRECTORY@\files.nsh"
+
+!define FILES "@CPACK_TEMPORARY_DIRECTORY@"
+!define VERSION "@CPACK_PACKAGE_VERSION@"
+!define DEFAULT_FOLDER "$LOCALAPPDATA\Programs\@CPACK_PACKAGE_INSTALL_DIRECTORY@"
+!define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall"
+!define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
+; The exit code when programs could not be stopped.
+!define STILL_RUNNING 3
+
+Name "High Raven"
+OutFile "@CPACK_TOPLEVEL_DIRECTORY@\@CPACK_OUTPUT_FILE_NAME@"
+InstallDir "${DEFAULT_FOLDER}"
+BrandingText "High Raven ${VERSION}"
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey "ProductName" "High Raven"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "FileDescription" "High Raven setup"
+VIAddVersionKey "CompanyName" "@CPACK_PACKAGE_VENDOR@"
+VIAddVersionKey "LegalCopyright" "@CPACK_PACKAGE_VENDOR@"
+
+Var Title             ; "High Raven", or the name of a test copy
+Var IsUpgrade
+Var ReporterTrayRan   ; what to start again
+Var ReporterRan
+Var CollectorTrayRan
+Var UiRan
+Var ReporterAtLogon   ; as it was before, "" when not known
+Var CollectorAtLogon
+
+!define MUI_ICON "@CPACK_HIGHRAVEN_ICON@"
+!define MUI_UNICON "@CPACK_HIGHRAVEN_ICON@"
+!define MUI_ABORTWARNING
+!define MUI_COMPONENTSPAGE_SMALLDESC
+!define MUI_FINISHPAGE_NOAUTOCLOSE
+!define MUI_FINISHPAGE_TITLE "High Raven is installed"
+!define MUI_FINISHPAGE_TEXT "It sees the sessions of this computer once its hooks are in Claude Code's settings. In a terminal, for each config folder:$\r$\n$\r$\n& '$INSTDIR\highraven-reporter.exe' install --dir $$HOME\.claude$\r$\n$\r$\nIcons of Reporter and of the collector show beside the clock."
+!define MUI_FINISHPAGE_TEXT_LARGE
+!define MUI_FINISHPAGE_RUN ""
+!define MUI_FINISHPAGE_RUN_TEXT "Start High Raven"
+!define MUI_FINISHPAGE_RUN_FUNCTION startAll
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "High Raven will be removed from this computer, and its hooks from the settings of Claude Code. What it has stored stays, in the folder .highraven of your home folder."
+
+!insertmacro MUI_PAGE_COMPONENTS
+!define MUI_PAGE_CUSTOMFUNCTION_PRE skipWhenInstalled
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+
+; ---- What the setup and the uninstaller share
+
+; Sets `result` to 1 when the program runs from this folder: Windows then lets nobody write to it.
+!macro isRunning file result
+  StrCpy ${result} 0
+  ${If} ${FileExists} "$INSTDIR\${file}"
+    ClearErrors
+    FileOpen $R9 "$INSTDIR\${file}" a
+    ${If} ${Errors} ; or something only looks at it, such as a virus scanner
+      Sleep 300
+      ClearErrors
+      FileOpen $R9 "$INSTDIR\${file}" a
+    ${EndIf}
+    ${If} ${Errors}
+      StrCpy ${result} 1
+    ${Else}
+      FileClose $R9
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+; Runs a command of ours, with no window. Its exit code goes to $R0.
+!macro command line
+  nsExec::ExecToLog /TIMEOUT=60000 '${line}'
+  Pop $R0
+!macroend
+
+!macro functions un
+Function ${un}readOptions
+  SetShellVarContext current
+  SetRegView 64
+  StrCpy $Title "High Raven"
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/TEST" $R1
+  ${IfNot} ${Errors}
+    StrCpy $Title "High Raven (test)"
+  ${EndIf}
+  ClearErrors
+FunctionEnd
+
+Function ${un}stopAll
+  !insertmacro isRunning "highraven-reporter-tray.exe" $ReporterTrayRan
+  !insertmacro isRunning "highraven-reporter.exe" $ReporterRan
+  !insertmacro isRunning "highraven-collector-tray.exe" $CollectorTrayRan
+  !insertmacro isRunning "highraven-collector.exe" $R1
+  !insertmacro isRunning "highraven.exe" $UiRan
+  again:
+  ${If} $UiRan == 1
+    DetailPrint "Closing High Raven"
+    !insertmacro command '"$INSTDIR\highraven.exe" quit'
+  ${EndIf}
+  ${If} $ReporterTrayRan == 1
+  ${OrIf} $ReporterRan == 1
+    DetailPrint "Stopping Reporter"
+    !insertmacro command '"$INSTDIR\highraven-reporter.exe" stop'
+  ${EndIf}
+  ${If} $CollectorTrayRan == 1
+  ${OrIf} $R1 == 1
+    DetailPrint "Stopping the collector"
+    !insertmacro command '"$INSTDIR\highraven-collector.exe" stop'
+  ${EndIf}
+  ; Every program but the hook has it open. One that has just ended, or a command that a session
+  ; runs, needs a moment.
+  StrCpy $R2 0
+  ${DoWhile} $R2 < 20
+    !insertmacro isRunning "Qt6Core.dll" $R3
+    ${If} $R3 == 0
+      Return
+    ${EndIf}
+    ; A hook that got no answer from Reporter in time can have started another one.
+    ${If} $R2 == 4
+    ${OrIf} $R2 == 12
+      !insertmacro command '"$INSTDIR\highraven-reporter.exe" stop'
+    ${EndIf}
+    Sleep 500
+    IntOp $R2 $R2 + 1
+  ${Loop}
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "A program of High Raven is still running. Close it, then try again." /SD IDCANCEL IDRETRY again
+  Call ${un}startAgain
+  SetErrorLevel ${STILL_RUNNING}
+  ${If} ${Silent}
+    Quit
+  ${EndIf}
+  Abort "High Raven is still running"
+FunctionEnd
+
+; What stopAll stopped.
+Function ${un}startAgain
+  SetOutPath "$INSTDIR"
+  ${If} $ReporterTrayRan == 1
+    Exec '"$INSTDIR\highraven-reporter-tray.exe"'
+  ${ElseIf} $ReporterRan == 1
+    !insertmacro command '"$INSTDIR\highraven-reporter.exe" start'
+  ${EndIf}
+  ${If} $CollectorTrayRan == 1
+  ${AndIf} ${FileExists} "$INSTDIR\highraven-collector-tray.exe"
+    Exec '"$INSTDIR\highraven-collector-tray.exe"'
+  ${EndIf}
+  ${If} $UiRan == 1
+    Exec '"$INSTDIR\highraven.exe"'
+  ${EndIf}
+FunctionEnd
+!macroend
+!insertmacro functions ""
+!insertmacro functions "un."
+
+; ---- Installing
+
+Function startAll
+  SetOutPath "$INSTDIR"
+  Exec '"$INSTDIR\highraven-reporter-tray.exe"'
+  ${If} ${FileExists} "$INSTDIR\highraven-collector-tray.exe"
+    Exec '"$INSTDIR\highraven-collector-tray.exe"'
+  ${EndIf}
+  Exec '"$INSTDIR\highraven.exe"'
+FunctionEnd
+
+Section "High Raven and Reporter" SecMain
+  SectionIn RO
+  Call stopAll
+  SetOutPath "$INSTDIR"
+  ${If} $IsUpgrade == 1
+    ; While its program is there to do it.
+    Call wantsCollector
+    Pop $R0
+    ${If} $R0 == 0
+    ${AndIf} ${FileExists} "$INSTDIR\highraven-collector.exe"
+    ${AndIf} $CollectorAtLogon == 1
+      !insertmacro command '"$INSTDIR\highraven-collector.exe" autostart off'
+    ${EndIf}
+    DetailPrint "Removing the old version"
+    ExecWait '"$INSTDIR\uninstall.exe" /S /UPGRADE _?=$INSTDIR'
+  ${EndIf}
+  File /r /x highraven-hook.exe /x highraven-collector.exe /x highraven-collector-tray.exe "${FILES}\*.*"
+
+  ; One that runs can be renamed, though not replaced. The new one is written whole first: a session
+  ; may start it at any moment.
+  File "/oname=highraven-hook.new" "${FILES}\highraven-hook.exe"
+  Delete "$INSTDIR\highraven-hook.old"
+  ${If} ${FileExists} "$INSTDIR\highraven-hook.exe"
+    Rename "$INSTDIR\highraven-hook.exe" "$INSTDIR\highraven-hook.old"
+  ${EndIf}
+  Rename "$INSTDIR\highraven-hook.new" "$INSTDIR\highraven-hook.exe"
+  Delete "$INSTDIR\highraven-hook.old"
+
+  CreateDirectory "$SMPROGRAMS\$Title"
+  CreateShortcut "$SMPROGRAMS\$Title\High Raven.lnk" "$INSTDIR\highraven.exe"
+  CreateShortcut "$SMPROGRAMS\$Title\High Raven Reporter.lnk" "$INSTDIR\highraven-reporter-tray.exe"
+  Delete "$SMPROGRAMS\$Title\High Raven Collector.lnk"
+
+  WriteUninstaller "$INSTDIR\uninstall.exe"
+  StrCpy $R0 '"$INSTDIR\uninstall.exe"'
+  ${If} $Title != "High Raven"
+    StrCpy $R0 '$R0 /TEST'
+  ${EndIf}
+  WriteRegStr HKCU "${UNINSTALL}\$Title" "DisplayName" "$Title"
+  WriteRegStr HKCU "${UNINSTALL}\$Title" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${UNINSTALL}\$Title" "DisplayIcon" "$INSTDIR\highraven.exe"
+  WriteRegStr HKCU "${UNINSTALL}\$Title" "Publisher" "@CPACK_PACKAGE_VENDOR@"
+  WriteRegStr HKCU "${UNINSTALL}\$Title" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${UNINSTALL}\$Title" "UninstallString" "$R0"
+  WriteRegStr HKCU "${UNINSTALL}\$Title" "QuietUninstallString" "$R0 /S"
+  WriteRegDWORD HKCU "${UNINSTALL}\$Title" "EstimatedSize" ${SIZE_KB}
+  WriteRegDWORD HKCU "${UNINSTALL}\$Title" "NoModify" 1
+  WriteRegDWORD HKCU "${UNINSTALL}\$Title" "NoRepair" 1
+SectionEnd
+
+Section "Start Reporter when I sign in" SecReporterStart
+SectionEnd
+
+Section "Collector" SecCollector
+  SetOutPath "$INSTDIR"
+  File "${FILES}\highraven-collector.exe"
+  File "${FILES}\highraven-collector-tray.exe"
+  CreateShortcut "$SMPROGRAMS\$Title\High Raven Collector.lnk" "$INSTDIR\highraven-collector-tray.exe"
+SectionEnd
+
+Section "Start the collector when I sign in" SecCollectorStart
+SectionEnd
+
+; Only a choice that has changed is carried out, so that what the user did elsewhere stays. The
+; programs do it, which know the rest of it.
+!macro applyAtLogon section before program
+  StrCpy $R1 0
+  ${If} ${SectionIsSelected} ${section}
+    StrCpy $R1 1
+  ${EndIf}
+  ${If} $R1 != ${before}
+  ${AndIf} ${FileExists} "$INSTDIR\${program}"
+    ${If} $R1 == 1
+      !insertmacro command '"$INSTDIR\${program}" autostart on'
+    ${ElseIf} ${before} != ""
+      !insertmacro command '"$INSTDIR\${program}" autostart off'
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+Section "-end"
+  !insertmacro applyAtLogon ${SecReporterStart} $ReporterAtLogon "highraven-reporter.exe"
+  !insertmacro applyAtLogon ${SecCollectorStart} $CollectorAtLogon "highraven-collector.exe"
+  Delete "$INSTDIR\highraven-hook.old" ; when it ran until now
+  Call startAgain
+SectionEnd
+
+!macro readAtLogon program result section
+  ClearErrors
+  ReadRegStr $R0 HKCU "${RUN}" "${program}"
+  ${If} $R0 == ""
+    StrCpy ${result} 0
+    !insertmacro UnselectSection ${section}
+  ${Else}
+    StrCpy ${result} 1
+  ${EndIf}
+!macroend
+
+Function .onInit
+  Call readOptions
+  ${IfNot} ${RunningX64}
+  ${OrIfNot} ${AtLeastBuild} 17763
+    MessageBox MB_OK|MB_ICONSTOP "High Raven needs Windows 10, version 1809, or newer, on a 64-bit computer." /SD IDOK
+    SetErrorLevel 2
+    Quit
+  ${EndIf}
+  ; Where it is already, unless /D says otherwise.
+  ReadRegStr $R0 HKCU "${UNINSTALL}\$Title" "InstallLocation"
+  ${If} $R0 != ""
+  ${AndIf} $INSTDIR == "${DEFAULT_FOLDER}"
+    StrCpy $INSTDIR $R0
+  ${EndIf}
+  Call lookAtFolder
+FunctionEnd
+
+; An installed copy keeps its choices: they are read from what is there now.
+Function lookAtFolder
+  StrCpy $IsUpgrade 0
+  StrCpy $ReporterAtLogon ""
+  StrCpy $CollectorAtLogon ""
+  ${If} ${FileExists} "$INSTDIR\uninstall.exe"
+  ${AndIf} ${FileExists} "$INSTDIR\highraven-hook.exe"
+    StrCpy $IsUpgrade 1
+    !insertmacro readAtLogon "High Raven Reporter" $ReporterAtLogon ${SecReporterStart}
+    !insertmacro readAtLogon "High Raven Collector" $CollectorAtLogon ${SecCollectorStart}
+    ${IfNot} ${FileExists} "$INSTDIR\highraven-collector.exe"
+      !insertmacro UnselectSection ${SecCollector}
+    ${EndIf}
+    Call .onSelChange
+  ${EndIf}
+FunctionEnd
+
+; For the section above, which comes before the one it asks about.
+Function wantsCollector
+  ${If} ${SectionIsSelected} ${SecCollector}
+    Push 1
+  ${Else}
+    Push 0
+  ${EndIf}
+FunctionEnd
+
+; It stays where it is: another folder would leave a second copy.
+Function skipWhenInstalled
+  ${If} $IsUpgrade == 1
+    Abort
+  ${EndIf}
+FunctionEnd
+
+Function .onSelChange
+  ${If} ${SectionIsSelected} ${SecCollector}
+    !insertmacro ClearSectionFlag ${SecCollectorStart} ${SF_RO}
+  ${Else}
+    !insertmacro UnselectSection ${SecCollectorStart}
+    !insertmacro SetSectionFlag ${SecCollectorStart} ${SF_RO}
+  ${EndIf}
+FunctionEnd
+
+!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "The dashboards, and Reporter: it tells of the sessions on this computer, and shows the notifications."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecReporterStart} "Its icon then always shows beside the clock."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecCollector} "Stores the sessions of all your computers, and serves them to the dashboards. Needed on one of them, the one that is always on. On a laptop it is for the time away from that one."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecCollectorStart} "So that it always answers."
+!insertmacro MUI_FUNCTION_DESCRIPTION_END
+
+; ---- Removing
+
+Function un.onInit
+  Call un.readOptions
+FunctionEnd
+
+Section "Uninstall"
+  ; From a setup that brings the next version, and has stopped everything.
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/UPGRADE" $R1
+  ${IfNot} ${Errors}
+    !insertmacro DeleteFiles
+    Return
+  ${EndIf}
+
+  Call un.stopAll
+  DetailPrint "Taking the hooks out of the agents' settings"
+  !insertmacro command '"$INSTDIR\highraven-reporter.exe" uninstall'
+  ${If} $R0 != 0
+    MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "The hooks could not be taken out of every config folder (see the details). Sessions show an error for each one that stays, until it is removed by hand. Remove High Raven all the same?" /SD IDOK IDOK goOn
+    Call un.startAgain
+    Abort
+  ${EndIf}
+  goOn:
+  !insertmacro command '"$INSTDIR\highraven-reporter.exe" autostart off'
+  ${If} ${FileExists} "$INSTDIR\highraven-collector.exe"
+    !insertmacro command '"$INSTDIR\highraven-collector.exe" autostart off'
+  ${EndIf}
+
+  !insertmacro DeleteFiles
+  Delete "$INSTDIR\highraven-hook.old"
+  ; It can be running for a session that had it in its settings until now.
+  StrCpy $R2 0
+  ${DoWhile} $R2 < 20
+    Delete "$INSTDIR\highraven-hook.exe"
+    ${IfNot} ${FileExists} "$INSTDIR\highraven-hook.exe"
+      ${ExitDo}
+    ${EndIf}
+    Sleep 250
+    IntOp $R2 $R2 + 1
+  ${Loop}
+  Delete "$SMPROGRAMS\$Title\High Raven.lnk"
+  Delete "$SMPROGRAMS\$Title\High Raven Reporter.lnk"
+  Delete "$SMPROGRAMS\$Title\High Raven Collector.lnk"
+  RMDir "$SMPROGRAMS\$Title"
+
+  ; Reporter registers these when it starts, for the notifications. Another copy's stay.
+  ReadRegStr $R0 HKCU "Software\Classes\highraven\shell\open\command" ""
+  ${If} $R0 == '"$INSTDIR\highraven.exe" "%1"'
+    DeleteRegKey HKCU "Software\Classes\highraven"
+    DeleteRegKey HKCU "Software\Classes\AppUserModelId\RangelReale.HighRaven"
+  ${EndIf}
+  DeleteRegKey HKCU "${UNINSTALL}\$Title"
+  Delete "$INSTDIR\uninstall.exe"
+  SetOutPath "$TEMP" ; a folder that is in use cannot go
+  RMDir "$INSTDIR"
+SectionEnd

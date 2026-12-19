@@ -30,6 +30,7 @@ private slots:
     void aConfigThatIsWrong();
     void statusWithoutReporter();
     void installsAndUninstalls();
+    void uninstallsEverywhere();
     void installsNowhereElse();
     void writesTheSkill();
     void theSkillsCommandLine_data();
@@ -207,6 +208,38 @@ void ReporterCommandsTest::installsAndUninstalls()
     settings.close();
     said = run(QStringList{u"status"_s} + there);
     QVERIFY2(said.output.endsWith(": not installed"_L1), qPrintable(said.output));
+}
+
+// What a setup runs before it takes the programs away.
+void ReporterCommandsTest::uninstallsEverywhere()
+{
+    QCOMPARE(run({u"uninstall"_s}).output, u"no folder has had our hooks"_s);
+    const QString one = at(u"config one"_s);
+    const QString two = at(u"config two"_s);
+    const QString gone = at(u"config gone"_s);
+    for (const QString &folder : {one, two, gone}) {
+        QVERIFY(QDir().mkpath(folder));
+        QCOMPARE(run({u"install"_s, u"--dir"_s, folder}).code, 0);
+    }
+    QCOMPARE(run({u"skill"_s, u"--dir"_s, two}).code, 0);
+    QFile other(one + u"/skills/highraven-summary/SKILL.md"_s); // someone's own
+    QVERIFY(QDir().mkpath(one + u"/skills/highraven-summary"_s));
+    QVERIFY(other.open(QIODevice::WriteOnly));
+    other.write("mine");
+    other.close();
+    QVERIFY(QDir(gone).removeRecursively());
+
+    const Said said = run({u"uninstall"_s});
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QCOMPARE(said.error, QString());
+    for (const QString &folder : {one, two}) {
+        QFile settings(folder + u"/settings.json"_s);
+        QVERIFY(!settings.open(QIODevice::ReadOnly) ||
+                !settings.readAll().contains("highraven-hook"));
+    }
+    QVERIFY(other.exists());
+    QVERIFY(!QFile::exists(skillFile(two)));
+    QVERIFY(!QFile::exists(gone));
 }
 
 void ReporterCommandsTest::installsNowhereElse()

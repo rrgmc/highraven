@@ -2,12 +2,14 @@
 
 #include "platform/channel/AutostartCommand.h"
 #include "platform/channel/ProgramChannel.h"
+#include "platform/channel/StopProgram.h"
 #include "platform/core/AppPaths.h"
 #include "platform/core/ChildProcess.h"
 #include "platform/core/Console.h"
 #include "platform/core/InstanceLock.h"
 #include "platform/core/Programs.h"
 #include "platform/core/StartOptions.h"
+#include "reporter/AgentFolders.h"
 #include "reporter/ClaudeHooks.h"
 #include "reporter/CollectorCommands.h"
 #include "reporter/Endpoint.h"
@@ -54,8 +56,7 @@ namespace
 constexpr int kDone = 0;
 constexpr int kFailed = 1;
 
-// For a Reporter that starts, or that stops with events in hand.
-constexpr auto kChangeTime = 15s;
+constexpr auto kStartTime = 15s;
 constexpr auto kAnswerTime = 3s;
 // Longer than the summary itself may take.
 constexpr auto kSummaryTime = 70s;
@@ -126,11 +127,9 @@ private:
     QString m_error;
 };
 
-// Whether Reporter runs: its lock says so, whatever it is doing.
 bool isRunning(const AppPaths &paths)
 {
-    InstanceLock lock(paths, App::Reporter);
-    return lock.take() == InstanceLock::Result::AlreadyRunning;
+    return isProgramRunning(paths, App::Reporter);
 }
 
 QJsonObject readEndpoint(const AppPaths &paths)
@@ -150,7 +149,7 @@ int start(Command &command)
     // It would say so where nobody looks.
     if (!ReporterConfig::load(command.paths(), error) || !startReporter(command.paths(), &error))
         return command.failed(error);
-    const QDeadlineTimer deadline(kChangeTime);
+    const QDeadlineTimer deadline(kStartTime);
     while (!deadline.hasExpired()) {
         if (const auto status = askReporter(command.paths(), {{"do"_L1, "status"_L1}}, kAnswerTime))
             return Command::done(
@@ -179,13 +178,8 @@ int stop(Command &command)
             return Command::done(u"not running; hooks will not start it"_s);
         }
     }
-    if (!askReporter(paths, {{"do"_L1, "stop"_L1}}, kAnswerTime))
-        return command.failed(u"it runs, but does not answer"_s);
-    const QDeadlineTimer deadline(kChangeTime);
-    while (isRunning(paths)) { // which waits a little itself
-        if (deadline.hasExpired())
-            return command.failed(u"it has not stopped yet"_s);
-    }
+    if (QString error; !stopProgram(paths, App::Reporter, &error))
+        return command.failed(error);
     return Command::done(u"stopped; hooks will not start it"_s);
 }
 
@@ -298,6 +292,32 @@ int status(Command &command)
     return answer ? kDone : kFailed;
 }
 
+// Out of every folder that has had them: the program is about to go.
+int uninstallEverywhere(const Command &command)
+{
+    bool isDone = true;
+    const QStringList folders = agentFolders(command.paths());
+    for (const QString &folder : folders) {
+        if (!QFileInfo(folder).isDir())
+            continue;
+        ClaudeHooks hooks(folder, {.hook = programFile(u"highraven-hook"_s),
+                                   .account = {},
+                                   .dataOption = command.paths().arguments()});
+        const ClaudeHooks::Result result = hooks.uninstall();
+        QString error = result.error;
+        if (error.isEmpty() && removeSkill(folder, &error)) {
+            printLine(result.changed ? u"hooks removed from %1"_s.arg(native(folder))
+                                     : u"%1 has none of our hooks"_s.arg(native(folder)));
+            continue;
+        }
+        command.failed(u"%1: %2"_s.arg(native(folder), error));
+        isDone = false;
+    }
+    if (folders.isEmpty())
+        printLine(u"no folder has had our hooks"_s);
+    return isDone ? kDone : kFailed;
+}
+
 int changeHooks(Command &command, bool install)
 {
     command.option(u"dir"_s, u"config folder"_s);
@@ -309,6 +329,8 @@ int changeHooks(Command &command, bool install)
     if (const QString agent = command.value(u"agent"_s); !agent.isEmpty() && agent != "claude"_L1)
         return command.wrong(u"the only agent is \"claude\""_s);
     const QString folder = command.value(u"dir"_s);
+    if (folder.isEmpty() && !install)
+        return uninstallEverywhere(command);
     if (folder.isEmpty())
         return command.wrong(u"--dir names the agent's config folder, such as ~/.claude"_s);
     if (!QFileInfo(folder).isDir()) // a typing error would make one that nothing reads
@@ -321,6 +343,9 @@ int changeHooks(Command &command, bool install)
                       {.hook = hook,
                        .account = install ? command.value(u"account"_s) : QString(),
                        .dataOption = command.paths().arguments()});
+    // First, so that none is forgotten.
+    if (QString error; install && !noteAgentFolder(command.paths(), folder, &error))
+        return command.failed(error);
     const ClaudeHooks::Result result = install ? hooks.install() : hooks.uninstall();
     if (!result.error.isEmpty())
         return command.failed(result.error);
@@ -361,7 +386,8 @@ int skill(Command &command)
     }
     if (!QFileInfo(folder).isDir())
         return command.failed(u"%1 is no folder"_s.arg(native(folder)));
-    if (!writeSkill(folder, setup, command.isSet(u"force"_s), &error))
+    if (!noteAgentFolder(command.paths(), folder, &error) ||
+        !writeSkill(folder, setup, command.isSet(u"force"_s), &error))
         return command.failed(error);
     return Command::done(u"skill written to %1"_s.arg(native(skillFile(folder))));
 }

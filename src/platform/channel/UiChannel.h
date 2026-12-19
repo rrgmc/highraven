@@ -34,6 +34,7 @@ namespace uichannel
 
 inline constexpr char ping[] = "ping"; // only answers: the UI is there
 inline constexpr char show[] = "show"; // shows the main window
+inline constexpr char quit[] = "quit"; // saves the windows and ends, for a setup
 // Opens the details window of the session in "id". A clicked notification sends it.
 inline constexpr char openSession[] = "openSession";
 

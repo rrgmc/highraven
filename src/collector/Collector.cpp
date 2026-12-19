@@ -300,8 +300,9 @@ QJsonObject Collector::answer(const QJsonObject &request)
     const QString action = request.value("do"_L1).toString();
     if (action == "status"_L1)
         return status();
-    if (action == "giveWay"_L1) {
-        // To the version with an icon, which waits for the lock. Once the answer is on its way.
+    if (action == "stop"_L1 || action == "giveWay"_L1) {
+        // The latter to the version with an icon, which waits for the lock. Once the answer is on
+        // its way.
         QTimer::singleShot(50ms, this, [] { QCoreApplication::quit(); });
         return {{"ok"_L1, true}};
     }

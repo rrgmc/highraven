@@ -93,6 +93,8 @@ private slots:
     void testCopiesDoNotStartAtLogon();
     void stopsWhenAsked_data();
     void stopsWhenAsked();
+    void stopsByCommand_data();
+    void stopsByCommand();
     void keepsItsFilesInOneFolder();
     void collectorTellsItsStatus();
 };
@@ -387,6 +389,38 @@ void ProgramsTest::stopsWhenAsked()
     QVERIFY(program.stop());
     QCOMPARE(program.process().exitStatus(), QProcess::NormalExit);
     QCOMPARE(program.process().exitCode(), 0);
+}
+
+// As a setup does it before it replaces the programs.
+void ProgramsTest::stopsByCommand_data()
+{
+    QTest::addColumn<QString>("name");
+    QTest::addColumn<QString>("stopper");
+    QTest::addColumn<QString>("command");
+    QTest::newRow("reporter") << kReporterTray << kReporter << QStringLiteral("stop");
+    QTest::newRow("collector") << kCollector << kCollector << QStringLiteral("stop");
+    QTest::newRow("collector with its icon")
+        << kCollectorTray << kCollector << QStringLiteral("stop");
+    QTest::newRow("ui") << kUi << kUi << QStringLiteral("quit");
+}
+
+void ProgramsTest::stopsByCommand()
+{
+    QFETCH(QString, name);
+    QFETCH(QString, stopper);
+    QFETCH(QString, command);
+    const TestFolder folder;
+    Program runs(name, toRun(name, folder.path()));
+    runs.start();
+    QVERIFY2(waitUntilRunning(runs, name, folder.path()), runs.errorOutput().constData());
+    for (int time = 0; time < 2; ++time) { // the second time there is none
+        Program stop(stopper, {QStringLiteral("--data"), folder.path(), command});
+        QVERIFY(stop.run());
+        QVERIFY2(stop.process().exitCode() == 0, stop.errorOutput().constData());
+        QVERIFY(runs.process().state() == QProcess::NotRunning || runs.process().waitForFinished());
+        QCOMPARE(runs.process().exitStatus(), QProcess::NormalExit);
+        QCOMPARE(runs.process().exitCode(), 0);
+    }
 }
 
 void ProgramsTest::keepsItsFilesInOneFolder()
