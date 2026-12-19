@@ -1,5 +1,6 @@
 // Sessions of Codex through Reporter's queues: what a hook alone does not say.
 #include "QueueFixture.h"
+#include "collector/SessionTimeline.h"
 #include "reporter/SessionQueues.h"
 
 #include <QJsonArray>
@@ -22,6 +23,12 @@ QJsonObject tool(const char *name, const QJsonObject &input = {}, const char *re
     return {{"tool_name"_L1, QLatin1StringView(name)},
             {"tool_input"_L1, input},
             {"tool_response"_L1, QLatin1StringView(response)}};
+}
+
+// Of a command line.
+QJsonObject command(const char *line)
+{
+    return tool("Bash", {{"command"_L1, QLatin1StringView(line)}});
 }
 
 const QJsonObject kQuestion =
@@ -61,7 +68,13 @@ private slots:
     void aQuestionStaysOpen();
     void aQuestionAfterTheTurn();
     void anotherPromptEndsIt();
-    void aQuestionIsSaidAgain();
+    void anApprovalBesideAQuestion();
+    void aToolBesideAnApproval();
+    void twoApprovalsAtOnce();
+    void aDeclinedApproval();
+    void approvalsOfSubagents();
+    void repeats();
+    void saysWhatCodexCanReport();
     void linksBesideAQuestion();
     void aQuestionAcrossARestart();
     void breakingOffEndsAQuestion();
@@ -88,6 +101,26 @@ private:
     }
     QString sent() const { return m_fixture->sink.types(); }
     const Event &last() const { return m_fixture->sink.events.last(); }
+    // What the collector makes of it, with the events as they go over the wire.
+    Session session() const
+    {
+        SessionTimeline timeline;
+        for (const Event &event : m_fixture->sink.events) {
+            Event sent = event;
+            sent.machine = u"laptop"_s;
+            const auto read = Event::fromJson(sent.toJson());
+            if (!read)
+                qFatal("the collector refuses it");
+            timeline.apply(*read, {});
+        }
+        return timeline.session();
+    }
+    QString state() const { return toText(session().state); }
+    QString asksMe() const
+    {
+        const Session now = session();
+        return now.state == SessionState::NeedsInput && now.needs ? now.needs->message : QString();
+    }
 
     std::unique_ptr<QueueFixture> m_fixture;
     std::unique_ptr<SessionQueues> m_queues;
@@ -146,10 +179,11 @@ void CodexSessionsTest::aQuestionStaysOpen()
     take(4, "PostToolUse", tool("Bash"));
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(sent(), u"turn.start input.required"_s);
-    QCOMPARE(last().needs->message, u"Merge it now?"_s);
+    QCOMPARE(asksMe(), u"Merge it now?"_s);
 
     take(5, "UserPromptSubmit", {{"prompt"_L1, "<send_user_message_question_reply>Yes"_L1}});
     QTRY_COMPARE(sent(), u"turn.start input.required tool.end"_s);
+    QCOMPARE(state(), u"working"_s);
     take(6, "PostToolUse", tool("Bash"));
     take(7, "Stop", {{"last_assistant_message"_L1, "Merged."_L1}});
     QTRY_VERIFY(m_queues->isIdle());
@@ -166,7 +200,7 @@ void CodexSessionsTest::aQuestionAfterTheTurn()
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(sent(), u"turn.start input.required turn.end"_s);
     QVERIFY(last().needs);
-    QCOMPARE(last().needs->message, u"Merge it now?"_s);
+    QCOMPARE(asksMe(), u"Merge it now?"_s);
     take(4, "UserPromptSubmit", {{"prompt"_L1, "<send_user_message_question_reply>Yes"_L1}});
     take(5, "Stop", {{"last_assistant_message"_L1, "Merged."_L1}});
     QTRY_VERIFY(m_queues->isIdle());
@@ -183,18 +217,135 @@ void CodexSessionsTest::anotherPromptEndsIt()
     QCOMPARE(sent(), u"input.required turn.start tool.end"_s);
 }
 
-// An approval in between hides it, and is over with the tool's end.
-void CodexSessionsTest::aQuestionIsSaidAgain()
+void CodexSessionsTest::anApprovalBesideAQuestion()
 {
-    take(1, "PreToolUse", kQuestion);
-    take(2, "PermissionRequest", tool("Bash"));
-    take(3, "PostToolUse", tool("Bash"));
-    take(4, "PostToolUse", tool("Bash"));
+    transcript(turn("user"));
+    take(1, "UserPromptSubmit", {{"prompt"_L1, "Fix it"_L1}});
+    take(2, "PreToolUse", kQuestion);
+    take(3, "PermissionRequest", command("make"));
+    take(4, "PostToolUse", command("make"));
     QTRY_VERIFY(m_queues->isIdle());
-    QCOMPARE(sent(), u"input.required input.required input.required"_s);
-    QCOMPARE(m_fixture->sink.events[1].needs->reason, u"approval"_s);
-    QCOMPARE(last().needs->reason, u"question"_s);
-    QCOMPARE(last().needs->message, u"Merge it now?"_s);
+    QCOMPARE(sent(), u"turn.start input.required input.required"_s);
+    QCOMPARE(asksMe(), u"Merge it now?"_s);
+    take(5, "UserPromptSubmit", {{"prompt"_L1, "<send_user_message_question_reply>Yes"_L1}});
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"working"_s);
+}
+
+// Codex runs the calls of one reply side by side.
+void CodexSessionsTest::aToolBesideAnApproval()
+{
+    transcript(turn("user") + tokens(50, 0, 5));
+    take(1, "UserPromptSubmit", {{"prompt"_L1, "Fix it"_L1}});
+    take(2, "PermissionRequest", command("make install"));
+    take(3, "PostToolUse", command("git status"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start input.required"_s);
+    QCOMPARE(state(), u"needs_input"_s);
+    take(4, "PostToolUse", command("make install"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start input.required tool.end"_s);
+    QCOMPARE(state(), u"working"_s);
+}
+
+void CodexSessionsTest::twoApprovalsAtOnce()
+{
+    transcript(turn("user"));
+    take(1, "PermissionRequest", command("make install"));
+    take(2, "PermissionRequest", command("git push"));
+    take(3, "PostToolUse", command("git push"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"needs_input"_s);
+    take(4, "PostToolUse", command("make install"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"working"_s);
+}
+
+// Nothing says so but that the model goes on.
+void CodexSessionsTest::aDeclinedApproval()
+{
+    transcript(turn("user"));
+    take(1, "PermissionRequest", command("make install"));
+    take(2, "PostToolUse", command("git status")); // of the same reply
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"needs_input"_s);
+    transcript(tokens(100, 60, 10));
+    take(3, "PostToolUse", command("ls"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"input.required tool.end"_s);
+    QCOMPARE(state(), u"working"_s);
+
+    transcript(tokens(200, 160, 20));
+    take(4, "PermissionRequest", command("make install"));
+    transcript(tokens(300, 260, 30));
+    take(5, "Stop", {{"last_assistant_message"_L1, "Then not."_L1}});
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"ready"_s);
+}
+
+void CodexSessionsTest::approvalsOfSubagents()
+{
+    const auto of = [](QJsonObject input, const char *subagent) {
+        input.insert("agent_id"_L1, QLatin1StringView(subagent));
+        return input;
+    };
+    transcript(turn("user"));
+    take(1, "UserPromptSubmit", {{"prompt"_L1, "Fix it"_L1}});
+    take(2, "SubagentStart", of({}, "a1"));
+    take(3, "PermissionRequest", of(command("make"), "a1"));
+    take(4, "PostToolUse", command("git status")); // the session's own
+    take(5, "PostToolUse", of(command("git status"), "a2"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"needs_input"_s);
+    take(6, "PostToolUse", of(command("make"), "a1"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"working"_s);
+}
+
+// The desktop app was reported to send old ones again, each with a call of its hook.
+void CodexSessionsTest::repeats()
+{
+    const auto in = [](QJsonObject input, const char *turn) {
+        input.insert("turn_id"_L1, QLatin1StringView(turn));
+        return input;
+    };
+    transcript(turn("user"));
+    take(1, "UserPromptSubmit", in({{"prompt"_L1, "Fix it"_L1}}, "t1"));
+    take(2, "Stop", in({}, "t1"));
+    take(3, "UserPromptSubmit", in({{"prompt"_L1, "And now this"_L1}}, "t2"));
+    take(4, "Stop", in({}, "t1"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(last().turnId, u"t1"_s);
+    QCOMPARE(state(), u"working"_s);
+    take(5, "Stop", in({}, "t2"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"ready"_s);
+}
+
+void CodexSessionsTest::saysWhatCodexCanReport()
+{
+    take(1, "UserPromptSubmit", {{"prompt"_L1, "Fix it"_L1}}); // its start was missed
+    take(2, "PreToolUse", kQuestion);
+    QTRY_VERIFY(m_queues->isIdle());
+    const QList<Event> &events = m_fixture->sink.events;
+    QCOMPARE(events.size(), 2);
+    QVERIFY(events[0].capabilities);
+    const Capabilities can = *events[0].capabilities;
+    QVERIFY(can.approval == Capabilities::Wait::Announced);
+    QVERIFY(can.question == Capabilities::Wait::Announced);
+    QVERIFY(can.tokens == Capabilities::TokenUse::Totals);
+    QVERIFY(can.contextWindow && can.subagents && can.sessionEnd);
+    QVERIFY(!can.background);
+    QVERIFY(!events[1].capabilities);
+
+    SessionCache again(m_fixture->paths); // and not again after a restart
+    again.load(QDateTime::currentDateTimeUtc(), nullptr);
+    QVERIFY(again.find(u"codex:s1"_s)->capabilities == can);
+
+    m_queues->take(hook(3, u"UserPromptSubmit"_s, {}, u"c1"_s));
+    QTRY_VERIFY(m_queues->isIdle());
+    QVERIFY(!last().capabilities); // Claude Code reports everything
+    QVERIFY(last().confidence == Confidence::NotSaid);
 }
 
 void CodexSessionsTest::linksBesideAQuestion()

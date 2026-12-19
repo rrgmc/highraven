@@ -62,6 +62,7 @@ struct SessionQueues::Work {
     QString id; // the hand-over's
     AgentEvent read;
     QStringList repositories; // the folders of event.repos, in the same order
+    bool looksOn = false;     // whether it goes out is up to the transcript
 };
 
 // What the files say of the repositories that an event touches, and of those known before.
@@ -299,10 +300,16 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         addTurnEnd(event, *session, read.reply);
     if (read.remoteInTranscript)
         addRemoteLinks(event, session->tokens.remoteSession());
-    const bool goesOut = goesOutBesideAQuestion(event, *session);
+    // Only the transcript says whether the session has gone on after an approval of its own.
+    work->looksOn =
+        event.type == EventType::ToolEnd && event.subagentId.isEmpty() &&
+        !read.transcript.isEmpty() &&
+        std::any_of(session->approvals.begin(), session->approvals.end(),
+                    [](const CachedSession::Approval &one) { return one.subagentId.isEmpty(); });
+    const bool isOut = work->looksOn || goesOut(read, *session, true);
     m_cache.save(work->key);
 
-    if (!goesOut || !m_throttle.passes(event)) {
+    if (!isOut) {
         end(work, true);
         return;
     }
@@ -321,24 +328,34 @@ void SessionQueues::addTurnEnd(Event &event, const CachedSession &session,
     event.waitPr = waitedFor(session.waits);
 }
 
-// A tool's end says that the session works, and so that nothing is asked any more. While a question
-// is still open, which the agent did not stop for, it goes out only as what else it says.
-bool SessionQueues::goesOutBesideAQuestion(Event &event, CachedSession &session) const
+// Whether a tool's end, which says that the session works, does so beside something that still
+// waits for me: a question that the agent did not stop for, or an approval of another call.
+// `hasGoneOn`: the model has replied since the session's own approvals, so they are over, declined
+// ones too.
+bool SessionQueues::saysNothingOfAWait(const AgentEvent &read, CachedSession &session,
+                                       bool hasGoneOn)
 {
-    if (event.type != EventType::ToolEnd || !session.questionOpen || !event.subagentId.isEmpty())
-        return true;
-    if (!event.prUrls.isEmpty()) {
-        event.type = EventType::PullRequestLink;
-        return true;
-    }
-    if (!session.waitedElse)
+    const Event &event = read.event;
+    if (event.type != EventType::ToolEnd || read.question) // the answer itself
         return false;
-    // Such as an approval, which is over: the question is what is left.
-    session.waitedElse = false;
-    event.type = EventType::InputRequired;
-    event.needs =
-        Needs{.reason = u"question"_s, .message = session.question, .tool = {}, .subagentId = {}};
-    return true;
+    // What a subagent has replied since is not looked at, so any end of its tools counts.
+    if (hasGoneOn || !event.subagentId.isEmpty()) {
+        session.approvals.removeIf([&event](const CachedSession::Approval &one) {
+            return one.subagentId == event.subagentId;
+        });
+    }
+    // The collector itself keeps a question when a subagent works.
+    return !session.approvals.isEmpty() || (session.questionOpen && event.subagentId.isEmpty());
+}
+
+bool SessionQueues::goesOut(AgentEvent &read, CachedSession &session, bool hasGoneOn)
+{
+    if (saysNothingOfAWait(read, session, hasGoneOn)) {
+        if (read.event.prUrls.isEmpty())
+            return false;
+        read.event.type = EventType::PullRequestLink; // which says nothing else
+    }
+    return m_throttle.passes(read.event);
 }
 
 // Asks git for the projects that are not known yet, all at once.
@@ -385,9 +402,9 @@ void SessionQueues::readTokens(const WorkPointer &work)
     // At a question, for where it can be answered, and whether it has to be.
     const bool asks = read.event.type == EventType::InputRequired &&
                       (read.remoteInTranscript || read.reviewInTranscript);
-    const bool ofSession =
-        (read.event.type == EventType::TurnEnd || asks || read.failureInTranscript) &&
-        !read.transcript.isEmpty();
+    const bool ofSession = (read.event.type == EventType::TurnEnd || asks ||
+                            read.failureInTranscript || work->looksOn) &&
+                           !read.transcript.isEmpty();
     const bool ofSubagent = read.event.type == EventType::SubagentEnd &&
                             !read.subagentTranscript.isEmpty() && !read.event.subagentId.isEmpty();
     if (!ofSession && !ofSubagent) {
@@ -431,13 +448,17 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
             const bool ofTurn = event.event.type == EventType::TurnEnd;
             CachedSession *session = m_cache.find(work->key);
             if (!reading || !reading->read || !session) { // no such file, or too slow
-                finish(work);
+                if (session && work->looksOn && !goesOut(work->read, *session, true))
+                    end(work, true);
+                else
+                    finish(work);
                 return;
             }
             session->tokens = std::move(reading->tokens);
             const bool found = anyReply || reading->read->anyReply;
             const bool whole = found && !reading->read->pending;
-            const bool failed = !event.turn.isEmpty() && session->tokens.failedTurn() == event.turn;
+            const bool failed =
+                !event.event.turnId.isEmpty() && session->tokens.failedTurn() == event.event.turnId;
             // A turn that was broken off may have had no reply.
             const bool waits = event.failureInTranscript
                                    ? !failed
@@ -450,11 +471,16 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
             }
             // Another try goes on with the turn, or an earlier one has reported it.
             const bool noFailure =
-                event.failureInTranscript && (!failed || session->failedTurn == event.turn);
+                event.failureInTranscript && (!failed || session->failedTurn == event.event.turnId);
             if (event.failureInTranscript && failed)
-                session->failedTurn = event.turn;
+                session->failedTurn = event.event.turnId;
+            const bool isReviewed = event.reviewInTranscript && session->tokens.isReviewed();
+            if (isReviewed)
+                session->approvals.removeOne({event.event.subagentId, event.callId});
+            const bool isOut = !noFailure && !isReviewed &&
+                               (!work->looksOn || goesOut(work->read, *session, found));
             m_cache.save(work->key);
-            if (noFailure || (event.reviewInTranscript && session->tokens.isReviewed())) {
+            if (!isOut) {
                 end(work, true);
                 return;
             }
@@ -477,12 +503,31 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
         });
 }
 
+// Once for each session, and again when they are others, as after an update of the agent. Not with
+// what is no event of its own: the collector learns nothing else from those.
+void SessionQueues::addCapabilities(Event &event, CachedSession *session)
+{
+    const Agent *agent = agentNamed(event.agent);
+    const auto now = agent ? agent->capabilities() : std::nullopt;
+    if (!now || event.type == EventType::Summary || event.type == EventType::PullRequestLink ||
+        (session && session->capabilities == now))
+        return;
+    event.capabilities = now;
+    if (!session)
+        return;
+    session->capabilities = now;
+    m_cache.save(event.sessionKey());
+}
+
 void SessionQueues::finish(const WorkPointer &work)
 {
     const AgentEvent &read = work->read;
-    const Event &event = read.event;
-    bool safe = m_sink.send(event);
+    Event &event = work->read.event;
     CachedSession *session = m_cache.find(work->key);
+    addCapabilities(event, session);
+    bool safe = m_sink.send(event);
+    if (!safe && session && event.capabilities)
+        session->capabilities.reset(); // it comes again from the spool
     if (event.type == EventType::TurnEnd && session) {
         if (session->summaryAsked) {
             // The skill's command did not send it, so the reply, which is the same lines, does.

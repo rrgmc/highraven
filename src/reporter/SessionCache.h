@@ -1,5 +1,6 @@
 #pragma once
 
+#include "protocol/Capabilities.h"
 #include "reporter/CiWaits.h"
 #include "reporter/Transcript.h"
 
@@ -50,8 +51,15 @@ struct CachedSession {
     QString question; // asked through a tool, for the turn's end
     // It was announced already, and waits for its answer while the session goes on.
     bool questionOpen = false;
-    bool waitedElse = false; // something else was announced after it
-    QString failedTurn;      // the last one whose error was reported
+    // The approvals that wait, with the ID of the call that each is about.
+    struct Approval {
+        QString subagentId;
+        QString callId;
+        friend bool operator==(const Approval &, const Approval &) = default;
+    };
+    QList<Approval> approvals;
+    std::optional<Capabilities> capabilities; // what the collector was told of the agent
+    QString failedTurn;                       // the last one whose error was reported
     QList<CiWait> waits;
     QList<Repository> repositories; // the most recently touched first
     SessionTokens tokens;

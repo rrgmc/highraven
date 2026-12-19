@@ -30,6 +30,8 @@ public:
 
     // What a hook's input says. Nothing when that is nothing of a session.
     virtual std::optional<AgentEvent> read(const HandOver &handOver) const = 0;
+    // What it can report of its sessions, where that is not everything.
+    virtual std::optional<Capabilities> capabilities() const { return std::nullopt; }
     // Adds where the session can be opened from any computer, by its agent's ID for that; none with
     // an empty one.
     virtual void addRemoteLinks(Event &event, const QString &remoteSession) const;

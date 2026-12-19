@@ -144,6 +144,8 @@ void CodexAdapterTest::common()
     QCOMPARE(read->model, u"gpt-x"_s);
     QCOMPARE(read->transcript, u"/codex/sessions/r.jsonl"_s);
     QCOMPARE(read->configFolder, u"/home/me/.codex-work"_s);
+    QVERIFY(read->event.origin == EventOrigin::Hook);
+    QVERIFY(read->event.confidence == Confidence::Announced);
     QVERIFY(!read->event.open); // nothing is known of where else it could be opened
 
     QCOMPARE(
@@ -160,7 +162,7 @@ void CodexAdapterTest::aPrompt()
     QCOMPARE(read->event.title, u"Fix the cart"_s);
     QVERIFY(read->event.titleSource == TitleSource::Prompt);
     QCOMPARE(read->prompt, u"Fix the cart\nand its tests"_s);
-    QCOMPARE(read->turn, u"t1"_s);
+    QCOMPARE(read->event.turnId, u"t1"_s);
     QVERIFY(!read->question);
 }
 
@@ -189,6 +191,17 @@ void CodexAdapterTest::approvals()
     QVERIFY(read->event.needs->message.isEmpty()); // the command stays on this machine
     QVERIFY(read->reviewInTranscript);             // perhaps a model answers it
     QVERIFY(!read->question);
+
+    // Which of several calls at once it was about: the hook of the approval has no ID.
+    const auto after = [](const char *command) {
+        return readAgentEvent(codexHook(3, u"PostToolUse"_s,
+                                        tool("Bash", {{"command"_L1, QLatin1StringView(command)}})))
+            ->callId;
+    };
+    QVERIFY(!read->callId.isEmpty());
+    QVERIFY(!read->callId.contains("rm"_L1));
+    QCOMPARE(after("rm -r build"), read->callId);
+    QVERIFY(after("git status") != read->callId);
 
     const auto inSubagent = readAgentEvent(
         codexHook(2, u"PermissionRequest"_s, with(tool("Bash"), "agent_id"_L1, "a1"_L1)));
@@ -233,7 +246,7 @@ void CodexAdapterTest::aRequestThatFailed()
         codexHook(1, u"PostModelRequest"_s, {{"status"_L1, "failed"_L1}, {"turn_id"_L1, "t7"_L1}}));
     QVERIFY(read);
     QVERIFY(read->failureInTranscript); // Codex can try again
-    QCOMPARE(read->turn, u"t7"_s);
+    QCOMPARE(read->event.turnId, u"t7"_s);
 }
 
 void CodexAdapterTest::subagents()

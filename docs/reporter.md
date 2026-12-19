@@ -63,6 +63,7 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
 One `Agent` (`src/reporter/Agent.h`) for each, found by the name that the hook brings. It says:
 
 - what a hook's input means, as a neutral event, with what the rest of Reporter needs: the prompt, the reply, the question, and the tool call as a command line, the paths in it, a pull request it makes the session's, and waits on CI;
+- what it can report at all ([capabilities](protocol.md#capabilities)), when that is not everything: it goes out with the first event of each session, and again when it changes;
 - how its transcripts are read: which lines count, and what a line adds;
 - the project of a worktree that it made itself;
 - which file holds its hooks, which events we use, and how a command is written there; the editing of the file is the same for all;
@@ -71,9 +72,13 @@ One `Agent` (`src/reporter/Agent.h`) for each, found by the name that the hook b
 
 What a hook cannot say, the event marks as being in the transcript. Reporter reads it and then drops the event or sends it: whether a model answers an approval, and whether a failed request ended the turn.
 
-### A question that stays open
+### What still waits
 
-[Codex asks without stopping](codex.md#what-happens-and-what-the-hooks-say), and a tool's end tells the collector that nothing is asked any more. So while such a question is open, Reporter keeps the session's own tool ends back. One with a pull request link goes out as `pr.link`. After an approval in between, the next one goes out as the question again. The answer, another prompt, or breaking the turn off ends it. A turn that ends meanwhile ends with the question.
+[Codex asks without stopping](codex.md#what-happens-and-what-the-hooks-say), and a tool's end tells the collector that nothing is asked any more. So while such a question is open, Reporter keeps the session's own tool ends back. The answer, another prompt, or breaking the turn off ends it. A turn that ends meanwhile ends with the question.
+
+Codex also runs several tool calls at once, and one can wait for an approval while another ends. Reporter remembers which calls wait, by tool and command, and keeps the end of any other one back. A declined call has no end of its own: it is over once the transcript shows another reply of the model. Of a subagent, any end of its own tools counts.
+
+A tool's end that is kept back and has a pull request link goes out as `pr.link`.
 
 ### A turn's end
 

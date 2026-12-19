@@ -45,6 +45,7 @@ Every hook has `session_id`, `transcript_path`, `cwd` and `model`, and all but `
 | A tool | `PreToolUse`, `PostToolUse`; a command is `Bash`, in PowerShell too, and its output a plain text. `apply_patch` has the whole patch in `command`. An MCP tool is `mcp__<server>__<tool>` |
 | Waiting on an approval | `PermissionRequest`, just before the question shows |
 | Approval given | nothing until the next call of the model or the command's end |
+| Several calls in one reply | they run at once, and more than one can wait on an approval (stand-in) |
 | Approval declined | no `PostToolUse`; the turn goes on and ends with `Stop` |
 | Turn cancelled, also from an approval | `Interrupt` |
 | Turn done | `Stop` with `last_assistant_message` |
@@ -57,6 +58,7 @@ Every hook has `session_id`, `transcript_path`, `cwd` and `model`, and all but `
 | **App closed, or process killed** | **nothing**, not for a running turn and not for an idle session |
 
 - **An approval is not always mine.** With automatic review ("Approve for me" in the app), `PermissionRequest` comes just the same, and a model answers it seconds later. The hook does not say so. The transcript does: the last `turn_context` has `approvals_reviewer`, which is `auto_review` or `user`.
+- **An approval does not say which call it is about.** It has no `tool_use_id`, only the same `tool_name` and `command` as the call. The transcript gets the calls' outputs, and then a `token_count`, once all calls of that reply are over, declined ones too (stand-in).
 - **A question does not stop the turn.** The tool returns at once, so its `PostToolUse` is no answer. In the app the agent then waited with a tool of its own, and over the app server the turn ended with the question still open.
 - **The answer is a `UserPromptSubmit`** that begins with `<send_user_message_question_reply>`. In the app it had the `turn_id` of the running turn. It is neither a new turn nor a title.
 - **A failed request does not say whether the turn is over.** The transcript does: `task_complete` with the `turn_id` and an `error`, such as `usage_limit_exceeded` (stand-in). `codex exec` ends the session right after it, so there the error is often not seen.

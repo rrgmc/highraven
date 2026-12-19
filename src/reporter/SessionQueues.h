@@ -92,11 +92,13 @@ private:
     void findRepositories(const WorkPointer &work);
     void record(const WorkPointer &work, const std::optional<Found> &found);
     void addTurnEnd(Event &event, const CachedSession &session, const QString &reply) const;
-    bool goesOutBesideAQuestion(Event &event, CachedSession &session) const;
+    static bool saysNothingOfAWait(const AgentEvent &read, CachedSession &session, bool hasGoneOn);
+    bool goesOut(AgentEvent &read, CachedSession &session, bool hasGoneOn);
     void askForNames(const WorkPointer &work);
     void addNames(const WorkPointer &work);
     void readTokens(const WorkPointer &work);
     void readTokensAgain(const WorkPointer &work, const QElapsedTimer &since, bool anyReply);
+    void addCapabilities(Event &event, CachedSession *session);
     void finish(const WorkPointer &work);
     void end(const WorkPointer &work, bool safe);
 

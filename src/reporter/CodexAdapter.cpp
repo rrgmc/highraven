@@ -6,6 +6,7 @@
 #include "reporter/HandOver.h"
 #include "reporter/Text.h"
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFileInfo>
 
@@ -48,6 +49,14 @@ QString cleanPath(const QJsonValue &path)
     return text.isEmpty() ? text : QDir::cleanPath(QDir::fromNativeSeparators(text));
 }
 
+// An approval has no ID of its call, but the same tool and command.
+QString callId(const ToolCall &call)
+{
+    const QString text = call.tool + u'\n' + call.input.value("command"_L1).toString();
+    return QString::fromLatin1(
+        QCryptographicHash::hash(text.toUtf8(), QCryptographicHash::Sha256).toHex().first(16));
+}
+
 Needs question(const ToolCall &call)
 {
     return {.reason = u"question"_s,
@@ -64,6 +73,14 @@ public:
     std::optional<AgentEvent> read(const HandOver &handOver) const override
     {
         return readCodexEvent(handOver);
+    }
+    // Not that work in a terminal of its own goes on after a turn.
+    std::optional<Capabilities> capabilities() const override
+    {
+        Capabilities can;
+        can.background = false;
+        can.title = u"first_prompt"_s;
+        return can;
     }
     const TranscriptFormat &transcript() const override { return codexTranscript(); }
     // ~/.codex/worktrees/<id>/<project>
@@ -157,7 +174,9 @@ std::optional<AgentEvent> readCodexEvent(const HandOver &handOver)
     read.configFolder = handOver.configDir;
     read.transcript = input.value("transcript_path"_L1).toString();
     read.model = input.value("model"_L1).toString();
-    read.turn = input.value("turn_id"_L1).toString();
+    event.turnId = input.value("turn_id"_L1).toString();
+    event.origin = EventOrigin::Hook;
+    event.confidence = Confidence::Announced;
 
     const ToolCall call =
         codexCall(input.value("tool_name"_L1).toString(), input.value("tool_input"_L1).toObject(),
@@ -188,6 +207,7 @@ std::optional<AgentEvent> readCodexEvent(const HandOver &handOver)
                             .tool = call.tool,
                             .subagentId = event.subagentId};
         read.reviewInTranscript = true;
+        read.callId = callId(call);
         break;
     case EventType::ToolStart:
         event.tool = call.tool;
@@ -204,6 +224,7 @@ std::optional<AgentEvent> readCodexEvent(const HandOver &handOver)
             return std::nullopt; // at once, and no answer
         event.tool = call.tool;
         read.call = call;
+        read.callId = callId(call);
         break;
     case EventType::TurnEnd:
         if (!ofSession)

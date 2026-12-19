@@ -77,6 +77,7 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         }
         question.clear();
         questionOpen = false;
+        approvals.clear();
         waits.clear();
         summaryAsked = false;
         summaryTurn = false;
@@ -93,6 +94,8 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
             question = *read.question;
             questionOpen = false;
         }
+        if (!read.callId.isEmpty())
+            approvals.removeOne({event.subagentId, read.callId});
         if (read.call)
             waits = withChanges(waits, ciWaitChanges(*read.call));
         return;
@@ -100,12 +103,19 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         if (read.question) {
             question = *read.question;
             questionOpen = true;
-            waitedElse = false;
-        } else if (questionOpen) {
-            waitedElse = true;
+        } else if (!read.callId.isEmpty()) {
+            approvals.append({event.subagentId, read.callId});
         }
         return;
+    case EventType::SubagentEnd:
+        approvals.removeIf(
+            [&event](const Approval &one) { return one.subagentId == event.subagentId; });
+        return;
+    case EventType::TurnError:
+        approvals.clear();
+        return;
     case EventType::TurnEnd:
+        approvals.clear();
         if (event.stopReason == kStopCancelled) { // by me, so I have seen what it asked
             question.clear();
             questionOpen = false;
@@ -202,7 +212,13 @@ QJsonObject CachedSession::toJson() const
     put(json, "summary_turn"_L1, summaryTurn);
     put(json, "question"_L1, question);
     put(json, "question_open"_L1, questionOpen);
-    put(json, "waited_else"_L1, waitedElse);
+    QJsonArray asked;
+    for (const Approval &one : approvals)
+        asked.append(QJsonObject{{"subagent"_L1, one.subagentId}, {"call"_L1, one.callId}});
+    if (!asked.isEmpty())
+        json.insert("approvals"_L1, asked);
+    if (capabilities)
+        json.insert("capabilities"_L1, capabilities->toJson());
     put(json, "failed_turn"_L1, failedTurn);
     QJsonArray waiting;
     for (const CiWait &wait : waits)
@@ -243,7 +259,11 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     session.summaryTurn = json.value("summary_turn"_L1).toBool();
     session.question = json.value("question"_L1).toString();
     session.questionOpen = json.value("question_open"_L1).toBool();
-    session.waitedElse = json.value("waited_else"_L1).toBool();
+    const QJsonArray asked = json.value("approvals"_L1).toArray();
+    for (const QJsonValue &one : asked)
+        session.approvals.append({one["subagent"_L1].toString(), one["call"_L1].toString()});
+    if (json.value("capabilities"_L1).isObject())
+        session.capabilities = Capabilities::fromJson(json.value("capabilities"_L1).toObject());
     session.failedTurn = json.value("failed_turn"_L1).toString();
     const QJsonArray waits = json.value("waits"_L1).toArray();
     for (const QJsonValue &value : waits) {

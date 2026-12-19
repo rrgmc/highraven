@@ -42,7 +42,9 @@ struct AgentEvent {
     bool remoteInTranscript = false;
     bool reviewInTranscript = false;
     bool failureInTranscript = false;
-    QString turn;               // the agent's ID of it, when the hook says
+    // The same for an approval and for the end of the call that it was about, where the agent can
+    // run several at once.
+    QString callId;
     QString subagentTranscript; // SubagentEnd: the subagent's own
     QString model;              // as the hook says, when it does
     qint64 window = 0;
