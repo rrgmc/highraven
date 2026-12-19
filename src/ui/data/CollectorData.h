@@ -43,6 +43,12 @@ public:
     // Of the collector, for a sentence.
     QString collectorName() const;
 
+    // For a time without a network: nothing is sent and nothing is tried, what was there stays, and
+    // nobody is told that the collector does not answer. Until the user goes on, or the program
+    // ends. Reporter is another program, and does not stop.
+    void setPaused(bool paused);
+    bool isPaused() const { return m_client.isPaused(); }
+
     const QHash<QString, SessionPointer> &sessions() const { return m_sessions; }
     SessionPointer find(const QString &id) const { return m_sessions.value(id); }
     const Categories &categories() const { return m_categories; }

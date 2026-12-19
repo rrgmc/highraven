@@ -105,7 +105,7 @@ void CollectorsDialog::refresh()
             QString state;
             switch (link->state()) {
             case CollectorLink::State::Looking:
-                state = tr("looking...");
+                state = m_watch.isPaused() ? tr("paused") : tr("looking...");
                 break;
             case CollectorLink::State::Answering:
                 state = link.get() == m_watch.current() ? tr("in use") : tr("answers");

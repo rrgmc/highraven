@@ -65,6 +65,11 @@ void CollectorCommands::pairMachine(CollectorData &data, QWidget *parent)
         PairMachineDialog(std::move(owner), parent).exec();
 }
 
+QString CollectorCommands::pauseText(bool isPaused)
+{
+    return isPaused ? tr("Resume Updates") : tr("Pause Updates");
+}
+
 void CollectorCommands::fill(QMenu *menu, CollectorData &data)
 {
     const QPointer<QWidget> parent = menu->parentWidget();

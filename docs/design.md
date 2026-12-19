@@ -318,6 +318,7 @@ On the session's own computer, `claude --desktop --resume <id>` could also conti
 - One live connection and one copy of the sessions serve every panel. Panels filter, group and order that copy themselves, so ten panels cost the collector the same as one.
 - Activity is loaded in pages, so its filter is applied by the collector, through the API.
 - With no collector reachable, the panels keep what they last showed, marked with its time. What would change something is disabled until it answers.
+- **Pause Updates**, in the collector button's menu and under View, is for a time without a network. The UI closes its connection, tries none, searches for no collector and asks about none, and the panels say that they are paused and since when. **Resume Updates** loads everything again, and which collectors answer is found out anew, as after a start. A pause ends with the program. It is the UI's alone: Reporter goes on, keeps the events for later, and shows notifications.
 - **Hidden panels do no work.** A panel in another tab, or on another dashboard, is brought up to date when it is shown.
 - **What the user looks at stays in its place** when sessions come, go or move, and so does the selection.
 - **A change shows when the collector tells it,** never before, so every window and every computer shows the same.

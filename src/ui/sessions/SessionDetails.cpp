@@ -279,6 +279,8 @@ void SessionDetails::refresh()
     const auto state = m_data.client().state();
     if (state == CollectorClient::State::Connecting || state == CollectorClient::State::Connected)
         showMessage(tr("Loading..."), {});
+    else if (state == CollectorClient::State::Paused)
+        showMessage(tr("Paused"), tr("The session is loaded when you resume in the main window."));
     else if (state == CollectorClient::State::NoCollector)
         showMessage(tr("No collector"), m_data.client().problem());
     else
@@ -329,11 +331,8 @@ void SessionDetails::showMessage(const QString &title, const QString &text)
 void SessionDetails::showNote()
 {
     const bool isOld = m_known && !m_data.isLive();
-    if (isOld) {
-        m_note->setText(
-            tr("%1 does not answer. This is from %2.")
-                .arg(m_data.collectorName(), texts::moment(m_data.asOf(), currentTime())));
-    }
+    if (isOld)
+        m_note->setText(texts::notLive(m_data, currentTime()));
     m_note->setVisible(isOld);
     m_categoryButton->setEnabled(m_data.isLive());
     m_archiveButton->setEnabled(m_data.isLive());

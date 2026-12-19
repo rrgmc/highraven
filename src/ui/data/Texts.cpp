@@ -157,6 +157,20 @@ QString moment(Time time, Time now)
     return u"%1 %2"_s.arg(words().toString(dayOf(time), u"d MMM"_s), clock(time));
 }
 
+QString notLive(const CollectorData &data, Time now)
+{
+    const QString from = moment(data.asOf(), now);
+    switch (data.client().state()) {
+    case CollectorClient::State::Paused:
+        return tr("Paused. This is from %1.").arg(from);
+    case CollectorClient::State::Connecting:
+    case CollectorClient::State::Connected: // and loading
+        return tr("Connecting to %1. This is from %2.").arg(data.collectorName(), from);
+    default:
+        return tr("%1 does not answer. This is from %2.").arg(data.collectorName(), from);
+    }
+}
+
 QString day(QDate day, QDate today)
 {
     if (day == today)

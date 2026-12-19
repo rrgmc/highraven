@@ -83,6 +83,16 @@ QString CollectorData::collectorName() const
     return current ? current->name : tr("The collector");
 }
 
+void CollectorData::setPaused(bool paused)
+{
+    // The choice first when going on, so that a collector that has moved is looked for at once.
+    if (!paused)
+        m_choice.setPaused(false);
+    m_client.setPaused(paused);
+    if (paused)
+        m_choice.setPaused(true);
+}
+
 QStringList CollectorData::missingCategories(const SessionFilter &filter) const
 {
     QStringList missing;

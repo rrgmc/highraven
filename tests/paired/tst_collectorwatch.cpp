@@ -60,6 +60,7 @@ private slots:
     void takesWhatAnotherProgramPaired();
     void goesOnWithADamagedList();
     void tellsWhoIsFollowed();
+    void asksNobodyWhilePaused();
 
 private:
     QString folder(const QString &name) const { return m_folder->filePath(name); }
@@ -188,6 +189,40 @@ void CollectorWatchTest::endsTheYesWhenTheMainOneIsBack()
     home.stop();
     QTRY_COMPARE_WITH_TIMEOUT(watch.main()->state(), CollectorLink::State::Silent, 15000);
     QCOMPARE(watch.current()->name(), u"Home"_s);
+}
+
+void CollectorWatchTest::asksNobodyWhilePaused()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    RunningCollector laptop(folder(u"laptop"_s), u"Laptop"_s);
+    const KnownCollector main = pairedWith(home, u"Home"_s);
+    QVERIFY(store({main}));
+    CollectorWatch watch(*m_paths, TokenKind::Ui, quick());
+    QVERIFY(watch.start());
+    QTRY_VERIFY_WITH_TIMEOUT(watch.main()->isAnswering(), 15000);
+
+    watch.setPaused(true);
+    QVERIFY(watch.isPaused());
+    QCOMPARE(watch.main()->state(), CollectorLink::State::Looking);
+    QSignalSpy told(watch.main(), &CollectorLink::stateChanged);
+    home.stop();
+    watch.lookNow();
+    // One that is paired meanwhile waits too.
+    QVERIFY(store({main, pairedWith(laptop, u"Laptop"_s)}));
+    watch.lookNow();
+    QCOMPARE(watch.links().size(), size_t(2));
+    QTest::qWait(1000); // many times what passes between two looks
+    QCOMPARE(told.size(), 0);
+    for (const auto &link : watch.links())
+        QCOMPARE(link->state(), CollectorLink::State::Looking);
+    QCOMPARE(watch.current()->name(), u"Home"_s);
+    QVERIFY(!watch.offered());
+
+    watch.setPaused(false);
+    QTRY_VERIFY_WITH_TIMEOUT(watch.links().back()->isAnswering(), 15000);
+    QTRY_COMPARE_WITH_TIMEOUT(watch.main()->state(), CollectorLink::State::Silent, 15000);
+    home.startAgain();
+    QTRY_VERIFY_WITH_TIMEOUT(watch.main()->isAnswering(), 15000);
 }
 
 // Strangers can take all the room for new connections. The open ones go on, so it is there.
