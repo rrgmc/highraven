@@ -351,7 +351,7 @@ void NoticesTest::readsItsSettings()
     const auto defaults = NoticeRules::fromJson(QJsonValue(QJsonValue::Undefined), error);
     QVERIFY(defaults);
     QVERIFY(defaults->isOn(u"needs_input"));
-    for (const auto kind : {u"error"_s, u"stuck"_s, u"ci_failed"_s, u"pr_merged"_s, u"x"_s})
+    for (const QString &kind : {u"error"_s, u"stuck"_s, u"ci_failed"_s, u"pr_merged"_s, u"x"_s})
         QVERIFY2(!defaults->isOn(kind), qPrintable(kind));
     const auto rules = NoticeRules::fromJson(
         QJsonObject{{"needs_input"_L1, false}, {"ci_failed"_L1, true}, {"after"_L1, u"90s"_s}},
