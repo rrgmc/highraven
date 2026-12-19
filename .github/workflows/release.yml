@@ -1,9 +1,9 @@
 name: Release
 
-# Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N, a prerelease) checks it, builds and tests both systems,
-# makes the Windows setup and the signed and notarised macOS installer, and publishes the GitHub
-# release with them. Nothing is published unless all of it succeeds. To redo a failed run, re-run
-# its failed jobs.
+# Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N, a prerelease) checks it, builds and tests all systems,
+# makes the Windows setup, the signed and notarised macOS installer and the Linux archives, and
+# publishes the GitHub release with them, and then the collector's container image. Nothing is
+# published unless all of it succeeds. To redo a failed run, re-run its failed jobs.
 #
 # The repository writes this file itself (`custom` in .github/personal-rules.yml), for the signing.
 # The rest comes from RangelReale/personal-ai-rules.
@@ -172,8 +172,47 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
           rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/certificate.p12"
 
+  linux:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build, test and pack
+        run: |
+          docker build -t highraven-linux-build -f packaging/linux/Dockerfile.build .
+          mkdir -p archives
+          chmod 777 archives # the user in the container has another number
+          docker run --rm -e JOBS="$(nproc)" -v "$PWD:/src:ro" -v "$PWD/archives:/out" \
+            highraven-linux-build
+
+      - name: Try the archives on clean systems
+        run: bash packaging/linux/check-archives.sh archives
+
+      - name: Make and try the container image
+        run: |
+          docker build -t highraven-collector -f packaging/linux/Dockerfile archives
+          bash packaging/linux/check-container.sh highraven-collector archives
+          docker save highraven-collector | gzip > highraven-collector-image.tar.gz
+
+      # publish attaches the artifacts named release-*.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-linux
+          path: archives/highraven*-linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: collector-image
+          path: highraven-collector-image.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
-    needs: [check, windows, macos-sign]
+    needs: [check, windows, macos-sign, linux]
     permissions:
       contents: write
     uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v0.15.0
@@ -181,3 +220,34 @@ jobs:
       tag: ${{ needs.check.outputs.tag }}
       version: ${{ needs.check.outputs.version }}
       prerelease: ${{ needs.check.outputs.prerelease }}
+
+  # Pushes the image that was tested, and runs nothing of the build. Last, so that there is never an
+  # image of a version that has no release.
+  publish-container:
+    needs: [check, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      packages: write
+    steps:
+      # Pinned to a commit, as it runs beside the right to write.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: collector-image
+
+      - name: Push the image
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/rrgmc/highraven-collector
+          VERSION: ${{ needs.check.outputs.version }}
+          PRERELEASE: ${{ needs.check.outputs.prerelease }}
+        run: |
+          docker load --input highraven-collector-image.tar.gz
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag highraven-collector "$IMAGE:$VERSION"
+          docker push "$IMAGE:$VERSION"
+          if [ "$PRERELEASE" = false ]; then
+            docker tag highraven-collector "$IMAGE:latest"
+            docker push "$IMAGE:latest"
+          fi
+          docker logout ghcr.io
