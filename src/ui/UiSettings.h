@@ -10,7 +10,7 @@ namespace highraven
 struct UiSettings {
     bool closeToTray = false;    // closing the window hides the app, and it goes on
     bool minimiseToTray = false; // a minimised window leaves the taskbar or the Dock
-    QKeySequence globalKey;      // shows or hides the app from any program
+    QKeySequence globalKey = {}; // shows or hides the app from any program
 
     // The icon is there only while something hides to it.
     bool needsTray() const { return closeToTray || minimiseToTray || !globalKey.isEmpty(); }
