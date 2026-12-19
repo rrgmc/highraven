@@ -47,5 +47,5 @@ highraven_install_app("High Raven Collector" highraven-collector-tray highraven-
 
 set(CPACK_GENERATOR DragNDrop)
 set(CPACK_PACKAGE_FILE_NAME highraven-${PROJECT_VERSION}-macos)
-set(CPACK_DMG_VOLUME_NAME "High Raven ${PROJECT_VERSION}")
+set(CPACK_DMG_VOLUME_NAME "High Raven")
 include(CPack)
