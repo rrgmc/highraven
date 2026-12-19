@@ -16,7 +16,7 @@ To upgrade, start the setup of the new version. It stops what runs, keeps your c
 
 The collector can also run as a [Windows service](#the-collector-as-a-windows-service), with nobody signed in.
 
-To remove it, use **Settings > Apps**. That takes the hooks out of Claude Code's settings too. What High Raven has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
+To remove it, use **Settings > Apps**. That takes the hooks out of the settings of Claude Code and Codex too. What High Raven has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
 
 ### The collector as a Windows service
 
@@ -43,7 +43,7 @@ macOS 13 or newer, Apple silicon or Intel.
 
 To upgrade, open the new one. It stops what runs, keeps your choices, and starts it again. Leaving the collector out then leaves the one that is there. What starts at sign-in is changed in the menu of each icon.
 
-To remove it, open **Uninstall High Raven** in the folder `/Library/Application Support/High Raven`. In the Finder, **Go > Go to Folder…** takes you there. It takes the hooks out of Claude Code's settings and the apps out of the sign-in entries first. Without that, every session shows an error for the missing program, so do not just drag the apps to the Trash.
+To remove it, open **Uninstall High Raven** in the folder `/Library/Application Support/High Raven`. In the Finder, **Go > Go to Folder…** takes you there. It takes the hooks out of the settings of Claude Code and Codex, and the apps out of the sign-in entries first. Without that, every session shows an error for the missing program, so do not just drag the apps to the Trash.
 
 What High Raven has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
 
