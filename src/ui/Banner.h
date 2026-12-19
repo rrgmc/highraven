@@ -2,7 +2,9 @@
 
 #include <QFrame>
 
+class QHBoxLayout;
 class QLabel;
+class QPushButton;
 
 namespace highraven
 {
@@ -18,6 +20,8 @@ public:
 
     void say(const QString &text, const QString &details = {}); // the details are the tooltip
     QString text() const;
+    // One at the end of the line, for what can be done about it.
+    QPushButton *addButton(const QString &text);
 
 signals:
     void dismissed(); // by the user
@@ -27,6 +31,7 @@ protected:
 
 private:
     QLabel *m_text = nullptr;
+    QHBoxLayout *m_row = nullptr;
 };
 
 } // namespace highraven

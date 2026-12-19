@@ -6,6 +6,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPainter>
+#include <QPushButton>
 #include <QToolButton>
 
 namespace highraven
@@ -26,10 +27,10 @@ Banner::Banner(QWidget *parent) : QFrame(parent), m_text(new QLabel(this))
         hide();
         emit dismissed();
     });
-    auto *row = new QHBoxLayout(this);
-    row->setContentsMargins(10, 4, 4, 4);
-    row->addWidget(m_text, 1);
-    row->addWidget(close);
+    m_row = new QHBoxLayout(this);
+    m_row->setContentsMargins(10, 4, 4, 4);
+    m_row->addWidget(m_text, 1);
+    m_row->addWidget(close);
     hide();
 }
 
@@ -43,6 +44,13 @@ void Banner::say(const QString &text, const QString &details)
 QString Banner::text() const
 {
     return m_text->text();
+}
+
+QPushButton *Banner::addButton(const QString &text)
+{
+    auto *button = new QPushButton(text, this);
+    m_row->insertWidget(m_row->count() - 1, button);
+    return button;
 }
 
 void Banner::paintEvent(QPaintEvent * /*event*/)

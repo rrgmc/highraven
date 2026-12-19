@@ -352,9 +352,13 @@ struct Pictures {
         take(categories, "categories");
         categories.hide();
 
+        panels.choice.known.append({"two", "Laptop", server.place(), true, {}});
+        panels.choice.offer = 1;
+        emit panels.choice.changed();
+        take(window, "main-collector-away");
+        panels.choice.offer = -1;
         panels.choice.known[0].name = "The collector in the room under the stairs, beside it";
-        panels.choice.known.append(
-            {"two", "The office on the other side of the long street", server.place(), true, {}});
+        panels.choice.known[1].name = "The office on the other side of the long street";
         panels.choice.known.append({"three", "Attic", {}, false, "does not answer"});
         emit panels.choice.changed();
         CategoriesDialog several(panels.data, &window);
