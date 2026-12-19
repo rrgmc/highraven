@@ -1,4 +1,5 @@
 #include "FakePanels.h"
+#include "RealPanels.h"
 #include "ui/Banner.h"
 #include "ui/MainWindow.h"
 #include "ui/dashboard/DashboardFiles.h"
@@ -11,7 +12,6 @@
 #include "ui/layout/DragMime.h"
 #include "ui/layout/LayoutView.h"
 #include "ui/layout/LockState.h"
-#include "ui/panels/PlaceholderPanel.h"
 
 #include <QAction>
 #include <QDir>
@@ -36,15 +36,15 @@ private slots:
     void init()
     {
         folder = std::make_unique<QTemporaryDir>();
-        registry = std::make_unique<PanelRegistry>();
-        addPlaceholderPanels(*registry);
+        panels = std::make_unique<testing::RealPanels>();
+        registry = &panels->registry;
         addFakePanels(*registry);
     }
 
     void cleanup()
     {
         window.reset();
-        registry.reset();
+        panels.reset();
     }
 
     void titleNamesATestCopy()
@@ -358,7 +358,8 @@ private:
     }
 
     std::unique_ptr<QTemporaryDir> folder;
-    std::unique_ptr<PanelRegistry> registry;
+    std::unique_ptr<testing::RealPanels> panels;
+    PanelRegistry *registry = nullptr;
     std::unique_ptr<MainWindow> window;
 };
 

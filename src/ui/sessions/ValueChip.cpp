@@ -1,0 +1,126 @@
+#include "ui/sessions/ValueChip.h"
+
+#include "ui/rows/RowDrawing.h"
+#include "ui/style/Colours.h"
+
+#include <QPainter>
+
+#include <algorithm>
+
+namespace highraven
+{
+
+namespace
+{
+
+constexpr int kPadding = 8;
+constexpr int kMark = 12; // the width of the tick and the cross
+constexpr int kWidest = 260;
+
+} // namespace
+
+ValueChip::ValueChip(const QString &value, const QString &text, QWidget *parent)
+    : QAbstractButton(parent), m_value(value)
+{
+    setText(text);
+    setFocusPolicy(Qt::StrongFocus);
+    setAttribute(Qt::WA_Hover);
+    setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    connect(this, &QAbstractButton::clicked, this, [this] {
+        setChoice(m_choice == Choice::Any    ? Choice::Only
+                  : m_choice == Choice::Only ? Choice::Not
+                                             : Choice::Any);
+        emit choiceChanged();
+    });
+    describe();
+}
+
+void ValueChip::setChoice(Choice choice)
+{
+    m_choice = choice;
+    describe();
+    update();
+}
+
+void ValueChip::setGone(bool isGone)
+{
+    m_isGone = isGone;
+    describe();
+    update();
+}
+
+void ValueChip::describe()
+{
+    const QString state = m_choice == Choice::Only  ? tr("%1: shown")
+                          : m_choice == Choice::Not ? tr("%1: left out")
+                                                    : tr("%1: not filtered");
+    QString description = state.arg(text());
+    setAccessibleName(description);
+    if (m_isGone)
+        description += QLatin1Char('\n') + tr("No session has it any more.");
+    setToolTip(description + QLatin1Char('\n') +
+               (m_choice == Choice::Any    ? tr("Click to show only these")
+                : m_choice == Choice::Only ? tr("Click to leave these out")
+                                           : tr("Click to filter by it no more")));
+}
+
+// With room for the mark in every state, so that a click moves nothing.
+QSize ValueChip::sizeHint() const
+{
+    const int width = fontMetrics().horizontalAdvance(text()) + 2 * kPadding + kMark + 4;
+    return {std::min(width, kWidest), fontMetrics().height() + 8};
+}
+
+QSize ValueChip::minimumSizeHint() const
+{
+    return {40, sizeHint().height()};
+}
+
+void ValueChip::paintEvent(QPaintEvent * /*event*/)
+{
+    const RowStyle style(font(), palette());
+    const QColor window = palette().color(QPalette::Window);
+    const QColor ink = palette().color(QPalette::WindowText);
+    const QColor accent = m_choice == Choice::Only  ? rowcolours::busy
+                          : m_choice == Choice::Not ? rowcolours::bad
+                                                    : QColor();
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+
+    QPen border(accent.isValid() ? colours::mix(window, accent, 0.7)
+                                 : colours::mix(window, ink, 0.28));
+    if (m_isGone)
+        border.setStyle(Qt::DashLine);
+    if (hasFocus())
+        border = QPen(palette().color(QPalette::Highlight), 2);
+    painter.setPen(border);
+    const qreal tint = (accent.isValid() ? 0.2 : 0) + (underMouse() ? 0.07 : 0);
+    painter.setBrush(colours::mix(window, accent.isValid() ? accent : ink, tint));
+    painter.drawRoundedRect(QRectF(rect()).adjusted(1, 1, -1, -1), 5, 5);
+
+    const QColor text =
+        accent.isValid() ? style.inked(accent) : (m_isGone ? colours::mix(window, ink, 0.6) : ink);
+    const QPointF mark(kPadding + kMark / 2.0 - 1, height() / 2.0);
+    painter.setPen(QPen(text, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    if (m_choice == Choice::Only) {
+        painter.drawPolyline(
+            QPolygonF{mark + QPointF(-4, 0), mark + QPointF(-1.3, 2.8), mark + QPointF(4, -3)});
+    } else if (m_choice == Choice::Not) {
+        painter.drawLine(mark + QPointF(-3, -3), mark + QPointF(3, 3));
+        painter.drawLine(mark + QPointF(-3, 3), mark + QPointF(3, -3));
+    }
+    // In the middle while there is no mark.
+    const QRect room = m_choice == Choice::Any
+                           ? rect().adjusted(kPadding - 2, 0, -kPadding + 2, 0)
+                           : rect().adjusted(kPadding + kMark + 2, 0, -kPadding + 2, 0);
+    QFont strike = font();
+    strike.setStrikeOut(m_choice == Choice::Not);
+    painter.setFont(strike);
+    painter.setPen(text);
+    painter.drawText(room,
+                     Qt::AlignVCenter | Qt::TextSingleLine |
+                         (m_choice == Choice::Any ? Qt::AlignHCenter : Qt::AlignLeft),
+                     fontMetrics().elidedText(this->text(), Qt::ElideMiddle, room.width()));
+}
+
+} // namespace highraven

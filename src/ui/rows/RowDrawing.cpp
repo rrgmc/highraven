@@ -1,0 +1,336 @@
+#include "ui/rows/RowDrawing.h"
+
+#include "ui/style/Colours.h"
+
+#include <QPainter>
+#include <QPainterPath>
+
+#include <algorithm>
+
+namespace highraven
+{
+
+namespace
+{
+
+constexpr int kBadgePadding = 5;
+
+QFont scaled(const QFont &font, qreal factor)
+{
+    QFont result = font;
+    if (font.pointSizeF() > 0)
+        result.setPointSizeF(font.pointSizeF() * factor);
+    else
+        result.setPixelSize(std::max(1, int(font.pixelSize() * factor)));
+    return result;
+}
+
+QFont strong(QFont font)
+{
+    font.setWeight(QFont::DemiBold);
+    return font;
+}
+
+} // namespace
+
+RowStyle::RowStyle(const QFont &font, const QPalette &palette)
+    : m_asked(font),
+      m_palette(palette),
+      m_font(font),
+      m_strong(strong(font)),
+      m_small(scaled(font, 0.9)),
+      m_metrics(m_font),
+      m_strongMetrics(m_strong),
+      m_smallMetrics(m_small),
+      m_lineHeight(m_metrics.height() + 4),
+      m_smallLineHeight(m_smallMetrics.height() + 4)
+{
+}
+
+bool RowStyle::isFor(const QFont &font, const QPalette &palette) const
+{
+    return palette.cacheKey() == m_palette.cacheKey() && font == m_asked;
+}
+
+const QFont &RowStyle::font(Look look) const
+{
+    switch (look) {
+    case Look::Strong:
+        return m_strong;
+    case Look::Small:
+    case Look::SmallDim:
+    case Look::SmallFaint:
+        return m_small;
+    case Look::Plain:
+    case Look::Dim:
+        break;
+    }
+    return m_font;
+}
+
+const QFontMetrics &RowStyle::metrics(Look look) const
+{
+    const QFont &its = font(look);
+    return &its == &m_strong ? m_strongMetrics : &its == &m_small ? m_smallMetrics : m_metrics;
+}
+
+QColor RowStyle::colour(Look look) const
+{
+    const QColor text = m_palette.color(QPalette::Active, QPalette::Text);
+    const QColor base = m_palette.color(QPalette::Active, QPalette::Base);
+    switch (look) {
+    case Look::Dim:
+    case Look::SmallDim:
+        return colours::mix(base, text, 0.68);
+    case Look::SmallFaint:
+        return colours::mix(base, text, 0.5);
+    case Look::Plain:
+    case Look::Strong:
+    case Look::Small:
+        break;
+    }
+    return text;
+}
+
+int RowStyle::width(const QString &text, Look look) const
+{
+    return metrics(look).horizontalAdvance(text) + 1;
+}
+
+QColor RowStyle::inked(const QColor &colour) const
+{
+    return colours::mix(colour, m_palette.color(QPalette::Active, QPalette::Text),
+                        colours::isDark(m_palette) ? 0.45 : 0.25);
+}
+
+QColor RowStyle::fill(const QColor &colour) const
+{
+    return colours::mix(m_palette.color(QPalette::Active, QPalette::Base), colour,
+                        colours::isDark(m_palette) ? 0.32 : 0.16);
+}
+
+const RowPart *RowDrawing::partAt(const QPoint &position) const
+{
+    for (const RowPart &part : parts) {
+        // Small ones are hard to hit.
+        if (part.rect.adjusted(-2, -3, 2, 3).contains(position) &&
+            (!part.toolTip.isEmpty() || !part.link.isEmpty()))
+            return &part;
+    }
+    return nullptr;
+}
+
+QColor colourOf(SessionState state)
+{
+    switch (state) {
+    case SessionState::NeedsInput:
+        return rowcolours::attention;
+    case SessionState::Working:
+        return rowcolours::busy;
+    case SessionState::Background:
+        return {0x0d, 0x94, 0x88};
+    case SessionState::Ready:
+        return rowcolours::good;
+    case SessionState::Error:
+        return rowcolours::bad;
+    case SessionState::Idle:
+    case SessionState::Ended:
+    case SessionState::Unknown:
+        break;
+    }
+    return rowcolours::neutral;
+}
+
+RowLine::RowLine(RowDrawing &drawing, const RowStyle &style, int left, int right, int top,
+                 int height)
+    : m_drawing(drawing), m_style(style), m_left(left), m_right(right), m_top(top), m_height(height)
+{
+}
+
+RowPart *RowLine::place(RowPart part, int width, int height, bool fromRight)
+{
+    if (width <= 0 || width > room())
+        return nullptr;
+    const int left = fromRight ? m_right - width : m_left;
+    part.rect = QRect(left, m_top + (m_height - height) / 2, width, height);
+    if (fromRight)
+        m_right -= width + kGap;
+    else
+        m_left += width + kGap;
+    return &m_drawing.parts.emplace_back(std::move(part));
+}
+
+RowPart *RowLine::text(const QString &text, Look look, int maxWidth)
+{
+    if (text.isEmpty())
+        return nullptr;
+    const int most = maxWidth < 0 ? room() : std::min(room(), maxWidth);
+    const int width = std::min(m_style.width(text, look), most);
+    // A letter and "…" say nothing.
+    if (width < m_style.metrics(look).averageCharWidth() * 3 && width < m_style.width(text, look))
+        return nullptr;
+    RowPart part;
+    part.text = text;
+    part.look = look;
+    return place(std::move(part), width, m_height);
+}
+
+int RowLine::badgeWidth(const QString &text) const
+{
+    return m_style.width(text, Look::Small) + 2 * kBadgePadding;
+}
+
+RowPart *RowLine::badge(const QString &text, const QColor &colour)
+{
+    RowPart part;
+    part.kind = RowPart::Kind::Badge;
+    part.text = text;
+    part.look = Look::Small;
+    part.colour = colour;
+    return place(std::move(part), badgeWidth(text),
+                 std::min(m_height, m_style.metrics(Look::Small).height() + 2));
+}
+
+RowPart *RowLine::dot(const QColor &colour)
+{
+    RowPart *part = shape(RowPart::Kind::Dot, 8, 8);
+    if (part)
+        part->colour = colour;
+    return part;
+}
+
+RowPart *RowLine::shape(RowPart::Kind kind, int width, int height)
+{
+    RowPart part;
+    part.kind = kind;
+    return place(std::move(part), width, height);
+}
+
+RowPart *RowLine::column(const QString &text, Look look, int width)
+{
+    RowPart part;
+    part.text = text;
+    part.look = look;
+    part.isRight = true;
+    return place(std::move(part), width, m_height, true);
+}
+
+RowPart *RowLine::columnShape(RowPart::Kind kind, int width, int height)
+{
+    RowPart part;
+    part.kind = kind;
+    return place(std::move(part), width, height, true);
+}
+
+namespace
+{
+
+void paintText(QPainter &painter, const RowPart &part, const QRect &rect, const RowStyle &style,
+               const QColor &colour, int flags)
+{
+    QFont font = style.font(part.look);
+    font.setItalic(part.isItalic);
+    painter.setFont(font);
+    painter.setPen(colour);
+    painter.drawText(rect, flags | Qt::AlignVCenter | Qt::TextSingleLine,
+                     style.metrics(part.look).elidedText(part.text, Qt::ElideRight, rect.width()));
+}
+
+void paintArrow(QPainter &painter, const QRectF &rect, bool isOpen, const QColor &colour)
+{
+    const QPointF c = rect.center();
+    const qreal r = 3.2;
+    QPolygonF line;
+    if (isOpen)
+        line << c + QPointF(-r, -r / 2) << c + QPointF(0, r / 2) << c + QPointF(r, -r / 2);
+    else
+        line << c + QPointF(-r / 2, -r) << c + QPointF(r / 2, 0) << c + QPointF(-r / 2, r);
+    painter.setPen(QPen(colour, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawPolyline(line);
+}
+
+// Every part of a bar shows, even one check of hundreds.
+void paintSegments(QPainter &painter, const QRectF &rect,
+                   const std::vector<std::pair<QColor, int>> &segments)
+{
+    constexpr qreal gap = 1;
+    constexpr qreal least = 2;
+    qreal total = 0;
+    for (const auto &[colour, size] : segments)
+        total += size;
+    if (total <= 0)
+        return;
+    const qreal room =
+        rect.width() - gap * qreal(segments.size() - 1) - least * qreal(segments.size());
+    qreal x = rect.x();
+    painter.setPen(Qt::NoPen);
+    for (const auto &[colour, size] : segments) {
+        const qreal width = least + std::max<qreal>(0, room) * size / total;
+        painter.fillRect(QRectF(x, rect.y(), width, rect.height()), colour);
+        x += width + gap;
+    }
+}
+
+} // namespace
+
+void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, const RowStyle &style)
+{
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    if (drawing.isFaded)
+        painter.setOpacity(0.55);
+    for (const RowPart &part : drawing.parts) {
+        const QRect rect = part.rect.translated(at);
+        switch (part.kind) {
+        case RowPart::Kind::Text:
+            paintText(painter, part, rect, style,
+                      part.colour.isValid() ? style.inked(part.colour) : style.colour(part.look),
+                      part.isRight ? Qt::AlignRight : Qt::AlignLeft);
+            break;
+        case RowPart::Kind::Badge:
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(style.fill(part.colour));
+            painter.drawRoundedRect(rect, 4, 4);
+            paintText(painter, part, rect.adjusted(kBadgePadding - 1, 0, -kBadgePadding + 1, 0),
+                      style, style.inked(part.colour), Qt::AlignHCenter);
+            break;
+        case RowPart::Kind::Dot:
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(part.colour);
+            painter.drawEllipse(rect);
+            break;
+        case RowPart::Kind::Arrow:
+            paintArrow(painter, rect, part.share > 0, style.colour(Look::Dim));
+            break;
+        case RowPart::Kind::Meter: {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(colours::mix(style.palette().color(QPalette::Base),
+                                          style.palette().color(QPalette::Text), 0.16));
+            painter.drawRoundedRect(rect, 2, 2);
+            QPainterPath shape;
+            shape.addRoundedRect(rect, 2, 2);
+            painter.save();
+            painter.setClipPath(shape);
+            painter.fillRect(QRectF(rect.x(), rect.y(), rect.width() * part.share, rect.height()),
+                             part.colour);
+            painter.restore();
+            break;
+        }
+        case RowPart::Kind::Segments:
+            paintSegments(painter, rect, part.segments);
+            break;
+        case RowPart::Kind::Question:
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(style.fill(rowcolours::attention));
+            painter.drawEllipse(rect);
+            painter.setPen(style.inked(rowcolours::attention));
+            painter.setFont(style.font(Look::Small));
+            painter.drawText(rect, Qt::AlignCenter, QStringLiteral("?"));
+            break;
+        }
+    }
+    painter.restore();
+}
+
+} // namespace highraven

@@ -1,0 +1,137 @@
+#include "ui/CollectorButton.h"
+
+#include "ui/data/CollectorChoice.h"
+#include "ui/data/CollectorData.h"
+#include "ui/data/Texts.h"
+#include "ui/rows/RowDrawing.h"
+#include "ui/sessions/SessionCommands.h"
+#include "ui/style/Icons.h"
+
+#include <QActionGroup>
+#include <QMenu>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+constexpr int kWidestName = 140;
+
+QColor colourOf(CollectorClient::State state, bool isLive)
+{
+    switch (state) {
+    case CollectorClient::State::Connected:
+        return isLive ? rowcolours::good : rowcolours::attention;
+    case CollectorClient::State::Connecting:
+        return rowcolours::attention;
+    case CollectorClient::State::Offline:
+    case CollectorClient::State::Refused:
+        return rowcolours::bad;
+    case CollectorClient::State::NoCollector:
+        break;
+    }
+    return rowcolours::neutral;
+}
+
+} // namespace
+
+CollectorButton::CollectorButton(CollectorData &collector, QWidget *parent)
+    : QToolButton(parent), m_data(collector)
+{
+    setObjectName(u"collectorButton"_s);
+    setAutoRaise(true);
+    setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    setIconSize(QSize(14, 14));
+    setFocusPolicy(Qt::TabFocus);
+    setPopupMode(QToolButton::InstantPopup);
+    setMenu(new QMenu(this));
+    connect(menu(), &QMenu::aboutToShow, this, &CollectorButton::fillMenu);
+    connect(&collector, &CollectorData::stateChanged, this, &CollectorButton::refresh);
+    refresh();
+}
+
+QString CollectorButton::stateText() const
+{
+    const CollectorClient &client = m_data.client();
+    switch (client.state()) {
+    case CollectorClient::State::Connected:
+        return m_data.isLive() ? tr("Connected") : tr("Loading...");
+    case CollectorClient::State::Connecting:
+        return tr("Connecting...");
+    case CollectorClient::State::Offline:
+        return tr("Does not answer: %1").arg(client.problem());
+    case CollectorClient::State::Refused:
+        return tr("Does not let us in: %1").arg(client.problem());
+    case CollectorClient::State::NoCollector:
+        break;
+    }
+    return client.problem().isEmpty() ? tr("None") : client.problem();
+}
+
+void CollectorButton::refresh()
+{
+    const CollectorChoice &choice = m_data.choice();
+    const auto current = choice.current();
+    const QString name = current ? current->name : tr("No collector");
+    setText(fontMetrics().elidedText(name, Qt::ElideRight, kWidestName).replace(u'&', u"&&"_s));
+    setIcon(icons::colourDot(colourOf(m_data.client().state(), m_data.isLive())));
+
+    QStringList lines{current ? tr("Collector: %1").arg(name) : name, stateText()};
+    if (current) {
+        lines << (choice.isAutomatic() ? tr("Chosen automatically") : tr("Chosen by hand"));
+        lines << current->address.toString();
+    }
+    if (m_data.isLoaded() && !m_data.isLive())
+        lines << tr("What is shown is from %1").arg(texts::moment(m_data.asOf(), currentTime()));
+    setToolTip(lines.join(u'\n'));
+    setAccessibleName(lines.first() + ", "_L1 + lines.at(1));
+}
+
+void CollectorButton::fillMenu()
+{
+    CollectorChoice &choice = m_data.choice();
+    QMenu *menu = this->menu();
+    menu->clear();
+    // A problem can be a sentence, which the tooltip has whole.
+    QAction *state = menu->addAction(
+        fontMetrics().elidedText(stateText(), Qt::ElideRight, 360).replace(u'&', u"&&"_s));
+    state->setEnabled(false);
+    menu->addSeparator();
+
+    auto *group = new QActionGroup(menu);
+    const auto add = [&](const QString &text, bool isChosen) {
+        QAction *action = menu->addAction(QString(text).replace(u'&', u"&&"_s));
+        action->setCheckable(true);
+        action->setChecked(isChosen);
+        group->addAction(action);
+        return action;
+    };
+    const QList<CollectorEntry> collectors = choice.collectors();
+    const auto current = choice.current();
+    if (!collectors.isEmpty()) {
+        QAction *automatic = add(tr("Choose Automatically"), choice.isAutomatic());
+        automatic->setObjectName(u"automatic"_s);
+        connect(automatic, &QAction::triggered, &choice,
+                [&choice] { choice.chooseAutomatically(); });
+    }
+    for (const CollectorEntry &collector : collectors) {
+        const bool isCurrent = current && current->id == collector.id;
+        QAction *action = add(isCurrent && choice.isAutomatic() ? tr("%1 (now)").arg(collector.name)
+                                                                : collector.name,
+                              isCurrent && !choice.isAutomatic());
+        connect(action, &QAction::triggered, &choice,
+                [&choice, id = collector.id] { choice.choose(id); });
+    }
+    menu->addSeparator();
+    if (!m_data.isLive()) {
+        QAction *retry =
+            menu->addAction(tr("Try Again Now"), &m_data, [this] { m_data.client().reconnect(); });
+        retry->setObjectName(u"reconnect"_s);
+    }
+    SessionCommands::addManageCategories(menu, m_data);
+}
+
+} // namespace highraven

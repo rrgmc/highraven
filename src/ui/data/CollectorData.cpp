@@ -3,6 +3,7 @@
 #include "protocol/Json.h"
 #include "ui/data/CollectorChoice.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace highraven
@@ -75,6 +76,21 @@ QString CollectorData::collectorName() const
 {
     const auto current = m_choice.current();
     return current ? current->name : tr("The collector");
+}
+
+QStringList CollectorData::missingCategories(const SessionFilter &filter) const
+{
+    QStringList missing;
+    if (!isLoaded())
+        return missing;
+    for (const QString &name : filter.category.include) {
+        const auto isIt = [&name](const Category &category) {
+            return category.name.compare(name, Qt::CaseInsensitive) == 0;
+        };
+        if (!name.isEmpty() && std::ranges::none_of(m_categories.categories, isIt))
+            missing << name;
+    }
+    return missing;
 }
 
 Time CollectorData::asOf() const

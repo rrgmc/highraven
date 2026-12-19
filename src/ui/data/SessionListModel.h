@@ -57,8 +57,6 @@ public:
 
     int sessionCount() const { return m_sessionCount; } // also in collapsed groups
     int needsInputCount() const { return m_needsInputCount; }
-    // The categories that the filter asks for and the collector does not have.
-    QStringList missingCategories() const;
 
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     Qt::ItemFlags flags(const QModelIndex &index) const override;

@@ -4,6 +4,7 @@
 #include "ui/dashboard/DetachedWindow.h"
 
 #include "platform/gui/Desktop.h"
+#include "ui/WindowMenu.h"
 #include "ui/dashboard/DashboardActions.h"
 #include "ui/dashboard/ToolRow.h"
 #include "ui/style/Icons.h"
@@ -44,6 +45,7 @@ DetachedWindow::DetachedWindow(const DashboardServices &services, DashboardPage 
     m_actions->fillDashboardMenu(dashboard);
     dashboard->addSeparator();
     dashboard->addAction(m_actions->details());
+    addMacWindowMenu(this);
 
     auto *tools = new ToolRow(this);
     auto *button = new QToolButton(tools);

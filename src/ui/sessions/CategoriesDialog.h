@@ -1,0 +1,42 @@
+#pragma once
+
+#include "ui/data/CollectorData.h"
+
+#include <QDialog>
+
+class QLabel;
+class QListWidget;
+class QPushButton;
+
+namespace highraven
+{
+
+// All categories: make one, rename or colour it, put them in order, delete one. It follows the
+// collector, so it also shows what another computer changes meanwhile.
+class CategoriesDialog : public QDialog
+{
+    Q_OBJECT
+
+public:
+    explicit CategoriesDialog(CollectorData &collector, QWidget *parent = nullptr);
+
+private:
+    void refresh();
+    void update();
+    const Category *current() const;
+    void edit();
+    void remove();
+    void move(int by);
+    CollectorData::Done done();
+
+    CollectorData &m_data;
+    QListWidget *m_list = nullptr;
+    QPushButton *m_new = nullptr;
+    QPushButton *m_edit = nullptr;
+    QPushButton *m_delete = nullptr;
+    QPushButton *m_up = nullptr;
+    QPushButton *m_down = nullptr;
+    QLabel *m_problem = nullptr;
+};
+
+} // namespace highraven

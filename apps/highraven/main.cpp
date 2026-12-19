@@ -6,8 +6,11 @@
 #include "platform/gui/Desktop.h"
 #include "platform/gui/GuiApplication.h"
 #include "ui/MainWindow.h"
+#include "ui/data/CollectorData.h"
+#include "ui/data/LocalCollector.h"
+#include "ui/panels/DataPanelTypes.h"
 #include "ui/panels/PanelRegistry.h"
-#include "ui/panels/PlaceholderPanel.h"
+#include "ui/sessions/SessionWindows.h"
 #include "ui/style/AppStyle.h"
 
 #include <QApplication>
@@ -72,11 +75,20 @@ int main(int argc, char *argv[])
     if (const auto code = takeThePlace(lock, paths))
         return *code;
 
+    LocalCollector choice(paths);
+    CollectorData data(choice);
+    SessionWindows sessions(data);
     PanelRegistry registry;
-    addPlaceholderPanels(registry);
-    MainWindow window(paths, registry);
+    addDataPanels(registry, {data, sessions});
+    MainWindow window(paths, registry, &data);
+    sessions.setAppActions(window.appActions());
 
-    UiChannelServer channel(paths, [&window](const QString &action, const QJsonObject &) {
+    UiChannelServer channel(paths, [&](const QString &action, const QJsonObject &request) {
+        const QString session = request.value(QLatin1String("id")).toString();
+        if (action == QLatin1String(uichannel::openSession) && !session.isEmpty()) {
+            sessions.open(session);
+            return true;
+        }
         window.showInFront();
         return action == QLatin1String(uichannel::show);
     });
@@ -89,6 +101,7 @@ int main(int argc, char *argv[])
         QApplication::exit(0);
     });
 
+    data.start();
     window.start();
     return QApplication::exec();
 }

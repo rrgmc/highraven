@@ -21,8 +21,10 @@ inline const QString kToken = QStringLiteral("a-token-for-tests");
 class TestServer
 {
 public:
-    explicit TestServer(const LiveStream::Timing &timing = {})
-        : stream(*board, timing),
+    explicit TestServer(const LiveStream::Timing &timing = {},
+                        const QTimeZone &timeZone = QTimeZone::UTC)
+        : board({}, timeZone),
+          stream(*board, timing),
           m_api(*board, stream, AccessList(kToken)),
           server([this](const HttpRequest &request) { return m_api.answer(request); })
     {

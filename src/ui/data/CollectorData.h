@@ -2,6 +2,7 @@
 
 #include "protocol/Category.h"
 #include "protocol/Session.h"
+#include "protocol/SessionFilter.h"
 #include "ui/data/CollectorClient.h"
 
 #include <QHash>
@@ -37,12 +38,15 @@ public:
     void start() { m_client.start(); }
     CollectorChoice &choice() { return m_choice; }
     CollectorClient &client() { return m_client; }
+    const CollectorClient &client() const { return m_client; }
     // Of the collector, for a sentence.
     QString collectorName() const;
 
     const QHash<QString, SessionPointer> &sessions() const { return m_sessions; }
     SessionPointer find(const QString &id) const { return m_sessions.value(id); }
     const Categories &categories() const { return m_categories; }
+    // The categories that a filter asks for and this collector does not have.
+    QStringList missingCategories(const SessionFilter &filter) const;
 
     // Whether there is anything to show, now or from before.
     bool isLoaded() const { return isSet(m_loadedAt); }

@@ -217,7 +217,7 @@ private:
         dashboard.layout = layout;
         id = store->add(dashboard);
         page = std::make_unique<DashboardPage>(
-            DashboardServices{*store, *registry, *editor, *locks}, id);
+            DashboardServices{*store, *registry, *editor, *locks, nullptr}, id);
         page->resize(900, 600);
         page->show();
         QVERIFY(QTest::qWaitForWindowExposed(page.get()));
