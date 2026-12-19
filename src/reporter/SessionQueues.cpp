@@ -66,6 +66,7 @@ struct SessionQueues::Work {
 // What the files say of the repositories that an event touches, and of those known before.
 struct SessionQueues::Found {
     QStringList touched;
+    QStringList gone; // known ones that were deleted
     QHash<QString, GitHead> heads;
 };
 
@@ -210,6 +211,10 @@ void SessionQueues::findRepositories(const WorkPointer &work)
     const auto find = [call = work->read.call.value_or(ToolCall()), folder = event.cwd, known] {
         Found found;
         found.touched = touchedRepositories(call, folder);
+        for (const QString &repository : known) {
+            if (!isRepository(repository))
+                found.gone.append(repository);
+        }
         for (const QString &repository : known + found.touched) {
             if (!found.heads.contains(repository))
                 found.heads.insert(repository, readHead(repository));
@@ -270,6 +275,7 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         session->record(read, m_config.summaries.prompts);
     }
     if (found) {
+        session->forget(found->gone);
         session->touch(found->touched, toDateTime(event.time));
         event.repos.emplace();
         for (const CachedSession::Repository &repository : std::as_const(session->repositories)) {

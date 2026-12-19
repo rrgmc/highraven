@@ -132,7 +132,7 @@ QString repositoryOf(const QString &path)
 {
     QString folder = QDir::cleanPath(path);
     while (!folder.isEmpty()) {
-        if (QFileInfo::exists(folder + QStringLiteral("/.git")))
+        if (isRepository(folder))
             return folder;
         const QString parent = QFileInfo(folder).path();
         if (parent == folder)
@@ -140,6 +140,11 @@ QString repositoryOf(const QString &path)
         folder = parent;
     }
     return {};
+}
+
+bool isRepository(const QString &folder)
+{
+    return QFileInfo::exists(folder + QStringLiteral("/.git"));
 }
 
 GitHead readHead(const QString &repository)
