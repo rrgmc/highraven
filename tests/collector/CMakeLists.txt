@@ -19,3 +19,6 @@ highraven_add_test(tst_api
 highraven_add_test(tst_livestream
     SOURCES tst_livestream.cpp Events.h TestBoard.h TestServer.h
     LIBRARIES highraven_collector_core)
+highraven_add_test(tst_replay
+    SOURCES tst_replay.cpp Events.h TestBoard.h
+    LIBRARIES highraven_collector_core)
