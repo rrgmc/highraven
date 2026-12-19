@@ -1,4 +1,5 @@
 # Against real collectors, on loopback.
 highraven_add_test(tst_collectordialogs
     SOURCES tst_collectordialogs.cpp ../paired/RunningCollector.h
-    LIBRARIES highraven_dialogs highraven_collector_core highraven_secure_test_support)
+    LIBRARIES highraven_dialogs highraven_collector_core highraven_secure_test_support
+        highraven_test_support)

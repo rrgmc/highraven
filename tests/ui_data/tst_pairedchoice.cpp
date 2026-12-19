@@ -1,11 +1,11 @@
 #include "../paired/RunningCollector.h"
 #include "paired/CollectorPairer.h"
 #include "secure/Tls.h"
+#include "support/TestFolder.h"
 #include "ui/data/CollectorData.h"
 #include "ui/data/PairedChoice.h"
 
 #include <QSignalSpy>
-#include <QTemporaryDir>
 #include <QTest>
 
 using namespace highraven;
@@ -20,7 +20,7 @@ class PairedChoiceTest : public QObject
 
 private slots:
     void initTestCase() { QVERIFY(useSystemTls()); }
-    void init() { m_folder = std::make_unique<QTemporaryDir>(); }
+    void init() { m_folder = std::make_unique<TestFolder>(u"this"_s); }
     void none();
     void asksBeforeAnotherOne();
     void byHand();
@@ -40,7 +40,7 @@ private:
         QTRY_COMPARE(paired.size(), 1);
     }
 
-    std::unique_ptr<QTemporaryDir> m_folder;
+    std::unique_ptr<TestFolder> m_folder;
 };
 
 void PairedChoiceTest::none()

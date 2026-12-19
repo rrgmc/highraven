@@ -11,6 +11,7 @@
 #include "secure/LocalPairing.h"
 #include "secure/OwnerClient.h"
 #include "secure/TestTls.h"
+#include "support/TestFolder.h"
 
 #include <QDir>
 #include <QElapsedTimer>
@@ -20,7 +21,6 @@
 #include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTcpServer>
-#include <QTemporaryDir>
 #include <QTest>
 
 #include <memory>
@@ -54,13 +54,13 @@ private:
     // On a free port, unless the test says another.
     void configure(const QByteArray &json = R"({"name": "Home", "port": 0})");
 
-    std::unique_ptr<QTemporaryDir> m_folder;
+    std::unique_ptr<TestFolder> m_folder;
     std::unique_ptr<AppPaths> m_paths;
 };
 
 void CollectorTest::init()
 {
-    m_folder = std::make_unique<QTemporaryDir>();
+    m_folder = std::make_unique<TestFolder>();
     m_paths = std::make_unique<AppPaths>(m_folder->path());
 }
 
