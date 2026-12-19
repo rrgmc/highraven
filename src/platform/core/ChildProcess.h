@@ -26,6 +26,9 @@ struct ChildCommand {
     std::optional<QProcessEnvironment> environment;
     // What it reads from stdin, which is then closed.
     QByteArray input;
+    // When set, stdin is closed only once the output has this: for a program that leaves at the end
+    // of its input, whether it has answered or not.
+    QByteArray inputUntil;
     std::chrono::milliseconds limit{10000};
     // What is kept of stdout and of stderr.
     qsizetype outputLimit = 1024 * 1024;
