@@ -71,7 +71,7 @@ Done when a recorded log of several days of real sessions replays into the state
 
 **Left before the tick:** the same replay with a real log of several days. The one at hand held 34.5 hours (7,201 events, 166 sessions). It gave the expected board in order, late, shuffled, twice and across restarts, and so does an invented log of four days, which is a test for good (`tst_replay`). `HIGHRAVEN_REPLAY_LOG` gives that test a real log from outside the repository.
 
-**As built** (checked on Windows 11 and in a Debian 13 container):
+**As built** (checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
 
 - [A session is worked out, not stored](collector.md#storage): one function of its events in the order of their time, and of the clock. That is what makes the order of arrival not matter.
 - [The digests are not stored either](collector.md#hours-and-the-digest), so a late event corrects its hour.
