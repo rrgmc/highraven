@@ -16,8 +16,13 @@ namespace
 template <typename Socket>
 bool isFree(quint16 port)
 {
-    return Socket().bind(QHostAddress::LocalHost, port, QAbstractSocket::DontShareAddress) &&
-           Socket().bind(QHostAddress::AnyIPv4, port, QAbstractSocket::DontShareAddress);
+    // One after the other: the first one would keep the port from the second.
+    for (const auto address : {QHostAddress::LocalHost, QHostAddress::AnyIPv4}) {
+        Socket socket;
+        if (!socket.bind(address, port, QAbstractSocket::DontShareAddress))
+            return false;
+    }
+    return true;
 }
 
 } // namespace
@@ -39,6 +44,7 @@ TestFolder::TestFolder(const QString &data)
             isFree<QTcpSocket>(ports.reporter))
             return;
     }
+    qFatal("no free ports for a test copy");
 }
 
 } // namespace highraven
