@@ -41,6 +41,7 @@ private slots:
     void refusesAWrongConfig_data();
     void refusesAWrongConfig();
     void readsItsConfig();
+    void guessesAWaitInTime();
     void saysThatThePortIsTaken();
     void keepsItsKey();
     void doesNotStartWithoutTheKeyThatMachinesKnow();
@@ -179,6 +180,33 @@ void CollectorTest::readsItsConfig()
     QVERIFY2(second, qPrintable(error));
     QVERIFY(second->notices.ciFailed);
     QCOMPARE(second->forges.choose(u"github.com/example/shop"_s), 0);
+}
+
+// The ticks alone would take 15 s more.
+void CollectorTest::guessesAWaitInTime()
+{
+    configure(R"({"name": "Home", "port": 0, "rules": {"silent_tool": "1s"}})");
+    Collector collector(*m_paths, {});
+    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+    QString error;
+    const auto client = ownerClient(m_paths->dataFolder(App::Collector), &error);
+    QVERIFY2(client, qPrintable(error));
+    client->setHeader(kProtocolHeader, "1");
+    QByteArray told;
+    PinnedReply *stream = client->follow("/stream");
+    connect(stream, &PinnedReply::received, this,
+            [&told](const QByteArray &data) { told += data; });
+    QTRY_VERIFY(told.contains("reset"));
+    Script s(u"s1"_s);
+    const Time now =
+        std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now());
+    std::optional<PinnedAnswer> answer;
+    connect(client->send("POST", "/events", {{"events"_L1, QJsonArray{s.call(now).toJson()}}}),
+            &PinnedReply::finished, this, [&answer](const PinnedAnswer &got) { answer = got; });
+    QTRY_VERIFY(answer);
+    QCOMPARE(answer->status, 200);
+    QTRY_VERIFY_WITH_TIMEOUT(told.contains("\"state\":\"needs_input\""), 10000);
+    QVERIFY(told.contains("\"state_confidence\":\"inferred\""));
 }
 
 void CollectorTest::saysThatThePortIsTaken()

@@ -19,8 +19,11 @@ struct NamedKind {
     bool NoticeRules::*value;
 };
 
+constexpr auto kGuess = "may_need_input"_L1;
+
 constexpr NamedKind kKinds[] = {
     {"needs_input"_L1, &NoticeRules::needsInput},
+    {kGuess, &NoticeRules::mayNeedInput},
     {"error"_L1, &NoticeRules::error},
     {"stuck"_L1, &NoticeRules::stuck},
     {"ci_failed"_L1, &NoticeRules::ciFailed},
@@ -39,7 +42,12 @@ const NamedKind *kindOf(QStringView name)
 bool NoticeRules::isOn(QStringView kind) const
 {
     const NamedKind *known = kindOf(kind);
-    return known && this->*(known->value);
+    return known && this->*(known->value) && (kind != kGuess || needsInput);
+}
+
+std::chrono::milliseconds NoticeRules::afterFor(QStringView kind) const
+{
+    return kind == kGuess ? mayNeedInputAfter : after;
 }
 
 std::optional<NoticeRules> NoticeRules::fromJson(const QJsonValue &json, QString &error)
@@ -53,13 +61,15 @@ std::optional<NoticeRules> NoticeRules::fromJson(const QJsonValue &json, QString
     }
     const QJsonObject object = json.toObject();
     for (auto it = object.begin(); it != object.end(); ++it) {
-        if (it.key() == "after"_L1) {
+        if (it.key() == "after"_L1 || it.key() == "may_need_input_after"_L1) {
             const auto after = durationFromText(it.value().toString());
             if (!after) {
-                error = u"\"after\" in \"notify\" is not a text such as \"90s\", \"2m\" or \"0\""_s;
+                error =
+                    u"\"%1\" in \"notify\" is not a text such as \"90s\", \"2m\" or \"0\""_s.arg(
+                        it.key());
                 return std::nullopt;
             }
-            rules.after = *after;
+            (it.key() == "after"_L1 ? rules.after : rules.mayNeedInputAfter) = *after;
             continue;
         }
         if (it.key() == "computers"_L1) {
@@ -90,7 +100,9 @@ QList<Wait> openWaits(const Session &session, const QString &stateEventId)
     QList<Wait> waits;
     const auto since = [&session](Time time) { return session.id + u'@' + timeToText(time); };
     if (session.state == SessionState::NeedsInput || session.state == SessionState::Error) {
-        waits.append({session.state == SessionState::Error ? u"error"_s : u"needs_input"_s,
+        waits.append({session.state == SessionState::Error ? u"error"_s
+                      : session.mayNeedInput()             ? QString(kGuess)
+                                                           : u"needs_input"_s,
                       stateEventId.isEmpty() ? since(session.stateSince) : stateEventId,
                       session.stateSince});
     }
