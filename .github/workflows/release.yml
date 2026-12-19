@@ -154,8 +154,7 @@ jobs:
           NOTARY_ISSUER: ${{ secrets.NOTARY_API_ISSUER }}
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          umask 077
-          printf '%s\n' "$NOTARY_API_KEY" > "$NOTARY_KEY"
+          (umask 077 && printf '%s\n' "$NOTARY_API_KEY" > "$NOTARY_KEY") # not for the installer
           sh packaging/macos/package.sh "$APPS" "highraven-${VERSION%%-*}-macos.pkg" \
             "Developer ID Installer"
 

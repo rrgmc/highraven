@@ -8,6 +8,7 @@
 # NOTARY_ISSUER.
 
 set -eu
+umask 022 # the installed apps get the permissions of the copies made here
 FOLDER=$1
 PACKAGE=$2
 IDENTITY=$3
