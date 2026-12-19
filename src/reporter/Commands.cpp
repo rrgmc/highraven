@@ -204,6 +204,8 @@ void printNotifications(const QJsonObject &notifications)
         from.isEmpty() ? u"on, but no collector is reached"_s
                        : u"on, from collector \"%1\""_s.arg(from),
         ago(notifications.value("last_shown"_L1).toString())));
+    if (!notifications.value("only_in_use"_L1).toBool(true))
+        printLine(u"  also while another computer is in use"_s);
     if (notifications.value("system"_L1) == "off"_L1)
         printLine(u"  they are turned off in the system's settings"_s);
     if (const QString error = notifications.value("last_error"_L1).toString(); !error.isEmpty())

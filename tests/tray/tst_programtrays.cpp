@@ -123,9 +123,15 @@ void ProgramTraysTest::reporter()
 
     QAction *notifications = entry(tray.menu(), u"Show notifications"_s);
     QVERIFY(notifications->isChecked());
+    QAction *onlyInUse = entry(tray.menu(), u"Only when I use this computer"_s);
+    QVERIFY(onlyInUse->isChecked());
+    onlyInUse->trigger();
+    QVERIFY(!reporter.notices().isOnlyInUse());
+    QVERIFY(!onlyInUse->isChecked());
     notifications->trigger();
     QVERIFY(!reporter.notices().isOn());
     QVERIFY(!notifications->isChecked());
+    QVERIFY(!onlyInUse->isEnabled());
 
     // Hooks start what the logon entry starts.
     QAction *autostart = entry(tray.menu(), u"sign in"_s);

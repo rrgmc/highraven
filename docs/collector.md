@@ -113,7 +113,7 @@ Never a prompt, a reply or a summary.
 
 ### The computer in use
 
-Only the computer in use shows a notice: the one with the latest keyboard or mouse input. `"computers": "all"` in `notify` makes every computer show it.
+Only the computer in use shows a notice: the one with the latest keyboard or mouse input. `"computers": "all"` in `notify` makes every computer show it. One computer alone is set in [its Reporter's menu](reporter.md#notifications), and then sends no claim.
 
 The choice is made when there is a notice, so no computer reports all the time what its user does. The notice says that it has to be asked for, and every Reporter that would show it [sends a claim](protocol.md#claiming-a-notice) with how long ago its computer was used.
 

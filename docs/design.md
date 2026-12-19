@@ -51,7 +51,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Collector's key | RSA: Windows' own TLS refuses a server with an elliptic-curve key ([platforms.md](platforms.md#the-http-server)) | Proposed |
 | Where every app keeps its files | `.highraven` in the home folder, on every system ([why not AppData](platforms.md#the-desktop-apps-private-folders), [what is in it](#files-and-the-test-mode)) | Proposed |
 | Notifications | Simple ones in the first version; very customizable ones later ([M11](milestones.md#m11-custom-notifications)) | Decided |
-| Where they show | On the computer in use only, with a setting for all of them ([how](collector.md#the-computer-in-use)) | Decided |
+| Where they show | On the computer in use only, with a setting for all of them and a switch on each ([how](collector.md#the-computer-in-use)) | Decided |
 | Default ports | UDP 47610 for discovery, TCP 47611 for the collector, TCP 47612 for Reporter on loopback | Proposed |
 
 ## The apps

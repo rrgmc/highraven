@@ -100,6 +100,12 @@ bool Notices::setOn(bool on, QString *error)
     return saved;
 }
 
+bool Notices::setOnlyInUse(bool only, QString *error)
+{
+    m_state.setAlways(!only);
+    return m_state.save(error);
+}
+
 void Notices::listen()
 {
     if (!m_running || !m_presenter || !isOn())
@@ -181,7 +187,8 @@ void Notices::show(const Source &source, const Notice &notice)
     const QString wait = notice.waitEventId.isEmpty()
                              ? source.id.toString() + u'#' + QString::number(notice.id)
                              : notice.waitEventId;
-    CollectorLink *link = notice.mustClaim ? m_collectors.link(source.id) : nullptr;
+    CollectorLink *link =
+        notice.mustClaim && isOnlyInUse() ? m_collectors.link(source.id) : nullptr;
     if (m_state.wasShown(wait)) {
         // Another computer may hear of it from this collector for the first time.
         if (link)
@@ -275,6 +282,7 @@ QJsonObject Notices::status() const
         m_presenter->look(); // for the next time
     return {
         {"on"_L1, isOn()},
+        {"only_in_use"_L1, isOnlyInUse()},
         {"why_none"_L1, m_whyNone},
         {"from"_L1, isReached ? source->name : QString()},
         {"system"_L1, toText(m_presenter ? m_presenter->setting() : Notifier::Setting::Unknown)},

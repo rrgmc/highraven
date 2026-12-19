@@ -161,15 +161,16 @@ Reporter follows the live stream of one collector ([which one](design.md#the-mai
 
 - It shows what it receives and decides nothing, except to skip a wait it has already shown, and a notice that is over 10 minutes old: after a sleep the collector tells of the last hour, and by then most waits are over.
 - **Only the computer in use shows it.** When a notice says so, Reporter asks the collector first, and says how long ago this computer was used ([how it is decided](collector.md#the-computer-in-use)). That takes about 1.5 s. Without an answer within 5 s, or with an error, it shows the notice: better twice than never. With `"computers": "all"` in the collector's `notify`, every Reporter shows it at once.
+- **Only when I use this computer**, in its menu, is on at first. Off, this Reporter shows every notice at once, also while another computer is in use. It sends no claim and does not tell the collector that it showed it, so the choice among the others stays as it was. It is for one computer, while `"computers": "all"` is for all of them.
 - A Reporter that would not show a notice does not ask for it, so another computer can: its notifications are off, here or in the system's settings, or its `machines` leave the session out.
 - A wait that another computer got counts as shown here too, so it does not show after a move. When a collector tells again of a wait that was shown, Reporter tells it so, and the other computers stay quiet.
 - A notice that is not decided yet when Reporter stops is asked for again after the restart.
 - **How long ago a computer was used** comes from the system ([platforms.md](platforms.md#the-last-input)), only at that moment. On Linux it cannot be told, so a Linux desktop always shows the notice too.
-- `"notifications": {"machines": ["laptop"]}` in `config.json` limits a Reporter to the sessions of some machines, and its tray menu turns all of them off. The switch is kept across restarts, and turning it on starts from then on.
+- `"notifications": {"machines": ["laptop"]}` in `config.json` limits a Reporter to the sessions of some machines, and its tray menu turns all of them off. Both switches are kept across restarts. Notifications that are turned on again start from then on.
 - **It listens to every paired collector, and shows what the followed one says.** So after a move nothing has to be connected first. What the next one said in the 2 minutes before the move is shown then, unless it was shown already.
 - **It says once that the main collector is away,** when another one has been on offer for a minute. A restart, or a network that comes back after a sleep, takes less. A click opens the UI, which asks. This notice is Reporter's own (`main_away`), and no collector sends it.
 - The streams go over the same connections as the events ([Sending](#sending)), with the paired key and Reporter's token, and the same `CollectorWatch` says which one is followed. A collector that is paired, removed or put in another order counts at once, with no restart.
-- `reporter/notices.json` keeps the switch, the last 1,000 waits shown, and the last notice of each collector, by its fingerprint. So a restart, or a tray version that takes over, repeats nothing and loses nothing.
+- `reporter/notices.json` keeps the switches, the last 1,000 waits shown, and the last notice of each collector, by its fingerprint. So a restart, or a tray version that takes over, repeats nothing and loses nothing.
 - **A test copy shows none,** and registers nothing with the system.
 - Notices go through a short queue to one thread, so a slow system call never holds the stream.
 
@@ -226,7 +227,7 @@ The same for Reporter and the collector, each with its own icon.
 
 - **The icon shows the state by its shape, not only its colour,** since macOS gives it one colour: plain when all is well, pale while starting, a dot when something waits (a collector that is not reached, or none paired), and an exclamation mark for trouble (events lost, a database that fails).
 - The first lines of the menu say the same in words, and so does the tool tip.
-- The menu opens High Raven, pairs (**Connect to a Collector…** in Reporter's, **Pair a Machine…** in the collector's), installs the hooks (**Claude Code…** in Reporter's), turns the notifications on and off (Reporter's), turns starting at logon on and off, and stops the program. Stopping Reporter here keeps hooks from starting it again. In a test copy the two switches are grey.
+- The menu opens High Raven, pairs (**Connect to a Collector…** in Reporter's, **Pair a Machine…** in the collector's), installs the hooks (**Claude Code…** in Reporter's), turns the notifications on and off and says whether they show only while the computer is in use (Reporter's), turns starting at logon on and off, and stops the program. Stopping Reporter here keeps hooks from starting it again. In a test copy the switches are grey.
 - A click on the icon opens High Raven on Windows and Linux. On macOS it opens the menu.
 - With no place for an icon, it looks again every 2 s for a minute, then goes on without one.
 
