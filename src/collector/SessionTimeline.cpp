@@ -268,6 +268,10 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
 void SessionTimeline::describe(const Event &event)
 {
     m_session.machine = event.machine;
+    if (!event.accountId.isEmpty()) {
+        m_session.accountId = event.accountId;
+        m_session.accountPlace = event.accountPlace;
+    }
     if (!event.account.isEmpty())
         m_session.account = event.account;
     if (!event.project.isEmpty())

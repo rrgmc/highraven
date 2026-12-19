@@ -327,6 +327,8 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
         return sessionRoute(request);
     if (path == "/categories"_L1 || path.startsWith("/categories/"_L1))
         return categoryRoute(request);
+    if (path == "/accounts"_L1 || path.startsWith("/accounts/"_L1))
+        return accountRoute(request);
     if (path.startsWith("/projects/"_L1))
         return projectRoute(request);
     if (path == "/machines"_L1 || path.startsWith("/machines/"_L1))
@@ -504,6 +506,25 @@ HttpResponse Api::categoryRoute(const HttpRequest &request)
                                }},
                               {"DELETE", [&] {
                                    m_board.deleteCategory(id);
+                                   return nothing();
+                               }}});
+}
+
+HttpResponse Api::accountRoute(const HttpRequest &request)
+{
+    if (request.path == "/accounts"_L1) {
+        return byMethod(
+            request,
+            {{"GET", [&] { return json({{"accounts"_L1, toJsonArray(m_board.accounts())}}); }}});
+    }
+    const auto id = between(request.path, "/accounts/"_L1, "/name"_L1);
+    if (!id)
+        return noSuchPath();
+    return byMethod(request, {{"PUT", [&] {
+                                   const auto name = textIn(bodyOf(request), "name"_L1);
+                                   if (!name)
+                                       refuse(u"\"name\" is missing"_s);
+                                   m_board.setAccountName(*id, *name);
                                    return nothing();
                                }}});
 }

@@ -21,6 +21,7 @@ namespace
 {
 
 constexpr qsizetype kMaxCategoryName = 64;
+constexpr qsizetype kMaxAccountName = 64;
 // How many sessions one step of the pruning goes through, so that it never holds the event loop for
 // long.
 constexpr int kPruneSessions = 20;
@@ -96,6 +97,7 @@ Board::Board(Store &store, Settings settings, QObject *parent)
 void Board::load()
 {
     m_categories = m_store.categories();
+    m_accountNames = m_store.accountNames();
     m_logStart = m_store.logStart();
     const QList<Store::StoredSession> stored = m_store.sessions();
     for (const Store::StoredSession &session : stored) {
@@ -291,14 +293,28 @@ SessionCategory Board::categoryOf(const Member &member) const
     return category;
 }
 
-Session Board::described(const Member &member, Time now) const
+// My name for it. Before it has one, the label that an older Reporter sent, if any.
+QString Board::accountOf(const Member &member) const
+{
+    const Session &session = member.timeline.session();
+    return m_accountNames.value(session.accountId, session.account);
+}
+
+Session Board::labelled(const Member &member) const
 {
     Session session = member.timeline.session();
+    session.category = categoryOf(member);
+    session.account = accountOf(member);
+    return session;
+}
+
+Session Board::described(const Member &member, Time now) const
+{
+    Session session = labelled(member);
     session.archived = member.archived;
     session.stale = isStale(session, now);
     // Old news is not a crash to look at now.
     session.stuck = session.stuck && !session.stale;
-    session.category = categoryOf(member);
     session.times = member.timeline.timesIn(kNoTime, now);
     if (m_forges)
         session.forge = m_forges->statusOf(session);
@@ -488,6 +504,67 @@ void Board::setProjectCategory(const QString &project, qint64 categoryId)
     changeCategories([&] { m_store.setProjectCategory(project, categoryId); });
 }
 
+QList<Account> Board::accounts() const
+{
+    struct Found {
+        Account account;
+        Time last{};
+    };
+    std::map<QString, Found> found;
+    for (const auto &[id, member] : m_members) {
+        const Session &session = member.timeline.session();
+        if (session.accountId.isEmpty())
+            continue;
+        Found &one = found[session.accountId];
+        one.account.id = session.accountId;
+        one.account.agent = session.agent;
+        one.account.name = m_accountNames.value(session.accountId);
+        one.last = std::max(one.last, session.lastEventAt);
+        const Account::Place place{session.machine, session.accountPlace};
+        if (!one.account.places.contains(place))
+            one.account.places.append(place);
+    }
+    std::vector<Found> sorted;
+    for (auto &[id, one] : found) {
+        std::sort(one.account.places.begin(), one.account.places.end(),
+                  [](const Account::Place &a, const Account::Place &b) {
+                      return std::tie(a.machine, a.place) < std::tie(b.machine, b.place);
+                  });
+        sorted.push_back(std::move(one));
+    }
+    std::stable_sort(sorted.begin(), sorted.end(),
+                     [](const Found &a, const Found &b) { return a.last > b.last; });
+    QList<Account> accounts;
+    for (const Found &one : sorted)
+        accounts.append(one.account);
+    return accounts;
+}
+
+void Board::setAccountName(const QString &id, const QString &name)
+{
+    QSet<QString> sessions;
+    for (const auto &[sessionId, member] : m_members) {
+        if (!id.isEmpty() && member.timeline.session().accountId == id)
+            sessions.insert(sessionId);
+    }
+    if (sessions.isEmpty())
+        throw RequestError(RequestError::Kind::NotFound, u"no account \"%1\""_s.arg(id));
+    const QString clean = cleanName(name.simplified(), kMaxAccountName + 1);
+    if (clean != cleanName(clean, kMaxAccountName)) {
+        throw RequestError(RequestError::Kind::Invalid,
+                           u"the name has over %1 characters"_s.arg(kMaxAccountName));
+    }
+    if (m_accountNames.value(id) == clean)
+        return;
+    m_store.setAccountName(id, clean);
+    if (clean.isEmpty())
+        m_accountNames.remove(id);
+    else
+        m_accountNames.insert(id, clean);
+    emit sessionsChanged(sessions);
+    emit activityChanged(); // its entries name the account
+}
+
 // The newest `limit` of `places` that are older than `before`.
 ActivityPage Board::pageOf(QList<Place> &places, const QString &before, int limit) const
 {
@@ -531,7 +608,7 @@ ActivityPage Board::pageOf(QList<Place> &places, const QString &before, int limi
         activity.title = session.title;
         activity.project = session.project;
         activity.machine = session.machine;
-        activity.account = session.account;
+        activity.account = accountOf(*place.member);
         page.entries.append(activity);
     }
     if (count < places.size() && count > 0)
@@ -546,8 +623,7 @@ ActivityPage Board::activity(const QString &before, int limit, const SessionFilt
     const Time oldest = filter.maxAge.count() > 0 ? time - filter.maxAge : kNoTime;
     QList<Place> places;
     for (const auto &[id, member] : m_members) {
-        Session session = member.timeline.session();
-        session.category = categoryOf(member);
+        const Session session = labelled(member);
         for (const SessionTimeline::Entry &entry : member.timeline.entries()) {
             if (entry.time >= oldest && filter.matches(session, entry.state))
                 places.append({&entry, &member});
@@ -626,8 +702,7 @@ Hour Board::hour(Time start, Time end, Time now, const SessionFilter &filter) co
     const Rules &rules = m_settings.rules;
     for (const auto &[id, member] : m_members) {
         const SessionTimeline &timeline = member.timeline;
-        Session session = timeline.session();
-        session.category = categoryOf(member);
+        const Session session = labelled(member);
         const auto moment = timeline.momentBefore(until);
         const SessionState state = moment ? moment->state : session.state;
         if (!filter.matches(session, state))
