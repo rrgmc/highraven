@@ -17,10 +17,12 @@ highraven_add_library(highraven_reporter_core
     Questions.cpp Questions.h
     Reporter.cpp Reporter.h
     ReporterConfig.cpp ReporterConfig.h
+    SessionCache.cpp SessionCache.h
     SessionCommand.cpp SessionCommand.h
     ShellCommand.cpp ShellCommand.h
     Spool.cpp Spool.h
     Text.cpp Text.h
+    Throttle.cpp Throttle.h
     ToolCall.cpp ToolCall.h
     ToolPaths.cpp ToolPaths.h
     Transcript.cpp Transcript.h)
