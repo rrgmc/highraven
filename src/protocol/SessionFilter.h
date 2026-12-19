@@ -1,0 +1,48 @@
+#pragma once
+
+#include "protocol/Session.h"
+
+#include <QJsonObject>
+#include <QStringList>
+
+#include <chrono>
+
+namespace highraven
+{
+
+// Which sessions a panel shows (docs/design.md, "Panel settings"). The UI applies it to the copy
+// that it holds, and the collector to the activity and the hours, so that both mean the same.
+//
+// {"state": {"include": ["working"], "exclude": ["ended"]}, "category": {"include": ["Work"]},
+//  "max_age_seconds": 86400}
+struct SessionFilter {
+    // The values of one field are alternatives. An exclusion always wins.
+    struct Field {
+        QStringList include; // empty lets every value in
+        QStringList exclude;
+
+        bool matches(const QString &value) const;
+        bool isEmpty() const { return include.isEmpty() && exclude.isEmpty(); }
+        bool operator==(const Field &) const = default;
+    };
+
+    // Each field narrows the others.
+    Field state;
+    Field project;
+    Field machine;
+    Field account;
+    Field category; // by name, whatever its case; "" is Uncategorized
+    Field agent;
+    std::chrono::seconds maxAge{0}; // since the session's last event; 0 for any age
+
+    bool isEmpty() const { return *this == SessionFilter(); }
+    // For an entry of the feed or an hour, `asOf` takes the place of the state the session has now.
+    bool matches(const Session &session, SessionState asOf) const;
+    bool matches(const Session &session, Time now) const;
+
+    QJsonObject toJson() const;
+    static SessionFilter fromJson(const QJsonObject &json);
+    bool operator==(const SessionFilter &) const = default;
+};
+
+} // namespace highraven
