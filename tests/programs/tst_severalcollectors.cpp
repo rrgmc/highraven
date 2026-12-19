@@ -5,6 +5,7 @@
 #include "platform/core/PrivateFiles.h"
 #include "platform/core/PrivateWrite.h"
 #include "reporter/ReporterChannel.h"
+#include "secure/LocalPairing.h"
 #include "support/AskCollector.h"
 #include "support/Program.h"
 #include "support/TestFolder.h"
@@ -44,22 +45,33 @@ public:
     }
 
     const AppPaths &paths() const { return m_paths; }
-    quint16 port() const { return m_port ? m_port : m_paths.ports().collector; }
-    QString place() const { return u"127.0.0.1:%1"_s.arg(port()); }
+    quint16 port() const { return m_port; }
+    QString place() const { return u"127.0.0.1:%1"_s.arg(m_port); }
 
-    // At `port`, or the folder's own.
-    bool start(quint16 port = 0)
+    // At the port that it had, or the first time at a free one of the system's choice: another
+    // program can take one that was only seen to be free.
+    bool start()
     {
-        m_port = port;
         if (!write(m_paths.configFile(App::Collector),
-                   {{"name"_L1, m_name}, {"listen"_L1, "127.0.0.1"_L1}, {"port"_L1, this->port()}}))
+                   {{"name"_L1, m_name}, {"listen"_L1, "127.0.0.1"_L1}, {"port"_L1, m_port}}))
             return false;
         m_program = std::make_unique<Program>(u"highraven-collector"_s, command({u"run"_s}));
         m_program->start();
+        QString error;
+        std::optional<LocalPairing> local;
         if (m_program->waitForOutput("running for"))
-            return true;
-        qWarning("%s", m_program->errorOutput().constData());
-        return false;
+            local = LocalPairing::read(m_paths.dataFolder(App::Collector), &error);
+        if (!local) {
+            qWarning("%s %s", qPrintable(error), m_program->errorOutput().constData());
+            return false;
+        }
+        m_port = local->port;
+        return true;
+    }
+    bool startAt(quint16 port)
+    {
+        m_port = port;
+        return start();
     }
     bool stop()
     {
@@ -280,7 +292,7 @@ void SeveralCollectorsTest::pairsAndFollows()
     const quint16 place = office.port();
     QVERIFY(office.stop());
     CollectorProgram stranger(u"Office"_s);
-    QVERIFY(stranger.start(place));
+    QVERIFY(stranger.startAt(place));
     // There is nothing better than the preferred one now, steady or not.
     QTRY_VERIFY_WITH_TIMEOUT(laptop.collector(u"Home"_s)["followed"_L1].toBool(), 30000);
     laptop.work(u"four"_s);
@@ -347,14 +359,14 @@ void SeveralCollectorsTest::findsOneThatHasMoved()
 {
     const Machine laptop(u"laptop"_s);
     CollectorProgram home(u"Home"_s, laptop.data());
-    const TestFolder elsewhere; // for a free port
-    const quint16 moved = AppPaths(elsewhere.path()).ports().collector;
     QVERIFY(home.start());
     pair(laptop, home, {}, "1\n"); // chosen from what discovery found
     if (QTest::currentTestFailed())
         return;
+    const quint16 before = home.port();
     QVERIFY(home.stop());
-    QVERIFY(home.start(moved));
+    QVERIFY(home.startAt(0));
+    QVERIFY(home.port() != before);
     QVERIFY(QFile::remove(laptop.paths().dataFolder(App::Collector) + u"/pairing.json"_s));
 
     QCOMPARE(laptop.command({u"start"_s})->run(), true);
