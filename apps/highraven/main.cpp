@@ -6,7 +6,9 @@
 #include "platform/core/StartOptions.h"
 #include "platform/core/StopSignals.h"
 #include "platform/gui/Desktop.h"
+#include "platform/gui/GlobalHotkey.h"
 #include "platform/gui/GuiApplication.h"
+#include "platform/gui/TrayIcon.h"
 #include "secure/Tls.h"
 #include "ui/MainWindow.h"
 #include "ui/data/CollectorData.h"
@@ -137,7 +139,14 @@ int main(int argc, char *argv[])
     const StopSignals signals_;
     QObject::connect(&signals_, &StopSignals::stopRequested, &window, quit);
 
+    // Where the window is in sight, a click on the Dock icon changes nothing.
+    desktop::whenReopened([&window] {
+        if (!window.isVisible() || window.isMinimized())
+            window.showInFront();
+    });
+
     data.start();
+    window.useTray(systemTray(), std::make_unique<GlobalHotkey>());
     window.start();
     if (!session.isEmpty())
         sessions.open(session);

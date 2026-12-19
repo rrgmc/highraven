@@ -10,9 +10,10 @@ class QPainter;
 namespace highraven
 {
 
-// The icons, drawn in code: a raven's head for Reporter, a stack for the collector. Each state
-// differs in shape, not only in colour: with nothing to say it is plain, waiting adds a dot,
-// trouble an exclamation mark, and starting is pale.
+// The icons, drawn in code: a raven's head for Reporter, a stack for the collector, and a raven on
+// a summit for the UI, as in the app icons. Each state differs in shape, not only in colour: with
+// nothing to say it is plain, waiting adds a dot, trouble an exclamation mark, and starting is
+// pale.
 QIcon trayPicture(App app, TrayView::Health health, bool oneColour);
 
 // The same, `size` units wide, on something transparent: it has holes.

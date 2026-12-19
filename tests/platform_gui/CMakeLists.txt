@@ -4,6 +4,10 @@ highraven_add_test(tst_apppicture
 target_compile_definitions(tst_apppicture PRIVATE
     HIGHRAVEN_RESOURCES="${PROJECT_SOURCE_DIR}/resources")
 
+highraven_add_test(tst_globalhotkey
+    SOURCES tst_globalhotkey.cpp FakeHotkey.h
+    LIBRARIES highraven_platform_gui)
+
 highraven_add_test(tst_guiapplication
     SOURCES tst_guiapplication.cpp
     LIBRARIES highraven_platform_gui)
