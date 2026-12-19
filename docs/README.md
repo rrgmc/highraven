@@ -12,5 +12,6 @@ Start with the design, then the milestones. The rest is detail to read when work
 | [claude-code.md](claude-code.md) | how Claude Code's hooks, transcript and `claude -p` behave |
 | [platforms.md](platforms.md) | how Windows and macOS behave: processes, notifications, starting at logon, TLS |
 | [other-agents.md](other-agents.md) | the plan for Codex, Gemini CLI, Antigravity, Cursor and Grok |
+| [mobile.md](mobile.md) | the plan for the Android and iOS apps |
 
 Where documents disagree, the design wins, and the other one is corrected. When a build shows something different from what is written, correct the document in the same change.

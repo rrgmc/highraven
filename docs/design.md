@@ -18,6 +18,7 @@ This document holds the decisions and the shape of the whole. The details are in
 | [claude-code.md](claude-code.md) | how Claude Code behaves: hooks, their limits, the transcript |
 | [platforms.md](platforms.md) | how Windows and macOS behave: notifications, detached processes, starting at logon |
 | [other-agents.md](other-agents.md) | Codex, Gemini CLI, Antigravity, Cursor and Grok |
+| [mobile.md](mobile.md) | the phone and tablet apps: views instead of dashboards, pairing, what they may change |
 
 In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a default taken while writing; change it here before building.
 
@@ -34,6 +35,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Linux | The headless collector is tested, in a container. The desktop apps are kept building, but nobody tries them on a Linux desktop in M0 to M11 | Decided |
 | HTTP server | Qt's own, in the tray and the headless collector | Decided |
 | Web page | None in the first version; the phone gets ntfy notifications, and the JSON API stays complete | Decided |
+| Phone and tablet | Two native apps that only view, after the first version ([mobile.md](mobile.md)). They have saved views, not dashboards | Decided |
 | Several collectors | Each has a fixed ID, and each machine ranks the ones it knows | Decided |
 | Categories and archive | Separate on each collector, never synced | Decided |
 | Dashboards | Several, as tabs along the top; panels laid out as in Mirante | Decided |
@@ -371,7 +373,8 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 ## Not in the first version
 
-- A web page, or any board on the phone.
+- A web page.
+- The [phone and tablet apps](mobile.md), which come after it.
 - Syncing categories, archives or dashboards.
 - Importing data from another tool: a collector starts empty.
 - Panels from different collectors side by side.
