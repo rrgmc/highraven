@@ -47,6 +47,9 @@ done
 for part in main collector; do
     is "$part: stays in Applications" "$(sed -n '/<relocate>/,/<\/relocate>/p' $part.pkg/PackageInfo)" ""
     is "$part: owner" "$(lsbom -p UG "$BASE/parts/$part.pkg/Bom" | sort -u | tr '\t' ':')" "root:wheel"
+    # Root owns it, so the user needs the permissions of the others: to read, and to run what root can.
+    is "$part: for every user" "$(lsbom -p mf "$BASE/parts/$part.pkg/Bom" |
+        awk '$1 !~ /^12/ && $1 !~ /(755|644)$/' | head -n 3)" ""
 done
 works "uninstaller" test -x \
     "main.pkg/Payload/Library/Application Support/High Raven/Uninstall High Raven.command"
