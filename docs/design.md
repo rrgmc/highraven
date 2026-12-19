@@ -283,7 +283,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 ### A session's line
 
 - **Always:** the state's badge, the title, the category's badge in its colour (italic when it comes from the project's default), the project, machine and account that its groups don't already name, and the age.
-- **The project, machine and account** are pills: an outline with the field's icon and colour, and its name in the tooltip. They are not filled, because filled badges say how a session is doing, in colours much like these. When room is short the longest are cut first, then the last are left out.
+- **The project, machine and account** are pills: an outline with the field's icon and colour, and its name in the tooltip. They are not filled, because filled badges say how a session is doing, in colours much like these. When room is short the longest are cut first, then the last are left out. Activity and Hours show the same pills on every line, as they have no groups that name them; the digest behind Hours has no account.
 - **The question,** under the title, when the session waits on one.
 - **The summary,** under the title, cut to the row's width with the full text in the tooltip, then its age and a **manual** badge for an on-demand one. A summary older than the session's last prompt is dimmed: the session has moved on.
 - **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.

@@ -1,6 +1,7 @@
 #include "ui/rows/ActivityDelegate.h"
 
 #include "ui/data/Texts.h"
+#include "ui/rows/FieldPills.h"
 
 namespace highraven
 {
@@ -81,19 +82,11 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
     if (RowPart *clock = start.text(texts::clock(entry.time), Look::SmallDim))
         clock->toolTip = texts::fullMoment(entry.time);
     RowLine line(drawing, style, inner, right, kPadding, style.lineHeight());
-    QStringList places;
-    for (const QString &place : {entry.project, entry.machine}) {
-        if (!place.isEmpty())
-            places << place;
-    }
     const QString head = headOf(entry);
     const QString more = entry.kind == ActivityKind::State ? texts::activity(entry) : QString();
     const QString title = entry.title.isEmpty() ? tr("(no title)") : entry.title;
-    const auto addPlace = [&](RowLine &into) {
-        const QString place = places.join(u" · "_s);
-        if (RowPart *text = into.text(place, Look::SmallDim))
-            text->toolTip = place;
-    };
+    const std::vector<SessionField> fields =
+        FieldPills::fieldsOf(entry.project, entry.machine, entry.account);
 
     int top = kPadding + style.lineHeight();
     const auto nextLine = [&] {
@@ -110,7 +103,7 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
         if (RowPart *text = second.text(head, Look::Small))
             text->colour = markOf(entry);
         second.text(more, Look::SmallDim);
-        addPlace(second);
+        FieldPills::add(second, fields);
     } else {
         line.badge(head, markOf(entry));
         if (m_showsNames) {
@@ -122,7 +115,7 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
         }
         line.text(more, Look::SmallDim);
         if (m_showsNames)
-            addPlace(line);
+            FieldPills::add(line, fields);
     }
     if (!entry.summary.isEmpty()) {
         RowLine summary = nextLine();

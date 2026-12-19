@@ -212,7 +212,7 @@ int RowLine::pillWidth(const QString &text) const
 
 int RowLine::leastPillWidth() const
 {
-    return pillWidth({}) + 4 * m_style.metrics(Look::Small).averageCharWidth();
+    return pillWidth({}) + 8 * m_style.metrics(Look::Small).averageCharWidth();
 }
 
 RowPart *RowLine::pill(const QString &text, icons::Icon icon, const QColor &colour, int maxWidth)

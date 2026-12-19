@@ -1,6 +1,7 @@
 #include "ui/rows/SessionDelegate.h"
 
 #include "ui/data/Texts.h"
+#include "ui/rows/FieldPills.h"
 #include "ui/rows/SessionParts.h"
 
 #include <algorithm>
@@ -31,77 +32,6 @@ bool hasQuestion(const Session &session)
 bool hasSummary(const SessionRow &row)
 {
     return row.showsSummary && !row.session->session.summary.isEmpty();
-}
-
-struct FieldLook {
-    icons::Icon icon;
-    QColor colour;
-    QString toolTip;
-};
-
-FieldLook lookOf(const SessionField &field)
-{
-    switch (field.level) {
-    case GroupLevel::Machine:
-        return {icons::Icon::Machine, rowcolours::machine,
-                SessionDelegate::tr("Machine: %1").arg(field.text)};
-    case GroupLevel::Account:
-        return {icons::Icon::Account, rowcolours::account,
-                SessionDelegate::tr("Account: %1").arg(field.text)};
-    case GroupLevel::Project:
-    case GroupLevel::Category:
-    case GroupLevel::State:
-    case GroupLevel::Agent:
-        break;
-    }
-    return {icons::Icon::Project, rowcolours::project,
-            SessionDelegate::tr("Project: %1").arg(field.text)};
-}
-
-constexpr int kFieldGap = 4;
-
-int fieldsWidth(const RowLine &line, const std::vector<SessionField> &fields)
-{
-    int width = 0;
-    for (const SessionField &field : fields)
-        width += line.pillWidth(field.text) + kFieldGap;
-    return fields.empty() ? 0 : width - kFieldGap;
-}
-
-// The width that the first `count` of them may have so that all fit: only the long ones are cut.
-int widestField(const RowLine &line, const std::vector<SessionField> &fields, int count)
-{
-    std::vector<int> widths;
-    for (int i = 0; i < count; ++i)
-        widths.push_back(line.pillWidth(fields[size_t(i)].text));
-    std::ranges::sort(widths);
-    int left = line.room() - (count - 1) * kFieldGap;
-    for (int i = 0; i < count; ++i) {
-        const int share = left / (count - i);
-        if (widths[size_t(i)] > share)
-            return share;
-        left -= widths[size_t(i)];
-    }
-    return line.room(); // nothing is cut
-}
-
-// When there is no room to say anything in each, the last ones are left out.
-void addFields(RowLine &line, const std::vector<SessionField> &fields)
-{
-    for (int count = int(fields.size()); count > 0; --count) {
-        const int widest = widestField(line, fields, count);
-        if (widest < line.leastPillWidth() && count > 1)
-            continue;
-        for (int i = 0; i < count; ++i) {
-            const SessionField &field = fields[size_t(i)];
-            const FieldLook look = lookOf(field);
-            if (RowPart *pill = line.pill(field.text, look.icon, look.colour, widest)) {
-                pill->toolTip = look.toolTip;
-                line.skip(kFieldGap - RowLine::kGap);
-            }
-        }
-        return;
-    }
 }
 
 // Under the title, so that the titles and what belongs to them are one block.
@@ -248,7 +178,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         needed += line.badgeWidth(tag.text) + RowLine::kGap;
     const bool showsFields = !isNarrow && !row.fields.empty();
     if (showsFields)
-        needed += std::min(fieldsWidth(line, row.fields), line.room() / 3) + RowLine::kGap;
+        needed += std::min(FieldPills::width(line, row.fields), line.room() / 3) + RowLine::kGap;
     const QString title = session.title.isEmpty() ? tr("(no title)") : session.title;
     if (RowPart *text =
             line.text(title, Look::Strong, std::max(line.room() / 3, line.room() - needed)))
@@ -256,7 +186,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     for (const SessionParts::Tag &tag : tags)
         SessionParts::addTag(line, tag);
     if (showsFields)
-        addFields(line, row.fields);
+        FieldPills::add(line, row.fields);
 
     const auto nextLine = [&] {
         RowLine next(drawing, style, left, right, top, style.smallLineHeight());
@@ -268,7 +198,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         numbers(second);
         if (showsCategory)
             SessionParts::addTag(second, SessionParts::categoryTag(session.category));
-        addFields(second, row.fields);
+        FieldPills::add(second, row.fields);
     }
     if (hasQuestion(session)) {
         RowLine question = nextLine();
