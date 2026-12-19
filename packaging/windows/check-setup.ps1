@@ -137,9 +137,10 @@ try {
     Test-That "starts it all again: $(Get-RunningNames)" ((Get-RunningNames) -eq $all)
     Test-That 'as new processes' (-not (Get-Running | Where-Object { $before -contains $_.Id }))
     Test-That "hooks went on: $($counted.Runs) runs, $($counted.Errors) failed $($counted.Reason)" ($counted.Runs -gt 5 -and $counted.Errors -eq 0)
-    $emptied = Wait-Until { -not (Get-ChildItem (Join-Path $data 'spool') -File -ErrorAction SilentlyContinue) }
-    $left = (Get-ChildItem (Join-Path $data 'spool') -File -ErrorAction SilentlyContinue | Select-Object -First 5 | ForEach-Object Name) -join ' '
-    Test-That "the spool is emptied: $left" $emptied
+    # The file "started" is the hook's own note of when it last started Reporter.
+    Test-That 'the spool is emptied' (Wait-Until {
+            -not (Get-ChildItem (Join-Path $data 'spool') -File -ErrorAction SilentlyContinue | Where-Object Name -ne 'started')
+        })
     Test-That 'nothing old is left' (-not (Test-Path (Join-Path $folder 'highraven-hook.old')))
     Test-That "the user's file stays" (Test-Path (Join-Path $folder 'mine.txt'))
 
