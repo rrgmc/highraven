@@ -69,6 +69,7 @@ private slots:
     void survivesOddAnswers_data();
     void survivesOddAnswers();
     void cleansWhatItShows();
+    void checksAToken();
 
 private:
     ForgeAnswer ask(const QList<ForgeItem> &items);
@@ -439,6 +440,44 @@ void GitHubClientTest::cleansWhatItShows()
     QVERIFY(!result.pull->title.contains(u'\n'));
     QCOMPARE(result.pull->checks.first().url, QString());
     QVERIFY(!result.pull->checks.first().name.contains(u'\t'));
+}
+
+void GitHubClientTest::checksAToken()
+{
+    ForgeHttp http;
+    m_forge->tokens["SECRET"] = {false, 5000, 4999, kNoon};
+    ForgeAnswer ok = checkGitHub(m_entry, http);
+    QCOMPARE(ok.outcome, Outcome::Answered);
+    QVERIFY(ok.results.isEmpty());
+    QVERIFY(ok.error.isEmpty());
+    QVERIFY(ok.quota);
+    QCOMPARE(ok.quota->remaining, 4998);
+    const QList<FakeGitHub::Call> calls = m_forge->takeCalls();
+    QCOMPARE(calls.size(), 1);
+    QVERIFY(calls.first().query.contains("viewer"_L1));
+    QCOMPARE(calls.first().token, "SECRET"_ba);
+
+    m_forge->tokens["SECRET"].isRejected = true;
+    const ForgeAnswer rejected = checkGitHub(m_entry, http);
+    QCOMPARE(rejected.outcome, Outcome::Rejected);
+    QVERIFY(!rejected.error.contains("SECRET"_L1));
+
+    m_forge->tokens["SECRET"] = {false, 5000, 0, kNoon};
+    const ForgeAnswer limited = checkGitHub(m_entry, http);
+    QCOMPARE(limited.outcome, Outcome::RateLimited);
+
+    m_forge->always = FakeReply{403, R"({"message": "Forbidden"})", {}, {}};
+    const ForgeAnswer forbidden = checkGitHub(m_entry, http);
+    QCOMPARE(forbidden.outcome, Outcome::Failed);
+    QVERIFY(forbidden.error.contains("403"_L1));
+
+    m_forge->always = FakeReply{200, R"({"errors": [{"message": "bad SECRET"}]})", {}, {}};
+    const ForgeAnswer errored = checkGitHub(m_entry, http);
+    QCOMPARE(errored.outcome, Outcome::Failed);
+    QVERIFY(!errored.error.contains("SECRET"_L1));
+
+    m_forge->always = FakeReply{200, R"({"data": {}})", {}, {}};
+    QCOMPARE(checkGitHub(m_entry, http).outcome, Outcome::Failed);
 }
 
 QTEST_GUILESS_MAIN(GitHubClientTest)

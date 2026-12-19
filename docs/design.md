@@ -244,15 +244,16 @@ One UI runs per user and data folder. A second start asks the first one to show 
 
 ### Hiding to the tray
 
-**File > Settings…** has three choices, all off at first and kept in `ui/config.json`:
+**File > Settings…** has four choices, all off at first. The first three are kept in `ui/config.json`, and starting at sign-in is kept by the system (the per-user `Run` key on Windows, a LaunchAgent on macOS, an XDG autostart file on Linux), so changes made in the system's settings show here:
 
 - **Closing the window keeps High Raven in the tray.** The detached dashboards and the details windows hide with it, and come back with it. Quit still ends the program.
 - **Minimising the window moves it to the tray.** Only that window: a detached dashboard may be there to stay in sight on another monitor.
 - **A key that works in every program.** When the user works in High Raven it hides all of it, otherwise it brings it to the front. There is no default, as any key could be one that another program uses. One without Ctrl, Alt or Win (Command, Option or Control), other than a function key, is refused: it could no longer be typed.
+- **Start High Raven when I sign in.** Starts High Raven with `--hidden`: when one of the tray options is on it waits in the tray until called (or shows minimised if the desktop has no tray), and otherwise opens its window. Also available in the tray icon's menu and via `highraven autostart on|off|status`. A test copy (`--data`) leaves the system's logon entries alone.
 
 And what follows from them:
 
-- **The icon is there only while one of the three is on,** since Reporter and the collector may each have one already. It shows the raven on its summit. A click opens the window, and the menu has the settings and Quit.
+- **The icon is there only while one of the three tray options is on,** since Reporter and the collector may each have one already. It shows the raven on its summit. A click opens the window, and the menu has the settings, **Start when I sign in**, and Quit.
 - **Without a place for the icon nothing hides:** closing ends the program, and the key minimises the window.
 - **A dialog that waits for an answer never hides.** The key and the icon bring it to the front, and Quit in the icon's menu does not end the program under it.
 - **On macOS the app leaves the Dock** while everything is hidden. Opening it again from the Finder shows it.

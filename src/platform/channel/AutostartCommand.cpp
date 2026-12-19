@@ -52,7 +52,9 @@ int runAutostartCommand(const QString &program, const AppPaths &paths, App app,
     QJsonObject request{{"do"_L1, "autostart"_L1}};
     if (wish != "status"_L1)
         request.insert("set"_L1, wish);
-    auto answer = askProgram(paths, app, request, kAnswerTime);
+    std::optional<QJsonObject> answer;
+    if (app != App::Ui)
+        answer = askProgram(paths, app, request, kAnswerTime);
     if (!answer) {
 #ifdef Q_OS_WIN
         if (autostart && qEnvironmentVariableIsSet("CLAUDECODE")) {

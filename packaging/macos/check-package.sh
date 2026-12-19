@@ -268,7 +268,7 @@ for case in "no answer" "n" "no password" "hooks stay" "yes"; do
         is "$case: exit code" $code 0
         is "$case: nothing runs or is left" "$(running)$(ls "$APPS")$(ls "$BASE/Library/Application Support")" ""
         is "$case: in this order" "$(lines < "$BASE/log")" \
-            "highraven-reporter uninstall highraven-reporter autostart off highraven-reporter stop highraven-collector autostart off highraven-collector stop highraven quit --forget $ID.main"
+            "highraven-reporter uninstall highraven-reporter autostart off highraven-reporter stop highraven-collector autostart off highraven-collector stop highraven autostart off highraven quit --forget $ID.main"
     else
         works "$case: all is there and runs" all_there
     fi

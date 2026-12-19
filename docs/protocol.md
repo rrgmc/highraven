@@ -203,7 +203,7 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 
 Each request answers with all of them, as they are after it: `{"tokens": [{"id", "host", "kind", "api", "owners", "state", "until"}]}`. The collector keeps them in [its config file](collector.md#tokens-and-forges) and uses a change at once.
 
-- `state` is `new` before the first answer, `works`, `rejected`, `rate_limited`, or `failed` when the forge could not be reached. `until` is when one that is rejected or rate limited is tried again. `api` is left out when it is the usual address, and `owners` for the host's fallback.
+- `state` is `new` while the first check or poll is under way (saving a token, or starting the collector, starts one at once even without a session), `works`, `rejected`, `rate_limited`, or `failed` when the forge could not be reached. `until` is when one that is rejected or rate limited is tried again. `api` is left out when it is the usual address, and `owners` for the host's fallback.
 - `POST` and `PUT` take an entry as the config file has it: `host`, `kind`, `token`, and maybe `owners` and `api`.
 - **No answer ever holds a token.** A `PUT` without `token` keeps the one there is, and is refused when the host, the kind or the address changes. Otherwise whoever holds the UI's token of one machine could have a forge's token sent to a server of their own.
 - The `id` is made from everything but the token. So it changes with what the token is for, and a `PUT` or `DELETE` for one that somebody else changed meanwhile is answered 404.

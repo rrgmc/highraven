@@ -61,6 +61,11 @@ FakeReply FakeGitLab::answer(const FakeRequest &request)
         if (isSpent)
             return {429, "Retry later", headers, {}};
     }
+    if (made.path == "/user") {
+        FakeReply reply = json({{"id"_L1, 1}, {"username"_L1, "alice"_L1}});
+        reply.headers += headers;
+        return reply;
+    }
 
     // "/projects/group%2Fproject/…", or with the project's number.
     QStringList parts;

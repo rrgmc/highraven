@@ -23,12 +23,18 @@ QString toText(Autostart::State state)
 
 AutostartEntry autostartEntry(App app)
 {
-    const bool collector = app == App::Collector;
-    return {collector ? QStringLiteral("com.rangelreale.highraven.collector")
-                      : QStringLiteral("com.rangelreale.highraven.reporter"),
-            collector ? QStringLiteral("High Raven Collector")
-                      : QStringLiteral("High Raven Reporter"),
-            trayProgram(app)};
+    switch (app) {
+    case App::Ui:
+        return {QStringLiteral("com.rangelreale.highraven"), QStringLiteral("High Raven"),
+                programFile(QStringLiteral("highraven")), {QStringLiteral("--hidden")}};
+    case App::Collector:
+        return {QStringLiteral("com.rangelreale.highraven.collector"),
+                QStringLiteral("High Raven Collector"), trayProgram(app)};
+    case App::Reporter:
+        return {QStringLiteral("com.rangelreale.highraven.reporter"),
+                QStringLiteral("High Raven Reporter"), trayProgram(app)};
+    }
+    return {};
 }
 
 std::unique_ptr<Autostart> systemAutostart(const AppPaths &paths, App app)

@@ -11,6 +11,7 @@
 namespace highraven
 {
 
+class Autostart;
 class CollectorData;
 class DashboardStore;
 class GlobalHotkey;
@@ -30,11 +31,14 @@ public:
                QWidget *parent = nullptr);
     ~MainWindow() override;
 
-    // Lets the app hide, as the user's settings say (docs/design.md, "Hiding to the tray"). Before
-    // start(). Without it there is nothing to set.
-    void useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key);
-    // Shows the window where it was, and the detached ones. At the start of the program.
-    void start();
+    // Lets the app hide, as the user's settings say (docs/design.md, "Hiding to the tray"), and
+    // start at sign-in when `autostart` is given. Before start(). Without it there is nothing to
+    // set.
+    void useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
+                 std::unique_ptr<Autostart> autostart = {});
+    // Shows the window where it was, and the detached ones. At the start of the program. With
+    // `hidden`, stays in the tray until called when the tray is in use.
+    void start(bool hidden = false);
     // For a second start of the program, or a click on the icon. What hid with it comes back too.
     void showInFront();
     // Hides every window of the app, or only minimises this one while there is no icon to hide to.

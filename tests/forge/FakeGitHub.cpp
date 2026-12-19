@@ -99,6 +99,8 @@ FakeReply FakeGitHub::answer(const FakeRequest &request)
 QJsonObject FakeGitHub::data(Call &call, QJsonArray &errors)
 {
     QJsonObject data;
+    if (call.query.contains("viewer"_L1))
+        data.insert("viewer"_L1, QJsonObject{{"login"_L1, "octocat"_L1}});
     for (int i = 0; i < 64; ++i) { // more than a query ever has
         const QString alias = u"i%1"_s.arg(i);
         const QString part = partOf(call.query, alias);
