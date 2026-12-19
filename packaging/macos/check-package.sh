@@ -181,14 +181,19 @@ logged() { sort -u "$BASE/log" | lines; }
 echo "== A new one"
 clean
 script main/preinstall
-is "to start" "$(to_start)" "reporter collector ui"
+is "to start" "$(to_start)" "reporter ui"
 put "$APPS"
 script start-reporter/postinstall
 script finish/postinstall
-is "runs" "$(running)" "collector reporter ui"
-is "by" "$(logged | sed "s/gui\/[0-9]*/gui/")" \
-    "highraven-reporter autostart on kickstart gui/$ID.collector open High Raven Collector.app open High Raven.app"
+is "runs, without the collector" "$(running)" "reporter ui"
+is "by" "$(logged)" "highraven-reporter autostart on open High Raven.app"
 works "the list is gone" test ! -e "$SUPPORT/to-start"
+clean
+script main/preinstall
+put "$APPS"
+script start-collector/postinstall
+script finish/postinstall
+is "the collector, when it is to start at sign-in" "$(running)" "collector reporter ui"
 
 echo "== An upgrade"
 for case in "all" "reporter" "nothing"; do
@@ -231,7 +236,12 @@ begin "$APPS/High Raven/High Raven Reporter"
 script main/preinstall
 is "from the folder of the first prerelease: stopped" "$(running)" ""
 is "from it: what stays" "$(ls "$APPS/High Raven")" notes
-is "from it: to start" "$(to_start)" "reporter collector ui"
+is "from it: to start" "$(to_start)" "reporter ui"
+clean
+put "$APPS/High Raven"
+begin "$APPS/High Raven/High Raven Collector"
+script main/preinstall
+is "from it, where the collector ran: to start" "$(to_start)" "reporter collector ui"
 clean
 put "$APPS"
 echo root > "$BASE/console"

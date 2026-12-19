@@ -51,7 +51,7 @@
             start_selected="false" start_visible="isNew()"
             enabled="choices.collector.selected"
             selected="choices.collector.selected &amp;&amp; my.choice.selected"
-            description="So that it always answers. For the computer that is always on.">
+            description="So that it always answers. For the computer that is always on. Without it, the collector runs only when you open it.">
         <pkg-ref id="com.rangelreale.highraven.startcollector"/>
     </choice>
     <choice id="finish" title="Start High Raven" start_visible="false">
