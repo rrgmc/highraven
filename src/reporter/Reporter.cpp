@@ -82,6 +82,7 @@ InstanceLock::Result Reporter::start()
     m_queues.reset();
     m_outbox.reset();
     m_collectors.reset();
+    m_ecAppLog.reset();
     m_lock.release();
     return InstanceLock::Result::Failed;
 }
@@ -93,6 +94,7 @@ bool Reporter::startWork()
     if (!config)
         return false;
     m_config = *config;
+    m_ecAppLog.start(m_config.ecapplog, u"highraven-reporter"_s, u"reporter"_s);
     m_cache = std::make_unique<SessionCache>(m_paths);
     if (!m_cache->load(now, &m_error))
         return false;
@@ -168,6 +170,7 @@ void Reporter::stop()
     m_summaries->cancel();
     m_outbox->stop();
     qCInfo(reporterLog) << "stopped," << left << "events back in the spool";
+    m_ecAppLog.reset();
 }
 
 void Reporter::quitOnPurpose()

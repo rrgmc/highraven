@@ -104,6 +104,12 @@ std::optional<ReporterConfig> ReporterConfig::load(const AppPaths &paths, QStrin
             return fail(u"\"machines\" of \"notifications\" is not a list of names"_s);
         config.notifications.machines.append(clean);
     }
+
+    QString ecAppLogError;
+    const auto ecapplog = EcAppLogSettings::fromJson(json.value("ecapplog"_L1), ecAppLogError);
+    if (!ecapplog)
+        return fail(ecAppLogError);
+    config.ecapplog = *ecapplog;
     return config;
 }
 

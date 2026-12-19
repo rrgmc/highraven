@@ -95,6 +95,10 @@ std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QStr
     if (!forges)
         return fail(QString(error));
     config.forges = *forges;
+    const auto ecapplog = EcAppLogSettings::fromJson(json.value("ecapplog"_L1), error);
+    if (!ecapplog)
+        return fail(QString(error));
+    config.ecapplog = *ecapplog;
 
     if (!isPrivate(file)) {
         const bool hasTokens = !config.forges.entries().isEmpty();

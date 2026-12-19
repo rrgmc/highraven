@@ -4,6 +4,7 @@
 #include "platform/channel/UiChannel.h"
 #include "platform/core/Autostart.h"
 #include "platform/core/Console.h"
+#include "platform/core/EcAppLog.h"
 #include "platform/core/InstanceLock.h"
 #include "platform/core/StartOptions.h"
 #include "platform/core/StopSignals.h"
@@ -122,13 +123,19 @@ int main(int argc, char *argv[])
         startHidden
             ? std::nullopt
             : std::optional<QJsonObject>(
-                  session.isEmpty()
-                      ? uichannel::request(uichannel::show)
-                      : uichannel::request(uichannel::openSession,
-                                           {{QStringLiteral("id"), session}}));
+                  session.isEmpty() ? uichannel::request(uichannel::show)
+                                    : uichannel::request(uichannel::openSession,
+                                                         {{QStringLiteral("id"), session}}));
     InstanceLock lock(paths, App::Ui);
     if (const auto code = takeThePlace(lock, paths, request))
         return *code;
+
+    EcAppLogScope ecAppLog;
+    if (QString ecAppLogError;
+        const auto settings = EcAppLogSettings::loadFile(paths.configFile(App::Ui), ecAppLogError))
+        ecAppLog.start(*settings, QStringLiteral("highraven"), QStringLiteral("ui"));
+    else
+        qWarning("ecapplog: %s", qPrintable(ecAppLogError));
 
     PairedChoice choice(paths);
     CollectorData data(choice);
@@ -171,8 +178,7 @@ int main(int argc, char *argv[])
     });
 
     data.start();
-    window.useTray(systemTray(), std::make_unique<GlobalHotkey>(),
-                   systemAutostart(paths, App::Ui));
+    window.useTray(systemTray(), std::make_unique<GlobalHotkey>(), systemAutostart(paths, App::Ui));
     window.start(startHidden);
     if (!session.isEmpty())
         sessions.open(session);

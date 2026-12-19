@@ -2,6 +2,7 @@
 
 #include "platform/channel/UiOpener.h"
 #include "platform/core/Autostart.h"
+#include "platform/core/EcAppLog.h"
 #include "platform/core/InstanceLock.h"
 #include "platform/notify/Notifier.h"
 #include "reporter/Intake.h"
@@ -84,6 +85,7 @@ private:
     Options m_options;
     QString m_error;
     InstanceLock m_lock; // goes last
+    EcAppLogScope m_ecAppLog;
     QDateTime m_since;
     ReporterConfig m_config;
     std::unique_ptr<SessionCache> m_cache;
