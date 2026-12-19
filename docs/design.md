@@ -45,7 +45,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | First panel types | Session list, Activity, Hours | Decided |
 | Queue for an unreachable collector | 30 days, 256 MB | Decided |
 | macOS apps | Signed with a Developer ID and notarised | Decided |
-| Name | High Raven; `highraven` in executables, package names, the bundle identifier and data folders | Decided |
+| Name | High Raven; `highraven` in executables, package names, the bundle identifier and data folders ([what was checked](#the-name)) | Decided |
 | Event format | Agent-neutral from the start ([protocol.md](protocol.md)) | Proposed |
 | Collector ID | The fingerprint of its key | Proposed |
 | Pairing | Pick a collector from a list, compare a six-digit number, say yes on both sides. No key or token is ever shown, copied or typed | Proposed |
@@ -410,9 +410,15 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 - **Reporter listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.
 - **Files that hold prompts, replies or tokens** are readable by their owner only: mode 600, or a protected access list on Windows.
 
-## Open questions
+## The name
 
-- **The name's trademark.** On 2026-12-18 a web search found no product or trademark called High Raven, and `highraven.app`, `highraven.dev` and the npm and PyPI packages were free. `highraven.com` and the GitHub account `highraven` are taken; the account `high-raven` was free. On 2026-12-19 the official databases were searched: the US one (USPTO) has no mark "High Raven" or "Highraven", live or dead, and TMview, which covers the EU, WIPO and most national offices, has one with that name, `highraven`, registered in the Benelux (1504324) for food bars and drinks, not software. Many live marks for software are called "Raven" alone (USPTO, classes 9 and 42), so the risk is in that word. This was a search for the name, not legal advice. Decide before the first release (M9) whether to keep it: the bundle identifier and the data folders are hard to change once installed.
+The name stays High Raven, decided on 2026-12-19, before the first release: the bundle identifier and the data folders are hard to change once installed. What was checked before that:
+
+- **The web.** On 2026-12-18 a search found no product or trademark called High Raven, and `highraven.app`, `highraven.dev` and the npm and PyPI packages were free. `highraven.com` and the GitHub account `highraven` are taken; the account `high-raven` was free.
+- **The trademark databases,** on 2026-12-19. The US one (USPTO) has no mark "High Raven" or "Highraven", live or dead, and TMview, which covers the EU, WIPO and most national offices, has one with that name, `highraven`, registered in the Benelux (1504324) for food bars and drinks, not software.
+- **The risk that is left** is in the word "Raven": many live marks for software are called that alone (USPTO, classes 9 and 42).
+
+This was a search for the name, not legal advice.
 
 ## Not in the first version
 
