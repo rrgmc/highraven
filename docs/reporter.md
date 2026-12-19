@@ -98,7 +98,7 @@ All of this runs in one thread, driven by its event loop. Finding repositories (
 
 An agent that is killed or crashes says nothing, and some never do. So Reporter watches the process of every session, and when it is gone sends `session.end` with the reason `process_exit` and the origin `liveness`. A wrong end is worse than none: where it is not sure which process it is, there is no such end.
 
-**The hook names the processes above it,** without knowing any agent, and Reporter's adapter picks one. Reporter cannot look for itself: when it gets an event, the hook, the shell between and the agent can be gone, and a spooled event comes hours later. Asking each process for its parent takes 0.3 ms for seven of them on Windows, of the 17 ms that a hook lives there (`task bench-hook`), so nothing has to list them all.
+**The hook names the processes above it,** without knowing any agent, and Reporter's adapter picks one. Reporter cannot look for itself: when it gets an event, the hook, the shell between and the agent can be gone, and a spooled event comes hours later. Asking each process for its parent takes 0.3 ms for seven of them on Windows, of the 17 ms that a hook lives there, and 0.02 ms for four on Linux (`task bench-hook`), so nothing has to list them all.
 
 | Agent | Its process |
 |---|---|
