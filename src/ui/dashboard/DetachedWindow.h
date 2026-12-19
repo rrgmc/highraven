@@ -18,8 +18,9 @@ class DetachedWindow : public QMainWindow
     Q_OBJECT
 
 public:
-    // Takes the page. `quit` is the main window's, for the menu.
-    DetachedWindow(const DashboardServices &services, DashboardPage *page, QAction *quit);
+    // Takes the page. `quit` and `about` are the main window's, for the menu.
+    DetachedWindow(const DashboardServices &services, DashboardPage *page, QAction *quit,
+                   QAction *about);
 
     QString dashboard() const { return m_dashboard; }
     DashboardPage *takePage(); // before the window goes

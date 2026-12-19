@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "ui/dashboard/DetachedWindow.h"
 
+#include "platform/gui/Desktop.h"
 #include "ui/dashboard/DashboardActions.h"
 #include "ui/dashboard/ToolRow.h"
 #include "ui/style/Icons.h"
@@ -17,7 +18,7 @@ namespace highraven
 {
 
 DetachedWindow::DetachedWindow(const DashboardServices &services, DashboardPage *page,
-                               QAction *quit)
+                               QAction *quit, QAction *about)
     : m_dashboard(page->dashboard()), m_actions(new DashboardActions(services, this)), m_page(page)
 {
     setObjectName(QStringLiteral("detachedWindow"));
@@ -35,6 +36,9 @@ DetachedWindow::DetachedWindow(const DashboardServices &services, DashboardPage 
     file->addSeparator();
     file->addAction(putBack);
     file->addAction(quit);
+    // It shows in the app's menu, which macOS makes from the menu bar of the window in front.
+    if (desktop::macLook())
+        file->addAction(about);
     m_actions->fillEditMenu(menuBar()->addMenu(tr("&Edit")));
     QMenu *dashboard = menuBar()->addMenu(tr("&Dashboard"));
     m_actions->fillDashboardMenu(dashboard);
