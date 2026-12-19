@@ -185,7 +185,7 @@ The app is made for API 37, with OkHttp 5.3.2. What names no version was seen on
 - **`ACCESS_LOCAL_NETWORK` does not exist on Android 16.** Asking for it is answered with no at once, and nothing shows. So ask only from API 37 on. The restriction can be tried there with `RESTRICT_LOCAL_NETWORK`, which goes by `NEARBY_WIFI_DEVICES`, and failed in the same way.
 - **The collector closes a kept connection** about 11 s after its last answer, and OkHttp may then use it once more and fail with `unexpected end of stream`. The probe had OkHttp's second try switched off (`retryOnConnectionFailure`) to show every failure, so leave it on.
 - **A change of network** (emulator): the default network's callback told of it at once, and the stream was back 0.1 s (mobile) and 0.9 s (Wi-Fi) later.
-- **A frozen app** (emulator) finds its stream broken when it goes on (`Software caused connection abort`).
+- **In the background a stream lives 5 s** (Android 17, the phone on its charger, with the screen on). Both times the system then ended it with `Software caused connection abort`, and new connections failed like one to a computer that is off. Later it froze the app, with no more lines in its log. The app was still there after 10 minutes. Back in front, it was connected 0.1 s after a new try, and had the full list 0.5 and 1.9 s after. So close the stream on leaving, and open a new one on coming back without waiting for the old one to fail.
 - **A link `highraven:session/<id>`** opens the app, and the one that runs gets it in `onNewIntent` (`singleTask`). The colon in the session's ID needs no encoding.
 - **A foreground service of the type `specialUse`** kept a stream of notices in the emulator. One came 0.15 s after the collector made it.
 
@@ -209,7 +209,7 @@ From the start of the app's process to the full list, on the phone over Wi-Fi: *
 
 - iOS on a real iPad, so also App Transport Security with a local address or a name, and its local network permission.
 - Tailscale on both systems, left out for now: the key check, App Transport Security and whether its address needs the permission.
-- The stream for an hour, a real change of network, and a real time in the background.
+- The stream for an hour and a real change of network.
 - The address of a session with Remote Control on, on both systems. (Where its ID comes from is in [claude-code.md](claude-code.md#remote-control).)
 - ntfy on the iPad, and a tap on its notice, left out for now.
 - The time from opening over mobile data, which needs a way in from outside such as Tailscale.
