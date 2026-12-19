@@ -70,6 +70,7 @@ private slots:
     void givesAnEventOnce();
     void remembersAcrossARestart();
     void keepsTheFileUntilItIsHandled();
+    void keepsWhatTakesLongInTheSpool();
     void spoolsWhatWasNotHandled();
     void finishesBetweenTheTwoSteps();
     void dropsWhatCannotBeRead();
@@ -119,6 +120,7 @@ void IntakeTest::givesWhatArrives()
 {
     Recorder sink;
     Intake intake(*m_paths, sink, {});
+    sink.intake = &intake;
     QVERIFY2(intake.start(&m_error), qPrintable(m_error));
     for (int i = 1; i <= 5; ++i)
         QCOMPARE(post(eventOf(i), intake.port()), QByteArray("202"));
@@ -224,6 +226,25 @@ void IntakeTest::keepsTheFileUntilItIsHandled()
     intake.handled(idOf(2));
     QTRY_COMPARE(spoolFiles().size(), 0);
     QCOMPARE(sink.numbers, (QList<int>{1, 2}));
+}
+
+// Or it would be lost if Reporter were killed then.
+void IntakeTest::keepsWhatTakesLongInTheSpool()
+{
+    Recorder recorder; // which does not finish
+    Intake intake(*m_paths, recorder, {.spoolInterval = 20ms});
+    QVERIFY2(intake.start(&m_error), qPrintable(m_error));
+    QCOMPARE(post(eventOf(1), intake.port()), QByteArray("202"));
+    QTRY_COMPARE(spoolFiles().size(), 1);
+    const auto kept = HandOver::fromJson(*Spool::read(Spool(*m_paths).files().first()));
+    QVERIFY(kept);
+    QCOMPARE(kept->id, idOf(1));
+    QCOMPARE(kept->at, eventOf(1).at);
+    QTest::qWait(100); // several looks at the spool
+    QCOMPARE(recorder.numbers, QList<int>{1});
+    intake.handled(idOf(1));
+    QTRY_COMPARE(spoolFiles().size(), 0);
+    QCOMPARE(recorder.numbers, QList<int>{1});
 }
 
 void IntakeTest::spoolsWhatWasNotHandled()

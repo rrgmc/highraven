@@ -25,7 +25,8 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
 - The whole hand-over has 200 ms, with no proxy. Anything but a `202` means the spool. A refused token or a malformed request also writes one line to stderr; no Reporter running is normal, and says nothing.
 - The port and the token are in `reporter/endpoint.json`, which Reporter writes when it starts, readable by its owner only: `{"port", "token", "stopped", "version"}`. The token is kept across restarts. The port is 0 while Reporter does not run, and `stopped` is true only when it was stopped on purpose.
 - **The hook sends only while Reporter holds its lock** (`reporter/instance.lock`). After a crash the file still names the old port, and a program that took it would get prompts. The system gives the lock back with the process, however it ends, so the hook tries it first: free means that Reporter does not run. That costs under a millisecond. Reporter tries its own lock for 50 ms, since a hook can hold it for some microseconds.
-- Reporter's listener has a thread of its own, so an answer never waits for the work on another event. An event that was answered but not yet handled is spooled when Reporter stops; a Reporter that is killed in those milliseconds loses it.
+- Reporter's listener has a thread of its own, so an answer never waits for the work on another event. An event that was answered but not yet handled is spooled when Reporter stops.
+- **What takes longer than 20 ms is in the spool meanwhile,** and its file goes when it is handled. A turn's end is held, and waits for its transcript, so without this a Reporter that is killed then would lose the one event that says the turn is over. What was answered in the last 20 ms before such an end is lost: writing every event first would cost every tool call a write to disk.
 - A hook and a Reporter of different versions still work together. Reporter logs the difference once.
 
 ### The spool

@@ -24,6 +24,10 @@ namespace
 // How long the worker handles events before it looks at its connections again.
 constexpr qint64 kTurn = 10;
 
+// Work that takes longer than this, in milliseconds, has its event in the spool meanwhile: a turn's
+// end is held, and waits for its transcript, and nobody else has it if Reporter is killed then.
+constexpr qint64 kQuick = 20;
+
 } // namespace
 
 class IntakeWorker : public QObject
@@ -39,8 +43,12 @@ public:
           m_endpoint(paths),
           m_listener(m_endpoint.token(), this),
           m_step(this),
-          m_look(this)
+          m_look(this),
+          m_keep(this)
     {
+        m_clock.start();
+        m_keep.setInterval(kQuick);
+        connect(&m_keep, &QTimer::timeout, this, &IntakeWorker::keepSlowOnes);
         m_step.setSingleShot(true);
         connect(&m_step, &QTimer::timeout, this, &IntakeWorker::step);
         connect(&m_look, &QTimer::timeout, this, &IntakeWorker::lookAtSpool);
@@ -71,6 +79,7 @@ public:
     {
         m_look.stop();
         m_step.stop();
+        m_keep.stop();
         // First the file, so that no hook finds the port closed and starts Reporter again.
         QString error;
         if (!m_endpoint.withdraw(why == Intake::Stop::OnPurpose, &error))
@@ -84,7 +93,7 @@ public:
         while (!m_waiting.isEmpty()) {
             const std::optional<HandOver> event = parsed(m_waiting.dequeue());
             if (event && !isKnown(event->id))
-                m_inHand.insert(event->id, {*event, {}});
+                m_inHand.insert(event->id, {*event, {}, 0});
         }
         for (const InHand &item : std::as_const(m_inHand)) {
             QString error;
@@ -113,6 +122,7 @@ private:
     struct InHand {
         HandOver event;
         Spool::File file; // its copy in the spool, when there is one
+        qint64 since = 0; // m_clock's time
     };
 
     void lookAtSpool()
@@ -206,9 +216,29 @@ private:
             qCInfo(reporterLog) << "Hooks of version" << event.version << "report to version"
                                 << kVersion;
         }
-        m_inHand.insert(event.id, {event, file});
+        m_inHand.insert(event.id, {event, file, m_clock.elapsed()});
+        if (file.path.isEmpty() && !m_keep.isActive())
+            m_keep.start();
         QMetaObject::invokeMethod(
             &m_owner, [&owner = m_owner, event] { owner.deliver(event); }, Qt::QueuedConnection);
+    }
+
+    void keepSlowOnes()
+    {
+        QElapsedTimer turn;
+        turn.start();
+        bool isAnyLeft = false;
+        for (InHand &item : m_inHand) {
+            if (!item.file.path.isEmpty())
+                continue;
+            QString error;
+            if (turn.hasExpired(kTurn) || m_clock.elapsed() - item.since < kQuick)
+                isAnyLeft = true;
+            else if (!m_spool.write(item.event, &error, &item.file))
+                item.file.path.clear(); // tried again, and at the latest when Reporter stops
+        }
+        if (!isAnyLeft)
+            m_keep.stop();
     }
 
     Intake &m_owner;
@@ -219,6 +249,8 @@ private:
     HookListener m_listener;
     QTimer m_step;
     QTimer m_look;
+    QTimer m_keep;
+    QElapsedTimer m_clock;
     bool m_spoolChanged = false;
     QQueue<Arrived> m_waiting;
     QQueue<Spool::File> m_files; // the ones that nobody has yet
