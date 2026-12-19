@@ -1,0 +1,1 @@
+- On Windows, a change to the list of collectors was sometimes refused, as if the list was in use, when Reporter and High Raven changed it at the same moment.
