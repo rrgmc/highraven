@@ -66,6 +66,7 @@ private slots:
     void readsNothingThatIsNotThere();
     void addsUpASession();
     void keepsItAcrossARestart();
+    void findsRemoteControl();
 
 private:
     QTemporaryDir m_folder;
@@ -193,6 +194,35 @@ void TranscriptTest::addsUpASession()
     QCOMPARE(tokens.total(), sum({kUseA, kUseB, kUseC, kUseC}));
     QCOMPARE(tokens.context(), kUseB.context()); // the session's own
     QCOMPARE(tokens.model(), QStringLiteral("claude-x"));
+}
+
+void TranscriptTest::findsRemoteControl()
+{
+    const auto bridge = [](const char *id) {
+        return QByteArray(R"({"type":"bridge-session","sessionId":"s1","bridgeSessionId":")") + id +
+               R"(","lastSequenceNum":0})" + "\n";
+    };
+    const QString session = file("remote.jsonl");
+    SessionTokens tokens;
+    add(session, reply("msg_a", "claude-x", kUseA));
+    QVERIFY(tokens.readSession(session));
+    QCOMPARE(tokens.remoteSession(), QString());
+    add(session, bridge("cse_01AB") + reply("msg_b", "claude-x", kUseB) + bridge("cse_01AB"));
+    QVERIFY(tokens.readSession(session));
+    QCOMPARE(tokens.remoteSession(), QStringLiteral("cse_01AB"));
+    QCOMPARE(tokens.total(), sum({kUseA, kUseB}));
+
+    // What is said about it is no line of its own. No line says that nothing changed.
+    add(session, prompt(R"(\"type\":\"bridge-session\",\"bridgeSessionId\":\"cse_x\")") +
+                     reply("msg_c", "claude-x", kUseC));
+    QVERIFY(tokens.readSession(session));
+    QCOMPARE(tokens.remoteSession(), QStringLiteral("cse_01AB"));
+    tokens = SessionTokens::fromJson(tokens.toJson());
+    QCOMPARE(tokens.remoteSession(), QStringLiteral("cse_01AB"));
+
+    add(session, bridge("")); // turned off
+    QVERIFY(tokens.readSession(session));
+    QCOMPARE(tokens.remoteSession(), QString());
 }
 
 void TranscriptTest::keepsItAcrossARestart()
