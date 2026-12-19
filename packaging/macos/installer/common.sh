@@ -14,7 +14,8 @@ USER_ID=$(id -u "$USER_NAME" 2> /dev/null || true)
 # With nobody signed in, as in an installation over SSH, the console belongs to root.
 has_user() { [ -n "$USER_ID" ] && [ "$USER_ID" != 0 ]; }
 
-as_user() { launchctl asuser "$USER_ID" sudo -u "$USER_NAME" -H "$@"; }
+# Without the installer's TMPDIR: a command finds the running program by a socket in the user's own.
+as_user() { launchctl asuser "$USER_ID" sudo -u "$USER_NAME" -H env -u TMPDIR "$@"; }
 
 # The programs of an app, by the path that they were started with. A test copy is elsewhere.
 is_running() { # <app without .app>
