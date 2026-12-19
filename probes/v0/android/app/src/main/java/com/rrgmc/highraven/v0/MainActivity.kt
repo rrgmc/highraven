@@ -37,7 +37,10 @@ import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.zip.GZIPOutputStream
 
-private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+/** Android 16 can restrict an app for a test, and goes by the other permission. */
+private val LOCAL_NETWORK =
+    if (Build.VERSION.SDK_INT >= 37) "android.permission.ACCESS_LOCAL_NETWORK"
+    else "android.permission.NEARBY_WIFI_DEVICES"
 
 /** One plain screen: buttons, the sessions and a log. It answers questions, and is no start of an app. */
 class MainActivity : Activity() {
@@ -154,7 +157,7 @@ class MainActivity : Activity() {
 
     private fun logPermission() {
         val granted = checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
-        log("permission: ACCESS_LOCAL_NETWORK ${if (granted) "granted" else "not granted"}, " +
+        log("permission: ${LOCAL_NETWORK.substringAfterLast('.')} ${if (granted) "granted" else "not granted"}, " +
             "explain first: ${shouldShowRequestPermissionRationale(LOCAL_NETWORK)}")
     }
 

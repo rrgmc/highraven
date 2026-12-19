@@ -16,6 +16,15 @@ android {
         versionName = "0.0.0"
         versionCode = 1
     }
+    // With one's own key, the probe can be installed over one built on another computer.
+    System.getenv("SIGNING_STORE_FILE")?.let { store ->
+        signingConfigs.getByName("debug") {
+            storeFile = file(store)
+            storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+            keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+            keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -27,7 +36,7 @@ android {
             "OldTargetApi", "GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable",
             "SetTextI18n", "MissingApplicationIcon", "DataExtractionRules",
             // Not for a store: whether the exemption is needed is one of the questions.
-            "BatteryLife",
+            "BatteryLife", "UnusedAttribute",
         )
     }
 }
