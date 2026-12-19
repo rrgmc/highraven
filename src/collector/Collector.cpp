@@ -4,6 +4,7 @@
 #include "collector/Board.h"
 #include "collector/CollectorConfig.h"
 #include "collector/LiveStream.h"
+#include "collector/Ntfy.h"
 #include "collector/QtHttpServer.h"
 #include "platform/core/PrivateFiles.h"
 
@@ -27,6 +28,7 @@ constexpr auto kPruneStep = 100ms;
 constexpr auto kFirstPrune = 1min;
 // How long stopping waits for the clients to take the end of their streams.
 constexpr auto kGoodbye = 1s;
+constexpr auto kNtfyLimit = 10s;
 
 } // namespace
 
@@ -62,6 +64,7 @@ InstanceLock::Result Collector::start()
     if (taken != InstanceLock::Result::Taken)
         return taken;
     const auto fail = [this] {
+        m_ntfy.reset();
         m_server.reset();
         m_api.reset();
         m_stream.reset();
@@ -90,7 +93,7 @@ InstanceLock::Result Collector::start()
         qWarning("no \"token\" in %s: every request is refused",
                  qPrintable(QDir::toNativeSeparators(m_paths.configFile(App::Collector))));
     }
-    startClocks(*config);
+    startClocks();
     return taken;
 }
 
@@ -108,23 +111,29 @@ void Collector::open(const CollectorConfig &config)
     m_store = std::make_unique<Store>(file);
     Board::Settings settings = Board::defaultSettings();
     settings.rules = config.rules;
+    settings.notices = config.notices;
     m_board = std::make_unique<Board>(*m_store, settings);
     m_stream = std::make_unique<LiveStream>(*m_board, LiveStream::Timing());
     m_api = std::make_unique<Api>(*m_board, *m_stream, AccessList(config.token));
     m_server = std::make_unique<QtHttpServer>(
         [this](const HttpRequest &request) { return m_api->answer(request); });
+    if (config.ntfy.isSet()) {
+        m_ntfy = std::make_unique<Ntfy>(config.ntfy, kNtfyLimit);
+        m_sentToPhone = m_board->newestNoticeId();
+        connect(m_board.get(), &Board::noticeAdded, this, &Collector::sendToPhone);
+    }
 }
 
-void Collector::startClocks(const CollectorConfig &config)
+void Collector::startClocks()
 {
     connect(&m_tick, &QTimer::timeout, this, [this] {
         try {
             m_board->tick();
         } catch (const StoreError &error) {
-            qWarning("cannot archive: %s", qPrintable(error.message()));
+            qWarning("cannot archive or notify: %s", qPrintable(error.message()));
         }
     });
-    m_tick.start(config.rules.tickInterval());
+    m_tick.start(m_board->tickInterval());
     m_prune.setSingleShot(true);
     connect(&m_prune, &QTimer::timeout, this, &Collector::prune);
     m_prune.start(kFirstPrune);
@@ -142,6 +151,19 @@ void Collector::prune()
         m_prune.start(kPruneStep);
     else
         m_prune.start(kPruneEvery);
+}
+
+void Collector::sendToPhone()
+{
+    try {
+        const QList<Notice> news = m_board->noticesAfter(m_sentToPhone);
+        for (const Notice &notice : news) {
+            m_ntfy->send(notice);
+            m_sentToPhone = notice.id;
+        }
+    } catch (const StoreError &error) {
+        qWarning("cannot read a notice for ntfy: %s", qPrintable(error.message()));
+    }
 }
 
 QString Collector::address() const

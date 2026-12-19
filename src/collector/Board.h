@@ -1,5 +1,6 @@
 #pragma once
 
+#include "collector/NoticeRules.h"
 #include "collector/Rules.h"
 #include "collector/SessionTimeline.h"
 #include "collector/Store.h"
@@ -51,6 +52,7 @@ public:
         Rules rules;
         std::function<Time()> clock; // what time it is now
         QTimeZone timeZone;          // of the days and the hours
+        NoticeRules notices = {};
     };
 
     // The system's clock and time zone.
@@ -91,14 +93,19 @@ public:
     // An invalid day is today.
     HoursDay hours(QDate day, const SessionFilter &filter = {});
 
-    // For M7, which decides what to tell. Gives the notice its ID.
+    // Tells me something: stores the notice, with an ID, and sends it to whoever listens. The
+    // board's own clocks do it for what a session waits for; what else there is to tell, such as
+    // what a forge said, comes through here too. Whoever calls this makes sure that it is on
+    // (NoticeRules) and told once.
     Notice addNotice(Notice notice);
     // The notices after `id` of the last hour, oldest first.
     QList<Notice> noticesAfter(qint64 id) const;
     qint64 newestNoticeId() const { return m_store.newestNoticeId(); }
 
-    // Applies the clocks (docs/collector.md, "Clocks"). To be called every tickInterval().
+    // Applies the clocks (docs/collector.md, "Clocks"), and tells of the waits that are due. To be
+    // called every tickInterval().
     void tick();
+    std::chrono::milliseconds tickInterval() const;
     // Deletes some of what the log keeps no longer. True while there is more to delete.
     bool prune();
 
@@ -115,7 +122,9 @@ private:
         Time unarchivedAt{};
         bool isCategoryManual = false;
         qint64 categoryId = 0;
-        bool stale = false; // as it was last told
+        bool stale = false;                          // as it was last told
+        QHash<QString, Time> told;                   // by kind, when the last wait told of began
+        std::vector<SessionTimeline::Entry> notices; // for the feed
     };
     using Members = std::map<QString, Member>;
 
@@ -127,6 +136,12 @@ private:
     SessionTimeline rebuilt(const QString &id) const;
     void settle(Time now);
     void archiveWhatIsDue(Time now);
+    void tellWhatIsDue(Time now);
+    QList<Wait> untoldWaits(const Member &member, Time now) const;
+    void storeTold(const QString &id, const QList<Wait> &waits);
+    static void countAsTold(Member &member, const QList<Wait> &waits);
+    void watchKinds(Time now);
+    static void addToFeed(Member &member, const Notice &notice);
     Session described(const Member &member, Time now) const;
     SessionCategory categoryOf(const Member &member) const;
     bool isStale(const Session &session, Time now) const;

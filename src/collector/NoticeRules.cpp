@@ -1,0 +1,93 @@
+#include "collector/NoticeRules.h"
+
+#include "collector/Rules.h"
+
+#include <QJsonObject>
+
+#include <algorithm>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+struct NamedKind {
+    QLatin1StringView name; // Notice::kind
+    bool NoticeRules::*value;
+};
+
+constexpr NamedKind kKinds[] = {
+    {"needs_input"_L1, &NoticeRules::needsInput},
+    {"error"_L1, &NoticeRules::error},
+    {"stuck"_L1, &NoticeRules::stuck},
+    {"ci_failed"_L1, &NoticeRules::ciFailed},
+    {"pr_merged"_L1, &NoticeRules::prMerged},
+};
+
+const NamedKind *kindOf(QStringView name)
+{
+    const auto kind = std::find_if(std::begin(kKinds), std::end(kKinds),
+                                   [name](const NamedKind &known) { return known.name == name; });
+    return kind == std::end(kKinds) ? nullptr : kind;
+}
+
+} // namespace
+
+bool NoticeRules::isOn(QStringView kind) const
+{
+    const NamedKind *known = kindOf(kind);
+    return known && this->*(known->value);
+}
+
+std::optional<NoticeRules> NoticeRules::fromJson(const QJsonValue &json, QString &error)
+{
+    NoticeRules rules;
+    if (json.isUndefined())
+        return rules;
+    if (!json.isObject()) {
+        error = u"\"notify\" is not an object such as {\"error\": true, \"after\": \"2m\"}"_s;
+        return std::nullopt;
+    }
+    const QJsonObject object = json.toObject();
+    for (auto it = object.begin(); it != object.end(); ++it) {
+        if (it.key() == "after"_L1) {
+            const auto after = durationFromText(it.value().toString());
+            if (!after) {
+                error = u"\"after\" in \"notify\" is not a text such as \"90s\", \"2m\" or \"0\""_s;
+                return std::nullopt;
+            }
+            rules.after = *after;
+            continue;
+        }
+        const NamedKind *kind = kindOf(it.key());
+        if (!kind) {
+            error = u"unknown notice \"%1\" in \"notify\""_s.arg(it.key());
+            return std::nullopt;
+        }
+        if (!it.value().isBool()) {
+            error = u"\"%1\" in \"notify\" is not true or false"_s.arg(it.key());
+            return std::nullopt;
+        }
+        rules.*(kind->value) = it.value().toBool();
+    }
+    return rules;
+}
+
+QList<Wait> openWaits(const Session &session, const QString &stateEventId)
+{
+    QList<Wait> waits;
+    const auto since = [&session](Time time) { return session.id + u'@' + timeToText(time); };
+    if (session.state == SessionState::NeedsInput || session.state == SessionState::Error) {
+        waits.append({session.state == SessionState::Error ? u"error"_s : u"needs_input"_s,
+                      stateEventId.isEmpty() ? since(session.stateSince) : stateEventId,
+                      session.stateSince});
+    }
+    if (session.stuck)
+        waits.append({u"stuck"_s, u"stuck:"_s + since(session.lastEventAt), session.lastEventAt});
+    return waits;
+}
+
+} // namespace highraven

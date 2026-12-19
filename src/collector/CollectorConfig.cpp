@@ -39,6 +39,14 @@ std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QStr
     if (!rules)
         return fail(QString(error));
     config.rules = *rules;
+    const auto notices = NoticeRules::fromJson(json.value("notify"_L1), error);
+    if (!notices)
+        return fail(QString(error));
+    config.notices = *notices;
+    const auto ntfy = NtfyAddress::fromJson(json.value("ntfy"_L1), error);
+    if (!ntfy)
+        return fail(QString(error));
+    config.ntfy = *ntfy;
     return config;
 }
 

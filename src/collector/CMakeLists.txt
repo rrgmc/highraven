@@ -9,6 +9,8 @@ highraven_add_library(highraven_collector_core
     HttpServer.h
     LiveStream.cpp LiveStream.h
     Migrations.cpp Migrations.h
+    NoticeRules.cpp NoticeRules.h
+    Ntfy.cpp Ntfy.h
     QtHttpServer.cpp QtHttpServer.h
     Rules.cpp Rules.h
     SessionTimeline.cpp SessionTimeline.h

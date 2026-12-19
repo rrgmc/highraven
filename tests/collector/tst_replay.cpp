@@ -26,6 +26,14 @@ using namespace std::chrono_literals;
 namespace
 {
 
+// When I was told of something depends on when its events arrived. Everything else does not.
+NoticeRules noNotices()
+{
+    NoticeRules rules;
+    rules.needsInput = false;
+    return rules;
+}
+
 QList<Event> readLog(const QString &file)
 {
     QFile log(file);
@@ -207,7 +215,7 @@ QByteArray ReplayTest::replay(QList<Delivery> deliveries, int restartEvery) cons
 {
     std::stable_sort(deliveries.begin(), deliveries.end(),
                      [](const Delivery &a, const Delivery &b) { return a.arrival < b.arrival; });
-    TestBoard board;
+    TestBoard board({}, QTimeZone::UTC, noNotices());
     int count = 0;
     for (const Delivery &delivery : std::as_const(deliveries)) {
         board.setTime(std::min(delivery.arrival, m_now));
@@ -223,7 +231,7 @@ void ReplayTest::tellsWhatIsExpected()
 {
     if (m_isReal)
         QSKIP("a real log is compared by hand");
-    TestBoard board;
+    TestBoard board({}, QTimeZone::UTC, noNotices());
     board->apply(m_log); // as one batch, which is one more way to arrive
     QCOMPARE(settled(board), m_expected);
     QFile file(QFINDTESTDATA("fixtures/replay.expected.txt"));
@@ -288,7 +296,7 @@ void ReplayTest::survivesRestarts()
     QVERIFY2(got == m_expected, "the board is another one");
     if (!m_isReal)
         return;
-    TestBoard board;
+    TestBoard board({}, QTimeZone::UTC, noNotices());
     board->apply(m_log);
     QElapsedTimer taken;
     taken.start();

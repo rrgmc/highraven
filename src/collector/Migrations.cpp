@@ -57,6 +57,15 @@ const QList<QStringList> &migrations()
             u"CREATE INDEX notices_time ON notices(time)"_s,
             u"CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)"_s,
         },
+        // The waits that were notified (M7): of each session and kind the latest, by when it began.
+        {
+            u"CREATE TABLE told_waits ("
+            "    session_id TEXT NOT NULL REFERENCES sessions(id),"
+            "    kind       TEXT NOT NULL,"
+            "    since      TEXT NOT NULL,"
+            "    PRIMARY KEY (session_id, kind)"
+            ")"_s,
+        },
     };
     return steps;
 }

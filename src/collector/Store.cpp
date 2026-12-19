@@ -37,6 +37,7 @@ QVariant idOrNull(qint64 id)
 }
 
 const QString kLogStart = u"log_start"_s;
+const QString kWatchedKinds = u"watched_kinds"_s;
 
 } // namespace
 
@@ -125,6 +126,13 @@ QList<Store::StoredSession> Store::sessions() const
         session.base = toJson(query.value(5));
         all.append(session);
     }
+    QHash<QString, QHash<QString, Time>> told;
+    query = run(u"SELECT session_id, kind, since FROM told_waits"_s);
+    while (query.next())
+        told[query.value(0).toString()].insert(query.value(1).toString(),
+                                               timeFromText(query.value(2).toString()));
+    for (StoredSession &session : all)
+        session.told = told.value(session.id);
     return all;
 }
 
@@ -299,17 +307,44 @@ void Store::deleteNotices(Time before)
     run(u"DELETE FROM notices WHERE time < ?"_s, {timeToText(before)});
 }
 
+void Store::setTold(const QString &sessionId, const QString &kind, Time since)
+{
+    run(u"INSERT INTO told_waits (session_id, kind, since) VALUES (?, ?, ?) "
+        "ON CONFLICT(session_id, kind) DO UPDATE SET since = excluded.since"_s,
+        {sessionId, kind, timeToText(since)});
+}
+
+QStringList Store::watchedKinds() const
+{
+    return setting(kWatchedKinds).split(u' ', Qt::SkipEmptyParts);
+}
+
+void Store::setWatchedKinds(const QStringList &kinds)
+{
+    setSetting(kWatchedKinds, kinds.join(u' '));
+}
+
 Time Store::logStart() const
 {
-    QSqlQuery query = run(u"SELECT value FROM settings WHERE name = ?"_s, {kLogStart});
-    return query.next() ? timeFromText(query.value(0).toString()) : kNoTime;
+    return timeFromText(setting(kLogStart));
 }
 
 void Store::setLogStart(Time time)
 {
+    setSetting(kLogStart, timeToText(time));
+}
+
+QString Store::setting(const QString &name) const
+{
+    QSqlQuery query = run(u"SELECT value FROM settings WHERE name = ?"_s, {name});
+    return query.next() ? query.value(0).toString() : QString();
+}
+
+void Store::setSetting(const QString &name, const QString &value)
+{
     run(u"INSERT INTO settings (name, value) VALUES (?, ?) "
         "ON CONFLICT(name) DO UPDATE SET value = excluded.value"_s,
-        {kLogStart, timeToText(time)});
+        {name, value});
 }
 
 } // namespace highraven

@@ -27,11 +27,12 @@ constexpr NamedRule kRules[] = {
     {"keep_events"_L1, &Rules::keepEvents},
 };
 
-// "90s", "20m", "12h" or "35d", and "0" for off.
-std::optional<Rules::Duration> durationFromText(const QString &text)
+} // namespace
+
+std::optional<std::chrono::milliseconds> durationFromText(const QString &text)
 {
     if (text == "0"_L1)
-        return Rules::Duration::zero();
+        return std::chrono::milliseconds::zero();
     if (text.size() < 2)
         return std::nullopt;
     bool isNumber = false;
@@ -51,8 +52,6 @@ std::optional<Rules::Duration> durationFromText(const QString &text)
         return std::nullopt;
     }
 }
-
-} // namespace
 
 Rules::Duration Rules::tickInterval() const
 {

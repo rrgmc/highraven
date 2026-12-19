@@ -104,6 +104,7 @@ void Board::load()
         member.unarchivedAt = session.unarchivedAt;
         member.isCategoryManual = session.isCategoryManual;
         member.categoryId = session.categoryId;
+        member.told = session.told;
         if (!session.base.isEmpty())
             member.timeline = SessionTimeline::fromBase(session.base);
     }
@@ -129,7 +130,36 @@ void Board::load()
         member.timeline.advance(time, m_settings.rules);
         member.stale = isStale(member.timeline.session(), time);
     }
+    const QList<Notice> notices = m_store.noticesAfter(0, m_logStart);
+    for (const Notice &notice : notices) {
+        if (const auto member = m_members.find(notice.sessionId); member != m_members.end())
+            addToFeed(member->second, notice);
+    }
+    watchKinds(time);
     m_currentHour = hourStart(time);
+}
+
+// A kind that was not on before starts with what begins from now on: what waits already was seen,
+// and an upgrade or a changed setting must not bring it all up at once.
+void Board::watchKinds(Time now)
+{
+    const QStringList before = m_store.watchedKinds();
+    QStringList watched;
+    for (const QString &kind : {u"needs_input"_s, u"error"_s, u"stuck"_s}) {
+        if (m_settings.notices.isOn(kind))
+            watched.append(kind);
+    }
+    if (watched == before)
+        return;
+    Store::Transaction transaction(m_store);
+    for (auto &[id, member] : m_members) {
+        QList<Wait> waits = untoldWaits(member, now);
+        waits.removeIf([&before](const Wait &wait) { return before.contains(wait.kind); });
+        storeTold(id, waits);
+        countAsTold(member, waits); // a failure here ends the start
+    }
+    m_store.setWatchedKinds(watched);
+    transaction.commit();
 }
 
 // The session from what is stored, as it is after a late event.
@@ -322,8 +352,15 @@ void Board::setArchived(const QString &id, bool archived)
 {
     Member &found = member(id);
     // Bringing it back by hand starts its clock again, or the next tick would archive it.
-    const Time unarchivedAt = archived ? found.unarchivedAt : now();
+    const Time time = now();
+    const Time unarchivedAt = archived ? found.unarchivedAt : time;
+    // Who brings it back by hand has seen what it waits for.
+    const QList<Wait> seen = !archived && found.archived ? untoldWaits(found, time) : QList<Wait>();
+    Store::Transaction transaction(m_store);
     m_store.setArchived(id, archived, unarchivedAt);
+    storeTold(id, seen);
+    transaction.commit();
+    countAsTold(found, seen);
     found.archived = archived;
     found.unarchivedAt = unarchivedAt;
     emit sessionsChanged({id});
@@ -510,6 +547,10 @@ ActivityPage Board::activity(const QString &before, int limit, const SessionFilt
             if (entry.time >= oldest && filter.matches(session, entry.state))
                 places.append({&entry, &member});
         }
+        for (const SessionTimeline::Entry &entry : member.notices) {
+            if (entry.time >= oldest && filter.matches(session, entry.state))
+                places.append({&entry, &member});
+        }
     }
     return pageOf(places, before, limit);
 }
@@ -521,6 +562,8 @@ SessionHistory Board::history(const QString &sessionId, const QString &before, i
     const Member &found = member(sessionId);
     QList<Place> places;
     for (const SessionTimeline::Entry &entry : found.timeline.entries())
+        places.append({&entry, &found});
+    for (const SessionTimeline::Entry &entry : found.notices)
         places.append({&entry, &found});
 
     SessionHistory history;
@@ -646,8 +689,25 @@ Time Board::hourStart(Time time) const
 Notice Board::addNotice(Notice notice)
 {
     notice.id = m_store.addNotice(notice);
+    if (const auto member = m_members.find(notice.sessionId); member != m_members.end())
+        addToFeed(member->second, notice);
     emit noticeAdded();
+    emit activityChanged();
     return notice;
+}
+
+// The log does not have it: the notices are the collector's own.
+void Board::addToFeed(Member &member, const Notice &notice)
+{
+    SessionTimeline::Entry entry{};
+    // Behind the session's own entries of that time, and apart from them.
+    entry.number = 0x8000'0000U | static_cast<quint32>(notice.id);
+    entry.time = notice.time;
+    entry.kind = ActivityKind::Notice;
+    const auto moment = member.timeline.momentBefore(notice.time);
+    entry.state = moment ? moment->state : member.timeline.session().state;
+    entry.detail = notice.kind;
+    member.notices.push_back(entry);
 }
 
 QList<Notice> Board::noticesAfter(qint64 id) const
@@ -660,6 +720,83 @@ void Board::tick()
     const Time time = now();
     settle(time);
     archiveWhatIsDue(time);
+    tellWhatIsDue(time);
+}
+
+std::chrono::milliseconds Board::tickInterval() const
+{
+    const std::chrono::milliseconds quarter = m_settings.notices.after / 4;
+    return std::max<std::chrono::milliseconds>(std::min(m_settings.rules.tickInterval(), quarter),
+                                               1s);
+}
+
+// What the session waits for and was not told, in the kinds that are on. A wait counts as told when
+// it began no later than the last one told: a late event can show that it began earlier than it
+// seemed, which makes no new wait of it.
+QList<Wait> Board::untoldWaits(const Member &member, Time now) const
+{
+    Session session = member.timeline.session();
+    if (!isSet(session.startedAt) || isStale(session, now))
+        return {};
+    QList<Wait> waits = openWaits(session, member.timeline.stateEventId());
+    waits.removeIf([&](const Wait &wait) {
+        return !m_settings.notices.isOn(wait.kind) ||
+               wait.since <= member.told.value(wait.kind, kNoTime);
+    });
+    return waits;
+}
+
+void Board::storeTold(const QString &id, const QList<Wait> &waits)
+{
+    for (const Wait &wait : waits)
+        m_store.setTold(id, wait.kind, wait.since);
+}
+
+void Board::countAsTold(Member &member, const QList<Wait> &waits)
+{
+    for (const Wait &wait : waits)
+        member.told.insert(wait.kind, wait.since);
+}
+
+void Board::tellWhatIsDue(Time now)
+{
+    bool hasNews = false;
+    for (auto &[id, member] : m_members) {
+        if (member.archived)
+            continue;
+        QList<Wait> due = untoldWaits(member, now);
+        due.removeIf([&](const Wait &wait) { return now - wait.since < m_settings.notices.after; });
+        if (due.isEmpty())
+            continue;
+        const Session &session = member.timeline.session();
+        QList<Notice> notices;
+        for (const Wait &wait : std::as_const(due)) {
+            Notice notice;
+            notice.kind = wait.kind;
+            notice.time = now;
+            notice.sessionId = id;
+            notice.title = session.title;
+            notice.project = session.project;
+            notice.machine = session.machine;
+            notice.question = session.needs ? session.needs->message : QString();
+            notice.waitEventId = wait.id;
+            notices.append(notice);
+        }
+        // Both or neither, so that a crash neither repeats a notice nor swallows one.
+        Store::Transaction transaction(m_store);
+        storeTold(id, due);
+        for (Notice &notice : notices)
+            notice.id = m_store.addNotice(notice);
+        transaction.commit();
+        countAsTold(member, due);
+        for (const Notice &notice : std::as_const(notices))
+            addToFeed(member, notice);
+        hasNews = true;
+    }
+    if (hasNews) {
+        emit noticeAdded();
+        emit activityChanged();
+    }
 }
 
 void Board::archiveWhatIsDue(Time now)
@@ -717,6 +854,8 @@ bool Board::prune()
     if (!ids.isEmpty())
         m_store.setLogStart(cut);
     transaction.commit();
+    for (auto &[id, member] : m_members)
+        std::erase_if(member.notices, [cut](const auto &entry) { return entry.time < cut; });
     if (ids.isEmpty())
         return false;
     m_logStart = cut;

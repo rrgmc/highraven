@@ -1,0 +1,403 @@
+#include "TestBoard.h"
+
+#include "protocol/NoticeText.h"
+
+#include <QSignalSpy>
+#include <QTest>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+
+namespace
+{
+
+NoticeRules everyKind()
+{
+    NoticeRules rules;
+    rules.error = rules.stuck = true;
+    return rules;
+}
+
+QStringList kinds(TestBoard &board)
+{
+    QStringList kinds;
+    for (const Notice &notice : board.store().noticesAfter(0, kNoTime))
+        kinds.append(notice.kind);
+    return kinds;
+}
+
+qsizetype told(TestBoard &board)
+{
+    return kinds(board).size();
+}
+
+void tickAt(TestBoard &board, Time time)
+{
+    board.setTime(time);
+    board->tick();
+}
+
+} // namespace
+
+// What the collector tells me, and when (docs/collector.md, "Notifications").
+class NoticesTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void tellsOfAWaitOnce();
+    void leavesAQuickAnswerAlone();
+    void countsFromTheFirstEventOfTheWait();
+    void comingBackIsANewWait();
+    void lateEventsThatAreOverStayQuiet_data();
+    void lateEventsThatAreOverStayQuiet();
+    void aLateWaitThatIsStillOpenIsToldAtOnce();
+    void aLateEventMakesNoSecondWait();
+    void neverForWhatIsOutOfSight();
+    void aRestartRepeatsNothing();
+    void aNewKindStartsWithWhatComes();
+    void errorsAndStuckOnlyWhenOn();
+    void stuckOncePerSpell();
+    void finishingATurnIsQuiet();
+    void showsInTheFeed();
+    void ticksOftenEnough();
+    void readsItsSettings();
+    void refusesWrongSettings_data();
+    void refusesWrongSettings();
+    void writesTheSimpleStyle();
+};
+
+void NoticesTest::tellsOfAWaitOnce()
+{
+    TestBoard board;
+    const QSignalSpy added(&*board, &Board::noticeAdded);
+    Script s(u"s1"_s);
+    const Event question = s.question(kNoon + 10s, u"Should I merge it?"_s);
+    board->apply({s.turn(kNoon), question});
+    tickAt(board, kNoon + 69s);
+    QCOMPARE(told(board), 0);
+    tickAt(board, kNoon + 70s);
+    QCOMPARE(added.count(), 1);
+    const QList<Notice> notices = board->noticesAfter(0);
+    QCOMPARE(notices.size(), 1);
+    const Notice &notice = notices.first();
+    QCOMPARE(notice.kind, u"needs_input"_s);
+    QCOMPARE(notice.sessionId, s.key());
+    QCOMPARE(notice.project, u"example/shop"_s);
+    QCOMPARE(notice.machine, u"laptop"_s);
+    QCOMPARE(notice.question, u"Should I merge it?"_s);
+    QCOMPARE(notice.waitEventId, question.id);
+    QVERIFY(notice.time == kNoon + 70s);
+    tickAt(board, kNoon + 5h);
+    QCOMPARE(told(board), 1);
+}
+
+void NoticesTest::leavesAQuickAnswerAlone()
+{
+    TestBoard board;
+    Script s(u"s1"_s);
+    board->apply({s.turn(kNoon), s.ask(kNoon + 1s, u"May I?"_s)});
+    tickAt(board, kNoon + 30s);
+    board->apply({s.tool(kNoon + 50s)});
+    tickAt(board, kNoon + 10min);
+    QCOMPARE(told(board), 0);
+}
+
+void NoticesTest::countsFromTheFirstEventOfTheWait()
+{
+    TestBoard board;
+    Script s(u"s1"_s);
+    board->apply({s.turn(kNoon), s.ask(kNoon + 1s, u"May I?"_s)});
+    // The same wait, said again.
+    board.setTime(kNoon + 50s);
+    board->apply({s.ask(kNoon + 50s, u"May I?"_s)});
+    tickAt(board, kNoon + 61s);
+    QCOMPARE(told(board), 1);
+}
+
+void NoticesTest::comingBackIsANewWait()
+{
+    TestBoard board;
+    Script s(u"s1"_s);
+    board->apply({s.turn(kNoon), s.ask(kNoon, u"May I?"_s)});
+    tickAt(board, kNoon + 1min);
+    // The same question after an answer.
+    board.setTime(kNoon + 3min);
+    board->apply({s.tool(kNoon + 2min), s.ask(kNoon + 2min + 10s, u"May I?"_s)});
+    board->tick();
+    QCOMPARE(told(board), 1);
+    tickAt(board, kNoon + 3min + 10s);
+    QCOMPARE(told(board), 2);
+    const QList<Notice> notices = board->noticesAfter(0);
+    QVERIFY(notices.at(0).waitEventId != notices.at(1).waitEventId);
+}
+
+void NoticesTest::lateEventsThatAreOverStayQuiet_data()
+{
+    QTest::addColumn<bool>("together");
+    QTest::addColumn<bool>("endFirst");
+    QTest::newRow("in one batch") << true << false;
+    QTest::newRow("in one batch, the other way round") << true << true;
+    QTest::newRow("the end comes first") << false << true;
+}
+
+void NoticesTest::lateEventsThatAreOverStayQuiet()
+{
+    QFETCH(bool, together);
+    QFETCH(bool, endFirst);
+    TestBoard board;
+    Script s(u"s1"_s);
+    board->apply({s.turn(kNoon)});
+    const Event wait = s.ask(kNoon + 1min, u"May I?"_s);
+    const Event end = s.tool(kNoon + 30min);
+    board.setTime(kNoon + 1h);
+    const QList<Event> sent = endFirst ? QList{end, wait} : QList{wait, end};
+    if (together) {
+        board->apply(sent);
+    } else {
+        for (const Event &event : sent) {
+            board->apply({event});
+            board->tick();
+        }
+    }
+    board->tick();
+    QCOMPARE(told(board), 0);
+}
+
+void NoticesTest::aLateWaitThatIsStillOpenIsToldAtOnce()
+{
+    TestBoard board;
+    Script s(u"s1"_s);
+    board.setTime(kNoon + 1h);
+    board->apply({s.turn(kNoon), s.ask(kNoon + 1min, u"May I?"_s)});
+    board->tick();
+    QCOMPARE(told(board), 1);
+}
+
+void NoticesTest::aLateEventMakesNoSecondWait()
+{
+    TestBoard board;
+    Script s(u"s1"_s);
+    const Event first = s.ask(kNoon + 10s, u"May I?"_s);
+    board->apply({s.turn(kNoon), s.ask(kNoon + 20s, u"May I?"_s)});
+    tickAt(board, kNoon + 2min);
+    QCOMPARE(told(board), 1);
+    // It began earlier than it seemed, with another event.
+    board->apply({first});
+    tickAt(board, kNoon + 10min);
+    QCOMPARE(told(board), 1);
+}
+
+void NoticesTest::neverForWhatIsOutOfSight()
+{
+    TestBoard board;
+    // Archived by hand, and brought back by hand, by someone who then sees it.
+    Script archived(u"s1"_s);
+    board->apply({archived.turn(kNoon), archived.ask(kNoon, u"May I?"_s)});
+    board->setArchived(archived.key(), true);
+    tickAt(board, kNoon + 10min);
+    QCOMPARE(told(board), 0);
+    board->setArchived(archived.key(), false);
+    tickAt(board, kNoon + 11min);
+    QCOMPARE(told(board), 0);
+
+    // Known only from a summary.
+    board->apply({Script(u"s2"_s).summary(kNoon, u"Did a thing"_s)});
+    tickAt(board, kNoon + 12min);
+    QCOMPARE(told(board), 0);
+
+    // Stale: what a queue brings after days is no news.
+    Script stale(u"s3"_s);
+    board.setTime(kNoon + 24h);
+    board->apply({stale.turn(kNoon), stale.ask(kNoon + 1min, u"May I?"_s)});
+    board->tick();
+    QCOMPARE(told(board), 0);
+}
+
+void NoticesTest::aRestartRepeatsNothing()
+{
+    TestBoard board;
+    Script s(u"s1"_s);
+    Script t(u"s2"_s);
+    board->apply({s.turn(kNoon), s.ask(kNoon, u"May I?"_s)});
+    tickAt(board, kNoon + 1min);
+    QCOMPARE(told(board), 1);
+    board->apply({t.turn(kNoon + 1min), t.ask(kNoon + 1min, u"And I?"_s)});
+    // What came due while it was away is told.
+    board.setTime(kNoon + 30min);
+    board.reopen();
+    board->tick();
+    QCOMPARE(told(board), 2);
+    QCOMPARE(board->noticesAfter(0).last().sessionId, t.key());
+    board.reopen();
+    board->tick();
+    QCOMPARE(told(board), 2);
+}
+
+void NoticesTest::aNewKindStartsWithWhatComes()
+{
+    NoticeRules off;
+    off.needsInput = false;
+    TestBoard board({}, QTimeZone::UTC, off);
+    Script s(u"s1"_s);
+    board->apply({s.turn(kNoon), s.ask(kNoon, u"May I?"_s)});
+    tickAt(board, kNoon + 1h);
+    QCOMPARE(told(board), 0);
+    // As after an upgrade that knows more kinds, or a change of the config file.
+    board.reopen(NoticeRules());
+    board->tick();
+    QCOMPARE(told(board), 0);
+    board->apply({s.tool(kNoon + 1h), s.ask(kNoon + 1h, u"And now?"_s)});
+    tickAt(board, kNoon + 1h + 1min);
+    QCOMPARE(told(board), 1);
+    // Off and on again is the same.
+    board.reopen(off);
+    board->apply({s.tool(kNoon + 1h + 2min), s.ask(kNoon + 1h + 2min, u"Again?"_s)});
+    board.setTime(kNoon + 2h);
+    board.reopen(NoticeRules());
+    board->tick();
+    QCOMPARE(told(board), 1);
+}
+
+void NoticesTest::errorsAndStuckOnlyWhenOn()
+{
+    for (const bool on : {false, true}) {
+        TestBoard board({}, QTimeZone::UTC, on ? everyKind() : NoticeRules());
+        Script failed(u"s1"_s);
+        Script silent(u"s2"_s);
+        board->apply({failed.turn(kNoon), failed.event(EventType::TurnError, kNoon + 1s),
+                      silent.turn(kNoon)});
+        tickAt(board, kNoon + 2min);
+        QCOMPARE(kinds(board), on ? QStringList{u"error"_s} : QStringList());
+        tickAt(board, kNoon + 30min);
+        QCOMPARE(kinds(board), on ? QStringList({u"error"_s, u"stuck"_s}) : QStringList());
+    }
+}
+
+void NoticesTest::stuckOncePerSpell()
+{
+    TestBoard board({}, QTimeZone::UTC, everyKind());
+    Script s(u"s1"_s);
+    board->apply({s.turn(kNoon)});
+    for (int minute = 1; minute < 60; ++minute)
+        tickAt(board, kNoon + std::chrono::minutes(minute));
+    QCOMPARE(kinds(board), QStringList{u"stuck"_s});
+    board->apply({s.tool(kNoon + 1h)});
+    tickAt(board, kNoon + 1h + 5min);
+    QCOMPARE(told(board), 1);
+    tickAt(board, kNoon + 2h);
+    QCOMPARE(told(board), 2);
+    const QList<Notice> notices = board.store().noticesAfter(0, kNoTime);
+    QVERIFY(notices.at(0).waitEventId != notices.at(1).waitEventId);
+}
+
+void NoticesTest::finishingATurnIsQuiet()
+{
+    TestBoard board({}, QTimeZone::UTC, everyKind());
+    Script s(u"s1"_s);
+    board->apply({s.turn(kNoon), s.turnEnd(kNoon + 1min)});
+    tickAt(board, kNoon + 3h);
+    board->apply({s.end(kNoon + 3h)});
+    tickAt(board, kNoon + 3h + 5min);
+    QCOMPARE(told(board), 0);
+}
+
+void NoticesTest::showsInTheFeed()
+{
+    TestBoard board;
+    Script s(u"s1"_s);
+    board->apply({s.turn(kNoon), s.ask(kNoon, u"May I?"_s)});
+    tickAt(board, kNoon + 1min);
+    board->apply({s.tool(kNoon + 2min)});
+    const auto check = [&] {
+        for (const ActivityPage &page :
+             {board->activity({}, 100), board->history(s.key(), {}, 100).page}) {
+            QList<Activity> notices = page.entries;
+            notices.removeIf([](const Activity &a) { return a.kind != ActivityKind::Notice; });
+            QCOMPARE(notices.size(), 1);
+            QCOMPARE(notices.first().detail, u"needs_input"_s);
+            QCOMPARE(notices.first().state, SessionState::NeedsInput);
+            QVERIFY(notices.first().time == kNoon + 1min);
+        }
+    };
+    check();
+    board.reopen();
+    check();
+    tickAt(board, kNoon + 12h); // as it does all the time
+    board.setTime(kNoon + std::chrono::days(36));
+    while (board->prune()) {
+    }
+    QCOMPARE(board->activity({}, 100).entries.size(), 0);
+}
+
+void NoticesTest::ticksOftenEnough()
+{
+    TestBoard board;
+    QVERIFY(board->tickInterval() == 15s);
+    NoticeRules rules;
+    rules.after = 10min;
+    board.reopen(rules);
+    QVERIFY(board->tickInterval() == 30s);
+    rules.after = 0ms;
+    board.reopen(rules);
+    QVERIFY(board->tickInterval() == 1s);
+}
+
+void NoticesTest::readsItsSettings()
+{
+    QString error;
+    const auto defaults = NoticeRules::fromJson(QJsonValue(QJsonValue::Undefined), error);
+    QVERIFY(defaults);
+    QVERIFY(defaults->isOn(u"needs_input"));
+    for (const auto kind : {u"error"_s, u"stuck"_s, u"ci_failed"_s, u"pr_merged"_s, u"x"_s})
+        QVERIFY2(!defaults->isOn(kind), qPrintable(kind));
+    const auto rules = NoticeRules::fromJson(
+        QJsonObject{{"needs_input"_L1, false}, {"ci_failed"_L1, true}, {"after"_L1, u"90s"_s}},
+        error);
+    QVERIFY2(rules, qPrintable(error));
+    QVERIFY(!rules->isOn(u"needs_input"));
+    QVERIFY(rules->isOn(u"ci_failed"));
+    QVERIFY(rules->after == 90s);
+}
+
+void NoticesTest::refusesWrongSettings_data()
+{
+    QTest::addColumn<QJsonValue>("json");
+    QTest::addColumn<QString>("named");
+    QTest::newRow("no object") << QJsonValue(true) << u"notify"_s;
+    QTest::newRow("a kind that is none") << QJsonValue(QJsonObject{{"done"_L1, true}}) << u"done"_s;
+    QTest::newRow("no bool") << QJsonValue(QJsonObject{{"stuck"_L1, 1}}) << u"stuck"_s;
+    QTest::newRow("no time") << QJsonValue(QJsonObject{{"after"_L1, 60}}) << u"after"_s;
+}
+
+void NoticesTest::refusesWrongSettings()
+{
+    QFETCH(QJsonValue, json);
+    QFETCH(QString, named);
+    QString error;
+    QVERIFY(!NoticeRules::fromJson(json, error));
+    QVERIFY2(error.contains(named), qPrintable(error));
+}
+
+void NoticesTest::writesTheSimpleStyle()
+{
+    Notice notice;
+    notice.kind = u"needs_input"_s;
+    notice.title = u"Fix the tray icon"_s;
+    notice.project = u"example/shop"_s;
+    notice.machine = u"laptop"_s;
+    notice.question = u"Should I merge it?"_s;
+    QCOMPARE(noticeTitle(notice), u"Needs input: Fix the tray icon"_s);
+    QCOMPARE(noticeBody(notice), u"Should I merge it? (example/shop, laptop)"_s);
+    notice.question.clear();
+    QCOMPARE(noticeBody(notice), u"example/shop, laptop"_s);
+    notice.project.clear();
+    QCOMPARE(noticeBody(notice), u"laptop"_s);
+    notice.kind = u"from_the_future"_s;
+    QCOMPARE(noticeTitle(notice), u"Fix the tray icon"_s);
+}
+
+QTEST_GUILESS_MAIN(NoticesTest)
+#include "tst_notices.moc"

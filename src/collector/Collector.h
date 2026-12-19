@@ -14,6 +14,7 @@ class Api;
 class Board;
 class HttpServer;
 class LiveStream;
+class Ntfy;
 class Store;
 struct CollectorConfig;
 
@@ -37,8 +38,9 @@ public:
 
 private:
     void open(const CollectorConfig &config); // throws a StoreError
-    void startClocks(const CollectorConfig &config);
+    void startClocks();
     void prune();
+    void sendToPhone();
 
     const AppPaths m_paths;
     InstanceLock m_lock;
@@ -49,6 +51,8 @@ private:
     std::unique_ptr<LiveStream> m_stream;
     std::unique_ptr<Api> m_api;
     std::unique_ptr<HttpServer> m_server;
+    std::unique_ptr<Ntfy> m_ntfy;
+    qint64 m_sentToPhone = 0; // the last notice
     QTimer m_tick;
     QTimer m_prune;
 };
