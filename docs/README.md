@@ -12,6 +12,7 @@ Start with the design, then the milestones. The rest is detail to read when work
 | [claude-code.md](claude-code.md) | how Claude Code's hooks, transcript and `claude -p` behave |
 | [platforms.md](platforms.md) | how Windows and macOS behave: processes, notifications, starting at logon, TLS |
 | [other-agents.md](other-agents.md) | the plan for Codex, Gemini CLI, Antigravity, Cursor and Grok |
+| [codex.md](codex.md) | how Codex's hooks behave, as seen |
 | [antigravity.md](antigravity.md) | how Antigravity's hooks behave, as seen |
 | [mobile.md](mobile.md) | the plan for the Android and iOS apps |
 
