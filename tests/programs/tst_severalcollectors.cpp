@@ -44,6 +44,14 @@ public:
     {
     }
 
+    // Also when a test fails, as only a collector that stops takes its key out of Windows' store.
+    ~CollectorProgram()
+    {
+        if (m_program && m_program->process().state() == QProcess::Running)
+            m_program->stop();
+    }
+    Q_DISABLE_COPY_MOVE(CollectorProgram)
+
     const AppPaths &paths() const { return m_paths; }
     quint16 port() const { return m_port; }
     QString place() const { return u"127.0.0.1:%1"_s.arg(m_port); }
