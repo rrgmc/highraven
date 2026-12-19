@@ -87,7 +87,7 @@ Up to three columns side by side, each with one view, Activity or Hours. It is f
 - There are as many columns as fit at about 300 dp each. The others are reached by swiping.
 - Each column's header chooses what it shows. That is the whole configuration: no splits, tabs or sizes.
 - A tap on a session opens its details over the board.
-- A setting keeps the screen on while the board shows.
+- A setting keeps the screen on while the board shows, off at first. An old iPad [lost charge](platforms.md#not-tried-yet) that way even on its charger, so its energy use is measured in V4.
 
 ### A session's row
 
@@ -248,7 +248,7 @@ Done when each answer is in [platforms.md](platforms.md), and this document is c
 
 **V3 Android, tablet.** Browse, board, and moving between the layouts as the window changes.
 
-**V4 iOS.** The same on the iPad, and on an iPhone in the simulator.
+**V4 iOS.** The same on the iPad, and on an iPhone in the simulator. Its energy use with the board open for an hour is measured on the iPad.
 
 **V5 Packages.** A signed APK in the releases for Android. For iOS, the steps to build and install it from Xcode: an app signed with a free Apple account runs for 7 days, with a paid one for a year.
 

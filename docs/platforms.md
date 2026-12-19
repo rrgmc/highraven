@@ -219,7 +219,8 @@ On the iPad, measured in the same way: **0.7 to 0.9 s** in five cold starts of a
 
 - iOS: a real device with a version after iPadOS 17.
 - Tailscale on both systems, left out for now: the key check, App Transport Security and whether its address needs the permission.
-- An iPad that is locked, or away for longer than 10 minutes, and the battery that a stream uses there.
+- An iPad that is locked, or away for longer than 10 minutes.
+- The energy that the app uses on an iPad. After the hour with the screen on and the stream open, the user saw that the charger did not keep up (iPad of the 6th generation). Nothing was measured, so whether the screen, the stream or the probe's own drawing caused it is not known.
 - The address of a session with Remote Control on, on an iPad that has the Claude app, and on either system with another account signed in. What was seen is in [claude-code.md](claude-code.md#remote-control).
 - ntfy on the iPad, and a tap on its notice, left out for now.
 - The time from opening over mobile data, which needs a way in from outside such as Tailscale.
