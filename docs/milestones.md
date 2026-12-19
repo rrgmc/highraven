@@ -164,7 +164,7 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 - The session list with its filter form, grouping, categories and archive.
 - Activity, Hours and the details window.
 
-**As built** (checked on Windows 11 and in a Debian 13 container; not yet built or looked at on macOS):
+**As built** (checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
 
 - Everything that needs no widget is in `src/ui/data`, a library of its own (`highraven_ui_data`): the connection, the copy of the sessions, and the models of the lists. The widgets are in `src/ui/rows`, `src/ui/sessions` and `src/ui/panels`.
 - [Until M4](design.md#data-in-the-ui) the one collector comes from a config file. M4 writes another `CollectorChoice`, which gives the collectors, the one in use and the authorisation of a request. The button in the window, its menu and the panels work with any.
@@ -173,6 +173,7 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 - With 600 sessions in ten panels on the Windows PC, a change of one session costs each panel about 1 ms, and 5 to 6 ms to paint it. Filling all ten takes 55 to 80 ms (`tst_manysessions` prints them).
 - `highraven_seed <folder>` fills the collector of a scratch data folder with invented sessions in every state. `highraven_pictures` draws the panels, the forms and the details window with the same ones.
 - macOS has a Window menu in every window (Minimise, Zoom, Bring All to Front), which the others do not.
+- On macOS the programs themselves were tried with a scratch folder: the panels fill, a collector that ends or is killed is shown at once and found again, and `openSession` brings the details window to the front, also with every window in the Dock and another app in front.
 - Dragging a session was tested with made-up drag events, not with a mouse.
 
 ## M7 Trays and notifications

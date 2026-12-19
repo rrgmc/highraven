@@ -21,6 +21,7 @@ inline CollectorClient::Timing quickClient()
     CollectorClient::Timing timing;
     timing.firstRetry = std::chrono::milliseconds(20);
     timing.lastRetry = std::chrono::milliseconds(100);
+    timing.firstAnswer = std::chrono::seconds(1);
     return timing;
 }
 

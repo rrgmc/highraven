@@ -27,7 +27,7 @@ private:
     void edit();
     void remove();
     void move(int by);
-    CollectorData::Done done();
+    CollectorData::Done answered();
 
     CollectorData &m_data;
     QListWidget *m_list = nullptr;
