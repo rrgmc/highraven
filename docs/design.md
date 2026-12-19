@@ -322,6 +322,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 ## Open questions
 
+- **Notifications of a headless Reporter on macOS.** They show, and the click arrives, but macOS adds an error that the app "is not open anymore" ([platforms.md](platforms.md#macos)). Unless marking the bundle as a background app removes it, only the tray version notifies on macOS. Whichever Reporter runs there, it lives in an app bundle, since notifications need one, and the bundle's main program is the tray version, because macOS starts that when an old notification is clicked.
 - **The name's trademark.** On 2026-12-18 a web search found no product or trademark called High Raven, and `highraven.app`, `highraven.dev` and the npm and PyPI packages were free. `highraven.com` and the GitHub account `highraven` are taken; the account `high-raven` was free. Before the first release (M9), search the official trademark databases: the bundle identifier and the data folders are hard to change once installed.
 - **The queue's size limit,** next to its 30 days. Set it from the size of real events in M3.
 - **Events older than the collector keeps.** The event log keeps 14 days by default, and a queue can deliver events 30 days old. Two things follow, to settle in M2: a collector must remember event IDs for at least as long as a queue can repeat them, and after a long trip the home collector's history either loses its first weeks or the log must keep longer. Its hourly digests also miss those hours, since an hour is built once.

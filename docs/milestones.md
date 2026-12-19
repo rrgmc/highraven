@@ -29,10 +29,10 @@ Small throwaway programs, run on real machines.
 
 | Check | Windows | macOS | Linux |
 |---|---|---|---|
-| Hook: time | [done](claude-code.md#forwarding-time) | to do | not asked for |
-| Hook: nothing lost | `claude -p` and a stopped Reporter [done](claude-code.md#how-hooks-are-killed); closing a terminal or Desktop session is being logged | to do | not asked for |
+| Hook: time | [done](claude-code.md#forwarding-time) | [done](claude-code.md#forwarding-time) | not asked for |
+| Hook: nothing lost | `claude -p` and a stopped Reporter [done](claude-code.md#how-hooks-are-killed); closing a terminal or Desktop session is being logged | [done](claude-code.md#how-hooks-are-killed) | not asked for |
 | Live stream | short run [done](platforms.md#the-http-server) | not asked for | [done](platforms.md#the-http-server) in a container, except for the hours-long run |
-| Tray and notifications | [done](platforms.md#windows), except for a person's click on one of several | to do, also headless | to do, GNOME and KDE |
+| Tray and notifications | [done](platforms.md#windows), except for a person's click on one of several | [done](platforms.md#macos) for the tray app; being checked: the error on a headless program's click, and a click that opens another app | the probe builds; to do on GNOME and KDE |
 
 The programs are in `probes/m0`, each with its driver.
 
