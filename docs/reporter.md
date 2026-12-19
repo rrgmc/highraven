@@ -145,13 +145,15 @@ One line per session, written on its own machine, saying what is being worked on
 ## Sending
 
 - One queue per paired collector, on disk, oldest first. Events go out in batches, each kept until the collector has answered for it.
-- A collector that does not answer is asked for `/healthz` every 5 s, doubling to 30 s, without holding up anything else. One that says nothing has 5 s to answer, which on macOS also goes for [a refused connection](platforms.md#qt). Its queue goes out when it is back.
+- Each collector has its own connection (`CollectorLink` in `src/paired`, the same for the UI), which looks for it at its last address, at those set by hand, and where [discovery](collector.md#discovery) finds its fingerprint, all at the same time. It is asked for `/healthz` every 5 s, doubling to 30 s, with 5 s to answer, and holds up nothing else. Its queue goes out when it is back.
+- **Which one is followed** is decided by `CollectorRanking`, with no clock or network in it: [the highest one that answers](design.md#finding-and-preferring), down at once and up after a steady minute. At the start, the better ones have 3 s to answer before a lower one is taken.
 - A newer event never overtakes the queue.
 - A refused event is dropped and logged. A batch refused as a whole (`400`, `413`) is sent again one event at a time, and only the wrong one is dropped. Everything else is tried again, a refused token too.
-- The token is shown only to what `/healthz` says is a collector, and no redirect is followed.
+- Nothing is sent, not even the token, before the connection has shown the paired fingerprint. No redirect is followed.
+- **A collector that has removed this machine** gets nothing more, and is not paired with again by itself. Its queue waits within its limits, for when the user pairs it again.
 - **Limits: 30 days and 256 MB per collector,** the oldest first. Real events are about 560 bytes each, 2,400 at most, and a busy day had some 4,200 of them, so 30 such days fill under a third of it.
-- The queue is files of JSON lines, 4 MB each, in `reporter/queues/<collector>`, with the place of the last event sent in a file beside them. After a crash some events can go twice, which the collector does not count twice.
-- With no collector set, events are dropped, and `status` says so.
+- The queue is files of JSON lines, 4 MB each, in `reporter/queues/<the first 16 digits of its fingerprint>`, with the place of the last event sent in a file beside them. After a crash some events can go twice, which the collector does not count twice.
+- With no collector paired, events are dropped, and `status` says so. A queue goes when its collector is taken off the list.
 
 ## Notifications
 
@@ -174,7 +176,8 @@ The first version shows simple notifications, in one fixed look. Later they beco
 | `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries and the last error (from M7 the notifications too), and with `--dir <config folder>` whether the hooks are in it |
 | `autostart on`, `autostart off` | starting at logon |
 | `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe |
-| `pair`, `collectors` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address; list and rank them |
+| `pair [<address>]` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address |
+| `collectors` | list them in their order, with whether each answers. `collectors first <which>` prefers one, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
 | `summary`, `link` | run by a session |
 | `summarize --session <id> [--dry-run]` | the automatic summary, once, by hand |
 | `skill` | write the skill into a config folder (`--dir`), or print it; a file someone else wrote is kept, unless `--force` |
@@ -196,11 +199,12 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 
 | Key | What | Default |
 |---|---|---|
-| `machine` | this machine's name | the system's |
-| `collectors` | `[{"name", "address", "token"}]`; plain `http` only to this machine. By hand until M4 | none |
+| `machine` | this machine's name, which a collector learns when they pair | the system's |
 | `accounts` | `{"<config folder>": "<label>"}`, for hooks without `--account` | none |
 | `heartbeat_seconds` | the throttle; 0 sends every tool's end | 30 |
 | `summaries` | `automatic`, `interval_minutes`, `model`, `claude` (the program), `prompts` (how many are kept) | off, 15, `haiku`, found, 5 |
+
+The paired collectors are in `reporter/collectors.json`, with their tokens, readable by its owner only. Programs change it, not people. Reporter does not start with one that it cannot read, and then the hooks' events wait in the spool.
 
 What Reporter logs is in `reporter/reporter.log` too, since a program that a hook started has no stderr. Past 1 MB it becomes `reporter.log.1`. It holds no prompts and no replies.
 

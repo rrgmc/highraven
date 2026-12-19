@@ -134,10 +134,25 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 - [Discovery](collector.md#discovery): the responder and `CollectorSeeker`. Only tried on loopback and with invented networks, never with a real broadcast.
 - What the systems' TLS does is in [platforms.md](platforms.md#tls). On Windows, Schannel leaves a copy of the key, which the collector has to delete (`removeStoredKey`).
 
-**Left for the second part:**
+**As built, the second part** (checked on Windows 11 and in a Debian 13 container, and not yet between two computers):
 
-- The collector: HTTPS on every address with `serverTls`, the route `/pair`, the `machines` table and `/machines`, `AccessList` on the stored hashes, `pairing.json` at each start, `removeStoredKey` after the start and at the stop, the discovery responder, its name, and the `pair` command.
-- Reporter and the UI: `useSystemTls` first, the paired collectors in a private file, the lists and dialogs, the `pair` command, the ranked list, moving between collectors, and a queue for each.
+- The collector speaks HTTPS on every address, or only on the one that [`listen`](collector.md#configuration-and-commands) names, and has the `machines` table, `/machines`, `/pairing`, discovery, and the `pair` and `machines` commands. Plain HTTP and the token set by hand are gone.
+- [A guard in front of Qt's server](protocol.md#what-a-stranger-can-make-it-hold) limits what a stranger can make it hold.
+- `src/paired` is what Reporter and the UI share: the list of collectors, the connection to each, the ranking, and pairing from the machine's side. `CollectorWatch::currentChanged` tells that another collector is followed, which M7's notifications need. The UI has the same in `CollectorChoice::currentChanged`.
+- `src/dialogs` has the dialogs, which need only a list of collectors or a connection, so the tray menus of M7 can open them: `ConnectDialog`, `CollectorsDialog`, `MachinesDialog` and `PairMachineDialog`.
+- `tst_severalcollectors` runs two collectors and a Reporter as the real programs on loopback: paired by the commands, the preferred one stopped and back with nothing doubled, a collector with another key at a known address, a machine removed and paired again, and a changed port found by discovery.
+
+**To try it between two computers** (nothing here was done on a real network):
+
+1. On the collector's computer (A), start `highraven-collector run`. Windows asks whether it may use the network: allow **private** networks only. Without the question, add an inbound rule for the program, for UDP 47610 and TCP 47611, on private networks only. On macOS, allow incoming connections if it asks. The other computer needs no rule, and the network must be set as private in Windows.
+2. On A, run `highraven-collector pair`, or choose **Pair a machine…** in the UI.
+3. On the other computer (B), open the UI and choose **Connect to a collector…**. A must be in the list as open: that is the real broadcast, which has never been tried. If it is not, type A's address, which tells a blocked broadcast from a blocked port.
+4. Compare the numbers, and say yes on both. A lists B, and B's UI shows A's sessions.
+5. Give B a collector of its own (`highraven-collector run`). It pairs by itself, and takes the second place under **Collectors…**.
+6. Take B off the network and work there for a while. B's UI moves to its own collector within seconds. Back on the network, A gets what it missed, with nothing doubled, and B's UI returns to it after about a minute.
+7. Give A another address, such as with another network, and see that B finds it again within a minute or so.
+8. On A, remove B under **Paired machines…**. B's UI says so at once. Pair it again, and see that A lists it once.
+9. On B, choose **Manage categories…**, then **Copy…**.
 
 Done when a laptop with its own collector is taken off the network, keeps a live board, and the home collector catches up on return with nothing doubled; and when a new machine is paired without copying or typing a key.
 

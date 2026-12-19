@@ -174,19 +174,22 @@ Keys and tokens are the programs' business. Nobody sees one, copies one, or open
 2. On the other machine, **Connect to a collector…**, in Reporter's tray menu and in the UI, lists by name the collectors that discovery finds open for pairing. The UI offers it by itself when the machine has none.
 3. Picking one shows the same six-digit number on both machines. When they match, **Allow** on the collector and **They match** on the machine finish it, in any order.
 
+- **Pairing is opened at the collector only,** by its tray menu, its `pair` command, or the UI of the same computer. From the UI of another machine it would let whoever sits there bring in a third one, without the collector's user knowing.
 - **The number is compared, never typed.** Both sides compute it from the collector's key, as each of them sees it, from a one-time secret of the machine, and from a random value each, to which they are bound before they see the other's. So a program in between cannot make both machines show the same number. It proves the collector's fingerprint as well, which the machine then keeps. [protocol.md](protocol.md#pairing) has the messages and the reasoning.
 - **Both sides have to say yes.** With Allow alone, a false collector on the network could allow the machine itself, and get its events.
-- **On the collector's own machine there are no steps:** Reporter and the UI pair over loopback, through a file that only their user can read.
+- **On the collector's own machine there are no steps:** Reporter and the UI pair over loopback, through a file that only their user can read, whichever comes first. It takes the last place in the ranked list, behind the collectors that were picked by hand. One that the user takes off the list is not paired by itself again.
 - **When discovery cannot find it** (Tailscale, another subnet, a container), the list has a field for a name or address. The rest is the same.
 - **With no display,** `highraven-collector pair` and `highraven-reporter pair` do the same in a terminal: a list, the number, and a yes or no.
-- **Paired machines** are listed by name in the collector's tray and in the UI, with when each was last heard from and a **Remove** button.
+- **Paired machines** are listed by name in the collector's tray and in the UI, with when each was last heard from and a **Remove** button. A removed machine is refused at once, its open connections end, and it is told why. It keeps the collector in its list, with what waits for it, until it is paired again or the user takes it off.
+- **Reporter, the UI and the commands share one list** of collectors (`reporter/collectors.json`), so pairing in one of them is pairing for all, and the collector lists the computer once. Pairing again takes the place of the old entry on both sides.
 
 ### Finding and preferring
 
 - Each machine keeps a **ranked list** of the collectors it is paired with. For each one it knows the last address that worked, any address set by hand (such as a Tailscale name, which discovery cannot find), and what [LAN discovery](collector.md#discovery) answers.
 - Discovery waits for every answer within its second, instead of taking the first, and considers only paired fingerprints, except to list collectors for pairing.
 - The UI and the notifications follow the **highest-ranked collector that answers**. They move down the list when it stops answering, and back up once a better one has answered steadily for a minute.
-- In the UI, a collector can also be chosen by hand. The window always shows which one it is on, and whether that was chosen or automatic.
+- Nothing waits for a collector that is off: all are asked at the same time, and one that stops is left at once.
+- In the UI, a collector can also be chosen by hand, until the program ends. It stays chosen while it does not answer. The window always shows which one it is on, and whether that was chosen or automatic.
 
 ### Delivery
 
@@ -294,7 +297,7 @@ When the current collector does not know the session, as with a notification fro
 - **What the user looks at stays in its place** when sessions come, go or move, and so does the selection.
 - **A change shows when the collector tells it,** never before, so every window and every computer shows the same.
 - **Archived sessions** are in the copy only while a panel shows them. The details window asks the collector for a session that the copy does not have.
-- **Until M4** there is one collector, on this machine, over plain HTTP. The UI takes its address and token from `collector/config.json` of the same data folder, or from its own `ui/config.json`: `{"collector": {"name": "Home", "address": "http://127.0.0.1:47611", "token": "…"}}`. An address on another machine is refused, because plain HTTP would show the token to the network. `CollectorChoice` (in `src/ui/data`) is the interface behind which M4 puts the paired ones.
+- **Which collector** comes through `CollectorChoice` (in `src/ui/data`): `PairedChoice` gives the paired ones. With none, the panels offer **Connect to a collector…**. The button in the window has the choice, the list with its order and addresses, the machines, and on the collector's own computer **Pair a machine…**. The dialogs are in `src/dialogs`, which the tray menus use too.
 
 ### Storage
 
