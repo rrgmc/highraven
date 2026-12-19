@@ -25,6 +25,12 @@
       "cacheVariables": { "CMAKE_CONFIGURATION_TYPES": "Release" }
     },
     {
+      "name": "windows-ci",
+      "inherits": "windows-ninja",
+      "displayName": "Windows as CI builds it: without precompiled headers",
+      "cacheVariables": { "HIGHRAVEN_PRECOMPILE": "OFF" }
+    },
+    {
       "name": "macos",
       "inherits": "base",
       "displayName": "macOS (universal)",
@@ -35,6 +41,12 @@
         "CMAKE_OSX_ARCHITECTURES": "arm64;x86_64"
       },
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" }
+    },
+    {
+      "name": "macos-ci",
+      "inherits": "macos",
+      "displayName": "macOS as CI builds it: for this Mac's processor only",
+      "cacheVariables": { "CMAKE_OSX_ARCHITECTURES": "" }
     },
     {
       "name": "macos-asan",
@@ -73,7 +85,9 @@
     { "name": "windows", "configurePreset": "windows", "configuration": "Release" },
     { "name": "windows-debug", "configurePreset": "windows", "configuration": "Debug" },
     { "name": "windows-ninja", "configurePreset": "windows-ninja", "configuration": "Release" },
+    { "name": "windows-ci", "configurePreset": "windows-ci", "configuration": "Release" },
     { "name": "macos", "configurePreset": "macos", "configuration": "Release" },
+    { "name": "macos-ci", "configurePreset": "macos-ci", "configuration": "Release" },
     { "name": "macos-debug", "configurePreset": "macos", "configuration": "Debug" },
     { "name": "macos-asan", "configurePreset": "macos-asan", "configuration": "RelWithDebInfo" },
     { "name": "macos-tsan", "configurePreset": "macos-tsan", "configuration": "RelWithDebInfo" },
@@ -92,7 +106,9 @@
     { "name": "windows", "inherits": "base", "configurePreset": "windows", "configuration": "Release" },
     { "name": "windows-debug", "inherits": "base", "configurePreset": "windows", "configuration": "Debug" },
     { "name": "windows-ninja", "inherits": "base", "configurePreset": "windows-ninja", "configuration": "Release" },
+    { "name": "windows-ci", "inherits": "base", "configurePreset": "windows-ci", "configuration": "Release" },
     { "name": "macos", "inherits": "base", "configurePreset": "macos", "configuration": "Release" },
+    { "name": "macos-ci", "inherits": "base", "configurePreset": "macos-ci", "configuration": "Release" },
     { "name": "macos-debug", "inherits": "base", "configurePreset": "macos", "configuration": "Debug" },
     { "name": "macos-asan", "inherits": "base", "configurePreset": "macos-asan", "configuration": "RelWithDebInfo" },
     { "name": "macos-tsan", "inherits": "base", "configurePreset": "macos-tsan", "configuration": "RelWithDebInfo" },
