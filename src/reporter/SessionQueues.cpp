@@ -12,6 +12,7 @@
 #include "reporter/Text.h"
 #include "reporter/ToolPaths.h"
 
+#include <QCryptographicHash>
 #include <QTimeZone>
 
 #include <algorithm>
@@ -63,6 +64,7 @@ struct SessionQueues::Work {
     AgentEvent read;
     QStringList repositories; // the folders of event.repos, in the same order
     bool looksOn = false;     // whether it goes out is up to the transcript
+    std::optional<ProcessIdentity> gone = std::nullopt; // an end that the agent did not say
 };
 
 // What the files say of the repositories that an event touches, and of those known before.
@@ -106,6 +108,24 @@ void SessionQueues::take(const HandOver &handOver)
     }
     const QString key = read->event.sessionKey();
     m_queues[key].waiting.append({handOver.id, std::move(*read), m_clock.elapsed()});
+    advance(key);
+}
+
+void SessionQueues::endSession(const QString &key, const ProcessIdentity &process,
+                               const QDateTime &at, bool known)
+{
+    const CachedSession *session = m_cache.find(key);
+    if (!session)
+        return;
+    AgentEvent read;
+    Event &event = read.event;
+    event.type = EventType::SessionEnd;
+    event.agent = session->agent;
+    event.sessionId = session->id;
+    event.time = toTime(at);
+    // Filled in when its turn comes. Until then it says whether the time of the end is known.
+    event.lastSeenAt = known ? Time() : event.time;
+    m_queues[key].waiting.append({{}, std::move(read), m_clock.elapsed(), process});
     advance(key);
 }
 
@@ -160,6 +180,7 @@ void SessionQueues::advance(const QString &key)
     work->key = key;
     work->id = next.id;
     work->read = std::move(next.read);
+    work->gone = next.gone;
     findRepositories(work);
 }
 
@@ -237,14 +258,23 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
     AgentEvent &read = work->read;
     Event &event = read.event;
     event.machine = m_config.machine;
+    if (work->gone) {
+        if (fillInEnd(event, *work->gone))
+            finish(work);
+        else
+            end(work, true);
+        return;
+    }
     if (event.account.isEmpty())
         event.account = m_config.accountOf(read.configFolder, read.transcript);
 
     if (event.type == EventType::SessionEnd) {
-        m_cache.remove(work->key);
-        if (m_summaries)
-            m_summaries->forget(work->key);
-        m_throttle.passes(event);
+        if (isAlreadyEnded(read)) {
+            end(work, true);
+            return;
+        }
+        m_ends.insert(work->key, {event.time, std::nullopt});
+        forget(work->key);
         askForNames(work);
         return;
     }
@@ -279,6 +309,9 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         session->lastEvent = QDateTime::currentDateTimeUtc();
         session->lastEventId = work->id;
         session->record(read, m_config.summaries.prompts);
+        if (event.open)
+            session->localLink = event.open->local;
+        noteProcess(*session, read);
     }
     if (found) {
         session->forget(found->gone);
@@ -314,6 +347,74 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         return;
     }
     askForNames(work);
+}
+
+// Whether this end, which the agent's own hook says, comes after endSession() has said it.
+bool SessionQueues::isAlreadyEnded(const AgentEvent &read) const
+{
+    const QString key = read.event.sessionKey();
+    const auto last = m_ends.constFind(key);
+    return last != m_ends.constEnd() && last->gone && !m_cache.contains(key) &&
+           (read.process.kind == SessionProcess::Kind::NotSaid ||
+            read.process.process == *last->gone);
+}
+
+// The newest event says what runs the session, not the last one that came: hooks overlap, and what
+// was spooled comes late.
+void SessionQueues::noteProcess(CachedSession &session, const AgentEvent &read)
+{
+    const Event &event = read.event;
+    // What comes after the end of its session says nothing of one that is open.
+    const auto last = m_ends.constFind(event.sessionKey());
+    const bool isLate = last != m_ends.constEnd() && event.time <= last->time;
+    if (isLate || event.time < session.newest)
+        return;
+    session.newest = event.time;
+    if (read.process.kind == SessionProcess::Kind::NotSaid)
+        return;
+    std::optional<ProcessIdentity> process;
+    if (read.process.kind == SessionProcess::Kind::Known)
+        process = read.process.process;
+    if (session.process == process)
+        return;
+    session.process = process;
+    emit processesChanged();
+}
+
+// The end of a session whose process is gone. False when that is not its end, or not any more.
+bool SessionQueues::fillInEnd(Event &event, const ProcessIdentity &gone) const
+{
+    const CachedSession *session = m_cache.find(event.sessionKey());
+    if (!session || session->process != gone)
+        return false;
+    // The same for the same end, so that one that is sent twice counts once. Another when the
+    // process was heard of again, as from a hook that outlived it.
+    const QString what = event.sessionKey() + u'\n' + QString::number(gone.id) + u'\n' +
+                         gone.started + u'\n' + session->lastEventId;
+    event.id =
+        QString::fromLatin1(
+            QCryptographicHash::hash(what.toUtf8(), QCryptographicHash::Sha256).toHex().first(32)) +
+        u"-gone"_s;
+    event.origin = EventOrigin::Liveness;
+    event.reason = u"process_exit"_s;
+    event.account = session->account;
+    if (session->localLink)
+        event.open = OpenLinks{.web = {}, .app = {}, .local = *session->localLink};
+    // A hook notes its time once it runs, which can be just after the end of what started it.
+    event.time = std::max(event.time, session->newest);
+    if (isSet(event.lastSeenAt))
+        event.lastSeenAt = session->newest;
+    return true;
+}
+
+// The session has ended.
+void SessionQueues::forget(const QString &key)
+{
+    m_cache.remove(key);
+    if (m_summaries)
+        m_summaries->forget(key);
+    m_throttle.forget(key);
+    emit processesChanged();
 }
 
 void SessionQueues::addTurnEnd(Event &event, const CachedSession &session,
@@ -552,15 +653,23 @@ void SessionQueues::finish(const WorkPointer &work)
             m_summaries->consider(work->key, event);
         }
     }
+    // Only now: until it is safe, the cache is all that knows of this end.
+    if (work->gone && safe) {
+        qCInfo(reporterLog).noquote()
+            << event.sessionId.first(std::min<qsizetype>(event.sessionId.size(), 8))
+            << "has ended: its process is gone";
+        m_ends.insert(work->key, {event.time, work->gone});
+        forget(work->key);
+    }
     end(work, safe);
 }
 
 void SessionQueues::end(const WorkPointer &work, bool safe)
 {
-    if (safe)
+    if (!safe)
+        qCWarning(reporterLog) << "event" << work->read.event.id << "could not be queued";
+    else if (!work->gone)
         m_handled(work->id);
-    else
-        qCWarning(reporterLog) << "event" << work->id << "could not be queued";
     Queue &queue = m_queues[work->key];
     queue.busy = false;
     if (work->read.event.type == EventType::SessionEnd && queue.waiting.isEmpty())
@@ -582,6 +691,9 @@ void SessionQueues::prune()
     const QDateTime now = QDateTime::currentDateTimeUtc();
     m_cache.prune(now);
     m_throttle.prune(toTime(now));
+    const Time old = toTime(now) - 24h;
+    m_ends.removeIf([old](const auto &end) { return end->time < old; });
+    emit processesChanged();
     const qint64 clock = m_clock.elapsed();
     m_queues.removeIf([clock](const auto &queue) {
         return !queue->busy && queue->waiting.isEmpty() && queue->lastUsed + kForgetQueueMs < clock;

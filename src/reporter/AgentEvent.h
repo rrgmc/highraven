@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/Event.h"
+#include "reporter/SessionProcess.h"
 #include "reporter/ToolCall.h"
 
 #include <QString>
@@ -21,6 +22,8 @@ struct AgentEvent {
     // With its ID, time, session and folder, and what the input alone says. No machine, project or
     // repositories yet.
     Event event;
+
+    SessionProcess process; // what runs the session
 
     QString configFolder; // the agent's, of this session's account; empty for its usual one
 

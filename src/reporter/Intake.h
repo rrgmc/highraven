@@ -6,6 +6,7 @@
 #include <QThread>
 
 #include <chrono>
+#include <functional>
 
 namespace highraven
 {
@@ -44,6 +45,10 @@ public:
     // Once only.
     bool start(QString *error);
     quint16 port() const { return m_port; }
+
+    // Calls `then`, in the sink's thread, once the sink has been given all that is in the spool now
+    // and all that has arrived. Not after stopTaking().
+    void afterEvents(std::function<void()> then);
 
     // An event's work is safe: it is never given again, and its spool file goes. From any thread.
     void handled(const QString &id);

@@ -78,6 +78,15 @@ QString localLink(const QString &appSession)
                                               : QString();
 }
 
+// The program, also while an update has given it another name on Windows, and by its versions'
+// folder, where the program's file is only a number.
+bool isClaude(const QString &path)
+{
+    const QString name = programName(path);
+    return name == "claude"_L1 || name.startsWith("claude.exe.old"_L1) ||
+           path.contains("/claude/versions/"_L1);
+}
+
 class ClaudeAgent : public Agent
 {
 public:
@@ -86,6 +95,11 @@ public:
     std::optional<AgentEvent> read(const HandOver &handOver) const override
     {
         return readClaudeEvent(handOver);
+    }
+    // One for each session, in a terminal, in the desktop app and with `claude -p` alike.
+    SessionProcess process(const HandOver &handOver) const override
+    {
+        return agentProcess(handOver, isClaude);
     }
     void addRemoteLinks(Event &event, const QString &remoteSession) const override
     {

@@ -1,5 +1,6 @@
 #include "reporter/HandOver.h"
 
+#include <QJsonArray>
 #include <QJsonDocument>
 
 #include <algorithm>
@@ -31,6 +32,12 @@ std::optional<HandOver> HandOver::fromJson(const QByteArray &json)
     event.remoteControl = object[u"remote_control"].toBool();
     event.remoteSession = object[u"remote_session"].toString();
     event.appSession = object[u"app_session"].toString();
+    const QJsonArray processes = object[u"processes"].toArray();
+    for (const QJsonValue &process : processes) {
+        event.processes.append({process[u"id"].toInteger(), process[u"started"].toString(),
+                                process[u"program"].toString()});
+    }
+    event.processPlace = object[u"process_place"].toString();
     event.version = object[u"version"].toString();
     event.input = object[u"input"].toObject();
     if (!isEventId(event.id) || !event.at.isValid() || !object[u"input"].isObject())
@@ -56,6 +63,16 @@ QByteArray HandOver::toJson() const
         object[QStringLiteral("remote_session")] = remoteSession;
     if (!appSession.isEmpty())
         object[QStringLiteral("app_session")] = appSession;
+    QJsonArray above;
+    for (const Process &process : processes) {
+        above.append(QJsonObject{{QStringLiteral("id"), process.id},
+                                 {QStringLiteral("started"), process.started},
+                                 {QStringLiteral("program"), process.program}});
+    }
+    if (!above.isEmpty())
+        object[QStringLiteral("processes")] = above;
+    if (!processPlace.isEmpty())
+        object[QStringLiteral("process_place")] = processPlace;
     return QJsonDocument(object).toJson(QJsonDocument::Compact);
 }
 

@@ -66,6 +66,7 @@ private slots:
     void givesWhatArrives();
     void emptiesTheSpoolInOrder();
     void spooledEventsGoBeforeNewerOnes();
+    void saysWhenAllIsGiven();
     void looksAtTheSpoolNowAndThen();
     void givesAnEventOnce();
     void remembersAcrossARestart();
@@ -156,6 +157,29 @@ void IntakeTest::spooledEventsGoBeforeNewerOnes()
     QVERIFY(spool.write(eventOf(2), &m_error));
     QCOMPARE(post(eventOf(4), intake.port()), QByteArray("202"));
     QTRY_COMPARE(sink.numbers, (QList<int>{1, 2, 3, 4}));
+}
+
+// Without waiting for its next look at the spool.
+void IntakeTest::saysWhenAllIsGiven()
+{
+    Recorder sink;
+    Intake intake(*m_paths, sink, {});
+    sink.intake = &intake;
+    QVERIFY(intake.start(&m_error));
+    int calls = 0;
+    intake.afterEvents([&] { ++calls; });
+    QTRY_COMPARE(calls, 1); // also with nothing there
+
+    const Spool spool(*m_paths);
+    for (int i = 1; i <= 50; ++i)
+        QVERIFY(spool.write(eventOf(i), &m_error));
+    qsizetype given = 0;
+    intake.afterEvents([&] {
+        given = sink.numbers.size();
+        ++calls;
+    });
+    QTRY_COMPARE(calls, 2);
+    QCOMPARE(given, 50);
 }
 
 void IntakeTest::looksAtTheSpoolNowAndThen()

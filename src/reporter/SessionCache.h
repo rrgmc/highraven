@@ -1,6 +1,8 @@
 #pragma once
 
+#include "platform/core/ProcessIdentity.h"
 #include "protocol/Capabilities.h"
+#include "protocol/Time.h"
 #include "reporter/CiWaits.h"
 #include "reporter/Transcript.h"
 
@@ -35,6 +37,12 @@ struct CachedSession {
     QDateTime lastEvent;
     // The last one recorded: an event can come again after a crash.
     QString lastEventId;
+    Time newest{}; // when the newest of its events happened
+    // What runs it, when its end is also the session's: that of the newest event.
+    std::optional<ProcessIdentity> process;
+    // Where it can be opened on this machine, which is still so once it has ended. Nothing when its
+    // agent has no such links.
+    std::optional<QString> localLink;
 
     QStringList prompts;    // the last ones, oldest first
     QString reply;          // the last one
@@ -86,7 +94,8 @@ struct CachedSession {
 };
 
 // All sessions that are open on this machine, each with a file of its own in reporter/sessions. An
-// entry goes when its session ends, or after a day without an event. Only a session's own events
+// entry goes when its session ends, or after a day without an event, or a month while its process
+// is known: then Liveness says when it has ended. Only a session's own events
 // make one: whatever can outlive the session asks find(), which then gives nothing.
 class SessionCache
 {
@@ -98,6 +107,7 @@ public:
 
     // Null when there is none. A pointer is good until the next call of at() or remove().
     CachedSession *find(const QString &key);
+    bool contains(const QString &key) const { return m_sessions.contains(key); }
     // Makes an entry when there is none.
     CachedSession &at(const QString &key);
     QStringList keys() const { return m_sessions.keys(); }

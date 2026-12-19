@@ -2,6 +2,7 @@
 
 #include "reporter/AgentEvent.h"
 #include "reporter/AgentHooks.h"
+#include "reporter/SessionProcess.h"
 #include "reporter/Transcript.h"
 
 #include <QList>
@@ -30,6 +31,10 @@ public:
 
     // What a hook's input says. Nothing when that is nothing of a session.
     virtual std::optional<AgentEvent> read(const HandOver &handOver) const = 0;
+    // The process whose end is also the end of the session that a hook came from, out of those
+    // above the hook. A wrong one ends a session that goes on, so where it is not sure there is
+    // none.
+    virtual SessionProcess process(const HandOver &handOver) const = 0;
     // What it can report of its sessions, where that is not everything.
     virtual std::optional<Capabilities> capabilities() const { return std::nullopt; }
     // Adds where the session can be opened from any computer, by its agent's ID for that; none with

@@ -28,6 +28,7 @@ highraven_add_library(highraven_reporter_core
     HookListener.cpp HookListener.h
     Intake.cpp Intake.h
     JsonText.cpp JsonText.h
+    Liveness.cpp Liveness.h
     Log.cpp Log.h
     NoticeClaim.cpp NoticeClaim.h
     NoticePresenter.cpp NoticePresenter.h
@@ -44,6 +45,7 @@ highraven_add_library(highraven_reporter_core
     SendQueue.cpp SendQueue.h
     SessionCache.cpp SessionCache.h
     SessionCommand.cpp SessionCommand.h
+    SessionProcess.cpp SessionProcess.h
     SessionQueues.cpp SessionQueues.h
     ShellCommand.cpp ShellCommand.h
     Skill.cpp Skill.h

@@ -4,7 +4,9 @@
 #include "platform/channel/AutostartCommand.h"
 #include "platform/channel/ProgramChannel.h"
 #include "platform/core/LogFile.h"
+#include "platform/core/ProcessWatch.h"
 #include "platform/core/Programs.h"
+#include "reporter/Liveness.h"
 #include "reporter/Log.h"
 #include "reporter/Notices.h"
 #include "reporter/Outbox.h"
@@ -73,6 +75,7 @@ InstanceLock::Result Reporter::start()
     qCWarning(reporterLog).noquote() << "cannot start:" << m_error;
     m_channel.reset();
     m_notices.reset();
+    m_liveness.reset();
     m_intake.reset();
     m_queues.reset();
     m_outbox.reset();
@@ -124,6 +127,11 @@ bool Reporter::startWork()
     m_queues->setHandled([this](const QString &id) { m_intake->handled(id); });
     if (!m_intake->start(&m_error))
         return false;
+    m_liveness = std::make_unique<Liveness>(
+        *m_cache, *m_queues, systemProcessWatch(),
+        [this](std::function<void()> then) { m_intake->afterEvents(std::move(then)); },
+        Liveness::Options());
+    m_liveness->start();
     m_since = now;
     m_running = true;
     noteWhatToStart();
@@ -139,6 +147,7 @@ void Reporter::stop()
         return;
     m_running = false;
     m_notices->stop();
+    m_liveness.reset(); // what ends from here on is noticed at the next start
     m_intake->stopTaking(m_onPurpose ? Intake::Stop::OnPurpose : Intake::Stop::Ending);
     // What the intake gave before that is still on its way here.
     QCoreApplication::sendPostedEvents(m_intake.get());
