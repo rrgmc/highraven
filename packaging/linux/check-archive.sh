@@ -96,7 +96,7 @@ if [ "$PART" = packages ]; then # as docs/install.md says
         apt-get update && apt-get install -y --no-install-recommends \
             libssl3 libgssapi-krb5-2 libdbus-1-3
     else
-        openssl=openssl-libs
+        openssl="openssl-libs"
         # shellcheck disable=SC1091 # the system's
         . /etc/os-release
         [ "$ID" != fedora ] || [ "$VERSION_ID" -lt 45 ] || openssl=openssl3-libs
@@ -192,8 +192,9 @@ event third
 works "gets an event" until_true sent
 loaded=$(awk '{ print $6 }' "/proc/$(reporter_pid)/maps" | grep '\.so' | sort -u)
 has "Qt's TLS is from the archive" "$loaded" "$PLACE/plugins/tls/libqopensslbackend.so"
-is "OpenSSL is the system's" \
-    "$(echo "$loaded" | grep -E '/lib(ssl|crypto)\.so' | grep -v -c "^$PLACE")" 2
+# On Fedora 45 Kerberos brings OpenSSL 4 as well.
+is "OpenSSL 3 is the system's" \
+    "$(echo "$loaded" | grep -E '/lib(ssl|crypto)\.so\.3' | grep -v -c "^$PLACE")" 2
 is "Qt, ICU, GLib and Brotli are from the archive" \
     "$(echo "$loaded" | grep -E '/lib(Qt6|icu|glib|brotli)' | grep -v "^$PLACE")" ""
 echo "        from the system: $(echo "$loaded" | grep -v "^$PLACE" | sed 's#.*/##' | paste -sd ' ')"
