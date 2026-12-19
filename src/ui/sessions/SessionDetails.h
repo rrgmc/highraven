@@ -17,6 +17,7 @@ class QVBoxLayout;
 namespace highraven
 {
 
+class NoteBar;
 class ActivityModel;
 class PartsWidget;
 
@@ -69,7 +70,7 @@ private:
     QStackedWidget *m_pages = nullptr;
     QSplitter *m_splitter = nullptr;
     QWidget *m_message = nullptr;
-    QLabel *m_note = nullptr;
+    NoteBar *m_note = nullptr;
     QLabel *m_title = nullptr;
     PartsWidget *m_tags = nullptr;
     QToolButton *m_categoryButton = nullptr;

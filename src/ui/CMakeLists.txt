@@ -61,6 +61,7 @@ highraven_add_library(highraven_ui
     style/FlowLayout.cpp style/FlowLayout.h
     style/Icons.cpp style/Icons.h
     style/MessageView.cpp style/MessageView.h
+    style/NoteBar.cpp style/NoteBar.h
     style/PaintedIconEngine.h)
 target_link_libraries(highraven_ui PUBLIC
     highraven_platform_channel highraven_platform_gui highraven_protocol highraven_ui_data
