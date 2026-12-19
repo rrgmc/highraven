@@ -135,6 +135,9 @@ Seen in M0 with Qt 6.10.3, in a Debian 13 container and on Windows.
 - **A client that stops reading** was dropped after 10 s, while three others on the same server saw at most 2 ms of delay.
 - **A client whose network vanishes** shows only once the system's send buffer is full: 3 minutes at 1 KB every 2 s, and far longer on a quiet stream. Set the system's limit on unacknowledged data (`TCP_USER_TIMEOUT` on Linux, `TCP_MAXRT` on Windows, `TCP_RXT_CONNDROPTIME` on macOS): with 30 s it was noticed after 31 s.
 - **`SIGTERM`:** ending the streams first, then leaving the event loop, gave exit code 0 in about a second with five clients connected.
+- **The server reads a request's whole body before the route sees it,** and Qt 6.10 has no setting to limit it (M2). The collector answers 413 over 16 MB, but has already held it in memory. So once it listens on the network (M4), check `Content-Length` before the body, or accept that anyone who reaches the port can make it use memory.
+- **`TCP_USER_TIMEOUT` and its like are set on the socket's descriptor** once the connection is made: Qt has no option for them.
+- **A nested `QEventLoop` still runs after `quit()`** of the application's, so a destructor can wait there for the clients to take the end of their streams (M2).
 - **The client** checks the key in `QNetworkReply::sslErrors` (ignore the errors only when the public key's SHA-256 is the paired one) and again in `encrypted`. A wrong key never got a byte of the stream.
 - **One `QNetworkAccessManager` opens at most six connections to a host,** and a stream holds one of them.
 - **On Windows, Qt uses OpenSSL when it finds one on the `PATH`, else Windows' own TLS (Schannel).** With Schannel a server refuses an elliptic-curve key ("No credentials"), and an RSA key works. So the collector makes an RSA key, which works with both.
