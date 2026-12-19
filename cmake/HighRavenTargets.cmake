@@ -1,8 +1,8 @@
 # The functions that make every library, program and test, so that all get the same options.
 
 option(HIGHRAVEN_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
-# Tried on Windows and Linux. On Linux the build runs in a container with ccache, which serves files
-# best without them, and which then also finds a file that forgets an include.
+# Works with gcc too, but the container of `task linux` has ccache, which serves files best without
+# them, and a build without them finds a file that forgets an include. Not tried on macOS.
 option(HIGHRAVEN_PRECOMPILE "Compile with precompiled Qt and standard headers" ${WIN32})
 set(HIGHRAVEN_SANITIZE "" CACHE STRING "Sanitizers for gcc and clang: address,undefined or thread")
 
