@@ -35,4 +35,6 @@ void ProcessTree::end()
     d->group = 0;
 }
 
+void ProcessTree::setRawArguments(QProcess &, const QString &) {}
+
 } // namespace highraven
