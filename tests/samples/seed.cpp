@@ -66,13 +66,14 @@ int main(int argc, char *argv[])
         return fail(QStringLiteral("usage: highraven_seed <data folder> [<more sessions>]"));
 
     const AppPaths paths(arguments.at(1));
-    if (QFileInfo(paths.configFile(App::Collector)) ==
-        QFileInfo(AppPaths(QString()).configFile(App::Collector)))
-        return fail(QStringLiteral("this is your own data folder: use a scratch one"));
     QFile file(paths.configFile(App::Collector));
-    if (!file.open(QIODevice::ReadOnly))
+    if (!file.exists()) // first: to Qt two files that are not there are the same
         return fail(
             QStringLiteral("there is no collector in this folder: %1").arg(file.fileName()));
+    if (QFileInfo(file) == QFileInfo(AppPaths(QString()).configFile(App::Collector)))
+        return fail(QStringLiteral("this is your own data folder: use a scratch one"));
+    if (!file.open(QIODevice::ReadOnly))
+        return fail(QStringLiteral("%1: %2").arg(file.fileName(), file.errorString()));
     const QJsonObject config = QJsonDocument::fromJson(file.readAll()).object();
     const int port = config.value("port").toInt(paths.ports().collector);
 
