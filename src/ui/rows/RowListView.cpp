@@ -6,6 +6,7 @@
 #include <QDesktopServices>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QResizeEvent>
 #include <QScrollBar>
 
 #include <utility>
@@ -131,6 +132,15 @@ void RowListView::keyPressEvent(QKeyEvent *event)
         return;
     }
     QListView::keyPressEvent(event);
+}
+
+void RowListView::resizeEvent(QResizeEvent *event)
+{
+    QListView::resizeEvent(event);
+    // The height of a row goes by the width, and a list from top to bottom places its rows again
+    // only for another height of its own.
+    if (event->size().width() != event->oldSize().width())
+        scheduleDelayedItemsLayout();
 }
 
 } // namespace highraven

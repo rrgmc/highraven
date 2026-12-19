@@ -241,6 +241,40 @@ private slots:
         }
     }
 
+    void newWidth_data()
+    {
+        QTest::addColumn<QString>("type");
+        QTest::addColumn<QString>("name");
+        QTest::newRow("sessions") << "sessions" << "sessionList";
+        QTest::newRow("activity") << "activity" << "activityList";
+        QTest::newRow("notifications") << "notifications" << "notificationList";
+        QTest::newRow("hours") << "hours" << "hoursList";
+    }
+
+    // Each row begins where the one before ends, also when only the width has changed, as beside a
+    // splitter: in a narrow panel the rows are higher.
+    void newWidth()
+    {
+        QFETCH(QString, type);
+        QFETCH(QString, name);
+        start(type);
+        const RowListView *view = list(qPrintable(name));
+        QTRY_VERIFY(view->model()->rowCount() > 2);
+        for (const int width : {900, 420, 900}) {
+            panel->resize(width, panel->height());
+            QTRY_COMPARE(view->width(), width);
+            const auto areInPlace = [view] {
+                for (int row = 1; row < view->model()->rowCount(); ++row) {
+                    const QRect before = view->visualRect(view->model()->index(row - 1, 0));
+                    if (view->visualRect(view->model()->index(row, 0)).top() != before.bottom() + 1)
+                        return false;
+                }
+                return true;
+            };
+            QTRY_VERIFY_WITH_TIMEOUT(areInPlace(), 1000);
+        }
+    }
+
     void hoursOfOtherDays()
     {
         start("hours");
