@@ -10,6 +10,7 @@ add_subdirectory(platform/core) # Core
 add_subdirectory(platform/channel) # Core, Network
 add_subdirectory(platform/gui)  # Widgets
 add_subdirectory(reporter)      # Core, Network
+add_subdirectory(forge)         # Core, Network
 add_subdirectory(collector)     # Core, Network, HttpServer, Sql
 add_subdirectory(ui/data)       # Core, Network
 add_subdirectory(ui)            # Widgets, Network, Svg

@@ -1,0 +1,373 @@
+#include "forge/ForgeClient.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QUrlQuery>
+
+#include <algorithm>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+using Outcome = ForgeAnswer::Outcome;
+using State = ForgeCheck::State;
+
+constexpr int kMaxRequests = 40; // of one call
+constexpr int kMaxJobPages = 5;  // of 100 jobs
+
+// Ends the whole call: the token is refused or out of quota, or the network failed.
+struct CallEnded {
+    Outcome outcome;
+    QString error;
+};
+
+// This item cannot be answered now; the others can.
+struct ItemFailed {
+    QString error; // empty when only the requests of this call are used up
+};
+
+State jobState(const QString &status, bool mayFail)
+{
+    if (status == "success"_L1)
+        return State::Passed;
+    if (status == "failed"_L1 || status == "canceled"_L1)
+        return mayFail ? State::Passed : State::Failed;
+    if (status == "running"_L1 || status == "canceling"_L1)
+        return State::Running;
+    // A manual job that nobody started does not keep the checks going.
+    if (status == "skipped"_L1 || status == "manual"_L1)
+        return State::Skipped;
+    return State::Queued; // created, pending, preparing, scheduled, waiting_for_…
+}
+
+ForgeCheck checkOf(const QJsonObject &job)
+{
+    const QString status = job.value("status"_L1).toString();
+    ForgeCheck check;
+    check.name = cleanText(job.value("name"_L1).toString());
+    check.url = cleanUrl(job.value("web_url"_L1).toString());
+    check.state = jobState(status, job.value("allow_failure"_L1).toBool());
+    check.startedAt = timeFromText(job.value("started_at"_L1).toString());
+    // How long a job took to fail says nothing about how long it takes.
+    if (status == "success"_L1)
+        check.completedAt = timeFromText(job.value("finished_at"_L1).toString());
+    return check;
+}
+
+QString mergeableOf(const QJsonObject &json)
+{
+    static const QStringList notKnownYet{u""_s,          u"unchecked"_s,         u"checking"_s,
+                                         u"preparing"_s, u"approvals_syncing"_s, u"not_open"_s};
+    const QString status = json.value("detailed_merge_status"_L1).toString();
+    if (json.value("has_conflicts"_L1).toBool() || status == "conflict"_L1 ||
+        status == "need_rebase"_L1)
+        return u"conflicting"_s;
+    // What else holds it up (a review, a pipeline, a draft) is told on its own.
+    return notKnownYet.contains(status) ? u"unknown"_s : u"mergeable"_s;
+}
+
+ForgePull pullOf(const QJsonObject &json)
+{
+    const auto text = [&json](QLatin1StringView key) { return json.value(key).toString(); };
+    ForgePull pull;
+    pull.number = json.value("iid"_L1).toInt();
+    pull.url = cleanUrl(text("web_url"_L1));
+    pull.title = cleanText(text("title"_L1));
+    const QString state = text("state"_L1);
+    // "locked" is one that is being merged.
+    pull.state = state == "merged"_L1 || state == "closed"_L1 ? state : u"open"_s;
+    pull.draft = json.value("draft"_L1).toBool() || json.value("work_in_progress"_L1).toBool();
+    pull.headBranch = text("source_branch"_L1);
+    pull.headSha = text("sha"_L1).toLower();
+    const QString status = text("detailed_merge_status"_L1);
+    if (status == "not_approved"_L1)
+        pull.review = u"review_required"_s;
+    else if (status == "requested_changes"_L1)
+        pull.review = u"changes_requested"_s;
+    pull.mergeable = mergeableOf(json);
+    return pull;
+}
+
+// One call: up to kMaxRequests requests, one after the other.
+class Call
+{
+public:
+    Call(const ForgeEntry &entry, ForgeHttp &http) : m_entry(entry), m_http(http) {}
+
+    ForgeResult ask(const ForgeItem &item);
+
+    std::optional<ForgeQuota> quota() const { return m_quota; }
+    std::optional<std::chrono::seconds> retryAfter() const { return m_retryAfter; }
+
+private:
+    using Parameters = QList<std::pair<QString, QString>>;
+
+    struct Page {
+        enum class Kind { Found, Missing, Forbidden };
+
+        Kind kind = Kind::Found;
+        QJsonDocument json;
+        bool hasMore = false;
+
+        bool isFound() const { return kind == Kind::Found; }
+        QJsonArray list() const
+        {
+            if (isFound() && !json.isArray())
+                throw ItemFailed{u"the answer is not a list"_s};
+            return json.array();
+        }
+    };
+
+    Page get(const QString &path, const Parameters &parameters = {});
+    std::optional<ForgePull> pull(const QString &project, int number);
+    // The number of the newest one; 0 when the branch has none.
+    std::optional<int> pullNumber(const QString &project, const QString &branch,
+                                  const QString &headSha);
+    ForgeCommit commit(const QString &project, const QString &sha);
+    QList<ForgeCheck> checks(const QString &project, qint64 pipeline);
+    int placeInTrain(const QString &project, const QString &target, int number);
+
+    const ForgeEntry &m_entry;
+    ForgeHttp &m_http;
+    int m_requests = 0;
+    std::optional<ForgeQuota> m_quota;
+    std::optional<std::chrono::seconds> m_retryAfter;
+};
+
+// `path` is already escaped, so it must not go through QString::arg(): "%2F" would be a place in
+// it.
+Call::Page Call::get(const QString &path, const Parameters &parameters)
+{
+    if (m_requests >= kMaxRequests || m_http.isOver())
+        throw ItemFailed{};
+    ++m_requests;
+    QUrlQuery query;
+    for (const auto &[name, value] : parameters) {
+        // "+" would mean a space there, and QUrlQuery leaves it as it is.
+        query.addQueryItem(name, QString::fromLatin1(QUrl::toPercentEncoding(value)));
+    }
+    QUrl url(m_entry.api + path, QUrl::StrictMode);
+    url.setQuery(query);
+    QNetworkRequest request(url);
+    request.setRawHeader("PRIVATE-TOKEN", m_entry.token);
+    const ForgeHttp::Answer sent = m_http.get(request);
+    if (sent.status == 0)
+        throw CallEnded{Outcome::Failed, sent.error};
+    if (const auto quota = quotaIn(sent.headers, u"ratelimit-"_s))
+        m_quota = quota;
+    m_retryAfter = retryAfterIn(sent.headers);
+
+    Page page;
+    switch (sent.status) {
+    case 200:
+        break;
+    case 401:
+        throw CallEnded{Outcome::Rejected, {}};
+    case 429:
+        throw CallEnded{Outcome::RateLimited, {}};
+    case 403:
+        if (m_quota && m_quota->remaining == 0)
+            throw CallEnded{Outcome::RateLimited, {}};
+        page.kind = Page::Kind::Forbidden;
+        return page;
+    case 404:
+        page.kind = Page::Kind::Missing;
+        return page;
+    default:
+        throw ItemFailed{u"it answers with status %1"_s.arg(sent.status)};
+    }
+    page.json = QJsonDocument::fromJson(sent.body);
+    if (page.json.isNull())
+        throw ItemFailed{u"the answer is not JSON"_s};
+    page.hasMore = !sent.headers.value("x-next-page").trimmed().isEmpty();
+    return page;
+}
+
+// The project as one escaped segment, its groups included. Nothing for what cannot be one.
+std::optional<QString> projectPath(const QString &path)
+{
+    const QStringList parts = path.split(u'/');
+    const bool isOdd = std::ranges::any_of(parts, [](const QString &part) {
+        return part.isEmpty() || part == "."_L1 || part == ".."_L1;
+    });
+    if (parts.size() < 2 || isOdd)
+        return std::nullopt;
+    return "/projects/"_L1 + QString::fromLatin1(QUrl::toPercentEncoding(path));
+}
+
+ForgeResult Call::ask(const ForgeItem &item)
+{
+    ForgeResult result;
+    result.kind = ForgeResult::Kind::NoAccess;
+    const auto project = projectPath(item.path);
+    if (!project)
+        return result;
+    if (item.number > 0) {
+        result.pull = pull(*project, item.number);
+        if (result.pull)
+            result.kind = ForgeResult::Kind::Answered;
+        return result;
+    }
+    if (item.wantsDefaultBranch) {
+        const Page page = get(*project);
+        if (!page.isFound())
+            return result;
+        result.defaultBranch = page.json["default_branch"_L1].toString();
+    }
+    if (item.wantsPull) {
+        const auto number = pullNumber(*project, item.branch, item.headSha);
+        if (!number)
+            return result;
+        // One that was deleted between the two requests is none.
+        if (*number > 0)
+            result.pull = pull(*project, *number);
+    }
+    if (item.wantsCommit)
+        result.commit = commit(*project, item.headSha);
+    result.kind = ForgeResult::Kind::Answered;
+    return result;
+}
+
+std::optional<ForgePull> Call::pull(const QString &project, int number)
+{
+    const Page page = get(project + "/merge_requests/"_L1 + QString::number(number));
+    if (!page.isFound())
+        return std::nullopt;
+    const QJsonObject json = page.json.object();
+    ForgePull pull = pullOf(json);
+    if (pull.number != number)
+        throw ItemFailed{u"the answer is not the merge request"_s};
+    const QJsonValue pipeline = json.value("head_pipeline"_L1);
+    if (const qint64 id = pipeline["id"_L1].toInteger(); id > 0) {
+        // That of a fork's merge request can be the fork's.
+        const qint64 owner = pipeline["project_id"_L1].toInteger();
+        pull.checks = checks(owner > 0 ? u"/projects/%1"_s.arg(owner) : project, id);
+    }
+    const QString target = json.value("target_branch"_L1).toString();
+    if (pull.state == "open"_L1 && json.value("merge_when_pipeline_succeeds"_L1).toBool() &&
+        !target.isEmpty())
+        pull.mergeQueue = placeInTrain(project, target, number);
+    return pull;
+}
+
+std::optional<int> Call::pullNumber(const QString &project, const QString &branch,
+                                    const QString &headSha)
+{
+    const Page page = get(project + "/merge_requests"_L1, {{u"source_branch"_s, branch},
+                                                           {u"state"_s, u"all"_s},
+                                                           {u"order_by"_s, u"updated_at"_s},
+                                                           {u"sort"_s, u"desc"_s},
+                                                           {u"per_page"_s, u"20"_s}});
+    if (!page.isFound())
+        return std::nullopt;
+    const QJsonArray array = page.list();
+    for (const auto &json : array) {
+        // A fork can have a branch of the same name. Its merge request is this one only when its
+        // head is the very commit.
+        const QJsonValue source = json["source_project_id"_L1];
+        const bool isOwn = !source.isDouble() || source == json["project_id"_L1];
+        if (json["state"_L1].toString() != "closed"_L1 &&
+            json["source_branch"_L1].toString() == branch &&
+            (isOwn || json["sha"_L1].toString().toLower() == headSha))
+            return json["iid"_L1].toInt();
+    }
+    return 0;
+}
+
+ForgeCommit Call::commit(const QString &project, const QString &sha)
+{
+    ForgeCommit commit;
+    const Page pipelines = get(project + "/pipelines"_L1, {{u"sha"_s, sha},
+                                                           {u"order_by"_s, u"id"_s},
+                                                           {u"sort"_s, u"desc"_s},
+                                                           {u"per_page"_s, u"1"_s}});
+    if (!pipelines.isFound()) {
+        commit.status = ForgeCommit::Status::NoAccess;
+        return commit;
+    }
+    if (const qint64 id = pipelines.list().at(0)["id"_L1].toInteger(); id > 0) {
+        commit.checks = checks(project, id);
+        return commit;
+    }
+    const Page known = get(project + "/repository/commits/"_L1 + sha);
+    // The project itself answered just now, so this is about the commit.
+    if (known.kind == Page::Kind::Missing)
+        commit.status = ForgeCommit::Status::NotPushed;
+    else if (known.kind == Page::Kind::Forbidden)
+        commit.status = ForgeCommit::Status::NoAccess;
+    return commit;
+}
+
+// The pipeline's jobs, in the order in which they were made, which is that of the stages.
+QList<ForgeCheck> Call::checks(const QString &project, qint64 pipeline)
+{
+    std::vector<std::pair<qint64, ForgeCheck>> jobs;
+    for (int number = 1; number <= kMaxJobPages; ++number) {
+        const Page page = get(project + "/pipelines/"_L1 + QString::number(pipeline) + "/jobs"_L1,
+                              {{u"per_page"_s, u"100"_s}, {u"page"_s, QString::number(number)}});
+        const QJsonArray array = page.list();
+        for (const auto &job : array)
+            jobs.emplace_back(job["id"_L1].toInteger(), checkOf(job.toObject()));
+        if (!page.hasMore || array.isEmpty())
+            break;
+    }
+    std::ranges::stable_sort(jobs, {}, &std::pair<qint64, ForgeCheck>::first);
+    QList<ForgeCheck> checks;
+    for (const auto &[id, check] : jobs)
+        checks.append(check);
+    return checks;
+}
+
+// From 1. 0 when it is in none, also on a server without merge trains, which are paid for.
+int Call::placeInTrain(const QString &project, const QString &target, int number)
+{
+    try {
+        const Page page = get(
+            project + "/merge_trains/"_L1 + QString::fromLatin1(QUrl::toPercentEncoding(target)),
+            {{u"scope"_s, u"active"_s}, {u"sort"_s, u"asc"_s}, {u"per_page"_s, u"100"_s}});
+        const QJsonArray cars = page.list();
+        for (qsizetype i = 0; i < cars.size(); ++i) {
+            if (cars.at(i)["merge_request"_L1]["iid"_L1].toInt() == number)
+                return static_cast<int>(i) + 1;
+        }
+    } catch (const ItemFailed &) {
+        // The rest of the merge request is known.
+    }
+    return 0;
+}
+
+} // namespace
+
+ForgeAnswer askGitLab(const ForgeEntry &entry, const QList<ForgeItem> &items, ForgeHttp &http)
+{
+    ForgeAnswer answer = noAnswer(Outcome::Answered, items.size());
+    Call call(entry, http);
+    qsizetype failed = 0;
+    try {
+        for (qsizetype i = 0; i < items.size(); ++i) {
+            try {
+                answer.results[i] = call.ask(items.at(i));
+            } catch (const ItemFailed &failure) {
+                if (failure.error.isEmpty())
+                    break; // no requests left, so for none of the others either
+                ++failed;
+                answer.error = forLog(failure.error, entry);
+            }
+        }
+        if (failed > 0 && failed == items.size())
+            answer.outcome = Outcome::Failed;
+    } catch (const CallEnded &ended) {
+        answer.outcome = ended.outcome;
+        answer.error = forLog(ended.error, entry);
+    }
+    answer.quota = call.quota();
+    answer.retryAfter = call.retryAfter();
+    return answer;
+}
+
+} // namespace highraven
