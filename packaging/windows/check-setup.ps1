@@ -1,0 +1,169 @@
+# Tries a finished setup: installs a test copy in a temporary folder, upgrades it while its programs
+# run and hooks come in, and removes it. Shows no window, and leaves the installed copy, the user's
+# home folder and the agents' settings alone.
+#
+#   powershell -ExecutionPolicy Bypass -File packaging\windows\check-setup.ps1 <setup> <Qt folder>
+#
+# The Qt folder, such as $QT_ROOT\6.10.3\msvc2022_64, is only for the plugin that shows no window.
+
+param(
+    [Parameter(Mandatory)] [string]$Setup,
+    [Parameter(Mandatory)] [string]$Qt
+)
+
+$ErrorActionPreference = 'Stop'
+$Setup = (Resolve-Path $Setup).Path
+$base = Join-Path ([IO.Path]::GetTempPath()) ('highraven-setup-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$folder = Join-Path $base 'High Raven' # with a space, as a user could choose
+$userHome = Join-Path $base 'home'
+$data = Join-Path $userHome '.highraven'
+$claude = Join-Path $userHome '.claude'
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\High Raven (test)'
+$menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'High Raven (test)'
+$kept = @{}
+$failures = 0
+
+function Test-That([string]$What, [bool]$Is) {
+    if ($Is) { Write-Host "ok      $What"; return }
+    Write-Host "FAILED  $What"
+    $script:failures++
+}
+
+# Waits for it, and gives the exit code.
+function Invoke-Program([string]$Program, [string]$Arguments) {
+    $process = Start-Process $Program -ArgumentList $Arguments -PassThru -WindowStyle Hidden
+    $null = $process.Handle # or the exit code is lost
+    if (-not $process.WaitForExit(180000)) { throw "$Program does not end" }
+    return $process.ExitCode
+}
+
+function Wait-Until([scriptblock]$Condition, [int]$Seconds = 30) {
+    $until = (Get-Date).AddSeconds($Seconds)
+    while ((Get-Date) -lt $until) {
+        if (& $Condition) { return $true }
+        Start-Sleep -Milliseconds 200
+    }
+    return $false
+}
+
+# The programs that run from the test copy, and no others.
+function Get-Running {
+    Get-Process highraven* -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith("$folder\") -and $_.Name -ne 'highraven-hook' }
+}
+
+function Get-RunningNames { (Get-Running | ForEach-Object Name | Sort-Object -Unique) -join ' ' }
+
+function Install-Copy { Invoke-Program $Setup "/S /TEST /D=$folder" }
+
+function Get-Settings { Get-Content (Join-Path $claude 'settings.json') -Raw }
+
+$all = 'highraven highraven-collector-tray highraven-reporter-tray'
+$environment = @{
+    USERPROFILE = $userHome; HIGHRAVEN_NO_SYSTEM = '1'; QT_QPA_PLATFORM = 'offscreen'
+    QT_QPA_PLATFORM_PLUGIN_PATH = (Join-Path $Qt 'plugins\platforms')
+    QT_PLUGIN_PATH = $null; CLAUDECODE = $null
+    # As on a computer with no Qt and no compiler.
+    PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+}
+try {
+    if (Test-Path $key) { throw "a test copy is installed already: see $key" }
+    $null = New-Item -ItemType Directory $claude, (Join-Path $data 'collector') -Force
+    '{"model": "some-model"}' | Set-Content (Join-Path $claude 'settings.json') -Encoding ascii
+    '{"listen": "127.0.0.1", "port": 0}' |
+        Set-Content (Join-Path $data 'collector\config.json') -Encoding ascii
+    foreach ($name in $environment.Keys) {
+        $kept[$name] = [Environment]::GetEnvironmentVariable($name)
+        [Environment]::SetEnvironmentVariable($name, $environment[$name])
+    }
+    $reporter = Join-Path $folder 'highraven-reporter.exe'
+    $hook = Join-Path $folder 'highraven-hook.exe'
+
+    # ---- A first install
+    Test-That 'installs' ((Install-Copy) -eq 0)
+    foreach ($name in 'highraven', 'highraven-reporter-tray', 'highraven-reporter',
+        'highraven-collector-tray', 'highraven-collector', 'highraven-hook') {
+        Test-That "$name starts" ((Invoke-Program (Join-Path $folder "$name.exe") '--version') -eq 0)
+    }
+    foreach ($file in 'platforms\qwindows.dll', 'styles\qmodernwindowsstyle.dll',
+        'tls\qschannelbackend.dll', 'sqldrivers\qsqlite.dll', 'imageformats\qsvg.dll',
+        'vcruntime140.dll', 'LICENSE') {
+        Test-That "has $file" (Test-Path (Join-Path $folder $file))
+    }
+    Test-That 'is on the list of installed programs' ((Get-ItemProperty $key).InstallLocation -eq $folder)
+    Test-That 'is in the start menu' ((Get-ChildItem $menu).Count -eq 3)
+    Test-That 'starts nothing when nobody is asked' (-not (Get-Running))
+
+    # ---- In use
+    Test-That 'installs the hooks' ((Invoke-Program $reporter "install --dir `"$claude`"") -eq 0)
+    Test-That 'writes the skill' ((Invoke-Program $reporter "skill --dir `"$claude`"") -eq 0)
+    foreach ($name in $all -split ' ') {
+        Start-Process (Join-Path $folder "$name.exe") -WindowStyle Hidden
+    }
+    Test-That 'everything runs' (Wait-Until { (Invoke-Program $reporter 'status') -eq 0 })
+    Test-That 'Reporter finds the collector' (Wait-Until { (& $reporter status) -match 'reached, followed' })
+    'mine' | Set-Content (Join-Path $folder 'mine.txt')
+    'old' | Set-Content (Join-Path $folder 'highraven-hook.old')
+
+    # ---- An upgrade, while hooks come in
+    $before = (Get-Running).Id
+    $hooks = Start-Job -ArgumentList $hook, $environment {
+        param($Hook, $Environment)
+        foreach ($name in $Environment.Keys) { [Environment]::SetEnvironmentVariable($name, $Environment[$name]) }
+        $runs = 0; $errors = 0
+        while ($true) {
+            $runs++
+            try {
+                $event = '{"hook_event_name":"UserPromptSubmit","session_id":"check","cwd":"C:\\","prompt":"x"}'
+                $event | & $Hook --agent claude
+                if ($LASTEXITCODE -ne 0) { $errors++ }
+            } catch { $errors++ }
+            [pscustomobject]@{ Runs = $runs; Errors = $errors }
+        }
+    }
+    $null = Wait-Until { (Receive-Job $hooks -Keep | Select-Object -Last 1).Runs -gt 3 }
+    $code = Install-Copy
+    $null = Wait-Until { (Get-RunningNames) -eq $all }
+    Start-Sleep -Seconds 1
+    Stop-Job $hooks
+    $counted = Receive-Job $hooks | Select-Object -Last 1
+    Remove-Job $hooks
+    Test-That 'upgrades while everything runs' ($code -eq 0)
+    Test-That "starts it all again: $(Get-RunningNames)" ((Get-RunningNames) -eq $all)
+    Test-That 'as new processes' (-not (Get-Running | Where-Object { $before -contains $_.Id }))
+    Test-That "hooks went on: $($counted.Runs) runs, $($counted.Errors) failed" ($counted.Runs -gt 5 -and $counted.Errors -eq 0)
+    Test-That 'the spool is emptied' (Wait-Until { -not (Get-ChildItem (Join-Path $data 'spool') -File -ErrorAction SilentlyContinue) })
+    Test-That 'nothing old is left' (-not (Test-Path (Join-Path $folder 'highraven-hook.old')))
+    Test-That "the user's file stays" (Test-Path (Join-Path $folder 'mine.txt'))
+
+    # ---- An upgrade that cannot be
+    $busy = [IO.File]::Open((Join-Path $folder 'Qt6Core.dll'), 'Open', 'Read', 'Read')
+    $code = Install-Copy
+    $busy.Close()
+    Test-That "gives up when a file stays in use (exit code $code)" ($code -eq 3)
+    Test-That 'and starts again what it stopped' (Wait-Until { (Get-RunningNames) -eq $all })
+
+    # ---- Removing
+    $null = Wait-Until { (Invoke-Program $reporter 'status') -eq 0 }
+    $null = Invoke-Program (Join-Path $folder 'uninstall.exe') '/S /TEST'
+    Test-That 'removes its files' (Wait-Until { -not (Test-Path (Join-Path $folder 'uninstall.exe')) } 60)
+    $left = (Get-ChildItem $folder -Recurse -ErrorAction SilentlyContinue | ForEach-Object Name) -join ' '
+    Test-That "and only its own: $left" ($left -eq 'mine.txt')
+    Test-That 'stops everything' (-not (Get-Running))
+    Test-That 'takes the hooks out' ((Get-Settings) -notmatch 'highraven')
+    Test-That 'and leaves the rest of the settings' ((Get-Settings) -match 'some-model')
+    Test-That 'takes the skill out' (-not (Test-Path (Join-Path $claude 'skills\highraven-summary\SKILL.md')))
+    Test-That 'is off the list of installed programs' (-not (Test-Path $key))
+    Test-That 'is out of the start menu' (-not (Test-Path $menu))
+    Test-That 'leaves the data' (Test-Path (Join-Path $data 'collector\collector.db'))
+}
+finally {
+    foreach ($process in @(Get-Running)) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+    foreach ($name in $kept.Keys) { [Environment]::SetEnvironmentVariable($name, $kept[$name]) }
+    if (Test-Path $key) { Remove-Item $key -Recurse }
+    if (Test-Path $menu) { Remove-Item $menu -Recurse }
+    Start-Sleep -Milliseconds 500
+    Remove-Item $base -Recurse -Force -ErrorAction SilentlyContinue
+}
+if ($failures) { Write-Host "$failures failed"; exit 1 }
+Write-Host 'all well'
