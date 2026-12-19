@@ -220,7 +220,7 @@ On the iPad, measured in the same way: **0.7 to 0.9 s** in five cold starts of a
 - iOS: a real device with a version after iPadOS 17.
 - Tailscale on both systems, left out for now: the key check, App Transport Security and whether its address needs the permission.
 - An iPad that is locked, or away for longer than 10 minutes, and the battery that a stream uses there.
-- The address of a session with Remote Control on, on an iPad, and on either system with another account signed in. On an Android phone [it opened the Claude app](claude-code.md#remote-control).
+- The address of a session with Remote Control on, on an iPad that has the Claude app, and on either system with another account signed in. What was seen is in [claude-code.md](claude-code.md#remote-control).
 - ntfy on the iPad, and a tap on its notice, left out for now.
 - The time from opening over mobile data, which needs a way in from outside such as Tailscale.
 - The notice service through a night and in the phone's deep sleep, its other types for longer than a few seconds, the battery exemption, and a restart of the phone.
