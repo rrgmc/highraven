@@ -8,8 +8,9 @@ namespace highraven
 {
 
 // Ties everything that a child process starts to it, so that all of it ends together: a job that
-// ends its members on Windows, a process group elsewhere. On Windows the child also gets no console
-// window. Make it before the process starts; the process must outlive it.
+// ends its members on Windows, a process group elsewhere, which a program that starts a session of
+// its own (setsid) leaves. On Windows the child also gets no console window. Make it before the
+// process starts; the process must outlive it.
 class ProcessTree
 {
 public:

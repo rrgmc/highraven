@@ -49,14 +49,19 @@ ChildCommand child(const QStringList &arguments)
     }
     // A child of its own, then stays, or ends at once with "leave".
     if (what == u"tree" || what == u"leave") {
-        QProcess::startDetached(
+        // Never deleted, so that it goes on when this process ends. Not a detached one: that has a
+        // session of its own on POSIX, which nothing here could follow.
+        static auto *const grandchild = new QProcess;
+        grandchild->setStandardOutputFile(QProcess::nullDevice());
+        grandchild->setStandardErrorFile(QProcess::nullDevice());
+        grandchild->start(
             QString::fromLocal8Bit(argv[0]),
             {QStringLiteral("--child"), QStringLiteral("beat"), QString::fromLocal8Bit(argv[3])});
         QFile beat(QString::fromLocal8Bit(argv[3]));
         while (!beat.exists())
             QThread::msleep(10);
         if (what == u"leave")
-            std::exit(0);
+            std::_Exit(0);
     }
     // Shows for as long as it lives that it does, at most a minute.
     QFile beat(argc > 3 ? QString::fromLocal8Bit(argv[3]) : QString());
