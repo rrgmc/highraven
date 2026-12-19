@@ -43,6 +43,8 @@ bool waitUntilRunning(Program &program, const QString &name, const QString &fold
 {
     if (name != kUi)
         return program.waitForOutput("running for");
+    if (program.process().state() == QProcess::Starting && !program.process().waitForStarted())
+        return false;
     const QDeadlineTimer deadline(30000); // a sanitizer makes the start slow
     while (!deadline.hasExpired()) {
         if (uichannel::send(AppPaths(folder), uichannel::request(uichannel::ping), 200) ==
