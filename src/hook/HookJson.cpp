@@ -21,15 +21,10 @@ std::string_view trimmed(std::string_view text)
 // The position after the string that starts at `start`, or npos when it does not end.
 std::size_t afterString(std::string_view text, std::size_t start)
 {
-    for (std::size_t i = start + 1; i < text.size(); ++i) {
-        i = text.find_first_of("\"\\", i);
-        if (i == std::string_view::npos)
-            break;
-        if (text[i] == '"')
-            return i + 1;
-        ++i; // what the backslash escapes
-    }
-    return std::string_view::npos;
+    std::size_t i = text.find_first_of("\"\\", start + 1);
+    while (i != std::string_view::npos && text[i] == '\\')
+        i = text.find_first_of("\"\\", i + 2); // after what the backslash escapes
+    return i == std::string_view::npos ? i : i + 1;
 }
 
 } // namespace
