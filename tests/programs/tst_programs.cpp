@@ -414,6 +414,7 @@ void ProgramsTest::collectorTellsItsStatus()
     QVERIFY(before.run());
     QCOMPARE(before.process().exitCode(), 1);
     QVERIFY2(before.output().startsWith("not running"), before.output());
+    QVERIFY2(before.output().contains("pairing.json"), before.output()); // why
 
     Program collector(kCollector, toRun(kCollector, folder.path()));
     collector.start();

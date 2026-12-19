@@ -23,8 +23,8 @@ public:
     QString place() const;
 
 private:
+    QString m_error; // before the client, whose making writes it
     std::unique_ptr<PinnedClient> m_client;
-    QString m_error;
 };
 
 } // namespace highraven
