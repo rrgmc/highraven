@@ -205,6 +205,16 @@ Measured on macOS 27.3, Apple silicon, with the classes of `src/secure` in a pro
 
 - OpenSSL corrects a damaged prime of an RSA key without a word when it signs, so a good signature does not show that the key file is whole. `EVP_PKEY_check` does.
 
+## Linux packages
+
+Found while making the archive of the headless Reporter (M9, Qt 6.10.3):
+
+- **The prebuilt Qt needs glibc 2.34** and the libstdc++ of gcc 11 (`GLIBCXX_3.4.29`): it is built on RHEL 9. So nothing older than Ubuntu 22.04, Debian 12 or RHEL 9 can run it, whatever our own programs are built on.
+- **What it loads without a window:** ICU 73, which comes with it and is 39 of the 52 MB, and from the system GLib, Brotli, zlib, Zstandard, Kerberos and D-Bus. Its TLS plugin loads OpenSSL 3 only when it is first used, so a program starts without OpenSSL and then has no TLS.
+- **It asks for OpenSSL 3 by name,** and so do our programs. Fedora 45 has OpenSSL 4, and `openssl3-libs` beside it for programs like these.
+- **`RUNPATH` does not reach the libraries of a library,** and the old `RPATH` of the program does. GLib from a distribution has neither, so its PCRE beside it is only found with the old kind (`--disable-new-dtags`).
+- **An empty entry in either means the current folder.** CMake can leave such entries when a program was linked for another install path than the one it is installed with. `packaging/linux/package.sh` refuses a hook with any, since its current folder is the session's.
+
 ## Phones and tablets
 
 The answers of the [V0 checks](mobile.md#steps), with the programs in `probes/v0`. **Android is from a real phone,** a Samsung with Android 17 (API 37.0), on the collector's own network, and from an emulator with Android 16 (API 36.1). **iOS is from a real iPad** (6th generation, iPadOS 17.7.11) on the same network, and from a simulator with iOS 27.0, both built with Xcode 27.3. What is still open is [below](#not-tried-yet).
