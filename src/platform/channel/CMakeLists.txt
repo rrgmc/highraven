@@ -4,6 +4,7 @@ highraven_add_library(highraven_platform_channel
     Foreground.h
     ProgramChannel.cpp ProgramChannel.h
     SessionLink.cpp SessionLink.h
+    StopProgram.cpp StopProgram.h
     TakeOver.cpp TakeOver.h
     UiChannel.cpp UiChannel.h
     UiOpener.cpp UiOpener.h)

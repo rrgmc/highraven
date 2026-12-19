@@ -99,6 +99,11 @@ QString AppPaths::reporterStartFile() const
     return dataFolder(App::Reporter) + QStringLiteral("/start.json");
 }
 
+QString AppPaths::agentFoldersFile() const
+{
+    return dataFolder(App::Reporter) + QStringLiteral("/agent-folders.json");
+}
+
 QByteArray AppPaths::mark() const
 {
     QString path = resolved(m_root);
