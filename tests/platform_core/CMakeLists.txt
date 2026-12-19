@@ -1,6 +1,11 @@
 foreach(test tst_apppaths tst_autostart tst_childprocess tst_instancelock tst_privatefiles
-        tst_processwatch tst_startoptions)
+        tst_processwatch tst_servicecontrol tst_servicestates tst_startoptions)
     highraven_add_test(${test}
         SOURCES ${test}.cpp
         LIBRARIES highraven_platform_core)
 endforeach()
+if(WIN32)
+    highraven_add_test(tst_administrator
+        SOURCES tst_administrator.cpp
+        LIBRARIES highraven_platform_core)
+endif()

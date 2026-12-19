@@ -1,5 +1,6 @@
 #include "collector/Collector.h"
 #include "collector/MachineCommands.h"
+#include "collector/ServiceCommand.h"
 #include "collector/StatusCommand.h"
 #include "platform/channel/AutostartCommand.h"
 #include "platform/channel/StopProgram.h"
@@ -36,13 +37,23 @@ int stop(const QString &program, const AppPaths &paths)
     return 0;
 }
 
+// The service has files of its own, so the commands without "service" do not reach it.
+int withHint(int code, const AppPaths &paths)
+{
+    if (code != 0 && isServiceRunning(paths))
+        printErrorLine(u"The collector of this computer runs as a Windows service: say \"service\" "
+                       "before the command, such as \"service status\""_s);
+    return code;
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
 {
     const QString program = u"highraven-collector"_s;
     const QString usage =
-        u"run|stop|status|pair|machines [remove <number or name>]|autostart on|off|status"_s;
+        u"run|stop|status|pair|machines [remove <number or name>]|autostart on|off|status|"
+        "service <command>"_s;
     const StartOptions options = StartOptions::parse(programArguments(argc, argv));
     if (const auto code = options.answer(program, usage))
         return *code;
@@ -51,8 +62,9 @@ int main(int argc, char *argv[])
     const bool removes =
         count == 3 && command == "machines"_L1 && options.rest.at(1) == "remove"_L1;
     const bool autostart = command == "autostart"_L1;
+    const bool service = command == "service"_L1;
     const QStringList commands{u"run"_s, u"stop"_s, u"status"_s, u"pair"_s, u"machines"_s};
-    if (!removes && !autostart && (count != 1 || !commands.contains(command)))
+    if (!removes && !autostart && !service && (count != 1 || !commands.contains(command)))
         return wrongUsage(program, u"expected a command"_s, usage);
 
     const QCoreApplication application(argc, argv);
@@ -64,15 +76,17 @@ int main(int argc, char *argv[])
     if (autostart)
         return runAutostartCommand(program, paths, App::Collector, options.rest,
                                    systemAutostart(paths, App::Collector).get());
+    if (service)
+        return runServiceCommand(program, paths, options.rest);
     if (removes)
-        return removeMachine(paths, options.rest.at(2));
+        return withHint(removeMachine(paths, options.rest.at(2)), paths);
     if (command == "stop"_L1)
         return stop(program, paths);
     if (command == "status"_L1)
-        return printCollectorStatus(paths);
+        return withHint(printCollectorStatus(paths), paths);
     if (command == "pair"_L1)
-        return pairAMachine(paths);
+        return withHint(pairAMachine(paths), paths);
     if (command == "machines"_L1)
-        return printMachines(paths);
-    return run(program, paths);
+        return withHint(printMachines(paths), paths);
+    return withHint(run(program, paths), paths);
 }
