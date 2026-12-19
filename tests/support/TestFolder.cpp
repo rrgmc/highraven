@@ -12,7 +12,8 @@ namespace
 {
 
 // Only bound, and never listening, which would make a firewall ask.
-template <typename Socket> bool isFree(quint16 port)
+template <typename Socket>
+bool isFree(quint16 port)
 {
     return Socket().bind(QHostAddress::LocalHost, port, QAbstractSocket::DontShareAddress) &&
            Socket().bind(QHostAddress::AnyIPv4, port, QAbstractSocket::DontShareAddress);

@@ -9,8 +9,8 @@ namespace highraven
 {
 
 // A temporary folder for a test copy of our programs. Such a copy gets its ports from the name of
-// its data folder, and another program of the computer can have them, so this is one whose ports are
-// free.
+// its data folder, and another program of the computer can have them, so this is one whose ports
+// are free.
 class TestFolder
 {
 public:
