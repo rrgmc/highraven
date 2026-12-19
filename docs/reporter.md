@@ -163,12 +163,12 @@ Reporter follows the live stream of one collector ([which one](design.md#finding
 - The followed one is the best that answers. With none, the best has 5 s to answer before a lesser one is taken.
 - `reporter/notices.json` keeps the switch, the last 1,000 waits shown, and the last notice of each collector. So a restart, or a tray version that takes over, repeats nothing and loses nothing.
 - **A test copy shows none,** and registers nothing with the system.
+- Notices go through a short queue to one thread, so a slow system call never holds the stream.
 
 The first version shows simple notifications, in one fixed look. Later they become very customizable ([M11](milestones.md#m11-custom-notifications)). Two things keep that open, and nothing more is built for it now:
 
 - a notice stays data (kind, session, reason, project, question, times) until the code that shows it, and is never passed around as finished text;
 - each system's native code sits behind one small interface.
-- Notices go through a short queue to one thread, so a slow system call never holds the stream.
 
 ## Commands
 
