@@ -58,7 +58,8 @@ Var CollectorAtLogon
 !define MUI_COMPONENTSPAGE_SMALLDESC
 !define MUI_FINISHPAGE_NOAUTOCLOSE
 !define MUI_FINISHPAGE_TITLE "High Raven is installed"
-!define MUI_FINISHPAGE_TEXT "Icons of Reporter and of the collector show beside the clock.$\r$\n$\r$\nReporter sees the sessions of the Claude Code accounts that you choose: in the window that opens when it starts for the first time, or later with Claude Code in the menu of its icon."
+; A longer text is cut off, and so is a description of more than two lines further down.
+!define MUI_FINISHPAGE_TEXT "The icon of Reporter shows beside the clock. A collector that does not start when you sign in runs only when you open it.$\r$\n$\r$\nReporter sees the Claude Code accounts that you choose: in the window that opens the first time, or later with Claude Code in the menu of its icon."
 !define MUI_FINISHPAGE_TEXT_LARGE
 !define MUI_FINISHPAGE_RUN ""
 !define MUI_FINISHPAGE_RUN_TEXT "Start High Raven"
@@ -182,15 +183,6 @@ FunctionEnd
 !insertmacro functions "un."
 
 ; ---- Installing
-
-Function startAll
-  SetOutPath "$INSTDIR"
-  Exec '"$INSTDIR\highraven-reporter-tray.exe"'
-  ${If} ${FileExists} "$INSTDIR\highraven-collector-tray.exe"
-    Exec '"$INSTDIR\highraven-collector-tray.exe"'
-  ${EndIf}
-  Exec '"$INSTDIR\highraven.exe"'
-FunctionEnd
 
 Section "High Raven and Reporter" SecMain
   SectionIn RO
@@ -336,6 +328,18 @@ Function wantsCollector
   ${EndIf}
 FunctionEnd
 
+; Here and not above, as it asks about a section. The collector only when it is to start at sign-in:
+; one that ran before the upgrade was started again already.
+Function startAll
+  SetOutPath "$INSTDIR"
+  Exec '"$INSTDIR\highraven-reporter-tray.exe"'
+  ${If} ${SectionIsSelected} ${SecCollectorStart}
+  ${AndIf} ${FileExists} "$INSTDIR\highraven-collector-tray.exe"
+    Exec '"$INSTDIR\highraven-collector-tray.exe"'
+  ${EndIf}
+  Exec '"$INSTDIR\highraven.exe"'
+FunctionEnd
+
 ; It stays where it is: another folder would leave a second copy.
 Function skipWhenInstalled
   ${If} $IsUpgrade == 1
@@ -355,8 +359,8 @@ FunctionEnd
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "The dashboards, and Reporter: it tells of the sessions on this computer, and shows the notifications."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecReporterStart} "Its icon then always shows beside the clock."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecCollector} "Stores the sessions of all your computers, and serves them to the dashboards. Needed on one of them, the one that is always on. On a laptop it is for the time away from that one."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecCollectorStart} "So that it always answers. For the computer that is always on."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecCollector} "Stores the sessions of all your computers. For the one that is always on, and for a laptop away from it."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecCollectorStart} "For the computer that is always on. Without it, the collector runs only when you open it."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 ; ---- Removing

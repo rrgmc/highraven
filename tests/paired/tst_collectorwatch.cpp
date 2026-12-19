@@ -59,6 +59,7 @@ private slots:
     void saysThatItWasRemoved();
     void takesWhatAnotherProgramPaired();
     void goesOnWithADamagedList();
+    void readsAgainWhatItCouldNotRead();
     void tellsWhoIsFollowed();
     void asksNobodyWhilePaused();
 
@@ -379,6 +380,30 @@ void CollectorWatchTest::goesOnWithADamagedList()
     watch.lookNow();
     QVERIFY(!watch.error().isEmpty());
     QCOMPARE(watch.links().size(), 1);
+}
+
+// The file does not change after the read that failed, as when another program only had it open.
+void CollectorWatchTest::readsAgainWhatItCouldNotRead()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    QVERIFY(store({pairedWith(home, u"Home"_s)}));
+    QFile file(m_paths->collectorsFile());
+    QVERIFY(file.open(QIODevice::ReadWrite));
+    const QByteArray list = file.readAll();
+    const QDateTime time = QDateTime::currentDateTime().addSecs(-60);
+    const auto put = [&](const QByteArray &data) {
+        return file.seek(0) && file.write(data) == data.size() && file.flush() &&
+               file.setFileTime(time, QFileDevice::FileModificationTime);
+    };
+    QVERIFY(put(QByteArray(list.size(), ' ')));
+    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^the paired collectors: "_s));
+    QVERIFY(!watch.start());
+    QVERIFY(watch.links().empty());
+    QVERIFY(put(list));
+    watch.lookNow();
+    QCOMPARE(watch.links().size(), 1);
+    QVERIFY(watch.error().isEmpty());
 }
 
 void CollectorWatchTest::tellsWhoIsFollowed()

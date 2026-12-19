@@ -169,9 +169,12 @@ void CollectorWatch::readList()
             qWarning("the paired collectors: %s", qPrintable(error));
         emit stateChanged();
     }
-    // With a damaged file it goes on with what it knew.
+    // Without one it goes on with what it knew, and reads again at the next look: another program
+    // may only have had the file open.
     if (content)
         apply(*content);
+    else
+        m_seen = {};
 }
 
 void CollectorWatch::apply(const PairedList::Content &content)
