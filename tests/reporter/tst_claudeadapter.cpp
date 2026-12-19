@@ -129,10 +129,14 @@ void ClaudeAdapterTest::theAppsAccount_data()
     QTest::addColumn<bool>("isUnsure");
     const QString shell = u"C:\\x\\bash.exe"_s;
     const QString session = u"C:\\x\\claude-code\\2.1.352\\claude.exe"_s;
-    const QString app = u"C:\\x\\WindowsApps\\Claude_1\\app\\Claude.exe"_s;
+    const QString app = u"C:\\x\\WindowsApps\\Claude_1\\app\\claude.exe"_s;
     const QString macSession = u"/x/claude-code/2.1/claude.app/Contents/MacOS/claude"_s;
     const QString macApp = u"/Applications/Claude.app/Contents/MacOS/Claude"_s;
     QTest::newRow("the app's") << QStringList{session, app, app} << true << false;
+    QTest::newRow("the installer's app")
+        << QStringList{session, u"C:\\x\\AnthropicClaude\\app-1.0\\claude.exe"_s} << true << false;
+    QTest::newRow("through the Store's alias")
+        << QStringList{session, u"C:\\x\\Microsoft\\WindowsApps\\claude.exe"_s} << false << false;
     QTest::newRow("its hook in a shell") << QStringList{shell, session, app} << true << false;
     QTest::newRow("started by one") << QStringList{session, session, app} << false << false;
     QTest::newRow("started in a shell of one")

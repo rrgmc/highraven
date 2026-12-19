@@ -87,12 +87,14 @@ bool isClaude(const QString &path)
            path.contains("/claude/versions/"_L1);
 }
 
-// The desktop app's own program, or a helper inside it. Claude Code's program has the same name in
-// small letters, on macOS in a "claude.app" of its own.
+// The desktop app's own program, or a helper inside it. Its name is the same as Claude Code's, in
+// any letters, so only its folder tells: the Store's or the installer's on Windows, and the app
+// itself on macOS, where Claude Code has a "claude.app" of its own.
 bool isDesktopApp(const QString &path)
 {
-    return path.contains("/Claude.app/"_L1) || path.endsWith("\\Claude.exe"_L1) ||
-           path == "Claude.exe"_L1;
+    return path.contains("\\WindowsApps\\Claude_"_L1, Qt::CaseInsensitive) ||
+           path.contains("\\AnthropicClaude\\"_L1, Qt::CaseInsensitive) ||
+           path.contains("/Claude.app/"_L1);
 }
 
 // The app's sessions run under the app's sign-in, not the config folder's. Its variables do not say

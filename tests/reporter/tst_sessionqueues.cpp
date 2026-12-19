@@ -454,7 +454,8 @@ void SessionQueuesTest::theAccountStays()
 {
     HandOver first = hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix it"_L1}});
     first.appEmail = u"someone@example.com"_s;
-    first.processes = {{10, u"1"_s, u"C:\\x\\claude.exe"_s}, {9, u"1"_s, u"C:\\x\\Claude.exe"_s}};
+    first.processes = {{10, u"1"_s, u"C:\\x\\claude.exe"_s},
+                       {9, u"1"_s, u"C:\\x\\WindowsApps\\Claude_1\\app\\claude.exe"_s}};
     HandOver hidden = hook(2, u"PermissionRequest"_s, {{"tool_name"_L1, "Bash"_L1}});
     hidden.appEmail = first.appEmail;
     HandOver unknown = hook(3, u"UserPromptSubmit"_s, {{"prompt"_L1, "x"_L1}}, u"s2"_s);

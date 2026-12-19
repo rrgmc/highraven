@@ -146,7 +146,7 @@ The app's box wins when both are there.
 
 - `CLAUDE_CODE_USER_EMAIL`, `CLAUDE_CODE_ORGANIZATION_UUID` and `CLAUDE_CODE_ACCOUNT_UUID` are there in its sessions only, also for hooks, and name the app's account.
 - **A `claude` started inside such a session inherits them,** with `CLAUDE_CODE_ENTRYPOINT` and the app's session ID, but signs in by its config folder: for it they name the wrong account. `CLAUDE_CODE_CHILD_SESSION` is set in every hook, so no variable tells the two apart.
-- **The processes do.** The app's own program, `Claude.exe` with a capital letter, is the parent of its session's `claude.exe`. Above a nested one is a shell or another `claude.exe`.
+- **The processes do.** The app's own program is the parent of its session's `claude.exe`. Above a nested one is a shell or another session's. Both programs are called `claude.exe`, and what Windows gives as the app's name has a capital letter in one place and none in another, so only the folder tells: the app is in `…\WindowsApps\Claude_<version>…\app`, its Claude Code in `…\claude-code\<version>`.
 
 ## Commands run by a session
 
@@ -240,5 +240,5 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 
 - A session over Remote Control: whether every event arrives as from a local one. Whether the hooks of VS Code get the variable.
 - The GitHub MCP server from the command line, and `gh pr merge`'s output when it puts a pull request in a merge queue.
-- The desktop app signed in to another account than the config folder: where this was tried, both were the same. The processes above its sessions on macOS, where Reporter looks for `Claude.app` in the path. `claude auth status --json` on macOS and Linux, and with a key in place of an account.
+- The desktop app signed in to another account than the config folder: where this was tried, both were the same. The folder of the app when its own installer put it there and not the Store, taken to be `AnthropicClaude`. The processes above its sessions on macOS, where Reporter looks for `Claude.app` in the path. `claude auth status --json` on macOS and Linux, and with a key in place of an account.
 - The desktop app's links with a session of another account than the app's, and whether they raise its window when it is hidden or closed.
