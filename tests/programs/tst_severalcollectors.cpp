@@ -11,6 +11,8 @@
 #include "support/TestFolder.h"
 
 #include <QDir>
+#include <QElapsedTimer>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -20,6 +22,8 @@
 #include <QSqlQuery>
 #include <QTest>
 
+#include <algorithm>
+#include <cstdio>
 #include <memory>
 
 using namespace highraven;
@@ -216,21 +220,51 @@ QByteArray numberIn(const QByteArray &output)
     return six.match(QString::fromUtf8(output.mid(at))).captured().toLatin1();
 }
 
+// What Reporter says of itself and has logged, for a wait that was in vain.
+QByteArray storyOf(const Machine &machine)
+{
+    QFile log(machine.paths().dataFolder(App::Reporter) + u"/reporter.log"_s);
+    QByteArray lines = "no log";
+    if (log.open(QIODevice::ReadOnly))
+        lines = log.readAll();
+    return QJsonDocument(machine.status()).toJson() + lines.last(std::min(lines.size(), 8000LL));
+}
+
 } // namespace
+
+// Once the limit is over it says why. The macros of Qt Test wait twice as long again before that,
+// and then the limit of the whole test comes first.
+#define WAIT_UNTIL(condition, limit)                                                               \
+    do {                                                                                           \
+        if (!QTest::qWaitFor([&] { return condition; }, limit)) {                                  \
+            step(("in vain: " #condition "\n" + storyOf(laptop)).constData());                     \
+            QFAIL("waited in vain for " #condition);                                               \
+        }                                                                                          \
+    } while (false)
 
 class SeveralCollectorsTest : public QObject
 {
     Q_OBJECT
 
 private slots:
+    void init() { m_since.start(); }
     void pairsAndFollows();
     void refusedByHand();
     void findsOneThatHasMoved();
 
 private:
+    // At once, unlike the messages of Qt Test, which come when a test function has ended: one that
+    // is stopped for its time limit says only this.
+    void step(const char *what) const
+    {
+        std::fprintf(stderr, "%6.1f s: %s\n", static_cast<double>(m_since.elapsed()) / 1000, what);
+        std::fflush(stderr);
+    }
     // Both commands, each with its user. `first` is what the machine's user types to choose.
     void pair(const Machine &machine, const CollectorProgram &collector,
               const QStringList &arguments, const QByteArray &choice = {}, bool agree = true);
+
+    QElapsedTimer m_since;
 };
 
 void SeveralCollectorsTest::pair(const Machine &machine, const CollectorProgram &collector,
@@ -277,14 +311,17 @@ void SeveralCollectorsTest::pairsAndFollows()
     pair(laptop, office, {office.place()});
     if (QTest::currentTestFailed())
         return;
+    step("both are paired");
     QCOMPARE(home.machines().size(), 1);
     QCOMPARE(home.machines()[0]["name"_L1].toString(), u"laptop"_s);
 
     QCOMPARE(laptop.command({u"start"_s})->run(), true);
-    QTRY_VERIFY_WITH_TIMEOUT(laptop.collector(u"Home"_s)["followed"_L1].toBool(), 30000);
+    WAIT_UNTIL(laptop.collector(u"Home"_s)["followed"_L1].toBool(), 30000);
+    step("the main one is followed");
     laptop.work(u"one"_s);
-    QTRY_COMPARE_WITH_TIMEOUT(home.events(), QStringList{u"one"_s}, 30000);
-    QTRY_COMPARE_WITH_TIMEOUT(office.events(), QStringList{u"one"_s}, 30000);
+    WAIT_UNTIL(home.events() == QStringList{u"one"_s}, 30000);
+    WAIT_UNTIL(office.events() == QStringList{u"one"_s}, 30000);
+    step("both have the first event");
 
     // The main one stops. The other goes on getting events at once, and is followed when the user
     // says so.
@@ -292,23 +329,25 @@ void SeveralCollectorsTest::pairsAndFollows()
     QVERIFY2(tooEarly.contains("only used while"_L1), qPrintable(tooEarly));
     QVERIFY(home.stop());
     QVERIFY(laptop.work(u"two"_s) < 5000); // no session waits for it
-    QTRY_COMPARE_WITH_TIMEOUT(office.events(), (QStringList{u"one"_s, u"two"_s}), 10000);
+    WAIT_UNTIL(office.events() == (QStringList{u"one"_s, u"two"_s}), 10000);
     QVERIFY(laptop.collector(u"Home"_s)["followed"_L1].toBool());
+    step("the other has the second");
     const QString agreed = laptop.say({u"collectors"_s, u"use"_s, u"Office"_s});
     QVERIFY2(agreed.contains("until \"Home\" is back"_L1), qPrintable(agreed));
-    QTRY_VERIFY_WITH_TIMEOUT(laptop.collector(u"Office"_s)["followed"_L1].toBool(), 30000);
+    WAIT_UNTIL(laptop.collector(u"Office"_s)["followed"_L1].toBool(), 30000);
+    step("the other is followed");
     laptop.work(u"three"_s);
-    QTRY_COMPARE_WITH_TIMEOUT(office.events().size(), 3, 10000);
+    WAIT_UNTIL(office.events().size() == 3, 10000);
     QCOMPARE(laptop.collector(u"Home"_s)["queued"_L1].toInt(), 2);
     QCOMPARE(home.events(), QStringList{u"one"_s});
+    step("the other has the third");
 
     // It comes back, and gets what it missed, once and in order. It is not followed yet.
     QVERIFY(home.start());
     const QStringList all{u"one"_s, u"two"_s, u"three"_s};
-    QTRY_COMPARE_WITH_TIMEOUT(home.events(), all, 60000);
+    WAIT_UNTIL(home.events() == all, 60000);
+    step("the main one has what it missed");
     QVERIFY(laptop.collector(u"Office"_s)["followed"_L1].toBool());
-    QElapsedTimer steady;
-    steady.start();
 
     // Meanwhile a stranger with another key takes the place of the second one.
     const quint16 place = office.port();
@@ -316,16 +355,19 @@ void SeveralCollectorsTest::pairsAndFollows()
     CollectorProgram stranger(u"Office"_s);
     QVERIFY(stranger.startAt(place));
     // There is nothing better than the main one now, steady or not.
-    QTRY_VERIFY_WITH_TIMEOUT(laptop.collector(u"Home"_s)["followed"_L1].toBool(), 30000);
+    WAIT_UNTIL(laptop.collector(u"Home"_s)["followed"_L1].toBool(), 30000);
+    step("the main one is followed again");
     laptop.work(u"four"_s);
-    QTRY_COMPARE_WITH_TIMEOUT(home.events().size(), 4, 10000);
+    WAIT_UNTIL(home.events().size() == 4, 10000);
     QVERIFY(!laptop.collector(u"Office"_s)["reached"_L1].toBool());
     QVERIFY(laptop.collector(u"Office"_s)["queued"_L1].toInt() >= 1);
     QCOMPARE(stranger.events(), QStringList());
     QCOMPARE(stranger.machines().size(), 0);
+    step("the stranger got nothing");
     QVERIFY(stranger.stop());
     QVERIFY(office.start());
-    QTRY_COMPARE_WITH_TIMEOUT(office.events(), all + QStringList{u"four"_s}, 90000);
+    WAIT_UNTIL(office.events() == all + QStringList{u"four"_s}, 60000);
+    step("the other has what it missed");
 
     // Removed at the collector: refused at once, and told so. The other one goes on.
     Program remove(u"highraven-collector"_s,
@@ -334,9 +376,10 @@ void SeveralCollectorsTest::pairsAndFollows()
     QVERIFY2(remove.process().exitCode() == 0, remove.errorOutput().constData());
     QCOMPARE(office.machines().size(), 0);
     laptop.work(u"five"_s);
-    QTRY_COMPARE_WITH_TIMEOUT(home.events().size(), 5, 10000);
-    QTRY_VERIFY_WITH_TIMEOUT(
-        laptop.collector(u"Office"_s)["last_error"_L1].toString().contains("removed"_L1), 30000);
+    WAIT_UNTIL(home.events().size() == 5, 10000);
+    WAIT_UNTIL(laptop.collector(u"Office"_s)["last_error"_L1].toString().contains("removed"_L1),
+               30000);
+    step("the other has removed it");
     QCOMPARE(office.events().size(), 4);
     const QString said = laptop.say({u"collectors"_s});
     QVERIFY2(said.contains("removed from the collector"_L1), qPrintable(said));
@@ -345,14 +388,16 @@ void SeveralCollectorsTest::pairsAndFollows()
     pair(laptop, office, {office.place()});
     if (QTest::currentTestFailed())
         return;
-    QTRY_COMPARE_WITH_TIMEOUT(office.events().size(), 5, 60000);
+    WAIT_UNTIL(office.events().size() == 5, 60000);
     QCOMPARE(office.machines().size(), 1);
+    step("paired again, with all events");
 
     // Off the list from the machine's side: the collector forgets it too.
     const QString forgotten = laptop.say({u"collectors"_s, u"remove"_s, u"Office"_s});
     QVERIFY2(forgotten.contains("off the list"_L1), qPrintable(forgotten));
     QCOMPARE(office.machines().size(), 0);
-    QTRY_COMPARE_WITH_TIMEOUT(laptop.status()["collectors"_L1].toArray().size(), 1, 30000);
+    WAIT_UNTIL(laptop.status()["collectors"_L1].toArray().size() == 1, 30000);
+    step("off the list");
 
     QCOMPARE(laptop.command({u"stop"_s})->run(), true);
     QVERIFY(!laptop.isRunning());
@@ -392,8 +437,11 @@ void SeveralCollectorsTest::findsOneThatHasMoved()
     QVERIFY(QFile::remove(laptop.paths().dataFolder(App::Collector) + u"/pairing.json"_s));
 
     QCOMPARE(laptop.command({u"start"_s})->run(), true);
+    step("it has moved");
     laptop.work(u"one"_s);
-    QTRY_COMPARE_WITH_TIMEOUT(home.events(), QStringList{u"one"_s}, 60000);
+    // Longer than the minute between two searches, as the answer to the first can be lost.
+    WAIT_UNTIL(home.events() == QStringList{u"one"_s}, 80000);
+    step("it was found");
     QCOMPARE(laptop.collector(u"Home"_s)["address"_L1].toString(), home.place());
     QCOMPARE(laptop.status()["collectors"_L1].toArray().size(), 1);
     QCOMPARE(laptop.command({u"stop"_s})->run(), true);
