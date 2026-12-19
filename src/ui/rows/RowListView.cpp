@@ -6,6 +6,7 @@
 #include <QDesktopServices>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QResizeEvent>
 #include <QScrollBar>
 
 #include <utility>
@@ -131,6 +132,15 @@ void RowListView::keyPressEvent(QKeyEvent *event)
         return;
     }
     QListView::keyPressEvent(event);
+}
+
+void RowListView::resizeEvent(QResizeEvent *event)
+{
+    QListView::resizeEvent(event);
+    // A list that goes down is laid out again by Qt only when its height changes. Here the height
+    // of a row can depend on the width, and the rows would be drawn over each other.
+    if (event->size().width() != event->oldSize().width())
+        scheduleDelayedItemsLayout();
 }
 
 } // namespace highraven

@@ -31,6 +31,46 @@
 using namespace highraven;
 using namespace highraven::testing;
 
+namespace
+{
+
+struct FixedRow {
+    QString key;
+    bool operator==(const FixedRow &) const = default;
+};
+
+class FixedRows : public RowModelOf<FixedRow>
+{
+public:
+    FixedRows() { setRows({{"a"}, {"b"}, {"c"}}); }
+    QVariant data(const QModelIndex &index, int role) const override
+    {
+        return role == Qt::DisplayRole ? keyAt(index.row()) : QVariant();
+    }
+};
+
+// Its rows have a second line in a narrow view.
+class FoldingDelegate : public RowDelegate
+{
+public:
+    using RowDelegate::RowDelegate;
+
+    RowDrawing arrange(const QModelIndex &index, int /*width*/, int viewWidth,
+                       const RowStyle &style) const override
+    {
+        RowDrawing drawing;
+        drawing.height = heightOf(index, viewWidth, style);
+        return drawing;
+    }
+    int heightOf(const QModelIndex & /*index*/, int viewWidth,
+                 const RowStyle & /*style*/) const override
+    {
+        return viewWidth < 400 ? 40 : 20;
+    }
+};
+
+} // namespace
+
 class SessionPanelTest : public QObject
 {
     Q_OBJECT
@@ -882,6 +922,28 @@ private:
         panel->resize(700, 400);
         panel->show();
         QVERIFY(QTest::qWaitForWindowExposed(panel.get()));
+    // Only the width changes, and with it the height of the rows. Nothing else makes this list lay
+    // its rows out again, as the clock does in a panel.
+    void newWidth()
+    {
+        FixedRows model;
+        RowListView view(&model, new FoldingDelegate(&model));
+        view.resize(500, 300);
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+        const auto tops = [&view, &model] {
+            QList<int> all;
+            for (int row = 0; row < model.rowCount(); ++row)
+                all << view.visualRect(model.index(row)).top();
+            return all;
+        };
+        QTRY_COMPARE(tops(), (QList{0, 20, 40}));
+        view.resize(300, 300);
+        QTRY_COMPARE_WITH_TIMEOUT(tops(), (QList{0, 40, 80}), 1000);
+        view.resize(500, 300);
+        QTRY_COMPARE_WITH_TIMEOUT(tops(), (QList{0, 20, 40}), 1000);
+    }
+
     }
     RowListView *list() const { return panel->findChild<RowListView *>("sessionList"); }
     SessionListPanel *sessions() const { return qobject_cast<SessionListPanel *>(panel.get()); }
