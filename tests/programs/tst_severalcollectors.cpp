@@ -201,6 +201,13 @@ private:
     const TestFolder m_folder{u"data"_s};
 };
 
+// What the user types. On Unix QProcess only keeps it until that program has its turn, so waiting
+// for another one would leave it unsent.
+bool type(Program &program, const QByteArray &text)
+{
+    return program.process().write(text) == text.size() && program.process().waitForBytesWritten();
+}
+
 QByteArray numberIn(const QByteArray &output)
 {
     static const QRegularExpression six(u"\\d{6}"_s);
@@ -235,21 +242,21 @@ void SeveralCollectorsTest::pair(const Machine &machine, const CollectorProgram 
     here->start();
     if (!choice.isEmpty()) {
         QVERIFY2(here->waitForOutput("Type its number"), here->output().constData());
-        here->process().write(choice);
+        QVERIFY(type(*here, choice));
     }
     QVERIFY2(here->waitForOutput("(y/n)"), here->errorOutput().constData());
     QVERIFY2(there.waitForOutput("(y/n)"), there.errorOutput().constData());
     QCOMPARE(numberIn(here->output()).size(), 6);
     QCOMPARE(numberIn(here->output()), numberIn(there.output()));
     QVERIFY(there.output().contains("\"laptop\" wants to connect"));
-    there.process().write(agree ? "y\n" : "n\n");
+    QVERIFY(type(there, agree ? "y\n" : "n\n"));
     if (!agree) {
         QVERIFY(here->process().waitForFinished());
         QCOMPARE(here->process().exitCode(), 1);
         QVERIFY(there.kill());
         return;
     }
-    here->process().write("y\n");
+    QVERIFY(type(*here, "y\n"));
     QVERIFY(here->process().state() == QProcess::NotRunning || here->process().waitForFinished());
     QVERIFY2(here->process().exitCode() == 0, here->errorOutput().constData());
     QVERIFY(there.process().state() == QProcess::NotRunning || there.process().waitForFinished());
