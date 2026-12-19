@@ -352,6 +352,11 @@ void CollectorDialogsTest::goWhileTheyAsk()
     RunningCollector collector(folder(u"this"_s), u"Home"_s);
     {
         PairMachineDialog there(ownerOf(collector));
+        PairingState state;
+        state.isOpen = true;
+        state.request = {u"a-request"_s, u"laptop"_s, {}};
+        state.request.number = QString::number(123456); // not a literal, which is never freed
+        there.showState(state);
         there.show(); // asks at once
     }
     auto client = ownerOf(collector);
