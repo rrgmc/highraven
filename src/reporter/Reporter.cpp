@@ -1,5 +1,6 @@
 #include "reporter/Reporter.h"
 
+#include "paired/CollectorWatch.h"
 #include "platform/core/LogFile.h"
 #include "reporter/Log.h"
 #include "reporter/Outbox.h"
@@ -59,6 +60,7 @@ InstanceLock::Result Reporter::start()
     m_intake.reset();
     m_queues.reset();
     m_outbox.reset();
+    m_collectors.reset();
     m_lock.release();
     return InstanceLock::Result::Failed;
 }
@@ -73,7 +75,12 @@ bool Reporter::startWork()
     m_cache = std::make_unique<SessionCache>(m_paths);
     if (!m_cache->load(now, &m_error))
         return false;
-    m_outbox = std::make_unique<Outbox>(m_paths, m_config.collectors, CollectorSender::Options());
+    // With a list that cannot be read there is nowhere to send events to, or to keep them for. They
+    // stay in the spool until it is mended.
+    m_collectors = std::make_unique<CollectorWatch>(m_paths, TokenKind::Reporter);
+    if (!m_collectors->start(&m_error))
+        return false;
+    m_outbox = std::make_unique<Outbox>(m_paths, *m_collectors, CollectorSender::Options());
     if (!m_outbox->start(&m_error))
         return false;
     m_summaries =
@@ -95,7 +102,7 @@ bool Reporter::startWork()
     m_since = now;
     m_running = true;
     qCInfo(reporterLog).noquote() << "started, version" << kVersion << "on port" << m_intake->port()
-                                  << "with" << m_config.collectors.size() << "collectors";
+                                  << "with" << m_collectors->links().size() << "collectors";
     return true;
 }
 
@@ -154,8 +161,12 @@ QJsonObject Reporter::status() const
     QJsonArray collectors;
     for (const auto &sender : m_outbox->senders()) {
         const SendQueue &queue = sender->queue();
-        collectors.append(QJsonObject{{"name"_L1, sender->name()},
-                                      {"reached"_L1, sender->isReached()},
+        const CollectorLink &link = sender->link();
+        collectors.append(QJsonObject{{"name"_L1, link.name()},
+                                      {"fingerprint"_L1, link.id().toString()},
+                                      {"address"_L1, link.place().value_or(HostPort()).toString()},
+                                      {"followed"_L1, &link == m_collectors->current()},
+                                      {"reached"_L1, link.isAnswering()},
                                       {"queued"_L1, queue.count()},
                                       {"queued_bytes"_L1, queue.bytes()},
                                       {"dropped"_L1, queue.dropped()},

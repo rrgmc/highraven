@@ -6,6 +6,7 @@ highraven_add_library(highraven_reporter_core
     ClaudeAdapter.cpp ClaudeAdapter.h
     ClaudeHooks.cpp ClaudeHooks.h
     ClaudeProgram.cpp ClaudeProgram.h
+    CollectorCommands.cpp CollectorCommands.h
     CollectorSender.cpp CollectorSender.h
     Commands.cpp Commands.h
     Endpoint.cpp Endpoint.h
@@ -43,4 +44,4 @@ else()
     target_sources(highraven_reporter_core PRIVATE ClaudeProgram_posix.cpp ToolPaths_posix.cpp)
 endif()
 target_link_libraries(highraven_reporter_core PUBLIC
-    highraven_platform_core highraven_protocol Qt6::Core Qt6::Network)
+    highraven_paired highraven_platform_core highraven_protocol Qt6::Core Qt6::Network)

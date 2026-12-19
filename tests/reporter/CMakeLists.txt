@@ -11,4 +11,4 @@ highraven_add_test(tst_summaries SOURCES tst_summaries.cpp LIBRARIES highraven_r
 add_dependencies(tst_summaries fake_claude)
 highraven_add_test(tst_collectorsender
     SOURCES tst_collectorsender.cpp FakeCollector.h
-    LIBRARIES highraven_reporter_core)
+    LIBRARIES highraven_reporter_core highraven_secure_test_support)

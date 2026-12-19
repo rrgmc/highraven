@@ -4,7 +4,6 @@
 
 #include <QList>
 #include <QString>
-#include <QUrl>
 
 #include <chrono>
 #include <optional>
@@ -12,22 +11,18 @@
 namespace highraven
 {
 
-// Reporter's config.json, which is written by hand until M4 pairs collectors:
+// Reporter's config.json, which is written by hand:
 //
 //   {
 //     "machine": "laptop",
-//     "collectors": [{"name": "home", "address": "http://127.0.0.1:47611", "token": "…"}],
 //     "accounts": {"<config folder>": "work"},
 //     "heartbeat_seconds": 30,
 //     "summaries": {"automatic": true, "interval_minutes": 15, "model": "haiku", "claude": "",
 //                   "prompts": 5}
 //   }
+//
+// The collectors are not in it: pairing puts them into a file of their own (paired/PairedList.h).
 struct ReporterConfig {
-    struct Collector {
-        QString name; // also the folder of its queue: small letters, digits and "-"
-        QUrl address;
-        QString token;
-    };
     // The label of the account whose config folder this is.
     struct Account {
         QString folder; // absolute, clean
@@ -41,8 +36,7 @@ struct ReporterConfig {
         int prompts = 5; // how many are kept for a summary; 0 keeps none
     };
 
-    QString machine; // the host's name when the file has none
-    QList<Collector> collectors;
+    QString machine; // the same that pairing tells the collector
     QList<Account> accounts;
     std::chrono::seconds heartbeat{30}; // between two tool events of a session; 0 sends all
     Summaries summaries;

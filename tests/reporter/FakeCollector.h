@@ -1,10 +1,14 @@
 #pragma once
 
+#include "paired/PairedList.h"
+#include "secure/TestTls.h"
+#include "secure/Tls.h"
+
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QTcpServer>
+#include <QSslServer>
 #include <QTcpSocket>
 
 #include <functional>
@@ -13,7 +17,8 @@
 namespace highraven::testing
 {
 
-// A collector that answers as a test tells it to, on a port of this machine.
+// A collector that answers as a test tells it to, on a port of this machine and with a key of its
+// own for each name.
 class FakeCollector : public QObject
 {
     Q_OBJECT
@@ -44,12 +49,15 @@ public:
     // Nothing: no answer at all.
     using Answers = std::function<std::optional<Answer>(const Request &)>;
 
-    FakeCollector()
+    explicit FakeCollector(const QString &name = QStringLiteral("home")) : m_name(name)
     {
-        connect(&m_server, &QTcpServer::newConnection, this, [this] {
+        m_server.setSslConfiguration(serverTls(testIdentity(name)));
+        connect(&m_server, &QTcpServer::pendingConnectionAvailable, this, [this] {
             while (QTcpSocket *socket = m_server.nextPendingConnection()) {
                 connect(socket, &QTcpSocket::readyRead, this, [this, socket] { read(socket); });
                 connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+                if (socket->bytesAvailable() > 0)
+                    read(socket);
             }
         });
     }
@@ -68,7 +76,17 @@ public:
         for (QTcpSocket *socket : sockets)
             socket->abort();
     }
-    QString address() const { return QStringLiteral("http://127.0.0.1:%1").arg(m_port); }
+    // As this computer knows it once they are paired.
+    KnownCollector known() const
+    {
+        KnownCollector collector;
+        collector.id = testIdentity(m_name).fingerprint();
+        collector.name = m_name;
+        collector.reporterToken = "reporter-" + m_name.toUtf8();
+        collector.uiToken = "ui-" + m_name.toUtf8();
+        collector.last = HostPort{QStringLiteral("127.0.0.1"), m_port};
+        return collector;
+    }
 
     // While it is away, something in front of it answers. Unlike with a closed port, whose end
     // Windows waits 2 s for, that shows at once.
@@ -127,7 +145,8 @@ private:
         }
     }
 
-    QTcpServer m_server;
+    const QString m_name;
+    QSslServer m_server;
     quint16 m_port = 0;
     QHash<QTcpSocket *, QByteArray> m_data;
 };

@@ -8,6 +8,7 @@
 #include "platform/core/PrivateFiles.h"
 #include "platform/core/StartOptions.h"
 #include "reporter/ClaudeHooks.h"
+#include "reporter/CollectorCommands.h"
 #include "reporter/Endpoint.h"
 #include "reporter/PullRequests.h"
 #include "reporter/ReporterChannel.h"
@@ -42,8 +43,8 @@ namespace highraven
 using namespace std::chrono_literals;
 using namespace Qt::StringLiterals;
 
-const char kReporterUsage[] =
-    "run|start|stop|status|install|uninstall|skill|summary|link|summarize [options]";
+const char kReporterUsage[] = "run|start|stop|status|pair|collectors|install|uninstall|skill|"
+                              "summary|link|summarize [options]";
 
 namespace
 {
@@ -212,11 +213,12 @@ void printStatus(const QJsonObject &status, const AppPaths &paths)
         QString::number(status.value("in_hand"_L1).toInteger())));
     const QJsonArray collectors = status.value("collectors"_L1).toArray();
     if (collectors.isEmpty())
-        printLine(u"no collector is set in its config.json, so nothing is sent anywhere"_s);
+        printLine(u"no collector is paired, so nothing is sent anywhere: run `pair`"_s);
     for (const QJsonValue &collector : collectors) {
-        printLine(u"collector \"%1\": %2, %3 events waiting (%4), last sent %5"_s.arg(
-            collector["name"_L1].toString(),
+        printLine(u"collector \"%1\" at %2: %3%4, %5 events waiting (%6), last sent %7"_s.arg(
+            collector["name"_L1].toString(), collector["address"_L1].toString(),
             collector["reached"_L1].toBool() ? u"reached"_s : u"not reached"_s,
+            collector["followed"_L1].toBool() ? u", followed"_s : QString(),
             QString::number(collector["queued"_L1].toInteger()),
             QLocale::c().formattedDataSize(collector["queued_bytes"_L1].toInteger()),
             ago(collector["last_sent"_L1].toString())));
@@ -496,6 +498,15 @@ int runReporterCommand(const QString &program, const AppPaths &paths, const QStr
         {"link"_L1, link},
         {"summarize"_L1, summarize},
     };
+    // These take more than options.
+    if (arguments.value(0) == "pair"_L1 && arguments.size() <= 2)
+        return pairWithACollector(paths, arguments.value(1));
+    if (arguments.value(0) == "collectors"_L1) {
+        if (const auto code = runCollectorsCommand(paths, arguments.sliced(1)))
+            return *code;
+        return wrongUsage(program, u"that is not how `collectors` is used"_s,
+                          QLatin1StringView(kCollectorsUsage));
+    }
     for (const Known &known : all) {
         if (arguments.value(0) == known.name) {
             Command command(program, paths, arguments);

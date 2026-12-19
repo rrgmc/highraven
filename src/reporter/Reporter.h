@@ -13,6 +13,7 @@
 namespace highraven
 {
 
+class CollectorWatch;
 class Outbox;
 class ReporterChannel;
 class SessionCache;
@@ -40,6 +41,9 @@ public:
     // The user wants it stopped, so hooks are not to start it again. The application quits.
     void quitOnPurpose();
 
+    // The paired collectors, and which of them to follow. Only while it runs.
+    CollectorWatch &collectors() const { return *m_collectors; }
+
     // For the `status` command.
     QJsonObject status() const;
 
@@ -53,6 +57,7 @@ private:
     QDateTime m_since;
     ReporterConfig m_config;
     std::unique_ptr<SessionCache> m_cache;
+    std::unique_ptr<CollectorWatch> m_collectors;
     std::unique_ptr<Outbox> m_outbox;
     std::unique_ptr<Summaries> m_summaries;
     std::unique_ptr<SessionQueues> m_queues;

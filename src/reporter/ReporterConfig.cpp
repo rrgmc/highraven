@@ -1,17 +1,11 @@
 #include "reporter/ReporterConfig.h"
 
-#include "protocol/Text.h"
+#include "paired/PairedList.h"
 
 #include <QDir>
 #include <QFile>
-#include <QHostAddress>
-#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QRegularExpression>
-#include <QSysInfo>
-
-#include <algorithm>
 
 namespace highraven
 {
@@ -26,9 +20,6 @@ constexpr Qt::CaseSensitivity kPathCase = Qt::CaseInsensitive;
 #else
 constexpr Qt::CaseSensitivity kPathCase = Qt::CaseSensitive;
 #endif
-
-// Names are cut to this by the collector (protocol/Event.cpp).
-constexpr qsizetype kMaxMachine = 100;
 
 QString cleanPath(const QString &path)
 {
@@ -55,55 +46,12 @@ bool readNumber(const QJsonObject &json, QLatin1StringView key, int least, Numbe
     return true;
 }
 
-// Until M4 checks a collector by its fingerprint, the token goes over plain HTTP only within this
-// machine.
-QString wrongAddress(const QUrl &address)
-{
-    if (!address.isValid() || address.host().isEmpty() ||
-        (address.scheme() != "http"_L1 && address.scheme() != "https"_L1))
-        return u"is not an address such as http://127.0.0.1:47611"_s;
-    if (address.scheme() == "http"_L1 && address.host() != "localhost"_L1 &&
-        !QHostAddress(address.host()).isLoopback())
-        return u"is on another machine, and plain http would show it the token"_s;
-    if (!address.userInfo().isEmpty() || address.hasQuery() || address.hasFragment())
-        return u"holds more than a place"_s;
-    return {};
-}
-
-QString readCollectors(const QJsonValue &value, QList<ReporterConfig::Collector> &collectors)
-{
-    static const QRegularExpression goodName(u"\\A[a-z0-9][a-z0-9-]{0,39}\\z"_s);
-    if (!value.isUndefined() && !value.isArray())
-        return u"\"collectors\" is not a list"_s;
-    const QJsonArray array = value.toArray();
-    for (const QJsonValue &item : array) {
-        const QJsonObject json = item.toObject();
-        ReporterConfig::Collector collector;
-        collector.name = json.value("name"_L1).toString();
-        if (!goodName.match(collector.name).hasMatch())
-            return u"a collector needs a \"name\" of small letters, digits and \"-\""_s;
-        if (std::any_of(collectors.cbegin(), collectors.cend(),
-                        [&](const auto &other) { return other.name == collector.name; }))
-            return u"two collectors are called \"%1\""_s.arg(collector.name);
-        collector.address = QUrl(json.value("address"_L1).toString().trimmed(), QUrl::StrictMode);
-        if (const QString wrong = wrongAddress(collector.address); !wrong.isEmpty())
-            return u"the \"address\" of collector \"%1\" %2"_s.arg(collector.name, wrong);
-        collector.token = json.value("token"_L1).toString().trimmed();
-        if (collector.token.isEmpty())
-            return u"collector \"%1\" has no \"token\""_s.arg(collector.name);
-        collectors.append(collector);
-    }
-    return {};
-}
-
 } // namespace
 
 std::optional<ReporterConfig> ReporterConfig::load(const AppPaths &paths, QString &error)
 {
     ReporterConfig config;
-    config.machine = QSysInfo::machineHostName().section(u'.', 0, 0);
-    if (config.machine.isEmpty())
-        config.machine = u"unknown"_s;
+    config.machine = machineName(paths);
     QFile file(paths.configFile(App::Reporter));
     if (!file.exists())
         return config;
@@ -121,12 +69,6 @@ std::optional<ReporterConfig> ReporterConfig::load(const AppPaths &paths, QStrin
         return fail(u"it is not a JSON object"_s);
 
     const QJsonObject json = document.object();
-    if (const QString machine = cleanName(json.value("machine"_L1).toString(), kMaxMachine);
-        !machine.isEmpty())
-        config.machine = machine;
-    if (const QString wrong = readCollectors(json.value("collectors"_L1), config.collectors);
-        !wrong.isEmpty())
-        return fail(wrong);
     const QJsonObject accounts = json.value("accounts"_L1).toObject();
     for (auto account = accounts.begin(); account != accounts.end(); ++account) {
         const QString folder = cleanPath(account.key());

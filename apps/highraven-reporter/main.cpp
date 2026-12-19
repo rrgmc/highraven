@@ -3,6 +3,7 @@
 #include "platform/core/StartOptions.h"
 #include "reporter/Commands.h"
 #include "reporter/Reporter.h"
+#include "secure/Tls.h"
 
 #include <QCoreApplication>
 
@@ -16,6 +17,10 @@ int main(int argc, char *argv[])
         return *code;
 
     const QCoreApplication application(argc, argv);
+    if (!useSystemTls()) {
+        printErrorLine(program + QStringLiteral(": this system has no TLS that Qt can use"));
+        return 1;
+    }
     const AppPaths paths(options.dataFolder);
     if (options.rest != QStringList{QStringLiteral("run")})
         return runReporterCommand(program, paths, options.rest);
