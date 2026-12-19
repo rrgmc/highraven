@@ -1,0 +1,6 @@
+# XcodeGen makes these from project.yml.
+*.xcodeproj/
+Info-*.plist
+build/
+# Holds DEVELOPMENT_TEAM.
+Local.xcconfig

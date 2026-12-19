@@ -164,7 +164,8 @@ def write_config(data, listen):
     folder.mkdir(parents=True, exist_ok=True)
     # The sessions must still be in the list after some days of checks.
     rules = {"archive_ended": "90d", "archive_idle": "90d"}
-    config = {"name": "V0 checks", "listen": listen, "rules": rules}
+    # A notice as soon as a session waits, so that its delay is the way to the phone alone.
+    config = {"name": "V0 checks", "listen": listen, "rules": rules, "notify": {"after": "0"}}
     (folder / "config.json").write_text(json.dumps(config, indent=2))
 
 
@@ -370,12 +371,13 @@ def addresses(arguments):
     return found
 
 
-def setup_line(scheme, hosts, pairing, token, other):
+def setup_line(scheme, hosts, pairing, tokens, other):
     values = [("a", f"{label}={host}") for label, host in hosts.items()]
     values += [
         ("p", pairing["port"]),
         ("f", pairing["fingerprint"]),
-        ("t", token),
+        ("t", tokens["ui"]),
+        ("r", tokens["reporter"]),
         ("ip", IMPOSTOR_PORT),
         ("if", other),
     ]
@@ -394,19 +396,26 @@ def show_code(line):
 # --- the commands --------------------------------------------------------------------------------
 
 
-def change_something(collector, tokens, seconds):
-    """A session that changes regularly, so that the stream has something to say."""
+def change_something(collector, tokens, name, seconds):
+    """A session that changes regularly, so that the stream has something to say.
+
+    The "tick" one only works. The "question" one asks something each time, which makes a notice.
+    """
     count = 0
     while True:
         time.sleep(seconds)
         count += 1
-        session = {"id": "claude:v0-ticker", "machine": "v0", "account": "v0"}
-        fields = {"project": "example/ticker", "title": f"Tick {count}", "title_source": "custom"}
+        session = {"id": f"claude:v0-{name}", "machine": "v0", "account": "v0"}
+        fields = {"project": "example/v0", "title": f"V0 {name} {count}", "title_source": "custom"}
         try:
             send(collector, tokens, [event_for(session, "turn.start", **fields)])
-            log(f"collector  tick {count} sent")
+            if name == "question":
+                time.sleep(0.05)  # events of one millisecond have an order of their own
+                needs = {"reason": "question", "message": f"Question {count}, {time.strftime('%H:%M:%S')}?"}
+                send(collector, tokens, [event_for(session, "input.required", needs=needs, **fields)])
+            log(f"collector  {name} {count} sent")
         except (OSError, SystemExit) as error:
-            log(f"collector  tick {count} failed: {error}")
+            log(f"collector  {name} {count} failed: {error}")
 
 
 def run(arguments):
@@ -429,20 +438,21 @@ def run(arguments):
         for label, host in hosts.items():
             log(f"address  {label}: {host}")
         log(f"ports  collector {pairing['port']}, impostor {IMPOSTOR_PORT} and {IMPOSTOR_PORT + 1}")
-        line = setup_line(arguments.scheme, hosts, pairing, tokens["ui"], fingerprint_in(identity))
+        line = setup_line(arguments.scheme, hosts, pairing, tokens, fingerprint_in(identity))
         print(f"\nThe setup line, which holds a token of this scratch collector:\n\n{line}\n")
         (data / "setup.txt").write_text(line)
         if not arguments.no_code:
             show_code(line)
         print("Ctrl+C stops everything.\n", flush=True)
-        if arguments.tick:
-            ticker = threading.Thread(
-                target=change_something, args=(collector, tokens, arguments.tick), daemon=True
-            )
-            ticker.start()
-        while process.poll() is None:
+        for name, seconds in (("tick", arguments.tick), ("question", arguments.question)):
+            if seconds:
+                values = (collector, tokens, name, seconds)
+                threading.Thread(target=change_something, args=values, daemon=True).start()
+        end = time.monotonic() + arguments.minutes * 60 if arguments.minutes else None
+        while process.poll() is None and (end is None or time.monotonic() < end):
             time.sleep(0.5)
-        log(f"the collector ended with {process.returncode}")
+        if process.poll() is not None:
+            log(f"the collector ended with {process.returncode}")
     except KeyboardInterrupt:
         pass
     finally:
@@ -477,6 +487,8 @@ def main():
     one.add_argument("--listen", default="*", help="127.0.0.1 is enough for an emulator")
     one.add_argument("--scheme", default="highraven", help="of the setup line's link")
     one.add_argument("--tick", type=float, default=60, help="seconds between changes, 0 for none")
+    one.add_argument("--question", type=float, default=0, help="seconds between notices, 0 for none")
+    one.add_argument("--minutes", type=float, default=0, help="stop after these, 0 for never")
     one.add_argument("--no-code", action="store_true", help="no QR code")
     one.set_defaults(do=run)
     two = commands.add_parser("notice")
