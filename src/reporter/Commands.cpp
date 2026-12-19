@@ -9,8 +9,10 @@
 #include "platform/core/InstanceLock.h"
 #include "platform/core/Programs.h"
 #include "platform/core/StartOptions.h"
+#include "reporter/Agent.h"
 #include "reporter/AgentFolders.h"
-#include "reporter/ClaudeFolders.h"
+#include "reporter/AgentSetup.h"
+#include "reporter/ClaudeAdapter.h"
 #include "reporter/CollectorCommands.h"
 #include "reporter/Endpoint.h"
 #include "reporter/PullRequests.h"
@@ -248,20 +250,53 @@ void printStatus(const QJsonObject &status, const AppPaths &paths)
         printLine(u"  last error: "_s + error);
 }
 
-ClaudeHooks hooksIn(const QString &folder, const Command &command)
+// "claude|codex"
+QString agentNames(const QString &between)
 {
-    return ClaudeHooks(QFileInfo(folder).absoluteFilePath(),
-                       {.hook = programFile(u"highraven-hook"_s),
-                        .account = command.value(u"account"_s),
-                        .dataOption = command.paths().arguments()});
+    QStringList names;
+    const QList<const Agent *> agents = allAgents();
+    for (const Agent *agent : agents)
+        names.append(agent->name());
+    return names.join(between);
+}
+
+// Whether --agent is one of them, or not given.
+bool isAgentKnown(const Command &command)
+{
+    const QString name = command.value(u"agent"_s);
+    return name.isEmpty() || agentNamed(name);
+}
+
+int wrongAgent(const Command &command)
+{
+    return command.wrong(u"--agent is one of: %1"_s.arg(agentNames(u", "_s)));
+}
+
+// A --dir, with the agent of --agent, or the one whose hooks it has had.
+AgentFolder folderOf(const Command &command, const QString &path)
+{
+    AgentFolder folder{command.value(u"agent"_s), QFileInfo(path).absoluteFilePath()};
+    if (!folder.agent.isEmpty())
+        return folder;
+    const QList<AgentFolder> known = agentFolders(command.paths());
+    for (const AgentFolder &one : known) {
+        if (agentNamed(one.agent) && QFileInfo(one.path) == QFileInfo(path))
+            folder.agent = one.agent;
+    }
+    if (folder.agent.isEmpty())
+        folder.agent = claudeAgent().name();
+    return folder;
 }
 
 int status(Command &command)
 {
     command.option(u"dir"_s, u"config folder"_s);
+    command.option(u"agent"_s, agentNames(u"|"_s));
     command.option(u"account"_s, u"label"_s);
     if (!command.parse())
         return command.wrong();
+    if (!isAgentKnown(command))
+        return wrongAgent(command);
     const auto answer = askReporter(command.paths(), {{"do"_L1, "status"_L1}}, kAnswerTime);
     if (answer)
         printStatus(*answer, command.paths());
@@ -271,40 +306,55 @@ int status(Command &command)
         printLine(u"stopped on purpose: hooks keep their events, and do not start it"_s);
     else
         printLine(u"not running: the next hook starts it"_s);
-    const QStringList folders = command.values(u"dir"_s);
-    for (const QString &folder : folders) {
+    QStringList folders = command.values(u"dir"_s);
+    if (const Agent *agent = agentNamed(command.value(u"agent"_s)); agent && folders.isEmpty()) {
+        if (const QString usual = agent->usualFolder(); !usual.isEmpty())
+            folders.append(usual);
+    }
+    for (const QString &folder : std::as_const(folders)) {
+        const AgentFolder place = folderOf(command, folder);
+        const AgentHooks hooks = hooksIn(command.paths(), place, command.value(u"account"_s));
         QString error;
         QString state;
-        switch (hooksIn(folder, command).state(&error)) {
-        case ClaudeHooks::State::Absent:
+        const AgentHooks::State found = hooks.state(&error);
+        switch (found) {
+        case AgentHooks::State::Absent:
             state = u"not installed"_s;
             break;
-        case ClaudeHooks::State::Outdated:
+        case AgentHooks::State::Outdated:
             state = u"not as `install` would write them now"_s;
             break;
-        case ClaudeHooks::State::Installed:
+        case AgentHooks::State::Installed:
             state = u"installed"_s;
             break;
-        case ClaudeHooks::State::Unreadable:
+        case AgentHooks::State::Unreadable:
             state = error;
             break;
         }
         printLine(u"hooks in %1: %2"_s.arg(native(folder), state));
+        if (found != AgentHooks::State::Installed && found != AgentHooks::State::Outdated)
+            continue;
+        if (const QString trust = agentNamed(place.agent)->trust(hooks); !trust.isEmpty())
+            printLine(u"  "_s + trust);
     }
     return answer ? kDone : kFailed;
 }
 
-// Out of every folder that has had them: the program is about to go.
+// Out of every folder that has had them, or every one of the agent that is named: the program is
+// about to go.
 int uninstallEverywhere(const Command &command)
 {
     bool isDone = true;
-    const QStringList folders = agentFolders(command.paths());
-    for (const QString &folder : folders) {
-        if (!QFileInfo(folder).isDir())
+    QList<AgentFolder> folders = agentFolders(command.paths());
+    if (const QString agent = command.value(u"agent"_s); !agent.isEmpty())
+        folders.removeIf([&agent](const AgentFolder &folder) { return folder.agent != agent; });
+    for (const AgentFolder &known : folders) {
+        const QString &folder = known.path;
+        if (!agentNamed(known.agent) || !QFileInfo(folder).isDir())
             continue;
         bool changed = false;
         QString error;
-        if (clearClaudeFolder(command.paths(), folder, &error, &changed)) {
+        if (clearAgentFolder(command.paths(), known, &error, &changed)) {
             printLine(changed ? u"hooks removed from %1"_s.arg(native(folder))
                               : u"%1 has none of our hooks"_s.arg(native(folder)));
             continue;
@@ -320,36 +370,40 @@ int uninstallEverywhere(const Command &command)
 int changeHooks(Command &command, bool install)
 {
     command.option(u"dir"_s, u"config folder"_s);
-    command.option(u"agent"_s, u"claude"_s);
+    command.option(u"agent"_s, agentNames(u"|"_s));
     if (install)
         command.option(u"account"_s, u"label"_s);
     if (!command.parse())
         return command.wrong();
-    if (const QString agent = command.value(u"agent"_s); !agent.isEmpty() && agent != "claude"_L1)
-        return command.wrong(u"the only agent is \"claude\""_s);
-    const QString folder = command.value(u"dir"_s);
+    if (!isAgentKnown(command))
+        return wrongAgent(command);
+    QString folder = command.value(u"dir"_s);
     if (folder.isEmpty() && !install)
         return uninstallEverywhere(command);
+    if (const Agent *agent = agentNamed(command.value(u"agent"_s)); agent && folder.isEmpty())
+        folder = agent->usualFolder();
     if (folder.isEmpty())
         return command.wrong(u"--dir names the agent's config folder, such as ~/.claude"_s);
     if (!QFileInfo(folder).isDir()) // a typing error would make one that nothing reads
         return command.failed(u"%1 is no folder"_s.arg(native(folder)));
-    const ClaudeHooks::Result result =
-        install
-            ? installClaudeHooks(command.paths(), folder, command.value(u"account"_s))
-            : ClaudeHooks(QFileInfo(folder).absoluteFilePath(),
-                          {.hook = {}, .account = {}, .dataOption = command.paths().arguments()})
-                  .uninstall();
+    const AgentFolder place = folderOf(command, folder);
+    const Agent &agent = *agentNamed(place.agent);
+    const AgentHooks::Result result =
+        install ? installAgentHooks(command.paths(), place, command.value(u"account"_s))
+                : hooksIn(command.paths(), place).uninstall();
     if (!result.error.isEmpty())
         return command.failed(result.error);
-    const QString settings = native(QFileInfo(folder).absoluteFilePath() + u"/settings.json"_s);
+    const QString settings = native(place.path + u'/' + agent.hooks().file);
     if (!result.backup.isEmpty())
         printLine(u"the file as it was: %1"_s.arg(native(result.backup)));
     if (!result.changed)
         return Command::done(install ? u"%1 has the hooks already"_s.arg(settings)
                                      : u"%1 has none of our hooks"_s.arg(settings));
-    return Command::done(install ? u"hooks installed in %1"_s.arg(settings)
-                                 : u"hooks removed from %1"_s.arg(settings));
+    printLine(install ? u"hooks installed in %1"_s.arg(settings)
+                      : u"hooks removed from %1"_s.arg(settings));
+    if (const QString next = agent.afterInstall(); install && !next.isEmpty())
+        printLine(next);
+    return kDone;
 }
 
 int skill(Command &command)
@@ -370,7 +424,7 @@ int skill(Command &command)
     }
     if (!QFileInfo(folder).isDir())
         return command.failed(u"%1 is no folder"_s.arg(native(folder)));
-    if (!noteAgentFolder(command.paths(), folder, &error) ||
+    if (!noteAgentFolder(command.paths(), {claudeAgent().name(), folder}, &error) ||
         !writeSkill(folder, setup, command.isSet(u"force"_s), &error))
         return command.failed(error);
     return Command::done(u"skill written to %1"_s.arg(native(skillFile(folder))));
@@ -412,20 +466,30 @@ bool handOver(const AppPaths &paths, const HandOver &event, QString *how, QStrin
 void addSessionOptions(Command &command)
 {
     command.option(u"session"_s, u"id"_s);
-    command.option(u"agent"_s, u"claude"_s);
+    command.option(u"agent"_s, agentNames(u"|"_s));
     command.option(u"account"_s, u"label"_s);
+}
+
+// The one whose shell this runs in, when nothing is given.
+QString agentOf(const Command &command)
+{
+    if (const QString given = command.value(u"agent"_s); !given.isEmpty())
+        return given;
+    if (command.value(u"session"_s).trimmed().isEmpty()) {
+        const QList<const Agent *> agents = allAgents();
+        for (const Agent *agent : agents) {
+            if (!agent->sessionOfShell().isEmpty())
+                return agent->name();
+        }
+    }
+    return claudeAgent().name();
 }
 
 QString sessionOf(const Command &command)
 {
     const QString given = command.value(u"session"_s).trimmed();
-    return given.isEmpty() ? qEnvironmentVariable("CLAUDE_CODE_SESSION_ID").trimmed() : given;
-}
-
-QString agentOf(const Command &command)
-{
-    const QString given = command.value(u"agent"_s);
-    return given.isEmpty() ? u"claude"_s : given;
+    const Agent *agent = agentNamed(agentOf(command));
+    return given.isEmpty() && agent ? agent->sessionOfShell() : given;
 }
 
 const QString kNoSession = QStringLiteral("no session: run it in one, or name one with --session");
@@ -485,7 +549,7 @@ int link(Command &command)
 int summarize(Command &command)
 {
     command.option(u"session"_s, u"id"_s);
-    command.option(u"agent"_s, u"claude"_s);
+    command.option(u"agent"_s, agentNames(u"|"_s));
     command.option(u"dry-run"_s);
     if (!command.parse())
         return command.wrong();

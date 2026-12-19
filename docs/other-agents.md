@@ -116,16 +116,22 @@ Every agent stops at the first rung it has:
 
 Codex comes first, since it announces nearly everything and so shapes the adapters' interface. Antigravity is next, because it has been seen running; Gemini CLI has not.
 
-- [ ] **A0 Checks.** Install each agent on a test machine with a hook that logs every event. Codex: mostly [done](codex.md); left are turns in the terminal UI, the IDE extension, macOS, a usage limit in the middle of a turn, and `async` hooks. Gemini CLI: `BeforeTool` for `ask_user`, `AfterAgent` on cancel and on errors, hooks inside subagents. Antigravity: mostly [done](antigravity.md); left are scheduled tasks, the IDE, the terminal UI, macOS, and a `PreToolUse` hook that prints nothing. Grok: what `Notification` carries, and which Claude hooks fire. Cursor: whether `stop` has token counts. Each finding moves a cell in the tables above, before any adapter is written.
+- [ ] **A0 Checks.** Install each agent on a test machine with a hook that logs every event. Codex: mostly [done](codex.md); left are turns in the terminal UI, the IDE extension, macOS, and a real usage limit in the middle of a turn. Gemini CLI: `BeforeTool` for `ask_user`, `AfterAgent` on cancel and on errors, hooks inside subagents. Antigravity: mostly [done](antigravity.md); left are scheduled tasks, the IDE, the terminal UI, macOS, and a `PreToolUse` hook that prints nothing. Grok: what `Notification` carries, and which Claude hooks fire. Cursor: whether `stop` has token counts. Each finding moves a cell in the tables above, before any adapter is written.
 - [x] **A1 Agents in the UI.** The source and confidence of a state, `unknown`, capabilities, and the agent's icon. The agent as a filter and a level of grouping is built.
 
-  **As built** (checked on Windows 11 and in a Debian 13 container, with invented events only: no adapter sends the new fields yet):
+  **As built** (checked on Windows 11 and in a Debian 13 container, with invented events only):
   - The collector's side of rung 3 and of the repeats came with it: [guessed waits](protocol.md#guessed-waits) and [repeats](protocol.md#repeats). Each subagent has a timer of its own.
   - The field is `origin`, since `source` already says how a session was opened. An adapter fills `origin`, `confidence`, `capabilities`, `tool.start` with `tool`, `worry_after_ms` and `turn_id`.
   - A guess notifies by default, after 3 minutes; `may_need_input` in the collector's `notify` turns it off.
   - The protocol has no field yet for work in the background that is neither a subagent nor a wait on CI. Antigravity's `fullyIdle` needs one (A4).
 - [ ] **A2 Liveness.**
-- [ ] **A3 The adapters' interface, and Codex.** Built together, so that a second agent shows where the line runs. Reporter chooses an adapter only to read a hook today. Claude's alone are still: installing and checking the hooks (`Commands`), the transcript's tokens (`Transcript`, used by the session cache), the names of tools (`ToolCall`, `Questions`, `PullRequests`, `CiWaits`), worktree folders (`Projects`), and `CLAUDE_CONFIG_DIR` in the hook. They move behind the interface, and nothing changes for Claude. Codex is the closest to Claude: hooks for everything, tokens with the window, `turn_id`. Its own parts are the trust step, reviews by a model, and answers that look like prompts.
+- [x] **A3 The adapters' interface, and Codex.** Built together, so that a second agent shows where the line runs. Codex is the closest to Claude: hooks for everything, tokens with the window, `turn_id`. Its own parts are the trust step, reviews by a model, and answers that look like prompts. As built:
+  - The interface is [`Agent`](reporter.md#the-agents). Installing, transcripts, tools, worktrees and config folders are behind it.
+  - An open question is kept by [Reporter](reporter.md#what-still-waits), and so is an approval while other calls end, so the collector needs nothing for them. Another prompt ends both.
+  - `tool.start` is not sent for Codex: a hook before every tool would hold the session up, and its approvals are announced.
+  - Seen with sessions of Codex 0.179.0 and a stand-in for the model. Sessions with OpenAI's models, and a question over `request_user_input_async`, are still to be seen with these hooks.
+  - It sends `origin`, `confidence`, `turn_id`, and the capabilities: everything but work that goes on after a turn. That its app sends no end of a session when it closes is not among them, as its command line does: that is for A2.
+  - After a declined approval, a second one for the same tool with nothing in between counts as a repeat, and does not notify again.
 - [ ] **A4 Antigravity.** Hooks, the approval timer, `fullyIdle`, cancelled turns from the transcript. First try a `PreToolUse` hook that prints nothing: the answer decides whether ours may stay silent.
 - [ ] **A5 Gemini CLI.** Hooks, `ask_user`, tokens, and the session ID that changes on fallback (linked by `transcript_path`).
 - [ ] **A6 Cursor and Grok.**

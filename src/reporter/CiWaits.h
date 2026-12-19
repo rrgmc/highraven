@@ -2,6 +2,7 @@
 
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 namespace highraven
 {
@@ -13,9 +14,8 @@ struct ToolCall;
 struct CiWait {
     // How it was turned on. To turn one kind off leaves the others.
     enum class Kind {
-        AutoMerge,  // gh pr merge --auto, glab mr merge --auto-merge, the desktop app's
-                    // set_auto_merge
-        Monitor,    // the desktop app's set_monitor with auto_fix
+        AutoMerge,  // gh pr merge --auto, glab mr merge --auto-merge, or the agent's own tool
+        Monitor,    // the agent's app watches the checks and repairs what fails
         MergeQueue, // gh pr merge into a merge queue
     };
 
@@ -27,6 +27,9 @@ struct CiWait {
 
 // A wait on a pull request that the call did not name. gh often says owner/repo#12 only.
 inline const QString kUnknownPullRequest = QStringLiteral("ci");
+
+// The first pull request that the texts name, or kUnknownPullRequest.
+QString firstPullRequest(const QStringList &texts);
 
 struct CiWaitChange {
     bool on = false;
