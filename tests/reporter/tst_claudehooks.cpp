@@ -349,7 +349,7 @@ void ClaudeHooksTest::followsALink()
 {
 #ifdef _WIN32
     QSKIP("links need a right there that few users have");
-#endif
+#else
     const QTemporaryDir elsewhere;
     const QString target = elsewhere.filePath("claude-settings.json");
     write(kTheirs);
@@ -359,6 +359,7 @@ void ClaudeHooksTest::followsALink()
     QVERIFY(QFileInfo(file()).isSymLink());
     QCOMPARE(hooks().state(), State::Installed);
     QVERIFY(read(target).contains("highraven-hook"));
+#endif
 }
 
 // Claude Code saves a setting between our reading and our writing.

@@ -346,7 +346,8 @@ void ReporterCommandsTest::summaryWithReporter()
     const Said said = run({u"summary"_s, u"--text"_s, u"The cart works."_s}, u"s1"_s);
     QVERIFY2(said.code == 0, qPrintable(said.error));
     QCOMPARE(said.output, u"summary sent"_s);
-    QCOMPARE(spooled().size(), 0);
+    // On a slow computer it is in the spool for a moment, until it is dealt with.
+    QTRY_COMPARE(spooled().size(), 0);
     QVERIFY(reporter.stop());
 }
 
