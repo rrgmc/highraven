@@ -1,6 +1,7 @@
 #include "collector/LiveStream.h"
 
 #include "collector/Board.h"
+#include "protocol/Json.h"
 
 #include <QHash>
 #include <QJsonDocument>
@@ -53,6 +54,8 @@ LiveStream::LiveStream(Board &board, const Timing &timing, QObject *parent)
             [this] { note([](Client &client) { client.categories = true; }); });
     connect(&board, &Board::activityChanged, this,
             [this] { note([](Client &client) { client.activity = true; }); });
+    connect(&board, &Board::forgeTroublesChanged, this,
+            [this] { note([](Client &client) { client.forges = true; }); });
     connect(&board, &Board::noticeAdded, this, [this] {
         for (const auto &client : m_clients)
             client->notices = true;
@@ -142,6 +145,7 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
     const bool notices = std::exchange(client.notices, false);
     const bool categories = std::exchange(client.categories, false);
     const bool activity = std::exchange(client.activity, false);
+    const bool forges = std::exchange(client.forges, false);
     const QSet<QString> changed = std::exchange(client.sessions, {});
     QByteArray text;
     try {
@@ -159,6 +163,10 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
                 text += message("categories", m_board.categories().toJson());
             if (activity)
                 text += message("activity", {});
+            if (forges) {
+                text += message(
+                    "forges", {{QStringLiteral("troubles"), toJsonArray(m_board.forgeTroubles())}});
+            }
         }
         if (notices) {
             const QList<Notice> missed = m_board.noticesAfter(client.lastNotice);

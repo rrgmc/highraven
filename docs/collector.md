@@ -124,8 +124,11 @@ Each session's repositories show their pull request and its checks. Sessions rep
 
 - For each repository of a session that is not archived, and for an hour after it ends: its pull request, linked or looked up by branch, and with none, the checks of its head commit.
 - **Every 60 s** while a check is queued or running, **every 5 min** otherwise. A new head commit is looked up at once. A merged or closed one is polled once more, then left.
-- The default branch is read once a day. A pull request found on it is ignored: it is a fork's.
-- The poller ticks every 15 s on its own, off the main tick, with at most one query per token.
+- A branch without an open pull request is looked up again every 5 min, so one made later, or after the last was merged, is found.
+- A merged or closed one is polled again when a session begins to wait on it.
+- The default branch is read once a day. A pull request found on it is ignored: it is a fork's. On any other branch a fork's counts only when its head is the very commit of the session.
+- The poller ticks every 15 s on its own, off the main tick, with at most one query per token. Each query runs on a thread of its own, for at most 60 s, and stopping the collector drops it.
+- With more to ask than fits in one query, the longest waiting comes first. What was asked in vain goes to the back.
 - **Time left:** how long each check took when it last passed, less how long it has run, and the longest of those. Shown only when every running check has one.
 
 ### Tokens and forges
@@ -142,7 +145,9 @@ In the collector's config file, readable by its owner only, and never on a comma
 
 - A repository uses the entry of its host with the longest matching owner, by whole segments and whatever the case. An entry without `owners` is the host's fallback.
 - It never falls back to another token after a refusal, so a wrong setting shows instead of half working.
-- Two fallbacks for a host, or one owner in two entries, are refused at start.
+- Two fallbacks for a host, or one owner in two entries, are refused at start, as is an entry without a kind or a token. The message names the entry, never the token.
+- An entry can give the address of the forge's API with `"api": "https://…"`, when it is not where the kind has it.
+- A redirect to another address is never followed, so a token goes only to the host it is for.
 - **GitHub:** a fine-grained token, read-only: Actions, Commit statuses, Contents, Pull requests and Metadata. Without Contents, a pushed commit reads as missing. There is no permission for checks, and none was needed on public repositories.
 - **GitLab:** `read_api`.
 
@@ -152,14 +157,16 @@ In the collector's config file, readable by its owner only, and never on a comma
 |---|---|
 | under 10% of the rate limit left | that token polls every 5 min until it resets |
 | rate limited | it stops until the time the forge gives |
-| token rejected (401) | it stops for an hour or until the settings change, and the UI says which token |
+| token rejected (401) | it stops for an hour or until the collector starts again, and the API says which token |
 | the token cannot see the repository | "no access" on its line |
 | the forge does not have the commit | "not pushed" |
-| network error | again at the next tick |
+| network error | again at the next tick, with half as many items per query until one works, in case one of them is the reason |
+
+What was known before stays on the screen meanwhile. Token trouble is in [`GET /forges`](protocol.md#api) and on the stream, by host and owners, never with the token.
 
 ### GitHub
 
-One GraphQL query per token per tick, with up to 20 items as aliases and the values as variables: per pull request `state`, `isDraft`, `title`, `headRefName`, `headRefOid`, `reviewDecision`, `mergeable`, `mergeQueueEntry { position }` and the head commit's `statusCheckRollup` with its `contexts`. A `NOT_FOUND` or `FORBIDDEN` on an alias is "no access" for that item alone. Enterprise servers answer at `https://<host>/api/graphql`.
+One GraphQL query per token per tick, with up to 20 items as aliases and the values as variables: per pull request `state`, `isDraft`, `title`, `headRefName`, `headRefOid`, `reviewDecision`, `mergeable`, `mergeQueueEntry { position }` and the head commit's `statusCheckRollup` with its `contexts`. Of more than 100 checks it reads the first 100, and counts and judges the rest by the `state` and `totalCount` that GitHub gives for all. A `NOT_FOUND` or `FORBIDDEN` on an alias is "no access" for that item alone. Enterprise servers answer at `https://<host>/api/graphql`.
 
 ### GitLab
 
@@ -181,8 +188,9 @@ Both forges give the same summary:
 
 ### Notices
 
-- `ci_failed`: once per session and head commit, as soon as one check fails, required or not.
+- `ci_failed`: once per session and head commit, as soon as one check fails, required or not. Not for a commit on the default branch, which is everybody's.
 - `pr_merged`: once per session and pull request.
+- Neither for an archived or a stale session.
 - Seeing something for the first time never notifies, nor does comparing with a poll over 30 minutes old, so a start makes no burst.
 
 ### Not checked yet
@@ -209,11 +217,16 @@ So that a machine whose address changes is still found. Reporters and the UI sen
 `config.json` in the collector's data folder, readable by its owner only:
 
 ```json
-{"token": "…", "port": 47611, "rules": {"stuck": "20m", "keep_events": "35d"}}
+{"token": "…", "port": 47611, "rules": {"stuck": "20m", "keep_events": "35d"},
+ "notify": {"ci_failed": true, "pr_merged": true},
+ "forges": [{"host": "github.com", "kind": "github", "token": "…"}]}
 ```
 
 - `token` is set by hand until M4. Without one, nothing but `/healthz` answers.
 - `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `ci_wait`, `stale`, `archive_ended`, `archive_idle`, `keep_events`. An unknown name or a wrong value stops the start with a message.
+- `notify` turns the kinds of [notices](#notices) on. Both are off without it.
+- `forges` has the [tokens](#tokens-and-forges) for GitHub and GitLab.
+- A file that others can read is made private at the next start, with a warning when it holds a token. The collector does not start when that fails.
 - `highraven-collector run` serves until it is stopped, and `status` says whether it runs, where, and which version.
 
 ## Running as a service

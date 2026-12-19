@@ -253,7 +253,13 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
         return categoryRoute(request);
     if (path.startsWith("/projects/"_L1))
         return projectRoute(request);
-    // M4 adds /pair and /machines, and M8 what the forges say to the sessions.
+    if (path == "/forges"_L1) {
+        return byMethod(request,
+                        {{"GET", [&] {
+                              return json({{"troubles"_L1, toJsonArray(m_board.forgeTroubles())}});
+                          }}});
+    }
+    // M4 adds /pair and /machines.
     return noSuchPath();
 }
 

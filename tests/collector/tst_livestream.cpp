@@ -1,8 +1,10 @@
+#include "FakeForges.h"
 #include "TestServer.h"
 
 #include "collector/SocketOptions.h"
 
 #include <QElapsedTimer>
+#include <QJsonArray>
 #include <QSignalSpy>
 #include <QTcpSocket>
 #include <QTest>
@@ -130,6 +132,7 @@ private slots:
     void goesOnAfterTheLastNotice();
     void startsAtTheNewestNotice();
     void tellsAReporterOnlyNotices();
+    void tellsWhatTheForgesSay();
     void limitsUnacknowledgedData();
 };
 
@@ -354,9 +357,32 @@ void LiveStreamTest::tellsAReporterOnlyNotices()
     QTRY_VERIFY(text.contains("event: reset"));
     board->apply({s.turn(kNoon)});
     board->addCategory(u"Work"_s, {});
+    board->tellForgeTroubles();
     board->addNotice(aNotice(kNoon));
     QTRY_VERIFY(text.contains("event: notice"));
     QCOMPARE(text.count("event: "), 2);
+}
+
+void LiveStreamTest::tellsWhatTheForgesSay()
+{
+    FakeForges forges;
+    TestServer server(kQuick);
+    Script s(u"s1"_s);
+    server.board->apply({s.turn(kNoon)});
+    server.board->setForges(&forges);
+    const Reader reader(server);
+    QTRY_COMPARE(reader.count("reset"), 1);
+    forges.trouble = {{u"github.com"_s, u"github"_s, {}, u"rate_limited"_s, kNoon}};
+    server.board->tellForgeTroubles();
+    QTRY_COMPARE(reader.count("forges"), 1);
+    QCOMPARE(reader.messages().last().data["troubles"_L1].toArray(),
+             QJsonArray{forges.trouble.first().toJson()});
+
+    forges.statuses.insert(s.key(), {RepoStatus{u"."_s, u"github.com/example/shop"_s, {}, {}, {}}});
+    server.board->tellForgeNews({s.key()});
+    QTRY_COMPARE(reader.count("session"), 1);
+    QCOMPARE(reader.messages().last().data["forge"_L1].toArray().size(), 1);
+    server.board->setForges(nullptr);
 }
 
 // That the system then ends such a connection was seen by hand (docs/platforms.md): it takes a

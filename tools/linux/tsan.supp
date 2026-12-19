@@ -5,6 +5,8 @@
 
 # The HTTP thread deletes its delegate while the main thread deletes the reply.
 race:QHttpThreadDelegate::~QHttpThreadDelegate
+# Or while the delegate passes a signal on to that reply: both use the connection's flags.
+race:QHttpThreadDelegate::qt_static_metacall
 # The manager connects to its thread's signals while the thread starts.
 race:QThread::started
 # Two HTTP threads ask for the system's locale at the same time.

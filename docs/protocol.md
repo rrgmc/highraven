@@ -154,6 +154,7 @@ HTTPS with JSON bodies (plain HTTP on loopback until M4). Every request carries 
 | `GET /activity?before=…&limit=…&filter=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector |
 | `GET /hours?day=…&filter=…` | a day's digests with each hour's working times |
 | `GET /notices?since=…` | the notices of the last hour after that ID, oldest first, and the newest ID: `{"notices", "newest"}` |
+| `GET /forges` | the forge tokens that do not work now: `{"troubles": [{"host", "kind", "owners", "trouble", "until"}]}`. `trouble` is `rejected` or `rate_limited`, no `owners` means the host's fallback, and `until` is when it is tried again |
 | `GET /stream` | the live stream |
 | `POST /pair`, `GET`, `DELETE /machines/{id}` | [pairing](#pairing), the paired machines, and revoking one. `/pair` needs no token, and is refused unless pairing is open |
 
@@ -169,7 +170,7 @@ The JSON of sessions, categories, entries, hours and notices is written and read
 
 ### Pull requests in a session
 
-From M8 on a session's `forge` holds what [GitHub and GitLab say](collector.md#pull-requests-and-ci) about its repositories. Nothing is there until then, and the UI draws what is there:
+A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-requests-and-ci) about its repositories. It is left out when nothing is known, and the UI draws what is there:
 
 | Key | What |
 |---|---|
@@ -206,6 +207,7 @@ Server-sent events:
 | `session` | one session, as `GET /sessions` gives it |
 | `categories` | all of them, as `GET /categories` gives them |
 | `activity` | empty: the feed has something new |
+| `forges` | the tokens that do not work now, as `GET /forges` gives them. Only when that changes |
 | `notice` | one notice, with its ID as the event's |
 
 A caller that may only read notices gets `reset` and `notice`.

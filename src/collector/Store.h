@@ -90,6 +90,8 @@ public:
     void setLogStart(Time time);
 
 private:
+    friend class ForgeStore; // the tables for GitHub and GitLab
+
     QSqlQuery run(const QString &statement, const QVariantList &values = {}) const;
     void close();
 
