@@ -12,7 +12,7 @@ namespace highraven
 {
 
 // What GitHub and GitLab say about a session's repositories (docs/collector.md, "Pull requests and
-// CI"). The collector adds it to a session from M8 on; until then no session has any.
+// CI"). The collector adds it to a session once a forge has answered.
 
 // The checks of a pull request or of a commit, counted.
 struct Checks {

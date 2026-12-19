@@ -57,7 +57,59 @@ const QList<QStringList> &migrations()
             u"CREATE INDEX notices_time ON notices(time)"_s,
             u"CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)"_s,
         },
-        // The waits that were notified (M7): of each session and kind the latest, by when it began.
+        // 2 (M8). What GitHub and GitLab said. `repo` is "host/path" in lower case, and a payload
+        // is what the API gives. Which session shows what is worked out, never stored.
+        {
+            u"CREATE TABLE pulls ("
+            "    repo      TEXT NOT NULL,"
+            "    number    INTEGER NOT NULL,"
+            "    settled   INTEGER NOT NULL," // not polled any more
+            "    polled_at TEXT NOT NULL,"
+            "    payload   TEXT NOT NULL,"
+            "    PRIMARY KEY (repo, number)"
+            ")"_s,
+            u"CREATE TABLE commit_checks ("
+            "    repo      TEXT NOT NULL,"
+            "    sha       TEXT NOT NULL,"
+            "    polled_at TEXT NOT NULL,"
+            "    payload   TEXT NOT NULL,"
+            "    PRIMARY KEY (repo, sha)"
+            ")"_s,
+            // What was found for a branch when its head commit was `head_sha`; number 0 for none.
+            u"CREATE TABLE branch_pulls ("
+            "    repo      TEXT NOT NULL,"
+            "    branch    TEXT NOT NULL,"
+            "    head_sha  TEXT NOT NULL,"
+            "    number    INTEGER NOT NULL,"
+            "    looked_at TEXT NOT NULL,"
+            "    PRIMARY KEY (repo, branch)"
+            ")"_s,
+            // How long a check took when it last passed.
+            u"CREATE TABLE check_durations ("
+            "    repo    TEXT NOT NULL,"
+            "    name    TEXT NOT NULL,"
+            "    seconds INTEGER NOT NULL,"
+            "    at      TEXT NOT NULL,"
+            "    PRIMARY KEY (repo, name)"
+            ")"_s,
+            u"CREATE TABLE forge_repos ("
+            "    repo           TEXT PRIMARY KEY,"
+            "    default_branch TEXT NOT NULL,"
+            "    default_at     TEXT NOT NULL,"
+            "    no_access      INTEGER NOT NULL,"
+            "    polled_at      TEXT NOT NULL"
+            ")"_s,
+            // What a session was told, so that it is told once.
+            u"CREATE TABLE forge_notices ("
+            "    session_id TEXT NOT NULL,"
+            "    kind       TEXT NOT NULL,"
+            "    subject    TEXT NOT NULL,"
+            "    at         TEXT NOT NULL,"
+            "    PRIMARY KEY (session_id, kind, subject)"
+            ")"_s,
+        },
+        // 3 (M7). The waits that were notified: of each session and kind the latest, by when it
+        // began.
         {
             u"CREATE TABLE told_waits ("
             "    session_id TEXT NOT NULL REFERENCES sessions(id),"

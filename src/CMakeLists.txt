@@ -13,6 +13,7 @@ add_subdirectory(platform/channel) # Core, Network
 add_subdirectory(platform/notify)  # Core, and DBus on Linux
 add_subdirectory(platform/gui)  # Widgets
 add_subdirectory(reporter)      # Core, Network
+add_subdirectory(forge)         # Core, Network
 add_subdirectory(collector)     # Core, Network, HttpServer, Sql
 add_subdirectory(tray)          # Widgets
 add_subdirectory(ui/data)       # Core, Network

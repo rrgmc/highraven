@@ -3,6 +3,7 @@
 #include "collector/Api.h"
 #include "collector/Board.h"
 #include "collector/CollectorConfig.h"
+#include "collector/ForgePoller.h"
 #include "collector/LiveStream.h"
 #include "collector/Ntfy.h"
 #include "collector/QtHttpServer.h"
@@ -55,6 +56,8 @@ Collector::~Collector()
     m_prune.stop();
     if (m_channel)
         m_channel->close();
+    if (m_forges)
+        m_forges->stop();
     if (!m_server)
         return;
     // Every stream first, or the clients would keep the server busy.
@@ -84,6 +87,7 @@ InstanceLock::Result Collector::start()
         m_server.reset();
         m_api.reset();
         m_stream.reset();
+        m_forges.reset();
         m_board.reset();
         m_store.reset();
         m_lock.release();
@@ -120,7 +124,7 @@ InstanceLock::Result Collector::start()
         qWarning("no \"token\" in %s: every request is refused",
                  qPrintable(QDir::toNativeSeparators(m_paths.configFile(App::Collector))));
     }
-    startClocks();
+    startClocks(*config);
     return taken;
 }
 
@@ -140,6 +144,10 @@ void Collector::open(const CollectorConfig &config)
     settings.rules = config.rules;
     settings.notices = config.notices;
     m_board = std::make_unique<Board>(*m_store, settings);
+    m_forges = std::make_unique<ForgePoller>(*m_board, *m_store,
+                                             ForgePoller::Settings{config.forges, config.notices,
+                                                                   config.rules.keepEvents,
+                                                                   settings.clock});
     m_stream = std::make_unique<LiveStream>(*m_board, LiveStream::Timing());
     m_api = std::make_unique<Api>(*m_board, *m_stream, AccessList(config.token));
     m_server = std::make_unique<QtHttpServer>(
@@ -154,7 +162,7 @@ void Collector::open(const CollectorConfig &config)
     }
 }
 
-void Collector::startClocks()
+void Collector::startClocks(const CollectorConfig &config)
 {
     connect(&m_tick, &QTimer::timeout, this, [this] {
         try {
@@ -169,6 +177,14 @@ void Collector::startClocks()
     m_prune.setSingleShot(true);
     connect(&m_prune, &QTimer::timeout, this, &Collector::prune);
     m_prune.start(kFirstPrune);
+
+    for (const ForgeEntry &entry : config.forges.entries()) {
+        if (entry.api.startsWith("http:"_L1)) {
+            qWarning("%s: its \"api\" is plain HTTP, so anybody on the way can read the token",
+                     qPrintable(entry.name()));
+        }
+    }
+    m_forges->start();
 }
 
 void Collector::prune()

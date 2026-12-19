@@ -1,3 +1,4 @@
+#include "FakeForges.h"
 #include "TestServer.h"
 #include "protocol/Json.h"
 
@@ -41,6 +42,7 @@ private slots:
     void archives();
     void editsCategories();
     void givesNotices();
+    void givesWhatTheForgesSay();
     void knowsItsPathsAndMethods();
     void survivesADatabaseError();
 };
@@ -306,6 +308,31 @@ void ApiTest::givesNotices()
     const auto answer = server.get(u"/notices?since=1"_s);
     QCOMPARE(answer.json["notices"_L1].toArray(), QJsonArray{notice.toJson()});
     QCOMPARE(answer.json["newest"_L1].toInteger(), 2);
+}
+
+void ApiTest::givesWhatTheForgesSay()
+{
+    FakeForges forges;
+    TestServer server;
+    Script s(u"s1"_s);
+    server.board->apply({s.start(kNoon)});
+    QCOMPARE(server.get(u"/forges"_s).json, (QJsonObject{{"troubles"_L1, QJsonArray()}}));
+    QVERIFY(!server.get(u"/sessions/claude:s1"_s).json.contains("forge"_L1));
+
+    RepoStatus status;
+    status.dir = u"."_s;
+    status.repo = u"github.com/example/shop"_s;
+    status.status = u"token_failing"_s;
+    forges.statuses.insert(s.key(), {status});
+    forges.trouble = {{u"github.com"_s, u"github"_s, {u"example"_s}, u"rejected"_s, kNoon + 1h}};
+    server.board->setForges(&forges);
+    QCOMPARE(server.get(u"/forges"_s).json["troubles"_L1].toArray(),
+             QJsonArray{forges.trouble.first().toJson()});
+    QCOMPARE(server.get(u"/sessions/claude:s1"_s).json["forge"_L1].toArray(),
+             QJsonArray{status.toJson()});
+    QCOMPARE(server.get(u"/sessions"_s).json["sessions"_L1][0]["forge"_L1].toArray().size(), 1);
+    QCOMPARE(server.send("POST", u"/forges"_s).status, 405);
+    server.board->setForges(nullptr);
 }
 
 void ApiTest::knowsItsPathsAndMethods()

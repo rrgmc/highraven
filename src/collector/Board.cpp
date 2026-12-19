@@ -299,6 +299,8 @@ Session Board::described(const Member &member, Time now) const
     session.stuck = session.stuck && !session.stale;
     session.category = categoryOf(member);
     session.times = member.timeline.timesIn(kNoTime, now);
+    if (m_forges)
+        session.forge = m_forges->statusOf(session);
     return session;
 }
 
@@ -713,6 +715,17 @@ void Board::addToFeed(Member &member, const Notice &notice)
 QList<Notice> Board::noticesAfter(qint64 id) const
 {
     return m_store.noticesAfter(id, now() - kNoticesFor);
+}
+
+QList<ForgeTrouble> Board::forgeTroubles() const
+{
+    return m_forges ? m_forges->troubles() : QList<ForgeTrouble>();
+}
+
+void Board::tellForgeNews(const QSet<QString> &sessionIds)
+{
+    if (!sessionIds.isEmpty())
+        emit sessionsChanged(sessionIds);
 }
 
 void Board::tick()
