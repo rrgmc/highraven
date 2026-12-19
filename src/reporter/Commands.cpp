@@ -1,17 +1,18 @@
 #include "reporter/Commands.h"
 
+#include "platform/channel/AutostartCommand.h"
+#include "platform/channel/ProgramChannel.h"
 #include "platform/core/AppPaths.h"
 #include "platform/core/ChildProcess.h"
 #include "platform/core/Console.h"
-#include "platform/core/DetachedStart.h"
 #include "platform/core/InstanceLock.h"
-#include "platform/core/PrivateFiles.h"
+#include "platform/core/Programs.h"
 #include "platform/core/StartOptions.h"
 #include "reporter/ClaudeHooks.h"
 #include "reporter/Endpoint.h"
 #include "reporter/PullRequests.h"
-#include "reporter/ReporterChannel.h"
 #include "reporter/ReporterConfig.h"
+#include "reporter/ReporterStart.h"
 #include "reporter/SessionCommand.h"
 #include "reporter/Skill.h"
 #include "reporter/Spool.h"
@@ -43,7 +44,7 @@ using namespace std::chrono_literals;
 using namespace Qt::StringLiterals;
 
 const char kReporterUsage[] =
-    "run|start|stop|status|install|uninstall|skill|summary|link|summarize [options]";
+    "run|start|stop|status|autostart|install|uninstall|skill|summary|link|summarize [options]";
 
 namespace
 {
@@ -62,12 +63,10 @@ QString native(const QString &path)
     return QDir::toNativeSeparators(path);
 }
 
-QString programBeside(const QString &name)
+std::optional<QJsonObject> askReporter(const AppPaths &paths, const QJsonObject &request,
+                                       std::chrono::milliseconds limit)
 {
-    const QFileInfo self(QCoreApplication::applicationFilePath());
-    const QString suffix =
-        self.suffix().compare("exe"_L1, Qt::CaseInsensitive) == 0 ? u".exe"_s : QString();
-    return self.absolutePath() + u'/' + name + suffix;
+    return askProgram(paths, App::Reporter, request, limit);
 }
 
 // One command with its options.
@@ -139,13 +138,6 @@ QJsonObject readEndpoint(const AppPaths &paths)
                                           : QJsonObject();
 }
 
-bool startReporter(const AppPaths &paths, QString *error)
-{
-    return ensurePrivateFolder(paths.root(), error) &&
-           startDetached(programBeside(u"highraven-reporter"_s),
-                         paths.arguments() + QStringList{u"run"_s}, paths.root(), error);
-}
-
 int start(Command &command)
 {
     if (!command.parse())
@@ -201,6 +193,27 @@ QString ago(const QString &time)
     return at.isValid() ? at.toLocalTime().toString(u"yyyy-MM-dd HH:mm:ss"_s) : u"never"_s;
 }
 
+void printNotifications(const QJsonObject &notifications)
+{
+    if (const QString why = notifications.value("why_none"_L1).toString(); !why.isEmpty()) {
+        printLine(u"notifications: none, since %1"_s.arg(why));
+        return;
+    }
+    if (!notifications.value("on"_L1).toBool()) {
+        printLine(u"notifications: turned off in its menu"_s);
+        return;
+    }
+    const QString from = notifications.value("from"_L1).toString();
+    printLine(u"notifications: %1, last shown %2"_s.arg(
+        from.isEmpty() ? u"on, but no collector is reached"_s
+                       : u"on, from collector \"%1\""_s.arg(from),
+        ago(notifications.value("last_shown"_L1).toString())));
+    if (notifications.value("system"_L1) == "off"_L1)
+        printLine(u"  they are turned off in the system's settings"_s);
+    if (const QString error = notifications.value("last_error"_L1).toString(); !error.isEmpty())
+        printLine(u"  last error: "_s + error);
+}
+
 void printStatus(const QJsonObject &status, const AppPaths &paths)
 {
     printLine(u"running: version %1, process %2, since %3 (data in %4)"_s.arg(
@@ -227,6 +240,7 @@ void printStatus(const QJsonObject &status, const AppPaths &paths)
         if (const QString error = collector["last_error"_L1].toString(); !error.isEmpty())
             printLine(u"  last error: "_s + error);
     }
+    printNotifications(status.value("notifications"_L1).toObject());
     const QJsonObject summaries = status.value("summaries"_L1).toObject();
     printLine(u"automatic summaries: %1, last sent %2"_s.arg(
         summaries.value("automatic"_L1).toBool() ? u"on"_s : u"off"_s,
@@ -238,7 +252,7 @@ void printStatus(const QJsonObject &status, const AppPaths &paths)
 ClaudeHooks hooksIn(const QString &folder, const Command &command)
 {
     return ClaudeHooks(QFileInfo(folder).absoluteFilePath(),
-                       {.hook = programBeside(u"highraven-hook"_s),
+                       {.hook = programFile(u"highraven-hook"_s),
                         .account = command.value(u"account"_s),
                         .dataOption = command.paths().arguments()});
 }
@@ -296,7 +310,7 @@ int changeHooks(Command &command, bool install)
         return command.wrong(u"--dir names the agent's config folder, such as ~/.claude"_s);
     if (!QFileInfo(folder).isDir()) // a typing error would make one that nothing reads
         return command.failed(u"%1 is no folder"_s.arg(native(folder)));
-    const QString hook = programBeside(u"highraven-hook"_s);
+    const QString hook = programFile(u"highraven-hook"_s);
     if (install && !QFileInfo(hook).isExecutable())
         return command.failed(u"the hook is missing: %1"_s.arg(native(hook)));
 
@@ -333,7 +347,7 @@ int skill(Command &command)
     command.option(u"force"_s);
     if (!command.parse())
         return command.wrong();
-    const SkillSetup setup{.program = programBeside(u"highraven-reporter"_s),
+    const SkillSetup setup{.program = programFile(u"highraven-reporter"_s),
                            .dataOption = command.paths().arguments(),
                            .account = command.value(u"account"_s)};
     QString error;
@@ -481,6 +495,18 @@ int summarize(Command &command)
 
 int runReporterCommand(const QString &program, const AppPaths &paths, const QStringList &arguments)
 {
+    if (arguments.value(0) == "autostart"_L1) {
+        const auto autostart = systemAutostart(paths, App::Reporter);
+        const int code =
+            runAutostartCommand(program, paths, App::Reporter, arguments, autostart.get());
+        // A Reporter that runs does this itself. Here it counts when none does.
+        if (code == kDone && autostart)
+            setReporterToStart(
+                paths,
+                autostart->state() == Autostart::State::On ? trayProgram(App::Reporter) : QString(),
+                nullptr);
+        return code;
+    }
     struct Known {
         QLatin1StringView name;
         std::function<int(Command &)> run;

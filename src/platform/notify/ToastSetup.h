@@ -1,0 +1,27 @@
+#pragma once
+
+#include "platform/core/UserRegistry.h"
+#include "protocol/Notice.h"
+
+#include <QString>
+
+namespace highraven
+{
+
+// What Windows needs to know of us, and what it gets to show, apart from the calls themselves.
+namespace toast
+{
+
+// Our app ID, which names the notifications in the notification centre and in the settings.
+extern const QString kAppId;
+
+// Registers the app ID, and the program that opens our addresses (SessionLink.h). To be done before
+// the first toast: Windows remembers the name from that one for good.
+bool registerApp(UserRegistry &registry, const QString &uiProgram, QString *error);
+
+// The toast as XML. A click opens the session's address.
+QString xml(const Notice &notice);
+
+} // namespace toast
+
+} // namespace highraven

@@ -22,4 +22,8 @@ std::string_view jsonObject(std::string_view text);
 // there is none. `object` must be one that jsonObject() took.
 std::optional<std::string_view> jsonField(std::string_view object, std::string_view name);
 
+// The text of a JSON string that jsonField() gave. Nothing when it is no string, or has an escape
+// that a path never needs.
+std::optional<std::string> jsonText(std::string_view value);
+
 } // namespace highraven

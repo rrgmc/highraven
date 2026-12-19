@@ -186,6 +186,33 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 
 Done when a question left unanswered for a minute shows one notification on the machine in use, on Windows and macOS, also right after moving to another collector.
 
+**As built** (tests, and on macOS 27 both icons for a moment with a scratch folder: no notification, registry value or logon entry was made for real):
+
+- [The rules](collector.md#notifications) are decided from the events and a clock that is passed in. [ntfy](collector.md#ntfy) was tested against a fake server only.
+- **Two machines that are both on each show the notification:** every Reporter shows what its collector says, each wait once. The documents do not say how to know the machine in use, so nothing chooses one. A notice also stays when its wait ends; taking it back is for [M11](#m11-custom-notifications).
+- [After a move](reporter.md#notifications) nothing has to be connected first, since Reporter listens to every collector. Tested between two real collectors in one process, over plain HTTP. The certificates and tokens of M4 are still to join it.
+- [The tray version takes over](design.md#reporter) from a headless one while hooks call, and loses no event (`tst_scriptedday`). On macOS it was also tried with the real programs, while 1,519 hooks ran: both changes took under a second, and no event was lost.
+- [Starting at logon](platforms.md#starting-at-logon) uses a LaunchAgent on macOS, not `SMAppService`, which needs a signed app.
+- `highraven:session/<id>` opens a session from a click on Windows.
+- Every test runs with `HIGHRAVEN_NO_SYSTEM` set, which keeps our programs off the notifications, the registry and the logon entries. So does `--data`.
+- "Pair a machine…" and "Connect to a collector…" are not in the menus yet (M4).
+- **Not tried:** a hook on a Mac in a session with no desktop, such as over SSH. It starts the tray version there too, which may not be able to run; the events then wait in the spool.
+
+**What you must try.** Notifications and starting at logon are off in a test copy, so this needs programs run without `--data`. They keep their files in `~/.highraven` (on Windows `%USERPROFILE%\.highraven`). Steps 3 and 8 write to the registry, or to `~/Library/LaunchAgents`; step 12 takes that out again.
+
+1. Put a `config.json` with the same token in `collector` and in `reporter` there (as in M3's trial), then start `highraven-collector run` in a terminal and `highraven-collector-tray` after it. The terminal one ends, and one icon shows. Do the same with `highraven-reporter run` and `highraven-reporter-tray`. On macOS the tray versions are bundles, started with `open <folder>/highraven-reporter-tray.app`; Reporter's asks at its first start whether it may show notifications: allow it.
+2. Look at both icons in a light and a dark taskbar or menu bar, and open both menus. Stop the collector: Reporter's icon gets a dot within some seconds, and its menu says why.
+3. With the hooks installed, let a session ask something and leave it for a minute. One notification shows, named "High Raven".
+4. Click it with the UI closed, then one with the UI open, one with the UI minimised, and one with the UI on another virtual desktop or Space. The session's window comes to the front where you are.
+5. Let three wait, and click the middle one: it opens its own session.
+6. Answer a question within a minute: nothing shows.
+7. Turn the app's notifications off in the system's settings: Reporter's menu says so.
+8. Tick "Start when I sign in" in both menus. Sign out and in: both icons come, also when a session started before them. On Windows look for both under Startup apps in Task Manager, turn one off there, and see that its menu has no tick. On macOS do that under Login Items in the System Settings.
+9. End Reporter's tray version by force, then use a session: the hook starts the tray version again. On macOS use Activity Monitor, as an app without a Dock icon is not in the Force Quit window; launchd starts it again by itself, if it had started it at sign-in.
+10. macOS: with no logon entry, end Reporter's tray version by force and use a session, so that a hook starts it. Check that a notification shows and that a click works.
+11. Set an `ntfy` address of your own server, and see the notice on the phone, without the question.
+12. Untick both, and stop both programs from their menus. On Windows the keys `AppUserModelId\RangelReale.HighRaven` and `highraven` stay under `HKEY_CURRENT_USER\Software\Classes`; delete them to leave nothing.
+
 ## M8 GitHub and GitLab
 
 The [poller](collector.md#pull-requests-and-ci), the pull request chips and checks in the panels and the details window, the end of a CI wait, and the `ci_failed` and `pr_merged` notices. Tested against fake servers first, then with real tokens.
@@ -194,7 +221,7 @@ The [poller](collector.md#pull-requests-and-ci), the pull request chips and chec
 
 - `src/forge` asks the forges, with no Qt beyond Core and Network, and knows nothing of sessions. In `src/collector`, `ForgePoller` decides what to ask and when, `ForgeStore` keeps the answers, and `ForgeNews` finds the notices and the ends of waits.
 - The board only holds a `ForgeView`, so the sessions carry what the forges say wherever they go, and everything works without a poller.
-- `NoticeRules` reads `notify` in `config.json`. M7 adds its kinds there.
+- `NoticeRules` reads `notify` in `config.json`, for these kinds and those of M7.
 - The panels show the pull requests and checks with no change. They do not say yet when a token is refused: `GET /forges` and the stream's `forges` have it.
 
 Still to do, with real tokens:

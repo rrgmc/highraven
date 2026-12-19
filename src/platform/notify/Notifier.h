@@ -1,0 +1,58 @@
+#pragma once
+
+#include "protocol/Notice.h"
+
+#include <QString>
+
+#include <functional>
+#include <memory>
+
+namespace highraven
+{
+
+class AppPaths;
+
+// Shows notices the way the system does (docs/platforms.md, "Notifications"). Made in the main
+// thread before its event loop runs; show() and setting() are then called from one other thread,
+// since the system can take its time.
+class Notifier
+{
+public:
+    // What the user told the system about our notifications.
+    enum class Setting {
+        Unknown, // nothing yet, or it cannot be asked
+        On,
+        Off
+    };
+    using Clicked = std::function<void(const QString &sessionId)>;
+
+    virtual ~Notifier() = default;
+
+    // The notice comes as it is, and is made into text here, at the last moment. On failure gives
+    // false and says why in `error`.
+    virtual bool show(const Notice &notice, QString *error) = 0;
+    virtual Setting setting() = 0;
+
+    // Called from any thread when the user clicks one. To be set before the event loop runs. Not
+    // called on Windows, where a click opens the UI directly (SessionLink.h).
+    void setClicked(Clicked clicked) { m_clicked = std::move(clicked); }
+
+protected:
+    void clicked(const QString &sessionId) const
+    {
+        if (m_clicked)
+            m_clicked(sessionId);
+    }
+
+private:
+    Clicked m_clicked;
+};
+
+// The system's own, for Reporter. Null when this copy shows none, and `whyNot` then says why, for
+// `status`.
+std::unique_ptr<Notifier> systemNotifier(const AppPaths &paths, bool hasTray, QString *whyNot);
+
+// One per system; systemNotifier() calls it.
+std::unique_ptr<Notifier> makeNotifier();
+
+} // namespace highraven

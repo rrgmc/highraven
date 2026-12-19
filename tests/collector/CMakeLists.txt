@@ -13,6 +13,12 @@ highraven_add_test(tst_store
 highraven_add_test(tst_board
     SOURCES tst_board.cpp Events.h TestBoard.h
     LIBRARIES highraven_collector_core)
+highraven_add_test(tst_notices
+    SOURCES tst_notices.cpp Events.h TestBoard.h
+    LIBRARIES highraven_collector_core)
+highraven_add_test(tst_ntfy
+    SOURCES tst_ntfy.cpp
+    LIBRARIES highraven_collector_core)
 highraven_add_test(tst_api
     SOURCES tst_api.cpp Events.h FakeForges.h TestBoard.h TestServer.h
     LIBRARIES highraven_collector_core)

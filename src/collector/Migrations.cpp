@@ -108,6 +108,16 @@ const QList<QStringList> &migrations()
             "    PRIMARY KEY (session_id, kind, subject)"
             ")"_s,
         },
+        // 3 (M7). The waits that were notified: of each session and kind the latest, by when it
+        // began.
+        {
+            u"CREATE TABLE told_waits ("
+            "    session_id TEXT NOT NULL REFERENCES sessions(id),"
+            "    kind       TEXT NOT NULL,"
+            "    since      TEXT NOT NULL,"
+            "    PRIMARY KEY (session_id, kind)"
+            ")"_s,
+        },
     };
     return steps;
 }

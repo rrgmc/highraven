@@ -23,6 +23,12 @@ find_package(Qt6 ${highraven_qt_version} EXACT REQUIRED
     COMPONENTS Core Gui HttpServer Network Sql Svg Test Widgets
     PATHS "${HIGHRAVEN_QT_DIR}" NO_DEFAULT_PATH)
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux") # for the notifications
+    find_package(Qt6 ${highraven_qt_version} EXACT REQUIRED
+        COMPONENTS DBus
+        PATHS "${HIGHRAVEN_QT_DIR}" NO_DEFAULT_PATH)
+endif()
+
 # CMake keeps the Qt it found first, whatever QT_ROOT says later.
 file(REAL_PATH "${Qt6_DIR}" highraven_qt_found)
 file(REAL_PATH "${HIGHRAVEN_QT_DIR}/lib/cmake/Qt6" highraven_qt_wanted)

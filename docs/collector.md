@@ -13,7 +13,8 @@ SQLite, in the collector's data folder. Times are stored so that they sort as te
 | `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it |
 | `categories`, `project_categories` | my labels, and the projects' defaults |
 | `notices` | what was notified; IDs never used again |
-| `settings` | where the log starts |
+| `told_waits` | the waits of a session that were notified, or count as such, with the time each began |
+| `settings` | where the log starts, and which kinds of notice were on at the last start |
 | `pulls`, `commit_checks`, `branch_pulls`, `check_durations`, `forge_repos`, `forge_notices` (M8) | what GitHub and GitLab said |
 
 **A session is worked out, not stored.** Its state, title, times, subagents, feed entries and working time are one function of its base, its events in the order of their time, and the clock. An event in order takes one step; a late one builds its session again from the log. So the board cannot depend on the order of arrival, and no row can disagree with the log.
@@ -98,7 +99,9 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 - **When:** a wait starts with the event that put the session in its state, by that event's time, and ends with the first newer event that moves it out. It notifies once, when it is older than 1 minute (a setting) and still there, so a prompt answered at once never does. Coming back starts a new wait.
 - Possibly stuck notifies once per spell.
 - **Never:** archived and stale sessions, and those known only from a summary.
-- **A restart repeats nothing:** what notified is stored with the session. An upgrade that adds a kind counts what is already waiting as notified.
+- **A restart repeats nothing:** what notified is stored with the session. A kind that is turned on, or that an upgrade adds, counts what is already waiting as notified. So does bringing a session back from the archive by hand.
+- A notice is also an entry of the activity feed and of the session's history, with its kind.
+- Set in `config.json`: `"notify": {"needs_input": true, "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "after": "1m"}`, which shows the defaults.
 - The same question asked again after an answer is a new wait, and notifies again.
 
 A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one, and the ID of the event that began the wait. The notice is sent as these separate fields, never as finished text, so that each machine can show it [in its own style](reporter.md#notifications). The simple style reads:
@@ -112,7 +115,8 @@ Never a prompt, a reply or a summary.
 
 For the phone. Off until an address is set, and meant for a server of my own on the home network: with a public one, titles and projects leave it.
 
-- Publish as JSON to the server's root, with the topic in the body, so titles need no header encoding.
+- Set in `config.json`: `"ntfy": {"address": "http://ntfy.example/topic", "token": "…"}`. The token may be left out.
+- Publish as JSON to the server's root, with the topic in the body, so titles need no header encoding. No redirect is followed, and no proxy used.
 - The priority is high for needs input. The question is never sent.
 - A failed post is logged and dropped. One goes out at a time, with 10 s each.
 
@@ -223,11 +227,11 @@ So that a machine whose address changes is still found. Reporters and the UI sen
 ```
 
 - `token` is set by hand until M4. Without one, nothing but `/healthz` answers.
+- `notify` and `ntfy` are described under [Notifications](#notifications).
 - `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `ci_wait`, `stale`, `archive_ended`, `archive_idle`, `keep_events`. An unknown name or a wrong value stops the start with a message.
-- `notify` turns the kinds of [notices](#notices) on. Both are off without it.
 - `forges` has the [tokens](#tokens-and-forges) for GitHub and GitLab.
 - A file that others can read is made private at the next start, with a warning when it holds a token. The collector does not start when that fails.
-- `highraven-collector run` serves until it is stopped, and `status` says whether it runs, where, and which version.
+- `highraven-collector run` serves until it is stopped, and `status` says whether it runs, where, and which version. `autostart on`, `off` and `status` are about starting the tray version at logon.
 
 ## Running as a service
 

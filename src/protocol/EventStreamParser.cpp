@@ -1,4 +1,4 @@
-#include "ui/data/EventStreamParser.h"
+#include "protocol/EventStreamParser.h"
 
 #include <utility>
 

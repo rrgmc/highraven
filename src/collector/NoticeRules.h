@@ -1,21 +1,46 @@
 #pragma once
 
+#include "protocol/Session.h"
+
 #include <QJsonValue>
+#include <QList>
 #include <QString>
 
+#include <chrono>
 #include <optional>
 
 namespace highraven
 {
 
-// "notify" in the collector's config.json: which kinds of notices are on.
+// "notify" in the collector's config.json: which kinds of notices are on, and how long a wait is
+// left alone first (docs/collector.md, "Notifications").
 struct NoticeRules {
-    bool ciFailed = false;
+    bool needsInput = true;
+    bool error = false;
+    bool stuck = false;
+    bool ciFailed = false; // decided from what the forges say
     bool prMerged = false;
+    std::chrono::milliseconds after = std::chrono::minutes(1);
 
-    // Reads {"ci_failed": true}. What is not there keeps its default. Gives nothing for a wrong
-    // name or value, and says which in `error`.
+    // Whether the kind of that name, as in Notice::kind, is on.
+    bool isOn(QStringView kind) const;
+
+    // Reads {"error": true, "after": "2m"}. What is not there keeps its default. Gives nothing for
+    // a wrong name or value, and says which in `error`.
     static std::optional<NoticeRules> fromJson(const QJsonValue &json, QString &error);
 };
+
+// Something that a session waits for, as long as it does.
+struct Wait {
+    QString kind; // Notice::kind
+    QString id;   // the same on every collector that has the same events
+    Time since{}; // by the clock of the session's machine
+
+    bool operator==(const Wait &) const = default;
+};
+
+// What the session waits for now, whichever kinds are on. `stateEventId` is the event that put it
+// in its state. Possibly stuck is a wait from the last sign of life, so each spell is one.
+QList<Wait> openWaits(const Session &session, const QString &stateEventId);
 
 } // namespace highraven

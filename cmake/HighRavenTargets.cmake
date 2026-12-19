@@ -54,17 +54,26 @@ function(highraven_add_program target)
             MACOSX_BUNDLE_GUI_IDENTIFIER com.rangelreale.${identifier}
             MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
             MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
+        # The linker signs the program alone, under its file name. Notifications need the bundle
+        # signed as a whole, with its own identifier (docs/platforms.md, "Notifications").
+        if(APPLE)
+            add_custom_command(TARGET ${target} POST_BUILD
+                COMMAND /usr/bin/codesign --force --sign - "$<TARGET_BUNDLE_DIR:${target}>"
+                VERBATIM)
+        endif()
     endif()
 endfunction()
 
 # highraven_test_environment(<test>)
-# What a test needs to find Qt, show no window, and stay out of the user's own home folder.
+# What a test needs to find Qt, show no window, and stay out of the user's own home folder and
+# system settings.
 function(highraven_test_environment test)
     set(home ${CMAKE_BINARY_DIR}/test-home/${test})
     file(MAKE_DIRECTORY ${home})
     set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT
         "QT_QPA_PLATFORM=offscreen"
         "QT_PLUGIN_PATH=${HIGHRAVEN_QT_DIR}/plugins"
+        "HIGHRAVEN_NO_SYSTEM=1" # no notification, logon entry or registry, whatever a test does
         "HOME=${home}"
         "USERPROFILE=${home}")
     if(WIN32)

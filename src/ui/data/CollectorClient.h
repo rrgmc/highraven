@@ -1,8 +1,8 @@
 #pragma once
 
 #include "protocol/Category.h"
+#include "protocol/EventStreamParser.h"
 #include "protocol/Session.h"
-#include "ui/data/EventStreamParser.h"
 
 #include <QElapsedTimer>
 #include <QJsonObject>

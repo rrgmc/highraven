@@ -1,7 +1,10 @@
 #pragma once
 
+#include "platform/channel/UiOpener.h"
+#include "platform/core/Autostart.h"
 #include "platform/core/InstanceLock.h"
 
+#include <QJsonObject>
 #include <QObject>
 #include <QTimer>
 
@@ -15,6 +18,8 @@ class Board;
 class ForgePoller;
 class HttpServer;
 class LiveStream;
+class Ntfy;
+class ProgramChannel;
 class Store;
 struct CollectorConfig;
 
@@ -24,7 +29,16 @@ class Collector : public QObject
     Q_OBJECT
 
 public:
-    explicit Collector(const AppPaths &paths, QObject *parent = nullptr);
+    // What it has from the system around it.
+    struct Options {
+        bool tray = false;                    // it has an icon
+        std::unique_ptr<Autostart> autostart; // null stays off the logon entries
+        UiOpener::Start startUi;              // empty for the real one
+    };
+    // The real ones, as far as this copy may have them.
+    static Options systemOptions(const AppPaths &paths, bool tray);
+
+    Collector(const AppPaths &paths, Options options, QObject *parent = nullptr);
     // Ends the streams, waits a moment for them, and closes the database.
     ~Collector() override;
 
@@ -36,14 +50,26 @@ public:
     // Where it listens, such as "http://127.0.0.1:47611".
     QString address() const;
 
+    // For the icon's menu, while it runs.
+    QJsonObject status() const;
+    // Null for a copy that stays off the logon entries.
+    Autostart *autostart() const { return m_options.autostart.get(); }
+    void openUi();
+
 private:
+    QJsonObject answer(const QJsonObject &request);
     void open(const CollectorConfig &config); // throws a StoreError
     void startClocks(const CollectorConfig &config);
     void prune();
+    void sendToPhone();
 
     const AppPaths m_paths;
+    const Options m_options;
     InstanceLock m_lock;
     QString m_error;
+    QString m_clockError; // what went wrong in the last tick
+    QString m_phoneError; // and with the last notice for ntfy
+    bool m_hasToken = false;
     // Each uses those above it.
     std::unique_ptr<Store> m_store;
     std::unique_ptr<Board> m_board;
@@ -51,6 +77,10 @@ private:
     std::unique_ptr<LiveStream> m_stream;
     std::unique_ptr<Api> m_api;
     std::unique_ptr<HttpServer> m_server;
+    std::unique_ptr<Ntfy> m_ntfy;
+    std::unique_ptr<UiOpener> m_ui;
+    std::unique_ptr<ProgramChannel> m_channel;
+    qint64 m_sentToPhone = 0; // the last notice
     QTimer m_tick;
     QTimer m_prune;
 };

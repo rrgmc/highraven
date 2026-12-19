@@ -15,9 +15,9 @@ namespace highraven
 {
 
 // How another program of the same user and data folder talks to the UI that is running: a second
-// start of the UI, which asks it to show its window, and later Reporter, when a notification is
-// clicked. Over a local socket that only this user can open. Core and Network only, so a headless
-// program can use it.
+// start of the UI, which asks it to show its window, and Reporter, when a notification is clicked.
+// Over a local socket that only this user can open. Core and Network only, so a headless program
+// can use it.
 //
 // One request per connection, as lines of JSON:
 //
@@ -25,7 +25,7 @@ namespace highraven
 //   Caller:  {"do":"show"}
 //   UI:      {"ok":true}
 //
-// "do" says what, and the other keys are its arguments: a clicked notification will send
+// "do" says what, and the other keys are its arguments: a clicked notification sends
 // {"do":"openSession","id":"..."}. A UI that does not know the action shows its window all the same
 // and answers {"ok":false,"error":"unknown"}. The UI speaks first, so that the caller can let that
 // process take the keyboard (Foreground.h) before it asks for a window.

@@ -32,4 +32,7 @@ struct Rules {
     static std::optional<Rules> fromJson(const QJsonObject &json, QString &error);
 };
 
+// "90s", "20m", "12h" or "35d", and "0" for none. Nothing for anything else.
+std::optional<std::chrono::milliseconds> durationFromText(const QString &text);
+
 } // namespace highraven

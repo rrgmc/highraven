@@ -1,4 +1,5 @@
 // The files that the hook makes: private ones, the spool, and the claim of a start.
+#include "hook/HandOver.h"
 #include "hook/HookOptions.h"
 #include "hook/HookPaths.h"
 #include "hook/HookSpool.h"
@@ -9,6 +10,8 @@
 
 #include <QDir>
 #include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -57,6 +60,7 @@ private slots:
     void knowsWhetherReporterRuns();
     void isNeverTakenForReporter();
     void knowsTheSessionsVariables();
+    void findsTheReporterToStart();
 };
 
 void HookFilesTest::whoeverMakesTheRootMakesItPrivate_data()
@@ -244,6 +248,38 @@ void HookFilesTest::knowsTheSessionsVariables()
         QVERIFY2(hookIsSessionVariable(name), name);
     for (const char *name : {"PATH", "HOME", "USERPROFILE", "", "=C:"})
         QVERIFY2(!hookIsSessionVariable(name), name);
+}
+
+// Reporter writes the name with Qt, and the hook reads it without.
+void HookFilesTest::findsTheReporterToStart()
+{
+    const QTemporaryDir folder;
+    const QString file = folder.filePath(QStringLiteral("start.json"));
+    const auto write = [&file](const QByteArray &text) {
+        QFile out(file);
+        return out.open(QIODevice::WriteOnly) && out.write(text) == text.size();
+    };
+    const auto named = [](const QString &program) {
+        return QJsonDocument(QJsonObject{{QStringLiteral("program"), program}}).toJson();
+    };
+    QVERIFY(hookReporterToStart(native(file)).empty());
+
+    const QString program = folder.filePath(QString::fromUtf8("a\xc3\xa7\xc3\xa3o's reporter"));
+    QVERIFY(write(named(program)));
+    QVERIFY(hookReporterToStart(native(file)).empty()); // it is gone
+    QFile made(program);
+    QVERIFY(made.open(QIODevice::WriteOnly));
+    made.close();
+    QCOMPARE(hookReporterToStart(native(file)), native(program).make_preferred());
+    QVERIFY(write(named(QDir::toNativeSeparators(program))));
+    QCOMPARE(hookReporterToStart(native(file)), native(program).make_preferred());
+
+    for (const QByteArray &text :
+         {QByteArray("{"), QByteArray("{\"program\": 5}"), QByteArray("{}"),
+          named(QStringLiteral("reporter")), named(folder.path())}) {
+        QVERIFY(write(text));
+        QVERIFY2(hookReporterToStart(native(file)).empty(), text);
+    }
 }
 
 QTEST_GUILESS_MAIN(HookFilesTest)
