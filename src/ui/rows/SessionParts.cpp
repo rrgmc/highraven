@@ -23,7 +23,28 @@ struct RepoLine {
     QString branch;
     QList<PullStatus> pulls;
     const RepoStatus *status = nullptr;
+    bool isActive = false; // the session works in it
 };
+
+// Reporter tells a touch again only after this long, so a repository can have been worked in up to
+// this much later than it says.
+constexpr auto kTouchAgain = std::chrono::minutes(10);
+
+// The first one is the last that was worked in: all there is to go by when none was since the
+// prompt, or when the prompt is not known.
+bool isActive(const Session &session, qsizetype index)
+{
+    return index == 0 || (isSet(session.lastPromptAt) &&
+                          session.repos.at(index).touchedAt + kTouchAgain > session.lastPromptAt);
+}
+
+// Not merged or closed. One that no forge told of can be open.
+bool hasLivePull(const RepoLine &line)
+{
+    return std::ranges::any_of(line.pulls, [](const PullStatus &pull) {
+        return pull.state != "merged"_L1 && pull.state != "closed"_L1;
+    });
+}
 
 QString shortName(const QString &repo)
 {
@@ -39,13 +60,15 @@ PullStatus linkOnly(const PullLink &link)
 }
 
 // Without the forges, a pull request that the session linked is known by its number only.
-std::vector<RepoLine> linesOf(const Session &session)
+std::vector<RepoLine> linesOf(const Session &session, SessionParts::Repos which)
 {
     std::vector<RepoLine> lines;
     QSet<QString> shown;
     QSet<const RepoStatus *> placed;
-    for (const Repo &repo : session.repos) {
+    for (qsizetype i = 0; i < session.repos.size(); ++i) {
+        const Repo &repo = session.repos.at(i);
         RepoLine line;
+        line.isActive = isActive(session, i);
         line.name = !repo.repo.isEmpty() ? shortName(repo.repo)
                     : repo.dir != "."_L1 ? shortName(repo.dir)
                                          : session.project.section(u'/', -1);
@@ -83,6 +106,10 @@ std::vector<RepoLine> linesOf(const Session &session)
             line = lines.end() - 1;
         }
         line->pulls.append(linkOnly(link));
+    }
+    if (which == SessionParts::Repos::Active) {
+        std::erase_if(lines,
+                      [](const RepoLine &line) { return !line.isActive && !hasLivePull(line); });
     }
     return lines;
 }
@@ -180,18 +207,25 @@ void addChecks(RowLine &line, const std::optional<Checks> &checks, Time polledAt
 
 } // namespace
 
-int SessionParts::repoLines(const Session &session)
+int SessionParts::repoLines(const Session &session, Repos which)
 {
     // As many as linesOf() makes: it is counted for every row, and most have no pull request.
-    if (session.forge.isEmpty() && session.pulls.isEmpty())
-        return int(session.repos.size());
-    return int(linesOf(session).size());
+    if (session.forge.isEmpty() && session.pulls.isEmpty()) {
+        if (which == Repos::All)
+            return int(session.repos.size());
+        int count = 0;
+        for (qsizetype i = 0; i < session.repos.size(); ++i)
+            count += isActive(session, i) ? 1 : 0;
+        return count;
+    }
+    return int(linesOf(session, which).size());
 }
 
-void SessionParts::addRepoLine(RowLine &line, const Session &session, int which, Time now)
+void SessionParts::addRepoLine(RowLine &line, const Session &session, Repos which, int index,
+                               Time now)
 {
-    const std::vector<RepoLine> lines = linesOf(session);
-    const RepoLine &repo = lines.at(size_t(which));
+    const std::vector<RepoLine> lines = linesOf(session, which);
+    const RepoLine &repo = lines.at(size_t(index));
     const int nameRoom = std::max(80, line.room() * 2 / 5);
     if (RowPart *name =
             line.text(repo.branch.isEmpty() ? repo.name : repo.name + u" · "_s + repo.branch,
