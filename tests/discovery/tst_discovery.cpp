@@ -13,6 +13,8 @@ namespace
 {
 
 const QHostAddress kHere(QHostAddress::LocalHost);
+// Of documentation (RFC 5737). No machine has it, and no system sends to it from loopback.
+const QHostAddress kNowhere(QStringLiteral("192.0.2.1"));
 
 DiscoveryAnswer named(const QString &name, quint16 port = 47611)
 {
@@ -61,10 +63,10 @@ struct Outcome {
 
 // On loopback only: a test asks nobody else.
 Outcome seek(quint16 port, std::chrono::milliseconds wait = 600ms,
-             const QList<QHostAddress> &targets = {kHere})
+             const QList<QHostAddress> &targets = {kHere}, const QHostAddress &from = kHere)
 {
     CollectorSeeker seeker(port);
-    seeker.setTargets(kHere, targets);
+    seeker.setTargets(from, targets);
     seeker.setWait(wait);
     Outcome outcome;
     QObject::connect(&seeker, &CollectorSeeker::finished, &seeker,
@@ -192,18 +194,17 @@ void DiscoveryTest::findsNobody()
 
 void DiscoveryTest::saysWhenItCannotAsk()
 {
-    // An IPv4 socket sends nothing there.
-    const Outcome outcome = seek(5000, 5s, {QHostAddress(QStringLiteral("2001:db8::1"))});
-    QVERIFY(outcome.isFinished);
-    QVERIFY(outcome.found.isEmpty());
-    QVERIFY(!outcome.error.isEmpty());
+    for (const Outcome &outcome : {seek(5000, 5s, {kHere}, kNowhere), seek(5000, 5s, {kNowhere})}) {
+        QVERIFY(outcome.isFinished);
+        QVERIFY(outcome.found.isEmpty());
+        QVERIFY(!outcome.error.isEmpty());
+    }
 }
 
 void DiscoveryTest::asksTheOthersWhenOneCannotBeReached()
 {
     FakeNetwork network({*named(QStringLiteral("home")).toDatagram()});
-    const Outcome outcome =
-        seek(network.port(), 300ms, {QHostAddress(QStringLiteral("2001:db8::1")), kHere});
+    const Outcome outcome = seek(network.port(), 300ms, {kNowhere, kHere});
     QCOMPARE(outcome.found.size(), 1);
     QCOMPARE(outcome.error, QString());
 }
