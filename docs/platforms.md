@@ -204,7 +204,8 @@ iOS 27.0 in the simulator, with `URLSession` and, beside it, Network.framework.
 - A name or an address outside this computer, so also App Transport Security with a local address, and Tailscale on both systems.
 - The local network permission of Android 17 and of iOS, and whether a Tailscale address needs it.
 - The stream for an hour, a real change of network, and a real time in the background.
-- ntfy, and a tap on its notice.
+- The address of a session with Remote Control on, on both systems, and whether hooks get its ID.
+- ntfy on the iPad, and a tap on its notice, if it is wanted.
 - The time from opening at home and over mobile data.
 - The notice service through a night, its other types (`remoteMessaging`, `connectedDevice`), the battery exemption, and a restart of the phone.
 

@@ -19,6 +19,7 @@ struct Screen: View {
     @ObservedObject var model: Model
     @ObservedObject var log: ProbeLog
     @State private var line = ""
+    @State private var claudeId = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -53,6 +54,13 @@ struct Screen: View {
             HStack {
                 Button("5 Measure opening") { model.openAndMeasure(now(), "the tap") }
                 Toggle("Measure at start", isOn: $model.atStart)
+            }
+            HStack {
+                TextField("Remote Control ID or address", text: $claudeId)
+                    .textFieldStyle(.roundedBorder)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("6 Open in Claude") { model.openInClaude(claudeId) }
             }
             HStack {
                 ShareLink("Share log", item: log.file)

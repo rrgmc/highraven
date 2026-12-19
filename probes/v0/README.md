@@ -6,6 +6,7 @@ Throwaway programs for the [V0 checks](../../docs/mobile.md#steps) of the phone 
 |---|---|
 | `v0.py` | the collector's side: a scratch collector with 600 invented sessions, and an impostor |
 | `android/` | the Android probe, for API 37 |
+| `remote.py` | a hook that looks for the Remote Control ID of its session |
 | `ios/` | the iOS probe, as three apps that differ in their App Transport Security settings |
 
 Both probes are one screen with buttons and a log. The numbers on the buttons are those of the checks below.
@@ -91,8 +92,12 @@ They are three apps, which is as many as a free Apple account may have on a devi
 1. **Key.** "1 Key check, all" asks, for each address: the collector, then the impostor with the collector's fingerprint, then the impostor with its own as a control, then the impostor again, since a resumed TLS session is not checked. Each line says `ok` or `NOT AS WANTED`. Compare with the impostor's log. On iOS the same is asked over Network.framework, which App Transport Security does not govern.
 2. **Local network.** What the system asks and when; then refuse it and run the key check again.
 3. **Live stream.** "Start stream" for an hour, a change of network, and some time in the background. "Stop stream" logs the sums.
-4. **ntfy.** `python probes/v0/v0.py notice --server <server> --topic <topic>` sends a notice whose `click` is `highraven:session/claude:many-5`. A token goes into `NTFY_TOKEN`.
+4. **Notices with the app closed.**
+   - Android: start `v0.py` with `--question 600`, then "Start service", with a type to choose, and leave the phone for a night, unplugged and with the screen off. The service follows the stream with Reporter's token, so it gets the notices alone, and it never claims one. The log has each notice's delay, the battery every hour, and what the system stops.
+   - iOS, only if ntfy is wanted: `python probes/v0/v0.py notice --server <server> --topic <topic>` sends a notice whose `click` is `highraven:session/claude:many-5`. A token goes into `NTFY_TOKEN`.
 5. **Opening.** "Measure at start", then close the app and open it. The log has the time from the start of the process to the list on the screen, and the size of `GET /sessions`.
-6. **Notices with the app closed,** Android only. "Start service", with a type to choose, then a night unplugged with the screen off. The log has each notice's delay, the battery every hour, and what the system stops.
+6. **A session's own app.**
+   - On the devices: type the ID of a session with Remote Control on, or paste its address, and tap "Open in Claude". The log says whether an app took it or the browser, never the ID.
+   - On a computer, whether hooks get the ID at all: `python probes/v0/remote.py setup <scratch project> <log>` adds a hook to the settings of that project alone. Start sessions there and turn Remote Control on and off. The log says whether `CLAUDE_CODE_BRIDGE_SESSION_ID` was there and its form. Delete the folder afterwards.
 
 "Share log" sends the log away from the device. It holds no token, but the addresses: do not commit it.

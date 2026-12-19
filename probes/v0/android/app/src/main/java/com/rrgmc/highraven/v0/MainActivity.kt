@@ -2,6 +2,7 @@ package com.rrgmc.highraven.v0
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -282,7 +283,7 @@ class MainActivity : Activity() {
         }
     }
 
-    // --- 6: the notices while the app is closed --------------------------------------------------------
+    // --- 4: the notices while the app is closed --------------------------------------------------------
 
     private fun startNotices() = withSetup { setup ->
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
@@ -300,7 +301,32 @@ class MainActivity : Activity() {
         startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", packageName, null)))
     }
 
-    // --- 4: links -------------------------------------------------------------------------------------
+    // --- 6: a session's own app ------------------------------------------------------------------------
+
+    /** Opens the address of a session with Remote Control on. The ID is the user's own: never logged. */
+    private fun openInClaude(text: String) {
+        val id = text.trim().substringAfterLast('/')
+        if (id.isEmpty() || !id.all { it.isLetterOrDigit() || it == '_' || it == '-' })
+            return log("claude: type the session's ID, or paste its address")
+        val link = Intent(Intent.ACTION_VIEW, Uri.parse("https://claude.ai/code/$id")).addCategory(Intent.CATEGORY_BROWSABLE)
+        val installed = try {
+            packageManager.getPackageInfo("com.anthropic.claude", 0).versionName
+        } catch (_: PackageManager.NameNotFoundException) {
+            "not installed"
+        }
+        log("claude: the app is $installed")
+        // Only an app that takes the address for itself. Without one the system says so, and then the
+        // browser gets it, as with a plain open.
+        try {
+            startActivity(Intent(link).addFlags(Intent.FLAG_ACTIVITY_REQUIRE_NON_BROWSER))
+            log("claude: OPENED IN AN APP")
+        } catch (_: ActivityNotFoundException) {
+            startActivity(link)
+            log("claude: no app takes the address, OPENED IN THE BROWSER")
+        }
+    }
+
+    // --- links -------------------------------------------------------------------------------------
 
     private fun take(intent: Intent) {
         val link = intent.dataString ?: return
@@ -426,9 +452,9 @@ class MainActivity : Activity() {
             addView(row(streamButton, keepInBackground))
             addView(row(
                 serviceType,
-                button("6 Start service") { startNotices() },
-                button("6 Stop service") { stopService(Intent(this@MainActivity, NoticeService::class.java)) },
-                button("6 Battery") { askBattery() },
+                button("4 Start service") { startNotices() },
+                button("4 Stop service") { stopService(Intent(this@MainActivity, NoticeService::class.java)) },
+                button("4 Battery") { askBattery() },
             ))
             addView(row(
                 button("5 Measure opening") { openAndMeasure(SystemClock.elapsedRealtime(), "the tap") }, atStart,
@@ -440,6 +466,11 @@ class MainActivity : Activity() {
                     logText.text = ""
                 },
             ))
+            val claudeId = EditText(this@MainActivity).apply {
+                hint = "Remote Control ID or address"
+                maxLines = 1
+            }
+            addView(row(claudeId, button("6 Open in Claude") { openInClaude(claudeId.text.toString()) }))
             addView(sessions, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             addView(logScroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 2f))
         })

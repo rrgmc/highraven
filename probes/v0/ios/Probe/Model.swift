@@ -230,7 +230,26 @@ final class Model: ObservableObject {
         }
     }
 
-    // MARK: 4: links
+    // MARK: 6: a session's own app
+
+    /// Opens the address of a session with Remote Control on. The ID is the user's own: never logged.
+    func openInClaude(_ text: String) {
+        let id = text.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "/").last.map(String.init) ?? ""
+        guard !id.isEmpty, id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }),
+            let url = URL(string: "https://claude.ai/code/\(id)")
+        else { return log("claude: type the session's ID, or paste its address") }
+        Task {
+            // Only an app that takes the address for itself. Without one the browser gets it, as with
+            // a plain open.
+            if await UIApplication.shared.open(url, options: [.universalLinksOnly: true]) {
+                return log("claude: OPENED IN AN APP")
+            }
+            let isOpen = await UIApplication.shared.open(url)
+            log("claude: no app takes the address, \(isOpen ? "OPENED IN THE BROWSER" : "NOT OPENED")")
+        }
+    }
+
+    // MARK: links
 
     func take(_ link: URL) {
         let text = link.absoluteString
