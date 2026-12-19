@@ -164,10 +164,10 @@ private slots:
         QVERIFY(!window->openTabs().contains(id));
         DetachedWindow *other = detachedWindow();
         QVERIFY(other && other->isVisible());
-        QCOMPARE(other->windowTitle(), QStringLiteral("Beside"));
+        QVERIFY(other->windowTitle().startsWith(QStringLiteral("Beside")));
         QVERIFY(panel && panel->window() == other); // moved, not made again
         window->store().setDetails(id, "Renamed", {});
-        QCOMPARE(other->windowTitle(), QStringLiteral("Renamed"));
+        QVERIFY(other->windowTitle().startsWith(QStringLiteral("Renamed")));
         // Opening it raises its window, with no tab.
         window->openDashboard(id);
         QCOMPARE(window->detached(), QStringList{id});

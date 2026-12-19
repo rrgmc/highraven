@@ -130,6 +130,7 @@ struct MainWindow::Private {
     void showCurrent();
     void dropPage(const QString &id);
     QString newName() const;
+    QString detachedTitle(const Dashboard &dashboard) const;
     void saveState();
     void about();
 };
@@ -361,6 +362,12 @@ QString MainWindow::Private::newName() const
     }
 }
 
+// Elsewhere Qt adds the program's name to it, which holds the folder of a test copy.
+QString MainWindow::Private::detachedTitle(const Dashboard &dashboard) const
+{
+    return desktop::macLook() ? paths.titled(dashboard.name) : dashboard.name;
+}
+
 void MainWindow::Private::saveState()
 {
     saveSoon.stop();
@@ -401,7 +408,7 @@ MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, QWi
         if (const int index = d->tabs->indexOf(id); index >= 0)
             d->tabs->showDetails(index, *dashboard);
         if (const auto found = d->windows.find(id); found != d->windows.end())
-            found->second.window->setWindowTitle(dashboard->name);
+            found->second.window->setWindowTitle(d->detachedTitle(*dashboard));
     });
     connect(&d->store, &DashboardStore::removed, this, [this](const QString &id) {
         closeTab(id);
@@ -524,7 +531,7 @@ void MainWindow::detach(const QString &id)
         page = new DashboardPage(d->services, id);
     }
     auto *window = new DetachedWindow(d->services, page, d->quitAction);
-    window->setWindowTitle(dashboard->name);
+    window->setWindowTitle(d->detachedTitle(*dashboard));
     Private::Detached &detached = d->windows[id];
     detached = {window, d->keep(window, windowOf(id))};
     connect(window, &DetachedWindow::closed, this, [this](const QString &closed) {
