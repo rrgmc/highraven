@@ -190,7 +190,7 @@ Done when a question left unanswered for a minute shows one notification on the 
 
 The [poller](collector.md#pull-requests-and-ci), the pull request chips and checks in the panels and the details window, the end of a CI wait, and the `ci_failed` and `pr_merged` notices. Tested against fake servers first, then with real tokens.
 
-**As built** (tested against fake servers on Windows 11 and in a Debian 13 container; not yet built on macOS, and no real forge was asked):
+**As built** (tested against fake servers on Windows 11, on macOS 27 and in a Debian 13 container; no real forge was asked):
 
 - `src/forge` asks the forges, with no Qt beyond Core and Network, and knows nothing of sessions. In `src/collector`, `ForgePoller` decides what to ask and when, `ForgeStore` keeps the answers, and `ForgeNews` finds the notices and the ends of waits.
 - The board only holds a `ForgeView`, so the sessions carry what the forges say wherever they go, and everything works without a poller.

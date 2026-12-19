@@ -6,6 +6,7 @@
 #include <QNetworkProxyFactory>
 #include <QSemaphore>
 #include <QSignalSpy>
+#include <QTcpServer>
 #include <QTest>
 
 using namespace highraven;
@@ -66,6 +67,8 @@ private slots:
     void asksTwoForgesAtTheSameTime();
     void givesUp_data();
     void givesUp();
+    void givesUpWithoutAConnection_data();
+    void givesUpWithoutAConnection();
     void neverFollowsToAnotherServer();
     void stopsInTheMiddle();
     void stopsWhenTheSystemHangs();
@@ -160,6 +163,47 @@ void ForgeCallsTest::givesUp()
         QVERIFY(!answer.error.contains("SECRET"_L1));
         QCOMPARE(answer.results.size(), 1);
     }
+}
+
+void ForgeCallsTest::givesUpWithoutAConnection_data()
+{
+    QTest::addColumn<QString>("scheme");
+    QTest::addColumn<bool>("listens");
+    // On macOS Qt does not tell a GET of the first one, so only the limit ends it
+    // (docs/platforms.md).
+    QTest::newRow("refused") << u"http"_s << false;
+    QTest::newRow("refused, with TLS") << u"https"_s << false;
+    QTest::newRow("silent, with TLS") << u"https"_s << true;
+}
+
+void ForgeCallsTest::givesUpWithoutAConnection()
+{
+    QFETCH(const QString, scheme);
+    QFETCH(const bool, listens);
+    QTcpServer server; // takes connections and says nothing
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const QString address = u"%1://127.0.0.1:%2"_s.arg(scheme).arg(server.serverPort());
+    if (!listens)
+        server.close();
+
+    ForgeLimits limits;
+    limits.request = 300ms;
+    ForgeCalls calls(limits);
+    QSignalSpy answered(&calls, &ForgeCalls::answered);
+    calls.ask(0, entryAt(address, ForgeKind::GitHub), {pullItem()});
+    calls.ask(1, entryAt(address, ForgeKind::GitLab), {pullItem()});
+    QTRY_COMPARE(answered.size(), 2);
+    for (const QList<QVariant> &call : std::as_const(answered)) {
+        const auto answer = call.at(1).value<ForgeAnswer>();
+        QCOMPARE(answer.outcome, Outcome::Failed);
+        QVERIFY(!answer.error.isEmpty());
+    }
+
+    ForgeCalls patient; // and those with the usual limits stop at once
+    patient.ask(0, entryAt(address, ForgeKind::GitHub), {pullItem()});
+    patient.ask(1, entryAt(address, ForgeKind::GitLab), {pullItem()});
+    QTest::qWait(100);
+    QCOMPARE(patient.stop().size(), 0);
 }
 
 void ForgeCallsTest::neverFollowsToAnotherServer()
