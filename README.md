@@ -4,7 +4,7 @@ A desktop dashboard of every AI coding session running across several computers:
 
 Every machine runs a small resident app, Reporter, fed by Claude Code's hooks. It reports to one or more collectors, and a Qt desktop app shows what they hold, as dashboards made of panels. Other agents (Codex, Gemini CLI, Antigravity, Cursor) are planned.
 
-Status: early. The skeleton is built: the six programs start, and do nothing useful yet. Start at [docs/README.md](docs/README.md): the design is in [docs/design.md](docs/design.md), and the order of work in [docs/milestones.md](docs/milestones.md).
+Status: early. The window has its dashboards, with placeholders for the panels; the other programs start, and do nothing useful yet. Start at [docs/README.md](docs/README.md): the design is in [docs/design.md](docs/design.md), and the order of work in [docs/milestones.md](docs/milestones.md).
 
 ## Build
 

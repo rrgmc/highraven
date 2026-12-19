@@ -33,6 +33,7 @@ for name in "$@"; do
         setarch -R sh /src/tools/linux/build-qt-tsan.sh
         (
             export QT_ROOT=/opt/qt-tsan
+            export TSAN_OPTIONS=suppressions=/src/tools/linux/tsan.supp
             check "$name" setarch -R
         )
         ;;

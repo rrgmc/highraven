@@ -1,0 +1,345 @@
+#include "protocol/Event.h"
+
+#include "protocol/Json.h"
+#include "protocol/Names.h"
+#include "protocol/ProtocolVersion.h"
+#include "protocol/PullRequestUrl.h"
+#include "protocol/Text.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+
+#include <iterator>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+// The longest texts that are kept, in characters, so that a broken Reporter cannot bloat the log.
+constexpr qsizetype kMaxId = 200;
+constexpr qsizetype kMaxWord = 100; // a version, an event's name, a reason, a machine
+constexpr qsizetype kMaxPath = 1000;
+constexpr qsizetype kMaxRepoName = 300;
+constexpr qsizetype kMaxSha = 64;
+constexpr qsizetype kMaxRepos = 10;
+constexpr qsizetype kMaxPrUrls = 5;
+constexpr qsizetype kMaxAgentData = 4096; // bytes of JSON
+
+// In the order of a session's life, which happenedBefore() uses.
+constexpr NameOf<EventType> kTypes[] = {
+    {EventType::SessionStart, "session.start"_L1},
+    {EventType::TurnStart, "turn.start"_L1},
+    {EventType::SubagentStart, "subagent.start"_L1},
+    {EventType::ToolStart, "tool.start"_L1},
+    {EventType::ToolEnd, "tool.end"_L1},
+    {EventType::ContextCompact, "context.compact"_L1},
+    {EventType::InputRequired, "input.required"_L1},
+    {EventType::SubagentEnd, "subagent.end"_L1},
+    {EventType::TurnEnd, "turn.end"_L1},
+    {EventType::TurnIdle, "turn.idle"_L1},
+    {EventType::TurnError, "turn.error"_L1},
+    {EventType::CiWaitEnd, "ci.wait.end"_L1},
+    {EventType::PullRequestLink, "pr.link"_L1},
+    {EventType::Summary, "summary"_L1},
+    {EventType::SessionEnd, "session.end"_L1},
+};
+
+auto placeInLife(EventType type)
+{
+    return std::find_if(std::begin(kTypes), std::end(kTypes),
+                        [type](const auto &entry) { return entry.first == type; });
+}
+
+constexpr NameOf<TitleSource> kTitleSources[] = {
+    {TitleSource::Prompt, "prompt"_L1},
+    {TitleSource::Custom, "custom"_L1},
+};
+
+constexpr NameOf<SummarySource> kSummarySources[] = {
+    {SummarySource::Auto, "auto"_L1},
+    {SummarySource::Manual, "manual"_L1},
+};
+
+QString text(const QJsonObject &json, QLatin1StringView key, qsizetype maxLength)
+{
+    return cleanName(json.value(key).toString(), maxLength);
+}
+
+qint64 count(const QJsonObject &json, QLatin1StringView key)
+{
+    return qMax<qint64>(0, json.value(key).toInteger());
+}
+
+// A wait on something that is not a pull request's address is still a wait.
+QString cleanWait(const QString &wait)
+{
+    if (wait.isEmpty() || PullRequestUrl::parse(wait))
+        return wait;
+    return QString::fromLatin1(kWaitOnCi);
+}
+
+// Reads a text that says which event or which session it is. It is never cut: two long ones that
+// begin the same would become one.
+bool readIdentity(const QJsonObject &json, QLatin1StringView key, qsizetype maxLength,
+                  QString &field, QString &error)
+{
+    field = json.value(key).toString();
+    if (field.isEmpty())
+        error = u"%1 is missing"_s.arg(key);
+    else if (field != cleanName(field, maxLength))
+        error = u"%1 has over %2 characters, or odd ones"_s.arg(key).arg(maxLength);
+    return error.isEmpty();
+}
+
+} // namespace
+
+QString toText(EventType type)
+{
+    return nameOf(kTypes, type);
+}
+
+std::optional<EventType> eventTypeFromText(QStringView text)
+{
+    return valueOf(kTypes, text);
+}
+
+QString toText(TitleSource source)
+{
+    return nameOf(kTitleSources, source);
+}
+
+TitleSource titleSourceFromText(QStringView text)
+{
+    return valueOf(kTitleSources, text).value_or(TitleSource::None);
+}
+
+QString toText(SummarySource source)
+{
+    return nameOf(kSummarySources, source);
+}
+
+SummarySource summarySourceFromText(QStringView text)
+{
+    return valueOf(kSummarySources, text).value_or(SummarySource::None);
+}
+
+QJsonObject Needs::toJson() const
+{
+    QJsonObject json;
+    put(json, "reason"_L1, reason);
+    put(json, "message"_L1, message);
+    put(json, "tool"_L1, tool);
+    put(json, "subagent_id"_L1, subagentId);
+    return json;
+}
+
+Needs Needs::fromJson(const QJsonObject &json)
+{
+    Needs needs;
+    needs.reason = text(json, "reason"_L1, kMaxWord);
+    if (needs.reason.isEmpty())
+        needs.reason = u"other"_s;
+    needs.message = cleanLine(json.value("message"_L1).toString());
+    needs.tool = text(json, "tool"_L1, kMaxId);
+    needs.subagentId = text(json, "subagent_id"_L1, kMaxId);
+    return needs;
+}
+
+QJsonObject Repo::toJson() const
+{
+    QJsonObject json;
+    put(json, "dir"_L1, dir);
+    put(json, "repo"_L1, repo);
+    put(json, "branch"_L1, branch);
+    put(json, "head_sha"_L1, headSha);
+    put(json, "touched_at"_L1, touchedAt);
+    return json;
+}
+
+Repo Repo::fromJson(const QJsonObject &json)
+{
+    Repo repo;
+    repo.dir = text(json, "dir"_L1, kMaxId);
+    repo.repo = text(json, "repo"_L1, kMaxRepoName);
+    repo.branch = text(json, "branch"_L1, kMaxRepoName);
+    repo.headSha = text(json, "head_sha"_L1, kMaxSha);
+    repo.touchedAt = timeAt(json, "touched_at"_L1);
+    return repo;
+}
+
+QJsonObject Tokens::toJson() const
+{
+    QJsonObject json;
+    put(json, "model"_L1, model);
+    put(json, "context"_L1, context);
+    put(json, "window"_L1, window);
+    put(json, "input"_L1, input);
+    put(json, "cache_write"_L1, cacheWrite);
+    put(json, "cache_read"_L1, cacheRead);
+    put(json, "output"_L1, output);
+    return json;
+}
+
+Tokens Tokens::fromJson(const QJsonObject &json)
+{
+    Tokens tokens;
+    tokens.model = text(json, "model"_L1, kMaxWord);
+    tokens.context = count(json, "context"_L1);
+    tokens.window = count(json, "window"_L1);
+    tokens.input = count(json, "input"_L1);
+    tokens.cacheWrite = count(json, "cache_write"_L1);
+    tokens.cacheRead = count(json, "cache_read"_L1);
+    tokens.output = count(json, "output"_L1);
+    return tokens;
+}
+
+QString Event::sessionKey() const
+{
+    return agent + u':' + sessionId;
+}
+
+QJsonObject Event::toJson() const
+{
+    QJsonObject json;
+    if (!agentData.isEmpty())
+        json.insert(agent, agentData); // first, so that it never takes the place of a field
+    json.insert("v"_L1, protocolVersion());
+    put(json, "id"_L1, id);
+    put(json, "type"_L1, toText(type));
+    put(json, "agent"_L1, agent);
+    put(json, "agent_version"_L1, agentVersion);
+    put(json, "native_event"_L1, nativeEvent);
+    put(json, "machine"_L1, machine);
+    put(json, "account"_L1, account);
+    put(json, "session_id"_L1, sessionId);
+    put(json, "subagent_id"_L1, subagentId);
+    put(json, "subagent_type"_L1, subagentType);
+    put(json, "turn_id"_L1, turnId);
+    put(json, "time"_L1, time);
+    put(json, "cwd"_L1, cwd);
+    put(json, "project"_L1, project);
+    put(json, "title"_L1, title);
+    put(json, "title_source"_L1, toText(titleSource));
+    put(json, "source"_L1, source);
+    put(json, "reason"_L1, reason);
+    put(json, "stop_reason"_L1, stopReason);
+    if (needs)
+        json.insert("needs"_L1, needs->toJson());
+    put(json, "tool"_L1, tool);
+    if (repos)
+        json.insert("repos"_L1, toJsonArray(*repos));
+    put(json, "pr_urls"_L1, prUrls);
+    put(json, "wait_pr"_L1, waitPr);
+    if (tokens)
+        json.insert("tokens"_L1, tokens->toJson());
+    put(json, "summary"_L1, summary);
+    put(json, "summary_source"_L1, toText(summarySource));
+    return json;
+}
+
+std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
+{
+    const auto refuse = [error](const QString &why) {
+        if (error)
+            *error = why;
+        return std::nullopt;
+    };
+    if (json.value("v"_L1).toInt() != protocolVersion())
+        return refuse(u"v is not %1"_s.arg(protocolVersion()));
+
+    Event event;
+    const QString typeText = json.value("type"_L1).toString();
+    const auto type = eventTypeFromText(typeText);
+    if (!type)
+        return refuse(u"unknown type \"%1\""_s.arg(cleanLine(typeText, kMaxWord)));
+    event.type = *type;
+    QString wrong;
+    if (!readIdentity(json, "id"_L1, kMaxId, event.id, wrong) ||
+        !readIdentity(json, "agent"_L1, kMaxWord, event.agent, wrong) ||
+        !readIdentity(json, "machine"_L1, kMaxWord, event.machine, wrong) ||
+        !readIdentity(json, "session_id"_L1, kMaxId, event.sessionId, wrong))
+        return refuse(wrong);
+    if (event.agent.contains(u':'))
+        return refuse(u"agent holds a colon"_s);
+    event.time = timeAt(json, "time"_L1);
+    if (!isSet(event.time))
+        return refuse(u"time is missing, or is not an RFC 3339 time"_s);
+
+    event.agentVersion = text(json, "agent_version"_L1, kMaxWord);
+    event.nativeEvent = text(json, "native_event"_L1, kMaxWord);
+    event.account = text(json, "account"_L1, kMaxWord);
+    event.subagentId = text(json, "subagent_id"_L1, kMaxId);
+    event.turnId = text(json, "turn_id"_L1, kMaxId);
+    event.cwd = text(json, "cwd"_L1, kMaxPath);
+    event.project = text(json, "project"_L1, kMaxRepoName);
+    event.title = cleanLine(json.value("title"_L1).toString(), kMaxTitle);
+    event.titleSource = titleSourceFromText(json.value("title_source"_L1).toString());
+    if (event.title.isEmpty() || event.titleSource == TitleSource::None) {
+        event.title.clear();
+        event.titleSource = TitleSource::None;
+    }
+    event.agentData = json.value(event.agent).toObject();
+    if (QJsonDocument(event.agentData).toJson(QJsonDocument::Compact).size() > kMaxAgentData)
+        event.agentData = {};
+
+    const auto is = [&event](auto... types) { return ((event.type == types) || ...); };
+    if (is(EventType::SessionStart))
+        event.source = text(json, "source"_L1, kMaxWord);
+    if (is(EventType::SessionEnd, EventType::CiWaitEnd))
+        event.reason = text(json, "reason"_L1, kMaxWord);
+    if (is(EventType::SubagentStart, EventType::SubagentEnd))
+        event.subagentType = text(json, "subagent_type"_L1, kMaxWord);
+    if (is(EventType::InputRequired) ||
+        (is(EventType::TurnEnd) && json.value("needs"_L1).isObject()))
+        event.needs = Needs::fromJson(json.value("needs"_L1).toObject());
+    if (is(EventType::ToolStart, EventType::ToolEnd))
+        event.tool = text(json, "tool"_L1, kMaxId);
+    if (is(EventType::TurnEnd))
+        event.stopReason = text(json, "stop_reason"_L1, kMaxWord);
+    if (is(EventType::TurnEnd, EventType::CiWaitEnd))
+        event.waitPr = cleanWait(json.value("wait_pr"_L1).toString().trimmed());
+    if (is(EventType::TurnEnd, EventType::SubagentEnd)) {
+        const Tokens tokens = Tokens::fromJson(json.value("tokens"_L1).toObject());
+        if (tokens != Tokens())
+            event.tokens = tokens;
+    }
+    if (json.value("repos"_L1).isArray() && !is(EventType::SessionEnd)) {
+        QList<Repo> repos = fromJsonArray<Repo>(json.value("repos"_L1).toArray());
+        repos.removeIf([](const Repo &repo) { return repo.dir.isEmpty(); });
+        if (repos.size() > kMaxRepos)
+            repos.resize(kMaxRepos);
+        event.repos = repos;
+    }
+    if (is(EventType::ToolEnd, EventType::PullRequestLink)) {
+        const QStringList urls = textsAt(json, "pr_urls"_L1);
+        for (const QString &url : urls) {
+            const auto parsed = PullRequestUrl::parse(url.trimmed());
+            if (parsed && !event.prUrls.contains(parsed->url) && event.prUrls.size() < kMaxPrUrls)
+                event.prUrls.append(parsed->url);
+        }
+    }
+    if (is(EventType::Summary)) {
+        event.summary = cleanLine(json.value("summary"_L1).toString());
+        event.summarySource = summarySourceFromText(json.value("summary_source"_L1).toString());
+        if (event.summary.isEmpty())
+            return refuse(u"a summary needs its text"_s);
+        if (event.summarySource == SummarySource::None)
+            return refuse(u"summary_source is not \"auto\" or \"manual\""_s);
+    }
+    return event;
+}
+
+bool happenedBefore(const Event &a, const Event &b)
+{
+    if (a.time != b.time)
+        return a.time < b.time;
+    if (a.type != b.type)
+        return placeInLife(a.type) < placeInLife(b.type);
+    return a.id < b.id;
+}
+
+} // namespace highraven

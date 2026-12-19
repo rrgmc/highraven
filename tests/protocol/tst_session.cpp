@@ -1,0 +1,189 @@
+#include "protocol/Activity.h"
+#include "protocol/Hours.h"
+#include "protocol/Notice.h"
+#include "protocol/SessionFilter.h"
+
+#include <QJsonDocument>
+#include <QTest>
+
+using namespace highraven;
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+
+namespace
+{
+
+QJsonObject parse(const QByteArray &text)
+{
+    return QJsonDocument::fromJson(text).object();
+}
+
+Session sample()
+{
+    Session session;
+    session.id = u"claude:s1"_s;
+    session.agent = u"claude"_s;
+    session.machine = u"laptop"_s;
+    session.account = u"work"_s;
+    session.project = u"example/shop"_s;
+    session.state = SessionState::Working;
+    session.lastEventAt = timeFromText(u"2026-12-18T10:30:00Z");
+    session.category = {3, u"Work"_s, u"#0d6efd"_s, SessionCategory::Source::Project};
+    return session;
+}
+
+} // namespace
+
+// What the collector writes, the UI must read back whole.
+class SessionTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void namesEveryState();
+    void sessionsGoBothWays();
+    void anUnknownStateIsUnknown();
+    void categoriesGoBothWays();
+    void activityGoesBothWays();
+    void hoursGoBothWays();
+    void noticesGoBothWays();
+    void knowsAnOutdatedSummary();
+    void filters_data();
+    void filters();
+    void filtersByAge();
+};
+
+void SessionTest::namesEveryState()
+{
+    for (int i = 0; i <= static_cast<int>(SessionState::Unknown); ++i) {
+        const auto state = static_cast<SessionState>(i);
+        QVERIFY(!toText(state).isEmpty());
+        QCOMPARE(sessionStateFromText(toText(state)), state);
+    }
+}
+
+void SessionTest::sessionsGoBothWays()
+{
+    const QJsonObject json = parse(R"({
+        "id":"claude:s1","agent":"claude","agent_version":"2.1.0","machine":"laptop",
+        "account":"work","project":"example/shop","cwd":"/code/shop","title":"Add a cart",
+        "title_source":"prompt","state":"needs_input","state_since":"2026-12-18T10:30:00.000Z",
+        "state_event":"Stop","needs":{"reason":"question","message":"Which one?"},"subagents":2,
+        "wait_pr":"ci","wait_since":"2026-12-18T10:29:00.000Z",
+        "started_at":"2026-12-18T10:00:00.000Z","last_event_at":"2026-12-18T10:30:00.000Z",
+        "last_prompt_at":"2026-12-18T10:20:00.000Z","summary":"Adding a cart",
+        "summary_at":"2026-12-18T10:25:00.000Z","summary_source":"auto",
+        "repos":[{"dir":".","repo":"github.com/example/shop","branch":"cart"}],
+        "pulls":[{"url":"https://github.com/example/shop/pull/4","repo":"github.com/example/shop",
+                  "number":4,"linked_at":"2026-12-18T10:22:00.000Z"}],
+        "tokens":{"model":"large","context":5},"claude":{"remote_control":true},
+        "stuck":true,"stale":true,"archived":true,
+        "category":{"id":3,"name":"Work","colour":"#0d6efd","source":"project"},
+        "worked_seconds":600,"waiting_seconds":60,"idle_seconds":6})");
+    QVERIFY(!json.isEmpty());
+    QCOMPARE(Session::fromJson(json).toJson(), json);
+}
+
+void SessionTest::anUnknownStateIsUnknown()
+{
+    QCOMPARE(Session::fromJson(parse(R"({"state":"dreaming"})")).state, SessionState::Unknown);
+}
+
+void SessionTest::categoriesGoBothWays()
+{
+    const QJsonObject json = parse(R"({
+        "categories":[{"id":1,"name":"Work","colour":"#0d6efd"},
+                      {"id":2,"name":"Home","colour":"#198754"}],
+        "projects":{"example/shop":1}})");
+    QCOMPARE(Categories::fromJson(json).toJson(), json);
+}
+
+void SessionTest::activityGoesBothWays()
+{
+    const QJsonObject json = parse(R"({
+        "entries":[{"cursor":"1.2.claude:s1","time":"2026-12-18T10:30:00.000Z","kind":"state",
+                    "state":"background","from":"working","detail":"cap","subagents":1,
+                    "wait_pr":"ci","session":"claude:s1","title":"Add a cart",
+                    "project":"example/shop","machine":"laptop","account":"work"},
+                   {"cursor":"1.1.claude:s1","time":"2026-12-18T10:29:00.000Z","kind":"summary",
+                    "state":"working","summary":"Adding a cart","summary_source":"auto",
+                    "session":"claude:s1"}],
+        "more":"1.1.claude:s1","log_start":"2026-11-13T00:00:00.000Z","start_is_cut":true,
+        "days":[{"day":"2026-12-18","worked_seconds":60}]})");
+    QCOMPARE(SessionHistory::fromJson(json).toJson(), json);
+}
+
+void SessionTest::hoursGoBothWays()
+{
+    const QJsonObject json = parse(R"({
+        "day":"2026-12-18","today":"2026-12-18","first_day":"2026-12-01",
+        "hours":[{"start":"2026-12-18T10:00:00.000Z","end":"2026-12-18T11:00:00.000Z",
+                  "current":true,"needs_input":1,"stuck":2,"ended":3,"worked_seconds":600,
+                  "lines":[{"session":"claude:s1","title":"Add a cart","project":"example/shop",
+                            "machine":"laptop","summary":"Adding a cart","state":"working",
+                            "summary_at":"2026-12-18T10:25:00.000Z","stuck":true}],
+                  "sessions":[{"session":"claude:s1","title":"Add a cart",
+                               "project":"example/shop","machine":"laptop","worked_seconds":600,
+                               "waiting_seconds":60}]}]})");
+    QCOMPARE(HoursDay::fromJson(json).toJson(), json);
+}
+
+void SessionTest::noticesGoBothWays()
+{
+    const QJsonObject json = parse(R"({
+        "id":7,"kind":"needs_input","time":"2026-12-18T10:30:00.000Z","session":"claude:s1",
+        "title":"Add a cart","project":"example/shop","machine":"laptop","question":"Which one?",
+        "wait_event_id":"e1"})");
+    QCOMPARE(Notice::fromJson(json).toJson(), json);
+}
+
+void SessionTest::knowsAnOutdatedSummary()
+{
+    Session session = sample();
+    session.lastPromptAt = session.lastEventAt;
+    QVERIFY(!session.isSummaryOutdated());
+    session.summary = u"Adding a cart"_s;
+    session.summaryAt = session.lastPromptAt - 1s;
+    QVERIFY(session.isSummaryOutdated());
+    session.summaryAt = session.lastPromptAt;
+    QVERIFY(!session.isSummaryOutdated());
+}
+
+void SessionTest::filters_data()
+{
+    QTest::addColumn<QByteArray>("filter");
+    QTest::addColumn<bool>("matches");
+    QTest::newRow("nothing said") << QByteArray("{}") << true;
+    QTest::newRow("one of the states")
+        << QByteArray(R"({"state":{"include":["ready","working"]}})") << true;
+    QTest::newRow("another state") << QByteArray(R"({"state":{"include":["ready"]}})") << false;
+    QTest::newRow("excluded wins")
+        << QByteArray(R"({"project":{"include":["example/shop"],"exclude":["example/shop"]}})")
+        << false;
+    QTest::newRow("category, another case")
+        << QByteArray(R"({"category":{"include":["wORK"]}})") << true;
+    QTest::newRow("uncategorized") << QByteArray(R"({"category":{"include":[""]}})") << false;
+    QTest::newRow("every field narrows")
+        << QByteArray(R"({"machine":{"include":["laptop"]},"account":{"include":["home"]}})")
+        << false;
+    QTest::newRow("agent") << QByteArray(R"({"agent":{"exclude":["claude"]}})") << false;
+}
+
+void SessionTest::filters()
+{
+    QFETCH(const QByteArray, filter);
+    const SessionFilter parsed = SessionFilter::fromJson(parse(filter));
+    QCOMPARE(parsed.toJson(), parse(filter));
+    QTEST(parsed.matches(sample(), SessionState::Working), "matches");
+}
+
+void SessionTest::filtersByAge()
+{
+    const SessionFilter filter = SessionFilter::fromJson(parse(R"({"max_age_seconds":60})"));
+    const Session session = sample();
+    QVERIFY(filter.matches(session, session.lastEventAt + 60s));
+    QVERIFY(!filter.matches(session, session.lastEventAt + 61s));
+}
+
+QTEST_GUILESS_MAIN(SessionTest)
+#include "tst_session.moc"

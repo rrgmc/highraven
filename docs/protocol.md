@@ -1,12 +1,13 @@
 # Events, states and API
 
-What Reporter sends, what the collector makes of it, and how the UI reads it. Field and route names are proposed until M2 builds them.
+What Reporter sends, what the collector makes of it, and how the UI reads it.
 
 ## Principles
 
 1. **Translate at the edge.** Reporter turns each agent's hook into neutral events. The collector's rules know neutral events only, never an agent's own event names.
 2. **Newer only.** Every event has the time it happened. A late event, from a queue, never rolls back what a newer one set.
 3. **Once only.** Every event has an ID, and a collector ignores one it already has.
+   What a session is depends only on its events and the clock, never on the order they came in. Two events of the same millisecond are ordered by their place in a session's life, then by their ID.
 4. **Absent means "not said".** An event without a field leaves what the collector has. An empty list says there are none.
 5. **Say how it is known.** An event names the agent's own event behind it, so the UI can explain a state.
 
@@ -84,7 +85,7 @@ The question and the summary are cleaned the same way on both sides: runs of whi
 | `background` | the turn ended, and work goes on: subagents, or a wait on CI |
 | `error` | the turn failed |
 | `ended` | the session closed |
-| `unknown` | events arrive, but none says what the session is doing (other agents only) |
+| `unknown` | events arrive, but none has said yet what the session is doing |
 
 **Possibly stuck** and **stale** are not states. They are read from the clock ([collector.md](collector.md#clocks)), and the state stays what the session last reported.
 
@@ -92,10 +93,10 @@ The question and the summary are cleaned the same way on both sides: runs of whi
 
 | Event | State |
 |---|---|
-| `session.start` | `idle` |
+| `session.start` | `idle`; with source `compact`, no change: the session goes on with what it was doing |
 | `turn.start`, `tool.end` | `working` |
 | `input.required` | `needs_input` |
-| `turn.end` | `needs_input` when it carries a question; else `background` when subagents run or CI is awaited; else `ready` |
+| `turn.end` | `needs_input` when it carries a question; else `error` when `stop_reason` is `error`; else `background` when subagents run or CI is awaited; else `ready` |
 | `turn.idle` | as a `turn.end` without a question, except for an open question, below |
 | `turn.error` | `error` |
 | `session.end` | `ended` |
@@ -108,6 +109,7 @@ Only an event newer than the one that set the state can change it.
 - `turn.idle` leaves a session that waits on a question as it is. It comes about a minute after the turn ended, and must not turn the wait into `ready`.
 - An `input.required` with no message does not replace a wait that has one. Claude Code sends a plain permission notice a few seconds after the question's own event, about the same wait.
 - Any other newer event that changes the state ends the question.
+- A question that a subagent asked ends only with that subagent's own events, or the session's: the other subagents go on working meanwhile.
 
 ### Background
 
@@ -115,6 +117,7 @@ Only an event newer than the one that set the state can change it.
 - A `turn.end` or `turn.idle` with any open makes the session `background`, not `ready`.
 - An event from inside a subagent (it carries `subagent_id`) after the turn has ended makes the session `background`, not `working`. While the turn runs, it is `working` as usual. It never clears an error, an end, or a question the turn ended with.
 - A `subagent.start` in a `ready` or `idle` session makes it `background`.
+- A subagent can start again after its end, when the session sends it more work. It is open again until its next end.
 - The last `subagent.end` makes a `background` session `ready`, unless it also waits on CI.
 - A subagent whose end is lost is dropped when the session's next event comes after an hour without one from it (a setting), when the session ends, or when a new process starts (`session.start` with `startup` or `resume`).
 
@@ -126,7 +129,8 @@ A turn often ends while GitHub works: the session turned on auto-merge, joined a
 
 - A `turn.end` with `wait_pr` makes the session `background`, with CI as the reason. A question wins over the wait.
 - The wait ends at the next `turn.start`, `turn.error` or `session.end`; when the [poller](collector.md#pull-requests-and-ci) sees the pull request merged, closed, or failing a check in a poll made since the wait began; or after 2 hours (a setting).
-- When the wait ends without an event of the session's own, the collector logs an event of its own with the reason, so the feed can say why, and leaves the session's last activity alone. Reporters cannot send that event.
+- When the poller ends the wait, the collector logs an event of its own, `ci.wait.end`, with the reason, so the feed can say why, and leaves the session's last activity alone. Reporters cannot send that event.
+- The 2 hours need no event: they are read from the clock, like a stuck spell, and the feed gives `cap` as the reason.
 - A session in `background` only for CI is never possibly stuck. With subagents too, it can be.
 - Only waits that the session armed itself are seen.
 
@@ -136,31 +140,64 @@ A turn often ends while GitHub works: the session turned on auto-merge, joined a
 
 ## API
 
-HTTPS with JSON bodies. Every request carries the machine's token and the protocol version. `GET /healthz` needs neither.
+HTTPS with JSON bodies (plain HTTP on loopback until M4). Every request carries the token (`Authorization: Bearer …`) and the protocol version (`Highraven-Protocol: 1`). `GET /healthz` needs neither, and answers `{"app": "highraven-collector", "version", "protocol"}`.
 
 | Request | What |
 |---|---|
-| `POST /events` | a batch of events, oldest first, applied in one transaction; answers which were refused, and why |
-| `GET /sessions` | every session with all its fields, as a flat list: the UI groups it. Archived ones on request |
+| `POST /events` | `{"events": […]}`, oldest first, applied in one transaction; answers which were refused, and why: `{"refused": [{"index", "id", "error"}]}` |
+| `GET /sessions` | every session with all its fields, as a flat list: the UI groups it. Archived ones too with `?archived=1` |
 | `GET /sessions/{id}` | one session, for the details window |
-| `GET /sessions/{id}/history` | its timeline, in pages |
-| `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category` | archive or unarchive; set, clear or make Uncategorized |
-| `GET`, `POST /categories`, `PATCH`, `DELETE /categories/{id}`, `PUT /categories/order` | my categories |
-| `PUT /projects/{project}/category` | a project's default category; project names hold slashes |
-| `GET /activity?before=…&filter=…` | the feed, in pages, filtered by the collector |
-| `GET /hours?day=…` | a day's digests with each hour's working times |
-| `GET /notices?since=…` | the notices of the last hour |
+| `GET /sessions/{id}/history?before=…&limit=…` | its timeline, in pages, and how it spent each day |
+| `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category` | `{"archived": true}`; `{"category": id}`, with `0` for Uncategorized and `null` for the project's default |
+| `GET`, `POST /categories`, `PATCH`, `DELETE /categories/{id}`, `PUT /categories/order` | my categories, and the projects' defaults; the order is `{"ids": […]}`, every category once |
+| `PUT /projects/{project}/category` | a project's default category, `{"category": id}` or `null`; project names hold slashes |
+| `GET /activity?before=…&limit=…&filter=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector |
+| `GET /hours?day=…&filter=…` | a day's digests with each hour's working times |
+| `GET /notices?since=…` | the notices of the last hour after that ID, oldest first, and the newest ID: `{"notices", "newest"}` |
 | `GET /stream` | the live stream |
 | `POST /pair`, `GET`, `DELETE /machines/{id}` | [pairing](design.md#pairing-a-machine), the paired machines, and revoking one. `/pair` needs no token, and is refused unless pairing is open |
 
 - **Batches in one transaction** also settle a small race: when a queue delivers the event that began a wait and the one that ended it, the notification tick never sees the session between the two.
-- **A refused event is dropped by Reporter,** not queued again, so the collector refuses only what is malformed. Anything else is a failure to retry.
+- **A refused event is dropped by Reporter,** not queued again, so the collector refuses only what is malformed. Anything else is a failure to retry. An event older than the log is not refused either: it is taken and changes nothing.
+- **A newer protocol is never dropped:** a batch with one event of a higher `v` is answered 426 as a whole, and waits in the queue until the collector is upgraded.
+- **What a caller may do** comes from its token alone, in one place: send events, read notices, or everything.
+- **A page goes on** from the `cursor` of its last entry, in `before`. `log_start` says how far back the log reaches, and `start_is_cut` that a session began before it.
+- **The filter** is JSON in the query: `state`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`.
+- **Times** are UTC with milliseconds, and durations are whole seconds (`worked_seconds`, `waiting_seconds`, `idle_seconds`).
+
+The JSON of sessions, categories, entries, hours and notices is written and read by `src/protocol`, which every app uses.
+
+### Errors
+
+`{"error": "<code>", "message": "…"}`:
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `bad_request` | malformed, or no protocol version |
+| 401 | `unauthorized` | no token, or a wrong one |
+| 403 | `forbidden` | the token does not open this |
+| 404, 405 | `not_found`, `method_not_allowed` | no such route or thing; `Allow` says what the route takes |
+| 409 | `conflict` | a category's name is taken |
+| 413 | `too_large` | a body over 16 MB |
+| 426 | `protocol_version` | another protocol; `version` is the collector's |
+| 500 | `store` | the database failed, and nothing has changed: try again |
+| 503 | `stopping` | the collector is stopping: try again |
 
 ### The live stream
 
-Server-sent events. Proposed content: `session` (one session as `GET /sessions` gives it), `categories`, `activity` (there is something new), `notice`, and `reset`, which tells the client to load everything again. The first event of every connection is a `reset`, so a client that reconnects catches up on whatever it missed.
+Server-sent events:
 
-To get right from the start:
+| Event | Data |
+|---|---|
+| `reset` | load everything again. Always the first of a connection, so a client that reconnects catches up on whatever it missed. Also sent instead of more than 200 changed sessions |
+| `session` | one session, as `GET /sessions` gives it |
+| `categories` | all of them, as `GET /categories` gives them |
+| `activity` | empty: the feed has something new |
+| `notice` | one notice, with its ID as the event's |
+
+A caller that may only read notices gets `reset` and `notice`.
+
+Its rules:
 
 - **A slow client never holds up the collector.** Each client has a small set of pending changes, and changes fold into it before it is served. Wait about 250 ms before writing, so a burst of events goes out as one.
 - **Drop a client** that does not take a write within 10 s. It reconnects. Also limit how long sent data may stay unacknowledged to 30 s, or a client whose network vanished stays for minutes ([platforms.md](platforms.md#the-http-server)).

@@ -71,7 +71,13 @@ function(highraven_test_environment test)
         set_property(TEST ${test} APPEND PROPERTY
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${HIGHRAVEN_QT_DIR}/bin")
     endif()
-    set_tests_properties(${test} PROPERTIES TIMEOUT 120)
+    # With the thread sanitizer every Qt program takes 2 s to start on macOS, and some tests start
+    # dozens.
+    set(limit 120)
+    if(HIGHRAVEN_SANITIZE MATCHES "thread")
+        set(limit 600)
+    endif()
+    set_tests_properties(${test} PROPERTIES TIMEOUT ${limit})
 endfunction()
 
 # highraven_add_test(<test> SOURCES <sources>... LIBRARIES <libraries>...)

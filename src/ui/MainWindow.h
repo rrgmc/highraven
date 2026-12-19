@@ -4,15 +4,55 @@
 
 #include <QMainWindow>
 
+#include <memory>
+
 namespace highraven
 {
 
+class DashboardStore;
+class LockState;
+class PanelRegistry;
+
+// The main window: a row of tabs over the current dashboard (docs/design.md, "Dashboards"). It
+// holds the dashboards, and the windows that were detached from it.
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
 
 public:
-    explicit MainWindow(const AppPaths &paths, QWidget *parent = nullptr);
+    // Reads the dashboards, or makes the first one. The registry must outlive the window.
+    MainWindow(const AppPaths &paths, const PanelRegistry &registry, QWidget *parent = nullptr);
+    ~MainWindow() override;
+
+    // Shows the window where it was, and the detached ones. At the start of the program.
+    void start();
+    // For a second start of the program, or a clicked notification.
+    void showInFront();
+    // Writes everything now: the program is about to end, with no window closing first.
+    void save();
+
+    DashboardStore &store() const;
+    LockState &locks() const;
+
+    // The commands of the tabs. An unknown ID does nothing.
+    void newDashboard();
+    void openDashboard(const QString &id); // brings its tab or its window to the front
+    void closeTab(const QString &id);      // the dashboard stays
+    void detach(const QString &id);
+    void putBack(const QString &id);
+    void showDashboards(); // the list of all of them
+
+    QString current() const;
+    QStringList openTabs() const;
+    QStringList detached() const;
+
+protected:
+    void closeEvent(QCloseEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+private:
+    struct Private;
+    std::unique_ptr<Private> d;
 };
 
 } // namespace highraven

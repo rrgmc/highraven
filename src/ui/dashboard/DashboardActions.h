@@ -1,0 +1,68 @@
+#pragma once
+
+#include "ui/dashboard/DashboardPage.h"
+
+#include <QObject>
+#include <QPointer>
+
+class QAction;
+class QMenu;
+class QToolButton;
+
+namespace highraven
+{
+
+// The commands on the dashboard that a window shows, for its menus and for its row of buttons. The
+// main window and every detached one has a set of its own, so a key acts in the window that has it.
+class DashboardActions : public QObject
+{
+    Q_OBJECT
+
+public:
+    DashboardActions(const DashboardServices &services, QWidget *window);
+
+    // Null while the window shows no dashboard.
+    void setPage(DashboardPage *page);
+    DashboardPage *page() const { return m_page; }
+
+    // Undo and Redo.
+    void fillEditMenu(QMenu *menu) const;
+    // What acts on the layout and the panels.
+    void fillDashboardMenu(QMenu *menu) const;
+    // "Edit Dashboard..." and "Export...".
+    QAction *details() const { return m_details; }
+    QAction *exportFile() const { return m_export; }
+
+    // The buttons for the end of the tool row: those for editing, shown while the dashboard is
+    // unlocked, and the lock.
+    QWidget *makeButtons(QWidget *parent);
+
+private:
+    QAction *add(const QString &text, const QKeySequence &key, void (DashboardActions::*command)());
+    void update();
+
+    void toggleEditing();
+    void chooseNewPanel();
+    void undo();
+    void redo();
+    void toggleMaximised();
+    void editDetails();
+    void exportToFile();
+
+    DashboardServices m_services;
+    QWidget *m_window = nullptr;
+    QPointer<DashboardPage> m_page;
+
+    QAction *m_edit = nullptr;
+    QAction *m_addPanel = nullptr;
+    QAction *m_undo = nullptr;
+    QAction *m_redo = nullptr;
+    QAction *m_maximise = nullptr;
+    QAction *m_details = nullptr;
+    QAction *m_export = nullptr;
+    QMenu *m_layouts = nullptr;
+    QWidget *m_editButtons = nullptr;
+    QToolButton *m_addButton = nullptr;
+};
+
+} // namespace highraven

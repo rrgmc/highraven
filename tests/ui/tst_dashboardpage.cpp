@@ -1,0 +1,245 @@
+// One dashboard on screen: its panels live as long as they are shown, whatever is edited.
+#include "FakePanels.h"
+#include "ui/dashboard/DashboardPage.h"
+#include "ui/dashboard/DashboardStore.h"
+#include "ui/dashboard/LayoutEditor.h"
+#include "ui/dashboard/PanelTypeList.h"
+#include "ui/layout/CellFrame.h"
+#include "ui/layout/LayoutView.h"
+#include "ui/layout/LockState.h"
+
+#include <QLabel>
+#include <QPointer>
+#include <QPushButton>
+#include <QSignalSpy>
+#include <QStackedWidget>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QToolButton>
+
+using namespace highraven;
+
+class DashboardPageTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init()
+    {
+        folder = std::make_unique<QTemporaryDir>();
+        registry = std::make_unique<PanelRegistry>();
+        addFakePanels(*registry);
+        store = std::make_unique<DashboardStore>(folder->path());
+        editor = std::make_unique<LayoutEditor>(*store, *registry);
+        locks = std::make_unique<LockState>();
+    }
+
+    void cleanup()
+    {
+        page.reset();
+        editor.reset();
+        locks.reset();
+        store.reset();
+    }
+
+    // The trap of the design: a change of a filter must not make the panel again.
+    void aFilterDoesNotRebuildThePanel()
+    {
+        show(splitOf({panelCell("a"), panelCell("b")}));
+        FakePanel *a = panel({0});
+        FakePanel *b = panel({1});
+        FakePanel::made = 0;
+        const int timesSet = a->timesSet;
+
+        a->choose("running");
+        QCOMPARE(layout::findPanel(tree(), "a")->settings.value("filter").toString(),
+                 QStringLiteral("running"));
+        QCOMPARE(FakePanel::made, 0);
+        QCOMPARE(panel({0}), a);
+        QCOMPARE(a->timesSet, timesSet); // not told of its own change
+        QCOMPARE(frame({0})->title(), QStringLiteral("running"));
+        QVERIFY(!store->canUndo(id));
+
+        // Changed elsewhere, it is told.
+        Panel changed = *layout::findPanel(tree(), "a");
+        changed.settings.insert("filter", "idle");
+        store->setPanel(id, changed);
+        QCOMPARE(a->timesSet, timesSet + 1);
+        QCOMPARE(a->settings().value("filter").toString(), QStringLiteral("idle"));
+        QCOMPARE(frame({0})->title(), QStringLiteral("idle"));
+
+        // A title of its own hides the filter.
+        editor->renamePanel(id, "a", "Mine");
+        QCOMPARE(frame({0})->title(), QStringLiteral("Mine"));
+
+        // An edit of the layout moves the panels, and makes only the new one.
+        editor->cellCommand(id, {0}, LayoutEditor::CellCommand::Duplicate);
+        QCOMPARE(FakePanel::made, 1);
+        QCOMPARE(panel({0}), a);
+        QCOMPARE(panel({2}), b);
+    }
+
+    void counts()
+    {
+        show(panelCell("a"));
+        panel({})->count("3 running");
+        QCOMPARE(frame({})->counts(), QStringLiteral("3 running"));
+    }
+
+    void emptyCell()
+    {
+        show(LayoutNode());
+        auto *body = qobject_cast<QStackedWidget *>(frame({})->body());
+        QVERIFY(body);
+        QCOMPARE(body->currentIndex(), 0);
+        // Locked, it offers to edit.
+        body->findChild<QPushButton *>("editLayoutButton")->click();
+        QTRY_VERIFY(locks->isUnlocked(id));
+        QCOMPARE(body->currentIndex(), 1);
+
+        auto *list = body->findChild<PanelTypeList *>();
+        QCOMPARE(list->findChildren<QAbstractButton *>().size(), 2);
+        list->findChild<QAbstractButton *>("panelType_beta")->click();
+        QTRY_VERIFY(tree().panel);
+        QCOMPARE(tree().panel->type, QStringLiteral("beta"));
+        QVERIFY(panel({}));
+        QVERIFY(store->canUndo(id));
+    }
+
+    // Where the Add Panel button puts one.
+    void addPanel()
+    {
+        show(splitOf({panelCell("a"), LayoutNode(), LayoutNode()}));
+        frame({2})->setFocus();
+        page->addPanel("beta");
+        QVERIFY(layout::nodeAt(tree(), {2})->panel); // the empty cell with the focus
+        page->addPanel("beta");
+        QVERIFY(layout::nodeAt(tree(), {1})->panel); // another empty one
+
+        // No empty cell: beside the largest one, along its longer side.
+        store->setLayout(id, splitOf({panelCell("a"), panelCell("b")}));
+        page->view()->setTree(layout::setSizes(tree(), {}, {3, 1}));
+        QTRY_VERIFY(frame({0})->width() > frame({1})->width());
+        page->addPanel("beta");
+        const LayoutNode now = tree();
+        QCOMPARE(now.children.size(), std::size_t(3));
+        QCOMPARE(now.children[1].panel->type, QStringLiteral("beta"));
+
+        store->setLayout(id, splitOf({panelCell("a"), panelCell("b"), panelCell("c"),
+                                      panelCell("d"), panelCell("e")}));
+        QTRY_VERIFY(frame({0})->height() > frame({0})->width());
+        page->addPanel("beta");
+        QCOMPARE(layout::cellPaths(tree()).size(), std::size_t(6));
+        QCOMPARE(tree().children.size(), std::size_t(5)); // below one of them
+    }
+
+    void unknownPanel()
+    {
+        LayoutNode cell = panelCell("u", "future");
+        cell.panel->settings = {{"deep", 1}};
+        cell.panel->title = "Later";
+        show(cell);
+        QCOMPARE(frame({})->title(), QStringLiteral("Later"));
+        QCOMPARE(tree().panel->settings, cell.panel->settings);
+        editor->renamePanel(id, "u", "Still here");
+        QCOMPARE(tree().panel->settings, cell.panel->settings);
+    }
+
+    void maximise()
+    {
+        show(splitOf({panelCell("a"), panelCell("b")}));
+        FakePanel *a = panel({0});
+        FakePanel *b = panel({1});
+        QSignalSpy spy(page.get(), &DashboardPage::maximisedChanged);
+
+        frame({0})->findChild<QToolButton *>("maximiseButton")->click();
+        QVERIFY(page->isMaximised());
+        QCOMPARE(spy.count(), 1);
+        QTRY_VERIFY(a->width() > page->width() * 3 / 4);
+        QVERIFY(!b->isVisible());
+        // Its filter still works.
+        a->choose("x");
+        QCOMPARE(layout::findPanel(tree(), "a")->settings.value("filter").toString(),
+                 QStringLiteral("x"));
+        QVERIFY(page->isMaximised());
+
+        page->toggleMaximised();
+        QVERIFY(!page->isMaximised());
+        QVERIFY(b->isVisible());
+        QCOMPARE(panel({0}), a);
+        QTRY_VERIFY(a->width() < page->width() * 3 / 4);
+
+        // Editing shows the whole layout.
+        page->toggleMaximised(frame({1}));
+        QVERIFY(page->isMaximised());
+        locks->setUnlocked(id, true);
+        QVERIFY(!page->isMaximised());
+
+        // An edit that takes the panel away while it is maximised.
+        page->toggleMaximised(frame({0}));
+        const QPointer<FakePanel> guard(a);
+        editor->cellCommand(id, {0}, LayoutEditor::CellCommand::RemoveCell);
+        QVERIFY(!page->isMaximised());
+        QTRY_VERIFY(!guard);
+        QVERIFY(b->isVisible());
+    }
+
+    void focusMarksTheCell()
+    {
+        show(splitOf({panelCell("a"), panelCell("b")}));
+        page->activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(page.get()));
+        frame({1})->setFocus();
+        QTRY_VERIFY(frame({1})->isCellFocused());
+        QVERIFY(!frame({0})->isCellFocused());
+        QVERIFY(page->canMaximise());
+        // One cell is not marked.
+        editor->cellCommand(id, {0}, LayoutEditor::CellCommand::RemoveCell);
+        QVERIFY(!frame({})->isCellFocused());
+        QVERIFY(page->canMaximise());
+    }
+
+    // It may move to another window, or go, at any time.
+    void goesWhileMaximised()
+    {
+        show(splitOf({panelCell("a"), panelCell("b")}));
+        const QPointer<FakePanel> a(panel({0}));
+        page->toggleMaximised(frame({0}));
+        page.reset();
+        QVERIFY(!a);
+    }
+
+private:
+    void show(const LayoutNode &layout)
+    {
+        Dashboard dashboard;
+        dashboard.name = "Work";
+        dashboard.layout = layout;
+        id = store->add(dashboard);
+        page = std::make_unique<DashboardPage>(
+            DashboardServices{*store, *registry, *editor, *locks}, id);
+        page->resize(900, 600);
+        page->show();
+        QVERIFY(QTest::qWaitForWindowExposed(page.get()));
+    }
+    LayoutNode tree() const { return *store->layout(id); }
+    CellFrame *frame(const NodePath &path) const
+    {
+        return qobject_cast<CellFrame *>(page->view()->cellAt(path));
+    }
+    FakePanel *panel(const NodePath &path) const
+    {
+        return dynamic_cast<FakePanel *>(frame(path)->body());
+    }
+
+    std::unique_ptr<QTemporaryDir> folder;
+    std::unique_ptr<PanelRegistry> registry;
+    std::unique_ptr<DashboardStore> store;
+    std::unique_ptr<LayoutEditor> editor;
+    std::unique_ptr<LockState> locks;
+    std::unique_ptr<DashboardPage> page;
+    QString id;
+};
+
+QTEST_MAIN(DashboardPageTest)
+#include "tst_dashboardpage.moc"

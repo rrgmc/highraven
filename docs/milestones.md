@@ -9,7 +9,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M2 Protocol and collector](#m2-protocol-and-collector) | M0 (live stream), M1 |
 | [ ] | [M3 Hook and Reporter](#m3-hook-and-reporter) | M0 (hook), M2 |
 | [ ] | [M4 Pairing and several collectors](#m4-pairing-and-several-collectors) | M3 |
-| [ ] | [M5 UI: dashboards and layout](#m5-ui-dashboards-and-layout) | M1 |
+| [x] | [M5 UI: dashboards and layout](#m5-ui-dashboards-and-layout) | M1 |
 | [ ] | [M6 UI: panels](#m6-ui-panels) | M2, M5 |
 | [ ] | [M7 Trays and notifications](#m7-trays-and-notifications) | M0 (tray), M3, M4, M6 |
 | [ ] | [M8 GitHub and GitLab](#m8-github-and-gitlab) | M3, M6 |
@@ -49,7 +49,7 @@ Done when each check has its answer written down, in [claude-code.md](claude-cod
 - No CI: every check runs locally, on Windows, on the Mac, and for Linux in a container (`task linux`). The address and thread sanitizers run in that container and on the Mac.
 - The check that the headless programs link no Qt Gui or Widgets, and that the hook links no Qt at all.
 
-**As built** (checked on Windows 11 and in a Debian 13 container; the Mac is still to build it):
+**As built** (checked on Windows 11, on macOS 27.3 with Apple silicon, and in a Debian 13 container; the Intel half of the macOS programs is built but has not been run):
 
 - The libraries are `hook` (no Qt), `protocol`, `platform/core`, `platform/gui`, `reporter`, `collector` and `ui`, each with its tests in a folder of its own.
 - [The test mode](design.md#files-and-the-test-mode) moves one folder that everything hangs from. All apps keep their files there, not only Reporter and the hook.
@@ -68,6 +68,17 @@ Headless, spoken to with test clients.
 - The API and the live stream.
 
 Done when a recorded log of several days of real sessions replays into the states, times and feed expected for it, whatever order late events arrive in, and when sending every event twice changes nothing.
+
+**Left before the tick:** the same replay with a real log of several days. The one at hand held 34.5 hours (7,201 events, 166 sessions). It gave the expected board in order, late, shuffled, twice and across restarts, and so does an invented log of four days, which is a test for good (`tst_replay`). `HIGHRAVEN_REPLAY_LOG` gives that test a real log from outside the repository.
+
+**As built** (checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
+
+- [A session is worked out, not stored](collector.md#storage): one function of its events in the order of their time, and of the clock. That is what makes the order of arrival not matter.
+- [The digests are not stored either](collector.md#hours-and-the-digest), so a late event corrects its hour.
+- The log is kept 35 days, longer than a queue can wait ([late events](collector.md#late-events)).
+- Until M4 the collector listens on loopback, in plain HTTP, with [one token set by hand](collector.md#configuration-and-commands). `AccessList::accessOf` is the one place that says what a token may do.
+- Left for their milestones: pairing, certificates and `/machines` (M4), deciding and sending notices (M7; their store, route and stream event are there), the forges (M8; `Board::endCiWait` is what the poller calls).
+- The server is behind an interface of our own (`src/collector/HttpServer.h`), so Qt's can be replaced.
 
 ## M3 Hook and Reporter
 
@@ -103,6 +114,16 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 - A placeholder panel, and the unknown panel.
 - One UI per user and data folder: a second start shows the first one's window.
 - Window positions per monitor setup, and the macOS look ([the Qt 6 guide](platforms.md#from-the-qt-6-guide)).
+
+**As built** (checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
+
+- A new panel kind is a `PanelType` and a `PanelWidget` (`src/ui/panels/PanelType.h` describes both), added to the `PanelRegistry` in `apps/highraven/main.cpp`. The Sessions, Activity and Hours panels are placeholders under the IDs they will have, so M6 replaces them without touching a dashboard's file.
+- Dashboards are changed only through `DashboardStore`, which saves them and keeps the undo steps; the windows follow its signals. A panel's widget lives as long as it is shown: a filter, an edit of the layout, maximising and detaching never make it again.
+- [The channel to the running UI](design.md#one-ui) is in `src/platform/channel`, with no Gui, so Reporter can use it for a clicked notification (M7).
+- Closing the main window ends the program, with its detached windows, which come back at the next start.
+- The target `highraven_pictures` draws the windows to files, in both themes, without showing them: `cmake --build --preset <preset> --target highraven_pictures`, then run it with a folder.
+- Dragging was tested with made-up drag events, not with a mouse, and bringing a window over from another virtual desktop or Space was not tried.
+- On macOS these were checked in the real windows: the toolbar as one area with the title bar, About and Quit in the app's menu, Cmd+Q with a detached dashboard, light and dark changing while it runs, and a second start with the first window behind another app or in the Dock.
 
 ## M6 UI: panels
 

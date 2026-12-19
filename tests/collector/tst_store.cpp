@@ -1,0 +1,173 @@
+#include "Events.h"
+#include "collector/Migrations.h"
+#include "collector/Store.h"
+
+#include <QDir>
+#include <QSqlError>
+#include <QSqlQuery>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+
+class StoreTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init();
+    void leavesNoWalFile();
+    void keepsEverything();
+    void knowsAnEventAgain();
+    void undoesAnUnfinishedTransaction();
+    void refusesANewerDatabase();
+    void refusesAFileThatIsNoDatabase();
+    void neverUsesANoticesIdAgain();
+
+private:
+    QString file() const { return m_folder->filePath(u"collector.db"_s); }
+    // Runs a statement beside the store.
+    void run(const QString &statement);
+
+    std::unique_ptr<QTemporaryDir> m_folder;
+};
+
+void StoreTest::init()
+{
+    m_folder = std::make_unique<QTemporaryDir>();
+}
+
+void StoreTest::run(const QString &statement)
+{
+    {
+        QSqlDatabase database = QSqlDatabase::addDatabase(u"QSQLITE"_s, u"beside"_s);
+        database.setDatabaseName(file());
+        QVERIFY(database.open());
+        QSqlQuery query(database);
+        QVERIFY2(query.exec(statement), qPrintable(query.lastError().text()));
+    }
+    QSqlDatabase::removeDatabase(u"beside"_s);
+}
+
+void StoreTest::leavesNoWalFile()
+{
+    Script s(u"s1"_s);
+    {
+        Store store(file());
+        store.addSession(s.key(), false);
+        QVERIFY(store.addEvent(s.start(kNoon)));
+        QVERIFY(QFile::exists(file() + u"-wal"_s));
+    }
+    QCOMPARE(QDir(m_folder->path()).entryList(QDir::Files), QStringList{u"collector.db"_s});
+}
+
+void StoreTest::keepsEverything()
+{
+    Script s(u"s1"_s);
+    Event event = s.question(kNoon, u"Which one?"_s);
+    qint64 work = 0;
+    qint64 home = 0;
+    {
+        Store store(file());
+        QCOMPARE(store.newestNoticeId(), 0);
+        QVERIFY(!isSet(store.logStart()));
+        work = store.addCategory(u"Work"_s, u"#0d6efd"_s);
+        home = store.addCategory(u"Home"_s, u"#198754"_s);
+        store.orderCategories({home, work});
+        store.setProjectCategory(u"example/shop"_s, work);
+        store.addSession(s.key(), false);
+        QVERIFY(store.addEvent(event));
+        store.setArchived(s.key(), true, kNoon + 1h);
+        store.setSessionCategory(s.key(), true, home);
+        store.setBase(s.key(), {{"x"_L1, 1}});
+        store.setLogStart(kNoon - 1h);
+    }
+    const Store store(file());
+    const QList<Store::StoredSession> sessions = store.sessions();
+    QCOMPARE(sessions.size(), 1);
+    QCOMPARE(sessions.first().id, s.key());
+    QVERIFY(sessions.first().archived);
+    QVERIFY(sessions.first().unarchivedAt == kNoon + 1h);
+    QVERIFY(sessions.first().isCategoryManual);
+    QCOMPARE(sessions.first().categoryId, home);
+    QCOMPARE(sessions.first().base, (QJsonObject{{"x"_L1, 1}}));
+    QCOMPARE(store.base(s.key()), (QJsonObject{{"x"_L1, 1}}));
+    QCOMPARE(store.categories().categories.size(), 2);
+    QCOMPARE(store.categories().categories.first().name, u"Home"_s);
+    QCOMPARE(store.categories().projects.value(u"example/shop"_s), work);
+    QVERIFY(store.logStart() == kNoon - 1h);
+    QList<QJsonObject> events;
+    store.readEvents({}, [&events](Event &&read) { events.append(read.toJson()); });
+    QCOMPARE(events, QList{event.toJson()});
+}
+
+void StoreTest::knowsAnEventAgain()
+{
+    Script s(u"s1"_s);
+    const Event event = s.start(kNoon);
+    Store store(file());
+    store.addSession(s.key(), false);
+    QVERIFY(store.addEvent(event));
+    QVERIFY(!store.addEvent(event));
+    QCOMPARE(store.eventCount(), 1);
+}
+
+void StoreTest::undoesAnUnfinishedTransaction()
+{
+    Script s(u"s1"_s);
+    Store store(file());
+    {
+        const Store::Transaction transaction(store);
+        store.addSession(s.key(), false);
+    }
+    QVERIFY(store.sessions().isEmpty());
+    // An event of a session that is not there breaks a foreign key, not the store.
+    QVERIFY_THROWS_EXCEPTION(StoreError, store.addEvent(s.start(kNoon)));
+    store.addSession(s.key(), false);
+    QVERIFY(store.addEvent(s.start(kNoon)));
+}
+
+void StoreTest::refusesANewerDatabase()
+{
+    {
+        Store store(file());
+    }
+    run(u"PRAGMA user_version = %1"_s.arg(migrations().size() + 1));
+    try {
+        Store store(file());
+        QFAIL("it was opened");
+    } catch (const StoreError &error) {
+        QVERIFY2(error.message().contains("newer High Raven"_L1), qPrintable(error.message()));
+    }
+}
+
+void StoreTest::refusesAFileThatIsNoDatabase()
+{
+    QFile broken(file());
+    QVERIFY(broken.open(QIODevice::WriteOnly));
+    broken.write(QByteArray(5000, 'x'));
+    broken.close();
+    QVERIFY_THROWS_EXCEPTION(StoreError, Store{file()});
+}
+
+void StoreTest::neverUsesANoticesIdAgain()
+{
+    Notice notice;
+    notice.kind = u"needs_input"_s;
+    notice.time = kNoon;
+    Store store(file());
+    QCOMPARE(store.addNotice(notice), 1);
+    QCOMPARE(store.addNotice(notice), 2);
+    QCOMPARE(store.noticesAfter(1, kNoon).size(), 1);
+    QCOMPARE(store.noticesAfter(1, kNoon).first().id, 2);
+    QVERIFY(store.noticesAfter(1, kNoon + 1s).isEmpty());
+    store.deleteNotices(kNoon + 1s);
+    QCOMPARE(store.newestNoticeId(), 2);
+    QCOMPARE(store.addNotice(notice), 3);
+}
+
+QTEST_GUILESS_MAIN(StoreTest)
+#include "tst_store.moc"

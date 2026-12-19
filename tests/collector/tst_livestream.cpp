@@ -1,0 +1,376 @@
+#include "TestServer.h"
+
+#include "collector/SocketOptions.h"
+
+#include <QElapsedTimer>
+#include <QSignalSpy>
+#include <QTcpSocket>
+#include <QTest>
+
+#include <memory>
+#include <vector>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+
+namespace
+{
+
+// A client that reads, as the UI and Reporter will.
+class Reader
+{
+public:
+    struct Message {
+        QByteArray event;
+        QByteArray id;
+        QJsonObject data;
+    };
+
+    Reader(const TestServer &server, const QByteArray &lastEventId = {})
+    {
+        m_network.setProxy(QNetworkProxy::NoProxy);
+        QNetworkRequest request = server.request(u"/stream"_s);
+        if (!lastEventId.isEmpty())
+            request.setRawHeader("Last-Event-ID", lastEventId);
+        m_reply.reset(m_network.get(request));
+        QObject::connect(m_reply.get(), &QIODevice::readyRead, m_reply.get(), [this] { read(); });
+    }
+
+    QNetworkReply &reply() { return *m_reply; }
+    const QList<Message> &messages() const { return m_messages; }
+    int comments() const { return m_comments; }
+    qsizetype count(const QByteArray &event) const
+    {
+        return std::count_if(m_messages.begin(), m_messages.end(),
+                             [&event](const Message &message) { return message.event == event; });
+    }
+    // The last thing it heard about a session.
+    QString stateOf(const QString &session) const
+    {
+        for (auto it = m_messages.rbegin(); it != m_messages.rend(); ++it) {
+            if (it->event == "session" && it->data.value("id"_L1) == session)
+                return it->data.value("state"_L1).toString();
+        }
+        return {};
+    }
+
+private:
+    void read()
+    {
+        m_unread += m_reply->readAll();
+        for (qsizetype end; (end = m_unread.indexOf("\n\n")) >= 0;) {
+            const QByteArray text = m_unread.first(end);
+            m_unread.remove(0, end + 2);
+            Message message;
+            for (const QByteArray &line : text.split('\n')) {
+                if (line.startsWith("event: "))
+                    message.event = line.sliced(7);
+                else if (line.startsWith("id: "))
+                    message.id = line.sliced(4);
+                else if (line.startsWith("data: "))
+                    message.data = QJsonDocument::fromJson(line.sliced(6)).object();
+                else if (line.startsWith(":"))
+                    ++m_comments;
+            }
+            if (!message.event.isEmpty())
+                m_messages.append(message);
+        }
+    }
+
+    // One for each: a manager opens at most six connections to a host.
+    QNetworkAccessManager m_network;
+    std::unique_ptr<QNetworkReply> m_reply;
+    QByteArray m_unread;
+    QList<Message> m_messages;
+    int m_comments = 0;
+};
+
+// A client that asks for the stream and then takes nothing from the system's buffers.
+std::unique_ptr<QTcpSocket> stalled(const TestServer &server)
+{
+    auto socket = std::make_unique<QTcpSocket>();
+    socket->setProxy(QNetworkProxy::NoProxy);
+    socket->setReadBufferSize(1);
+    socket->connectToHost(QHostAddress::LocalHost, server.server.port());
+    socket->write("GET /stream HTTP/1.1\r\nHost: 127.0.0.1\r\nHighraven-Protocol: 1\r\n"
+                  "Authorization: Bearer " +
+                  kToken.toUtf8() + "\r\n\r\n");
+    return socket;
+}
+
+const LiveStream::Timing kQuick{20ms, 25s, 10s};
+
+Notice aNotice(Time time)
+{
+    Notice notice;
+    notice.kind = u"needs_input"_s;
+    notice.time = time;
+    notice.sessionId = u"claude:s1"_s;
+    return notice;
+}
+
+} // namespace
+
+class LiveStreamTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void startsWithAReset();
+    void tellsManyClients();
+    void foldsABurstIntoOneWrite();
+    void resetsInsteadOfTellingTooMuch();
+    void tellsWhatTheClockChanges();
+    void dropsAClientThatDoesNotRead();
+    void forgetsClientsThatVanish();
+    void commentsOnAQuietStream();
+    void endsEveryStream();
+    void goesOnAfterTheLastNotice();
+    void startsAtTheNewestNotice();
+    void tellsAReporterOnlyNotices();
+    void limitsUnacknowledgedData();
+};
+
+void LiveStreamTest::startsWithAReset()
+{
+    TestServer server(kQuick);
+    Reader reader(server);
+    QTRY_COMPARE(reader.messages().size(), 1);
+    QCOMPARE(reader.messages().first().event, QByteArray("reset"));
+    QCOMPARE(reader.reply().attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), 200);
+    QCOMPARE(reader.reply().rawHeader("Content-Type"), QByteArray("text/event-stream"));
+    QCOMPARE(reader.reply().rawHeader("Cache-Control"), QByteArray("no-cache"));
+}
+
+void LiveStreamTest::tellsManyClients()
+{
+    Script s(u"s1"_s);
+    TestServer server(kQuick);
+    std::vector<std::unique_ptr<Reader>> readers;
+    for (int i = 0; i < 30; ++i)
+        readers.push_back(std::make_unique<Reader>(server));
+    QTRY_COMPARE(server.stream.clientCount(), 30);
+    server.board->apply({s.turn(kNoon)});
+    server.board->addCategory(u"Work"_s, {});
+    for (const auto &reader : readers) {
+        QTRY_COMPARE(reader->stateOf(s.key()), u"working"_s);
+        QTRY_COMPARE(reader->count("activity"), 1);
+        QTRY_COMPARE(reader->count("categories"), 1);
+        QCOMPARE(reader->count("reset"), 1);
+    }
+    server.board->apply({s.turnEnd(kNoon + 1s)});
+    for (const auto &reader : readers)
+        QTRY_COMPARE(reader->stateOf(s.key()), u"ready"_s);
+}
+
+void LiveStreamTest::foldsABurstIntoOneWrite()
+{
+    Script s(u"s1"_s);
+    TestServer server(kQuick);
+    Reader reader(server);
+    QTRY_COMPARE(reader.messages().size(), 1);
+    for (int i = 0; i < 100; ++i)
+        server.board->apply({s.turn(kNoon + std::chrono::milliseconds(i))});
+    server.board->apply({s.turnEnd(kNoon + 1s)});
+    QTRY_COMPARE(reader.stateOf(s.key()), u"ready"_s);
+    QTRY_COMPARE(reader.count("activity"), 1);
+    QCOMPARE(reader.count("session"), 1);
+}
+
+void LiveStreamTest::resetsInsteadOfTellingTooMuch()
+{
+    TestServer server(kQuick);
+    Reader reader(server);
+    QTRY_COMPARE(reader.messages().size(), 1);
+    QList<Event> events;
+    for (int i = 0; i < 201; ++i)
+        events.append(Script(u"s%1"_s.arg(i)).turn(kNoon));
+    server.board->apply(events);
+    QTRY_COMPARE(reader.count("reset"), 2);
+    QCOMPARE(reader.count("session"), 0);
+}
+
+void LiveStreamTest::tellsWhatTheClockChanges()
+{
+    Script s(u"s1"_s);
+    TestServer server(kQuick);
+    server.board->apply({s.turn(kNoon)});
+    Reader reader(server);
+    QTRY_COMPARE(reader.messages().size(), 1);
+    server.board.setTime(kNoon + 1h);
+    server.board->tick();
+    QTRY_COMPARE(reader.count("session"), 1);
+    QVERIFY(reader.messages().at(1).data.value("stuck"_L1).toBool());
+}
+
+// It costs the others nothing, and its changes do not pile up.
+void LiveStreamTest::dropsAClientThatDoesNotRead()
+{
+    TestServer server({5ms, 25s, 1s});
+    Reader reader(server);
+    const auto slow = stalled(server);
+    QTRY_COMPARE(server.stream.clientCount(), 2);
+    QSignalSpy left(&server.stream, &LiveStream::clientLeft);
+
+    // About 100 KB each time, until the system's buffers are full and it is given up.
+    std::vector<Script> scripts;
+    for (int i = 0; i < 100; ++i)
+        scripts.emplace_back(u"s%1"_s.arg(i));
+    Time time = kNoon;
+    qint64 slowest = 0;
+    for (int round = 1; left.isEmpty(); ++round) {
+        QVERIFY2(round < 3000, "the slow client is still there");
+        time += 1ms;
+        QList<Event> events;
+        for (Script &script : scripts) {
+            Event event = script.turn(time);
+            event.cwd = u"/code/"_s + QString(900, u'x');
+            events.append(event);
+        }
+        server.board->apply(events);
+        QElapsedTimer taken;
+        taken.start();
+        const QString stamp = timeToText(time);
+        QTRY_VERIFY(
+            !reader.messages().isEmpty() && reader.count("activity") > 0 &&
+            std::any_of(reader.messages().rbegin(),
+                        reader.messages().rbegin() + qMin<qsizetype>(reader.messages().size(), 102),
+                        [&stamp](const Reader::Message &message) {
+                            return message.data.value("last_event_at"_L1) == stamp;
+                        }));
+        slowest = qMax(slowest, taken.elapsed());
+    }
+    QCOMPARE(server.stream.clientCount(), 1);
+    QCOMPARE(reader.reply().error(), QNetworkReply::NoError);
+    // Far below the second that the slow one was waited for.
+    QVERIFY2(slowest < 900, QByteArray::number(slowest));
+    QTRY_COMPARE(server.server.connectionCount(), 1);
+}
+
+// Qt keeps the socket of a stream whose client left, unless the server sees to it.
+void LiveStreamTest::forgetsClientsThatVanish()
+{
+    Script s(u"s1"_s);
+    TestServer server(kQuick);
+    for (int round = 0; round < 4; ++round) {
+        std::vector<std::unique_ptr<QTcpSocket>> clients;
+        for (int i = 0; i < 10; ++i)
+            clients.push_back(stalled(server));
+        QTRY_COMPARE(server.stream.clientCount(), 10);
+        QCOMPARE(server.server.connectionCount(), 10);
+        for (const auto &client : clients)
+            client->abort();                                                // without a word
+        server.board->apply({s.turn(kNoon + std::chrono::seconds(round))}); // written to nobody
+        QTRY_COMPARE(server.stream.clientCount(), 0);
+        QTRY_COMPARE(server.server.connectionCount(), 0);
+    }
+    QVERIFY(server.server.findChildren<HttpStream *>().isEmpty());
+}
+
+void LiveStreamTest::commentsOnAQuietStream()
+{
+    TestServer server({20ms, 100ms, 10s});
+    Reader reader(server);
+    QTRY_VERIFY(reader.comments() >= 3);
+    QCOMPARE(reader.messages().size(), 1);
+}
+
+void LiveStreamTest::endsEveryStream()
+{
+    TestServer server(kQuick);
+    Reader first(server);
+    Reader second(server);
+    QTRY_VERIFY(first.messages().size() == 1 && second.messages().size() == 1);
+    server.stream.end();
+    QTRY_VERIFY(first.reply().isFinished() && second.reply().isFinished());
+    QCOMPARE(first.reply().error(), QNetworkReply::NoError);
+    QTRY_COMPARE(server.stream.clientCount(), 0);
+    QTRY_COMPARE(server.server.connectionCount(), 0);
+    QCOMPARE(server.get(u"/stream"_s).status, 503);
+}
+
+void LiveStreamTest::goesOnAfterTheLastNotice()
+{
+    TestServer server(kQuick);
+    server.board->addNotice(aNotice(kNoon - 2h)); // too old to be news
+    const qint64 seen = server.board->addNotice(aNotice(kNoon)).id;
+    QByteArray last;
+    {
+        Reader reader(server, QByteArray::number(seen - 1));
+        QTRY_COMPARE(reader.messages().size(), 2);
+        // The cursor comes first: a client that leaves after the reset has missed nothing.
+        QCOMPARE(reader.messages().at(0).event, QByteArray("reset"));
+        QCOMPARE(reader.messages().at(0).id, QByteArray::number(seen - 1));
+        QCOMPARE(reader.messages().at(1).event, QByteArray("notice"));
+        last = reader.messages().at(1).id;
+        QCOMPARE(last, QByteArray::number(seen));
+    }
+    QTRY_COMPARE(server.stream.clientCount(), 0);
+    const Notice missed = server.board->addNotice(aNotice(kNoon));
+    Reader again(server, last);
+    QTRY_COMPARE(again.messages().size(), 2);
+    QCOMPARE(again.messages().at(1).data, missed.toJson());
+    // Everything once: from an ID of the beginning, only the last hour's.
+    Reader all(server, "0");
+    QTRY_COMPARE(all.count("notice"), 2);
+}
+
+void LiveStreamTest::startsAtTheNewestNotice()
+{
+    TestServer server(kQuick);
+    const Notice old = server.board->addNotice(aNotice(kNoon));
+    Reader plain(server);
+    Reader odd(server, "999"); // from another collector's database
+    QTRY_VERIFY(plain.messages().size() == 1 && odd.messages().size() == 1);
+    QCOMPARE(plain.messages().first().id, QByteArray::number(old.id));
+    QCOMPARE(odd.messages().first().id, QByteArray::number(old.id));
+    const Notice news = server.board->addNotice(aNotice(kNoon));
+    QTRY_COMPARE(plain.count("notice"), 1);
+    QTRY_COMPARE(odd.count("notice"), 1);
+    QCOMPARE(plain.messages().last().data, news.toJson());
+}
+
+// M4 gives Reporter a token of this kind.
+void LiveStreamTest::tellsAReporterOnlyNotices()
+{
+    Script s(u"s1"_s);
+    TestBoard board;
+    LiveStream stream(*board, kQuick);
+    const Access reporter{true, true, false};
+    QtHttpServer server([&](const HttpRequest &) {
+        HttpResponse response;
+        response.stream = [&](HttpStream *opened) { stream.add(opened, reporter, std::nullopt); };
+        return response;
+    });
+    QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+    QNetworkAccessManager network;
+    network.setProxy(QNetworkProxy::NoProxy);
+    const std::unique_ptr<QNetworkReply> reply(
+        network.get(QNetworkRequest(QUrl(u"http://127.0.0.1:%1/stream"_s.arg(server.port())))));
+    QByteArray text;
+    connect(reply.get(), &QIODevice::readyRead, this, [&] { text += reply->readAll(); });
+    QTRY_VERIFY(text.contains("event: reset"));
+    board->apply({s.turn(kNoon)});
+    board->addCategory(u"Work"_s, {});
+    board->addNotice(aNotice(kNoon));
+    QTRY_VERIFY(text.contains("event: notice"));
+    QCOMPARE(text.count("event: "), 2);
+}
+
+// That the system then ends such a connection was seen by hand (docs/platforms.md): it takes a
+// network that can be pulled out.
+void LiveStreamTest::limitsUnacknowledgedData()
+{
+    QTcpSocket socket;
+    socket.setProxy(QNetworkProxy::NoProxy);
+    TestServer server(kQuick);
+    socket.connectToHost(QHostAddress::LocalHost, server.server.port());
+    QVERIFY(socket.waitForConnected());
+    QVERIFY(setUnacknowledgedLimit(socket.socketDescriptor(), 30s));
+    QVERIFY(!setUnacknowledgedLimit(-1, 30s));
+}
+
+QTEST_GUILESS_MAIN(LiveStreamTest)
+#include "tst_livestream.moc"
