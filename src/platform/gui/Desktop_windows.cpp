@@ -224,8 +224,9 @@ void bringAllToFront() {}
 
 bool hasProgramFor(const QString &scheme)
 {
+    // Not ASSOCSTR_COMMAND: it fails for every scheme on Windows 11 (build 26300).
     DWORD size = 0;
-    return SUCCEEDED(AssocQueryStringW(ASSOCF_IS_PROTOCOL, ASSOCSTR_COMMAND,
+    return SUCCEEDED(AssocQueryStringW(ASSOCF_IS_PROTOCOL, ASSOCSTR_PROGID,
                                        reinterpret_cast<const wchar_t *>(scheme.utf16()), nullptr,
                                        nullptr, &size)) &&
            size > 1;

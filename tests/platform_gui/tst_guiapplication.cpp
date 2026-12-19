@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QIcon>
 #include <QSettings>
+#include <QSysInfo>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -19,6 +20,7 @@ class GuiApplicationTest : public QObject
 private slots:
     void settingsStayInTheFolder();
     void windowsHaveTheIcon();
+    void findsProgramsForLinks();
 };
 
 void GuiApplicationTest::settingsStayInTheFolder()
@@ -55,6 +57,14 @@ void GuiApplicationTest::windowsHaveTheIcon()
         for (const int size : {16, 20, 24, 32, 48})
             QVERIFY(widget->windowIcon().availableSizes().contains(QSize(size, size)));
     }
+}
+
+void GuiApplicationTest::findsProgramsForLinks()
+{
+    QVERIFY(!desktop::hasProgramFor(QStringLiteral("highraven-no-such-scheme")));
+    // Every Windows and Mac has a browser. On Linux it is not looked up.
+    const bool looks = QSysInfo::kernelType() != QStringLiteral("linux");
+    QCOMPARE(desktop::hasProgramFor(QStringLiteral("https")), looks);
 }
 
 QTEST_MAIN(GuiApplicationTest)
