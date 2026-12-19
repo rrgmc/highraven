@@ -63,7 +63,7 @@ sudo dnf install openssl-libs krb5-libs dbus-libs          # Fedora, RHEL
    ~/highraven-reporter/highraven-reporter pair
    ```
 
-4. Put the hooks into each config folder of Claude Code: `~/highraven-reporter/highraven-reporter install --dir ~/.claude`.
+4. Put the hooks into each config folder of Claude Code: `~/highraven-reporter/highraven-reporter install --dir ~/.claude`. For Codex it is `install --agent codex`, and [a step in Codex itself](#the-hooks).
 
 Leave the folder where it is: the hooks hold its path. After moving it, do step 4 again.
 
@@ -71,7 +71,7 @@ Leave the folder where it is: the hooks hold its path. After moving it, do step 
 
 To upgrade, do step 1 with the new version. Unpacking changes nothing that is in use. `install.sh` then stops Reporter, replaces it and starts it again, and one that you had stopped stays stopped. Sessions go on, and their events wait until then.
 
-To remove it, run `sh ~/highraven-reporter/uninstall.sh`. It takes the hooks out of Claude Code's settings first. What Reporter has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
+To remove it, run `sh ~/highraven-reporter/uninstall.sh`. It takes the hooks out of the settings of Claude Code and Codex first. What Reporter has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
 
 ## The hooks
 

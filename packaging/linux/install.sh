@@ -80,7 +80,7 @@ none)
     echo "  in WSL, first a name of its own: \"machine\" in ~/.highraven/reporter/config.json"
     echo "  $HERE/highraven-reporter start"
     echo "  $HERE/highraven-reporter pair"
-    echo "  $HERE/highraven-reporter install --dir ~/.claude"
+    echo "  $HERE/highraven-reporter install --dir ~/.claude    # Codex: install --agent codex"
     ;;
 "stopped on purpose"*)
     say "Reporter was stopped before, and stays so"
