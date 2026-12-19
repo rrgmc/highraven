@@ -9,6 +9,7 @@ vars:
   BUILD_DIR: build/{{.PRESET}}
   BIN_DIR: '{{.ROOT_DIR}}/{{.BUILD_DIR}}/bin/{{.CONFIG}}'
   JOBS: '{{.JOBS | default 8}}'
+  LINUX_PACKAGE: build/linux-package
 
 tasks:
   default:
@@ -57,8 +58,12 @@ tasks:
       - '"{{.BIN_DIR}}/hook_bench" {{.CLI_ARGS}}'
 
   package:
-    desc: 'Make the installer in the build folder: the Windows setup (needs NSIS), or the macOS package, unsigned'
-    platforms: [windows, darwin]
+    desc: 'Make the installer in the build folder: the Windows setup (needs NSIS), the macOS package, unsigned, or on Linux the same as linux-package'
+    cmds:
+      - task: '{{if eq OS "linux"}}linux-package{{else}}package-here{{end}}'
+
+  package-here:
+    internal: true
     deps: [build]
     dir: '{{.BUILD_DIR}}'
     cmds:
@@ -99,6 +104,28 @@ tasks:
         docker run --rm --security-opt seccomp=unconfined -e JOBS={{.JOBS}}
         -v "{{.ROOT_DIR}}:/src:ro" -v highraven-dev-ccache:/ccache
         -v highraven-dev-qt-tsan:/opt/qt-tsan highraven-dev {{.PRESETS}}
+
+  linux-package:
+    desc: 'Build, test and make the archives for Linux in build/linux-package, in a container of an older system'
+    cmds:
+      - cmake -E make_directory {{.LINUX_PACKAGE}}
+      - cmd: chmod 777 {{.LINUX_PACKAGE}} # the container's user is another one
+        platforms: [linux]
+      - docker build -t highraven-package -f packaging/linux/Dockerfile .
+      - >-
+        docker run --rm -e JOBS={{.JOBS}} -v "{{.ROOT_DIR}}:/src:ro"
+        -v highraven-package-ccache:/ccache -v "{{.ROOT_DIR}}/{{.LINUX_PACKAGE}}:/out" highraven-package
+
+  check-linux-package:
+    desc: 'Try those archives in a fresh container of each distribution (or: task check-linux-package -- debian:12)'
+    cmds:
+      - bash packaging/linux/check-archive.sh {{.LINUX_PACKAGE}} {{.CLI_ARGS}}
+
+  linux-container:
+    desc: "Make the collector's container image, highraven-collector, from its archive (task linux-package first), and try it"
+    cmds:
+      - docker build -t highraven-collector -f packaging/linux/Dockerfile.collector {{.LINUX_PACKAGE}}
+      - bash packaging/linux/check-container.sh highraven-collector {{.LINUX_PACKAGE}}
 
   format:
     desc: Format the C++ code with clang-format (from the PATH, or CLANG_FORMAT)

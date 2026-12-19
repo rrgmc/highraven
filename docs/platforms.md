@@ -16,7 +16,7 @@ Findings about Windows and macOS that the apps depend on, seen on Windows 11 and
 
 How the hook and Reporter know the process of an agent, and notice its end (`src/hook/HookAncestors*`, `src/platform/core/ProcessWatch*`). An ID alone is not enough: the systems use it again.
 
-| | Windows | Linux | macOS (not tried) |
+| | Windows | Linux | macOS |
 |---|---|---|---|
 | the parent | `NtQueryInformationProcess` | `/proc/<id>/stat` | `proc_pidinfo` |
 | its start | `GetProcessTimes` | field 22 of `stat`, with the boot's ID, since it counts from the boot | `proc_pidinfo` |
@@ -204,6 +204,20 @@ Measured on macOS 27.3, Apple silicon, with the classes of `src/secure` in a pro
 ### Linux (OpenSSL)
 
 - OpenSSL corrects a damaged prime of an RSA key without a word when it signs, so a good signature does not show that the key file is whole. `EVP_PKEY_check` does.
+
+## Linux packages
+
+Found while making the archives (M9, Qt 6.10.3):
+
+- **The prebuilt Qt needs glibc 2.34** and the libstdc++ of gcc 11 (`GLIBCXX_3.4.29`): it is built on RHEL 9. So nothing older than Ubuntu 22.04, Debian 12 or RHEL 9 can run it, whatever our own programs are built on.
+- **What it loads without a window:** ICU 73, which comes with it and is 39 of the 52 MB, and from the system GLib, Brotli, zlib, Zstandard, Kerberos and D-Bus. Its TLS plugin loads OpenSSL 3 only when it is first used, so a program starts without OpenSSL and then has no TLS.
+- **It asks for OpenSSL 3 by name,** and so do our programs. Fedora 45 has OpenSSL 4, and `openssl3-libs` beside it for programs like these.
+- **What it loads with one,** besides: GLib again, which there is the desktop's, since GTK and Qt share it, and X11, Wayland, OpenGL, fontconfig and FreeType, which are the system's too. Only the small `xcb-util` libraries are copied, above all `libxcb-cursor`: Qt's X11 plugin does not start without it, and many desktops lack it.
+- **CMake links a program that uses Qt Gui with `libOpenGL`,** though Qt itself uses `libGL`, and a system may have only the latter. `OpenGL_GL_PREFERENCE` set to `LEGACY` prevents it (`cmake/HighRavenQt.cmake`). The linker's `--as-needed` does not: it keeps a library that has what another one misses.
+- **Qt's plugin for TIFF images** needs `libtiff.so.5`, which newer systems no longer have, so it is left out.
+- **`RUNPATH` does not reach the libraries of a library,** and the old `RPATH` of the program does. GLib from a distribution has neither, so its PCRE beside it is only found with the old kind (`--disable-new-dtags`).
+- **An empty entry in either means the current folder.** CMake can leave such entries when a program was linked for another install path than the one it is installed with. `packaging/linux/package.sh` refuses a hook with any, since its current folder is the session's.
+- **Wayland shows a window's icon only from a `.desktop` file** with the name that the program gives as its own (`QGuiApplication::setDesktopFileName`). X11 compares `StartupWMClass` with the window's class.
 
 ## Phones and tablets
 

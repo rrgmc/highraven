@@ -19,6 +19,11 @@ if(NOT IS_DIRECTORY "${HIGHRAVEN_QT_DIR}/lib/cmake/Qt6")
     message(FATAL_ERROR "No Qt at ${HIGHRAVEN_QT_DIR}. Run scripts/setup.ps1 or scripts/setup.sh.")
 endif()
 
+# Qt itself was linked with libGL. CMake would link our programs with libOpenGL as well, which many
+# desktops do not have.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(OpenGL_GL_PREFERENCE LEGACY)
+endif()
 find_package(Qt6 ${highraven_qt_version} EXACT REQUIRED
     COMPONENTS Core Gui HttpServer Network Sql Svg Test Widgets
     PATHS "${HIGHRAVEN_QT_DIR}" NO_DEFAULT_PATH)

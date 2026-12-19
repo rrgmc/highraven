@@ -155,7 +155,7 @@ One resident process per user per machine sees every event of that machine, in o
 
 Qt's HTTP server needs no GUI and runs under `QCoreApplication`, so the same server code runs in the tray app, in a container, as a systemd unit and as a Windows service. To plan for:
 
-- the package or container holds the Qt libraries it needs, and OpenSSL for HTTPS on Linux;
+- the package or container holds the Qt libraries it needs. OpenSSL, for HTTPS on Linux, is the system's, so that its security updates reach the collector ([platforms.md](platforms.md#linux-packages)); the container has one of its own;
 - Qt does not turn `SIGTERM` into a clean exit by itself, so the collector handles it: stop accepting, finish the request in hand, close the database;
 - Qt's [documentation](https://doc.qt.io/qt-6/qthttpserver-index.html) says the module is for local connections and trusted networks, not the internet. Away from home the way in is Tailscale or a similar private network, never an open port.
 

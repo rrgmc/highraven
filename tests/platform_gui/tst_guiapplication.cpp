@@ -20,6 +20,7 @@ class GuiApplicationTest : public QObject
 private slots:
     void settingsStayInTheFolder();
     void windowsHaveTheIcon();
+    void eachProgramHasItsDesktopFile();
     void findsProgramsForLinks();
 };
 
@@ -57,6 +58,20 @@ void GuiApplicationTest::windowsHaveTheIcon()
         for (const int size : {16, 20, 24, 32, 48})
             QVERIFY(widget->windowIcon().availableSizes().contains(QSize(size, size)));
     }
+}
+
+void GuiApplicationTest::eachProgramHasItsDesktopFile()
+{
+    const QTemporaryDir folder;
+    QStringList names;
+    for (const App app : {App::Ui, App::Reporter, App::Collector}) {
+        setUpGuiApplication(AppPaths(folder.path()), app);
+        const QString name = QGuiApplication::desktopFileName();
+        names.append(name);
+        QVERIFY2(QFile::exists(QStringLiteral(HIGHRAVEN_DESKTOP_FILES "/%1.desktop").arg(name)),
+                 qPrintable(name));
+    }
+    QCOMPARE(names.removeDuplicates(), 0);
 }
 
 void GuiApplicationTest::findsProgramsForLinks()

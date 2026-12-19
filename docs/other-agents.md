@@ -126,11 +126,11 @@ Codex comes first, since it announces nearly everything and so shapes the adapte
   - The protocol has no field yet for work in the background that is neither a subagent nor a wait on CI. Antigravity's `fullyIdle` needs one (A4).
 - [x] **A2 Liveness.** The end of a session whose process is gone, for Claude Code and Codex.
 
-  **As built** (checked on Windows 11 and in a Debian 13 container, with a stand-in for the agent; macOS is written and not tried):
+  **As built** (checked on Windows 11, in a Debian 13 container and on macOS 27.3, with a stand-in for the agent):
   - The hook sends what is above it and knows no agent, so a new one needs no new hook. Which process counts is [the adapter's](reporter.md#when-the-process-ends): for Antigravity (A4) it is `agy` or `language_server`, above `cmd.exe`.
   - An end that Reporter did not see happen says so: it has the time when it was noticed, and when the session was last heard of.
   - An end by the process has no `confidence`. In the details it reads "Its process ended", or "Its process was gone by then. It was last heard of at 14:02".
-  - Not seen with real sessions: one of Claude Code or Codex that is killed, and Codex's app closing.
+  - Seen with the real Codex 0.179.0 on Windows and a stand-in for the model: `codex exec` and `codex --no-daemon` killed, with Reporter running and stopped, and [terminal sessions in the shared process](codex.md#processes), which are left alone. Not seen: a real session of Claude Code that is killed, and Codex's app closing.
 - [x] **A3 The adapters' interface, and Codex.** Built together, so that a second agent shows where the line runs. Codex is the closest to Claude: hooks for everything, tokens with the window, `turn_id`. Its own parts are the trust step, reviews by a model, and answers that look like prompts. As built:
   - The interface is [`Agent`](reporter.md#the-agents). Installing, transcripts, tools, worktrees and config folders are behind it.
   - An open question is kept by [Reporter](reporter.md#what-still-waits), and so is an approval while other calls end, so the collector needs nothing for them. Another prompt ends both.
