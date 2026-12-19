@@ -1,0 +1,8 @@
+The packages hold the libraries of Qt 6.10.3 (https://www.qt.io), as the Qt Project publishes them.
+Copyright (C) The Qt Company Ltd. and other contributors.
+
+High Raven uses them under the GNU Lesser General Public License version 3, which adds permissions
+to the GNU General Public License version 3 (the file LICENSE). Its text is at
+https://www.gnu.org/licenses/lgpl-3.0.html, and Qt's source code at
+https://download.qt.io/archive/qt/6.10/6.10.3/. The libraries are files of their own, so they can be
+replaced by others that were built from it.

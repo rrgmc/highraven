@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=High Raven Collector
+Comment=Keeps the AI coding sessions of all computers
+Exec=highraven-collector-tray
+Icon=highraven-collector-tray
+Terminal=false
+Categories=Development;Qt;
+StartupWMClass=highraven-collector-tray

@@ -2,6 +2,7 @@
 //
 // Writes an .ico (Windows) and an .icns (macOS) for each program with a window or a tray into the
 // folder given, under the program's name, from the drawings in src/platform/gui/AppPicture.cpp.
+// With --png it writes PNG files instead, in the folders of an icon theme, for Linux.
 // Both are written by hand, as Qt writes neither format with several sizes. The entries are PNG,
 // except the two smallest of the .icns.
 
@@ -140,21 +141,39 @@ bool write(const QString &path, const QByteArray &data)
     return true;
 }
 
+bool writeTheme(const QDir &folder, App app, const QString &name)
+{
+    for (const int size : {16, 24, 32, 48, 64, 128, 256, 512}) {
+        const QString apps = QStringLiteral("hicolor/%1x%1/apps").arg(size);
+        const QString file = apps + QLatin1Char('/') + name + QStringLiteral(".png");
+        if (!folder.mkpath(apps) ||
+            !write(folder.filePath(file), png(app, size, IconGrid::Full)))
+            return false;
+    }
+    return true;
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
 {
-    if (argc != 2) {
-        std::fprintf(stderr, "usage: highraven_make_icons <folder>\n");
+    const bool isTheme = argc == 3 && qstrcmp(argv[1], "--png") == 0;
+    if (argc != 2 && !isTheme) {
+        std::fprintf(stderr, "usage: highraven_make_icons [--png] <folder>\n");
         return 1;
     }
-    const QDir folder(QString::fromLocal8Bit(argv[1]));
+    const QDir folder(QString::fromLocal8Bit(argv[argc - 1]));
     const std::pair<App, QString> programs[] = {
         {App::Ui, QStringLiteral("highraven")},
         {App::Reporter, QStringLiteral("highraven-reporter-tray")},
         {App::Collector, QStringLiteral("highraven-collector-tray")},
     };
     for (const auto &[app, name] : programs) {
+        if (isTheme) {
+            if (!writeTheme(folder, app, name))
+                return 1;
+            continue;
+        }
         if (!write(folder.filePath(name + QStringLiteral(".ico")), ico(app)) ||
             !write(folder.filePath(name + QStringLiteral(".icns")), icns(app)))
             return 1;
