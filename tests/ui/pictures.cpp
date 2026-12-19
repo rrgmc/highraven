@@ -16,6 +16,7 @@
 #include "tray/TrayPicture.h"
 #include "ui/CollectorButton.h"
 #include "ui/MainWindow.h"
+#include "ui/SettingsDialog.h"
 #include "ui/dashboard/DashboardDialog.h"
 #include "ui/dashboard/DashboardPage.h"
 #include "ui/dashboard/DashboardStore.h"
@@ -80,19 +81,19 @@ void settle()
         QCoreApplication::processEvents();
 }
 
-// The icons of both programs in every state, on a taskbar of this theme: in colour, then as macOS
+// The icons of the programs in every state, on a taskbar of this theme: in colour, then as macOS
 // shows them, each at 16 and 32 pixels and large.
 void drawTrayIcons(const QString &file, bool dark)
 {
     using Health = TrayView::Health;
     constexpr int kCell = 190;
     constexpr int kRow = 144;
-    QImage sheet(4 * kCell, 4 * kRow, QImage::Format_ARGB32_Premultiplied);
+    QImage sheet(4 * kCell, 6 * kRow, QImage::Format_ARGB32_Premultiplied);
     sheet.fill(dark ? QColor(0x20, 0x20, 0x20) : QColor(0xf0, 0xf0, 0xf0));
     QPainter painter(&sheet);
     int row = 0;
     for (const bool oneColour : {false, true}) {
-        for (const App app : {App::Reporter, App::Collector}) {
+        for (const App app : {App::Ui, App::Reporter, App::Collector}) {
             int column = 0;
             for (const Health health :
                  {Health::Good, Health::Starting, Health::Waiting, Health::Trouble}) {
@@ -212,6 +213,13 @@ struct Pictures {
         DashboardStore &store = window.store();
         const QString first = window.current();
         take(window, "first-start");
+        {
+            SettingsDialog settings(
+                {.closeToTray = true, .globalKey = QKeySequence("Alt+Shift+H")}, true,
+                [](const UiSettings &) { return QString(); }, &window);
+            settings.show();
+            take(settings, "settings");
+        }
 
         store.setDetails(first, "Work", "#3b82f6");
         window.newDashboard();
