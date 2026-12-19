@@ -14,19 +14,6 @@ using namespace highraven::testing;
 using namespace std::chrono_literals;
 using State = CollectorClient::State;
 
-namespace
-{
-
-void write(const QString &file, const QByteArray &text)
-{
-    QVERIFY(QDir().mkpath(QFileInfo(file).path()));
-    QFile out(file);
-    QVERIFY(out.open(QIODevice::WriteOnly | QIODevice::Truncate));
-    out.write(text);
-}
-
-} // namespace
-
 class CollectorDataTest : public QObject
 {
     Q_OBJECT
