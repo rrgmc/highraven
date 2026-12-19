@@ -35,14 +35,14 @@ files() { # <component> [<option>...]: its files, in a folder that stands for th
     root="$WORK/roots/$name"
     list="$WORK/$name.plist"
     pkgbuild --analyze --root "$root" "$list" > /dev/null
-    count=$(plutil -extract . raw "$list")
-    while [ "$count" -gt 0 ]; do
-        count=$((count - 1))
+    app=0
+    while plutil -extract "$app" xml1 -o /dev/null "$list" > /dev/null 2>&1; do
         # Or the installer puts an app where it finds a copy of it, such as in Downloads.
-        plutil -replace "$count.BundleIsRelocatable" -bool false "$list"
-        plutil -replace "$count.BundleIsVersionChecked" -bool false "$list"
+        plutil -replace "$app.BundleIsRelocatable" -bool false "$list"
+        plutil -replace "$app.BundleIsVersionChecked" -bool false "$list"
         # All of it, or a file of the old version breaks the signature.
-        plutil -replace "$count.BundleOverwriteAction" -string upgrade "$list"
+        plutil -replace "$app.BundleOverwriteAction" -string upgrade "$list"
+        app=$((app + 1))
     done
     pkgbuild --root "$root" --component-plist "$list" --install-location / \
         --identifier "$IDENTIFIER.$name" --version "$VERSION" "$@" "$WORK/packages/$name.pkg"
@@ -74,7 +74,11 @@ sed -e "s/@VERSION@/$VERSION/" -e "s/@SYSTEM@/$SYSTEM/" -e "s/@ARCHITECTURES@/$A
 cp "$SOURCE/conclusion.html" "$WORK/resources/"
 set -- --distribution "$WORK/distribution.xml" --package-path "$WORK/packages" \
     --resources "$WORK/resources"
-[ "$IDENTITY" = "-" ] || set -- "$@" --sign "$IDENTITY" --timestamp
+if [ "$IDENTITY" != "-" ]; then
+    # Unlike codesign, productbuild wants the whole name of the certificate.
+    NAME=$(security find-identity -v | sed -n "s/.*\"\($IDENTITY.*\)\".*/\1/p" | head -n 1)
+    set -- "$@" --sign "${NAME:-$IDENTITY}" --timestamp
+fi
 productbuild "$@" "$PACKAGE"
 [ "$IDENTITY" != "-" ] || exit 0
 
