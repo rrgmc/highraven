@@ -134,13 +134,14 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 - [Discovery](collector.md#discovery): the responder and `CollectorSeeker`. Only tried on loopback and with invented networks, never with a real broadcast.
 - What the systems' TLS does is in [platforms.md](platforms.md#tls). On Windows, Schannel leaves a copy of the key, which the collector has to delete (`removeStoredKey`).
 
-**As built, the second part** (checked on Windows 11 and in a Debian 13 container, and not yet between two computers):
+**As built, the second part** (checked on Windows 11, on macOS 27.3 and in a Debian 13 container, and not yet between two computers):
 
 - The collector speaks HTTPS on every address, or only on the one that [`listen`](collector.md#configuration-and-commands) names, and has the `machines` table, `/machines`, `/pairing`, discovery, and the `pair` and `machines` commands. Plain HTTP and the token set by hand are gone.
 - [A guard in front of Qt's server](protocol.md#what-a-stranger-can-make-it-hold) limits what a stranger can make it hold.
 - `src/paired` is what Reporter and the UI share: the list of collectors, the connection to each, the ranking, and pairing from the machine's side. `CollectorWatch::currentChanged` tells that another collector is followed, and [M7's notifications](reporter.md#notifications) go by it. The UI has the same in `CollectorChoice::currentChanged`.
 - `src/dialogs` has the dialogs, which the UI and the menus of the trays open: `ConnectDialog`, `CollectorsDialog`, `MachinesDialog` and `PairMachineDialog`.
 - `tst_severalcollectors` runs two collectors and a Reporter as the real programs on loopback: paired by the commands, the preferred one stopped and back with nothing doubled, a collector with another key at a known address, a machine removed and paired again, and a changed port found by discovery.
+- Measured on macOS with the real programs on loopback: when the preferred collector stopped or was killed, the UI showed the other one after 1 s, and Reporter, with nothing to send, followed it at its next look, after 15 s. Both left a frozen one after 21 s. The way back took 61 to 80 s, the steady minute included.
 - The notices of M7 come over the paired connections, a collector and a Reporter on one computer pair by themselves, and the menus of both icons have the pairing dialogs.
 
 **To try it between two computers** (nothing here was done on a real network):

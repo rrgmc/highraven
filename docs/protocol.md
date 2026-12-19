@@ -234,7 +234,7 @@ Anyone on the network reaches the port, and Qt's HTTP server reads a whole body 
 - **With one:** 16 MB, and 60 s without a byte.
 - **64 connections** that have not shown a valid token yet, 16 from one address. More are closed at once. A connection stops counting with its first valid token, and those from the collector's own computer are counted apart.
 
-So strangers together can make it hold a few megabytes. What they cannot do is end the connections that paired machines have, or keep out the programs beside the collector. What they can do, from four addresses or more and only while they go on, is delay a new connection: nobody can tell whose it is before its token. The events wait in their queue meanwhile.
+So strangers together can make it hold a few megabytes. What they cannot do is end the connections that paired machines have, or keep out the programs beside the collector. What they can do, from four addresses or more and only while they go on, is delay a new connection: nobody can tell whose it is before its token. The events wait in their queue meanwhile. A machine's regular look is such a new connection too. So during a flood its programs can take the collector for silent and follow the next one, although their streams there still work (seen on macOS, M4).
 
 ## Pairing
 
