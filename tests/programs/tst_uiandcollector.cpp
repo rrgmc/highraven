@@ -89,7 +89,10 @@ private slots:
         QVERIFY(ui.stop());
         QCOMPARE(ui.process().exitCode(), 0);
 #endif
-        QVERIFY2(ui.errorOutput().isEmpty(), ui.errorOutput().constData());
+        // Qt's platform without a screen says what it cannot do.
+        for (const QByteArray &line : ui.errorOutput().split('\n'))
+            QVERIFY2(line.trimmed().isEmpty() || line.startsWith("This plugin does not support"),
+                     line.constData());
         QVERIFY(collector.stop());
     }
 
