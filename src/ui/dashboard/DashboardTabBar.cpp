@@ -128,6 +128,7 @@ void DashboardTabBar::contextMenuEvent(QContextMenuEvent *event)
             Qt::QueuedConnection);
     };
     add(tr("New Dashboard"), &DashboardTabBar::newRequested);
+    add(tr("New Standard Dashboard"), &DashboardTabBar::newStandardRequested);
     if (index >= 0) {
         menu->addSeparator();
         add(tr("Edit Dashboard..."), &DashboardTabBar::detailsRequested);

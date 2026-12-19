@@ -236,7 +236,7 @@ Both may decide that the same session needs me.
 - The window is a **row of tabs along the top**, one per dashboard, over the current dashboard. There is no tree on the left.
 - The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a colour, shown as a dot on its tab. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
 - "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program; the dashboards that were detached then are detached again at the next start.
-- The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right.
+- The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
 
 ### One UI
 
