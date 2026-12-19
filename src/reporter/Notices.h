@@ -12,6 +12,7 @@
 #include <QDateTime>
 #include <QJsonObject>
 #include <QObject>
+#include <QTimer>
 
 #include <functional>
 #include <memory>
@@ -28,6 +29,10 @@ class CollectorWatch;
 // It listens to every paired collector, and shows what the followed one says. So after a move
 // nothing has to be connected first, and what the next one said while the last was already gone is
 // not lost. A wait shows once, whichever collector tells of it.
+//
+// When the main collector has been away for a while and another one answers, it says so once: until
+// the user agrees to the other one, no notice comes from there (docs/design.md, "The main
+// collector").
 //
 // The collector can say that only the computer in use is to show a notice. Then this asks it first,
 // and shows the notice when the answer is yes, or when there is none in time.
@@ -46,6 +51,9 @@ public:
         NoticeClaim::Idle idle = systemIdleTime;
         // How long the collector may take to say which computer shows a notice.
         std::chrono::milliseconds claimLimit{5000};
+        // How long another collector can be offered before a notification says so. A restart, or a
+        // network that comes back after a sleep, takes less.
+        std::chrono::milliseconds tellOfferAfter{60000};
     };
 
     // `notifier` may be null: then it does nothing, and `whyNone` says why. The collectors must
@@ -97,6 +105,8 @@ private:
     void claim(CollectorLink &link, const Notice &notice, const QString &wait);
     void decided(const NoticeClaim *claim, bool show);
     void save();
+    void lookAtOffer();
+    void tellOfOffer();
 
     const ReporterConfig::Notifications m_config;
     CollectorWatch &m_collectors;
@@ -106,6 +116,8 @@ private:
     std::vector<Source> m_sources;
     std::vector<std::unique_ptr<NoticeClaim>> m_claims; // that wait for the verdict
     std::unique_ptr<NoticePresenter> m_presenter;
+    QTimer m_offer;
+    bool m_hasToldOffer = false; // since the main collector went away
     QDateTime m_lastShown;
     QString m_lastError;
     bool m_running = false;

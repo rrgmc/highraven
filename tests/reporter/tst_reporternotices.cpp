@@ -59,6 +59,7 @@ private slots:
     void worksAtOnceAfterAMove();
     void movesAtTheEndOfTheStream();
     void movesBackAfterASteadyMinute();
+    void saysOnceThatTheMainOneIsAway();
     void tellsOfAClick();
     void saysWhatIsWrong();
     void aWrongTokenGetsNothing();
@@ -83,6 +84,17 @@ private:
     void pair(); // with those that were added, in that order
     void start(std::chrono::milliseconds lookEvery = 1s);
     void startAndWait(); // until it follows the best
+    // The one at home goes, and the user agrees to the spare one.
+    void goToTheSpare()
+    {
+        m_collectors[0].reset();
+        // Windows takes 2 s to say that a port was closed.
+        QTRY_VERIFY_WITH_TIMEOUT(!m_watch->main()->isAnswering(), 30000);
+        QCOMPARE(from(), QString());
+        QString error;
+        QVERIFY2(m_watch->useInstead(m_watch->links().back()->id(), &error), qPrintable(error));
+        QTRY_COMPARE(from(), u"spare"_s);
+    }
     QString from() const { return m_notices->status().value("from"_L1).toString(); }
 
     std::unique_ptr<QTemporaryDir> m_folder;
@@ -153,6 +165,7 @@ void ReporterNoticesTest::start(std::chrono::milliseconds lookEvery)
     options.timing = quick();
     options.clock = clock;
     options.now = [] { return kNoon; };
+    options.tellOfferAfter = 50ms;
     m_notices = std::make_unique<Notices>(
         *m_paths, m_config, *m_watch, std::make_unique<FakeNotifier>(m_shown), QString(), options);
     m_notices->start();
@@ -259,9 +272,7 @@ void ReporterNoticesTest::worksAtOnceAfterAMove()
 
     // The spare one is first with this, and the one at home goes before it says it.
     m_collectors[1]->board->addNotice(notice(u"two"_s, u"e2"_s));
-    m_collectors[0].reset();
-    // No time has passed on the clock, but Windows takes 2 s to say that a port was closed.
-    QTRY_COMPARE_WITH_TIMEOUT(from(), u"spare"_s, 30000);
+    goToTheSpare(); // no time has passed on the clock
     QTRY_COMPARE(m_shown.titles(), (QStringList{u"one"_s, u"two"_s}));
     m_collectors[1]->board->addNotice(notice(u"three"_s, u"e3"_s));
     QTRY_COMPARE(m_shown.titles(), (QStringList{u"one"_s, u"two"_s, u"three"_s}));
@@ -275,8 +286,7 @@ void ReporterNoticesTest::movesAtTheEndOfTheStream()
     start(1h);
     QTRY_COMPARE(from(), u"home"_s);
     QTRY_COMPARE(m_collectors[1]->stream.clientCount(), 1);
-    m_collectors[0].reset();
-    QTRY_COMPARE_WITH_TIMEOUT(from(), u"spare"_s, 30000);
+    goToTheSpare();
 }
 
 void ReporterNoticesTest::movesBackAfterASteadyMinute()
@@ -286,8 +296,7 @@ void ReporterNoticesTest::movesBackAfterASteadyMinute()
     const quint16 port = m_collectors[0]->server.port();
     startAndWait();
     QTRY_COMPARE(m_collectors[1]->stream.clientCount(), 1);
-    m_collectors[0].reset();
-    QTRY_COMPARE_WITH_TIMEOUT(from(), u"spare"_s, 30000);
+    goToTheSpare();
     m_collectors[0] = serve(u"home"_s, port);
     QTRY_COMPARE_WITH_TIMEOUT(m_collectors[0]->stream.clientCount(), 1, 30000);
     for (const auto &collector : m_collectors)
@@ -300,6 +309,44 @@ void ReporterNoticesTest::movesBackAfterASteadyMinute()
     QCOMPARE(from(), u"home"_s);
     m_collectors[0]->board->addNotice(notice(u"two"_s, u"e2"_s));
     QTRY_COMPARE(m_shown.titles(), (QStringList{u"one"_s, u"two"_s}));
+}
+
+// Nothing comes from the other one before the user agrees, so this one must not go unnoticed.
+void ReporterNoticesTest::saysOnceThatTheMainOneIsAway()
+{
+    addCollector(u"home"_s);
+    addCollector(u"spare"_s);
+    const quint16 port = m_collectors[0]->server.port();
+    startAndWait();
+    QTRY_COMPARE(m_collectors[1]->stream.clientCount(), 1);
+    const auto goes = [this] {
+        m_collectors[0].reset();
+        return QTest::qWaitFor([this] { return !m_watch->main()->isAnswering(); }, 30000);
+    };
+    QVERIFY(goes());
+    m_collectors[1]->board->addNotice(notice(u"one"_s, u"e1"_s));
+    QTest::qWait(200);
+    QCOMPARE(m_shown.titles(), QStringList());
+    *m_clock += 11s;
+    m_watch->decide();
+    QTRY_COMPARE(m_shown.titles(), QStringList{u"home"_s});
+    const Notice told = m_shown.notices().first();
+    QCOMPARE(told.kind, u"main_away"_s);
+    QVERIFY(told.question.contains("spare"_L1));
+    QSignalSpy clicked(m_notices.get(), &Notices::clicked);
+    m_shown.click(told.sessionId);
+    QTRY_COMPARE(clicked.size(), 1); // opens the UI
+    m_watch->decide();
+    QTest::qWait(200);
+    QCOMPARE(m_shown.titles().size(), 1);
+
+    // Again only after it has been back.
+    m_collectors[0] = serve(u"home"_s, port);
+    QTRY_VERIFY_WITH_TIMEOUT(m_watch->main()->isAnswering(), 30000);
+    QVERIFY(goes());
+    *m_clock += 11s;
+    m_watch->decide();
+    QTRY_COMPARE(m_shown.titles(), (QStringList{u"home"_s, u"home"_s}));
 }
 
 void ReporterNoticesTest::tellsOfAClick()

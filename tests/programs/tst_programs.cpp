@@ -232,6 +232,10 @@ void ProgramsTest::opensASessionsAddress()
     QVERIFY(second.run());
     QCOMPARE(second.process().exitCode(), 0);
     QCOMPARE(first.process().state(), QProcess::Running);
+    // Of a notification that is about no session.
+    Program show(kUi, {"--data", folder.path(), sessionLink({})});
+    QVERIFY(show.run());
+    QCOMPARE(show.process().exitCode(), 0);
     // Whatever else a web page asks for.
     Program other(kUi, {"--data", folder.path(), "highraven:delete/claude%3A0f"});
     QVERIFY(other.run());

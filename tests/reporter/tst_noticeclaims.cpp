@@ -136,6 +136,13 @@ public:
         m_watch.reset();
     }
 
+    // Once the main one is gone, the user agrees to this one.
+    bool goesTo(const Server &server) const
+    {
+        QString error;
+        return QTest::qWaitFor([this] { return !m_watch->main()->isAnswering(); }, 30000) &&
+               m_watch->useInstead(server.known().id, &error);
+    }
     // Follows it, and is on its stream.
     bool hears(const Server &server) const
     {
@@ -393,6 +400,7 @@ void NoticeClaimsTest::aMoveInTheMiddle()
     QTRY_COMPARE(spare.claims.claimants(there), 1);
     home.reset();
     QTRY_COMPARE_WITH_TIMEOUT(m_laptop->titles(), QStringList{u"one"_s}, kLong);
+    QVERIFY(m_laptop->goesTo(spare));
     QTRY_VERIFY_WITH_TIMEOUT(m_laptop->hears(spare), kLong);
     // The same wait again. It says there that it has shown it.
     spare.tell(u"one again"_s, u"e1"_s);
@@ -423,6 +431,7 @@ void NoticeClaimsTest::staysQuietAfterAMove()
     m_laptop->stop();
     spare.tell(u"one"_s, u"e1"_s);
     home.reset();
+    QVERIFY(m_desktop->goesTo(spare));
     QTRY_VERIFY_WITH_TIMEOUT(m_desktop->hears(spare), kLong);
     spare.tell(u"two"_s, u"e2"_s);
     QTRY_COMPARE(m_desktop->titles(), QStringList{u"two"_s});

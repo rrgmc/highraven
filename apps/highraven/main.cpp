@@ -67,10 +67,10 @@ int main(int argc, char *argv[])
     StartOptions options = StartOptions::parse(programArguments(argc, argv));
     // Windows starts it with a session's address when a notification is clicked.
     QString session;
-    if (options.rest.size() == 1)
+    if (options.rest.size() == 1 && isSessionLink(options.rest.first())) {
         session = sessionOfLink(options.rest.first());
-    if (!session.isEmpty())
         options.rest.clear();
+    }
     if (const auto code = options.answer(QStringLiteral("highraven")))
         return *code;
 

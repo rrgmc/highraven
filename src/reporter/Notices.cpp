@@ -60,6 +60,10 @@ Notices::Notices(const AppPaths &paths, const ReporterConfig::Notifications &con
     }
     connect(&collectors, &CollectorWatch::listChanged, this, &Notices::listen);
     connect(&collectors, &CollectorWatch::currentChanged, this, &Notices::follow);
+    connect(&collectors, &CollectorWatch::stateChanged, this, &Notices::lookAtOffer);
+    m_offer.setSingleShot(true);
+    m_offer.setInterval(m_options.tellOfferAfter);
+    connect(&m_offer, &QTimer::timeout, this, &Notices::tellOfOffer);
 }
 
 Notices::~Notices()
@@ -78,6 +82,7 @@ void Notices::stop()
     if (!m_running)
         return;
     m_running = false;
+    m_offer.stop();
     save();
     m_claims.clear();
     m_sources.clear();
@@ -234,6 +239,30 @@ void Notices::save()
     }
     if (QString error; !m_state.save(&error))
         qCWarning(reporterLog).noquote() << "cannot remember the notices:" << error;
+}
+
+void Notices::lookAtOffer()
+{
+    if (const CollectorLink *main = m_collectors.main(); !main || main->isAnswering())
+        m_hasToldOffer = false;
+    if (!m_collectors.offered())
+        m_offer.stop();
+    else if (m_running && !m_hasToldOffer && !m_offer.isActive())
+        m_offer.start();
+}
+
+void Notices::tellOfOffer()
+{
+    const CollectorLink *offered = m_collectors.offered();
+    if (!offered || !m_presenter || !isOn())
+        return;
+    m_hasToldOffer = true;
+    Notice notice;
+    notice.kind = u"main_away"_s;
+    notice.title = m_collectors.main()->name();
+    notice.question = tr("Notifications wait for it. To use \"%1\" meanwhile, open High Raven.")
+                          .arg(offered->name());
+    m_presenter->show(notice);
 }
 
 QJsonObject Notices::status() const

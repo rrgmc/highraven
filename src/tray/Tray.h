@@ -37,6 +37,8 @@ public:
     struct Command {
         QString text;
         std::function<void()> run;
+        // In place of the text, looked at again whenever the menu opens. Empty hides the entry.
+        std::function<QString()> changingText = {};
     };
     struct Program {
         App app;
@@ -70,6 +72,7 @@ private:
     void tryToShow();
     void look();
     void lookAtSwitches();
+    void lookAtCommands();
     void fillMenu();
 
     const Program m_program;
@@ -79,6 +82,7 @@ private:
     QMenu m_menu;
     QList<QAction *> m_lines;
     QAction *m_afterLines = nullptr;
+    QList<QAction *> m_commands;
     QList<QAction *> m_switches;
     QString m_problem; // with the last switch
     std::optional<TrayView> m_view;

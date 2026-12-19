@@ -54,6 +54,8 @@ TrayView reporterView(const QJsonObject &status)
     const QJsonArray collectors = status.value("collectors"_L1).toArray();
     for (const QJsonValue &collector : collectors)
         addCollector(view, collector.toObject());
+    if (const QString offered = status.value("offered"_L1).toString(); !offered.isEmpty())
+        view.lines << Tr::tr("%1 could be used meanwhile").arg(offered);
     if (collectors.isEmpty()) {
         view.lines << Tr::tr("No collector is paired");
         worsen(view, TrayView::Health::Waiting);
