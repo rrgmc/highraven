@@ -50,6 +50,24 @@ Tray::Switch notifications(Reporter &reporter)
                 }};
 }
 
+// Grey without the notifications that it is about.
+Tray::Switch onlyInUse(Reporter &reporter)
+{
+    return {.text = Tr::tr("Only &when I use this computer"),
+            .state = [&reporter]() -> std::optional<bool> {
+                const Notices &notices = reporter.notices();
+                if (!notices.canShow() || !notices.isOn())
+                    return std::nullopt;
+                return notices.isOnlyInUse();
+            },
+            .set =
+                [&reporter](bool on) {
+                    QString error;
+                    reporter.notices().setOnlyInUse(on, &error);
+                    return error;
+                }};
+}
+
 Tray::Switch autostart(Reporter &reporter)
 {
     return {.text = Tr::tr("Start when I &sign in"),
@@ -128,7 +146,7 @@ Tray::Program reporterTray(Reporter &reporter, const AppPaths &paths)
         .look = [&reporter] { return reporterView(reporter.status()); },
         .openUi = [&reporter] { reporter.openUi(); },
         .commands = {useOffered(reporter), connectTo(reporter, paths), claudeCode(reporter, paths)},
-        .switches = {notifications(reporter), autostart(reporter)},
+        .switches = {notifications(reporter), onlyInUse(reporter), autostart(reporter)},
         .stopText = Tr::tr("S&top Reporter"),
         .stop = [&reporter] { reporter.quitOnPurpose(); }};
 }

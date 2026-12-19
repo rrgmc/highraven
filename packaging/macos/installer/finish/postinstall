@@ -1,0 +1,21 @@
+#!/bin/sh
+# The last one: starts what is to run.
+
+. "$(dirname "$0")/common.sh"
+
+if has_user && [ -f "$TO_START" ]; then
+    while read -r what; do
+        name=$(name_of "$what")
+        if [ ! -d "$APPS/$name.app" ] || is_running "$APPS/$name"; then
+            continue
+        fi
+        # By launchd when it is to start it at sign-in, as it then also looks after it.
+        if [ "$what" != ui ] && as_user launchctl kickstart \
+            "gui/$USER_ID/com.rangelreale.highraven.$what" < /dev/null; then
+            continue
+        fi
+        as_user open "$APPS/$name.app" < /dev/null || true
+    done < "$TO_START"
+fi
+rm -f "/Library/Application Support/High Raven/to-start"
+exit 0

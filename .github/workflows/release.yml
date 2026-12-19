@@ -1,7 +1,7 @@
 name: Release
 
 # Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N, a prerelease) checks it, builds and tests both systems,
-# makes the Windows setup and the signed and notarised macOS disk image, and publishes the GitHub
+# makes the Windows setup and the signed and notarised macOS installer, and publishes the GitHub
 # release with them. Nothing is published unless all of it succeeds. To redo a failed run, re-run
 # its failed jobs.
 #
@@ -99,28 +99,43 @@ jobs:
         with:
           name: macos-apps
 
-      # A keychain of its own, with a random password, for this job only.
-      - name: Import the certificate
+      # "Developer ID Application" signs the apps and "Developer ID Installer" the installer. They can
+      # come in two files with one password. A keychain of its own, with a random password, for this
+      # job only.
+      - name: Import the certificates
         env:
-          CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
-          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATES_P12_B64: ${{ secrets.MACOS_CERTIFICATES_P12_B64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
         run: |
           keychain="$RUNNER_TEMP/signing.keychain-db"
           keychain_password=$(openssl rand -base64 24)
           echo "::add-mask::$keychain_password"
           umask 077
-          echo "$CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
           security create-keychain -p "$keychain_password" "$keychain"
           security set-keychain-settings -lut 3600 "$keychain"
           security unlock-keychain -p "$keychain_password" "$keychain"
-          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
-            -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          rm "$RUNNER_TEMP/certificate.p12"
+          for name in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATES_P12_B64; do
+            [ -n "${!name}" ] || continue
+            echo "${!name}" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+            security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -f pkcs12 -A \
+              -P "$MACOS_CERTIFICATE_PASSWORD" || {
+              echo "::error::$name does not open with MACOS_CERTIFICATE_PASSWORD"
+              exit 1
+            }
+            rm "$RUNNER_TEMP/certificate.p12"
+          done
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
             -k "$keychain_password" "$keychain" > /dev/null
           # shellcheck disable=SC2046 # several keychains
           security list-keychains -d user -s "$keychain" \
             $(security list-keychains -d user | tr -d '"')
+          for kind in Application Installer; do
+            security find-identity -v "$keychain" | grep -q "Developer ID $kind" || {
+              echo "::error::The certificates have no valid Developer ID $kind"
+              exit 1
+            }
+          done
 
       - name: Sign the apps
         run: |
@@ -128,7 +143,7 @@ jobs:
           tar -xf apps.tar -C apps
           for app in apps/*.app; do sh packaging/macos/sign.sh "$app" "$IDENTITY"; done
 
-      - name: Make and notarise the disk image
+      - name: Make and notarise the installer
         env:
           NOTARY_API_KEY: ${{ secrets.NOTARY_API_KEY }}
           NOTARY_KEY: ${{ runner.temp }}/notary.p8
@@ -138,13 +153,14 @@ jobs:
         run: |
           umask 077
           printf '%s\n' "$NOTARY_API_KEY" > "$NOTARY_KEY"
-          sh packaging/macos/disk-image.sh apps "highraven-${VERSION%%-*}-macos.dmg" "$IDENTITY"
+          sh packaging/macos/package.sh apps "highraven-${VERSION%%-*}-macos.pkg" \
+            "Developer ID Installer"
 
       # publish attaches the artifacts named release-*.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-macos
-          path: highraven-*-macos.dmg
+          path: highraven-*-macos.pkg
           if-no-files-found: error
           retention-days: 7
 
@@ -152,7 +168,7 @@ jobs:
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
-          rm -f "$RUNNER_TEMP/notary.p8"
+          rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/certificate.p12"
 
   publish:
     needs: [check, windows, macos-sign]
