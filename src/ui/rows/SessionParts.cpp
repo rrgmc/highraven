@@ -162,14 +162,18 @@ void addChecks(RowLine &line, const std::optional<Checks> &checks, Time polledAt
     if (segments.empty())
         return;
     const QString toolTip = SessionParts::checksToolTip(*checks, polledAt, now);
-    if (RowPart *bar = line.shape(RowPart::Kind::Segments, kBarWidth, kBarHeight)) {
-        bar->segments = std::move(segments);
-        bar->toolTip = toolTip;
-    }
+    RowPart *bar = line.shape(RowPart::Kind::Segments, kBarWidth, kBarHeight);
+    if (!bar)
+        return; // the time left says nothing without it
+    bar->segments = std::move(segments);
+    bar->toolTip = toolTip;
     if (checks->running > 0 && checks->etaSeconds) {
         const auto since = std::chrono::duration_cast<std::chrono::seconds>(now - polledAt).count();
         const int left = *checks->etaSeconds - (isSet(polledAt) ? int(since) : 0);
-        if (RowPart *text = line.text(texts::timeLeft(left), Look::SmallDim))
+        const QString time = texts::timeLeft(left);
+        if (line.room() < line.textWidth(time, Look::SmallDim))
+            return; // whole or not at all
+        if (RowPart *text = line.text(time, Look::SmallDim))
             text->toolTip = toolTip;
     }
 }

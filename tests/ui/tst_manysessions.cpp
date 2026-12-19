@@ -1,5 +1,6 @@
-// Several hundred sessions in ten panels must stay quick. The limits are wide, for slow machines
-// and sanitizers; the times themselves are printed, to be read in a quiet run of this test alone.
+// Several hundred sessions in ten panels must stay quick. The limits are wide, for slow machines,
+// and do not count with a sanitizer. The times themselves are printed, to be read in a quiet run of
+// this test alone.
 #include "LivePanels.h"
 #include "samples/SampleSessions.h"
 
@@ -17,6 +18,14 @@ namespace
 
 constexpr int kSessions = 600;
 constexpr int kPanels = 10;
+
+bool isWithin(qint64 ms, qint64 limit)
+{
+#ifdef HIGHRAVEN_SANITIZED
+    limit *= 100;
+#endif
+    return ms < limit;
+}
 
 } // namespace
 
@@ -54,7 +63,7 @@ private slots:
         for (const auto &panel : panels)
             QVERIFY(list(*panel)->model()->rowCount() >= kSessions);
         qInfo("%d sessions into %d panels: %lld ms", kSessions, kPanels, (long long)fill);
-        QVERIFY(fill < 10000);
+        QVERIFY(isWithin(fill, 10000));
 
         // What a working agent does: one session changes, several times a second.
         constexpr int changes = 50;
@@ -69,7 +78,7 @@ private slots:
             }
         });
         qInfo("one change in all panels, painted: %.1f ms", double(one) / changes);
-        QVERIFY(one / changes < 500);
+        QVERIFY(isWithin(one / changes, 500));
 
         // The same with nothing to paint: what the models and the views do.
         for (const auto &panel : panels)
@@ -97,7 +106,7 @@ private slots:
             }
         });
         qInfo("one painting of a panel: %.1f ms", double(scroll) / steps);
-        QVERIFY(scroll / steps < 200);
+        QVERIFY(isWithin(scroll / steps, 200));
 
         const qint64 resize = time([&] {
             for (int i = 0; i < steps; ++i) {
@@ -106,7 +115,7 @@ private slots:
             }
         });
         qInfo("one step of resizing a panel: %.1f ms", double(resize) / steps);
-        QVERIFY(resize / steps < 200);
+        QVERIFY(isWithin(resize / steps, 200));
     }
 
 private:

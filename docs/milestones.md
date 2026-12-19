@@ -10,7 +10,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M3 Hook and Reporter](#m3-hook-and-reporter) | M0 (hook), M2 |
 | [ ] | [M4 Pairing and several collectors](#m4-pairing-and-several-collectors) | M3 |
 | [x] | [M5 UI: dashboards and layout](#m5-ui-dashboards-and-layout) | M1 |
-| [ ] | [M6 UI: panels](#m6-ui-panels) | M2, M5 |
+| [x] | [M6 UI: panels](#m6-ui-panels) | M2, M5 |
 | [ ] | [M7 Trays and notifications](#m7-trays-and-notifications) | M0 (tray), M3, M4, M6 |
 | [ ] | [M8 GitHub and GitLab](#m8-github-and-gitlab) | M3, M6 |
 | [ ] | [M9 Packages](#m9-packages) | M7 |
@@ -105,6 +105,21 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 - The ranked list, discovery, and moving between collectors.
 - A queue per collector, with the 30 days and the size limit.
 
+**As built, the first part** (what stands alone, in `src/secure` and `src/discovery`; checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
+
+- The collector's key and certificate (`CollectorIdentity`), made by each system's own cryptography. A missing or damaged part is an error, never silently a new collector.
+- `PinnedClient` sends nothing before it has checked the server's fingerprint. A test server that keeps every decrypted byte got none from a client that expected another key.
+- [Pairing](protocol.md#pairing) as pure logic for both sides, `MachinePairer` that runs the machine's side over HTTPS, and the way for the collector's own machine. The tests put a program in between, one that passes everything on and one with values of its own, and replay, change and delay messages.
+- **Both users have to say yes,** not only the collector's ([why](protocol.md#why-it-is-like-this)).
+- [Two tokens](protocol.md#tokens) for each machine, kept as hashes.
+- [Discovery](collector.md#discovery): the responder and `CollectorSeeker`. Only tried on loopback and with invented networks, never with a real broadcast.
+- What the systems' TLS does is in [platforms.md](platforms.md#tls). On Windows, Schannel leaves a copy of the key, which the collector has to delete (`removeStoredKey`).
+
+**Left for the second part:**
+
+- The collector: HTTPS on every address with `serverTls`, the route `/pair`, the `machines` table and `/machines`, `AccessList` on the stored hashes, `pairing.json` at each start, `removeStoredKey` after the start and at the stop, the discovery responder, its name, and the `pair` command.
+- Reporter and the UI: `useSystemTls` first, the paired collectors in a private file, the lists and dialogs, the `pair` command, the ranked list, moving between collectors, and a queue for each.
+
 Done when a laptop with its own collector is taken off the network, keeps a live board, and the home collector catches up on return with nothing doubled; and when a new machine is paired without copying or typing a key.
 
 ## M5 UI: dashboards and layout
@@ -130,6 +145,17 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 - The connection to the collector, one copy of the sessions for every panel, and the choice of collector.
 - The session list with its filter form, grouping, categories and archive.
 - Activity, Hours and the details window.
+
+**As built** (checked on Windows 11 and in a Debian 13 container; not yet built or looked at on macOS):
+
+- Everything that needs no widget is in `src/ui/data`, a library of its own (`highraven_ui_data`): the connection, the copy of the sessions, and the models of the lists. The widgets are in `src/ui/rows`, `src/ui/sessions` and `src/ui/panels`.
+- [Until M4](design.md#data-in-the-ui) the one collector comes from a config file. M4 writes another `CollectorChoice`, which gives the collectors, the one in use and the authorisation of a request. The button in the window, its menu and the panels work with any.
+- [Pull requests in a session](protocol.md#pull-requests-in-a-session) have their format in `src/protocol` and their place in the rows. M8 only has to fill them in.
+- `{"do":"openSession","id":"…"}` opens the details window, for the notifications of M7.
+- With 600 sessions in ten panels on the Windows PC, a change of one session costs each panel about 1 ms, and 5 to 6 ms to paint it. Filling all ten takes 55 to 80 ms (`tst_manysessions` prints them).
+- `highraven_seed <folder>` fills the collector of a scratch data folder with invented sessions in every state. `highraven_pictures` draws the panels, the forms and the details window with the same ones.
+- macOS has a Window menu in every window (Minimise, Zoom, Bring All to Front), which the others do not.
+- Dragging a session was tested with made-up drag events, not with a mouse.
 
 ## M7 Trays and notifications
 

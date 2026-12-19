@@ -39,9 +39,22 @@ private slots:
         live.reset();
     }
 
+    void activityInPages_data()
+    {
+        QTest::addColumn<bool>("isNewDay");
+        QTest::newRow("at any time") << false;
+        QTest::newRow("just after midnight") << true;
+    }
+
     // It loads the next page as the view comes to the end.
     void activityInPages()
     {
+        QFETCH(bool, isNewDay);
+        if (isNewDay) {
+            live = std::make_unique<LivePanels>();
+            live->server.board.setTime(Time(
+                std::chrono::milliseconds(QDate::currentDate().startOfDay().toMSecsSinceEpoch())));
+        }
         live->board().apply(samples::manyEvents(100, live->now()));
         start("activity");
         RowListView *list = this->list("activityList");
@@ -56,10 +69,15 @@ private slots:
         const QString last = keyOf(list, rows - 1);
         Script fresh("fresh");
         live->board().apply({fresh.start(live->now())});
-        QTRY_COMPARE(list->model()->rowCount(), rows + 1);
-        QCOMPARE(keyOf(list, rows), last);
-        QVERIFY(
-            list->visualRect(list->model()->index(rows, 0)).intersects(list->viewport()->rect()));
+        // The first of a day comes with the day's heading.
+        const auto *model = qobject_cast<ActivityModel *>(list->model());
+        QTRY_VERIFY(model->at(1) && model->at(1)->entry.sessionId == fresh.key());
+        const int end = model->rowCount() - 1;
+        QVERIFY(end == rows || end == rows + 1);
+        if (isNewDay)
+            QCOMPARE(end, rows + 1);
+        QCOMPARE(keyOf(list, end), last);
+        QVERIFY(list->visualRect(model->index(end, 0)).intersects(list->viewport()->rect()));
     }
 
     void activityOpensItsSession()
