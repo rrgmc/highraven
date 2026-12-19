@@ -70,6 +70,8 @@ public:
 
     // The user asks: look now who answers.
     virtual void lookNow() {}
+    // While paused nothing looks, and none is offered.
+    virtual void setPaused(bool /*paused*/) {}
     // The connection to the current one was lost, or refused.
     virtual void failed() {}
 

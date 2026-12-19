@@ -415,6 +415,13 @@ struct Pictures {
         });
         take(window, "activity-hours");
 
+        panels.data.setPaused(true);
+        take(window, "paused");
+        emit button->menu()->aboutToShow();
+        button->menu()->adjustSize();
+        take(*button->menu(), "collector-menu-paused");
+        panels.data.setPaused(false);
+        wait([&] { return panels.data.isLive(); });
         panels.choice.known[0].address = "127.0.0.1:1"; // nothing answers there
         panels.data.client().reconnect();
         wait([&] { return !panels.data.isLive(); });

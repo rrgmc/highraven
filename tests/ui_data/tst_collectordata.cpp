@@ -157,6 +157,58 @@ private slots:
         QCOMPARE(data->sessions().keys(), QStringList{later.key()});
     }
 
+    // Nothing comes and nothing is tried, whatever happens meanwhile.
+    void pauses()
+    {
+        Script shop("s1");
+        apply({shop.start(kNoon)});
+        data->start();
+        QTRY_VERIFY(data->isLive());
+        QSignalSpy states(data.get(), &CollectorData::stateChanged);
+        const QSignalSpy reset(&data->client(), &CollectorClient::reset);
+        data->setPaused(true);
+        QVERIFY(data->isPaused());
+        QVERIFY(!data->isLive());
+        QCOMPARE(data->client().state(), State::Paused);
+        QVERIFY(data->client().problem().isEmpty());
+        const Time paused = data->asOf();
+        states.clear();
+
+        Script later("s2");
+        apply({later.start(kNoon)});
+        data->client().reconnect();
+        emit choice->currentAnswers();
+        choice->known[0].address = "127.0.0.1:1";
+        emit choice->currentChanged(); // the same one, elsewhere
+        QTest::qWait(500); // many times what passes between two attempts
+        QCOMPARE(data->client().state(), State::Paused);
+        QCOMPARE(states.size(), 0);
+        QCOMPARE(reset.size(), 0);
+        QCOMPARE(data->sessions().keys(), QStringList{shop.key()});
+        QCOMPARE(data->asOf(), paused);
+        QVERIFY(texts::notLive(*data, currentTime()).startsWith("Paused. This is from "));
+
+        choice->known[0].address = server->place();
+        data->setPaused(false);
+        QCOMPARE(data->client().state(), State::Connecting);
+        QVERIFY(texts::notLive(*data, currentTime()).startsWith("Connecting to Home."));
+        QTRY_VERIFY(data->isLive());
+        QCOMPARE(data->sessions().size(), 2);
+    }
+
+    void pausesWhileNothingAnswers()
+    {
+        choice->known[0].address = "127.0.0.1:1";
+        data->start();
+        QTRY_COMPARE(data->client().state(), State::Offline);
+        data->setPaused(true);
+        QTest::qWait(500);
+        QCOMPARE(data->client().state(), State::Paused);
+        choice->known[0].address = server->place();
+        data->setPaused(false);
+        QTRY_VERIFY(data->isLive());
+    }
+
     void aSilentConnectionIsLost()
     {
         data.reset();

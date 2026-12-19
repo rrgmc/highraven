@@ -43,6 +43,7 @@ public:
         NoCollector, // nothing to connect to
         Connecting,  // for the first time, or to another one
         Connected,
+        Paused,  // by the user: nothing is sent until they go on
         Offline, // it does not answer
         Refused  // it answers, and does not let us in
     };
@@ -61,7 +62,10 @@ public:
     ~CollectorClient() override;
 
     void start();
-    void reconnect(); // now, instead of at the next attempt
+    void reconnect(); // now, instead of at the next attempt; not while paused
+    // Closes the stream and opens none until it is taken back.
+    void setPaused(bool paused);
+    bool isPaused() const { return m_paused; }
 
     State state() const { return m_state; }
     // Why it is not connected, in words.
@@ -106,6 +110,7 @@ private:
     State m_state = State::NoCollector;
     QString m_problem;
     bool m_started = false;
+    bool m_paused = false;
 };
 
 } // namespace highraven

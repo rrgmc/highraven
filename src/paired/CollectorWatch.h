@@ -65,6 +65,10 @@ public:
 
     // Looks at all of them now.
     void lookNow();
+    // While paused it asks none of them and does not search, and which one to follow stays as it
+    // was. Then it begins again as after a start. The list is still read: that is only a file.
+    void setPaused(bool paused);
+    bool isPaused() const { return m_isPaused; }
 
     // Changes of the list, for every program of this computer. False, with the reason, when the
     // file could not be changed.
@@ -108,6 +112,7 @@ private:
     std::unique_ptr<OwnPairer> m_ownPairer;
     QString m_error;
     bool m_started = false;
+    bool m_isPaused = false;
 };
 
 } // namespace highraven

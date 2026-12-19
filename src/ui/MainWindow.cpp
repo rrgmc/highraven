@@ -3,6 +3,7 @@
 #include "platform/gui/Desktop.h"
 #include "platform/gui/WindowPlacement.h"
 #include "ui/Banner.h"
+#include "ui/CollectorCommands.h"
 #include "ui/ForgeBanner.h"
 #include "ui/OfferBanner.h"
 #include "ui/WindowMenu.h"
@@ -287,6 +288,16 @@ void MainWindow::Private::buildMenus()
     dashboard->addAction(all);
 
     QMenu *view = q->menuBar()->addMenu(MainWindow::tr("&View"));
+    if (CollectorData *known = services.data) {
+        QAction *pause = action(CollectorCommands::pauseText(known->isPaused()), {},
+                                [known] { known->setPaused(!known->isPaused()); });
+        pause->setObjectName(QStringLiteral("pauseUpdates"));
+        connect(known, &CollectorData::stateChanged, pause, [known, pause] {
+            pause->setText(CollectorCommands::pauseText(known->isPaused()));
+        });
+        view->addAction(pause);
+        view->addSeparator();
+    }
     view->addAction(action(MainWindow::tr("Full Screen"), QKeySequence::FullScreen,
                            [this] { q->setWindowState(q->windowState() ^ Qt::WindowFullScreen); }));
     addMacWindowMenu(q);

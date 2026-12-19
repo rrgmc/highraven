@@ -25,6 +25,9 @@ public:
     static void showMachines(CollectorData &data, QWidget *parent);   // of the collector in use
     static void pairMachine(CollectorData &data, QWidget *parent);    // with this computer's own
 
+    // "Pause Updates", or what takes it back.
+    static QString pauseText(bool isPaused);
+
     // Adds all of these that fit.
     static void fill(QMenu *menu, CollectorData &data);
 
