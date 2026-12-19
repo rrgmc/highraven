@@ -1,9 +1,12 @@
 #pragma once
 
+#include "hook/HookAncestors.h"
+
 #include <cstdint>
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace highraven
 {
@@ -25,9 +28,10 @@ struct HookEndpoint {
 std::filesystem::path hookReporterToStart(const std::filesystem::path &file);
 
 // The body of the request, which is also the content of a spool file (docs/reporter.md, "The
-// hand-over"). `input` is the agent's JSON, put in unchanged.
+// hand-over"). `ancestors` are the processes above the hook, the nearest first, and `input` is the
+// agent's JSON, put in unchanged.
 std::string handOverBody(const HookOptions &options, const std::string &id, std::int64_t at,
-                         std::string_view input);
+                         const std::vector<HookProcess> &ancestors, std::string_view input);
 
 // "2026-12-18T10:30:00.123456Z"
 std::string isoTime(std::int64_t microseconds);

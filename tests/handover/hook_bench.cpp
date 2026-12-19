@@ -3,6 +3,7 @@
 //
 //     hook_bench [hooks for each line, 200 by default]
 #include "handover/HookCopy.h"
+#include "hook/HookAncestors.h"
 #include "platform/core/InstanceLock.h"
 
 #include <QCoreApplication>
@@ -107,6 +108,25 @@ bool measure(const char *title, int count, int together, qsizetype size, bool li
     return true;
 }
 
+// What of a hook's life goes into looking at the processes above it.
+void measureAncestors()
+{
+    QList<qint64> times;
+    std::size_t found = 0;
+    for (int i = 0; i < 1000; ++i) {
+        QElapsedTimer time;
+        time.start();
+        hookProcessPlace();
+        found = hookAncestors().size();
+        times.append(time.nsecsElapsed() / 1000);
+    }
+    std::sort(times.begin(), times.end());
+    std::printf("the %lld processes above\n  p50 %lld  p99 %lld  max %lld us\n",
+                static_cast<long long>(found), static_cast<long long>(times[500]),
+                static_cast<long long>(times[990]), static_cast<long long>(times.last()));
+    std::fflush(stdout);
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -114,6 +134,7 @@ int main(int argc, char *argv[])
     const QCoreApplication application(argc, argv);
     const int given = argc > 1 ? QByteArray(argv[1]).toInt() : 0;
     const int count = given > 0 ? given : 200;
+    measureAncestors();
     const bool done = measure("one at a time, 2 KB", count, 1, 2000, true) &&
                       measure("one at a time, 100 KB", count, 1, 100000, true) &&
                       measure("four at a time, 2 KB", count, 4, 2000, true) &&

@@ -132,7 +132,7 @@ void HookJsonTest::putsTheInputInUnchanged()
     qputenv("CLAUDE_CONFIG_DIR", "C:\\Users\\me\\.claude-work");
     qputenv("CLAUDE_CODE_BRIDGE_SESSION_ID", "session_01AB");
     qputenv("CLAUDE_CODE_HOST_SESSION_ID", "local_1a-2b");
-    const std::string body = handOverBody(options, "0f", 1000000, input);
+    const std::string body = handOverBody(options, "0f", 1000000, {}, input);
     QVERIFY(body.ends_with(",\"input\":" + input + "}"));
     const QJsonObject object = parsed(body);
     QCOMPARE(object["id"].toString(), QStringLiteral("0f"));
@@ -147,7 +147,7 @@ void HookJsonTest::putsTheInputInUnchanged()
     qunsetenv("CLAUDE_CONFIG_DIR");
     qunsetenv("CLAUDE_CODE_BRIDGE_SESSION_ID");
     qunsetenv("CLAUDE_CODE_HOST_SESSION_ID");
-    const QJsonObject plain = parsed(handOverBody({}, "0f", 0, "{}"));
+    const QJsonObject plain = parsed(handOverBody({}, "0f", 0, {}, "{}"));
     QVERIFY(!plain.contains("config_dir"));
     QVERIFY(!plain.contains("account"));
     QVERIFY(!plain.contains("remote_session"));
@@ -164,12 +164,12 @@ void HookJsonTest::givesEachAgentsOwnVariables()
     qputenv("CODEX_HOME", "/home/me/.codex-work");
     HookOptions options;
     options.agent = "codex";
-    const QJsonObject codex = parsed(handOverBody(options, "0f", 0, "{}"));
+    const QJsonObject codex = parsed(handOverBody(options, "0f", 0, {}, "{}"));
     options.agent = "claude";
-    const QJsonObject claude = parsed(handOverBody(options, "0f", 0, "{}"));
+    const QJsonObject claude = parsed(handOverBody(options, "0f", 0, {}, "{}"));
     qunsetenv("CODEX_HOME");
     options.agent = "codex";
-    const QJsonObject usual = parsed(handOverBody(options, "0f", 0, "{}"));
+    const QJsonObject usual = parsed(handOverBody(options, "0f", 0, {}, "{}"));
     qunsetenv("CLAUDE_CONFIG_DIR");
     qunsetenv("CLAUDE_CODE_BRIDGE_SESSION_ID");
     qunsetenv("CLAUDE_CODE_HOST_SESSION_ID");
