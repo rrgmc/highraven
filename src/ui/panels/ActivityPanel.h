@@ -19,8 +19,12 @@ public:
     QJsonObject settings() const override { return m_settings.toJson(); }
 
 protected:
-    void editSettings() override;
+    void editSettings() override { editFilter(m_settings); }
     SessionFilter filter() const override { return m_settings.filter; }
+    bool isSaved() const override
+    {
+        return isSame(m_settings.filter, FilterSettings::fromJson(saved()).filter);
+    }
     void setActive(bool active) override { m_model->setActive(active); }
     Message emptyMessage() const override;
     bool isEmpty() const override { return m_model->rowCount() == 0; }

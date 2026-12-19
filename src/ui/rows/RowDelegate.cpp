@@ -54,8 +54,10 @@ void RowDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option,
     }
     if (drawing.edge.isValid())
         painter->fillRect(QRect(rect.topLeft(), QSize(kEdge, rect.height())), drawing.edge);
-    painter->fillRect(QRect(rect.left(), rect.bottom(), rect.width(), 1),
-                      colours::mix(base, text, 0.09));
+    if (drawing.hasLine) {
+        painter->fillRect(QRect(rect.left(), rect.bottom(), rect.width(), 1),
+                          colours::mix(base, text, 0.09));
+    }
     paintRow(*painter, drawing, rect.topLeft(), style);
 
     if ((option.state & QStyle::State_HasFocus) &&

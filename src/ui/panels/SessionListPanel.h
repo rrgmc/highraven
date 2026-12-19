@@ -25,14 +25,18 @@ public:
 protected:
     void editSettings() override;
     SessionFilter filter() const override { return m_model->settings().filter; }
+    bool isSaved() const override
+    {
+        return isSame(m_model->settings(), SessionListSettings::fromJson(saved()));
+    }
     void setActive(bool active) override { m_model->setActive(active); }
     Message emptyMessage() const override;
     bool isEmpty() const override { return m_model->rowCount() == 0; }
     bool isLoaded() const override { return true; }
 
 private:
-    void change(const SessionListSettings &settings);
     void collapse(const QString &path, bool isCollapsed);
+    void saveCollapsed();
     void toggle(const QModelIndex &index);
     void open(const QModelIndex &index);
     QList<SessionPointer> selected() const;

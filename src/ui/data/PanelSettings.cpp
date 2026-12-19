@@ -4,6 +4,7 @@
 
 #include <QCoreApplication>
 
+#include <algorithm>
 #include <optional>
 
 namespace highraven
@@ -37,6 +38,17 @@ void putFilter(QJsonObject &json, const SessionFilter &filter)
         json.insert("filter"_L1, merged);
 }
 
+// As SessionFilter compares them: whatever their case.
+QStringList comparable(const QStringList &values)
+{
+    QStringList sorted;
+    for (const QString &value : values)
+        sorted << value.toCaseFolded();
+    sorted.removeDuplicates();
+    sorted.sort();
+    return sorted;
+}
+
 template <typename Value, std::size_t count>
 std::optional<Value> fromText(const Value (&values)[count], const QString &text)
 {
@@ -48,6 +60,26 @@ std::optional<Value> fromText(const Value (&values)[count], const QString &text)
 }
 
 } // namespace
+
+bool isSame(const SessionFilter &a, const SessionFilter &b)
+{
+    const auto isSameField = [&](SessionFilter::Field SessionFilter::*field) {
+        return comparable((a.*field).include) == comparable((b.*field).include) &&
+               comparable((a.*field).exclude) == comparable((b.*field).exclude);
+    };
+    return a.maxAge == b.maxAge &&
+           std::ranges::all_of(
+               std::initializer_list<SessionFilter::Field SessionFilter::*>{
+                   &SessionFilter::state, &SessionFilter::project, &SessionFilter::machine,
+                   &SessionFilter::account, &SessionFilter::category, &SessionFilter::agent},
+               isSameField);
+}
+
+bool isSame(const SessionListSettings &a, const SessionListSettings &b)
+{
+    return isSame(a.filter, b.filter) && a.group == b.group && a.order == b.order &&
+           a.summaries == b.summaries && a.ended == b.ended && a.archived == b.archived;
+}
 
 FilterSettings FilterSettings::fromJson(const QJsonObject &json)
 {

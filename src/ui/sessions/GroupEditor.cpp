@@ -38,7 +38,7 @@ void GroupEditor::show()
         QComboBox *box = m_levels.at(level);
         const QSignalBlocker quiet(box);
         box->clear();
-        box->addItem(level == 0 ? tr("No groups") : tr("then nothing"), -1);
+        box->addItem(level == 0 ? tr("No groups") : tr("No subgroups"), -1);
         for (const GroupLevel offered : kGroupLevels) {
             const auto outer = m_group.first(std::min<qsizetype>(level, m_group.size()));
             if (outer.contains(offered))
@@ -68,6 +68,7 @@ void GroupEditor::choose(int level, int index)
             m_group.append(picked);
     }
     show();
+    emit changed();
 }
 
 } // namespace highraven
