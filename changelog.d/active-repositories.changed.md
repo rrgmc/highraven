@@ -1,0 +1,1 @@
+- The session list shows only the repositories that a session works in now, and those with an open pull request. Its details window still has them all.

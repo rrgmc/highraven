@@ -11,6 +11,9 @@ namespace highraven
 // The folder of the repository that holds `path`: the nearest one upward with a .git folder or
 // file. Empty when there is none. `path` is absolute and need not exist yet.
 QString repositoryOf(const QString &path);
+// Whether `folder` is a repository's own folder. False once it was deleted, as a worktree is when
+// its work is merged; one that is there and cannot be read is still one.
+bool isRepository(const QString &folder);
 
 // What a repository has checked out.
 struct GitHead {
