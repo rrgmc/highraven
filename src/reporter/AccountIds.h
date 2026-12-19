@@ -37,7 +37,7 @@ public:
         std::chrono::milliseconds oldAtStart = std::chrono::minutes(1);
         std::chrono::milliseconds old = std::chrono::hours(1);
         // For tests: in place of Reporter's own, without a session's variables.
-        std::optional<QProcessEnvironment> environment;
+        std::optional<QProcessEnvironment> environment = {};
         // Whether Claude Code may be looked for when the config does not name it.
         bool mayLookForClaude = true;
     };
