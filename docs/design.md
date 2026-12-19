@@ -412,7 +412,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 ## Open questions
 
-- **The name's trademark.** On 2026-12-18 a web search found no product or trademark called High Raven, and `highraven.app`, `highraven.dev` and the npm and PyPI packages were free. `highraven.com` and the GitHub account `highraven` are taken; the account `high-raven` was free. Before the first release (M9), search the official trademark databases: the bundle identifier and the data folders are hard to change once installed.
+- **The name's trademark.** On 2026-12-18 a web search found no product or trademark called High Raven, and `highraven.app`, `highraven.dev` and the npm and PyPI packages were free. `highraven.com` and the GitHub account `highraven` are taken; the account `high-raven` was free. On 2026-12-19 the official databases were searched: the US one (USPTO) has no mark "High Raven" or "Highraven", live or dead, and TMview, which covers the EU, WIPO and most national offices, has one with that name, `highraven`, registered in the Benelux (1504324) for food bars and drinks, not software. Many live marks for software are called "Raven" alone (USPTO, classes 9 and 42), so the risk is in that word. This was a search for the name, not legal advice. Decide before the first release (M9) whether to keep it: the bundle identifier and the data folders are hard to change once installed.
 
 ## Not in the first version
 
