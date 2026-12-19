@@ -1,12 +1,14 @@
 # Reporter (docs/reporter.md), shared by its tray and headless programs. Never Qt Gui or Widgets.
 highraven_add_library(highraven_reporter_core
     CiWaits.cpp CiWaits.h
+    ClaudeHooks.cpp ClaudeHooks.h
     Endpoint.cpp Endpoint.h
     GitRepository.cpp GitRepository.h
     HandOver.cpp HandOver.h
     HandledIds.cpp HandledIds.h
     HookListener.cpp HookListener.h
     Intake.cpp Intake.h
+    JsonText.cpp JsonText.h
     Log.cpp Log.h
     Projects.cpp Projects.h
     PullRequests.cpp PullRequests.h
