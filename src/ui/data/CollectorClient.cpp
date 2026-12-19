@@ -1,5 +1,6 @@
 #include "ui/data/CollectorClient.h"
 
+#include "protocol/Json.h"
 #include "ui/data/CollectorChoice.h"
 
 #include <QJsonDocument>
