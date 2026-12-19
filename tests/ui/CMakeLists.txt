@@ -19,6 +19,9 @@ foreach(test tst_manysessions tst_sessionpanel tst_sessionwindows)
         SOURCES ${test}.cpp LivePanels.h RealPanels.h
         LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
 endforeach()
+if(HIGHRAVEN_SANITIZE) # many times slower, so its times say nothing
+    target_compile_definitions(tst_manysessions PRIVATE HIGHRAVEN_SANITIZED)
+endif()
 
 # Pictures of the windows, to look at: cmake --build ... --target highraven_pictures
 highraven_add_program(highraven_pictures
