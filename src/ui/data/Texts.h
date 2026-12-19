@@ -52,6 +52,8 @@ QString forgeTrouble(const ForgeTrouble &trouble, Time now);
 QString state(const Activity &entry);
 // What happened, in a few words: "Started", "was working".
 QString activity(const Activity &entry);
+// What a notice was about, where everything is a notice: "Needs input".
+QString notice(const Activity &entry);
 
 } // namespace highraven::texts
 

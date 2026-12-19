@@ -40,6 +40,7 @@ highraven_add_library(highraven_ui
     panels/DataPanelTypes.cpp panels/DataPanelTypes.h
     panels/HoursPanel.cpp panels/HoursPanel.h
     panels/MessagePanel.cpp panels/MessagePanel.h
+    panels/NotificationsPanel.cpp panels/NotificationsPanel.h
     panels/PanelRegistry.cpp panels/PanelRegistry.h
     panels/PanelType.h
     panels/SessionListPanel.cpp panels/SessionListPanel.h

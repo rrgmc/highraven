@@ -130,6 +130,67 @@ private slots:
         QVERIFY(!windowNamed("sessionDetails"));
     }
 
+    // The last notices, the newest first, with what was asked.
+    void notifications()
+    {
+        Script shop("told");
+        live->board().apply(
+            {shop.start(live->now() - 3min), shop.ask(live->now() - 2min, "Merge?")});
+        live->board().tick();
+        start("notifications");
+        RowListView *list = this->list("notificationList");
+        const auto *model = qobject_cast<ActivityModel *>(list->model());
+        QTRY_VERIFY(model->rowCount() > 1);
+        int row = -1;
+        for (int i = 0; i < model->rowCount(); ++i) {
+            const ActivityRow *its = model->at(i);
+            if (its->isDay())
+                continue;
+            QCOMPARE(its->entry.kind, ActivityKind::Notice);
+            if (its->entry.sessionId == shop.key())
+                row = i;
+        }
+        QVERIFY(row > 0);
+        const QModelIndex index = model->index(row, 0);
+        QCOMPARE(model->at(row)->entry.question, QStringLiteral("Merge?"));
+        QVERIFY(index.data().toString().endsWith("Needs input: Merge?"));
+
+        const auto *delegate = qobject_cast<RowDelegate *>(list->itemDelegate());
+        for (const int width : {300, 1600}) {
+            QStringList texts;
+            const RowDrawing drawing =
+                delegate->arrange(index, width, width, delegate->styleOf(*list));
+            for (const RowPart &part : drawing.parts)
+                texts << part.text;
+            QVERIFY2(texts.contains("Needs input"), qPrintable(texts.join(u'|')));
+            QVERIFY2(texts.contains("Merge?"), qPrintable(texts.join(u'|')));
+        }
+
+        QTest::mouseDClick(list->viewport(), Qt::LeftButton, Qt::NoModifier,
+                           list->visualRect(index).center());
+        auto *details = qobject_cast<SessionDetails *>(windowNamed("sessionDetails"));
+        QVERIFY(details);
+        QCOMPARE(details->session(), shop.key());
+        details->close();
+    }
+
+    void noNotifications()
+    {
+        live = std::make_unique<LivePanels>();
+        Script shop("quiet");
+        live->board().apply({shop.start(live->now() - 1min)});
+        start("notifications");
+        QTRY_VERIFY(panel->findChild<QWidget *>("emptyPanel"));
+        const auto says = [this](const QString &text) {
+            for (const QLabel *label : panel->findChildren<QLabel *>()) {
+                if (label->text() == text)
+                    return true;
+            }
+            return false;
+        };
+        QTRY_VERIFY(says("No notifications yet"));
+    }
+
     void fieldPills_data()
     {
         QTest::addColumn<QString>("type");
@@ -137,6 +198,8 @@ private slots:
         QTest::addColumn<QStringList>("fields");
         QTest::newRow("activity") << "activity" << "activityList"
                                   << QStringList{"Project", "Machine", "Account"};
+        QTest::newRow("notifications") << "notifications" << "notificationList"
+                                       << QStringList{"Project", "Machine", "Account"};
         // The digest says nothing of the account.
         QTest::newRow("hours") << "hours" << "hoursList" << QStringList{"Project", "Machine"};
     }

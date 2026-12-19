@@ -87,9 +87,10 @@ int HeaderPill::typeHue(const QString &typeId)
 {
     // Hues far enough apart that the built-in types are told apart.
     static const QHash<QString, int> hues = {
-        {QStringLiteral("sessions"), 215}, // blue
-        {QStringLiteral("activity"), 270}, // violet
-        {QStringLiteral("hours"), 185},    // teal
+        {QStringLiteral("sessions"), 215},     // blue
+        {QStringLiteral("activity"), 270},     // violet
+        {QStringLiteral("notifications"), 35}, // amber
+        {QStringLiteral("hours"), 185},        // teal
     };
     const auto it = hues.constFind(typeId);
     if (it != hues.constEnd())

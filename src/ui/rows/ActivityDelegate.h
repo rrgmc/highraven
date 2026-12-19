@@ -6,7 +6,8 @@
 namespace highraven
 {
 
-// A line of the activity feed, or of one session's timeline, which does not name the session.
+// A line of the activity feed, of the notices in it, or of one session's timeline, which does not
+// name the session.
 class ActivityDelegate : public RowDelegate
 {
     Q_OBJECT
@@ -22,6 +23,7 @@ public:
 
 private:
     bool hasSecondLine(int viewWidth) const;
+    bool showsNotices() const { return m_model.shows() == ActivityModel::Shows::Notices; }
 
     const ActivityModel &m_model;
     const bool m_showsNames;

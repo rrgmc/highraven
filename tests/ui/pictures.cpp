@@ -59,6 +59,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <memory>
 
 using namespace highraven;
 
@@ -336,6 +337,18 @@ struct Pictures {
         server.board->setForges(nullptr);
         window.resize(1500, 900);
         take(window, "sessions-wide");
+        {
+            const std::unique_ptr<PanelWidget> told(
+                panels.registry.type("notifications").createWidget(nullptr));
+            told->setSettings({});
+            told->resize(900, 420);
+            told->show();
+            auto *notices = told->findChild<RowListView *>("notificationList");
+            wait([&] { return notices->model()->rowCount() > 1; });
+            take(*told, "notifications");
+            told->resize(420, 420);
+            take(*told, "notifications-narrow");
+        }
         auto *panel = window.findChild<SessionListPanel *>();
         panel->setSettings({{"group", QJsonArray{"category", "state"}}, {"summaries", false}});
         take(window, "sessions-by-category");
@@ -431,7 +444,7 @@ struct Pictures {
         // The other panels, with room.
         DashboardStore &store = window.store();
         LayoutNode layout = *store.layout(window.current());
-        LayoutNode hours = layout.children[1].children[1];
+        LayoutNode hours = layout.children[1].children[2];
         LayoutNode activity = layout.children[1].children[0];
         layout.children = {activity, hours};
         layout.sizes = {1, 1};

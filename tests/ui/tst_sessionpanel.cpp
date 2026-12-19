@@ -340,7 +340,7 @@ private slots:
     void savingAndReverting()
     {
         QVERIFY(live->connect());
-        for (const char *type : {"sessions", "activity", "hours"}) {
+        for (const char *type : {"sessions", "activity", "notifications", "hours"}) {
             panel = live->make(type, {{"filter", only("project", "example/shop")}});
             show();
             auto *button = qobject_cast<QToolButton *>(panel->headerWidget());

@@ -19,6 +19,8 @@ public:
     QJsonObject settings() const override { return m_settings.toJson(); }
 
 protected:
+    ActivityPanel(const PanelServices &services, ActivityModel::Shows shows, QWidget *parent);
+
     void editSettings() override { editFilter(m_settings); }
     SessionFilter filter() const override { return m_settings.filter; }
     bool isSaved() const override

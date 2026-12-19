@@ -94,7 +94,7 @@ private slots:
     {
         folder = std::make_unique<QTemporaryDir>();
         registry = std::make_unique<PanelRegistry>();
-        for (const char *type : {"sessions", "activity", "hours"})
+        for (const char *type : {"sessions", "activity", "notifications", "hours"})
             registry->add(std::make_unique<FakePanelType>(type));
         place.isThere = true;
         keys.ofAnother = {};
