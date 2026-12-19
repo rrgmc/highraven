@@ -81,6 +81,7 @@ Every hook has `session_id`, `transcript_path`, `cwd` and `model`, and all but `
 - `input_tokens` **includes** the cached ones, which Claude's does not: take `cached_input_tokens` off.
 - **Count the differences of the total** (`total_token_usage`), since the same `token_count` can come twice. The file of a forked session begins with the total of the other one. After a compaction the last reply's counts are 0, with only `total_tokens`, a guess at what is left (all stand-in).
 - A subagent has a transcript of its own, in `agent_transcript_path`.
+- **The plan's limits** are beside the counts, in `rate_limits`: `primary` and `secondary`, each with `used_percent`, `window_minutes` and `resets_at` (seconds since 1970), and `plan_type`. Seen once, on a free plan: one window of 43,200 minutes (30 days), and `secondary` was null. Not read yet ([M13](milestones.md#m13-account-usage)).
 - The transcript also has `task_complete` and `turn_aborted`. After the app was closed in the middle of a turn it has neither.
 
 ## The app server

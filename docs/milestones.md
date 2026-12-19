@@ -17,6 +17,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M10 Other agents](#m10-other-agents) | M3, M6 |
 | [ ] | [M11 Custom notifications](#m11-custom-notifications) | M7 |
 | [ ] | [M12 Phone and tablet apps](#m12-phone-and-tablet-apps) | M4, M6, M7 |
+| [ ] | [M13 Account usage](#m13-account-usage) | M3, M6 |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -289,3 +290,20 @@ Looks and behaviour of my own, beyond what M7 shows, on code made to be customiz
 ## M12 Phone and tablet apps
 
 Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [mobile.md](mobile.md#steps). V0, the checks on real devices, needs only M4 and comes soon, since its answers could change the pairing. The rest comes after the first version.
+
+## M13 Account usage
+
+How much of each account's plan is used, and when each limit starts again, beside the sessions that use it. A proposal, to design when its turn comes:
+
+- **Claude:** Reporter asks `claude -p "/usage"` for each config folder that has our hooks ([what it answers](claude-code.md#the-plans-limits)). It costs no tokens, but takes seconds, so it runs in the background, on a timer and only while that account has sessions. The answer is text for people: what cannot be read is shown as unknown, never as 0 or as the last value.
+- **Codex:** the limits are in the [transcript](codex.md#tokens) that Reporter reads already, so they are as old as the last reply.
+- **Other agents** show nothing until their adapter finds a source.
+- **Neutral, like the events:** a reading has the agent, the account, the time it was taken, and a list of limits, each with a name, the percentage used and when it starts again. Agents and plans differ in how many limits they have and how long those last, so none is built in.
+- **What leaves the machine** is that and nothing else. Claude's answer also names skills, subagents, plugins and MCP servers: those stay. The list in [Security and privacy](design.md#security-and-privacy) changes with it.
+- **One account on several machines** is one entry, with the newest reading. The label is all that says it is the same account, and two machines can use one label for two accounts: to decide.
+- **The UI:** a panel with a bar for each limit, when it starts again, and the age of the reading.
+- **Not the saved login.** Asking Anthropic directly with Claude Code's own token is ruled out: its [terms](https://code.claude.com/docs/en/legal-and-compliance) do not let other programs handle those credentials.
+
+To check first: an account with a 5-hour limit, a second config folder, an API key instead of a plan, macOS, how the text changes with the system's language, and that the call leaves no session behind.
+
+Later, perhaps: a notice when a limit is nearly used up.
