@@ -4,9 +4,9 @@
 include(FetchContent)
 
 function(highraven_fetch_ecapplog)
-    # ecapplog-cpp targets C++17 (Client::Impl uses a pre-C++20 qualified constructor name) and
-    # uses no Qt, so keep C++17 and skip AUTOMOC/AUTOUIC inside its directory scope.
-    set(CMAKE_CXX_STANDARD 17)
+    # ecapplog-cpp uses no Qt, so skip AUTOMOC/AUTOUIC inside its directory scope.
+    # Keep the parent's C++20 standard: mixing C++17 and C++20 across ecapplogcpp/Data.h's
+    # `inline static const std::string` triggers a SIGBUS at startup under Apple libc++.
     set(CMAKE_AUTOMOC OFF)
     set(CMAKE_AUTOUIC OFF)
     # nlohmann_json 3.10.5 (fetched by ecapplog-cpp) declares cmake_minimum_required(VERSION 3.1),
@@ -57,13 +57,15 @@ if(highraven_ecapplog_includes)
         INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${highraven_ecapplog_includes}")
 endif()
 
-# ecapplog-cpp links `-lc -lstdc++` for all UNIX platforms; macOS uses libc++ and has no libstdc++.
+# ecapplog-cpp and sockpp link `-lc -lstdc++` for all UNIX platforms; macOS uses libc++.
 if(APPLE)
-    foreach(prop LINK_LIBRARIES INTERFACE_LINK_LIBRARIES)
-        get_target_property(libs ecapplogcpp-static ${prop})
-        if(libs)
-            list(REMOVE_ITEM libs c stdc++)
-            set_target_properties(ecapplogcpp-static PROPERTIES ${prop} "${libs}")
-        endif()
+    foreach(target ecapplogcpp-static sockpp-static)
+        foreach(prop LINK_LIBRARIES INTERFACE_LINK_LIBRARIES)
+            get_target_property(libs ${target} ${prop})
+            if(libs)
+                list(REMOVE_ITEM libs c stdc++)
+                set_target_properties(${target} PROPERTIES ${prop} "${libs}")
+            endif()
+        endforeach()
     endforeach()
 endif()
