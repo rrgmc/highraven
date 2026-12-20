@@ -186,7 +186,7 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
         all(tr("Expand All Groups"), false);
         all(tr("Collapse All Groups"), true);
     }
-    SessionCommands::addManageCategories(menu, collector());
+    SessionCommands::addManage(menu, collector());
 }
 
 void SessionListPanel::addMenuActions(QMenu *menu)
@@ -221,7 +221,7 @@ void SessionListPanel::addMenuActions(QMenu *menu)
     add(tr("Ended Sessions"), &SessionListSettings::ended);
     add(tr("Archived Sessions"), &SessionListSettings::archived);
     addSaveActions(menu);
-    SessionCommands::addManageCategories(menu, collector());
+    SessionCommands::addManage(menu, collector());
 }
 
 } // namespace highraven

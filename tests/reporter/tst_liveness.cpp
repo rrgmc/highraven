@@ -148,8 +148,9 @@ void LivenessTest::start()
     SessionQueues::Options options;
     options.hold = 1ms;
     options.askForRemote = [](const QString &) { return std::optional(QString()); };
-    m_queues = std::make_unique<SessionQueues>(m_fixture->paths, m_fixture->config, *m_cache,
-                                               m_fixture->sink, nullptr, options);
+    m_queues =
+        std::make_unique<SessionQueues>(m_fixture->paths, m_fixture->config, *m_cache,
+                                        m_fixture->sink, nullptr, &m_fixture->accounts, options);
     auto watch = std::make_unique<FakeProcessWatch>(m_gone);
     m_watch = watch.get();
     m_liveness = std::make_unique<Liveness>(
@@ -177,7 +178,8 @@ void LivenessTest::endsItsSession()
     QCOMPARE(last.confidence, Confidence::NotSaid); // neither its word nor a guess
     QVERIFY(last.nativeEvent.isEmpty());
     QCOMPARE(last.machine, u"laptop"_s);
-    QCOMPARE(last.account, u"work"_s);
+    QCOMPARE(last.accountPlace, u"~/.claude"_s);
+    QVERIFY(!last.accountId.isEmpty());
     QCOMPARE(timeToText(last.time), u"2026-12-18T09:01:00.000Z"_s);
     QVERIFY(!isSet(last.lastSeenAt)); // it is known when
     QVERIFY(Event::fromJson(last.toJson()));
