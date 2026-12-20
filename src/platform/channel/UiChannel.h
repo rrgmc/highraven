@@ -15,7 +15,7 @@ namespace highraven
 {
 
 // How another program of the same user and data folder talks to the UI that is running: a second
-// start of the UI, which asks it to show its window, and Reporter, when a notification is clicked.
+// start of the UI, which asks it to show its window, and the tray programs, from their menus.
 // Over a local socket that only this user can open. Core and Network only, so a headless program
 // can use it.
 //

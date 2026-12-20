@@ -39,7 +39,7 @@ On Windows the Claude Desktop app is a packaged (MSIX) app, and every program th
 | a new key under `HKCU\Software` | **no** |
 
 - So what the hook and Reporter share is in the home folder, never in `%LOCALAPPDATA%` or `%APPDATA%`, or the spool of a Desktop session would be where Reporter cannot see it.
-- The registry entries (starting at logon, the notifications' app ID, the `highraven:` address) are written by the installer or a Reporter that runs outside. `highraven-reporter install` or `autostart on`, run by a session of the app, must hand that to the running Reporter.
+- The registry entries (starting at logon, the notifications' app ID, the `highraven:` address) are written by the installer, or by a Reporter or a UI that runs outside. `highraven-reporter install` or `autostart on`, run by a session of the app, must hand that to the running Reporter.
 - `GetCurrentPackageFullName` does not give it away: such a program has no package of its own.
 - A program started with Explorer as its parent is outside, so a Reporter that the hook starts is too.
 
@@ -54,7 +54,7 @@ Toasts through WinRT.
 - **A click** can open a URL (protocol activation) with no COM activator in the program. An address of our own works the same way (M0): Windows starts the program registered for it under `HKCU\Software\Classes`, which hands the session to the UI already running over a local socket. The window comes to the front when the new process first calls `AllowSetForegroundWindow` for the running one.
 - **A click names its notification** (M0): with three showing, a click on the middle one opened its own session, with the window in front.
 - Notices of one app are grouped in the notification centre.
-- `Show` succeeds even when nothing appears. Only `IToastNotifier.Setting` tells that the user turned the app's notifications off, which the tray menu should say.
+- `Show` succeeds even when nothing appears. Only `IToastNotifier.Setting` tells that the user turned the app's notifications off, which the UI's tray menu should say.
 - Until an ID's first toast, `Setting` fails with "element not found". That means "not known yet", not "off".
 - With the screen locked, or under Do Not Disturb, notices wait in the notification centre.
 
@@ -78,9 +78,9 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 - **A click names its notification.** With three showing, a click on the middle one brought the window to the front at the right session: with the window open, from Notification Center with the window closed, and with the window on another Space, where macOS switched to the window's Space.
 - **A click on a notification of an app that has ended starts the app,** and the new process gets the click. Set the delegate at the start, before the event loop runs, or the click is lost. macOS starts it as a plain launch of the bundle, not with the arguments of the process that ended.
 - **A headless program inside the bundle** (`QCoreApplication`, no icon) shows notifications too, under the bundle's name, and gets the click. It was the same started from a terminal and from a LaunchAgent. The permission had been given to the bundle before; asking for it headless was not tried.
-- **But each click on a headless program's notification also shows an error,** "The application … is not open anymore", although the click arrives. Marking the bundle as a background app (`LSUIElement`) did not help, and neither did creating an `NSApplication` with no icon while Qt kept its own event loop. Running `NSApplication`'s own loop was not tried. So on macOS the notifications come from the tray version.
+- **But each click on a headless program's notification also shows an error,** "The application … is not open anymore", although the click arrives. Marking the bundle as a background app (`LSUIElement`) did not help, and neither did creating an `NSApplication` with no icon while Qt kept its own event loop. Running `NSApplication`'s own loop was not tried. So on macOS they have to come from a program with a window or an icon: the UI.
 - **Set `LSUIElement` in the bundle.** The tray version then has its icon, menu, notifications and clicks as before, its window still comes to the front, and no Dock icon shows. Without it macOS lists even a headless program as an ordinary foreground app, and a Dock icon was seen once during the headless checks.
-- **A click can open another app.** From the tray version with `LSUIElement`, a click that opened a file in TextEdit through `NSWorkspace` (Qt's `QDesktopServices::openUrl`) brought TextEdit to the front each time: not running before, behind other windows, from Notification Center, and clicked from another Space. So Reporter can open the UI this way.
+- **A click can open another app.** From the tray version with `LSUIElement`, a click that opened a file in TextEdit through `NSWorkspace` (Qt's `QDesktopServices::openUrl`) brought TextEdit to the front each time: not running before, behind other windows, from Notification Center, and clicked from another Space. So Reporter opens the UI this way. All of this was seen with the tray version of Reporter, which showed the notifications up to 0.3; the app High Raven, which shows them now, has the same code and was not tried yet.
 - A headless program needs `QT_EVENT_DISPATCHER_CORE_FOUNDATION=1`, set before `QCoreApplication`, because the framework's callbacks use the system's run loop.
 - **Callbacks run later and on another thread.** An Objective-C block keeps a C++ reference as a reference, so copy a `const QString &` into a local before the block uses it. The probe crashed on this.
 - **`osascript`** shows a notification under Script Editor's name, and a click opens Script Editor. It is only a last resort.

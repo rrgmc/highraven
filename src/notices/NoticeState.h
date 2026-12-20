@@ -11,9 +11,9 @@ namespace highraven
 
 class AppPaths;
 
-// What Reporter must not forget about notices, in reporter/notices.json: whether I turned them off
-// or want them all here, which waits it has shown, and how far it read in each collector's, by
-// their fingerprints.
+// What this computer must not forget about notices, in ui/notices.json: whether I turned them off
+// or want them all here, and of which machines, which waits it has shown, and how far it read in
+// each collector's, by their fingerprints.
 class NoticeState
 {
 public:
@@ -24,6 +24,9 @@ public:
     // Also while another computer is in use.
     bool isAlways() const { return m_always; }
     void setAlways(bool always) { m_always = always; }
+    // Whose sessions' notices show here; empty for all.
+    const QStringList &machines() const { return m_machines; }
+    void setMachines(const QStringList &machines) { m_machines = machines; }
 
     // Whether this wait was shown, here or on the computer in use.
     bool wasShown(const QString &wait) const { return m_shown.contains(wait); }
@@ -41,6 +44,7 @@ private:
     const QString m_file;
     bool m_off = false;
     bool m_always = false;
+    QStringList m_machines;
     QStringList m_shown; // the oldest first
     QHash<QString, qint64> m_lastIds;
 };

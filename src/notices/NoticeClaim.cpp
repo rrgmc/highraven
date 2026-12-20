@@ -1,7 +1,7 @@
-#include "reporter/NoticeClaim.h"
+#include "notices/NoticeClaim.h"
 
+#include "notices/Log.h"
 #include "paired/CollectorLink.h"
-#include "reporter/Log.h"
 
 #include <QJsonObject>
 
@@ -41,7 +41,7 @@ NoticeClaim::NoticeClaim(CollectorLink &link, const Notice &notice, const QStrin
     connect(&m_again, &QTimer::timeout, this, &NoticeClaim::ask);
     m_limit.setSingleShot(true);
     connect(&m_limit, &QTimer::timeout, this, [this] {
-        qCInfo(reporterLog) << "nobody said in time which computer shows a notice: this one does";
+        qCInfo(noticesLog) << "nobody said in time which computer shows a notice: this one does";
         decide(true);
     });
 }
@@ -85,7 +85,7 @@ void NoticeClaim::take(const PinnedAnswer &answer)
         m_again.start(std::clamp<std::chrono::milliseconds>(pause, kShortestPause,
                                                             m_limit.intervalAsDuration()));
     } else {
-        qCInfo(reporterLog).noquote()
+        qCInfo(noticesLog).noquote()
             << "the collector did not say which computer shows a notice, so this one does:"
             << (answer.status == 0 ? answer.error : u"status %1"_s.arg(answer.status));
         decide(true);
