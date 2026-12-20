@@ -58,6 +58,10 @@ QJsonObject reply(const QString &text)
     return {{"last_assistant_message"_L1, text}};
 }
 
+// In ms, for what a hook said to arrive. On a busy computer the hook cannot wait for Reporter and
+// leaves its event in the spool, where Reporter looks every 30 s.
+constexpr int kArrives = 60000;
+
 } // namespace
 
 class ScriptedDayTest : public QObject
@@ -262,7 +266,7 @@ void ScriptedDayTest::theFirstHookStartsReporter()
     hook(u"shop"_s, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix the cart"_L1}});
     // The collector comes later, as after a logon.
     startCollector();
-    QTRY_COMPARE_WITH_TIMEOUT(session(u"shop"_s)["state"_L1].toString(), u"working"_s, 30000);
+    QTRY_COMPARE_WITH_TIMEOUT(session(u"shop"_s)["state"_L1].toString(), u"working"_s, kArrives);
     const QJsonObject shop = session(u"shop"_s);
     QCOMPARE(shop["title"_L1].toString(), u"Fix the cart"_s);
     QCOMPARE(shop["project"_L1].toString(), u"shop"_s);
@@ -280,7 +284,8 @@ void ScriptedDayTest::sessionsAtWork()
     hook(u"shop"_s, u"SubagentStart"_s, {{"agent_id"_L1, "a1"_L1}, {"agent_type"_L1, "x"_L1}});
     hook(u"fails"_s, u"UserPromptSubmit"_s);
     hook(u"shop"_s, u"PermissionRequest"_s, tool(u"Bash"_s, {}, u"a1"_s));
-    QTRY_COMPARE(session(u"shop"_s)["state"_L1].toString(), u"needs_input"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(session(u"shop"_s)["state"_L1].toString(), u"needs_input"_s,
+                              kArrives);
     hook(u"shop"_s, u"PostToolUse"_s, tool(u"Bash"_s, {}, u"a1"_s));
     hook(u"shop"_s, u"SubagentStop"_s, {{"agent_id"_L1, "a1"_L1}});
     hook(u"question"_s, u"Stop"_s, reply(u"It builds. Shall I merge it?"_s));
@@ -292,7 +297,7 @@ void ScriptedDayTest::sessionsAtWork()
     hook(u"ends"_s, u"SessionStart"_s, {{"source"_L1, "startup"_L1}});
     hook(u"ends"_s, u"UserPromptSubmit"_s);
     hook(u"shop"_s, u"Stop"_s, reply(u"The cart works."_s));
-    QTRY_COMPARE(session(u"shop"_s)["state"_L1].toString(), u"ready"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(session(u"shop"_s)["state"_L1].toString(), u"ready"_s, kArrives);
 
     // The hook of a tool's end is overtaken by that of the turn's end.
     hook(u"overtaken"_s, u"UserPromptSubmit"_s);
@@ -326,7 +331,7 @@ void ScriptedDayTest::aCrowd()
                 hook->process().waitForFinished());
         QCOMPARE(hook->process().exitCode(), 0);
     }
-    QTRY_VERIFY(isAllSent());
+    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
 }
 
 // The version with an icon comes while hooks go on, and a turn's end is in the headless one's
@@ -360,9 +365,8 @@ void ScriptedDayTest::theTrayTakesOver()
     QVERIFY(status["pid"_L1].toInteger() != headless);
     QCOMPARE(status["tray"_L1], QJsonValue(true));
     hook(u"goes-on"_s, u"Stop"_s, reply(u"Done."_s));
-    // With a look at the spool every 30 s.
-    QTRY_COMPARE_WITH_TIMEOUT(session(u"goes-on"_s)["state"_L1].toString(), u"ready"_s, 60000);
-    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), 60000);
+    QTRY_COMPARE_WITH_TIMEOUT(session(u"goes-on"_s)["state"_L1].toString(), u"ready"_s, kArrives);
+    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
 }
 
 void ScriptedDayTest::theCollectorGoesAway()
@@ -377,7 +381,8 @@ void ScriptedDayTest::theCollectorGoesAway()
     hook(u"helped"_s, u"UserPromptSubmit"_s);
     hook(u"helped"_s, u"SubagentStart"_s, {{"agent_id"_L1, "b1"_L1}});
     hook(u"helped"_s, u"Stop"_s, reply(u"A helper goes on."_s));
-    QTRY_VERIFY(reporterStatus()["collectors"_L1][0]["queued"_L1].toInt() >= 7);
+    QTRY_VERIFY_WITH_TIMEOUT(reporterStatus()["collectors"_L1][0]["queued"_L1].toInt() >= 7,
+                             kArrives);
 }
 
 // In the middle of its work. The next hook brings it back.
@@ -403,7 +408,7 @@ void ScriptedDayTest::reporterIsKilled()
 void ScriptedDayTest::theCollectorComesBack()
 {
     startCollector();
-    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), 60000);
+    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
     QCOMPARE(session(u"ends"_s)["state"_L1].toString(), u"ended"_s);
     QCOMPARE(session(u"helped"_s)["state"_L1].toString(), u"ready"_s);
 }
@@ -433,7 +438,7 @@ void ScriptedDayTest::theMachineSleeps()
     tellReporter(u"start"_s);
     hook(u"sleeps"_s, u"PostToolUse"_s, tool(u"Bash"_s));
     const qint64 id = reporterStatus()["pid"_L1].toInteger();
-    QTRY_VERIFY(isAllSent());
+    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
 
     // It holds its lock and its port, but answers nobody, so a hook keeps its event after all. The
     // question reaches Reporter too, once it goes on: the same event by both ways.
@@ -442,7 +447,7 @@ void ScriptedDayTest::theMachineSleeps()
     hook(u"sleeps"_s, u"Stop"_s, reply(u"Good morning."_s));
     QCOMPARE(Spool(*m_paths).files().size(), 2);
     QVERIFY(resumeProcess(id));
-    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), 30000);
+    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
 }
 
 void ScriptedDayTest::everyEventOnce()
