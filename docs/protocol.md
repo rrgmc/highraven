@@ -293,6 +293,8 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `POST /notices/{id}/claim` | [whether this machine shows the notice](#claiming-a-notice) |
 | `GET /forges` | the forge tokens that do not work now: `{"troubles": [{"host", "kind", "owners", "trouble", "until"}]}`. `trouble` is `rejected` or `rate_limited`, no `owners` means the host's fallback, and `until` is when it is tried again |
 | `GET`, `POST /forges/tokens`, `PUT`, `DELETE /forges/tokens/{id}` | [the tokens for GitHub and GitLab](#the-tokens-for-github-and-gitlab): what they are for, never the tokens themselves |
+| `GET`, `PUT /settings` | [the shared settings](#settings), with their revision |
+| `GET`, `PUT /settings/own` | [this collector's own settings](#its-own-settings): name, address, port and role |
 | `GET /stream` | the live stream |
 | `POST /pair` | [pairing](#pairing), from the machine. It needs no token, and is refused unless pairing is open |
 | `GET /machines` | the paired machines: `{"machines": [{"id", "name", "local", "you", "paired_at", "last_heard"}]}`, where `you` marks the one that asks |
@@ -302,14 +304,14 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 - **Batches in one transaction** also settle a small race: when a queue delivers the event that began a wait and the one that ended it, the notification tick never sees the session between the two.
 - **A refused event is dropped by Reporter,** not queued again, so the collector refuses only what is malformed. Anything else is a failure to retry. An event older than the log is not refused either: it is taken and changes nothing.
 - **A newer protocol is never dropped:** a batch with one event of a higher `v` is answered 426 as a whole, and waits in the queue until the collector is upgraded.
-- **What a caller may do** comes from [its token](#tokens) alone, in one place: send events, read and claim notices, or everything. `/pairing` takes only [the owner's token](#the-collectors-own-machine).
+- **What a caller may do** comes from [its token](#tokens) alone, in one place: send events, read and claim notices, or everything. `/pairing` and `/settings/own` take only [the owner's token](#the-collectors-own-machine).
 - **A page goes on** from the `cursor` of its last entry, in `before`. `log_start` says how far back the log reaches, and `start_is_cut` that a session began before it.
 - **The filter** is JSON in the query: `state`, `status`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`. `status` is the one that the session has now, also for an entry of the feed and for the hours.
 - **Times** are UTC with milliseconds, and durations are whole seconds (`worked_seconds`, `waiting_seconds`, `idle_seconds`).
 
 **A session says how its state is known:** `state_event` (the agent's own name of the event), `state_origin` and `state_confidence`, as in [the event](#how-it-is-known). `state_event_at` is there for a guess: when the event happened after which nothing came. It is also there for an end whose time nobody knows, as its `last_seen_at`. `capabilities` is left out while its agent never said them. An entry of the feed has `"inferred": true` when its state is a guess, and a notice's entry the `question` that its session asked, or the `status` that it tells of.
 
-The JSON of sessions, categories, entries, hours and notices is written and read by `src/protocol`, which every app uses.
+The JSON of sessions, categories, entries, hours, notices and settings is written and read by `src/protocol`, which every app uses.
 
 ### Pull requests in a session
 
@@ -333,6 +335,49 @@ Each request answers with all of them, as they are after it: `{"tokens": [{"id",
 - **No answer ever holds a token.** A `PUT` without `token` keeps the one there is, and is refused when the host, the kind or the address changes. Otherwise whoever holds the UI's token of one machine could have a forge's token sent to a server of their own.
 - The `id` is made from everything but the token. So it changes with what the token is for, and a `PUT` or `DELETE` for one that somebody else changed meanwhile is answered 404.
 - 409 stands for a second fallback of a host, an owner that another entry has, or a config file with a mistake in it, which is left as it is.
+
+### Settings
+
+What a collector's settings window changes, through the API as every program beside the collector does, and what a secondary will copy from its primary ([one-app.md](one-app.md#settings-through-the-api)). `GET /settings` gives the shared ones:
+
+```jsonc
+{
+  "revision": 12,                  // grows with each change of what follows
+  "role": "primary",               // for now always: a config.json without a role means a primary
+  "categories": { … },             // as GET /categories gives them, with the projects' defaults
+  "accounts": [{"id": "0a1b", "name": "work"}], // the names given to accounts
+  "rules": {"stuck": "20m", …},    // every one, as config.json names them
+  "notify": {"needs_input": true, …, "after": "1m", "computers": "in_use"}, // every one
+  "ntfy": {"address": "http://ntfy.example/topic", "has_token": true}
+}
+```
+
+- **No token is in it,** neither ntfy's nor those for GitHub and GitLab, which have [requests of their own](#the-tokens-for-github-and-gitlab).
+- **The revision** grows with each change, whatever request made it: of the categories, the projects' defaults, the names of accounts, the tokens for GitHub and GitLab, and of `PUT /settings`. A `config.json` changed by hand counts at the next start. A session's own category or archive is no setting.
+- **The stream** says `settings` at each change, so that a client asks again.
+- A secondary ([M15](milestones.md#m15-secondary-collector)) will add `primary`, its name and fingerprint, and `copied_at`. A client skips keys and rules that it does not know.
+
+`PUT /settings` changes `rules`, `notify` and `ntfy`, which count at once, and answers as `GET` does:
+
+- **Each holds only what changes:** `{"rules": {"stuck": "1h"}}` leaves the other rules as they are. A change to what is there already changes nothing, not even the revision.
+- **Anything else is refused** with 400, the categories and the names of accounts too, which keep their own requests. So is a wrong name or value, and then nothing has changed.
+- **ntfy's `token` stays when it is left out,** except for an address on another server: then it has to come again, or `""` for none. Otherwise whoever holds the UI's token of one machine could have it sent to a server of their own.
+- 409 stands for a `config.json` with a mistake in it, which is left as it is.
+
+#### Its own settings
+
+`GET /settings/own` gives what is this collector's alone, as its `config.json` says it, and `PUT` changes any of the same keys. Only for [the owner's token](#the-collectors-own-machine), as `/pairing`:
+
+| Key | What |
+|---|---|
+| `name` | what people see for it |
+| `listen` | `"*"` for every address, `"localhost"` for this computer only, or one address, as in [config.json](collector.md#configuration-and-commands) |
+| `port` | the one it is to listen on: the usual one unless `config.json` says another; `0` takes any free one |
+| `role` | `"primary"`, the only one until [M15](milestones.md#m15-secondary-collector) |
+| `restart` | only in the answer: `true` while `config.json` says another name, address or port than the collector runs with |
+
+- **They count after a restart,** which the collector does not make by itself: whoever changed them stops it and starts it again, as the tray version does with **Save and Restart**.
+- **A `PUT` first tries** that the collector could listen there, and answers 409 with the reason if not. Nothing has changed then.
 
 ### Claiming a notice
 
@@ -366,7 +411,7 @@ Its rules:
 | 401 | `removed` | the token of a machine that was removed: it has to be paired again |
 | 403 | `forbidden` | the token does not open this |
 | 404, 405 | `not_found`, `method_not_allowed` | no such route or thing; `Allow` says what the route takes |
-| 409 | `conflict` | a category's name is taken, or a token does not go with the others |
+| 409 | `conflict` | a category's name is taken, a token does not go with the others, a `config.json` with a mistake in it, or a port that is taken |
 | 413 | `too_large` | a body over 16 MB, or over 4 KB without a valid token |
 | 431 | | a head over 32 KB. The connection is closed |
 | 426 | `protocol_version` | another protocol; `version` is the collector's |
@@ -384,6 +429,7 @@ Server-sent events:
 | `categories` | all of them, as `GET /categories` gives them |
 | `activity` | empty: the feed has something new |
 | `forges` | the tokens that do not work now, as `GET /forges` gives them. Only when that changes |
+| `settings` | empty: [the shared settings](#settings) have changed |
 | `notice` | one notice, with its ID as the event's |
 | `removed` | the machine was removed. The stream ends, and the client must not try again with this token |
 
