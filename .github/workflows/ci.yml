@@ -48,7 +48,7 @@ jobs:
         windows: *_windows.* resources/*.ico scripts/setup.ps1
         macos: *_mac.* *_posix.* resources/*.icns scripts/setup.sh
       # These hold conditions for every platform.
-      full-paths: CMakeLists.txt cmake/HighRavenQt.cmake cmake/HighRavenTargets.cmake cmake/HighRavenPrecompiled.*
+      full-paths: CMakeLists.txt cmake/HighRavenQt.cmake cmake/HighRavenEcAppLog.cmake cmake/PatchEcAppLog.cmake cmake/HighRavenTargets.cmake cmake/HighRavenPrecompiled.*
 
   build:
     needs: changes
