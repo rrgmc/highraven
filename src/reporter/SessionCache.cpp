@@ -90,6 +90,8 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         waits.clear();
         summaryAsked = false;
         summaryTurn = false;
+        if (tasks.beginTurn())
+            tasksChanged = true;
         if (const QString prompt = shortened(read.prompt, kMaxPrompt); !prompt.isEmpty()) {
             prompts.append(prompt);
             ++changes;
@@ -107,6 +109,9 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
             approvals.removeOne({event.subagentId, read.callId});
         if (read.call)
             waits = withChanges(waits, ciWaitChanges(*read.call));
+        if (read.call && read.call->tasks && event.subagentId.isEmpty() &&
+            tasks.apply(*read.call->tasks, event.time))
+            tasksChanged = true;
         return;
     case EventType::InputRequired:
         if (read.question) {
@@ -133,6 +138,21 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         return;
     default:
         return;
+    }
+}
+
+void CachedSession::note(const FormatCheck &check)
+{
+    const auto &results = check.results();
+    for (auto result = results.cbegin(); result != results.cend(); ++result) {
+        const QString what = toText(result.key());
+        if (result->isEmpty() == !unreadable.contains(what))
+            continue;
+        if (result->isEmpty())
+            unreadable.removeOne(what);
+        else
+            unreadable.append(what);
+        unreadableChanged = true;
     }
 }
 
@@ -249,6 +269,7 @@ bool CachedSession::isWorthAFile() const
 {
     return hasSomethingToSummarize() || summaryAsked || summaryTurn || !question.isEmpty() ||
            process || openTurn || turnLeftWork || !waits.isEmpty() || !repositories.isEmpty() ||
+           !tasks.isEmpty() || tasksChanged || unreadableChanged || !unreadable.isEmpty() ||
            tokens.total() != TokenUse();
 }
 
@@ -307,6 +328,12 @@ QJsonObject CachedSession::toJson() const
         waiting.append(QJsonObject{{"kind"_L1, int(wait.kind)}, {"pr"_L1, wait.pullRequest}});
     if (!waiting.isEmpty())
         json.insert("waits"_L1, waiting);
+    if (!tasks.isEmpty())
+        json.insert("tasks"_L1, tasks.toJson());
+    put(json, "tasks_changed"_L1, tasksChanged);
+    if (!unreadable.isEmpty())
+        json.insert("unreadable"_L1, QJsonArray::fromStringList(unreadable));
+    put(json, "unreadable_changed"_L1, unreadableChanged);
     QJsonArray touched;
     for (const Repository &repository : repositories) {
         touched.append(QJsonObject{{"folder"_L1, repository.folder},
@@ -370,6 +397,10 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
         if (kind >= int(CiWait::Kind::AutoMerge) && kind <= int(CiWait::Kind::MergeQueue))
             session.waits.append({CiWait::Kind(kind), value["pr"_L1].toString()});
     }
+    session.tasks = TaskList::fromJson(json.value("tasks"_L1).toObject());
+    session.tasksChanged = json.value("tasks_changed"_L1).toBool();
+    session.unreadable = json.value("unreadable"_L1).toVariant().toStringList();
+    session.unreadableChanged = json.value("unreadable_changed"_L1).toBool();
     const QJsonArray repositories = json.value("repositories"_L1).toArray();
     for (const QJsonValue &value : repositories) {
         session.repositories.append(

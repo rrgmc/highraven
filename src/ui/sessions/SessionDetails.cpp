@@ -302,6 +302,12 @@ QWidget *SessionDetails::makeInfo()
     inside(question)->addWidget(m_question);
     m_questionSection = addSection(column, tr("Waits for an answer"), question);
 
+    auto *tasks = new Card(info);
+    m_tasks = new PartsWidget(tasks);
+    m_tasks->setObjectName(u"tasks"_s);
+    inside(tasks)->addWidget(m_tasks);
+    m_tasksSection = addSection(column, tr("Tasks"), tasks);
+
     auto *summary = new Card(info);
     m_summary = textLabel(summary, u"summary"_s);
     QVBoxLayout *summaryColumn = inside(summary);
@@ -575,6 +581,8 @@ void SessionDetails::show(const SessionPointer &known)
     }
     m_questionSection.setVisible(asks);
 
+    showTasks();
+
     m_summary->setText(session.summary);
     if (!session.summary.isEmpty()) {
         QStringList notes{texts::moment(session.summaryAt, now)};
@@ -625,6 +633,10 @@ void SessionDetails::show(const SessionPointer &known)
     if (session.tokens)
         add(tr("Model"), session.tokens->model);
     add(tr("Not reported"), SessionParts::notReported(session).join(", "_L1));
+    if (const QStringList unreadable = SessionParts::unreadable(session); !unreadable.isEmpty()) {
+        add(tr("Cannot be read"), tr("%1. %2 may write it in another way since an update.")
+                                      .arg(unreadable.join(", "_L1), texts::agent(session.agent)));
+    }
     // Only a session that could have it.
     if (session.state != SessionState::Ended && !m_openButton->isVisibleTo(this))
         add(tr("Open in %1").arg(texts::app(session.agent)), texts::howToOpen(session.agent));
@@ -633,6 +645,64 @@ void SessionDetails::show(const SessionPointer &known)
     if (isSet(session.lastEventAt))
         add(tr("Last activity"), texts::fullMoment(session.lastEventAt));
     showNote();
+}
+
+// The list that the agent keeps of its work, as the agent's own app shows it.
+void SessionDetails::showTasks()
+{
+    const QList<Task> &tasks = m_known->session.tasks;
+    m_tasksSection.setVisible(!tasks.isEmpty());
+    if (tasks.isEmpty())
+        return;
+    m_tasksSection.heading->setText(
+        tr("Tasks: %1 of %2 done").arg(completedTasks(tasks)).arg(tasks.size()));
+    const bool isWorking = m_known->session.state == SessionState::Working;
+    m_tasks->setArrange([tasks, isWorking, now = m_data.asOf()](int width, const RowStyle &style) {
+        constexpr int mark = 14;
+        constexpr int dot = 8;
+        RowDrawing drawing;
+        for (const Task &task : tasks) {
+            const int height = style.lineHeight() + 2;
+            RowLine line(drawing, style, 0, width, drawing.height, height);
+            drawing.height += height;
+            const bool isCurrent = task.status == Task::Status::InProgress;
+            const bool isDone = task.status == Task::Status::Completed;
+            if (isDone) {
+                if (RowPart *tick = line.shape(RowPart::Kind::Done, mark, mark))
+                    tick->colour = rowcolours::good;
+            } else {
+                line.skip((mark - dot) / 2);
+                if (RowPart *ring = line.shape(RowPart::Kind::Dot, dot, dot)) {
+                    ring->colour = isCurrent && isWorking ? rowcolours::busy : rowcolours::neutral;
+                    ring->isGuess = !isCurrent;
+                }
+                line.skip((mark - dot) / 2);
+            }
+            const QString lasts = isCurrent && isWorking && isSet(task.startedAt)
+                                      ? texts::age(task.startedAt, now)
+                                      : QString();
+            const int beside =
+                lasts.isEmpty() ? 0 : line.textWidth(lasts, Look::SmallDim) + RowLine::kGap;
+            if (RowPart *text = line.text(task.text,
+                                          isCurrent ? Look::Strong
+                                          : isDone  ? Look::Dim
+                                                    : Look::Plain,
+                                          line.room() - beside))
+                text->toolTip = task.text;
+            if (RowPart *text = line.text(lasts, Look::SmallDim))
+                text->toolTip = tr("Began at %1").arg(texts::fullMoment(task.startedAt));
+        }
+        return drawing;
+    });
+    QStringList said;
+    for (const Task &task : tasks) {
+        said << (task.status == Task::Status::Completed    ? tr("%1: done")
+                 : task.status == Task::Status::InProgress ? tr("%1: in progress")
+                                                           : tr("%1: to do"))
+                    .arg(task.text);
+    }
+    m_tasks->setAccessibleName(tr("Tasks"));
+    m_tasks->setAccessibleDescription(said.join("; "_L1));
 }
 
 void SessionDetails::showOpen()

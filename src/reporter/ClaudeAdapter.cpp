@@ -70,12 +70,14 @@ QString cleanPath(const QJsonValue &path)
 }
 
 // The desktop app's own link to a session that runs in it.
-QString localLink(const QString &appSession)
+QString localLink(const QString &appSession, FormatCheck &check)
 {
     static const QRegularExpression known(
         QRegularExpression::anchoredPattern(u"local_[A-Za-z0-9-]+"_s));
-    return known.match(appSession).hasMatch() ? u"claude://claude.ai/epitaxy/"_s + appSession
-                                              : QString();
+    if (appSession.isEmpty() || !check.expect(Reading::AppLink, known.match(appSession).hasMatch(),
+                                              u"the app's ID of the session is not local_..."_s))
+        return {};
+    return u"claude://claude.ai/epitaxy/"_s + appSession;
 }
 
 // The program, also while an update has given it another name on Windows, and by its versions'
@@ -185,13 +187,18 @@ const Agent &claudeAgent()
     return agent;
 }
 
-void addClaudeRemoteLinks(Event &event, const QString &remoteSession)
+QString claudeRemoteId(const QString &remoteSession)
 {
     static const QRegularExpression known(
         QRegularExpression::anchoredPattern(u"(?:session|cse)_([A-Za-z0-9]+)"_s));
+    return known.match(remoteSession).captured(1);
+}
+
+void addClaudeRemoteLinks(Event &event, const QString &remoteSession)
+{
     if (!event.open)
         event.open.emplace();
-    const QString id = known.match(remoteSession).captured(1);
+    const QString id = claudeRemoteId(remoteSession);
     const QString place = u"//claude.ai/code/session_"_s + id;
     event.open->web = id.isEmpty() ? QString() : u"https:"_s + place;
     event.open->app = id.isEmpty() ? QString() : u"claude:"_s + place;
@@ -231,10 +238,15 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         event.agentData.insert("remote_control"_L1, true);
     if (event.sessionId.isEmpty())
         return std::nullopt;
-    event.open = OpenLinks{.web = {}, .app = {}, .local = localLink(handOver.appSession)};
+    event.open =
+        OpenLinks{.web = {}, .app = {}, .local = localLink(handOver.appSession, read.check)};
     // The app still has a session that ended, and nothing connects to one.
     if (event.type != EventType::SessionEnd) {
         addClaudeRemoteLinks(event, handOver.remoteSession);
+        if (!handOver.remoteSession.isEmpty())
+            read.check.expect(Reading::RemoteLink,
+                              !claudeRemoteId(handOver.remoteSession).isEmpty(),
+                              u"the hook's ID for Remote Control is not session_..."_s);
         read.remoteInTranscript =
             !handOver.appSession.isEmpty() && handOver.remoteSession.isEmpty();
     }
@@ -254,6 +266,7 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     const ToolCall call =
         claudeCall(input.value("tool_name"_L1).toString(), input.value("tool_input"_L1).toObject(),
                    input.value("tool_response"_L1));
+    read.check.add(call.check);
     switch (event.type) {
     case EventType::SessionStart:
         event.source = input.value("source"_L1).toString();

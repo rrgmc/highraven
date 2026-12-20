@@ -46,6 +46,7 @@ struct SessionListSettings {
     SessionFilter filter;
     QList<GroupLevel> group{GroupLevel::Project, GroupLevel::Machine}; // outermost first
     SessionOrder order = SessionOrder::NeedsInput;
+    bool tasks = true; // the step that a session works on
     bool summaries = true;
     bool ended = true;
     bool archived = false;

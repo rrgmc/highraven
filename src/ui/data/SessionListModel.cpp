@@ -141,6 +141,7 @@ private:
         if (!m_groupsAccount && !session.account.isEmpty())
             row.fields.push_back({GroupLevel::Account, session.account});
         row.showsCategory = !m_groupsCategory;
+        row.showsTasks = m_settings.tasks;
         row.showsSummary = m_settings.summaries;
         row.category = category;
         return row;
