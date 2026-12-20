@@ -21,6 +21,9 @@ function(highraven_compile_options target)
     if(HIGHRAVEN_SANITIZE)
         target_compile_options(${target} PRIVATE
             -fsanitize=${HIGHRAVEN_SANITIZE} -fno-omit-frame-pointer -fno-sanitize-recover=all)
+        # Functions and lines are all that the reports use. With the types and variables too, the
+        # test programs fill the disk of a runner.
+        target_compile_options(${target} PRIVATE -g1)
         target_link_options(${target} PRIVATE -fsanitize=${HIGHRAVEN_SANITIZE})
         # With this sanitizer gcc 14 takes an empty std::optional for one whose value is read, even
         # right after a check. The builds without it still have the warning.

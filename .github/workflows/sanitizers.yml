@@ -63,6 +63,7 @@ jobs:
           mkdir -p ccache qt-tsan
           sudo chown -R "$(docker run --rm --entrypoint id highraven-dev -u)" ccache qt-tsan
           status=0
+          df -h . # the build needs most of it
           docker run --rm --security-opt seccomp=unconfined -e CCACHE_MAXSIZE=1G \
             -v "$PWD:/src:ro" -v "$PWD/ccache:/ccache" -v "$PWD/qt-tsan:/opt/qt-tsan" \
             highraven-dev "$PRESET" || status=$?
