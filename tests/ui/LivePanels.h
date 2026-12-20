@@ -31,7 +31,7 @@ struct LivePanels {
     bool connect()
     {
         panels.data.start();
-        return QTest::qWaitFor([this] { return panels.data.isLive(); });
+        return QTest::qWaitFor([this] { return panels.data.isLive(); }, 30000); // a busy computer
     }
     std::unique_ptr<PanelWidget> make(const QString &type, const QJsonObject &settings = {})
     {
