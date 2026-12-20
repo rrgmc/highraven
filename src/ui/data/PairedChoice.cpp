@@ -34,8 +34,8 @@ CollectorEntry entryOf(const CollectorLink &link, bool isMain)
 } // namespace
 
 PairedChoice::PairedChoice(const AppPaths &paths, const CollectorLink::Timing &timing,
-                           QObject *parent)
-    : CollectorChoice(parent), m_watch(paths, TokenKind::Ui, timing)
+                           CollectorWatch::Clock clock, QObject *parent)
+    : CollectorChoice(parent), m_watch(paths, TokenKind::Ui, timing, std::move(clock))
 {
     connect(&m_watch, &CollectorWatch::listChanged, this, &CollectorChoice::changed);
     connect(&m_watch, &CollectorWatch::currentChanged, this, [this] {
