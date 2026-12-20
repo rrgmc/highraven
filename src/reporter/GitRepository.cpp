@@ -153,6 +153,13 @@ bool isWorktree(const QString &repository)
     return folders && folders->own != folders->common;
 }
 
+bool isSameRepository(const QString &repository, const QString &other)
+{
+    const auto folders = foldersOf(repository);
+    const auto others = foldersOf(other);
+    return folders && others && folders->common.compare(others->common, Qt::CaseInsensitive) == 0;
+}
+
 GitHead readHead(const QString &repository)
 {
     const auto folders = foldersOf(repository);

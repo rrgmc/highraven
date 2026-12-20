@@ -78,6 +78,9 @@ ToolCall claudeCall(const QString &tool, const QJsonObject &input, const QJsonVa
         if (const QString path = input[field].toString(); !path.isEmpty())
             call.paths.append(path);
     }
+    // After EnterWorktree the hooks report the worktree as the folder.
+    call.isWork = tool == u"Edit" || tool == u"MultiEdit" || tool == u"Write" ||
+                  tool == u"NotebookEdit" || tool == u"EnterWorktree";
     if (tool == u"mcp__ccd_turn__update_plan")
         call.tasks = taskChange(input, call.check);
     const bool wrapsUp = tool == u"mcp__ccd_turn__wrap_up";
