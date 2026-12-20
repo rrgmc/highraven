@@ -146,7 +146,9 @@ void AgentsDialogTest::installsChangesAndRemoves()
     skill->setChecked(false);
     QCOMPARE(setUp->text(), u"Update Hooks"_s);
     setUp->click();
-    QTRY_VERIFY(!QFile::exists(skillFile(work)) && !setUp->isEnabled());
+    QTRY_VERIFY(list->isEnabled()); // while it works, the buttons are off too
+    QVERIFY(!QFile::exists(skillFile(work)));
+    QVERIFY(!setUp->isEnabled());
 
     list->setCurrentItem(list->topLevelItem(0));
     setUp->click();
