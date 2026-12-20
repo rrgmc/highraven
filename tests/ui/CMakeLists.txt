@@ -17,6 +17,13 @@ highraven_add_test(tst_hiding
     SOURCES tst_hiding.cpp FakePanels.h ../platform_gui/FakeHotkey.h ../tray/FakeTrayPlace.h
     LIBRARIES highraven_ui)
 
+if(WIN32)
+    highraven_add_test(tst_minimising
+        SOURCES tst_minimising_windows.cpp FakePanels.h ../platform_gui/FakeHotkey.h
+            ../tray/FakeTrayPlace.h
+        LIBRARIES highraven_ui)
+endif()
+
 highraven_add_test(tst_mainwindow
     SOURCES tst_mainwindow.cpp FakePanels.h
     LIBRARIES highraven_ui)

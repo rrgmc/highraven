@@ -248,7 +248,7 @@ One UI runs per user and data folder. A second start asks the first one to show 
 **File > Settings…** has four choices. Only the first is on at first, as [the notifications](#notifications) need the program to run. The first three are kept in `ui/config.json`, and starting at sign-in is kept by the system (the per-user `Run` key on Windows, a LaunchAgent on macOS, an XDG autostart file on Linux), so changes made in the system's settings show here:
 
 - **Closing the window keeps High Raven in the tray.** The detached dashboards and the details windows hide with it, and come back with it. Quit still ends the program.
-- **Minimising the window moves it to the tray.** Only that window: a detached dashboard may be there to stay in sight on another monitor.
+- **Minimising the window moves it to the tray.** Only that window: a detached dashboard may be there to stay in sight on another monitor. On Windows it hides instead of being minimised ([why](platforms.md#from-the-qt-6-guide)), so minimising all windows at once (Win+D, Win+M) leaves it in the taskbar.
 - **A key that works in every program.** When the user works in High Raven it hides all of it, otherwise it brings it to the front. There is no default, as any key could be one that another program uses. One without Ctrl, Alt or Win (Command, Option or Control), other than a function key, is refused: it could no longer be typed.
 - **Start High Raven when I sign in.** Starts High Raven with `--hidden`: when one of the tray options is on it waits in the tray until called (or shows minimised if the desktop has no tray), and otherwise opens its window. Also available in the tray icon's menu and via `highraven autostart on|off|status`. A test copy (`--data`) leaves the system's logon entries alone.
 
