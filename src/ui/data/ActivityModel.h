@@ -31,12 +31,16 @@ class ActivityModel : public RowModelOf<ActivityRow>
     Q_OBJECT
 
 public:
-    // The feed of all sessions.
+    enum class Shows { Everything, Notices };
+
+    // The feed of all sessions, or only the notices in it.
     explicit ActivityModel(CollectorData &data, QObject *parent = nullptr);
+    ActivityModel(CollectorData &data, Shows shows, QObject *parent = nullptr);
     // The timeline of one.
     ActivityModel(CollectorData &data, const QString &session, QObject *parent = nullptr);
     ~ActivityModel() override;
 
+    Shows shows() const { return m_shows; }
     void setFilter(const SessionFilter &filter);
     // While nobody sees it, it asks for nothing.
     void setActive(bool active) { m_refresher.setActive(active); }
@@ -61,6 +65,7 @@ signals:
     void changed(); // anything above
 
 private:
+    ActivityModel(CollectorData &data, const QString &session, Shows shows, QObject *parent);
     void ask(const QString &before, int limit);
     void refresh();
     void loadMore();
@@ -69,6 +74,7 @@ private:
 
     CollectorData &m_data;
     const QString m_session;
+    const Shows m_shows;
     SessionFilter m_filter;
     Refresher m_refresher;
     QPointer<PinnedReply> m_reply;

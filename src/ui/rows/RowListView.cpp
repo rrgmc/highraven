@@ -137,8 +137,8 @@ void RowListView::keyPressEvent(QKeyEvent *event)
 void RowListView::resizeEvent(QResizeEvent *event)
 {
     QListView::resizeEvent(event);
-    // A list that goes down is laid out again by Qt only when its height changes. Here the height
-    // of a row can depend on the width, and the rows would be drawn over each other.
+    // The height of a row goes by the width, and a list from top to bottom places its rows again
+    // only for another height of its own.
     if (event->size().width() != event->oldSize().width())
         scheduleDelayedItemsLayout();
 }

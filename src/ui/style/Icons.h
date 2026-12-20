@@ -32,6 +32,7 @@ enum class Icon {
     // Panel types
     Sessions,
     Activity,
+    Notifications,
     Hours,
     Unknown,
     // What a session belongs to

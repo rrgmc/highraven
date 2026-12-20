@@ -42,7 +42,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Dashboards | Several, as tabs along the top; panels laid out as in Mirante | Decided |
 | Dashboard storage | On each computer, with export and import | Decided |
 | Collector shown | One for the whole UI | Decided |
-| First panel types | Session list, Activity, Hours | Decided |
+| First panel types | Session list, Activity, Notifications, Hours | Decided |
 | Queue for an unreachable collector | 30 days, 256 MB | Decided |
 | macOS apps | Signed with a Developer ID and notarised | Decided |
 | Name | High Raven; `highraven` in executables, package names, the bundle identifier and data folders ([what was checked](#the-name)) | Decided |
@@ -237,7 +237,7 @@ Both may decide that the same session needs me.
 - The window is a **row of tabs along the top**, one per dashboard, over the current dashboard. There is no tree on the left.
 - The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a colour, shown as a dot on its tab. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
 - "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program, unless it [hides to the tray](#hiding-to-the-tray); the dashboards that were detached then are detached again at the next start.
-- The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
+- The first start makes one dashboard: sessions on the left, and Activity, Notifications and Hours as tabs on the right. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
 
 ### One UI
 
@@ -292,6 +292,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 |---|---|---|---|---|
 | **Session list** | collapsible groups, one line per session with its badges, and an optional summary line | yes | any of category, project, machine, account, state (and agent), in any order, or none | needs input first, last activity, start, or title |
 | **Activity** | the [activity feed](collector.md#activity): starts, turns, summaries, notices and ends | yes | none | newest first |
+| **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what Reporter says by itself | yes | none | newest first |
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's working time, and a day picker | yes | by hour | newest first |
 
 - The session list also has its own switches for summaries, ended and archived sessions, and remembers which groups are collapsed.
@@ -317,15 +318,15 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 Default grouping: project, then machine. Groups holding a session that needs input come first, then by name; state groups go needs input, error, working, background, ready, idle, ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
 
-### A line of Activity and Hours
+### A line of Activity, Notifications and Hours
 
 These lists have a line for everything that happened, so each line is quiet: pills and badges on all of them hid what they said.
 
 - **One line for a turn.** "Working" goes away once a later entry says what became of it: "Ready after 2 min", which is how long the session worked, without the time that it was possibly stuck. So "Working" stands only where the work goes on. The [timeline](#session-details) has every entry.
 - **The collector sends every change**, and the UI folds them. An entry ends a spell of work only when it says itself that the session was working, so a filter or a page that leaves some out never joins two turns. The time is missing while the start of the turn is on a page that is not loaded yet.
-- **The state** is a dot in its colour and a dim text at the right. Only what asks for me is in a badge: needs input, an error, possibly stuck.
+- **The state** is a dot in its colour and a dim text at the right. Only what asks for me is in a badge: needs input, an error, possibly stuck, and among the notifications a failed check.
 - **The project** is a dim text in a column, without its owner. The machine and the account are in the title's tooltip, and have a column when the panel's settings say so (**Show the machine**, **Show the account**; the digest behind Hours has no account).
-- **One line high at every width**, and one more for a summary. A narrow panel leaves out the last column first and the project last, then how long the turn took, and then cuts the title.
+- **One line high at every width**, and one more for a summary or for the question of a notice. A narrow panel leaves out the last column first and the project last, then how long the turn took, and then cuts the title.
 
 ### Session details
 
@@ -356,7 +357,7 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 ### Data in the UI
 
 - One live connection and one copy of the sessions serve every panel. Panels filter, group and order that copy themselves, so ten panels cost the collector the same as one.
-- Activity is loaded in pages, so its filter is applied by the collector, through the API.
+- Activity and Notifications are loaded in pages, so their filter is applied by the collector, through the API.
 - With no collector reachable, the panels keep what they last showed, marked with its time. What would change something is disabled until it answers.
 - **Pause Updates**, in the collector button's menu and under View, is for a time without a network. The UI closes its connection, tries none, searches for no collector and asks about none, and the panels say that they are paused and since when. **Resume Updates** loads everything again, and which collectors answer is found out anew, as after a start. A pause ends with the program. It is the UI's alone: Reporter goes on, keeps the events for later, and shows notifications.
 - **Hidden panels do no work.** A panel in another tab, or on another dashboard, is brought up to date when it is shown.

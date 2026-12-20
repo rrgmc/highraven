@@ -1,1 +1,0 @@
-- The lines of a list are no longer drawn over each other after a panel is made narrower or wider.

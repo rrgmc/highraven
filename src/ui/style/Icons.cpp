@@ -155,6 +155,17 @@ void draw(QPainter *p, Icon which)
         p->drawPolyline(
             line({{1.8, 8.4}, {4.8, 8.4}, {6.6, 3.4}, {9.4, 12.8}, {11.2, 8.4}, {14.2, 8.4}}));
         break;
+    case Icon::Notifications: { // a bell
+        QPainterPath bell;
+        bell.moveTo(2.8, 11.6);
+        bell.cubicTo(4.6, 10.2, 4.2, 8.4, 4.4, 6.6);
+        bell.cubicTo(4.7, 1.4, 11.3, 1.4, 11.6, 6.6);
+        bell.cubicTo(11.8, 8.4, 11.4, 10.2, 13.2, 11.6);
+        bell.closeSubpath();
+        p->drawPath(bell);
+        dot(p, QPointF(8, 13.8), 1.1);
+        break;
+    }
     case Icon::Hours:
         p->drawEllipse(QPointF(8, 8), 5.8, 5.8);
         p->drawPolyline(line({{8, 4.6}, {8, 8}, {10.4, 9.6}}));

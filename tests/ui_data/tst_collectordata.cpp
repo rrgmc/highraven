@@ -374,6 +374,32 @@ private slots:
         QVERIFY(worked < 2h);
     }
 
+    // Only the notices, which come again after a restart of the collector with what was asked.
+    void noticesOfTheFeed()
+    {
+        Script shop("s1");
+        Script site("s2", "example/site");
+        apply({shop.start(kNoon - 10min), shop.ask(kNoon - 5min, "Merge?"),
+               site.start(kNoon - 10min)});
+        data->start();
+        ActivityModel notices(*data, ActivityModel::Shows::Notices);
+        QTRY_VERIFY(notices.isLoaded());
+        QCOMPARE(notices.rowCount(), 0);
+
+        server->board->tick();
+        QTRY_COMPARE(entriesOf(notices), 1);
+        const Activity &entry = notices.rows()[1].entry;
+        QCOMPARE(entry.kind, ActivityKind::Notice);
+        QCOMPARE(entry.sessionId, shop.key());
+        QCOMPARE(entry.detail, QStringLiteral("needs_input"));
+        QCOMPARE(entry.question, QStringLiteral("Merge?"));
+
+        SessionFilter filter;
+        filter.project.include = {"example/site"};
+        notices.setFilter(filter);
+        QTRY_COMPARE(entriesOf(notices), 0);
+    }
+
     void timelineOfOne()
     {
         Script shop("a/b?c");

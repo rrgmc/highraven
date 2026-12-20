@@ -11,14 +11,21 @@ namespace highraven
 using namespace Qt::StringLiterals;
 
 ActivityPanel::ActivityPanel(const PanelServices &services, QWidget *parent)
+    : ActivityPanel(services, ActivityModel::Shows::Everything, parent)
+{
+}
+
+ActivityPanel::ActivityPanel(const PanelServices &services, ActivityModel::Shows shows,
+                             QWidget *parent)
     : DataPanel(services, parent),
-      m_model(new ActivityModel(services.data, this)),
+      m_model(new ActivityModel(services.data, shows, this)),
       m_delegate(new ActivityDelegate(*m_model, this))
 {
     m_model->setActive(false); // until it is shown
     auto *view = m_view = new RowListView(m_model, m_delegate, this);
-    view->setObjectName(u"activityList"_s);
-    view->setAccessibleName(tr("Activity"));
+    const bool isOfNotices = shows == ActivityModel::Shows::Notices;
+    view->setObjectName(isOfNotices ? u"notificationList"_s : u"activityList"_s);
+    view->setAccessibleName(isOfNotices ? tr("Notifications") : tr("Activity"));
     setList(view);
     setFocusProxy(view);
 

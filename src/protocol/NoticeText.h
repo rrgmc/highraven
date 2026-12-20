@@ -14,6 +14,8 @@ namespace highraven
 //
 // Only what shows a notice turns it into text. Everything before that passes its fields on.
 
+// What the first line begins with: "Needs input". Empty for a kind that this version does not know.
+QString noticeHeading(const QString &kind);
 // The first line.
 QString noticeTitle(const Notice &notice);
 // The second: the question, when there is one, and where.
