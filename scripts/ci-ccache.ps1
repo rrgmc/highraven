@@ -21,8 +21,10 @@ if ((Get-FileHash $Zip -Algorithm SHA256).Hash -ne $Sha256) {
 Expand-Archive $Zip -DestinationPath $env:RUNNER_TEMP -Force
 
 $Folder = Join-Path $env:RUNNER_TEMP $Name
-& (Join-Path $Folder 'ccache.exe') --version | Select-Object -First 1
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# Not piped to Select-Object -First, which stops the program and can leave no exit code.
+$Installed = & (Join-Path $Folder 'ccache.exe') --version
+if ($LASTEXITCODE -ne 0) { throw "$Folder\ccache.exe does not start." }
+Write-Host $Installed[0]
 Add-Content $env:GITHUB_PATH $Folder
 
 # PCH_EXTSUM: read the checksum beside each precompiled header, not its 300 MB, for every file.

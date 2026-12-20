@@ -53,12 +53,16 @@ function(highraven_precompiled_checksum name)
     add_custom_target(${name}_sum DEPENDS ${header}.sum)
 endfunction()
 
-# In its depend mode ccache learns the headers of a file from what the compiler prints. If that is in
-# another language, ccache sees no headers and serves old objects after one has changed.
-function(highraven_check_ccache_prefix)
-    if(NOT "$ENV{CCACHE_DEPEND}" STREQUAL "true")
-        return()
-    endif()
+# Without its settings ccache stores no file that uses a precompiled header, and says so only in its
+# statistics. In its depend mode it learns the headers of a file from what the compiler prints: if that
+# is in another language, it sees no headers and serves old objects after one has changed.
+function(highraven_check_ccache)
+    foreach(setting CCACHE_PCH_EXTSUM CCACHE_DEPEND)
+        if(NOT "$ENV{${setting}}" STREQUAL "true")
+            message(FATAL_ERROR "ccache needs the settings of scripts/ci-ccache.ps1 for precompiled "
+                "headers, and ${setting} is not set. Or configure with -DHIGHRAVEN_PRECOMPILE=OFF.")
+        endif()
+    endforeach()
     string(STRIP "${CMAKE_CXX_CL_SHOWINCLUDES_PREFIX}" prefix)
     if(NOT prefix STREQUAL "Note: including file:")
         message(FATAL_ERROR "ccache's depend mode needs the compiler's messages in English "
@@ -74,7 +78,7 @@ function(highraven_precompile_headers)
     set(ccache OFF)
     if(MSVC AND CMAKE_GENERATOR MATCHES "Ninja" AND CMAKE_CXX_COMPILER_LAUNCHER MATCHES "ccache")
         set(ccache ON)
-        highraven_check_ccache_prefix()
+        highraven_check_ccache()
     endif()
 
     highraven_targets_below(${PROJECT_SOURCE_DIR} targets)
