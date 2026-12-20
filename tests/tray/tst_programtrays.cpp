@@ -13,7 +13,10 @@
 #include "reporter/Reporter.h"
 #include "reporter/TrackingPause.h"
 #include "secure/Tls.h"
+#include "support/AskCollector.h"
+#include "support/Program.h"
 #include "support/TestFolder.h"
+#include "support/Wait.h"
 #include "tray/AgentsDialog.h"
 #include "tray/CollectorSettingsDialog.h"
 #include "tray/CollectorTray.h"
@@ -22,6 +25,7 @@
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
@@ -32,7 +36,6 @@
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QTcpServer>
-#include <QTest>
 #include <QTreeWidget>
 
 using namespace highraven;
@@ -66,6 +69,8 @@ QAction *entry(const QMenu &menu, const QString &part)
     qFatal("no entry %s", qPrintable(part));
     return nullptr;
 }
+
+constexpr std::chrono::seconds kLong(30);
 
 // A port that was free when the folder was made can be another program's by now.
 bool letTheSystemChooseThePort(const AppPaths &paths)
@@ -117,6 +122,7 @@ private slots:
     void reporterSettings();
     void reporterOfATestCopy();
     void collector();
+    void collectorSettings();
     void pairsFromTheMenus();
 
 private:
@@ -243,42 +249,80 @@ void ProgramTraysTest::collector()
     QVERIFY(place.icon->toolTip.contains("Listening at"_L1));
     QVERIFY(!entry(tray.menu(), u"No machine is paired"_s)->isEnabled());
 
-    const auto open = [&tray] {
-        entry(tray.menu(), u"Settings"_s)->trigger();
-        return shownOf<CollectorSettingsDialog>().value(0);
-    };
+    // Its settings window speaks to it as a program beside it would, and has it start again.
     const QSignalSpy restarts(&collector, &Collector::restartWanted);
+    entry(tray.menu(), u"Settings"_s)->trigger();
+    CollectorSettingsDialog *dialog = shownOf<CollectorSettingsDialog>().value(0);
+    QVERIFY(dialog);
+    QVERIFY(waitUntil([dialog] { return dialog->isLoaded(); }, kLong));
+    QVERIFY(part<QCheckBox>(dialog, "startAtSignIn")->isEnabled());
+    part<QCheckBox>(dialog, "error")->setChecked(true);
+    part<QLineEdit>(dialog, "name")->setText(u"Attic"_s);
+    part<QPushButton>(dialog, "ok")->click();
+    QVERIFY(waitUntil([dialog] { return !dialog->isVisible(); }, kLong));
+    QVERIFY(collector.config().notices.error);
+    QCOMPARE(restarts.count(), 1);
+}
+
+// The settings window over the collector program in a process of its own, as the one app will have
+// it (docs/one-app.md).
+void ProgramTraysTest::collectorSettings()
+{
+    QVERIFY(letTheSystemChooseThePort(*m_paths));
+    Program collector(u"highraven-collector"_s, {u"--data"_s, m_folder->path(), u"run"_s});
+    collector.start();
+    QVERIFY2(collector.waitForOutput("running for"), collector.errorOutput().constData());
+    FakeAutostart autostart;
+    const auto open = [this, &autostart] {
+        auto dialog = std::make_unique<CollectorSettingsDialog>(*m_paths, u"Home"_s, &autostart);
+        dialog->show();
+        return dialog;
+    };
+    const auto isLoaded = [](const CollectorSettingsDialog &dialog) {
+        return waitUntil([&dialog] { return dialog.isLoaded(); }, kLong);
+    };
+    const auto isClosed = [](const QDialog &dialog) {
+        return waitUntil([&dialog] { return !dialog.isVisible(); }, kLong);
+    };
     const auto file = [this] {
         QFile in(m_paths->configFile(App::Collector));
         return in.open(QIODevice::ReadOnly) ? in.readAll() : QByteArray();
     };
+    const auto settings = [this] {
+        const PinnedAnswer answer = askCollector(*m_paths, "GET", "/settings");
+        return answer.json().value_or(QJsonObject());
+    };
+
+    // Nothing is written for a look.
     const QByteArray asItWas = file();
-    CollectorSettingsDialog *dialog = open();
-    QVERIFY(dialog);
-    part<QPushButton>(dialog, "ok")->click();
-    QVERIFY(!dialog->isVisible());
+    auto dialog = open();
+    QVERIFY(isLoaded(*dialog));
+    QCOMPARE(part<QSpinBox>(dialog.get(), "port")->value(), 0);
+    QCOMPARE(part<QComboBox>(dialog.get(), "listen")->currentData().toString(), u"127.0.0.1"_s);
+    part<QPushButton>(dialog.get(), "ok")->click();
+    QVERIFY(isClosed(*dialog));
     QCOMPARE(file(), asItWas);
 
     // These count at once.
     dialog = open();
-    part<QCheckBox>(dialog, "startAtSignIn")->setChecked(true);
-    part<QCheckBox>(dialog, "error")->setChecked(true);
-    part<DurationField>(dialog, "after")->setValue(std::chrono::seconds(90));
-    part<DurationField>(dialog, "stuckLimit")->setValue(std::chrono::hours(1));
-    part<DurationField>(dialog, "archiveIdle")->setValue({});
-    part<QLineEdit>(dialog, "ntfy")->setText(u"no address"_s);
-    part<QPushButton>(dialog, "ok")->click();
+    QVERIFY(isLoaded(*dialog));
+    const QSignalSpy restarts(dialog.get(), &CollectorSettingsDialog::restartWanted);
+    part<QCheckBox>(dialog.get(), "startAtSignIn")->setChecked(true);
+    part<QCheckBox>(dialog.get(), "error")->setChecked(true);
+    part<DurationField>(dialog.get(), "after")->setValue(std::chrono::seconds(90));
+    part<DurationField>(dialog.get(), "stuckLimit")->setValue(std::chrono::hours(1));
+    part<DurationField>(dialog.get(), "archiveIdle")->setValue({});
+    part<QLineEdit>(dialog.get(), "ntfy")->setText(u"no address"_s);
+    part<QPushButton>(dialog.get(), "ok")->click();
     QVERIFY(dialog->isVisible());
-    QVERIFY(part<QLineEdit>(dialog, "ntfy")->isVisible()); // its page is in front
-    QVERIFY(part<QLabel>(dialog, "problem")->text().contains("ntfy"_L1));
+    QVERIFY(part<QLineEdit>(dialog.get(), "ntfy")->isVisible()); // its page is in front
+    QVERIFY(part<QLabel>(dialog.get(), "problem")->text().contains("ntfy"_L1));
     QCOMPARE(file(), asItWas);
-    part<QLineEdit>(dialog, "ntfy")->setText(u"https://ntfy.example/topic"_s);
-    part<QLineEdit>(dialog, "ntfyToken")->setText(u"tk_example"_s);
-    part<QPushButton>(dialog, "ok")->click();
-    QVERIFY(!dialog->isVisible());
-    QCOMPARE(collector.autostart()->state(), Autostart::State::On);
-    QVERIFY(collector.config().notices.error);
-    QCOMPARE(collector.config().ntfy.address(), u"https://ntfy.example/topic"_s);
+    part<QLineEdit>(dialog.get(), "ntfy")->setText(u"https://ntfy.example/topic"_s);
+    QTest::keyClicks(part<QLineEdit>(dialog.get(), "ntfyToken"), u"tk_example"_s);
+    part<QPushButton>(dialog.get(), "ok")->click();
+    QVERIFY(isClosed(*dialog));
+    QCOMPARE(autostart.state(), Autostart::State::On);
     const QJsonObject expected{
         {"listen"_L1, "127.0.0.1"_L1},
         {"port"_L1, 0},
@@ -287,28 +331,69 @@ void ProgramTraysTest::collector()
         {"ntfy"_L1, QJsonObject{{"address"_L1, "https://ntfy.example/topic"_L1},
                                 {"token"_L1, "tk_example"_L1}}}};
     QCOMPARE(QJsonDocument::fromJson(file()).object(), expected);
+    // The collector runs with them.
+    QJsonObject now = settings();
+    QCOMPARE(now["rules"_L1]["stuck"_L1].toString(), u"1h"_s);
+    QCOMPARE(now["notify"_L1]["error"_L1].toBool(), true);
+    QCOMPARE(now["ntfy"_L1]["address"_L1].toString(), u"https://ntfy.example/topic"_s);
+    QVERIFY(now["ntfy"_L1]["has_token"_L1].toBool());
+    QVERIFY(!QJsonDocument(now).toJson().contains("tk_example"));
     QCOMPARE(restarts.count(), 0);
+
+    // The token is never shown, and stays.
+    dialog = open();
+    QVERIFY(isLoaded(*dialog));
+    QCOMPARE(part<QLineEdit>(dialog.get(), "ntfy")->text(), u"https://ntfy.example/topic"_s);
+    QCOMPARE(part<QLineEdit>(dialog.get(), "ntfyToken")->text(), QString());
+    QVERIFY(part<DurationField>(dialog.get(), "archiveIdle")->value() ==
+            std::chrono::milliseconds());
+    part<DurationField>(dialog.get(), "stale")->setValue(std::chrono::days(1));
+    part<QPushButton>(dialog.get(), "ok")->click();
+    QVERIFY(isClosed(*dialog));
+    QJsonObject written = QJsonDocument::fromJson(file()).object();
+    QCOMPARE(written["ntfy"_L1]["token"_L1].toString(), u"tk_example"_s);
+    QCOMPARE(written["rules"_L1]["stale"_L1].toString(), u"1d"_s);
+    QCOMPARE(settings()["rules"_L1]["stale"_L1].toString(), u"1d"_s);
 
     // A port that is taken would leave no collector.
     QTcpServer other;
     QVERIFY(other.listen(QHostAddress::LocalHost));
     dialog = open();
+    QVERIFY(isLoaded(*dialog));
+    const QSignalSpy restartsNow(dialog.get(), &CollectorSettingsDialog::restartWanted);
     const QByteArray before = file();
-    auto *ok = part<QPushButton>(dialog, "ok");
-    QVERIFY(!part<QLabel>(dialog, "restart")->isVisible());
-    part<QSpinBox>(dialog, "port")->setValue(other.serverPort());
-    QVERIFY(part<QLabel>(dialog, "restart")->isVisible());
+    auto *ok = part<QPushButton>(dialog.get(), "ok");
+    const auto *restart = part<QLabel>(dialog.get(), "restart");
+    QVERIFY(!restart->isVisible());
+    part<QSpinBox>(dialog.get(), "port")->setValue(other.serverPort());
+    QVERIFY(restart->isVisible());
     ok->click();
+    const auto *problem = part<QLabel>(dialog.get(), "problem");
+    QVERIFY(waitUntil([problem] { return problem->isVisible(); }, kLong));
+    QVERIFY2(problem->text().contains("port"_L1), qPrintable(problem->text()));
     QVERIFY(dialog->isVisible());
+    QVERIFY(restart->isVisible()); // its page is in front
     QCOMPARE(file(), before);
-    QCOMPARE(restarts.count(), 0);
-    part<QSpinBox>(dialog, "port")->setValue(0);
-    QVERIFY(!part<QLabel>(dialog, "restart")->isVisible());
-    part<QLineEdit>(dialog, "name")->setText(u"Attic"_s);
+    QCOMPARE(restartsNow.count(), 0);
+    part<QSpinBox>(dialog.get(), "port")->setValue(0);
+    QVERIFY(!restart->isVisible());
+    part<QLineEdit>(dialog.get(), "name")->setText(u"Attic"_s);
+    QVERIFY(restart->isVisible());
     ok->click();
-    QVERIFY(!dialog->isVisible());
-    QCOMPARE(restarts.count(), 1);
+    QVERIFY(isClosed(*dialog));
     QCOMPARE(QJsonDocument::fromJson(file())["name"_L1].toString(), u"Attic"_s);
+    QCOMPARE(restartsNow.count(), 1);
+
+    // Until it starts again, which is for whoever started it, the window says that it has to.
+    dialog = open();
+    QVERIFY(isLoaded(*dialog));
+    QCOMPARE(part<QLineEdit>(dialog.get(), "name")->text(), u"Attic"_s);
+    QVERIFY(part<QLabel>(dialog.get(), "restart")->isVisible());
+    const QSignalSpy wanted(dialog.get(), &CollectorSettingsDialog::restartWanted);
+    part<QPushButton>(dialog.get(), "ok")->click();
+    QVERIFY(isClosed(*dialog));
+    QCOMPARE(wanted.count(), 1);
+    QVERIFY(collector.stop());
 }
 
 // Neither dialog holds up its program, so both can be in this one.

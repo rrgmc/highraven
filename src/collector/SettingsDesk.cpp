@@ -1,0 +1,232 @@
+#include "collector/SettingsDesk.h"
+
+#include "collector/Board.h"
+
+#include <QCryptographicHash>
+#include <QJsonDocument>
+#include <QLoggingCategory>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+// What config.json holds of the shared settings. The tokens for GitHub and GitLab are shared too,
+// though no answer gives them.
+constexpr QLatin1StringView kSharedKeys[] = {"rules"_L1, "notify"_L1, "ntfy"_L1, "forges"_L1};
+
+[[noreturn]] void refuse(const QString &message)
+{
+    throw RequestError(RequestError::Kind::Invalid, message);
+}
+
+QJsonObject objectIn(const QJsonObject &body, QLatin1StringView key)
+{
+    const QJsonValue value = body.value(key);
+    if (!value.isObject())
+        refuse(u"\"%1\" is not an object"_s.arg(key));
+    return value.toObject();
+}
+
+// `changes` over `whole`.
+QJsonObject over(QJsonObject whole, const QJsonObject &changes)
+{
+    for (auto it = changes.begin(); it != changes.end(); ++it)
+        whole.insert(it.key(), it.value());
+    return whole;
+}
+
+bool isSharedSame(const CollectorConfig &a, const CollectorConfig &b)
+{
+    return a.rules == b.rules && a.notices == b.notices && a.ntfy == b.ntfy;
+}
+
+// Where a token for ntfy goes.
+bool isSameServer(const NtfyAddress &a, const NtfyAddress &b)
+{
+    return a.server.scheme() == b.server.scheme() && a.server.host() == b.server.host() &&
+           a.server.port() == b.server.port();
+}
+
+} // namespace
+
+SettingsDesk::SettingsDesk(const AppPaths &paths, Board &board, Store &store,
+                           const CollectorConfig &running, Hooks hooks, QObject *parent)
+    : QObject(parent),
+      m_paths(paths),
+      m_board(board),
+      m_store(store),
+      m_running(running),
+      m_hooks(std::move(hooks)),
+      m_revision(store.settingsRevision())
+{
+    // Changed by hand since the last start, or the first start.
+    if (const auto digest = fileDigest();
+        m_revision.number == 0 || (digest && *digest != m_revision.configDigest)) {
+        Store::SettingsRevision next{m_revision.number + 1, digest.value_or(QString())};
+        m_store.setSettingsRevision(next);
+        m_revision = next;
+    }
+    connect(&board, &Board::categoriesChanged, this, &SettingsDesk::noteChange);
+    connect(&board, &Board::accountNamesChanged, this, &SettingsDesk::noteChange);
+}
+
+SharedSettings SettingsDesk::shared() const
+{
+    SharedSettings settings;
+    settings.revision = m_revision.number;
+    settings.categories = m_board.categories();
+    const QHash<QString, QString> &names = m_board.accountNames();
+    for (auto it = names.cbegin(); it != names.cend(); ++it)
+        settings.accountNames.insert(it.key(), it.value());
+    settings.rules = m_running.rules;
+    settings.notices = m_running.notices;
+    settings.ntfy = m_running.ntfy;
+    settings.ntfy.token.clear();
+    settings.hasNtfyToken = !m_running.ntfy.token.isEmpty();
+    return settings;
+}
+
+SharedSettings SettingsDesk::changeShared(const QJsonObject &body)
+{
+    for (const QString &key : body.keys()) {
+        if (key != "rules"_L1 && key != "notify"_L1 && key != "ntfy"_L1)
+            refuse(u"\"%1\" is not changed here: only \"rules\", \"notify\" and \"ntfy\" are"_s.arg(
+                key));
+    }
+    const CollectorConfig before = file();
+    CollectorConfig after = before;
+    QString error;
+    if (body.contains("rules"_L1)) {
+        const auto rules =
+            Rules::fromJson(over(before.rules.toJson(), objectIn(body, "rules"_L1)), error);
+        if (!rules)
+            refuse(error);
+        after.rules = *rules;
+    }
+    if (body.contains("notify"_L1)) {
+        const auto notices = NoticeRules::fromJson(
+            over(before.notices.toJson(), objectIn(body, "notify"_L1)), error);
+        if (!notices)
+            refuse(error);
+        after.notices = *notices;
+    }
+    if (body.contains("ntfy"_L1)) {
+        const QJsonObject ntfy = objectIn(body, "ntfy"_L1);
+        const bool keepsToken = !ntfy.contains("token"_L1);
+        const auto address = NtfyAddress::fromJson(
+            over({{"address"_L1, before.ntfy.address()}, {"token"_L1, before.ntfy.token}}, ntfy),
+            error);
+        if (!address)
+            refuse(error);
+        // Whoever does not know the token must not have it sent somewhere else.
+        if (keepsToken && !before.ntfy.token.isEmpty() && address->isSet() &&
+            !isSameServer(*address, before.ntfy))
+            refuse(u"another server of ntfy needs the \"token\" again, or \"\" for none"_s);
+        after.ntfy = *address;
+    }
+    write(before, after);
+    const CollectorConfig now = file();
+    if (!isSharedSame(now, m_running)) {
+        m_hooks.apply(now);
+        m_running.rules = now.rules;
+        m_running.notices = now.notices;
+        m_running.ntfy = now.ntfy;
+        noteChange();
+    }
+    return shared();
+}
+
+OwnSettings SettingsDesk::own() const
+{
+    const CollectorConfig now = file();
+    OwnSettings own;
+    own.name = now.name;
+    own.listen = now.listen;
+    own.port = now.port.value_or(m_paths.ports().collector);
+    own.restart =
+        now.name != m_running.name || now.listen != m_running.listen || now.port != m_running.port;
+    return own;
+}
+
+OwnSettings SettingsDesk::changeOwn(const QJsonObject &body)
+{
+    for (const QString &key : body.keys()) {
+        if (key != "name"_L1 && key != "listen"_L1 && key != "port"_L1 && key != "role"_L1)
+            refuse(u"\"%1\" is not a setting of this collector's own"_s.arg(key));
+    }
+    if (const QJsonValue role = body.value("role"_L1);
+        !role.isUndefined() && role != QJsonValue("primary"_L1))
+        refuse(u"this collector can only be a primary"_s);
+    const CollectorConfig before = file();
+    CollectorConfig after = before;
+    QString error;
+    if (!CollectorConfig::readOwn(body, after, error))
+        refuse(error);
+    // The port that it is to listen on already, though the file does not say it.
+    if (after.port && after.port == before.port.value_or(m_paths.ports().collector))
+        after.port = before.port;
+    if (const QString why = m_hooks.whyNotAt(after); !why.isEmpty())
+        throw RequestError(RequestError::Kind::Conflict, why);
+    write(before, after);
+    return own();
+}
+
+void SettingsDesk::noteChange()
+{
+    try {
+        const Store::SettingsRevision next{m_revision.number + 1,
+                                           fileDigest().value_or(m_revision.configDigest)};
+        m_store.setSettingsRevision(next);
+        m_revision = next;
+    } catch (const StoreError &error) {
+        qWarning("cannot count a change of the settings: %s", qPrintable(error.message()));
+    }
+    emit changed();
+}
+
+CollectorConfig SettingsDesk::file() const
+{
+    QString error;
+    const auto config = CollectorConfig::load(m_paths, error);
+    if (!config) {
+        // The message can hold paths of this machine.
+        qWarning("cannot change the settings: %s", qPrintable(error));
+        throw RequestError(RequestError::Kind::Conflict,
+                           u"the collector's config.json has a mistake in it, which has to be put "
+                           "right there first: the collector's log names it"_s);
+    }
+    return *config;
+}
+
+std::optional<QString> SettingsDesk::fileDigest() const
+{
+    QString error;
+    const auto json = CollectorConfig::read(m_paths, error);
+    if (!json)
+        return std::nullopt;
+    QJsonObject shared;
+    for (const QLatin1StringView key : kSharedKeys) {
+        if (json->contains(key))
+            shared.insert(key, json->value(key));
+    }
+    return QString::fromLatin1(
+        QCryptographicHash::hash(QJsonDocument(shared).toJson(QJsonDocument::Compact),
+                                 QCryptographicHash::Sha256)
+            .toHex());
+}
+
+void SettingsDesk::write(const CollectorConfig &before, const CollectorConfig &after) const
+{
+    QString error;
+    if (!CollectorConfig::change(m_paths, before, after, error)) {
+        qWarning("cannot change the settings: %s", qPrintable(error));
+        throw RequestError(RequestError::Kind::Failed,
+                           u"the collector cannot write its config.json"_s);
+    }
+}
+
+} // namespace highraven

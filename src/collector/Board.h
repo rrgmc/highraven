@@ -100,6 +100,8 @@ public:
     QList<Account> accounts() const;
     // An empty name takes it away. Several accounts may have the same one.
     void setAccountName(const QString &id, const QString &name);
+    // By the account's ID, also of those that no session has any more.
+    const QHash<QString, QString> &accountNames() const { return m_accountNames; }
 
     // The entries older than the one that the cursor `before` names; empty starts at the newest.
     // Of one kind, or of all.
@@ -137,7 +139,8 @@ public:
 
 signals:
     void sessionsChanged(const QSet<QString> &ids);
-    void categoriesChanged();
+    void categoriesChanged(); // or the projects' defaults
+    void accountNamesChanged();
     void activityChanged();
     void noticeAdded();
     void forgeTroublesChanged();

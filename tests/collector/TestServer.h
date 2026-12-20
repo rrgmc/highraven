@@ -9,6 +9,7 @@
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
 #include "collector/QtHttpServer.h"
+#include "collector/SettingsDesk.h"
 #include "secure/TestServer.h"
 #include "secure/Tls.h"
 
@@ -51,7 +52,15 @@ public:
                  ForgePoller::Settings{
                      .config = {}, .notices = notices, .clock = [this] { return board.time(); }}),
           m_forgeSettings(paths, forges),
-          m_api(*board, stream, machines, pairing, claims, m_forgeSettings, QStringLiteral("Home")),
+          settings(
+              paths, *board, board.store(), runningConfig(paths),
+              SettingsDesk::Hooks{.whyNotAt = [](const CollectorConfig &) { return QString(); },
+                                  .apply =
+                                      [this](const CollectorConfig &now) {
+                                          board->setRules(now.rules, now.notices);
+                                      }}),
+          m_api(*board, stream, machines, pairing, claims, m_forgeSettings, settings,
+                QStringLiteral("Home")),
           server([this](const HttpRequest &request) { return m_api.answer(request); },
                  [this](const RequestHead &head, const QHostAddress &from) {
                      return m_api.admit(head, from);
@@ -62,9 +71,20 @@ public:
                       TokenHash::of(kToken.toUtf8()), false});
         machines.setOwner(TokenHash::of(kOwnerToken.toUtf8()));
         QObject::connect(&machines, &Machines::removed, &stream, &LiveStream::dismiss);
+        QObject::connect(&settings, &SettingsDesk::changed, &stream, &LiveStream::tellSettings);
         m_network.setProxy(QNetworkProxy::NoProxy);
         if (!server.listen(QHostAddress::LocalHost, port))
             qFatal("cannot listen: %s", qPrintable(server.errorString()));
+    }
+
+    // What a collector would start with in that folder.
+    static CollectorConfig runningConfig(const AppPaths &paths)
+    {
+        QString error;
+        const auto config = CollectorConfig::load(paths, error);
+        if (!config)
+            qFatal("no config: %s", qPrintable(error));
+        return *config;
     }
 
     static const CollectorIdentity &identity()
@@ -132,6 +152,11 @@ public:
 
 private:
     ForgeSettings m_forgeSettings;
+
+public:
+    SettingsDesk settings;
+
+private:
     Api m_api;
 
 public:

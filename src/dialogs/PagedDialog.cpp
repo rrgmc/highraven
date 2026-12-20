@@ -6,6 +6,7 @@
 #include <QFormLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QPointer>
 #include <QPushButton>
 #include <QTabWidget>
 #include <QVBoxLayout>
@@ -24,10 +25,15 @@ PagedDialog::PagedDialog(QWidget *parent) : QDialog(parent)
     m_buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     okButton()->setObjectName(u"ok"_s);
     connect(m_buttons, &QDialogButtonBox::accepted, this, [this] {
-        const QString problem = apply();
-        say(problem);
-        if (problem.isEmpty())
-            accept();
+        okButton()->setEnabled(false);
+        applyThen([dialog = QPointer<PagedDialog>(this)](const QString &problem) {
+            if (!dialog)
+                return;
+            dialog->okButton()->setEnabled(true);
+            dialog->say(problem);
+            if (problem.isEmpty())
+                dialog->accept();
+        });
     });
     connect(m_buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 

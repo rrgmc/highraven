@@ -106,6 +106,11 @@ void LiveStream::dismiss(qint64 machine)
     }
 }
 
+void LiveStream::tellSettings()
+{
+    note([](Client &client) { client.settings = true; });
+}
+
 void LiveStream::end()
 {
     m_ended = true;
@@ -165,6 +170,7 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
     const bool categories = std::exchange(client.categories, false);
     const bool activity = std::exchange(client.activity, false);
     const bool forges = std::exchange(client.forges, false);
+    const bool settings = std::exchange(client.settings, false);
     const QSet<QString> changed = std::exchange(client.sessions, {});
     QByteArray text;
     try {
@@ -186,6 +192,8 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
                 text += message(
                     "forges", {{QStringLiteral("troubles"), toJsonArray(m_board.forgeTroubles())}});
             }
+            if (settings)
+                text += message("settings", {});
         }
         if (notices) {
             const QList<Notice> missed = m_board.noticesAfter(client.lastNotice);

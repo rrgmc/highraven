@@ -51,12 +51,11 @@ CollectorConfig CollectorConfig::defaults(const AppPaths &paths)
     return config;
 }
 
-std::optional<CollectorConfig> CollectorConfig::parsed(const QJsonObject &json,
-                                                       CollectorConfig config, QString &error)
+bool CollectorConfig::readOwn(const QJsonObject &json, CollectorConfig &config, QString &error)
 {
     const auto fail = [&error](const QString &why) {
         error = why;
-        return std::nullopt;
+        return false;
     };
     if (const QJsonValue name = json.value("name"_L1); !name.isUndefined()) {
         config.name = name.toString().trimmed();
@@ -79,6 +78,14 @@ std::optional<CollectorConfig> CollectorConfig::parsed(const QJsonObject &json,
             return fail(u"\"port\" is not a port"_s);
         config.port = static_cast<quint16>(number);
     }
+    return true;
+}
+
+std::optional<CollectorConfig> CollectorConfig::parsed(const QJsonObject &json,
+                                                       CollectorConfig config, QString &error)
+{
+    if (!readOwn(json, config, error))
+        return std::nullopt;
     const auto rules = Rules::fromJson(json.value("rules"_L1).toObject(), error);
     if (!rules)
         return std::nullopt;

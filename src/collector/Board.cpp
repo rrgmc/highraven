@@ -608,6 +608,7 @@ void Board::setAccountName(const QString &id, const QString &name)
         m_accountNames.remove(id);
     else
         m_accountNames.insert(id, clean);
+    emit accountNamesChanged();
     emit sessionsChanged(sessions);
     emit activityChanged(); // its entries name the account
 }

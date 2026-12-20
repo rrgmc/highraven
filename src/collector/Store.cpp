@@ -37,6 +37,8 @@ QVariant idOrNull(qint64 id)
 }
 
 const QString kLogStart = u"log_start"_s;
+const QString kSettingsRevision = u"settings_revision"_s;
+const QString kSettingsDigest = u"settings_digest"_s;
 const QString kWatchedKinds = u"watched_kinds"_s;
 
 } // namespace
@@ -352,6 +354,19 @@ Time Store::logStart() const
 void Store::setLogStart(Time time)
 {
     setSetting(kLogStart, timeToText(time));
+}
+
+Store::SettingsRevision Store::settingsRevision() const
+{
+    return {setting(kSettingsRevision).toLongLong(), setting(kSettingsDigest)};
+}
+
+void Store::setSettingsRevision(const SettingsRevision &revision)
+{
+    Transaction transaction(*this);
+    setSetting(kSettingsRevision, QString::number(revision.number));
+    setSetting(kSettingsDigest, revision.configDigest);
+    transaction.commit();
 }
 
 QString Store::setting(const QString &name) const

@@ -14,8 +14,8 @@
 namespace highraven
 {
 
-// The collector's config.json, which nobody has to write, and which its settings window changes
-// (tray/CollectorSettingsDialog.h):
+// The collector's config.json, which nobody has to write, and which the API changes
+// (collector/SettingsDesk.h):
 //   {"name": "Home", "listen": "127.0.0.1", "port": 47611, "rules": {"stuck": "20m"},
 //    "notify": {"error": true}, "ntfy": {"address": "http://ntfy.example/topic", "token": "…"},
 //    "forges": [{"host": "github.com", "kind": "github", "token": "…"}]}
@@ -42,6 +42,9 @@ struct CollectorConfig {
                        const CollectorConfig &after, QString &error);
     // The file itself, empty when there is none. Gives nothing for one that is not JSON.
     static std::optional<QJsonObject> read(const AppPaths &paths, QString &error);
+    // Takes "name", "listen" and "port" from `json` into `config`, where they are there. Gives
+    // false for a wrong one, and says which in `error`.
+    static bool readOwn(const QJsonObject &json, CollectorConfig &config, QString &error);
 
 private:
     static CollectorConfig defaults(const AppPaths &paths);

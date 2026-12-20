@@ -14,6 +14,7 @@ class ForgeSettings;
 class LiveStream;
 class Machines;
 class PairingDesk;
+class SettingsDesk;
 
 // The collector's API (docs/protocol.md, "API"): from a request to the board and back.
 class Api
@@ -21,7 +22,7 @@ class Api
 public:
     // `name` is the collector's.
     Api(Board &board, LiveStream &stream, Machines &machines, PairingDesk &pairing,
-        ClaimDesk &claims, ForgeSettings &forges, const QString &name);
+        ClaimDesk &claims, ForgeSettings &forges, SettingsDesk &settings, const QString &name);
 
     // How much the caller of a request may send with it.
     HttpServer::Admission admit(const RequestHead &head, const QHostAddress &from);
@@ -41,6 +42,7 @@ private:
     HttpResponse machineRoute(const HttpRequest &request, const Access &access);
     HttpResponse pairingRoute(const HttpRequest &request);
     HttpResponse forgeRoute(const HttpRequest &request);
+    HttpResponse settingsRoute(const HttpRequest &request);
 
     Board &m_board;
     LiveStream &m_stream;
@@ -48,6 +50,7 @@ private:
     PairingDesk &m_pairing;
     ClaimDesk &m_claims;
     ForgeSettings &m_forges;
+    SettingsDesk &m_settings;
     const QString m_name;
 };
 
