@@ -27,8 +27,7 @@
     {
       "name": "windows-ci",
       "inherits": "windows-ninja",
-      "displayName": "Windows as CI builds it: without precompiled headers",
-      "cacheVariables": { "HIGHRAVEN_PRECOMPILE": "OFF" }
+      "displayName": "Windows as CI builds it"
     },
     {
       "name": "macos",
