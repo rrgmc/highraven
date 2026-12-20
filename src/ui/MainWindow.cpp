@@ -111,6 +111,7 @@ struct MainWindow::Private {
     QTimer saveSoon;
     UiSettings settings;
     std::unique_ptr<Autostart> autostart;
+    Notices *notices = nullptr;
     std::unique_ptr<AppTray> tray;
     QList<QPointer<QWidget>> hidden; // the other windows that hid with this one
     bool pendingStart = false;       // started hidden, and not shown yet
@@ -518,9 +519,10 @@ MainWindow::~MainWindow()
 }
 
 void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
-                         std::unique_ptr<Autostart> autostart)
+                         std::unique_ptr<Autostart> autostart, Notices *notices)
 {
     d->autostart = std::move(autostart);
+    d->notices = notices;
     AppTray::Commands commands;
     commands.show = [this] { showInFront(); };
     commands.toggle = [this] { toggleApp(); };
@@ -543,7 +545,7 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
             QApplication::quit();
     };
     d->tray = std::make_unique<AppTray>(windowTitle(), std::move(commands), std::move(place),
-                                        std::move(key), d->autostart.get());
+                                        std::move(key), d->autostart.get(), notices);
     connect(d->tray.get(), &AppTray::gaveUp, this, [this] {
         if (!std::exchange(d->pendingStart, false))
             return;
@@ -769,7 +771,7 @@ void MainWindow::showSettings()
         d->autostart ? std::optional<bool>(d->autostart->state() == Autostart::State::On)
                      : std::nullopt;
     SettingsDialog dialog(
-        d->settings, wasAtSignIn, d->tray->isPossible(),
+        d->settings, wasAtSignIn, d->tray->isPossible(), d->notices,
         [this, wasAtSignIn](const UiSettings &settings, bool startAtSignIn) {
             if (const QString problem = d->tray->apply(settings); !problem.isEmpty())
                 return problem;

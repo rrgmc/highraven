@@ -187,8 +187,8 @@ void CollectorButton::pick(const QString &id)
         question.setObjectName(u"confirmOther"_s);
         question.setTextFormat(Qt::PlainText);
         question.setInformativeText(
-            tr("\"%1\" answers, and notifications go on coming from it. High Raven shows the other "
-               "one until you choose the main collector again, or until it ends.")
+            tr("\"%1\" answers. High Raven shows the other one, and its notifications, until you "
+               "choose the main collector again, or until you quit High Raven.")
                 .arg(dialogs::shortName(this, main.name)));
         const auto *yes = question.addButton(tr("Show It"), QMessageBox::AcceptRole);
         question.setDefaultButton(QMessageBox::Cancel);

@@ -66,6 +66,7 @@ chmod 755 "$uninstall"
 scripts main
 files main --scripts "$WORK/scripts/main"
 files collector
+only_scripts start-ui
 only_scripts start-reporter
 only_scripts start-collector
 only_scripts finish

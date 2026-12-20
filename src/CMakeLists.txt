@@ -12,6 +12,7 @@ add_subdirectory(discovery)     # Core, Network
 add_subdirectory(paired)        # Core, Network
 add_subdirectory(platform/channel) # Core, Network
 add_subdirectory(platform/notify)  # Core, and DBus on Linux
+add_subdirectory(notices)       # Core, Network
 add_subdirectory(platform/gui)  # Widgets
 add_subdirectory(dialogs)       # Widgets
 add_subdirectory(reporter)      # Core, Network

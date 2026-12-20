@@ -8,11 +8,12 @@ Windows 10 (version 1809) or newer, 64 bits.
 
 1. Start `highraven-<version>-windows-x64.exe`. SmartScreen warns about a program that it does not know: choose **More info**, then **Run anyway**.
 2. Keep **Collector** ticked on the computer that is always on, which is also the one when there is only one. On a laptop it is for the time away from that one. Tick **Start the collector when I sign in** on the one that is always on; it is off at first, and the collector then runs only when you open it from the Start menu.
-3. On the last page, leave **Start High Raven** ticked. When the collector starts for the first time, Windows asks whether other computers may reach it. Allow it on private networks, or only this computer's own sessions will show.
+3. Leave **Start High Raven when I sign in** ticked: notifications show only while it runs. It starts without its window, beside the clock.
+4. On the last page, leave **Start High Raven** ticked. When the collector starts for the first time, Windows asks whether other computers may reach it. Allow it on private networks, or only this computer's own sessions will show.
 
 It installs for your user alone, in `%LOCALAPPDATA%\Programs\HighRaven`, and needs no administrator. Start it from Explorer or from a terminal of your own, not from a session of the Claude Desktop app, whose programs [see folders and a registry of their own](platforms.md).
 
-To upgrade, start the setup of the new version. It stops what runs, keeps your choices, and starts Reporter and the collector again. Sessions go on, and their events wait until then. The window opens again when you press **Finish** with **Start High Raven** ticked.
+To upgrade, start the setup of the new version. It stops what runs, keeps your choices, and starts Reporter and the collector again. Sessions go on, and their events wait until then. The window opens again when you press **Finish** with **Start High Raven** ticked. Up to version 0.3 Reporter showed the notifications; now High Raven does, so turn on **Start High Raven when I sign in** in its settings after that upgrade.
 
 The collector can also run as a [Windows service](#the-collector-as-a-windows-service), with nobody signed in.
 
@@ -39,9 +40,10 @@ macOS 13 or newer, Apple silicon or Intel.
 
 1. Open `highraven-<version>-macos.pkg`. It asks for an administrator's password, as it installs in `/Applications`.
 2. Choose whether this computer has a collector. Keep it on the computer that is always on, which is also the one when there is only one, and tick **Start the collector when I sign in** there. On a laptop it is for the time away from that one, and runs only when you open **High Raven Collector**.
-3. High Raven starts. Allow the notifications, and the connections to the local network.
+3. Leave **Start High Raven when I sign in** ticked: notifications show only while it runs. It starts without its window, in the menu bar.
+4. High Raven starts. Allow its notifications, and the connections to the local network.
 
-To upgrade, open the new one. It stops what runs, keeps your choices, and starts it again. Leaving the collector out then leaves the one that is there. What starts at sign-in is changed in the menu of each icon.
+To upgrade, open the new one. It stops what runs, keeps your choices, and starts it again. Leaving the collector out then leaves the one that is there. What starts at sign-in is changed in the settings of each app. After an upgrade from version 0.3 or older, turn it on for High Raven, which now shows the notifications in place of Reporter.
 
 To remove it, open **Uninstall High Raven** in the folder `/Library/Application Support/High Raven`. In the Finder, **Go > Go to Folder…** takes you there. It takes the hooks out of the settings of Claude Code, Codex and Antigravity, and the apps out of the sign-in entries first. Without that, every session shows an error for the missing program, so do not just drag the apps to the Trash.
 
@@ -102,7 +104,7 @@ tar -xzf highraven-<version>-linux-x86_64.tar.gz -C ~
 sh ~/highraven/install.sh
 ```
 
-That also puts **High Raven**, **High Raven Reporter** and **High Raven Collector** into your own menu. Start Reporter, and the collector on the computer that is always on, then High Raven. Whether they start when you sign in is in the menu of each icon. GNOME shows such icons only with an extension. Without one, `~/highraven/highraven-reporter autostart on` and `~/highraven/highraven-collector autostart on` do the same. After moving the folder, run `install-desktop.sh` in it, and put the [hooks](#the-hooks) in again.
+That also puts **High Raven**, **High Raven Reporter** and **High Raven Collector** into your own menu. Start Reporter, and the collector on the computer that is always on, then High Raven. Whether they start when you sign in is in the settings of each. High Raven shows the notifications, so let it start too. GNOME shows such icons only with an extension. Without one, closing High Raven's window ends it, and `~/highraven/highraven autostart on`, `~/highraven/highraven-reporter autostart on` and `~/highraven/highraven-collector autostart on` do the same. After moving the folder, run `install-desktop.sh` in it, and put the [hooks](#the-hooks) in again.
 
 A desktop nearly always has what the windows need. When one does not open, install these on Debian and Ubuntu:
 
@@ -188,6 +190,10 @@ On a computer without a display, or in a script, the commands do the same, with 
 **Codex** is in the same window, or `install --agent codex` without `--dir`. It skips new hooks until you trust them once: type `/hooks` in Codex, or open **Settings > Hooks** in its app. `status --agent codex` says whether that is still to do. After an update that changes the hooks, trust them again.
 
 **Antigravity** is there too, or `install --agent antigravity`. Its app and its command line share one file of hooks, so one step covers both. Restart the app after it. Use version 2.41.1 of the app, or 1.5.30 of `agy`, or a newer one: an older one may refuse its tools because of a hook. It does not say when it waits for an approval, so that shows as **May need you** once a tool has been silent for a while.
+
+## Notifications
+
+High Raven shows one when a session has waited for you for a minute, on the computer that you use. It does so while it runs, also with its window closed: its icon stays in the tray or the menu bar until you choose **Quit** there. What shows on a computer is under **Notifications** in **File > Settings…**. A computer needs no Reporter and no coding agent for it, only High Raven, [connected to the collector](#more-computers).
 
 ## More computers
 

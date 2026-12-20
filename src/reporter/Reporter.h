@@ -3,7 +3,6 @@
 #include "platform/channel/UiOpener.h"
 #include "platform/core/Autostart.h"
 #include "platform/core/InstanceLock.h"
-#include "platform/notify/Notifier.h"
 #include "reporter/Intake.h"
 #include "reporter/ReporterConfig.h"
 
@@ -20,7 +19,6 @@ namespace highraven
 class CollectorWatch;
 class BrokenTurns;
 class Liveness;
-class Notices;
 class Outbox;
 class ProgramChannel;
 class SessionCache;
@@ -37,8 +35,6 @@ public:
     // What it has from the system around it.
     struct Options {
         bool tray = false;                    // it has an icon
-        std::unique_ptr<Notifier> notifier;   // null shows no notifications,
-        QString whyNoNotifier;                // for this reason
         std::unique_ptr<Autostart> autostart; // null stays off the logon entries
         UiOpener::Start startUi;              // empty for the real one
     };
@@ -70,15 +66,13 @@ public:
 
     // For the `status` command and the icon's menu.
     QJsonObject status() const;
-    // While it runs.
-    Notices &notices() { return *m_notices; }
 
     // Null for a copy that stays off the logon entries.
     const Autostart *autostart() const { return m_options.autostart.get(); }
     bool setAutostart(bool on, QString *error);
 
-    // Shows the UI, or a session in it, and starts it when it does not run.
-    void openUi(const QString &sessionId = {});
+    // Shows the UI, and starts it when it does not run.
+    void openUi();
 
 private:
     void answer(const QJsonObject &request, const std::function<void(const QJsonObject &)> &done);
@@ -100,7 +94,6 @@ private:
     std::unique_ptr<Intake> m_intake;
     std::unique_ptr<Liveness> m_liveness;
     std::unique_ptr<BrokenTurns> m_brokenTurns;
-    std::unique_ptr<Notices> m_notices;
     std::unique_ptr<UiOpener> m_ui;
     std::unique_ptr<ProgramChannel> m_channel;
     bool m_running = false;

@@ -1,21 +1,22 @@
 #pragma once
 
+#include "dialogs/PagedDialog.h"
 #include "ui/UiSettings.h"
-
-#include <QDialog>
 
 #include <functional>
 #include <optional>
 
 class QCheckBox;
 class QKeySequenceEdit;
-class QLabel;
+class QLineEdit;
 
 namespace highraven
 {
 
-// "Settings…": those of the whole app. A panel has its own.
-class SettingsDialog : public QDialog
+class Notices;
+
+// "Settings…": those of the whole app, and its notifications. A panel has its own.
+class SettingsDialog : public PagedDialog
 {
     Q_OBJECT
 
@@ -25,18 +26,26 @@ public:
 
     // `startAtSignIn`: empty for a copy that stays off the logon entries.
     // `hasTray`: whether this desktop shows tray icons.
+    // `notices` may be null: then there is nothing to set about them.
     SettingsDialog(const UiSettings &settings, std::optional<bool> startAtSignIn, bool hasTray,
-                   Apply apply, QWidget *parent);
+                   Notices *notices, Apply apply, QWidget *parent);
+
+protected:
+    QString apply() override;
 
 private:
-    void save();
+    void addGeneral(const UiSettings &settings, std::optional<bool> startAtSignIn, bool hasTray);
+    void addNotifications();
 
+    Notices *const m_notices;
     const Apply m_apply;
     QCheckBox *m_close = nullptr;
     QCheckBox *m_minimise = nullptr;
     QCheckBox *m_startAtSignIn = nullptr;
     QKeySequenceEdit *m_key = nullptr;
-    QLabel *m_problem = nullptr;
+    QCheckBox *m_notify = nullptr;
+    QCheckBox *m_onlyInUse = nullptr;
+    QLineEdit *m_machines = nullptr;
 };
 
 } // namespace highraven

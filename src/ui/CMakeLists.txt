@@ -81,6 +81,6 @@ highraven_add_library(highraven_ui
     style/PopupFrame.cpp style/PopupFrame.h
     style/SwitchBox.cpp style/SwitchBox.h)
 target_link_libraries(highraven_ui PUBLIC
-    highraven_dialogs highraven_platform_channel highraven_platform_gui highraven_protocol highraven_tray
-    highraven_ui_data
+    highraven_dialogs highraven_notices highraven_platform_channel highraven_platform_gui
+    highraven_protocol highraven_tray highraven_ui_data
     Qt6::Network Qt6::Svg Qt6::Widgets)

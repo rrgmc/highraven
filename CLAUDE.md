@@ -26,7 +26,7 @@ Qt 6.10.3 comes from `scripts/setup.ps1` or `setup.sh`, into `$QT_ROOT` or `.qt/
 - Code for one system is in `<Thing>_windows.cpp`, `_posix.cpp`, `_mac.mm` or `_linux.cpp`, behind one header.
 - The UI is in `src/ui`: `layout` (copied from Mirante), `panels` (the interface of every panel, in `PanelType.h`), `dashboard` and `style`. To look at it without showing a window, build the target `highraven_pictures` and run it with a folder.
 - The app icons are drawn in `src/platform/gui/AppPicture.cpp`. After changing them, build the target `highraven_icons` and commit what it writes to `resources/`.
-- `src/tray` has the icons, menus and settings windows of Reporter and the collector, `src/platform/notify` the notifications. Every test runs with `HIGHRAVEN_NO_SYSTEM` set: code that changes the system (notifications, logon entries, the registry) must ask `maySetUpSystem()` first.
+- `src/tray` has the icons, menus and settings windows of Reporter and the collector. Only the UI shows notifications: `src/notices` follows the collector's notices, `src/platform/notify` shows them. Every test runs with `HIGHRAVEN_NO_SYSTEM` set: code that changes the system (notifications, logon entries, the registry) must ask `maySetUpSystem()` first.
 - Paths, ports, lock and socket names come only from `AppPaths`.
 
 ## Rules
