@@ -31,6 +31,14 @@ QString noticeHeading(const QString &kind)
         return words("CI failed");
     if (kind == "pr_merged"_L1)
         return words("Merged");
+    if (kind == "pr_blocked"_L1)
+        return words("PR blocked");
+    if (kind == "ready_to_merge"_L1)
+        return words("Ready to merge");
+    if (kind == "all_merged"_L1)
+        return words("All merged");
+    if (kind == "not_landed"_L1)
+        return words("Not landed");
     if (kind == "main_away"_L1)
         return words("Collector away");
     return {};
@@ -53,9 +61,49 @@ QString noticePlace(const Notice &notice)
 QString noticeBody(const Notice &notice)
 {
     const QString place = noticePlace(notice);
-    if (notice.question.isEmpty())
+    const QString about = notice.question.isEmpty() ? statusReason(notice.status) : notice.question;
+    if (about.isEmpty())
         return place;
-    return place.isEmpty() ? notice.question : notice.question + u" ("_s + place + u')';
+    return place.isEmpty() ? about : about + u" ("_s + place + u')';
+}
+
+QString statusReason(const SessionStatus &status)
+{
+    using Reason = SessionStatus::Reason;
+    const auto why = [&status]() -> QString {
+        switch (status.reason) {
+        case Reason::ChecksFailed:
+            return words("a check failed");
+        case Reason::Conflict:
+            return words("conflict");
+        case Reason::ChangesRequested:
+            return words("changes requested");
+        case Reason::Queue:
+            return words("in the merge queue");
+        case Reason::Checks:
+            return words("waits on its checks");
+        case Reason::Review:
+            return words("waits on a review");
+        case Reason::Forge:
+            return words("not known yet whether it can be merged");
+        case Reason::Open:
+            return words("open");
+        case Reason::Draft:
+            return words("a draft");
+        case Reason::NoPull:
+            return words("no pull request");
+        case Reason::NotPushed:
+            return words("not pushed");
+        case Reason::None:
+            break;
+        }
+        return {};
+    }();
+    const QString what =
+        status.pull.isEmpty() ? status.branch : u'#' + status.pull.section(u'/', -1);
+    if (what.isEmpty() || why.isEmpty())
+        return what + why;
+    return what + u": "_s + why;
 }
 
 } // namespace highraven

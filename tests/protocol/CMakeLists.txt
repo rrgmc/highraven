@@ -10,3 +10,6 @@ highraven_add_test(tst_session
 highraven_add_test(tst_text
     SOURCES tst_text.cpp
     LIBRARIES highraven_protocol)
+highraven_add_test(tst_sessionstatus
+    SOURCES tst_sessionstatus.cpp
+    LIBRARIES highraven_protocol)

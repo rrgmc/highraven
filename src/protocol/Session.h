@@ -5,6 +5,7 @@
 #include "protocol/Forge.h"
 #include "protocol/OpenLinks.h"
 #include "protocol/SessionState.h"
+#include "protocol/SessionStatus.h"
 #include "protocol/Time.h"
 
 #include <QJsonObject>
@@ -86,7 +87,8 @@ struct Session {
     std::optional<Capabilities> capabilities; // nothing when its agent never said
 
     // Worked out by the collector when it answers.
-    bool stuck = false; // possibly
+    SessionStatus status; // statusOf() it
+    bool stuck = false;   // possibly
     bool stale = false;
     bool archived = false;
     SessionCategory category;

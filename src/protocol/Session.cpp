@@ -78,6 +78,8 @@ QJsonObject Session::toJson() const
         json.insert("open"_L1, open.toJson());
     if (capabilities)
         json.insert("capabilities"_L1, capabilities->toJson());
+    if (status.kind != SessionStatus::Kind::Unknown)
+        json.insert("status"_L1, status.toJson());
     put(json, "stuck"_L1, stuck);
     put(json, "stale"_L1, stale);
     put(json, "archived"_L1, archived);
@@ -132,6 +134,10 @@ Session Session::fromJson(const QJsonObject &json)
     session.archived = json.value("archived"_L1).toBool();
     session.category = SessionCategory::fromJson(json.value("category"_L1).toObject());
     session.times = WorkTimes::readFrom(json);
+    // An older collector does not tell it, and a newer one may tell one that is not known here.
+    session.status = SessionStatus::fromJson(json.value("status"_L1).toObject());
+    if (session.status.kind == SessionStatus::Kind::Unknown)
+        session.status = statusOf(session);
     return session;
 }
 

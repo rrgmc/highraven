@@ -87,6 +87,9 @@ struct Repo {
     QString headSha;
     Time touchedAt{};
     bool isWorktree = false; // not the main checkout, as far as is known
+    // Where the head was when the session was first at this branch. The collector notes it: while
+    // it is still there, the session has committed nothing.
+    QString firstSha;
 
     QJsonObject toJson() const;
     static Repo fromJson(const QJsonObject &json);
