@@ -6,6 +6,7 @@
 #include <QCoreApplication>
 #include <QStringList>
 
+#include <optional>
 #include <vector>
 
 namespace highraven
@@ -48,6 +49,15 @@ public:
     static QString howKnown(const Session &session, Time now);
     // What its agent cannot report, in words: "the context window". Empty when it never said.
     static QStringList notReported(const Session &session);
+    // What Reporter cannot read of it, in words: "the task list". Empty when all is well.
+    static QStringList unreadable(const Session &session);
+
+    // What it works on now: the step in progress of its agent's list, or null.
+    static const Task *currentStep(const Session &session);
+    // "7/8", that step, and for how long.
+    static void addStep(RowLine &line, const Session &session, Time now);
+    // Of one that stopped before its list was done: how far it came.
+    static std::optional<Tag> unfinishedTag(const Session &session);
     // "No context window from Antigravity", in place of a number that never comes. Empty when the
     // agent reports it, or did not say.
     static QString noTokens(const Session &session);

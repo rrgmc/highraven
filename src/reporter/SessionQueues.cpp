@@ -65,6 +65,7 @@ struct SessionQueues::Work {
     AgentEvent read;
     QStringList repositories; // the folders of event.repos, in the same order
     bool looksOn = false;     // whether it goes out is up to the transcript
+    bool sawTokens = false;   // a line of the transcript that is about them, readable or not
     std::optional<ProcessIdentity> gone = std::nullopt; // an end that the agent did not say
     QString brokenOffAfter = {};                        // the same for a turn, which was this
     std::optional<CachedSession::OpenTurn> openTurn = std::nullopt;
@@ -112,6 +113,15 @@ void SessionQueues::setHandled(std::function<void(const QString &)> handled)
 void SessionQueues::take(const HandOver &handOver)
 {
     auto read = readAgentEvent(handOver);
+    if (const Agent *agent = agentNamed(handOver.agent)) {
+        const Agent::HookFields fields = agent->hookFields();
+        FormatCheck check;
+        check.expect(Reading::Hooks,
+                     !handOver.input.value(fields.event).toString().isEmpty() &&
+                         !handOver.input.value(fields.session).toString().isEmpty(),
+                     u"a hook has no %1 or no %2"_s.arg(fields.event, fields.session));
+        m_formats.note(handOver.agent, check, QDateTime::currentDateTimeUtc());
+    }
     if (!read) {
         m_handled(handOver.id); // it says nothing that anyone needs
         return;
@@ -378,6 +388,7 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         session->lastEvent = QDateTime::currentDateTimeUtc();
         session->lastEventId = id;
         session->record(read, m_config.summaries.prompts);
+        noteFormats(*session, read.check);
         if (event.open)
             session->localLink = event.open->local;
         noteProcess(*session, read);
@@ -400,6 +411,8 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
     }
     if (read.call)
         event.prUrls = pullRequestsOf(*read.call);
+    if (session->tasksChanged)
+        event.tasks = session->tasks.tasks();
     if (event.type == EventType::TurnEnd) {
         addTurnEnd(event, *session);
         addReplyQuestion(event, *session, read.reply);
@@ -569,6 +582,7 @@ bool SessionQueues::goesOut(AgentEvent &read, CachedSession &session, bool hasGo
         if (read.event.prUrls.isEmpty())
             return false;
         read.event.type = EventType::PullRequestLink; // which says nothing else
+        read.event.tasks.reset();
     }
     return m_throttle.passes(read.event);
 }
@@ -670,6 +684,9 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
                 return;
             }
             session->tokens = std::move(reading->tokens);
+            noteFormats(*session, reading->read->check);
+            work->sawTokens =
+                work->sawTokens || reading->read->check.has(highraven::Reading::Tokens);
             if (event.replyInTranscript && !reading->read->reply.isEmpty())
                 work->read.reply = reading->read->reply;
             const bool found = event.replyInTranscript ? !event.reply.isEmpty()
@@ -686,6 +703,14 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
                     m_options.transcriptPause, Qt::PreciseTimer, this,
                     [this, work, since, found] { readTokensAgain(work, since, found); });
                 return;
+            }
+            // A turn that ended has a reply. With none in all of the file, not even one that cannot
+            // be read, the lines themselves are others now.
+            if (waits && ofTurn && !event.failureInTranscript && !work->sawTokens &&
+                reading->read->position.offset > 0 && session->tokens.total() == TokenUse()) {
+                FormatCheck check;
+                check.wrong(highraven::Reading::Tokens, u"the transcript has no replies"_s);
+                noteFormats(*session, check);
             }
             // Another try goes on with the turn, or an earlier one has reported it.
             const bool noFailure =
@@ -741,15 +766,46 @@ void SessionQueues::addCapabilities(Event &event, CachedSession *session)
     m_cache.save(event.sessionKey());
 }
 
+void SessionQueues::noteFormats(CachedSession &session, const FormatCheck &check)
+{
+    session.note(check);
+    m_formats.note(session.agent, check, QDateTime::currentDateTimeUtc());
+}
+
+// With what the collector was not told yet. That is said only once, so it is kept until the event
+// is safe, and what is no event of the session's own does not take it.
+bool SessionQueues::send(Event &event, CachedSession *session)
+{
+    addCapabilities(event, session);
+    const bool isOwn = event.type != EventType::Summary &&
+                       event.type != EventType::PullRequestLink &&
+                       event.type != EventType::SessionEnd;
+    if (isOwn && session && session->unreadableChanged)
+        event.unreadable = session->unreadable;
+    const bool safe = m_sink.send(event);
+    if (!session)
+        return safe;
+    if (!safe) {
+        if (event.capabilities)
+            session->capabilities.reset(); // it comes again from the spool
+        return false;
+    }
+    if (!isOwn || (!event.tasks && !event.unreadable))
+        return true;
+    if (event.tasks)
+        session->tasksChanged = false;
+    if (event.unreadable)
+        session->unreadableChanged = false;
+    m_cache.save(event.sessionKey());
+    return true;
+}
+
 void SessionQueues::finish(const WorkPointer &work)
 {
     const AgentEvent &read = work->read;
     Event &event = work->read.event;
     CachedSession *session = m_cache.find(work->key);
-    addCapabilities(event, session);
-    bool safe = m_sink.send(event);
-    if (!safe && session && event.capabilities)
-        session->capabilities.reset(); // it comes again from the spool
+    bool safe = send(event, session);
     if (event.type == EventType::TurnEnd && session) {
         if (session->summaryAsked) {
             // The skill's command did not send it, so the reply, which is the same lines, does.

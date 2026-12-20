@@ -1,8 +1,8 @@
 foreach(test tst_antigravityadapter tst_antigravitytranscript
-        tst_claudeadapter tst_claudehooks tst_codexadapter tst_codextranscript
+        tst_claudeadapter tst_claudehooks tst_codexadapter tst_codextranscript tst_formats
         tst_hooklistener tst_intake tst_pullrequests tst_reporter tst_reporterconfig
         tst_repositories tst_sendqueue tst_sessioncache tst_sessionprocess
-        tst_sessionqueues tst_sessiontext tst_throttle tst_transcript)
+        tst_sessionqueues tst_sessiontext tst_tasklist tst_throttle tst_transcript)
     highraven_add_test(${test}
         SOURCES ${test}.cpp
         LIBRARIES highraven_reporter_core)

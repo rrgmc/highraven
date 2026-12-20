@@ -104,7 +104,8 @@ bool isSame(const FilterSettings &a, const FilterSettings &b)
 bool isSame(const SessionListSettings &a, const SessionListSettings &b)
 {
     return isSame(a.filter, b.filter) && a.group == b.group && a.order == b.order &&
-           a.summaries == b.summaries && a.ended == b.ended && a.archived == b.archived;
+           a.tasks == b.tasks && a.summaries == b.summaries && a.ended == b.ended &&
+           a.archived == b.archived;
 }
 
 FilterSettings FilterSettings::fromJson(const QJsonObject &json)
@@ -210,6 +211,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
         settings.group = levelsAt(json, "group"_L1);
     settings.order =
         fromText(kSessionOrders, json.value("order"_L1).toString()).value_or(settings.order);
+    settings.tasks = json.value("tasks"_L1).toBool(settings.tasks);
     settings.summaries = json.value("summaries"_L1).toBool(settings.summaries);
     settings.ended = json.value("ended"_L1).toBool(settings.ended);
     settings.archived = json.value("archived"_L1).toBool(settings.archived);
@@ -223,6 +225,7 @@ QJsonObject SessionListSettings::toJson() const
     putFilter(json, filter);
     json.insert("group"_L1, highraven::toJson(group));
     json.insert("order"_L1, toText(order));
+    json.insert("tasks"_L1, tasks);
     json.insert("summaries"_L1, summaries);
     json.insert("ended"_L1, ended);
     json.insert("archived"_L1, archived);

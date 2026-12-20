@@ -22,6 +22,11 @@ void addLine(const QByteArray &line, TranscriptKind, TranscriptRead &read)
     const QString status = object.value("status"_L1).toString();
     if (object.value("type"_L1) != "PLANNER_RESPONSE"_L1 || status == "RUNNING"_L1)
         return;
+    if (!read.check.expect(Reading::Steps,
+                           object.value("step_index"_L1).isDouble() &&
+                               object.value("status"_L1).isString(),
+                           u"a reply in the transcript has no step_index or status"_s))
+        return;
     const QString number = QString::number(object.value("step_index"_L1).toInteger(-1));
     if (number == read.position.lastReply)
         return;
@@ -32,6 +37,11 @@ void addLine(const QByteArray &line, TranscriptKind, TranscriptRead &read)
     use.cacheRead = object.value("cache_read_tokens"_L1).toInteger();
     use.output = object.value("output_tokens"_L1).toInteger();
     read.use += use;
+    if (status == "DONE"_L1)
+        read.check.expect(Reading::Tokens,
+                          object.value("input_tokens"_L1).isDouble() &&
+                              object.value("output_tokens"_L1).isDouble(),
+                          u"a reply in the transcript does not say its tokens"_s);
     if (use.context() > 0)
         read.context = use.context();
     read.model = object.value("model"_L1).toString();

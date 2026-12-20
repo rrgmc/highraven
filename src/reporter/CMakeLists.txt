@@ -27,6 +27,8 @@ highraven_add_library(highraven_reporter_core
     Commands.cpp Commands.h
     Endpoint.cpp Endpoint.h
     EventSink.h
+    FormatCheck.cpp FormatCheck.h
+    FormatWatch.cpp FormatWatch.h
     GitRepository.cpp GitRepository.h
     HandOver.cpp HandOver.h
     HandledIds.cpp HandledIds.h
@@ -51,6 +53,7 @@ highraven_add_library(highraven_reporter_core
     Skill.cpp Skill.h
     Spool.cpp Spool.h
     Summaries.cpp Summaries.h
+    TaskList.cpp TaskList.h
     Text.cpp Text.h
     Throttle.cpp Throttle.h
     ToolCall.cpp ToolCall.h

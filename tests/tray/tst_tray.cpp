@@ -243,6 +243,15 @@ void TrayTest::reporterViews_data()
     QJsonObject paused = reporter(good);
     paused.insert("paused"_L1, true);
     QTest::newRow("paused") << paused << Health::Waiting << u"Tracking is paused"_s;
+    const QJsonObject list{{"agent"_L1, "Claude Code"_L1}, {"what"_L1, "the task list"_L1}};
+    const QJsonObject use{{"agent"_L1, "Codex"_L1}, {"what"_L1, "the use of tokens"_L1}};
+    QJsonObject changed = reporter(good);
+    changed.insert("unreadable"_L1, QJsonArray{list});
+    QTest::newRow("a changed format")
+        << changed << Health::Good << u"Cannot read the task list of Claude Code"_s;
+    changed.insert("unreadable"_L1, QJsonArray{list, use});
+    QTest::newRow("two of them") << changed << Health::Good
+                                 << u"Cannot read the task list of Claude Code, and 1 more"_s;
 }
 
 void TrayTest::reporterViews()
