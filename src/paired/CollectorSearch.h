@@ -29,6 +29,7 @@ public:
 
     // For the tests.
     void setPause(std::chrono::milliseconds pause) { m_pause = pause; }
+    void setWait(std::chrono::milliseconds wait) { m_seeker.setWait(wait); }
 
 signals:
     void finished(const QList<highraven::FoundCollector> &found);

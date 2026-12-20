@@ -14,15 +14,6 @@ namespace highraven
 
 using namespace std::chrono_literals;
 
-namespace
-{
-
-// In case the system said nothing of a change, as on a network drive. Also how soon the collector
-// of this computer is noticed.
-constexpr auto kLookAtFiles = 5s;
-
-} // namespace
-
 CollectorWatch::CollectorWatch(const AppPaths &paths, TokenKind kind,
                                const CollectorLink::Timing &timing, Clock clock, QObject *parent)
     : QObject(parent),
@@ -34,11 +25,12 @@ CollectorWatch::CollectorWatch(const AppPaths &paths, TokenKind kind,
       m_search(paths),
       m_ownPairer(std::make_unique<OwnPairer>(paths))
 {
+    m_search.setWait(timing.searchFor);
     m_decide.setSingleShot(true);
     connect(&m_decide, &QTimer::timeout, this, &CollectorWatch::decide);
     connect(&m_files, &QFileSystemWatcher::directoryChanged, this,
             &CollectorWatch::readWhenChanged);
-    m_look.setInterval(kLookAtFiles);
+    m_look.setInterval(timing.lookAtFiles);
     connect(&m_look, &QTimer::timeout, this, [this] {
         readWhenChanged();
         m_ownPairer->look();

@@ -46,6 +46,8 @@ public:
     // For the tests, which must not ask the real network.
     void setTargets(const QHostAddress &from, const QList<QHostAddress> &targets);
     void setWait(std::chrono::milliseconds wait);
+    // For when only one can answer.
+    void endAtFirstAnswer() { m_isFirstEnough = true; }
 
 signals:
     // At the end of the wait, in the order in which they first answered. `error` says why not even
@@ -60,6 +62,7 @@ private:
     const quint16 m_port;
     QHostAddress m_from{QHostAddress::AnyIPv4};
     QList<QHostAddress> m_targets; // empty for discoveryTargets()
+    bool m_isFirstEnough = false;
     QUdpSocket m_socket;
     QTimer m_again;
     QTimer m_end;
