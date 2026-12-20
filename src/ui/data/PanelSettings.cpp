@@ -26,8 +26,8 @@ QString tr(const char *text)
 void putFilter(QJsonObject &json, const SessionFilter &filter)
 {
     QJsonObject merged = json.value("filter"_L1).toObject();
-    for (const auto key : {"state"_L1, "project"_L1, "machine"_L1, "account"_L1, "category"_L1,
-                           "agent"_L1, "max_age_seconds"_L1})
+    for (const auto key : {"state"_L1, "status"_L1, "project"_L1, "machine"_L1, "account"_L1,
+                           "category"_L1, "agent"_L1, "max_age_seconds"_L1})
         merged.remove(key);
     const QJsonObject known = filter.toJson();
     for (auto it = known.begin(); it != known.end(); ++it)
@@ -91,8 +91,9 @@ bool isSame(const SessionFilter &a, const SessionFilter &b)
     return a.maxAge == b.maxAge &&
            std::ranges::all_of(
                std::initializer_list<SessionFilter::Field SessionFilter::*>{
-                   &SessionFilter::state, &SessionFilter::project, &SessionFilter::machine,
-                   &SessionFilter::account, &SessionFilter::category, &SessionFilter::agent},
+                   &SessionFilter::state, &SessionFilter::status, &SessionFilter::project,
+                   &SessionFilter::machine, &SessionFilter::account, &SessionFilter::category,
+                   &SessionFilter::agent},
                isSameField);
 }
 
@@ -136,6 +137,8 @@ QString toText(GroupLevel level)
         return u"machine"_s;
     case GroupLevel::Account:
         return u"account"_s;
+    case GroupLevel::Status:
+        return u"status"_s;
     case GroupLevel::State:
         return u"state"_s;
     case GroupLevel::Agent:
@@ -155,6 +158,8 @@ QString nameOf(GroupLevel level)
         return tr("Machine");
     case GroupLevel::Account:
         return tr("Account");
+    case GroupLevel::Status:
+        return tr("Status");
     case GroupLevel::State:
         return tr("State");
     case GroupLevel::Agent:
@@ -168,6 +173,8 @@ QString toText(SessionOrder order)
     switch (order) {
     case SessionOrder::NeedsInput:
         return u"needs_input"_s;
+    case SessionOrder::Status:
+        return u"status"_s;
     case SessionOrder::LastActivity:
         return u"last_activity"_s;
     case SessionOrder::Start:
@@ -183,6 +190,8 @@ QString nameOf(SessionOrder order)
     switch (order) {
     case SessionOrder::NeedsInput:
         return tr("Needs input first");
+    case SessionOrder::Status:
+        return tr("Status");
     case SessionOrder::LastActivity:
         return tr("Last activity");
     case SessionOrder::Start:

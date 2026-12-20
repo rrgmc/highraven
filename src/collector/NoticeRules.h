@@ -27,6 +27,11 @@ struct NoticeRules {
     bool stuck = false;
     bool ciFailed = false; // decided from what the forges say
     bool prMerged = false;
+    // From the session's status (docs/protocol.md, "Status").
+    bool prBlocked = true;
+    bool readyToMerge = true;
+    bool allMerged = true;
+    bool notLanded = false;
     std::chrono::milliseconds after = std::chrono::minutes(1);
     std::chrono::milliseconds mayNeedInputAfter = std::chrono::minutes(3);
     Computers computers = Computers::InUse;

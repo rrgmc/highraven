@@ -50,3 +50,6 @@ highraven_add_test(tst_forgepoller
 highraven_add_test(tst_forgenews
     SOURCES tst_forgenews.cpp Events.h ForgeRig.h TestBoard.h
     LIBRARIES highraven_collector_core highraven_fake_forges)
+highraven_add_test(tst_statusnews
+    SOURCES tst_statusnews.cpp Events.h ForgeRig.h TestBoard.h
+    LIBRARIES highraven_collector_core highraven_fake_forges)
