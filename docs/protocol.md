@@ -117,7 +117,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `background` | `turn.end` | `true` when the agent says that something it began goes on, and that it will go on itself when that is over: a command, or anything else that has no events of its own. Left out otherwise |
 | `wait_pr` | `turn.end` | the CI wait the turn left armed: the pull request's URL, or `ci` when it is not known |
 | `tokens` | `turn.end`, `subagent.end` | `model`, `context`, `window`, and the totals `input`, `cache_write`, `cache_read`, `output`, subagents included |
-| `tasks` | any of the session's own | the list that the agent keeps of its work, whole: `[{"text", "status", "started_at"}]`, at most 30, each text one line of at most 160 characters. `status` is `pending`, `in_progress` or `completed`, and `started_at` is there for one in progress. It is sent when the list changed, and `[]` says that there is none any more |
+| `tasks` | any of the session's own | the list that the agent keeps of its work, whole: `[{"text", "status", "started_at"}]`, at most 30, each text one line of at most 160 characters. `status` is `pending`, `in_progress`, `completed` or `failed`, and one that is not known counts as `pending`. `started_at` is there for one in progress. It is sent when the list changed, and `[]` says that there is none any more |
 | `unreadable` | any of the session's own | what Reporter [cannot read](reporter.md#when-a-format-changes) of this session, since the agent writes it in another way than it did: below. It is sent when that changed, and `[]` says that all is well again |
 | `summary`, `summary_source` | `summary` | one line of at most 300 characters; `auto` or `manual` |
 

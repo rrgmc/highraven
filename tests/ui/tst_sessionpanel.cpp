@@ -967,6 +967,9 @@ private slots:
         for (Task &task : session.tasks)
             task.status = Status::Completed;
         QVERIFY(!texts().contains("3/3"));
+        session.tasks[1].status = Status::Failed; // not all of it worked out
+        QVERIFY(texts().contains("2/3"));
+        session.tasks[1].status = Status::Completed;
 
         session.state = SessionState::Working;
         session.tasks.last().status = Status::InProgress;

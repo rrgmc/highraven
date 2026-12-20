@@ -396,19 +396,28 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                 painter.drawEllipse(rect);
             }
             break;
-        case RowPart::Kind::Done: {
+        case RowPart::Kind::Done:
+        case RowPart::Kind::Failed: {
             painter.setPen(Qt::NoPen);
             painter.setBrush(style.fill(part.colour));
             painter.drawEllipse(rect);
             const QPointF middle = QRectF(rect).center();
             const qreal unit = rect.width() / 12.0;
-            const QPolygonF tick{{middle + QPointF(-2.6, 0.2) * unit,
-                                  middle + QPointF(-0.7, 2.1) * unit,
-                                  middle + QPointF(2.8, -1.9) * unit}};
             painter.setPen(QPen(style.inked(part.colour), 1.5 * unit, Qt::SolidLine, Qt::RoundCap,
                                 Qt::RoundJoin));
             painter.setBrush(Qt::NoBrush);
-            painter.drawPolyline(tick);
+            const auto draw = [&](std::initializer_list<QPointF> points) {
+                QPolygonF line;
+                for (const QPointF &point : points)
+                    line.append(middle + point * unit);
+                painter.drawPolyline(line);
+            };
+            if (part.kind == RowPart::Kind::Done) {
+                draw({{-2.6, 0.2}, {-0.7, 2.1}, {2.8, -1.9}});
+            } else {
+                draw({{-2.0, -2.0}, {2.0, 2.0}});
+                draw({{-2.0, 2.0}, {2.0, -2.0}});
+            }
             break;
         }
         case RowPart::Kind::Rail:

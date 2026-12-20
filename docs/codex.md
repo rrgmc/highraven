@@ -65,6 +65,17 @@ Every hook has `session_id`, `transcript_path`, `cwd` and `model`, and all but `
 - Codex's own worktrees are in `worktrees/<id>/<project>` of `CODEX_HOME` (stand-in).
 - `permission_mode` was `default` everywhere, in plan mode too.
 
+## The list of tasks
+
+The tool is `update_plan`. Its `PostToolUse` has the whole list in `tool_input` every time (0.179.0, stand-in): `{"explanation": "…", "plan": [{"step": "…", "status": "pending"}]}`, with `pending`, `in_progress` or `completed`, and `explanation` only sometimes.
+
+**It is off by default since 0.152.0** (changelog), so most sessions have no list. This turns it on, in `config.toml`, and not for plan mode, where Codex refuses the tool:
+
+```toml
+[tools.update_plan]
+enabled = true
+```
+
 ## Processes
 
 - A session in the app runs in a `codex.exe` below `ChatGPT.exe`, one for all of them.
