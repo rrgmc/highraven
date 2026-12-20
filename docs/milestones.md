@@ -48,7 +48,7 @@ Done when each check has its answer written down, in [claude-code.md](claude-cod
 - The libraries, split so that headless code never sees the GUI: the protocol, Reporter, the collector, the UI, and the platform code behind its own headers.
 - All six executables, each starting and printing its version, with the `--data <folder>` test mode.
 - Qt pinned at 6.10.3, as in the other apps.
-- No CI: every check runs locally, on Windows, on the Mac, and for Linux in a container (`task linux`). The address and thread sanitizers run in that container and on the Mac.
+- No CI at first: every check runs locally, on Windows, on the Mac, and for Linux in a container (`task linux`). The address and thread sanitizers run in that container and on the Mac. Since M9, CI tests each change (`.github/workflows/ci.yml`).
 - The check that the headless programs link no Qt Gui or Widgets, and that the hook links no Qt at all.
 
 **As built** (checked on Windows 11, on macOS 27.3 with Apple silicon, and in a Debian 13 container; the Intel half of the macOS programs is built but has not been run):
