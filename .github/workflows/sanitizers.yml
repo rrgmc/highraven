@@ -1,0 +1,78 @@
+name: Sanitizers
+
+# The tests with the address and the thread sanitizers, once a day on master, in the container of
+# `task linux`. They take too long for every change, so a data race can be on master for a day. To
+# run them on a branch: gh workflow run sanitizers.yml --ref <branch>.
+on:
+  schedule:
+    - cron: '30 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sanitizers-${{ github.ref }}
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [linux-asan, linux-tsan]
+    name: ${{ matrix.preset }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Look for changes since yesterday
+        id: changes
+        run: |
+          age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$age" -gt 90000 ]; then
+            echo "The newest commit is $((age / 3600)) hours old: nothing to test."
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Cache compiling
+        if: steps.changes.outputs.run
+        uses: actions/cache@v6
+        with:
+          path: ccache
+          key: ${{ matrix.preset }}-${{ github.run_id }}
+          restore-keys: ${{ matrix.preset }}-
+
+      # Kept even when a test fails: it takes long to build, and no test changes it.
+      - name: Restore the Qt with the thread sanitizer
+        if: steps.changes.outputs.run && matrix.preset == 'linux-tsan'
+        id: qt
+        uses: actions/cache/restore@v6
+        with:
+          path: qt-tsan
+          key: qt-tsan-${{ hashFiles('scripts/setup.sh', 'tools/linux/Dockerfile', 'tools/linux/build-qt-tsan.sh') }}
+
+      # The container's user is another one than the runner's.
+      - name: Build and test
+        if: steps.changes.outputs.run
+        env:
+          PRESET: ${{ matrix.preset }}
+        run: |
+          docker build -t highraven-dev -f tools/linux/Dockerfile .
+          mkdir -p ccache qt-tsan
+          sudo chown -R "$(docker run --rm --entrypoint id highraven-dev -u)" ccache qt-tsan
+          status=0
+          docker run --rm --security-opt seccomp=unconfined -e CCACHE_MAXSIZE=1G \
+            -v "$PWD:/src:ro" -v "$PWD/ccache:/ccache" -v "$PWD/qt-tsan:/opt/qt-tsan" \
+            highraven-dev "$PRESET" || status=$?
+          sudo chown -R "$(id -u)" ccache qt-tsan
+          [ -z "$(find qt-tsan -maxdepth 3 -name .complete)" ] || echo "QT_COMPLETE=true" >> "$GITHUB_ENV"
+          exit $status
+
+      - name: Keep that Qt
+        if: ${{ !cancelled() && env.QT_COMPLETE && steps.qt.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: qt-tsan
+          key: ${{ steps.qt.outputs.cache-primary-key }}

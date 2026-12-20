@@ -74,7 +74,8 @@ struct RowPart {
         Badge,    // a text on a pale fill of its colour
         Icon,     // alone, in the look's colour
         Pill,     // an icon and a text, in an outline of its colour
-        Dot,      // filled with the colour
+        Dot,      // filled with the colour, or only an outline for a guess
+        Rail,     // the line that joins the dots of a timeline
         Arrow,    // of a group: `share` is 1 when it is open
         Meter,    // filled up to `share`
         Segments, // a bar made of `segments`, by their sizes
@@ -88,7 +89,7 @@ struct RowPart {
     QColor colour;                           // in place of the look's
     icons::Icon icon = icons::Icon::Unknown; // of an icon or a pill
     bool isItalic = false;
-    bool isGuess = false; // a badge that is only a broken outline
+    bool isGuess = false; // a badge or a dot that is only an outline
     bool isRight = false; // the text ends at the right edge
     qreal share = 0;
     std::vector<std::pair<QColor, int>> segments;
@@ -102,6 +103,7 @@ struct RowDrawing {
     QColor edge;            // a mark along the left side: look here
     bool isFaded = false;   // it is over
     bool isHeading = false; // of a group, a day or an hour
+    bool hasLine = true;    // under it
 
     const RowPart *partAt(const QPoint &position) const; // relative to the row
 };
@@ -118,6 +120,7 @@ inline const QColor busy{0x25, 0x63, 0xeb};
 inline const QColor merged{0x93, 0x33, 0xea};
 inline const QColor neutral{0x78, 0x78, 0x80};
 // Of what a session belongs to: only in outlines, since the states have colours like these.
+inline const QColor agent{0xdb, 0x27, 0x77};
 inline const QColor project{0x3b, 0x82, 0xf6};
 inline const QColor machine{0x14, 0xa0, 0x92};
 inline const QColor account{0xa8, 0x55, 0xf7};

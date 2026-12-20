@@ -282,7 +282,8 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Filter:** a form. State, project, machine, account, category and age, plus the agent kind once there is more than one. Each field can include or exclude values. Values of one field are alternatives, fields narrow each other, and an exclusion always wins.
 - **Categories are matched by name,** because each collector has its own. When the current collector has no category of that name, the panel says so instead of looking empty.
 - **A value that no longer exists,** such as a project with no sessions left, stays in the filter and is marked in the form.
-- **In the form,** each field shows its values as buttons. A click goes from "any" to "only this" to "not this". They are drawn by us: no native control has three such states, and Qt's check boxes in lists are misplaced on macOS 27.
+- **In the form,** each field shows its values as buttons. A click goes from "any" to "only this" to "not this". They are drawn by us: no native control has three such states, and Qt's check boxes in lists are misplaced on macOS 27. States and categories have a dot of their colour, which the tick or the cross of a choice replaces.
+- **The form is made of cards** (`src/ui/style/Card.h`): the filter in one, the groups, the order and the switches in another. The details window uses the same ones.
 - **A change is for now, until it is saved.** Each panel has saved settings (filter, groups, order and switches), and every start shows those. A change in the form or the menu lasts until the UI ends, also when its dashboard is closed and opened again. **Save** in the form, or **Save Changes** in the panel's menu, makes it the saved one; **Revert to Saved**, in both, goes back. The form warns while what it has is not what is saved, and so does the tooltip of the filter button. Which groups are collapsed is saved at once, since nobody should have to think about it.
 
 ### Panel types
@@ -300,9 +301,9 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 ### A session's line
 
-- **Always:** the state's badge, the agent's icon (unless a group names the agent), the title, the category's badge in its colour (italic when it comes from the project's default), the project, machine and account that its groups don't already name, and the age.
-- **The project, machine and account** are pills: an outline with the field's icon and colour, and its name in the tooltip. They are not filled, because filled badges say how a session is doing, in colours much like these. When room is short the longest are cut first, then the last are left out. Activity and Hours show the same pills on every line, as they have no groups that name them; the digest behind Hours has no account.
-- **The agent's icon** is a small drawing of our own, never its maker's logo, with the name and version in the tooltip. An agent that we have no drawing for gets a robot. The icons are in `src/ui/style/Icons.cpp`.
+- **Always:** the state's badge, the title, the category's badge in its colour (italic when it comes from the project's default), the agent, project, machine and account that its groups don't already name, and the age.
+- **The agent, project, machine and account** are pills: an outline with the field's icon and colour, and its name in the tooltip. They are not filled, because filled badges say how a session is doing, in colours much like these. When room is short the longest are cut first, then the last are left out, and at the least the agent's icon stays. Activity and Hours show the same pills but the agent's on every line, as they have no groups that name them; the digest behind Hours has no account.
+- **The agent's pill** has its name, since an icon alone did not tell one agent from another, and its version in the tooltip. The icon is a small drawing of our own, never its maker's logo. An agent that we have no drawing for gets a robot. The icons are in `src/ui/style/Icons.cpp`.
 - **A guessed wait** ([protocol.md](protocol.md#guessed-waits)) reads "May need you", in a broken outline instead of a filled badge, with a paler edge. Filters, groups, counts and the order treat it as one that needs input, except that "needs input first" puts it after the certain ones. The state's tooltip says what the guess is made from.
 - **What an agent cannot report** is a dash in its column, with the reason in the tooltip, such as "No context window from Antigravity". An empty place means that there is no number yet.
 - **The question,** under the title, when the session waits on one.
@@ -319,6 +320,10 @@ Default grouping: project, then machine. Groups holding a session that needs inp
 ### Session details
 
 A double click on a session, or a click on a notification, opens its **details window**: the timeline, the summary, repositories, pull requests and checks, tokens, and working time. There is one window per session; opening it again brings it to the front. No dashboard changes.
+
+- **The header** has the title, the state and since when, the category, the project, machine and account as pills, and the commands: open it, set its category, archive it.
+- **Under it** are cards on the left, and the timeline on the right. A section with nothing to say is left out. In a narrow window the timeline goes below.
+- **The timeline** is newest first, with a dot in the state's colour for each change and how long that state lasted. An outlined dot is a guess, or something that changed no state, such as a notice. It leaves out what the state was before, which the line below says; that stays in the tooltip.
 
 For a guessed wait it says what the guess is made from: "PreToolUse run_command at 14:02, and nothing after it for 20 s". The names are the agent's own, and only shown. **Not reported** lists what the agent's [capabilities](protocol.md#capabilities) lack. Neither is there for an agent that never said them, which counts as reporting everything.
 
@@ -401,7 +406,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 | The live stream to several clients | Qt's HTTP server held it for four hours in M0, with the [care it needs](platforms.md#the-http-server) |
 | Builds | one per system, and Qt ships with each package |
 | Notifications | `QSystemTrayIcon`'s messages do not say which one was clicked, so each system gets native code |
-| Data races | the address and thread sanitizers run before a merge, in a Linux container and on the Mac: there is no CI |
+| Data races | the address and thread sanitizers run every day on `master`, in a Linux container, and by hand for a change to threads. CI does not run them for each change, so a race can be there for a day |
 
 ## Security and privacy
 

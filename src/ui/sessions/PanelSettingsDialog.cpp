@@ -1,17 +1,20 @@
 #include "ui/sessions/PanelSettingsDialog.h"
 
+#include "ui/rows/RowDrawing.h"
 #include "ui/sessions/FilterForm.h"
 #include "ui/sessions/GroupEditor.h"
-#include "ui/style/NoteBar.h"
+#include "ui/style/Card.h"
+#include "ui/style/SwitchBox.h"
 
-#include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
-#include <QFormLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QScreen>
 #include <QScrollArea>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 namespace highraven
 {
@@ -37,6 +40,7 @@ PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
 {
     build();
     showSettings(onlyFilter(filter));
+    fit();
 }
 
 PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
@@ -46,6 +50,7 @@ PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
 {
     build();
     showSettings(settings);
+    fit();
 }
 
 // Makes the form again: what is saved can have values that no session has any more.
@@ -54,28 +59,27 @@ void PanelSettingsDialog::showSettings(const SessionListSettings &settings)
     m_settings = settings;
     auto *content = new QWidget;
     auto *column = new QVBoxLayout(content);
-    auto *hint = new QLabel(tr("Click a value to show only its sessions, and again to leave them "
-                               "out."),
+    column->setContentsMargins(16, 14, 16, 16);
+    column->setSpacing(6);
+    column->addWidget(Card::makeHeading(tr("Filter"), content));
+    auto *hint = new QLabel(tr("Click a value to show only its sessions. Click it again to leave "
+                               "them out."),
                             content);
     hint->setWordWrap(true);
     hint->setForegroundRole(QPalette::PlaceholderText);
     column->addWidget(hint);
     m_filter = new FilterForm(m_collector, m_settings.filter, content);
     connect(m_filter, &FilterForm::changed, this, &PanelSettingsDialog::updateSaved);
+    column->addSpacing(2);
     column->addWidget(m_filter);
 
     if (m_isList) {
-        auto *line = new QFrame(content);
-        line->setFrameShape(QFrame::HLine);
-        line->setForegroundRole(QPalette::Mid);
-        column->addWidget(line);
-        auto *form = new QFormLayout;
-        form->setVerticalSpacing(10);
-        form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-        form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+        column->addSpacing(14);
+        column->addWidget(Card::makeHeading(tr("View"), content));
+        auto *form = new CardForm(content);
         m_group = new GroupEditor(m_settings.group, content);
         connect(m_group, &GroupEditor::changed, this, &PanelSettingsDialog::updateSaved);
-        form->addRow(tr("Group by:"), m_group);
+        form->addRow(tr("Group by"), m_group);
         m_order = new QComboBox(content);
         m_order->setObjectName(u"order"_s);
         m_order->setAttribute(Qt::WA_LayoutUsesWidgetRect); // in line with the groups
@@ -86,23 +90,19 @@ void PanelSettingsDialog::showSettings(const SessionListSettings &settings)
         }
         m_order->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         connect(m_order, &QComboBox::currentIndexChanged, this, &PanelSettingsDialog::updateSaved);
-        form->addRow(tr("Order:"), m_order);
-        auto *shown = new QVBoxLayout; // one field, so that the boxes are evenly spaced
-        shown->setSpacing(8);
+        form->addRow(tr("Sort by"), m_order);
         const auto add = [&](const QString &text, const QString &name, bool isOn) {
-            auto *box = new QCheckBox(text, content);
+            auto *box = new SwitchBox(text, content);
             box->setObjectName(name);
             box->setChecked(isOn);
-            box->setAttribute(Qt::WA_LayoutUsesWidgetRect);
             connect(box, &QCheckBox::toggled, this, &PanelSettingsDialog::updateSaved);
-            shown->addWidget(box);
+            form->addRow(box);
             return box;
         };
-        m_summaries = add(tr("Summaries"), u"summaries"_s, m_settings.summaries);
-        m_ended = add(tr("Ended sessions"), u"ended"_s, m_settings.ended);
-        m_archived = add(tr("Archived sessions"), u"archived"_s, m_settings.archived);
-        form->addRow(tr("Show:"), shown);
-        column->addLayout(form);
+        m_summaries = add(tr("Show summaries"), u"summaries"_s, m_settings.summaries);
+        m_ended = add(tr("Show ended sessions"), u"ended"_s, m_settings.ended);
+        m_archived = add(tr("Show archived sessions"), u"archived"_s, m_settings.archived);
+        column->addWidget(form);
     }
     column->addStretch(1);
     m_scroll->setWidget(content); // deletes the one before
@@ -124,13 +124,19 @@ void PanelSettingsDialog::build()
     // Under the form: above it, it would move the values away from the mouse when it comes.
     m_unsaved = new QWidget(this);
     m_unsaved->setObjectName(u"notSaved"_s);
-    auto *unsaved = new QHBoxLayout(m_unsaved);
-    unsaved->setContentsMargins(12, 4, 12, 4);
-    auto *warning = new NoteBar(8, m_unsaved);
-    warning->setText(tr("Not saved. OK keeps this until High Raven closes, Save for good."));
-    warning->show();
+    auto *around = new QVBoxLayout(m_unsaved);
+    around->setContentsMargins(16, 12, 16, 0);
+    auto *card = new Card(m_unsaved);
+    card->setTint(rowcolours::attention);
+    around->addWidget(card);
+    auto *unsaved = new QHBoxLayout(card);
+    unsaved->setContentsMargins(14, 8, 8, 8);
+    unsaved->setSpacing(12);
+    auto *warning =
+        new QLabel(tr("Not saved. OK keeps this until High Raven closes, Save for good."), card);
+    warning->setWordWrap(true);
     unsaved->addWidget(warning, 1);
-    auto *revert = new QPushButton(tr("Revert to Saved"), m_unsaved);
+    auto *revert = new QPushButton(tr("Revert to Saved"), card);
     revert->setObjectName(u"revertToSaved"_s);
     revert->setAutoDefault(false);
     connect(revert, &QPushButton::clicked, this, [this] { showSettings(m_saved); });
@@ -151,13 +157,26 @@ void PanelSettingsDialog::build()
 
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
     layout->addWidget(m_scroll, 1);
+    layout->addWidget(new Hairline(this));
     layout->addWidget(m_unsaved);
     auto *foot = new QHBoxLayout;
-    foot->setContentsMargins(12, 4, 12, 12);
+    foot->setContentsMargins(16, 12, 16, 12);
     foot->addWidget(buttons);
     layout->addLayout(foot);
-    resize(560, m_isList ? 600 : 460);
+}
+
+// Makes the window as high as all of it needs, where the screen has the room.
+void PanelSettingsDialog::fit()
+{
+    constexpr int width = 600;
+    // Only with the notice is there a text that wraps in it. Without one there is no such height.
+    const int all = layout()->hasHeightForWidth() ? layout()->totalHeightForWidth(width)
+                                                  : layout()->totalSizeHint().height();
+    const int height = all - m_scroll->sizeHint().height() +
+                       m_scroll->widget()->layout()->totalHeightForWidth(width);
+    resize(width, std::min(height, screen()->availableGeometry().height() * 4 / 5));
 }
 
 void PanelSettingsDialog::updateSaved()

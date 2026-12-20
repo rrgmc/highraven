@@ -1,9 +1,13 @@
 #include "ui/rows/FieldPills.h"
 
+#include "ui/data/Texts.h"
+
 #include <algorithm>
 
 namespace highraven
 {
+
+using namespace Qt::StringLiterals;
 
 namespace
 {
@@ -23,14 +27,22 @@ FieldLook lookOf(const SessionField &field)
     case GroupLevel::Account:
         return {icons::Icon::Account, rowcolours::account,
                 FieldPills::tr("Account: %1").arg(field.text)};
+    case GroupLevel::Agent:
+        return {icons::forAgent(field.text), rowcolours::agent,
+                FieldPills::tr("Agent: %1")
+                    .arg(u"%1 %2"_s.arg(texts::agent(field.text), field.version).trimmed())};
     case GroupLevel::Project:
     case GroupLevel::Category:
     case GroupLevel::State:
-    case GroupLevel::Agent:
         break;
     }
     return {icons::Icon::Project, rowcolours::project,
             FieldPills::tr("Project: %1").arg(field.text)};
+}
+
+QString labelOf(const SessionField &field)
+{
+    return field.level == GroupLevel::Agent ? texts::agent(field.text) : field.text;
 }
 
 constexpr int kFieldGap = 4;
@@ -40,7 +52,7 @@ int widestField(const RowLine &line, const std::vector<SessionField> &fields, in
 {
     std::vector<int> widths;
     for (int i = 0; i < count; ++i)
-        widths.push_back(line.pillWidth(fields[size_t(i)].text));
+        widths.push_back(line.pillWidth(labelOf(fields[size_t(i)])));
     std::ranges::sort(widths);
     int left = line.room() - (count - 1) * kFieldGap;
     for (int i = 0; i < count; ++i) {
@@ -67,11 +79,19 @@ std::vector<SessionField> FieldPills::fieldsOf(const QString &project, const QSt
     return fields;
 }
 
+std::vector<SessionField> FieldPills::fieldsOf(const Session &session)
+{
+    std::vector<SessionField> fields = fieldsOf(session.project, session.machine, session.account);
+    if (!session.agent.isEmpty())
+        fields.insert(fields.begin(), {GroupLevel::Agent, session.agent, session.agentVersion});
+    return fields;
+}
+
 int FieldPills::width(const RowLine &line, const std::vector<SessionField> &fields)
 {
     int total = 0;
     for (const SessionField &field : fields)
-        total += line.pillWidth(field.text) + kFieldGap;
+        total += line.pillWidth(labelOf(field)) + kFieldGap;
     return fields.empty() ? 0 : total - kFieldGap;
 }
 
@@ -84,9 +104,14 @@ void FieldPills::add(RowLine &line, const std::vector<SessionField> &fields)
         for (int i = 0; i < count; ++i) {
             const SessionField &field = fields[size_t(i)];
             const FieldLook look = lookOf(field);
-            if (RowPart *pill = line.pill(field.text, look.icon, look.colour, widest)) {
+            if (RowPart *pill = line.pill(labelOf(field), look.icon, look.colour, widest)) {
                 pill->toolTip = look.toolTip;
                 line.skip(kFieldGap - RowLine::kGap);
+            } else if (field.level == GroupLevel::Agent) {
+                if (RowPart *icon = line.icon(look.icon, Look::SmallDim)) {
+                    icon->toolTip = look.toolTip;
+                    icon->colour = look.colour;
+                }
             }
         }
         return;

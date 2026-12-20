@@ -7,6 +7,7 @@
 #include "support/TestFolder.h"
 
 #include <QSignalSpy>
+#include <QTcpServer>
 #include <QTcpSocket>
 #include <QTest>
 #include <QTimer>
@@ -289,7 +290,11 @@ void CollectorWatchTest::findsItAgainAtAnotherPort()
     QVERIFY(watch.start());
     QTRY_VERIFY(watch.current() && watch.current()->isAnswering());
     const quint16 before = own.port();
+    own.stop();
+    QTcpServer taken; // else the system may give it the same port again
+    taken.listen(QHostAddress::LocalHost, before);
     own.start(0);
+    taken.close();
     QVERIFY(own.port() != before);
     QTRY_VERIFY_WITH_TIMEOUT(
         watch.current()->isAnswering() && watch.current()->place()->port == own.port(), 20000);
