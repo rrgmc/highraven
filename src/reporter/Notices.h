@@ -77,6 +77,8 @@ public:
     bool isOnlyInUse() const { return !m_state.isAlways(); }
     bool setOnlyInUse(bool only, QString *error = nullptr);
 
+    void setConfig(const ReporterConfig::Notifications &config) { m_config = config; }
+
     // The collector has yet to say whether this computer shows a notice.
     bool isDeciding() const { return !m_claims.empty(); }
 
@@ -114,7 +116,7 @@ private:
     void lookAtOffer();
     void tellOfOffer();
 
-    const ReporterConfig::Notifications m_config;
+    ReporterConfig::Notifications m_config;
     CollectorWatch &m_collectors;
     const QString m_whyNone;
     const Options m_options;

@@ -22,6 +22,7 @@
 #include "reporter/Skill.h"
 #include "reporter/Spool.h"
 #include "reporter/Text.h"
+#include "reporter/TrackingPause.h"
 
 #include <QCommandLineParser>
 #include <QCoreApplication>
@@ -48,9 +49,9 @@ namespace highraven
 using namespace std::chrono_literals;
 using namespace Qt::StringLiterals;
 
-const char kReporterUsage[] =
-    "run|start|stop|status|pair|collectors|autostart|install|uninstall|skill|summary|link|"
-    "summarize [options]";
+const char kReporterUsage[] = "run|start|stop|status|pause|resume|pair|collectors|autostart|"
+                              "install|uninstall|skill|summary|link|"
+                              "summarize [options]";
 
 namespace
 {
@@ -185,6 +186,17 @@ int stop(Command &command)
     return Command::done(u"stopped; hooks will not start it"_s);
 }
 
+int pause(Command &command, bool paused)
+{
+    if (!command.parse())
+        return command.wrong();
+    if (QString error; !setTrackingPaused(command.paths(), paused, &error))
+        return command.failed(error);
+    return Command::done(paused ? u"tracking is paused: what sessions do from now on is neither "
+                                  "sent nor kept, until `resume`"_s
+                                : u"tracking is on"_s);
+}
+
 QString ago(const QString &time)
 {
     const QDateTime at = QDateTime::fromString(time, Qt::ISODate);
@@ -314,6 +326,8 @@ int status(Command &command)
         printLine(u"stopped on purpose: hooks keep their events, and do not start it"_s);
     else
         printLine(u"not running: the next hook starts it"_s);
+    if (isTrackingPaused(command.paths()))
+        printLine(u"tracking is paused: hooks do nothing until `resume`"_s);
     QStringList folders = command.values(u"dir"_s);
     if (const Agent *agent = agentNamed(command.value(u"agent"_s)); agent && folders.isEmpty()) {
         if (const QString usual = agent->usualFolder(); !usual.isEmpty())
@@ -504,6 +518,8 @@ const QString kNoSession = QStringLiteral("no session: run it in one, or name on
 
 int sendForSession(Command &command, SessionCommand event, const QString &what)
 {
+    if (isTrackingPaused(command.paths()))
+        return command.failed(u"tracking is paused on this computer, so nothing is sent"_s);
     event.agent = agentOf(command);
     event.sessionId = sessionOf(command);
     event.account = command.value(u"account"_s);
@@ -608,6 +624,8 @@ int runReporterCommand(const QString &program, const AppPaths &paths, const QStr
         {"start"_L1, start},
         {"stop"_L1, stop},
         {"status"_L1, status},
+        {"pause"_L1, [](Command &command) { return pause(command, true); }},
+        {"resume"_L1, [](Command &command) { return pause(command, false); }},
         {"install"_L1, [](Command &command) { return changeHooks(command, true); }},
         {"uninstall"_L1, [](Command &command) { return changeHooks(command, false); }},
         {"skill"_L1, skill},

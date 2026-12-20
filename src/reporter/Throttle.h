@@ -22,6 +22,9 @@ public:
     // 0 holds nothing back.
     explicit Throttle(std::chrono::milliseconds interval) : m_interval(interval) {}
 
+    // From the next event on.
+    void setInterval(std::chrono::milliseconds interval) { m_interval = interval; }
+
     // Whether to send an event. Every event that happens goes through here, in order.
     bool passes(const Event &event);
     // The session has ended.

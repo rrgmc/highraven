@@ -29,6 +29,7 @@ class PairingDesk;
 class ProgramChannel;
 class Store;
 struct CollectorConfig;
+struct NtfyAddress;
 
 // Stores what the machines report and serves it, with or without an icon.
 class Collector : public QObject
@@ -70,6 +71,21 @@ public:
     Autostart *autostart() const { return m_options.autostart.get(); }
     void openUi();
 
+    // What it runs with. While it runs.
+    const CollectorConfig &config() const { return *m_config; }
+    // Why it could not listen as `config` says, or an empty text. Only for what differs from now.
+    QString whyNotAt(const CollectorConfig &config) const;
+    // Whether what `config` says counts only after a restart: the name, the address and the port.
+    bool needsRestart(const CollectorConfig &config) const;
+    // Writes what differs between the two to config.json. All but the above counts at once. On
+    // failure gives false and says why in `error`.
+    bool changeConfig(const CollectorConfig &before, const CollectorConfig &after, QString *error);
+    void restart() { emit restartWanted(); }
+
+signals:
+    // Its program is to end and to start again.
+    void restartWanted();
+
 private:
     QJsonObject answer(const QJsonObject &request);
     void open(const CollectorConfig &config); // throws a StoreError
@@ -82,6 +98,7 @@ private:
     void awaitNextGuess();
     void prune();
     void sendToPhone();
+    void setPhone(const NtfyAddress &address);
 
     const AppPaths m_paths;
     const Options m_options;
@@ -91,6 +108,7 @@ private:
     QString m_place;
     QString m_clockError; // what went wrong in the last tick
     QString m_phoneError; // and with the last notice for ntfy
+    std::unique_ptr<CollectorConfig> m_config;
     std::optional<CollectorIdentity> m_identity;
     // Each uses those above it.
     std::unique_ptr<Store> m_store;

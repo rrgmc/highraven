@@ -1,0 +1,3 @@
+- **Settings...** in the menu of the collector's icon: its name, address and port, the paired machines, the tokens for GitHub and GitLab, what notifies and after how long, ntfy, and the time limits. Nobody has to edit `config.json` for them any more, and all but the name, the address and the port count without a restart.
+- **Settings...** in the menu of Reporter's icon, also with what was only in `config.json`: the automatic summaries, whose sessions notify here, and how often a working session reports.
+- **Pause tracking** in Reporter's menu, or `highraven-reporter pause` and `resume`: the hooks of this computer send nothing and keep nothing until it is turned off.

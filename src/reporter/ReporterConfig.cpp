@@ -1,6 +1,8 @@
 #include "reporter/ReporterConfig.h"
 
 #include "paired/PairedList.h"
+#include "platform/core/PrivateFiles.h"
+#include "platform/core/PrivateWrite.h"
 #include "secure/ShownName.h"
 
 #include <QDir>
@@ -48,29 +50,36 @@ bool readNumber(const QJsonObject &json, QLatin1StringView key, int least, Numbe
     return true;
 }
 
-} // namespace
-
-std::optional<ReporterConfig> ReporterConfig::load(const AppPaths &paths, QString &error)
+// The file's object, empty when there is no file. Gives nothing for one that is not JSON.
+std::optional<QJsonObject> readFile(const AppPaths &paths, QString &error)
 {
-    ReporterConfig config;
-    config.machine = machineName(paths);
     QFile file(paths.configFile(App::Reporter));
     if (!file.exists())
-        return config;
-    const auto fail = [&error, &file](const QString &why) {
-        error = u"%1: %2"_s.arg(QDir::toNativeSeparators(file.fileName()), why);
+        return QJsonObject();
+    if (!file.open(QIODevice::ReadOnly)) {
+        error = file.errorString();
         return std::nullopt;
-    };
-    if (!file.open(QIODevice::ReadOnly))
-        return fail(file.errorString());
+    }
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
-    if (parseError.error != QJsonParseError::NoError)
-        return fail(u"%1 at character %2"_s.arg(parseError.errorString()).arg(parseError.offset));
-    if (!document.isObject())
-        return fail(u"it is not a JSON object"_s);
+    if (parseError.error != QJsonParseError::NoError) {
+        error = u"%1 at character %2"_s.arg(parseError.errorString()).arg(parseError.offset);
+        return std::nullopt;
+    }
+    if (!document.isObject()) {
+        error = u"it is not a JSON object"_s;
+        return std::nullopt;
+    }
+    return document.object();
+}
 
-    const QJsonObject json = document.object();
+// What `json` says, over the defaults in `config`.
+std::optional<ReporterConfig> parsed(const QJsonObject &json, ReporterConfig config, QString &error)
+{
+    const auto fail = [&error](const QString &why) {
+        error = why;
+        return std::nullopt;
+    };
     const QJsonObject accounts = json.value("accounts"_L1).toObject();
     for (auto account = accounts.begin(); account != accounts.end(); ++account) {
         const QString folder = cleanPath(account.key());
@@ -105,6 +114,64 @@ std::optional<ReporterConfig> ReporterConfig::load(const AppPaths &paths, QStrin
         config.notifications.machines.append(clean);
     }
     return config;
+}
+
+QString inTheFile(const AppPaths &paths, const QString &why)
+{
+    return u"%1: %2"_s.arg(QDir::toNativeSeparators(paths.configFile(App::Reporter)), why);
+}
+
+} // namespace
+
+std::optional<ReporterConfig> ReporterConfig::load(const AppPaths &paths, QString &error)
+{
+    ReporterConfig defaults;
+    defaults.machine = machineName(paths);
+    const auto json = readFile(paths, error);
+    const auto config = json ? parsed(*json, defaults, error) : std::nullopt;
+    if (!config)
+        error = inTheFile(paths, error);
+    return config;
+}
+
+bool ReporterConfig::change(const AppPaths &paths, const ReporterConfig &before,
+                            const ReporterConfig &after, QString &error)
+{
+    auto json = readFile(paths, error);
+    if (!json) {
+        error = inTheFile(paths, error);
+        return false;
+    }
+    if (after.heartbeat != before.heartbeat)
+        json->insert("heartbeat_seconds"_L1, qint64(after.heartbeat.count()));
+    if (const Summaries &now = after.summaries, &old = before.summaries; now != old) {
+        QJsonObject summaries = json->value("summaries"_L1).toObject();
+        if (now.automatic != old.automatic)
+            summaries.insert("automatic"_L1, now.automatic);
+        if (now.interval != old.interval)
+            summaries.insert("interval_minutes"_L1, qint64(now.interval.count()));
+        if (now.model != old.model)
+            summaries.insert("model"_L1, now.model);
+        if (now.claude != old.claude)
+            summaries.insert("claude"_L1, now.claude);
+        if (now.prompts != old.prompts)
+            summaries.insert("prompts"_L1, now.prompts);
+        json->insert("summaries"_L1, summaries);
+    }
+    if (after.notifications != before.notifications) {
+        QJsonObject notifications = json->value("notifications"_L1).toObject();
+        notifications.insert("machines"_L1,
+                             QJsonArray::fromStringList(after.notifications.machines));
+        json->insert("notifications"_L1, notifications);
+    }
+    // Reporter does not start with a wrong one, so none is written.
+    if (!parsed(*json, {}, error)) {
+        error = inTheFile(paths, error);
+        return false;
+    }
+    return after == before || (ensurePrivateFolder(paths.dataFolder(App::Reporter), &error) &&
+                               writePrivateFile(paths.configFile(App::Reporter),
+                                                QJsonDocument(*json).toJson(), &error));
 }
 
 QString ReporterConfig::accountOf(const QString &configFolder, const QString &transcript) const

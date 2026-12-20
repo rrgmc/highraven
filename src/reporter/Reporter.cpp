@@ -15,6 +15,7 @@
 #include "reporter/SessionCache.h"
 #include "reporter/SessionQueues.h"
 #include "reporter/Summaries.h"
+#include "reporter/TrackingPause.h"
 
 #include <highraven/Version.h>
 
@@ -201,6 +202,26 @@ bool Reporter::setAutostart(bool on, QString *error)
     return true;
 }
 
+bool Reporter::changeConfig(const ReporterConfig &before, const ReporterConfig &after,
+                            QString *error)
+{
+    QString why;
+    const bool isWritten = ReporterConfig::change(m_paths, before, after, why);
+    const auto config = isWritten ? ReporterConfig::load(m_paths, why) : std::nullopt;
+    if (!config) {
+        if (error)
+            *error = why;
+        return false;
+    }
+    // The queues and the summaries look at it whenever they need it.
+    m_config = *config;
+    if (m_queues)
+        m_queues->followConfig();
+    if (m_notices)
+        m_notices->setConfig(m_config.notifications);
+    return true;
+}
+
 void Reporter::openUi(const QString &sessionId)
 {
     if (m_ui)
@@ -265,6 +286,7 @@ QJsonObject Reporter::status() const
             {"port"_L1, m_intake->port()},
             {"sessions"_L1, m_cache->keys().size()},
             {"in_hand"_L1, m_queues->count()},
+            {"paused"_L1, isTrackingPaused(m_paths)},
             {"collectors"_L1, collectors},
             {"offered"_L1, offered ? offered->name() : QString()},
             {"unreadable"_L1, m_queues->formats().toJson()},

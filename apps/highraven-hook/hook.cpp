@@ -6,6 +6,7 @@
 #include "hook/HookOptions.h"
 #include "hook/HookOutput.h"
 #include "hook/HookPaths.h"
+#include "hook/HookSettings.h"
 #include "hook/HookSpool.h"
 #include "hook/HookSystem.h"
 
@@ -76,6 +77,13 @@ void handOverEvent(const HookOptions &options)
     const HookPaths paths(options);
     if (paths.root().empty())
         return;
+    const HookSettings settings = HookSettings::read(paths.settingsFile());
+    if (!settings.isReadable)
+        complain("hook.json cannot be read, so it counts for nothing");
+    if (settings.disabled) {
+        hookReadInput(kInputLimit); // or the agent could fail to write it
+        return;
+    }
     const std::int64_t at = hookProcessStart();
     const std::string id = hookRandomId();
     // Before the wait for the input: what started the hook can end at any moment.
