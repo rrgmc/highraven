@@ -3,7 +3,7 @@
 #include "collector/ForgePlan.h"
 #include "collector/ForgeStore.h"
 #include "collector/ForgeView.h"
-#include "collector/NoticeRules.h"
+#include "protocol/NoticeRules.h"
 #include "forge/ForgeCalls.h"
 #include "protocol/ForgeToken.h"
 

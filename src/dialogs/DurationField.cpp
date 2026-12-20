@@ -14,7 +14,7 @@ using namespace std::chrono_literals;
 namespace
 {
 
-// The largest number that config.json takes (durationFromText() of collector/Rules.h).
+// The largest number that config.json takes (durationFromText() of protocol/Rules.h).
 constexpr int kMost = 100000;
 
 constexpr std::chrono::milliseconds kUnits[] = {1s, 1min, 1h, 24h};

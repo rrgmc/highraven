@@ -1,11 +1,11 @@
 #pragma once
 
-#include "collector/NoticeRules.h"
-#include "collector/Ntfy.h"
-#include "collector/Rules.h"
 #include "forge/ForgeConfig.h"
 #include "platform/core/AppPaths.h"
 #include "platform/core/EcAppLog.h"
+#include "protocol/NoticeRules.h"
+#include "protocol/NtfyAddress.h"
+#include "protocol/Rules.h"
 
 #include <QJsonObject>
 

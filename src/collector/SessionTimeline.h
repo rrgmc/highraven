@@ -1,6 +1,6 @@
 #pragma once
 
-#include "collector/Rules.h"
+#include "protocol/Rules.h"
 #include "protocol/Activity.h"
 #include "protocol/Session.h"
 

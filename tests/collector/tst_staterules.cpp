@@ -1,4 +1,4 @@
-#include "collector/Rules.h"
+#include "protocol/Rules.h"
 #include "collector/StateRules.h"
 
 #include <QTest>

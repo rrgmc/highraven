@@ -2,15 +2,16 @@
 
 #include "collector/ForgeStore.h"
 #include "collector/ForgeView.h"
-#include "collector/NoticeRules.h"
-#include "collector/Rules.h"
 #include "collector/SessionTimeline.h"
 #include "collector/StatusNews.h"
 #include "collector/Store.h"
+#include "collector/Waits.h"
 #include "protocol/Account.h"
 #include "protocol/Activity.h"
 #include "protocol/Hours.h"
 #include "protocol/Notice.h"
+#include "protocol/NoticeRules.h"
+#include "protocol/Rules.h"
 #include "protocol/SessionFilter.h"
 
 #include <QDate>

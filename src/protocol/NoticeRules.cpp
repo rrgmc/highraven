@@ -1,6 +1,6 @@
-#include "collector/NoticeRules.h"
+#include "protocol/NoticeRules.h"
 
-#include "collector/Rules.h"
+#include "protocol/Rules.h"
 
 #include <QJsonObject>
 
@@ -115,22 +115,6 @@ void NoticeRules::writeChanges(const NoticeRules &before, QJsonObject &json) con
         json.insert("may_need_input_after"_L1, durationToText(mayNeedInputAfter));
     if (computers != before.computers)
         json.insert("computers"_L1, computers == Computers::All ? "all"_L1 : "in_use"_L1);
-}
-
-QList<Wait> openWaits(const Session &session, const QString &stateEventId)
-{
-    QList<Wait> waits;
-    const auto since = [&session](Time time) { return session.id + u'@' + timeToText(time); };
-    if (session.state == SessionState::NeedsInput || session.state == SessionState::Error) {
-        waits.append({session.state == SessionState::Error ? u"error"_s
-                      : session.mayNeedInput()             ? QString(kGuess)
-                                                           : u"needs_input"_s,
-                      stateEventId.isEmpty() ? since(session.stateSince) : stateEventId,
-                      session.stateSince});
-    }
-    if (session.stuck)
-        waits.append({u"stuck"_s, u"stuck:"_s + since(session.lastEventAt), session.lastEventAt});
-    return waits;
 }
 
 } // namespace highraven
