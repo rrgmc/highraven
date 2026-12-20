@@ -14,6 +14,7 @@ class PairedChoice : public CollectorChoice
 
 public:
     explicit PairedChoice(const AppPaths &paths, const CollectorLink::Timing &timing = {},
+                          CollectorWatch::Clock clock = CollectorRanking::Clock::now,
                           QObject *parent = nullptr);
 
     QList<CollectorEntry> collectors() const override;
