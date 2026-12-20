@@ -58,7 +58,7 @@ jobs:
     if: >-
       needs.changes.outputs.main == 'true'
       && (needs.changes.outputs.full == 'true' || needs.changes.outputs.platforms != '[]')
-    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v0.19.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v0.20.0
     with:
       full: ${{ needs.changes.outputs.full }}  # all platforms only when it matters
       platforms: ${{ needs.changes.outputs.platforms }}  # otherwise those whose own code changed
