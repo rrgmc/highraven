@@ -2,6 +2,7 @@
 
 #include "platform/channel/UiOpener.h"
 #include "platform/core/Autostart.h"
+#include "platform/core/EcAppLog.h"
 #include "platform/core/InstanceLock.h"
 #include "secure/CollectorIdentity.h"
 
@@ -103,6 +104,7 @@ private:
     const AppPaths m_paths;
     const Options m_options;
     InstanceLock m_lock;
+    EcAppLogScope m_ecAppLog;
     QString m_error;
     QString m_name;
     QString m_place;

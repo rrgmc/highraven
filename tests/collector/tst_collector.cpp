@@ -94,6 +94,7 @@ void CollectorTest::startsWithoutAConfig()
     QVERIFY(!config->name.isEmpty());
     QCOMPARE(config->listen, u"127.0.0.1"_s); // a test copy is nobody else's business
     QVERIFY(!config->port);
+    QVERIFY(!config->ecapplog.enabled);
 }
 
 void CollectorTest::endsTheStreamsAndClosesTheDatabase()
@@ -143,6 +144,7 @@ void CollectorTest::refusesAWrongConfig_data()
                        {"host": "github.com", "kind": "github", "token": "SECRET"}]})")
         << u"entries 1 and 2"_s;
     QTest::newRow("a rule") << QByteArray(R"({"rules": {"stuck": 20}})") << u"\"stuck\""_s;
+    QTest::newRow("ecapplog") << QByteArray(R"({"ecapplog": 42})") << u"\"ecapplog\""_s;
 }
 
 void CollectorTest::refusesAWrongConfig()
@@ -176,11 +178,14 @@ void CollectorTest::readsItsConfig()
     QVERIFY(!config->notices.ciFailed);
 
     configure(R"({"notify": {"ci_failed": true},
-                  "forges": [{"host": "github.com", "kind": "github", "token": "SECRET"}]})");
+                  "forges": [{"host": "github.com", "kind": "github", "token": "SECRET"}],
+                  "ecapplog": {"enabled": true, "address": "127.0.0.1", "port": 14100}})");
     const auto second = CollectorConfig::load(*m_paths, error);
     QVERIFY2(second, qPrintable(error));
     QVERIFY(second->notices.ciFailed);
     QCOMPARE(second->forges.choose(u"github.com/example/shop"_s), 0);
+    QVERIFY(second->ecapplog.enabled);
+    QCOMPARE(second->ecapplog.port, quint16(14100));
 }
 
 void CollectorTest::changesOnlyWhatDiffers()

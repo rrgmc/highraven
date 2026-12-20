@@ -81,6 +81,12 @@ std::optional<ReporterConfig> parsed(const QJsonObject &json, ReporterConfig con
     if (const QString model = summaries.value("model"_L1).toString(); !model.isEmpty())
         config.summaries.model = model;
     config.summaries.claude = cleanPath(summaries.value("claude"_L1).toString());
+
+    QString ecAppLogError;
+    const auto ecapplog = EcAppLogSettings::fromJson(json.value("ecapplog"_L1), ecAppLogError);
+    if (!ecapplog)
+        return fail(ecAppLogError);
+    config.ecapplog = *ecapplog;
     return config;
 }
 

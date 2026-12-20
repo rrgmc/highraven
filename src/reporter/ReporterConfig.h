@@ -1,6 +1,7 @@
 #pragma once
 
 #include "platform/core/AppPaths.h"
+#include "platform/core/EcAppLog.h"
 
 #include <QString>
 
@@ -35,6 +36,7 @@ struct ReporterConfig {
     QString machine;                    // the same that pairing tells the collector
     std::chrono::seconds heartbeat{30}; // between two tool events of a session; 0 sends all
     Summaries summaries;
+    EcAppLogSettings ecapplog; // off by default
 
     // Without a file, what it would say by default. Gives nothing for one that cannot be read or
     // holds something wrong, and says why in `error`: a mistake must show, not half work.

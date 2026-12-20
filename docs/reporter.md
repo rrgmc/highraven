@@ -303,6 +303,7 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 | `machine` | this machine's name, which a collector learns when they pair | the system's | no |
 | `heartbeat_seconds` | the throttle; 0 sends every tool's end | 30 | yes |
 | `summaries` | `automatic`, `interval_minutes`, `model`, `claude` (the program), `prompts` (how many are kept) | off, 15, `haiku`, found, 5 | yes |
+| `ecapplog` | send logs to [ECAppLog](https://github.com/RangelReale/ecapplog): `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven-reporter"}` | off (`false`) | no |
 
 The window writes only what was changed in it, and leaves the rest of the file as it is, unknown keys too. It writes nothing into a file that is wrong, and says what is wrong with it. The hook has [a file of its own](#pausing).
 

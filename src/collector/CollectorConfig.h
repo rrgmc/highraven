@@ -5,6 +5,7 @@
 #include "collector/Rules.h"
 #include "forge/ForgeConfig.h"
 #include "platform/core/AppPaths.h"
+#include "platform/core/EcAppLog.h"
 
 #include <QJsonObject>
 
@@ -29,6 +30,7 @@ struct CollectorConfig {
     NoticeRules notices;
     NtfyAddress ntfy; // empty sends nothing there
     ForgeConfig forges;
+    EcAppLogSettings ecapplog; // off by default
 
     // Without a file, what it would say by default. Gives nothing for one that cannot be read or
     // holds something wrong, and says why in `error`: a mistake must show, not half work.

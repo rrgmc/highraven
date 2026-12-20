@@ -5,6 +5,7 @@
 #include "platform/channel/UiChannel.h"
 #include "platform/core/Autostart.h"
 #include "platform/core/Console.h"
+#include "platform/core/EcAppLog.h"
 #include "platform/core/InstanceLock.h"
 #include "platform/core/StartOptions.h"
 #include "platform/core/StopSignals.h"
@@ -130,6 +131,13 @@ int main(int argc, char *argv[])
     InstanceLock lock(paths, App::Ui);
     if (const auto code = takeThePlace(lock, paths, request))
         return *code;
+
+    EcAppLogScope ecAppLog;
+    if (QString ecAppLogError;
+        const auto settings = EcAppLogSettings::loadFile(paths.configFile(App::Ui), ecAppLogError))
+        ecAppLog.start(*settings, QStringLiteral("highraven"), QStringLiteral("ui"));
+    else
+        qWarning("ecapplog: %s", qPrintable(ecAppLogError));
 
     PairedChoice choice(paths);
     // Before the event loop runs: on macOS a click on a notification can have started the program,

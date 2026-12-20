@@ -50,6 +50,7 @@ void ReporterConfigTest::withoutAFile()
     QVERIFY(!config->summaries.automatic);
     QCOMPARE(config->summaries.interval, 15min);
     QCOMPARE(config->heartbeat, 30s);
+    QVERIFY(!config->ecapplog.enabled);
 }
 
 void ReporterConfigTest::everything()
@@ -60,6 +61,7 @@ void ReporterConfigTest::everything()
         "heartbeat_seconds": 0,
         "summaries": {"automatic": true, "interval_minutes": 5, "model": "small",
                       "claude": "/opt/claude", "prompts": 3},
+        "ecapplog": "127.0.0.1:14200",
         "from_the_future": 1})");
     QVERIFY2(config, qPrintable(m_error)); // "accounts" was for an older version
     QCOMPARE(config->machine, u"laptop"_s);
@@ -69,6 +71,8 @@ void ReporterConfigTest::everything()
     QCOMPARE(config->summaries.model, u"small"_s);
     QCOMPARE(config->summaries.claude, u"/opt/claude"_s);
     QCOMPARE(config->summaries.prompts, 3);
+    QVERIFY(config->ecapplog.enabled);
+    QCOMPARE(config->ecapplog.port, quint16(14200));
 }
 
 void ReporterConfigTest::mistakesShow_data()
@@ -82,6 +86,7 @@ void ReporterConfigTest::mistakesShow_data()
                                << u"automatic"_s;
     QTest::newRow("interval") << QByteArray(R"({"summaries": {"interval_minutes": -1}})")
                               << u"interval"_s;
+    QTest::newRow("ecapplog") << QByteArray(R"({"ecapplog": 123})") << u"ecapplog"_s;
 }
 
 void ReporterConfigTest::mistakesShow()

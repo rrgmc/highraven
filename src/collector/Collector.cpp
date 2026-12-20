@@ -109,6 +109,7 @@ InstanceLock::Result Collector::start()
         m_forges.reset();
         m_board.reset();
         m_store.reset();
+        m_ecAppLog.reset();
         m_lock.release();
         return InstanceLock::Result::Failed;
     };
@@ -116,6 +117,7 @@ InstanceLock::Result Collector::start()
     const auto config = CollectorConfig::load(m_paths, m_error);
     if (!config)
         return fail();
+    m_ecAppLog.start(config->ecapplog, u"highraven-collector"_s, u"collector"_s);
     try {
         open(*config);
     } catch (const StoreError &error) {

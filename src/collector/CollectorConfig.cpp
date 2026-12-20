@@ -95,6 +95,10 @@ std::optional<CollectorConfig> CollectorConfig::parsed(const QJsonObject &json,
     if (!forges)
         return std::nullopt;
     config.forges = *forges;
+    const auto ecapplog = EcAppLogSettings::fromJson(json.value("ecapplog"_L1), error);
+    if (!ecapplog)
+        return std::nullopt;
+    config.ecapplog = *ecapplog;
     return config;
 }
 

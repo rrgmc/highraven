@@ -1,3 +1,4 @@
+#include "platform/core/EcAppLog.h"
 #include "ui/UiSettings.h"
 
 #include <QFile>
@@ -46,7 +47,7 @@ private slots:
         const QString path = folder.filePath("config.json");
         QFile file(path);
         QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write(R"({"later": 5, "closeToTray": "not a switch"})");
+        file.write(R"({"later": 5, "ecapplog": true, "closeToTray": "not a switch"})");
         file.close();
         UiSettings settings = UiSettings::load(path);
         QVERIFY(settings.closeToTray);
@@ -56,8 +57,13 @@ private slots:
         QVERIFY(file.open(QIODevice::ReadOnly));
         const QJsonObject json = QJsonDocument::fromJson(file.readAll()).object();
         QCOMPARE(json.value("later").toInt(), 5);
+        QCOMPARE(json.value("ecapplog").toBool(), true);
         QCOMPARE(json.value("minimiseToTray").toBool(), true);
         QVERIFY(!UiSettings::load(path).closeToTray); // the user's word
+        QString error;
+        const auto ecapplog = EcAppLogSettings::loadFile(path, error);
+        QVERIFY2(ecapplog, qPrintable(error));
+        QVERIFY(ecapplog->enabled);
     }
 };
 
