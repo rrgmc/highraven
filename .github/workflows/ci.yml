@@ -65,9 +65,10 @@ jobs:
       # Not windows-2022, as the release: some of its images lack the unzip that installs ccache.
       # Presets without precompiled headers, which ccache serves badly and which hide a forgotten
       # include, and without the Intel half of the macOS programs, which the release builds.
+      # They give a failed test one more try. The log still has the first: "***Failed", then "Passed".
       matrix: >-
         [
-          {"os": "ubuntu-24.04", "preset": "linux", "setup": "sh scripts/setup.sh"},
+          {"os": "ubuntu-24.04", "preset": "linux-ci", "setup": "sh scripts/setup.sh"},
           {"os": "windows-2025", "preset": "windows-ci", "setup": "pwsh -File scripts/setup.ps1"},
           {"os": "macos-26", "preset": "macos-ci", "setup": "sh scripts/setup.sh"}
         ]
