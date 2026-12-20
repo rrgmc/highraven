@@ -23,6 +23,7 @@
 #include <QTest>
 #include <QUuid>
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <vector>
@@ -97,8 +98,11 @@ private:
         return askProgram(*m_paths, App::Reporter, {{"do"_L1, "status"_L1}}, 2s)
             .value_or(QJsonObject());
     }
-    // Whether nothing waits anywhere between the hooks and the collector.
+    // Whether nothing waits anywhere between the hooks and the collector. An event that was
+    // answered a moment ago can be in none of these places yet, so first wait for what it changes.
     bool isAllSent() const;
+    // Whether the spool has this event of a session.
+    bool isSpooled(const QString &session, const QString &name) const;
     QJsonObject session(const QString &id);
 
     bool m_failed = false;
@@ -233,6 +237,16 @@ bool ScriptedDayTest::isAllSent() const
            Spool(*m_paths).files().isEmpty();
 }
 
+bool ScriptedDayTest::isSpooled(const QString &session, const QString &name) const
+{
+    const QList<Spool::File> files = Spool(*m_paths).files();
+    return std::any_of(files.begin(), files.end(), [&](const Spool::File &file) {
+        const auto event = HandOver::fromJson(Spool::read(file).value_or(QByteArray()));
+        return event && event->input["session_id"_L1] == session &&
+               event->input["hook_event_name"_L1] == name;
+    });
+}
+
 QJsonObject ScriptedDayTest::session(const QString &id)
 {
     return testing::askCollector(*m_paths, "GET", "/sessions/claude:" + id.toUtf8())
@@ -343,6 +357,7 @@ void ScriptedDayTest::theTrayTakesOver()
     QVERIFY(status["pid"_L1].toInteger() != headless);
     QCOMPARE(status["tray"_L1], QJsonValue(true));
     hook(u"goes-on"_s, u"Stop"_s, reply(u"Done."_s));
+    QTRY_COMPARE(session(u"goes-on"_s)["state"_L1].toString(), u"ready"_s);
     QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), 60000); // with a look at the spool every 30 s
 }
 
@@ -365,9 +380,10 @@ void ScriptedDayTest::theCollectorGoesAway()
 void ScriptedDayTest::reporterIsKilled()
 {
     const qint64 first = reporterStatus()["pid"_L1].toInteger();
-    // While it holds a turn's end, which it answered for. What takes it long is in the spool then.
+    // While it holds a turn's end, which it answered for. What takes it long is in the spool then,
+    // but not before 20 ms, and the file of another session's event says nothing of this one.
     hook(u"cut-off"_s, u"Stop"_s, reply(u"Done."_s));
-    QTRY_VERIFY(!Spool(*m_paths).files().isEmpty());
+    QTRY_VERIFY(isSpooled(u"cut-off"_s, u"Stop"_s));
     QVERIFY(killProcess(first));
     m_tray.reset();
     QTRY_VERIFY(!isReporterRunning());
