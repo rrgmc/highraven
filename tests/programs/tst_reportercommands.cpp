@@ -39,6 +39,7 @@ private slots:
     void theSkillsCommandLine();
     void summaryWithReporter();
     void summaryWithoutReporter();
+    void pausesAndResumes();
     void links();
     void summarizesNothing();
 
@@ -404,6 +405,20 @@ void ReporterCommandsTest::summaryWithoutReporter()
     QVERIFY(kept.contains("tests are in shop"));
     QVERIFY(!kept.contains("someone/shop"));
     QVERIFY(!isReporterRunning());
+}
+
+// Also what a session says of itself, which goes the hooks' way.
+void ReporterCommandsTest::pausesAndResumes()
+{
+    QCOMPARE(run({u"pause"_s}).code, 0);
+    QVERIFY(run({u"status"_s}).output.contains("tracking is paused"_L1));
+    const QStringList summary{u"summary"_s, u"--text"_s, u"Fixing it"_s, u"--session"_s, u"a"_s};
+    const Said refused = run(summary);
+    QCOMPARE(refused.code, 1);
+    QVERIFY2(refused.error.contains("paused"_L1), qPrintable(refused.error));
+    QCOMPARE(spooled().size(), 0);
+    QCOMPARE(run({u"resume"_s}).code, 0);
+    QVERIFY(!run({u"status"_s}).output.contains("paused"_L1));
 }
 
 void ReporterCommandsTest::links()

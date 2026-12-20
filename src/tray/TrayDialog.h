@@ -22,14 +22,16 @@ public:
     // `make` may give none.
     explicit TrayDialog(Make make) : m_make(std::move(make)) {}
 
-    void operator()() const
+    // Gives the dialog, or null.
+    QDialog *operator()() const
     {
         std::unique_ptr<QDialog> &dialog = *m_dialog;
         if (!dialog || !dialog->isVisible())
             dialog = m_make();
         if (!dialog)
-            return;
+            return nullptr;
         desktop::showInFront(dialog.get());
+        return dialog.get();
     }
 
 private:

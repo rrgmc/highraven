@@ -108,6 +108,7 @@ Every file of every app hangs from one folder, the **root**: `.highraven` in the
 |---|---|
 | `reporter/`, `collector/`, `ui/` | each app's own files, readable by the owner only: `config.json`, `instance.lock`, and what it stores |
 | `reporter/endpoint.json` | the port and the token of the running Reporter, for the hook |
+| `reporter/hook.json` | whether [tracking is paused](reporter.md#pausing), for the hook |
 | `spool/` | the events that the hook could not hand over |
 | `cache/<app>/` | what can be made again |
 
@@ -187,7 +188,7 @@ Keys and tokens are the programs' business. Nobody sees one, copies one, or open
 - **On the collector's own machine there are no steps:** Reporter and the UI pair over loopback, through a file that only their user can read, whichever comes first. It takes the last place in the list, behind the collectors that were picked by hand. One that the user takes off the list is not paired by itself again.
 - **When discovery cannot find it** (Tailscale, another subnet, a container), the list has a field for a name or address. The rest is the same.
 - **With no display,** `highraven-collector pair` and `highraven-reporter pair` do the same in a terminal: a list, the number, and a yes or no.
-- **Paired machines** are listed by name in the collector's tray and in the UI, with when each was last heard from and a **Remove** button. A removed machine is refused at once, its open connections end, and it is told why. It keeps the collector in its list, with what waits for it, until it is paired again or the user takes it off.
+- **Paired machines** are listed by name in the collector's settings and in the UI, with when each was last heard from and a **Remove** button. A removed machine is refused at once, its open connections end, and it is told why. It keeps the collector in its list, with what waits for it, until it is paired again or the user takes it off.
 - **Reporter, the UI and the commands share one list** of collectors (`reporter/collectors.json`), so pairing in one of them is pairing for all, and the collector lists the computer once. Pairing again takes the place of the old entry on both sides.
 
 ### The main collector

@@ -24,6 +24,10 @@ struct NtfyAddress {
     QString token; // empty for none
 
     bool isSet() const { return !topic.isEmpty(); }
+    // The whole address, as it is in the file. Empty when it is not set.
+    QString address() const { return isSet() ? server.toString() + topic : QString(); }
+
+    bool operator==(const NtfyAddress &) const = default;
 
     // Reads {"address": "http://ntfy.example/topic", "token": "…"}. Gives nothing for something
     // wrong, and says what in `error`, without the token.

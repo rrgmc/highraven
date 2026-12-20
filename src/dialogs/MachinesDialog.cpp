@@ -25,7 +25,7 @@ MachinesDialog::MachinesDialog(PinnedClient *client, const QString &collector,
     : QDialog(parent), m_client(client), m_owner(owner)
 {
     setObjectName(u"machinesDialog"_s);
-    setWindowTitle(tr("Paired machines"));
+    setWindowTitle(tr("Paired Machines"));
     auto *intro = dialogs::makeText(this, u"intro"_s,
                                     tr("The machines that are paired with the collector \"%1\".")
                                         .arg(dialogs::shortName(this, collector)));

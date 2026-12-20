@@ -169,7 +169,7 @@ What High Raven has stored stays in `.highraven` in your home folder: delete tha
 
 Reporter hears of the sessions once its hooks are in the agent's settings. Each account of Claude Code has a config folder of its own, such as `.claude` in your home folder, and each needs them once.
 
-1. Choose **Coding Agents…** in the menu of Reporter's icon. The window also opens by itself when Reporter starts for the first time, and when the hooks have to be put right, as after moving the apps.
+1. Choose **Settings…** in the menu of Reporter's icon, and then **Coding Agents**. The window also opens by itself when Reporter starts for the first time, and when the hooks have to be put right, as after moving the apps.
 2. Pick a config folder.
 3. Press **Install Hooks**. With **Add the command /highraven-summary** ticked, a session can also send its status when you type that.
 
@@ -203,7 +203,7 @@ High Raven and Reporter find the collector of their own computer by themselves. 
 
 To see them beside the sessions, give the collector a token that can only read:
 
-1. Choose **GitHub and GitLab…** in the menu of the collector's icon, or in the collector's menu in High Raven, and then **Add…**.
+1. Choose **GitHub and GitLab**, under **Settings…** in the menu of the collector's icon or in the collector's menu in High Raven, and then **Add…**.
 2. Choose the service. **Create One in the Browser** opens the page that makes a token, and the dialog says which permissions it needs.
 3. Paste the token and save. It counts at once. Leave **Owners** empty for one token for everything, or name the organizations or groups that it is for.
 

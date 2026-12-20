@@ -60,6 +60,9 @@ public:
                   const Options &options, QObject *parent = nullptr);
     ~SessionQueues() override;
 
+    // The config that this was made with says something else now.
+    void followConfig();
+
     // Called with the ID of an event whose work is safe.
     void setHandled(std::function<void(const QString &id)> handled);
     void take(const HandOver &event) override;

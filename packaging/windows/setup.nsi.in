@@ -64,7 +64,7 @@ Var CollectorAtLogon
 !define MUI_FINISHPAGE_NOAUTOCLOSE
 !define MUI_FINISHPAGE_TITLE "High Raven is installed"
 ; A longer text is cut off, and so is a description of more than two lines further down.
-!define MUI_FINISHPAGE_TEXT "The icon of Reporter shows beside the clock. A collector that does not start when you sign in runs only when you open it.$\r$\n$\r$\nReporter sees the accounts of Claude Code, Codex and Antigravity that you choose: at the first start, or later with Coding Agents in its menu."
+!define MUI_FINISHPAGE_TEXT "The icon of Reporter shows beside the clock. A collector that does not start when you sign in runs only when you open it.$\r$\n$\r$\nReporter sees the accounts of Claude Code, Codex and Antigravity that you choose: at the first start, or later in its settings."
 !define MUI_FINISHPAGE_TEXT_LARGE
 !define MUI_FINISHPAGE_RUN ""
 !define MUI_FINISHPAGE_RUN_TEXT "Start High Raven"

@@ -89,6 +89,7 @@ private slots:
     void oneOfEachApp();
     void theTrayTakesOver_data();
     void theTrayTakesOver();
+    void theCollectorStartsAgain();
     void hooksStartTheLogonEntry();
     void testCopiesDoNotStartAtLogon();
     void stopsWhenAsked_data();
@@ -296,6 +297,32 @@ void ProgramsTest::theTrayTakesOver_data()
     QTest::addColumn<App>("app");
     QTest::newRow("reporter") << kReporter << kReporterTray << App::Reporter;
     QTest::newRow("collector") << kCollector << kCollectorTray << App::Collector;
+}
+
+// As its settings window has it done for a new port: a new process, in the same folder.
+void ProgramsTest::theCollectorStartsAgain()
+{
+    const TestFolder folder;
+    const AppPaths paths(folder.path());
+    Program first(kCollectorTray, toRun(kCollectorTray, folder.path()));
+    first.start();
+    QVERIFY2(first.waitForOutput("running for"), first.errorOutput().constData());
+    const auto answer =
+        askProgram(paths, App::Collector, {{"do", "restart"}}, std::chrono::seconds(30));
+    QVERIFY(answer && answer->value(QLatin1String("ok")).toBool());
+    QVERIFY(first.process().state() == QProcess::NotRunning || first.process().waitForFinished());
+    QCOMPARE(first.process().exitCode(), 0);
+    std::optional<QJsonObject> status;
+    QTRY_VERIFY_WITH_TIMEOUT(
+        (status = askProgram(paths, App::Collector, {{"do", "status"}}, std::chrono::seconds(1))),
+        60000);
+    const bool isTheTray = status->value(QLatin1String("tray")).toBool();
+    // It is nobody's child, so it has to be ended here.
+    askProgram(paths, App::Collector, {{"do", "stop"}}, std::chrono::seconds(30));
+    InstanceLock lock(paths, App::Collector);
+    bool ended = false;
+    QTRY_VERIFY_WITH_TIMEOUT(ended = ended || lock.take() == InstanceLock::Result::Taken, 60000);
+    QVERIFY(isTheTray);
 }
 
 void ProgramsTest::theTrayTakesOver()

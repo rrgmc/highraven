@@ -61,6 +61,7 @@ highraven_add_library(highraven_reporter_core
     Throttle.cpp Throttle.h
     ToolCall.cpp ToolCall.h
     ToolPaths.cpp ToolPaths.h
+    TrackingPause.cpp TrackingPause.h
     Transcript.cpp Transcript.h)
 if(WIN32)
     target_sources(highraven_reporter_core PRIVATE

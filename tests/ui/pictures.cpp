@@ -4,6 +4,7 @@
 #include "../collector/FakeForges.h"
 #include "../collector/TestServer.h"
 #include "RealPanels.h"
+#include "collector/Collector.h"
 #include "dialogs/CollectorsDialog.h"
 #include "dialogs/ConnectDialog.h"
 #include "dialogs/ForgeTokenDialog.h"
@@ -13,8 +14,12 @@
 #include "platform/gui/AppPicture.h"
 #include "platform/gui/GuiApplication.h"
 #include "reporter/ClaudeHooks.h"
+#include "reporter/Reporter.h"
 #include "samples/SampleSessions.h"
+#include "secure/Tls.h"
 #include "tray/AgentsDialog.h"
+#include "tray/CollectorSettingsDialog.h"
+#include "tray/ReporterSettingsDialog.h"
 #include "tray/Tray.h"
 #include "tray/TrayPicture.h"
 #include "ui/CollectorButton.h"
@@ -53,6 +58,7 @@
 #include <QMimeData>
 #include <QPainter>
 #include <QStyleHints>
+#include <QTabWidget>
 #include <QTemporaryDir>
 #include <QThread>
 #include <QTimeZone>
@@ -180,11 +186,10 @@ struct Pictures {
         };
         program.openUi = [] {};
         program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
-                            {.text = "Coding &Agents...", .run = [] {}}};
+                            {.text = "&Settings...", .run = [] {}}};
         program.switches = {
             {.text = "Show &notifications", .state = [] { return true; }, .set = {}},
-            {.text = "Only &when I use this computer", .state = [] { return true; }, .set = {}},
-            {.text = "Start when I &sign in", .state = [] { return false; }, .set = {}}};
+            {.text = "&Pause tracking", .state = [] { return false; }, .set = {}}};
         program.stopText = "S&top Reporter";
         program.stop = [] {};
         // No place for an icon: only the menu is drawn.
@@ -201,10 +206,8 @@ struct Pictures {
                 .lines = {"Listening at 192.0.2.7, port 47611", "4 sessions, 1 waiting for you"}};
         };
         program.commands = {{.text = "&Pair a Machine...", .run = [] {}},
-                            {.text = "Paired &Machines...", .run = [] {}},
-                            {.text = "&GitHub and GitLab...", .run = [] {}}};
-        program.switches = {
-            {.text = "Start when I &sign in", .state = [] { return true; }, .set = {}}};
+                            {.text = "&Settings...", .run = [] {}}};
+        program.switches = {};
         program.stopText = "S&top the collector";
         Tray collector(program, none, Tray::Timing());
         take(collector.menu(), "tray-menu-collector");
@@ -660,6 +663,39 @@ struct Pictures {
         dialog.hide();
     }
 
+    // Every page of the two settings windows, over programs that run in folders of their own.
+    void settings() const
+    {
+        const auto pages = [this](QDialog &dialog, const QString &name) {
+            dialog.show();
+            auto *tabs = dialog.findChild<QTabWidget *>();
+            for (int i = 0; i < tabs->count(); ++i) {
+                tabs->setCurrentIndex(i);
+                take(dialog, name + QString::number(i + 1));
+            }
+        };
+        const QTemporaryDir folderOfThem;
+        const AppPaths paths(folderOfThem.filePath(QStringLiteral("data")));
+        const QString home = folderOfThem.filePath(QStringLiteral("home"));
+        QDir().mkpath(home + "/.claude/projects");
+        Reporter reporter(paths, Reporter::Options());
+        if (reporter.start() != InstanceLock::Result::Taken)
+            qWarning("no Reporter: %s", qPrintable(reporter.errorString()));
+        ReporterSettingsDialog ofReporter(reporter, paths, home);
+        pages(ofReporter, "settings-reporter-");
+        ofReporter.hide();
+
+        Collector collector(paths, Collector::Options());
+        if (collector.start() != InstanceLock::Result::Taken)
+            qWarning("no collector: %s", qPrintable(collector.errorString()));
+        CollectorSettingsDialog ofCollector(collector, paths);
+        pages(ofCollector, "settings-collector-");
+        ofCollector.findChild<QLineEdit *>("name")->setText("Attic");
+        ofCollector.showPage("general");
+        take(ofCollector, "settings-collector-restart");
+        ofCollector.hide();
+    }
+
     static DashboardPage *page(const MainWindow &window)
     {
         for (DashboardPage *page : window.findChildren<DashboardPage *>()) {
@@ -697,6 +733,8 @@ int main(int argc, char *argv[])
         qWarning("usage: highraven_pictures <folder>");
         return 2;
     }
+    if (!useSystemTls())
+        qWarning("no TLS, so no collector");
     QApplication::setStyle(new AppStyle);
     QApplication::setQuitOnLastWindowClosed(false);
     OffScreen offScreen;
@@ -712,6 +750,7 @@ int main(int argc, char *argv[])
         pictures.sessions();
         pictures.collectors();
         pictures.accounts();
+        pictures.settings();
     }
     return 0;
 }
