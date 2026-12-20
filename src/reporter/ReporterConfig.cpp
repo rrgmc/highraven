@@ -17,21 +17,9 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
-#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
-constexpr Qt::CaseSensitivity kPathCase = Qt::CaseInsensitive;
-#else
-constexpr Qt::CaseSensitivity kPathCase = Qt::CaseSensitive;
-#endif
-
 QString cleanPath(const QString &path)
 {
     return path.isEmpty() ? QString() : QDir::cleanPath(QDir::fromNativeSeparators(path));
-}
-
-bool isInside(const QString &path, const QString &folder)
-{
-    return path.startsWith(folder, kPathCase) &&
-           (path.size() == folder.size() || path[folder.size()] == u'/');
 }
 
 // A number that is not below `least`, in place of `value` when the file has one.
@@ -78,13 +66,6 @@ std::optional<ReporterConfig> parsed(const QJsonObject &json, ReporterConfig con
         error = why;
         return std::nullopt;
     };
-    const QJsonObject accounts = json.value("accounts"_L1).toObject();
-    for (auto account = accounts.begin(); account != accounts.end(); ++account) {
-        const QString folder = cleanPath(account.key());
-        if (!QDir::isAbsolutePath(folder) || account->toString().isEmpty())
-            return fail(u"\"accounts\" maps whole paths of folders to labels"_s);
-        config.accounts.append({folder, account->toString()});
-    }
     if (!readNumber(json, "heartbeat_seconds"_L1, 0, config.heartbeat))
         return fail(u"\"heartbeat_seconds\" is not a number of seconds"_s);
 
@@ -153,18 +134,6 @@ bool ReporterConfig::change(const AppPaths &paths, const ReporterConfig &before,
     return after == before || (ensurePrivateFolder(paths.dataFolder(App::Reporter), &error) &&
                                writePrivateFile(paths.configFile(App::Reporter),
                                                 QJsonDocument(*json).toJson(), &error));
-}
-
-QString ReporterConfig::accountOf(const QString &configFolder, const QString &transcript) const
-{
-    // The transcript first: it says where the session's files are, whatever the hook's variables.
-    for (const QString &path : {cleanPath(transcript), cleanPath(configFolder)}) {
-        for (const Account &account : accounts) {
-            if (!path.isEmpty() && isInside(path, account.folder))
-                return account.label;
-        }
-    }
-    return {};
 }
 
 } // namespace highraven

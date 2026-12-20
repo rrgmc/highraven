@@ -20,7 +20,6 @@ struct AgentAccount {
     AgentFolder folder;
     AgentHooks::State hooks = AgentHooks::State::Absent; // Outdated also when the skill is
     QString error;                                       // why it is Unreadable
-    QString label;                                       // the account's, in our hooks, or empty
     bool hasSkill = false;
 };
 
@@ -31,16 +30,15 @@ QList<AgentFolder> findAgentFolders(const AppPaths &paths, const QString &home);
 AgentAccount lookAtAgentFolder(const AppPaths &paths, const AgentFolder &folder);
 
 // Our hooks in a folder, to look at or to change.
-AgentHooks hooksIn(const AppPaths &paths, const AgentFolder &folder, const QString &account = {});
+AgentHooks hooksIn(const AppPaths &paths, const AgentFolder &folder);
 
 // Puts the hooks in, or right. The first start of a new program takes long on macOS, and an agent
 // could end the hook before it runs, so this starts it once.
-AgentHooks::Result installAgentHooks(const AppPaths &paths, const AgentFolder &folder,
-                                     const QString &account);
+AgentHooks::Result installAgentHooks(const AppPaths &paths, const AgentFolder &folder);
 
 // The hooks, and the skill with them or without. On failure gives false and says why in `error`.
-bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, const QString &account,
-                      bool withSkill, QString *error);
+bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool withSkill,
+                      QString *error);
 
 // Takes the hooks and the skill out. `changed` says whether there were hooks.
 bool clearAgentFolder(const AppPaths &paths, const AgentFolder &folder, QString *error,

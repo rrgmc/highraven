@@ -42,6 +42,7 @@
 #include "ui/panels/PanelRegistry.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/RowListView.h"
+#include "ui/sessions/AccountsDialog.h"
 #include "ui/sessions/CategoriesDialog.h"
 #include "ui/sessions/CopyCategoriesDialog.h"
 #include "ui/sessions/PanelSettingsDialog.h"
@@ -54,6 +55,7 @@
 #include <QDragEnterEvent>
 #include <QElapsedTimer>
 #include <QJsonArray>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
@@ -443,6 +445,21 @@ struct Pictures {
         categories.show();
         take(categories, "categories");
         categories.hide();
+        AccountsDialog accounts(panels.data, &window);
+        accounts.show();
+        wait([&] { return accounts.findChild<QLabel *>("hint")->isVisible(); }); // it has asked
+        take(accounts, "accounts-none");
+        accounts.showAccounts(
+            {{"1", "claude", "work", {{"desktop", "~/.claude-work"}, {"laptop", "~/.claude"}}},
+             {"2",
+              "claude",
+              {},
+              {{"desktop", "Claude Desktop"},
+               {"desktop", "~/.claude"},
+               {"laptop", "~/.claude-personal"}}},
+             {"3", "codex", {}, {{"desktop", "~/.codex"}}}});
+        take(accounts, "accounts");
+        accounts.hide();
 
         panels.choice.known.append({"two", "Laptop", server.place(), true, {}});
         panels.choice.offer = 1;
@@ -642,14 +659,12 @@ struct Pictures {
         QDir().mkpath(home + "/.gemini/config");
         QDir().mkpath(home + "/.gemini/antigravity");
         QString error;
-        if (!setUpAgentFolder(paths, {"claude", main}, "personal", true, &error) ||
-            !setUpAgentFolder(paths, {"codex", home + "/.codex"}, "personal", false, &error) ||
-            !setUpAgentFolder(paths, {"antigravity", home + "/.gemini/config"}, "personal", false,
-                              &error))
+        if (!setUpAgentFolder(paths, {"claude", main}, true, &error) ||
+            !setUpAgentFolder(paths, {"codex", home + "/.codex"}, false, &error) ||
+            !setUpAgentFolder(paths, {"antigravity", home + "/.gemini/config"}, false, &error))
             qWarning("%s", qPrintable(error));
-        AgentHooks(
-            claudeHooks(), work,
-            {.hook = home + "/highraven-hook", .account = "work", .dataOption = paths.arguments()})
+        AgentHooks(claudeHooks(), work,
+                   {.hook = home + "/highraven-hook", .dataOption = paths.arguments()})
             .install();
         QFile settings(broken + "/settings.json");
         if (settings.open(QIODevice::WriteOnly))

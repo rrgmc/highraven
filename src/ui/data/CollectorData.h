@@ -79,6 +79,8 @@ public:
     void updateCategory(qint64 id, const QString &name, const QString &colour, const Done &done);
     void deleteCategory(qint64 id, const Done &done);
     void orderCategories(const QList<qint64> &ids, const Done &done);
+    // An empty name takes it away.
+    void setAccountName(const QString &account, const QString &name, const Done &done);
 
     // For the client, and for pictures of what no collector says yet.
     void put(const Session &session);

@@ -146,7 +146,6 @@ void AntigravityAdapterTest::common()
                                         {"modelName"_L1, "gemini-x"_L1},
                                         {"transcriptPath"_L1, "/brain/s1/t.jsonl"_L1}}));
     QVERIFY(read);
-    QCOMPARE(read->event.account, u"work"_s);
     QCOMPARE(read->event.cwd, u"/work/shop"_s);
     QCOMPARE(read->event.source, u"startup"_s);
     QCOMPARE(read->event.time, timeFromText(u"2026-12-18T09:00:00Z"));

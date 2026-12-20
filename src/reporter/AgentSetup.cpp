@@ -21,11 +21,9 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
-SkillSetup skillFor(const AppPaths &paths, const QString &account)
+SkillSetup skillFor(const AppPaths &paths)
 {
-    return {.program = programFile(u"highraven-reporter"_s),
-            .dataOption = paths.arguments(),
-            .account = account};
+    return {.program = programFile(u"highraven-reporter"_s), .dataOption = paths.arguments()};
 }
 
 // The same folder can have two names, by a link or by its case.
@@ -68,32 +66,28 @@ QList<AgentFolder> findAgentFolders(const AppPaths &paths, const QString &home)
     return folders;
 }
 
-AgentHooks hooksIn(const AppPaths &paths, const AgentFolder &folder, const QString &account)
+AgentHooks hooksIn(const AppPaths &paths, const AgentFolder &folder)
 {
     return AgentHooks(agentOf(folder).hooks(), QFileInfo(folder.path).absoluteFilePath(),
-                      {.hook = programFile(u"highraven-hook"_s),
-                       .account = account,
-                       .dataOption = paths.arguments()});
+                      {.hook = programFile(u"highraven-hook"_s), .dataOption = paths.arguments()});
 }
 
 AgentAccount lookAtAgentFolder(const AppPaths &paths, const AgentFolder &folder)
 {
     AgentAccount found;
     found.folder = folder;
-    found.label = hooksIn(paths, folder).account();
-    found.hooks = hooksIn(paths, folder, found.label).state(&found.error);
+    found.hooks = hooksIn(paths, folder).state(&found.error);
     if (!agentOf(folder).takesSkill())
         return found;
     QString skill;
     found.hasSkill = readSkill(folder.path, &skill);
     if (found.hasSkill && found.hooks == AgentHooks::State::Installed &&
-        skill != skillText(skillFor(paths, found.label), nullptr))
+        skill != skillText(skillFor(paths), nullptr))
         found.hooks = AgentHooks::State::Outdated;
     return found;
 }
 
-AgentHooks::Result installAgentHooks(const AppPaths &paths, const AgentFolder &folder,
-                                     const QString &account)
+AgentHooks::Result installAgentHooks(const AppPaths &paths, const AgentFolder &folder)
 {
     AgentHooks::Result result;
     const QString hook = programFile(u"highraven-hook"_s);
@@ -104,7 +98,7 @@ AgentHooks::Result installAgentHooks(const AppPaths &paths, const AgentFolder &f
     // First, so that none is forgotten.
     if (!noteAgentFolder(paths, folder, &result.error))
         return result;
-    result = hooksIn(paths, folder, account).install();
+    result = hooksIn(paths, folder).install();
     if (result.error.isEmpty()) {
         ChildCommand first;
         first.program = hook;
@@ -115,14 +109,14 @@ AgentHooks::Result installAgentHooks(const AppPaths &paths, const AgentFolder &f
     return result;
 }
 
-bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, const QString &account,
-                      bool withSkill, QString *error)
+bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool withSkill,
+                      QString *error)
 {
-    const SkillSetup skill = skillFor(paths, account);
-    // Before anything is written: a label that the skill cannot have stops all of it.
+    const SkillSetup skill = skillFor(paths);
+    // Before anything is written: a path that the skill cannot have stops all of it.
     if (withSkill && skillText(skill, error).isEmpty())
         return false;
-    const AgentHooks::Result result = installAgentHooks(paths, folder, account);
+    const AgentHooks::Result result = installAgentHooks(paths, folder);
     if (!result.error.isEmpty()) {
         *error = result.error;
         return false;

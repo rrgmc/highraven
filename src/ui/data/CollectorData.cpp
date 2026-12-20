@@ -310,4 +310,9 @@ void CollectorData::orderCategories(const QList<qint64> &ids, const Done &done)
     send("PUT", u"/categories/order"_s, {{"ids"_L1, array}}, done);
 }
 
+void CollectorData::setAccountName(const QString &account, const QString &name, const Done &done)
+{
+    send("PUT", u"/accounts/%1/name"_s.arg(account), {{"name"_L1, name}}, done);
+}
+
 } // namespace highraven

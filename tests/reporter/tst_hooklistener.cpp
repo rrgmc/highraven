@@ -156,14 +156,13 @@ void HookListenerTest::readsTheHandOver()
 {
     const auto event = HandOver::fromJson(
         R"({"id":"00112233445566778899aabbccddeeff","at":"2026-12-18T10:30:00.123456Z",
-            "agent":"claude","account":"work","config_dir":"/home/me/.claude-work",
+            "agent":"claude","account":"an old label","config_dir":"/home/me/.claude-work",
             "remote_control":true,"version":"9.9.9","input":{"session_id":"s1","n":12345678901234},
             "from_the_future":[1]})");
     QVERIFY(event);
     QCOMPARE(event->id, QStringLiteral("00112233445566778899aabbccddeeff"));
     QCOMPARE(event->at, QDateTime(QDate(2026, 12, 18), QTime(10, 30, 0, 123), QTimeZone::UTC));
     QCOMPARE(event->agent, QStringLiteral("claude"));
-    QCOMPARE(event->account, QStringLiteral("work"));
     QCOMPARE(event->configDir, QStringLiteral("/home/me/.claude-work"));
     QVERIFY(event->remoteControl);
     QCOMPARE(event->version, QStringLiteral("9.9.9"));
@@ -204,7 +203,8 @@ void HookListenerTest::keepsWhatItWrites()
     event.id = QStringLiteral("00112233445566778899aabbccddeeff");
     event.at = QDateTime::fromMSecsSinceEpoch(1797589800123, QTimeZone::UTC);
     event.agent = QStringLiteral("claude");
-    event.account = QStringLiteral("a \"b\"");
+    event.appEmail = QStringLiteral("someone@example.com");
+    event.appOrganization = QStringLiteral("1a-2b");
     event.configDir = QStringLiteral("C:\\x");
     event.remoteControl = true;
     event.remoteSession = QStringLiteral("session_01AB");
@@ -215,7 +215,8 @@ void HookListenerTest::keepsWhatItWrites()
     QVERIFY(read);
     QCOMPARE(read->id, event.id);
     QCOMPARE(read->at, event.at);
-    QCOMPARE(read->account, event.account);
+    QCOMPARE(read->appEmail, event.appEmail);
+    QCOMPARE(read->appOrganization, event.appOrganization);
     QCOMPARE(read->configDir, event.configDir);
     QVERIFY(read->remoteControl);
     QCOMPARE(read->remoteSession, event.remoteSession);

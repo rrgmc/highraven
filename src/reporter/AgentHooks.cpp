@@ -217,8 +217,6 @@ std::optional<QByteArray> AgentHooks::entryFor(const HookedEvent &event, QString
 {
     QStringList words{QDir::toNativeSeparators(m_setup.hook), QStringLiteral("--agent"),
                       m_format.agent};
-    if (!m_setup.account.isEmpty())
-        words << QStringLiteral("--account") << m_setup.account;
     words += m_setup.dataOption;
     if (event.spoolFirst)
         words.append(QStringLiteral("--spool-first"));
@@ -400,24 +398,6 @@ AgentHooks::State AgentHooks::state(QString *error) const
 bool AgentHooks::isOurs(const QJsonObject &entry) const
 {
     return ourArguments(m_format, entry, dataFolderOf(m_setup.dataOption)).has_value();
-}
-
-QString AgentHooks::account() const
-{
-    QFile file(m_file);
-    if (!file.open(QIODevice::ReadOnly))
-        return {};
-    const QString dataFolder = dataFolderOf(m_setup.dataOption);
-    const JsonText json(file.readAll());
-    Found found;
-    QString error;
-    if (!look(m_format, json, dataFolder, &found, &error) || found.places.isEmpty())
-        return {};
-    const JsonNode &node = entryNode(json, found, found.places.first());
-    const QStringList arguments =
-        ourArguments(m_format, json.valueOf(node), dataFolder).value_or(QStringList());
-    const qsizetype option = arguments.indexOf(QStringLiteral("--account"));
-    return option < 0 ? QString() : arguments.value(option + 1);
 }
 
 QByteArray jsonText(const QString &text)

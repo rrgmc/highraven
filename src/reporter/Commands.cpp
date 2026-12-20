@@ -288,7 +288,6 @@ int status(Command &command)
 {
     command.option(u"dir"_s, u"config folder"_s);
     command.option(u"agent"_s, agentNames(u"|"_s));
-    command.option(u"account"_s, u"label"_s);
     if (!command.parse())
         return command.wrong();
     if (!isAgentKnown(command))
@@ -311,7 +310,7 @@ int status(Command &command)
     }
     for (const QString &folder : std::as_const(folders)) {
         const AgentFolder place = folderOf(command, folder);
-        const AgentHooks hooks = hooksIn(command.paths(), place, command.value(u"account"_s));
+        const AgentHooks hooks = hooksIn(command.paths(), place);
         QString error;
         QString state;
         const AgentHooks::State found = hooks.state(&error);
@@ -369,8 +368,6 @@ int changeHooks(Command &command, bool install)
 {
     command.option(u"dir"_s, u"config folder"_s);
     command.option(u"agent"_s, agentNames(u"|"_s));
-    if (install)
-        command.option(u"account"_s, u"label"_s);
     if (!command.parse())
         return command.wrong();
     if (!isAgentKnown(command))
@@ -386,9 +383,8 @@ int changeHooks(Command &command, bool install)
         return command.failed(u"%1 is no folder"_s.arg(native(folder)));
     const AgentFolder place = folderOf(command, folder);
     const Agent &agent = *agentNamed(place.agent);
-    const AgentHooks::Result result =
-        install ? installAgentHooks(command.paths(), place, command.value(u"account"_s))
-                : hooksIn(command.paths(), place).uninstall();
+    const AgentHooks::Result result = install ? installAgentHooks(command.paths(), place)
+                                              : hooksIn(command.paths(), place).uninstall();
     if (!result.error.isEmpty())
         return command.failed(result.error);
     const QString settings = native(place.path + u'/' + agent.hooks().file);
@@ -407,13 +403,11 @@ int changeHooks(Command &command, bool install)
 int skill(Command &command)
 {
     command.option(u"dir"_s, u"config folder"_s);
-    command.option(u"account"_s, u"label"_s);
     command.option(u"force"_s);
     if (!command.parse())
         return command.wrong();
     const SkillSetup setup{.program = programFile(u"highraven-reporter"_s),
-                           .dataOption = command.paths().arguments(),
-                           .account = command.value(u"account"_s)};
+                           .dataOption = command.paths().arguments()};
     QString error;
     const QString folder = command.value(u"dir"_s);
     if (folder.isEmpty()) {
@@ -465,7 +459,8 @@ void addSessionOptions(Command &command)
 {
     command.option(u"session"_s, u"id"_s);
     command.option(u"agent"_s, agentNames(u"|"_s));
-    command.option(u"account"_s, u"label"_s);
+    // In the skills that an older version wrote. The collector names the accounts now.
+    command.option(u"account"_s, u"unused"_s);
 }
 
 // The one whose shell this runs in, when nothing is given.
@@ -498,7 +493,6 @@ int sendForSession(Command &command, SessionCommand event, const QString &what)
         return command.failed(u"tracking is paused on this computer, so nothing is sent"_s);
     event.agent = agentOf(command);
     event.sessionId = sessionOf(command);
-    event.account = command.value(u"account"_s);
     event.folder = QDir::currentPath();
     if (event.sessionId.isEmpty())
         return command.failed(kNoSession);
