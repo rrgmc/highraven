@@ -6,6 +6,7 @@ highraven_add_library(highraven_ui
     CollectorCommands.cpp CollectorCommands.h
     ForgeBanner.cpp ForgeBanner.h
     MainWindow.cpp MainWindow.h
+    NotificationsButton.cpp NotificationsButton.h
     OfferBanner.cpp OfferBanner.h
     SettingsDialog.cpp SettingsDialog.h
     UiSettings.cpp UiSettings.h
@@ -40,11 +41,13 @@ highraven_add_library(highraven_ui
     panels/DataPanelTypes.cpp panels/DataPanelTypes.h
     panels/HoursPanel.cpp panels/HoursPanel.h
     panels/MessagePanel.cpp panels/MessagePanel.h
+    panels/NotificationsPanel.cpp panels/NotificationsPanel.h
     panels/PanelRegistry.cpp panels/PanelRegistry.h
     panels/PanelType.h
     panels/SessionListPanel.cpp panels/SessionListPanel.h
     panels/UnknownPanel.cpp panels/UnknownPanel.h
     rows/ActivityDelegate.cpp rows/ActivityDelegate.h
+    rows/FieldColumns.cpp rows/FieldColumns.h
     rows/FieldPills.cpp rows/FieldPills.h
     rows/HoursDelegate.cpp rows/HoursDelegate.h
     rows/PartsWidget.cpp rows/PartsWidget.h
@@ -54,6 +57,7 @@ highraven_add_library(highraven_ui
     rows/SessionDelegate.cpp rows/SessionDelegate.h
     rows/SessionParts.cpp rows/SessionParts.h
     rows/TimelineDelegate.cpp rows/TimelineDelegate.h
+    sessions/AccountsDialog.cpp sessions/AccountsDialog.h
     sessions/CategoriesDialog.cpp sessions/CategoriesDialog.h
     sessions/CategoryDialog.cpp sessions/CategoryDialog.h
     sessions/CopyCategoriesDialog.cpp sessions/CopyCategoriesDialog.h
@@ -75,6 +79,7 @@ highraven_add_library(highraven_ui
     style/MessageView.cpp style/MessageView.h
     style/NoteBar.cpp style/NoteBar.h
     style/PaintedIconEngine.h
+    style/PopupFrame.cpp style/PopupFrame.h
     style/SwitchBox.cpp style/SwitchBox.h)
 target_link_libraries(highraven_ui PUBLIC
     highraven_dialogs highraven_platform_channel highraven_platform_gui highraven_protocol highraven_tray

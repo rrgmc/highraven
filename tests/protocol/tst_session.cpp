@@ -66,7 +66,8 @@ void SessionTest::sessionsGoBothWays()
 {
     const QJsonObject json = parse(R"({
         "id":"claude:s1","agent":"claude","agent_version":"2.1.0","machine":"laptop",
-        "account":"work","project":"example/shop","cwd":"/code/shop","title":"Add a cart",
+        "account":"work","account_id":"0a1b","account_place":"~/.claude-work",
+        "project":"example/shop","cwd":"/code/shop","title":"Add a cart",
         "title_source":"prompt","state":"needs_input","state_since":"2026-12-18T10:30:00.000Z",
         "state_event":"Stop","state_origin":"timer","state_confidence":"inferred",
         "state_event_at":"2026-12-18T10:29:40.000Z","capabilities":{
@@ -83,6 +84,11 @@ void SessionTest::sessionsGoBothWays()
         "tokens":{"model":"large","context":5},"claude":{"remote_control":true},
         "open":{"web":"https://claude.ai/code/session_01AB","app":"claude://claude.ai/code/session_01AB",
                 "local":"claude://claude.ai/epitaxy/local_1a-2b"},
+        "status":{"kind":"not_landed","reason":"no_pr","branch":"cart"},
+        "tasks":[{"text":"Look","status":"completed"},
+                 {"text":"Build","status":"in_progress","started_at":"2026-12-18T10:29:30.000Z"},
+                 {"text":"Test","status":"pending"}],
+        "unreadable":["tokens"],
         "stuck":true,"stale":true,"archived":true,
         "category":{"id":3,"name":"Work","colour":"#0d6efd","source":"project"},
         "worked_seconds":600,"waiting_seconds":60,"idle_seconds":6})");
@@ -139,6 +145,8 @@ void SessionTest::noticesGoBothWays()
     const QJsonObject json = parse(R"({
         "id":7,"kind":"needs_input","time":"2026-12-18T10:30:00.000Z","session":"claude:s1",
         "title":"Add a cart","project":"example/shop","machine":"laptop","question":"Which one?",
+        "status":{"kind":"pr_blocked","reason":"conflict",
+                  "pull":"https://github.com/example/shop/pull/4"},
         "wait_event_id":"e1"})");
     QCOMPARE(Notice::fromJson(json).toJson(), json);
 }

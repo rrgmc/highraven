@@ -274,6 +274,26 @@ void Store::setProjectCategory(const QString &project, qint64 categoryId)
         {project, categoryId});
 }
 
+QHash<QString, QString> Store::accountNames() const
+{
+    QHash<QString, QString> names;
+    QSqlQuery query = run(u"SELECT id, name FROM account_names"_s);
+    while (query.next())
+        names.insert(query.value(0).toString(), query.value(1).toString());
+    return names;
+}
+
+void Store::setAccountName(const QString &id, const QString &name)
+{
+    if (name.isEmpty()) {
+        run(u"DELETE FROM account_names WHERE id = ?"_s, {id});
+        return;
+    }
+    run(u"INSERT INTO account_names (id, name) VALUES (?, ?) "
+        "ON CONFLICT(id) DO UPDATE SET name = excluded.name"_s,
+        {id, name});
+}
+
 qint64 Store::addNotice(const Notice &notice)
 {
     return run(u"INSERT INTO notices (time, payload) VALUES (?, ?)"_s,

@@ -2,10 +2,12 @@
 #include "../collector/FakeForges.h"
 #include "LivePanels.h"
 #include "UrlSink.h"
+#include "platform/gui/Desktop.h"
 #include "samples/SampleSessions.h"
 #include "ui/Banner.h"
 #include "ui/CollectorButton.h"
 #include "ui/MainWindow.h"
+#include "ui/NotificationsButton.h"
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/Texts.h"
@@ -15,6 +17,8 @@
 #include "ui/sessions/SessionDetails.h"
 
 #include <QCalendarWidget>
+#include <QHash>
+#include <QJsonArray>
 #include <QLabel>
 #include <QListWidget>
 #include <QMenuBar>
@@ -131,19 +135,154 @@ private slots:
         QVERIFY(!windowNamed("sessionDetails"));
     }
 
-    void fieldPills_data()
+    void middleClickOpensTheApp_data()
+    {
+        QTest::addColumn<QString>("type");
+        QTest::addColumn<QString>("name");
+        QTest::newRow("activity") << "activity" << "activityList";
+        QTest::newRow("notifications") << "notifications" << "notificationList";
+        QTest::newRow("hours") << "hours" << "hoursList";
+    }
+
+    void middleClickOpensTheApp()
+    {
+        QFETCH(QString, type);
+        QFETCH(QString, name);
+        Script shop("told");
+        Event question = shop.ask(live->now() - 2min, "Merge?");
+        question.open = OpenLinks{
+            "https://claude.ai/code/session_01AB", "claude://claude.ai/code/session_01AB", {}};
+        // With some work before it, or the hours leave it out.
+        live->board().apply(
+            {shop.start(live->now() - 5min), shop.turn(live->now() - 4min), question});
+        live->board().tick();
+        start(type);
+        RowListView *list = this->list(qPrintable(name));
+        const auto sessionAt = [list](int row) {
+            if (const auto *hours = qobject_cast<HoursModel *>(list->model()))
+                return hours->at(hours->index(row, 0))->sessionId;
+            const ActivityRow *its = qobject_cast<ActivityModel *>(list->model())->at(row);
+            return its->isDay() ? QString() : its->entry.sessionId;
+        };
+        const auto find = [&] {
+            for (int row = 0; row < list->model()->rowCount(); ++row) {
+                if (sessionAt(row) == shop.key())
+                    return row;
+            }
+            return -1;
+        };
+        QTRY_VERIFY(find() > 0);
+        UrlSink sink;
+        const auto middle = [list](int row, Qt::KeyboardModifiers modifiers) {
+            const QModelIndex index = list->model()->index(row, 0);
+            list->scrollTo(index);
+            QTest::mouseClick(list->viewport(), Qt::MiddleButton, modifiers,
+                              list->visualRect(index).center());
+        };
+        middle(0, Qt::ShiftModifier); // a heading
+        QVERIFY(sink.opened.isEmpty());
+        middle(find(), Qt::NoModifier);
+        QCOMPARE(sink.opened, desktop::hasProgramFor("claude") ? QUrl(question.open->app) : QUrl());
+        middle(find(), Qt::ShiftModifier);
+        QCOMPARE(sink.opened, QUrl(question.open->web));
+        QVERIFY(!windowNamed("sessionDetails"));
+    }
+
+    // The last notices, the newest first, with what was asked.
+    void notifications()
+    {
+        Script shop("told");
+        live->board().apply(
+            {shop.start(live->now() - 3min), shop.ask(live->now() - 2min, "Merge?")});
+        live->board().tick();
+        start("notifications");
+        RowListView *list = this->list("notificationList");
+        const auto *model = qobject_cast<ActivityModel *>(list->model());
+        QTRY_VERIFY(model->rowCount() > 1);
+        int row = -1;
+        for (int i = 0; i < model->rowCount(); ++i) {
+            const ActivityRow *its = model->at(i);
+            if (its->isDay())
+                continue;
+            QCOMPARE(its->entry.kind, ActivityKind::Notice);
+            if (its->entry.sessionId == shop.key())
+                row = i;
+        }
+        QVERIFY(row > 0);
+        const QModelIndex index = model->index(row, 0);
+        QCOMPARE(model->at(row)->entry.question, QStringLiteral("Merge?"));
+        QVERIFY(index.data().toString().endsWith("Needs input: Merge?"));
+
+        const auto *delegate = qobject_cast<RowDelegate *>(list->itemDelegate());
+        // Where a badge leaves the title too little, the dot says it.
+        for (const int width : {300, 400, 1600}) {
+            QStringList texts;
+            QStringList toolTips;
+            const RowDrawing drawing =
+                delegate->arrange(index, width, width, delegate->styleOf(*list));
+            for (const RowPart &part : drawing.parts) {
+                texts << part.text;
+                toolTips << part.toolTip;
+            }
+            QVERIFY2(toolTips.contains("Needs input"), qPrintable(toolTips.join(u'|')));
+            QVERIFY2(texts.contains("Needs input") || width < 400, qPrintable(texts.join(u'|')));
+            QVERIFY2(texts.contains("Merge?"), qPrintable(texts.join(u'|')));
+        }
+
+        QTest::mouseDClick(list->viewport(), Qt::LeftButton, Qt::NoModifier,
+                           list->visualRect(index).center());
+        auto *details = qobject_cast<SessionDetails *>(windowNamed("sessionDetails"));
+        QVERIFY(details);
+        QCOMPARE(details->session(), shop.key());
+
+        // Its timeline has what was asked too.
+        const auto *timeline = details->findChild<RowListView *>("timeline");
+        const auto *line = qobject_cast<RowDelegate *>(timeline->itemDelegate());
+        QTRY_VERIFY(timeline->model()->rowCount() > 2);
+        QStringList texts;
+        for (int i = 0; i < timeline->model()->rowCount(); ++i) {
+            const RowDrawing drawing =
+                line->arrange(timeline->model()->index(i, 0), 900, 900, line->styleOf(*timeline));
+            for (const RowPart &part : drawing.parts)
+                texts << part.text;
+        }
+        QVERIFY2(texts.contains("Merge?"), qPrintable(texts.join(u'|')));
+        details->close();
+    }
+
+    void noNotifications()
+    {
+        live = std::make_unique<LivePanels>();
+        Script shop("quiet");
+        live->board().apply({shop.start(live->now() - 1min)});
+        start("notifications");
+        QTRY_VERIFY(panel->findChild<QWidget *>("emptyPanel"));
+        const auto says = [this](const QString &text) {
+            for (const QLabel *label : panel->findChildren<QLabel *>()) {
+                if (label->text() == text)
+                    return true;
+            }
+            return false;
+        };
+        QTRY_VERIFY(says("No notifications yet"));
+    }
+
+    void columns_data()
     {
         QTest::addColumn<QString>("type");
         QTest::addColumn<QString>("name");
         QTest::addColumn<QStringList>("fields");
         QTest::newRow("activity") << "activity" << "activityList"
                                   << QStringList{"Project", "Machine", "Account"};
+        QTest::newRow("notifications") << "notifications" << "notificationList"
+                                       << QStringList{"Project", "Machine", "Account"};
         // The digest says nothing of the account.
         QTest::newRow("hours") << "hours" << "hoursList" << QStringList{"Project", "Machine"};
     }
 
-    // Each line says in pills what its session belongs to, inside of the row at every width.
-    void fieldPills()
+    // A line has no pills, and is as high at every width. Its columns are at the same place in
+    // each, and the project's is the last to go.
+    void columns()
     {
         QFETCH(QString, type);
         QFETCH(QString, name);
@@ -153,29 +292,84 @@ private slots:
         QTRY_VERIFY(view->model()->rowCount() > 1);
         const auto *delegate = qobject_cast<RowDelegate *>(view->itemDelegate());
         const RowStyle &style = delegate->styleOf(*view);
-        for (const int width : {120, 200, 300, 400, 479, 480, 559, 560, 700, 1600}) {
-            int lines = 0;
-            for (int row = 0; row < view->model()->rowCount(); ++row) {
-                const QModelIndex index = view->model()->index(row, 0);
-                const RowDrawing drawing = delegate->arrange(index, width, width, style);
-                QCOMPARE(drawing.height, delegate->heightOf(index, width, style));
-                QStringList shown;
-                for (const RowPart &part : drawing.parts) {
-                    QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
-                    QVERIFY(part.rect.bottom() < drawing.height);
-                    if (part.kind == RowPart::Kind::Pill)
-                        shown << part.toolTip.section(u':', 0, 0);
+        for (const bool isAll : {false, true}) {
+            if (isAll)
+                panel->setSettings({{"columns", QJsonArray{"machine", "account"}}});
+            const QStringList asked = isAll ? fields : fields.first(1);
+            for (const int width : {120, 200, 300, 400, 479, 480, 559, 560, 700, 1600}) {
+                int lines = 0;
+                QHash<QString, int> places;
+                for (int row = 0; row < view->model()->rowCount(); ++row) {
+                    const QModelIndex index = view->model()->index(row, 0);
+                    const RowDrawing drawing = delegate->arrange(index, width, width, style);
+                    QCOMPARE(drawing.height, delegate->heightOf(index, width, style));
+                    QCOMPARE(drawing.height, delegate->heightOf(index, 1600, style));
+                    QStringList shown;
+                    bool hasTitle = false;
+                    for (const RowPart &part : drawing.parts) {
+                        QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
+                        QVERIFY(part.rect.bottom() < drawing.height);
+                        QVERIFY(part.kind != RowPart::Kind::Pill);
+                        const bool isTitle =
+                            part.toolTip.contains(u'\n') &&
+                            (part.look == Look::Strong || part.look == Look::Plain);
+                        hasTitle = hasTitle || isTitle;
+                        const QString field = part.toolTip.section(u':', 0, 0);
+                        if (isTitle || part.look != Look::SmallDim || !fields.contains(field))
+                            continue;
+                        shown.prepend(field); // they are placed from the right
+                        QCOMPARE(places.value(field, part.rect.left()), part.rect.left());
+                        places.insert(field, part.rect.left());
+                    }
+                    if (drawing.isHeading) {
+                        QVERIFY(shown.isEmpty());
+                        continue;
+                    }
+                    ++lines;
+                    QVERIFY2(hasTitle || width < 200, qPrintable(QString::number(width)));
+                    for (const QString &field : shown)
+                        QVERIFY(asked.contains(field));
+                    if (width == 1600)
+                        QCOMPARE(shown, asked);
+                    if (width <= 200)
+                        QVERIFY(shown.isEmpty());
                 }
-                if (drawing.isHeading) {
-                    QVERIFY(shown.isEmpty());
-                    continue;
-                }
-                ++lines;
-                QCOMPARE(shown, fields.first(shown.size()));
-                if (width == 1600)
-                    QCOMPARE(shown, fields);
+                QVERIFY(lines > 0);
             }
-            QVERIFY(lines > 0);
+        }
+    }
+
+    void newWidth_data()
+    {
+        QTest::addColumn<QString>("type");
+        QTest::addColumn<QString>("name");
+        QTest::newRow("sessions") << "sessions" << "sessionList";
+        QTest::newRow("activity") << "activity" << "activityList";
+        QTest::newRow("notifications") << "notifications" << "notificationList";
+        QTest::newRow("hours") << "hours" << "hoursList";
+    }
+
+    // Each row begins where the one before ends, also when only the width has changed, as beside a
+    // splitter: in a narrow panel the rows are higher.
+    void newWidth()
+    {
+        QFETCH(QString, type);
+        QFETCH(QString, name);
+        start(type);
+        const RowListView *view = list(qPrintable(name));
+        QTRY_VERIFY(view->model()->rowCount() > 2);
+        for (const int width : {900, 420, 900}) {
+            panel->resize(width, panel->height());
+            QTRY_COMPARE(view->width(), width);
+            const auto areInPlace = [view] {
+                for (int row = 1; row < view->model()->rowCount(); ++row) {
+                    const QRect before = view->visualRect(view->model()->index(row - 1, 0));
+                    if (view->visualRect(view->model()->index(row, 0)).top() != before.bottom() + 1)
+                        return false;
+                }
+                return true;
+            };
+            QTRY_VERIFY_WITH_TIMEOUT(areInPlace(), 1000);
         }
     }
 
@@ -228,6 +422,10 @@ private slots:
         };
         QVERIFY(text("question").startsWith("The old layout is still used"));
         QVERIFY(text("summary").startsWith("Moved the button"));
+        const auto *tasks = details->findChild<QWidget *>("tasks");
+        QVERIFY(tasks->isVisible());
+        QVERIFY(tasks->accessibleDescription().contains("The same on the registration page: in"));
+        QVERIFY(!factsOf(*details).contains("the task list"));
         QVERIFY(text("context").contains("of 200k tokens"));
         QVERIFY(text("contextShare").endsWith('%'));
         QVERIFY(text("tokensNote").isEmpty());
@@ -252,6 +450,13 @@ private slots:
         QVERIFY(open->isVisible());
         QVERIFY(open->text().startsWith("Open in Claude"));
         QVERIFY(!factsOf(*details).contains("/remote-control"));
+        Event changed = answered.event(EventType::ToolEnd, live->now());
+        changed.id = "another-format";
+        changed.tasks.emplace();
+        changed.unreadable = QStringList{"task_list"};
+        live->board().apply({changed});
+        QTRY_VERIFY(!tasks->isVisible());
+        QVERIFY(factsOf(*details).contains("the task list. Claude Code may write it"));
         UrlSink sink;
         open->click();
         QCOMPARE(sink.opened, QUrl(turn.open->web));
@@ -441,6 +646,83 @@ private slots:
         QCOMPARE(button.text(), QStringLiteral("The office"));
         QVERIFY(live->panels.choice.automatic);
         QVERIFY(button.toolTip().contains("Used until \"Home\" is back"));
+    }
+
+    // The bell: the last notifications under it, and one click opens the session.
+    void notificationsButton()
+    {
+        Script shop("told");
+        live->board().apply(
+            {shop.start(live->now() - 3min), shop.ask(live->now() - 2min, "Merge?")});
+        live->board().tick();
+        const QTemporaryDir folder;
+        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
+        live->data().start();
+        window.start();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QTRY_VERIFY(live->data().isLive());
+        auto *button = window.findChild<NotificationsButton *>();
+        QVERIFY(button && button->isVisible());
+        QVERIFY(!windowNamed("notificationsPopup"));
+
+        button->click();
+        QWidget *popup = windowNamed("notificationsPopup");
+        QVERIFY(popup && button->isDown());
+        // The platform of the tests moves each window by the 2 pixels of a frame, also a pop-up.
+        const QRect screen = popup->screen()->availableGeometry().adjusted(0, 0, 2, 2);
+        QVERIFY(screen.contains(popup->geometry()));
+        for (const QToolButton *other : popup->findChildren<QToolButton *>())
+            QVERIFY2(!other->isVisible(), qPrintable(other->objectName())); // no filter
+        auto *list = popup->findChild<RowListView *>("notificationList");
+        const auto *model = qobject_cast<ActivityModel *>(list->model());
+        QCOMPARE(model->shows(), ActivityModel::Shows::Notices);
+        int row = -1;
+        const auto find = [&] {
+            for (int i = 0; i < model->rowCount(); ++i) {
+                if (!model->at(i)->isDay() && model->at(i)->entry.sessionId == shop.key())
+                    row = i;
+            }
+            return row > 0;
+        };
+        QTRY_VERIFY(find());
+        const auto click = [&](int at) {
+            const QModelIndex index = model->index(at, 0);
+            list->scrollTo(index);
+            QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier,
+                              list->visualRect(index).center());
+        };
+        click(0); // the heading of the day
+        QVERIFY(popup->isVisible());
+        click(row);
+        QVERIFY(!popup->isVisible() && !button->isDown());
+        auto *details = qobject_cast<SessionDetails *>(windowNamed("sessionDetails"));
+        QVERIFY(details);
+        QCOMPARE(details->session(), shop.key());
+        details->close();
+
+        // It opens again at its start, with nothing selected, and Escape closes it.
+        button->click();
+        QCOMPARE(windowNamed("notificationsPopup"), popup);
+        QVERIFY(list->selectionModel()->selectedIndexes().isEmpty());
+        QCOMPARE(list->verticalScrollBar()->value(), 0);
+        QTest::keyClick(list, Qt::Key_Escape);
+        QVERIFY(!popup->isVisible());
+
+        // The click on the bell that closes it does not open it again. Another one goes through.
+        const auto press = [popup](const QPoint &at) {
+            QTest::mousePress(popup, Qt::LeftButton, Qt::NoModifier, popup->mapFromGlobal(at));
+        };
+        button->click();
+        press(button->mapToGlobal(button->rect().center()));
+        QVERIFY(!popup->isVisible() && popup->testAttribute(Qt::WA_NoMouseReplay));
+        button->click();
+        press(window.mapToGlobal(QPoint(5, window.height() - 5)));
+        QVERIFY(!popup->isVisible() && !popup->testAttribute(Qt::WA_NoMouseReplay));
+
+        // It goes with its window.
+        button->click();
+        window.hide();
+        QVERIFY(!popup->isVisible());
     }
 
     void pausesAndResumes()

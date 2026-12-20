@@ -3,6 +3,7 @@
 #include "ui/data/Texts.h"
 #include "ui/rows/HoursDelegate.h"
 #include "ui/rows/RowListView.h"
+#include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionWindows.h"
 #include "ui/style/Icons.h"
 
@@ -17,10 +18,12 @@ namespace highraven
 using namespace Qt::StringLiterals;
 
 HoursPanel::HoursPanel(const PanelServices &services, QWidget *parent)
-    : DataPanel(services, parent), m_model(new HoursModel(services.data, this))
+    : DataPanel(services, parent),
+      m_model(new HoursModel(services.data, this)),
+      m_delegate(new HoursDelegate(*m_model, this))
 {
     m_model->setActive(false); // until it is shown
-    auto *view = new RowListView(m_model, new HoursDelegate(*m_model, this), this);
+    auto *view = m_view = new RowListView(m_model, m_delegate, this);
     view->setObjectName(u"hoursList"_s);
     view->setAccessibleName(tr("Hours"));
     makeDayRow();
@@ -33,6 +36,11 @@ HoursPanel::HoursPanel(const PanelServices &services, QWidget *parent)
     };
     connect(view, &RowListView::rowOpened, this, open);
     connect(view, &RowListView::returnPressed, this, open);
+    connect(view, &RowListView::middleClicked, this,
+            [this](const QModelIndex &index, Qt::KeyboardModifiers modifiers) {
+                if (const HourRow *row = m_model->at(index); row && !row->isHeading)
+                    SessionCommands::openAtMiddleClick(collector(), row->sessionId, modifiers);
+            });
     connect(m_model, &HoursModel::changed, this, [this] {
         showDay();
         updateState();
@@ -120,6 +128,8 @@ void HoursPanel::setSettings(const QJsonObject &settings)
 {
     m_settings = FilterSettings::fromJson(settings);
     m_model->setFilter(m_settings.filter);
+    m_delegate->setColumns(m_settings.columns);
+    m_view->viewport()->update();
     updateState();
 }
 

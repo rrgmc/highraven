@@ -40,6 +40,12 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
             toggle(index);
     });
     connect(m_view, &RowListView::rowOpened, this, &SessionListPanel::open);
+    connect(m_view, &RowListView::middleClicked, this,
+            [this](const QModelIndex &index, Qt::KeyboardModifiers modifiers) {
+                if (const SessionRow *row = m_model->at(index); row && row->session)
+                    SessionCommands::openAtMiddleClick(collector(), row->session->session.id,
+                                                       modifiers);
+            });
     connect(m_view, &RowListView::returnPressed, this, [this](const QModelIndex &index) {
         const SessionRow *row = m_model->at(index);
         if (row && row->isGroup)
@@ -186,7 +192,7 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
         all(tr("Expand All Groups"), false);
         all(tr("Collapse All Groups"), true);
     }
-    SessionCommands::addManageCategories(menu, collector());
+    SessionCommands::addManage(menu, collector());
 }
 
 void SessionListPanel::addMenuActions(QMenu *menu)
@@ -216,11 +222,12 @@ void SessionListPanel::addMenuActions(QMenu *menu)
         action->setCheckable(true);
         action->setChecked(settings.*member);
     };
+    add(tr("Current Steps"), &SessionListSettings::tasks);
     add(tr("Summaries"), &SessionListSettings::summaries);
     add(tr("Ended Sessions"), &SessionListSettings::ended);
     add(tr("Archived Sessions"), &SessionListSettings::archived);
     addSaveActions(menu);
-    SessionCommands::addManageCategories(menu, collector());
+    SessionCommands::addManage(menu, collector());
 }
 
 } // namespace highraven

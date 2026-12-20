@@ -5,6 +5,7 @@
 #include "platform/core/PrivateFiles.h"
 #include "reporter/Endpoint.h"
 #include "reporter/HandOver.h"
+#include "reporter/TrackingPause.h"
 
 #include <QElapsedTimer>
 #include <QFile>
@@ -84,6 +85,8 @@ private slots:
     void sendsNothingToAStranger();
     void spoolsAnEndingFirst();
     void takesItBackWhenItArrived();
+    void doesNothingWhilePaused();
+    void aDamagedSettingPausesNothing();
     void skipsOurOwnSummaries();
     void refusesWhatIsNoEvent_data();
     void refusesWhatIsNoEvent();
@@ -103,6 +106,7 @@ void HookProcessTest::handsOver()
     QString error;
     QVERIFY(intake.start(&error));
     const QDateTime before = QDateTime::currentDateTimeUtc();
+    // The label is of an older installation, and means nothing.
     ChildCommand hook = command(copy, {QStringLiteral("--account"), QStringLiteral("my work")},
                                 hookInput(1, 200000));
     set(hook, "CLAUDE_CONFIG_DIR", "somewhere");
@@ -113,7 +117,6 @@ void HookProcessTest::handsOver()
     QTRY_COMPARE(sink.events.size(), 1);
     const HandOver event = sink.events.first();
     QCOMPARE(event.agent, QStringLiteral("claude"));
-    QCOMPARE(event.account, QStringLiteral("my work"));
     QCOMPARE(event.configDir, QStringLiteral("somewhere"));
     QCOMPARE(event.input[QStringLiteral("padding")].toString().size(), 200000);
     QVERIFY(!event.spooled);
@@ -180,13 +183,26 @@ void HookProcessTest::givesUpAfter200Ms()
     QVERIFY(silent.listen(QHostAddress::LocalHost));
     QVERIFY(wroteEndpoint(copy, silent.serverPort()));
     QElapsedTimer time;
+    qint64 connected = -1;
+    qint64 letGo = -1;
+    connect(&silent, &QTcpServer::newConnection, &silent, [&] {
+        connected = time.elapsed();
+        connect(silent.nextPendingConnection(), &QTcpSocket::disconnected, &silent,
+                [&] { letGo = time.elapsed(); });
+    });
+    ChildResult result;
+    ChildProcess hook;
+    connect(&hook, &ChildProcess::finished, &silent, [&](const ChildResult &end) { result = end; });
     time.start();
-    QVERIFY(runChild(command(copy)).succeeded());
+    hook.start(command(copy));
+    QTRY_VERIFY_WITH_TIMEOUT(!hook.isRunning(), 60000);
     const qint64 elapsed = time.elapsed();
+    QTRY_VERIFY(letGo >= 0);
+    QVERIFY(result.succeeded());
     QVERIFY(spooled(copy));
     QVERIFY(elapsed >= 190);
-    QVERIFY2(elapsed < 5000,
-             qPrintable(QString::number(elapsed))); // a busy machine's process start
+    // Only the wait itself: on a busy machine the start of a process alone can take seconds.
+    QVERIFY2(letGo - connected < 5000, qPrintable(QString::number(letGo - connected)));
 }
 
 // After a crash endpoint.json still names Reporter's old port, which another program can take.
@@ -238,6 +254,50 @@ void HookProcessTest::takesItBackWhenItArrived()
             runChild(command(copy, {QStringLiteral("--spool-first")}, hookInput(i))).succeeded());
     QTRY_COMPARE(sink.numbers(), (QList<int>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}));
     QTRY_COMPARE(copy.spoolFiles(), QStringList());
+}
+
+// Neither sent, with Reporter running, nor kept for later, and Reporter is not started.
+void HookProcessTest::doesNothingWhilePaused()
+{
+    const HookCopy copy;
+    QString error;
+    QVERIFY2(setTrackingPaused(copy.paths(), true, &error), qPrintable(error));
+    QVERIFY(isTrackingPaused(copy.paths()));
+    const QStringList endingToo{QStringLiteral("--spool-first")};
+    for (const QStringList &more : {QStringList(), endingToo}) {
+        // An input that no pipe takes whole, so the hook has to read it.
+        const ChildResult result = runChild(command(copy, more, hookInput(1, 1024 * 1024)));
+        QVERIFY(result.succeeded());
+        QCOMPARE(result.output, QByteArray());
+        QCOMPARE(result.errorOutput, QByteArray());
+    }
+    QVERIFY(!QFile::exists(copy.paths().spoolFolder()));
+
+    InstanceLock lock(copy.paths(), App::Reporter);
+    QCOMPARE(lock.take(), InstanceLock::Result::Taken);
+    RecordingSink sink;
+    Intake intake(copy.paths(), sink, {});
+    sink.intake = &intake;
+    QVERIFY(intake.start(&error));
+    QVERIFY(runChild(command(copy, {}, hookInput(2))).succeeded());
+    QVERIFY2(setTrackingPaused(copy.paths(), false, &error), qPrintable(error));
+    QVERIFY(!isTrackingPaused(copy.paths()));
+    QVERIFY(runChild(command(copy, {}, hookInput(3))).succeeded());
+    QTRY_COMPARE(sink.numbers(), QList<int>{3});
+}
+
+void HookProcessTest::aDamagedSettingPausesNothing()
+{
+    const HookCopy copy;
+    QVERIFY(ensurePrivateFolder(copy.paths().dataFolder(App::Reporter)));
+    QFile file(copy.paths().hookSettingsFile());
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("{\"disabled\": true");
+    file.close();
+    const ChildResult result = runChild(command(copy));
+    QVERIFY(result.succeeded());
+    QVERIFY2(result.errorOutput.contains("hook.json"), result.errorOutput);
+    QVERIFY(spooled(copy));
 }
 
 void HookProcessTest::skipsOurOwnSummaries()

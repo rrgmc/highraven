@@ -5,11 +5,14 @@
 #include "protocol/Forge.h"
 #include "protocol/OpenLinks.h"
 #include "protocol/SessionState.h"
+#include "protocol/SessionStatus.h"
+#include "protocol/Task.h"
 #include "protocol/Time.h"
 
 #include <QJsonObject>
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 #include <optional>
 
@@ -46,7 +49,9 @@ struct Session {
     QString agent;
     QString agentVersion;
     QString machine;
-    QString account;
+    QString account; // its name, as the collector has it; empty while it has none
+    QString accountId;
+    QString accountPlace; // where it is signed in on that machine
     QString project;
     QString cwd;
     QString title;
@@ -81,12 +86,15 @@ struct Session {
     QList<PullLink> pulls; // most recently linked first
     std::optional<Tokens> tokens;
     OpenLinks open;
+    QList<Task> tasks;                        // the list that the agent keeps of its work
+    QStringList unreadable;                   // what Reporter cannot read of it, as in Event
     QList<RepoStatus> forge;                  // what the forges say about them
     QJsonObject agentData;                    // the agent's own data, under its name in the JSON
     std::optional<Capabilities> capabilities; // nothing when its agent never said
 
     // Worked out by the collector when it answers.
-    bool stuck = false; // possibly
+    SessionStatus status; // statusOf() it
+    bool stuck = false;   // possibly
     bool stale = false;
     bool archived = false;
     SessionCategory category;

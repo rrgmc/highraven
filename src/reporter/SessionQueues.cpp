@@ -1,5 +1,6 @@
 #include "reporter/SessionQueues.h"
 
+#include "reporter/AccountIds.h"
 #include "reporter/Agent.h"
 #include "reporter/EventSink.h"
 #include "reporter/GitRepository.h"
@@ -13,6 +14,7 @@
 #include "reporter/ToolPaths.h"
 
 #include <QCryptographicHash>
+#include <QSet>
 #include <QTimeZone>
 
 #include <algorithm>
@@ -64,6 +66,7 @@ struct SessionQueues::Work {
     AgentEvent read;
     QStringList repositories; // the folders of event.repos, in the same order
     bool looksOn = false;     // whether it goes out is up to the transcript
+    bool sawTokens = false;   // a line of the transcript that is about them, readable or not
     std::optional<ProcessIdentity> gone = std::nullopt; // an end that the agent did not say
     QString brokenOffAfter = {};                        // the same for a turn, which was this
     std::optional<CachedSession::OpenTurn> openTurn = std::nullopt;
@@ -71,19 +74,22 @@ struct SessionQueues::Work {
 
 // What the files say of the repositories that an event touches, and of those known before.
 struct SessionQueues::Found {
+    QString nearest; // the one that holds the session's folder
     QStringList touched;
     QStringList gone; // known ones that were deleted
     QHash<QString, GitHead> heads;
+    QSet<QString> worktrees;
 };
 
 SessionQueues::SessionQueues(const AppPaths &paths, const ReporterConfig &config,
                              SessionCache &cache, EventSink &sink, Summaries *summaries,
-                             const Options &options, QObject *parent)
+                             AccountIds *accounts, const Options &options, QObject *parent)
     : QObject(parent),
       m_config(config),
       m_cache(cache),
       m_sink(sink),
       m_summaries(summaries),
+      m_accounts(accounts),
       m_options(options),
       m_projects(paths, options.askForRemote),
       m_throttle(config.heartbeat),
@@ -96,6 +102,11 @@ SessionQueues::SessionQueues(const AppPaths &paths, const ReporterConfig &config
 
 SessionQueues::~SessionQueues() = default;
 
+void SessionQueues::followConfig()
+{
+    m_throttle.setInterval(m_config.heartbeat);
+}
+
 void SessionQueues::setHandled(std::function<void(const QString &)> handled)
 {
     m_handled = std::move(handled);
@@ -104,6 +115,15 @@ void SessionQueues::setHandled(std::function<void(const QString &)> handled)
 void SessionQueues::take(const HandOver &handOver)
 {
     auto read = readAgentEvent(handOver);
+    if (const Agent *agent = agentNamed(handOver.agent)) {
+        const Agent::HookFields fields = agent->hookFields();
+        FormatCheck check;
+        check.expect(Reading::Hooks,
+                     !handOver.input.value(fields.event).toString().isEmpty() &&
+                         !handOver.input.value(fields.session).toString().isEmpty(),
+                     u"a hook has no %1 or no %2"_s.arg(fields.event, fields.session));
+        m_formats.note(handOver.agent, check, QDateTime::currentDateTimeUtc());
+    }
     if (!read) {
         m_handled(handOver.id); // it says nothing that anyone needs
         return;
@@ -274,16 +294,24 @@ void SessionQueues::findRepositories(const WorkPointer &work)
         for (const CachedSession::Repository &repository : session->repositories)
             known.append(repository.folder);
     }
-    const auto find = [call = work->read.call.value_or(ToolCall()), folder = event.cwd, known] {
+    // Where a session starts is where it works, whatever it did before. One that goes on after a
+    // compaction is wherever its shell was.
+    const bool isStart = event.type == EventType::SessionStart && event.source != u"compact";
+    const auto find = [call = work->read.call.value_or(ToolCall()), folder = event.cwd, known,
+                       isStart] {
         Found found;
-        found.touched = touchedRepositories(call, folder);
+        found.nearest = repositoryOf(folder);
+        found.touched = touchedRepositories(call, folder, isStart ? QStringList() : known);
         for (const QString &repository : known) {
             if (!isRepository(repository))
                 found.gone.append(repository);
         }
         for (const QString &repository : known + found.touched) {
-            if (!found.heads.contains(repository))
-                found.heads.insert(repository, readHead(repository));
+            if (found.heads.contains(repository))
+                continue;
+            found.heads.insert(repository, readHead(repository));
+            if (isWorktree(repository))
+                found.worktrees.insert(repository);
         }
         return found;
     };
@@ -315,8 +343,9 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         }
         work->openTurn = m_cache.find(work->key)->openTurn;
     }
-    if (event.account.isEmpty())
-        event.account = m_config.accountOf(read.configFolder, read.transcript);
+    const bool isCommand =
+        event.type == EventType::Summary || event.type == EventType::PullRequestLink;
+    addAccount(read, !isCommand && work->brokenOffAfter.isEmpty());
 
     if (event.type == EventType::SessionEnd) {
         if (isAlreadyEnded(read)) {
@@ -332,13 +361,9 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         end(work, true); // it came after the session's end, which says more
         return;
     }
-    const bool isCommand =
-        event.type == EventType::Summary || event.type == EventType::PullRequestLink;
     CachedSession *session = isCommand ? m_cache.find(work->key) : &m_cache.at(work->key);
     if (isCommand) {
         if (session) {
-            if (event.account.isEmpty())
-                event.account = session->account;
             if (event.type == EventType::Summary)
                 session->summarizedByHand(toDateTime(event.time));
             m_cache.save(work->key);
@@ -357,8 +382,8 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         }
         session->agent = event.agent;
         session->id = event.sessionId;
-        if (!event.account.isEmpty())
-            session->account = event.account;
+        session->accountId = event.accountId;
+        session->accountPlace = event.accountPlace;
         session->configFolder = read.configFolder;
         if (!event.cwd.isEmpty())
             session->folder = event.cwd;
@@ -366,6 +391,7 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         session->lastEvent = QDateTime::currentDateTimeUtc();
         session->lastEventId = id;
         session->record(read, m_config.summaries.prompts);
+        noteFormats(*session, read.check);
         if (event.open)
             session->localLink = event.open->local;
         noteProcess(*session, read);
@@ -376,16 +402,20 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         event.repos.emplace();
         for (const CachedSession::Repository &repository : std::as_const(session->repositories)) {
             const GitHead head = found->heads.value(repository.folder);
-            event.repos->append({.dir = relativeRepository(repository.folder, event.cwd),
-                                 .repo = {}, // asked for once it is known that the event goes out
-                                 .branch = head.branch,
-                                 .headSha = head.commit,
-                                 .touchedAt = toTime(repository.touched)});
+            event.repos->append(
+                {.dir = relativeRepository(repository.folder, event.cwd, found->nearest),
+                 .repo = {}, // asked for once it is known that the event goes out
+                 .branch = head.branch,
+                 .headSha = head.commit,
+                 .touchedAt = toTime(repository.touched),
+                 .isWorktree = found->worktrees.contains(repository.folder)});
             work->repositories.append(repository.folder);
         }
     }
     if (read.call)
         event.prUrls = pullRequestsOf(*read.call);
+    if (session->tasksChanged)
+        event.tasks = session->tasks.tasks();
     if (event.type == EventType::TurnEnd) {
         addTurnEnd(event, *session);
         addReplyQuestion(event, *session, read.reply);
@@ -406,6 +436,25 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         return;
     }
     askForNames(work);
+}
+
+// Only a hook knows its config folder. For anything else, and while the account is not known, what
+// was said of the session before counts.
+void SessionQueues::addAccount(AgentEvent &read, bool isOfHook) const
+{
+    Event &event = read.event;
+    const CachedSession *session = m_cache.find(event.sessionKey());
+    const bool isKnown = session && !session->accountId.isEmpty();
+    if (m_accounts && isOfHook && !(read.isAccountUnsure && isKnown)) {
+        const AccountIds::Known account = m_accounts->of(read);
+        event.accountId = account.id;
+        event.accountPlace = account.place;
+        read.check.add(account.check);
+    }
+    if (event.accountId.isEmpty() && isKnown) {
+        event.accountId = session->accountId;
+        event.accountPlace = session->accountPlace;
+    }
 }
 
 // Whether this end, which the agent's own hook says, comes after endSession() has said it.
@@ -456,7 +505,8 @@ bool SessionQueues::fillInEnd(Event &event, const ProcessIdentity &gone) const
         u"-gone"_s;
     event.origin = EventOrigin::Liveness;
     event.reason = u"process_exit"_s;
-    event.account = session->account;
+    event.accountId = session->accountId;
+    event.accountPlace = session->accountPlace;
     if (session->localLink)
         event.open = OpenLinks{.web = {}, .app = {}, .local = *session->localLink};
     // A hook notes its time once it runs, which can be just after the end of what started it.
@@ -517,7 +567,8 @@ bool SessionQueues::fillInBreak(AgentEvent &read, const QString &after) const
     event.origin = EventOrigin::Text;
     event.confidence = Confidence::Announced;
     event.stopReason = kStopCancelled;
-    event.account = session->account;
+    event.accountId = session->accountId;
+    event.accountPlace = session->accountPlace;
     event.cwd = session->folder;
     event.time = std::max(event.time, session->newest);
     read.configFolder = session->configFolder;
@@ -555,6 +606,7 @@ bool SessionQueues::goesOut(AgentEvent &read, CachedSession &session, bool hasGo
         if (read.event.prUrls.isEmpty())
             return false;
         read.event.type = EventType::PullRequestLink; // which says nothing else
+        read.event.tasks.reset();
     }
     return m_throttle.passes(read.event);
 }
@@ -656,6 +708,9 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
                 return;
             }
             session->tokens = std::move(reading->tokens);
+            noteFormats(*session, reading->read->check);
+            work->sawTokens =
+                work->sawTokens || reading->read->check.has(highraven::Reading::Tokens);
             if (event.replyInTranscript && !reading->read->reply.isEmpty())
                 work->read.reply = reading->read->reply;
             const bool found = event.replyInTranscript ? !event.reply.isEmpty()
@@ -672,6 +727,14 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
                     m_options.transcriptPause, Qt::PreciseTimer, this,
                     [this, work, since, found] { readTokensAgain(work, since, found); });
                 return;
+            }
+            // A turn that ended has a reply. With none in all of the file, not even one that cannot
+            // be read, the lines themselves are others now.
+            if (waits && ofTurn && !event.failureInTranscript && !work->sawTokens &&
+                reading->read->position.offset > 0 && session->tokens.total() == TokenUse()) {
+                FormatCheck check;
+                check.wrong(highraven::Reading::Tokens, u"the transcript has no replies"_s);
+                noteFormats(*session, check);
             }
             // Another try goes on with the turn, or an earlier one has reported it.
             const bool noFailure =
@@ -727,15 +790,46 @@ void SessionQueues::addCapabilities(Event &event, CachedSession *session)
     m_cache.save(event.sessionKey());
 }
 
+void SessionQueues::noteFormats(CachedSession &session, const FormatCheck &check)
+{
+    session.note(check);
+    m_formats.note(session.agent, check, QDateTime::currentDateTimeUtc());
+}
+
+// With what the collector was not told yet. That is said only once, so it is kept until the event
+// is safe, and what is no event of the session's own does not take it.
+bool SessionQueues::send(Event &event, CachedSession *session)
+{
+    addCapabilities(event, session);
+    const bool isOwn = event.type != EventType::Summary &&
+                       event.type != EventType::PullRequestLink &&
+                       event.type != EventType::SessionEnd;
+    if (isOwn && session && session->unreadableChanged)
+        event.unreadable = session->unreadable;
+    const bool safe = m_sink.send(event);
+    if (!session)
+        return safe;
+    if (!safe) {
+        if (event.capabilities)
+            session->capabilities.reset(); // it comes again from the spool
+        return false;
+    }
+    if (!isOwn || (!event.tasks && !event.unreadable))
+        return true;
+    if (event.tasks)
+        session->tasksChanged = false;
+    if (event.unreadable)
+        session->unreadableChanged = false;
+    m_cache.save(event.sessionKey());
+    return true;
+}
+
 void SessionQueues::finish(const WorkPointer &work)
 {
     const AgentEvent &read = work->read;
     Event &event = work->read.event;
     CachedSession *session = m_cache.find(work->key);
-    addCapabilities(event, session);
-    bool safe = m_sink.send(event);
-    if (!safe && session && event.capabilities)
-        session->capabilities.reset(); // it comes again from the spool
+    bool safe = send(event, session);
     if (event.type == EventType::TurnEnd && session) {
         if (session->summaryAsked) {
             // The skill's command did not send it, so the reply, which is the same lines, does.
@@ -745,7 +839,8 @@ void SessionQueues::finish(const WorkPointer &work)
             summary.agent = event.agent;
             summary.nativeEvent = event.nativeEvent;
             summary.machine = event.machine;
-            summary.account = event.account;
+            summary.accountId = event.accountId;
+            summary.accountPlace = event.accountPlace;
             summary.sessionId = event.sessionId;
             summary.time = event.time;
             summary.cwd = event.cwd;

@@ -79,6 +79,11 @@ public:
     // 0 removes the project's default.
     void setProjectCategory(const QString &project, qint64 categoryId);
 
+    // By the account's ID.
+    QHash<QString, QString> accountNames() const;
+    // An empty name removes it.
+    void setAccountName(const QString &id, const QString &name);
+
     // Stores the notice and gives its ID.
     qint64 addNotice(const Notice &notice);
     // The notices after `id` that are not older than `since`, oldest first.

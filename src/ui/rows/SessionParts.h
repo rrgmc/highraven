@@ -6,6 +6,7 @@
 #include <QCoreApplication>
 #include <QStringList>
 
+#include <optional>
 #include <vector>
 
 namespace highraven
@@ -19,6 +20,7 @@ class SessionParts
 public:
     // Which of a session's repositories. Active are the ones that it worked in since its last
     // prompt, else the one that it worked in last, and those with a pull request that is not over.
+    // The main checkout is not, while the session works in a worktree of it.
     enum class Repos { Active, All };
     // How many lines its repositories take.
     static int repoLines(const Session &session, Repos which);
@@ -39,14 +41,27 @@ public:
     // Italic when it comes from the project's default.
     static Tag categoryTag(const SessionCategory &category);
     static void addTag(RowLine &line, const Tag &tag);
-    // "Needs input" in its colour, or "May need you" in a broken outline.
-    static RowPart *addState(RowLine &line, const Session &session, Time now);
+    // Its status, "PR blocked" in its colour, or "May need you" in a broken outline. Then the state
+    // that the agent reported, when that says something else: a badge, or only a dot.
+    enum class AgentState { Badge, Dot };
+    static void addStatus(RowLine &line, const Session &session, Time now, AgentState state);
+    static QColor statusColour(const Session &session);
 
-    static QString stateToolTip(const Session &session, Time now);
+    // The status with its reason, and the state that the agent reported.
+    static QString statusToolTip(const Session &session, Time now);
     // Why the state is thought to be so: "Known from Stop", or what a guess is made from.
     static QString howKnown(const Session &session, Time now);
     // What its agent cannot report, in words: "the context window". Empty when it never said.
     static QStringList notReported(const Session &session);
+    // What Reporter cannot read of it, in words: "the task list". Empty when all is well.
+    static QStringList unreadable(const Session &session);
+
+    // What it works on now: the step in progress of its agent's list, or null.
+    static const Task *currentStep(const Session &session);
+    // "7/8", that step, and for how long.
+    static void addStep(RowLine &line, const Session &session, Time now);
+    // Of one that stopped before its list was done: how far it came.
+    static std::optional<Tag> unfinishedTag(const Session &session);
     // "No context window from Antigravity", in place of a number that never comes. Empty when the
     // agent reports it, or did not say.
     static QString noTokens(const Session &session);

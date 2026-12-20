@@ -14,13 +14,16 @@ namespace highraven
 // A tool's end comes with every tool call. As the heartbeat of a working session one in a while is
 // enough, so the rest are held back, except those that say more: the first after a state other than
 // working, which ends a wait on me at once, and those with a pull request or with a change in the
-// repositories. So is the one after a tool's start that went out, since without it that start
-// would look like a wait.
+// repositories or in the list of tasks. So is the one after a tool's start that went out, since
+// without it that start would look like a wait.
 class Throttle
 {
 public:
     // 0 holds nothing back.
     explicit Throttle(std::chrono::milliseconds interval) : m_interval(interval) {}
+
+    // From the next event on.
+    void setInterval(std::chrono::milliseconds interval) { m_interval = interval; }
 
     // Whether to send an event. Every event that happens goes through here, in order.
     bool passes(const Event &event);

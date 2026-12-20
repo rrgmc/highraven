@@ -146,7 +146,6 @@ void AntigravityAdapterTest::common()
                                         {"modelName"_L1, "gemini-x"_L1},
                                         {"transcriptPath"_L1, "/brain/s1/t.jsonl"_L1}}));
     QVERIFY(read);
-    QCOMPARE(read->event.account, u"work"_s);
     QCOMPARE(read->event.cwd, u"/work/shop"_s);
     QCOMPARE(read->event.source, u"startup"_s);
     QCOMPARE(read->event.time, timeFromText(u"2026-12-18T09:00:00Z"));
@@ -313,6 +312,8 @@ void AntigravityAdapterTest::tools()
     for (const char *name : {"read_file", "write_file", "edit_file"})
         QCOMPARE(of(name, {{"Path"_L1, "/a/b"_L1}}).paths, QStringList{u"/a/b"_s});
     QVERIFY(of("read_file", {}).paths.isEmpty());
+    QVERIFY(!of("read_file", {{"Path"_L1, "/a/b"_L1}}).isWork);
+    QVERIFY(of("edit_file", {{"Path"_L1, "/a/b"_L1}}).isWork);
     const ToolCall server =
         of("call_mcp_tool", {{"ServerName"_L1, "github"_L1},
                              {"ToolName"_L1, "create_pull_request"_L1},

@@ -113,7 +113,7 @@ Headless.
 1. Build, and copy the programs out of the build folder, with the Qt files beside them, to a folder of their own: `<programs>`. The hooks point there, and a build cannot replace programs that run.
 2. Start `highraven-collector run` in a terminal, and leave it open. Without a `config.json` it listens on every address, so Windows may ask about the network; `{"listen": "localhost"}` in `~/.highraven/collector/config.json` keeps it to this computer.
 3. Reporter pairs with a collector on the same computer by itself. To try automatic summaries, which use the account's allowance, write `{"summaries": {"automatic": true}}` to `~/.highraven/reporter/config.json`.
-4. For each Claude account, **Coding Agents…** in the menu of Reporter's icon, or: `highraven-reporter install --dir <config folder> --account <label>`, and for `/highraven-summary` also `highraven-reporter skill --dir <config folder> --account <label>`. Other hooks in the file stay, and the old file is kept beside it.
+4. For each Claude account, **Coding Agents** in the settings of Reporter's icon, or: `highraven-reporter install --dir <config folder>`, and for `/highraven-summary` also `highraven-reporter skill --dir <config folder>`. Other hooks in the file stay, and the old file is kept beside it.
 5. `highraven-reporter start`, then work in new sessions. `highraven-reporter status --dir <config folder>` shows the queue, the last error and the hooks.
 6. See the states in the UI, `highraven`. Stop and start each program now and then, and let the machine sleep.
 7. To undo it: `highraven-reporter uninstall --dir <config folder>` for each account, then `highraven-reporter stop`, and delete `<config folder>/skills/highraven-summary`.
@@ -227,7 +227,7 @@ Done when a question left unanswered for a minute shows one notification on the 
 5. Let three wait, and click the middle one: it opens its own session.
 6. Answer a question within a minute: nothing shows.
 7. Turn the app's notifications off in the system's settings: Reporter's menu says so.
-8. Tick "Start when I sign in" in both menus. Sign out and in: both icons come, also when a session started before them. On Windows look for both under Startup apps in Task Manager, turn one off there, and see that its menu has no tick. On macOS do that under Login Items in the System Settings.
+8. Tick the first box of **Settings…** in both menus, which starts them at sign-in. Sign out and in: both icons come, also when a session started before them. On Windows look for both under Startup apps in Task Manager, turn one off there, and see that its settings have no tick. On macOS do that under Login Items in the System Settings.
 9. End Reporter's tray version by force, then use a session: the hook starts the tray version again. On macOS use Activity Monitor, as an app without a Dock icon is not in the Force Quit window; launchd starts it again by itself, if it had started it at sign-in.
 10. macOS: with no logon entry, end Reporter's tray version by force and use a session, so that a hook starts it. Check that a notification shows and that a click works.
 11. Set an `ntfy` address of your own server, and see the notice on the phone, without the question.
@@ -250,7 +250,7 @@ The [poller](collector.md#pull-requests-and-ci), the pull request chips and chec
 To try it with real tokens:
 
 1. Make the tokens. GitHub: a fine-grained one, read-only, with Actions, Commit statuses, Contents, Pull requests and Metadata, for the repositories to watch. GitLab: one with `read_api`.
-2. Add them under **GitHub and GitLab…** in the UI or in the menu of the collector's icon. The list says when one works or is rejected, once a session has a repository that it is for.
+2. Add them under **GitHub and GitLab…** in the UI or in the settings of the collector's icon. The list says when one works or is rejected, once a session has a repository that it is for.
 3. In a session with an open pull request, see its number, title and checks in the panels within a minute, for a public and a private GitHub repository and for GitLab. Compare the counts and the review with the web page, once for a pull request with over 100 checks.
 4. Open a session in a repository that the token cannot see ("no access"), and in one with a commit that is not pushed ("not pushed").
 5. Put a wrong token in: the log names its host, the sessions say that the token fails, the main window names the host at its top, and the collector goes on.
@@ -300,7 +300,7 @@ How much of each account's plan is used, and when each limit starts again, besid
 - **Other agents** show nothing until their adapter finds a source.
 - **Neutral, like the events:** a reading has the agent, the account, the time it was taken, and a list of limits, each with a name, the percentage used and when it starts again. Agents and plans differ in how many limits they have and how long those last, so none is built in.
 - **What leaves the machine** is that and nothing else. Claude's answer also names skills, subagents, plugins and MCP servers: those stay. The list in [Security and privacy](design.md#security-and-privacy) changes with it.
-- **One account on several machines** is one entry, with the newest reading. The label is all that says it is the same account, and two machines can use one label for two accounts: to decide.
+- **One account on several machines** is one entry, with the newest reading. [The account's ID](reporter.md#accounts) says that it is the same one, for Claude.
 - **The UI:** a panel with a bar for each limit, when it starts again, and the age of the reading.
 - **Not the saved login.** Asking Anthropic directly with Claude Code's own token is ruled out: its [terms](https://code.claude.com/docs/en/legal-and-compliance) do not let other programs handle those credentials.
 

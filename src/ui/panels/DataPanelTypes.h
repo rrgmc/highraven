@@ -7,7 +7,7 @@ namespace highraven
 
 class PanelRegistry;
 
-// Adds the panels over sessions: "sessions", "activity" and "hours".
+// Adds the panels over sessions: "sessions", "activity", "notifications" and "hours".
 void addDataPanels(PanelRegistry &registry, const PanelServices &services);
 
 } // namespace highraven

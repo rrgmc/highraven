@@ -34,6 +34,8 @@ public:
         int subagents = 0;
         QString waitPr;
         bool background = false;
+        QString question;     // of a notice, which the board adds
+        SessionStatus status; // the same
     };
 
     // How the session was at some moment.

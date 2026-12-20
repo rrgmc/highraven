@@ -23,6 +23,7 @@
 #include <QTest>
 #include <QUuid>
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <vector>
@@ -97,8 +98,11 @@ private:
         return askProgram(*m_paths, App::Reporter, {{"do"_L1, "status"_L1}}, 2s)
             .value_or(QJsonObject());
     }
-    // Whether nothing waits anywhere between the hooks and the collector.
+    // Whether nothing waits anywhere between the hooks and the collector. An event that was
+    // answered a moment ago can be in none of these places yet, so first wait for what it changes.
     bool isAllSent() const;
+    // Whether the spool has this event of a session.
+    bool isSpooled(const QString &session, const QString &name) const;
     QJsonObject session(const QString &id);
 
     bool m_failed = false;
@@ -159,8 +163,7 @@ void ScriptedDayTest::cleanupTestCase()
 
 std::unique_ptr<Program> ScriptedDayTest::hookFor(const QString &name) const
 {
-    QStringList arguments{u"--data"_s, at(u"data"_s),  u"--agent"_s,
-                          u"claude"_s, u"--account"_s, u"work"_s};
+    QStringList arguments{u"--data"_s, at(u"data"_s), u"--agent"_s, u"claude"_s};
     if (name == "SessionEnd"_L1)
         arguments.append(u"--spool-first"_s);
     auto hook = std::make_unique<Program>(u"highraven-hook"_s, arguments, at(u"home"_s));
@@ -233,6 +236,16 @@ bool ScriptedDayTest::isAllSent() const
            Spool(*m_paths).files().isEmpty();
 }
 
+bool ScriptedDayTest::isSpooled(const QString &session, const QString &name) const
+{
+    const QList<Spool::File> files = Spool(*m_paths).files();
+    return std::any_of(files.begin(), files.end(), [&](const Spool::File &file) {
+        const auto event = HandOver::fromJson(Spool::read(file).value_or(QByteArray()));
+        return event && event->input["session_id"_L1] == session &&
+               event->input["hook_event_name"_L1] == name;
+    });
+}
+
 QJsonObject ScriptedDayTest::session(const QString &id)
 {
     return testing::askCollector(*m_paths, "GET", "/sessions/claude:" + id.toUtf8())
@@ -254,7 +267,9 @@ void ScriptedDayTest::theFirstHookStartsReporter()
     QCOMPARE(shop["title"_L1].toString(), u"Fix the cart"_s);
     QCOMPARE(shop["project"_L1].toString(), u"shop"_s);
     QCOMPARE(shop["machine"_L1].toString(), u"laptop"_s);
-    QCOMPARE(shop["account"_L1].toString(), u"work"_s);
+    QVERIFY(!shop["account_id"_L1].toString().isEmpty());
+    QCOMPARE(shop["account_place"_L1].toString(), u"~/.claude"_s);
+    QVERIFY(!shop.contains("account"_L1)); // nobody has named it
 }
 
 void ScriptedDayTest::sessionsAtWork()
@@ -335,15 +350,19 @@ void ScriptedDayTest::theTrayTakesOver()
     m_tray->start();
     // Through the whole change, so some find neither of the two.
     const QDeadlineTimer deadline(30s);
-    while (!m_tray->output().contains("running for") && !deadline.hasExpired())
+    while (!m_tray->output().contains("running for") && !deadline.hasExpired()) {
         hook(u"goes-on"_s, u"PostToolUse"_s, tool(u"Read"_s));
+        m_tray->process().waitForReadyRead(0); // QProcess only reads while somebody waits
+    }
     QVERIFY2(m_tray->waitForOutput("running for"), m_tray->errorOutput().constData());
     const QJsonObject status = reporterStatus();
     QCOMPARE(status["pid"_L1].toInteger(), m_tray->process().processId());
     QVERIFY(status["pid"_L1].toInteger() != headless);
     QCOMPARE(status["tray"_L1], QJsonValue(true));
     hook(u"goes-on"_s, u"Stop"_s, reply(u"Done."_s));
-    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), 60000); // with a look at the spool every 30 s
+    // With a look at the spool every 30 s.
+    QTRY_COMPARE_WITH_TIMEOUT(session(u"goes-on"_s)["state"_L1].toString(), u"ready"_s, 60000);
+    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), 60000);
 }
 
 void ScriptedDayTest::theCollectorGoesAway()
@@ -365,9 +384,10 @@ void ScriptedDayTest::theCollectorGoesAway()
 void ScriptedDayTest::reporterIsKilled()
 {
     const qint64 first = reporterStatus()["pid"_L1].toInteger();
-    // While it holds a turn's end, which it answered for. What takes it long is in the spool then.
+    // While it holds a turn's end, which it answered for. What takes it long is in the spool then,
+    // but not before 20 ms, and the file of another session's event says nothing of this one.
     hook(u"cut-off"_s, u"Stop"_s, reply(u"Done."_s));
-    QTRY_VERIFY(!Spool(*m_paths).files().isEmpty());
+    QTRY_VERIFY(isSpooled(u"cut-off"_s, u"Stop"_s));
     QVERIFY(killProcess(first));
     m_tray.reset();
     QTRY_VERIFY(!isReporterRunning());
@@ -407,7 +427,6 @@ void ScriptedDayTest::theMachineSleeps()
         event.id = QUuid::createUuid().toString(QUuid::Id128);
         event.at = before.addSecs(60 * ++minute);
         event.agent = u"claude"_s;
-        event.account = u"work"_s;
         event.input = QJsonDocument::fromJson(inputOf(name, u"sleeps"_s, {})).object();
         QVERIFY(Spool(*m_paths).write(event, nullptr));
     }

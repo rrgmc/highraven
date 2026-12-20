@@ -137,7 +137,6 @@ void CodexAdapterTest::common()
     const auto read = readAgentEvent(event);
     QVERIFY(read);
     QCOMPARE(read->event.sessionId, u"s1"_s);
-    QCOMPARE(read->event.account, u"work"_s);
     QCOMPARE(read->event.cwd, u"/work/shop"_s);
     QCOMPARE(read->event.source, u"resume"_s);
     QCOMPARE(read->event.time, timeFromText(u"2026-12-18T09:00:00Z"));
@@ -290,6 +289,8 @@ void CodexAdapterTest::tools()
 
     const ToolCall picture = codexCall(u"view_image"_s, {{"path"_L1, "/work/a.png"_L1}}, {});
     QCOMPARE(picture.paths, QStringList{u"/work/a.png"_s});
+    QVERIFY(patch.isWork);
+    QVERIFY(!picture.isWork);
 
     const QJsonObject text{{"type"_L1, "text"_L1}, {"text"_L1, "done"_L1}};
     const ToolCall server =

@@ -7,6 +7,55 @@
 namespace highraven
 {
 
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+// The list that the desktop app shows under the last reply.
+TaskChange taskChange(const QJsonObject &input, FormatCheck &check)
+{
+    const QString why = u"update_plan has no list that is known"_s;
+    if (const QJsonValue items = input.value("items"_L1); items.isArray())
+        return wholeList(items, {.text = "content"_L1}, check, why);
+    TaskChange change;
+    const auto isWell = [&] {
+        const QJsonValue advance = input.value("advance"_L1);
+        const QJsonValue done = input.value("done"_L1);
+        const QJsonValue started = input.value("start"_L1);
+        if (done.isArray()) {
+            const QJsonArray numbers = done.toArray();
+            for (const QJsonValue &number : numbers) {
+                if (!number.isDouble())
+                    return false;
+                change.completed.append(number.toInt());
+            }
+        }
+        change.advances = advance.toBool();
+        change.started = started.toInt();
+        return advance.isBool() || done.isArray() || started.isDouble();
+    }();
+    // A list that nobody follows any more would be wrong from here on.
+    if (!check.expect(Reading::TaskList, isWell, why))
+        return {.all = QList<Task>()};
+    return change;
+}
+
+void checkQuestion(ToolCall &call)
+{
+    if (call.tool == u"AskUserQuestion") {
+        call.check.expect(Reading::Question, !askedQuestion(call).isEmpty(),
+                          u"AskUserQuestion has no questions[0].question"_s);
+        return;
+    }
+    const QJsonValue ask = call.input.value("ask"_L1);
+    call.check.expect(Reading::Question,
+                      ask.isString() || (ask.isUndefined() && call.input["recap"_L1].isString()),
+                      u"wrap_up has no ask or recap that is a text"_s);
+}
+
+} // namespace
+
 ToolCall claudeCall(const QString &tool, const QJsonObject &input, const QJsonValue &response)
 {
     ToolCall call{.tool = tool, .input = input, .response = response};
@@ -17,11 +66,28 @@ ToolCall claudeCall(const QString &tool, const QJsonObject &input, const QJsonVa
         if (const QString path = input[field].toString(); !path.isEmpty())
             call.paths.append(path);
     }
-    if (tool == u"mcp__ccd_pr__bind_pr") // its answer names it in words only
+    // After EnterWorktree the hooks report the worktree as the folder.
+    call.isWork = tool == u"Edit" || tool == u"MultiEdit" || tool == u"Write" ||
+                  tool == u"NotebookEdit" || tool == u"EnterWorktree";
+    if (tool == u"mcp__ccd_turn__update_plan")
+        call.tasks = taskChange(input, call.check);
+    const bool wrapsUp = tool == u"mcp__ccd_turn__wrap_up";
+    // The app ticks the list off, also when the last steps were never said to be done. One that
+    // stops for my answer goes on with it.
+    if (wrapsUp)
+        call.tasks = TaskChange{.all = {}, .closes = !input[u"blocked"].toBool()};
+    if (wrapsUp || tool == u"AskUserQuestion")
+        checkQuestion(call);
+    if (tool == u"mcp__ccd_pr__bind_pr") { // its answer names it in words only
         call.pullRequest = input[u"url"].toString();
+        call.check.expect(Reading::PullRequests, !call.pullRequest.isEmpty(),
+                          u"bind_pr has no url"_s);
+    }
     const bool autoMerge = tool == u"mcp__ccd_pr__set_auto_merge";
     if (autoMerge || tool == u"mcp__ccd_pr__set_monitor") {
         const QJsonValue on = input[autoMerge ? u"enabled" : u"auto_fix"];
+        call.check.expect(Reading::PullRequests, on.isBool() || (!autoMerge && on.isUndefined()),
+                          u"%1 has no switch that is on or off"_s.arg(tool));
         if (on.isBool()) // a monitor can be of the comments alone
             call.waits.append({on.toBool(),
                                {autoMerge ? CiWait::Kind::AutoMerge : CiWait::Kind::Monitor,

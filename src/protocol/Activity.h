@@ -31,6 +31,8 @@ struct Activity {
     // How it started, why it ended, why a wait on CI ended ("cap", "merged", "closed", "failed"),
     // or a notice's kind.
     QString detail;
+    QString question;     // for Notice: what the session waited on, when it asked something
+    SessionStatus status; // for a Notice that tells of it
     // What a Background entry waits on.
     int subagents = 0;
     QString waitPr;

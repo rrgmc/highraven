@@ -56,7 +56,7 @@ private slots:
             QVERIFY(!type->name().isEmpty());
             QVERIFY(!type->icon().isNull());
         }
-        QCOMPARE(ids, (QStringList{"sessions", "activity", "hours"}));
+        QCOMPARE(ids, (QStringList{"sessions", "activity", "notifications", "hours"}));
     }
 
     // Sharp on a screen with a scale, and with nothing around the shape.

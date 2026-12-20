@@ -41,6 +41,7 @@ private slots:
     void refusesAWrongConfig_data();
     void refusesAWrongConfig();
     void readsItsConfig();
+    void changesOnlyWhatDiffers();
     void guessesAWaitInTime();
     void saysThatThePortIsTaken();
     void keepsItsKey();
@@ -185,6 +186,52 @@ void CollectorTest::readsItsConfig()
     QCOMPARE(second->forges.choose(u"github.com/example/shop"_s), 0);
     QVERIFY(second->ecapplog.enabled);
     QCOMPARE(second->ecapplog.port, quint16(14100));
+}
+
+void CollectorTest::changesOnlyWhatDiffers()
+{
+    const QByteArray forges = R"([{"host": "github.com", "kind": "github", "token": "SECRET"}])";
+    configure(R"({"name": "Home", "rules": {"stale": "3h"}, "ntfy": {"token": "kept"},
+                  "forges": )" +
+              forges + "}");
+    QString error;
+    const auto before = CollectorConfig::load(*m_paths, error);
+    QVERIFY2(before, qPrintable(error));
+    QCOMPARE(before->ntfy.token, u"kept"_s); // turned off, not forgotten
+    CollectorConfig after = *before;
+    after.listen.clear();
+    after.port = 4321;
+    after.rules.stuck = std::chrono::seconds(5400);
+    after.rules.keepEvents = std::chrono::days(60);
+    after.notices.computers = NoticeRules::Computers::All;
+    QVERIFY2(CollectorConfig::change(*m_paths, *before, after, error), qPrintable(error));
+    QFile file(m_paths->configFile(App::Collector));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QJsonObject expected{
+        {"name"_L1, "Home"_L1},
+        {"listen"_L1, "*"_L1},
+        {"port"_L1, 4321},
+        {"rules"_L1,
+         QJsonObject{{"stale"_L1, "3h"_L1}, {"stuck"_L1, "90m"_L1}, {"keep_events"_L1, "60d"_L1}}},
+        {"notify"_L1, QJsonObject{{"computers"_L1, "all"_L1}}},
+        {"ntfy"_L1, QJsonObject{{"token"_L1, "kept"_L1}}},
+        {"forges"_L1, QJsonDocument::fromJson(forges).array()}};
+    QCOMPARE(QJsonDocument::fromJson(file.readAll()).object(), expected);
+    file.close();
+    QVERIFY(isPrivate(file.fileName()));
+    const auto now = CollectorConfig::load(*m_paths, error);
+    QVERIFY2(now, qPrintable(error));
+    QVERIFY(now->rules == after.rules && now->notices == after.notices);
+
+    // Neither a wrong value nor one beside somebody else's mistake.
+    after = *now;
+    after.name.clear();
+    QVERIFY(!CollectorConfig::change(*m_paths, *now, after, error));
+    configure("{");
+    after.name = u"Attic"_s;
+    QVERIFY(!CollectorConfig::change(*m_paths, *now, after, error));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), QByteArray("{"));
 }
 
 // The ticks alone would take 15 s more.

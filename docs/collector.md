@@ -12,6 +12,7 @@ SQLite, in the collector's data folder. Times are stored so that they sort as te
 | `events` | the log: each event as it came, with its ID, session and time |
 | `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it |
 | `categories`, `project_categories` | my labels, and the projects' defaults |
+| `account_names` | my name for each account, by its ID |
 | `notices` | what was notified; IDs never used again |
 | `told_waits` | the waits of a session that were notified, or count as such, with the time each began |
 | `settings` | where the log starts, and which kinds of notice were on at the last start |
@@ -36,6 +37,7 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 | Keep events | 35 days | older events and notices are deleted, once an hour, in small batches. What they made of a session goes into its base in the same transaction |
 
 - `0` turns a rule off.
+- Changed [while it runs](#configuration-and-commands), they count as after a restart: the sessions are made anew from the log, at once.
 - A stuck spell and the end of a CI wait are read from the clock, so nothing is logged for them, and a collector that was off at that moment still gives them their right time.
 - A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the notification delay. For a silent tool there is a timer of its own, so that it shows in time and nothing ticks faster without one.
 - In `config.json` they are `rules`: `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `stale`, `archive_ended`, `archive_idle` and `keep_events`, each a text such as `"20s"`, `"2h"` or `"35d"`.
@@ -60,6 +62,15 @@ My own labels, such as "client work" or "side projects". Claude never sees them.
 - Deleting a category removes it from projects and sessions; those sessions follow their project's default again.
 - Names are unique whatever their case, of at most 64 characters. They have a colour and an order.
 
+## Accounts
+
+A Reporter sends [an ID for the account](reporter.md#accounts) of a session, and the collector alone has the names, so one change shows on every dashboard.
+
+- **An account without a name shows none:** no pill, and the group "(no account)". Its config folder is no name, since the same one can be another account on the next machine.
+- **Two IDs can have one name.** They are then one in pills, groups and filters, as for an agent whose ID differs on each machine.
+- **Which accounts there are** comes from the sessions, so one shows with its first session. A name stays when the sessions go.
+- **A label from a Reporter of 0.3 or older** is shown until the session has an ID with a name.
+
 ## Activity
 
 One feed over all sessions, newest first: a session started, its state changed, it went possibly stuck, a summary came, a notice was sent, it ended.
@@ -67,7 +78,7 @@ One feed over all sessions, newest first: a session started, its state changed, 
 - **Only changes,** worked out from the event log with the rules for states, so tool use never floods it.
 - A possibly stuck entry is always followed by one when the session moves again, even to the same state, so a stuck spell has a visible end.
 - A late event is put in its place: the session's entries are built again.
-- It shows titles, projects, machines, states and summaries. Never prompts, replies or tool input.
+- It shows titles, projects, machines, states, summaries, and the question that a notice was about. Never prompts, replies or tool input.
 - It reaches as far back as the log, and says so where that cuts a session's start.
 
 A session's timeline is the same entries for that session alone.
@@ -97,17 +108,18 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 
 **The collector alone decides,** and everything else shows what it is given, so nothing notifies twice for one wait.
 
-- **What notifies:** needs input. Errors, possibly stuck, `ci_failed` and `pr_merged` can be turned on. A session that finishes its turn never does.
+- **What notifies:** needs input, and what became of the session's pull requests: `pr_blocked`, `ready_to_merge` and `all_merged`. Errors, possibly stuck, `ci_failed`, `pr_merged` and `not_landed` can be turned on. A session that finishes its turn never does by that alone.
 - **When:** a wait starts with the event that put the session in its state, by that event's time, and ends with the first newer event that moves it out. It notifies once, when it is older than 1 minute (a setting) and still there, so a prompt answered at once never does. Coming back starts a new wait.
 - **A guess** ([a wait that the agent did not announce](protocol.md#guessed-waits)) is a kind of its own, `may_need_input`, and notifies only once it is older than 3 minutes. It is on as long as needs input is, and can be turned off alone. When the agent then does say that it waits, that is a new wait, and notifies as one.
 - Possibly stuck notifies once per spell.
+- **Those of [the status](protocol.md#status)** (`pr_blocked`, `ready_to_merge`, `all_merged`, `not_landed`) notify when it has held for the same minute, so a session that goes on at once says nothing. `not_landed` takes 30 minutes, as work often rests before its pull request. Each is told once per session for what it is about: the pull request, its head commit and the reason, or all the merged ones together. Only a change that was seen counts: within 30 minutes of the session's last event, or of the poll before. A failed check is left to `ci_failed` where that is on.
 - **Never:** archived and stale sessions, and those known only from a summary.
 - **A restart repeats nothing:** what notified is stored with the session. A kind that is turned on, or that an upgrade adds, counts what is already waiting as notified. So does bringing a session back from the archive by hand.
-- A notice is also an entry of the activity feed and of the session's history, with its kind.
-- Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "after": "1m", "computers": "in_use"}`, which shows the defaults.
+- A notice is also an entry of the activity feed and of the session's history, with its kind and its question. The Notifications panel shows these entries alone, for as long as the log is kept.
+- Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "pr_blocked": true, "ready_to_merge": true, "all_merged": true, "not_landed": false, "after": "1m", "computers": "in_use"}`, which shows the defaults.
 - The same question asked again after an answer is a new wait, and notifies again.
 
-A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one, and the ID of the event that began the wait. The notice is sent as these separate fields, never as finished text, so that each machine can show it [in its own style](reporter.md#notifications). The simple style reads:
+A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one or the status that it tells of, and the ID of the event that began the wait. The notice is sent as these separate fields, never as finished text, so that each machine can show it [in its own style](reporter.md#notifications). The simple style reads:
 
 > **Needs input: Fix the tray icon**
 > Should I merge it? (example/shop, laptop)
@@ -116,7 +128,7 @@ A guess reads "May need input: …" instead. Never a prompt, a reply or a summar
 
 ### The computer in use
 
-Only the computer in use shows a notice: the one with the latest keyboard or mouse input. `"computers": "all"` in `notify` makes every computer show it. One computer alone is set in [its Reporter's menu](reporter.md#notifications), and then sends no claim.
+Only the computer in use shows a notice: the one with the latest keyboard or mouse input. `"computers": "all"` in `notify` makes every computer show it. One computer alone is set in [its Reporter's settings](reporter.md#notifications), and then sends no claim.
 
 The choice is made when there is a notice, so no computer reports all the time what its user does. The notice says that it has to be asked for, and every Reporter that would show it [sends a claim](protocol.md#claiming-a-notice) with how long ago its computer was used.
 
@@ -134,7 +146,7 @@ The collector chooses among the computers that follow it. Computers that follow 
 
 For the phone. Off until an address is set, and meant for a server of my own on the home network: with a public one, titles and projects leave it.
 
-- Set in `config.json`: `"ntfy": {"address": "http://ntfy.example/topic", "token": "…"}`. The token may be left out.
+- Set in `config.json`: `"ntfy": {"address": "http://ntfy.example/topic", "token": "…"}`. The token may be left out. With an empty address the token stays for later, and nothing is sent.
 - Publish as JSON to the server's root, with the topic in the body, so titles need no header encoding. No redirect is followed, and no proxy used.
 - The priority is high for needs input, but not for a guess. The question is never sent.
 - A failed post is logged and dropped. One goes out at a time, with 10 s each.
@@ -146,7 +158,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 ### What is polled
 
 - For each repository of a session that is not archived, and for an hour after it ends: its pull request, linked or looked up by branch, and with none, the checks of its head commit.
-- **Every 60 s** while a check is queued or running, **every 5 min** otherwise. A new head commit is looked up at once. A merged or closed one is polled once more, then left.
+- **Every 60 s** while a check is queued or running, while it is in a merge queue, and while a session waits on it or the forge has not said yet whether it can be merged; **every 5 min** otherwise. A new head commit is looked up at once. A merged or closed one is polled once more, then left.
 - A branch without an open pull request is looked up again every 5 min, so one made later, or after the last was merged, is found.
 - A merged or closed one is polled again when a session begins to wait on it.
 - The default branch is read once a day. A pull request found on it is ignored: it is a fork's. On any other branch a fork's counts only when its head is the very commit of the session.
@@ -156,7 +168,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 
 ### Tokens and forges
 
-**GitHub and GitLab…**, in the UI's collector menu and in the menu of the collector's icon, lists the tokens with whether each works, and adds, changes and removes them. A change [goes through the collector](protocol.md#the-tokens-for-github-and-gitlab) and counts at once. They are kept in its config file, readable by its owner only, and never on a command line:
+**GitHub and GitLab**, in the UI's collector menu and in the collector's settings, lists the tokens with whether each works, and adds, changes and removes them. A change [goes through the collector](protocol.md#the-tokens-for-github-and-gitlab) and counts at once. They are kept in its config file, readable by its owner only, and never on a command line:
 
 ```json
 {"forges": [
@@ -214,7 +226,7 @@ Both forges give the same summary:
 ### Notices
 
 - `ci_failed`: once per session and head commit, as soon as one check fails, required or not. Not for a commit on the default branch, which is everybody's.
-- `pr_merged`: once per session and pull request.
+- `pr_merged`: once per session and pull request. `all_merged` waits for the last of them, and for the session to stop.
 - Neither for an archived or a stale session.
 - Seeing something for the first time never notifies, nor does comparing with a poll over 30 minutes old, so a start makes no burst.
 
@@ -255,6 +267,11 @@ So that a machine whose address changes is still found. Reporters and the UI sen
 - `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `ci_wait`, `stale`, `archive_ended`, `archive_idle`, `keep_events`. An unknown name or a wrong value stops the start with a message.
 - `forges` has the [tokens](#tokens-and-forges) for GitHub and GitLab, which the UI can change.
 - `ecapplog` sends the collector's logs to an [ECAppLog](https://github.com/RangelReale/ecapplog) viewer. Off by default (`false`). Accepts `true` (`127.0.0.1:13991`), `"host"` or `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven-collector"}`.
+- **Settings…** in the menu of its icon changes all of it but `ecapplog`, so only that has to be written into the file by hand. It writes only what was changed there and leaves the rest as it is, unknown keys too, and writes nothing into a file that is wrong.
+  - `rules`, `notify`, `ntfy` and the tokens count at once, as after a restart.
+  - `name`, `listen` and `port` need one, so **OK** becomes **Save and Restart**: the program ends and starts itself again. Machines stay paired, keep their events meanwhile, and [find it again](#discovery). One with an address set by hand needs the new port there.
+  - It first tries that it could listen on the new port, and that the address is one of this computer's. If not, it says so and changes nothing.
+  - A collector without an icon, as a service, in a container or on a server, has only the file, which it reads when it starts.
 - A file that others can read is made private at the next start, with a warning when it holds a token. The collector does not start when that fails.
 - `highraven-collector run` serves until it is stopped, `stop` stops the running one, and `status` says whether it runs, where, and which version. `autostart on`, `off` and `status` are about starting the tray version at logon.
 - `highraven-collector pair` opens it for pairing, shows the number of the machine that asks, and takes a yes or no. Ctrl+C closes it. `machines` lists the paired ones, and `machines remove <number or name>` revokes one. All of them ask the running collector.

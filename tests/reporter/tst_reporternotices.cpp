@@ -8,6 +8,7 @@
 #include "platform/core/PrivateFiles.h"
 #include "reporter/Notices.h"
 #include "secure/TestTls.h"
+#include "support/AwayPort.h"
 
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -72,13 +73,21 @@ private slots:
 private:
     using Clock = CollectorRanking::Time;
 
-    std::unique_ptr<TestServer> serve(const QString &name, quint16 port = 0) const
+    std::unique_ptr<TestServer> serve(const QString &name, quint16 port = 0)
     {
+        if (port > 0)
+            m_away.leave();
         NoticeRules rules;
         rules.computers = NoticeRules::Computers::All;
         return std::make_unique<TestServer>(LiveStream::Timing{}, QTimeZone::UTC,
                                             QtHttpServer::Limits{}, port, testIdentity(name),
                                             rules);
+    }
+    void stopTheMainOne()
+    {
+        const quint16 port = m_collectors[0]->server.port();
+        m_collectors[0].reset();
+        m_away.take(port);
     }
     void addCollector(const QString &name);
     void pair(); // with those that were added, in that order
@@ -87,8 +96,7 @@ private:
     // The one at home goes, and the user agrees to the spare one.
     void goToTheSpare()
     {
-        m_collectors[0].reset();
-        // Windows takes 2 s to say that a port was closed.
+        stopTheMainOne();
         QTRY_VERIFY_WITH_TIMEOUT(!m_watch->main()->isAnswering(), 30000);
         QCOMPARE(from(), QString());
         QString error;
@@ -101,6 +109,7 @@ private:
     std::unique_ptr<AppPaths> m_paths;
     ReporterConfig::Notifications m_config;
     std::vector<std::unique_ptr<TestServer>> m_collectors;
+    AwayPort m_away; // at the port of the main one, while that is stopped
     QList<KnownCollector> m_known;
     Shown m_shown;
     std::shared_ptr<Clock> m_clock = std::make_shared<Clock>(1000s);
@@ -125,6 +134,7 @@ void ReporterNoticesTest::cleanup()
     m_notices.reset();
     m_watch.reset();
     m_collectors.clear();
+    m_away.leave();
 }
 
 void ReporterNoticesTest::addCollector(const QString &name)
@@ -299,7 +309,7 @@ void ReporterNoticesTest::movesBackAfterASteadyMinute()
     goToTheSpare();
     m_collectors[0] = serve(u"home"_s, port);
     QTRY_COMPARE_WITH_TIMEOUT(m_collectors[0]->stream.clientCount(), 1, 30000);
-    // Its stream can be there first, while a look at the closed port still waits for its end.
+    // Its stream can be there first.
     QTRY_VERIFY_WITH_TIMEOUT(m_watch->main()->isAnswering(), 30000);
     for (const auto &collector : m_collectors)
         collector->board->addNotice(notice(u"one"_s, u"e1"_s));
@@ -322,7 +332,7 @@ void ReporterNoticesTest::saysOnceThatTheMainOneIsAway()
     startAndWait();
     QTRY_COMPARE(m_collectors[1]->stream.clientCount(), 1);
     const auto goes = [this] {
-        m_collectors[0].reset();
+        stopTheMainOne();
         return QTest::qWaitFor(
             [this] { return m_watch->main()->state() == CollectorLink::State::Silent; }, 30000);
     };

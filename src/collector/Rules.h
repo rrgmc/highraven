@@ -33,9 +33,15 @@ struct Rules {
     // Reads "rules" of config.json: {"stuck": "20m", "keep_events": "35d"}. What is not there keeps
     // its default. Gives nothing for a wrong name or value, and says which in `error`.
     static std::optional<Rules> fromJson(const QJsonObject &json, QString &error);
+    // Puts what differs from `before` into `json`, so that fromJson() gives it back.
+    void writeChanges(const Rules &before, QJsonObject &json) const;
+
+    bool operator==(const Rules &) const = default;
 };
 
 // "90s", "20m", "12h" or "35d", and "0" for none. Nothing for anything else.
 std::optional<std::chrono::milliseconds> durationFromText(const QString &text);
+// The way back, for whole seconds.
+QString durationToText(std::chrono::milliseconds duration);
 
 } // namespace highraven

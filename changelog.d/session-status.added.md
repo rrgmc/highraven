@@ -1,0 +1,2 @@
+- Every session has a **status**, made from its state and its pull requests: PR blocked, Ready to merge, Waiting, Merged, Not landed, or Your turn. It stands first in its row, before the state that the agent reported, and the list can be grouped, sorted and filtered by it.
+- Notifications when all pull requests of a session are merged, when one is ready to merge, and when a session stopped with a blocked one. Another, for work left on a branch without a pull request, can be turned on.

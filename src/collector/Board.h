@@ -1,10 +1,13 @@
 #pragma once
 
+#include "collector/ForgeStore.h"
 #include "collector/ForgeView.h"
 #include "collector/NoticeRules.h"
 #include "collector/Rules.h"
 #include "collector/SessionTimeline.h"
+#include "collector/StatusNews.h"
 #include "collector/Store.h"
+#include "protocol/Account.h"
 #include "protocol/Activity.h"
 #include "protocol/Hours.h"
 #include "protocol/Notice.h"
@@ -62,6 +65,10 @@ public:
     // Goes through the whole log once.
     Board(Store &store, Settings settings, QObject *parent = nullptr);
 
+    // Goes on as after a restart with these: the sessions are made anew from the log, and a kind of
+    // notice that was off starts with what begins from now on.
+    void setRules(const Rules &rules, const NoticeRules &notices);
+
     // Logs the events and puts each in its place, all in one transaction. An event that is there
     // already, or older than the log, changes nothing.
     void apply(const QList<Event> &events);
@@ -88,8 +95,15 @@ public:
     // 0 removes the default.
     void setProjectCategory(const QString &project, qint64 categoryId);
 
+    // The accounts of all sessions, the most recently active first.
+    QList<Account> accounts() const;
+    // An empty name takes it away. Several accounts may have the same one.
+    void setAccountName(const QString &id, const QString &name);
+
     // The entries older than the one that the cursor `before` names; empty starts at the newest.
-    ActivityPage activity(const QString &before, int limit, const SessionFilter &filter = {});
+    // Of one kind, or of all.
+    ActivityPage activity(const QString &before, int limit, const SessionFilter &filter = {},
+                          std::optional<ActivityKind> kind = {});
     SessionHistory history(const QString &sessionId, const QString &before, int limit);
     // An invalid day is today.
     HoursDay hours(QDate day, const SessionFilter &filter = {});
@@ -128,6 +142,13 @@ signals:
     void forgeTroublesChanged();
 
 private:
+    // What there is to tell of a session's status, and since when it has been so.
+    struct Standing {
+        std::optional<StatusNews> news;
+        Time since{};
+        Time polledAt{};       // the latest word of a forge on it
+        bool isToTell = false; // it was seen to happen, and nobody was told
+    };
     struct Member {
         SessionTimeline timeline;
         bool archived = false;
@@ -137,6 +158,7 @@ private:
         bool stale = false;                          // as it was last told
         QHash<QString, Time> told;                   // by kind, when the last wait told of began
         std::vector<SessionTimeline::Entry> notices; // for the feed
+        std::optional<Standing> standing;
     };
     using Members = std::map<QString, Member>;
 
@@ -149,6 +171,9 @@ private:
     void settle(Time now);
     void archiveWhatIsDue(Time now);
     void tellWhatIsDue(Time now);
+    void tellStatuses(Time now);
+    bool isDue(Member &member, const Session &session, Time now);
+    static Notice noticeOf(const Session &session, const QString &kind, Time now);
     QList<Wait> untoldWaits(const Member &member, Time now) const;
     void storeTold(const QString &id, const QList<Wait> &waits);
     static void countAsTold(Member &member, const QList<Wait> &waits);
@@ -156,7 +181,13 @@ private:
     static void addToFeed(Member &member, const Notice &notice);
     bool mustClaim() const { return m_settings.notices.computers == NoticeRules::Computers::InUse; }
     Session described(const Member &member, Time now) const;
+    // labelled(), with its status when `filter` asks for that.
+    Session filterable(const Member &member, const SessionFilter &filter) const;
+    void addStatus(Session &session) const;
     SessionCategory categoryOf(const Member &member) const;
+    QString accountOf(const Member &member) const;
+    // With what is not the timeline's to know, and a filter asks for.
+    Session labelled(const Member &member) const;
     bool isStale(const Session &session, Time now) const;
     ActivityPage pageOf(QList<Place> &places, const QString &before, int limit) const;
     Hour hour(Time start, Time end, Time now, const SessionFilter &filter) const;
@@ -169,10 +200,13 @@ private:
     void changeCategories(Change change);
 
     Store &m_store;
-    const Settings m_settings;
+    ForgeStore m_toldStatuses{m_store};
+    QStringList m_newKinds; // of statuses, that are on since this start
+    Settings m_settings;
     const ForgeView *m_forges = nullptr;
     Members m_members;
     Categories m_categories;
+    QHash<QString, QString> m_accountNames; // by ID
     Time m_logStart{};
     Time m_currentHour{};
 };

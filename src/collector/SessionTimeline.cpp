@@ -51,6 +51,18 @@ QString saying(const Event &event)
     return QString::fromUtf8(QJsonDocument(said).toJson(QJsonDocument::Compact));
 }
 
+// With Repo::firstSha, which stays as long as the session is at the same branch.
+QList<Repo> withFirstShas(QList<Repo> repos, const QList<Repo> &before)
+{
+    for (Repo &repo : repos) {
+        const auto known = std::ranges::find_if(before, [&repo](const Repo &old) {
+            return old.repo == repo.repo && old.branch == repo.branch;
+        });
+        repo.firstSha = known == before.end() ? repo.headSha : known->firstSha;
+    }
+    return repos;
+}
+
 qint64 toSeconds(std::chrono::milliseconds duration)
 {
     return std::chrono::duration_cast<std::chrono::seconds>(duration).count();
@@ -102,6 +114,7 @@ SessionTimeline SessionTimeline::fromBase(const QJsonObject &base)
 {
     SessionTimeline timeline;
     timeline.m_session = Session::fromJson(base.value("session"_L1).toObject());
+    timeline.m_session.status = {}; // worked out when it is asked for, and never kept
     timeline.m_asked = base.value("asked"_L1).toBool();
     timeline.m_stateEventId = base.value("state_event_id"_L1).toString();
     timeline.m_last.id = base.value("last_id"_L1).toString();
@@ -201,11 +214,15 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
         m_session.titleSource = event.titleSource;
     }
     if (event.repos)
-        m_session.repos = *event.repos;
+        m_session.repos = withFirstShas(*event.repos, m_session.repos);
     if (event.tokens)
         m_session.tokens = event.tokens;
     if (event.open)
         m_session.open = *event.open;
+    if (event.tasks)
+        m_session.tasks = *event.tasks;
+    if (event.unreadable)
+        m_session.unreadable = *event.unreadable;
     link(event);
     if (isFirst)
         m_session.startedAt = event.time;
@@ -268,6 +285,10 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
 void SessionTimeline::describe(const Event &event)
 {
     m_session.machine = event.machine;
+    if (!event.accountId.isEmpty()) {
+        m_session.accountId = event.accountId;
+        m_session.accountPlace = event.accountPlace;
+    }
     if (!event.account.isEmpty())
         m_session.account = event.account;
     if (!event.project.isEmpty())

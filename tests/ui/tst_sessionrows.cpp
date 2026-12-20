@@ -1,0 +1,435 @@
+// How the rows of the session list are drawn: their parts, their texts and their heights.
+#include "SessionPanelFixture.h"
+#include "ui/rows/RowDelegate.h"
+#include "ui/rows/SessionParts.h"
+
+#include <QJsonArray>
+
+using namespace highraven;
+using namespace highraven::testing;
+
+namespace
+{
+
+struct FixedRow {
+    QString key;
+    bool operator==(const FixedRow &) const = default;
+};
+
+class FixedRows : public RowModelOf<FixedRow>
+{
+public:
+    FixedRows() { setRows({{"a"}, {"b"}, {"c"}}); }
+    QVariant data(const QModelIndex &index, int role) const override
+    {
+        return role == Qt::DisplayRole ? keyAt(index.row()) : QVariant();
+    }
+};
+
+// Its rows have a second line in a narrow view.
+class FoldingDelegate : public RowDelegate
+{
+public:
+    using RowDelegate::RowDelegate;
+
+    RowDrawing arrange(const QModelIndex &index, int /*width*/, int viewWidth,
+                       const RowStyle &style) const override
+    {
+        RowDrawing drawing;
+        drawing.height = heightOf(index, viewWidth, style);
+        return drawing;
+    }
+    int heightOf(const QModelIndex & /*index*/, int viewWidth,
+                 const RowStyle & /*style*/) const override
+    {
+        return viewWidth < 400 ? 40 : 20;
+    }
+};
+
+} // namespace
+
+class SessionRowsTest : public SessionPanelFixture
+{
+    Q_OBJECT
+
+private slots:
+    // What is only guessed looks otherwise, and what an agent cannot report has a dash.
+    void guessesAndAgents()
+    {
+        start({{"group", QJsonArray()}});
+        Session session = live->data().find(two->key())->session;
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        const auto partsOf = [&](RowPart::Kind kind) {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            std::vector<RowPart> parts;
+            for (const RowPart &part :
+                 delegate->arrange(indexOf(list(), "Second"), 1400, 1400, style).parts) {
+                if (part.kind == kind)
+                    parts.push_back(part);
+            }
+            return parts;
+        };
+        const auto dashes = [&] {
+            QStringList why;
+            for (const RowPart &part : partsOf(RowPart::Kind::Text)) {
+                if (part.text == QStringLiteral(u"\u2013"))
+                    why << part.toolTip;
+            }
+            return why;
+        };
+
+        session.state = SessionState::NeedsInput;
+        session.tokens.reset();
+        QVERIFY(!partsOf(RowPart::Kind::Badge).front().isGuess);
+        QCOMPARE(partsOf(RowPart::Kind::Badge).front().text, QStringLiteral("Needs input"));
+        QCOMPARE(partsOf(RowPart::Kind::Pill).front().icon, icons::Icon::AgentClaude);
+        QVERIFY(partsOf(RowPart::Kind::Pill).front().toolTip.startsWith("Agent: Claude Code"));
+        QCOMPARE(dashes(), QStringList());
+
+        session.agent = "codex";
+        session.stateConfidence = Confidence::Inferred;
+        session.stateOrigin = EventOrigin::Process;
+        session.stateEvent = "Asks";
+        session.capabilities.emplace().tokens = Capabilities::TokenUse::None;
+        const RowPart badge = partsOf(RowPart::Kind::Badge).front();
+        QVERIFY(badge.isGuess);
+        QCOMPARE(badge.text, QStringLiteral("May need you"));
+        QVERIFY(badge.toolTip.contains("This is a guess: Known from the agent's process"));
+        QCOMPARE(partsOf(RowPart::Kind::Pill).front().icon, icons::Icon::AgentCodex);
+        QCOMPARE(partsOf(RowPart::Kind::Pill).front().text, QStringLiteral("Codex"));
+        QCOMPARE(dashes(), QStringList{"No use of tokens from Codex"});
+
+        session.tokens.emplace().context = 31000;
+        session.capabilities->tokens = Capabilities::TokenUse::PerTurn;
+        session.capabilities->contextWindow = false;
+        QCOMPARE(dashes(), QStringList{"No context window from Codex"});
+
+        session.state = SessionState::Ended;
+        session.stateConfidence = Confidence::NotSaid;
+        session.stateOrigin = EventOrigin::Liveness;
+        session.stateEvent.clear();
+        QVERIFY(partsOf(RowPart::Kind::Badge).front().toolTip.endsWith("Its process ended"));
+        session.stateEventAt = session.lastEventAt;
+        QVERIFY(partsOf(RowPart::Kind::Badge)
+                    .front()
+                    .toolTip.contains("Its process was gone by then. It was last heard of at "));
+
+        session.agent = "another";
+        session.state = SessionState::Unknown;
+        session.stateConfidence = Confidence::NotSaid;
+        QVERIFY(partsOf(RowPart::Kind::Badge).front().toolTip.contains("Nothing has said yet"));
+        QCOMPARE(partsOf(RowPart::Kind::Pill).front().icon, icons::Icon::Agent);
+        panel->setSettings({{"group", QJsonArray{"agent"}}});
+        QCoreApplication::processEvents();
+        for (const RowPart &pill : partsOf(RowPart::Kind::Pill))
+            QVERIFY(!pill.toolTip.startsWith("Agent")); // the group names it
+    }
+
+    // What the groups do not name is in pills after the title. Where they do not fit, the long ones
+    // are cut first, and then the last ones are left out.
+    void fieldPills()
+    {
+        start({{"group", QJsonArray()}});
+        Session session = live->data().find(two->key())->session;
+        session.project = "example/a-project-with-a-rather-long-name";
+        session.machine = "laptop";
+        session.account = "work";
+        live->data().put(session);
+        QCoreApplication::processEvents();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        const auto pillsAt = [&](int width) {
+            const RowDrawing drawing =
+                delegate->arrange(indexOf(list(), "Second"), width, width, style);
+            std::vector<RowPart> pills;
+            for (const RowPart &part : drawing.parts) {
+                if (part.kind == RowPart::Kind::Pill)
+                    pills.push_back(part);
+            }
+            return pills;
+        };
+
+        const std::vector<RowPart> wide = pillsAt(1400);
+        QCOMPARE(wide.size(), size_t(4));
+        QCOMPARE(wide[0].text, QStringLiteral("Claude Code"));
+        QVERIFY(wide[0].toolTip.startsWith("Agent: Claude Code"));
+        QCOMPARE(wide[1].text, session.project);
+        QCOMPARE(wide[1].toolTip, QStringLiteral("Project: ") + session.project);
+        QCOMPARE(wide[2].toolTip, QStringLiteral("Machine: laptop"));
+        QCOMPARE(wide[3].toolTip, QStringLiteral("Account: work"));
+
+        const QStringList names{"Claude Code", session.project, session.machine, session.account};
+        bool hasLeftOneOut = false;
+        bool hasCutOne = false;
+        bool hasOnlyIcon = false;
+        for (int width = 120; width < 600; width += 10) { // on a line of their own
+            const std::vector<RowPart> pills = pillsAt(width);
+            hasLeftOneOut |= pills.size() < 4;
+            for (const RowPart &part :
+                 delegate->arrange(indexOf(list(), "Second"), width, width, style).parts) {
+                if (part.kind == RowPart::Kind::Icon) {
+                    hasOnlyIcon = true;
+                    QVERIFY(pills.empty());
+                    QCOMPARE(part.icon, icons::Icon::AgentClaude);
+                    QVERIFY(part.toolTip.startsWith("Agent: Claude Code"));
+                }
+            }
+            if (pills.size() == 4 && pills[1].rect.width() < wide[1].rect.width()) {
+                hasCutOne = true;
+                QVERIFY(pills[1].rect.width() >= pills[2].rect.width());
+            }
+            for (size_t i = 0; i < pills.size(); ++i) {
+                QCOMPARE(pills[i].text, names.at(qsizetype(i)));
+                QVERIFY(i == 0 || pills[i].rect.left() > pills[i - 1].rect.right());
+            }
+        }
+        QVERIFY(hasLeftOneOut);
+        QVERIFY(hasCutOne);
+        QVERIFY(hasOnlyIcon);
+
+        // Names shorter than what is left of a cut one.
+        session.project = "a";
+        session.machine = "b";
+        session.account = "c";
+        live->data().put(session);
+        QCoreApplication::processEvents();
+        QCOMPARE(pillsAt(1400).size(), size_t(4));
+        QCOMPARE(pillsAt(590).size(), size_t(4));
+
+        panel->setSettings({{"group", QJsonArray{"agent", "project", "machine", "account"}}});
+        QCoreApplication::processEvents();
+        QVERIFY(pillsAt(1400).empty());
+    }
+
+    // The list has the repositories that the session works in now, and the details window all.
+    void activeRepositories()
+    {
+        using Repos = SessionParts::Repos;
+        const Time prompt = timeFromText(u"2026-03-02T10:00:00Z");
+        Session session;
+        const auto add = [&](const QString &branch, Time touched) {
+            Repo repo;
+            repo.dir = branch;
+            repo.repo = "github.com/example/shop";
+            repo.branch = branch;
+            repo.touchedAt = touched;
+            session.repos.append(repo);
+        };
+        const auto lines = [&](Repos which) {
+            const RowStyle style{QFont(), QPalette()};
+            QStringList lines;
+            for (int i = 0; i < SessionParts::repoLines(session, which); ++i) {
+                RowDrawing drawing;
+                RowLine line(drawing, style, 0, 600, 0, 20);
+                SessionParts::addRepoLine(line, session, which, i, prompt);
+                lines.append(drawing.parts.front().text.section(QStringLiteral(" · "), 1));
+            }
+            return lines;
+        };
+        QCOMPARE(lines(Repos::Active), QStringList());
+        add("now", prompt + std::chrono::minutes(5));
+        add("before", prompt - std::chrono::minutes(9)); // it can have been touched again since
+        add("old", prompt - std::chrono::hours(1));
+        const QStringList all{"now", "before", "old"};
+        QCOMPARE(lines(Repos::All), all);
+        QCOMPARE(lines(Repos::Active), QStringList{"now"}); // no prompt is known
+        session.lastPromptAt = prompt;
+        QCOMPARE(lines(Repos::Active), (QStringList{"now", "before"}));
+        session.lastPromptAt = prompt + std::chrono::hours(2); // and nothing was touched since
+        QCOMPARE(lines(Repos::Active), QStringList{"now"});
+
+        PullStatus pull;
+        pull.url = "https://github.com/example/shop/pull/7";
+        pull.number = 7;
+        pull.state = "open";
+        RepoStatus status;
+        status.dir = "old";
+        status.repo = "github.com/example/shop";
+        status.pulls = {pull};
+        session.forge = {status};
+        QCOMPARE(lines(Repos::Active), (QStringList{"now", "old"}));
+        session.forge[0].pulls[0].state = "merged";
+        QCOMPARE(lines(Repos::Active), QStringList{"now"});
+        QCOMPARE(lines(Repos::All), all);
+    }
+
+    // What it works on now is in the place of the summary, and only while it works.
+    void currentSteps()
+    {
+        start();
+        using Status = Task::Status;
+        Session session = live->data().find(two->key())->session;
+        session.summary = "Something was done.";
+        session.summaryAt = live->now();
+        session.tasks = {{"Look", Status::Completed, {}},
+                         {"Build", Status::InProgress, live->now() - std::chrono::minutes(43)},
+                         {"Test", Status::Pending, {}}};
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const auto texts = [&] {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            QStringList texts;
+            for (const RowPart &part :
+                 delegate->arrange(indexOf(list(), "Second"), 800, 800, delegate->styleOf(*list()))
+                     .parts)
+                texts << part.text;
+            return texts;
+        };
+        QStringList shown = texts();
+        QVERIFY2(shown.contains("1/3") && shown.contains("Build") && shown.contains("43 min"),
+                 qPrintable(shown.join(" | ")));
+        QVERIFY(!shown.contains("Something was done."));
+        session.state = SessionState::Ready;
+        shown = texts(); // it stopped on the way
+        QVERIFY(shown.contains("1/3") && !shown.contains("Build"));
+        QVERIFY(shown.contains("Something was done."));
+        for (Task &task : session.tasks)
+            task.status = Status::Completed;
+        QVERIFY(!texts().contains("3/3"));
+        session.tasks[1].status = Status::Failed; // not all of it worked out
+        QVERIFY(texts().contains("2/3"));
+        session.tasks[1].status = Status::Completed;
+
+        session.state = SessionState::Working;
+        session.tasks.last().status = Status::InProgress;
+        QVERIFY(texts().contains("2/3"));
+        QMenu menu;
+        panel->addMenuActions(&menu);
+        actionOf(menu, "Current Steps")->trigger();
+        QCOMPARE(panel->settings().value("tasks"), QJsonValue(false));
+        shown = texts();
+        QVERIFY(!shown.contains("2/3") && shown.contains("Something was done."));
+    }
+
+    // Where the work starts from says nothing while it goes on in a worktree.
+    void leavesOutTheMainCheckout()
+    {
+        using Repos = SessionParts::Repos;
+        const Time prompt = timeFromText(u"2026-03-02T10:00:00Z");
+        const auto repo = [](const QString &dir, const QString &name, Time touched, bool isTree) {
+            Repo repo;
+            repo.dir = dir;
+            repo.repo = name;
+            repo.branch = "b";
+            repo.touchedAt = touched;
+            repo.isWorktree = isTree;
+            return repo;
+        };
+        const QString shop = "github.com/example/shop";
+        const Time now = prompt + std::chrono::minutes(5);
+        Session session;
+        session.lastPromptAt = prompt;
+        const auto active = [&] { return SessionParts::repoLines(session, Repos::Active); };
+
+        session.repos = {repo(".", shop, now, true), repo("shop", shop, now, false)};
+        QCOMPARE(active(), 1);
+        QCOMPARE(SessionParts::repoLines(session, Repos::All), 2);
+        std::swap(session.repos[0], session.repos[1]); // a look back at it changes nothing
+        QCOMPARE(active(), 1);
+
+        // Another repository, or one whose name is not known.
+        session.repos = {repo(".", shop, now, true),
+                         repo("api", "github.com/example/api", now, false),
+                         repo("notes", {}, now, false)};
+        QCOMPARE(active(), 3);
+        // Only the session's subagents have worktrees.
+        session.repos = {repo(".claude/worktrees/a", shop, now, true),
+                         repo(".claude/worktrees/b", shop, now, true), repo(".", shop, now, false)};
+        QCOMPARE(active(), 2);
+        // It went back, and the worktree is of an earlier prompt.
+        session.repos = {repo("shop", shop, now, false),
+                         repo("tree", shop, prompt - std::chrono::hours(1), true)};
+        QCOMPARE(active(), 1);
+
+        // With an open pull request it stays.
+        session.repos = {repo(".", shop, now, true), repo("shop", shop, now, false)};
+        PullStatus pull;
+        pull.url = "https://github.com/example/shop/pull/7";
+        pull.number = 7;
+        pull.state = "open";
+        RepoStatus status;
+        status.dir = "shop";
+        status.repo = shop;
+        status.pulls = {pull};
+        session.forge = {status};
+        QCOMPARE(active(), 2);
+        session.forge[0].pulls[0].state = "merged";
+        QCOMPARE(active(), 1);
+    }
+
+    // The height of a row is told without arranging it, so the two have to agree.
+    void heights()
+    {
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.summary = "Something was done.";
+        session.summaryAt = live->now();
+        session.tasks = {{"Build all of it", Task::Status::InProgress, live->now()}};
+        PullStatus pull;
+        pull.url = "https://github.com/example/shop/pull/7";
+        pull.number = 7;
+        pull.state = "open";
+        pull.review = "approved";
+        pull.polledAt = live->now();
+        Checks checks;
+        checks.running = checks.total = 3;
+        checks.etaSeconds = 600;
+        pull.checks = checks;
+        RepoStatus status;
+        status.repo = "github.com/example/shop";
+        status.pulls = {pull};
+        session.forge = {status, status};
+        live->data().put(session);
+        QCoreApplication::processEvents();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        bool hasTime = false;
+        for (int width = 120; width < 900; width += 20) {
+            for (int row = 0; row < list()->model()->rowCount(); ++row) {
+                const QModelIndex index = list()->model()->index(row, 0);
+                const RowDrawing drawing = delegate->arrange(index, width, width, style);
+                QCOMPARE(drawing.height, delegate->heightOf(index, width, style));
+                int bars = 0;
+                for (const RowPart &part : drawing.parts) {
+                    QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
+                    QVERIFY(part.rect.bottom() < drawing.height);
+                    bars += part.kind == RowPart::Kind::Segments ? 1 : 0;
+                    // The time left is whole, and only after its bar.
+                    if (part.text.startsWith(QLatin1Char('~'))) {
+                        QVERIFY(bars > 0);
+                        QVERIFY2(part.text.endsWith(" min"), qPrintable(part.text));
+                        hasTime = true;
+                    }
+                }
+            }
+        }
+        QVERIFY(hasTime); // in the wide ones
+    }
+
+    // Only the width changes, and with it the height of the rows. Nothing else makes this list lay
+    // its rows out again, as the clock does in a panel.
+    void newWidth()
+    {
+        FixedRows model;
+        RowListView view(&model, new FoldingDelegate(&model));
+        view.resize(500, 300);
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+        const auto tops = [&view, &model] {
+            QList<int> all;
+            for (int row = 0; row < model.rowCount(); ++row)
+                all << view.visualRect(model.index(row)).top();
+            return all;
+        };
+        QTRY_COMPARE(tops(), (QList{0, 20, 40}));
+        view.resize(300, 300);
+        QTRY_COMPARE_WITH_TIMEOUT(tops(), (QList{0, 40, 80}), 1000);
+        view.resize(500, 300);
+        QTRY_COMPARE_WITH_TIMEOUT(tops(), (QList{0, 20, 40}), 1000);
+    }
+};
+
+QTEST_MAIN(SessionRowsTest)
+#include "tst_sessionrows.moc"

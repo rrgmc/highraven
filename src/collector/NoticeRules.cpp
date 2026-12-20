@@ -20,6 +20,8 @@ struct NamedKind {
 };
 
 constexpr auto kGuess = "may_need_input"_L1;
+// Work often rests for a while before it goes on.
+constexpr auto kNotLandedAfter = std::chrono::minutes(30);
 
 constexpr NamedKind kKinds[] = {
     {"needs_input"_L1, &NoticeRules::needsInput},
@@ -28,6 +30,10 @@ constexpr NamedKind kKinds[] = {
     {"stuck"_L1, &NoticeRules::stuck},
     {"ci_failed"_L1, &NoticeRules::ciFailed},
     {"pr_merged"_L1, &NoticeRules::prMerged},
+    {"pr_blocked"_L1, &NoticeRules::prBlocked},
+    {"ready_to_merge"_L1, &NoticeRules::readyToMerge},
+    {"all_merged"_L1, &NoticeRules::allMerged},
+    {"not_landed"_L1, &NoticeRules::notLanded},
 };
 
 const NamedKind *kindOf(QStringView name)
@@ -47,6 +53,8 @@ bool NoticeRules::isOn(QStringView kind) const
 
 std::chrono::milliseconds NoticeRules::afterFor(QStringView kind) const
 {
+    if (kind == "not_landed"_L1)
+        return std::max<std::chrono::milliseconds>(after, kNotLandedAfter);
     return kind == kGuess ? mayNeedInputAfter : after;
 }
 
@@ -93,6 +101,20 @@ std::optional<NoticeRules> NoticeRules::fromJson(const QJsonValue &json, QString
         rules.*(kind->value) = it.value().toBool();
     }
     return rules;
+}
+
+void NoticeRules::writeChanges(const NoticeRules &before, QJsonObject &json) const
+{
+    for (const NamedKind &kind : kKinds) {
+        if (this->*(kind.value) != before.*(kind.value))
+            json.insert(kind.name, this->*(kind.value));
+    }
+    if (after != before.after)
+        json.insert("after"_L1, durationToText(after));
+    if (mayNeedInputAfter != before.mayNeedInputAfter)
+        json.insert("may_need_input_after"_L1, durationToText(mayNeedInputAfter));
+    if (computers != before.computers)
+        json.insert("computers"_L1, computers == Computers::All ? "all"_L1 : "in_use"_L1);
 }
 
 QList<Wait> openWaits(const Session &session, const QString &stateEventId)

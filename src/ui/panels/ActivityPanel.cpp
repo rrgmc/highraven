@@ -3,6 +3,7 @@
 #include "ui/data/Texts.h"
 #include "ui/rows/ActivityDelegate.h"
 #include "ui/rows/RowListView.h"
+#include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionWindows.h"
 
 namespace highraven
@@ -11,28 +12,66 @@ namespace highraven
 using namespace Qt::StringLiterals;
 
 ActivityPanel::ActivityPanel(const PanelServices &services, QWidget *parent)
-    : DataPanel(services, parent), m_model(new ActivityModel(services.data, this))
+    : ActivityPanel(services, ActivityModel::Shows::Everything, parent)
+{
+}
+
+ActivityPanel::ActivityPanel(const PanelServices &services, ActivityModel::Shows shows,
+                             QWidget *parent)
+    : DataPanel(services, parent),
+      m_model(new ActivityModel(services.data, shows, this)),
+      m_delegate(new ActivityDelegate(*m_model, this))
 {
     m_model->setActive(false); // until it is shown
-    auto *view = new RowListView(m_model, new ActivityDelegate(*m_model, this), this);
-    view->setObjectName(u"activityList"_s);
-    view->setAccessibleName(tr("Activity"));
-    setList(view);
-    setFocusProxy(view);
+    m_view = new RowListView(m_model, m_delegate, this);
+    const bool isOfNotices = shows == ActivityModel::Shows::Notices;
+    m_view->setObjectName(isOfNotices ? u"notificationList"_s : u"activityList"_s);
+    m_view->setAccessibleName(isOfNotices ? tr("Notifications") : tr("Activity"));
+    setList(m_view);
+    setFocusProxy(m_view);
 
-    const auto open = [this](const QModelIndex &index) {
-        if (const ActivityRow *row = m_model->at(index); row && !row->isDay())
-            this->services().windows.open(row->entry.sessionId);
-    };
-    connect(view, &RowListView::rowOpened, this, open);
-    connect(view, &RowListView::returnPressed, this, open);
+    connect(m_view, &RowListView::rowOpened, this, &ActivityPanel::open);
+    connect(m_view, &RowListView::returnPressed, this, &ActivityPanel::open);
+    connect(m_view, &RowListView::middleClicked, this, &ActivityPanel::openAtMiddleClick);
     connect(m_model, &ActivityModel::changed, this, &ActivityPanel::updateState);
+}
+
+void ActivityPanel::open(const QModelIndex &index)
+{
+    const ActivityRow *row = m_model->at(index);
+    if (!row || row->isDay())
+        return;
+    const QString session = row->entry.sessionId;
+    emit opening();
+    services().windows.open(session);
+}
+
+void ActivityPanel::openAtMiddleClick(const QModelIndex &index, Qt::KeyboardModifiers modifiers)
+{
+    const ActivityRow *row = m_model->at(index);
+    if (row && !row->isDay() &&
+        SessionCommands::openAtMiddleClick(collector(), row->entry.sessionId, modifiers))
+        emit opening();
+}
+
+void ActivityPanel::openAtOneClick()
+{
+    disconnect(m_view, &RowListView::rowOpened, this, &ActivityPanel::open);
+    connect(m_view, &RowListView::clicked, this, &ActivityPanel::open);
+}
+
+void ActivityPanel::goToStart()
+{
+    m_view->selectionModel()->clear();
+    m_view->scrollToTop();
 }
 
 void ActivityPanel::setSettings(const QJsonObject &settings)
 {
     m_settings = FilterSettings::fromJson(settings);
     m_model->setFilter(m_settings.filter);
+    m_delegate->setColumns(m_settings.columns);
+    m_view->viewport()->update();
     updateState();
 }
 

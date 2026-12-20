@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/SessionState.h"
+#include "protocol/SessionStatus.h"
 #include "ui/style/Icons.h"
 
 #include <QColor>
@@ -78,6 +79,8 @@ struct RowPart {
         Rail,     // the line that joins the dots of a timeline
         Arrow,    // of a group: `share` is 1 when it is open
         Meter,    // filled up to `share`
+        Done,     // a tick in a circle of the colour
+        Failed,   // a cross in one
         Segments, // a bar made of `segments`, by their sizes
         Question  // the mark before one
     };
@@ -110,6 +113,7 @@ struct RowDrawing {
 
 // The state's colour, of medium lightness: for both themes, through RowStyle::inked() and fill().
 QColor colourOf(SessionState state);
+QColor colourOf(SessionStatus::Kind kind);
 namespace rowcolours
 {
 inline const QColor attention{0xd9, 0x77, 0x06};   // waits on me
@@ -118,6 +122,7 @@ inline const QColor bad{0xdc, 0x26, 0x26};
 inline const QColor good{0x16, 0xa3, 0x4a};
 inline const QColor busy{0x25, 0x63, 0xeb};
 inline const QColor merged{0x93, 0x33, 0xea};
+inline const QColor unlanded{0xa1, 0x62, 0x07}; // work without a pull request
 inline const QColor neutral{0x78, 0x78, 0x80};
 // Of what a session belongs to: only in outlines, since the states have colours like these.
 inline const QColor agent{0xdb, 0x27, 0x77};
@@ -151,7 +156,9 @@ public:
     int leastPillWidth() const; // of one that is cut: "exa…" says nothing
     int textWidth(const QString &text, Look look) const { return m_style.width(text, look); }
 
-    // From the right, in a column of this width, so that they line up from row to row.
+    // From the right.
+    RowPart *badgeAtEnd(const QString &text, const QColor &colour);
+    // In a column of this width, so that they line up from row to row.
     RowPart *column(const QString &text, Look look, int width);
     RowPart *columnShape(RowPart::Kind kind, int width, int height);
 
@@ -159,6 +166,7 @@ public:
 
 private:
     RowPart *place(RowPart part, int width, int height, bool fromRight = false);
+    RowPart *placeBadge(const QString &text, const QColor &colour, bool fromRight);
 
     RowDrawing &m_drawing;
     const RowStyle &m_style;

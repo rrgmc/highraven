@@ -2,6 +2,7 @@
 
 #include "protocol/Capabilities.h"
 #include "protocol/OpenLinks.h"
+#include "protocol/Task.h"
 #include "protocol/Time.h"
 
 #include <QJsonObject>
@@ -86,6 +87,10 @@ struct Repo {
     QString branch; // empty when the head is detached
     QString headSha;
     Time touchedAt{};
+    bool isWorktree = false; // not the main checkout, as far as is known
+    // Where the head was when the session was first at this branch. The collector notes it: while
+    // it is still there, the session has committed nothing.
+    QString firstSha{};
 
     QJsonObject toJson() const;
     static Repo fromJson(const QJsonObject &json);
@@ -127,7 +132,11 @@ struct Event {
     EventOrigin origin = EventOrigin::NotSaid;
     Confidence confidence = Confidence::NotSaid;
     QString machine;
-    QString account;
+    // Who the session belongs to: an ID that says nothing by itself, the same on every machine, and
+    // where that account is signed in on this one, for people. The collector has its name.
+    QString accountId;
+    QString accountPlace;
+    QString account;      // a label, only from a Reporter of 0.3 or older
     QString sessionId;    // the agent's own
     QString subagentId;   // for events from inside a subagent, and its start and end
     QString subagentType; // on its start and end
@@ -153,6 +162,13 @@ struct Event {
     std::chrono::milliseconds worryAfter{0};
     std::optional<QList<Repo>> repos; // an empty list says that there are none
     std::optional<OpenLinks> open;    // empty links say that there are none any more
+    // The list that the agent keeps of its work, when it changed. Empty when there is none any
+    // more.
+    std::optional<QList<Task>> tasks;
+    // What Reporter cannot read of the session, when it changed: the agent may write it in another
+    // way now. "task_list", "tokens", … (docs/protocol.md). Empty when it can read everything
+    // again.
+    std::optional<QStringList> unreadable;
     QStringList prUrls;
     QString waitPr; // TurnEnd: the wait on CI it left armed, an address or kWaitOnCi
     // TurnEnd: something that it started, and that is neither a subagent nor a wait on CI, goes on.

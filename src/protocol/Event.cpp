@@ -28,6 +28,7 @@ constexpr qsizetype kMaxRepoName = 300;
 constexpr qsizetype kMaxSha = 64;
 constexpr qsizetype kMaxRepos = 10;
 constexpr qsizetype kMaxPrUrls = 5;
+constexpr qsizetype kMaxUnreadable = 20;
 constexpr qsizetype kMaxAgentData = 4096; // bytes of JSON
 
 // In the order of a session's life, which happenedBefore() uses.
@@ -189,6 +190,9 @@ QJsonObject Repo::toJson() const
     put(json, "branch"_L1, branch);
     put(json, "head_sha"_L1, headSha);
     put(json, "touched_at"_L1, touchedAt);
+    if (isWorktree)
+        json.insert("worktree"_L1, true);
+    put(json, "first_sha"_L1, firstSha);
     return json;
 }
 
@@ -200,6 +204,8 @@ Repo Repo::fromJson(const QJsonObject &json)
     repo.branch = text(json, "branch"_L1, kMaxRepoName);
     repo.headSha = text(json, "head_sha"_L1, kMaxSha);
     repo.touchedAt = timeAt(json, "touched_at"_L1);
+    repo.isWorktree = json.value("worktree"_L1).toBool();
+    repo.firstSha = text(json, "first_sha"_L1, kMaxSha);
     return repo;
 }
 
@@ -248,6 +254,8 @@ QJsonObject Event::toJson() const
     put(json, "origin"_L1, toText(origin));
     put(json, "confidence"_L1, toText(confidence));
     put(json, "machine"_L1, machine);
+    put(json, "account_id"_L1, accountId);
+    put(json, "account_place"_L1, accountPlace);
     put(json, "account"_L1, account);
     put(json, "session_id"_L1, sessionId);
     put(json, "subagent_id"_L1, subagentId);
@@ -272,6 +280,10 @@ QJsonObject Event::toJson() const
         json.insert("repos"_L1, toJsonArray(*repos));
     if (open)
         json.insert("open"_L1, open->toJson());
+    if (tasks)
+        json.insert("tasks"_L1, toJsonArray(*tasks));
+    if (unreadable)
+        json.insert("unreadable"_L1, QJsonArray::fromStringList(*unreadable));
     put(json, "pr_urls"_L1, prUrls);
     put(json, "wait_pr"_L1, waitPr);
     put(json, "background"_L1, background);
@@ -314,6 +326,8 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
     event.nativeEvent = text(json, "native_event"_L1, kMaxWord);
     event.origin = eventOriginFromText(json.value("origin"_L1).toString());
     event.confidence = confidenceFromText(json.value("confidence"_L1).toString());
+    event.accountId = text(json, "account_id"_L1, kMaxWord);
+    event.accountPlace = text(json, "account_place"_L1, kMaxPath);
     event.account = text(json, "account"_L1, kMaxWord);
     event.subagentId = text(json, "subagent_id"_L1, kMaxId);
     event.turnId = text(json, "turn_id"_L1, kMaxId);
@@ -370,6 +384,18 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
     }
     if (json.value("open"_L1).isObject())
         event.open = OpenLinks::fromJson(json.value("open"_L1).toObject());
+    const bool isOwn = !is(EventType::Summary, EventType::PullRequestLink, EventType::CiWaitEnd);
+    if (isOwn && json.value("tasks"_L1).isArray())
+        event.tasks = tasksFromJson(json.value("tasks"_L1).toArray());
+    if (isOwn && json.value("unreadable"_L1).isArray()) {
+        event.unreadable.emplace();
+        const QStringList names = textsAt(json, "unreadable"_L1);
+        for (const QString &name : names) {
+            const QString clean = cleanName(name, kMaxWord);
+            if (!clean.isEmpty() && event.unreadable->size() < kMaxUnreadable)
+                event.unreadable->append(clean);
+        }
+    }
     if (is(EventType::ToolEnd, EventType::PullRequestLink)) {
         const QStringList urls = textsAt(json, "pr_urls"_L1);
         for (const QString &url : urls) {

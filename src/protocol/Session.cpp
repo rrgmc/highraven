@@ -44,6 +44,8 @@ QJsonObject Session::toJson() const
     put(json, "agent_version"_L1, agentVersion);
     put(json, "machine"_L1, machine);
     put(json, "account"_L1, account);
+    put(json, "account_id"_L1, accountId);
+    put(json, "account_place"_L1, accountPlace);
     put(json, "project"_L1, project);
     put(json, "cwd"_L1, cwd);
     put(json, "title"_L1, title);
@@ -76,8 +78,13 @@ QJsonObject Session::toJson() const
         json.insert("tokens"_L1, tokens->toJson());
     if (!open.isEmpty())
         json.insert("open"_L1, open.toJson());
+    if (!tasks.isEmpty())
+        json.insert("tasks"_L1, toJsonArray(tasks));
+    put(json, "unreadable"_L1, unreadable);
     if (capabilities)
         json.insert("capabilities"_L1, capabilities->toJson());
+    if (status.kind != SessionStatus::Kind::Unknown)
+        json.insert("status"_L1, status.toJson());
     put(json, "stuck"_L1, stuck);
     put(json, "stale"_L1, stale);
     put(json, "archived"_L1, archived);
@@ -94,6 +101,8 @@ Session Session::fromJson(const QJsonObject &json)
     session.agentVersion = json.value("agent_version"_L1).toString();
     session.machine = json.value("machine"_L1).toString();
     session.account = json.value("account"_L1).toString();
+    session.accountId = json.value("account_id"_L1).toString();
+    session.accountPlace = json.value("account_place"_L1).toString();
     session.project = json.value("project"_L1).toString();
     session.cwd = json.value("cwd"_L1).toString();
     session.title = json.value("title"_L1).toString();
@@ -124,6 +133,8 @@ Session Session::fromJson(const QJsonObject &json)
     if (json.value("tokens"_L1).isObject())
         session.tokens = Tokens::fromJson(json.value("tokens"_L1).toObject());
     session.open = OpenLinks::fromJson(json.value("open"_L1).toObject());
+    session.tasks = tasksFromJson(json.value("tasks"_L1).toArray());
+    session.unreadable = textsAt(json, "unreadable"_L1);
     if (json.value("capabilities"_L1).isObject())
         session.capabilities = Capabilities::fromJson(json.value("capabilities"_L1).toObject());
     session.agentData = json.value(session.agent).toObject();
@@ -132,6 +143,10 @@ Session Session::fromJson(const QJsonObject &json)
     session.archived = json.value("archived"_L1).toBool();
     session.category = SessionCategory::fromJson(json.value("category"_L1).toObject());
     session.times = WorkTimes::readFrom(json);
+    // An older collector does not tell it, and a newer one may tell one that is not known here.
+    session.status = SessionStatus::fromJson(json.value("status"_L1).toObject());
+    if (session.status.kind == SessionStatus::Kind::Unknown)
+        session.status = statusOf(session);
     return session;
 }
 

@@ -1,5 +1,6 @@
 # Reporter (docs/reporter.md), shared by its tray and headless programs. Never Qt Gui or Widgets.
 highraven_add_library(highraven_reporter_core
+    AccountIds.cpp AccountIds.h
     Agent.cpp Agent.h
     AgentEvent.cpp AgentEvent.h
     AgentFolders.cpp AgentFolders.h
@@ -20,6 +21,7 @@ highraven_add_library(highraven_reporter_core
     ClaudeTranscript.cpp ClaudeTranscript.h
     CodexAdapter.cpp CodexAdapter.h
     CodexHooks.cpp CodexHooks.h
+    CodexServer.cpp CodexServer.h
     CodexTools.cpp CodexTools.h
     CodexTranscript.cpp CodexTranscript.h
     CollectorCommands.cpp CollectorCommands.h
@@ -27,6 +29,8 @@ highraven_add_library(highraven_reporter_core
     Commands.cpp Commands.h
     Endpoint.cpp Endpoint.h
     EventSink.h
+    FormatCheck.cpp FormatCheck.h
+    FormatWatch.cpp FormatWatch.h
     GitRepository.cpp GitRepository.h
     HandOver.cpp HandOver.h
     HandledIds.cpp HandledIds.h
@@ -56,10 +60,12 @@ highraven_add_library(highraven_reporter_core
     Skill.cpp Skill.h
     Spool.cpp Spool.h
     Summaries.cpp Summaries.h
+    TaskList.cpp TaskList.h
     Text.cpp Text.h
     Throttle.cpp Throttle.h
     ToolCall.cpp ToolCall.h
     ToolPaths.cpp ToolPaths.h
+    TrackingPause.cpp TrackingPause.h
     Transcript.cpp Transcript.h)
 if(WIN32)
     target_sources(highraven_reporter_core PRIVATE

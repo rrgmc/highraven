@@ -1,6 +1,8 @@
 // Our hooks in a hooks.json of Codex, always in a scratch folder: never in a real one. What is the
 // same for every agent is in tst_claudehooks.
 #include "reporter/CodexHooks.h"
+#include "reporter/CodexServer.h"
+#include "support/FakeCodex.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -76,6 +78,7 @@ private slots:
     void trust_data();
     void trust();
     void trustOfAnotherFolder();
+    void listOfTasks();
     void asksInVain();
 
 private:
@@ -93,7 +96,7 @@ private:
     }
     AgentHooks hooks(const QStringList &dataOption = {}) const
     {
-        return AgentHooks(codexHooks(), m_folder->path(), {kHook, u"work"_s, dataOption});
+        return AgentHooks(codexHooks(), m_folder->path(), {kHook, dataOption});
     }
     // As hooks/list gives them, with one status for all of ours but the first.
     void tellCodex(const QString &first, const QString &others, bool enabled = true) const;
@@ -105,15 +108,8 @@ private:
 void CodexHooksTest::init()
 {
     m_folder = std::make_unique<QTemporaryDir>();
-    // A codex of the test's, found before any other.
-    const QString bin = m_folder->filePath(u"bin"_s);
-    QVERIFY(QDir().mkpath(bin));
-    QVERIFY(QFile::copy(QCoreApplication::applicationDirPath() + u"/fake_codex"_s + kExe,
-                        bin + u"/codex"_s + kExe));
     m_environment = QProcessEnvironment::systemEnvironment();
-    m_environment.insert(u"PATH"_s, QDir::toNativeSeparators(bin) + QDir::listSeparator() +
-                                        m_environment.value(u"PATH"_s));
-    m_environment.insert(u"FAKE_CODEX_FOLDER"_s, m_folder->path());
+    QVERIFY(highraven::testing::putFakeCodex(m_folder->path(), m_environment));
 }
 
 void CodexHooksTest::writesANewFile()
@@ -124,7 +120,6 @@ void CodexHooksTest::writesANewFile()
     QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
     QVERIFY(result.changed);
     QCOMPARE(hooks.state(), State::Installed);
-    QCOMPARE(hooks.account(), u"work"_s);
     const QByteArray text = read();
     const QJsonObject events = QJsonDocument::fromJson(text).object()["hooks"_L1].toObject();
     QStringList names = events.keys();
@@ -139,7 +134,7 @@ void CodexHooksTest::writesANewFile()
         const QJsonObject entry = entries.first().entry;
         QCOMPARE(entry["type"_L1].toString(), u"command"_s);
         QCOMPARE(entry["command"_L1].toString(),
-                 kRuns + u" --agent codex --account work"_s +
+                 kRuns + u" --agent codex"_s +
                      (name == "SessionEnd"_L1 ? u" --spool-first"_s : QString()));
         // The others have to arrive in their order.
         QCOMPARE(entry["async"_L1].toBool(), name == "PostModelRequest"_L1);
@@ -215,7 +210,7 @@ void CodexHooksTest::readsOnesWrittenByHand()
 #ifdef Q_OS_WIN
 void CodexHooksTest::refusesADoubleQuote()
 {
-    AgentHooks hooks(codexHooks(), m_folder->path(), {kHook, u"the \"office\""_s, {}});
+    AgentHooks hooks(codexHooks(), m_folder->path(), {kHook, {u"--data"_s, u"the \"office\""_s}});
     QVERIFY(hooks.install().error.contains("double quote"_L1));
     QCOMPARE(read(), QByteArray());
 }
@@ -306,6 +301,24 @@ void CodexHooksTest::trustOfAnotherFolder()
     QVERIFY(hooks.install().error.isEmpty());
     write(u"hooks"_s, "[]");
     QVERIFY(codexTrust(hooks, m_environment).contains("does not see them"_L1));
+}
+
+void CodexHooksTest::listOfTasks()
+{
+    const QString folder = m_folder->path();
+    QString error;
+    QCOMPARE(codexKeepsTasks(folder, m_environment, &error), std::optional(false)); // not said
+    for (const bool on : {true, false}) {
+        QVERIFY2(setCodexKeepsTasks(folder, on, m_environment, &error), qPrintable(error));
+        QCOMPARE(codexKeepsTasks(folder, m_environment, &error), std::optional(on));
+    }
+    write(u"refuse"_s, "");
+    QElapsedTimer time;
+    time.start();
+    QVERIFY(!setCodexKeepsTasks(folder, true, m_environment, &error));
+    QCOMPARE(error, u"the file is broken"_s);
+    QVERIFY(time.elapsed() < 9000); // an error is an answer, and no limit has to end it
+    QCOMPARE(codexKeepsTasks(folder, m_environment, &error), std::optional(false));
 }
 
 void CodexHooksTest::asksInVain()

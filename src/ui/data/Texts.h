@@ -14,6 +14,9 @@ namespace highraven::texts
 
 QString state(SessionState state);        // "Needs input"
 QString state(const Session &session);    // also "May need you", for a guess
+QString status(SessionStatus::Kind kind); // "PR blocked"
+// The same, with the state in place of "Needs you" and "Working", which say less.
+QString status(const Session &session);
 QString agent(const QString &agent);      // "Claude Code"
 QString app(const QString &agent);        // "Claude", its own app or page
 QString uncategorized();                  // the name of no category
@@ -52,6 +55,8 @@ QString forgeTrouble(const ForgeTrouble &trouble, Time now);
 QString state(const Activity &entry);
 // What happened, in a few words: "Started", "was working".
 QString activity(const Activity &entry);
+// What a notice was about, where everything is a notice: "Needs input".
+QString notice(const Activity &entry);
 // Of a change of state, what there is to say besides the two states: "waits on CI". Mostly empty.
 QString reason(const Activity &entry);
 

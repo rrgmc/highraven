@@ -146,6 +146,18 @@ SessionFilter filterOf(const HttpRequest &request)
     return SessionFilter::fromJson(document.object());
 }
 
+// Which entries of the feed are asked for; none for all of them.
+std::optional<ActivityKind> kindOf(const HttpRequest &request)
+{
+    const QString text = parameter(request, u"kind"_s);
+    if (text.isEmpty())
+        return {};
+    const auto kind = activityKindFromText(text);
+    if (!kind)
+        refuse(u"\"kind\" is not a kind of activity"_s);
+    return kind;
+}
+
 std::optional<QString> textIn(const QJsonObject &object, QLatin1StringView key)
 {
     const QJsonValue value = object.value(key);
@@ -299,13 +311,13 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
     if (isOfANotice)
         return noticeRoute(request, access);
     if (path == "/activity"_L1) {
-        return byMethod(request,
-                        {{"GET", [&] {
-                              return json(m_board
-                                              .activity(parameter(request, u"before"_s),
-                                                        pageSize(request), filterOf(request))
-                                              .toJson());
-                          }}});
+        return byMethod(request, {{"GET", [&] {
+                                       return json(m_board
+                                                       .activity(parameter(request, u"before"_s),
+                                                                 pageSize(request),
+                                                                 filterOf(request), kindOf(request))
+                                                       .toJson());
+                                   }}});
     }
     if (path == "/hours"_L1) {
         return byMethod(request, {{"GET", [&] {
@@ -327,6 +339,8 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
         return sessionRoute(request);
     if (path == "/categories"_L1 || path.startsWith("/categories/"_L1))
         return categoryRoute(request);
+    if (path == "/accounts"_L1 || path.startsWith("/accounts/"_L1))
+        return accountRoute(request);
     if (path.startsWith("/projects/"_L1))
         return projectRoute(request);
     if (path == "/machines"_L1 || path.startsWith("/machines/"_L1))
@@ -504,6 +518,25 @@ HttpResponse Api::categoryRoute(const HttpRequest &request)
                                }},
                               {"DELETE", [&] {
                                    m_board.deleteCategory(id);
+                                   return nothing();
+                               }}});
+}
+
+HttpResponse Api::accountRoute(const HttpRequest &request)
+{
+    if (request.path == "/accounts"_L1) {
+        return byMethod(
+            request,
+            {{"GET", [&] { return json({{"accounts"_L1, toJsonArray(m_board.accounts())}}); }}});
+    }
+    const auto id = between(request.path, "/accounts/"_L1, "/name"_L1);
+    if (!id)
+        return noSuchPath();
+    return byMethod(request, {{"PUT", [&] {
+                                   const auto name = textIn(bodyOf(request), "name"_L1);
+                                   if (!name)
+                                       refuse(u"\"name\" is missing"_s);
+                                   m_board.setAccountName(*id, *name);
                                    return nothing();
                                }}});
 }

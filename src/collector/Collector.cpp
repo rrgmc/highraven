@@ -26,6 +26,8 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QLoggingCategory>
+#include <QNetworkInterface>
+#include <QTcpServer>
 
 #include <algorithm>
 
@@ -184,14 +186,71 @@ void Collector::open(const CollectorConfig &config)
             return m_api->admit(head, from);
         },
         serverTls(*m_identity), QtHttpServer::Limits());
-    if (config.ntfy.isSet()) {
-        m_ntfy = std::make_unique<Ntfy>(config.ntfy, kNtfyLimit);
-        m_sentToPhone = m_board->newestNoticeId();
-        connect(m_board.get(), &Board::noticeAdded, this, &Collector::sendToPhone);
-        connect(m_ntfy.get(), &Ntfy::done, this, [this](qint64, bool arrived) {
-            m_phoneError = arrived ? QString() : u"the last notice did not reach ntfy"_s;
-        });
+    connect(m_board.get(), &Board::noticeAdded, this, &Collector::sendToPhone);
+    setPhone(config.ntfy);
+    m_config = std::make_unique<CollectorConfig>(config);
+}
+
+void Collector::setPhone(const NtfyAddress &address)
+{
+    m_ntfy.reset();
+    m_phoneError.clear();
+    if (!address.isSet())
+        return;
+    m_ntfy = std::make_unique<Ntfy>(address, kNtfyLimit);
+    m_sentToPhone = m_board->newestNoticeId();
+    connect(m_ntfy.get(), &Ntfy::done, this, [this](qint64, bool arrived) {
+        m_phoneError = arrived ? QString() : u"the last notice did not reach ntfy"_s;
+    });
+}
+
+QString Collector::whyNotAt(const CollectorConfig &config) const
+{
+    const QHostAddress address =
+        config.listen.isEmpty() ? QHostAddress(QHostAddress::Any) : QHostAddress(config.listen);
+    if (config.listen != m_config->listen && !config.listen.isEmpty() && !address.isLoopback() &&
+        !QNetworkInterface::allAddresses().contains(address))
+        return u"this computer has no address %1"_s.arg(config.listen);
+    const quint16 wanted = config.port.value_or(m_paths.ports().collector);
+    if (config.port == m_config->port || wanted == 0 || wanted == port())
+        return {};
+    QTcpServer probe;
+    return probe.listen(address, wanted)
+               ? QString()
+               : u"cannot listen on port %1: %2"_s.arg(wanted).arg(probe.errorString());
+}
+
+bool Collector::needsRestart(const CollectorConfig &config) const
+{
+    return config.name != m_config->name || config.listen != m_config->listen ||
+           config.port != m_config->port;
+}
+
+bool Collector::changeConfig(const CollectorConfig &before, const CollectorConfig &after,
+                             QString *error)
+{
+    QString why = whyNotAt(after);
+    const bool isWritten = why.isEmpty() && CollectorConfig::change(m_paths, before, after, why);
+    const auto now = isWritten ? CollectorConfig::load(m_paths, why) : std::nullopt;
+    if (now) {
+        try {
+            m_board->setRules(now->rules, now->notices);
+            m_forges->setRules(now->notices, now->rules.keepEvents);
+            m_config->rules = now->rules;
+            m_config->notices = now->notices;
+            m_tick.start(m_board->tickInterval());
+            awaitNextGuess();
+            if (now->ntfy != m_config->ntfy)
+                setPhone(now->ntfy);
+            m_config->ntfy = now->ntfy;
+            return true;
+        } catch (const StoreError &problem) {
+            why = problem.message();
+        }
     }
+    if (error)
+        *error = why;
+    return false;
 }
 
 bool Collector::listen(const CollectorConfig &config)
@@ -307,6 +366,8 @@ void Collector::prune()
 
 void Collector::sendToPhone()
 {
+    if (!m_ntfy)
+        return;
     try {
         const QList<Notice> news = m_board->noticesAfter(m_sentToPhone);
         for (const Notice &notice : news) {
@@ -327,6 +388,11 @@ QJsonObject Collector::answer(const QJsonObject &request)
         // The latter to the version with an icon, which waits for the lock. Once the answer is on
         // its way.
         QTimer::singleShot(50ms, this, [] { QCoreApplication::quit(); });
+        return {{"ok"_L1, true}};
+    }
+    // Only the version with an icon starts itself again (apps/highraven-collector-tray).
+    if (action == "restart"_L1 && m_options.tray) {
+        QTimer::singleShot(50ms, this, &Collector::restart);
         return {{"ok"_L1, true}};
     }
     if (action == "autostart"_L1)

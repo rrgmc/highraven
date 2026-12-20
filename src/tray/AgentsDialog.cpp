@@ -13,7 +13,6 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
-#include <QLineEdit>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QTreeWidget>
@@ -31,21 +30,13 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
-// The first start of the hook, which is most of it, has 10 s.
-constexpr auto kChangeTime = 20s;
+// The first start of the hook and the agent's own setting, which are most of it, have 10 s each.
+constexpr auto kChangeTime = 30s;
+constexpr auto kAskTime = 15s;
 
 const Agent &agentOf(const AgentAccount &account)
 {
     return *agentNamed(account.folder.agent); // the list has only known ones
-}
-
-// ~/.claude-work is most likely for "work".
-QString likelyAccount(const AgentFolder &folder)
-{
-    const QString name = QFileInfo(folder.path).fileName();
-    const QString before = folder.agent + u'-';
-    const qsizetype at = name.indexOf(before);
-    return at < 0 ? QString() : name.sliced(at + before.size());
 }
 
 // Whose config folder it most likely is: by what is in it, then by its name.
@@ -75,24 +66,22 @@ AgentsDialog::AgentsDialog(const AppPaths &paths, const QString &home, QWidget *
     auto *intro = dialogs::makeText(
         this, u"intro"_s,
         tr("Reporter sees the sessions of the accounts that have its hooks. Each account of an "
-           "agent has a config folder of its own."));
-    m_list = dialogs::makeList(this, u"folders"_s,
-                               {tr("Agent"), tr("Config folder"), tr("Account"), tr("Hooks")});
+           "agent has a config folder of its own. A dashboard names them, with Name Accounts... "
+           "in the menu of its collector."));
+    m_list = dialogs::makeList(this, u"folders"_s, {tr("Agent"), tr("Config folder"), tr("Hooks")});
     m_list->setTextElideMode(Qt::ElideMiddle);
     // The long one gives way, not the first.
     m_list->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     m_list->header()->setSectionResizeMode(1, QHeaderView::Stretch);
     m_hint = dialogs::makeText(this, u"hint"_s);
-    m_account = new QLineEdit(this);
-    m_account->setObjectName(u"account"_s);
-    m_account->setMaxLength(64);
-    m_account->setPlaceholderText(tr("such as work"));
-    m_account->setToolTip(tr("The dashboards show it, to tell the accounts apart. With only one "
-                             "account it can stay empty."));
     m_skill = new QCheckBox(tr("&Add the command /%1").arg(kSummarySkill), this);
     m_skill->setObjectName(u"skill"_s);
     m_skill->setToolTip(tr("Typed in a session, it has the session write its own status for the "
                            "dashboards."));
+    m_tasks = new QCheckBox(this);
+    m_tasks->setObjectName(u"tasks"_s);
+    m_tasks->setToolTip(tr("The dashboards show the step that a session works on, and the whole "
+                           "list in its details. This changes a setting of the agent itself."));
     const auto button = [this](const QString &text, const QString &name) {
         auto *made = new QPushButton(text, this);
         made->setObjectName(name);
@@ -106,15 +95,14 @@ AgentsDialog::AgentsDialog(const AppPaths &paths, const QString &home, QWidget *
 
     auto *form = new QFormLayout;
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-    form->addRow(tr("A&ccount:"), m_account);
     form->addRow(QString(), m_skill);
+    form->addRow(QString(), m_tasks);
     auto *actions = new QHBoxLayout;
     actions->addWidget(m_setUp);
     actions->addWidget(m_remove);
     actions->addStretch(1);
     form->addRow(QString(), actions);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
-    buttons->button(QDialogButtonBox::Close)->setAutoDefault(false); // Enter is for the field
     buttons->addButton(m_add, QDialogButtonBox::ActionRole);
     auto *layout = new QVBoxLayout(this);
     layout->addWidget(intro);
@@ -129,9 +117,8 @@ AgentsDialog::AgentsDialog(const AppPaths &paths, const QString &home, QWidget *
         say({});
         showCurrent();
     });
-    connect(m_account, &QLineEdit::textChanged, this, &AgentsDialog::update);
-    connect(m_account, &QLineEdit::returnPressed, m_setUp, &QPushButton::click);
     connect(m_skill, &QCheckBox::toggled, this, &AgentsDialog::update);
+    connect(m_tasks, &QCheckBox::toggled, this, &AgentsDialog::update);
     connect(m_setUp, &QPushButton::clicked, this, &AgentsDialog::setUp);
     connect(m_remove, &QPushButton::clicked, this, &AgentsDialog::clear);
     connect(m_add, &QPushButton::clicked, this, &AgentsDialog::choose);
@@ -171,8 +158,7 @@ void AgentsDialog::refresh(const std::optional<AgentFolder> &choose)
                 break;
             }
             const QString path = QDir::toNativeSeparators(folder.folder.path);
-            auto *item =
-                new QTreeWidgetItem(m_list, {agentOf(folder).title(), path, folder.label, state});
+            auto *item = new QTreeWidgetItem(m_list, {agentOf(folder).title(), path, state});
             item->setToolTip(1, path);
             // The first one that wants something, unless one is asked for.
             const bool isWanting = folder.hooks != AgentHooks::State::Installed;
@@ -199,15 +185,67 @@ void AgentsDialog::showCurrent()
     const AgentAccount *folder = current();
     const bool isNew = folder && folder->hooks == AgentHooks::State::Absent;
     {
-        const QSignalBlocker quietAccount(m_account);
         const QSignalBlocker quietSkill(m_skill);
-        m_account->setText(!folder ? QString()
-                           : isNew ? likelyAccount(folder->folder)
-                                   : folder->label);
         const bool hasSkill = folder && agentOf(*folder).takesSkill();
         m_skill->setChecked(hasSkill && (isNew || folder->hasSkill));
         m_skill->setVisible(!folder || hasSkill);
+        const QSignalBlocker quietTasks(m_tasks);
+        const bool hasTasks = folder && agentOf(*folder).hasTaskSetting();
+        m_tasks->setChecked(hasTasks && isNew); // else as the agent says
+        m_tasks->setVisible(hasTasks);
+        if (hasTasks)
+            m_tasks->setText(tr("&Turn on the task list of %1").arg(agentOf(*folder).title()));
     }
+    askForTasks();
+    showHint();
+    update();
+    dialogs::fit(this);
+}
+
+// With hooks in it, a folder has been set up before, so its own setting shows. Without, nothing
+// runs there before the user presses the button.
+void AgentsDialog::askForTasks()
+{
+    const int number = ++m_asked;
+    m_keepsTasks.reset();
+    m_tasksError.clear();
+    const AgentAccount *folder = current();
+    if (!folder || !agentOf(*folder).hasTaskSetting() ||
+        !agentOf(*folder).hasUsed(folder->folder.path) ||
+        (folder->hooks != AgentHooks::State::Installed &&
+         folder->hooks != AgentHooks::State::Outdated))
+        return;
+    struct Answer {
+        std::optional<bool> keeps;
+        QString error;
+    };
+    m_aside.run(
+        kAskTime,
+        [agent = &agentOf(*folder), path = folder->folder.path] {
+            Answer answer;
+            answer.keeps = agent->keepsTasks(path, &answer.error);
+            return answer;
+        },
+        [this, number](const std::optional<Answer> &answer) {
+            if (number != m_asked)
+                return;
+            m_keepsTasks = answer ? answer->keeps : std::nullopt;
+            if (!m_keepsTasks)
+                m_tasksError = answer ? answer->error : tr("it takes too long");
+            {
+                const QSignalBlocker quiet(m_tasks);
+                m_tasks->setChecked(m_keepsTasks.value_or(false));
+            }
+            showHint();
+            update();
+            dialogs::fit(this);
+        });
+}
+
+void AgentsDialog::showHint()
+{
+    const AgentAccount *folder = current();
+    const bool isNew = folder && folder->hooks == AgentHooks::State::Absent;
     QString hint;
     if (!folder)
         hint = tr("No config folder was found. Start the agent once, or add the folder.");
@@ -221,10 +259,16 @@ void AgentsDialog::showCurrent()
                    .arg(agentOf(*folder).title());
     else if (folder->hooks == AgentHooks::State::Installed)
         hint = agentOf(*folder).afterInstall();
+    QString tasks;
+    if (!m_tasksError.isEmpty())
+        tasks = tr("Whether its task list is on is not known: %1.").arg(m_tasksError);
+    else if (m_keepsTasks == false)
+        tasks = tr("Its task list is off, so the dashboards cannot show what its sessions work on. "
+                   "You can turn it on here.");
+    if (!tasks.isEmpty())
+        hint += (hint.isEmpty() ? QString() : u"\n\n"_s) + tasks;
     m_hint->setText(hint);
     m_hint->setVisible(!hint.isEmpty());
-    update();
-    dialogs::fit(this);
 }
 
 void AgentsDialog::update()
@@ -232,12 +276,12 @@ void AgentsDialog::update()
     using State = AgentHooks::State;
     const AgentAccount *folder = current();
     const bool canChange = folder && !m_isBusy && folder->hooks != State::Unreadable;
-    const bool differs = folder && (m_account->text().trimmed() != folder->label ||
-                                    m_skill->isChecked() != folder->hasSkill);
+    const bool differs = folder && (m_skill->isChecked() != folder->hasSkill ||
+                                    (m_keepsTasks && m_tasks->isChecked() != *m_keepsTasks));
     m_list->setEnabled(!m_isBusy);
     m_add->setEnabled(!m_isBusy);
-    m_account->setEnabled(canChange);
     m_skill->setEnabled(canChange);
+    m_tasks->setEnabled(canChange && (folder->hooks == State::Absent || m_keepsTasks));
     m_setUp->setText(!folder || folder->hooks == State::Absent ? tr("Install Hooks")
                                                                : tr("Update Hooks"));
     m_setUp->setEnabled(canChange && (folder->hooks != State::Installed || differs));
@@ -272,11 +316,16 @@ void AgentsDialog::setUp()
     const AgentAccount *folder = current();
     if (!folder || !m_setUp->isEnabled())
         return;
+    // Only what the user has changed: left out for a new folder, the setting stays as it is.
+    std::optional<bool> keepTasks;
+    if (m_keepsTasks ? m_tasks->isChecked() != *m_keepsTasks
+                     : m_tasks->isEnabled() && m_tasks->isChecked())
+        keepTasks = m_tasks->isChecked();
     change(tr("Installing..."),
            tr("Done. Sessions that already run take the hooks when they start the next time."),
-           [place = folder->folder, account = m_account->text().trimmed(),
-            withSkill = m_skill->isChecked()](const AppPaths &paths, QString *error) {
-               return setUpAgentFolder(paths, place, account, withSkill, error);
+           [place = folder->folder, withSkill = m_skill->isChecked(),
+            keepTasks](const AppPaths &paths, QString *error) {
+               return setUpAgentFolder(paths, place, withSkill, keepTasks, error);
            });
 }
 

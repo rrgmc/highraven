@@ -22,6 +22,7 @@
 #include "reporter/Skill.h"
 #include "reporter/Spool.h"
 #include "reporter/Text.h"
+#include "reporter/TrackingPause.h"
 
 #include <QCommandLineParser>
 #include <QCoreApplication>
@@ -48,9 +49,9 @@ namespace highraven
 using namespace std::chrono_literals;
 using namespace Qt::StringLiterals;
 
-const char kReporterUsage[] =
-    "run|start|stop|status|pair|collectors|autostart|install|uninstall|skill|summary|link|"
-    "summarize [options]";
+const char kReporterUsage[] = "run|start|stop|status|pause|resume|pair|collectors|autostart|"
+                              "install|uninstall|skill|summary|link|"
+                              "summarize [options]";
 
 namespace
 {
@@ -185,6 +186,17 @@ int stop(Command &command)
     return Command::done(u"stopped; hooks will not start it"_s);
 }
 
+int pause(Command &command, bool paused)
+{
+    if (!command.parse())
+        return command.wrong();
+    if (QString error; !setTrackingPaused(command.paths(), paused, &error))
+        return command.failed(error);
+    return Command::done(paused ? u"tracking is paused: what sessions do from now on is neither "
+                                  "sent nor kept, until `resume`"_s
+                                : u"tracking is on"_s);
+}
+
 QString ago(const QString &time)
 {
     const QDateTime at = QDateTime::fromString(time, Qt::ISODate);
@@ -241,6 +253,14 @@ void printStatus(const QJsonObject &status, const AppPaths &paths)
         if (const QString error = collector["last_error"_L1].toString(); !error.isEmpty())
             printLine(u"  last error: "_s + error);
     }
+    const QJsonArray unreadable = status.value("unreadable"_L1).toArray();
+    for (const QJsonValue &problem : unreadable) {
+        printLine(u"cannot read %1 of %2 since %3: %4"_s.arg(
+            problem["what"_L1].toString(), problem["agent"_L1].toString(),
+            ago(problem["since"_L1].toString()), problem["why"_L1].toString()));
+    }
+    if (!unreadable.isEmpty())
+        printLine(u"  an update may have changed how it writes that; the rest goes on"_s);
     printNotifications(status.value("notifications"_L1).toObject());
     const QJsonObject summaries = status.value("summaries"_L1).toObject();
     printLine(u"automatic summaries: %1, last sent %2"_s.arg(
@@ -288,11 +308,27 @@ AgentFolder folderOf(const Command &command, const QString &path)
     return folder;
 }
 
+// What there is to say of the list of tasks that the agent keeps, or not, or empty.
+QString aboutTasks(const Agent &agent, const QString &folder)
+{
+    if (!agent.hasTaskSetting() || !agent.hasUsed(folder))
+        return {};
+    QString error;
+    const auto keeps = agent.keepsTasks(folder, &error);
+    if (!keeps)
+        return u"whether %1 keeps a list of its tasks is not known: %2"_s.arg(agent.title(), error);
+    if (*keeps)
+        return {};
+    const bool isUsual = QFileInfo(folder) == QFileInfo(agent.usualFolder());
+    const QString place = isUsual ? QString() : u" --dir \"%1\""_s.arg(native(folder));
+    return u"%1 keeps no list of its tasks, so the dashboards have none to show. This turns it on: "
+           "install --agent %2%3 --task-list"_s.arg(agent.title(), agent.name(), place);
+}
+
 int status(Command &command)
 {
     command.option(u"dir"_s, u"config folder"_s);
     command.option(u"agent"_s, agentNames(u"|"_s));
-    command.option(u"account"_s, u"label"_s);
     if (!command.parse())
         return command.wrong();
     if (!isAgentKnown(command))
@@ -306,6 +342,8 @@ int status(Command &command)
         printLine(u"stopped on purpose: hooks keep their events, and do not start it"_s);
     else
         printLine(u"not running: the next hook starts it"_s);
+    if (isTrackingPaused(command.paths()))
+        printLine(u"tracking is paused: hooks do nothing until `resume`"_s);
     QStringList folders = command.values(u"dir"_s);
     if (const Agent *agent = agentNamed(command.value(u"agent"_s)); agent && folders.isEmpty()) {
         if (const QString usual = agent->usualFolder(); !usual.isEmpty())
@@ -313,7 +351,7 @@ int status(Command &command)
     }
     for (const QString &folder : std::as_const(folders)) {
         const AgentFolder place = folderOf(command, folder);
-        const AgentHooks hooks = hooksIn(command.paths(), place, command.value(u"account"_s));
+        const AgentHooks hooks = hooksIn(command.paths(), place);
         QString error;
         QString state;
         const AgentHooks::State found = hooks.state(&error);
@@ -334,8 +372,11 @@ int status(Command &command)
         printLine(u"hooks in %1: %2"_s.arg(native(folder), state));
         if (found != AgentHooks::State::Installed && found != AgentHooks::State::Outdated)
             continue;
-        if (const QString trust = agentNamed(place.agent)->trust(hooks); !trust.isEmpty())
+        const Agent &agent = *agentNamed(place.agent);
+        if (const QString trust = agent.trust(hooks); !trust.isEmpty())
             printLine(u"  "_s + trust);
+        if (const QString tasks = aboutTasks(agent, place.path); !tasks.isEmpty())
+            printLine(u"  "_s + tasks);
     }
     return answer ? kDone : kFailed;
 }
@@ -372,7 +413,7 @@ int changeHooks(Command &command, bool install)
     command.option(u"dir"_s, u"config folder"_s);
     command.option(u"agent"_s, agentNames(u"|"_s));
     if (install)
-        command.option(u"account"_s, u"label"_s);
+        command.option(u"task-list"_s);
     if (!command.parse())
         return command.wrong();
     if (!isAgentKnown(command))
@@ -388,34 +429,45 @@ int changeHooks(Command &command, bool install)
         return command.failed(u"%1 is no folder"_s.arg(native(folder)));
     const AgentFolder place = folderOf(command, folder);
     const Agent &agent = *agentNamed(place.agent);
-    const AgentHooks::Result result =
-        install ? installAgentHooks(command.paths(), place, command.value(u"account"_s))
-                : hooksIn(command.paths(), place).uninstall();
+    const bool keepTasks = install && command.isSet(u"task-list"_s);
+    if (keepTasks && !agent.hasTaskSetting())
+        return command.wrong(u"%1 has no setting for its list of tasks"_s.arg(agent.title()));
+    const AgentHooks::Result result = install ? installAgentHooks(command.paths(), place)
+                                              : hooksIn(command.paths(), place).uninstall();
     if (!result.error.isEmpty())
         return command.failed(result.error);
     const QString settings = native(place.path + u'/' + agent.hooks().file);
     if (!result.backup.isEmpty())
         printLine(u"the file as it was: %1"_s.arg(native(result.backup)));
-    if (!result.changed)
-        return Command::done(install ? u"%1 has the hooks already"_s.arg(settings)
-                                     : u"%1 has none of our hooks"_s.arg(settings));
-    printLine(install ? u"hooks installed in %1"_s.arg(settings)
-                      : u"hooks removed from %1"_s.arg(settings));
-    if (const QString next = agent.afterInstall(); install && !next.isEmpty())
+    if (result.changed)
+        printLine(install ? u"hooks installed in %1"_s.arg(settings)
+                          : u"hooks removed from %1"_s.arg(settings));
+    else
+        printLine(install ? u"%1 has the hooks already"_s.arg(settings)
+                          : u"%1 has none of our hooks"_s.arg(settings));
+    if (!install)
+        return kDone;
+    if (const QString next = agent.afterInstall(); result.changed && !next.isEmpty())
         printLine(next);
-    return kDone;
+    if (!keepTasks) {
+        if (const QString tasks = aboutTasks(agent, place.path); !tasks.isEmpty())
+            printLine(tasks);
+        return kDone;
+    }
+    if (QString error; !agent.setKeepsTasks(place.path, true, &error))
+        return command.failed(
+            u"%1 did not take the setting for its list of tasks: %2"_s.arg(agent.title(), error));
+    return Command::done(u"%1 keeps a list of its tasks now, in new sessions"_s.arg(agent.title()));
 }
 
 int skill(Command &command)
 {
     command.option(u"dir"_s, u"config folder"_s);
-    command.option(u"account"_s, u"label"_s);
     command.option(u"force"_s);
     if (!command.parse())
         return command.wrong();
     const SkillSetup setup{.program = programFile(u"highraven-reporter"_s),
-                           .dataOption = command.paths().arguments(),
-                           .account = command.value(u"account"_s)};
+                           .dataOption = command.paths().arguments()};
     QString error;
     const QString folder = command.value(u"dir"_s);
     if (folder.isEmpty()) {
@@ -467,7 +519,8 @@ void addSessionOptions(Command &command)
 {
     command.option(u"session"_s, u"id"_s);
     command.option(u"agent"_s, agentNames(u"|"_s));
-    command.option(u"account"_s, u"label"_s);
+    // In the skills that an older version wrote. The collector names the accounts now.
+    command.option(u"account"_s, u"unused"_s);
 }
 
 // The one whose shell this runs in, when nothing is given.
@@ -496,9 +549,10 @@ const QString kNoSession = QStringLiteral("no session: run it in one, or name on
 
 int sendForSession(Command &command, SessionCommand event, const QString &what)
 {
+    if (isTrackingPaused(command.paths()))
+        return command.failed(u"tracking is paused on this computer, so nothing is sent"_s);
     event.agent = agentOf(command);
     event.sessionId = sessionOf(command);
-    event.account = command.value(u"account"_s);
     event.folder = QDir::currentPath();
     if (event.sessionId.isEmpty())
         return command.failed(kNoSession);
@@ -600,6 +654,8 @@ int runReporterCommand(const QString &program, const AppPaths &paths, const QStr
         {"start"_L1, start},
         {"stop"_L1, stop},
         {"status"_L1, status},
+        {"pause"_L1, [](Command &command) { return pause(command, true); }},
+        {"resume"_L1, [](Command &command) { return pause(command, false); }},
         {"install"_L1, [](Command &command) { return changeHooks(command, true); }},
         {"uninstall"_L1, [](Command &command) { return changeHooks(command, false); }},
         {"skill"_L1, skill},

@@ -28,6 +28,7 @@ struct SessionFilter {
 
     // Each field narrows the others.
     Field state;
+    Field status; // the one of now, also for an entry of the feed or an hour
     Field project;
     Field machine;
     Field account;

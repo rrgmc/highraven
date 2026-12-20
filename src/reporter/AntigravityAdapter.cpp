@@ -10,6 +10,7 @@
 #include <QFileInfo>
 
 #include <algorithm>
+#include <limits>
 
 namespace highraven
 {
@@ -89,6 +90,7 @@ public:
     const TranscriptFormat &transcript() const override { return antigravityTranscript(); }
     QString projectOfWorktree(const QString &) const override { return {}; } // none was seen
     const HooksFormat &hooks() const override { return antigravityHooks(); }
+    HookFields hookFields() const override { return {"hookEventName"_L1, "conversationId"_L1}; }
     // One for the app and the command line, which cannot be moved.
     QStringList foldersIn(const QString &home) const override
     {
@@ -152,7 +154,6 @@ std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver)
     if (!ofSession)
         event.subagentId = conversation;
     event.time = Time(std::chrono::milliseconds(handOver.at.toMSecsSinceEpoch()));
-    event.account = handOver.account;
     event.cwd = cleanPath(input.value("cwd"_L1));
     event.origin = EventOrigin::Hook;
     event.confidence = Confidence::Announced;
@@ -164,6 +165,7 @@ std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver)
 
     const ToolCall call =
         antigravityCall(input.value("toolCall"_L1).toObject(), input.value("result"_L1));
+    read.check.add(call.check);
     switch (event.type) {
     case EventType::SessionStart:
         if (!ofSession)
@@ -172,8 +174,14 @@ std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver)
         break;
     case EventType::TurnStart: {
         const qint64 number = input.value("invocationNum"_L1).toInteger();
-        if (ofSession)
-            read.knownSteps = input.value("initialNumSteps"_L1).toInteger();
+        if (ofSession) {
+            // Without it no step counts as one of this turn, so none is taken for broken off.
+            const QJsonValue steps = input.value("initialNumSteps"_L1);
+            read.knownSteps = read.check.expect(Reading::Steps, steps.isDouble(),
+                                                u"PreInvocation has no initialNumSteps"_s)
+                                  ? steps.toInteger()
+                                  : std::numeric_limits<qint64>::max();
+        }
         if (number > 0) {
             // The tools before it are over, or go on in the background without saying so.
             event.type = EventType::ToolEnd;
@@ -200,6 +208,8 @@ std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver)
                                 .message = antigravityQuestion(call),
                                 .tool = call.tool,
                                 .subagentId = event.subagentId};
+            read.check.expect(Reading::Question, !event.needs->message.isEmpty(),
+                              u"%1 has no questions[0].question"_s.arg(call.tool));
             break;
         }
         event.worryAfter = antigravityPatience(call);

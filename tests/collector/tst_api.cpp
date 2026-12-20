@@ -60,6 +60,7 @@ private slots:
     void givesHours();
     void archives();
     void editsCategories();
+    void namesAccounts();
     void givesNotices();
     void letsOneMachineShowANotice();
     void refusesOddClaims();
@@ -236,6 +237,17 @@ void ApiTest::filters()
     QCOMPARE(sessions.size(), 1);
     QCOMPARE(sessions.at(0)["project"_L1].toString(), u"example/tools"_s);
     QCOMPARE(server.get(u"/activity?filter=x"_s).status, 400);
+
+    Notice notice = question();
+    notice.question = u"Which one?"_s;
+    server.board->addNotice(notice);
+    QCOMPARE(server.get(u"/activity"_s).json.value("entries"_L1).toArray().size(), 3);
+    const auto notices = server.get(u"/activity?kind=notice"_s);
+    const QJsonArray entries = notices.json.value("entries"_L1).toArray();
+    QCOMPARE(entries.size(), 1);
+    QCOMPARE(entries.at(0)["kind"_L1].toString(), u"notice"_s);
+    QCOMPARE(entries.at(0)["question"_L1].toString(), u"Which one?"_s);
+    QCOMPARE(server.get(u"/activity?kind=x"_s).status, 400);
 }
 
 void ApiTest::givesHours()
@@ -264,6 +276,34 @@ void ApiTest::archives()
     QCOMPARE(server.send("PUT", path, {{"archived"_L1, 1}}).status, 400);
     QCOMPARE(server.send("PUT", u"/sessions/claude:x/archived"_s, {{"archived"_L1, true}}).status,
              404);
+}
+
+void ApiTest::namesAccounts()
+{
+    Script s(u"s1"_s);
+    Event event = s.turn(kNoon);
+    event.account.clear();
+    event.accountId = u"0a1b"_s;
+    event.accountPlace = u"~/.claude-work"_s;
+    TestServer server;
+    QCOMPARE(server.get(u"/accounts"_s).json["accounts"_L1].toArray().size(), 0);
+    server.board->apply({event});
+    const QString path = u"/accounts/0a1b/name"_s;
+    QCOMPARE(server.send("PUT", path, {{"name"_L1, "work"_L1}}).status, 204);
+    const QJsonArray accounts = server.get(u"/accounts"_s).json["accounts"_L1].toArray();
+    QCOMPARE(accounts.size(), 1);
+    QCOMPARE(Account::fromJson(accounts[0].toObject()),
+             (Account{u"0a1b"_s, u"claude"_s, u"work"_s, {{u"laptop"_s, u"~/.claude-work"_s}}}));
+    const QJsonObject session = server.get(u"/sessions/claude:s1"_s).json;
+    QCOMPARE(Session::fromJson(session).account, u"work"_s);
+    QCOMPARE(Session::fromJson(session).accountId, u"0a1b"_s);
+
+    QCOMPARE(server.send("PUT", path, {{"name"_L1, 5}}).status, 400);
+    QCOMPARE(server.send("PUT", path, {{"name"_L1, QString(65, u'x')}}).status, 400);
+    QCOMPARE(server.send("PUT", u"/accounts/none/name"_s, {{"name"_L1, "x"_L1}}).status, 404);
+    QCOMPARE(server.send("DELETE", path).status, 405);
+    QCOMPARE(server.send("PUT", path, {{"name"_L1, QString()}}).status, 204);
+    QCOMPARE(server.board->session(s.key()).account, QString());
 }
 
 void ApiTest::editsCategories()

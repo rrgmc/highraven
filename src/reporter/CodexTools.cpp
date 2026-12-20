@@ -40,10 +40,20 @@ ToolCall codexCall(const QString &tool, const QJsonObject &input, const QJsonVal
                   .pullRequest = {},
                   .waits = {}};
     const QString command = input.value("command"_L1).toString();
-    if (tool == "Bash"_L1) // in PowerShell too
+    if (tool == "Bash"_L1) { // in PowerShell too
         call.command = command;
-    else if (tool == "apply_patch"_L1)
+        call.check.expect(Reading::ToolCalls, input.value("command"_L1).isString(),
+                          u"Bash has no command"_s);
+    } else if (tool == "apply_patch"_L1) {
         call.paths = filesOfPatch(command); // the whole patch, and no command
+        call.isWork = true;
+        call.check.expect(Reading::ToolCalls, !call.paths.isEmpty(),
+                          u"apply_patch names no files"_s);
+    }
+    if (tool == "update_plan"_L1) { // only for who turned it on
+        call.tasks = wholeList(input.value("plan"_L1), {.text = "step"_L1}, call.check,
+                               u"update_plan has no plan that is known"_s);
+    }
     for (const QLatin1StringView field : {"path"_L1, "file_path"_L1}) {
         if (const QString path = input.value(field).toString(); !path.isEmpty())
             call.paths.append(path);

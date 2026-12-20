@@ -21,42 +21,53 @@ namespace highraven
 
 using namespace Qt::StringLiterals;
 
-namespace
-{
-
-SessionListSettings onlyFilter(const SessionFilter &filter)
-{
-    SessionListSettings settings;
-    settings.filter = filter;
-    return settings;
-}
-
-} // namespace
-
 PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
-                                         const SessionFilter &filter, const SessionFilter &saved,
-                                         QWidget *parent)
-    : QDialog(parent), m_collector(collector), m_isList(false), m_saved(onlyFilter(saved))
+                                         const FilterSettings &settings,
+                                         const FilterSettings &saved,
+                                         const QList<GroupLevel> &columns, QWidget *parent)
+    : QDialog(parent),
+      m_collector(collector),
+      m_isList(false),
+      m_filterSettings(settings),
+      m_savedFilter(saved),
+      m_offered(columns)
 {
     build();
-    showSettings(onlyFilter(filter));
+    showSettings();
     fit();
 }
 
 PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
                                          const SessionListSettings &settings,
                                          const SessionListSettings &saved, QWidget *parent)
-    : QDialog(parent), m_collector(collector), m_isList(true), m_saved(saved)
+    : QDialog(parent), m_collector(collector), m_isList(true), m_settings(settings), m_saved(saved)
 {
     build();
-    showSettings(settings);
+    showSettings();
     fit();
 }
 
-// Makes the form again: what is saved can have values that no session has any more.
-void PanelSettingsDialog::showSettings(const SessionListSettings &settings)
+void PanelSettingsDialog::goBack()
 {
-    m_settings = settings;
+    m_settings = m_saved;
+    m_filterSettings = m_savedFilter;
+    showSettings();
+}
+
+QCheckBox *PanelSettingsDialog::addSwitch(CardForm *form, const QString &text, const QString &name,
+                                          bool isOn)
+{
+    auto *box = new SwitchBox(text, form);
+    box->setObjectName(name);
+    box->setChecked(isOn);
+    connect(box, &QCheckBox::toggled, this, &PanelSettingsDialog::updateSaved);
+    form->addRow(box);
+    return box;
+}
+
+// Makes the form again: what is saved can have values that no session has any more.
+void PanelSettingsDialog::showSettings()
+{
     auto *content = new QWidget;
     auto *column = new QVBoxLayout(content);
     column->setContentsMargins(16, 14, 16, 16);
@@ -68,15 +79,16 @@ void PanelSettingsDialog::showSettings(const SessionListSettings &settings)
     hint->setWordWrap(true);
     hint->setForegroundRole(QPalette::PlaceholderText);
     column->addWidget(hint);
-    m_filter = new FilterForm(m_collector, m_settings.filter, content);
+    m_filter = new FilterForm(m_collector, m_isList ? m_settings.filter : m_filterSettings.filter,
+                              content);
     connect(m_filter, &FilterForm::changed, this, &PanelSettingsDialog::updateSaved);
     column->addSpacing(2);
     column->addWidget(m_filter);
 
+    column->addSpacing(14);
+    column->addWidget(Card::makeHeading(tr("View"), content));
+    auto *form = new CardForm(content);
     if (m_isList) {
-        column->addSpacing(14);
-        column->addWidget(Card::makeHeading(tr("View"), content));
-        auto *form = new CardForm(content);
         m_group = new GroupEditor(m_settings.group, content);
         connect(m_group, &GroupEditor::changed, this, &PanelSettingsDialog::updateSaved);
         form->addRow(tr("Group by"), m_group);
@@ -91,19 +103,24 @@ void PanelSettingsDialog::showSettings(const SessionListSettings &settings)
         m_order->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         connect(m_order, &QComboBox::currentIndexChanged, this, &PanelSettingsDialog::updateSaved);
         form->addRow(tr("Sort by"), m_order);
-        const auto add = [&](const QString &text, const QString &name, bool isOn) {
-            auto *box = new SwitchBox(text, content);
-            box->setObjectName(name);
-            box->setChecked(isOn);
-            connect(box, &QCheckBox::toggled, this, &PanelSettingsDialog::updateSaved);
-            form->addRow(box);
-            return box;
-        };
-        m_summaries = add(tr("Show summaries"), u"summaries"_s, m_settings.summaries);
-        m_ended = add(tr("Show ended sessions"), u"ended"_s, m_settings.ended);
-        m_archived = add(tr("Show archived sessions"), u"archived"_s, m_settings.archived);
-        column->addWidget(form);
+        m_tasks =
+            addSwitch(form, tr("Show the step a session works on"), u"tasks"_s, m_settings.tasks);
+        m_summaries = addSwitch(form, tr("Show summaries"), u"summaries"_s, m_settings.summaries);
+        m_ended = addSwitch(form, tr("Show ended sessions"), u"ended"_s, m_settings.ended);
+        m_archived =
+            addSwitch(form, tr("Show archived sessions"), u"archived"_s, m_settings.archived);
+    } else {
+        m_columns.clear();
+        for (const GroupLevel level : m_offered) {
+            m_columns.append(
+                {level,
+                 addSwitch(form,
+                           level == GroupLevel::Account ? tr("Show the account")
+                                                        : tr("Show the machine"),
+                           toText(level) + "Column"_L1, m_filterSettings.columns.contains(level))});
+        }
     }
+    column->addWidget(form);
     column->addStretch(1);
     m_scroll->setWidget(content); // deletes the one before
     updateSaved();
@@ -113,7 +130,7 @@ void PanelSettingsDialog::showSettings(const SessionListSettings &settings)
 void PanelSettingsDialog::build()
 {
     setObjectName(u"panelSettingsDialog"_s);
-    setWindowTitle(m_isList ? tr("Filter and groups") : tr("Filter"));
+    setWindowTitle(m_isList ? tr("Filter and groups") : tr("Filter and view"));
 
     // There can be many projects.
     m_scroll = new QScrollArea(this);
@@ -139,7 +156,7 @@ void PanelSettingsDialog::build()
     auto *revert = new QPushButton(tr("Revert to Saved"), card);
     revert->setObjectName(u"revertToSaved"_s);
     revert->setAutoDefault(false);
-    connect(revert, &QPushButton::clicked, this, [this] { showSettings(m_saved); });
+    connect(revert, &QPushButton::clicked, this, [this] { goBack(); });
     unsaved->addWidget(revert);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -182,7 +199,8 @@ void PanelSettingsDialog::fit()
 void PanelSettingsDialog::updateSaved()
 {
     m_clear->setEnabled(!filter().isEmpty());
-    const bool isSaved = isSame(settings(), m_saved);
+    const bool isSaved =
+        m_isList ? isSame(settings(), m_saved) : isSame(filterSettings(), m_savedFilter);
     m_save->setEnabled(!isSaved);
     m_unsaved->setVisible(!isSaved);
 }
@@ -192,6 +210,18 @@ SessionFilter PanelSettingsDialog::filter() const
     return m_filter->filter();
 }
 
+FilterSettings PanelSettingsDialog::filterSettings() const
+{
+    FilterSettings settings = m_filterSettings;
+    settings.filter = filter();
+    settings.columns.clear();
+    for (const auto &[level, box] : m_columns) {
+        if (box->isChecked())
+            settings.columns.append(level);
+    }
+    return settings;
+}
+
 SessionListSettings PanelSettingsDialog::settings() const
 {
     SessionListSettings settings = m_settings;
@@ -199,6 +229,7 @@ SessionListSettings PanelSettingsDialog::settings() const
     if (m_group) {
         settings.group = m_group->group();
         settings.order = SessionOrder(m_order->currentData().toInt());
+        settings.tasks = m_tasks->isChecked();
         settings.summaries = m_summaries->isChecked();
         settings.ended = m_ended->isChecked();
         settings.archived = m_archived->isChecked();

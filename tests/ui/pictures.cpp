@@ -4,6 +4,7 @@
 #include "../collector/FakeForges.h"
 #include "../collector/TestServer.h"
 #include "RealPanels.h"
+#include "collector/Collector.h"
 #include "dialogs/CollectorsDialog.h"
 #include "dialogs/ConnectDialog.h"
 #include "dialogs/ForgeTokenDialog.h"
@@ -13,12 +14,18 @@
 #include "platform/gui/AppPicture.h"
 #include "platform/gui/GuiApplication.h"
 #include "reporter/ClaudeHooks.h"
+#include "reporter/Reporter.h"
 #include "samples/SampleSessions.h"
+#include "secure/Tls.h"
+#include "support/FakeCodex.h"
 #include "tray/AgentsDialog.h"
+#include "tray/CollectorSettingsDialog.h"
+#include "tray/ReporterSettingsDialog.h"
 #include "tray/Tray.h"
 #include "tray/TrayPicture.h"
 #include "ui/CollectorButton.h"
 #include "ui/MainWindow.h"
+#include "ui/NotificationsButton.h"
 #include "ui/SettingsDialog.h"
 #include "ui/dashboard/DashboardDialog.h"
 #include "ui/dashboard/DashboardPage.h"
@@ -33,6 +40,7 @@
 #include "ui/panels/PanelRegistry.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/RowListView.h"
+#include "ui/sessions/AccountsDialog.h"
 #include "ui/sessions/CategoriesDialog.h"
 #include "ui/sessions/CopyCategoriesDialog.h"
 #include "ui/sessions/PanelSettingsDialog.h"
@@ -41,16 +49,19 @@
 
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QCheckBox>
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QElapsedTimer>
 #include <QJsonArray>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
 #include <QMimeData>
 #include <QPainter>
 #include <QStyleHints>
+#include <QTabWidget>
 #include <QTemporaryDir>
 #include <QThread>
 #include <QTimeZone>
@@ -59,6 +70,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <memory>
 
 using namespace highraven;
 
@@ -177,11 +189,10 @@ struct Pictures {
         };
         program.openUi = [] {};
         program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
-                            {.text = "Coding &Agents...", .run = [] {}}};
+                            {.text = "&Settings...", .run = [] {}}};
         program.switches = {
             {.text = "Show &notifications", .state = [] { return true; }, .set = {}},
-            {.text = "Only &when I use this computer", .state = [] { return true; }, .set = {}},
-            {.text = "Start when I &sign in", .state = [] { return false; }, .set = {}}};
+            {.text = "&Pause tracking", .state = [] { return false; }, .set = {}}};
         program.stopText = "S&top Reporter";
         program.stop = [] {};
         // No place for an icon: only the menu is drawn.
@@ -198,10 +209,8 @@ struct Pictures {
                 .lines = {"Listening at 192.0.2.7, port 47611", "4 sessions, 1 waiting for you"}};
         };
         program.commands = {{.text = "&Pair a Machine...", .run = [] {}},
-                            {.text = "Paired &Machines...", .run = [] {}},
-                            {.text = "&GitHub and GitLab...", .run = [] {}}};
-        program.switches = {
-            {.text = "Start when I &sign in", .state = [] { return true; }, .set = {}}};
+                            {.text = "&Settings...", .run = [] {}}};
+        program.switches = {};
         program.stopText = "S&top the collector";
         Tray collector(program, none, Tray::Timing());
         take(collector.menu(), "tray-menu-collector");
@@ -343,9 +352,31 @@ struct Pictures {
         server.board->setForges(nullptr);
         window.resize(1500, 900);
         take(window, "sessions-wide");
+        {
+            const std::unique_ptr<PanelWidget> told(
+                panels.registry.type("notifications").createWidget(nullptr));
+            told->setSettings({});
+            told->resize(900, 420);
+            told->show();
+            auto *notices = told->findChild<RowListView *>("notificationList");
+            wait([&] { return notices->model()->rowCount() > 1; });
+            take(*told, "notifications");
+            told->resize(420, 420);
+            take(*told, "notifications-narrow");
+        }
+        window.findChild<NotificationsButton *>()->click();
+        if (auto *popup = window.findChild<QWidget *>("notificationsPopup")) {
+            auto *notices = popup->findChild<RowListView *>("notificationList");
+            wait([&] { return notices->model()->rowCount() > 1; });
+            take(*popup, "notifications-popup");
+            popup->close();
+        }
         auto *panel = window.findChild<SessionListPanel *>();
         panel->setSettings({{"group", QJsonArray{"category", "state"}}, {"summaries", false}});
         take(window, "sessions-by-category");
+        panel->setSettings(
+            {{"group", QJsonArray{"status"}}, {"order", "status"}, {"summaries", false}});
+        take(window, "sessions-by-status");
         panel->setSettings(
             {{"group", QJsonArray()},
              {"order", "title"},
@@ -397,6 +428,11 @@ struct Pictures {
         form.resize(380, 620);
         take(form, "filter-form-narrow");
         form.hide();
+        PanelSettingsDialog lines(panels.data, FilterSettings(), FilterSettings(),
+                                  {GroupLevel::Machine, GroupLevel::Account}, &window);
+        lines.show();
+        take(lines, "filter-form-lines");
+        lines.hide();
         PanelSettingsDialog unsaved(panels.data, settings, SessionListSettings(), &window);
         unsaved.show();
         take(unsaved, "filter-form-not-saved");
@@ -407,6 +443,21 @@ struct Pictures {
         categories.show();
         take(categories, "categories");
         categories.hide();
+        AccountsDialog accounts(panels.data, &window);
+        accounts.show();
+        wait([&] { return accounts.findChild<QLabel *>("hint")->isVisible(); }); // it has asked
+        take(accounts, "accounts-none");
+        accounts.showAccounts(
+            {{"1", "claude", "work", {{"desktop", "~/.claude-work"}, {"laptop", "~/.claude"}}},
+             {"2",
+              "claude",
+              {},
+              {{"desktop", "Claude Desktop"},
+               {"desktop", "~/.claude"},
+               {"laptop", "~/.claude-personal"}}},
+             {"3", "codex", {}, {{"desktop", "~/.codex"}}}});
+        take(accounts, "accounts");
+        accounts.hide();
 
         panels.choice.known.append({"two", "Laptop", server.place(), true, {}});
         panels.choice.offer = 1;
@@ -438,7 +489,7 @@ struct Pictures {
         // The other panels, with room.
         DashboardStore &store = window.store();
         LayoutNode layout = *store.layout(window.current());
-        LayoutNode hours = layout.children[1].children[1];
+        LayoutNode hours = layout.children[1].children[2];
         LayoutNode activity = layout.children[1].children[0];
         layout.children = {activity, hours};
         layout.sizes = {1, 1};
@@ -448,6 +499,9 @@ struct Pictures {
             return shown && shown->isVisible() && shown->model()->rowCount() > 3;
         });
         take(window, "activity-hours");
+        layout.sizes = {1, 3};
+        store.setLayout(window.current(), layout);
+        take(window, "activity-narrow");
 
         panels.data.setPaused(true);
         take(window, "paused");
@@ -600,17 +654,19 @@ struct Pictures {
         for (const QString &one : {main, work, broken})
             QDir().mkpath(one + "/projects");
         QDir().mkpath(home + "/.codex/sessions");
+        QDir().mkpath(home + "/.codex-work/sessions");
+        const QByteArray path = qgetenv("PATH");
+        if (!highraven::testing::putFakeCodex(folderOfThem.filePath(QStringLiteral("codex"))))
+            qWarning("no stand-in for Codex");
         QDir().mkpath(home + "/.gemini/config");
         QDir().mkpath(home + "/.gemini/antigravity");
         QString error;
-        if (!setUpAgentFolder(paths, {"claude", main}, "personal", true, &error) ||
-            !setUpAgentFolder(paths, {"codex", home + "/.codex"}, "personal", false, &error) ||
-            !setUpAgentFolder(paths, {"antigravity", home + "/.gemini/config"}, "personal", false,
-                              &error))
+        if (!setUpAgentFolder(paths, {"claude", main}, true, {}, &error) ||
+            !setUpAgentFolder(paths, {"codex", home + "/.codex"}, false, {}, &error) ||
+            !setUpAgentFolder(paths, {"antigravity", home + "/.gemini/config"}, false, {}, &error))
             qWarning("%s", qPrintable(error));
-        AgentHooks(
-            claudeHooks(), work,
-            {.hook = home + "/highraven-hook", .account = "work", .dataOption = paths.arguments()})
+        AgentHooks(claudeHooks(), work,
+                   {.hook = home + "/highraven-hook", .dataOption = paths.arguments()})
             .install();
         QFile settings(broken + "/settings.json");
         if (settings.open(QIODevice::WriteOnly))
@@ -620,9 +676,12 @@ struct Pictures {
         dialog.show();
         auto *list = dialog.findChild<QTreeWidget *>();
         const QStringList names{"claude-installed", "claude-broken", "claude-outdated",
-                                "codex-installed", "antigravity-installed"};
+                                "codex-installed",  "codex-new",     "antigravity-installed"};
         for (int row = 0; row < list->topLevelItemCount(); ++row) {
             list->setCurrentItem(list->topLevelItem(row));
+            auto *tasks = dialog.findChild<QCheckBox *>("tasks");
+            if (tasks->isVisible())
+                wait([&] { return tasks->isEnabled(); }); // Codex has said
             take(dialog, names.value(row));
         }
         const QString fresh = home + "/new";
@@ -630,6 +689,40 @@ struct Pictures {
         dialog.addFolder(fresh);
         take(dialog, "claude-new");
         dialog.hide();
+        qputenv("PATH", path);
+    }
+
+    // Every page of the two settings windows, over programs that run in folders of their own.
+    void settings() const
+    {
+        const auto pages = [this](QDialog &dialog, const QString &name) {
+            dialog.show();
+            auto *tabs = dialog.findChild<QTabWidget *>();
+            for (int i = 0; i < tabs->count(); ++i) {
+                tabs->setCurrentIndex(i);
+                take(dialog, name + QString::number(i + 1));
+            }
+        };
+        const QTemporaryDir folderOfThem;
+        const AppPaths paths(folderOfThem.filePath(QStringLiteral("data")));
+        const QString home = folderOfThem.filePath(QStringLiteral("home"));
+        QDir().mkpath(home + "/.claude/projects");
+        Reporter reporter(paths, Reporter::Options());
+        if (reporter.start() != InstanceLock::Result::Taken)
+            qWarning("no Reporter: %s", qPrintable(reporter.errorString()));
+        ReporterSettingsDialog ofReporter(reporter, paths, home);
+        pages(ofReporter, "settings-reporter-");
+        ofReporter.hide();
+
+        Collector collector(paths, Collector::Options());
+        if (collector.start() != InstanceLock::Result::Taken)
+            qWarning("no collector: %s", qPrintable(collector.errorString()));
+        CollectorSettingsDialog ofCollector(collector, paths);
+        pages(ofCollector, "settings-collector-");
+        ofCollector.findChild<QLineEdit *>("name")->setText("Attic");
+        ofCollector.showPage("general");
+        take(ofCollector, "settings-collector-restart");
+        ofCollector.hide();
     }
 
     static DashboardPage *page(const MainWindow &window)
@@ -669,6 +762,8 @@ int main(int argc, char *argv[])
         qWarning("usage: highraven_pictures <folder>");
         return 2;
     }
+    if (!useSystemTls())
+        qWarning("no TLS, so no collector");
     QApplication::setStyle(new AppStyle);
     QApplication::setQuitOnLastWindowClosed(false);
     OffScreen offScreen;
@@ -684,6 +779,7 @@ int main(int argc, char *argv[])
         pictures.sessions();
         pictures.collectors();
         pictures.accounts();
+        pictures.settings();
     }
     return 0;
 }

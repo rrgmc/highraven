@@ -17,6 +17,7 @@ class NoteBar;
 class RowListView;
 class SessionWindows;
 struct FilterSettings;
+enum class GroupLevel;
 
 // What the panels over sessions work with. One set for the whole program.
 struct PanelServices {
@@ -24,8 +25,9 @@ struct PanelServices {
     SessionWindows &windows;
 };
 
-// What the session list, the activity and the hours have in common: a list, the button for the
-// filter, a line that says when the data is not current, and a text in place of an empty list.
+// What the session list, the activity, the notifications and the hours have in common: a list, the
+// button for the filter, a line that says when the data is not current, and a text in place of an
+// empty list.
 class DataPanel : public PanelWidget
 {
     Q_OBJECT
@@ -49,8 +51,8 @@ protected:
 
     // Opens the form, and takes what it says.
     virtual void editSettings() = 0;
-    // The same for a panel that has only a filter.
-    void editFilter(FilterSettings settings);
+    // The same for a panel with a filter and, beside the project, these columns to choose from.
+    void editFilter(FilterSettings settings, const QList<GroupLevel> &columns);
     virtual SessionFilter filter() const = 0;
     // Whether what it shows is what is saved.
     virtual bool isSaved() const = 0;

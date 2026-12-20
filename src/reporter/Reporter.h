@@ -18,6 +18,7 @@
 namespace highraven
 {
 
+class AccountIds;
 class CollectorWatch;
 class BrokenTurns;
 class Liveness;
@@ -63,6 +64,12 @@ public:
     // The paired collectors, and which of them to follow. Only while it runs.
     CollectorWatch &collectors() const { return *m_collectors; }
 
+    // As it was read at the start, or after the last change.
+    const ReporterConfig &config() const { return m_config; }
+    // Writes what differs between the two to config.json, and goes on with what the file says then.
+    // On failure gives false and says why in `error`.
+    bool changeConfig(const ReporterConfig &before, const ReporterConfig &after, QString *error);
+
     // For the `status` command and the icon's menu.
     QJsonObject status() const;
     // While it runs.
@@ -92,6 +99,7 @@ private:
     std::unique_ptr<CollectorWatch> m_collectors;
     std::unique_ptr<Outbox> m_outbox;
     std::unique_ptr<Summaries> m_summaries;
+    std::unique_ptr<AccountIds> m_accounts;
     std::unique_ptr<SessionQueues> m_queues;
     std::unique_ptr<Intake> m_intake;
     std::unique_ptr<Liveness> m_liveness;

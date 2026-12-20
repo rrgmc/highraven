@@ -42,7 +42,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Dashboards | Several, as tabs along the top; panels laid out as in Mirante | Decided |
 | Dashboard storage | On each computer, with export and import | Decided |
 | Collector shown | One for the whole UI | Decided |
-| First panel types | Session list, Activity, Hours | Decided |
+| First panel types | Session list, Activity, Notifications, Hours | Decided |
 | Queue for an unreachable collector | 30 days, 256 MB | Decided |
 | macOS apps | Signed with a Developer ID and notarised | Decided |
 | Name | High Raven; `highraven` in executables, package names, the bundle identifier and data folders ([what was checked](#the-name)) | Decided |
@@ -108,6 +108,7 @@ Every file of every app hangs from one folder, the **root**: `.highraven` in the
 |---|---|
 | `reporter/`, `collector/`, `ui/` | each app's own files, readable by the owner only: `config.json`, `instance.lock`, and what it stores |
 | `reporter/endpoint.json` | the port and the token of the running Reporter, for the hook |
+| `reporter/hook.json` | whether [tracking is paused](reporter.md#pausing), for the hook |
 | `spool/` | the events that the hook could not hand over |
 | `cache/<app>/` | what can be made again |
 
@@ -123,11 +124,11 @@ Every file of every app hangs from one folder, the **root**: `.highraven` in the
 
 The agent runs the hook once per event, so it does as little as it can:
 
-1. Read stdin, and add what only its own process knows (the account label, the config folder in `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, the bridge variable), plus a new random ID for the event.
+1. Read stdin, and add what only its own process knows (the config folder in `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, the bridge variable, the Desktop app's account), plus a new random ID for the event.
 2. Post it to Reporter on loopback, with the local token, within 200 ms. On a `202` it is done.
 3. With no answer, write the event to the spool folder as a file of its own (written under another name, then renamed, so no lock is needed), and start Reporter detached, at most once a minute.
 
-The hook knows nothing of any agent but the names of those variables: its command line names the agent and the account, and `--spool-first` swaps steps 2 and 3 for an event whose hooks have little time. Started with `HIGHRAVEN_SUMMARY` set, it does nothing.
+The hook knows nothing of any agent but the names of those variables: its command line names the agent, and `--spool-first` swaps steps 2 and 3 for an event whose hooks have little time. Started with `HIGHRAVEN_SUMMARY` set, it does nothing.
 
 Reporter empties the spool folder in order when it starts, and before it handles a newer event of the same session. The ID makes a doubled hand-over harmless: when Reporter took the event but its answer came too late, the spooled copy has the same ID and is dropped.
 
@@ -187,7 +188,7 @@ Keys and tokens are the programs' business. Nobody sees one, copies one, or open
 - **On the collector's own machine there are no steps:** Reporter and the UI pair over loopback, through a file that only their user can read, whichever comes first. It takes the last place in the list, behind the collectors that were picked by hand. One that the user takes off the list is not paired by itself again.
 - **When discovery cannot find it** (Tailscale, another subnet, a container), the list has a field for a name or address. The rest is the same.
 - **With no display,** `highraven-collector pair` and `highraven-reporter pair` do the same in a terminal: a list, the number, and a yes or no.
-- **Paired machines** are listed by name in the collector's tray and in the UI, with when each was last heard from and a **Remove** button. A removed machine is refused at once, its open connections end, and it is told why. It keeps the collector in its list, with what waits for it, until it is paired again or the user takes it off.
+- **Paired machines** are listed by name in the collector's settings and in the UI, with when each was last heard from and a **Remove** button. A removed machine is refused at once, its open connections end, and it is told why. It keeps the collector in its list, with what waits for it, until it is paired again or the user takes it off.
 - **Reporter, the UI and the commands share one list** of collectors (`reporter/collectors.json`), so pairing in one of them is pairing for all, and the collector lists the computer once. Pairing again takes the place of the old entry on both sides.
 
 ### The main collector
@@ -237,7 +238,8 @@ Both may decide that the same session needs me.
 - The window is a **row of tabs along the top**, one per dashboard, over the current dashboard. There is no tree on the left.
 - The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a colour, shown as a dot on its tab. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
 - "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program, unless it [hides to the tray](#hiding-to-the-tray); the dashboards that were detached then are detached again at the next start.
-- The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
+- **The bell,** at the end of the row beside the collector's button, opens the last notifications in a list under it: the [Notifications panel](#panel-types) with no filter, for a look without giving it a place. One click on a line opens the session and closes the list. It asks the collector for nothing while it is closed.
+- The first start makes one dashboard: sessions on the left, and Activity, Notifications and Hours as tabs on the right. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
 
 ### One UI
 
@@ -290,40 +292,59 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 | Panel | Shows | Filter | Grouping | Order |
 |---|---|---|---|---|
-| **Session list** | collapsible groups, one line per session with its badges, and an optional summary line | yes | any of category, project, machine, account, state (and agent), in any order, or none | needs input first, last activity, start, or title |
-| **Activity** | the [activity feed](collector.md#activity): starts, state changes, summaries, notices and ends | yes | none | newest first |
+| **Session list** | collapsible groups, one line per session with its badges, and an optional summary line | yes | any of category, project, machine, account, status, state (and agent), in any order, or none | needs input first, status, last activity, start, or title |
+| **Activity** | the [activity feed](collector.md#activity): starts, turns, summaries, notices and ends | yes | none | newest first |
+| **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what Reporter says by itself | yes | none | newest first |
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's working time, and a day picker | yes | by hour | newest first |
 
-- The session list also has its own switches for summaries, ended and archived sessions, and remembers which groups are collapsed.
+- The session list also has its own switches for the current steps, summaries, ended and archived sessions, and remembers which groups are collapsed.
 - It changes things too: archive, set a category, drag a session to another category group, set a project's default category.
 - **Panel types are classes behind one interface** (create the widget, read and write settings, describe the filter), listed in a registry, so a new type touches no layout code. Session details, and pull requests with CI, are the likely next ones.
 - **A panel of an unknown type,** from a dashboard made by a newer version, shows as unknown and keeps its settings.
 
+### Accounts
+
+**Name Accounts…**, beside the categories in the menus, lists the accounts of the collector's sessions, each with its agent and where it is signed in, to give them names. The names are the collector's, so nothing is set on the machines that run the sessions ([how an account is known](reporter.md#accounts)).
+
 ### A session's line
 
-- **Always:** the state's badge, the title, the category's badge in its colour (italic when it comes from the project's default), the agent, project, machine and account that its groups don't already name, and the age.
-- **The agent, project, machine and account** are pills: an outline with the field's icon and colour, and its name in the tooltip. They are not filled, because filled badges say how a session is doing, in colours much like these. When room is short the longest are cut first, then the last are left out, and at the least the agent's icon stays. Activity and Hours show the same pills but the agent's on every line, as they have no groups that name them; the digest behind Hours has no account.
+- **Always:** the badge of [its status](protocol.md#status), the title, the category's badge in its colour (italic when it comes from the project's default), the agent, project, machine and account that its groups don't already name, and the age.
+- **The status** is what I look for: "PR blocked", "Ready to merge", "Merged", "Your turn". Its tooltip gives the reason, and the state. The state that the agent reported follows in a badge of its own where it says something else, or as a dot in a narrow panel. "Needs you" and "Working" are not used there, as the state says more.
+- **The agent, project, machine and account** are pills: an outline with the field's icon and colour, and its name in the tooltip. They are not filled, because filled badges say how a session is doing, in colours much like these. When room is short the longest are cut first, then the last are left out, and at the least the agent's icon stays.
 - **The agent's pill** has its name, since an icon alone did not tell one agent from another, and its version in the tooltip. The icon is a small drawing of our own, never its maker's logo. An agent that we have no drawing for gets a robot. The icons are in `src/ui/style/Icons.cpp`.
 - **A guessed wait** ([protocol.md](protocol.md#guessed-waits)) reads "May need you", in a broken outline instead of a filled badge, with a paler edge. Filters, groups, counts and the order treat it as one that needs input, except that "needs input first" puts it after the certain ones. The state's tooltip says what the guess is made from.
 - **What an agent cannot report** is a dash in its column, with the reason in the tooltip, such as "No context window from Antigravity". An empty place means that there is no number yet.
 - **The question,** under the title, when the session waits on one.
+- **What it works on now,** under the title, while it works and its agent keeps a [list of tasks](protocol.md#fields-by-type): how many are done ("4/6"), the step in progress, and for how long. The whole list is in the tooltip. It takes the place of the summary, since it says more of a session at work. One that stopped before its list was done, or with steps that failed, has "2/4" beside its title instead.
 - **The summary,** under the title, cut to the row's width with the full text in the tooltip, then its age and a **manual** badge for an on-demand one. A summary older than the session's last prompt is dimmed: the session has moved on.
 - **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.
 - **Working time** beside the age, with the waiting and idle times in its tooltip.
-- **One line per active repository,** most recently touched first. Active are those that the session worked in since its last prompt, else the one that it worked in last, and any with a pull request that is not merged or closed. The [details window](#session-details) has them all. The line: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
-- **Attention:** a failing check on an open pull request gives the row the same edge as an error and a "checks failing" badge, without changing its state. The exception is a head commit on the default branch: that failure is the branch's, and would mark every session whose checkout sits on it.
+- **One line per active repository,** most recently touched first. Active are those that the session worked in since its last prompt, else the one that it worked in last, and any with a pull request that is not merged or closed. A repository's main checkout is left out while the session or its subagents work in a worktree of the same repository: it is only where the work starts from. The [details window](#session-details) has them all. The line: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
+- **Attention:** a blocked pull request gives the row the same edge as an error, and a failing check on an open one also a "checks failing" badge, without changing the state. The exception is a head commit on the default branch: that failure is the branch's, and would mark every session whose checkout sits on it.
 - **Possibly stuck** and **stale** badges; stale and ended rows are faded.
 - **In a narrow panel** (below 600 pixels) the category, the pills and the numbers go to a line of their own, so that the title keeps its room.
 
-Default grouping: project, then machine. Groups holding a session that needs input come first, then by name; state groups go needs input, error, working, background, ready, idle, ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
+Default grouping: project, then machine. Groups holding a session that needs input come first, then by name; status groups go needs you, PR blocked, ready to merge, your turn, not landed, merged, waiting, working, idle, ended; state groups go needs input, error, working, background, ready, idle, ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
+
+### A line of Activity, Notifications and Hours
+
+These lists have a line for everything that happened, so each line is quiet: pills and badges on all of them hid what they said.
+
+- **One line for a turn.** "Working" goes away once a later entry says what became of it: "Ready after 2 min", which is how long the session worked, without the time that it was possibly stuck. So "Working" stands only where the work goes on. The [timeline](#session-details) has every entry.
+- **The collector sends every change**, and the UI folds them. An entry ends a spell of work only when it says itself that the session was working, so a filter or a page that leaves some out never joins two turns. The time is missing while the start of the turn is on a page that is not loaded yet.
+- **The state** is a dot in its colour and a dim text at the right. Only what asks for me is in a badge: needs input, an error, possibly stuck, and among the notifications a failed check and a pull request that is blocked or ready to merge.
+- **The project** is a dim text in a column, without its owner. The machine and the account are in the title's tooltip, and have a column when the panel's settings say so (**Show the machine**, **Show the account**; the digest behind Hours has no account).
+- **One line high at every width**, and one more for a summary, or for the question or the reason of a notice. A narrow panel leaves out the last column first and the project last, then how long the turn took, and then cuts the title.
 
 ### Session details
 
-A double click on a session, or a click on a notification, opens its **details window**: the timeline, the summary, repositories, pull requests and checks, tokens, and working time. There is one window per session; opening it again brings it to the front. No dashboard changes.
+A double click on a session, or a click on a notification, opens its **details window**: the timeline, the list of tasks, the summary, repositories, pull requests and checks, tokens, and working time. There is one window per session; opening it again brings it to the front. No dashboard changes.
 
-- **The header** has the title, the state and since when, the category, the project, machine and account as pills, and the commands: open it, set its category, archive it.
+- **The header** has the title, the status with its reason, the state and since when, the category, the project, machine and account as pills, and the commands: open it, set its category, archive it.
 - **Under it** are cards on the left, and the timeline on the right. A section with nothing to say is left out. In a narrow window the timeline goes below.
 - **The timeline** is newest first, with a dot in the state's colour for each change and how long that state lasted. An outlined dot is a guess, or something that changed no state, such as a notice. It leaves out what the state was before, which the line below says; that stays in the tooltip.
+- **The tasks** are those that the agent lists itself, as they stand: a tick for each that is done, a dot in the colour of "working" for the step in progress, with how long it goes on, a red cross for one that failed, and a ring for what is still to do.
+- **Cannot be read** names what the agent writes in another way than Reporter knows ([reporter.md](reporter.md#when-a-format-changes)), such as "the task list". What is missing then is explained, and not just gone.
 
 For a guessed wait it says what the guess is made from: "PreToolUse run_command at 14:02, and nothing after it for 20 s". The names are the agent's own, and only shown. **Not reported** lists what the agent's [capabilities](protocol.md#capabilities) lack. Neither is there for an agent that never said them, which counts as reporting everything.
 
@@ -339,6 +360,7 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 - **The address comes from Reporter,** as a neutral field of the event, `open`: the hook passes on the IDs that it sees, and Claude's adapter makes the addresses. Claude's [Desktop sessions](claude-code.md#remote-control) give their hooks no ID of Remote Control, so Reporter takes it from the last `bridge-session` line of the transcript, which it reads for the tokens at the end of a turn, and here also at a question. That line is not documented: when it is missing or looks different, there is no address. Every event says it, and an empty one says that there is none any more, so a button does not outlive the connection. An ended session keeps only its local link.
 - **There are three kinds** ([protocol.md](protocol.md#links)): the page, for any computer or phone; a link to the agent's app, for any computer that has it; and a link that works only on the session's own computer. For Claude the first two need Remote Control. The third is there for every session of Claude's desktop app, also an ended one, which the app still has.
 - **The desktop UI takes the best one:** the local link on the session's own computer, else the app's link, else the page. A link to the app is used only when the system knows a program for it. Beside it, **Open in the Browser** opens the page, for when the app is signed in to another account.
+- **A middle click on a row** of any list opens the app too, but never the page in its place: it does nothing when the session has no link to an app, or this computer has no program for it. **With Shift** it always opens the page in the browser, when there is one. So a middle click does nothing for an agent without such an app.
 - **Only known forms are opened,** and only on a click. They come from other computers, and an app's link can do more than show a session. So the page is `https`, and an app's link must look exactly like one of those in `OpenLinks.cpp`.
 - **Never Claude's `resume` link:** it takes a session away from the terminal that [still has it open](claude-code.md#links-to-a-session-in-the-desktop-app). So a terminal session without Remote Control has no button.
 - The app's links are not documented by Anthropic. When one stops working, the page still does.
@@ -346,7 +368,7 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 ### Data in the UI
 
 - One live connection and one copy of the sessions serve every panel. Panels filter, group and order that copy themselves, so ten panels cost the collector the same as one.
-- Activity is loaded in pages, so its filter is applied by the collector, through the API.
+- Activity and Notifications are loaded in pages, so their filter is applied by the collector, through the API.
 - With no collector reachable, the panels keep what they last showed, marked with its time. What would change something is disabled until it answers.
 - **Pause Updates**, in the collector button's menu and under View, is for a time without a network. The UI closes its connection, tries none, searches for no collector and asks about none, and the panels say that they are paused and since when. **Resume Updates** loads everything again, and which collectors answer is found out anew, as after a start. A pause ends with the program. It is the UI's alone: Reporter goes on, keeps the events for later, and shows notifications.
 - **Hidden panels do no work.** A panel in another tab, or on another dashboard, is brought up to date when it is shown.
@@ -410,7 +432,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 ## Security and privacy
 
-- **What leaves a machine:** titles, states, project, machine and account names, the session's folder, repository names, branches, commits and pull request links, one-line summaries, the question a session asks, token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
+- **What leaves a machine:** titles, states, project and machine names, [an ID for the account](reporter.md#accounts) that is a hash of its email address and not the address, with the name of its config folder, the session's folder, repository names, branches, commits and pull request links, one-line summaries, the question a session asks, the steps of the task list that an agent keeps, token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
 - **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on. A question never goes to ntfy.
 - **Tokens:** a forge's token is read-only and stays in the collector's config file. The UI of a paired machine can add, replace and remove one, but the collector never gives it back. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events, and reads and claims notices, and the UI's does everything. The collector keeps only their hashes.
 - **Reporter listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.

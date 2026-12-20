@@ -1,11 +1,15 @@
 #pragma once
 
 #include "reporter/CiWaits.h"
+#include "reporter/FormatCheck.h"
+#include "reporter/TaskList.h"
 
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QString>
 #include <QStringList>
+
+#include <optional>
 
 namespace highraven
 {
@@ -21,8 +25,12 @@ struct ToolCall {
     QString command{}; // of a shell: its command line
     // The files and folders that the call reads or edits, as the agent wrote them.
     QStringList paths{};
+    // Whether it edits them, or moves the session to its folder, and does not only read.
+    bool isWork = false;
     QString pullRequest{};       // a link that the call makes the session's, whatever it answers
     QList<CiWaitChange> waits{}; // those on CI that the tool itself turns on or off
+    std::optional<TaskChange> tasks{}; // when it changes the agent's list of its work
+    FormatCheck check{};               // of what the adapter looked for in it
 
     // Every text in the response, what a command wrote to stdout before what it wrote to stderr.
     QStringList responseTexts() const;

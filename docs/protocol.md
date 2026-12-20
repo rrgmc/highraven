@@ -26,7 +26,8 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
   "origin": "hook", "confidence": "announced", // how it is known: below
   "capabilities": { … },               // what the agent can report: below
   "machine": "laptop",                 // from Reporter's config, not the host name
-  "account": "work",
+  "account_id": "…",                   // whose session it is: below
+  "account_place": "~/.claude-work",   // where that account is signed in on this machine, for people
   "session_id": "…",                   // the agent's own ID
   "subagent_id": "…",                  // events from inside a subagent
   "turn_id": "…",                      // when the agent has one
@@ -39,6 +40,7 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
 ```
 
 - **The session's key** is the pair (agent, the agent's own session ID), written `claude:<id>` in the API, which treats it as opaque. The machine and the account are attributes for grouping, not part of the key.
+- **The account** is [an ID that Reporter makes](reporter.md#accounts), opaque to everyone else and the same for one account on every machine. It can be missing: then what the session had counts. An event may have `account` in its place, a label, from a Reporter of 0.3 or older. In a session and in the feed `account` is the name that the collector shows, left out while there is none, and a session has `account_id` and `account_place` too.
 - **The title** is the custom one when the session has it (`title_source` `custom`), else the first line of its first prompt (`prompt`), at most 80 characters. A custom title always wins; a prompt title is used only while the session has none.
 
 ### How it is known
@@ -111,17 +113,36 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `needs` | `input.required`, `turn.end` | `reason` (`approval`, `question`, `confirmation`, `auth`, `other`; an agent's own are prefixed, such as `claude:elicitation`), `message` (the question), `tool`, `subagent_id` |
 | `tool` | `tool.start`, `tool.end` | the tool's name, as the agent has it |
 | `worry_after_ms` | `tool.start` | for how long silence after it means nothing, when the agent says how long it waits for the tool. Between 1 s and 1 h. Reporter adds what the agent needs beyond its own limit |
-| `repos` | any but `session.end` | the repositories the session works in ([reporter.md](reporter.md#repositories)): `[{"dir", "repo", "branch", "head_sha", "touched_at"}]`, at most 10 |
+| `repos` | any but `session.end` | the repositories the session works in ([reporter.md](reporter.md#repositories)): `[{"dir", "repo", "branch", "head_sha", "touched_at", "worktree"}]`, at most 10. `worktree` is `true` for a git worktree, and left out for a main checkout |
 | `last_seen_at` | `session.end` | when the session was last heard of. It is there only when nobody knows when the session ended: some time between the two |
 | `pr_urls` | `tool.end`, `pr.link` | pull or merge request URLs, at most 5 |
 | `background` | `turn.end` | `true` when the agent says that something it began goes on, and that it will go on itself when that is over: a command, or anything else that has no events of its own. Left out otherwise |
 | `wait_pr` | `turn.end` | the CI wait the turn left armed: the pull request's URL, or `ci` when it is not known |
 | `tokens` | `turn.end`, `subagent.end` | `model`, `context`, `window`, and the totals `input`, `cache_write`, `cache_read`, `output`, subagents included |
+| `tasks` | any of the session's own | the list that the agent keeps of its work, whole: `[{"text", "status", "started_at"}]`, at most 30, each text one line of at most 160 characters. `status` is `pending`, `in_progress`, `completed` or `failed`, and one that is not known counts as `pending`. `started_at` is there for one in progress. It is sent when the list changed, and `[]` says that there is none any more |
+| `unreadable` | any of the session's own | what Reporter [cannot read](reporter.md#when-a-format-changes) of this session, since the agent writes it in another way than it did: below. It is sent when that changed, and `[]` says that all is well again |
 | `summary`, `summary_source` | `summary` | one line of at most 300 characters; `auto` or `manual` |
 
-The question and the summary are cleaned the same way on both sides: runs of white space become one space, the ends are trimmed, and a longer line is cut to 300 characters, ending in "…". Reporter also cuts any absolute local path in them to its last part.
+"The session's own" are all but `summary`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones.
+
+What can be in `unreadable`; a name that is not known is shown as it is:
+
+| Name | What is left out then |
+|---|---|
+| `tool_calls` | the commands and files of the agent's tools, and with them repositories and pull requests |
+| `task_list` | `tasks` |
+| `question` | `needs.message`, or that a turn ended by asking |
+| `pull_requests` | links and CI waits from the agent's own tools for them |
+| `app_link`, `remote_link` | `open.local`; `open.web` and `open.app` |
+| `tokens` | `tokens`, or what is new in them |
+| `steps` | that a turn was broken off, for an agent whose hooks do not say it |
+| `account` | `account_id`, unless it was known before |
+
+The question, the steps and the summary are cleaned the same way on both sides: runs of white space become one space, the ends are trimmed, and a longer line is cut to 300 characters, ending in "…". Reporter also cuts any absolute local path in them to its last part.
 
 ## States
+
+What the agent reports. [The status](#status) is made from it, and says whose move it is.
 
 | State | Meaning |
 |---|---|
@@ -135,6 +156,31 @@ The question and the summary are cleaned the same way on both sides: runs of whi
 | `unknown` | events arrive, but none has said yet what the session is doing |
 
 **Possibly stuck** and **stale** are not states. They are read from the clock ([collector.md](collector.md#clocks)), and the state stays what the session last reported.
+
+### Status
+
+A finished turn says little by itself: the work can be merged, stuck on a conflict, or on its way through a merge queue. So the collector works out a status from the state and from what the [forges](collector.md#pull-requests-and-ci) say of the session's pull requests. The first that fits counts:
+
+| Status | When |
+|---|---|
+| `needs_you` | the state is `needs_input` or `error` |
+| `working` | the state is `working`, or `background` with a subagent or a task of the agent's own |
+| `pr_blocked` | an open pull request has a failed check (`checks_failed`), a conflict (`conflict`) or requested changes (`changes_requested`) |
+| `ready_to_merge` | the checks of an open one passed, it can be merged, and no review is missing |
+| `your_turn` | an open one is a draft (`draft`) or has no check that passed (`open`) |
+| `waiting` | all that is open is in the merge queue (`queue`), runs checks (`checks`), lacks a review (`review`), or the forge has not worked out yet whether it can be merged (`forge`). Also a turn that ended waiting on CI |
+| `not_landed` | none is open, and a branch that the session works on has a commit that no pull request has: `no_pr`, or `not_pushed` |
+| `merged` | at least one is merged, none is open, and every linked one is known. Also after the session ended |
+| `your_turn`, `idle`, `ended` | nothing of this, by the state |
+| `unknown` | the state is `unknown` |
+
+- The words in brackets are its `reason`. A session has `"status": {"kind", "reason", "pull", "branch"}`, with the address of the pull request that it is about, or the branch. It is worked out for each answer and never stored, so its rules can change.
+- With several open pull requests, what is mine to do comes first: blocked, ready, then the rest.
+- While the session itself waits on CI, its status is `waiting` unless a pull request is blocked: it has armed the merge already.
+- In a merge queue nothing blocks: only a check that is not required can have failed there.
+- **A branch counts as work** only with a commit of the session's own. The collector notes where its head was when the session was first there (`first_sha` of a repository), so a worktree made for a question is not `not_landed`. Files that are not committed are not known. Nor does a checkout count that is no worktree and was not worked in since the last prompt, or a commit on the default branch.
+- `merged` says that nothing is left open, not that the session is done: some go on to another pull request.
+- A collector from before this sends none, and the UI works it out by the same rules.
 
 ### From event to state
 
@@ -227,7 +273,9 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category` | `{"archived": true}`; `{"category": id}`, with `0` for Uncategorized and `null` for the project's default |
 | `GET`, `POST /categories`, `PATCH`, `DELETE /categories/{id}`, `PUT /categories/order` | my categories, and the projects' defaults; the order is `{"ids": […]}`, every category once |
 | `PUT /projects/{project}/category` | a project's default category, `{"category": id}` or `null`; project names hold slashes |
-| `GET /activity?before=…&limit=…&filter=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector |
+| `GET /accounts` | the accounts of all sessions, the last active first: `{"accounts": [{"id", "agent", "name", "places": [{"machine", "place"}]}]}` |
+| `PUT /accounts/{id}/name` | [its name](collector.md#accounts), `{"name": "work"}`, at most 64 characters; an empty one takes it away |
+| `GET /activity?before=…&limit=…&filter=…&kind=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector. `kind` asks for one kind of entry only, such as `notice` |
 | `GET /hours?day=…&filter=…` | a day's digests with each hour's working times |
 | `GET /notices?since=…` | the notices of the last hour after that ID, oldest first, and the newest ID: `{"notices", "newest"}` |
 | `POST /notices/{id}/claim` | [whether this machine shows the notice](#claiming-a-notice) |
@@ -244,10 +292,10 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 - **A newer protocol is never dropped:** a batch with one event of a higher `v` is answered 426 as a whole, and waits in the queue until the collector is upgraded.
 - **What a caller may do** comes from [its token](#tokens) alone, in one place: send events, read and claim notices, or everything. `/pairing` takes only [the owner's token](#the-collectors-own-machine).
 - **A page goes on** from the `cursor` of its last entry, in `before`. `log_start` says how far back the log reaches, and `start_is_cut` that a session began before it.
-- **The filter** is JSON in the query: `state`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`.
+- **The filter** is JSON in the query: `state`, `status`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`. `status` is the one that the session has now, also for an entry of the feed and for the hours.
 - **Times** are UTC with milliseconds, and durations are whole seconds (`worked_seconds`, `waiting_seconds`, `idle_seconds`).
 
-**A session says how its state is known:** `state_event` (the agent's own name of the event), `state_origin` and `state_confidence`, as in [the event](#how-it-is-known). `state_event_at` is there for a guess: when the event happened after which nothing came. It is also there for an end whose time nobody knows, as its `last_seen_at`. `capabilities` is left out while its agent never said them. An entry of the feed has `"inferred": true` when its state is a guess.
+**A session says how its state is known:** `state_event` (the agent's own name of the event), `state_origin` and `state_confidence`, as in [the event](#how-it-is-known). `state_event_at` is there for a guess: when the event happened after which nothing came. It is also there for an end whose time nobody knows, as its `last_seen_at`. `capabilities` is left out while its agent never said them. An entry of the feed has `"inferred": true` when its state is a guess, and a notice's entry the `question` that its session asked, or the `status` that it tells of.
 
 The JSON of sessions, categories, entries, hours and notices is written and read by `src/protocol`, which every app uses.
 

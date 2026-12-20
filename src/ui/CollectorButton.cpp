@@ -161,7 +161,7 @@ void CollectorButton::fillMenu()
     }
     CollectorCommands::fill(menu, m_data);
     menu->addSeparator();
-    SessionCommands::addManageCategories(menu, m_data);
+    SessionCommands::addManage(menu, m_data);
 }
 
 // Going to the main collector needs no question. While that is away, the pick is the user's yes.

@@ -71,6 +71,23 @@ public:
         tokens.output = context / 3;
         m_events.last().tokens = tokens;
     }
+    // The first `done` of them are done, and the next one is in progress since `time`.
+    void tasks(const QStringList &texts, int done, Time time)
+    {
+        QList<Task> tasks;
+        for (const QString &text : texts) {
+            Task task;
+            task.text = text;
+            if (tasks.size() < done) {
+                task.status = Task::Status::Completed;
+            } else if (tasks.size() == done) {
+                task.status = Task::Status::InProgress;
+                task.startedAt = time;
+            }
+            tasks.append(task);
+        }
+        m_events.last().tasks = tasks;
+    }
     void repos(const QList<Repo> &repos) { m_events.last().repos = repos; }
     void pull(Time time, const QString &url)
     {
@@ -137,6 +154,9 @@ QList<Event> events(Time now)
                      u"the same on the registration page, which uses its own copy."_s);
         made.pull(now - 99min, pullUrl(u"example/shop"_s, 123));
         made.work(now - 30min, now - 8min);
+        made.tasks({u"Find every use of the old layout"_s, u"Move the button on the login page"_s,
+                    u"The same on the registration page"_s, u"Run the tests"_s},
+                   2, now - 12min);
         Event &asks = made.add(EventType::InputRequired, now - 8min);
         asks.needs = Needs{u"question"_s,
                            u"The old layout is still used by the print view. Should I change that "
@@ -153,6 +173,11 @@ QList<Event> events(Time now)
         made.start(now - 2h);
         made.work(now - 2h, now - 1min);
         made.tokens(186000);
+        made.tasks({u"Read the three rounding functions"_s, u"Write a test for each of them"_s,
+                    u"Merge them into one"_s, u"Use it in the cart and the invoice"_s,
+                    u"Run all tests, and compare the monthly report with last month's"_s,
+                    u"Write down why they differed"_s},
+                   4, now - 43min);
         made.repos({repo(u"example/shop"_s, u"round-prices"_s, now - 2min)});
         made.summary(now - 70min, u"Found three rounding functions; merging them into one."_s,
                      SummarySource::Manual);
@@ -165,6 +190,7 @@ QList<Event> events(Time now)
         made.turn(now - 5h, now - 290min);
         made.work(now - 70min, now - 45min);
         made.tokens(96000, 0);
+        events.last().unreadable = QStringList{u"task_list"_s};
         made.repos({repo(u"example/shop"_s, u"search-index"_s, now - 45min)});
     }
     {
@@ -266,6 +292,10 @@ QList<Event> events(Time now)
         made.tokens(31000, 0);
         events.last().tokens->model = u"gemini-3-pro"_s;
         made.work(now - 12min, now - 7min);
+        made.tasks({u"Ask the harbour's service for the tides"_s,
+                    u"Take them from the printed table instead"_s, u"Draw the chart"_s},
+                   2, now - 9min);
+        events.last().tasks->first().status = Task::Status::Failed;
         Event &runs = made.add(EventType::ToolStart, now - 7min);
         runs.nativeEvent = u"PreToolUse"_s;
         runs.origin = EventOrigin::Hook;
@@ -328,6 +358,7 @@ Session withForge(Session session, Time now)
         add(u"example/shop"_s, u"."_s, {});
         session.forge.last().status = u"not_pushed"_s;
     }
+    session.status = statusOf(session);
     return session;
 }
 

@@ -1,0 +1,48 @@
+name: Queue cleanup
+
+# Cancels the merge queue's abandoned runs. When a pull request fails in the queue, GitHub tests the
+# ones behind it again on new branches and deletes the old branches, but lets their runs go on.
+# Those new branches are what starts this workflow: GitHub has no event for a deleted one.
+on:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: queue-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cancel:
+    name: Cancel abandoned runs
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PASSES: 3  # the old branches may go a moment after the new ones come
+          PAUSE: 15
+        run: |
+          set -euo pipefail
+          for ((pass = 1; pass <= PASSES; pass++)); do
+            if [ "$pass" -gt 1 ]; then sleep "$PAUSE"; fi
+            # The runs first: a run listed here had its branch before the branches are listed.
+            runs=$(gh api "repos/$GH_REPO/actions/runs?event=merge_group&per_page=100" \
+              --jq '.workflow_runs[] | select(.status != "completed") | "\(.id) \(.head_branch)"')
+            branches=$(gh api --paginate "repos/$GH_REPO/git/matching-refs/heads/gh-readonly-queue/" \
+              --jq '.[].ref | ltrimstr("refs/heads/")')
+            while read -r id branch; do
+              case "$branch" in gh-readonly-queue/*) ;; *) continue ;; esac
+              if grep -qxF -- "$branch" <<< "$branches"; then continue; fi
+              # It may have ended meanwhile, which is as good.
+              if gh api --silent -X POST "repos/$GH_REPO/actions/runs/$id/cancel"; then
+                echo "cancelled $id ($branch)"
+              else
+                echo "not cancelled: $id ($branch)"
+              fi
+            done <<< "$runs"
+          done

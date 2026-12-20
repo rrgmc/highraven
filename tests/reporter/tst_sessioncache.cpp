@@ -217,7 +217,8 @@ void SessionCacheTest::survivesARestart()
         CachedSession &session = cache.at(u"claude:s1"_s);
         session.agent = u"claude"_s;
         session.id = u"s1"_s;
-        session.account = u"work"_s;
+        session.accountId = u"0a1b"_s;
+        session.accountPlace = u"~/.claude-work"_s;
         session.configFolder = u"/config"_s;
         session.folder = u"/shop"_s;
         session.lastEvent = kMorning;
@@ -250,6 +251,8 @@ void SessionCacheTest::survivesARestart()
     QCOMPARE(session->waits.size(), 1);
     QCOMPARE(session->repositories, (QList<CachedSession::Repository>{{u"/shop"_s, kMorning}}));
     QCOMPARE(session->summaryByHand, kMorning);
+    QCOMPARE(session->accountId, u"0a1b"_s);
+    QCOMPARE(session->accountPlace, u"~/.claude-work"_s);
     QCOMPARE(session->process, (ProcessIdentity{4711, u"134253720000000000"_s, u"here"_s}));
     QCOMPARE(session->localLink, u"app://s1"_s);
     QJsonObject after = session->toJson();

@@ -25,6 +25,7 @@ All four have hooks shaped like Claude's: a command per event, JSON on stdin wit
 | Error | per request only | `AfterTool` errors only | `Stop` reason `ERROR` | `stop` status `error`, `postToolUseFailure` |
 | Session end | `SessionEnd` (1 s timeout); nothing when the app closes | `SessionEnd` (best effort) | none | `sessionEnd` (with reason) |
 | Subagents | `SubagentStart`/`Stop` | none | their own `SessionStart` and `Stop`, told by `rootConversationId` | `subagentStart`/`Stop` |
+| List of tasks | [`update_plan`](codex.md#the-list-of-tasks), off by default | `write_todos`, whole, also with `cancelled` and `blocked` (documented, not tried) | [`update_steps`](antigravity.md#the-list-of-tasks) | Cursor documents none; TUI `todo_write`, which changes single entries by ID (documented, not tried) |
 | Tokens | rollout JSONL `token_count`, window size included | chats JSONL `tokens` (needs replay) | transcript JSONL, per reply, no window size | `stop` carries per-turn counts (undocumented, parent only) |
 | Install catch | hooks must be trusted once in `/hooks` | `BeforeTool` reads stdout as a decision | runs under `cmd.exe` on Windows; `PreToolUse` reads stdout as a decision | Grok project hooks need `/hooks-trust` |
 

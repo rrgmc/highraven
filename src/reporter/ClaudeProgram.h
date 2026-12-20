@@ -33,4 +33,17 @@ QByteArray summaryInput(const CachedSession &session);
 // The summary in its output: the first line with something in it, without local paths.
 QString summaryIn(const QByteArray &output);
 
+// The question which account a config folder is signed in to; an empty one is the usual folder
+// (docs/claude-code.md, "Accounts").
+std::optional<ChildCommand> accountCommand(const QString &program, const QString &configFolder,
+                                           const QProcessEnvironment &environment, QString *error);
+struct ClaudeAccount {
+    bool isSignedIn = false;
+    QString email; // empty for a key in place of an account
+    QString organization;
+};
+// Nothing for an answer that is not as it is known to be, and then `why` says what it lacks, never
+// what is in it.
+std::optional<ClaudeAccount> accountIn(const QByteArray &output, QString *why);
+
 } // namespace highraven

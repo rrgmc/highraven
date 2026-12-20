@@ -3,6 +3,7 @@
 #include "platform/core/ProcessIdentity.h"
 #include "reporter/AgentEvent.h"
 #include "reporter/Aside.h"
+#include "reporter/FormatWatch.h"
 #include "reporter/HandOver.h"
 #include "reporter/Projects.h"
 #include "reporter/Throttle.h"
@@ -21,6 +22,7 @@
 namespace highraven
 {
 
+class AccountIds;
 class EventSink;
 class SessionCache;
 class Summaries;
@@ -53,11 +55,14 @@ public:
         Projects::AskForRemote askForRemote = highraven::askForRemote;
     };
 
-    // All of these must outlive it. `summaries` may be null.
+    // All of these must outlive it. `summaries` and `accounts` may be null.
     SessionQueues(const AppPaths &paths, const ReporterConfig &config, SessionCache &cache,
-                  EventSink &sink, Summaries *summaries, const Options &options,
-                  QObject *parent = nullptr);
+                  EventSink &sink, Summaries *summaries, AccountIds *accounts,
+                  const Options &options, QObject *parent = nullptr);
     ~SessionQueues() override;
+
+    // The config that this was made with says something else now.
+    void followConfig();
 
     // Called with the ID of an event whose work is safe.
     void setHandled(std::function<void(const QString &id)> handled);
@@ -72,6 +77,9 @@ public:
     // The turn that was open after the event `lastEventId` was broken off at `at`, which the agent
     // did not say. Nothing happens when the session has gone on since.
     void breakOffTurn(const QString &key, const QString &lastEventId, const QDateTime &at);
+
+    // What could not be read of what the agents write.
+    const FormatWatch &formats() const { return m_formats; }
 
     // Whether nothing waits and nothing is being handled.
     bool isIdle() const;
@@ -119,6 +127,7 @@ private:
     void record(const WorkPointer &work, const std::optional<Found> &found);
     void addTurnEnd(Event &event, const CachedSession &session) const;
     void addReplyQuestion(Event &event, const CachedSession &session, const QString &reply) const;
+    void addAccount(AgentEvent &read, bool isOfHook) const;
     bool isAlreadyEnded(const AgentEvent &read) const;
     void noteProcess(CachedSession &session, const AgentEvent &read);
     bool fillInEnd(Event &event, const ProcessIdentity &gone) const;
@@ -131,6 +140,8 @@ private:
     void readTokens(const WorkPointer &work);
     void readTokensAgain(const WorkPointer &work, const QElapsedTimer &since, bool anyReply);
     void addCapabilities(Event &event, CachedSession *session);
+    void noteFormats(CachedSession &session, const FormatCheck &check);
+    bool send(Event &event, CachedSession *session);
     void finish(const WorkPointer &work);
     void end(const WorkPointer &work, bool safe);
 
@@ -140,9 +151,11 @@ private:
     SessionCache &m_cache;
     EventSink &m_sink;
     Summaries *m_summaries;
+    AccountIds *m_accounts;
     Options m_options;
     Projects m_projects;
     Throttle m_throttle;
+    FormatWatch m_formats;
     std::function<void(const QString &)> m_handled;
     QHash<QString, Queue> m_queues;
     QHash<QString, End> m_ends; // of the last day

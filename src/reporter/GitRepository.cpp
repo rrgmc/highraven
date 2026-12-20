@@ -147,6 +147,19 @@ bool isRepository(const QString &folder)
     return QFileInfo::exists(folder + QStringLiteral("/.git"));
 }
 
+bool isWorktree(const QString &repository)
+{
+    const auto folders = foldersOf(repository);
+    return folders && folders->own != folders->common;
+}
+
+bool isSameRepository(const QString &repository, const QString &other)
+{
+    const auto folders = foldersOf(repository);
+    const auto others = foldersOf(other);
+    return folders && others && folders->common.compare(others->common, Qt::CaseInsensitive) == 0;
+}
+
 GitHead readHead(const QString &repository)
 {
     const auto folders = foldersOf(repository);
@@ -174,14 +187,16 @@ QString repositoryName(const QString &repository)
     return name;
 }
 
-QString relativeRepository(const QString &repository, const QString &folder)
+QString relativeRepository(const QString &repository, const QString &folder, const QString &nearest)
 {
     const QString path = QDir::cleanPath(repository);
     if (folder.isEmpty())
         return nameOf(path);
     const QString from = QDir::cleanPath(folder);
-    if (isWithin(from, path))
-        return QStringLiteral(".");
+    if (isWithin(from, path)) {
+        const bool isOwn = path.compare(QDir::cleanPath(nearest), Qt::CaseInsensitive) == 0;
+        return isOwn ? QStringLiteral(".") : nameOf(path);
+    }
     if (isWithin(path, from))
         return path.sliced(from.endsWith(u'/') ? from.size() : from.size() + 1);
     return nameOf(path);

@@ -3,6 +3,7 @@
 #include "platform/core/InstanceLock.h"
 #include "reporter/Skill.h"
 #include "reporter/Spool.h"
+#include "support/FakeCodex.h"
 #include "support/Program.h"
 #include "support/TestFolder.h"
 
@@ -32,6 +33,7 @@ private slots:
     void installsAndUninstalls();
     void uninstallsEverywhere();
     void installsForCodex();
+    void turnsOnTheTaskList();
     void installsForAntigravity();
     void installsNowhereElse();
     void writesTheSkill();
@@ -39,6 +41,7 @@ private slots:
     void theSkillsCommandLine();
     void summaryWithReporter();
     void summaryWithoutReporter();
+    void pausesAndResumes();
     void links();
     void summarizesNothing();
 
@@ -55,12 +58,14 @@ private:
 
     std::unique_ptr<TestFolder> m_folder;
     std::unique_ptr<AppPaths> m_paths;
+    bool m_hasCodex = false; // a stand-in for it
 };
 
 void ReporterCommandsTest::init()
 {
     m_folder = std::make_unique<TestFolder>(u"data"_s);
     m_paths = std::make_unique<AppPaths>(at(u"data"_s));
+    m_hasCodex = false;
     QVERIFY(QDir().mkpath(at(u"home"_s)));
 }
 
@@ -95,6 +100,8 @@ ReporterCommandsTest::Said ReporterCommandsTest::run(const QStringList &argument
         return !QDir(folder).entryList({u"codex"_s, u"codex.*"_s}, QDir::Files).isEmpty();
     });
     environment.insert(u"PATH"_s, path.join(QDir::listSeparator()));
+    if (m_hasCodex)
+        highraven::testing::addFakeCodex(at(u"codex"_s), environment);
     for (const QString &name : {u"LOCALAPPDATA"_s, u"APPDATA"_s})
         environment.insert(name, at(u"nothing"_s));
     if (!session.isEmpty())
@@ -195,7 +202,7 @@ void ReporterCommandsTest::installsAndUninstalls()
     QVERIFY(settings.open(QIODevice::WriteOnly));
     settings.write(before);
     settings.close();
-    const QStringList there{u"--dir"_s, folder, u"--account"_s, u"work"_s};
+    const QStringList there{u"--dir"_s, folder};
 
     Said said = run(QStringList{u"install"_s} + there);
     QVERIFY2(said.code == 0, qPrintable(said.error));
@@ -261,7 +268,7 @@ void ReporterCommandsTest::installsForCodex()
     QCOMPARE(said.code, 1);
     QVERIFY2(said.error.contains("is no folder"_L1), qPrintable(said.error));
     QVERIFY(QDir().mkpath(folder));
-    said = run({u"install"_s, u"--agent"_s, u"codex"_s, u"--account"_s, u"work"_s});
+    said = run({u"install"_s, u"--agent"_s, u"codex"_s});
     QVERIFY2(said.code == 0, qPrintable(said.error));
     QVERIFY2(said.output.contains("hooks.json"_L1), qPrintable(said.output));
     QVERIFY2(said.output.contains("/hooks in Codex"_L1), qPrintable(said.output));
@@ -270,7 +277,7 @@ void ReporterCommandsTest::installsForCodex()
     QVERIFY(hooks.readAll().contains("--agent codex"));
     hooks.close();
 
-    said = run({u"status"_s, u"--dir"_s, folder, u"--account"_s, u"work"_s}); // it is known
+    said = run({u"status"_s, u"--dir"_s, folder}); // it is known
     QVERIFY2(said.output.contains(": installed"_L1), qPrintable(said.output));
 #ifdef Q_OS_WIN // elsewhere one can be in a folder that every user has
     QVERIFY2(said.output.contains("is not known: codex was not found"_L1), qPrintable(said.output));
@@ -283,6 +290,34 @@ void ReporterCommandsTest::installsForCodex()
     QVERIFY(!hooks.open(QIODevice::ReadOnly) || !hooks.readAll().contains("highraven"));
     said = run({u"status"_s, u"--dir"_s, claude});
     QVERIFY2(said.output.endsWith(": installed"_L1), qPrintable(said.output));
+}
+
+void ReporterCommandsTest::turnsOnTheTaskList()
+{
+    const QString folder = at(u"codex home"_s);
+    QVERIFY(QDir().mkpath(folder + u"/sessions"_s)); // it has been used
+    QProcessEnvironment unused;
+    QVERIFY(highraven::testing::putFakeCodex(at(u"codex"_s), unused));
+    m_hasCodex = true;
+    const QStringList install{u"install"_s, u"--agent"_s, u"codex"_s};
+    Said said = run(install);
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QVERIFY2(said.output.contains("--task-list"_L1), qPrintable(said.output));
+    said = run({u"status"_s, u"--agent"_s, u"codex"_s});
+    QVERIFY2(said.output.contains("install --agent codex --task-list"_L1), qPrintable(said.output));
+    const QString other = at(u"codex two"_s); // of another account, which the command then names
+    QVERIFY(QDir().mkpath(other + u"/sessions"_s));
+    said = run(install + QStringList{u"--dir"_s, other});
+    QVERIFY2(said.output.contains("codex two\" --task-list"_L1), qPrintable(said.output));
+    said = run(install + QStringList{u"--task-list"_s}); // the hooks are there already
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QVERIFY2(said.output.contains("keeps a list"_L1), qPrintable(said.output));
+    said = run({u"status"_s, u"--agent"_s, u"codex"_s});
+    QVERIFY2(!said.output.contains("--task-list"_L1), qPrintable(said.output));
+
+    said = run({u"install"_s, u"--agent"_s, u"claude"_s, u"--dir"_s, folder, u"--task-list"_s});
+    QCOMPARE(said.code, 2);
+    QVERIFY2(said.error.contains("no setting"_L1), qPrintable(said.error));
 }
 
 void ReporterCommandsTest::installsForAntigravity()
@@ -330,14 +365,14 @@ void ReporterCommandsTest::writesTheSkill()
 {
     const QString folder = at(u"config"_s);
     QVERIFY(QDir().mkpath(folder));
-    Said said = run({u"skill"_s, u"--dir"_s, folder, u"--account"_s, u"my work"_s});
+    Said said = run({u"skill"_s, u"--dir"_s, folder});
     QVERIFY2(said.code == 0, qPrintable(said.error));
     QFile file(skillFile(folder));
     QVERIFY(file.open(QIODevice::ReadOnly));
     const QByteArray text = file.readAll();
     file.close();
     QVERIFY(text.startsWith("---\nname: highraven-summary\n"));
-    QVERIFY(text.contains(" summary --account 'my work' --text 'TEXT'"));
+    QVERIFY(text.contains(" summary --text 'TEXT'"));
     QVERIFY(!text.contains('\\')); // which bash would take away
     QCOMPARE(text.count('%'), 0);
     QCOMPARE(run({u"skill"_s, u"--dir"_s, folder}).code, 0); // over our own
@@ -392,6 +427,7 @@ void ReporterCommandsTest::summaryWithoutReporter()
     QCOMPARE(run({u"stop"_s}).code, 0);
     QVERIFY(run({u"summary"_s, u"--text"_s, u"x"_s}).error.contains("no session"_L1));
     QCOMPARE(spooled().size(), 0);
+    // With a label, as the skill of an older version has it.
     const Said said = run({u"summary"_s, u"--account"_s, u"work"_s, u"--text"_s,
                            u"The cart works;\n tests are in /home/someone/shop"_s},
                           u"s1"_s);
@@ -403,6 +439,20 @@ void ReporterCommandsTest::summaryWithoutReporter()
     QVERIFY(kept.contains("tests are in shop"));
     QVERIFY(!kept.contains("someone/shop"));
     QVERIFY(!isReporterRunning());
+}
+
+// Also what a session says of itself, which goes the hooks' way.
+void ReporterCommandsTest::pausesAndResumes()
+{
+    QCOMPARE(run({u"pause"_s}).code, 0);
+    QVERIFY(run({u"status"_s}).output.contains("tracking is paused"_L1));
+    const QStringList summary{u"summary"_s, u"--text"_s, u"Fixing it"_s, u"--session"_s, u"a"_s};
+    const Said refused = run(summary);
+    QCOMPARE(refused.code, 1);
+    QVERIFY2(refused.error.contains("paused"_L1), qPrintable(refused.error));
+    QCOMPARE(spooled().size(), 0);
+    QCOMPARE(run({u"resume"_s}).code, 0);
+    QVERIFY(!run({u"status"_s}).output.contains("paused"_L1));
 }
 
 void ReporterCommandsTest::links()

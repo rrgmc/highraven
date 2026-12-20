@@ -6,6 +6,7 @@
 #include <QDesktopServices>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QResizeEvent>
 #include <QScrollBar>
 
 #include <utility>
@@ -82,8 +83,13 @@ QUrl RowListView::linkAt(const QPoint &position) const
     return part ? part->link : QUrl();
 }
 
+// The middle button never gets to the base class, which would select the row, or begin to drag it.
 void RowListView::mousePressEvent(QMouseEvent *event)
 {
+    if (event->button() == Qt::MiddleButton) {
+        m_middleKey = m_model->keyAt(indexAt(event->position().toPoint()).row());
+        return;
+    }
     m_pressedLink =
         event->button() == Qt::LeftButton ? linkAt(event->position().toPoint()) : QUrl();
     QListView::mousePressEvent(event);
@@ -91,6 +97,14 @@ void RowListView::mousePressEvent(QMouseEvent *event)
 
 void RowListView::mouseReleaseEvent(QMouseEvent *event)
 {
+    if (event->button() == Qt::MiddleButton) {
+        // By the key: the rows can move in between.
+        const QString key = std::exchange(m_middleKey, {});
+        const QModelIndex index = indexAt(event->position().toPoint());
+        if (!key.isEmpty() && index.isValid() && m_model->keyAt(index.row()) == key)
+            emit middleClicked(index, event->modifiers());
+        return;
+    }
     QListView::mouseReleaseEvent(event);
     const QUrl link = std::exchange(m_pressedLink, {});
     if (!link.isEmpty() && event->button() == Qt::LeftButton &&
@@ -100,6 +114,8 @@ void RowListView::mouseReleaseEvent(QMouseEvent *event)
 
 void RowListView::mouseMoveEvent(QMouseEvent *event)
 {
+    if (event->buttons() == Qt::MiddleButton)
+        return;
     QListView::mouseMoveEvent(event);
     if (event->buttons() == Qt::NoButton) {
         viewport()->setCursor(linkAt(event->position().toPoint()).isEmpty()
@@ -110,6 +126,8 @@ void RowListView::mouseMoveEvent(QMouseEvent *event)
 
 void RowListView::mouseDoubleClickEvent(QMouseEvent *event)
 {
+    if (event->button() == Qt::MiddleButton)
+        return; // the first click has done it
     QListView::mouseDoubleClickEvent(event);
     const QPoint position = event->position().toPoint();
     if (event->button() != Qt::LeftButton || !linkAt(position).isEmpty())
@@ -131,6 +149,15 @@ void RowListView::keyPressEvent(QKeyEvent *event)
         return;
     }
     QListView::keyPressEvent(event);
+}
+
+void RowListView::resizeEvent(QResizeEvent *event)
+{
+    QListView::resizeEvent(event);
+    // The height of a row goes by the width, and a list from top to bottom places its rows again
+    // only for another height of its own.
+    if (event->size().width() != event->oldSize().width())
+        scheduleDelayedItemsLayout();
 }
 
 } // namespace highraven

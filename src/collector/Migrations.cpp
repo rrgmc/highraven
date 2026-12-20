@@ -132,6 +132,10 @@ const QList<QStringList> &migrations()
             "    removed_at     TEXT NOT NULL DEFAULT ''"
             ")"_s,
         },
+        // 5. The names that I gave the accounts. Which accounts there are, the sessions say.
+        {
+            u"CREATE TABLE account_names (id TEXT PRIMARY KEY, name TEXT NOT NULL)"_s,
+        },
     };
     return steps;
 }

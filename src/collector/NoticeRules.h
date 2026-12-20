@@ -2,6 +2,7 @@
 
 #include "protocol/Session.h"
 
+#include <QJsonObject>
 #include <QJsonValue>
 #include <QList>
 #include <QString>
@@ -26,6 +27,11 @@ struct NoticeRules {
     bool stuck = false;
     bool ciFailed = false; // decided from what the forges say
     bool prMerged = false;
+    // From the session's status (docs/protocol.md, "Status").
+    bool prBlocked = true;
+    bool readyToMerge = true;
+    bool allMerged = true;
+    bool notLanded = false;
     std::chrono::milliseconds after = std::chrono::minutes(1);
     std::chrono::milliseconds mayNeedInputAfter = std::chrono::minutes(3);
     Computers computers = Computers::InUse;
@@ -38,6 +44,10 @@ struct NoticeRules {
     // Reads {"error": true, "after": "2m"}. What is not there keeps its default. Gives nothing for
     // a wrong name or value, and says which in `error`.
     static std::optional<NoticeRules> fromJson(const QJsonValue &json, QString &error);
+    // Puts what differs from `before` into `json`, so that fromJson() gives it back.
+    void writeChanges(const NoticeRules &before, QJsonObject &json) const;
+
+    bool operator==(const NoticeRules &) const = default;
 };
 
 // Something that a session waits for, as long as it does.

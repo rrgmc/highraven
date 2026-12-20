@@ -3,6 +3,8 @@
 #include "reporter/SessionQueues.h"
 
 #include <QJsonArray>
+#include <QJsonDocument>
+#include <QRegularExpression>
 #include <QSemaphore>
 #include <QSignalSpy>
 #include <QTest>
@@ -55,8 +57,12 @@ private slots:
     void anEndForgets();
     void theSkillsReply();
     void theSkillsCommand();
+    void theAccountStays();
     void commandsOfUnknownSessions();
     void theSameEventAgain();
+    void followsTheTasks();
+    void saysWhatItCannotRead();
+    void aTranscriptWithoutReplies();
     void aQueueThatIsFull();
     void manyAtOnce();
 
@@ -84,8 +90,9 @@ void SessionQueuesTest::init()
 
 void SessionQueuesTest::start(SessionQueues::Options options)
 {
-    m_queues = std::make_unique<SessionQueues>(m_fixture->paths, m_fixture->config,
-                                               m_fixture->cache, m_fixture->sink, nullptr, options);
+    m_queues =
+        std::make_unique<SessionQueues>(m_fixture->paths, m_fixture->config, m_fixture->cache,
+                                        m_fixture->sink, nullptr, &m_fixture->accounts, options);
     m_queues->setHandled([this](const QString &id) { m_handled.append(id); });
 }
 
@@ -106,7 +113,8 @@ void SessionQueuesTest::inTheOrderTheyCame()
     QCOMPARE(m_handled.size(), 6);
     const Event &prompt = m_fixture->sink.events[1];
     QCOMPARE(prompt.machine, u"laptop"_s);
-    QCOMPARE(prompt.account, u"work"_s);
+    QCOMPARE(prompt.accountPlace, u"~/.claude"_s);
+    QVERIFY(!prompt.accountId.isEmpty());
     QCOMPARE(prompt.title, u"Fix it"_s);
 }
 
@@ -182,6 +190,30 @@ void SessionQueuesTest::saysWhereItWorks()
     QCOMPARE(tools->branch, u"main"_s);
     QCOMPARE(tools->headSha, commit);
     QCOMPARE(tools->dir, u"tools"_s); // no path to it
+    QVERIFY(!tools->isWorktree);
+
+    m_fixture->write(u"shop/.claude/worktrees/tree/.git"_s,
+                     "gitdir: ../../../.git/worktrees/tree\n");
+    m_fixture->write(u"shop/.git/worktrees/tree/HEAD"_s, "ref: refs/heads/cart\n");
+    m_fixture->write(u"shop/.git/worktrees/tree/commondir"_s, "../..\n");
+    const QString tree = m_fixture->at(u"shop/.claude/worktrees/tree"_s);
+    take(hook(3, u"UserPromptSubmit"_s, {{"cwd"_L1, tree}})); // the shell only went there
+    QTRY_COMPARE(m_fixture->sink.events.size(), 3);
+    QCOMPARE(m_fixture->sink.events[2].repos.value_or(QList<Repo>()).size(), 2);
+    take(hook(4, u"PostToolUse"_s,
+              {{"cwd"_L1, tree},
+               {"tool_name"_L1, "EnterWorktree"_L1},
+               {"tool_input"_L1, QJsonObject{{"name"_L1, "tree"_L1}}}}));
+    QTRY_COMPARE(m_fixture->sink.events.size(), 4);
+    const QList<Repo> moved = m_fixture->sink.events[3].repos.value_or(QList<Repo>());
+    QCOMPARE(moved.size(), 3);
+    QStringList folders;
+    for (const Repo &repo : moved) {
+        folders.append(repo.dir); // the main checkout holds the folder too, but is not "."
+        QCOMPARE(repo.isWorktree, repo.dir == "."_L1);
+    }
+    folders.sort();
+    QCOMPARE(folders, (QStringList{u"."_s, u"shop"_s, u"tools"_s}));
 }
 
 // A worktree is deleted once its work is merged.
@@ -425,7 +457,8 @@ void SessionQueuesTest::theSkillsReply()
     QCOMPARE(summary.summary, u"The cart works. Tests next."_s);
     QCOMPARE(summary.summarySource, SummarySource::Manual);
     QCOMPARE(summary.id, u"00000000000000000000000000000002-summary"_s);
-    QCOMPARE(summary.account, u"work"_s);
+    QCOMPARE(summary.accountPlace, u"~/.claude"_s);
+    QVERIFY(!summary.accountId.isEmpty());
 }
 
 void SessionQueuesTest::theSkillsCommand()
@@ -439,7 +472,39 @@ void SessionQueuesTest::theSkillsCommand()
     take(hook(3, u"Stop"_s, {{"last_assistant_message"_L1, "The cart works."_L1}}));
     QTRY_VERIFY(isDone());
     QCOMPARE(m_fixture->sink.types(), u"turn.start summary turn.end"_s); // once
-    QCOMPARE(m_fixture->sink.events[1].account, u"work"_s);              // known here
+    // Known here, from the hooks: the command was not told it.
+    QCOMPARE(m_fixture->sink.events[1].accountId, m_fixture->sink.events[0].accountId);
+    QVERIFY(!m_fixture->sink.events[1].accountId.isEmpty());
+}
+
+// An event whose processes are hidden may be the app's or not.
+void SessionQueuesTest::theAccountStays()
+{
+    HandOver first = hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix it"_L1}});
+    first.appEmail = u"someone@example.com"_s;
+    first.processes = {{10, u"1"_s, u"C:\\x\\claude.exe"_s},
+                       {9, u"1"_s, u"C:\\x\\WindowsApps\\Claude_1\\app\\claude.exe"_s}};
+    HandOver hidden = hook(2, u"PermissionRequest"_s, {{"tool_name"_L1, "Bash"_L1}});
+    hidden.appEmail = first.appEmail;
+    HandOver unknown = hook(3, u"UserPromptSubmit"_s, {{"prompt"_L1, "x"_L1}}, u"s2"_s);
+    unknown.appEmail = first.appEmail;
+    take(first);
+    take(hidden);
+    take(unknown);
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.events.size(), 3);
+    const auto of = [this](const QString &session) {
+        QStringList places;
+        for (const Event &event : std::as_const(m_fixture->sink.events)) {
+            if (event.sessionId == session)
+                places.append(event.accountPlace);
+        }
+        return places;
+    };
+    QCOMPARE(of(u"s1"_s), QStringList({u"Claude Desktop"_s, u"Claude Desktop"_s}));
+    QCOMPARE(of(u"s2"_s), QStringList{u"~/.claude"_s}); // all that can be said of it
+    for (const Event &event : std::as_const(m_fixture->sink.events))
+        QVERIFY(!QJsonDocument(event.toJson()).toJson().contains("someone"));
 }
 
 void SessionQueuesTest::commandsOfUnknownSessions()
@@ -462,6 +527,105 @@ void SessionQueuesTest::theSameEventAgain()
     QCOMPARE(m_fixture->cache.find(u"claude:s1"_s)->prompts.size(), 1);
     QCOMPARE(m_fixture->sink.events.size(), 2);
     QCOMPARE(m_fixture->sink.events[0].id, m_fixture->sink.events[1].id); // counted once
+}
+
+// The collector is told of each change once, and the next event says what could not go out.
+void SessionQueuesTest::followsTheTasks()
+{
+    int number = 0;
+    const auto send = [&](const QString &name, const QJsonObject &input) {
+        ++number;
+        take(hook(number, name, input, u"s1"_s, kMorning.addSecs(number)));
+        return QTest::qWaitFor([this] { return isDone(); });
+    };
+    const auto tool = [&](const QString &name, const QJsonObject &input) {
+        return send(u"PostToolUse"_s, {{"tool_name"_L1, name}, {"tool_input"_L1, input}});
+    };
+    const auto step = [](const QString &text, const QString &status) {
+        return QJsonObject{{"content"_L1, text}, {"status"_L1, status}};
+    };
+    const QString plan = u"mcp__ccd_turn__update_plan"_s;
+    const QList<Event> &events = m_fixture->sink.events;
+    const auto told = [&] {
+        if (!events.last().tasks)
+            return u"nothing"_s;
+        QStringList told;
+        for (const Task &task : *events.last().tasks)
+            told.append(task.text + u' ' + toText(task.status));
+        return told.join(u", "_s);
+    };
+
+    QVERIFY(send(u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix it"_L1}}));
+    QCOMPARE(told(), u"nothing"_s);
+    QVERIFY(tool(plan, {{"items"_L1, QJsonArray{step(u"Look"_s, u"in_progress"_s),
+                                                step(u"Test"_s, u"pending"_s)}}}));
+    QCOMPARE(events.size(), 2);
+    QCOMPARE(told(), u"Look in_progress, Test pending"_s);
+    QVERIFY(events.last().tasks->first().startedAt == events.last().time);
+    QVERIFY(tool(u"Read"_s, {}));
+    QCOMPARE(events.size(), 2); // a heartbeat
+    QVERIFY(tool(plan, {{"advance"_L1, true}}));
+    QCOMPARE(events.size(), 3);
+    QCOMPARE(told(), u"Look completed, Test in_progress"_s);
+
+    m_fixture->sink.isFull = true;
+    QVERIFY(tool(u"mcp__ccd_turn__wrap_up"_s, {{"recap"_L1, "Done."_L1}}));
+    QCOMPARE(m_fixture->sink.refused, 1);
+    m_fixture->sink.isFull = false;
+    QVERIFY(send(u"Stop"_s, {}));
+    QCOMPARE(events.last().type, EventType::TurnEnd);
+    QCOMPARE(told(), u"Look completed, Test completed"_s);
+    QVERIFY(send(u"Stop"_s, {}));
+    QCOMPARE(told(), u"nothing"_s);
+    QVERIFY(send(u"UserPromptSubmit"_s, {{"prompt"_L1, "And now"_L1}}));
+    QCOMPARE(told(), QString()); // an empty list
+}
+
+// A tool that writes in another way costs what it said, and no event.
+void SessionQueuesTest::saysWhatItCannotRead()
+{
+    const auto plan = [this](int number, const QJsonObject &input) {
+        take(hook(number, u"PostToolUse"_s,
+                  {{"tool_name"_L1, "mcp__ccd_turn__update_plan"_L1}, {"tool_input"_L1, input}},
+                  u"s1"_s, kMorning.addSecs(number)));
+        return QTest::qWaitFor([this] { return isDone(); });
+    };
+    const QJsonObject step{{"content"_L1, "Test"_L1}, {"status"_L1, "in_progress"_L1}};
+    const QJsonObject list{{"items"_L1, QJsonArray{step}}};
+    const QList<Event> &events = m_fixture->sink.events;
+    QVERIFY(plan(1, list));
+    QVERIFY(!events.last().unreadable);
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot read the task list"_s));
+    QVERIFY(plan(2, {{"plan"_L1, "Test"_L1}}));
+    QCOMPARE(events.size(), 2);
+    QCOMPARE(events.last().unreadable.value_or(QStringList()), QStringList{u"task_list"_s});
+    QVERIFY(events.last().tasks && events.last().tasks->isEmpty()); // the old one is not true now
+    QCOMPARE(m_queues->formats().problems().size(), 1);
+    QVERIFY(plan(3, list));
+    QVERIFY(events.last().unreadable && events.last().unreadable->isEmpty());
+    QCOMPARE(events.last().tasks->size(), 1);
+    QVERIFY(m_queues->formats().problems().isEmpty());
+
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot read its hooks"_s));
+    HandOver other = hook(4, u"Stop"_s);
+    other.input = {{"event"_L1, "Stop"_L1}};
+    take(other);
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_handled.size(), 4); // it does not stay in the spool
+    QCOMPARE(m_queues->formats().problems().size(), 1);
+}
+
+void SessionQueuesTest::aTranscriptWithoutReplies()
+{
+    m_options.transcriptWait = 30ms;
+    start(m_options);
+    m_fixture->write(u"t.jsonl"_s, "{\"kind\":\"answer\"}\n");
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"the transcript has no replies"_s));
+    take(hook(1, u"Stop"_s, {{"transcript_path"_L1, m_fixture->at(u"t.jsonl"_s)}}));
+    QTRY_VERIFY(isDone());
+    const Event &end = m_fixture->sink.events.last();
+    QCOMPARE(end.type, EventType::TurnEnd);
+    QCOMPARE(end.unreadable.value_or(QStringList()), QStringList{u"tokens"_s});
 }
 
 void SessionQueuesTest::aQueueThatIsFull()

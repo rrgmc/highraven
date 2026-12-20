@@ -25,15 +25,21 @@ public:
     // "Open in Claude", where the session's question can be answered. Adds nothing for a session
     // that cannot be opened from this computer.
     static void addOpen(QMenu *menu, CollectorData &data, const Session &session);
+    // For a middle click on a row: opens the agent's app, and never the browser in place of it.
+    // With Shift it opens the page in the browser. False when there was nothing to open.
+    static bool openAtMiddleClick(CollectorData &data, const QString &session,
+                                  Qt::KeyboardModifiers modifiers);
     static OpenPlan openPlan(CollectorData &data, const Session &session);
     // "Open in Claude", with the account when there are several.
     static QString openText(CollectorData &data, const Session &session);
     static QString openPageText();
     static void openLink(CollectorData &data, const QString &link);
     static void addPulls(QMenu *menu, const Session &session);
-    static void addManageCategories(QMenu *menu, CollectorData &data);
+    // The windows for the categories and for the names of the accounts.
+    static void addManage(QMenu *menu, CollectorData &data);
 
     static void manageCategories(CollectorData &data, QWidget *parent);
+    static void manageAccounts(CollectorData &data, QWidget *parent);
 };
 
 } // namespace highraven

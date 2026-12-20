@@ -240,10 +240,22 @@ void TrayTest::reporterViews_data()
     QTest::newRow("lost") << reporter(
                                  {{"name"_L1, "home"_L1}, {"reached"_L1, true}, {"dropped"_L1, 3}})
                           << Health::Trouble << u"home: 3 events were too many, and are lost"_s;
+    QJsonObject paused = reporter(good);
+    paused.insert("paused"_L1, true);
+    QTest::newRow("paused") << paused << Health::Waiting << u"Tracking is paused"_s;
     QJsonObject off = reporter(good);
     off.insert("notifications"_L1, QJsonObject{{"on"_L1, true}, {"system"_L1, "off"_L1}});
     QTest::newRow("turned off in the system")
         << off << Health::Good << u"Notifications are off in the system's settings"_s;
+    const QJsonObject list{{"agent"_L1, "Claude Code"_L1}, {"what"_L1, "the task list"_L1}};
+    const QJsonObject use{{"agent"_L1, "Codex"_L1}, {"what"_L1, "the use of tokens"_L1}};
+    QJsonObject changed = reporter(good);
+    changed.insert("unreadable"_L1, QJsonArray{list});
+    QTest::newRow("a changed format")
+        << changed << Health::Good << u"Cannot read the task list of Claude Code"_s;
+    changed.insert("unreadable"_L1, QJsonArray{list, use});
+    QTest::newRow("two of them") << changed << Health::Good
+                                 << u"Cannot read the task list of Claude Code, and 1 more"_s;
 }
 
 void TrayTest::reporterViews()

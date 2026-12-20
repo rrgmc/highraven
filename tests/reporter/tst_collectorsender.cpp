@@ -187,6 +187,8 @@ void CollectorSenderTest::waitsForItsCollector()
     m_collector->listen();
     QTRY_COMPARE_WITH_TIMEOUT(m_collector->taken, ids(1, 5), 20000);
     QTRY_VERIFY(sender().lastError().isEmpty());
+    // Reporter must have read the answer too, or it rightly sends all of them again.
+    QTRY_COMPARE(sender().queue().count(), 0);
     // It goes away again, in the middle of a day.
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot be sent to"_s));
     m_collector->close();

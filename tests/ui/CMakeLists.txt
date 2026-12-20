@@ -22,7 +22,7 @@ highraven_add_test(tst_mainwindow
     LIBRARIES highraven_ui)
 
 # The real panels, over the real collector library.
-foreach(test tst_manysessions tst_sessionpanel tst_sessionwindows)
+foreach(test tst_manysessions tst_sessionwindows)
     highraven_add_test(${test}
         SOURCES ${test}.cpp LivePanels.h RealPanels.h UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
@@ -32,9 +32,19 @@ if(HIGHRAVEN_SANITIZE) # many times slower, so its times say nothing
     target_compile_definitions(tst_manysessions PRIVATE HIGHRAVEN_SANITIZED)
 endif()
 
+# One file for each topic of the session list. A test of something new gets its own.
+foreach(test tst_paneldialogs tst_panelsettings tst_sessionpanel tst_sessionrows)
+    highraven_add_test(${test}
+        SOURCES ${test}.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
+        LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
+            highraven_test_samples)
+endforeach()
+
 # Pictures of the windows, to look at: cmake --build ... --target highraven_pictures
 highraven_add_program(highraven_pictures
     SOURCES pictures.cpp RealPanels.h
     LIBRARIES highraven_ui highraven_tray highraven_collector_core highraven_secure_test_support
-            highraven_reporter_tray_core highraven_test_samples)
+            highraven_reporter_tray_core highraven_collector_tray_core
+            highraven_test_samples highraven_test_support)
+add_dependencies(highraven_pictures fake_codex)
 set_target_properties(highraven_pictures PROPERTIES EXCLUDE_FROM_ALL TRUE)

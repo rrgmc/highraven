@@ -293,14 +293,20 @@ void PinnedClientTest::saysWhenNobodyAnswers()
     PinnedClient client(home());
     // A name is looked up again for its other addresses, but not where Qt has tried them already:
     // Windows takes about 4 s to refuse each one, so trying them twice would pass the usual limit.
+    // Both at once, as that is long enough.
+    QList<std::pair<PinnedAnswer, qint64>> answers;
+    QElapsedTimer timer;
+    timer.start();
     for (const char *host : {"127.0.0.1", "localhost"}) {
         client.setAddress(QString::fromLatin1(host), port);
-        QElapsedTimer timer;
-        timer.start();
-        const PinnedAnswer got = waitFor(client.send("GET", "/", {}, 30s));
+        connect(client.send("GET", "/", {}, 30s), &PinnedReply::finished, this,
+                [&](const PinnedAnswer &got) { answers.append({got, timer.elapsed()}); });
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(answers.size(), 2, 35000);
+    for (const auto &[got, took] : std::as_const(answers)) {
         QCOMPARE(got.result, Result::Unreachable);
         QVERIFY(!got.error.isEmpty());
-        QVERIFY2(timer.elapsed() < 10000, qPrintable(QString::number(timer.elapsed())));
+        QVERIFY2(took < 10000, qPrintable(QString::number(took)));
     }
     // It ends once, whenever the client goes: before the first try fails, or during the rest.
     for (const int wait : {0, 1, 2, 5}) {
@@ -381,7 +387,7 @@ void PinnedClientTest::saysWhenTheAnswerBreaksOff()
     PinnedClient client(home());
     client.setAddress(QStringLiteral("127.0.0.1"), server.port());
     PinnedReply *reply = client.send("GET", "/", {}, cleanly ? 2s : 30s);
-    QTRY_VERIFY(!server.received().isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(!server.received().isEmpty(), 20000); // a busy machine's handshake
     server.socket()->write(half);
     if (cleanly) {
         server.socket()->disconnectFromHost();
@@ -403,7 +409,7 @@ void PinnedClientTest::aborts()
     client.setAddress(QStringLiteral("127.0.0.1"), server.port());
     PinnedReply *reply = client.send("GET", "/");
     QSignalSpy finished(reply, &PinnedReply::finished);
-    QTRY_VERIFY(!server.received().isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(!server.received().isEmpty(), 20000); // a busy machine's handshake
     reply->abort();
     QCOMPARE(finished.count(), 1);
     QCOMPARE(finished.first().first().value<PinnedAnswer>().result, Result::Aborted);

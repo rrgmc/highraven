@@ -46,6 +46,7 @@ private slots:
     void cleansTheWaitOnCi_data();
     void cleansTheWaitOnCi();
     void tellsNoRepositoriesFromNotSaid();
+    void cleansTasks();
     void opensOnlyKnownLinks_data();
     void opensOnlyKnownLinks();
     void agentDataNeverTakesAFieldsPlace();
@@ -73,18 +74,23 @@ void EventTest::keepsEveryField()
 {
     const QByteArray texts[] = {
         R"({"v":1,"id":"e1","type":"turn.end","agent":"claude","agent_version":"2.1.0",
-            "native_event":"Stop","machine":"laptop","account":"work","session_id":"s1",
+            "native_event":"Stop","machine":"laptop","account":"work","account_id":"0a1b",
+            "account_place":"~/.claude-work","session_id":"s1",
             "turn_id":"t1","time":"2026-12-18T10:30:00.125Z","cwd":"/code/shop",
             "project":"example/shop","title":"Add a cart","title_source":"custom",
             "stop_reason":"end_turn","wait_pr":"https://github.com/example/shop/pull/4",
             "background":true,
             "needs":{"reason":"question","message":"Which one?","tool":"Ask","subagent_id":"a1"},
             "repos":[{"dir":".","repo":"github.com/example/shop","branch":"cart",
-                      "head_sha":"0123abcd","touched_at":"2026-12-18T10:29:00.000Z"}],
+                      "head_sha":"0123abcd","touched_at":"2026-12-18T10:29:00.000Z",
+                      "worktree":true}],
             "tokens":{"model":"large","context":50000,"window":200000,"input":10,"cache_write":20,
                       "cache_read":30,"output":40},
             "open":{"web":"https://claude.ai/code/session_01AB","app":"claude://claude.ai/code/session_01AB",
                     "local":"claude://claude.ai/epitaxy/local_1a-2b"},
+            "tasks":[{"text":"Look","status":"completed"},
+                     {"text":"Build","status":"in_progress","started_at":"2026-12-18T10:29:30.000Z"}],
+            "unreadable":["tokens"],
             "claude":{"remote_control":true}})",
         R"({"v":1,"id":"e2","type":"subagent.start","agent":"claude","machine":"laptop",
             "session_id":"s1","subagent_id":"a1","subagent_type":"Explore",
@@ -235,6 +241,34 @@ void EventTest::tellsNoRepositoriesFromNotSaid()
     QVERIFY(none->repos);
     QVERIFY(none->repos->isEmpty());
     QVERIFY(none->toJson().contains("repos"_L1));
+}
+
+void EventTest::cleansTasks()
+{
+    QVERIFY(!Event::fromJson(minimal())->tasks);
+    QVERIFY(Event::fromJson(with(minimal(), "tasks"_L1, QJsonArray()))->tasks);
+    QJsonArray tasks{QJsonObject{{"text"_L1, "a\n b"_L1}, {"status"_L1, "someday"_L1}},
+                     QJsonObject(), "c"_L1,
+                     QJsonObject{{"text"_L1, QString(500, u'x')}, {"status"_L1, "completed"_L1}}};
+    const auto read = Event::fromJson(with(minimal(), "tasks"_L1, tasks))->tasks;
+    QVERIFY(read);
+    QCOMPARE(read->size(), 2);
+    QCOMPARE(read->first().text, u"a b"_s);
+    QCOMPARE(read->first().status, Task::Status::Pending);
+    QCOMPARE(read->last().text.size(), kMaxTask);
+    const QJsonArray failed{QJsonObject{{"text"_L1, "a"_L1}, {"status"_L1, "failed"_L1}}};
+    const auto over = Event::fromJson(with(minimal(), "tasks"_L1, failed))->tasks;
+    QCOMPARE(over->first().status, Task::Status::Failed);
+    QCOMPARE(over->first().toJson().value("status"_L1), QJsonValue("failed"_L1));
+    QCOMPARE(completedTasks(*over), 0);
+    QVERIFY(isOver(*over));
+    const QJsonValue first = tasks.first();
+    for (int i = 0; i < 100; ++i)
+        tasks.append(first);
+    QCOMPARE(Event::fromJson(with(minimal(), "tasks"_L1, tasks))->tasks->size(), kMaxTasks);
+    const QJsonObject link = with(minimal(u"pr.link"_s), "pr_urls"_L1,
+                                  QJsonArray{"https://github.com/example/shop/pull/4"_L1});
+    QVERIFY(!Event::fromJson(with(link, "tasks"_L1, tasks))->tasks);
 }
 
 void EventTest::opensOnlyKnownLinks_data()

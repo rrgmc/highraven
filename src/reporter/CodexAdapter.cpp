@@ -1,6 +1,7 @@
 #include "reporter/CodexAdapter.h"
 
 #include "reporter/CodexHooks.h"
+#include "reporter/CodexServer.h"
 #include "reporter/CodexTools.h"
 #include "reporter/CodexTranscript.h"
 #include "reporter/HandOver.h"
@@ -144,6 +145,15 @@ public:
     {
         return codexTrust(hooks, QProcessEnvironment::systemEnvironment());
     }
+    bool hasTaskSetting() const override { return true; }
+    std::optional<bool> keepsTasks(const QString &folder, QString *error) const override
+    {
+        return codexKeepsTasks(folder, QProcessEnvironment::systemEnvironment(), error);
+    }
+    bool setKeepsTasks(const QString &folder, bool on, QString *error) const override
+    {
+        return setCodexKeepsTasks(folder, on, QProcessEnvironment::systemEnvironment(), error);
+    }
     QString sessionOfShell() const override
     {
         return qEnvironmentVariable("CODEX_SESSION_ID").trimmed();
@@ -182,7 +192,6 @@ std::optional<AgentEvent> readCodexEvent(const HandOver &handOver)
     event.sessionId = input.value("session_id"_L1).toString();
     event.subagentId = input.value("agent_id"_L1).toString();
     event.time = Time(std::chrono::milliseconds(handOver.at.toMSecsSinceEpoch()));
-    event.account = handOver.account;
     event.cwd = cleanPath(input.value("cwd"_L1));
     if (event.sessionId.isEmpty())
         return std::nullopt;
@@ -196,6 +205,7 @@ std::optional<AgentEvent> readCodexEvent(const HandOver &handOver)
     const ToolCall call =
         codexCall(input.value("tool_name"_L1).toString(), input.value("tool_input"_L1).toObject(),
                   input.value("tool_response"_L1));
+    read.check.add(call.check);
     const bool ofSession = event.subagentId.isEmpty();
     switch (event.type) {
     case EventType::SessionStart:
@@ -230,6 +240,8 @@ std::optional<AgentEvent> readCodexEvent(const HandOver &handOver)
             break;
         event.type = EventType::InputRequired;
         event.needs = question(call);
+        read.check.expect(Reading::Question, !event.needs->message.isEmpty(),
+                          u"%1 has no questions[0].question"_s.arg(call.tool));
         event.needs->subagentId = event.subagentId;
         if (call.tool == kCodexAsks && ofSession)
             read.question = event.needs->message;
