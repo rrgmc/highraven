@@ -84,6 +84,43 @@ QString state(const Session &session)
     return session.mayNeedInput() ? tr("May need you") : state(session.state);
 }
 
+QString status(SessionStatus::Kind kind)
+{
+    using Kind = SessionStatus::Kind;
+    switch (kind) {
+    case Kind::NeedsYou:
+        return tr("Needs you");
+    case Kind::PullBlocked:
+        return tr("PR blocked");
+    case Kind::ReadyToMerge:
+        return tr("Ready to merge");
+    case Kind::YourTurn:
+        return tr("Your turn");
+    case Kind::NotLanded:
+        return tr("Not landed");
+    case Kind::Merged:
+        return tr("Merged");
+    case Kind::Waiting:
+        return tr("Waiting");
+    case Kind::Working:
+        return state(SessionState::Working);
+    case Kind::Idle:
+        return state(SessionState::Idle);
+    case Kind::Ended:
+        return state(SessionState::Ended);
+    case Kind::Unknown:
+        break;
+    }
+    return state(SessionState::Unknown);
+}
+
+QString status(const Session &session)
+{
+    using Kind = SessionStatus::Kind;
+    const Kind kind = session.status.kind;
+    return kind == Kind::NeedsYou || kind == Kind::Working ? state(session) : status(kind);
+}
+
 QString state(const Activity &entry)
 {
     return entry.isInferred && entry.state == SessionState::NeedsInput ? tr("May need you")
@@ -237,6 +274,10 @@ QString filter(const SessionFilter &filter)
     addField(parts, filter.state, [](const QString &value) {
         const auto known = sessionStateFromText(value);
         return (known ? state(*known) : value).toLower();
+    });
+    addField(parts, filter.status, [](const QString &value) {
+        const auto known = statusKindFromText(value);
+        return known ? status(*known) : value;
     });
     addField(parts, filter.category, [](const QString &value) {
         return value.isEmpty() ? uncategorized().toLower() : value;

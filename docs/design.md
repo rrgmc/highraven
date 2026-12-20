@@ -290,7 +290,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 | Panel | Shows | Filter | Grouping | Order |
 |---|---|---|---|---|
-| **Session list** | collapsible groups, one line per session with its badges, and an optional summary line | yes | any of category, project, machine, account, state (and agent), in any order, or none | needs input first, last activity, start, or title |
+| **Session list** | collapsible groups, one line per session with its badges, and an optional summary line | yes | any of category, project, machine, account, status, state (and agent), in any order, or none | needs input first, status, last activity, start, or title |
 | **Activity** | the [activity feed](collector.md#activity): starts, turns, summaries, notices and ends | yes | none | newest first |
 | **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what Reporter says by itself | yes | none | newest first |
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's working time, and a day picker | yes | by hour | newest first |
@@ -306,7 +306,8 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 ### A session's line
 
-- **Always:** the state's badge, the title, the category's badge in its colour (italic when it comes from the project's default), the agent, project, machine and account that its groups don't already name, and the age.
+- **Always:** the badge of [its status](protocol.md#status), the title, the category's badge in its colour (italic when it comes from the project's default), the agent, project, machine and account that its groups don't already name, and the age.
+- **The status** is what I look for: "PR blocked", "Ready to merge", "Merged", "Your turn". Its tooltip gives the reason, and the state. The state that the agent reported follows in a badge of its own where it says something else, or as a dot in a narrow panel. "Needs you" and "Working" are not used there, as the state says more.
 - **The agent, project, machine and account** are pills: an outline with the field's icon and colour, and its name in the tooltip. They are not filled, because filled badges say how a session is doing, in colours much like these. When room is short the longest are cut first, then the last are left out, and at the least the agent's icon stays.
 - **The agent's pill** has its name, since an icon alone did not tell one agent from another, and its version in the tooltip. The icon is a small drawing of our own, never its maker's logo. An agent that we have no drawing for gets a robot. The icons are in `src/ui/style/Icons.cpp`.
 - **A guessed wait** ([protocol.md](protocol.md#guessed-waits)) reads "May need you", in a broken outline instead of a filled badge, with a paler edge. Filters, groups, counts and the order treat it as one that needs input, except that "needs input first" puts it after the certain ones. The state's tooltip says what the guess is made from.
@@ -317,11 +318,11 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.
 - **Working time** beside the age, with the waiting and idle times in its tooltip.
 - **One line per active repository,** most recently touched first. Active are those that the session worked in since its last prompt, else the one that it worked in last, and any with a pull request that is not merged or closed. A repository's main checkout is left out while the session or its subagents work in a worktree of the same repository: it is only where the work starts from. The [details window](#session-details) has them all. The line: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
-- **Attention:** a failing check on an open pull request gives the row the same edge as an error and a "checks failing" badge, without changing its state. The exception is a head commit on the default branch: that failure is the branch's, and would mark every session whose checkout sits on it.
+- **Attention:** a blocked pull request gives the row the same edge as an error, and a failing check on an open one also a "checks failing" badge, without changing the state. The exception is a head commit on the default branch: that failure is the branch's, and would mark every session whose checkout sits on it.
 - **Possibly stuck** and **stale** badges; stale and ended rows are faded.
 - **In a narrow panel** (below 600 pixels) the category, the pills and the numbers go to a line of their own, so that the title keeps its room.
 
-Default grouping: project, then machine. Groups holding a session that needs input come first, then by name; state groups go needs input, error, working, background, ready, idle, ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
+Default grouping: project, then machine. Groups holding a session that needs input come first, then by name; status groups go needs you, PR blocked, ready to merge, your turn, not landed, merged, waiting, working, idle, ended; state groups go needs input, error, working, background, ready, idle, ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
 
 ### A line of Activity, Notifications and Hours
 
@@ -329,15 +330,15 @@ These lists have a line for everything that happened, so each line is quiet: pil
 
 - **One line for a turn.** "Working" goes away once a later entry says what became of it: "Ready after 2 min", which is how long the session worked, without the time that it was possibly stuck. So "Working" stands only where the work goes on. The [timeline](#session-details) has every entry.
 - **The collector sends every change**, and the UI folds them. An entry ends a spell of work only when it says itself that the session was working, so a filter or a page that leaves some out never joins two turns. The time is missing while the start of the turn is on a page that is not loaded yet.
-- **The state** is a dot in its colour and a dim text at the right. Only what asks for me is in a badge: needs input, an error, possibly stuck, and among the notifications a failed check.
+- **The state** is a dot in its colour and a dim text at the right. Only what asks for me is in a badge: needs input, an error, possibly stuck, and among the notifications a failed check and a pull request that is blocked or ready to merge.
 - **The project** is a dim text in a column, without its owner. The machine and the account are in the title's tooltip, and have a column when the panel's settings say so (**Show the machine**, **Show the account**; the digest behind Hours has no account).
-- **One line high at every width**, and one more for a summary or for the question of a notice. A narrow panel leaves out the last column first and the project last, then how long the turn took, and then cuts the title.
+- **One line high at every width**, and one more for a summary, or for the question or the reason of a notice. A narrow panel leaves out the last column first and the project last, then how long the turn took, and then cuts the title.
 
 ### Session details
 
 A double click on a session, or a click on a notification, opens its **details window**: the timeline, the list of tasks, the summary, repositories, pull requests and checks, tokens, and working time. There is one window per session; opening it again brings it to the front. No dashboard changes.
 
-- **The header** has the title, the state and since when, the category, the project, machine and account as pills, and the commands: open it, set its category, archive it.
+- **The header** has the title, the status with its reason, the state and since when, the category, the project, machine and account as pills, and the commands: open it, set its category, archive it.
 - **Under it** are cards on the left, and the timeline on the right. A section with nothing to say is left out. In a narrow window the timeline goes below.
 - **The timeline** is newest first, with a dot in the state's colour for each change and how long that state lasted. An outlined dot is a guess, or something that changed no state, such as a notice. It leaves out what the state was before, which the line below says; that stays in the tooltip.
 - **The tasks** are those that the agent lists itself, as they stand: a tick for each that is done, a dot in the colour of "working" for the step in progress, with how long it goes on, and a ring for what is still to do.

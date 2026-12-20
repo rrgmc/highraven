@@ -43,6 +43,14 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
         states.append({toText(state), texts::state(state), colourOf(state)});
     addField(tr("State"), u"filterState"_s, states, &SessionFilter::state);
 
+    QList<Value> statuses;
+    using Kind = SessionStatus::Kind;
+    for (const Kind kind :
+         {Kind::NeedsYou, Kind::PullBlocked, Kind::ReadyToMerge, Kind::YourTurn, Kind::NotLanded,
+          Kind::Merged, Kind::Waiting, Kind::Working, Kind::Idle, Kind::Ended, Kind::Unknown})
+        statuses.append({toText(kind), texts::status(kind), colourOf(kind)});
+    addField(tr("Status"), u"filterStatus"_s, statuses, &SessionFilter::status);
+
     QList<Value> categories;
     for (const Category &category : collector.categories().categories)
         categories.append({category.name, category.name, QColor(category.colour)});
