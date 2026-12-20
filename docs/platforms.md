@@ -288,6 +288,67 @@ On the iPad, measured in the same way: **0.7 to 0.9 s** in five cold starts of a
 - The time from opening over mobile data, which needs a way in from outside such as Tailscale.
 - The notice service through a night and in the phone's deep sleep, its other types for longer than a few seconds, the battery exemption, and a restart of the phone.
 
+## One app (M14)
+
+The [checks](one-app.md#to-check-first) for an app that starts the headless collector, made with `probes/m14` (its README says how to build and run it). **Seen** on Windows 11 (10.0.26300), 2026-12-20, with the programs of 0.4.0 in a scratch folder. The rest is not checked yet: each item says how.
+
+### Time and memory (Windows, seen)
+
+A scratch collector with 35 days of one computer, made by `m14.py fill`: 50 sessions and about 3,400 events a day, which is more than a busy computer was seen to make, 119,000 events and a database of 87 MB. Then `m14.py measure`, five starts:
+
+| | empty | 35 days, one computer | 35 days, 5,600 events a day |
+|---|---|---|---|
+| until it listens | 0.06 s | 1.2 s (1.1 to 1.9) | 1.8 s |
+| `GET /sessions?archived=1` | 0.01 s | 0.1 s, 1,750 sessions, 1.4 MB | 0.12 s, 2,800 sessions, 2.2 MB |
+| memory after 30 s (working set, private) | 24 MB, 5 MB | 40 MB, 21 MB (peak 50) | 48 MB, 30 MB (peak 65) |
+| CPU while idle for 30 s | 0 | at most 0.03 s | at most 0.03 s |
+| stopping | 0.01 s | 0.02 s | 0.02 s |
+
+Reporter alone, beside it, had 18 MB (3 MB private) and no CPU while idle. So a collector beside every Reporter costs about twice Reporter's memory and a second at the start, and nothing while nobody asks it. It changes nothing in the design.
+
+### Ending with the app and at a sign-out (Windows)
+
+Seen:
+
+- **A collector started with no console has no top-level window** (`m14.py windows`): only Qt's message-only windows, which Windows does not tell of a sign-out. And as it loads `user32.dll`, Windows takes it for a program with windows, so its console handler gets no `CTRL_LOGOFF_EVENT` either ([Microsoft](https://learn.microsoft.com/en-us/windows/console/handlerroutine)). So at a sign-out it is ended without being told, unless the app stops it first.
+- **Ended like that, it loses nothing** (`m14.py kill`): killed right after 2,047 events were accepted, it left a `-wal` file of 2.2 MB, the copy of the database was whole and had every event, and it started again in 0.08 s. After a stop that was asked for there is no `-wal` file, which is how `m14.py after` tells the two apart.
+- **The launcher stops it at its own end:** closed, it ran `highraven-collector stop` in `aboutToQuit`, and the collector had ended 0.4 s later, with its database closed.
+- **It outlives the app:** with the launcher killed (`--leave`, `taskkill /f`), the collector went on, and `status` and `stop` found it.
+
+Not checked yet, for a person on Windows: **a real sign-out.**
+
+1. Start `m14-launcher --data <folder>` with a folder from `m14.py fill`, so that the database has something to write.
+2. Sign out, sign in again, and run `m14.py after <folder>`.
+3. Look for `commitDataRequest` and `stop (end of the session)` in the launcher's log, and whether the `-wal` file is gone. Then the same with `--leave`, which should leave a `-wal` file and a whole database.
+
+### The Windows firewall
+
+Not checked yet. On this computer the scripts above listen on loopback alone, which never asks, and no rule was changed. For a person:
+
+1. With `highraven-collector.exe` in a folder that the firewall has never seen (a new build folder, or a copy), start `m14-launcher --data <new folder>`: with no `config.json` the collector listens on every address.
+2. Look whether Windows asks, under which name (the program's description or its file name), and for which networks.
+3. Before answering, try from another computer: `curl -k https://<this computer>:<port>/healthz`, with the port from the collector's line in `m14-collector.out`. Does it answer at all, even with 401, or wait until it times out?
+4. Answer Allow for private networks, and try again. Cancel would make a rule that blocks the program.
+5. Afterwards, remove the rules that were made: Windows Defender Firewall, Advanced settings, Inbound Rules, the ones for that path.
+
+### macOS: the local network
+
+Not checked yet. On a Mac, with the launcher built with `-DCOLLECTOR=…`, so that the collector is inside its bundle as in the app, and signed as the release (`-DIDENTITY=…`):
+
+1. `open build/m14-launcher.app --args --data <new folder>`. With no `config.json` the collector listens on every address and answers discovery.
+2. From another computer of the network, look for it (`highraven` there, Connect to a Collector…, or `curl -k https://<mac>.local:<port>/healthz`).
+3. Look whether macOS asks about the local network, and under which name: the launcher's ("High Raven M14"), the collector's, or none. Then System Settings > Privacy & Security > Local Network: which entry is there?
+4. **After an upgrade:** build again with `-DVERSION=2` and the same identity, start it, and look whether it asks again and whether the other computer still reaches the collector. Also once with ad hoc signing, whose signature changes with each build.
+5. The same with the collector started from a terminal, for comparison: Terminal's permission may count for it.
+
+### macOS: the old collector's entry at sign-in
+
+Not checked yet. On a Mac with 0.4.0 installed and the collector set to start at sign-in, so that `~/Library/LaunchAgents/com.rangelreale.highraven.collector.plist` is there:
+
+1. Start the launcher and click **Remove the old collector's sign-in entry**: it does what the new app would do, `launchctl bootout` and deleting the file.
+2. Its log says whether each step worked. Then look at System Settings > General > Login Items & Extensions, and `sfltool dumpbtm`: is the entry gone, or is High Raven Collector still listed?
+3. Sign out and in again: does the old collector start?
+
 ## Qt
 
 - Qt's tray icon on Windows needs a window and a message loop, not a console.

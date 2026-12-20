@@ -43,6 +43,7 @@ Status: design, written 2026-12-20. Nothing of it is built. The work is in [mile
 - **The app speaks to it as any program beside it does:** over the local socket for its state, and over HTTPS with [the owner's token](protocol.md#the-collectors-own-machine) for the rest. It links nothing of the collector.
 - **A headless Reporter starts no collector.** When the hook started that one first, the app [takes over](design.md#reporter), and starts the collector then.
 - **Stopping the app stops both.** With computers that report to this one, it asks first and says how many.
+- **At a sign-out the app stops the collector** before it ends itself. On Windows nothing else tells the collector: it has no window, and is [ended without a word](platforms.md#ending-with-the-app-and-at-a-sign-out-windows). Ended so it loses nothing, but leaves its database to be tidied at the next start.
 - **A collector that runs as a service** belongs to administrators. The app shows that it is there, leaves it alone, and starts none of its own.
 
 ### The icon and the settings
@@ -186,7 +187,7 @@ What changes in [Security and privacy](design.md#security-and-privacy):
 
 ## To check first
 
-On real machines, before M14 is built, as each could change it:
+On real machines, before M14 is built, as each could change it. What was seen, and the steps of those still open, are in [platforms.md](platforms.md#one-app-m14): the time and memory, and what ending does to the collector on Windows, are checked; a real sign-out, the firewall and both checks on macOS are not yet.
 
 - **macOS:** whether the question about the local network is asked for a collector that another app started, under which name, and whether it counts after an upgrade. Whether the old collector's entry at sign-in can be taken away by the new app, or only by the old one.
 - **Windows:** the firewall asks by program, so the headless collector is a new one for it, and other computers may be shut out until somebody answers. Whether the collector closes its database properly at a sign-out when it has no window and the app ends at the same moment.
