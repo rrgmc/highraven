@@ -14,6 +14,16 @@ bool isInFront()
     return QApplication::activeWindow() != nullptr;
 }
 
+bool tellsBeforeMinimising()
+{
+    return false;
+}
+
+bool asksToMinimise(const QByteArray & /*eventType*/, const void * /*message*/)
+{
+    return false;
+}
+
 void setInDock(bool /*isThere*/) {}
 
 void whenReopened(std::function<void()> /*show*/) {}

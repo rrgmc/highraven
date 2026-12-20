@@ -220,6 +220,21 @@ bool isInFront()
     return isOwnWindow(GetForegroundWindow());
 }
 
+bool tellsBeforeMinimising()
+{
+    // The offscreen platform of the tests has no such messages.
+    return QGuiApplication::platformName() == QLatin1String("windows");
+}
+
+bool asksToMinimise(const QByteArray &eventType, const void *message)
+{
+    if (eventType != "windows_generic_MSG")
+        return false;
+    const auto *msg = static_cast<const MSG *>(message);
+    // The system uses the last four bits of the command itself.
+    return msg->message == WM_SYSCOMMAND && (msg->wParam & 0xFFF0) == SC_MINIMIZE;
+}
+
 void setInDock(bool /*isThere*/) {}
 
 void whenReopened(std::function<void()> /*show*/) {}

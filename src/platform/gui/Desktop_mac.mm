@@ -211,6 +211,16 @@ bool macLook()
     return true;
 }
 
+bool tellsBeforeMinimising()
+{
+    return false;
+}
+
+bool asksToMinimise(const QByteArray & /*eventType*/, const void * /*message*/)
+{
+    return false;
+}
+
 void zoom(QWidget *window)
 {
     [nativeWindow(window) performZoom:nil];
