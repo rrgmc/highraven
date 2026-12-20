@@ -31,7 +31,7 @@ UiSettings UiSettings::load(const QString &file)
 {
     const QJsonObject json = read(file);
     UiSettings settings;
-    settings.closeToTray = json.value(CloseToTrayKey).toBool();
+    settings.closeToTray = json.value(CloseToTrayKey).toBool(settings.closeToTray);
     settings.minimiseToTray = json.value(MinimiseToTrayKey).toBool();
     settings.globalKey =
         QKeySequence::fromString(json.value(GlobalKeyKey).toString(), QKeySequence::PortableText);

@@ -54,7 +54,8 @@ Var ReporterTrayRan   ; what to start again
 Var ReporterRan
 Var CollectorTrayRan
 Var UiRan
-Var ReporterAtLogon   ; as it was before, "" when not known
+Var UiAtLogon         ; as it was before, "" when not known
+Var ReporterAtLogon
 Var CollectorAtLogon
 
 !define MUI_ICON "@CPACK_HIGHRAVEN_ICON@"
@@ -64,7 +65,7 @@ Var CollectorAtLogon
 !define MUI_FINISHPAGE_NOAUTOCLOSE
 !define MUI_FINISHPAGE_TITLE "High Raven is installed"
 ; A longer text is cut off, and so is a description of more than two lines further down.
-!define MUI_FINISHPAGE_TEXT "The icon of Reporter shows beside the clock. A collector that does not start when you sign in runs only when you open it.$\r$\n$\r$\nReporter sees the accounts of Claude Code, Codex and Antigravity that you choose: at the first start, or later in its settings."
+!define MUI_FINISHPAGE_TEXT "Notifications show while High Raven runs: its icon is beside the clock. A collector that does not start when you sign in runs only when you open it.$\r$\n$\r$\nReporter sees the accounts of Claude Code, Codex and Antigravity that you choose: at the first start, or later in its settings."
 !define MUI_FINISHPAGE_TEXT_LARGE
 !define MUI_FINISHPAGE_RUN ""
 !define MUI_FINISHPAGE_RUN_TEXT "Start High Raven"
@@ -251,6 +252,10 @@ Section "High Raven and Reporter" SecMain
   WriteRegDWORD HKCU "${UNINSTALL}\$Title" "NoRepair" 1
 SectionEnd
 
+; The notifications show only while it runs. It starts hidden, beside the clock.
+Section "Start High Raven when I sign in" SecUiStart
+SectionEnd
+
 Section "Start Reporter when I sign in" SecReporterStart
 SectionEnd
 
@@ -284,6 +289,7 @@ SectionEnd
 !macroend
 
 Section "-end"
+  !insertmacro applyAtLogon ${SecUiStart} $UiAtLogon "highraven.exe"
   !insertmacro applyAtLogon ${SecReporterStart} $ReporterAtLogon "highraven-reporter.exe"
   !insertmacro applyAtLogon ${SecCollectorStart} $CollectorAtLogon "highraven-collector.exe"
   Delete "$INSTDIR\highraven-hook.old" ; when it ran until now
@@ -333,11 +339,13 @@ FunctionEnd
 ; An installed copy keeps its choices: they are read from what is there now.
 Function lookAtFolder
   StrCpy $IsUpgrade 0
+  StrCpy $UiAtLogon ""
   StrCpy $ReporterAtLogon ""
   StrCpy $CollectorAtLogon ""
   ${If} ${FileExists} "$INSTDIR\uninstall.exe"
   ${AndIf} ${FileExists} "$INSTDIR\highraven-hook.exe"
     StrCpy $IsUpgrade 1
+    !insertmacro readAtLogon "High Raven" $UiAtLogon ${SecUiStart}
     !insertmacro readAtLogon "High Raven Reporter" $ReporterAtLogon ${SecReporterStart}
     !insertmacro readAtLogon "High Raven Collector" $CollectorAtLogon ${SecCollectorStart}
     ${IfNot} ${FileExists} "$INSTDIR\highraven-collector.exe"
@@ -385,7 +393,8 @@ Function .onSelChange
 FunctionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "The dashboards, and Reporter: it tells of the sessions on this computer, and shows the notifications."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "The dashboards with the notifications, and Reporter, which tells of the sessions on this computer."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecUiStart} "Notifications show only while it runs. It starts without its window, beside the clock."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecReporterStart} "Its icon then always shows beside the clock."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecCollector} "Stores the sessions of all your computers. For the one that is always on, and for a laptop away from it."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecCollectorStart} "For the computer that is always on. Without it, the collector runs only when you open it."
@@ -446,7 +455,7 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\$Title\High Raven Collector.lnk"
   RMDir "$SMPROGRAMS\$Title"
 
-  ; Reporter registers these when it starts, for the notifications. Another copy's stay.
+  ; The window's program registers these with its first notification. Another copy's stay.
   ReadRegStr $R0 HKCU "Software\Classes\highraven\shell\open\command" ""
   ${If} $R0 == '"$INSTDIR\highraven.exe" "%1"'
     DeleteRegKey HKCU "Software\Classes\highraven"

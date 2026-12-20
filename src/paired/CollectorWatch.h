@@ -44,9 +44,8 @@ public:
     const std::vector<std::unique_ptr<CollectorLink>> &links() const { return m_links; }
     CollectorLink *link(const Fingerprint &id) const;
 
-    // The one to follow (CollectorRanking): whose notifications are shown, and whose board the UI
-    // shows. That is the main one, which may be silent, or the one that the user wants meanwhile.
-    // Null without any.
+    // The one to follow (CollectorRanking): whose board and notifications the UI shows. That is the
+    // main one, which may be silent, or the one that the user wants meanwhile. Null without any.
     CollectorLink *current() const { return link(m_current); }
     CollectorLink *main() const { return m_links.empty() ? nullptr : m_links.front().get(); }
     // The main one is away, and this one could be used meanwhile: ask the user. Null otherwise.

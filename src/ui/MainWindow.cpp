@@ -111,6 +111,7 @@ struct MainWindow::Private {
     QTimer saveSoon;
     UiSettings settings;
     std::unique_ptr<Autostart> autostart;
+    Notices *notices = nullptr;
     std::unique_ptr<AppTray> tray;
     QList<QPointer<QWidget>> hidden; // the other windows that hid with this one
     bool pendingStart = false;       // started hidden, and not shown yet
@@ -160,7 +161,7 @@ struct MainWindow::Private {
         return paths.dataFolder(App::Ui) + QStringLiteral("/config.json");
     }
     bool canHide() const { return tray && tray->isShown(); }
-    void hideMinimised();
+    bool hideThis();
     void about();
 };
 
@@ -438,15 +439,16 @@ void MainWindow::Private::saveState()
 }
 
 // Only this window: a dashboard in a window of its own may be there to stay in sight.
-void MainWindow::Private::hideMinimised()
+bool MainWindow::Private::hideThis()
 {
-    if (!q->isVisible() || !q->isMinimized() || !canHide())
-        return;
+    if (!q->isVisible() || !canHide())
+        return false;
     keeper->save();
     q->hide();
     const QWidgetList all = QApplication::topLevelWidgets();
     if (std::ranges::none_of(all, [](const QWidget *window) { return window->isVisible(); }))
         desktop::setInDock(false);
+    return true;
 }
 
 void MainWindow::Private::about()
@@ -518,9 +520,10 @@ MainWindow::~MainWindow()
 }
 
 void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
-                         std::unique_ptr<Autostart> autostart)
+                         std::unique_ptr<Autostart> autostart, Notices *notices)
 {
     d->autostart = std::move(autostart);
+    d->notices = notices;
     AppTray::Commands commands;
     commands.show = [this] { showInFront(); };
     commands.toggle = [this] { toggleApp(); };
@@ -543,7 +546,7 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
             QApplication::quit();
     };
     d->tray = std::make_unique<AppTray>(windowTitle(), std::move(commands), std::move(place),
-                                        std::move(key), d->autostart.get());
+                                        std::move(key), d->autostart.get(), notices);
     connect(d->tray.get(), &AppTray::gaveUp, this, [this] {
         if (!std::exchange(d->pendingStart, false))
             return;
@@ -769,7 +772,7 @@ void MainWindow::showSettings()
         d->autostart ? std::optional<bool>(d->autostart->state() == Autostart::State::On)
                      : std::nullopt;
     SettingsDialog dialog(
-        d->settings, wasAtSignIn, d->tray->isPossible(),
+        d->settings, wasAtSignIn, d->tray->isPossible(), d->notices,
         [this, wasAtSignIn](const UiSettings &settings, bool startAtSignIn) {
             if (const QString problem = d->tray->apply(settings); !problem.isEmpty())
                 return problem;
@@ -812,9 +815,26 @@ QStringList MainWindow::detached() const
 void MainWindow::changeEvent(QEvent *event)
 {
     QMainWindow::changeEvent(event);
+    if (event->type() != QEvent::WindowStateChange || !isMinimized() ||
+        !d->settings.minimiseToTray || desktop::tellsBeforeMinimising())
+        return;
     // Later: the system is still minimising it.
-    if (event->type() == QEvent::WindowStateChange && isMinimized() && d->settings.minimiseToTray)
-        QTimer::singleShot(0, this, [this] { d->hideMinimised(); });
+    QTimer::singleShot(0, this, [this] {
+        if (isMinimized())
+            d->hideThis();
+    });
+}
+
+// Windows: hides instead of being minimised. A dialog that waits for an answer never hides, so its
+// window does not leave it alone.
+bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr *result)
+{
+    if (desktop::asksToMinimise(eventType, message) && d->settings.minimiseToTray &&
+        !isMinimized() && !QApplication::activeModalWidget() && d->hideThis()) {
+        *result = 0;
+        return true;
+    }
+    return QMainWindow::nativeEvent(eventType, message, result);
 }
 
 // The main window is the program: closing it closes the detached ones too, and they come back with

@@ -1,3 +1,4 @@
+#include "notices/Notices.h"
 #include "platform/channel/AutostartCommand.h"
 #include "platform/channel/SessionLink.h"
 #include "platform/channel/StopProgram.h"
@@ -12,6 +13,7 @@
 #include "platform/gui/GlobalHotkey.h"
 #include "platform/gui/GuiApplication.h"
 #include "platform/gui/TrayIcon.h"
+#include "platform/notify/Notifier.h"
 #include "secure/Tls.h"
 #include "ui/MainWindow.h"
 #include "ui/data/CollectorData.h"
@@ -138,6 +140,11 @@ int main(int argc, char *argv[])
         qWarning("ecapplog: %s", qPrintable(ecAppLogError));
 
     PairedChoice choice(paths);
+    // Before the event loop runs: on macOS a click on a notification can have started the program,
+    // and is told at once.
+    QString whyNone;
+    auto notifier = systemNotifier(paths, &whyNone);
+    Notices notices(paths, *choice.watch(), std::move(notifier), whyNone, Notices::Options());
     CollectorData data(choice);
     SessionWindows sessions(data);
     PanelRegistry registry;
@@ -149,12 +156,21 @@ int main(int argc, char *argv[])
         window.save();
         QApplication::exit(0);
     };
+    const auto openSession = [&sessions](const QString &id) {
+        // While the app is hidden, its window would have no menu bar and no icon in the Dock.
+        desktop::setInDock(true);
+        sessions.open(id);
+    };
+    QObject::connect(&notices, &Notices::clicked, &window, [&](const QString &id) {
+        if (id.isEmpty())
+            window.showInFront();
+        else
+            openSession(id);
+    });
     UiChannelServer channel(paths, [&](const QString &action, const QJsonObject &message) {
         const QString id = message.value(QLatin1String("id")).toString();
         if (action == QLatin1String(uichannel::openSession) && !id.isEmpty()) {
-            // While the app is hidden, its window would have no menu bar and no icon in the Dock.
-            desktop::setInDock(true);
-            sessions.open(id);
+            openSession(id);
             return true;
         }
         if (action == QLatin1String(uichannel::quit)) {
@@ -178,7 +194,9 @@ int main(int argc, char *argv[])
     });
 
     data.start();
-    window.useTray(systemTray(), std::make_unique<GlobalHotkey>(), systemAutostart(paths, App::Ui));
+    notices.start();
+    window.useTray(systemTray(), std::make_unique<GlobalHotkey>(), systemAutostart(paths, App::Ui),
+                   &notices);
     window.start(startHidden);
     if (!session.isEmpty())
         sessions.open(session);

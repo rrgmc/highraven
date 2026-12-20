@@ -4,7 +4,6 @@
 #include "platform/core/EcAppLog.h"
 
 #include <QString>
-#include <QStringList>
 
 #include <chrono>
 #include <optional>
@@ -19,8 +18,7 @@ namespace highraven
 //     "machine": "laptop",
 //     "heartbeat_seconds": 30,
 //     "summaries": {"automatic": true, "interval_minutes": 15, "model": "haiku", "claude": "",
-//                   "prompts": 5},
-//     "notifications": {"machines": ["laptop"]}
+//                   "prompts": 5}
 //   }
 //
 // The collectors are not in it: pairing puts them into a file of their own (paired/PairedList.h).
@@ -35,16 +33,9 @@ struct ReporterConfig {
         bool operator==(const Summaries &) const = default;
     };
 
-    struct Notifications {
-        QStringList machines; // whose sessions' notices show here; empty for all
-
-        bool operator==(const Notifications &) const = default;
-    };
-
     QString machine;                    // the same that pairing tells the collector
     std::chrono::seconds heartbeat{30}; // between two tool events of a session; 0 sends all
     Summaries summaries;
-    Notifications notifications;
     EcAppLogSettings ecapplog; // off by default
 
     // Without a file, what it would say by default. Gives nothing for one that cannot be read or

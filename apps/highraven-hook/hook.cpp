@@ -37,8 +37,8 @@ void complain(const char *what)
 }
 
 // The program of the logon entry, when there is one (reporter/ReporterStart.h). Otherwise the
-// headless Reporter from the folder the hook is in, and on macOS the version with an icon, which
-// alone shows notifications there.
+// headless Reporter from the folder the hook is in, and on macOS the version with an icon, so
+// that the user sees that it runs.
 void startReporter(const HookPaths &paths, const HookOptions &options)
 {
     std::filesystem::path program = hookReporterToStart(paths.reporterStartFile());

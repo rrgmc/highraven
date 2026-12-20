@@ -14,12 +14,13 @@ class UiSettingsTest : public QObject
     Q_OBJECT
 
 private slots:
-    void offAtFirst()
+    void staysInTheTrayAtFirst()
     {
         const QTemporaryDir folder;
         const UiSettings settings = UiSettings::load(folder.filePath("none.json"));
         QCOMPARE(settings, UiSettings());
-        QVERIFY(!settings.needsTray());
+        QVERIFY(settings.closeToTray);
+        QVERIFY(settings.needsTray());
     }
 
     void comesBack()
@@ -34,9 +35,10 @@ private slots:
 
     void eachNeedsTheTray()
     {
-        QVERIFY(UiSettings{.closeToTray = true}.needsTray());
-        QVERIFY(UiSettings{.minimiseToTray = true}.needsTray());
-        QVERIFY(UiSettings{.globalKey = QKeySequence("F9")}.needsTray());
+        QVERIFY(!UiSettings{.closeToTray = false}.needsTray());
+        QVERIFY((UiSettings{.closeToTray = true}.needsTray()));
+        QVERIFY((UiSettings{.closeToTray = false, .minimiseToTray = true}.needsTray()));
+        QVERIFY((UiSettings{.closeToTray = false, .globalKey = QKeySequence("F9")}.needsTray()));
     }
 
     void keepsWhatItDoesNotKnow()
@@ -48,7 +50,8 @@ private slots:
         file.write(R"({"later": 5, "ecapplog": true, "closeToTray": "not a switch"})");
         file.close();
         UiSettings settings = UiSettings::load(path);
-        QVERIFY(!settings.closeToTray);
+        QVERIFY(settings.closeToTray);
+        settings.closeToTray = false;
         settings.minimiseToTray = true;
         QVERIFY(settings.save(path));
         QVERIFY(file.open(QIODevice::ReadOnly));
@@ -56,6 +59,7 @@ private slots:
         QCOMPARE(json.value("later").toInt(), 5);
         QCOMPARE(json.value("ecapplog").toBool(), true);
         QCOMPARE(json.value("minimiseToTray").toBool(), true);
+        QVERIFY(!UiSettings::load(path).closeToTray); // the user's word
         QString error;
         const auto ecapplog = EcAppLogSettings::loadFile(path, error);
         QVERIFY2(ecapplog, qPrintable(error));

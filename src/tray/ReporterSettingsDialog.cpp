@@ -1,9 +1,7 @@
 #include "tray/ReporterSettingsDialog.h"
 
 #include "dialogs/DialogParts.h"
-#include "reporter/Notices.h"
 #include "reporter/Reporter.h"
-#include "secure/ShownName.h"
 #include "tray/AgentsDialog.h"
 
 #include <QCheckBox>
@@ -26,22 +24,6 @@ const QString ReporterSettingsDialog::kAgentsPage = u"agentsDialog"_s;
 
 namespace
 {
-
-QString joined(const QStringList &names)
-{
-    return names.join(u", "_s);
-}
-
-QStringList separated(const QString &text)
-{
-    QStringList names;
-    const QStringList parts = text.split(u',');
-    for (const QString &part : parts) {
-        if (!part.trimmed().isEmpty())
-            names.append(toShownName(part));
-    }
-    return names;
-}
 
 // One that config.json may exceed, since it has no limit.
 QSpinBox *makeNumber(const QString &name, int value, int most, QWidget *parent)
@@ -67,7 +49,6 @@ ReporterSettingsDialog::ReporterSettingsDialog(Reporter &reporter, const AppPath
         m_before = *config;
     addGeneral();
     addDialog(new AgentsDialog(paths, home, this));
-    addNotifications();
     addSummaries();
     say(error);
 }
@@ -89,44 +70,6 @@ void ReporterSettingsDialog::addGeneral()
     m_heartbeat->setSpecialValueText(tr("send every tool call"));
     m_heartbeat->setToolTip(tr("What changes a session's state is always sent at once."));
     form->addRow(tr("&While a session works, send one tool call every:"), m_heartbeat);
-}
-
-void ReporterSettingsDialog::addNotifications()
-{
-    const Notices &notices = m_reporter.notices();
-    QFormLayout *form =
-        addForm(u"notifications"_s, tr("Notifications"),
-                tr("Whether this computer shows notifications. What is worth one is decided by the "
-                   "collector, in its own settings."));
-    QWidget *page = form->parentWidget();
-    m_notify = new QCheckBox(tr("Show &notifications on this computer"), page);
-    m_notify->setObjectName(u"notify"_s);
-    m_notify->setChecked(notices.canShow() && notices.isOn());
-    m_notify->setEnabled(notices.canShow());
-    form->addRow(m_notify);
-    if (!notices.canShow()) {
-        const QString why = notices.status()["why_none"_L1].toString();
-        form->addRow(dialogs::makeText(page, u"whyNone"_s,
-                                       why.isEmpty() ? tr("This copy shows none.")
-                                                     : tr("This copy shows none: %1.").arg(why)));
-    }
-    m_onlyInUse = new QCheckBox(tr("Only &when I use this computer"), page);
-    m_onlyInUse->setObjectName(u"onlyInUse"_s);
-    m_onlyInUse->setToolTip(tr("While you use another computer, that one shows them."));
-    m_onlyInUse->setChecked(notices.isOnlyInUse());
-    form->addRow(m_onlyInUse);
-    m_machines = new QLineEdit(joined(m_before.notifications.machines), page);
-    m_machines->setObjectName(u"machines"_s);
-    m_machines->setPlaceholderText(tr("all machines"));
-    m_machines->setToolTip(tr("The names of the machines, with commas between them."));
-    form->addRow(tr("Only of sessions &on:"), m_machines);
-
-    const auto update = [this] {
-        m_onlyInUse->setEnabled(m_notify->isChecked());
-        m_machines->setEnabled(m_notify->isChecked());
-    };
-    connect(m_notify, &QCheckBox::toggled, this, update);
-    update();
 }
 
 void ReporterSettingsDialog::addSummaries()
@@ -185,9 +128,6 @@ ReporterConfig ReporterSettingsDialog::wanted() const
 {
     ReporterConfig config = m_before;
     config.heartbeat = std::chrono::seconds(m_heartbeat->value());
-    // A name can hold a comma, so what nobody has touched stays as it was.
-    if (m_machines->text() != joined(m_before.notifications.machines))
-        config.notifications.machines = separated(m_machines->text());
     config.summaries.automatic = m_automatic->isChecked();
     config.summaries.interval = std::chrono::minutes(m_interval->value());
     const QString model = m_model->text().trimmed();
@@ -213,12 +153,6 @@ QString ReporterSettingsDialog::apply()
         return error;
     m_before = config; // another try writes it no second time
 
-    Notices &notices = m_reporter.notices();
-    if (notices.canShow() && ((m_onlyInUse->isChecked() != notices.isOnlyInUse() &&
-                               !notices.setOnlyInUse(m_onlyInUse->isChecked(), &error)) ||
-                              (m_notify->isChecked() != notices.isOn() &&
-                               !notices.setOn(m_notify->isChecked(), &error))))
-        return error;
     if (m_startAtSignIn->isEnabled() && m_startAtSignIn->isChecked() != m_startedAtSignIn) {
         if (!m_reporter.setAutostart(m_startAtSignIn->isChecked(), &error))
             return error;

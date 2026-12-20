@@ -1,6 +1,9 @@
+#include "../notices/FakeNotifier.h"
 #include "../platform_gui/FakeHotkey.h"
 #include "../tray/FakeTrayPlace.h"
 #include "FakePanels.h"
+#include "notices/Notices.h"
+#include "paired/CollectorWatch.h"
 #include "platform/core/Autostart.h"
 #include "ui/Banner.h"
 #include "ui/MainWindow.h"
@@ -15,6 +18,8 @@
 #include <QDialogButtonBox>
 #include <QKeySequenceEdit>
 #include <QLabel>
+#include <QLineEdit>
+#include <QMenu>
 #include <QPointer>
 #include <QPushButton>
 #include <QTemporaryDir>
@@ -53,6 +58,7 @@ bool endsTheProgram(const std::function<void()> &what)
 }
 
 const QKeySequence key("Alt+Shift+H");
+const UiSettings allOff{.closeToTray = false};
 
 struct FakeAutostartState {
     Autostart::State state = Autostart::State::Off;
@@ -107,13 +113,24 @@ private slots:
         registry.reset();
     }
 
-    void offAtFirst()
+    // Nothing is set yet: it goes on in the tray, where the notifications come from.
+    void staysAtFirst()
     {
         start({});
+        QVERIFY(place.icon);
+        QVERIFY(!endsTheProgram([this] { window->close(); }));
+        QVERIFY(!window->isVisible());
+        emit place.icon->triggered();
+        QVERIFY(window->isVisible());
+    }
+
+    void withAllOff()
+    {
+        start(allOff);
         QVERIFY(!place.icon);
         QVERIFY(endsTheProgram([this] { window->close(); }));
         QVERIFY(!window->isVisible());
-        start({});
+        start(allOff);
         window->showMinimized();
         QCoreApplication::processEvents();
         QVERIFY(window->isVisible());
@@ -146,7 +163,7 @@ private slots:
     // The icon is there for something else, so closing still ends the program.
     void closingEndsItOtherwise()
     {
-        start({.minimiseToTray = true});
+        start({.closeToTray = false, .minimiseToTray = true});
         QVERIFY(endsTheProgram([this] { window->close(); }));
     }
 
@@ -178,7 +195,7 @@ private slots:
 
     void minimising()
     {
-        start({.minimiseToTray = true});
+        start({.closeToTray = false, .minimiseToTray = true});
         window->detach(window->current());
         window->showMinimized();
         QTRY_VERIFY(!window->isVisible());
@@ -190,7 +207,7 @@ private slots:
 
     void theKey()
     {
-        start({.globalKey = key});
+        start({.closeToTray = false, .globalKey = key});
         QCOMPARE(keys.taken, key);
         QVERIFY(place.icon); // something to hide to
         window->activateWindow();
@@ -231,7 +248,7 @@ private slots:
 
     void settings()
     {
-        start({});
+        start(allOff);
         keys.ofAnother = QKeySequence("Ctrl+Alt+K");
         bool isDone = false;
         QTimer::singleShot(0, this, [&] {
@@ -274,7 +291,7 @@ private slots:
     void startAtSignInSetting()
     {
         // Without an Autostart (a test copy), the switch is disabled.
-        start({});
+        start(allOff);
         bool isDisabled = false;
         QTimer::singleShot(0, this, [&] {
             auto *dialog = window->findChild<SettingsDialog *>();
@@ -286,7 +303,7 @@ private slots:
         QVERIFY(isDisabled);
 
         // With an Autostart, it reflects the system's state and changes it on OK.
-        start({}, true);
+        start(allOff, true);
         QTimer::singleShot(0, this, [&] {
             auto *dialog = window->findChild<SettingsDialog *>();
             auto *box = dialog->findChild<QCheckBox *>("startAtSignIn");
@@ -309,14 +326,90 @@ private slots:
             dialog->findChild<QCheckBox *>("closeToTray")->click();
             box->click();
             dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
-            stayedOpen = dialog->isVisible() && problem->isVisible() &&
-                         problem->text().contains("denied");
+            stayedOpen =
+                dialog->isVisible() && problem->isVisible() && problem->text().contains("denied");
             dialog->reject();
         });
         window->showSettings();
         QVERIFY(stayedOpen);
         QTRY_VERIFY(!place.icon);
         QCOMPARE(autostart.state, Autostart::State::On);
+    }
+
+    void notificationSettings()
+    {
+        const AppPaths paths(folder->path());
+        CollectorWatch watch(paths, TokenKind::Ui);
+        testing::Shown shown;
+        Notices notices(paths, watch, std::make_unique<testing::FakeNotifier>(shown), {},
+                        Notices::Options());
+        notices.start();
+        start({}, false, &notices);
+        const auto inSettings = [this](const std::function<void(SettingsDialog *)> &what) {
+            bool isDone = false;
+            QTimer::singleShot(0, this, [&] {
+                auto *dialog = window->findChild<SettingsDialog *>();
+                QVERIFY(dialog);
+                what(dialog);
+                dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+                isDone = !dialog->isVisible();
+            });
+            window->showSettings();
+            return isDone;
+        };
+        QVERIFY(inSettings([](SettingsDialog *dialog) {
+            auto *notify = dialog->findChild<QCheckBox *>("notify");
+            auto *onlyInUse = dialog->findChild<QCheckBox *>("onlyInUse");
+            QVERIFY(notify->isChecked() && onlyInUse->isChecked());
+            notify->setChecked(false);
+            QVERIFY(!onlyInUse->isEnabled());
+            notify->setChecked(true);
+            onlyInUse->setChecked(false);
+            dialog->findChild<QLineEdit *>("machines")->setText(" laptop, ,desk ");
+        }));
+        QVERIFY(notices.isOn());
+        QVERIFY(!notices.isOnlyInUse());
+        QCOMPARE(notices.machines(), (QStringList{"laptop", "desk"}));
+
+        // The same switch in the menu of the icon.
+        QAction *inMenu = nullptr;
+        for (QAction *action : place.icon->menu->actions()) {
+            if (action->text().remove('&') == "Show notifications")
+                inMenu = action;
+        }
+        QVERIFY(inMenu && inMenu->isChecked());
+        inMenu->trigger();
+        QVERIFY(!notices.isOn());
+        QVERIFY(inSettings([](SettingsDialog *dialog) {
+            QVERIFY(!dialog->findChild<QCheckBox *>("notify")->isChecked());
+            dialog->findChild<QCheckBox *>("notify")->setChecked(true);
+        }));
+        QVERIFY(notices.isOn());
+        QCOMPARE(notices.machines(), (QStringList{"laptop", "desk"}));
+
+        shown.setting = Notifier::Setting::Off;
+        QTRY_COMPARE(notices.system(), Notifier::Setting::Off);
+        QVERIFY(inSettings([](const SettingsDialog *dialog) {
+            QVERIFY(dialog->findChild<QLabel *>("offInSystem"));
+        }));
+        window.reset(); // before the notices
+    }
+
+    void withoutNotifications()
+    {
+        const AppPaths paths(folder->path());
+        CollectorWatch watch(paths, TokenKind::Ui);
+        Notices notices(paths, watch, nullptr, "a test", Notices::Options());
+        start({}, false, &notices);
+        QTimer::singleShot(0, this, [&] {
+            auto *dialog = window->findChild<SettingsDialog *>();
+            QVERIFY(!dialog->findChild<QCheckBox *>("notify")->isEnabled());
+            QVERIFY(dialog->findChild<QLabel *>("whyNone")->text().contains("a test"));
+            dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+        });
+        window->showSettings();
+        QVERIFY(notices.isOn()); // the switch was not the user's word
+        window.reset();
     }
 
     void startsHiddenWhenTrayIsInUse()
@@ -344,20 +437,21 @@ private slots:
 
     void startsVisibleWithoutTrayOptions()
     {
-        startHidden({});
+        startHidden(allOff);
         QVERIFY(window->isVisible());
     }
 
 private:
     QString file() const { return folder->filePath("ui/config.json"); }
 
-    void start(const UiSettings &settings, bool withAutostart = false)
+    void start(const UiSettings &settings, bool withAutostart = false, Notices *notices = nullptr)
     {
         window.reset();
         QVERIFY(settings.save(file()));
         window = std::make_unique<MainWindow>(AppPaths(folder->path()), *registry);
         window->useTray(place.place(), keys.hotkey(),
-                        withAutostart ? std::make_unique<FakeAutostart>(autostart) : nullptr);
+                        withAutostart ? std::make_unique<FakeAutostart>(autostart) : nullptr,
+                        notices);
         window->start();
         QVERIFY(QTest::qWaitForWindowExposed(window.get()));
     }

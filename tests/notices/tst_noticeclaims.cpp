@@ -2,11 +2,10 @@
 // notice. The collectors are real, or answer what they should not. Nothing here asks the system how
 // long nobody has used it.
 #include "../collector/TestServer.h"
-#include "FakeCollector.h"
+#include "../reporter/FakeCollector.h"
 #include "FakeNotifier.h"
+#include "notices/Notices.h"
 #include "paired/CollectorWatch.h"
-#include "platform/core/PrivateFiles.h"
-#include "reporter/Notices.h"
 #include "secure/TestTls.h"
 #include "support/AwayPort.h"
 
@@ -24,7 +23,7 @@ namespace
 // For a collector that has gone: Windows takes 2 s to say that a port was closed.
 constexpr int kLong = 30000;
 
-const QString kDesktopToken = u"another-reporter-token-for-tests"_s;
+const QString kDesktopToken = u"another-token-for-tests"_s;
 
 using Idle = std::optional<std::chrono::milliseconds>;
 
@@ -56,8 +55,8 @@ public:
         : TestServer({}, QTimeZone::UTC, {}, 0, testIdentity(name), rulesFor(computers)),
           m_name(name)
     {
-        machines.add({u"desktop"_s, TokenHash::of(kDesktopToken.toUtf8()),
-                      TokenHash::of("for its UI"), false});
+        machines.add({u"desktop"_s, TokenHash::of("for its Reporter"),
+                      TokenHash::of(kDesktopToken.toUtf8()), false});
     }
 
     KnownCollector known() const
@@ -65,7 +64,6 @@ public:
         KnownCollector known;
         known.id = testIdentity(m_name).fingerprint();
         known.name = m_name;
-        known.uiToken = kToken.toUtf8();
         known.last = HostPort{u"127.0.0.1"_s, server.port()};
         return known;
     }
@@ -98,7 +96,7 @@ public:
     {
         pair(collectors);
         m_watch = std::make_unique<CollectorWatch>(
-            m_paths, TokenKind::Reporter,
+            m_paths, TokenKind::Ui,
             CollectorLink::Timing{.lookEvery = 1s, .firstPause = 20ms, .lastPause = 50ms},
             [] { return CollectorRanking::Time(1000s); });
         QVERIFY(m_watch->start());
@@ -106,9 +104,10 @@ public:
     }
     void pair(QList<KnownCollector> collectors)
     {
-        for (KnownCollector &known : collectors)
-            known.reporterToken = m_token.toUtf8();
-        QVERIFY(ensurePrivateFolder(m_paths.dataFolder(App::Reporter)));
+        for (KnownCollector &known : collectors) {
+            known.reporterToken = "for its Reporter";
+            known.uiToken = m_token.toUtf8();
+        }
         QString error;
         QVERIFY2(
             PairedList(m_paths).change(
@@ -128,7 +127,8 @@ public:
         options.idle = [this] { return idle; };
         options.claimLimit = claimLimit;
         m_notices = std::make_unique<Notices>(
-            m_paths, config, *m_watch, std::make_unique<FakeNotifier>(shown), QString(), options);
+            m_paths, *m_watch, std::make_unique<FakeNotifier>(shown), QString(), options);
+        QVERIFY(m_notices->setMachines(machines));
         m_notices->start();
     }
     void stop()
@@ -150,15 +150,15 @@ public:
         const CollectorLink *link = m_watch->current();
         return link && link->id() == server.known().id && !from().isEmpty();
     }
-    QString from() const { return m_notices->status().value("from"_L1).toString(); }
-    QString system() const { return m_notices->status().value("system"_L1).toString(); }
+    QString from() const { return m_notices->from(); }
+    Notifier::Setting system() const { return m_notices->system(); }
     bool setOnlyInUse(bool only) { return m_notices->setOnlyInUse(only); }
     bool isDeciding() const { return m_notices->isDeciding(); }
     QStringList titles() const { return shown.titles(); }
 
     Idle idle;
     std::chrono::milliseconds claimLimit = 60s; // so that only a test of its own gets there
-    ReporterConfig::Notifications config;
+    QStringList machines;                       // whose notices show there
     Shown shown;
 
 private:
@@ -224,7 +224,7 @@ private:
 
 void NoticeClaimsTest::init()
 {
-    m_laptop = std::make_unique<Computer>(kReporterToken, 2s);
+    m_laptop = std::make_unique<Computer>(kToken, 2s);
     m_desktop = std::make_unique<Computer>(kDesktopToken, 60s);
 }
 
@@ -333,7 +333,7 @@ void NoticeClaimsTest::leavesItToAnotherWhenItWouldNotShow()
 {
     Server home(u"home"_s);
     home.stopTheClock();
-    m_laptop->config.machines = {u"server"_s};
+    m_laptop->machines = {u"server"_s};
     m_laptop->start({home.known()});
     m_desktop->start({home.known()});
     const qint64 first = home.tell(u"one"_s, u"e1"_s);
@@ -342,11 +342,11 @@ void NoticeClaimsTest::leavesItToAnotherWhenItWouldNotShow()
     QTRY_COMPARE(m_desktop->titles(), QStringList{u"one"_s});
     QCOMPARE(m_laptop->titles(), QStringList());
 
-    m_laptop->config.machines = {};
+    m_laptop->machines = {};
     m_laptop->shown.setting = Notifier::Setting::Off;
     m_laptop->startNotices();
     QTRY_VERIFY(m_laptop->hears(home));
-    QTRY_COMPARE(m_laptop->system(), u"off"_s);
+    QTRY_COMPARE(m_laptop->system(), Notifier::Setting::Off);
     const qint64 second = home.tell(u"two"_s, u"e2"_s);
     QTRY_COMPARE(home.claims.claimants(second), 1);
     QTRY_VERIFY(m_laptop->titles().contains(u"two"_s)); // the system leaves it out

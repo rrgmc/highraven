@@ -117,15 +117,16 @@ void ReporterConfigTest::changesOnlyWhatDiffers()
     // Edited by hand meanwhile.
     QVERIFY(ensurePrivateFolder(paths.dataFolder(App::Reporter)));
     QVERIFY(writePrivateFile(file, R"({"from_the_future": 1, "heartbeat_seconds": 7,
+        "notifications": {"machines": ["laptop"]},
         "summaries": {"prompts": 3, "later": true}})"));
     ReporterConfig after = *before;
     after.summaries.automatic = true;
     after.summaries.interval = 0min;
-    after.notifications.machines = {u"laptop"_s};
     QVERIFY2(ReporterConfig::change(paths, *before, after, error), qPrintable(error));
     const QJsonObject expected{
         {"from_the_future"_L1, 1},
         {"heartbeat_seconds"_L1, 7},
+        // For the UI, which takes it over from versions up to 0.3.
         {"notifications"_L1, QJsonObject{{"machines"_L1, QJsonArray{u"laptop"_s}}}},
         {"summaries"_L1, QJsonObject{{"prompts"_L1, 3},
                                      {"later"_L1, true},

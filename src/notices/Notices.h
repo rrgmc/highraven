@@ -1,16 +1,13 @@
 #pragma once
 
+#include "notices/NoticeClaim.h"
+#include "notices/NoticePresenter.h"
+#include "notices/NoticeState.h"
+#include "notices/NoticeStream.h"
 #include "paired/CollectorRanking.h"
 #include "platform/notify/IdleTime.h"
-#include "reporter/NoticeClaim.h"
-#include "reporter/NoticePresenter.h"
-#include "reporter/NoticeState.h"
-#include "reporter/NoticeStream.h"
-#include "reporter/ReporterConfig.h"
 #include "secure/Fingerprint.h"
 
-#include <QDateTime>
-#include <QJsonObject>
 #include <QObject>
 #include <QTimer>
 
@@ -24,7 +21,7 @@ namespace highraven
 class CollectorWatch;
 
 // Shows the notices of the collector that this computer follows, which CollectorWatch decides
-// (docs/reporter.md, "Notifications").
+// (docs/design.md, "Notifications").
 //
 // It listens to every paired collector, and shows what the followed one says. So after a move
 // nothing has to be connected first, and what the next one said while the last was already gone is
@@ -38,6 +35,8 @@ class CollectorWatch;
 // and shows the notice when the answer is yes, or when there is none in time. Unless the user wants
 // them all on this computer: then it shows each at once and tells nobody, so that the one in use is
 // chosen among the others.
+//
+// While CollectorWatch is paused it listens to none. What it missed comes then, except what is old.
 class Notices : public QObject
 {
     Q_OBJECT
@@ -60,9 +59,8 @@ public:
 
     // `notifier` may be null: then it does nothing, and `whyNone` says why. The collectors must
     // outlive this.
-    Notices(const AppPaths &paths, const ReporterConfig::Notifications &config,
-            CollectorWatch &collectors, std::unique_ptr<Notifier> notifier, const QString &whyNone,
-            Options options, QObject *parent = nullptr);
+    Notices(const AppPaths &paths, CollectorWatch &collectors, std::unique_ptr<Notifier> notifier,
+            const QString &whyNone, Options options, QObject *parent = nullptr);
     ~Notices() override;
 
     void start();
@@ -70,6 +68,7 @@ public:
 
     // Whether this copy can show any at all.
     bool canShow() const { return m_presenter != nullptr; }
+    QString whyNone() const { return m_whyNone; }
     // My switch, kept across restarts.
     bool isOn() const { return !m_state.isOff(); }
     bool setOn(bool on, QString *error = nullptr);
@@ -77,14 +76,19 @@ public:
     bool isOnlyInUse() const { return !m_state.isAlways(); }
     bool setOnlyInUse(bool only, QString *error = nullptr);
 
-    void setConfig(const ReporterConfig::Notifications &config) { m_config = config; }
+    // The machines whose sessions' notices show here, empty for all. Kept as well.
+    const QStringList &machines() const { return m_state.machines(); }
+    bool setMachines(const QStringList &machines, QString *error = nullptr);
 
     // The collector has yet to say whether this computer shows a notice.
     bool isDeciding() const { return !m_claims.empty(); }
 
-    // For `status`: {"on", "only_in_use", "why_none", "from", "system", "last_shown",
-    // "last_error"}.
-    QJsonObject status() const;
+    // The followed collector, while it is heard. Empty otherwise.
+    QString from() const;
+    // What the user told the system, as of the last time this was asked.
+    Notifier::Setting system() const;
+    // Why the last one did not show. Empty when it did.
+    QString lastError() const { return m_lastError; }
 
 signals:
     void clicked(const QString &sessionId);
@@ -104,6 +108,8 @@ private:
 
     // Listens to the collectors that are paired now, and to no other.
     void listen();
+    void leave(); // them all, for now
+    void lookAtPause();
     Source *find(const Fingerprint &id);
     // The one that is followed, when there is one.
     Source *followed();
@@ -116,7 +122,6 @@ private:
     void lookAtOffer();
     void tellOfOffer();
 
-    ReporterConfig::Notifications m_config;
     CollectorWatch &m_collectors;
     const QString m_whyNone;
     const Options m_options;
@@ -126,9 +131,9 @@ private:
     std::unique_ptr<NoticePresenter> m_presenter;
     QTimer m_offer;
     bool m_hasToldOffer = false; // since the main collector went away
-    QDateTime m_lastShown;
     QString m_lastError;
     bool m_running = false;
+    bool m_isPaused = false;
 };
 
 } // namespace highraven

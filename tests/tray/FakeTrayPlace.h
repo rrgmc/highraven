@@ -20,6 +20,7 @@ struct FakeTrayPlace {
 
         int pictures = 0;
         QString toolTip;
+        QMenu *menu = nullptr;
 
     private:
         FakeTrayPlace &m_place;
@@ -32,8 +33,10 @@ struct FakeTrayPlace {
             ++looks;
             return isThere;
         };
-        place.show = [this](const QIcon &, QMenu *) -> std::unique_ptr<TrayIcon> {
-            return std::make_unique<Icon>(*this);
+        place.show = [this](const QIcon &, QMenu *menu) -> std::unique_ptr<TrayIcon> {
+            auto shown = std::make_unique<Icon>(*this);
+            shown->menu = menu;
+            return shown;
         };
         return place;
     }

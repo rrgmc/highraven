@@ -16,6 +16,7 @@ class CollectorData;
 class DashboardStore;
 class GlobalHotkey;
 class LockState;
+class Notices;
 class PanelRegistry;
 
 // The main window: a row of tabs over the current dashboard (docs/design.md, "Dashboards"). It
@@ -32,10 +33,10 @@ public:
     ~MainWindow() override;
 
     // Lets the app hide, as the user's settings say (docs/design.md, "Hiding to the tray"), and
-    // start at sign-in when `autostart` is given. Before start(). Without it there is nothing to
-    // set.
+    // start at sign-in when `autostart` is given. `notices` are what it has switches for, and must
+    // outlive the window. Before start(). Without it there is nothing to set.
     void useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
-                 std::unique_ptr<Autostart> autostart = {});
+                 std::unique_ptr<Autostart> autostart = {}, Notices *notices = nullptr);
     // Shows the window where it was, and the detached ones. At the start of the program. With
     // `hidden`, stays in the tray until called when the tray is in use.
     void start(bool hidden = false);
@@ -70,6 +71,7 @@ public:
 protected:
     void changeEvent(QEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
+    bool nativeEvent(const QByteArray &eventType, void *message, qintptr *result) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:

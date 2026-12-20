@@ -6,9 +6,11 @@
 namespace highraven
 {
 
-// What the user chose for the whole app, in ui/config.json. All of it is off at first.
+// What the user chose for the whole app, in ui/config.json.
 struct UiSettings {
-    bool closeToTray = false;    // closing the window hides the app, and it goes on
+    // Closing the window hides the app, and it goes on. So at first, as the notifications show only
+    // while it runs.
+    bool closeToTray = true;
     bool minimiseToTray = false; // a minimised window leaves the taskbar or the Dock
     QKeySequence globalKey = {}; // shows or hides the app from any program
 
