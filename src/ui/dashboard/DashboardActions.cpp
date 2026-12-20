@@ -1,6 +1,7 @@
 #include "ui/dashboard/DashboardActions.h"
 
 #include "ui/CollectorButton.h"
+#include "ui/NotificationsButton.h"
 #include "ui/dashboard/DashboardDialog.h"
 #include "ui/dashboard/DashboardFiles.h"
 #include "ui/dashboard/DashboardStore.h"
@@ -118,8 +119,11 @@ QWidget *DashboardActions::makeButtons(QWidget *parent)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(2);
 
-    if (m_services.data)
+    if (m_services.data) {
         layout->addWidget(new CollectorButton(*m_services.data, row));
+        if (NotificationsButton::isPossible(m_services.registry))
+            layout->addWidget(new NotificationsButton(m_services.registry, row));
+    }
     m_editButtons = new QWidget(row);
     m_editButtons->setObjectName(QStringLiteral("editButtons"));
     auto *editing = new QHBoxLayout(m_editButtons);
