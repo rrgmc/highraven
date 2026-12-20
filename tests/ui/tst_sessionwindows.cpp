@@ -159,13 +159,18 @@ private slots:
         QVERIFY(index.data().toString().endsWith("Needs input: Merge?"));
 
         const auto *delegate = qobject_cast<RowDelegate *>(list->itemDelegate());
-        for (const int width : {300, 1600}) {
+        // Where a badge leaves the title too little, the dot says it.
+        for (const int width : {300, 400, 1600}) {
             QStringList texts;
+            QStringList toolTips;
             const RowDrawing drawing =
                 delegate->arrange(index, width, width, delegate->styleOf(*list));
-            for (const RowPart &part : drawing.parts)
+            for (const RowPart &part : drawing.parts) {
                 texts << part.text;
-            QVERIFY2(texts.contains("Needs input"), qPrintable(texts.join(u'|')));
+                toolTips << part.toolTip;
+            }
+            QVERIFY2(toolTips.contains("Needs input"), qPrintable(toolTips.join(u'|')));
+            QVERIFY2(texts.contains("Needs input") || width < 400, qPrintable(texts.join(u'|')));
             QVERIFY2(texts.contains("Merge?"), qPrintable(texts.join(u'|')));
         }
 
