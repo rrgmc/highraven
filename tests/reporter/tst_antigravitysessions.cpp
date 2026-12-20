@@ -158,8 +158,9 @@ void AntigravitySessionsTest::init()
 
 void AntigravitySessionsTest::start()
 {
-    m_queues = std::make_unique<SessionQueues>(
-        m_fixture->paths, m_fixture->config, m_fixture->cache, m_fixture->sink, nullptr, m_options);
+    m_queues =
+        std::make_unique<SessionQueues>(m_fixture->paths, m_fixture->config, m_fixture->cache,
+                                        m_fixture->sink, nullptr, &m_fixture->accounts, m_options);
 }
 
 void AntigravitySessionsTest::watch()
@@ -451,7 +452,7 @@ void AntigravitySessionsTest::aReplyBrokenOff()
     QTRY_COMPARE(sent(), u"turn.start turn.end"_s);
     QCOMPARE(last().stopReason, u"cancelled"_s);
     QVERIFY(last().origin == EventOrigin::Text);
-    QCOMPARE(last().account, u"work"_s);
+    QCOMPARE(last().accountPlace, u"~/.gemini/config"_s);
     QCOMPARE(state(), u"ready"_s);
     QTRY_VERIFY(m_queues->isIdle());
     QVERIFY(!cached()->openTurn); // once only

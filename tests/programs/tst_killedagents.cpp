@@ -130,8 +130,7 @@ std::unique_ptr<QProcess> KilledAgentsTest::startAgent() const
     agent->setProcessEnvironment(environment);
     agent->setProcessChannelMode(QProcess::ForwardedErrorChannel);
     agent->start(QStringLiteral(HIGHRAVEN_AGENT),
-                 {hook.process().program(), u"--data"_s, at(u"data"_s), u"--agent"_s, u"claude"_s,
-                  u"--account"_s, u"work"_s});
+                 {hook.process().program(), u"--data"_s, at(u"data"_s), u"--agent"_s, u"claude"_s});
     return agent;
 }
 

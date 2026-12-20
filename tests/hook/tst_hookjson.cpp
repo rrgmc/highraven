@@ -127,17 +127,20 @@ void HookJsonTest::putsTheInputInUnchanged()
 {
     HookOptions options;
     options.agent = "claude";
-    options.account = "work";
     const std::string input = R"({"session_id":"s1","prompt":"x \"y\" }","n":12345678901234})";
     qputenv("CLAUDE_CONFIG_DIR", "C:\\Users\\me\\.claude-work");
     qputenv("CLAUDE_CODE_BRIDGE_SESSION_ID", "session_01AB");
     qputenv("CLAUDE_CODE_HOST_SESSION_ID", "local_1a-2b");
+    qputenv("CLAUDE_CODE_USER_EMAIL", "someone@example.com");
+    qputenv("CLAUDE_CODE_ORGANIZATION_UUID", "1a-2b");
     const std::string body = handOverBody(options, "0f", 1000000, {}, input);
     QVERIFY(body.ends_with(",\"input\":" + input + "}"));
     const QJsonObject object = parsed(body);
     QCOMPARE(object["id"].toString(), QStringLiteral("0f"));
     QCOMPARE(object["agent"].toString(), QStringLiteral("claude"));
-    QCOMPARE(object["account"].toString(), QStringLiteral("work"));
+    QVERIFY(!object.contains("account"));
+    QCOMPARE(object["app_account"].toObject(),
+             (QJsonObject{{"email", "someone@example.com"}, {"organization", "1a-2b"}}));
     QCOMPARE(object["config_dir"].toString(), QStringLiteral("C:\\Users\\me\\.claude-work"));
     QCOMPARE(object["remote_control"].toBool(), true);
     QCOMPARE(object["remote_session"].toString(), QStringLiteral("session_01AB"));
@@ -147,9 +150,11 @@ void HookJsonTest::putsTheInputInUnchanged()
     qunsetenv("CLAUDE_CONFIG_DIR");
     qunsetenv("CLAUDE_CODE_BRIDGE_SESSION_ID");
     qunsetenv("CLAUDE_CODE_HOST_SESSION_ID");
+    qunsetenv("CLAUDE_CODE_USER_EMAIL");
+    qunsetenv("CLAUDE_CODE_ORGANIZATION_UUID");
     const QJsonObject plain = parsed(handOverBody({}, "0f", 0, {}, "{}"));
     QVERIFY(!plain.contains("config_dir"));
-    QVERIFY(!plain.contains("account"));
+    QVERIFY(!plain.contains("app_account"));
     QVERIFY(!plain.contains("remote_session"));
     QVERIFY(!plain.contains("app_session"));
     QCOMPARE(plain["remote_control"], QJsonValue(false));
@@ -161,6 +166,7 @@ void HookJsonTest::givesEachAgentsOwnVariables()
     qputenv("CLAUDE_CONFIG_DIR", "/home/me/.claude-work");
     qputenv("CLAUDE_CODE_BRIDGE_SESSION_ID", "session_01AB");
     qputenv("CLAUDE_CODE_HOST_SESSION_ID", "local_1a-2b");
+    qputenv("CLAUDE_CODE_USER_EMAIL", "someone@example.com");
     qputenv("CODEX_HOME", "/home/me/.codex-work");
     HookOptions options;
     options.agent = "codex";
@@ -173,9 +179,11 @@ void HookJsonTest::givesEachAgentsOwnVariables()
     qunsetenv("CLAUDE_CONFIG_DIR");
     qunsetenv("CLAUDE_CODE_BRIDGE_SESSION_ID");
     qunsetenv("CLAUDE_CODE_HOST_SESSION_ID");
+    qunsetenv("CLAUDE_CODE_USER_EMAIL");
     QCOMPARE(codex["config_dir"].toString(), QStringLiteral("/home/me/.codex-work"));
     QVERIFY(!codex.contains("remote_session"));
     QVERIFY(!codex.contains("app_session"));
+    QVERIFY(!codex.contains("app_account"));
     QCOMPARE(claude["config_dir"].toString(), QStringLiteral("/home/me/.claude-work"));
     QCOMPARE(claude["remote_session"].toString(), QStringLiteral("session_01AB"));
     QVERIFY(!usual.contains("config_dir"));
@@ -186,10 +194,9 @@ void HookJsonTest::readsOptions()
     const HookOptions options = HookOptions::parse(
         {"--agent", "claude", "--account", "my work", "--spool-first", "--data", "folder"});
     QCOMPARE(options.agent, std::string("claude"));
-    QCOMPARE(options.account, std::string("my work"));
     QVERIFY(options.spoolFirst);
     QCOMPARE(options.dataFolder, std::string("folder"));
-    QVERIFY(HookOptions::parse({"--account"}).account.empty());
+    QCOMPARE(HookOptions::parse({"--agent", "claude", "--account"}).agent, std::string("claude"));
 }
 
 QTEST_GUILESS_MAIN(HookJsonTest)

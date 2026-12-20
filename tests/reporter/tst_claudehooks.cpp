@@ -94,9 +94,9 @@ private:
         QFile settings(path.isEmpty() ? file() : path);
         return settings.open(QIODevice::ReadOnly) ? settings.readAll() : QByteArray();
     }
-    AgentHooks hooks(const QString &account = "work", const QStringList &dataOption = {}) const
+    AgentHooks hooks(const QStringList &dataOption = {}) const
     {
-        return AgentHooks(claudeHooks(), m_folder->path(), {kHook, account, dataOption});
+        return AgentHooks(claudeHooks(), m_folder->path(), {kHook, dataOption});
     }
     QStringList backups() const
     {
@@ -126,7 +126,7 @@ void ClaudeHooksTest::writesANewFile()
         QCOMPARE(entry["type"].toString(), QStringLiteral("command"));
         QCOMPARE(entry["command"].toString(), QDir::toNativeSeparators(kHook));
         QCOMPARE(entry["async"], QJsonValue(true));
-        QJsonArray arguments{"--agent", "claude", "--account", "work"};
+        QJsonArray arguments{"--agent", "claude"};
         if (event == "SessionEnd")
             arguments.append("--spool-first");
         QCOMPARE(entry["args"].toArray(), arguments);
@@ -221,7 +221,7 @@ void ClaudeHooksTest::makesABackup()
 
 void ClaudeHooksTest::putsWrongOnesRight()
 {
-    // Moved, for another account, twice, for some tools only, and for an event that is not used.
+    // Moved, with a label, twice, for some tools only, and for an event that is not used.
     write(R"({
   "hooks": {
     "SessionStart": [{ "hooks": [{ "type": "command", "command": "/old/highraven-hook", "args": ["--account", "home"] }] }],
@@ -245,11 +245,12 @@ void ClaudeHooksTest::putsWrongOnesRight()
     QVERIFY(!text.contains("PreToolUse"));
     QVERIFY(text.contains("say done"));
 
-    // Another label for the account is a change as well.
-    QCOMPARE(hooks("home").state(), State::Outdated);
-    QVERIFY(hooks("home").install().changed);
+    // So is a label for the account, which older versions wrote.
+    write(QByteArray(text).replace("\"claude\"", "\"claude\", \"--account\", \"work\""));
+    QCOMPARE(hooks().state(), State::Outdated);
+    QVERIFY(hooks().install().changed);
+    QVERIFY(!read().contains("--account"));
     QCOMPARE(ours(read(), "Stop").size(), 1);
-    QCOMPARE(hooks("home").state(), State::Installed);
 }
 
 void ClaudeHooksTest::leavesATestCopyAlone()
@@ -258,12 +259,12 @@ void ClaudeHooksTest::leavesATestCopyAlone()
     write(kTheirs);
     QVERIFY(hooks().install().changed);
     const QByteArray installed = read();
-    QCOMPARE(hooks("work", test).state(), State::Absent);
-    QVERIFY(hooks("work", test).install().changed);
+    QCOMPARE(hooks(test).state(), State::Absent);
+    QVERIFY(hooks(test).install().changed);
     QCOMPARE(hooks().state(), State::Installed);
-    QCOMPARE(hooks("work", test).state(), State::Installed);
+    QCOMPARE(hooks(test).state(), State::Installed);
     QCOMPARE(ours(read(), "Stop").size(), 2);
-    QVERIFY(hooks("work", test).uninstall().changed);
+    QVERIFY(hooks(test).uninstall().changed);
     QCOMPARE(read(), installed);
     QVERIFY(hooks().uninstall().changed);
     QCOMPARE(read(), kTheirs);
@@ -339,7 +340,7 @@ void ClaudeHooksTest::refusesWhatItCannotRead()
 void ClaudeHooksTest::needsTheFolder()
 {
     const QString missing = m_folder->filePath("missing");
-    AgentHooks hooks(claudeHooks(), missing, {kHook, {}, {}});
+    AgentHooks hooks(claudeHooks(), missing, {kHook, {}});
     QVERIFY(!hooks.install().error.isEmpty());
     QVERIFY(!QFile::exists(missing));
     QCOMPARE(hooks.state(), State::Absent);

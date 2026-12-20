@@ -67,6 +67,8 @@ private slots:
     void hoursFollowTheTimeZone();
     void categorizes();
     void refusesOddCategories();
+    void namesAccounts();
+    void anOlderReportersLabel();
     void deletingACategoryFollowsTheProjectAgain();
     void prunesWithoutChangingTheSessions();
     void ignoresWhatIsOlderThanTheLog();
@@ -521,6 +523,90 @@ void BoardTest::refusesOddCategories()
     QVERIFY(refuses(Kind::NotFound, [&] { board->setSessionCategory(u"claude:x"_s, 0); }));
     board->updateCategory(work.id, u"ärger"_s, {}); // its own name in another case
     QCOMPARE(board->categories().categories.size(), 1);
+}
+
+void BoardTest::namesAccounts()
+{
+    const auto of = [](Event event, const QString &id, const QString &machine,
+                       const QString &place) {
+        event.account.clear();
+        event.accountId = id;
+        event.machine = machine;
+        event.accountPlace = place;
+        return event;
+    };
+    const QString work = u"0a1b"_s;
+    const QString home = u"2c3d"_s;
+    Script one(u"s1"_s);
+    Script two(u"s2"_s);
+    Script three(u"s3"_s);
+    TestBoard board;
+    board.setTime(kNoon + 10min);
+    board->apply({of(one.turn(kNoon), work, u"laptop"_s, u"~/.claude"_s),
+                  of(two.turn(kNoon + 1min), work, u"desktop"_s, u"~/.claude-work"_s),
+                  of(three.turn(kNoon + 2min), home, u"desktop"_s, u"~/.claude"_s)});
+    // The folders' names say nothing, so nothing is shown until there is a name.
+    QCOMPARE(board->session(one.key()).account, QString());
+    QCOMPARE(
+        board->accounts(),
+        (QList<Account>{{home, u"claude"_s, {}, {{u"desktop"_s, u"~/.claude"_s}}},
+                        {work,
+                         u"claude"_s,
+                         {},
+                         {{u"desktop"_s, u"~/.claude-work"_s}, {u"laptop"_s, u"~/.claude"_s}}}}));
+
+    QSignalSpy changed(&*board, &Board::sessionsChanged);
+    QSignalSpy activity(&*board, &Board::activityChanged);
+    board->setAccountName(work, u"  the  office "_s);
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(changed[0][0].value<QSet<QString>>(), QSet({one.key(), two.key()}));
+    QCOMPARE(activity.count(), 1);
+    board->setAccountName(work, u"the office"_s); // no change
+    QCOMPARE(changed.count(), 1);
+    const auto check = [&] {
+        QCOMPARE(board->session(one.key()).account, u"the office"_s);
+        QCOMPARE(board->session(two.key()).account, u"the office"_s);
+        QCOMPARE(board->session(three.key()).account, QString());
+        QCOMPARE(board->accounts()[1].name, u"the office"_s);
+        SessionFilter filter;
+        filter.account.include = {u"the office"_s};
+        const ActivityPage page = board->activity({}, 100, filter);
+        QCOMPARE(page.entries.size(), 2);
+        QCOMPARE(page.entries[0].account, u"the office"_s);
+    };
+    check();
+    if (QTest::currentTestFailed())
+        return;
+    board.reopen();
+    check();
+    if (QTest::currentTestFailed())
+        return;
+
+    board->setAccountName(home, u"the office"_s); // two of them can be one to me
+    QCOMPARE(board->session(three.key()).account, u"the office"_s);
+    board->setAccountName(work, {});
+    QCOMPARE(board->session(one.key()).account, QString());
+    QVERIFY_THROWS_EXCEPTION(RequestError, board->setAccountName(u"none"_s, u"x"_s));
+    QVERIFY_THROWS_EXCEPTION(RequestError, board->setAccountName({}, u"x"_s));
+    QVERIFY_THROWS_EXCEPTION(RequestError, board->setAccountName(work, QString(65, u'x')));
+    board->setAccountName(work, QString(64, u'x'));
+}
+
+void BoardTest::anOlderReportersLabel()
+{
+    Script s(u"s1"_s);
+    TestBoard board;
+    board->apply({s.turn(kNoon)});
+    QCOMPARE(board->session(s.key()).account, u"work"_s);
+    QCOMPARE(board->accounts(), QList<Account>());
+    // Then that Reporter is updated, in the middle of the session.
+    Event event = s.turnEnd(kNoon + 1min);
+    event.account.clear();
+    event.accountId = u"0a1b"_s;
+    board->apply({event});
+    QCOMPARE(board->session(s.key()).account, u"work"_s);
+    board->setAccountName(u"0a1b"_s, u"office"_s);
+    QCOMPARE(board->session(s.key()).account, u"office"_s);
 }
 
 void BoardTest::deletingACategoryFollowsTheProjectAgain()

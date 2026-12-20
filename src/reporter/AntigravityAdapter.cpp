@@ -154,7 +154,6 @@ std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver)
     if (!ofSession)
         event.subagentId = conversation;
     event.time = Time(std::chrono::milliseconds(handOver.at.toMSecsSinceEpoch()));
-    event.account = handOver.account;
     event.cwd = cleanPath(input.value("cwd"_L1));
     event.origin = EventOrigin::Hook;
     event.confidence = Confidence::Announced;

@@ -17,11 +17,13 @@ struct HandOver {
     QString id;   // the hook's, 32 hexadecimal digits: the event is known by it everywhere
     QDateTime at; // when the hook started
     QString agent;
-    QString account;   // the label of --account, or empty
     QString configDir; // CLAUDE_CONFIG_DIR, or empty
     bool remoteControl = false;
     QString remoteSession; // the ID of Remote Control, when the hook sees one
     QString appSession;    // the ID in the agent's desktop app, when it runs there
+    // Who is signed in to that app. Private: only a hash of it leaves the machine (AccountIds.h).
+    QString appEmail;
+    QString appOrganization;
     // What ran the hook, its parent first; empty when an older hook did not say, or could not.
     struct Process {
         qint64 id = 0;
