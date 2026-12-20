@@ -58,7 +58,7 @@ jobs:
     if: >-
       needs.changes.outputs.main == 'true'
       && (needs.changes.outputs.full == 'true' || needs.changes.outputs.platforms != '[]')
-    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@508827091bc263b70fe9ca9d49b68d786d5f758b  # its branch ci-cache-name, until a release has it
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v0.19.0
     with:
       full: ${{ needs.changes.outputs.full }}  # all platforms only when it matters
       platforms: ${{ needs.changes.outputs.platforms }}  # otherwise those whose own code changed
@@ -69,13 +69,14 @@ jobs:
       # A repository variable LARGE_LINUX_RUNNER, LARGE_WINDOWS_RUNNER or LARGE_MACOS_RUNNER that is
       # "on" gives the merge queue and pull requests, which someone waits for, a larger and dearer
       # runner. The name here is the one that the runner has in the organization's settings.
-      # `cache` gives both the compiler cache that the runs on master save on the standard runner.
+      # `cache` gives both the compiler cache that the runs on master save on the standard runner. The
+      # two of Windows keep the repository on different drives, so they cannot share one.
       matrix: >-
         [
           {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request') && vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04' }}",
            "cache": "ubuntu-24.04", "preset": "linux-ci", "setup": "sh scripts/setup.sh"},
           {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request') && vars.LARGE_WINDOWS_RUNNER == 'on' && 'windows-8core' || 'windows-2025' }}",
-           "cache": "windows-2025", "preset": "windows-ci", "setup": "pwsh -File scripts/setup.ps1"},
+           "preset": "windows-ci", "setup": "pwsh -File scripts/setup.ps1"},
           {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request') && vars.LARGE_MACOS_RUNNER == 'on' && 'macos-26-xlarge' || 'macos-26' }}",
            "cache": "macos-26", "preset": "macos-ci", "setup": "sh scripts/setup.sh"}
         ]
