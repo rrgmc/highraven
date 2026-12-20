@@ -18,6 +18,10 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M11 Custom notifications](#m11-custom-notifications) | M7 |
 | [ ] | [M12 Phone and tablet apps](#m12-phone-and-tablet-apps) | M4, M6, M7 |
 | [ ] | [M13 Account usage](#m13-account-usage) | M3, M6 |
+| [ ] | [M14 One app](#m14-one-app) | M7, M9 (the installers) |
+| [ ] | [M15 Secondary collector](#m15-secondary-collector) | M8, M14 |
+| [ ] | [M16 A secondary for other computers](#m16-a-secondary-for-other-computers) | M15 |
+| [ ] | [M17 Moving to a new primary](#m17-moving-to-a-new-primary) | M15 |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -309,3 +313,59 @@ How much of each account's plan is used, and when each limit starts again, besid
 To check first: an account with a 5-hour limit, a second config folder, an API key instead of a plan, macOS, how the text changes with the system's language, and that the call leaves no session behind.
 
 Later, perhaps: a notice when a limit is nearly used up.
+
+## M14 One app
+
+Reporter and the collector in [one app with one icon](one-app.md#one-app), still in two processes. Nothing changes yet in what a collector does. Each step is a pull request of its own, and the apps work after each.
+
+1. **The checks** [on real machines](one-app.md#to-check-first), with a small program in `probes/m14`, on Windows and macOS. Write the answers in [platforms.md](platforms.md), and change the design where one calls for it.
+2. **Settings through the API:** [`/settings` and `/settings/own`](one-app.md#settings-through-the-api), with the `settings` event. `CollectorSettingsDialog` uses them in place of the `Collector` object, while the collector still has its own icon. Its tests run against a collector in another process.
+3. **Starting the collector:** a class in `src/tray` that starts the headless one, finds one that runs, starts it again with the growing pauses, and stops it. Tested with the real programs: a collector that is killed, one with a wrong `config.json`, one that ran before, and an app that is killed.
+4. **One icon, menu and settings window,** with the page **Collector** (Primary or Off, until M15) and the worse state of the two.
+5. **The old app goes:** `highraven-collector-tray`, its icon and its entry at sign-in, with [what the first start makes of it](one-app.md#from-the-two-apps-of-today).
+6. **The installers:** the collector is always installed and the choice moves into the app, on Windows, macOS and the Linux desktop. The archives of the headless programs and the container stay. Then `check-setup.ps1`, `check-package.sh` and `check-linux-package`, each with an upgrade from 0.4.0.
+7. **The documents:** the design, [collector.md](collector.md), [reporter.md](reporter.md) and [install.md](install.md) say what there is now.
+
+Done when a computer with both apps of 0.4.0 is upgraded on Windows and on macOS, shows one icon, and its paired computers go on without pairing again; and when killing the collector loses no event and delays no hook.
+
+## M15 Secondary collector
+
+A collector that [copies the primary's settings](one-app.md#primary-and-secondary) and stands in for it on its own computer.
+
+1. **The role:** `role` and the primary's fingerprint in `config.json`. A secondary refuses changes of the copied settings, for every caller, and the UI and the settings window turn them off and say why. It listens on loopback alone.
+2. **The third token:** the question on the primary, `machines allow-secondary`, the tick when pairing, and taking it back. A test goes through every request with each kind of token, and sees that only this one gets the tokens for GitHub and GitLab, and only there.
+3. **Copying:** the stream, the whole set in one transaction, the category IDs, an older primary or secondary, and a set with a mistake in it.
+4. **Marks:** a migration that gives each mark its time, then `/marks` in both directions.
+5. **Quiet until followed:** `/following`, and the poller that goes by it.
+6. **Make This the Primary…**, after which the other computers pair with it as with any new collector until M17, and what a removed secondary deletes.
+7. **The choice in the app:** **Work without it too** after pairing, and **Secondary** on the page **Collector**.
+8. **The documents,** with the [list of what leaves a machine](design.md#security-and-privacy).
+
+A test like `tst_severalcollectors` runs two collectors and a Reporter as the real programs: a change on the primary arrives, one on the secondary is refused, the primary is stopped, a session is archived and given a category, the primary comes back and has both, with nothing doubled.
+
+Done when a laptop that is a secondary is taken off the network, shows the same categories and the checks of its pull requests with the copied tokens, and after its return the primary has what was archived meanwhile, with no setting made twice by hand.
+
+## M16 A secondary for other computers
+
+The [switch](one-app.md#a-secondary-for-other-computers) that lets other computers report to a secondary.
+
+1. **The switch:** the address and the port, discovery, pairing, and refusing the others again when it is off, with the list kept.
+2. **In the list of collectors to pair with,** it is marked as a secondary of its primary, and **Work without it too** is not offered for it.
+3. **For the others:** settings that they cannot change, in the UI and in the API, and a poller that works while any of them follows it.
+4. **The limits:** their sessions and marks never reach the primary, and a secondary cannot be copied from. Tested with three collectors as the real programs.
+5. **The documents,** with the steps for a second home in [install.md](install.md).
+
+Done when a second computer is paired with a secondary only, shows its sessions there with the primary's categories, cannot change them, and goes on after the switch was off for a while, with its events caught up.
+
+## M17 Moving to a new primary
+
+When the [primary is gone for good](one-app.md#when-the-primary-is-gone-for-good), or the collector moves to another computer, every computer goes over without pairing again. A proposal. It helps only with a primary that had this version before it was lost, so it comes soon after M15, and can come before M16.
+
+1. **Preparing:** the primary tells its computers which secondaries there are, and gives the secondaries the list of computers with the hashes of their tokens. Both are renewed with every change.
+2. **The threats, written down** in [protocol.md](protocol.md) before the code: a secondary that was taken back, two secondaries that both became the primary, an old token used again, and a stranger that names itself the new primary.
+3. **Moving a computer:** the question, the new tokens, its place in the list, and the events that waited for the old primary.
+4. **Moving the secondaries** to copy from the new primary.
+5. **Stepping down:** an old primary that still answers, and one that comes back later.
+6. **The documents,** with the steps for a lost primary, and for a backup, in [install.md](install.md).
+
+Done when, with a primary, a secondary and a third computer as the real programs, the primary is stopped for good, the secondary becomes the primary, and the third one goes over after one yes, with the events of the time between, nothing doubled, and no pairing; and when the old primary comes back and does not stay a second root.

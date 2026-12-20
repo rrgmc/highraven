@@ -20,6 +20,7 @@ This document holds the decisions and the shape of the whole. The details are in
 | [platforms.md](platforms.md) | how Windows and macOS behave: notifications, detached processes, starting at logon |
 | [other-agents.md](other-agents.md) | Codex, Gemini CLI, Antigravity, Cursor and Grok |
 | [mobile.md](mobile.md) | the phone and tablet apps: views instead of dashboards, pairing, what they may change |
+| [one-app.md](one-app.md) | what comes next: Reporter and the collector as one app, and secondary collectors |
 
 In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a default taken while writing; change it here before building.
 
@@ -31,14 +32,14 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Qt version | 6.10.3, the one my other Qt apps use. All of them move to a newer one together, never this one alone ([what that needs](platforms.md#qt)) | Decided |
 | License | GPLv3 | Decided |
 | Main UI | Qt Widgets | Decided |
-| Apps | Separate: Reporter, collector, UI, and a small hook | Decided |
-| Tray | Reporter and collector are tray apps on every platform, each also with a headless command-line version | Decided |
+| Apps | Separate: Reporter, collector, UI, and a small hook. From [M14](milestones.md#m14-one-app) on, [one app](one-app.md) for Reporter and the collector, still in two processes | Decided |
+| Tray | Reporter and collector are tray apps on every platform, each also with a headless command-line version. From M14 on, one icon for both | Decided |
 | Linux | The headless collector is tested, in a container. The desktop apps are kept building, but nobody tries them on a Linux desktop in M0 to M11 | Decided |
 | HTTP server | Qt's own, in the tray and the headless collector | Decided |
 | Web page | None in the first version; the phone gets ntfy notifications, and the JSON API stays complete | Decided |
-| Several collectors | Each has a fixed ID, and each machine has a main one. Another one is used only after a yes, until the main one is back ([how](#the-main-collector)) | Decided |
+| Several collectors | Each has a fixed ID, and each machine has a main one. Another one is used only after a yes, until the main one is back ([how](#the-main-collector)). From [M15](milestones.md#m15-secondary-collector) on, one is the [primary](one-app.md#primary-and-secondary), and the others can be its secondaries | Decided |
 | Phone and tablet | Two native apps that only view, after the first version ([mobile.md](mobile.md)). They have saved views, not dashboards | Decided |
-| Categories and archive | Separate on each collector, never synced | Decided |
+| Categories and archive | Separate on each collector, never synced. From M15 on, a secondary [copies its settings](one-app.md#what-is-copied) from the primary | Decided |
 | Dashboards | Several, as tabs along the top; panels laid out as in Mirante | Decided |
 | Dashboard storage | On each computer, with export and import | Decided |
 | Collector shown | One for the whole UI | Decided |
@@ -163,6 +164,8 @@ The server sits behind a small interface of our own, so it can be replaced witho
 ## Several collectors
 
 **Why.** At home every machine reports to one collector. A laptop away from home cannot reach it, so it can run a collector of its own and still have a live board.
+
+**What comes next.** Such a collector will be a [secondary](one-app.md), with the settings of the one at home. This section describes what there is until then.
 
 ### Identity and pairing
 
@@ -476,7 +479,7 @@ This was a search for the name, not legal advice.
 
 - A web page.
 - The [phone and tablet apps](mobile.md), which come after it.
-- Syncing categories, archives or dashboards.
+- Syncing categories, archives or dashboards. [Secondary collectors](one-app.md) bring the first two later.
 - Importing data from another tool: a collector starts empty.
 - Panels from different collectors side by side.
 - Controlling sessions: the apps only watch.
