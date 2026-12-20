@@ -144,6 +144,9 @@ private slots:
     void leavesAServiceAlone();
     void saysWhenTheProgramIsMissing();
     void stopsOnItsEnd();
+    void stopsAtASignOut();
+    void stopsAFoundOneAtASignOut();
+    void endsOneThatTakesTooLongAtASignOut();
 };
 
 void CollectorStarterTest::startsAndStops()
@@ -389,6 +392,75 @@ void CollectorStarterTest::stopsOnItsEnd()
         QTRY_COMPARE_WITH_TIMEOUT(starter.state(), State::Running, kLimitMs);
     }
     QVERIFY(!isProgramRunning(paths, App::Collector));
+    QVERIFY(isClosedProperly(paths));
+}
+
+// From QGuiApplication::commitDataRequest or aboutToQuit, where events may not be handled.
+void CollectorStarterTest::stopsAtASignOut()
+{
+    const TestFolder folder;
+    const AppPaths paths(folder.path());
+    const LeftOver left{paths};
+    CollectorStarter starter(paths, quickOptions());
+    QSignalSpy stopped(&starter, &CollectorStarter::stopped);
+    starter.start();
+    QTRY_COMPARE_WITH_TIMEOUT(starter.state(), State::Running, kLimitMs);
+    QVERIFY(starter.stopNow(30s));
+    QCOMPARE(starter.state(), State::Off);
+    QVERIFY(!isProgramRunning(paths, App::Collector));
+    QVERIFY(isClosedProperly(paths));
+    QTest::qWait(100); // to see that nothing happens
+    QCOMPARE(stopped.size(), 0);
+    QCOMPARE(starter.state(), State::Off);
+
+    // Also while it waits to start again, and at once.
+    writeConfig(paths, "{\"rules\": ");
+    CollectorStarter::Options options = quickOptions();
+    options.pauses = {std::chrono::minutes(5)};
+    CollectorStarter waiting(paths, options);
+    waiting.start();
+    QTRY_COMPARE_WITH_TIMEOUT(waiting.state(), State::Waiting, kLimitMs);
+    QVERIFY(waiting.stopNow(30s));
+    QCOMPARE(waiting.state(), State::Off);
+}
+
+void CollectorStarterTest::stopsAFoundOneAtASignOut()
+{
+    const TestFolder folder;
+    const AppPaths paths(folder.path());
+    const LeftOver left{paths};
+    Program collector(kCollector, {u"--data"_s, folder.path(), u"run"_s});
+    collector.start();
+    QVERIFY2(collector.waitForOutput("running for"), collector.errorOutput().constData());
+    CollectorStarter starter(paths, quickOptions());
+    starter.start();
+    QCOMPARE(starter.state(), State::Found);
+    QVERIFY(starter.stopNow(30s));
+    QCOMPARE(starter.state(), State::Off);
+    QVERIFY(collector.process().state() == QProcess::NotRunning ||
+            collector.process().waitForFinished(kLimitMs));
+    QCOMPARE(collector.process().exitCode(), 0);
+    QVERIFY(isClosedProperly(paths));
+}
+
+// A collector that is killed loses nothing: the next start reads its database's log.
+void CollectorStarterTest::endsOneThatTakesTooLongAtASignOut()
+{
+    const TestFolder folder;
+    const AppPaths paths(folder.path());
+    const LeftOver left{paths};
+    {
+        CollectorStarter starter(paths, quickOptions());
+        starter.start();
+        QTRY_COMPARE_WITH_TIMEOUT(starter.state(), State::Running, kLimitMs);
+        QVERIFY(starter.stopNow(0ms));
+        QCOMPARE(starter.state(), State::Off);
+        QVERIFY(!isProgramRunning(paths, App::Collector));
+    }
+    CollectorStarter again(paths, quickOptions());
+    again.start();
+    QTRY_COMPARE_WITH_TIMEOUT(again.state(), State::Running, kLimitMs);
+    QVERIFY(again.stopNow(30s));
     QVERIFY(isClosedProperly(paths));
 }
 

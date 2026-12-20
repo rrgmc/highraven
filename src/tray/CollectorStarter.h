@@ -65,8 +65,8 @@ public:
     };
 
     CollectorStarter(const AppPaths &paths, Options options, QObject *parent = nullptr);
-    // Stops a collector that it started and that still runs, as stop() does but waiting for it. One
-    // that it found goes on.
+    // Stops a collector that it started and that still runs, as stopNow() does, within the stop
+    // limit. One that it found goes on.
     ~CollectorStarter() override;
 
     // From Off: the role is not Off. Uses the collector that runs, or starts one.
@@ -74,6 +74,12 @@ public:
     // Stops the collector, whether it was started here or found, and ends in Off. stopped()
     // follows, never from inside this. A service is left alone.
     void stop();
+    // At a sign-out, or as the app ends, where events may not be handled any more: stops the
+    // collector, whether it was started here or found, and waits for it, `limit` at most. One
+    // started here is then ended the hard way, which loses nothing: its database has a log of its
+    // own. On Windows nothing else tells a collector without a console of a sign-out. Gives false
+    // when a collector still runs. Ends in Off, without stopped(). A service is left alone.
+    bool stopNow(std::chrono::milliseconds limit);
     // Asks the collector for its status again, when one answers; changed() follows.
     void refresh();
 
@@ -109,7 +115,8 @@ private:
     void failed(const QString &reason);
     void finishStop(const QString &error);
     void dropProcess();
-    void next(); // drops what was asked before
+    bool endLaunched(std::chrono::milliseconds limit); // blocks
+    void next();                                       // drops what was asked before
     void set(State state);
     void ask(const QJsonObject &request,
              std::function<void(const std::optional<QJsonObject> &)> answer);

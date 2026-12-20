@@ -7,12 +7,14 @@
 #include "platform/core/SessionVariables.h"
 #include "tray/CollectorProcess.h"
 
+#include <QDeadlineTimer>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QLocalSocket>
 #include <QPointer>
 #include <QProcess>
+#include <QThread>
 
 #include <algorithm>
 #include <utility>
@@ -37,6 +39,12 @@ const QString kProgram = u"highraven-collector"_s;
 qint64 secondsOf(std::chrono::milliseconds time)
 {
     return std::chrono::duration_cast<std::chrono::seconds>(time).count();
+}
+
+std::chrono::milliseconds left(const QDeadlineTimer &deadline)
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        deadline.remainingTimeAsDuration());
 }
 
 // The last line that the collector wrote to stderr, without its name in front.
@@ -140,17 +148,53 @@ CollectorStarter::CollectorStarter(const AppPaths &paths, Options options, QObje
 
 CollectorStarter::~CollectorStarter()
 {
+    endLaunched(m_options.stopLimit);
+}
+
+bool CollectorStarter::stopNow(std::chrono::milliseconds limit)
+{
+    const QDeadlineTimer deadline(limit);
+    const bool wasFound = m_state == State::Found;
+    next();
+    for (QTimer *timer : {&m_look, &m_retry, &m_startLimit, &m_stopLimit})
+        timer->stop();
+    if (m_watched && m_watch)
+        m_watch->forget(*m_watched);
+    m_watched.reset();
+    bool stopped = endLaunched(limit);
+    dropProcess();
+    if (wasFound) {
+        askProgram(m_paths, App::Collector, {{"do"_L1, "stop"_L1}},
+                   std::min<std::chrono::milliseconds>(kAnswerTime, left(deadline)));
+        // It ends without a word to this process, and its lock says so first.
+        while (!(stopped = !isProgramRunning(m_paths, App::Collector)) && !deadline.hasExpired())
+            QThread::msleep(20);
+    }
+    m_stopping = false;
+    m_stopTaken = false;
+    m_processId = 0;
+    m_status = {};
+    m_reason.clear();
+    m_pause = 0ms;
+    set(State::Off);
+    return stopped;
+}
+
+// Ended the hard way at once, as QProcess would, it could leave its database unfinished.
+bool CollectorStarter::endLaunched(std::chrono::milliseconds limit)
+{
     if (!m_process)
-        return;
+        return true;
     m_process->disconnect(this);
     if (m_process->state() == QProcess::NotRunning)
-        return;
-    // Ended the hard way, as QProcess would, it could leave its database unfinished.
-    askProgram(m_paths, App::Collector, {{"do"_L1, "stop"_L1}}, kAnswerTime);
-    if (!m_process->waitForFinished(int(m_options.stopLimit.count()))) {
-        m_process->kill();
-        m_process->waitForFinished();
-    }
+        return true;
+    const QDeadlineTimer deadline(limit);
+    askProgram(m_paths, App::Collector, {{"do"_L1, "stop"_L1}},
+               std::min<std::chrono::milliseconds>(kAnswerTime, left(deadline)));
+    if (m_process->waitForFinished(int(left(deadline).count())))
+        return true;
+    m_process->kill();
+    return m_process->waitForFinished(int(std::chrono::milliseconds(kAnswerTime).count()));
 }
 
 void CollectorStarter::start()
