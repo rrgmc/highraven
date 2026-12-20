@@ -61,6 +61,9 @@ private slots:
     void endsAWaitOnCiForAReason();
     void aWaitOnCiIsNeverStuck();
     void otherWorkKeepsItInTheBackground();
+    void aQuestionCanWaitForASubagent();
+    void aQuestionCanWaitForCi();
+    void aQuestionWaitsOnlySoLong();
     void otherWorkCanBeStuck();
     void keepsTheClockOfTheSameWait();
     void compactionChangesNothing();
@@ -257,6 +260,68 @@ void SessionTimelineTest::otherWorkKeepsItInTheBackground()
     QCOMPARE(told(timeline), u"state working<unknown; state background<working; "
                              "state working<background; state ready<working"_s);
     QCOMPARE(timeline.timesIn(kNoon, kNoon + 5min).worked, 300);
+}
+
+void SessionTimelineTest::aQuestionCanWaitForASubagent()
+{
+    Script s(u"s1"_s);
+    const Event asks = s.questionMeanwhile(kNoon + 1min, u"Which one?"_s);
+    QList<Event> events{s.turn(kNoon), s.subagent(EventType::SubagentStart, kNoon + 30s, u"a1"_s),
+                        asks, s.tool(kNoon + 2min, u"a1"_s)};
+    const SessionTimeline before = after(events);
+    QCOMPARE(before.session().state, State::Background);
+    QVERIFY(before.session().asksMeanwhile());
+    QCOMPARE(before.session().needs->message, u"Which one?"_s);
+    QVERIFY(SessionTimeline::fromBase(before.toBase()).session().asksMeanwhile());
+
+    // Now nothing goes on without the answer. It is still the same question.
+    events << s.subagent(EventType::SubagentEnd, kNoon + 3min, u"a1"_s);
+    const SessionTimeline timeline = after(events);
+    QCOMPARE(timeline.session().state, State::NeedsInput);
+    QCOMPARE(timeline.session().needs->message, u"Which one?"_s);
+    QVERIFY(timeline.session().stateSince == kNoon + 3min);
+    QCOMPARE(timeline.session().stateEvent, asks.nativeEvent);
+    QCOMPARE(timeline.stateEventId(), asks.id);
+    QCOMPARE(told(timeline), u"state working<unknown; state background<working; "
+                             "state needs_input<background"_s);
+
+    // My answer ends it.
+    events << s.turn(kNoon + 4min);
+    QVERIFY(!after(events).session().needs);
+}
+
+void SessionTimelineTest::aQuestionCanWaitForCi()
+{
+    Script s(u"s1"_s);
+    Event asks = s.questionMeanwhile(kNoon + 1min, u"Which one?"_s);
+    asks.waitPr = kPull;
+    Event merged = s.event(EventType::CiWaitEnd, kNoon + 5min);
+    merged.waitPr = kPull;
+    merged.reason = u"merged"_s;
+    const QList<Event> events{s.turn(kNoon), asks};
+    QVERIFY(after(events).session().asksMeanwhile());
+    const SessionTimeline timeline = after(events + QList{merged});
+    QCOMPARE(timeline.session().state, State::NeedsInput);
+    QCOMPARE(timeline.session().needs->message, u"Which one?"_s);
+    QVERIFY(timeline.session().stateSince == kNoon + 5min);
+    QCOMPARE(timeline.entries().back().detail, u"merged"_s);
+}
+
+// Such as beside a server that was left running, which never ends.
+void SessionTimelineTest::aQuestionWaitsOnlySoLong()
+{
+    Script s(u"s1"_s);
+    Event asks = s.questionMeanwhile(kNoon, u"Which one?"_s);
+    asks.background = true;
+    SessionTimeline timeline = after({s.turn(kNoon - 1min), asks});
+    const Rules rules;
+    QVERIFY(!timeline.advance(kNoon + rules.backgroundStuck - 1ms, rules));
+    QVERIFY(timeline.session().asksMeanwhile());
+    QVERIFY(timeline.advance(kNoon + rules.backgroundStuck, rules));
+    QCOMPARE(timeline.session().state, State::NeedsInput);
+    QVERIFY(!timeline.session().stuck);
+    QVERIFY(timeline.session().stateSince == kNoon + rules.backgroundStuck);
+    QCOMPARE(timeline.session().needs->message, u"Which one?"_s);
 }
 
 void SessionTimelineTest::otherWorkCanBeStuck()

@@ -106,4 +106,9 @@ QString askedQuestion(const ToolCall &call)
     return cleanLine(withoutLocalPaths(question));
 }
 
+bool questionCanWait(const ToolCall &call)
+{
+    return call.tool == u"mcp__ccd_turn__wrap_up" && !call.input[u"blocked"].toBool();
+}
+
 } // namespace highraven

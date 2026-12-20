@@ -104,6 +104,7 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         if (read.question) {
             question = *read.question;
             questionOpen = false;
+            questionCanWait = read.questionCanWait;
         }
         if (!read.callId.isEmpty())
             approvals.removeOne({event.subagentId, read.callId});
@@ -117,6 +118,7 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         if (read.question) {
             question = *read.question;
             questionOpen = true;
+            questionCanWait = false;
         } else if (!read.callId.isEmpty()) {
             approvals.append({event.subagentId, read.callId});
         }
@@ -307,6 +309,7 @@ QJsonObject CachedSession::toJson() const
     put(json, "summary_turn"_L1, summaryTurn);
     put(json, "question"_L1, question);
     put(json, "question_open"_L1, questionOpen);
+    put(json, "question_can_wait"_L1, questionCanWait);
     QJsonArray asked;
     for (const Approval &one : approvals)
         asked.append(QJsonObject{{"subagent"_L1, one.subagentId}, {"call"_L1, one.callId}});
@@ -377,6 +380,7 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     session.summaryTurn = json.value("summary_turn"_L1).toBool();
     session.question = json.value("question"_L1).toString();
     session.questionOpen = json.value("question_open"_L1).toBool();
+    session.questionCanWait = json.value("question_can_wait"_L1).toBool();
     const QJsonArray asked = json.value("approvals"_L1).toArray();
     for (const QJsonValue &one : asked)
         session.approvals.append({one["subagent"_L1].toString(), one["call"_L1].toString()});

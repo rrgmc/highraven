@@ -14,4 +14,7 @@ ToolCall claudeCall(const QString &tool, const QJsonObject &input, const QJsonVa
 // one of AskUserQuestion, or the "ask" of the desktop app's tool for the end of a turn.
 QString askedQuestion(const ToolCall &call);
 
+// Whether the session goes on without the answer, as far as it can: the app's tool says when not.
+bool questionCanWait(const ToolCall &call);
+
 } // namespace highraven

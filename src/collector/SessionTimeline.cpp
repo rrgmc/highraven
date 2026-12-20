@@ -250,21 +250,29 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     before.guessedFrom = m_guessedFrom;
     bool isAnnouncedNow = false;
     if (const auto state = stateAfter(event, before)) {
+        // A question that waited while work went on is still the one of its turn's end.
+        const bool isQuestionDue =
+            event.type == EventType::SubagentEnd && m_asked && *state == SessionState::NeedsInput;
         // What the agent says itself is another wait than the one that was only guessed.
         isAnnouncedNow = wasGuessed && *state == SessionState::NeedsInput &&
                          event.confidence != Confidence::Inferred;
         if (isFirst || *state != previous || isAnnouncedNow) {
             m_session.stateSince = event.time;
-            m_stateEventId = event.id;
+            if (!isQuestionDue)
+                m_stateEventId = event.id;
         }
         m_guessedFrom.reset();
         m_session.state = *state;
-        m_session.stateEvent = event.nativeEvent;
-        m_session.stateOrigin = event.origin;
-        m_session.stateConfidence = event.confidence;
-        m_session.stateEventAt = event.lastSeenAt;
-        m_session.needs = *state == SessionState::NeedsInput ? event.needs : std::nullopt;
-        m_asked = *state == SessionState::NeedsInput && isQuestion(event);
+        if (!isQuestionDue) {
+            const bool asks = *state == SessionState::NeedsInput ||
+                              (*state == SessionState::Background && asksMeanwhile(event));
+            m_session.stateEvent = event.nativeEvent;
+            m_session.stateOrigin = event.origin;
+            m_session.stateConfidence = event.confidence;
+            m_session.stateEventAt = event.lastSeenAt;
+            m_session.needs = asks ? event.needs : std::nullopt;
+            m_asked = asks && isQuestion(event);
+        }
     } else if (isFirst) {
         m_session.stateSince = event.time;
     }
@@ -438,6 +446,8 @@ bool SessionTimeline::advance(Time now, const Rules &rules)
             endCiWait(waitEndsAt, u"cap"_s);
         } else if (next == guessAt) {
             guessAWait(guessAt);
+        } else if (m_session.asksMeanwhile()) {
+            dueQuestion(stuckAt); // nobody knows whether the work will ever end
         } else {
             m_session.stuck = true;
             add(stuckAt, ActivityKind::Stuck);
@@ -446,12 +456,25 @@ bool SessionTimeline::advance(Time now, const Rules &rules)
     }
 }
 
+void SessionTimeline::dueQuestion(Time time)
+{
+    m_session.state = SessionState::NeedsInput;
+    m_session.stateSince = time;
+    mark(time);
+    addStateEntry(time, SessionState::Background);
+}
+
 void SessionTimeline::endCiWait(Time time, const QString &reason)
 {
     m_session.waitPr.clear();
     m_session.waitSince = kNoTime;
     if (m_session.state != SessionState::Background || worksInBackground())
         return;
+    if (m_session.asksMeanwhile()) {
+        dueQuestion(time);
+        m_entries.back().detail = reason;
+        return;
+    }
     m_session.state = SessionState::Ready;
     m_session.stateSince = time;
     m_session.stateEvent.clear();

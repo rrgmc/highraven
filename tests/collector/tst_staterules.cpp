@@ -32,6 +32,14 @@ Event asking(EventType type, const QString &message, const QString &subagent = {
     return event;
 }
 
+// A turn's end with a question that can wait.
+Event askingMeanwhile()
+{
+    Event event = asking(EventType::TurnEnd, u"Which one?"_s);
+    event.needs->canWait = true;
+    return event;
+}
+
 Event startedBy(const QString &source)
 {
     Event event = an(EventType::SessionStart);
@@ -54,6 +62,17 @@ Situation in(State state, int subagents = 0, bool waitsOnCi = false)
 Situation asked(const QString &subagent = {})
 {
     return {State::NeedsInput, Needs{u"question"_s, u"Which one?"_s, {}, subagent}, true, 0, false};
+}
+
+// The same question, while something goes on.
+Situation askedMeanwhile(int subagents = 0, bool waitsOnCi = false)
+{
+    Situation situation = asked();
+    situation.state = State::Background;
+    situation.needs->canWait = true;
+    situation.subagents = subagents;
+    situation.waitsOnCi = waitsOnCi;
+    return situation;
 }
 
 // Waits only because it was silent for too long.
@@ -107,6 +126,20 @@ void StateRulesTest::leadsTo_data()
         State::NeedsInput);
     row("a turn ends with a question", asking(TurnEnd, {}), in(State::Working, 1, true),
         State::NeedsInput);
+    row("a question that can wait, with nothing left", askingMeanwhile(), in(State::Working),
+        State::NeedsInput);
+    row("one with a subagent", askingMeanwhile(), in(State::Working, 1), State::Background);
+    row("one with ci", askingMeanwhile(), in(State::Working, 0, true), State::Background);
+    row("a reminder leaves it open", an(TurnIdle), askedMeanwhile(1), nothing);
+    row("a subagent's tool leaves it open", an(ToolEnd, u"a1"_s), askedMeanwhile(1), nothing);
+    row("one of two subagents ends before it", an(SubagentEnd, u"a1"_s), askedMeanwhile(1),
+        nothing);
+    row("the last one ends, and it is due", an(SubagentEnd, u"a1"_s), askedMeanwhile(),
+        State::NeedsInput);
+    row("the last one ends before ci", an(SubagentEnd, u"a1"_s), askedMeanwhile(0, true), nothing);
+    row("a subagent needs an approval meanwhile", asking(InputRequired, {}, u"a1"_s),
+        askedMeanwhile(1), State::NeedsInput);
+    row("the session goes on without the answer", an(TurnStart), askedMeanwhile(1), State::Working);
     row("a reminder leaves a question open", an(TurnIdle), asked(), nothing);
     row("my answer", an(TurnStart), asked(), State::Working);
 
@@ -193,6 +226,10 @@ void StateRulesTest::followsTheWaitOnCi()
     QCOMPARE(ciWaitAfter(an(EventType::ToolEnd, u"a1"_s), wait), wait);
     end.needs = Needs{u"question"_s, u"Which one?"_s, {}, {}};
     QCOMPARE(ciWaitAfter(end, {}), QString());
+    end.needs->canWait = true;
+    QCOMPARE(ciWaitAfter(end, {}), wait);
+    end.stopReason = u"error"_s;
+    QCOMPARE(ciWaitAfter(end, {}), QString());
 }
 
 void StateRulesTest::followsOtherWork()
@@ -210,6 +247,8 @@ void StateRulesTest::followsOtherWork()
         QVERIFY2(!hasOtherWorkAfter(an(type), true), qPrintable(toText(type)));
     end.needs = Needs{u"question"_s, u"Which one?"_s, {}, {}}; // which wins
     QVERIFY(!hasOtherWorkAfter(end, false));
+    end.needs->canWait = true;
+    QVERIFY(hasOtherWorkAfter(end, false));
 
     Situation atWork;
     atWork.state = SessionState::Background;

@@ -59,7 +59,8 @@ struct CachedSession {
     bool summaryAsked = false;
     bool summaryTurn = false; // the turn of that prompt, whose reply is no work of the session
 
-    QString question; // asked through a tool, for the turn's end
+    QString question;             // asked through a tool, for the turn's end
+    bool questionCanWait = false; // as AgentEvent has it
     // It was announced already, and waits for its answer while the session goes on.
     bool questionOpen = false;
     // The approvals that wait, with the ID of the call that each is about.

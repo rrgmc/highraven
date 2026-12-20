@@ -419,6 +419,10 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
     if (event.type == EventType::TurnEnd) {
         addTurnEnd(event, *session);
         addReplyQuestion(event, *session, read.reply);
+        // Said only with a question, which then waits: a server that was left running would keep
+        // any other session at work for good.
+        if (read.leavesWork && event.needs && event.needs->canWait)
+            event.background = true;
     }
     if (read.remoteInTranscript)
         addRemoteLinks(event, session->tokens.remoteSession());
@@ -529,8 +533,11 @@ void SessionQueues::forget(const QString &key)
 void SessionQueues::addTurnEnd(Event &event, const CachedSession &session) const
 {
     if (!session.question.isEmpty() || session.questionOpen)
-        event.needs = Needs{
-            .reason = u"question"_s, .message = session.question, .tool = {}, .subagentId = {}};
+        event.needs = Needs{.reason = u"question"_s,
+                            .message = session.question,
+                            .tool = {},
+                            .subagentId = {},
+                            .canWait = session.questionCanWait && !session.questionOpen};
     event.waitPr = waitedFor(session.waits);
 }
 
@@ -543,7 +550,12 @@ void SessionQueues::addReplyQuestion(Event &event, const CachedSession &session,
     const QString question = replyQuestion(reply);
     if (question.isEmpty())
         return;
-    event.needs = Needs{.reason = u"question"_s, .message = question, .tool = {}, .subagentId = {}};
+    // Nothing says that the agent stops for it.
+    event.needs = Needs{.reason = u"question"_s,
+                        .message = question,
+                        .tool = {},
+                        .subagentId = {},
+                        .canWait = true};
     // A guess, for an agent whose events say how they are known.
     if (event.origin != EventOrigin::NotSaid) {
         event.origin = EventOrigin::Text;

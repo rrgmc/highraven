@@ -86,6 +86,13 @@ public:
         made.needs = Needs{QStringLiteral("question"), message, {}, {}};
         return made;
     }
+    // One that can wait while something goes on.
+    Event questionMeanwhile(Time time, const QString &message)
+    {
+        Event made = question(time, message);
+        made.needs->canWait = true;
+        return made;
+    }
     Event subagent(EventType type, Time time, const QString &id)
     {
         Event made = event(type, time);
