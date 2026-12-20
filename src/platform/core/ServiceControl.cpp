@@ -27,6 +27,13 @@ QString serviceCommand(const QString &program, const QStringList &arguments)
     return command;
 }
 
+QString collectorServiceName(const AppPaths &paths)
+{
+    const QString name = u"HighRavenCollector"_s;
+    // The mark of its folder, as in the names that the whole computer shares.
+    return paths.isTest() ? name + u'-' + paths.socketName(App::Collector).section(u'-', -1) : name;
+}
+
 QString serviceAccount(const QString &service)
 {
     return u"NT SERVICE\\"_s + service;
