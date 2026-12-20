@@ -5,6 +5,7 @@
 #include <QMainWindow>
 #include <QPointer>
 
+class QBoxLayout;
 class QFormLayout;
 class QGridLayout;
 class QLabel;
@@ -17,6 +18,8 @@ class QVBoxLayout;
 namespace highraven
 {
 
+class Card;
+class Hairline;
 class NoteBar;
 class ActivityModel;
 class PartsWidget;
@@ -48,9 +51,10 @@ private:
         void setVisible(bool isVisible) const;
     };
 
+    QWidget *makeHeader();
     QWidget *makeInfo();
     QWidget *makeTimeline();
-    Section addSection(QVBoxLayout *column, const QString &heading, QWidget *body);
+    Section addSection(QVBoxLayout *column, const QString &heading, Card *card);
     void makeMenus(const QList<QAction *> &appActions);
 
     void refresh(); // takes the session from the copy, or asks for it
@@ -59,6 +63,7 @@ private:
     void showMessage(const QString &title, const QString &text);
     void showNote();
     void showOpen();
+    void showTokens();
     void showTimes();
     void showTimelineEnd();
 
@@ -69,19 +74,30 @@ private:
     bool m_asksAgain = false;
 
     QStackedWidget *m_pages = nullptr;
+    QWidget *m_content = nullptr; // the header and the splitter
+    QBoxLayout *m_header = nullptr;
     QSplitter *m_splitter = nullptr;
     QWidget *m_message = nullptr;
     NoteBar *m_note = nullptr;
     QLabel *m_title = nullptr;
     PartsWidget *m_tags = nullptr;
+    PartsWidget *m_fields = nullptr; // what it belongs to
     QToolButton *m_openButton = nullptr;
     QMenu *m_openMenu = nullptr; // its arrow's: the page beside the app
     QToolButton *m_categoryButton = nullptr;
     QToolButton *m_archiveButton = nullptr;
     QLabel *m_question = nullptr;
     QLabel *m_summary = nullptr;
-    QLabel *m_tokens = nullptr;
-    QLabel *m_times = nullptr;
+    QLabel *m_summaryNote = nullptr;
+    QLabel *m_context = nullptr;
+    QLabel *m_contextShare = nullptr;
+    PartsWidget *m_contextBar = nullptr;
+    QLabel *m_tokensNote = nullptr; // why there is no number
+    QWidget *m_totals = nullptr;
+    QList<QLabel *> m_tokenTotals; // input, cache writes, cache reads, output
+    QList<QLabel *> m_times;       // working, waiting, idle
+    PartsWidget *m_timesBar = nullptr;
+    Hairline *m_daysLine = nullptr;
     QGridLayout *m_days = nullptr;
     QFormLayout *m_facts = nullptr;
     PartsWidget *m_repos = nullptr;

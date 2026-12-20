@@ -222,7 +222,7 @@ QString maxAge(std::chrono::seconds age)
 {
     const qint64 seconds = age.count();
     if (seconds <= 0)
-        return tr("any age");
+        return tr("any time");
     if (seconds % kDay == 0 && seconds > kDay)
         return tr("last %1 d").arg(seconds / kDay);
     if (seconds % kHour == 0)
@@ -333,6 +333,13 @@ QString activity(const Activity &entry)
     case ActivityKind::State:
         break;
     }
+    if (const QString why = reason(entry); !why.isEmpty())
+        return why;
+    return entry.from ? tr("was %1").arg(state(*entry.from).toLower()) : QString();
+}
+
+QString reason(const Activity &entry)
+{
     if (entry.detail == "cap"_L1)
         return tr("gave up waiting on CI");
     if (entry.detail == "merged"_L1)
@@ -350,7 +357,7 @@ QString activity(const Activity &entry)
     // The same state again: it moved after being possibly stuck.
     if (entry.from == entry.state)
         return tr("going on");
-    return entry.from ? tr("was %1").arg(state(*entry.from).toLower()) : QString();
+    return {};
 }
 
 QString notice(const Activity &entry)

@@ -1,6 +1,7 @@
 #include "ui/sessions/ValueChip.h"
 
 #include "ui/rows/RowDrawing.h"
+#include "ui/style/Card.h"
 #include "ui/style/Colours.h"
 
 #include <QPainter>
@@ -13,7 +14,7 @@ namespace highraven
 namespace
 {
 
-constexpr int kPadding = 8;
+constexpr int kPadding = 10;
 constexpr int kMark = 12; // the width of the tick and the cross
 constexpr int kWidest = 260;
 
@@ -39,6 +40,12 @@ void ValueChip::setChoice(Choice choice)
 {
     m_choice = choice;
     describe();
+    update();
+}
+
+void ValueChip::setDot(const QColor &colour)
+{
+    m_dot = colour;
     update();
 }
 
@@ -68,7 +75,7 @@ void ValueChip::describe()
 QSize ValueChip::sizeHint() const
 {
     const int width = fontMetrics().horizontalAdvance(text()) + 2 * kPadding + kMark + 4;
-    return {std::min(width, kWidest), fontMetrics().height() + 8};
+    return {std::min(width, kWidest), fontMetrics().height() + 10};
 }
 
 QSize ValueChip::minimumSizeHint() const
@@ -79,28 +86,35 @@ QSize ValueChip::minimumSizeHint() const
 void ValueChip::paintEvent(QPaintEvent * /*event*/)
 {
     const RowStyle style(font(), palette());
-    const QColor window = palette().color(QPalette::Window);
-    const QColor ink = palette().color(QPalette::WindowText);
+    const QColor surface = Card::fillOf(palette());
+    const QColor ink = palette().color(QPalette::Active, QPalette::WindowText);
     const QColor accent = m_choice == Choice::Only  ? rowcolours::busy
                           : m_choice == Choice::Not ? rowcolours::bad
                                                     : QColor();
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
 
-    QPen border(accent.isValid() ? colours::mix(window, accent, 0.7)
-                                 : colours::mix(window, ink, 0.28));
+    QPen border(accent.isValid() ? colours::mix(surface, accent, 0.55)
+                                 : colours::mix(surface, ink, underMouse() ? 0.26 : 0.16));
     if (m_isGone)
         border.setStyle(Qt::DashLine);
-    if (hasFocus())
-        border = QPen(palette().color(QPalette::Highlight), 2);
+    if (hasFocus() && window()->testAttribute(Qt::WA_KeyboardFocusChange))
+        border = QPen(palette().color(QPalette::Active, QPalette::Accent), 2);
     painter.setPen(border);
-    const qreal tint = (accent.isValid() ? 0.2 : 0) + (underMouse() ? 0.07 : 0);
-    painter.setBrush(colours::mix(window, accent.isValid() ? accent : ink, tint));
-    painter.drawRoundedRect(QRectF(rect()).adjusted(1, 1, -1, -1), 5, 5);
+    const qreal tint = (accent.isValid() ? 0.13 : 0.025) + (underMouse() ? 0.05 : 0);
+    painter.setBrush(colours::mix(surface, accent.isValid() ? accent : ink, tint));
+    const QRectF edge = QRectF(rect()).adjusted(1, 1, -1, -1);
+    painter.drawRoundedRect(edge, edge.height() / 2, edge.height() / 2);
 
     const QColor text =
-        accent.isValid() ? style.inked(accent) : (m_isGone ? colours::mix(window, ink, 0.6) : ink);
+        accent.isValid() ? style.inked(accent) : (m_isGone ? colours::mix(surface, ink, 0.6) : ink);
     const QPointF mark(kPadding + kMark / 2.0 - 1, height() / 2.0);
+    const bool hasMark = m_choice != Choice::Any || m_dot.isValid();
+    if (m_choice == Choice::Any && m_dot.isValid()) {
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(m_dot);
+        painter.drawEllipse(mark, 4, 4);
+    }
     painter.setPen(QPen(text, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     if (m_choice == Choice::Only) {
         painter.drawPolyline(
@@ -110,17 +124,15 @@ void ValueChip::paintEvent(QPaintEvent * /*event*/)
         painter.drawLine(mark + QPointF(-3, 3), mark + QPointF(3, -3));
     }
     // In the middle while there is no mark.
-    const QRect room = m_choice == Choice::Any
-                           ? rect().adjusted(kPadding - 2, 0, -kPadding + 2, 0)
-                           : rect().adjusted(kPadding + kMark + 2, 0, -kPadding + 2, 0);
+    const QRect room = hasMark ? rect().adjusted(kPadding + kMark + 3, 0, -kPadding + 2, 0)
+                               : rect().adjusted(kPadding - 2, 0, -kPadding + 2, 0);
     QFont strike = font();
     strike.setStrikeOut(m_choice == Choice::Not);
     painter.setFont(strike);
     painter.setPen(text);
-    painter.drawText(room,
-                     Qt::AlignVCenter | Qt::TextSingleLine |
-                         (m_choice == Choice::Any ? Qt::AlignHCenter : Qt::AlignLeft),
-                     fontMetrics().elidedText(this->text(), Qt::ElideMiddle, room.width()));
+    painter.drawText(
+        room, Qt::AlignVCenter | Qt::TextSingleLine | (hasMark ? Qt::AlignLeft : Qt::AlignHCenter),
+        fontMetrics().elidedText(this->text(), Qt::ElideMiddle, room.width()));
 }
 
 } // namespace highraven

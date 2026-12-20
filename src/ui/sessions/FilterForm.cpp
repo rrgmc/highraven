@@ -2,11 +2,11 @@
 
 #include "ui/data/CollectorData.h"
 #include "ui/data/Texts.h"
+#include "ui/rows/RowDrawing.h"
 #include "ui/sessions/ValueChip.h"
 #include "ui/style/FlowLayout.h"
 
 #include <QComboBox>
-#include <QFormLayout>
 #include <QLabel>
 
 #include <algorithm>
@@ -34,46 +34,41 @@ QStringList valuesOf(const CollectorData &collector, QString Session::*member)
 } // namespace
 
 FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filter, QWidget *parent)
-    : QWidget(parent), m_filter(filter), m_form(new QFormLayout(this))
+    : CardForm(parent), m_filter(filter)
 {
-    m_form->setContentsMargins(0, 0, 0, 0);
-    m_form->setVerticalSpacing(10);
-    m_form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-    m_form->setRowWrapPolicy(QFormLayout::WrapLongRows);
-
     using enum SessionState;
     QList<Value> states;
     for (const SessionState state :
          {NeedsInput, Error, Working, Background, Ready, Idle, Ended, Unknown})
-        states.append({toText(state), texts::state(state)});
-    addField(tr("State:"), u"filterState"_s, states, &SessionFilter::state);
+        states.append({toText(state), texts::state(state), colourOf(state)});
+    addField(tr("State"), u"filterState"_s, states, &SessionFilter::state);
 
     QList<Value> categories;
     for (const Category &category : collector.categories().categories)
-        categories.append({category.name, category.name});
-    categories.append({QString(), texts::uncategorized()});
-    addField(tr("Category:"), u"filterCategory"_s, categories, &SessionFilter::category);
+        categories.append({category.name, category.name, QColor(category.colour)});
+    categories.append({QString(), texts::uncategorized(), {}});
+    addField(tr("Category"), u"filterCategory"_s, categories, &SessionFilter::category);
 
     const auto add = [&](const QString &name, const QString &objectName, QString Session::*of,
                          SessionFilter::Field SessionFilter::*member, const QString &none) {
         QList<Value> values;
         const QStringList known = valuesOf(collector, of);
         for (const QString &value : known)
-            values.append({value, value.isEmpty() ? none : value});
+            values.append({value, value.isEmpty() ? none : value, {}});
         addField(name, objectName, values, member);
     };
-    add(tr("Project:"), u"filterProject"_s, &Session::project, &SessionFilter::project,
-        tr("(no project)"));
-    add(tr("Machine:"), u"filterMachine"_s, &Session::machine, &SessionFilter::machine,
-        tr("(no machine)"));
-    add(tr("Account:"), u"filterAccount"_s, &Session::account, &SessionFilter::account,
-        tr("(no account)"));
+    add(tr("Project"), u"filterProject"_s, &Session::project, &SessionFilter::project,
+        tr("No project"));
+    add(tr("Machine"), u"filterMachine"_s, &Session::machine, &SessionFilter::machine,
+        tr("No machine"));
+    add(tr("Account"), u"filterAccount"_s, &Session::account, &SessionFilter::account,
+        tr("No account"));
     const QStringList agents = valuesOf(collector, &Session::agent);
     if (agents.size() > 1 || !filter.agent.isEmpty()) {
         QList<Value> values;
         for (const QString &agent : agents)
-            values.append({agent, texts::agent(agent)});
-        addField(tr("Agent:"), u"filterAgent"_s, values, &SessionFilter::agent);
+            values.append({agent, texts::agent(agent), {}});
+        addField(tr("Agent"), u"filterAgent"_s, values, &SessionFilter::agent);
     }
 
     m_age = new QComboBox(this);
@@ -84,12 +79,14 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
         ages.append(age);
         std::ranges::sort(ages);
     }
-    for (const qint64 seconds : ages)
-        m_age->addItem(texts::maxAge(std::chrono::seconds(seconds)), seconds);
+    for (const qint64 seconds : ages) {
+        const QString text = texts::maxAge(std::chrono::seconds(seconds));
+        m_age->addItem(text.left(1).toUpper() + text.mid(1), seconds);
+    }
     m_age->setCurrentIndex(int(ages.indexOf(age)));
     m_age->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     connect(m_age, &QComboBox::currentIndexChanged, this, &FilterForm::changed);
-    m_form->addRow(tr("Last active:"), m_age);
+    addRow(tr("Last active"), m_age);
 }
 
 void FilterForm::addField(const QString &name, const QString &objectName, QList<Value> values,
@@ -105,11 +102,11 @@ void FilterForm::addField(const QString &name, const QString &objectName, QList<
     for (const QString &value : field.include + field.exclude) {
         if (std::ranges::none_of(values,
                                  [&](const Value &other) { return isSame(other.value, value); }))
-            values.append({value, value});
+            values.append({value, value, {}});
     }
     auto *box = new QWidget(this);
     box->setObjectName(objectName);
-    auto *flow = new FlowLayout(box);
+    auto *flow = new FlowLayout(box, 6);
     Field made{member, {}};
     for (qsizetype i = 0; i < values.size(); ++i) {
         auto *chip = new ValueChip(values[i].value, values[i].text, box);
@@ -117,6 +114,7 @@ void FilterForm::addField(const QString &name, const QString &objectName, QList<
             return std::ranges::any_of(
                 list, [&](const QString &value) { return isSame(value, values[i].value); });
         };
+        chip->setDot(values[i].dot);
         chip->setGone(i >= known);
         chip->setChoice(has(field.exclude)   ? ValueChip::Choice::Not
                         : has(field.include) ? ValueChip::Choice::Only
@@ -133,7 +131,7 @@ void FilterForm::addField(const QString &name, const QString &objectName, QList<
     QSizePolicy policy(QSizePolicy::Preferred, QSizePolicy::Preferred);
     policy.setHeightForWidth(true);
     box->setSizePolicy(policy);
-    m_form->addRow(name, box);
+    addRow(name, box);
     m_fields.append(made);
 }
 

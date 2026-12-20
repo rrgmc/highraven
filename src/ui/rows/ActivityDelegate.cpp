@@ -15,8 +15,37 @@ constexpr int kPadding = 3;
 constexpr int kLeft = 10;
 constexpr int kNarrow = 560;
 
-// The colour that marks an entry: the state after it, but for what is not about the state.
-QColor markOf(const Activity &entry)
+// "Working", or what happened when that is not a change of state.
+QString headOf(const Activity &entry)
+{
+    return entry.kind == ActivityKind::State ? texts::state(entry) : texts::activity(entry);
+}
+
+bool hasSecondLine(int viewWidth)
+{
+    return viewWidth < kNarrow;
+}
+
+// The colour of a notice among notices: how the session was that it told about.
+QColor markOfNotice(const QString &kind)
+{
+    if (kind == "needs_input"_L1 || kind == "may_need_input"_L1 || kind == "stuck"_L1)
+        return rowcolours::attention;
+    if (kind == "error"_L1 || kind == "ci_failed"_L1)
+        return rowcolours::bad;
+    if (kind == "pr_merged"_L1)
+        return rowcolours::merged;
+    return rowcolours::neutral;
+}
+
+} // namespace
+
+ActivityDelegate::ActivityDelegate(const ActivityModel &model, QObject *parent)
+    : RowDelegate(parent), m_model(model)
+{
+}
+
+QColor ActivityDelegate::markOf(const Activity &entry)
 {
     switch (entry.kind) {
     case ActivityKind::Stuck:
@@ -32,40 +61,9 @@ QColor markOf(const Activity &entry)
     return colourOf(entry.state);
 }
 
-// The colour of a notice among notices: how the session was that it told about.
-QColor markOfNotice(const QString &kind)
-{
-    if (kind == "needs_input"_L1 || kind == "may_need_input"_L1 || kind == "stuck"_L1)
-        return rowcolours::attention;
-    if (kind == "error"_L1 || kind == "ci_failed"_L1)
-        return rowcolours::bad;
-    if (kind == "pr_merged"_L1)
-        return rowcolours::merged;
-    return rowcolours::neutral;
-}
-
-// The line of its own under an entry. Only a summary or a notice has one, and never both.
-const QString &longTextOf(const Activity &entry)
+const QString &ActivityDelegate::longTextOf(const Activity &entry)
 {
     return entry.summary.isEmpty() ? entry.question : entry.summary;
-}
-
-// "Working", or what happened when that is not a change of state.
-QString headOf(const Activity &entry)
-{
-    return entry.kind == ActivityKind::State ? texts::state(entry) : texts::activity(entry);
-}
-
-} // namespace
-
-ActivityDelegate::ActivityDelegate(const ActivityModel &model, Names names, QObject *parent)
-    : RowDelegate(parent), m_model(model), m_showsNames(names == Names::Shown)
-{
-}
-
-bool ActivityDelegate::hasSecondLine(int viewWidth) const
-{
-    return m_showsNames && viewWidth < kNarrow;
 }
 
 int ActivityDelegate::heightOf(const QModelIndex &index, int viewWidth, const RowStyle &style) const
@@ -128,16 +126,13 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
         if (RowPart *badge = line.badge(head, mark))
             badge->isGuess =
                 (showsNotices() || entry.kind == ActivityKind::State) && entry.isInferred;
-        if (m_showsNames) {
-            const int needed = more.isEmpty() ? 0 : style.width(more, Look::SmallDim) + 8;
-            const int room = line.room();
-            if (RowPart *text =
-                    line.text(title, Look::Strong, std::max(room / 2, room * 3 / 4 - needed)))
-                text->toolTip = title;
-        }
+        const int needed = more.isEmpty() ? 0 : style.width(more, Look::SmallDim) + 8;
+        const int room = line.room();
+        if (RowPart *text =
+                line.text(title, Look::Strong, std::max(room / 2, room * 3 / 4 - needed)))
+            text->toolTip = title;
         line.text(more, Look::SmallDim);
-        if (m_showsNames)
-            FieldPills::add(line, fields);
+        FieldPills::add(line, fields);
     }
     if (const QString &longText = longTextOf(entry); !longText.isEmpty()) {
         RowLine last = nextLine();

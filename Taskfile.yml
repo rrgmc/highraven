@@ -8,7 +8,8 @@ vars:
   CONFIG: Release
   BUILD_DIR: build/{{.PRESET}}
   BIN_DIR: '{{.ROOT_DIR}}/{{.BUILD_DIR}}/bin/{{.CONFIG}}'
-  JOBS: '{{.JOBS | default 8}}'
+  JOBS: '{{.JOBS}}' # empty unless given: the container of `task linux` then uses all its processors
+  HOST_JOBS: '{{.JOBS | default 8}}'
   LINUX_PACKAGE: build/linux-package
 
 tasks:
@@ -37,19 +38,19 @@ tasks:
     desc: Build the Release configuration
     deps: [configure]
     cmds:
-      - cmake --build --preset {{.PRESET}} -j {{.JOBS}}
+      - cmake --build --preset {{.PRESET}} -j {{.HOST_JOBS}}
 
   build-debug:
     desc: Build the Debug configuration
     deps: [configure]
     cmds:
-      - cmake --build --preset {{.PRESET}}-debug -j {{.JOBS}}
+      - cmake --build --preset {{.PRESET}}-debug -j {{.HOST_JOBS}}
 
   test:
     desc: Build and run the tests through CTest
     deps: [build]
     cmds:
-      - ctest --preset {{.PRESET}} -j {{.JOBS}}
+      - ctest --preset {{.PRESET}} -j {{.HOST_JOBS}}
 
   bench-hook:
     desc: 'Measure the hand-over from the hook to Reporter, on a quiet machine (task bench-hook -- 500 for more calls)'
@@ -92,7 +93,7 @@ tasks:
     deps: [setup]
     cmds:
       - for: [macos-asan, macos-tsan]
-        cmd: cmake --preset {{.ITEM}} && cmake --build --preset {{.ITEM}} -j {{.JOBS}} && ctest --preset {{.ITEM}} -j {{.JOBS}}
+        cmd: cmake --preset {{.ITEM}} && cmake --build --preset {{.ITEM}} -j {{.HOST_JOBS}} && ctest --preset {{.ITEM}} -j {{.HOST_JOBS}}
 
   linux:
     desc: 'Build and test in a Linux container, plain and with both sanitizers (or: task linux -- linux-asan)'
@@ -113,7 +114,7 @@ tasks:
         platforms: [linux]
       - docker build -t highraven-package -f packaging/linux/Dockerfile .
       - >-
-        docker run --rm -e JOBS={{.JOBS}} -v "{{.ROOT_DIR}}:/src:ro"
+        docker run --rm -e JOBS={{.HOST_JOBS}} -v "{{.ROOT_DIR}}:/src:ro"
         -v highraven-package-ccache:/ccache -v "{{.ROOT_DIR}}/{{.LINUX_PACKAGE}}:/out" highraven-package
 
   check-linux-package:

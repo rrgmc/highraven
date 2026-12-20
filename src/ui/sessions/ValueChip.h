@@ -21,6 +21,8 @@ public:
     QString value() const { return m_value; }
     Choice choice() const { return m_choice; }
     void setChoice(Choice choice);
+    // A dot of it before the text, where the mark of a choice goes.
+    void setDot(const QColor &colour);
     // Nothing has this value any more.
     void setGone(bool isGone);
     bool isGone() const { return m_isGone; }
@@ -39,6 +41,7 @@ private:
 
     QString m_value;
     Choice m_choice = Choice::Any;
+    QColor m_dot;
     bool m_isGone = false;
 };
 

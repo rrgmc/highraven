@@ -376,9 +376,19 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             break;
         }
         case RowPart::Kind::Dot:
-            painter.setPen(Qt::NoPen);
-            painter.setBrush(part.colour);
-            painter.drawEllipse(rect);
+            if (part.isGuess) {
+                painter.setPen(QPen(part.colour, 1.6));
+                painter.setBrush(style.palette().color(QPalette::Base));
+                painter.drawEllipse(QRectF(rect).adjusted(0.8, 0.8, -0.8, -0.8));
+            } else {
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(part.colour);
+                painter.drawEllipse(rect);
+            }
+            break;
+        case RowPart::Kind::Rail:
+            painter.fillRect(rect, colours::mix(style.palette().color(QPalette::Base),
+                                                style.palette().color(QPalette::Text), 0.16));
             break;
         case RowPart::Kind::Arrow:
             paintArrow(painter, rect, part.share > 0, style.colour(Look::Dim));
