@@ -196,10 +196,16 @@ void SessionQueuesTest::saysWhereItWorks()
                      "gitdir: ../../../.git/worktrees/tree\n");
     m_fixture->write(u"shop/.git/worktrees/tree/HEAD"_s, "ref: refs/heads/cart\n");
     m_fixture->write(u"shop/.git/worktrees/tree/commondir"_s, "../..\n");
-    take(hook(3, u"UserPromptSubmit"_s,
-              {{"cwd"_L1, m_fixture->at(u"shop/.claude/worktrees/tree"_s)}}));
+    const QString tree = m_fixture->at(u"shop/.claude/worktrees/tree"_s);
+    take(hook(3, u"UserPromptSubmit"_s, {{"cwd"_L1, tree}})); // the shell only went there
     QTRY_COMPARE(m_fixture->sink.events.size(), 3);
-    const QList<Repo> moved = m_fixture->sink.events[2].repos.value_or(QList<Repo>());
+    QCOMPARE(m_fixture->sink.events[2].repos.value_or(QList<Repo>()).size(), 2);
+    take(hook(4, u"PostToolUse"_s,
+              {{"cwd"_L1, tree},
+               {"tool_name"_L1, "EnterWorktree"_L1},
+               {"tool_input"_L1, QJsonObject{{"name"_L1, "tree"_L1}}}}));
+    QTRY_COMPARE(m_fixture->sink.events.size(), 4);
+    const QList<Repo> moved = m_fixture->sink.events[3].repos.value_or(QList<Repo>());
     QCOMPARE(moved.size(), 3);
     QStringList folders;
     for (const Repo &repo : moved) {

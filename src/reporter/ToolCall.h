@@ -25,6 +25,8 @@ struct ToolCall {
     QString command{}; // of a shell: its command line
     // The files and folders that the call reads or edits, as the agent wrote them.
     QStringList paths{};
+    // Whether it edits them, or moves the session to its folder, and does not only read.
+    bool isWork = false;
     QString pullRequest{};       // a link that the call makes the session's, whatever it answers
     QList<CiWaitChange> waits{}; // those on CI that the tool itself turns on or off
     std::optional<TaskChange> tasks{}; // when it changes the agent's list of its work

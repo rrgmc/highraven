@@ -46,6 +46,7 @@ ToolCall codexCall(const QString &tool, const QJsonObject &input, const QJsonVal
                           u"Bash has no command"_s);
     } else if (tool == "apply_patch"_L1) {
         call.paths = filesOfPatch(command); // the whole patch, and no command
+        call.isWork = true;
         call.check.expect(Reading::ToolCalls, !call.paths.isEmpty(),
                           u"apply_patch names no files"_s);
     }

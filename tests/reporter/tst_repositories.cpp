@@ -39,6 +39,14 @@ void makeRepository(const QString &folder, const QString &branch, const QString 
         write(folder + "/.git/refs/heads/" + branch, commit + "\n");
 }
 
+void makeWorktree(const QString &folder, const QString &repository, const QString &name)
+{
+    const QString git = repository + "/.git/worktrees/" + name;
+    write(folder + "/.git", "gitdir: " + git + "\n");
+    write(git + "/HEAD", "ref: refs/heads/" + name + "\n");
+    write(git + "/commondir", "../..\n");
+}
+
 } // namespace
 
 class RepositoriesTest : public QObject
@@ -59,6 +67,9 @@ private slots:
     void followsCommands_data();
     void followsCommands();
     void findsWhatACallTouches();
+    void findsWhereACommandCommits_data();
+    void findsWhereACommandCommits();
+    void tellsWorkInAWorktreeFromALook();
     void staysAwayFromOtherServers();
 
     void readsRemotes_data();
@@ -293,6 +304,78 @@ void RepositoriesTest::findsWhatACallTouches()
     QCOMPARE(touched(m_base, "Task", {{"command", "cd api"}}), QStringList()); // not a shell's
     QCOMPARE(touched(m_base, "WebFetch", {{"path", "https://example.com/shop"}}), QStringList());
     QCOMPARE(touched(QString(), "Edit", {{"file_path", api}}), QStringList());
+}
+
+void RepositoriesTest::findsWhereACommandCommits_data()
+{
+    QTest::addColumn<QString>("command");
+    QTest::addColumn<QStringList>("folders");
+    using Folders = QStringList;
+    QTest::newRow("here") << "git commit -m x" << Folders{""};
+    QTest::newRow("after cd") << "cd shop && git add a && git commit -m x" << Folders{"shop"};
+    QTest::newRow("with -C") << "git -c a.b=c -C shop push origin" << Folders{"shop"};
+    QTest::newRow("a look") << "git -C shop status; git -C shop log" << Folders{};
+    QTest::newRow("merge-base") << "git merge-base a b" << Folders{};
+    QTest::newRow("only named") << "git log commit; echo git commit" << Folders{};
+    QTest::newRow("one of two") << "git -C shop diff && git -C api rebase main" << Folders{"api"};
+}
+
+void RepositoriesTest::findsWhereACommandCommits()
+{
+    QFETCH(QString, command);
+    QFETCH(QStringList, folders);
+    for (QString &folder : folders)
+        folder = folder.isEmpty() ? m_base : at(folder);
+    QCOMPARE(committedFolders(command, m_base), folders);
+}
+
+// To look into another worktree, which is another session's, is not to work in it.
+void RepositoriesTest::tellsWorkInAWorktreeFromALook()
+{
+    const QString shop = at("shop");
+    const QString mine = shop + "/.claude/worktrees/mine";
+    const QString other = shop + "/.claude/worktrees/other";
+    const QString api = at("api");
+    makeRepository(shop, "main", kCommit1);
+    makeRepository(api, "main", kCommit2);
+    makeWorktree(mine, shop, "mine");
+    makeWorktree(other, shop, "other");
+    const QString apiTree = at("api-tree");
+    makeWorktree(apiTree, api, "api-tree");
+    QVERIFY(isSameRepository(mine, other));
+    QVERIFY(isSameRepository(shop, other));
+    QVERIFY(!isSameRepository(shop, api));
+    QVERIFY(!isSameRepository(shop, at("nothing")));
+
+    const auto touched = [](const QString &folder, const char *tool, const QJsonObject &input,
+                            const QStringList &known) {
+        return touchedRepositories(claudeCall(QString::fromLatin1(tool), input, {}), folder, known);
+    };
+    const QStringList knownMine{mine};
+    // A look, also when the shell's cd has moved the folder there.
+    QCOMPARE(touched(mine, "Bash", {{"command", "git -C " + other + " status"}}, knownMine),
+             QStringList{mine});
+    QCOMPARE(touched(mine, "Read", {{"file_path", other + "/a.cpp"}}, knownMine),
+             QStringList{mine});
+    QCOMPARE(touched(other + "/src", "Bash", {{"command", "cd " + other + "/src && ls"}}, {shop}),
+             QStringList());
+    QCOMPARE(touched(shop, "Bash", {{"command", "cd " + other}}, {}), QStringList{shop});
+    // Work.
+    QCOMPARE(touched(mine, "Edit", {{"file_path", other + "/a.cpp"}}, knownMine),
+             (QStringList{mine, other}));
+    QCOMPARE(touched(mine, "Bash", {{"command", "cd " + other + " && git commit -m x"}}, knownMine),
+             (QStringList{mine, other}));
+    QCOMPARE(touched(other, "Bash", {{"command", "git push"}}, {shop}), QStringList{other});
+    QCOMPARE(touched(other, "EnterWorktree", {{"name", "other"}}, {shop}), QStringList{other});
+    // Where it started, and where it has worked before.
+    QCOMPARE(touched(other, "", {}, {}), QStringList{other});
+    QCOMPARE(touched(shop, "Bash", {{"command", "cd " + other + " && make"}}, {shop, other}),
+             (QStringList{shop, other}));
+    // The main checkout, and another repository's worktree, of which nothing else is known.
+    QCOMPARE(touched(mine, "Read", {{"file_path", shop + "/a.cpp"}}, knownMine),
+             (QStringList{mine, shop}));
+    QCOMPARE(touched(mine, "Bash", {{"command", "cd " + apiTree + " && make"}}, knownMine),
+             (QStringList{mine, apiTree}));
 }
 
 // Only to look at a share signs in to its server, so a text must not be able to choose one.
