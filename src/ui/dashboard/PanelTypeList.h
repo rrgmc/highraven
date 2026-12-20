@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ui/style/PopupFrame.h"
+
 #include <QWidget>
 
 namespace highraven
@@ -23,7 +25,7 @@ signals:
 };
 
 // The same list in a popup under a button. It deletes itself when it closes.
-class PanelTypePopup : public QWidget
+class PanelTypePopup : public PopupFrame
 {
     Q_OBJECT
 
@@ -36,9 +38,6 @@ signals:
     // The popup has closed when either is sent.
     void picked(const QString &type);
     void dragStarted(const QString &type);
-
-protected:
-    void paintEvent(QPaintEvent *event) override;
 };
 
 } // namespace highraven

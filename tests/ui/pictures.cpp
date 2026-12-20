@@ -23,6 +23,7 @@
 #include "tray/Tray.h"
 #include "tray/TrayPicture.h"
 #include "ui/CollectorButton.h"
+#include "ui/NotificationsButton.h"
 #include "ui/MainWindow.h"
 #include "ui/SettingsDialog.h"
 #include "ui/dashboard/DashboardDialog.h"
@@ -360,6 +361,13 @@ struct Pictures {
             take(*told, "notifications");
             told->resize(420, 420);
             take(*told, "notifications-narrow");
+        }
+        window.findChild<NotificationsButton *>()->click();
+        if (auto *popup = window.findChild<QWidget *>("notificationsPopup")) {
+            auto *notices = popup->findChild<RowListView *>("notificationList");
+            wait([&] { return notices->model()->rowCount() > 1; });
+            take(*popup, "notifications-popup");
+            popup->close();
         }
         auto *panel = window.findChild<SessionListPanel *>();
         panel->setSettings({{"group", QJsonArray{"category", "state"}}, {"summaries", false}});
