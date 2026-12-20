@@ -934,6 +934,51 @@ private slots:
         QCOMPARE(lines(Repos::All), all);
     }
 
+    // What it works on now is in the place of the summary, and only while it works.
+    void currentSteps()
+    {
+        start();
+        using Status = Task::Status;
+        Session session = live->data().find(two->key())->session;
+        session.summary = "Something was done.";
+        session.summaryAt = live->now();
+        session.tasks = {{"Look", Status::Completed, {}},
+                         {"Build", Status::InProgress, live->now() - std::chrono::minutes(43)},
+                         {"Test", Status::Pending, {}}};
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const auto texts = [&] {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            QStringList texts;
+            for (const RowPart &part :
+                 delegate->arrange(indexOf(list(), "Second"), 800, 800, delegate->styleOf(*list()))
+                     .parts)
+                texts << part.text;
+            return texts;
+        };
+        QStringList shown = texts();
+        QVERIFY2(shown.contains("1/3") && shown.contains("Build") && shown.contains("43 min"),
+                 qPrintable(shown.join(" | ")));
+        QVERIFY(!shown.contains("Something was done."));
+        session.state = SessionState::Ready;
+        shown = texts(); // it stopped on the way
+        QVERIFY(shown.contains("1/3") && !shown.contains("Build"));
+        QVERIFY(shown.contains("Something was done."));
+        for (Task &task : session.tasks)
+            task.status = Status::Completed;
+        QVERIFY(!texts().contains("3/3"));
+
+        session.state = SessionState::Working;
+        session.tasks.last().status = Status::InProgress;
+        QVERIFY(texts().contains("2/3"));
+        QMenu menu;
+        panel->addMenuActions(&menu);
+        actionOf(menu, "Current Steps")->trigger();
+        QCOMPARE(panel->settings().value("tasks"), QJsonValue(false));
+        shown = texts();
+        QVERIFY(!shown.contains("2/3") && shown.contains("Something was done."));
+    }
+
     // Where the work starts from says nothing while it goes on in a worktree.
     void leavesOutTheMainCheckout()
     {
@@ -997,6 +1042,7 @@ private slots:
         Session session = live->data().find(two->key())->session;
         session.summary = "Something was done.";
         session.summaryAt = live->now();
+        session.tasks = {{"Build all of it", Task::Status::InProgress, live->now()}};
         PullStatus pull;
         pull.url = "https://github.com/example/shop/pull/7";
         pull.number = 7;

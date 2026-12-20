@@ -196,6 +196,7 @@ std::optional<AgentEvent> readCodexEvent(const HandOver &handOver)
     const ToolCall call =
         codexCall(input.value("tool_name"_L1).toString(), input.value("tool_input"_L1).toObject(),
                   input.value("tool_response"_L1));
+    read.check.add(call.check);
     const bool ofSession = event.subagentId.isEmpty();
     switch (event.type) {
     case EventType::SessionStart:
@@ -230,6 +231,8 @@ std::optional<AgentEvent> readCodexEvent(const HandOver &handOver)
             break;
         event.type = EventType::InputRequired;
         event.needs = question(call);
+        read.check.expect(Reading::Question, !event.needs->message.isEmpty(),
+                          u"%1 has no questions[0].question"_s.arg(call.tool));
         event.needs->subagentId = event.subagentId;
         if (call.tool == kCodexAsks && ofSession)
             read.question = event.needs->message;

@@ -297,7 +297,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 | **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what Reporter says by itself | yes | none | newest first |
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's working time, and a day picker | yes | by hour | newest first |
 
-- The session list also has its own switches for summaries, ended and archived sessions, and remembers which groups are collapsed.
+- The session list also has its own switches for the current steps, summaries, ended and archived sessions, and remembers which groups are collapsed.
 - It changes things too: archive, set a category, drag a session to another category group, set a project's default category.
 - **Panel types are classes behind one interface** (create the widget, read and write settings, describe the filter), listed in a registry, so a new type touches no layout code. Session details, and pull requests with CI, are the likely next ones.
 - **A panel of an unknown type,** from a dashboard made by a newer version, shows as unknown and keeps its settings.
@@ -311,6 +311,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **A guessed wait** ([protocol.md](protocol.md#guessed-waits)) reads "May need you", in a broken outline instead of a filled badge, with a paler edge. Filters, groups, counts and the order treat it as one that needs input, except that "needs input first" puts it after the certain ones. The state's tooltip says what the guess is made from.
 - **What an agent cannot report** is a dash in its column, with the reason in the tooltip, such as "No context window from Antigravity". An empty place means that there is no number yet.
 - **The question,** under the title, when the session waits on one.
+- **What it works on now,** under the title, while it works and its agent keeps a [list of tasks](protocol.md#fields-by-type): how many are done ("4/6"), the step in progress, and for how long. The whole list is in the tooltip. It takes the place of the summary, since it says more of a session at work. One that stopped before its list was done has "2/4" beside its title instead.
 - **The summary,** under the title, cut to the row's width with the full text in the tooltip, then its age and a **manual** badge for an on-demand one. A summary older than the session's last prompt is dimmed: the session has moved on.
 - **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.
 - **Working time** beside the age, with the waiting and idle times in its tooltip.
@@ -333,11 +334,13 @@ These lists have a line for everything that happened, so each line is quiet: pil
 
 ### Session details
 
-A double click on a session, or a click on a notification, opens its **details window**: the timeline, the summary, repositories, pull requests and checks, tokens, and working time. There is one window per session; opening it again brings it to the front. No dashboard changes.
+A double click on a session, or a click on a notification, opens its **details window**: the timeline, the list of tasks, the summary, repositories, pull requests and checks, tokens, and working time. There is one window per session; opening it again brings it to the front. No dashboard changes.
 
 - **The header** has the title, the status with its reason, the state and since when, the category, the project, machine and account as pills, and the commands: open it, set its category, archive it.
 - **Under it** are cards on the left, and the timeline on the right. A section with nothing to say is left out. In a narrow window the timeline goes below.
 - **The timeline** is newest first, with a dot in the state's colour for each change and how long that state lasted. An outlined dot is a guess, or something that changed no state, such as a notice. It leaves out what the state was before, which the line below says; that stays in the tooltip.
+- **The tasks** are those that the agent lists itself, as they stand: a tick for each that is done, a dot in the colour of "working" for the step in progress, with how long it goes on, and a ring for what is still to do.
+- **Cannot be read** names what the agent writes in another way than Reporter knows ([reporter.md](reporter.md#when-a-format-changes)), such as "the task list". What is missing then is explained, and not just gone.
 
 For a guessed wait it says what the guess is made from: "PreToolUse run_command at 14:02, and nothing after it for 20 s". The names are the agent's own, and only shown. **Not reported** lists what the agent's [capabilities](protocol.md#capabilities) lack. Neither is there for an agent that never said them, which counts as reporting everything.
 
@@ -425,7 +428,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 ## Security and privacy
 
-- **What leaves a machine:** titles, states, project, machine and account names, the session's folder, repository names, branches, commits and pull request links, one-line summaries, the question a session asks, token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
+- **What leaves a machine:** titles, states, project, machine and account names, the session's folder, repository names, branches, commits and pull request links, one-line summaries, the question a session asks, the steps of the task list that an agent keeps, token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
 - **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on. A question never goes to ntfy.
 - **Tokens:** a forge's token is read-only and stays in the collector's config file. The UI of a paired machine can add, replace and remove one, but the collector never gives it back. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events, and reads and claims notices, and the UI's does everything. The collector keeps only their hashes.
 - **Reporter listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.

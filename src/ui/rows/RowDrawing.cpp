@@ -423,6 +423,21 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                 painter.drawEllipse(rect);
             }
             break;
+        case RowPart::Kind::Done: {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(style.fill(part.colour));
+            painter.drawEllipse(rect);
+            const QPointF middle = QRectF(rect).center();
+            const qreal unit = rect.width() / 12.0;
+            const QPolygonF tick{{middle + QPointF(-2.6, 0.2) * unit,
+                                  middle + QPointF(-0.7, 2.1) * unit,
+                                  middle + QPointF(2.8, -1.9) * unit}};
+            painter.setPen(QPen(style.inked(part.colour), 1.5 * unit, Qt::SolidLine, Qt::RoundCap,
+                                Qt::RoundJoin));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawPolyline(tick);
+            break;
+        }
         case RowPart::Kind::Rail:
             painter.fillRect(rect, colours::mix(style.palette().color(QPalette::Base),
                                                 style.palette().color(QPalette::Text), 0.16));

@@ -222,6 +222,7 @@ void SessionListPanel::addMenuActions(QMenu *menu)
         action->setCheckable(true);
         action->setChecked(settings.*member);
     };
+    add(tr("Current Steps"), &SessionListSettings::tasks);
     add(tr("Summaries"), &SessionListSettings::summaries);
     add(tr("Ended Sessions"), &SessionListSettings::ended);
     add(tr("Archived Sessions"), &SessionListSettings::archived);

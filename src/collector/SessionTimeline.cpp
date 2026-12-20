@@ -219,6 +219,10 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
         m_session.tokens = event.tokens;
     if (event.open)
         m_session.open = *event.open;
+    if (event.tasks)
+        m_session.tasks = *event.tasks;
+    if (event.unreadable)
+        m_session.unreadable = *event.unreadable;
     link(event);
     if (isFirst)
         m_session.startedAt = event.time;

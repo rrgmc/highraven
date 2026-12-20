@@ -21,6 +21,7 @@ highraven_add_library(highraven_protocol
     SessionFilter.cpp SessionFilter.h
     SessionState.cpp SessionState.h
     SessionStatus.cpp SessionStatus.h
+    Task.cpp Task.h
     Text.cpp Text.h
     Time.cpp Time.h)
 target_link_libraries(highraven_protocol PUBLIC Qt6::Core)

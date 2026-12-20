@@ -6,11 +6,13 @@
 #include "protocol/OpenLinks.h"
 #include "protocol/SessionState.h"
 #include "protocol/SessionStatus.h"
+#include "protocol/Task.h"
 #include "protocol/Time.h"
 
 #include <QJsonObject>
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 #include <optional>
 
@@ -82,6 +84,8 @@ struct Session {
     QList<PullLink> pulls; // most recently linked first
     std::optional<Tokens> tokens;
     OpenLinks open;
+    QList<Task> tasks;                        // the list that the agent keeps of its work
+    QStringList unreadable;                   // what Reporter cannot read of it, as in Event
     QList<RepoStatus> forge;                  // what the forges say about them
     QJsonObject agentData;                    // the agent's own data, under its name in the JSON
     std::optional<Capabilities> capabilities; // nothing when its agent never said

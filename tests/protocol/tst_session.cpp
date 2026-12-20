@@ -84,6 +84,10 @@ void SessionTest::sessionsGoBothWays()
         "open":{"web":"https://claude.ai/code/session_01AB","app":"claude://claude.ai/code/session_01AB",
                 "local":"claude://claude.ai/epitaxy/local_1a-2b"},
         "status":{"kind":"not_landed","reason":"no_pr","branch":"cart"},
+        "tasks":[{"text":"Look","status":"completed"},
+                 {"text":"Build","status":"in_progress","started_at":"2026-12-18T10:29:30.000Z"},
+                 {"text":"Test","status":"pending"}],
+        "unreadable":["tokens"],
         "stuck":true,"stale":true,"archived":true,
         "category":{"id":3,"name":"Work","colour":"#0d6efd","source":"project"},
         "worked_seconds":600,"waiting_seconds":60,"idle_seconds":6})");
