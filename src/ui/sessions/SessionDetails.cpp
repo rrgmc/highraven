@@ -552,13 +552,11 @@ void SessionDetails::show(const SessionPointer &known)
             SessionParts::addTag(line, SessionParts::categoryTag(of.category));
         return drawing;
     });
-    const std::vector<SessionField> fields =
-        FieldPills::fieldsOf(session.project, session.machine, session.account);
-    m_fields->setArrange([known, fields](int width, const RowStyle &style) {
+    const std::vector<SessionField> fields = FieldPills::fieldsOf(session);
+    m_fields->setArrange([fields](int width, const RowStyle &style) {
         RowDrawing drawing;
         drawing.height = style.lineHeight();
         RowLine line(drawing, style, 0, width, 0, drawing.height);
-        SessionParts::addAgent(line, known->session);
         FieldPills::add(line, fields);
         return drawing;
     });

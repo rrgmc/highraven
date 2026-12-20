@@ -96,7 +96,8 @@ public:
           m_groupsCategory(settings.group.contains(GroupLevel::Category)),
           m_groupsProject(settings.group.contains(GroupLevel::Project)),
           m_groupsMachine(settings.group.contains(GroupLevel::Machine)),
-          m_groupsAccount(settings.group.contains(GroupLevel::Account))
+          m_groupsAccount(settings.group.contains(GroupLevel::Account)),
+          m_groupsAgent(settings.group.contains(GroupLevel::Agent))
     {
         int rank = 0;
         for (const Category &category : categories.categories)
@@ -131,13 +132,14 @@ private:
         row.key = session.id;
         row.depth = depth;
         row.session = known;
+        if (!m_groupsAgent && !session.agent.isEmpty())
+            row.fields.push_back({GroupLevel::Agent, session.agent, session.agentVersion});
         if (!m_groupsProject && !session.project.isEmpty())
             row.fields.push_back({GroupLevel::Project, session.project});
         if (!m_groupsMachine && !session.machine.isEmpty())
             row.fields.push_back({GroupLevel::Machine, session.machine});
         if (!m_groupsAccount && !session.account.isEmpty())
             row.fields.push_back({GroupLevel::Account, session.account});
-        row.showsAgent = !m_settings.group.contains(GroupLevel::Agent);
         row.showsCategory = !m_groupsCategory;
         row.showsTasks = m_settings.tasks;
         row.showsSummary = m_settings.summaries;
@@ -252,6 +254,7 @@ private:
     const bool m_groupsProject;
     const bool m_groupsMachine;
     const bool m_groupsAccount;
+    const bool m_groupsAgent;
     QHash<qint64, int> m_categoryRanks;
 };
 

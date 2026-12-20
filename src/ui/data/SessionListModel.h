@@ -13,7 +13,8 @@ namespace highraven
 // What a session belongs to, at a level that its groups do not name.
 struct SessionField {
     GroupLevel level = GroupLevel::Project;
-    QString text;
+    QString text;         // of an agent, its name in the protocol
+    QString version = {}; // of an agent
 
     bool operator==(const SessionField &) const = default;
 };
@@ -37,8 +38,7 @@ struct SessionRow {
 
     // Of a session.
     SessionPointer session;
-    std::vector<SessionField> fields; // of its project, machine and account, in this order
-    bool showsAgent = true;           // no group names it
+    std::vector<SessionField> fields; // of its agent, project, machine and account, in this order
     bool showsCategory = true;
     bool showsTasks = true;
     bool showsSummary = true;
