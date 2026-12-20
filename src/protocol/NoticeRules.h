@@ -1,5 +1,7 @@
 #pragma once
 
+#include "protocol/Rules.h"
+
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QString>
@@ -41,7 +43,10 @@ struct NoticeRules {
 
     // Reads {"error": true, "after": "2m"}. What is not there keeps its default. Gives nothing for
     // a wrong name or value, and says which in `error`.
-    static std::optional<NoticeRules> fromJson(const QJsonValue &json, QString &error);
+    static std::optional<NoticeRules> fromJson(const QJsonValue &json, QString &error,
+                                               Rules::Unknown unknown = Rules::Unknown::Refuse);
+    // All of it, as fromJson() reads it.
+    QJsonObject toJson() const;
     // Puts what differs from `before` into `json`, so that fromJson() gives it back.
     void writeChanges(const NoticeRules &before, QJsonObject &json) const;
 

@@ -4,6 +4,7 @@ highraven_add_library(highraven_protocol
     Activity.cpp Activity.h
     Capabilities.cpp Capabilities.h
     Category.cpp Category.h
+    CollectorSettings.cpp CollectorSettings.h
     Event.cpp Event.h
     EventStreamParser.cpp EventStreamParser.h
     Forge.cpp Forge.h

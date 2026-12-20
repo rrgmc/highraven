@@ -30,9 +30,18 @@ struct Rules {
     // How often the clocks are looked at: a tenth of the stuck limits, between 1 and 30 s.
     Duration tickInterval() const;
 
+    // What fromJson() makes of a name that it does not know.
+    enum class Unknown {
+        Refuse,
+        Skip // as from a newer collector
+    };
+
     // Reads "rules" of config.json: {"stuck": "20m", "keep_events": "35d"}. What is not there keeps
     // its default. Gives nothing for a wrong name or value, and says which in `error`.
-    static std::optional<Rules> fromJson(const QJsonObject &json, QString &error);
+    static std::optional<Rules> fromJson(const QJsonObject &json, QString &error,
+                                         Unknown unknown = Unknown::Refuse);
+    // Every rule, as fromJson() reads it.
+    QJsonObject toJson() const;
     // Puts what differs from `before` into `json`, so that fromJson() gives it back.
     void writeChanges(const Rules &before, QJsonObject &json) const;
 

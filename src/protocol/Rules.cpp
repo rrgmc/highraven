@@ -79,12 +79,14 @@ Rules::Duration Rules::tickInterval() const
     return std::max<Duration>(interval, 1s);
 }
 
-std::optional<Rules> Rules::fromJson(const QJsonObject &json, QString &error)
+std::optional<Rules> Rules::fromJson(const QJsonObject &json, QString &error, Unknown unknown)
 {
     Rules rules;
     for (auto it = json.begin(); it != json.end(); ++it) {
         const auto rule = std::find_if(std::begin(kRules), std::end(kRules),
                                        [&it](const auto &known) { return known.name == it.key(); });
+        if (rule == std::end(kRules) && unknown == Unknown::Skip)
+            continue;
         if (rule == std::end(kRules)) {
             error = u"unknown rule \"%1\""_s.arg(it.key());
             return std::nullopt;
@@ -98,6 +100,14 @@ std::optional<Rules> Rules::fromJson(const QJsonObject &json, QString &error)
         rules.*(rule->value) = *value;
     }
     return rules;
+}
+
+QJsonObject Rules::toJson() const
+{
+    QJsonObject json;
+    for (const NamedRule &rule : kRules)
+        json.insert(rule.name, durationToText(this->*(rule.value)));
+    return json;
 }
 
 void Rules::writeChanges(const Rules &before, QJsonObject &json) const
