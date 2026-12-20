@@ -354,7 +354,7 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
     if (path == "/forges"_L1 || path.startsWith("/forges/"_L1))
         return forgeRoute(request);
     if (path == "/settings"_L1 || path == "/settings/own"_L1)
-        return settingsRoute(request);
+        return settingsRoute(request, access);
     return noSuchPath();
 }
 
@@ -650,13 +650,20 @@ HttpResponse Api::forgeRoute(const HttpRequest &request)
                                }}});
 }
 
-HttpResponse Api::settingsRoute(const HttpRequest &request)
+HttpResponse Api::settingsRoute(const HttpRequest &request, const Access &access)
 {
     if (request.path == "/settings"_L1) {
-        return byMethod(
-            request,
-            {{"GET", [&] { return json(m_settings.shared().toJson()); }},
-             {"PUT", [&] { return json(m_settings.changeShared(bodyOf(request)).toJson()); }}});
+        return byMethod(request, {{"GET", [&] { return json(m_settings.shared().toJson()); }},
+                                  {"PUT", [&] {
+                                       const QJsonObject body = bodyOf(request);
+                                       // Where ntfy sends is what leaves the network: only the
+                                       // collector's own user says it.
+                                       if (body.contains("ntfy"_L1) && !access.openPairing) {
+                                           return failure(403, "forbidden"_L1,
+                                                          u"only its owner changes \"ntfy\""_s);
+                                       }
+                                       return json(m_settings.changeShared(body).toJson());
+                                   }}});
     }
     return byMethod(
         request, {{"GET", [&] { return json(m_settings.own().toJson()); }},

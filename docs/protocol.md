@@ -304,7 +304,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 - **Batches in one transaction** also settle a small race: when a queue delivers the event that began a wait and the one that ended it, the notification tick never sees the session between the two.
 - **A refused event is dropped by Reporter,** not queued again, so the collector refuses only what is malformed. Anything else is a failure to retry. An event older than the log is not refused either: it is taken and changes nothing.
 - **A newer protocol is never dropped:** a batch with one event of a higher `v` is answered 426 as a whole, and waits in the queue until the collector is upgraded.
-- **What a caller may do** comes from [its token](#tokens) alone, in one place: send events, read and claim notices, or everything. `/pairing` and `/settings/own` take only [the owner's token](#the-collectors-own-machine).
+- **What a caller may do** comes from [its token](#tokens) alone, in one place: send events, read and claim notices, or everything. `/pairing`, `/settings/own` and a change of `ntfy` in `PUT /settings` take only [the owner's token](#the-collectors-own-machine).
 - **A page goes on** from the `cursor` of its last entry, in `before`. `log_start` says how far back the log reaches, and `start_is_cut` that a session began before it.
 - **The filter** is JSON in the query: `state`, `status`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`. `status` is the one that the session has now, also for an entry of the feed and for the hours.
 - **Times** are UTC with milliseconds, and durations are whole seconds (`worked_seconds`, `waiting_seconds`, `idle_seconds`).
@@ -361,7 +361,8 @@ What a collector's settings window changes, through the API as every program bes
 
 - **Each holds only what changes:** `{"rules": {"stuck": "1h"}}` leaves the other rules as they are. A change to what is there already changes nothing, not even the revision.
 - **Anything else is refused** with 400, the categories and the names of accounts too, which keep their own requests. So is a wrong name or value, and then nothing has changed.
-- **ntfy's `token` stays when it is left out,** except for an address on another server: then it has to come again, or `""` for none. Otherwise whoever holds the UI's token of one machine could have it sent to a server of their own.
+- **`ntfy` takes only [the owner's token](#the-collectors-own-machine).** Where it sends is what leaves the network, so the UI's token of a paired machine gets 403 for a request that holds it, and nothing of that request changes.
+- **ntfy's `token` stays when it is left out,** except for an address on another server: then it has to come again, or `""` for none.
 - 409 stands for a `config.json` with a mistake in it, which is left as it is.
 
 #### Its own settings

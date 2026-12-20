@@ -73,6 +73,7 @@ private slots:
     void keepsTheRestOfTheConfig();
     void givesAndChangesTheSettings();
     void refusesWrongSettings();
+    void letsOnlyTheOwnerChangeNtfy();
     void countsEveryChangeOfTheSettings();
     void givesItsOwnSettingsToItsOwnerAlone();
     void knowsItsPathsAndMethods();
@@ -677,20 +678,20 @@ void ApiTest::givesAndChangesTheSettings()
     QCOMPARE(answer.json["revision"_L1].toInteger(), first + 1);
 
     // The token stays on the same server.
-    answer =
-        server.send("PUT", u"/settings"_s,
-                    {{"ntfy"_L1, QJsonObject{{"address"_L1, "https://ntfy.example/other"_L1}}}});
+    answer = asOwner(server, "PUT", u"/settings"_s,
+                     {{"ntfy"_L1, QJsonObject{{"address"_L1, "https://ntfy.example/other"_L1}}}});
     QCOMPARE(answer.status, 200);
     QCOMPARE(fileOf(server)["ntfy"_L1]["token"_L1].toString(), u"tk_secret"_s);
     QCOMPARE(server.settings.running().ntfy.topic, u"other"_s);
     // Off, with the token kept for later.
-    answer = server.send("PUT", u"/settings"_s, {{"ntfy"_L1, QJsonObject{{"address"_L1, ""_L1}}}});
+    answer =
+        asOwner(server, "PUT", u"/settings"_s, {{"ntfy"_L1, QJsonObject{{"address"_L1, ""_L1}}}});
     QCOMPARE(answer.status, 200);
     QVERIFY(!sharedOf(answer.json).ntfy.isSet());
     QVERIFY(sharedOf(answer.json).hasNtfyToken);
-    answer = server.send("PUT", u"/settings"_s,
-                         {{"ntfy"_L1, QJsonObject{{"address"_L1, "https://ntfy.example/topic"_L1},
-                                                  {"token"_L1, ""_L1}}}});
+    answer = asOwner(server, "PUT", u"/settings"_s,
+                     {{"ntfy"_L1, QJsonObject{{"address"_L1, "https://ntfy.example/topic"_L1},
+                                              {"token"_L1, ""_L1}}}});
     QCOMPARE(answer.status, 200);
     QVERIFY(!sharedOf(answer.json).hasNtfyToken);
     QCOMPARE(answer.json["revision"_L1].toInteger(), first + 4);
@@ -702,7 +703,7 @@ void ApiTest::refusesWrongSettings()
     write(server, R"({"ntfy": {"address": "https://ntfy.example/topic", "token": "tk_secret"}})");
     const QByteArray before = QJsonDocument(fileOf(server)).toJson();
     const auto refused = [&server](const QJsonObject &body, QLatin1StringView says) {
-        const auto answer = server.send("PUT", u"/settings"_s, body);
+        const auto answer = asOwner(server, "PUT", u"/settings"_s, body);
         if (answer.status != 400 || !answer.json["message"_L1].toString().contains(says))
             qWarning() << answer.status << answer.json;
         return answer.status == 400 && answer.json["message"_L1].toString().contains(says);
@@ -735,6 +736,40 @@ void ApiTest::refusesWrongSettings()
     const auto broken = server.send("PUT", u"/settings"_s, {{"rules"_L1, QJsonObject()}});
     QCOMPARE(broken.status, 409);
     QVERIFY(!broken.json["message"_L1].toString().contains(server.folder.path()));
+}
+
+// Where ntfy sends is what leaves the network.
+void ApiTest::letsOnlyTheOwnerChangeNtfy()
+{
+    TestServer server;
+    write(server, R"({"ntfy": {"address": "https://ntfy.example/topic", "token": "tk_secret"}})");
+    const QJsonObject before = fileOf(server);
+    const qint64 revision = server.get(u"/settings"_s).json["revision"_L1].toInteger();
+    for (const QJsonObject &ntfy :
+         {QJsonObject{{"address"_L1, "https://ntfy.example/other"_L1}},
+          QJsonObject{{"address"_L1, "https://elsewhere.example/topic"_L1},
+                      {"token"_L1, "tk_other"_L1}},
+          QJsonObject{{"token"_L1, "tk_other"_L1}}, QJsonObject{{"address"_L1, ""_L1}},
+          QJsonObject()}) {
+        // The whole request, so that it changes nothing else either.
+        const auto answer =
+            server.send("PUT", u"/settings"_s,
+                        {{"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}}}, {"ntfy"_L1, ntfy}});
+        QCOMPARE(answer.status, 403);
+        QCOMPARE(answer.json["error"_L1].toString(), u"forbidden"_s);
+    }
+    QCOMPARE(fileOf(server), before);
+    QCOMPARE(server.settings.running().rules, Rules());
+    QCOMPARE(server.get(u"/settings"_s).json["revision"_L1].toInteger(), revision);
+    // The rest is for every machine's UI.
+    QCOMPARE(server.send("PUT", u"/settings"_s, {{"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}}}})
+                 .status,
+             200);
+    const auto answer =
+        asOwner(server, "PUT", u"/settings"_s,
+                {{"ntfy"_L1, QJsonObject{{"address"_L1, "https://ntfy.example/other"_L1}}}});
+    QCOMPARE(answer.status, 200);
+    QCOMPARE(server.settings.running().ntfy.topic, u"other"_s);
 }
 
 void ApiTest::countsEveryChangeOfTheSettings()
