@@ -120,6 +120,7 @@ inline const QColor busy{0x25, 0x63, 0xeb};
 inline const QColor merged{0x93, 0x33, 0xea};
 inline const QColor neutral{0x78, 0x78, 0x80};
 // Of what a session belongs to: only in outlines, since the states have colours like these.
+inline const QColor agent{0xdb, 0x27, 0x77};
 inline const QColor project{0x3b, 0x82, 0xf6};
 inline const QColor machine{0x14, 0xa0, 0x92};
 inline const QColor account{0xa8, 0x55, 0xf7};
