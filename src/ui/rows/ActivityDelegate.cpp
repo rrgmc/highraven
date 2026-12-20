@@ -1,5 +1,6 @@
 #include "ui/rows/ActivityDelegate.h"
 
+#include "protocol/NoticeText.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/FieldPills.h"
 
@@ -31,10 +32,12 @@ QColor markOfNotice(const QString &kind)
 {
     if (kind == "needs_input"_L1 || kind == "may_need_input"_L1 || kind == "stuck"_L1)
         return rowcolours::attention;
-    if (kind == "error"_L1 || kind == "ci_failed"_L1)
+    if (kind == "error"_L1 || kind == "ci_failed"_L1 || kind == "pr_blocked"_L1)
         return rowcolours::bad;
-    if (kind == "pr_merged"_L1)
+    if (kind == "pr_merged"_L1 || kind == "all_merged"_L1)
         return rowcolours::merged;
+    if (kind == "ready_to_merge"_L1)
+        return rowcolours::good;
     return rowcolours::neutral;
 }
 
@@ -101,7 +104,8 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
     RowLine line(drawing, style, inner, right, kPadding, style.lineHeight());
     const QString head = showsNotices() ? texts::notice(entry) : headOf(entry);
     const QColor mark = showsNotices() ? markOfNotice(entry.detail) : markOf(entry);
-    const QString more = entry.kind == ActivityKind::State ? texts::activity(entry) : QString();
+    const QString more =
+        entry.kind == ActivityKind::State ? texts::activity(entry) : statusReason(entry.status);
     const QString title = entry.title.isEmpty() ? tr("(no title)") : entry.title;
     const std::vector<SessionField> fields =
         FieldPills::fieldsOf(entry.project, entry.machine, entry.account);

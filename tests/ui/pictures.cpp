@@ -371,6 +371,9 @@ struct Pictures {
         panel->setSettings({{"group", QJsonArray{"category", "state"}}, {"summaries", false}});
         take(window, "sessions-by-category");
         panel->setSettings(
+            {{"group", QJsonArray{"status"}}, {"order", "status"}, {"summaries", false}});
+        take(window, "sessions-by-status");
+        panel->setSettings(
             {{"group", QJsonArray()},
              {"order", "title"},
              {"filter", QJsonObject{{"category", QJsonObject{{"include", QJsonArray{"Client work",

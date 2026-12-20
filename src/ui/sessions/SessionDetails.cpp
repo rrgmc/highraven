@@ -1,5 +1,6 @@
 #include "ui/sessions/SessionDetails.h"
 
+#include "protocol/NoticeText.h"
 #include "ui/WindowMenu.h"
 #include "ui/data/ActivityModel.h"
 #include "ui/data/Texts.h"
@@ -535,8 +536,9 @@ void SessionDetails::show(const SessionPointer &known)
         RowDrawing drawing;
         drawing.height = style.lineHeight();
         RowLine line(drawing, style, 0, width, 0, drawing.height);
-        SessionParts::addState(line, of, now);
+        SessionParts::addStatus(line, of, now, SessionParts::AgentState::Badge);
         line.text(tr("since %1").arg(texts::moment(of.stateSince, now)), Look::SmallDim);
+        line.text(statusReason(of.status), Look::Small);
         if (const QString waits = texts::background(of.subagents, of.waitPr, of.background);
             of.state == SessionState::Background)
             line.text(waits, Look::SmallDim);

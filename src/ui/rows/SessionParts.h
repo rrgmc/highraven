@@ -40,10 +40,14 @@ public:
     // Italic when it comes from the project's default.
     static Tag categoryTag(const SessionCategory &category);
     static void addTag(RowLine &line, const Tag &tag);
-    // "Needs input" in its colour, or "May need you" in a broken outline.
-    static RowPart *addState(RowLine &line, const Session &session, Time now);
+    // Its status, "PR blocked" in its colour, or "May need you" in a broken outline. Then the state
+    // that the agent reported, when that says something else: a badge, or only a dot.
+    enum class AgentState { Badge, Dot };
+    static void addStatus(RowLine &line, const Session &session, Time now, AgentState state);
+    static QColor statusColour(const Session &session);
 
-    static QString stateToolTip(const Session &session, Time now);
+    // The status with its reason, and the state that the agent reported.
+    static QString statusToolTip(const Session &session, Time now);
     // Why the state is thought to be so: "Known from Stop", or what a guess is made from.
     static QString howKnown(const Session &session, Time now);
     // What its agent cannot report, in words: "the context window". Empty when it never said.

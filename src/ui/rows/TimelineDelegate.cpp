@@ -1,5 +1,6 @@
 #include "ui/rows/TimelineDelegate.h"
 
+#include "protocol/NoticeText.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/ActivityDelegate.h"
 
@@ -115,6 +116,8 @@ RowDrawing TimelineDelegate::arrange(const QModelIndex &index, int width, int vi
         text->toolTip = isState ? texts::activity(entry) : QString();
     if (isState)
         what.text(texts::reason(entry), Look::SmallDim);
+    else
+        what.text(statusReason(entry.status), Look::SmallDim);
     if (const QString &longText = ActivityDelegate::longTextOf(entry); !longText.isEmpty()) {
         RowLine last(drawing, style, inner, right, kPadding + style.lineHeight(),
                      style.smallLineHeight());

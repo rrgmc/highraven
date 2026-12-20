@@ -23,16 +23,17 @@ struct FilterSettings {
 };
 
 // How the session list can be grouped, in the order in which the levels are offered.
-enum class GroupLevel { Category, Project, Machine, Account, State, Agent };
-inline constexpr GroupLevel kGroupLevels[] = {GroupLevel::Category, GroupLevel::Project,
-                                              GroupLevel::Machine,  GroupLevel::Account,
-                                              GroupLevel::State,    GroupLevel::Agent};
+enum class GroupLevel { Category, Project, Machine, Account, Status, State, Agent };
+inline constexpr GroupLevel kGroupLevels[] = {
+    GroupLevel::Category, GroupLevel::Project, GroupLevel::Machine, GroupLevel::Account,
+    GroupLevel::Status,   GroupLevel::State,   GroupLevel::Agent};
 QString toText(GroupLevel level); // "category", as it is saved
 QString nameOf(GroupLevel level); // translated
 
-enum class SessionOrder { NeedsInput, LastActivity, Start, Title };
-inline constexpr SessionOrder kSessionOrders[] = {
-    SessionOrder::NeedsInput, SessionOrder::LastActivity, SessionOrder::Start, SessionOrder::Title};
+enum class SessionOrder { NeedsInput, Status, LastActivity, Start, Title };
+inline constexpr SessionOrder kSessionOrders[] = {SessionOrder::NeedsInput, SessionOrder::Status,
+                                                  SessionOrder::LastActivity, SessionOrder::Start,
+                                                  SessionOrder::Title};
 QString toText(SessionOrder order);
 QString nameOf(SessionOrder order);
 

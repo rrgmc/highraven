@@ -328,6 +328,7 @@ Session withForge(Session session, Time now)
         add(u"example/shop"_s, u"."_s, {});
         session.forge.last().status = u"not_pushed"_s;
     }
+    session.status = statusOf(session);
     return session;
 }
 
