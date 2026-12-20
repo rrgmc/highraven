@@ -195,13 +195,23 @@ int RowLine::badgeWidth(const QString &text) const
 
 RowPart *RowLine::badge(const QString &text, const QColor &colour)
 {
+    return placeBadge(text, colour, false);
+}
+
+RowPart *RowLine::badgeAtEnd(const QString &text, const QColor &colour)
+{
+    return placeBadge(text, colour, true);
+}
+
+RowPart *RowLine::placeBadge(const QString &text, const QColor &colour, bool fromRight)
+{
     RowPart part;
     part.kind = RowPart::Kind::Badge;
     part.text = text;
     part.look = Look::Small;
     part.colour = colour;
     return place(std::move(part), badgeWidth(text),
-                 std::min(m_height, m_style.metrics(Look::Small).height() + 2));
+                 std::min(m_height, m_style.metrics(Look::Small).height() + 2), fromRight);
 }
 
 int RowLine::pillWidth(const QString &text) const

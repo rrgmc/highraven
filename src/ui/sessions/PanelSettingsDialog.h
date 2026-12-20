@@ -4,6 +4,8 @@
 
 #include <QDialog>
 
+#include <utility>
+
 class QCheckBox;
 class QComboBox;
 class QPushButton;
@@ -12,38 +14,50 @@ class QScrollArea;
 namespace highraven
 {
 
+class CardForm;
 class CollectorData;
 class FilterForm;
 class GroupEditor;
 
-// What a panel over sessions shows: its filter, and for a session list also its groups, its order
-// and its switches. It says when that is not what is saved, and offers to save it or to go back.
+// What a panel over sessions shows: its filter and what its lines say, and for a session list its
+// groups, its order and its switches. It says when that is not what is saved, and offers to save it
+// or to go back.
 class PanelSettingsDialog : public QDialog
 {
     Q_OBJECT
 
 public:
-    // Only the filter.
-    PanelSettingsDialog(const CollectorData &collector, const SessionFilter &filter,
-                        const SessionFilter &saved, QWidget *parent);
+    // The filter, and which of these columns show.
+    PanelSettingsDialog(const CollectorData &collector, const FilterSettings &settings,
+                        const FilterSettings &saved, const QList<GroupLevel> &columns,
+                        QWidget *parent);
     PanelSettingsDialog(const CollectorData &collector, const SessionListSettings &settings,
                         const SessionListSettings &saved, QWidget *parent);
 
     SessionFilter filter() const;
+    // Of the one kind and of the other.
+    FilterSettings filterSettings() const;
     SessionListSettings settings() const;
     // Whether it was accepted to be saved too, and not only until the program ends.
     bool isToSave() const { return m_isToSave; }
 
 private:
     void build();
-    void showSettings(const SessionListSettings &settings);
+    // Fills the form with the members.
+    void showSettings();
+    void goBack(); // to what is saved
+    QCheckBox *addSwitch(CardForm *form, const QString &text, const QString &name, bool isOn);
     void updateSaved();
     void fit();
 
     const CollectorData &m_collector;
     const bool m_isList;
-    SessionListSettings m_settings; // as the form was filled
+    // As the form was filled, and what is saved: one pair for each kind.
+    SessionListSettings m_settings;
     const SessionListSettings m_saved;
+    FilterSettings m_filterSettings;
+    const FilterSettings m_savedFilter;
+    const QList<GroupLevel> m_offered;
     bool m_isToSave = false;
     QScrollArea *m_scroll = nullptr;
     QWidget *m_unsaved = nullptr;
@@ -56,6 +70,7 @@ private:
     QCheckBox *m_summaries = nullptr;
     QCheckBox *m_ended = nullptr;
     QCheckBox *m_archived = nullptr;
+    QList<std::pair<GroupLevel, QCheckBox *>> m_columns;
 };
 
 } // namespace highraven

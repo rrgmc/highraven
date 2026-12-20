@@ -59,6 +59,27 @@ std::optional<Value> fromText(const Value (&values)[count], const QString &text)
     return std::nullopt;
 }
 
+// The levels that a list of the settings names, each once.
+QList<GroupLevel> levelsAt(const QJsonObject &json, QLatin1StringView key)
+{
+    QList<GroupLevel> levels;
+    const QStringList names = textsAt(json, key);
+    for (const QString &text : names) {
+        const auto level = fromText(kGroupLevels, text);
+        if (level && !levels.contains(*level))
+            levels.append(*level);
+    }
+    return levels;
+}
+
+QJsonArray toJson(const QList<GroupLevel> &levels)
+{
+    QJsonArray names;
+    for (const GroupLevel level : levels)
+        names.append(toText(level));
+    return names;
+}
+
 } // namespace
 
 bool isSame(const SessionFilter &a, const SessionFilter &b)
@@ -75,6 +96,11 @@ bool isSame(const SessionFilter &a, const SessionFilter &b)
                isSameField);
 }
 
+bool isSame(const FilterSettings &a, const FilterSettings &b)
+{
+    return isSame(a.filter, b.filter) && a.columns == b.columns;
+}
+
 bool isSame(const SessionListSettings &a, const SessionListSettings &b)
 {
     return isSame(a.filter, b.filter) && a.group == b.group && a.order == b.order &&
@@ -84,13 +110,18 @@ bool isSame(const SessionListSettings &a, const SessionListSettings &b)
 
 FilterSettings FilterSettings::fromJson(const QJsonObject &json)
 {
-    return {SessionFilter::fromJson(json.value("filter"_L1).toObject()), json};
+    return {SessionFilter::fromJson(json.value("filter"_L1).toObject()),
+            levelsAt(json, "columns"_L1), json};
 }
 
 QJsonObject FilterSettings::toJson() const
 {
     QJsonObject json = stored;
     putFilter(json, filter);
+    if (columns.isEmpty())
+        json.remove("columns"_L1);
+    else
+        json.insert("columns"_L1, highraven::toJson(columns));
     return json;
 }
 
@@ -176,15 +207,8 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     SessionListSettings settings;
     settings.stored = json;
     settings.filter = SessionFilter::fromJson(json.value("filter"_L1).toObject());
-    if (json.value("group"_L1).isArray()) {
-        settings.group.clear();
-        const QStringList levels = textsAt(json, "group"_L1);
-        for (const QString &text : levels) {
-            const auto level = fromText(kGroupLevels, text);
-            if (level && !settings.group.contains(*level))
-                settings.group.append(*level);
-        }
-    }
+    if (json.value("group"_L1).isArray())
+        settings.group = levelsAt(json, "group"_L1);
     settings.order =
         fromText(kSessionOrders, json.value("order"_L1).toString()).value_or(settings.order);
     settings.tasks = json.value("tasks"_L1).toBool(settings.tasks);
@@ -199,10 +223,7 @@ QJsonObject SessionListSettings::toJson() const
 {
     QJsonObject json = stored;
     putFilter(json, filter);
-    QJsonArray levels;
-    for (const GroupLevel level : group)
-        levels.append(toText(level));
-    json.insert("group"_L1, levels);
+    json.insert("group"_L1, highraven::toJson(group));
     json.insert("order"_L1, toText(order));
     json.insert("tasks"_L1, tasks);
     json.insert("summaries"_L1, summaries);
