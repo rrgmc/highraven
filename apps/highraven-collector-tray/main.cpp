@@ -2,6 +2,8 @@
 #include "collector/ServiceCommand.h"
 #include "platform/channel/TakeOver.h"
 #include "platform/core/Console.h"
+#include "platform/core/DetachedStart.h"
+#include "platform/core/Programs.h"
 #include "platform/core/Resident.h"
 #include "platform/core/StartOptions.h"
 #include "platform/core/SystemChanges.h"
@@ -43,10 +45,19 @@ int main(int argc, char *argv[])
     if (started == InstanceLock::Result::Taken)
         tray =
             std::make_unique<Tray>(collectorTray(*collector, paths), systemTray(), Tray::Timing());
+    // From its settings, for a new port or name.
+    bool startsAgain = false;
+    QObject::connect(collector.get(), &Collector::restartWanted, &application, [&startsAgain] {
+        startsAgain = true;
+        QCoreApplication::quit();
+    });
     // At a sign-out Windows ends the program as soon as this signal has been handled.
     QObject::connect(&application, &QCoreApplication::aboutToQuit, &application, [&] {
         tray.reset();
-        collector.reset();
+        collector.reset(); // with its lock and its port, which the next one needs
+        if (QString error; startsAgain && !startDetached(trayProgram(App::Collector),
+                                                         paths.arguments(), paths.root(), &error))
+            qWarning("cannot start again: %s", qPrintable(error));
     });
     return runResident(program, paths, started, collector->errorString());
 }

@@ -1,0 +1,46 @@
+#pragma once
+
+#include <QDialog>
+
+class QDialogButtonBox;
+class QFormLayout;
+class QLabel;
+class QPushButton;
+class QTabWidget;
+
+namespace highraven
+{
+
+// A window with the settings of a program, a tab for each kind, over OK and Cancel. Some tabs are
+// other dialogs of ours, whose own buttons act at once.
+class PagedDialog : public QDialog
+{
+    Q_OBJECT
+
+public:
+    explicit PagedDialog(QWidget *parent = nullptr);
+
+    // Brings the page with that name to the front.
+    void showPage(const QString &name);
+
+protected:
+    // A page with rows, below a text about them, which may be empty.
+    QFormLayout *addForm(const QString &name, const QString &title, const QString &about = {});
+    // A dialog as a page. It goes with this, and its Close button goes away.
+    void addDialog(QDialog *page);
+
+    // Takes the settings, and gives what is wrong with them, or an empty text to close.
+    virtual QString apply() = 0;
+    void say(const QString &problem);
+    QPushButton *okButton() const;
+
+    void showEvent(QShowEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+private:
+    QTabWidget *m_tabs = nullptr;
+    QLabel *m_problem = nullptr;
+    QDialogButtonBox *m_buttons = nullptr;
+};
+
+} // namespace highraven

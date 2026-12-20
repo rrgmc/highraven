@@ -52,6 +52,9 @@ public:
     QString reporterEndpointFile() const;
     // Which program hooks start in its place when it does not run (reporter/ReporterStart.h).
     QString reporterStartFile() const;
+    // What hooks must know before anything else: whether they are to do nothing
+    // (reporter/TrackingPause.h).
+    QString hookSettingsFile() const;
     // The agents' config folders that our hooks and our skill went to (reporter/AgentFolders.h).
     QString agentFoldersFile() const;
 

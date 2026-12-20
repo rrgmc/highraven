@@ -240,6 +240,9 @@ void TrayTest::reporterViews_data()
     QTest::newRow("lost") << reporter(
                                  {{"name"_L1, "home"_L1}, {"reached"_L1, true}, {"dropped"_L1, 3}})
                           << Health::Trouble << u"home: 3 events were too many, and are lost"_s;
+    QJsonObject paused = reporter(good);
+    paused.insert("paused"_L1, true);
+    QTest::newRow("paused") << paused << Health::Waiting << u"Tracking is paused"_s;
     QJsonObject off = reporter(good);
     off.insert("notifications"_L1, QJsonObject{{"on"_L1, true}, {"system"_L1, "off"_L1}});
     QTest::newRow("turned off in the system")

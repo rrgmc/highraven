@@ -1,6 +1,7 @@
 #include "collector/CollectorConfig.h"
 
 #include "platform/core/PrivateFiles.h"
+#include "platform/core/PrivateWrite.h"
 #include "secure/ShownName.h"
 
 #include <QFile>
@@ -41,23 +42,22 @@ std::optional<QJsonObject> CollectorConfig::read(const AppPaths &paths, QString 
     return document.object();
 }
 
-std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QString &error)
+CollectorConfig CollectorConfig::defaults(const AppPaths &paths)
 {
     CollectorConfig config;
     config.name = toShownName(QSysInfo::machineHostName().section(u'.', 0, 0));
     if (paths.isTest())
         config.listen = kOnlyHere;
-    const QString file = paths.configFile(App::Collector);
-    if (!QFile::exists(file))
-        return config;
-    const auto fail = [&error, &file](const QString &why) {
-        error = u"%1: %2"_s.arg(file, why);
+    return config;
+}
+
+std::optional<CollectorConfig> CollectorConfig::parsed(const QJsonObject &json,
+                                                       CollectorConfig config, QString &error)
+{
+    const auto fail = [&error](const QString &why) {
+        error = why;
         return std::nullopt;
     };
-    const auto read = CollectorConfig::read(paths, error);
-    if (!read)
-        return std::nullopt;
-    const QJsonObject &json = *read;
     if (const QJsonValue name = json.value("name"_L1); !name.isUndefined()) {
         config.name = name.toString().trimmed();
         if (!isShownName(config.name))
@@ -81,23 +81,41 @@ std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QStr
     }
     const auto rules = Rules::fromJson(json.value("rules"_L1).toObject(), error);
     if (!rules)
-        return fail(QString(error));
+        return std::nullopt;
     config.rules = *rules;
     const auto notices = NoticeRules::fromJson(json.value("notify"_L1), error);
     if (!notices)
-        return fail(QString(error));
+        return std::nullopt;
     config.notices = *notices;
     const auto ntfy = NtfyAddress::fromJson(json.value("ntfy"_L1), error);
     if (!ntfy)
-        return fail(QString(error));
+        return std::nullopt;
     config.ntfy = *ntfy;
     const auto forges = ForgeConfig::fromJson(json.value("forges"_L1), error);
     if (!forges)
-        return fail(QString(error));
+        return std::nullopt;
     config.forges = *forges;
+    return config;
+}
+
+std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QString &error)
+{
+    const QString file = paths.configFile(App::Collector);
+    if (!QFile::exists(file))
+        return defaults(paths);
+    const auto fail = [&error, &file](const QString &why) {
+        error = u"%1: %2"_s.arg(file, why);
+        return std::nullopt;
+    };
+    const auto read = CollectorConfig::read(paths, error);
+    if (!read)
+        return std::nullopt;
+    const auto config = parsed(*read, defaults(paths), error);
+    if (!config)
+        return fail(QString(error));
 
     if (!isPrivate(file)) {
-        const bool hasTokens = !config.forges.entries().isEmpty();
+        const bool hasTokens = !config->forges.entries().isEmpty();
         if (QString why; !makePrivate(file, &why) && hasTokens)
             return fail(u"it holds tokens, and cannot be kept from others: "_s + why);
         if (hasTokens)
@@ -105,6 +123,53 @@ std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QStr
                      "else uses this computer, replace the tokens in it");
     }
     return config;
+}
+
+bool CollectorConfig::change(const AppPaths &paths, const CollectorConfig &before,
+                             const CollectorConfig &after, QString &error)
+{
+    // With a mistake in it that is not from here, it is for its user to put right.
+    if (!load(paths, error))
+        return false;
+    const auto file = read(paths, error);
+    if (!file)
+        return false;
+    QJsonObject json = *file;
+    if (after.name != before.name)
+        json.insert("name"_L1, after.name);
+    if (after.listen != before.listen) {
+        json.insert("listen"_L1, after.listen.isEmpty()      ? u"*"_s
+                                 : after.listen == kOnlyHere ? u"localhost"_s
+                                                             : after.listen);
+    }
+    if (after.port != before.port) {
+        if (after.port)
+            json.insert("port"_L1, *after.port);
+        else
+            json.remove("port"_L1);
+    }
+    const auto changeObject = [&json](QLatin1StringView key, const auto &write) {
+        const QJsonObject old = json.value(key).toObject();
+        QJsonObject object = old;
+        write(object);
+        if (object != old)
+            json.insert(key, object);
+    };
+    changeObject("rules"_L1,
+                 [&](QJsonObject &rules) { after.rules.writeChanges(before.rules, rules); });
+    changeObject("notify"_L1,
+                 [&](QJsonObject &notify) { after.notices.writeChanges(before.notices, notify); });
+    changeObject("ntfy"_L1, [&](QJsonObject &ntfy) {
+        if (after.ntfy.address() != before.ntfy.address())
+            ntfy.insert("address"_L1, after.ntfy.address());
+        if (after.ntfy.token != before.ntfy.token)
+            ntfy.insert("token"_L1, after.ntfy.token);
+    });
+    if (json == *file)
+        return true;
+    return parsed(json, defaults(paths), error) &&
+           ensurePrivateFolder(paths.dataFolder(App::Collector), &error) &&
+           writePrivateFile(paths.configFile(App::Collector), QJsonDocument(json).toJson(), &error);
 }
 
 } // namespace highraven

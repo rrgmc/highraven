@@ -62,6 +62,10 @@ public:
     // Goes through the whole log once.
     Board(Store &store, Settings settings, QObject *parent = nullptr);
 
+    // Goes on as after a restart with these: the sessions are made anew from the log, and a kind of
+    // notice that was off starts with what begins from now on.
+    void setRules(const Rules &rules, const NoticeRules &notices);
+
     // Logs the events and puts each in its place, all in one transaction. An event that is there
     // already, or older than the log, changes nothing.
     void apply(const QList<Event> &events);
@@ -171,7 +175,7 @@ private:
     void changeCategories(Change change);
 
     Store &m_store;
-    const Settings m_settings;
+    Settings m_settings;
     const ForgeView *m_forges = nullptr;
     Members m_members;
     Categories m_categories;

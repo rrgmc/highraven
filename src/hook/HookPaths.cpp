@@ -50,6 +50,11 @@ std::filesystem::path HookPaths::reporterEndpointFile() const
     return m_root / "reporter" / "endpoint.json";
 }
 
+std::filesystem::path HookPaths::settingsFile() const
+{
+    return m_root / "reporter" / "hook.json";
+}
+
 std::filesystem::path HookPaths::reporterStartFile() const
 {
     return m_root / "reporter" / "start.json";
