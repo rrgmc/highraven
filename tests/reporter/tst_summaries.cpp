@@ -106,7 +106,8 @@ Event SummariesTest::session(const QString &id)
     end.type = EventType::TurnEnd;
     end.agent = u"claude"_s;
     end.machine = u"laptop"_s;
-    end.account = u"work"_s;
+    end.accountId = u"0a1b"_s;
+    end.accountPlace = u"~/.claude-work"_s;
     end.sessionId = id;
     end.project = u"example/shop"_s;
     return end;
@@ -145,7 +146,8 @@ void SummariesTest::writesOne()
     QCOMPARE(event.id, u"00000000000000000000000000000002-auto-summary"_s);
     QCOMPARE(event.sessionKey(), u"claude:s1"_s);
     QCOMPARE(event.machine, u"laptop"_s);
-    QCOMPARE(event.account, u"work"_s);
+    QCOMPARE(event.accountId, u"0a1b"_s);
+    QCOMPARE(event.accountPlace, u"~/.claude-work"_s);
     QCOMPARE(event.project, u"example/shop"_s);
     QCOMPARE(m_summaries->running(), 0);
     QVERIFY(m_summaries->lastSent().isValid());

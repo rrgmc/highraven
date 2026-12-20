@@ -13,7 +13,6 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
-#include <QLineEdit>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QTreeWidget>
@@ -37,15 +36,6 @@ constexpr auto kChangeTime = 20s;
 const Agent &agentOf(const AgentAccount &account)
 {
     return *agentNamed(account.folder.agent); // the list has only known ones
-}
-
-// ~/.claude-work is most likely for "work".
-QString likelyAccount(const AgentFolder &folder)
-{
-    const QString name = QFileInfo(folder.path).fileName();
-    const QString before = folder.agent + u'-';
-    const qsizetype at = name.indexOf(before);
-    return at < 0 ? QString() : name.sliced(at + before.size());
 }
 
 // Whose config folder it most likely is: by what is in it, then by its name.
@@ -75,20 +65,14 @@ AgentsDialog::AgentsDialog(const AppPaths &paths, const QString &home, QWidget *
     auto *intro = dialogs::makeText(
         this, u"intro"_s,
         tr("Reporter sees the sessions of the accounts that have its hooks. Each account of an "
-           "agent has a config folder of its own."));
-    m_list = dialogs::makeList(this, u"folders"_s,
-                               {tr("Agent"), tr("Config folder"), tr("Account"), tr("Hooks")});
+           "agent has a config folder of its own. A dashboard names them, with Name Accounts... "
+           "in the menu of its collector."));
+    m_list = dialogs::makeList(this, u"folders"_s, {tr("Agent"), tr("Config folder"), tr("Hooks")});
     m_list->setTextElideMode(Qt::ElideMiddle);
     // The long one gives way, not the first.
     m_list->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     m_list->header()->setSectionResizeMode(1, QHeaderView::Stretch);
     m_hint = dialogs::makeText(this, u"hint"_s);
-    m_account = new QLineEdit(this);
-    m_account->setObjectName(u"account"_s);
-    m_account->setMaxLength(64);
-    m_account->setPlaceholderText(tr("such as work"));
-    m_account->setToolTip(tr("The dashboards show it, to tell the accounts apart. With only one "
-                             "account it can stay empty."));
     m_skill = new QCheckBox(tr("&Add the command /%1").arg(kSummarySkill), this);
     m_skill->setObjectName(u"skill"_s);
     m_skill->setToolTip(tr("Typed in a session, it has the session write its own status for the "
@@ -106,7 +90,6 @@ AgentsDialog::AgentsDialog(const AppPaths &paths, const QString &home, QWidget *
 
     auto *form = new QFormLayout;
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-    form->addRow(tr("A&ccount:"), m_account);
     form->addRow(QString(), m_skill);
     auto *actions = new QHBoxLayout;
     actions->addWidget(m_setUp);
@@ -114,7 +97,6 @@ AgentsDialog::AgentsDialog(const AppPaths &paths, const QString &home, QWidget *
     actions->addStretch(1);
     form->addRow(QString(), actions);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
-    buttons->button(QDialogButtonBox::Close)->setAutoDefault(false); // Enter is for the field
     buttons->addButton(m_add, QDialogButtonBox::ActionRole);
     auto *layout = new QVBoxLayout(this);
     layout->addWidget(intro);
@@ -129,8 +111,6 @@ AgentsDialog::AgentsDialog(const AppPaths &paths, const QString &home, QWidget *
         say({});
         showCurrent();
     });
-    connect(m_account, &QLineEdit::textChanged, this, &AgentsDialog::update);
-    connect(m_account, &QLineEdit::returnPressed, m_setUp, &QPushButton::click);
     connect(m_skill, &QCheckBox::toggled, this, &AgentsDialog::update);
     connect(m_setUp, &QPushButton::clicked, this, &AgentsDialog::setUp);
     connect(m_remove, &QPushButton::clicked, this, &AgentsDialog::clear);
@@ -171,8 +151,7 @@ void AgentsDialog::refresh(const std::optional<AgentFolder> &choose)
                 break;
             }
             const QString path = QDir::toNativeSeparators(folder.folder.path);
-            auto *item =
-                new QTreeWidgetItem(m_list, {agentOf(folder).title(), path, folder.label, state});
+            auto *item = new QTreeWidgetItem(m_list, {agentOf(folder).title(), path, state});
             item->setToolTip(1, path);
             // The first one that wants something, unless one is asked for.
             const bool isWanting = folder.hooks != AgentHooks::State::Installed;
@@ -199,11 +178,7 @@ void AgentsDialog::showCurrent()
     const AgentAccount *folder = current();
     const bool isNew = folder && folder->hooks == AgentHooks::State::Absent;
     {
-        const QSignalBlocker quietAccount(m_account);
         const QSignalBlocker quietSkill(m_skill);
-        m_account->setText(!folder ? QString()
-                           : isNew ? likelyAccount(folder->folder)
-                                   : folder->label);
         const bool hasSkill = folder && agentOf(*folder).takesSkill();
         m_skill->setChecked(hasSkill && (isNew || folder->hasSkill));
         m_skill->setVisible(!folder || hasSkill);
@@ -232,11 +207,9 @@ void AgentsDialog::update()
     using State = AgentHooks::State;
     const AgentAccount *folder = current();
     const bool canChange = folder && !m_isBusy && folder->hooks != State::Unreadable;
-    const bool differs = folder && (m_account->text().trimmed() != folder->label ||
-                                    m_skill->isChecked() != folder->hasSkill);
+    const bool differs = folder && m_skill->isChecked() != folder->hasSkill;
     m_list->setEnabled(!m_isBusy);
     m_add->setEnabled(!m_isBusy);
-    m_account->setEnabled(canChange);
     m_skill->setEnabled(canChange);
     m_setUp->setText(!folder || folder->hooks == State::Absent ? tr("Install Hooks")
                                                                : tr("Update Hooks"));
@@ -274,9 +247,9 @@ void AgentsDialog::setUp()
         return;
     change(tr("Installing..."),
            tr("Done. Sessions that already run take the hooks when they start the next time."),
-           [place = folder->folder, account = m_account->text().trimmed(),
-            withSkill = m_skill->isChecked()](const AppPaths &paths, QString *error) {
-               return setUpAgentFolder(paths, place, account, withSkill, error);
+           [place = folder->folder, withSkill = m_skill->isChecked()](const AppPaths &paths,
+                                                                      QString *error) {
+               return setUpAgentFolder(paths, place, withSkill, error);
            });
 }
 

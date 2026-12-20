@@ -32,12 +32,12 @@ description: Sends a one- or two-line status of this session to the High Raven d
 2. Run this command once, with those lines in place of TEXT (keep the single quotes):
 
    ```
-   %COMMAND% summary%ACCOUNT% --text 'TEXT'
+   %COMMAND% summary --text 'TEXT'
    ```
 %POWERSHELL%
 3. Run nothing else. End with a reply that is exactly those lines and nothing else, whether or not the command worked: if it could not send them, they are taken from that reply.
 
-To link a pull request instead: when the user asks to link a pull or merge request to this session because High Raven does not show it (it sees only those that gh, glab, git push or a GitHub or GitLab tool printed), skip the steps above, run `%COMMAND% link%ACCOUNT% --pr 'URL'` once with its full URL, and reply with the line it printed.
+To link a pull request instead: when the user asks to link a pull or merge request to this session because High Raven does not show it (it sees only those that gh, glab, git push or a GitHub or GitLab tool printed), skip the steps above, run `%COMMAND% link --pr 'URL'` once with its full URL, and reply with the line it printed.
 )");
 
 } // namespace
@@ -63,19 +63,15 @@ QString skillText(const SkillSetup &setup, QString *error)
     for (const QString &word : setup.dataOption)
         words.append(QDir::fromNativeSeparators(word));
     const auto command = sharedCommandLine(words);
-    const auto account = setup.account.isEmpty()
-                             ? std::optional<QString>(QString())
-                             : sharedCommandLine({u"--account"_s, setup.account});
-    if (!command || !account) {
+    if (!command) {
         if (error)
-            *error = u"a path or an account with a quote in it cannot be written for both shells"_s;
+            *error = u"a path with a quote in it cannot be written for both shells"_s;
         return {};
     }
     QString text = kText;
     text.replace("%NAME%"_L1, kSummarySkill);
     text.replace("%MARK%"_L1, kMark);
     text.replace("%COMMAND%"_L1, *command);
-    text.replace("%ACCOUNT%"_L1, account->isEmpty() ? QString() : u' ' + *account);
     // PowerShell takes a quoted path for a text unless it is told to run it.
     text.replace("%POWERSHELL%"_L1, command->startsWith(u'\'')
                                         ? u"\n   In PowerShell, put `& ` before the command.\n"_s

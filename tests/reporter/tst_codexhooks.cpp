@@ -93,7 +93,7 @@ private:
     }
     AgentHooks hooks(const QStringList &dataOption = {}) const
     {
-        return AgentHooks(codexHooks(), m_folder->path(), {kHook, u"work"_s, dataOption});
+        return AgentHooks(codexHooks(), m_folder->path(), {kHook, dataOption});
     }
     // As hooks/list gives them, with one status for all of ours but the first.
     void tellCodex(const QString &first, const QString &others, bool enabled = true) const;
@@ -124,7 +124,6 @@ void CodexHooksTest::writesANewFile()
     QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
     QVERIFY(result.changed);
     QCOMPARE(hooks.state(), State::Installed);
-    QCOMPARE(hooks.account(), u"work"_s);
     const QByteArray text = read();
     const QJsonObject events = QJsonDocument::fromJson(text).object()["hooks"_L1].toObject();
     QStringList names = events.keys();
@@ -139,7 +138,7 @@ void CodexHooksTest::writesANewFile()
         const QJsonObject entry = entries.first().entry;
         QCOMPARE(entry["type"_L1].toString(), u"command"_s);
         QCOMPARE(entry["command"_L1].toString(),
-                 kRuns + u" --agent codex --account work"_s +
+                 kRuns + u" --agent codex"_s +
                      (name == "SessionEnd"_L1 ? u" --spool-first"_s : QString()));
         // The others have to arrive in their order.
         QCOMPARE(entry["async"_L1].toBool(), name == "PostModelRequest"_L1);
@@ -215,7 +214,7 @@ void CodexHooksTest::readsOnesWrittenByHand()
 #ifdef Q_OS_WIN
 void CodexHooksTest::refusesADoubleQuote()
 {
-    AgentHooks hooks(codexHooks(), m_folder->path(), {kHook, u"the \"office\""_s, {}});
+    AgentHooks hooks(codexHooks(), m_folder->path(), {kHook, {u"--data"_s, u"the \"office\""_s}});
     QVERIFY(hooks.install().error.contains("double quote"_L1));
     QCOMPARE(read(), QByteArray());
 }

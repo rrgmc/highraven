@@ -170,12 +170,14 @@ What High Raven has stored stays in `.highraven` in your home folder: delete tha
 Reporter hears of the sessions once its hooks are in the agent's settings. Each account of Claude Code has a config folder of its own, such as `.claude` in your home folder, and each needs them once.
 
 1. Choose **Settings…** in the menu of Reporter's icon, and then **Coding Agents**. The window also opens by itself when Reporter starts for the first time, and when the hooks have to be put right, as after moving the apps.
-2. Pick an account. With more than one, give each a label, which the dashboards show.
+2. Pick a config folder.
 3. Press **Install Hooks**. With **Add the command /highraven-summary** ticked, a session can also send its status when you type that.
 
 Sessions that already run take the hooks at their next start.
 
-On a computer without a display, or in a script, the commands do the same, with `--account` for the label. `skill` in place of `install` adds `/highraven-summary`.
+With more than one account, give each a name in a dashboard: **Name Accounts…** in the menu of its collector. The window lists an account once it has had a session, with the computers and folders where it is signed in. The same Claude account is one entry, whatever its folder is called on each computer, and every dashboard of that collector shows the names.
+
+On a computer without a display, or in a script, the commands do the same. `skill` in place of `install` adds `/highraven-summary`.
 
 ```powershell
 & "$env:LOCALAPPDATA\Programs\HighRaven\highraven-reporter.exe" install --dir "$HOME\.claude"

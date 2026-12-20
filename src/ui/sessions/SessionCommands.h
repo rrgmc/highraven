@@ -35,9 +35,11 @@ public:
     static QString openPageText();
     static void openLink(CollectorData &data, const QString &link);
     static void addPulls(QMenu *menu, const Session &session);
-    static void addManageCategories(QMenu *menu, CollectorData &data);
+    // The windows for the categories and for the names of the accounts.
+    static void addManage(QMenu *menu, CollectorData &data);
 
     static void manageCategories(CollectorData &data, QWidget *parent);
+    static void manageAccounts(CollectorData &data, QWidget *parent);
 };
 
 } // namespace highraven

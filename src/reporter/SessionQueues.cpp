@@ -1,5 +1,6 @@
 #include "reporter/SessionQueues.h"
 
+#include "reporter/AccountIds.h"
 #include "reporter/Agent.h"
 #include "reporter/EventSink.h"
 #include "reporter/GitRepository.h"
@@ -82,12 +83,13 @@ struct SessionQueues::Found {
 
 SessionQueues::SessionQueues(const AppPaths &paths, const ReporterConfig &config,
                              SessionCache &cache, EventSink &sink, Summaries *summaries,
-                             const Options &options, QObject *parent)
+                             AccountIds *accounts, const Options &options, QObject *parent)
     : QObject(parent),
       m_config(config),
       m_cache(cache),
       m_sink(sink),
       m_summaries(summaries),
+      m_accounts(accounts),
       m_options(options),
       m_projects(paths, options.askForRemote),
       m_throttle(config.heartbeat),
@@ -341,8 +343,9 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         }
         work->openTurn = m_cache.find(work->key)->openTurn;
     }
-    if (event.account.isEmpty())
-        event.account = m_config.accountOf(read.configFolder, read.transcript);
+    const bool isCommand =
+        event.type == EventType::Summary || event.type == EventType::PullRequestLink;
+    addAccount(read, !isCommand && work->brokenOffAfter.isEmpty());
 
     if (event.type == EventType::SessionEnd) {
         if (isAlreadyEnded(read)) {
@@ -358,13 +361,9 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         end(work, true); // it came after the session's end, which says more
         return;
     }
-    const bool isCommand =
-        event.type == EventType::Summary || event.type == EventType::PullRequestLink;
     CachedSession *session = isCommand ? m_cache.find(work->key) : &m_cache.at(work->key);
     if (isCommand) {
         if (session) {
-            if (event.account.isEmpty())
-                event.account = session->account;
             if (event.type == EventType::Summary)
                 session->summarizedByHand(toDateTime(event.time));
             m_cache.save(work->key);
@@ -383,8 +382,8 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         }
         session->agent = event.agent;
         session->id = event.sessionId;
-        if (!event.account.isEmpty())
-            session->account = event.account;
+        session->accountId = event.accountId;
+        session->accountPlace = event.accountPlace;
         session->configFolder = read.configFolder;
         if (!event.cwd.isEmpty())
             session->folder = event.cwd;
@@ -439,6 +438,24 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
     askForNames(work);
 }
 
+// Only a hook knows its config folder. For anything else, and while the account is not known, what
+// was said of the session before counts.
+void SessionQueues::addAccount(AgentEvent &read, bool isOfHook) const
+{
+    Event &event = read.event;
+    const CachedSession *session = m_cache.find(event.sessionKey());
+    const bool isKnown = session && !session->accountId.isEmpty();
+    if (m_accounts && isOfHook && !(read.isAccountUnsure && isKnown)) {
+        const AccountIds::Known account = m_accounts->of(read);
+        event.accountId = account.id;
+        event.accountPlace = account.place;
+    }
+    if (event.accountId.isEmpty() && isKnown) {
+        event.accountId = session->accountId;
+        event.accountPlace = session->accountPlace;
+    }
+}
+
 // Whether this end, which the agent's own hook says, comes after endSession() has said it.
 bool SessionQueues::isAlreadyEnded(const AgentEvent &read) const
 {
@@ -487,7 +504,8 @@ bool SessionQueues::fillInEnd(Event &event, const ProcessIdentity &gone) const
         u"-gone"_s;
     event.origin = EventOrigin::Liveness;
     event.reason = u"process_exit"_s;
-    event.account = session->account;
+    event.accountId = session->accountId;
+    event.accountPlace = session->accountPlace;
     if (session->localLink)
         event.open = OpenLinks{.web = {}, .app = {}, .local = *session->localLink};
     // A hook notes its time once it runs, which can be just after the end of what started it.
@@ -548,7 +566,8 @@ bool SessionQueues::fillInBreak(AgentEvent &read, const QString &after) const
     event.origin = EventOrigin::Text;
     event.confidence = Confidence::Announced;
     event.stopReason = kStopCancelled;
-    event.account = session->account;
+    event.accountId = session->accountId;
+    event.accountPlace = session->accountPlace;
     event.cwd = session->folder;
     event.time = std::max(event.time, session->newest);
     read.configFolder = session->configFolder;
@@ -819,7 +838,8 @@ void SessionQueues::finish(const WorkPointer &work)
             summary.agent = event.agent;
             summary.nativeEvent = event.nativeEvent;
             summary.machine = event.machine;
-            summary.account = event.account;
+            summary.accountId = event.accountId;
+            summary.accountPlace = event.accountPlace;
             summary.sessionId = event.sessionId;
             summary.time = event.time;
             summary.cwd = event.cwd;

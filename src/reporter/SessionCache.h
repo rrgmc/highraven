@@ -31,9 +31,10 @@ struct CachedSession {
         friend bool operator==(const Repository &, const Repository &) = default;
     };
 
-    QString agent; // "claude"
-    QString id;    // the agent's own
-    QString account;
+    QString agent;        // "claude"
+    QString id;           // the agent's own
+    QString accountId;    // AccountIds.h; empty while not known
+    QString accountPlace; // where that account is signed in, for people
     QString configFolder; // the agent's, or empty for its usual one
     QString folder;       // where the session last worked
     QDateTime lastEvent;

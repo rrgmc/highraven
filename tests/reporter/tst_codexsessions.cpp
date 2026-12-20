@@ -141,8 +141,9 @@ void CodexSessionsTest::init()
 
 void CodexSessionsTest::start()
 {
-    m_queues = std::make_unique<SessionQueues>(
-        m_fixture->paths, m_fixture->config, m_fixture->cache, m_fixture->sink, nullptr, m_options);
+    m_queues =
+        std::make_unique<SessionQueues>(m_fixture->paths, m_fixture->config, m_fixture->cache,
+                                        m_fixture->sink, nullptr, &m_fixture->accounts, m_options);
 }
 
 void CodexSessionsTest::aWholeTurn()
