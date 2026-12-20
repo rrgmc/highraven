@@ -1,3 +1,0 @@
-- The session list shows what each session works on now: the current step of the agent's own task list, how many steps are done, and for how long it has been at it. **Current Steps** in the panel's menu turns it off.
-- The details window shows the whole task list of a session.
-- When an update of a coding agent changes something that High Raven reads, that part is left out and everything else goes on. The session's details, the menu of Reporter's icon and `highraven-reporter status` say what cannot be read.

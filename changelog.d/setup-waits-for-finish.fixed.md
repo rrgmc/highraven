@@ -1,1 +1,0 @@
-- On Windows, an upgrade opens High Raven's window again only when you press **Finish** with **Start High Raven** ticked, and no longer before the setup is done.
