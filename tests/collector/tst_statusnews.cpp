@@ -1,0 +1,309 @@
+#include "ForgeRig.h"
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+
+// The notices about a session's status.
+class StatusNewsTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init();
+    void tellsThatAllIsMergedOnce();
+    void waitsForTheTurnToEnd();
+    void waitsForAllOfThem();
+    void holdsForAMinute();
+    void tellsOfAConflict();
+    void tellsOfAFailureOnlyOnce();
+    void tellsThatItIsReady();
+    void tellsOfWorkWithoutAPull();
+    void isSilentAtAFirstSight();
+    void isSilentAfterAnUpgrade();
+    void repeatsNothingAfterARestart();
+    void isSilentForArchivedSessions();
+    void isInTheFeed();
+    void filtersByStatus();
+
+private:
+    // It made a pull request for "fix-login", whose check runs, and stopped.
+    void makeAPull(Script &script);
+    void end(Script &script);
+    void merge(int number = 12);
+    // A minute at a time, as the collector ticks.
+    void pass(std::chrono::minutes time);
+    QStringList kinds() const;
+
+    std::unique_ptr<ForgeRig> m_rig;
+};
+
+void StatusNewsTest::init()
+{
+    m_rig = std::make_unique<ForgeRig>();
+}
+
+void StatusNewsTest::makeAPull(Script &script)
+{
+    m_rig->work(script, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    m_rig->pass(1s);
+    end(script);
+    m_rig->board->tick();
+    m_rig->pass(1s);
+}
+
+void StatusNewsTest::end(Script &script)
+{
+    m_rig->board->apply({script.turnEnd(m_rig->board.time())});
+}
+
+void StatusNewsTest::merge(int number)
+{
+    m_rig->shop().pulls[number].state = u"MERGED"_s;
+}
+
+void StatusNewsTest::pass(std::chrono::minutes time)
+{
+    for (auto passed = 0min; passed < time; passed += 1min) {
+        m_rig->itemsAfter(1min);
+        m_rig->board->tick();
+    }
+}
+
+QStringList StatusNewsTest::kinds() const
+{
+    QStringList kinds;
+    const QList<Notice> notices = m_rig->board->noticesAfter(0);
+    for (const Notice &notice : notices)
+        kinds.append(notice.kind);
+    return kinds;
+}
+
+void StatusNewsTest::tellsThatAllIsMergedOnce()
+{
+    Script s(u"s1"_s);
+    makeAPull(s);
+    merge();
+    pass(3min);
+    const QList<Notice> notices = m_rig->board->noticesAfter(0);
+    QCOMPARE(notices.size(), 1);
+    QCOMPARE(notices.first().kind, u"all_merged"_s);
+    QCOMPARE(notices.first().sessionId, s.key());
+    QCOMPARE(notices.first().status.kind, SessionStatus::Kind::Merged);
+    QCOMPARE(notices.first().status.pull, kFixUrl);
+    QVERIFY(!notices.first().waitEventId.isEmpty());
+
+    // Another turn about the same work is no other end of it.
+    m_rig->board->apply({s.turn(m_rig->board.time())});
+    pass(2min);
+    end(s);
+    pass(3min);
+    QCOMPARE(kinds().size(), 1);
+
+    // Another pull request is.
+    FakeGitHub::Pull second = m_rig->shop().pulls[12];
+    second.state = u"OPEN"_s;
+    second.headBranch = u"more"_s;
+    second.headSha = kNextSha;
+    m_rig->shop().pulls.insert(13, second);
+    m_rig->shop().commits[kNextSha] = {FakeGitHub::running(u"test"_s)};
+    m_rig->work(s, {ForgeRig::repo(kShop, u"more"_s, kNextSha)});
+    m_rig->link(s, {kFixUrl});
+    pass(1min);
+    end(s);
+    merge(13);
+    pass(3min);
+    QCOMPARE(kinds(), (QStringList{u"all_merged"_s, u"all_merged"_s}));
+}
+
+void StatusNewsTest::waitsForTheTurnToEnd()
+{
+    Script s(u"s1"_s);
+    makeAPull(s);
+    m_rig->board->apply({s.turn(m_rig->board.time())});
+    merge();
+    pass(5min);
+    QCOMPARE(kinds(), QStringList());
+    m_rig->board->apply({s.question(m_rig->board.time(), u"Shall I go on?"_s)});
+    pass(5min);
+    QCOMPARE(kinds(), QStringList{u"needs_input"_s});
+    m_rig->board->apply({s.turn(m_rig->board.time())});
+    m_rig->pass(1s);
+    end(s);
+    pass(3min);
+    QCOMPARE(kinds(), (QStringList{u"needs_input"_s, u"all_merged"_s}));
+}
+
+void StatusNewsTest::waitsForAllOfThem()
+{
+    Script s(u"s1"_s);
+    FakeGitHub::Pull second = m_rig->shop().pulls[12];
+    second.headBranch = u"more"_s;
+    m_rig->shop().pulls.insert(13, second);
+    makeAPull(s);
+    m_rig->link(s, {u"https://github.com/example/shop/pull/13"_s});
+    end(s);
+    merge();
+    pass(5min);
+    QCOMPARE(kinds(), QStringList());
+    merge(13);
+    pass(3min);
+    QCOMPARE(kinds(), QStringList{u"all_merged"_s});
+}
+
+void StatusNewsTest::holdsForAMinute()
+{
+    Script s(u"s1"_s);
+    makeAPull(s);
+    merge();
+    m_rig->itemsAfter(1min);
+    m_rig->board->tick();
+    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Merged);
+    QCOMPARE(kinds(), QStringList());
+    m_rig->pass(59s);
+    m_rig->board->tick();
+    QCOMPARE(kinds(), QStringList());
+    m_rig->pass(1s);
+    m_rig->board->tick();
+    QCOMPARE(kinds(), QStringList{u"all_merged"_s});
+}
+
+void StatusNewsTest::tellsOfAConflict()
+{
+    Script s(u"s1"_s);
+    makeAPull(s);
+    m_rig->shop().pulls[12].mergeable = u"CONFLICTING"_s;
+    pass(3min);
+    QCOMPARE(kinds(), QStringList{u"pr_blocked"_s});
+    QCOMPARE(m_rig->board->noticesAfter(0).first().status.reason, SessionStatus::Reason::Conflict);
+    // Not again for the same commit, but for the next one.
+    m_rig->shop().pulls[12].mergeable = u"MERGEABLE"_s;
+    pass(5min);
+    m_rig->shop().pulls[12].mergeable = u"CONFLICTING"_s;
+    pass(5min);
+    QCOMPARE(kinds(), QStringList{u"pr_blocked"_s});
+    m_rig->shop().pulls[12].headSha = kNextSha;
+    pass(8min);
+    QCOMPARE(kinds().size(), 2);
+}
+
+void StatusNewsTest::tellsOfAFailureOnlyOnce()
+{
+    m_rig->notices.ciFailed = true;
+    m_rig->reopen();
+    Script s(u"s1"_s);
+    makeAPull(s);
+    m_rig->shop().commits[kFixSha] = {FakeGitHub::failed(u"test"_s)};
+    pass(5min);
+    QCOMPARE(kinds(), QStringList{u"ci_failed"_s});
+}
+
+void StatusNewsTest::tellsThatItIsReady()
+{
+    Script s(u"s1"_s);
+    makeAPull(s);
+    m_rig->shop().commits[kFixSha] = {FakeGitHub::passed(u"test"_s)};
+    pass(3min);
+    QCOMPARE(kinds(), QStringList{u"ready_to_merge"_s});
+}
+
+void StatusNewsTest::tellsOfWorkWithoutAPull()
+{
+    m_rig->notices.notLanded = true;
+    m_rig->reopen();
+    Script s(u"s1"_s);
+    m_rig->shop().commits[kNextSha] = {FakeGitHub::passed(u"test"_s)};
+    m_rig->work(s, {ForgeRig::repo(kShop, u"new"_s, kMainSha)});
+    end(s);
+    pass(40min);
+    QCOMPARE(kinds(), QStringList()); // the branch is as it was made
+    m_rig->work(s, {ForgeRig::repo(kShop, u"new"_s, kNextSha)});
+    end(s);
+    pass(29min);
+    QCOMPARE(kinds(), QStringList());
+    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::NotLanded);
+    pass(3min);
+    QCOMPARE(kinds(), QStringList{u"not_landed"_s});
+}
+
+// Such as after a token was added: what happened long ago is no news.
+void StatusNewsTest::isSilentAtAFirstSight()
+{
+    Script s(u"s1"_s);
+    merge();
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    end(s);
+    m_rig->pass(2h);
+    pass(5min);
+    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Merged);
+    QCOMPARE(kinds(), QStringList());
+}
+
+void StatusNewsTest::isSilentAfterAnUpgrade()
+{
+    Script s(u"s1"_s);
+    makeAPull(s);
+    merge();
+    m_rig->itemsAfter(1min);
+    // As an older version left it, which did not know the kind.
+    m_rig->notices.allMerged = false;
+    m_rig->reopen();
+    pass(3min);
+    m_rig->notices.allMerged = true;
+    m_rig->reopen();
+    pass(5min);
+    QCOMPARE(kinds(), QStringList());
+}
+
+void StatusNewsTest::repeatsNothingAfterARestart()
+{
+    Script s(u"s1"_s);
+    makeAPull(s);
+    merge();
+    pass(3min);
+    QCOMPARE(kinds().size(), 1);
+    m_rig->reopen();
+    pass(5min);
+    QCOMPARE(kinds().size(), 1);
+}
+
+void StatusNewsTest::isSilentForArchivedSessions()
+{
+    Script s(u"s1"_s);
+    makeAPull(s);
+    merge();
+    m_rig->itemsAfter(1min);
+    m_rig->board->setArchived(s.key(), true);
+    pass(5min);
+    QCOMPARE(kinds(), QStringList());
+}
+
+void StatusNewsTest::isInTheFeed()
+{
+    Script s(u"s1"_s);
+    makeAPull(s);
+    merge();
+    pass(3min);
+    const Activity entry = m_rig->board->history(s.key(), {}, 10).page.entries.first();
+    QCOMPARE(entry.kind, ActivityKind::Notice);
+    QCOMPARE(entry.detail, u"all_merged"_s);
+    QCOMPARE(entry.status.pull, kFixUrl);
+}
+
+void StatusNewsTest::filtersByStatus()
+{
+    Script s(u"s1"_s);
+    makeAPull(s);
+    merge();
+    pass(1min);
+    SessionFilter filter;
+    filter.status.include = {u"merged"_s};
+    QVERIFY(!m_rig->board->activity({}, 10, filter).entries.isEmpty());
+    filter.status.include = {u"pr_blocked"_s};
+    QVERIFY(m_rig->board->activity({}, 10, filter).entries.isEmpty());
+}
+
+QTEST_GUILESS_MAIN(StatusNewsTest)
+#include "tst_statusnews.moc"

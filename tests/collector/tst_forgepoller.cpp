@@ -17,6 +17,7 @@ private slots:
     void init();
     void findsThePullOfABranch();
     void pollsActiveOnesOften();
+    void pollsAQueuedOneOften();
     void looksUpANewHeadCommitAtOnce();
     void looksUpABranchWithoutAPull();
     void findsThePullAfterTheLastOne();
@@ -97,6 +98,24 @@ void ForgePollerTest::pollsActiveOnesOften()
     QCOMPARE(m_rig->itemsAfter(60s), 0); // nothing runs any more
     QCOMPARE(m_rig->itemsAfter(3min + 45s), 0);
     QCOMPARE(m_rig->itemsAfter(15s), 1);
+}
+
+// Its own checks are over by then, and only the queue's run.
+void ForgePollerTest::pollsAQueuedOneOften()
+{
+    Script s(u"s1"_s);
+    m_rig->shop().commits[kFixSha] = {FakeGitHub::passed(u"test"_s)};
+    m_rig->shop().pulls[12].queue = 1;
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->board->apply({s.turnEnd(m_rig->board.time())});
+    m_rig->poll();
+    QCOMPARE(m_rig->itemsAfter(45s), 0);
+    QCOMPARE(m_rig->itemsAfter(15s), 1);
+    QCOMPARE(m_rig->board->session(s.key()).status.reason, SessionStatus::Reason::Queue);
+    m_rig->shop().pulls[12].queue = 0;
+    m_rig->shop().pulls[12].state = u"MERGED"_s;
+    QCOMPARE(m_rig->itemsAfter(1min), 1);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().state, u"merged"_s);
 }
 
 void ForgePollerTest::looksUpANewHeadCommitAtOnce()

@@ -36,6 +36,7 @@ highraven_add_library(highraven_collector_core
     SocketOptions.h
     StateRules.cpp StateRules.h
     StatusCommand.cpp StatusCommand.h
+    StatusNews.cpp StatusNews.h
     Store.cpp Store.h
     StoreError.h)
 target_link_libraries(highraven_collector_core PUBLIC

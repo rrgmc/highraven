@@ -11,7 +11,7 @@ using namespace std::chrono_literals;
 namespace
 {
 
-constexpr auto kActive = 1min; // a check is queued or running
+constexpr auto kActive = 1min; // something goes on there
 constexpr auto kQuiet = 5min;
 constexpr auto kDefaultBranch = 24h;
 // The ticks are never exactly on time.
@@ -25,6 +25,14 @@ bool isDue(Time last, std::chrono::milliseconds every, Time now)
 bool isActive(const std::optional<Checks> &checks)
 {
     return checks && checks->running + checks->queued > 0;
+}
+
+// Whether the forge is about to change it by itself. In a merge queue other checks run than the
+// pull request's own, which have all passed.
+bool isMoving(const PullStatus &pull)
+{
+    return isActive(pull.checks) ||
+           (pull.isOpen() && (pull.mergeQueue > 0 || pull.mergeable == "unknown"_L1));
 }
 
 // "github.com/Example/Shop" without its host.
@@ -53,10 +61,10 @@ private:
     void addLine(const ForgeSession::Line &line, const std::optional<ForgeTables::PullKey> &own);
     // `waitSince` is set when a session waits on it.
     void addPull(const ForgeTables::PullKey &key, const QString &name, int entry, Time waitSince);
-    std::chrono::milliseconds interval(int entry, const std::optional<Checks> &checks) const
+    std::chrono::milliseconds interval(int entry, bool isActive) const
     {
-        return isActive(checks) && !m_low.contains(entry) ? std::chrono::milliseconds(kActive)
-                                                          : std::chrono::milliseconds(kQuiet);
+        return isActive && !m_low.contains(entry) ? std::chrono::milliseconds(kActive)
+                                                  : std::chrono::milliseconds(kQuiet);
     }
 
     const ForgeTables &m_tables;
@@ -92,8 +100,10 @@ void Planner::addPull(const ForgeTables::PullKey &key, const QString &name, int 
         since = status.polledAt;
         // One that was merged or closed is left alone, unless a session waits on it since: it can
         // have been opened again.
-        if (pull->isSettled ? !(isSet(waitSince) && since < waitSince)
-                            : !isDue(since, interval(entry, status.checks), m_now))
+        const bool isWaitedFor = isSet(waitSince) && status.isOpen();
+        if (pull->isSettled
+                ? !(isSet(waitSince) && since < waitSince)
+                : !isDue(since, interval(entry, isWaitedFor || isMoving(status)), m_now))
             return;
     }
     const QString id = u"%1#%2"_s.arg(key.first).arg(key.second);
@@ -128,7 +138,8 @@ void Planner::addLine(const ForgeSession::Line &line,
     if (!isCovered && !line.headSha.isEmpty()) {
         const auto commit = m_tables.commits.constFind({line.repo, line.headSha});
         const bool isKnown = commit != m_tables.commits.constEnd();
-        if (!isKnown || isDue(commit->polledAt, interval(line.entry, commit->checks), m_now)) {
+        if (!isKnown ||
+            isDue(commit->polledAt, interval(line.entry, isActive(commit->checks)), m_now)) {
             item.wantsCommit = true;
             since = std::min(since, isKnown ? commit->polledAt : kNoTime);
         }
