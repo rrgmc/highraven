@@ -2,11 +2,12 @@
 #include "../collector/FakeForges.h"
 #include "LivePanels.h"
 #include "UrlSink.h"
+#include "platform/gui/Desktop.h"
 #include "samples/SampleSessions.h"
 #include "ui/Banner.h"
 #include "ui/CollectorButton.h"
-#include "ui/NotificationsButton.h"
 #include "ui/MainWindow.h"
+#include "ui/NotificationsButton.h"
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/Texts.h"
@@ -131,6 +132,59 @@ private slots:
         // The heading of the day opens nothing.
         QTest::mouseDClick(list->viewport(), Qt::LeftButton, Qt::NoModifier,
                            list->visualRect(model->index(0, 0)).center());
+        QVERIFY(!windowNamed("sessionDetails"));
+    }
+
+    void middleClickOpensTheApp_data()
+    {
+        QTest::addColumn<QString>("type");
+        QTest::addColumn<QString>("name");
+        QTest::newRow("activity") << "activity" << "activityList";
+        QTest::newRow("notifications") << "notifications" << "notificationList";
+        QTest::newRow("hours") << "hours" << "hoursList";
+    }
+
+    void middleClickOpensTheApp()
+    {
+        QFETCH(QString, type);
+        QFETCH(QString, name);
+        Script shop("told");
+        Event question = shop.ask(live->now() - 2min, "Merge?");
+        question.open = OpenLinks{
+            "https://claude.ai/code/session_01AB", "claude://claude.ai/code/session_01AB", {}};
+        // With some work before it, or the hours leave it out.
+        live->board().apply(
+            {shop.start(live->now() - 5min), shop.turn(live->now() - 4min), question});
+        live->board().tick();
+        start(type);
+        RowListView *list = this->list(qPrintable(name));
+        const auto sessionAt = [list](int row) {
+            if (const auto *hours = qobject_cast<HoursModel *>(list->model()))
+                return hours->at(hours->index(row, 0))->sessionId;
+            const ActivityRow *its = qobject_cast<ActivityModel *>(list->model())->at(row);
+            return its->isDay() ? QString() : its->entry.sessionId;
+        };
+        const auto find = [&] {
+            for (int row = 0; row < list->model()->rowCount(); ++row) {
+                if (sessionAt(row) == shop.key())
+                    return row;
+            }
+            return -1;
+        };
+        QTRY_VERIFY(find() > 0);
+        UrlSink sink;
+        const auto middle = [list](int row, Qt::KeyboardModifiers modifiers) {
+            const QModelIndex index = list->model()->index(row, 0);
+            list->scrollTo(index);
+            QTest::mouseClick(list->viewport(), Qt::MiddleButton, modifiers,
+                              list->visualRect(index).center());
+        };
+        middle(0, Qt::ShiftModifier); // a heading
+        QVERIFY(sink.opened.isEmpty());
+        middle(find(), Qt::NoModifier);
+        QCOMPARE(sink.opened, desktop::hasProgramFor("claude") ? QUrl(question.open->app) : QUrl());
+        middle(find(), Qt::ShiftModifier);
+        QCOMPARE(sink.opened, QUrl(question.open->web));
         QVERIFY(!windowNamed("sessionDetails"));
     }
 
