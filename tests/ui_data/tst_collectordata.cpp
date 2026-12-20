@@ -533,6 +533,12 @@ private slots:
         QCOMPARE(texts::state(session), QStringLiteral("May need you"));
         session.state = SessionState::Ready; // only a wait is put otherwise
         QCOMPARE(texts::state(session), QStringLiteral("Ready"));
+        // The status says more than "Ready", but less than a state that waits or works.
+        session.status.kind = SessionStatus::Kind::Merged;
+        QCOMPARE(texts::status(session), QStringLiteral("Merged"));
+        session.state = SessionState::NeedsInput;
+        session.status.kind = SessionStatus::Kind::NeedsYou;
+        QCOMPARE(texts::status(session), texts::state(session));
         QCOMPARE(texts::agent("antigravity"), QStringLiteral("Antigravity"));
         QCOMPARE(texts::count(870), QStringLiteral("870"));
         QCOMPARE(texts::count(9599), QStringLiteral("9.5k"));

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/SessionState.h"
+#include "protocol/SessionStatus.h"
 #include "ui/style/Icons.h"
 
 #include <QColor>
@@ -111,6 +112,7 @@ struct RowDrawing {
 
 // The state's colour, of medium lightness: for both themes, through RowStyle::inked() and fill().
 QColor colourOf(SessionState state);
+QColor colourOf(SessionStatus::Kind kind);
 namespace rowcolours
 {
 inline const QColor attention{0xd9, 0x77, 0x06};   // waits on me
@@ -119,6 +121,7 @@ inline const QColor bad{0xdc, 0x26, 0x26};
 inline const QColor good{0x16, 0xa3, 0x4a};
 inline const QColor busy{0x25, 0x63, 0xeb};
 inline const QColor merged{0x93, 0x33, 0xea};
+inline const QColor unlanded{0xa1, 0x62, 0x07}; // work without a pull request
 inline const QColor neutral{0x78, 0x78, 0x80};
 // Of what a session belongs to: only in outlines, since the states have colours like these.
 inline const QColor agent{0xdb, 0x27, 0x77};

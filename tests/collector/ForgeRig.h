@@ -44,7 +44,7 @@ public:
     void reopen()
     {
         poller.reset();
-        board.reopen();
+        board.reopen(notices);
         ForgePoller::Settings settings;
         settings.config = configOf({gitHubEntry(QStringLiteral("SECRET-1")), gitLabEntry()});
         settings.notices = notices;

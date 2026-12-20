@@ -84,6 +84,7 @@ void SessionTest::sessionsGoBothWays()
         "tokens":{"model":"large","context":5},"claude":{"remote_control":true},
         "open":{"web":"https://claude.ai/code/session_01AB","app":"claude://claude.ai/code/session_01AB",
                 "local":"claude://claude.ai/epitaxy/local_1a-2b"},
+        "status":{"kind":"not_landed","reason":"no_pr","branch":"cart"},
         "tasks":[{"text":"Look","status":"completed"},
                  {"text":"Build","status":"in_progress","started_at":"2026-12-18T10:29:30.000Z"},
                  {"text":"Test","status":"pending"}],
@@ -144,6 +145,8 @@ void SessionTest::noticesGoBothWays()
     const QJsonObject json = parse(R"({
         "id":7,"kind":"needs_input","time":"2026-12-18T10:30:00.000Z","session":"claude:s1",
         "title":"Add a cart","project":"example/shop","machine":"laptop","question":"Which one?",
+        "status":{"kind":"pr_blocked","reason":"conflict",
+                  "pull":"https://github.com/example/shop/pull/4"},
         "wait_event_id":"e1"})");
     QCOMPARE(Notice::fromJson(json).toJson(), json);
 }

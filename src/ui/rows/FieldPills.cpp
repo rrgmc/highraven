@@ -33,6 +33,7 @@ FieldLook lookOf(const SessionField &field)
                     .arg(u"%1 %2"_s.arg(texts::agent(field.text), field.version).trimmed())};
     case GroupLevel::Project:
     case GroupLevel::Category:
+    case GroupLevel::Status:
     case GroupLevel::State:
         break;
     }

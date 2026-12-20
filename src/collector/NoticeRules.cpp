@@ -20,6 +20,8 @@ struct NamedKind {
 };
 
 constexpr auto kGuess = "may_need_input"_L1;
+// Work often rests for a while before it goes on.
+constexpr auto kNotLandedAfter = std::chrono::minutes(30);
 
 constexpr NamedKind kKinds[] = {
     {"needs_input"_L1, &NoticeRules::needsInput},
@@ -28,6 +30,10 @@ constexpr NamedKind kKinds[] = {
     {"stuck"_L1, &NoticeRules::stuck},
     {"ci_failed"_L1, &NoticeRules::ciFailed},
     {"pr_merged"_L1, &NoticeRules::prMerged},
+    {"pr_blocked"_L1, &NoticeRules::prBlocked},
+    {"ready_to_merge"_L1, &NoticeRules::readyToMerge},
+    {"all_merged"_L1, &NoticeRules::allMerged},
+    {"not_landed"_L1, &NoticeRules::notLanded},
 };
 
 const NamedKind *kindOf(QStringView name)
@@ -47,6 +53,8 @@ bool NoticeRules::isOn(QStringView kind) const
 
 std::chrono::milliseconds NoticeRules::afterFor(QStringView kind) const
 {
+    if (kind == "not_landed"_L1)
+        return std::max<std::chrono::milliseconds>(after, kNotLandedAfter);
     return kind == kGuess ? mayNeedInputAfter : after;
 }
 

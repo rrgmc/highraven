@@ -46,6 +46,12 @@ int rankOf(SessionState state)
     return 7;
 }
 
+// The order of the status groups: what is mine to do first, then what goes on without me.
+int rankOf(const SessionStatus &status)
+{
+    return int(status.kind); // as they are declared
+}
+
 struct Order {
     SessionOrder order;
 
@@ -65,6 +71,12 @@ struct Order {
                 return part(a) < part(b);
             break;
         }
+        case SessionOrder::Status:
+            if (a.status.kind != b.status.kind)
+                return rankOf(a.status) < rankOf(b.status);
+            if (a.mayNeedInput() != b.mayNeedInput())
+                return b.mayNeedInput(); // after what is certain
+            break;
         case SessionOrder::LastActivity:
             break;
         case SessionOrder::Start:
@@ -166,7 +178,8 @@ private:
         groups.reserve(byValue.size());
         for (auto &[value, group] : byValue)
             groups.push_back(std::move(group));
-        const bool hasOrder = level == GroupLevel::Category || level == GroupLevel::State;
+        const bool hasOrder = level == GroupLevel::Category || level == GroupLevel::Status ||
+                              level == GroupLevel::State;
         std::ranges::sort(groups, [hasOrder](const Group &a, const Group &b) {
             if (hasOrder) {
                 if (a.rank != b.rank)
@@ -194,6 +207,8 @@ private:
             return session.machine;
         case GroupLevel::Account:
             return session.account;
+        case GroupLevel::Status:
+            return toText(session.status.kind);
         case GroupLevel::State:
             return toText(session.state);
         case GroupLevel::Agent:
@@ -220,6 +235,10 @@ private:
                              : m_categoryRanks.value(session.category.id, kLast - 1);
             if (value.isEmpty())
                 header.label = texts::uncategorized();
+            break;
+        case GroupLevel::Status:
+            header.label = texts::status(session.status.kind);
+            group.rank = rankOf(session.status);
             break;
         case GroupLevel::State:
             header.label = texts::state(session.state);
@@ -367,8 +386,7 @@ QVariant SessionListModel::data(const QModelIndex &index, int role) const
             return row->count == 1
                        ? tr("%1, 1 session").arg(row->label)
                        : tr("%1, %2 sessions").arg(row->label, QString::number(row->count));
-        return u"%1, %2"_s.arg(row->session->session.title,
-                               texts::state(row->session->session.state));
+        return u"%1, %2"_s.arg(row->session->session.title, texts::status(row->session->session));
     default:
         return {};
     }

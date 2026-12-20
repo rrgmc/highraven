@@ -1,5 +1,6 @@
 #include "ui/rows/ActivityDelegate.h"
 
+#include "protocol/NoticeText.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/FieldColumns.h"
 
@@ -62,7 +63,8 @@ QString statusToolTip(const ActivityRow &row)
 bool isNoticeForMe(const QString &kind)
 {
     return kind == "needs_input"_L1 || kind == "may_need_input"_L1 || kind == "stuck"_L1 ||
-           kind == "error"_L1 || kind == "ci_failed"_L1;
+           kind == "error"_L1 || kind == "ci_failed"_L1 || kind == "pr_blocked"_L1 ||
+           kind == "ready_to_merge"_L1;
 }
 
 // The colour of a notice among notices: how the session was that it told about.
@@ -70,10 +72,12 @@ QColor markOfNotice(const QString &kind)
 {
     if (kind == "needs_input"_L1 || kind == "may_need_input"_L1 || kind == "stuck"_L1)
         return rowcolours::attention;
-    if (kind == "error"_L1 || kind == "ci_failed"_L1)
+    if (kind == "error"_L1 || kind == "ci_failed"_L1 || kind == "pr_blocked"_L1)
         return rowcolours::bad;
-    if (kind == "pr_merged"_L1)
+    if (kind == "pr_merged"_L1 || kind == "all_merged"_L1)
         return rowcolours::merged;
+    if (kind == "ready_to_merge"_L1)
+        return rowcolours::good;
     return rowcolours::neutral;
 }
 
@@ -100,9 +104,11 @@ QColor ActivityDelegate::markOf(const Activity &entry)
     return colourOf(entry.state);
 }
 
-const QString &ActivityDelegate::longTextOf(const Activity &entry)
+QString ActivityDelegate::longTextOf(const Activity &entry)
 {
-    return entry.summary.isEmpty() ? entry.question : entry.summary;
+    if (!entry.summary.isEmpty())
+        return entry.summary;
+    return entry.question.isEmpty() ? statusReason(entry.status) : entry.question;
 }
 
 int ActivityDelegate::heightOf(const QModelIndex &index, int /*viewWidth*/,
