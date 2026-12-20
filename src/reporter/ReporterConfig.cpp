@@ -3,11 +3,9 @@
 #include "paired/PairedList.h"
 #include "platform/core/PrivateFiles.h"
 #include "platform/core/PrivateWrite.h"
-#include "secure/ShownName.h"
 
 #include <QDir>
 #include <QFile>
-#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 
@@ -102,17 +100,6 @@ std::optional<ReporterConfig> parsed(const QJsonObject &json, ReporterConfig con
     if (const QString model = summaries.value("model"_L1).toString(); !model.isEmpty())
         config.summaries.model = model;
     config.summaries.claude = cleanPath(summaries.value("claude"_L1).toString());
-
-    const QJsonValue machines = json.value("notifications"_L1).toObject().value("machines"_L1);
-    if (!machines.isUndefined() && !machines.isArray())
-        return fail(u"\"machines\" of \"notifications\" is not a list of names"_s);
-    const QJsonArray names = machines.toArray();
-    for (const QJsonValue &name : names) {
-        const QString clean = toShownName(name.toString());
-        if (clean.isEmpty())
-            return fail(u"\"machines\" of \"notifications\" is not a list of names"_s);
-        config.notifications.machines.append(clean);
-    }
     return config;
 }
 
@@ -157,12 +144,6 @@ bool ReporterConfig::change(const AppPaths &paths, const ReporterConfig &before,
         if (now.prompts != old.prompts)
             summaries.insert("prompts"_L1, now.prompts);
         json->insert("summaries"_L1, summaries);
-    }
-    if (after.notifications != before.notifications) {
-        QJsonObject notifications = json->value("notifications"_L1).toObject();
-        notifications.insert("machines"_L1,
-                             QJsonArray::fromStringList(after.notifications.machines));
-        json->insert("notifications"_L1, notifications);
     }
     // Reporter does not start with a wrong one, so none is written.
     if (!parsed(*json, {}, error)) {

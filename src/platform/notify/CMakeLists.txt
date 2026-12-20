@@ -1,5 +1,4 @@
-# The system's notifications, and how long ago its user was there to see them. No Qt Gui: on
-# Windows and Linux the headless Reporter shows them too.
+# The system's notifications, and how long ago its user was there to see them. No Qt Gui.
 highraven_add_library(highraven_platform_notify
     IdleTime.cpp IdleTime.h
     Notifier.cpp Notifier.h)

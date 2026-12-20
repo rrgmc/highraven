@@ -48,9 +48,9 @@ private:
     Clicked m_clicked;
 };
 
-// The system's own, for Reporter. Null when this copy shows none, and `whyNot` then says why, for
-// `status`.
-std::unique_ptr<Notifier> systemNotifier(const AppPaths &paths, bool hasTray, QString *whyNot);
+// The system's own, for the UI: macOS wants the main program of an app bundle. Null when this copy
+// shows none, and `whyNot` then says why.
+std::unique_ptr<Notifier> systemNotifier(const AppPaths &paths, QString *whyNot);
 
 // One per system; systemNotifier() calls it.
 std::unique_ptr<Notifier> makeNotifier();

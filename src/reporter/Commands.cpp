@@ -203,29 +203,6 @@ QString ago(const QString &time)
     return at.isValid() ? at.toLocalTime().toString(u"yyyy-MM-dd HH:mm:ss"_s) : u"never"_s;
 }
 
-void printNotifications(const QJsonObject &notifications)
-{
-    if (const QString why = notifications.value("why_none"_L1).toString(); !why.isEmpty()) {
-        printLine(u"notifications: none, since %1"_s.arg(why));
-        return;
-    }
-    if (!notifications.value("on"_L1).toBool()) {
-        printLine(u"notifications: turned off in its menu"_s);
-        return;
-    }
-    const QString from = notifications.value("from"_L1).toString();
-    printLine(u"notifications: %1, last shown %2"_s.arg(
-        from.isEmpty() ? u"on, but no collector is reached"_s
-                       : u"on, from collector \"%1\""_s.arg(from),
-        ago(notifications.value("last_shown"_L1).toString())));
-    if (!notifications.value("only_in_use"_L1).toBool(true))
-        printLine(u"  also while another computer is in use"_s);
-    if (notifications.value("system"_L1) == "off"_L1)
-        printLine(u"  they are turned off in the system's settings"_s);
-    if (const QString error = notifications.value("last_error"_L1).toString(); !error.isEmpty())
-        printLine(u"  last error: "_s + error);
-}
-
 void printStatus(const QJsonObject &status, const AppPaths &paths)
 {
     printLine(u"running: version %1, process %2, since %3 (data in %4)"_s.arg(
@@ -253,7 +230,6 @@ void printStatus(const QJsonObject &status, const AppPaths &paths)
         if (const QString error = collector["last_error"_L1].toString(); !error.isEmpty())
             printLine(u"  last error: "_s + error);
     }
-    printNotifications(status.value("notifications"_L1).toObject());
     const QJsonObject summaries = status.value("summaries"_L1).toObject();
     printLine(u"automatic summaries: %1, last sent %2"_s.arg(
         summaries.value("automatic"_L1).toBool() ? u"on"_s : u"off"_s,

@@ -3,6 +3,7 @@
 // uses the real platform, whose fonts and style the offscreen one does not have, but shows nothing.
 #include "../collector/FakeForges.h"
 #include "../collector/TestServer.h"
+#include "../notices/FakeNotifier.h"
 #include "RealPanels.h"
 #include "collector/Collector.h"
 #include "dialogs/CollectorsDialog.h"
@@ -11,6 +12,8 @@
 #include "dialogs/ForgeTokensDialog.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
+#include "notices/Notices.h"
+#include "paired/CollectorWatch.h"
 #include "platform/gui/AppPicture.h"
 #include "platform/gui/GuiApplication.h"
 #include "reporter/ClaudeHooks.h"
@@ -185,9 +188,7 @@ struct Pictures {
         program.openUi = [] {};
         program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
                             {.text = "&Settings...", .run = [] {}}};
-        program.switches = {
-            {.text = "Show &notifications", .state = [] { return true; }, .set = {}},
-            {.text = "&Pause tracking", .state = [] { return false; }, .set = {}}};
+        program.switches = {{.text = "&Pause tracking", .state = [] { return false; }, .set = {}}};
         program.stopText = "S&top Reporter";
         program.stop = [] {};
         // No place for an icon: only the menu is drawn.
@@ -222,11 +223,17 @@ struct Pictures {
         const QString first = window.current();
         take(window, "first-start");
         {
+            CollectorWatch watch(AppPaths(data.path()), TokenKind::Ui);
+            testing::Shown shown;
+            Notices notices(AppPaths(data.path()), watch,
+                            std::make_unique<testing::FakeNotifier>(shown), {}, Notices::Options());
             SettingsDialog settings(
                 {.closeToTray = true, .globalKey = QKeySequence("Alt+Shift+H")}, true, true,
-                [](const UiSettings &, bool) { return QString(); }, &window);
+                &notices, [](const UiSettings &, bool) { return QString(); }, &window);
             settings.show();
             take(settings, "settings");
+            settings.showPage("notifications");
+            take(settings, "settings-notifications");
         }
 
         store.setDetails(first, "Work", "#3b82f6");

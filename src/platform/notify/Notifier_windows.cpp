@@ -17,8 +17,8 @@ using namespace winrt::Windows::UI::Notifications;
 namespace
 {
 
-// Toasts through WinRT. Nothing is registered before the first one, so a Reporter that never shows
-// any leaves no trace.
+// Toasts through WinRT. Nothing is registered before the first one, so a UI that never shows any
+// leaves no trace.
 class ToastNotifications : public Notifier
 {
 public:

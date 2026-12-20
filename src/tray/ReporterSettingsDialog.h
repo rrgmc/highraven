@@ -32,7 +32,6 @@ protected:
 
 private:
     void addGeneral();
-    void addNotifications();
     void addSummaries();
     void chooseClaude();
     ReporterConfig wanted() const;
@@ -43,9 +42,6 @@ private:
 
     QCheckBox *m_startAtSignIn = nullptr;
     QSpinBox *m_heartbeat = nullptr;
-    QCheckBox *m_notify = nullptr;
-    QCheckBox *m_onlyInUse = nullptr;
-    QLineEdit *m_machines = nullptr;
     QCheckBox *m_automatic = nullptr;
     QSpinBox *m_interval = nullptr;
     QLineEdit *m_model = nullptr;

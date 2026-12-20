@@ -243,10 +243,6 @@ void TrayTest::reporterViews_data()
     QJsonObject paused = reporter(good);
     paused.insert("paused"_L1, true);
     QTest::newRow("paused") << paused << Health::Waiting << u"Tracking is paused"_s;
-    QJsonObject off = reporter(good);
-    off.insert("notifications"_L1, QJsonObject{{"on"_L1, true}, {"system"_L1, "off"_L1}});
-    QTest::newRow("turned off in the system")
-        << off << Health::Good << u"Notifications are off in the system's settings"_s;
 }
 
 void TrayTest::reporterViews()
