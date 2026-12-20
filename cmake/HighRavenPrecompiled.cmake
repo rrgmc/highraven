@@ -55,8 +55,15 @@ endfunction()
 
 # Without its settings ccache stores no file that uses a precompiled header, and says so only in its
 # statistics. In its depend mode it learns the headers of a file from what the compiler prints: if that
-# is in another language, it sees no headers and serves old objects after one has changed.
+# is in another language, it sees no headers and serves old objects after one has changed. Before
+# 4.14.4 it can also serve old objects after a macro of a precompiled header has changed.
 function(highraven_check_ccache)
+    execute_process(COMMAND ${CMAKE_CXX_COMPILER_LAUNCHER} --version OUTPUT_VARIABLE output)
+    if(NOT output MATCHES "ccache version ([0-9.]+)" OR CMAKE_MATCH_1 VERSION_LESS 4.14.4)
+        message(FATAL_ERROR "Precompiled headers need ccache 4.14.4 or newer, which "
+            "scripts/ci-ccache.ps1 installs in CI. ${CMAKE_CXX_COMPILER_LAUNCHER} is "
+            "\"${CMAKE_MATCH_1}\". Or configure with -DHIGHRAVEN_PRECOMPILE=OFF.")
+    endif()
     foreach(setting CCACHE_PCH_EXTSUM CCACHE_DEPEND)
         if(NOT "$ENV{${setting}}" STREQUAL "true")
             message(FATAL_ERROR "ccache needs the settings of scripts/ci-ccache.ps1 for precompiled "
