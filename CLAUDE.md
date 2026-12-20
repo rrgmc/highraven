@@ -28,6 +28,7 @@ Qt 6.10.3 comes from `scripts/setup.ps1` or `setup.sh`, into `$QT_ROOT` or `.qt/
 - The app icons are drawn in `src/platform/gui/AppPicture.cpp`. After changing them, build the target `highraven_icons` and commit what it writes to `resources/`.
 - `src/tray` has the icons, menus and settings windows of Reporter and the collector, `src/platform/notify` the notifications. Every test runs with `HIGHRAVEN_NO_SYSTEM` set: code that changes the system (notifications, logon entries, the registry) must ask `maySetUpSystem()` first.
 - Paths, ports, lock and socket names come only from `AppPaths`.
+- A test that waits includes `support/Wait.h` in place of `<QTest>`: its `QTRY_*` handle each event as it comes. Wait for a condition with a long limit, never for a fixed time, except to see that nothing happens. Give a class's timers as options, so that a test need not sit through them.
 
 ## Rules
 
