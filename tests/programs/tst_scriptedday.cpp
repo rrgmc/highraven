@@ -349,8 +349,10 @@ void ScriptedDayTest::theTrayTakesOver()
     m_tray->start();
     // Through the whole change, so some find neither of the two.
     const QDeadlineTimer deadline(30s);
-    while (!m_tray->output().contains("running for") && !deadline.hasExpired())
+    while (!m_tray->output().contains("running for") && !deadline.hasExpired()) {
         hook(u"goes-on"_s, u"PostToolUse"_s, tool(u"Read"_s));
+        m_tray->process().waitForReadyRead(0); // QProcess only reads while somebody waits
+    }
     QVERIFY2(m_tray->waitForOutput("running for"), m_tray->errorOutput().constData());
     const QJsonObject status = reporterStatus();
     QCOMPARE(status["pid"_L1].toInteger(), m_tray->process().processId());

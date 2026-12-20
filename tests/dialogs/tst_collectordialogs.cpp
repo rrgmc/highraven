@@ -25,6 +25,7 @@
 using namespace highraven;
 using namespace highraven::testing;
 using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
 
 namespace
 {
@@ -382,7 +383,8 @@ void CollectorDialogsTest::whichOneIsMain()
     RunningCollector office(folder(u"office"_s), u"Office"_s);
     pairWith(home);
     pairWith(office);
-    CollectorWatch watch(*m_paths, TokenKind::Ui);
+    const CollectorLink::Timing quick{50ms, 50ms, 200ms, 5s};
+    CollectorWatch watch(*m_paths, TokenKind::Ui, quick);
     QString error;
     QVERIFY2(watch.start(&error), qPrintable(error));
     CollectorsDialog dialog(watch, *m_paths);
