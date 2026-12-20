@@ -172,6 +172,19 @@ private slots:
         auto *details = qobject_cast<SessionDetails *>(windowNamed("sessionDetails"));
         QVERIFY(details);
         QCOMPARE(details->session(), shop.key());
+
+        // Its timeline has what was asked too.
+        const auto *timeline = details->findChild<RowListView *>("timeline");
+        const auto *line = qobject_cast<RowDelegate *>(timeline->itemDelegate());
+        QTRY_VERIFY(timeline->model()->rowCount() > 2);
+        QStringList texts;
+        for (int i = 0; i < timeline->model()->rowCount(); ++i) {
+            const RowDrawing drawing =
+                line->arrange(timeline->model()->index(i, 0), 900, 900, line->styleOf(*timeline));
+            for (const RowPart &part : drawing.parts)
+                texts << part.text;
+        }
+        QVERIFY2(texts.contains("Merge?"), qPrintable(texts.join(u'|')));
         details->close();
     }
 
