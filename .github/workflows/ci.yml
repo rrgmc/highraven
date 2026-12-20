@@ -30,8 +30,9 @@ concurrency:
 
 jobs:
   # docs, version or code, and which parts changed: docs-only and version-only changes skip builds.
-  # Tiered CI: a pull request builds on Linux; pushes to master, the merge queue, releases and the
-  # label ci:full run every platform. `ci-mode: full` in .github/personal-rules.yml runs every
+  # Tiered CI: a pull request builds only the platforms whose own code changed, usually none, as the
+  # merge queue tests what will be merged on every platform. Pushes to master, releases and the
+  # label ci:full also run every platform. `ci-mode: full` in .github/personal-rules.yml runs every
   # platform every time (/personal-rules:ci-mode full).
   changes:
     uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.15.0
@@ -42,9 +43,10 @@ jobs:
       ignore: >-
         Taskfile.yml .clang-format .dockerignore licenses/ probes/ tools/linux/
         packaging/macos/ packaging/windows/ packaging/linux/*.sh packaging/linux/Dockerfile*
-      # Code only one platform compiles: changing it also runs that platform on a pull request.
-      # The _posix files are also macOS's. Linux always runs.
+      # Code only some platforms compile: changing it runs them on a pull request, as the computer
+      # it was written on may not build it. The _posix files are both Linux's and macOS's.
       platforms: |
+        linux: *_linux.* *_posix.*
         windows: *_windows.* resources/*.ico scripts/setup.ps1
         macos: *_mac.* *_posix.* resources/*.icns scripts/setup.sh
       # These hold conditions for every platform.
@@ -52,11 +54,14 @@ jobs:
 
   build:
     needs: changes
-    if: needs.changes.outputs.main == 'true'
+    # A quick run with no platform to build would be an empty matrix, which fails.
+    if: >-
+      needs.changes.outputs.main == 'true'
+      && (needs.changes.outputs.full == 'true' || needs.changes.outputs.platforms != '[]')
     uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v0.15.0
     with:
       full: ${{ needs.changes.outputs.full }}  # all platforms only when it matters
-      platforms: ${{ needs.changes.outputs.platforms }}  # and one platform when its own code changed
+      platforms: ${{ needs.changes.outputs.platforms }}  # otherwise those whose own code changed
       # Not windows-2022, as the release: some of its images lack the unzip that installs ccache.
       # Presets without precompiled headers, which ccache serves badly and which hide a forgotten
       # include, and without the Intel half of the macOS programs, which the release builds.
@@ -66,7 +71,7 @@ jobs:
           {"os": "windows-2025", "preset": "windows-ci", "setup": "pwsh -File scripts/setup.ps1"},
           {"os": "macos-26", "preset": "macos-ci", "setup": "sh scripts/setup.sh"}
         ]
-      quick-matrix: '[{"os": "ubuntu-24.04", "preset": "linux", "setup": "sh scripts/setup.sh"}]'
+      quick-matrix: '[]'
       # As tools/linux/Dockerfile has them.
       linux-packages: >-
         ninja-build libssl-dev libgssapi-krb5-2 libdbus-1-3 libegl-dev libfontconfig1 libfreetype6

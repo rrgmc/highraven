@@ -9,7 +9,8 @@ namespace highraven
 
 class ActivityDelegate;
 
-// What happened, newest first. A double click opens the session.
+// What happened, newest first. A double click opens the session, a middle click opens it in the
+// agent's app, and with Shift in the browser.
 class ActivityPanel : public DataPanel
 {
     Q_OBJECT
@@ -26,7 +27,7 @@ public:
     void goToStart();
 
 signals:
-    void opening(); // the window of a session comes next
+    void opening(); // the window of a session comes next, or the agent's app or page
 
 protected:
     ActivityPanel(const PanelServices &services, ActivityModel::Shows shows, QWidget *parent);
@@ -45,6 +46,7 @@ protected:
 
 private:
     void open(const QModelIndex &index);
+    void openAtMiddleClick(const QModelIndex &index, Qt::KeyboardModifiers modifiers);
 
     FilterSettings m_settings;
     ActivityModel *m_model = nullptr;

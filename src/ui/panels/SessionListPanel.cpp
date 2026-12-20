@@ -40,6 +40,12 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
             toggle(index);
     });
     connect(m_view, &RowListView::rowOpened, this, &SessionListPanel::open);
+    connect(m_view, &RowListView::middleClicked, this,
+            [this](const QModelIndex &index, Qt::KeyboardModifiers modifiers) {
+                if (const SessionRow *row = m_model->at(index); row && row->session)
+                    SessionCommands::openAtMiddleClick(collector(), row->session->session.id,
+                                                       modifiers);
+            });
     connect(m_view, &RowListView::returnPressed, this, [this](const QModelIndex &index) {
         const SessionRow *row = m_model->at(index);
         if (row && row->isGroup)

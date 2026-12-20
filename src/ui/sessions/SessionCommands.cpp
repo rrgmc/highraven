@@ -168,6 +168,25 @@ void SessionCommands::addOpen(QMenu *menu, CollectorData &data, const Session &s
         add(openPageText(), u"openPage"_s, plan.page);
 }
 
+bool SessionCommands::openAtMiddleClick(CollectorData &data, const QString &session,
+                                        Qt::KeyboardModifiers modifiers)
+{
+    const SessionPointer known = data.find(session);
+    if (!known)
+        return false;
+    const QString &page = known->session.open.web;
+    QString link = page;
+    if (!modifiers.testFlag(Qt::ShiftModifier)) {
+        link = openPlan(data, known->session).link;
+        if (link == page) // what the plan has without an app
+            return false;
+    }
+    if (link.isEmpty())
+        return false;
+    openLink(data, link);
+    return true;
+}
+
 void SessionCommands::addPulls(QMenu *menu, const Session &session)
 {
     constexpr qsizetype most = 5;
