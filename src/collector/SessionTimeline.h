@@ -1,7 +1,7 @@
 #pragma once
 
-#include "protocol/Rules.h"
 #include "protocol/Activity.h"
+#include "protocol/Rules.h"
 #include "protocol/Session.h"
 
 #include <QHash>
