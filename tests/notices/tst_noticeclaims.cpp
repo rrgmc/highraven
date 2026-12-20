@@ -7,6 +7,7 @@
 #include "notices/Notices.h"
 #include "paired/CollectorWatch.h"
 #include "secure/TestTls.h"
+#include "support/AwayPort.h"
 
 #include <QTemporaryDir>
 #include <QTest>
@@ -209,6 +210,14 @@ private slots:
     void whenTheCollectorIsTakenOffTheList();
 
 private:
+    void stop(std::unique_ptr<Server> &server)
+    {
+        const quint16 port = server->server.port();
+        server.reset();
+        m_away.take(port);
+    }
+
+    AwayPort m_away;
     std::unique_ptr<Computer> m_laptop;
     std::unique_ptr<Computer> m_desktop;
 };
@@ -439,7 +448,7 @@ void NoticeClaimsTest::aMoveInTheMiddle()
     QTRY_COMPARE(home->claims.claimants(id), 1);
     const qint64 there = spare.tell(u"one"_s, u"e1"_s);
     QTRY_COMPARE(spare.claims.claimants(there), 1);
-    home.reset();
+    stop(home);
     QTRY_COMPARE_WITH_TIMEOUT(m_laptop->titles(), QStringList{u"one"_s}, kLong);
     QVERIFY(m_laptop->goesTo(spare));
     QTRY_VERIFY_WITH_TIMEOUT(m_laptop->hears(spare), kLong);
@@ -471,7 +480,7 @@ void NoticeClaimsTest::staysQuietAfterAMove()
     QTRY_VERIFY(!m_desktop->isDeciding());
     m_laptop->stop();
     spare.tell(u"one"_s, u"e1"_s);
-    home.reset();
+    stop(home);
     QVERIFY(m_desktop->goesTo(spare));
     QTRY_VERIFY_WITH_TIMEOUT(m_desktop->hears(spare), kLong);
     spare.tell(u"two"_s, u"e2"_s);

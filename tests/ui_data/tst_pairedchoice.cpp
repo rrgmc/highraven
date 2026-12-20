@@ -65,7 +65,8 @@ void PairedChoiceTest::asksBeforeAnotherOne()
     RunningCollector office(folder(u"office"_s), u"Office"_s);
     pairWith(home);
     pairWith(office);
-    PairedChoice choice(paths(), quick());
+    CollectorRanking::Time now(1000s);
+    PairedChoice choice(paths(), quick(), [&now] { return now; });
     CollectorData data(choice);
     QSignalSpy moved(&choice, &CollectorChoice::currentChanged);
     data.start();
@@ -73,8 +74,14 @@ void PairedChoiceTest::asksBeforeAnotherOne()
     QCOMPARE(data.collectorName(), u"Home"_s);
     moved.clear();
     home.stop();
+    QTRY_COMPARE_WITH_TIMEOUT(choice.watch()->main()->state(), CollectorLink::State::Silent, 15000);
     // After ten seconds, so that a restart of the collector asks nothing.
-    QTRY_VERIFY_WITH_TIMEOUT(choice.offered(), 45000);
+    now += 9s;
+    choice.watch()->decide();
+    QVERIFY(!choice.offered());
+    now += 2s;
+    choice.watch()->decide();
+    QVERIFY(choice.offered());
     QCOMPARE(choice.offered()->name, u"Office"_s);
     QCOMPARE(data.collectorName(), u"Home"_s);
     QVERIFY(moved.isEmpty());
