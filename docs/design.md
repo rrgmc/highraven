@@ -108,6 +108,7 @@ Every file of every app hangs from one folder, the **root**: `.highraven` in the
 |---|---|
 | `reporter/`, `collector/`, `ui/` | each app's own files, readable by the owner only: `config.json`, `instance.lock`, and what it stores |
 | `reporter/endpoint.json` | the port and the token of the running Reporter, for the hook |
+| `reporter/hook.json` | whether [tracking is paused](reporter.md#pausing), for the hook |
 | `spool/` | the events that the hook could not hand over |
 | `cache/<app>/` | what can be made again |
 
@@ -187,7 +188,7 @@ Keys and tokens are the programs' business. Nobody sees one, copies one, or open
 - **On the collector's own machine there are no steps:** Reporter and the UI pair over loopback, through a file that only their user can read, whichever comes first. It takes the last place in the list, behind the collectors that were picked by hand. One that the user takes off the list is not paired by itself again.
 - **When discovery cannot find it** (Tailscale, another subnet, a container), the list has a field for a name or address. The rest is the same.
 - **With no display,** `highraven-collector pair` and `highraven-reporter pair` do the same in a terminal: a list, the number, and a yes or no.
-- **Paired machines** are listed by name in the collector's tray and in the UI, with when each was last heard from and a **Remove** button. A removed machine is refused at once, its open connections end, and it is told why. It keeps the collector in its list, with what waits for it, until it is paired again or the user takes it off.
+- **Paired machines** are listed by name in the collector's settings and in the UI, with when each was last heard from and a **Remove** button. A removed machine is refused at once, its open connections end, and it is told why. It keeps the collector in its list, with what waits for it, until it is paired again or the user takes it off.
 - **Reporter, the UI and the commands share one list** of collectors (`reporter/collectors.json`), so pairing in one of them is pairing for all, and the collector lists the computer once. Pairing again takes the place of the old entry on both sides.
 
 ### The main collector
@@ -311,7 +312,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **The summary,** under the title, cut to the row's width with the full text in the tooltip, then its age and a **manual** badge for an on-demand one. A summary older than the session's last prompt is dimmed: the session has moved on.
 - **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.
 - **Working time** beside the age, with the waiting and idle times in its tooltip.
-- **One line per active repository,** most recently touched first. Active are those that the session worked in since its last prompt, else the one that it worked in last, and any with a pull request that is not merged or closed. The [details window](#session-details) has them all. The line: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
+- **One line per active repository,** most recently touched first. Active are those that the session worked in since its last prompt, else the one that it worked in last, and any with a pull request that is not merged or closed. A repository's main checkout is left out while the session or its subagents work in a worktree of the same repository: it is only where the work starts from. The [details window](#session-details) has them all. The line: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
 - **Attention:** a failing check on an open pull request gives the row the same edge as an error and a "checks failing" badge, without changing its state. The exception is a head commit on the default branch: that failure is the branch's, and would mark every session whose checkout sits on it.
 - **Possibly stuck** and **stale** badges; stale and ended rows are faded.
 - **In a narrow panel** (below 600 pixels) the category, the pills and the numbers go to a line of their own, so that the title keeps its room.

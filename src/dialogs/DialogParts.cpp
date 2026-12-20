@@ -61,6 +61,11 @@ void fit(QDialog *dialog)
 {
     QLayout *layout = dialog->layout();
     layout->activate();
+    if (!dialog->isWindow()) { // a page of another one (PagedDialog)
+        if (auto *window = qobject_cast<QDialog *>(dialog->window()))
+            fit(window);
+        return;
+    }
     const int width = qMax(dialog->width(), layout->totalMinimumSize().width());
     const int height =
         layout->hasHeightForWidth() ? layout->totalHeightForWidth(width) : dialog->height();

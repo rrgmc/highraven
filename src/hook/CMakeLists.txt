@@ -8,6 +8,7 @@ set(sources
     HookOptions.cpp HookOptions.h
     HookOutput.h
     HookPaths.cpp HookPaths.h
+    HookSettings.cpp HookSettings.h
     HookSocket.h
     HookSpool.cpp HookSpool.h
     HookSystem.cpp HookSystem.h)

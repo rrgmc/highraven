@@ -53,6 +53,11 @@ public:
     // Goes on with these tokens, and asks with a new one at once. One that stays the same goes on
     // as it was, but for the one with the ID `tryNow`.
     void setConfig(const ForgeConfig &config, const QString &tryNow = {});
+    void setRules(const NoticeRules &notices, std::chrono::milliseconds keep)
+    {
+        m_settings.notices = notices;
+        m_settings.keep = keep;
+    }
     // In the order of the config.
     QList<ForgeToken> tokens() const;
 

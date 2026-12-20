@@ -889,6 +889,62 @@ private slots:
         QCOMPARE(lines(Repos::All), all);
     }
 
+    // Where the work starts from says nothing while it goes on in a worktree.
+    void leavesOutTheMainCheckout()
+    {
+        using Repos = SessionParts::Repos;
+        const Time prompt = timeFromText(u"2026-03-02T10:00:00Z");
+        const auto repo = [](const QString &dir, const QString &name, Time touched, bool isTree) {
+            Repo repo;
+            repo.dir = dir;
+            repo.repo = name;
+            repo.branch = "b";
+            repo.touchedAt = touched;
+            repo.isWorktree = isTree;
+            return repo;
+        };
+        const QString shop = "github.com/example/shop";
+        const Time now = prompt + std::chrono::minutes(5);
+        Session session;
+        session.lastPromptAt = prompt;
+        const auto active = [&] { return SessionParts::repoLines(session, Repos::Active); };
+
+        session.repos = {repo(".", shop, now, true), repo("shop", shop, now, false)};
+        QCOMPARE(active(), 1);
+        QCOMPARE(SessionParts::repoLines(session, Repos::All), 2);
+        std::swap(session.repos[0], session.repos[1]); // a look back at it changes nothing
+        QCOMPARE(active(), 1);
+
+        // Another repository, or one whose name is not known.
+        session.repos = {repo(".", shop, now, true),
+                         repo("api", "github.com/example/api", now, false),
+                         repo("notes", {}, now, false)};
+        QCOMPARE(active(), 3);
+        // Only the session's subagents have worktrees.
+        session.repos = {repo(".claude/worktrees/a", shop, now, true),
+                         repo(".claude/worktrees/b", shop, now, true), repo(".", shop, now, false)};
+        QCOMPARE(active(), 2);
+        // It went back, and the worktree is of an earlier prompt.
+        session.repos = {repo("shop", shop, now, false),
+                         repo("tree", shop, prompt - std::chrono::hours(1), true)};
+        QCOMPARE(active(), 1);
+
+        // With an open pull request it stays.
+        session.repos = {repo(".", shop, now, true), repo("shop", shop, now, false)};
+        PullStatus pull;
+        pull.url = "https://github.com/example/shop/pull/7";
+        pull.number = 7;
+        pull.state = "open";
+        RepoStatus status;
+        status.dir = "shop";
+        status.repo = shop;
+        status.pulls = {pull};
+        session.forge = {status};
+        QCOMPARE(active(), 2);
+        session.forge[0].pulls[0].state = "merged";
+        QCOMPARE(active(), 1);
+    }
+
     // The height of a row is told without arranging it, so the two have to agree.
     void heights()
     {
