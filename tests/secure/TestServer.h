@@ -19,6 +19,10 @@ namespace highraven
 // An identity that is made once for each name in a test program: making a key takes a while.
 const CollectorIdentity &testIdentity(const QString &name = QStringLiteral("home"));
 
+// Gives a collector whose data folder has no identity yet the one with this name. No two that run
+// at once may have the same: on Windows each takes its key out of the user's key store at its end.
+void putTestIdentity(const QString &folder, const QString &name);
+
 // Takes the copies of their keys out of the user's key store again (secure/StoredKey.h). Done by
 // itself when the application goes.
 void forgetTestIdentities();

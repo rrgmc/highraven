@@ -1,10 +1,12 @@
 #include "secure/TestServer.h"
 
+#include "secure/PrivateStore.h"
 #include "secure/StoredKey.h"
 #include "secure/Tls.h"
 
 #include <QCoreApplication>
 #include <QEventLoop>
+#include <QFileInfo>
 #include <QTemporaryDir>
 
 #include <map>
@@ -16,25 +18,18 @@ namespace highraven
 namespace
 {
 
-std::map<QString, CollectorIdentity> &madeIdentities()
+struct Made {
+    CollectorIdentity identity;
+    QByteArray file;
+};
+
+std::map<QString, Made> &madeIdentities()
 {
-    static std::map<QString, CollectorIdentity> made;
+    static std::map<QString, Made> made;
     return made;
 }
 
-} // namespace
-
-void forgetTestIdentities()
-{
-    QString error;
-    for (const auto &[name, identity] : madeIdentities()) {
-        if (!removeStoredKey(identity, &error))
-            qWarning("A key is left in the key store: %s", qPrintable(error));
-    }
-    madeIdentities().clear();
-}
-
-const CollectorIdentity &testIdentity(const QString &name)
+const Made &madeIdentity(const QString &name)
 {
     auto &made = madeIdentities();
     const auto found = made.find(name);
@@ -42,14 +37,41 @@ const CollectorIdentity &testIdentity(const QString &name)
         return found->second;
     const QTemporaryDir folder;
     QString error;
-    std::optional<CollectorIdentity> identity =
+    const std::optional<CollectorIdentity> identity =
         CollectorIdentity::open(folder.path(), CollectorIdentity::WhenMissing::Create, &error);
-    if (!identity)
+    const std::optional<QByteArray> file =
+        readPrivate(CollectorIdentity::fileIn(folder.path()), &error);
+    if (!identity || !file)
         qFatal("No identity: %s", qPrintable(error));
     // So a test program that says nothing about TLS leaves nothing behind either.
     if (made.empty())
         qAddPostRoutine(forgetTestIdentities);
-    return made.emplace(name, *identity).first->second;
+    return made.emplace(name, Made{*identity, *file}).first->second;
+}
+
+} // namespace
+
+void forgetTestIdentities()
+{
+    QString error;
+    for (const auto &[name, made] : madeIdentities()) {
+        if (!removeStoredKey(made.identity, &error))
+            qWarning("A key is left in the key store: %s", qPrintable(error));
+    }
+    madeIdentities().clear();
+}
+
+const CollectorIdentity &testIdentity(const QString &name)
+{
+    return madeIdentity(name).identity;
+}
+
+void putTestIdentity(const QString &folder, const QString &name)
+{
+    const QString file = CollectorIdentity::fileIn(folder);
+    QString error;
+    if (!QFileInfo::exists(file) && !writePrivate(file, madeIdentity(name).file, &error))
+        qFatal("No identity: %s", qPrintable(error));
 }
 
 PinnedAnswer waitFor(PinnedReply *reply)

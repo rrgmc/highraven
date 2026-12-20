@@ -88,6 +88,10 @@ void CollectorSeeker::readAll()
             *known = found;
         else if (m_found.size() < kMost)
             m_found.append(found);
+        if (m_isFirstEnough) {
+            end({});
+            return;
+        }
     }
 }
 

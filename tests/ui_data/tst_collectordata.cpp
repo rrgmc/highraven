@@ -2,13 +2,13 @@
 // library.
 #include "../collector/FakeForges.h"
 #include "Fakes.h"
+#include "support/Wait.h"
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/data/Texts.h"
 
 #include <QSignalSpy>
-#include <QTest>
 
 using namespace highraven;
 using namespace highraven::testing;

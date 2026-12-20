@@ -8,9 +8,9 @@
 #include "paired/CollectorWatch.h"
 #include "secure/TestTls.h"
 #include "support/AwayPort.h"
+#include "support/Wait.h"
 
 #include <QTemporaryDir>
-#include <QTest>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -97,7 +97,8 @@ public:
         pair(collectors);
         m_watch = std::make_unique<CollectorWatch>(
             m_paths, TokenKind::Ui,
-            CollectorLink::Timing{.lookEvery = 1s, .firstPause = 20ms, .lastPause = 50ms},
+            CollectorLink::Timing{
+                .lookEvery = 1s, .firstPause = 20ms, .lastPause = 50ms, .searchFor = 50ms},
             [] { return CollectorRanking::Time(1000s); });
         QVERIFY(m_watch->start());
         startNotices();

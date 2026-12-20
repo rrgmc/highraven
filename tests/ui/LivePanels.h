@@ -2,6 +2,7 @@
 
 #include "../collector/TestServer.h"
 #include "RealPanels.h"
+#include "support/Wait.h"
 #include "ui/data/RowModel.h"
 #include "ui/rows/RowListView.h"
 #include "ui/style/AppStyle.h"
@@ -9,7 +10,6 @@
 #include <QAction>
 #include <QApplication>
 #include <QMenu>
-#include <QTest>
 
 #include <memory>
 
@@ -31,7 +31,8 @@ struct LivePanels {
     bool connect()
     {
         panels.data.start();
-        return QTest::qWaitFor([this] { return panels.data.isLive(); }, 30000); // a busy computer
+        return waitUntil([this] { return panels.data.isLive(); },
+                         std::chrono::seconds(30)); // a busy computer
     }
     std::unique_ptr<PanelWidget> make(const QString &type, const QJsonObject &settings = {})
     {

@@ -10,6 +10,7 @@ void aimAt(CollectorSeeker &seeker, const AppPaths &paths)
     if (paths.isTest()) {
         const QHostAddress here(QHostAddress::LocalHost);
         seeker.setTargets(here, {here});
+        seeker.endAtFirstAnswer(); // nobody else can have the port there
     }
 }
 
