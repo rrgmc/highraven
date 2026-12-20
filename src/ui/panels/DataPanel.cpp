@@ -20,6 +20,22 @@ namespace highraven
 
 using namespace Qt::StringLiterals;
 
+namespace
+{
+
+// Where a dialog of the panel goes. A pop-up closes, and what it opened from has the dialog.
+QWidget *windowFor(const QWidget *panel)
+{
+    QWidget *window = panel->window();
+    while (window->windowType() == Qt::Popup && window->parentWidget()) {
+        window->close();
+        window = window->parentWidget()->window();
+    }
+    return window;
+}
+
+} // namespace
+
 DataPanel::DataPanel(const PanelServices &services, QWidget *parent)
     : PanelWidget(parent), m_services(services)
 {
@@ -183,7 +199,7 @@ void DataPanel::updateState()
             connectTo->setObjectName(u"connectCollector"_s);
             connect(
                 connectTo, &QPushButton::clicked, this,
-                [this] { CollectorCommands::connectTo(m_services.data, window()); },
+                [this] { CollectorCommands::connectTo(m_services.data, windowFor(this)); },
                 Qt::QueuedConnection);
             view->addWidget(connectTo);
         }

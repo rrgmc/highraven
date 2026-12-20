@@ -20,6 +20,14 @@ public:
     void setSettings(const QJsonObject &settings) override;
     QJsonObject settings() const override { return m_settings.toJson(); }
 
+    // For a list that opens for a moment, as in a pop-up: one click opens the session, not two.
+    void openAtOneClick();
+    // To the newest, with nothing selected.
+    void goToStart();
+
+signals:
+    void opening(); // the window of a session comes next
+
 protected:
     ActivityPanel(const PanelServices &services, ActivityModel::Shows shows, QWidget *parent);
 
@@ -36,6 +44,8 @@ protected:
     QString error() const override { return m_model->error(); }
 
 private:
+    void open(const QModelIndex &index);
+
     FilterSettings m_settings;
     ActivityModel *m_model = nullptr;
     ActivityDelegate *m_delegate = nullptr;

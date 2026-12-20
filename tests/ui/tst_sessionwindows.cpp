@@ -5,6 +5,7 @@
 #include "samples/SampleSessions.h"
 #include "ui/Banner.h"
 #include "ui/CollectorButton.h"
+#include "ui/NotificationsButton.h"
 #include "ui/MainWindow.h"
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
@@ -580,6 +581,83 @@ private slots:
         QCOMPARE(button.text(), QStringLiteral("The office"));
         QVERIFY(live->panels.choice.automatic);
         QVERIFY(button.toolTip().contains("Used until \"Home\" is back"));
+    }
+
+    // The bell: the last notifications under it, and one click opens the session.
+    void notificationsButton()
+    {
+        Script shop("told");
+        live->board().apply(
+            {shop.start(live->now() - 3min), shop.ask(live->now() - 2min, "Merge?")});
+        live->board().tick();
+        const QTemporaryDir folder;
+        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
+        live->data().start();
+        window.start();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QTRY_VERIFY(live->data().isLive());
+        auto *button = window.findChild<NotificationsButton *>();
+        QVERIFY(button && button->isVisible());
+        QVERIFY(!windowNamed("notificationsPopup"));
+
+        button->click();
+        QWidget *popup = windowNamed("notificationsPopup");
+        QVERIFY(popup && button->isDown());
+        // The platform of the tests moves each window by the 2 pixels of a frame, also a pop-up.
+        const QRect screen = popup->screen()->availableGeometry().adjusted(0, 0, 2, 2);
+        QVERIFY(screen.contains(popup->geometry()));
+        for (const QToolButton *other : popup->findChildren<QToolButton *>())
+            QVERIFY2(!other->isVisible(), qPrintable(other->objectName())); // no filter
+        auto *list = popup->findChild<RowListView *>("notificationList");
+        const auto *model = qobject_cast<ActivityModel *>(list->model());
+        QCOMPARE(model->shows(), ActivityModel::Shows::Notices);
+        int row = -1;
+        const auto find = [&] {
+            for (int i = 0; i < model->rowCount(); ++i) {
+                if (!model->at(i)->isDay() && model->at(i)->entry.sessionId == shop.key())
+                    row = i;
+            }
+            return row > 0;
+        };
+        QTRY_VERIFY(find());
+        const auto click = [&](int at) {
+            const QModelIndex index = model->index(at, 0);
+            list->scrollTo(index);
+            QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier,
+                              list->visualRect(index).center());
+        };
+        click(0); // the heading of the day
+        QVERIFY(popup->isVisible());
+        click(row);
+        QVERIFY(!popup->isVisible() && !button->isDown());
+        auto *details = qobject_cast<SessionDetails *>(windowNamed("sessionDetails"));
+        QVERIFY(details);
+        QCOMPARE(details->session(), shop.key());
+        details->close();
+
+        // It opens again at its start, with nothing selected, and Escape closes it.
+        button->click();
+        QCOMPARE(windowNamed("notificationsPopup"), popup);
+        QVERIFY(list->selectionModel()->selectedIndexes().isEmpty());
+        QCOMPARE(list->verticalScrollBar()->value(), 0);
+        QTest::keyClick(list, Qt::Key_Escape);
+        QVERIFY(!popup->isVisible());
+
+        // The click on the bell that closes it does not open it again. Another one goes through.
+        const auto press = [popup](const QPoint &at) {
+            QTest::mousePress(popup, Qt::LeftButton, Qt::NoModifier, popup->mapFromGlobal(at));
+        };
+        button->click();
+        press(button->mapToGlobal(button->rect().center()));
+        QVERIFY(!popup->isVisible() && popup->testAttribute(Qt::WA_NoMouseReplay));
+        button->click();
+        press(window.mapToGlobal(QPoint(5, window.height() - 5)));
+        QVERIFY(!popup->isVisible() && !popup->testAttribute(Qt::WA_NoMouseReplay));
+
+        // It goes with its window.
+        button->click();
+        window.hide();
+        QVERIFY(!popup->isVisible());
     }
 
     void pausesAndResumes()

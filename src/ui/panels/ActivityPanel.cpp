@@ -22,20 +22,38 @@ ActivityPanel::ActivityPanel(const PanelServices &services, ActivityModel::Shows
       m_delegate(new ActivityDelegate(*m_model, this))
 {
     m_model->setActive(false); // until it is shown
-    auto *view = m_view = new RowListView(m_model, m_delegate, this);
+    m_view = new RowListView(m_model, m_delegate, this);
     const bool isOfNotices = shows == ActivityModel::Shows::Notices;
-    view->setObjectName(isOfNotices ? u"notificationList"_s : u"activityList"_s);
-    view->setAccessibleName(isOfNotices ? tr("Notifications") : tr("Activity"));
-    setList(view);
-    setFocusProxy(view);
+    m_view->setObjectName(isOfNotices ? u"notificationList"_s : u"activityList"_s);
+    m_view->setAccessibleName(isOfNotices ? tr("Notifications") : tr("Activity"));
+    setList(m_view);
+    setFocusProxy(m_view);
 
-    const auto open = [this](const QModelIndex &index) {
-        if (const ActivityRow *row = m_model->at(index); row && !row->isDay())
-            this->services().windows.open(row->entry.sessionId);
-    };
-    connect(view, &RowListView::rowOpened, this, open);
-    connect(view, &RowListView::returnPressed, this, open);
+    connect(m_view, &RowListView::rowOpened, this, &ActivityPanel::open);
+    connect(m_view, &RowListView::returnPressed, this, &ActivityPanel::open);
     connect(m_model, &ActivityModel::changed, this, &ActivityPanel::updateState);
+}
+
+void ActivityPanel::open(const QModelIndex &index)
+{
+    const ActivityRow *row = m_model->at(index);
+    if (!row || row->isDay())
+        return;
+    const QString session = row->entry.sessionId;
+    emit opening();
+    services().windows.open(session);
+}
+
+void ActivityPanel::openAtOneClick()
+{
+    disconnect(m_view, &RowListView::rowOpened, this, &ActivityPanel::open);
+    connect(m_view, &RowListView::clicked, this, &ActivityPanel::open);
+}
+
+void ActivityPanel::goToStart()
+{
+    m_view->selectionModel()->clear();
+    m_view->scrollToTop();
 }
 
 void ActivityPanel::setSettings(const QJsonObject &settings)
