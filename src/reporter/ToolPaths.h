@@ -23,11 +23,17 @@ QString resolvedPath(const QString &path, const QString &base);
 // moves the folder that the later paths start from. Ends at the first one that is not known.
 QStringList commandFolders(const QString &command, const QString &folder);
 
+// The folders, of those and the one that it runs in, where it commits or pushes with git.
+QStringList committedFolders(const QString &command, const QString &folder);
+
 // The paths of a call, and the folders of its command.
 QStringList toolPaths(const ToolCall &call, const QString &folder);
 
 // The repositories that a call made in `folder` touches, as repositoryOf() gives them, each once:
-// the one that holds the folder first.
-QStringList touchedRepositories(const ToolCall &call, const QString &folder);
+// the one that holds the folder first. `known` are those that the session worked in before. Another
+// worktree of one of them counts only when the call works in it: a look at it is not work, and a cd
+// to look there moves the folder too.
+QStringList touchedRepositories(const ToolCall &call, const QString &folder,
+                                const QStringList &known = {});
 
 } // namespace highraven

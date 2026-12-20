@@ -292,10 +292,14 @@ void SessionQueues::findRepositories(const WorkPointer &work)
         for (const CachedSession::Repository &repository : session->repositories)
             known.append(repository.folder);
     }
-    const auto find = [call = work->read.call.value_or(ToolCall()), folder = event.cwd, known] {
+    // Where a session starts is where it works, whatever it did before. One that goes on after a
+    // compaction is wherever its shell was.
+    const bool isStart = event.type == EventType::SessionStart && event.source != u"compact";
+    const auto find = [call = work->read.call.value_or(ToolCall()), folder = event.cwd, known,
+                       isStart] {
         Found found;
         found.nearest = repositoryOf(folder);
-        found.touched = touchedRepositories(call, folder);
+        found.touched = touchedRepositories(call, folder, isStart ? QStringList() : known);
         for (const QString &repository : known) {
             if (!isRepository(repository))
                 found.gone.append(repository);

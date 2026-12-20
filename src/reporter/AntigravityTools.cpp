@@ -48,6 +48,7 @@ ToolCall antigravityCall(const QJsonObject &toolCall, const QJsonValue &result)
         if (call.check.expect(Reading::ToolCalls, !path.isEmpty(),
                               u"%1 has no Path"_s.arg(call.tool)))
             call.paths.append(path);
+        call.isWork = call.tool != "read_file"_L1;
     }
     return call;
 }

@@ -313,6 +313,8 @@ void AntigravityAdapterTest::tools()
     for (const char *name : {"read_file", "write_file", "edit_file"})
         QCOMPARE(of(name, {{"Path"_L1, "/a/b"_L1}}).paths, QStringList{u"/a/b"_s});
     QVERIFY(of("read_file", {}).paths.isEmpty());
+    QVERIFY(!of("read_file", {{"Path"_L1, "/a/b"_L1}}).isWork);
+    QVERIFY(of("edit_file", {{"Path"_L1, "/a/b"_L1}}).isWork);
     const ToolCall server =
         of("call_mcp_tool", {{"ServerName"_L1, "github"_L1},
                              {"ToolName"_L1, "create_pull_request"_L1},
