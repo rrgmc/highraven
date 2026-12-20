@@ -182,6 +182,24 @@ void SessionQueuesTest::saysWhereItWorks()
     QCOMPARE(tools->branch, u"main"_s);
     QCOMPARE(tools->headSha, commit);
     QCOMPARE(tools->dir, u"tools"_s); // no path to it
+    QVERIFY(!tools->isWorktree);
+
+    m_fixture->write(u"shop/.claude/worktrees/tree/.git"_s,
+                     "gitdir: ../../../.git/worktrees/tree\n");
+    m_fixture->write(u"shop/.git/worktrees/tree/HEAD"_s, "ref: refs/heads/cart\n");
+    m_fixture->write(u"shop/.git/worktrees/tree/commondir"_s, "../..\n");
+    take(hook(3, u"UserPromptSubmit"_s,
+              {{"cwd"_L1, m_fixture->at(u"shop/.claude/worktrees/tree"_s)}}));
+    QTRY_COMPARE(m_fixture->sink.events.size(), 3);
+    const QList<Repo> moved = m_fixture->sink.events[2].repos.value_or(QList<Repo>());
+    QCOMPARE(moved.size(), 3);
+    QStringList folders;
+    for (const Repo &repo : moved) {
+        folders.append(repo.dir); // the main checkout holds the folder too, but is not "."
+        QCOMPARE(repo.isWorktree, repo.dir == "."_L1);
+    }
+    folders.sort();
+    QCOMPARE(folders, (QStringList{u"."_s, u"shop"_s, u"tools"_s}));
 }
 
 // A worktree is deleted once its work is merged.
