@@ -7,6 +7,10 @@ name: Release
 #
 # The repository writes this file itself (`custom` in .github/personal-rules.yml), for the signing.
 # The rest comes from RangelReale/personal-ai-rules.
+#
+# The builds use the larger runners, unless the repository variable RELEASE_LARGE_LINUX_RUNNER,
+# RELEASE_LARGE_WINDOWS_RUNNER or RELEASE_LARGE_MACOS_RUNNER is "off". The names linux-8core and
+# windows-8core are the ones in the organization's settings; macos-26-xlarge is GitHub's.
 run-name: Release ${{ github.ref_name }}
 
 on:
@@ -31,14 +35,16 @@ jobs:
     uses: RangelReale/personal-ai-rules/.github/workflows/cpp-release.yml@v0.15.0
     with:
       version: ${{ needs.check.outputs.version }}
-      # windows-2022 has NSIS, which makes the setup; windows-2025 does not.
+      # windows-2022 has NSIS, which makes the setup; the larger runner gets it from ci-nsis.ps1.
       matrix: >-
-        [{"os": "windows-2022", "preset": "windows-ninja", "setup": "pwsh -File scripts/setup.ps1"}]
+        [{"os": "${{ vars.RELEASE_LARGE_WINDOWS_RUNNER == 'off' && 'windows-2022' || 'windows-8core' }}",
+          "preset": "windows-ninja",
+          "setup": "pwsh -File scripts/setup.ps1 && pwsh -File packaging/windows/ci-nsis.ps1"}]
 
   # The same as `task linux-package`, `task check-linux-package` and `task linux-container`.
   linux:
     needs: check
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.RELEASE_LARGE_LINUX_RUNNER == 'off' && 'ubuntu-24.04' || 'linux-8core' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
@@ -50,7 +56,8 @@ jobs:
       - name: Build, test and make the archives
         run: |
           mkdir -m 777 out
-          docker run --rm -e JOBS=4 -v "$PWD:/src:ro" -v "$PWD/out:/out" highraven-package
+          cores=$(nproc)
+          docker run --rm -e JOBS=$((cores > 4 ? cores : 4)) -v "$PWD:/src:ro" -v "$PWD/out:/out" highraven-package
 
       - name: Try them on each distribution
         run: bash packaging/linux/check-archive.sh out
@@ -79,10 +86,8 @@ jobs:
   # Holds no secrets: it runs the code of the build and of the tests.
   macos-build:
     needs: check
-    runs-on: macos-26
+    runs-on: ${{ vars.RELEASE_LARGE_MACOS_RUNNER == 'off' && 'macos-26' || 'macos-26-xlarge' }}
     timeout-minutes: 90
-    env:
-      CTEST_PARALLEL_LEVEL: 3
     steps:
       - uses: actions/checkout@v7
 
@@ -106,7 +111,7 @@ jobs:
           cmake --build --preset macos
 
       - name: Test
-        run: ctest --preset macos
+        run: ctest --preset macos -j "$(sysctl -n hw.ncpu)"
 
       # As a tar file: a zip, which artifacts are, loses the symbolic links in Qt's frameworks.
       - name: Install
