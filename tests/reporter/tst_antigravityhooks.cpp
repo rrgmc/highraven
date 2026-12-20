@@ -78,9 +78,9 @@ private:
         if (!out.open(QIODevice::WriteOnly) || out.write(text) != text.size())
             qFatal("cannot write");
     }
-    AgentHooks hooks(const QStringList &dataOption = {}, const QString &account = u"work"_s) const
+    AgentHooks hooks(const QStringList &dataOption = {}) const
     {
-        return AgentHooks(antigravityHooks(), m_folder->path(), {kHook, account, dataOption});
+        return AgentHooks(antigravityHooks(), m_folder->path(), {kHook, dataOption});
     }
 
     std::unique_ptr<QTemporaryDir> m_folder;
@@ -95,7 +95,6 @@ void AntigravityHooksTest::writesANewFile()
     QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
     QVERIFY(result.changed);
     QCOMPARE(hooks.state(), State::Installed);
-    QCOMPARE(hooks.account(), u"work"_s);
     const QByteArray text = read();
     const QJsonObject group = ourGroup(text);
     QStringList names = group.keys();
@@ -112,7 +111,7 @@ void AntigravityHooksTest::writesANewFile()
             entry = entry["hooks"_L1].toArray().first().toObject();
         }
         QCOMPARE(entry["type"_L1].toString(), u"command"_s);
-        QCOMPARE(entry["command"_L1].toString(), kRuns + u" --agent antigravity --account work"_s);
+        QCOMPARE(entry["command"_L1].toString(), kRuns + u" --agent antigravity"_s);
         QCOMPARE(entry["timeout"_L1].toInt(), 5); // seconds, for which the session may wait
     }
     QVERIFY(!hooks.install().changed);
@@ -220,14 +219,12 @@ void AntigravityHooksTest::putsOldOnesRight()
 void AntigravityHooksTest::besideATestCopy()
 {
     AgentHooks installed = hooks();
-    AgentHooks test = hooks({u"--data"_s, m_folder->filePath(u"my data"_s)}, u"test"_s);
+    AgentHooks test = hooks({u"--data"_s, m_folder->filePath(u"my data"_s)});
     QVERIFY(installed.install().changed);
     const QByteArray before = read();
     QVERIFY(test.install().changed);
     QCOMPARE(installed.state(), State::Installed);
     QCOMPARE(test.state(), State::Installed);
-    QCOMPARE(test.account(), u"test"_s);
-    QCOMPARE(installed.account(), u"work"_s);
     QVERIFY(test.uninstall().changed);
     QCOMPARE(ourGroup(read()), ourGroup(before));
     QCOMPARE(installed.state(), State::Installed);
@@ -256,8 +253,8 @@ void AntigravityHooksTest::commands()
 #ifdef Q_OS_WIN
 void AntigravityHooksTest::refusesWhatTheShellWouldChange()
 {
-    for (const QString &account : {u"the \"office\""_s, u"%PATH%"_s, u"a\nb"_s})
-        QVERIFY(hooks({}, account).install().error.contains("cmd.exe"_L1));
+    for (const QString &folder : {u"the \"office\""_s, u"%PATH%"_s, u"a\nb"_s})
+        QVERIFY(hooks({u"--data"_s, folder}).install().error.contains("cmd.exe"_L1));
     QCOMPARE(read(), QByteArray());
 }
 #endif

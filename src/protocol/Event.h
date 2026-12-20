@@ -129,7 +129,11 @@ struct Event {
     EventOrigin origin = EventOrigin::NotSaid;
     Confidence confidence = Confidence::NotSaid;
     QString machine;
-    QString account;
+    // Who the session belongs to: an ID that says nothing by itself, the same on every machine, and
+    // where that account is signed in on this one, for people. The collector has its name.
+    QString accountId;
+    QString accountPlace;
+    QString account;      // a label, only from a Reporter of 0.3 or older
     QString sessionId;    // the agent's own
     QString subagentId;   // for events from inside a subagent, and its start and end
     QString subagentType; // on its start and end

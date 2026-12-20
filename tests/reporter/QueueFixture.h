@@ -3,6 +3,7 @@
 #include "HookEvents.h"
 #include "platform/core/AppPaths.h"
 #include "protocol/Event.h"
+#include "reporter/AccountIds.h"
 #include "reporter/EventSink.h"
 #include "reporter/ReporterConfig.h"
 #include "reporter/SessionCache.h"
@@ -47,7 +48,10 @@ public:
 
 // What the work on events needs, in a folder of its own.
 struct QueueFixture {
-    QueueFixture() : paths(folder.filePath(QStringLiteral("data"))), cache(paths)
+    QueueFixture()
+        : paths(folder.filePath(QStringLiteral("data"))),
+          cache(paths),
+          accounts(paths, config, {.mayLookForClaude = false})
     {
         config.machine = QStringLiteral("laptop");
         cache.load(QDateTime::currentDateTimeUtc(), nullptr);
@@ -68,6 +72,7 @@ struct QueueFixture {
     ReporterConfig config;
     SessionCache cache;
     RecordingEventSink sink;
+    AccountIds accounts; // without a Claude Code to ask, so that a folder stands for its account
 };
 
 } // namespace highraven::testing

@@ -10,7 +10,6 @@
 
 class QCheckBox;
 class QLabel;
-class QLineEdit;
 class QPushButton;
 class QTreeWidget;
 
@@ -51,7 +50,6 @@ private:
 
     QTreeWidget *m_list = nullptr;
     QLabel *m_hint = nullptr;
-    QLineEdit *m_account = nullptr;
     QCheckBox *m_skill = nullptr;
     QPushButton *m_setUp = nullptr;
     QPushButton *m_remove = nullptr;

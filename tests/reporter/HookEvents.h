@@ -20,7 +20,6 @@ inline HandOver hook(int number, const QString &name, QJsonObject input = {},
     event.at = at;
     event.arrived = at;
     event.agent = QStringLiteral("claude");
-    event.account = QStringLiteral("work");
     event.input = std::move(input);
     event.input.insert(QStringLiteral("hook_event_name"), name);
     event.input.insert(QStringLiteral("session_id"), session);
@@ -47,7 +46,6 @@ inline HandOver antigravityHook(int number, const QString &name, const QJsonObje
     event.at = at;
     event.arrived = at;
     event.agent = QStringLiteral("antigravity");
-    event.account = QStringLiteral("work");
     event.input = {{QStringLiteral("hookEventName"), name},
                    {QStringLiteral("conversationId"), session},
                    {QStringLiteral("rootConversationId"), session}};
