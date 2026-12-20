@@ -5,6 +5,7 @@
 #include "samples/SampleSessions.h"
 #include "ui/Banner.h"
 #include "ui/CollectorButton.h"
+#include "ui/NotificationsButton.h"
 #include "ui/MainWindow.h"
 #include "ui/data/ActivityModel.h"
 #include "ui/data/HoursModel.h"
@@ -15,6 +16,8 @@
 #include "ui/sessions/SessionDetails.h"
 
 #include <QCalendarWidget>
+#include <QHash>
+#include <QJsonArray>
 #include <QLabel>
 #include <QListWidget>
 #include <QMenuBar>
@@ -157,13 +160,18 @@ private slots:
         QVERIFY(index.data().toString().endsWith("Needs input: Merge?"));
 
         const auto *delegate = qobject_cast<RowDelegate *>(list->itemDelegate());
-        for (const int width : {300, 1600}) {
+        // Where a badge leaves the title too little, the dot says it.
+        for (const int width : {300, 400, 1600}) {
             QStringList texts;
+            QStringList toolTips;
             const RowDrawing drawing =
                 delegate->arrange(index, width, width, delegate->styleOf(*list));
-            for (const RowPart &part : drawing.parts)
+            for (const RowPart &part : drawing.parts) {
                 texts << part.text;
-            QVERIFY2(texts.contains("Needs input"), qPrintable(texts.join(u'|')));
+                toolTips << part.toolTip;
+            }
+            QVERIFY2(toolTips.contains("Needs input"), qPrintable(toolTips.join(u'|')));
+            QVERIFY2(texts.contains("Needs input") || width < 400, qPrintable(texts.join(u'|')));
             QVERIFY2(texts.contains("Merge?"), qPrintable(texts.join(u'|')));
         }
 
@@ -205,7 +213,7 @@ private slots:
         QTRY_VERIFY(says("No notifications yet"));
     }
 
-    void fieldPills_data()
+    void columns_data()
     {
         QTest::addColumn<QString>("type");
         QTest::addColumn<QString>("name");
@@ -218,8 +226,9 @@ private slots:
         QTest::newRow("hours") << "hours" << "hoursList" << QStringList{"Project", "Machine"};
     }
 
-    // Each line says in pills what its session belongs to, inside of the row at every width.
-    void fieldPills()
+    // A line has no pills, and is as high at every width. Its columns are at the same place in
+    // each, and the project's is the last to go.
+    void columns()
     {
         QFETCH(QString, type);
         QFETCH(QString, name);
@@ -229,29 +238,50 @@ private slots:
         QTRY_VERIFY(view->model()->rowCount() > 1);
         const auto *delegate = qobject_cast<RowDelegate *>(view->itemDelegate());
         const RowStyle &style = delegate->styleOf(*view);
-        for (const int width : {120, 200, 300, 400, 479, 480, 559, 560, 700, 1600}) {
-            int lines = 0;
-            for (int row = 0; row < view->model()->rowCount(); ++row) {
-                const QModelIndex index = view->model()->index(row, 0);
-                const RowDrawing drawing = delegate->arrange(index, width, width, style);
-                QCOMPARE(drawing.height, delegate->heightOf(index, width, style));
-                QStringList shown;
-                for (const RowPart &part : drawing.parts) {
-                    QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
-                    QVERIFY(part.rect.bottom() < drawing.height);
-                    if (part.kind == RowPart::Kind::Pill)
-                        shown << part.toolTip.section(u':', 0, 0);
+        for (const bool isAll : {false, true}) {
+            if (isAll)
+                panel->setSettings({{"columns", QJsonArray{"machine", "account"}}});
+            const QStringList asked = isAll ? fields : fields.first(1);
+            for (const int width : {120, 200, 300, 400, 479, 480, 559, 560, 700, 1600}) {
+                int lines = 0;
+                QHash<QString, int> places;
+                for (int row = 0; row < view->model()->rowCount(); ++row) {
+                    const QModelIndex index = view->model()->index(row, 0);
+                    const RowDrawing drawing = delegate->arrange(index, width, width, style);
+                    QCOMPARE(drawing.height, delegate->heightOf(index, width, style));
+                    QCOMPARE(drawing.height, delegate->heightOf(index, 1600, style));
+                    QStringList shown;
+                    bool hasTitle = false;
+                    for (const RowPart &part : drawing.parts) {
+                        QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
+                        QVERIFY(part.rect.bottom() < drawing.height);
+                        QVERIFY(part.kind != RowPart::Kind::Pill);
+                        const bool isTitle =
+                            part.toolTip.contains(u'\n') &&
+                            (part.look == Look::Strong || part.look == Look::Plain);
+                        hasTitle = hasTitle || isTitle;
+                        const QString field = part.toolTip.section(u':', 0, 0);
+                        if (isTitle || part.look != Look::SmallDim || !fields.contains(field))
+                            continue;
+                        shown.prepend(field); // they are placed from the right
+                        QCOMPARE(places.value(field, part.rect.left()), part.rect.left());
+                        places.insert(field, part.rect.left());
+                    }
+                    if (drawing.isHeading) {
+                        QVERIFY(shown.isEmpty());
+                        continue;
+                    }
+                    ++lines;
+                    QVERIFY2(hasTitle || width < 200, qPrintable(QString::number(width)));
+                    for (const QString &field : shown)
+                        QVERIFY(asked.contains(field));
+                    if (width == 1600)
+                        QCOMPARE(shown, asked);
+                    if (width <= 200)
+                        QVERIFY(shown.isEmpty());
                 }
-                if (drawing.isHeading) {
-                    QVERIFY(shown.isEmpty());
-                    continue;
-                }
-                ++lines;
-                QCOMPARE(shown, fields.first(shown.size()));
-                if (width == 1600)
-                    QCOMPARE(shown, fields);
+                QVERIFY(lines > 0);
             }
-            QVERIFY(lines > 0);
         }
     }
 
@@ -551,6 +581,83 @@ private slots:
         QCOMPARE(button.text(), QStringLiteral("The office"));
         QVERIFY(live->panels.choice.automatic);
         QVERIFY(button.toolTip().contains("Used until \"Home\" is back"));
+    }
+
+    // The bell: the last notifications under it, and one click opens the session.
+    void notificationsButton()
+    {
+        Script shop("told");
+        live->board().apply(
+            {shop.start(live->now() - 3min), shop.ask(live->now() - 2min, "Merge?")});
+        live->board().tick();
+        const QTemporaryDir folder;
+        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
+        live->data().start();
+        window.start();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QTRY_VERIFY(live->data().isLive());
+        auto *button = window.findChild<NotificationsButton *>();
+        QVERIFY(button && button->isVisible());
+        QVERIFY(!windowNamed("notificationsPopup"));
+
+        button->click();
+        QWidget *popup = windowNamed("notificationsPopup");
+        QVERIFY(popup && button->isDown());
+        // The platform of the tests moves each window by the 2 pixels of a frame, also a pop-up.
+        const QRect screen = popup->screen()->availableGeometry().adjusted(0, 0, 2, 2);
+        QVERIFY(screen.contains(popup->geometry()));
+        for (const QToolButton *other : popup->findChildren<QToolButton *>())
+            QVERIFY2(!other->isVisible(), qPrintable(other->objectName())); // no filter
+        auto *list = popup->findChild<RowListView *>("notificationList");
+        const auto *model = qobject_cast<ActivityModel *>(list->model());
+        QCOMPARE(model->shows(), ActivityModel::Shows::Notices);
+        int row = -1;
+        const auto find = [&] {
+            for (int i = 0; i < model->rowCount(); ++i) {
+                if (!model->at(i)->isDay() && model->at(i)->entry.sessionId == shop.key())
+                    row = i;
+            }
+            return row > 0;
+        };
+        QTRY_VERIFY(find());
+        const auto click = [&](int at) {
+            const QModelIndex index = model->index(at, 0);
+            list->scrollTo(index);
+            QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier,
+                              list->visualRect(index).center());
+        };
+        click(0); // the heading of the day
+        QVERIFY(popup->isVisible());
+        click(row);
+        QVERIFY(!popup->isVisible() && !button->isDown());
+        auto *details = qobject_cast<SessionDetails *>(windowNamed("sessionDetails"));
+        QVERIFY(details);
+        QCOMPARE(details->session(), shop.key());
+        details->close();
+
+        // It opens again at its start, with nothing selected, and Escape closes it.
+        button->click();
+        QCOMPARE(windowNamed("notificationsPopup"), popup);
+        QVERIFY(list->selectionModel()->selectedIndexes().isEmpty());
+        QCOMPARE(list->verticalScrollBar()->value(), 0);
+        QTest::keyClick(list, Qt::Key_Escape);
+        QVERIFY(!popup->isVisible());
+
+        // The click on the bell that closes it does not open it again. Another one goes through.
+        const auto press = [popup](const QPoint &at) {
+            QTest::mousePress(popup, Qt::LeftButton, Qt::NoModifier, popup->mapFromGlobal(at));
+        };
+        button->click();
+        press(button->mapToGlobal(button->rect().center()));
+        QVERIFY(!popup->isVisible() && popup->testAttribute(Qt::WA_NoMouseReplay));
+        button->click();
+        press(window.mapToGlobal(QPoint(5, window.height() - 5)));
+        QVERIFY(!popup->isVisible() && !popup->testAttribute(Qt::WA_NoMouseReplay));
+
+        // It goes with its window.
+        button->click();
+        window.hide();
+        QVERIFY(!popup->isVisible());
     }
 
     void pausesAndResumes()
