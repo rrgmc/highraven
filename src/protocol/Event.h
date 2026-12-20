@@ -86,6 +86,7 @@ struct Repo {
     QString branch; // empty when the head is detached
     QString headSha;
     Time touchedAt{};
+    bool isWorktree = false; // not the main checkout, as far as is known
 
     QJsonObject toJson() const;
     static Repo fromJson(const QJsonObject &json);

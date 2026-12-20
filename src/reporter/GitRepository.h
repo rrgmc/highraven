@@ -14,6 +14,8 @@ QString repositoryOf(const QString &path);
 // Whether `folder` is a repository's own folder. False once it was deleted, as a worktree is when
 // its work is merged; one that is there and cannot be read is still one.
 bool isRepository(const QString &folder);
+// Whether it is a worktree and not the main checkout. False when it cannot be read.
+bool isWorktree(const QString &repository);
 
 // What a repository has checked out.
 struct GitHead {
@@ -27,8 +29,10 @@ GitHead readHead(const QString &repository);
 // The name of a repository's own folder; for a worktree, the one of the main repository.
 QString repositoryName(const QString &repository);
 
-// How a repository is told to others, for a session that works in `folder`: "." when it holds the
-// folder, its path from there when it is inside, else only its folder's name.
-QString relativeRepository(const QString &repository, const QString &folder);
+// How a repository is told to others, for a session that works in `folder`, whose own repository is
+// `nearest`: "." for that one, its path from the folder when it is inside, else only its folder's
+// name. A main checkout often holds its worktrees, and must not be "." beside one of them.
+QString relativeRepository(const QString &repository, const QString &folder,
+                           const QString &nearest);
 
 } // namespace highraven

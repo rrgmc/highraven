@@ -50,7 +50,7 @@ int TimelineDelegate::heightOf(const QModelIndex &index, int /*viewWidth*/,
     if (!row)
         return 0;
     return 2 * kPadding + style.lineHeight() +
-           (row->entry.summary.isEmpty() ? 0 : style.smallLineHeight());
+           (ActivityDelegate::longTextOf(row->entry).isEmpty() ? 0 : style.smallLineHeight());
 }
 
 RowDrawing TimelineDelegate::arrange(const QModelIndex &index, int width, int viewWidth,
@@ -115,11 +115,11 @@ RowDrawing TimelineDelegate::arrange(const QModelIndex &index, int width, int vi
         text->toolTip = isState ? texts::activity(entry) : QString();
     if (isState)
         what.text(texts::reason(entry), Look::SmallDim);
-    if (!entry.summary.isEmpty()) {
-        RowLine summary(drawing, style, inner, right, kPadding + style.lineHeight(),
-                        style.smallLineHeight());
-        if (RowPart *text = summary.text(entry.summary.simplified(), Look::SmallDim))
-            text->toolTip = entry.summary;
+    if (const QString &longText = ActivityDelegate::longTextOf(entry); !longText.isEmpty()) {
+        RowLine last(drawing, style, inner, right, kPadding + style.lineHeight(),
+                     style.smallLineHeight());
+        if (RowPart *text = last.text(longText.simplified(), Look::SmallDim))
+            text->toolTip = longText;
     }
     return drawing;
 }

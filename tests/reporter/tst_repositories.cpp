@@ -101,6 +101,15 @@ void RepositoriesTest::readsHeads()
     write(at("whole/.git"), "gitdir: " + at("shop/.git/worktrees/agent-1") + "\n");
     QCOMPARE(readHead(at("whole")), (GitHead{"feature/cart", kCommit2}));
 
+    QVERIFY(isWorktree(tree));
+    QVERIFY(isWorktree(at("whole")));
+    QVERIFY(!isWorktree(at("shop")));
+    // A submodule has a .git file too, but is the main checkout of its repository.
+    write(at("shop/lib/.git"), "gitdir: ../.git/modules/lib\n");
+    write(at("shop/.git/modules/lib/HEAD"), kCommit1 + "\n");
+    QCOMPARE(readHead(at("shop/lib")), (GitHead{{}, kCommit1}));
+    QVERIFY(!isWorktree(at("shop/lib")));
+
     write(at("detached/.git/HEAD"), kCommit3.toUpper() + "\n");
     QCOMPARE(readHead(at("detached")), (GitHead{{}, kCommit3}));
     makeRepository(at("unborn"), "main", {});
@@ -119,6 +128,7 @@ void RepositoriesTest::readsHeads()
     QCOMPARE(readHead(at("outside")).commit, QString());
     write(at("broken/.git"), "not a folder\n");
     QCOMPARE(readHead(at("broken")), GitHead());
+    QVERIFY(!isWorktree(at("broken")));
     write(at("huge/.git/HEAD"), QString(5000, u'x'));
     QCOMPARE(readHead(at("huge")), GitHead());
     QCOMPARE(readHead(at("missing")), GitHead());
@@ -165,26 +175,31 @@ void RepositoriesTest::tellsWhereARepositoryIs_data()
 {
     QTest::addColumn<QString>("repository");
     QTest::addColumn<QString>("folder");
+    QTest::addColumn<QString>("nearest");
     QTest::addColumn<QString>("result");
     const QString here = QStringLiteral("/work/favorites");
-    QTest::newRow("the folder") << here << here << ".";
-    QTest::newRow("around it") << "/work" << here << ".";
-    QTest::newRow("inside") << here + "/shop" << here << "shop";
-    QTest::newRow("deeper") << here + "/shop/.claude/worktrees/a" << here
+    QTest::newRow("the folder") << here << here << here << ".";
+    QTest::newRow("around it") << "/work" << here << "/work" << ".";
+    const QString tree = QStringLiteral("/work/shop/.claude/worktrees/a");
+    QTest::newRow("a worktree") << tree << tree + "/src" << tree << ".";
+    QTest::newRow("around a worktree") << "/work/shop" << tree + "/src" << tree << "shop";
+    QTest::newRow("inside") << here + "/shop" << here << QString() << "shop";
+    QTest::newRow("deeper") << here + "/shop/.claude/worktrees/a" << here << QString()
                             << "shop/.claude/worktrees/a";
-    QTest::newRow("in other letters") << "/work/Favorites/Shop" << here << "Shop";
-    QTest::newRow("beside it") << "/work/api" << here << "api";
-    QTest::newRow("a longer name") << here + "-old" << here << "favorites-old";
-    QTest::newRow("no folder") << "/work/api" << QString() << "api";
-    QTest::newRow("in the root") << "/work" << "/" << "work";
+    QTest::newRow("in other letters") << "/work/Favorites/Shop" << here << QString() << "Shop";
+    QTest::newRow("beside it") << "/work/api" << here << QString() << "api";
+    QTest::newRow("a longer name") << here + "-old" << here << QString() << "favorites-old";
+    QTest::newRow("no folder") << "/work/api" << QString() << QString() << "api";
+    QTest::newRow("in the root") << "/work" << "/" << QString() << "work";
 }
 
 void RepositoriesTest::tellsWhereARepositoryIs()
 {
     QFETCH(QString, repository);
     QFETCH(QString, folder);
+    QFETCH(QString, nearest);
     QFETCH(QString, result);
-    QCOMPARE(relativeRepository(repository, folder), result);
+    QCOMPARE(relativeRepository(repository, folder, nearest), result);
 }
 
 void RepositoriesTest::resolvesPaths()
@@ -468,6 +483,8 @@ void RepositoriesTest::asksTheRealGit()
     QCOMPARE(head.branch, QStringLiteral("fix-login"));
     QCOMPARE(head.commit.size(), 40);
     QCOMPARE(readHead(tree), (GitHead{"cart", head.commit}));
+    QVERIFY(isWorktree(tree));
+    QVERIFY(!isWorktree(shop));
     QVERIFY(run({"pack-refs", "--all"}));
     QCOMPARE(readHead(tree), (GitHead{"cart", head.commit}));
 

@@ -42,7 +42,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Dashboards | Several, as tabs along the top; panels laid out as in Mirante | Decided |
 | Dashboard storage | On each computer, with export and import | Decided |
 | Collector shown | One for the whole UI | Decided |
-| First panel types | Session list, Activity, Hours | Decided |
+| First panel types | Session list, Activity, Notifications, Hours | Decided |
 | Queue for an unreachable collector | 30 days, 256 MB | Decided |
 | macOS apps | Signed with a Developer ID and notarised | Decided |
 | Name | High Raven; `highraven` in executables, package names, the bundle identifier and data folders ([what was checked](#the-name)) | Decided |
@@ -237,7 +237,7 @@ Both may decide that the same session needs me.
 - The window is a **row of tabs along the top**, one per dashboard, over the current dashboard. There is no tree on the left.
 - The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a colour, shown as a dot on its tab. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
 - "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program, unless it [hides to the tray](#hiding-to-the-tray); the dashboards that were detached then are detached again at the next start.
-- The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
+- The first start makes one dashboard: sessions on the left, and Activity, Notifications and Hours as tabs on the right. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
 
 ### One UI
 
@@ -292,6 +292,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 |---|---|---|---|---|
 | **Session list** | collapsible groups, one line per session with its badges, and an optional summary line | yes | any of category, project, machine, account, state (and agent), in any order, or none | needs input first, last activity, start, or title |
 | **Activity** | the [activity feed](collector.md#activity): starts, state changes, summaries, notices and ends | yes | none | newest first |
+| **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what Reporter says by itself | yes | none | newest first |
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's working time, and a day picker | yes | by hour | newest first |
 
 - The session list also has its own switches for summaries, ended and archived sessions, and remembers which groups are collapsed.
@@ -306,7 +307,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 ### A session's line
 
 - **Always:** the state's badge, the title, the category's badge in its colour (italic when it comes from the project's default), the agent, project, machine and account that its groups don't already name, and the age.
-- **The agent, project, machine and account** are pills: an outline with the field's icon and colour, and its name in the tooltip. They are not filled, because filled badges say how a session is doing, in colours much like these. When room is short the longest are cut first, then the last are left out, and at the least the agent's icon stays. Activity and Hours show the same pills but the agent's on every line, as they have no groups that name them; the digest behind Hours has no account.
+- **The agent, project, machine and account** are pills: an outline with the field's icon and colour, and its name in the tooltip. They are not filled, because filled badges say how a session is doing, in colours much like these. When room is short the longest are cut first, then the last are left out, and at the least the agent's icon stays. Activity, Notifications and Hours show the same pills but the agent's on every line, as they have no groups that name them; the digest behind Hours has no account.
 - **The agent's pill** has its name, since an icon alone did not tell one agent from another, and its version in the tooltip. The icon is a small drawing of our own, never its maker's logo. An agent that we have no drawing for gets a robot. The icons are in `src/ui/style/Icons.cpp`.
 - **A guessed wait** ([protocol.md](protocol.md#guessed-waits)) reads "May need you", in a broken outline instead of a filled badge, with a paler edge. Filters, groups, counts and the order treat it as one that needs input, except that "needs input first" puts it after the certain ones. The state's tooltip says what the guess is made from.
 - **What an agent cannot report** is a dash in its column, with the reason in the tooltip, such as "No context window from Antigravity". An empty place means that there is no number yet.
@@ -314,7 +315,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **The summary,** under the title, cut to the row's width with the full text in the tooltip, then its age and a **manual** badge for an on-demand one. A summary older than the session's last prompt is dimmed: the session has moved on.
 - **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.
 - **Working time** beside the age, with the waiting and idle times in its tooltip.
-- **One line per active repository,** most recently touched first. Active are those that the session worked in since its last prompt, else the one that it worked in last, and any with a pull request that is not merged or closed. The [details window](#session-details) has them all. The line: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
+- **One line per active repository,** most recently touched first. Active are those that the session worked in since its last prompt, else the one that it worked in last, and any with a pull request that is not merged or closed. A repository's main checkout is left out while the session or its subagents work in a worktree of the same repository: it is only where the work starts from. The [details window](#session-details) has them all. The line: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
 - **Attention:** a failing check on an open pull request gives the row the same edge as an error and a "checks failing" badge, without changing its state. The exception is a head commit on the default branch: that failure is the branch's, and would mark every session whose checkout sits on it.
 - **Possibly stuck** and **stale** badges; stale and ended rows are faded.
 - **In a narrow panel** (below 600 pixels) the category, the pills and the numbers go to a line of their own, so that the title keeps its room.
@@ -350,7 +351,7 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 ### Data in the UI
 
 - One live connection and one copy of the sessions serve every panel. Panels filter, group and order that copy themselves, so ten panels cost the collector the same as one.
-- Activity is loaded in pages, so its filter is applied by the collector, through the API.
+- Activity and Notifications are loaded in pages, so their filter is applied by the collector, through the API.
 - With no collector reachable, the panels keep what they last showed, marked with its time. What would change something is disabled until it answers.
 - **Pause Updates**, in the collector button's menu and under View, is for a time without a network. The UI closes its connection, tries none, searches for no collector and asks about none, and the panels say that they are paused and since when. **Resume Updates** loads everything again, and which collectors answer is found out anew, as after a start. A pause ends with the program. It is the UI's alone: Reporter goes on, keeps the events for later, and shows notifications.
 - **Hidden panels do no work.** A panel in another tab, or on another dashboard, is brought up to date when it is shown.

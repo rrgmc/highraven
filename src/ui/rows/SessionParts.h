@@ -19,6 +19,7 @@ class SessionParts
 public:
     // Which of a session's repositories. Active are the ones that it worked in since its last
     // prompt, else the one that it worked in last, and those with a pull request that is not over.
+    // The main checkout is not, while the session works in a worktree of it.
     enum class Repos { Active, All };
     // How many lines its repositories take.
     static int repoLines(const Session &session, Repos which);

@@ -95,7 +95,9 @@ public:
     void setAccountName(const QString &id, const QString &name);
 
     // The entries older than the one that the cursor `before` names; empty starts at the newest.
-    ActivityPage activity(const QString &before, int limit, const SessionFilter &filter = {});
+    // Of one kind, or of all.
+    ActivityPage activity(const QString &before, int limit, const SessionFilter &filter = {},
+                          std::optional<ActivityKind> kind = {});
     SessionHistory history(const QString &sessionId, const QString &before, int limit);
     // An invalid day is today.
     HoursDay hours(QDate day, const SessionFilter &filter = {});

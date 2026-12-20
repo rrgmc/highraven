@@ -14,6 +14,7 @@
 #include "reporter/ToolPaths.h"
 
 #include <QCryptographicHash>
+#include <QSet>
 #include <QTimeZone>
 
 #include <algorithm>
@@ -72,9 +73,11 @@ struct SessionQueues::Work {
 
 // What the files say of the repositories that an event touches, and of those known before.
 struct SessionQueues::Found {
+    QString nearest; // the one that holds the session's folder
     QStringList touched;
     QStringList gone; // known ones that were deleted
     QHash<QString, GitHead> heads;
+    QSet<QString> worktrees;
 };
 
 SessionQueues::SessionQueues(const AppPaths &paths, const ReporterConfig &config,
@@ -278,14 +281,18 @@ void SessionQueues::findRepositories(const WorkPointer &work)
     }
     const auto find = [call = work->read.call.value_or(ToolCall()), folder = event.cwd, known] {
         Found found;
+        found.nearest = repositoryOf(folder);
         found.touched = touchedRepositories(call, folder);
         for (const QString &repository : known) {
             if (!isRepository(repository))
                 found.gone.append(repository);
         }
         for (const QString &repository : known + found.touched) {
-            if (!found.heads.contains(repository))
-                found.heads.insert(repository, readHead(repository));
+            if (found.heads.contains(repository))
+                continue;
+            found.heads.insert(repository, readHead(repository));
+            if (isWorktree(repository))
+                found.worktrees.insert(repository);
         }
         return found;
     };
@@ -375,11 +382,13 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         event.repos.emplace();
         for (const CachedSession::Repository &repository : std::as_const(session->repositories)) {
             const GitHead head = found->heads.value(repository.folder);
-            event.repos->append({.dir = relativeRepository(repository.folder, event.cwd),
-                                 .repo = {}, // asked for once it is known that the event goes out
-                                 .branch = head.branch,
-                                 .headSha = head.commit,
-                                 .touchedAt = toTime(repository.touched)});
+            event.repos->append(
+                {.dir = relativeRepository(repository.folder, event.cwd, found->nearest),
+                 .repo = {}, // asked for once it is known that the event goes out
+                 .branch = head.branch,
+                 .headSha = head.commit,
+                 .touchedAt = toTime(repository.touched),
+                 .isWorktree = found->worktrees.contains(repository.folder)});
             work->repositories.append(repository.folder);
         }
     }

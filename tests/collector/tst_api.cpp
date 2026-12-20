@@ -237,6 +237,17 @@ void ApiTest::filters()
     QCOMPARE(sessions.size(), 1);
     QCOMPARE(sessions.at(0)["project"_L1].toString(), u"example/tools"_s);
     QCOMPARE(server.get(u"/activity?filter=x"_s).status, 400);
+
+    Notice notice = question();
+    notice.question = u"Which one?"_s;
+    server.board->addNotice(notice);
+    QCOMPARE(server.get(u"/activity"_s).json.value("entries"_L1).toArray().size(), 3);
+    const auto notices = server.get(u"/activity?kind=notice"_s);
+    const QJsonArray entries = notices.json.value("entries"_L1).toArray();
+    QCOMPARE(entries.size(), 1);
+    QCOMPARE(entries.at(0)["kind"_L1].toString(), u"notice"_s);
+    QCOMPARE(entries.at(0)["question"_L1].toString(), u"Which one?"_s);
+    QCOMPARE(server.get(u"/activity?kind=x"_s).status, 400);
 }
 
 void ApiTest::givesHours()

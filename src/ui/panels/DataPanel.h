@@ -24,8 +24,9 @@ struct PanelServices {
     SessionWindows &windows;
 };
 
-// What the session list, the activity and the hours have in common: a list, the button for the
-// filter, a line that says when the data is not current, and a text in place of an empty list.
+// What the session list, the activity, the notifications and the hours have in common: a list, the
+// button for the filter, a line that says when the data is not current, and a text in place of an
+// empty list.
 class DataPanel : public PanelWidget
 {
     Q_OBJECT

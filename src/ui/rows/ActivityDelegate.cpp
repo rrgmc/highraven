@@ -26,6 +26,18 @@ bool hasSecondLine(int viewWidth)
     return viewWidth < kNarrow;
 }
 
+// The colour of a notice among notices: how the session was that it told about.
+QColor markOfNotice(const QString &kind)
+{
+    if (kind == "needs_input"_L1 || kind == "may_need_input"_L1 || kind == "stuck"_L1)
+        return rowcolours::attention;
+    if (kind == "error"_L1 || kind == "ci_failed"_L1)
+        return rowcolours::bad;
+    if (kind == "pr_merged"_L1)
+        return rowcolours::merged;
+    return rowcolours::neutral;
+}
+
 } // namespace
 
 ActivityDelegate::ActivityDelegate(const ActivityModel &model, QObject *parent)
@@ -49,6 +61,11 @@ QColor ActivityDelegate::markOf(const Activity &entry)
     return colourOf(entry.state);
 }
 
+const QString &ActivityDelegate::longTextOf(const Activity &entry)
+{
+    return entry.summary.isEmpty() ? entry.question : entry.summary;
+}
+
 int ActivityDelegate::heightOf(const QModelIndex &index, int viewWidth, const RowStyle &style) const
 {
     const ActivityRow *row = m_model.at(index);
@@ -56,7 +73,8 @@ int ActivityDelegate::heightOf(const QModelIndex &index, int viewWidth, const Ro
         return 0;
     if (row->isDay())
         return style.lineHeight() + 2 * kPadding;
-    const int small = (hasSecondLine(viewWidth) ? 1 : 0) + (row->entry.summary.isEmpty() ? 0 : 1);
+    const int small =
+        (hasSecondLine(viewWidth) ? 1 : 0) + (longTextOf(row->entry).isEmpty() ? 0 : 1);
     return 2 * kPadding + style.lineHeight() + small * style.smallLineHeight();
 }
 
@@ -81,7 +99,8 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
     if (RowPart *clock = start.text(texts::clock(entry.time), Look::SmallDim))
         clock->toolTip = texts::fullMoment(entry.time);
     RowLine line(drawing, style, inner, right, kPadding, style.lineHeight());
-    const QString head = headOf(entry);
+    const QString head = showsNotices() ? texts::notice(entry) : headOf(entry);
+    const QColor mark = showsNotices() ? markOfNotice(entry.detail) : markOf(entry);
     const QString more = entry.kind == ActivityKind::State ? texts::activity(entry) : QString();
     const QString title = entry.title.isEmpty() ? tr("(no title)") : entry.title;
     const std::vector<SessionField> fields =
@@ -94,18 +113,19 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
         return next;
     };
     if (hasSecondLine(viewWidth)) {
-        if (RowPart *dot = line.dot(markOf(entry)))
+        if (RowPart *dot = line.dot(mark))
             dot->toolTip = head;
         if (RowPart *text = line.text(title, Look::Strong))
             text->toolTip = title;
         RowLine second = nextLine();
         if (RowPart *text = second.text(head, Look::Small))
-            text->colour = markOf(entry);
+            text->colour = mark;
         second.text(more, Look::SmallDim);
         FieldPills::add(second, fields);
     } else {
-        if (RowPart *badge = line.badge(head, markOf(entry)))
-            badge->isGuess = entry.kind == ActivityKind::State && entry.isInferred;
+        if (RowPart *badge = line.badge(head, mark))
+            badge->isGuess =
+                (showsNotices() || entry.kind == ActivityKind::State) && entry.isInferred;
         const int needed = more.isEmpty() ? 0 : style.width(more, Look::SmallDim) + 8;
         const int room = line.room();
         if (RowPart *text =
@@ -114,10 +134,10 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
         line.text(more, Look::SmallDim);
         FieldPills::add(line, fields);
     }
-    if (!entry.summary.isEmpty()) {
-        RowLine summary = nextLine();
-        if (RowPart *text = summary.text(entry.summary.simplified(), Look::SmallDim))
-            text->toolTip = entry.summary;
+    if (const QString &longText = longTextOf(entry); !longText.isEmpty()) {
+        RowLine last = nextLine();
+        if (RowPart *text = last.text(longText.simplified(), Look::SmallDim))
+            text->toolTip = longText;
     }
     return drawing;
 }

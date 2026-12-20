@@ -77,7 +77,7 @@ One feed over all sessions, newest first: a session started, its state changed, 
 - **Only changes,** worked out from the event log with the rules for states, so tool use never floods it.
 - A possibly stuck entry is always followed by one when the session moves again, even to the same state, so a stuck spell has a visible end.
 - A late event is put in its place: the session's entries are built again.
-- It shows titles, projects, machines, states and summaries. Never prompts, replies or tool input.
+- It shows titles, projects, machines, states, summaries, and the question that a notice was about. Never prompts, replies or tool input.
 - It reaches as far back as the log, and says so where that cuts a session's start.
 
 A session's timeline is the same entries for that session alone.
@@ -113,7 +113,7 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 - Possibly stuck notifies once per spell.
 - **Never:** archived and stale sessions, and those known only from a summary.
 - **A restart repeats nothing:** what notified is stored with the session. A kind that is turned on, or that an upgrade adds, counts what is already waiting as notified. So does bringing a session back from the archive by hand.
-- A notice is also an entry of the activity feed and of the session's history, with its kind.
+- A notice is also an entry of the activity feed and of the session's history, with its kind and its question. The Notifications panel shows these entries alone, for as long as the log is kept.
 - Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "after": "1m", "computers": "in_use"}`, which shows the defaults.
 - The same question asked again after an answer is a new wait, and notifies again.
 

@@ -75,7 +75,7 @@ Dashboard standardDashboard(const PanelRegistry &registry, const LayoutEditor &e
     };
     LayoutNode tabs;
     tabs.kind = LayoutNode::Kind::Tabs;
-    tabs.children = {cell("activity"), cell("hours")};
+    tabs.children = {cell("activity"), cell("notifications"), cell("hours")};
     for (const LayoutNode &tab : tabs.children)
         tabs.titles.push_back(editor.tabTitle(*tab.panel));
     Dashboard dashboard;

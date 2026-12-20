@@ -13,12 +13,27 @@ namespace highraven
 using namespace Qt::StringLiterals;
 
 ActivityModel::ActivityModel(CollectorData &data, QObject *parent)
-    : ActivityModel(data, QString(), parent)
+    : ActivityModel(data, QString(), Shows::Everything, parent)
+{
+}
+
+ActivityModel::ActivityModel(CollectorData &data, Shows shows, QObject *parent)
+    : ActivityModel(data, QString(), shows, parent)
 {
 }
 
 ActivityModel::ActivityModel(CollectorData &data, const QString &session, QObject *parent)
-    : RowModelOf(parent), m_data(data), m_session(session), m_refresher([this] { refresh(); }, this)
+    : ActivityModel(data, session, Shows::Everything, parent)
+{
+}
+
+ActivityModel::ActivityModel(CollectorData &data, const QString &session, Shows shows,
+                             QObject *parent)
+    : RowModelOf(parent),
+      m_data(data),
+      m_session(session),
+      m_shows(shows),
+      m_refresher([this] { refresh(); }, this)
 {
     connect(&data, &CollectorData::activityChanged, &m_refresher, &Refresher::ask);
     connect(&data, &CollectorData::reloaded, this, [this] {
@@ -66,6 +81,8 @@ void ActivityModel::ask(const QString &before, int limit)
         add(u"filter"_s,
             QString::fromUtf8(QJsonDocument(m_filter.toJson()).toJson(QJsonDocument::Compact)));
     }
+    if (m_shows == Shows::Notices)
+        add(u"kind"_s, toText(ActivityKind::Notice));
     const QString path =
         m_session.isEmpty() ? u"/activity"_s : u"/sessions/%1/history"_s.arg(m_session);
     m_reply = m_data.client().get(
@@ -125,7 +142,8 @@ void ActivityModel::take(const CollectorClient::Answer &answer, bool isMore)
     emit changed();
     if (!isMore)
         m_refresher.done();
-    if (m_wantsMore)
+    // An old collector's page can be without a notice, and what comes after it is not.
+    if (m_wantsMore || (m_shows == Shows::Notices && m_isLoaded && rowCount() == 0))
         loadMore();
 }
 
@@ -135,6 +153,9 @@ void ActivityModel::show()
     rows.reserve(size_t(m_entries.size()) + 8);
     QDate day;
     for (const Activity &entry : std::as_const(m_entries)) {
+        // A collector from before notices could be asked for alone gives everything.
+        if (m_shows == Shows::Notices && entry.kind != ActivityKind::Notice)
+            continue;
         if (const QDate its = texts::dayOf(entry.time); its != day) {
             day = its;
             rows.push_back({u"day:"_s + day.toString(Qt::ISODate), day, {}});
@@ -151,6 +172,12 @@ QVariant ActivityModel::data(const QModelIndex &index, int role) const
         return {};
     if (row->isDay())
         return texts::day(row->day, texts::dayOf(currentTime()));
+    if (m_shows == Shows::Notices) {
+        const QString text = u"%1 %2, %3"_s.arg(texts::clock(row->entry.time), row->entry.title,
+                                                texts::notice(row->entry));
+        return row->entry.question.isEmpty() ? text
+                                             : text + u": "_s + row->entry.question.simplified();
+    }
     return u"%1 %2, %3 %4"_s.arg(texts::clock(row->entry.time), row->entry.title,
                                  texts::state(row->entry.state), texts::activity(row->entry));
 }
