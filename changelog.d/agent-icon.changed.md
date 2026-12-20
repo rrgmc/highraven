@@ -1,0 +1,1 @@
+- The session list and the details window name each session's agent, such as Antigravity or Claude Code, in a pill beside its machine and account. Before, it was only a small icon.
