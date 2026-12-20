@@ -11,7 +11,7 @@ Every folder below is a scratch one, outside the repository. Delete it when the 
 
 ## The script
 
-Needs Python 3.10 or later, and the programs of the main build:
+Needs Python 3.8 or later, and the programs of the main build:
 
 ```sh
 cmake --preset windows && cmake --build --preset windows -j 8          # or macos

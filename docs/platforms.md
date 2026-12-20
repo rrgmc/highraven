@@ -290,7 +290,7 @@ On the iPad, measured in the same way: **0.7 to 0.9 s** in five cold starts of a
 
 ## One app (M14)
 
-The [checks](one-app.md#to-check-first) for an app that starts the headless collector, made with `probes/m14` (its README says how to build and run it). **Seen** on Windows 11 (10.0.26300), 2026-12-20, with the programs of 0.4.0 in a scratch folder. The rest is not checked yet: each item says how.
+The [checks](one-app.md#to-check-first) for an app that starts the headless collector, made with `probes/m14` (its README says how to build and run it). **Seen** on Windows 11 (10.0.26300) with the programs of 0.4.0, and on macOS 27.3 (Apple silicon) with master 3238a15, both on 2026-12-20, in a scratch folder. The rest is not checked yet: each item says how.
 
 ### Time and memory (Windows, seen)
 
@@ -305,6 +305,27 @@ A scratch collector with 35 days of one computer, made by `m14.py fill`: 50 sess
 | stopping | 0.01 s | 0.02 s | 0.02 s |
 
 Reporter alone, beside it, had 18 MB (3 MB private) and no CPU while idle. So a collector beside every Reporter costs about twice Reporter's memory and a second at the start, and nothing while nobody asks it. It changes nothing in the design.
+
+### Time and memory (macOS, seen)
+
+The same check on macOS 27.3 (26C62), Apple silicon, with a Release universal build of master 3238a15, `HIGHRAVEN_NO_SYSTEM=1`, scratch folders and loopback. `m14.py fill` made 118,741 events over 35 days in 7 s: 1,750 sessions and a `collector.db` of 87 MB. Then `m14.py measure`, five starts and 30 s idle each:
+
+| | empty | 35 days, one computer |
+|---|---|---|
+| until it listens | 0.18 s (first start 1.23 s) | 0.74 s |
+| `GET /sessions?archived=1` | 0.01 s | 0.04 s, 1,750 sessions, 1.36 MB |
+| memory after 30 s (RSS) | 23 MB | 52 MB |
+| CPU to start | 0.13 s (first start 1.18 s) | 0.71 s |
+| CPU while idle for 30 s | 0.00 s | 0.01 s |
+| stopping | 0.01 s | 0.02 s |
+
+Reporter alone had 15 MB (RSS) and no CPU while idle.
+
+- **RSS only.** On macOS `m14.py` reports RSS, not the peak or private memory, so these figures are not comparable with the private ones from Windows.
+- **The first start in an empty folder is slow** because the collector makes its identity (key) then. Later starts are not.
+- **The first start of the filled collector archived the old ended sessions once,** as expected.
+
+So on macOS too a collector beside every Reporter costs memory and under a second at the start, and nothing while nobody asks it. It changes nothing in the design.
 
 ### Ending with the app and at a sign-out (Windows)
 

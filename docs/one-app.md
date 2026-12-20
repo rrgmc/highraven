@@ -187,8 +187,8 @@ What changes in [Security and privacy](design.md#security-and-privacy):
 
 ## To check first
 
-On real machines, before M14 is built, as each could change it. What was seen, and the steps of those still open, are in [platforms.md](platforms.md#one-app-m14): the time and memory, and what ending does to the collector on Windows, are checked; a real sign-out, the firewall and both checks on macOS are not yet.
+On real machines, before M14 is built, as each could change it. What was seen, and the steps of those still open, are in [platforms.md](platforms.md#one-app-m14): the time and memory, on Windows and macOS, and what ending does to the collector on Windows, are checked; a real sign-out, the firewall and both checks on macOS are not yet.
 
 - **macOS:** whether the question about the local network is asked for a collector that another app started, under which name, and whether it counts after an upgrade. Whether the old collector's entry at sign-in can be taken away by the new app, or only by the old one.
 - **Windows:** the firewall asks by program, so the headless collector is a new one for it, and other computers may be shut out until somebody answers. Whether the collector closes its database properly at a sign-out when it has no window and the app ends at the same moment.
-- **Both:** the time and memory of a collector beside every Reporter, on a secondary with 35 days of one computer's events.
+- **Both** (checked): the time and memory of a collector beside every Reporter, on a secondary with 35 days of one computer's events.
