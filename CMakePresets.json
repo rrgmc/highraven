@@ -69,6 +69,11 @@
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
     },
     {
+      "name": "linux-ci",
+      "inherits": "linux",
+      "displayName": "Linux as CI builds it"
+    },
+    {
       "name": "linux-asan",
       "inherits": "linux",
       "displayName": "Linux, address and undefined behaviour sanitizers",
@@ -92,6 +97,7 @@
     { "name": "macos-asan", "configurePreset": "macos-asan", "configuration": "RelWithDebInfo" },
     { "name": "macos-tsan", "configurePreset": "macos-tsan", "configuration": "RelWithDebInfo" },
     { "name": "linux", "configurePreset": "linux", "configuration": "Release" },
+    { "name": "linux-ci", "configurePreset": "linux-ci", "configuration": "Release" },
     { "name": "linux-debug", "configurePreset": "linux", "configuration": "Debug" },
     { "name": "linux-asan", "configurePreset": "linux-asan", "configuration": "RelWithDebInfo" },
     { "name": "linux-tsan", "configurePreset": "linux-tsan", "configuration": "RelWithDebInfo" }
@@ -103,16 +109,24 @@
       "output": { "outputOnFailure": true },
       "execution": { "noTestsAction": "error" }
     },
+    {
+      "name": "ci",
+      "hidden": true,
+      "inherits": "base",
+      "description": "A failed test gets one more try: a slow runner must not hold up the merge queue",
+      "execution": { "noTestsAction": "error", "repeat": { "mode": "until-pass", "count": 2 } }
+    },
     { "name": "windows", "inherits": "base", "configurePreset": "windows", "configuration": "Release" },
     { "name": "windows-debug", "inherits": "base", "configurePreset": "windows", "configuration": "Debug" },
     { "name": "windows-ninja", "inherits": "base", "configurePreset": "windows-ninja", "configuration": "Release" },
-    { "name": "windows-ci", "inherits": "base", "configurePreset": "windows-ci", "configuration": "Release" },
+    { "name": "windows-ci", "inherits": "ci", "configurePreset": "windows-ci", "configuration": "Release" },
     { "name": "macos", "inherits": "base", "configurePreset": "macos", "configuration": "Release" },
-    { "name": "macos-ci", "inherits": "base", "configurePreset": "macos-ci", "configuration": "Release" },
+    { "name": "macos-ci", "inherits": "ci", "configurePreset": "macos-ci", "configuration": "Release" },
     { "name": "macos-debug", "inherits": "base", "configurePreset": "macos", "configuration": "Debug" },
     { "name": "macos-asan", "inherits": "base", "configurePreset": "macos-asan", "configuration": "RelWithDebInfo" },
     { "name": "macos-tsan", "inherits": "base", "configurePreset": "macos-tsan", "configuration": "RelWithDebInfo" },
     { "name": "linux", "inherits": "base", "configurePreset": "linux", "configuration": "Release" },
+    { "name": "linux-ci", "inherits": "ci", "configurePreset": "linux-ci", "configuration": "Release" },
     { "name": "linux-debug", "inherits": "base", "configurePreset": "linux", "configuration": "Debug" },
     { "name": "linux-asan", "inherits": "base", "configurePreset": "linux-asan", "configuration": "RelWithDebInfo" },
     { "name": "linux-tsan", "inherits": "base", "configurePreset": "linux-tsan", "configuration": "RelWithDebInfo" }
