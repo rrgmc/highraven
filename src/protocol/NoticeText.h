@@ -18,9 +18,12 @@ namespace highraven
 QString noticeHeading(const QString &kind);
 // The first line.
 QString noticeTitle(const Notice &notice);
-// The second: the question, when there is one, and where.
+// The second: the question, or which pull request it is about and why, and where.
 QString noticeBody(const Notice &notice);
 // "example/shop, laptop".
 QString noticePlace(const Notice &notice);
+// What a status is about: "#8: conflict", "fix-login: not pushed". Empty when there is nothing to
+// add to its name.
+QString statusReason(const SessionStatus &status);
 
 } // namespace highraven

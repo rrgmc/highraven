@@ -16,9 +16,10 @@ struct NamedField {
 };
 
 constexpr NamedField kFields[] = {
-    {"state"_L1, &SessionFilter::state},       {"project"_L1, &SessionFilter::project},
-    {"machine"_L1, &SessionFilter::machine},   {"account"_L1, &SessionFilter::account},
-    {"category"_L1, &SessionFilter::category}, {"agent"_L1, &SessionFilter::agent},
+    {"state"_L1, &SessionFilter::state},     {"status"_L1, &SessionFilter::status},
+    {"project"_L1, &SessionFilter::project}, {"machine"_L1, &SessionFilter::machine},
+    {"account"_L1, &SessionFilter::account}, {"category"_L1, &SessionFilter::category},
+    {"agent"_L1, &SessionFilter::agent},
 };
 
 } // namespace
@@ -32,9 +33,10 @@ bool SessionFilter::Field::matches(const QString &value) const
 
 bool SessionFilter::matches(const Session &session, SessionState asOf) const
 {
-    return state.matches(toText(asOf)) && project.matches(session.project) &&
-           machine.matches(session.machine) && account.matches(session.account) &&
-           category.matches(session.category.name) && agent.matches(session.agent);
+    return state.matches(toText(asOf)) && status.matches(toText(session.status.kind)) &&
+           project.matches(session.project) && machine.matches(session.machine) &&
+           account.matches(session.account) && category.matches(session.category.name) &&
+           agent.matches(session.agent);
 }
 
 bool SessionFilter::matches(const Session &session, Time now) const

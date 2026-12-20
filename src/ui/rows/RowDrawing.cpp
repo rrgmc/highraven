@@ -154,6 +154,33 @@ QColor colourOf(SessionState state)
     return rowcolours::neutral;
 }
 
+QColor colourOf(SessionStatus::Kind kind)
+{
+    using Kind = SessionStatus::Kind;
+    switch (kind) {
+    case Kind::NeedsYou:
+        return colourOf(SessionState::NeedsInput);
+    case Kind::PullBlocked:
+        return rowcolours::bad;
+    case Kind::ReadyToMerge:
+    case Kind::YourTurn:
+        return rowcolours::good;
+    case Kind::NotLanded:
+        return rowcolours::unlanded;
+    case Kind::Merged:
+        return rowcolours::merged;
+    case Kind::Waiting:
+        return colourOf(SessionState::Background);
+    case Kind::Working:
+        return colourOf(SessionState::Working);
+    case Kind::Idle:
+    case Kind::Ended:
+    case Kind::Unknown:
+        break;
+    }
+    return rowcolours::neutral;
+}
+
 RowLine::RowLine(RowDrawing &drawing, const RowStyle &style, int left, int right, int top,
                  int height)
     : m_drawing(drawing), m_style(style), m_left(left), m_right(right), m_top(top), m_height(height)

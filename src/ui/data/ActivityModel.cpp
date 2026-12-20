@@ -1,5 +1,6 @@
 #include "ui/data/ActivityModel.h"
 
+#include "protocol/NoticeText.h"
 #include "ui/data/Texts.h"
 
 #include <QHash>
@@ -237,8 +238,9 @@ QVariant ActivityModel::data(const QModelIndex &index, int role) const
     if (m_shows == Shows::Notices) {
         const QString text = u"%1 %2, %3"_s.arg(texts::clock(row->entry.time), row->entry.title,
                                                 texts::notice(row->entry));
-        return row->entry.question.isEmpty() ? text
-                                             : text + u": "_s + row->entry.question.simplified();
+        const QString about = row->entry.question.isEmpty() ? statusReason(row->entry.status)
+                                                            : row->entry.question.simplified();
+        return about.isEmpty() ? text : text + u": "_s + about;
     }
     return u"%1 %2, %3 %4"_s.arg(texts::clock(row->entry.time), row->entry.title,
                                  texts::state(row->entry.state), texts::activity(row->entry));

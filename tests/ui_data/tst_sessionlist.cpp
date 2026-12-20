@@ -1,6 +1,7 @@
 // The session list without a widget: the filter, the groups, the order, and what changes it.
 #include "Fakes.h"
 #include "ui/data/SessionListModel.h"
+#include "ui/data/Texts.h"
 
 #include <QAbstractItemModelTester>
 #include <QJsonArray>
@@ -87,6 +88,36 @@ private slots:
             (QStringList{"[Needs input 1]", " needs_input", "[Error 1]", " error", "[Working 1]",
                          " working", "[Background 1]", " background", "[Ready 1]", " ready",
                          "[Idle 1]", " idle", "[Ended 1]", " ended", "[Unknown 1]", " unknown"}));
+    }
+
+    void statusGroupsHaveTheirOrder()
+    {
+        using enum SessionStatus::Kind;
+        for (const SessionStatus::Kind kind :
+             {Unknown, Ended, Idle, Working, Waiting, Merged, NotLanded, YourTurn, ReadyToMerge,
+              PullBlocked, NeedsYou}) {
+            Session session = madeSession(toText(kind), SessionState::Ready);
+            session.status.kind = kind;
+            put(session);
+        }
+        const QStringList ids{"needs_you",  "pr_blocked", "ready_to_merge", "your_turn",
+                              "not_landed", "merged",     "waiting",        "working",
+                              "idle",       "ended",      "unknown"};
+        QStringList grouped;
+        for (const QString &id : ids)
+            grouped << QStringLiteral("[%1 1]").arg(texts::status(*statusKindFromText(id)))
+                    << u' ' + id;
+        show(groupedBy({GroupLevel::Status}));
+        QCOMPARE(linesOf(*model), grouped);
+
+        SessionListSettings ordered = groupedBy({});
+        ordered.order = SessionOrder::Status;
+        show(ordered);
+        QCOMPARE(linesOf(*model), ids);
+
+        ordered.filter.status.include = {"merged", "pr_blocked"};
+        show(ordered);
+        QCOMPARE(linesOf(*model), (QStringList{"pr_blocked", "merged"}));
     }
 
     void orders_data()

@@ -120,7 +120,8 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     const Time now = m_data.asOf();
     const bool hasFailed = hasFailingChecks(session.forge);
     drawing.isFaded = session.stale || session.state == SessionState::Ended;
-    if (session.state == SessionState::Error || hasFailed)
+    if (session.state == SessionState::Error || hasFailed ||
+        session.status.kind == SessionStatus::Kind::PullBlocked)
         drawing.edge = rowcolours::bad;
     else if (session.state == SessionState::NeedsInput)
         drawing.edge = session.mayNeedInput() ? rowcolours::guess : rowcolours::attention;
@@ -177,9 +178,11 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         numbers(line);
 
     if (width >= kTiny)
-        SessionParts::addState(line, session, now);
-    else if (RowPart *dot = line.dot(colourOf(session.state)))
-        dot->toolTip = SessionParts::stateToolTip(session, now);
+        SessionParts::addStatus(line, session, now,
+                                isNarrow ? SessionParts::AgentState::Dot
+                                         : SessionParts::AgentState::Badge);
+    else if (RowPart *dot = line.dot(SessionParts::statusColour(session)))
+        dot->toolTip = SessionParts::statusToolTip(session, now);
 
     // The title gives way to what stands after it, as far as a third of the room.
     std::vector<SessionParts::Tag> tags = SessionParts::tagsOf(session);

@@ -23,8 +23,8 @@
 #include "tray/Tray.h"
 #include "tray/TrayPicture.h"
 #include "ui/CollectorButton.h"
-#include "ui/NotificationsButton.h"
 #include "ui/MainWindow.h"
+#include "ui/NotificationsButton.h"
 #include "ui/SettingsDialog.h"
 #include "ui/dashboard/DashboardDialog.h"
 #include "ui/dashboard/DashboardPage.h"
@@ -372,6 +372,9 @@ struct Pictures {
         auto *panel = window.findChild<SessionListPanel *>();
         panel->setSettings({{"group", QJsonArray{"category", "state"}}, {"summaries", false}});
         take(window, "sessions-by-category");
+        panel->setSettings(
+            {{"group", QJsonArray{"status"}}, {"order", "status"}, {"summaries", false}});
+        take(window, "sessions-by-status");
         panel->setSettings(
             {{"group", QJsonArray()},
              {"order", "title"},
