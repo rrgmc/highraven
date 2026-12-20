@@ -339,12 +339,6 @@ RowPart *SessionParts::addState(RowLine &line, const Session &session, Time now)
     return badge;
 }
 
-void SessionParts::addAgent(RowLine &line, const Session &session)
-{
-    if (RowPart *icon = line.icon(icons::forAgent(session.agent), Look::SmallDim))
-        icon->toolTip = u"%1 %2"_s.arg(texts::agent(session.agent), session.agentVersion).trimmed();
-}
-
 QString SessionParts::howKnown(const Session &session, Time now)
 {
     // The names are the agent's own, so they stand as they are.

@@ -42,8 +42,6 @@ public:
     static void addTag(RowLine &line, const Tag &tag);
     // "Needs input" in its colour, or "May need you" in a broken outline.
     static RowPart *addState(RowLine &line, const Session &session, Time now);
-    // The icon of its agent, whose name and version are in the tooltip.
-    static void addAgent(RowLine &line, const Session &session);
 
     static QString stateToolTip(const Session &session, Time now);
     // Why the state is thought to be so: "Known from Stop", or what a guess is made from.
