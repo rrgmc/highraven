@@ -73,7 +73,8 @@ void EventTest::keepsEveryField()
 {
     const QByteArray texts[] = {
         R"({"v":1,"id":"e1","type":"turn.end","agent":"claude","agent_version":"2.1.0",
-            "native_event":"Stop","machine":"laptop","account":"work","session_id":"s1",
+            "native_event":"Stop","machine":"laptop","account":"work","account_id":"0a1b",
+            "account_place":"~/.claude-work","session_id":"s1",
             "turn_id":"t1","time":"2026-12-18T10:30:00.125Z","cwd":"/code/shop",
             "project":"example/shop","title":"Add a cart","title_source":"custom",
             "stop_reason":"end_turn","wait_pr":"https://github.com/example/shop/pull/4",

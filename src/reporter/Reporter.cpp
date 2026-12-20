@@ -6,6 +6,8 @@
 #include "platform/core/LogFile.h"
 #include "platform/core/ProcessWatch.h"
 #include "platform/core/Programs.h"
+#include "platform/core/SystemChanges.h"
+#include "reporter/AccountIds.h"
 #include "reporter/BrokenTurns.h"
 #include "reporter/Liveness.h"
 #include "reporter/Log.h"
@@ -81,6 +83,7 @@ InstanceLock::Result Reporter::start()
     m_brokenTurns.reset();
     m_intake.reset();
     m_queues.reset();
+    m_accounts.reset();
     m_outbox.reset();
     m_collectors.reset();
     m_lock.release();
@@ -107,8 +110,14 @@ bool Reporter::startWork()
         return false;
     m_summaries =
         std::make_unique<Summaries>(m_paths, m_config, *m_cache, *m_outbox, Summaries::Options());
-    m_queues = std::make_unique<SessionQueues>(m_paths, m_config, *m_cache, *m_outbox,
-                                               m_summaries.get(), SessionQueues::Options());
+    AccountIds::Options accounts;
+    // A test copy does not run the user's own, unless its config names one.
+    accounts.mayLookForClaude = maySetUpSystem(m_paths);
+    m_accounts = std::make_unique<AccountIds>(m_paths, m_config, accounts);
+    m_accounts->start();
+    m_queues =
+        std::make_unique<SessionQueues>(m_paths, m_config, *m_cache, *m_outbox, m_summaries.get(),
+                                        m_accounts.get(), SessionQueues::Options());
     m_ui = std::make_unique<UiOpener>(m_paths, m_options.startUi);
     connect(m_ui.get(), &UiOpener::failed, this, [](const QString &why) {
         qCWarning(reporterLog).noquote() << "cannot open the UI:" << why;

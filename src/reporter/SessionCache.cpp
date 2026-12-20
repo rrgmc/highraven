@@ -255,7 +255,8 @@ bool CachedSession::isWorthAFile() const
 QJsonObject CachedSession::toJson() const
 {
     QJsonObject json{{"agent"_L1, agent}, {"id"_L1, id}, {"changes"_L1, changes}};
-    put(json, "account"_L1, account);
+    put(json, "account_id"_L1, accountId);
+    put(json, "account_place"_L1, accountPlace);
     put(json, "config_folder"_L1, configFolder);
     put(json, "folder"_L1, folder);
     put(json, "last_event_id"_L1, lastEventId);
@@ -324,7 +325,8 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     CachedSession session;
     session.agent = json.value("agent"_L1).toString();
     session.id = json.value("id"_L1).toString();
-    session.account = json.value("account"_L1).toString();
+    session.accountId = json.value("account_id"_L1).toString();
+    session.accountPlace = json.value("account_place"_L1).toString();
     session.configFolder = json.value("config_folder"_L1).toString();
     session.folder = json.value("folder"_L1).toString();
     session.lastEvent = timeAt(json, "last_event"_L1);

@@ -26,7 +26,8 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
   "origin": "hook", "confidence": "announced", // how it is known: below
   "capabilities": { … },               // what the agent can report: below
   "machine": "laptop",                 // from Reporter's config, not the host name
-  "account": "work",
+  "account_id": "…",                   // whose session it is: below
+  "account_place": "~/.claude-work",   // where that account is signed in on this machine, for people
   "session_id": "…",                   // the agent's own ID
   "subagent_id": "…",                  // events from inside a subagent
   "turn_id": "…",                      // when the agent has one
@@ -39,6 +40,7 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
 ```
 
 - **The session's key** is the pair (agent, the agent's own session ID), written `claude:<id>` in the API, which treats it as opaque. The machine and the account are attributes for grouping, not part of the key.
+- **The account** is [an ID that Reporter makes](reporter.md#accounts), opaque to everyone else and the same for one account on every machine. It can be missing: then what the session had counts. An event may have `account` in its place, a label, from a Reporter of 0.3 or older. In a session and in the feed `account` is the name that the collector shows, left out while there is none, and a session has `account_id` and `account_place` too.
 - **The title** is the custom one when the session has it (`title_source` `custom`), else the first line of its first prompt (`prompt`), at most 80 characters. A custom title always wins; a prompt title is used only while the session has none.
 
 ### How it is known
@@ -227,6 +229,8 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category` | `{"archived": true}`; `{"category": id}`, with `0` for Uncategorized and `null` for the project's default |
 | `GET`, `POST /categories`, `PATCH`, `DELETE /categories/{id}`, `PUT /categories/order` | my categories, and the projects' defaults; the order is `{"ids": […]}`, every category once |
 | `PUT /projects/{project}/category` | a project's default category, `{"category": id}` or `null`; project names hold slashes |
+| `GET /accounts` | the accounts of all sessions, the last active first: `{"accounts": [{"id", "agent", "name", "places": [{"machine", "place"}]}]}` |
+| `PUT /accounts/{id}/name` | [its name](collector.md#accounts), `{"name": "work"}`, at most 64 characters; an empty one takes it away |
 | `GET /activity?before=…&limit=…&filter=…&kind=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector. `kind` asks for one kind of entry only, such as `notice` |
 | `GET /hours?day=…&filter=…` | a day's digests with each hour's working times |
 | `GET /notices?since=…` | the notices of the last hour after that ID, oldest first, and the newest ID: `{"notices", "newest"}` |

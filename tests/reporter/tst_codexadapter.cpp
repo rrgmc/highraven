@@ -137,7 +137,6 @@ void CodexAdapterTest::common()
     const auto read = readAgentEvent(event);
     QVERIFY(read);
     QCOMPARE(read->event.sessionId, u"s1"_s);
-    QCOMPARE(read->event.account, u"work"_s);
     QCOMPARE(read->event.cwd, u"/work/shop"_s);
     QCOMPARE(read->event.source, u"resume"_s);
     QCOMPARE(read->event.time, timeFromText(u"2026-12-18T09:00:00Z"));

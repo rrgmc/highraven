@@ -159,8 +159,7 @@ void ScriptedDayTest::cleanupTestCase()
 
 std::unique_ptr<Program> ScriptedDayTest::hookFor(const QString &name) const
 {
-    QStringList arguments{u"--data"_s, at(u"data"_s),  u"--agent"_s,
-                          u"claude"_s, u"--account"_s, u"work"_s};
+    QStringList arguments{u"--data"_s, at(u"data"_s), u"--agent"_s, u"claude"_s};
     if (name == "SessionEnd"_L1)
         arguments.append(u"--spool-first"_s);
     auto hook = std::make_unique<Program>(u"highraven-hook"_s, arguments, at(u"home"_s));
@@ -254,7 +253,9 @@ void ScriptedDayTest::theFirstHookStartsReporter()
     QCOMPARE(shop["title"_L1].toString(), u"Fix the cart"_s);
     QCOMPARE(shop["project"_L1].toString(), u"shop"_s);
     QCOMPARE(shop["machine"_L1].toString(), u"laptop"_s);
-    QCOMPARE(shop["account"_L1].toString(), u"work"_s);
+    QVERIFY(!shop["account_id"_L1].toString().isEmpty());
+    QCOMPARE(shop["account_place"_L1].toString(), u"~/.claude"_s);
+    QVERIFY(!shop.contains("account"_L1)); // nobody has named it
 }
 
 void ScriptedDayTest::sessionsAtWork()
@@ -409,7 +410,6 @@ void ScriptedDayTest::theMachineSleeps()
         event.id = QUuid::createUuid().toString(QUuid::Id128);
         event.at = before.addSecs(60 * ++minute);
         event.agent = u"claude"_s;
-        event.account = u"work"_s;
         event.input = QJsonDocument::fromJson(inputOf(name, u"sleeps"_s, {})).object();
         QVERIFY(Spool(*m_paths).write(event, nullptr));
     }

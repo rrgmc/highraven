@@ -38,7 +38,7 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 ## Writing the hook into the settings
 
 ```json
-{ "type": "command", "command": "<absolute path>/highraven-hook", "args": ["--agent", "claude", "--account", "work"], "async": true }
+{ "type": "command", "command": "<absolute path>/highraven-hook", "args": ["--agent", "claude"], "async": true }
 ```
 
 - `SessionEnd` gets `--spool-first` as well, for its [short time](#how-hooks-are-killed).
@@ -138,10 +138,15 @@ The app's box wins when both are there.
 
 ## Accounts
 
-- Each account has a config folder of its own, with its own `settings.json`, so the hook is installed once per folder and passes its label (`--account work`).
-- With no label, `transcript_path` lies inside the config folder, and Reporter's config maps folders to labels.
-- `CLAUDE_CODE_ACCOUNT_UUID` and `CLAUDE_CODE_USER_EMAIL` exist in Desktop sessions only, and a `claude` started from inside one inherits them even for another account. They name the wrong account: do not use them.
+- Each account has a config folder of its own, with its own `settings.json`, so the hook is installed once per folder. The folder's name says nothing: `.claude` can be one account on one computer and another on the next.
+- **`claude auth status --json` says whose a folder is** (2.1.353, Windows 11): `loggedIn`, `authMethod`, `email`, `orgId` and more, for the folder in `CLAUDE_CONFIG_DIR`, or the usual one without it. It takes 0.2 to 0.5 s and no tokens, and follows the folder whatever account variables it is given. A folder that nobody is signed in to has `"loggedIn": false` and no `email`; asking about an empty one creates `.claude.json` and `backups` in it.
 - Do not read the account from Claude Code's own files. They are internal.
+
+**The Desktop app signs its sessions in itself,** with an account that can differ from the folder's. What tells (2.1.352 in the app, Windows 11):
+
+- `CLAUDE_CODE_USER_EMAIL`, `CLAUDE_CODE_ORGANIZATION_UUID` and `CLAUDE_CODE_ACCOUNT_UUID` are there in its sessions only, also for hooks, and name the app's account.
+- **A `claude` started inside such a session inherits them,** with `CLAUDE_CODE_ENTRYPOINT` and the app's session ID, but signs in by its config folder: for it they name the wrong account. `CLAUDE_CODE_CHILD_SESSION` is set in every hook, so no variable tells the two apart.
+- **The processes do.** The app's own program is the parent of its session's `claude.exe`. Above a nested one is a shell or another session's. Both programs are called `claude.exe`, and what Windows gives as the app's name has a capital letter in one place and none in another, so only the folder tells: the app is in `…\WindowsApps\Claude_<version>…\app`, its Claude Code in `…\claude-code\<version>`.
 
 ## Commands run by a session
 
@@ -235,4 +240,5 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 
 - A session over Remote Control: whether every event arrives as from a local one. Whether the hooks of VS Code get the variable.
 - The GitHub MCP server from the command line, and `gh pr merge`'s output when it puts a pull request in a merge queue.
+- The desktop app signed in to another account than the config folder: where this was tried, both were the same. The folder of the app when its own installer put it there and not the Store, taken to be `AnthropicClaude`. The processes above its sessions on macOS, where Reporter looks for `Claude.app` in the path. `claude auth status --json` on macOS and Linux, and with a key in place of an account.
 - The desktop app's links with a session of another account than the app's, and whether they raise its window when it is hidden or closed.
