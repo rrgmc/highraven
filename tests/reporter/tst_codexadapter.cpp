@@ -290,6 +290,8 @@ void CodexAdapterTest::tools()
 
     const ToolCall picture = codexCall(u"view_image"_s, {{"path"_L1, "/work/a.png"_L1}}, {});
     QCOMPARE(picture.paths, QStringList{u"/work/a.png"_s});
+    QVERIFY(patch.isWork);
+    QVERIFY(!picture.isWork);
 
     const QJsonObject text{{"type"_L1, "text"_L1}, {"text"_L1, "done"_L1}};
     const ToolCall server =

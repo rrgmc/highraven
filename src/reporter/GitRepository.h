@@ -16,6 +16,8 @@ QString repositoryOf(const QString &path);
 bool isRepository(const QString &folder);
 // Whether it is a worktree and not the main checkout. False when it cannot be read.
 bool isWorktree(const QString &repository);
+// Whether both are checkouts of one repository: worktrees of it, or its main checkout.
+bool isSameRepository(const QString &repository, const QString &other);
 
 // What a repository has checked out.
 struct GitHead {
