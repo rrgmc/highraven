@@ -88,6 +88,17 @@ One `Agent` (`src/reporter/Agent.h`) for each, found by the name that the hook b
 
 What a hook cannot say, the event marks as being in the transcript. Reporter reads it and then drops the event or sends it: whether a model answers an approval, and whether a failed request ended the turn. Antigravity's reply is only there too.
 
+### When a format changes
+
+Much of what Reporter reads is not documented by the agent: its own tools, its transcript, the IDs of its app. Any update can change it. So every reader checks that what it looks for is as it is known to be (`FormatCheck`), and what is not counts as not said:
+
+- **Nothing is guessed and nothing is held up.** The event goes out without it. A list of tasks that cannot be followed any more is taken away, and token counts stay as they were.
+- **A field that may be missing is no change.** Only what is always there, or is there in another form, counts.
+- **It is told, once for each thing and agent:** as a warning in the log, which names the missing field and never what was there instead, in `status`, and in the tray's menu. The session says it too, in `unreadable`, for its [details window](design.md#session-details). The tray's icon stays as it is, since all else works.
+- **It goes away by itself** with the next one that can be read.
+
+A whole transcript with no reply in it, after a turn that ended, counts as one whose lines have changed. A hook without its event's name or its session's ID makes no event, and is told as well.
+
 ### What still waits
 
 [Codex asks without stopping](codex.md#what-happens-and-what-the-hooks-say), and a tool's end tells the collector that nothing is asked any more. So while such a question is open, Reporter keeps the session's own tool ends back. The answer, another prompt, or breaking the turn off ends it. A turn that ends meanwhile ends with the question.
@@ -145,7 +156,7 @@ An agent that is killed or crashes says nothing, and some never do. So Reporter 
 `PostToolUse` comes with every tool call. Send at most one per session every 30 s (a setting), except:
 
 - the first after any state but `working`, so that approving a permission clears the wait at once;
-- one that carries a pull request link, or a changed list of repositories or branches;
+- one that carries a pull request link, or a changed list of repositories, branches or tasks;
 - a subagent's first after its own question, which the tools of the others do not use up;
 - the end of a tool whose [start went out](#a-tool-that-is-about-to-run);
 - the session's own first after its turn ended, also when a subagent has worked since.
@@ -157,6 +168,7 @@ Per session, in a file readable by its owner only, and **never sent**:
 - the last 5 prompts (2,000 characters each) and the last reply (4,000), for the summaries;
 - whether either changed since the last summary, and when summaries were tried and sent;
 - the open question, and the CI waits;
+- the list of tasks, what cannot be read, and whether the collector was told of both;
 - the repositories, the transcript positions, the token totals, and the ID of Remote Control;
 - the process that runs it, the time of its newest event, and its link in the agent's own app;
 - for an agent whose turns can end without a word: the open turn's place in the transcript, and a hash of the last prompt.
@@ -266,7 +278,7 @@ The first version shows simple notifications, in one fixed look. Later they beco
 | Command of `highraven-reporter` | What |
 |---|---|
 | `run` | Reporter in the foreground |
-| `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries, notifications and the last error, and with `--dir <config folder>` or `--agent codex` whether the hooks are in it, and whether Codex runs them |
+| `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries, notifications, what it [cannot read](#when-a-format-changes) and the last error, and with `--dir <config folder>` or `--agent codex` whether the hooks are in it, and whether Codex runs them |
 | `pause`, `resume` | [whether the hooks do anything](#pausing), on this computer |
 | `autostart on`, `off`, `status` | starting the tray version at logon. The running Reporter does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. Where the tray version is not installed, as with the archive for Linux, `on` says so. `highraven-collector` has the same command |
 | `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude\|codex\|antigravity --account work --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. For Codex, `--dir` can be left out: then it is `CODEX_HOME`, or `~/.codex`. For Antigravity too: it is `~/.gemini/config`. `uninstall` without `--dir` takes our hooks and our skill out of every folder that had them, or with `--agent` out of that agent's, as an installer needs: a hook whose program is gone shows an error in every session |
@@ -313,7 +325,7 @@ What Reporter logs is in `reporter/reporter.log` too, since a program that a hoo
 The same for Reporter and the collector, each with its own icon.
 
 - **The icon shows the state by its shape, not only its colour,** since macOS gives it one colour: plain when all is well, pale while starting, a dot when something waits (a collector that is not reached, or none paired), and an exclamation mark for trouble (events lost, a database that fails).
-- The first lines of the menu say the same in words, and so does the tool tip.
+- The first lines of the menu say the same in words, and so does the tool tip. One also says what Reporter [cannot read](#when-a-format-changes), which changes no icon.
 - The menu opens High Raven, pairs (**Connect to a Collector…** in Reporter's, **Pair a Machine…** in the collector's), opens the settings, and stops the program. Stopping Reporter here keeps hooks from starting it again. Reporter's also has the two switches that are wanted at once: **Show notifications** and [**Pause tracking**](#pausing).
 - **Settings…** is a window with pages, and nothing in it counts before **OK**, but for the lists, whose own buttons act at once. Starting at logon is on the first page of both.
   - Reporter's (`src/tray/ReporterSettingsDialog`): General, Coding Agents, Notifications, Summaries.

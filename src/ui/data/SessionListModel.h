@@ -40,6 +40,7 @@ struct SessionRow {
     SessionPointer session;
     std::vector<SessionField> fields; // of its agent, project, machine and account, in this order
     bool showsCategory = true;
+    bool showsTasks = true;
     bool showsSummary = true;
 
     // The category of the group that it is in, or is: what a session dropped here gets.

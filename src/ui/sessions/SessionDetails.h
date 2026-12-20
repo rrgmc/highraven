@@ -62,6 +62,7 @@ private:
     void show(const SessionPointer &known);
     void showMessage(const QString &title, const QString &text);
     void showNote();
+    void showTasks();
     void showOpen();
     void showTokens();
     void showTimes();
@@ -87,6 +88,7 @@ private:
     QToolButton *m_categoryButton = nullptr;
     QToolButton *m_archiveButton = nullptr;
     QLabel *m_question = nullptr;
+    PartsWidget *m_tasks = nullptr;
     QLabel *m_summary = nullptr;
     QLabel *m_summaryNote = nullptr;
     QLabel *m_context = nullptr;
@@ -102,6 +104,7 @@ private:
     QFormLayout *m_facts = nullptr;
     PartsWidget *m_repos = nullptr;
     Section m_questionSection;
+    Section m_tasksSection;
     Section m_summarySection;
     Section m_reposSection;
     Section m_tokensSection;

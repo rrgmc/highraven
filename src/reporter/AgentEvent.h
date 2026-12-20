@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/Event.h"
+#include "reporter/FormatCheck.h"
 #include "reporter/SessionProcess.h"
 #include "reporter/ToolCall.h"
 
@@ -22,6 +23,8 @@ struct AgentEvent {
     // With its ID, time, session and folder, and what the input alone says. No machine, project or
     // repositories yet.
     Event event;
+
+    FormatCheck check; // of what the adapter looked for in the hook
 
     SessionProcess process; // what runs the session
 

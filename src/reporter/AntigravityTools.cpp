@@ -38,11 +38,15 @@ ToolCall antigravityCall(const QJsonObject &toolCall, const QJsonValue &result)
         }
         return call;
     }
-    if (call.tool == "run_command"_L1)
+    if (call.tool == "run_command"_L1) {
         call.command = call.input.value("CommandLine"_L1).toString();
-    else if (call.tool == "read_file"_L1 || call.tool == "write_file"_L1 ||
-             call.tool == "edit_file"_L1) {
-        if (const QString path = call.input.value("Path"_L1).toString(); !path.isEmpty())
+        call.check.expect(Reading::ToolCalls, !call.command.isEmpty(),
+                          u"run_command has no CommandLine"_s);
+    } else if (call.tool == "read_file"_L1 || call.tool == "write_file"_L1 ||
+               call.tool == "edit_file"_L1) {
+        const QString path = call.input.value("Path"_L1).toString();
+        if (call.check.expect(Reading::ToolCalls, !path.isEmpty(),
+                              u"%1 has no Path"_s.arg(call.tool)))
             call.paths.append(path);
     }
     return call;

@@ -28,6 +28,7 @@ constexpr qsizetype kMaxRepoName = 300;
 constexpr qsizetype kMaxSha = 64;
 constexpr qsizetype kMaxRepos = 10;
 constexpr qsizetype kMaxPrUrls = 5;
+constexpr qsizetype kMaxUnreadable = 20;
 constexpr qsizetype kMaxAgentData = 4096; // bytes of JSON
 
 // In the order of a session's life, which happenedBefore() uses.
@@ -275,6 +276,10 @@ QJsonObject Event::toJson() const
         json.insert("repos"_L1, toJsonArray(*repos));
     if (open)
         json.insert("open"_L1, open->toJson());
+    if (tasks)
+        json.insert("tasks"_L1, toJsonArray(*tasks));
+    if (unreadable)
+        json.insert("unreadable"_L1, QJsonArray::fromStringList(*unreadable));
     put(json, "pr_urls"_L1, prUrls);
     put(json, "wait_pr"_L1, waitPr);
     put(json, "background"_L1, background);
@@ -373,6 +378,18 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
     }
     if (json.value("open"_L1).isObject())
         event.open = OpenLinks::fromJson(json.value("open"_L1).toObject());
+    const bool isOwn = !is(EventType::Summary, EventType::PullRequestLink, EventType::CiWaitEnd);
+    if (isOwn && json.value("tasks"_L1).isArray())
+        event.tasks = tasksFromJson(json.value("tasks"_L1).toArray());
+    if (isOwn && json.value("unreadable"_L1).isArray()) {
+        event.unreadable.emplace();
+        const QStringList names = textsAt(json, "unreadable"_L1);
+        for (const QString &name : names) {
+            const QString clean = cleanName(name, kMaxWord);
+            if (!clean.isEmpty() && event.unreadable->size() < kMaxUnreadable)
+                event.unreadable->append(clean);
+        }
+    }
     if (is(EventType::ToolEnd, EventType::PullRequestLink)) {
         const QStringList urls = textsAt(json, "pr_urls"_L1);
         for (const QString &url : urls) {

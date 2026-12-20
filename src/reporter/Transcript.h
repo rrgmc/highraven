@@ -1,5 +1,7 @@
 #pragma once
 
+#include "reporter/FormatCheck.h"
+
 #include <QByteArray>
 #include <QDateTime>
 #include <QHash>
@@ -53,6 +55,7 @@ struct TranscriptRead {
     QString failedTurn; // the last new one that ended with an error
     QString reply;      // the last one, when the turn can end with it: only for this machine
     bool anyReply = false;
+    FormatCheck check;      // of the new lines
     bool restarted = false; // the file had become shorter, so it was read from its start
     bool pending = false;   // it ends in a line that is still being written
 };

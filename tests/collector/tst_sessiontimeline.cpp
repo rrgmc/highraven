@@ -350,6 +350,8 @@ void SessionTimelineTest::keepsTheNewestOfEverythingElse()
     first.repos = QList<Repo>{{u"."_s, u"github.com/example/shop"_s, u"main"_s, {}, kNoon}};
     const OpenLinks links{u"https://example.com/s1"_s, {}, {}};
     first.open = links;
+    first.tasks = QList<Task>{{u"Test"_s, Task::Status::InProgress, kNoon}};
+    first.unreadable = QStringList{u"tokens"_s};
     Event second = s.tool(kNoon + 1min);
     second.agentVersion = u"1.1"_s;
     second.project.clear();
@@ -361,12 +363,19 @@ void SessionTimelineTest::keepsTheNewestOfEverythingElse()
     QCOMPARE(timeline.session().agentData, (QJsonObject{{"a"_L1, 1}, {"b"_L1, 2}}));
     QCOMPARE(timeline.session().repos.size(), 1); // the second one did not say
     QCOMPARE(timeline.session().open, links);
+    QCOMPARE(timeline.session().tasks, *first.tasks);
+    QCOMPARE(timeline.session().unreadable, *first.unreadable);
+    QCOMPARE(SessionTimeline::fromBase(timeline.toBase()).session().tasks, *first.tasks);
     Event none = s.tool(kNoon + 2min);
     none.repos = QList<Repo>();
     none.open.emplace();
+    none.tasks.emplace();
+    none.unreadable.emplace();
     timeline.apply(none, {});
     QVERIFY(timeline.session().repos.isEmpty());
     QVERIFY(timeline.session().open.isEmpty());
+    QVERIFY(timeline.session().tasks.isEmpty());
+    QVERIFY(timeline.session().unreadable.isEmpty());
 }
 
 void SessionTimelineTest::collectsPullRequests()
