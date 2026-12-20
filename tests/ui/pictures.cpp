@@ -3,6 +3,7 @@
 // uses the real platform, whose fonts and style the offscreen one does not have, but shows nothing.
 #include "../collector/FakeForges.h"
 #include "../collector/TestServer.h"
+#include "../notices/FakeNotifier.h"
 #include "RealPanels.h"
 #include "collector/Collector.h"
 #include "dialogs/CollectorsDialog.h"
@@ -11,12 +12,15 @@
 #include "dialogs/ForgeTokensDialog.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
+#include "notices/Notices.h"
+#include "paired/CollectorWatch.h"
 #include "platform/gui/AppPicture.h"
 #include "platform/gui/GuiApplication.h"
 #include "reporter/ClaudeHooks.h"
 #include "reporter/Reporter.h"
 #include "samples/SampleSessions.h"
 #include "secure/Tls.h"
+#include "support/FakeCodex.h"
 #include "tray/AgentsDialog.h"
 #include "tray/CollectorSettingsDialog.h"
 #include "tray/ReporterSettingsDialog.h"
@@ -48,6 +52,7 @@
 
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QCheckBox>
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QElapsedTimer>
@@ -188,9 +193,7 @@ struct Pictures {
         program.openUi = [] {};
         program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
                             {.text = "&Settings...", .run = [] {}}};
-        program.switches = {
-            {.text = "Show &notifications", .state = [] { return true; }, .set = {}},
-            {.text = "&Pause tracking", .state = [] { return false; }, .set = {}}};
+        program.switches = {{.text = "&Pause tracking", .state = [] { return false; }, .set = {}}};
         program.stopText = "S&top Reporter";
         program.stop = [] {};
         // No place for an icon: only the menu is drawn.
@@ -225,11 +228,17 @@ struct Pictures {
         const QString first = window.current();
         take(window, "first-start");
         {
+            CollectorWatch watch(AppPaths(data.path()), TokenKind::Ui);
+            testing::Shown shown;
+            Notices notices(AppPaths(data.path()), watch,
+                            std::make_unique<testing::FakeNotifier>(shown), {}, Notices::Options());
             SettingsDialog settings(
                 {.closeToTray = true, .globalKey = QKeySequence("Alt+Shift+H")}, true, true,
-                [](const UiSettings &, bool) { return QString(); }, &window);
+                &notices, [](const UiSettings &, bool) { return QString(); }, &window);
             settings.show();
             take(settings, "settings");
+            settings.showPage("notifications");
+            take(settings, "settings-notifications");
         }
 
         store.setDetails(first, "Work", "#3b82f6");
@@ -652,12 +661,16 @@ struct Pictures {
         for (const QString &one : {main, work, broken})
             QDir().mkpath(one + "/projects");
         QDir().mkpath(home + "/.codex/sessions");
+        QDir().mkpath(home + "/.codex-work/sessions");
+        const QByteArray path = qgetenv("PATH");
+        if (!highraven::testing::putFakeCodex(folderOfThem.filePath(QStringLiteral("codex"))))
+            qWarning("no stand-in for Codex");
         QDir().mkpath(home + "/.gemini/config");
         QDir().mkpath(home + "/.gemini/antigravity");
         QString error;
-        if (!setUpAgentFolder(paths, {"claude", main}, true, &error) ||
-            !setUpAgentFolder(paths, {"codex", home + "/.codex"}, false, &error) ||
-            !setUpAgentFolder(paths, {"antigravity", home + "/.gemini/config"}, false, &error))
+        if (!setUpAgentFolder(paths, {"claude", main}, true, {}, &error) ||
+            !setUpAgentFolder(paths, {"codex", home + "/.codex"}, false, {}, &error) ||
+            !setUpAgentFolder(paths, {"antigravity", home + "/.gemini/config"}, false, {}, &error))
             qWarning("%s", qPrintable(error));
         AgentHooks(claudeHooks(), work,
                    {.hook = home + "/highraven-hook", .dataOption = paths.arguments()})
@@ -670,9 +683,12 @@ struct Pictures {
         dialog.show();
         auto *list = dialog.findChild<QTreeWidget *>();
         const QStringList names{"claude-installed", "claude-broken", "claude-outdated",
-                                "codex-installed", "antigravity-installed"};
+                                "codex-installed",  "codex-new",     "antigravity-installed"};
         for (int row = 0; row < list->topLevelItemCount(); ++row) {
             list->setCurrentItem(list->topLevelItem(row));
+            auto *tasks = dialog.findChild<QCheckBox *>("tasks");
+            if (tasks->isVisible())
+                wait([&] { return tasks->isEnabled(); }); // Codex has said
             take(dialog, names.value(row));
         }
         const QString fresh = home + "/new";
@@ -680,6 +696,7 @@ struct Pictures {
         dialog.addFolder(fresh);
         take(dialog, "claude-new");
         dialog.hide();
+        qputenv("PATH", path);
     }
 
     // Every page of the two settings windows, over programs that run in folders of their own.

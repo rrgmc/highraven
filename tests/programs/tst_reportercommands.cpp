@@ -3,6 +3,7 @@
 #include "platform/core/InstanceLock.h"
 #include "reporter/Skill.h"
 #include "reporter/Spool.h"
+#include "support/FakeCodex.h"
 #include "support/Program.h"
 #include "support/TestFolder.h"
 
@@ -32,6 +33,7 @@ private slots:
     void installsAndUninstalls();
     void uninstallsEverywhere();
     void installsForCodex();
+    void turnsOnTheTaskList();
     void installsForAntigravity();
     void installsNowhereElse();
     void writesTheSkill();
@@ -56,12 +58,14 @@ private:
 
     std::unique_ptr<TestFolder> m_folder;
     std::unique_ptr<AppPaths> m_paths;
+    bool m_hasCodex = false; // a stand-in for it
 };
 
 void ReporterCommandsTest::init()
 {
     m_folder = std::make_unique<TestFolder>(u"data"_s);
     m_paths = std::make_unique<AppPaths>(at(u"data"_s));
+    m_hasCodex = false;
     QVERIFY(QDir().mkpath(at(u"home"_s)));
 }
 
@@ -96,6 +100,8 @@ ReporterCommandsTest::Said ReporterCommandsTest::run(const QStringList &argument
         return !QDir(folder).entryList({u"codex"_s, u"codex.*"_s}, QDir::Files).isEmpty();
     });
     environment.insert(u"PATH"_s, path.join(QDir::listSeparator()));
+    if (m_hasCodex)
+        highraven::testing::addFakeCodex(at(u"codex"_s), environment);
     for (const QString &name : {u"LOCALAPPDATA"_s, u"APPDATA"_s})
         environment.insert(name, at(u"nothing"_s));
     if (!session.isEmpty())
@@ -286,6 +292,34 @@ void ReporterCommandsTest::installsForCodex()
     QVERIFY2(said.output.endsWith(": installed"_L1), qPrintable(said.output));
 }
 
+void ReporterCommandsTest::turnsOnTheTaskList()
+{
+    const QString folder = at(u"codex home"_s);
+    QVERIFY(QDir().mkpath(folder + u"/sessions"_s)); // it has been used
+    QProcessEnvironment unused;
+    QVERIFY(highraven::testing::putFakeCodex(at(u"codex"_s), unused));
+    m_hasCodex = true;
+    const QStringList install{u"install"_s, u"--agent"_s, u"codex"_s};
+    Said said = run(install);
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QVERIFY2(said.output.contains("--task-list"_L1), qPrintable(said.output));
+    said = run({u"status"_s, u"--agent"_s, u"codex"_s});
+    QVERIFY2(said.output.contains("install --agent codex --task-list"_L1), qPrintable(said.output));
+    const QString other = at(u"codex two"_s); // of another account, which the command then names
+    QVERIFY(QDir().mkpath(other + u"/sessions"_s));
+    said = run(install + QStringList{u"--dir"_s, other});
+    QVERIFY2(said.output.contains("codex two\" --task-list"_L1), qPrintable(said.output));
+    said = run(install + QStringList{u"--task-list"_s}); // the hooks are there already
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QVERIFY2(said.output.contains("keeps a list"_L1), qPrintable(said.output));
+    said = run({u"status"_s, u"--agent"_s, u"codex"_s});
+    QVERIFY2(!said.output.contains("--task-list"_L1), qPrintable(said.output));
+
+    said = run({u"install"_s, u"--agent"_s, u"claude"_s, u"--dir"_s, folder, u"--task-list"_s});
+    QCOMPARE(said.code, 2);
+    QVERIFY2(said.error.contains("no setting"_L1), qPrintable(said.error));
+}
+
 void ReporterCommandsTest::installsForAntigravity()
 {
     const QString folder = at(u"antigravity home"_s);
@@ -382,8 +416,9 @@ void ReporterCommandsTest::summaryWithReporter()
     const Said said = run({u"summary"_s, u"--text"_s, u"The cart works."_s}, u"s1"_s);
     QVERIFY2(said.code == 0, qPrintable(said.error));
     QCOMPARE(said.output, u"summary sent"_s);
-    // On a slow computer it is in the spool for a moment, until it is dealt with.
-    QTRY_COMPARE(spooled().size(), 0);
+    // It is in the spool until it is dealt with. Reading the repository and asking git may take
+    // 4.5 s of that (SessionQueues::Options), and a slow computer adds its own.
+    QTRY_COMPARE_WITH_TIMEOUT(spooled().size(), 0, 15'000);
     QVERIFY(reporter.stop());
 }
 

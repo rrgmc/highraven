@@ -18,6 +18,7 @@ constexpr NameOf<Task::Status> kStatuses[] = {
     {Task::Status::Pending, "pending"_L1},
     {Task::Status::InProgress, "in_progress"_L1},
     {Task::Status::Completed, "completed"_L1},
+    {Task::Status::Failed, "failed"_L1},
 };
 
 } // namespace
@@ -63,6 +64,13 @@ QList<Task> tasksFromJson(const QJsonArray &json)
 int completedTasks(const QList<Task> &tasks)
 {
     return int(std::ranges::count(tasks, Task::Status::Completed, &Task::status));
+}
+
+bool isOver(const QList<Task> &tasks)
+{
+    return std::ranges::all_of(tasks, [](const Task &task) {
+        return task.status == Task::Status::Completed || task.status == Task::Status::Failed;
+    });
 }
 
 const Task *currentTask(const QList<Task> &tasks)

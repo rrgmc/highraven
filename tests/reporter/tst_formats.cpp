@@ -189,6 +189,14 @@ private slots:
         QCOMPARE(check(after, u"Bash"_s, {{"argv"_L1, "ls"_L1}}), u"tool_calls!"_s);
         QCOMPARE(check(after, u"apply_patch"_s, {{"command"_L1, "--- a.txt"_L1}}),
                  u"tool_calls!"_s);
+        const auto plan = [&](const QString &field, const QString &status) {
+            const QJsonArray steps{QJsonObject{{field, "a"_L1}, {"status"_L1, status}}};
+            return check(after, u"update_plan"_s, {{"plan"_L1, steps}});
+        };
+        QCOMPARE(plan(u"step"_s, u"completed"_s), u"task_list"_s);
+        QCOMPARE(plan(u"step"_s, u"done"_s), u"task_list!"_s);
+        QCOMPARE(plan(u"title"_s, u"completed"_s), u"task_list!"_s);
+        QCOMPARE(check(after, u"update_plan"_s, {{"explanation"_L1, "b"_L1}}), u"task_list!"_s);
     }
 
     void antigravitysHooks()
@@ -202,6 +210,14 @@ private slots:
                  u"tool_calls"_s);
         QCOMPARE(check(after, toolCall(u"run_command"_s, {{"command"_L1, "ls"_L1}})),
                  u"tool_calls!"_s);
+        const auto list = [&](const QString &field, const QString &status) {
+            const QJsonArray steps{QJsonObject{{field, "a"_L1}, {"status"_L1, status}}};
+            return check(after, toolCall(u"update_steps"_s, {{"steps"_L1, steps}}));
+        };
+        QCOMPARE(list(u"title"_s, u"done"_s), u"task_list"_s);
+        QCOMPARE(list(u"title"_s, u"failed"_s), u"task_list"_s);
+        QCOMPARE(list(u"title"_s, u"completed"_s), u"task_list!"_s);
+        QCOMPARE(list(u"step"_s, u"done"_s), u"task_list!"_s);
         // No step is then taken for one of this turn that was broken off.
         const auto begun = readAgentEvent(antigravityHook(1, u"PreInvocation"_s));
         QVERIFY(begun);

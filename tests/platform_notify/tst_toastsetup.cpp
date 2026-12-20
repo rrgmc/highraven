@@ -87,7 +87,7 @@ void ToastSetupTest::writesTheToast()
 void ToastSetupTest::testsShowNone()
 {
     QString why;
-    QVERIFY(!systemNotifier(AppPaths(), true, &why));
+    QVERIFY(!systemNotifier(AppPaths(), &why));
     QVERIFY(!why.isEmpty());
 }
 

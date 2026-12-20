@@ -1,7 +1,7 @@
-#include "reporter/NoticeStream.h"
+#include "notices/NoticeStream.h"
 
+#include "notices/Log.h"
 #include "paired/CollectorLink.h"
-#include "reporter/Log.h"
 
 #include <QHttpHeaders>
 #include <QJsonDocument>
@@ -141,7 +141,7 @@ void NoticeStream::breakOff(const QString &why)
     drop();
     if (m_said != why) {
         m_said = why;
-        qCInfo(reporterLog).noquote()
+        qCInfo(noticesLog).noquote()
             << "no notices from collector" << m_link.name() << "for now:" << why;
     }
     m_reached = false;

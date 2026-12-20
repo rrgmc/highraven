@@ -420,7 +420,8 @@ QStringList SessionParts::unreadable(const Session &session)
         {u"app_link"_s, QT_TR_NOOP("the link to its app")},
         {u"remote_link"_s, QT_TR_NOOP("the link for other devices")},
         {u"tokens"_s, QT_TR_NOOP("the use of tokens")},
-        {u"steps"_s, QT_TR_NOOP("broken off turns")}};
+        {u"steps"_s, QT_TR_NOOP("broken off turns")},
+        {u"account"_s, QT_TR_NOOP("its account")}};
     QStringList names;
     for (const QString &what : session.unreadable) {
         const char *name = known.value(what);
@@ -443,6 +444,7 @@ QString tasksToolTip(const Session &session)
     QStringList lines;
     for (const Task &task : session.tasks) {
         const QChar mark = task.status == Task::Status::Completed    ? QChar(0x2713)
+                           : task.status == Task::Status::Failed     ? QChar(0x2717)
                            : task.status == Task::Status::InProgress ? QChar(0x25B8)
                                                                      : QChar(0x2013);
         lines << mark + u' ' + task.text;
@@ -480,8 +482,9 @@ std::optional<SessionParts::Tag> SessionParts::unfinishedTag(const Session &sess
         return std::nullopt;
     return Tag{.text = progressOf(session),
                .colour = rowcolours::neutral,
-               .toolTip =
-                   tr("It stopped before its list was done:") + u'\n' + tasksToolTip(session)};
+               .toolTip = (isOver(session.tasks) ? tr("Not all of its list worked out:")
+                                                 : tr("It stopped before its list was done:")) +
+                          u'\n' + tasksToolTip(session)};
 }
 
 QString SessionParts::noTokens(const Session &session)

@@ -5,7 +5,6 @@
 #include "platform/core/SystemChanges.h"
 #include "reporter/AgentFolders.h"
 #include "reporter/AgentSetup.h"
-#include "reporter/Notices.h"
 #include "reporter/Reporter.h"
 #include "reporter/TrackingPause.h"
 #include "tray/ReporterSettingsDialog.h"
@@ -35,22 +34,6 @@ QString shortened(const QString &name)
     if (text.size() > kMost)
         text = text.first(kMost - 3) + QStringLiteral("...");
     return text.replace(u'&', QStringLiteral("&&"));
-}
-
-Tray::Switch notifications(Reporter &reporter)
-{
-    return {.text = Tr::tr("Show &notifications"),
-            .state = [&reporter]() -> std::optional<bool> {
-                if (!reporter.notices().canShow())
-                    return std::nullopt;
-                return reporter.notices().isOn();
-            },
-            .set =
-                [&reporter](bool on) {
-                    QString error;
-                    reporter.notices().setOn(on, &error);
-                    return error;
-                }};
 }
 
 // Reporter itself goes on: what it already has is still sent.
@@ -130,7 +113,7 @@ Tray::Program reporterTray(Reporter &reporter, const AppPaths &paths)
         .look = [&reporter] { return reporterView(reporter.status()); },
         .openUi = [&reporter] { reporter.openUi(); },
         .commands = {useOffered(reporter), connectTo(reporter, paths), settings(reporter, paths)},
-        .switches = {notifications(reporter), pause(paths)},
+        .switches = {pause(paths)},
         .stopText = Tr::tr("S&top Reporter"),
         .stop = [&reporter] { reporter.quitOnPurpose(); }};
 }

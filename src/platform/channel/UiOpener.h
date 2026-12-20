@@ -10,8 +10,8 @@
 namespace highraven
 {
 
-// Opens the UI for the tray programs and a clicked notification, whether it runs or not. It works
-// in a thread of its own, one request after the other: a UI takes seconds to start.
+// Opens the UI for the tray programs, whether it runs or not. It works in a thread of its own, one
+// request after the other: a UI takes seconds to start.
 class UiOpener : public QObject
 {
     Q_OBJECT

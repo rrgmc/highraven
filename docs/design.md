@@ -61,23 +61,23 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
  each computer                                 home machine or server
  ┌───────────────────────────────┐             ┌──────────────────────┐
  │ sessions ─► hook ─► Reporter ─┼── HTTPS ───►│ collector (home)     │
- │                      │  │     │             └──────────▲───────────┘
- │          notifications  │     │                        │
+ │                         │     │             └──────────▲───────────┘
+ │                         │     │                        │
  │                         │     │                        │ HTTPS
  │                         ▼     │                        │
  │   collector (optional, for    │                        │
  │   when away from home)        │                        │
  │                         ▲     │                        │
- │                         └──── UI ──────────────────────┘
+ │       notifications ◄── └──── UI ──────────────────────┘
  └───────────────────────────────┘       one collector at a time
 ```
 
 | App | Runs | Tray | Does |
 |---|---|---|---|
 | **Hook** | for one event | no | hands the event to Reporter, or to a spool folder, and exits |
-| **Reporter** | always, on every machine | yes | turns hook input into events, keeps a queue per collector, writes the summaries, shows the notifications |
+| **Reporter** | always, on every machine | yes | turns hook input into events, keeps a queue per collector, writes the summaries |
 | **Collector** | always, on the home machine or server; optionally on a laptop | yes | stores events, keeps the states, serves the API, polls GitHub and GitLab, builds the digest |
-| **UI** | when opened | [if wanted](#hiding-to-the-tray) | dashboards, session details, settings |
+| **UI** | when opened, and then until Quit | [unless turned off](#hiding-to-the-tray) | dashboards, session details, settings, [notifications](#notifications) |
 
 The per-machine app is called **Reporter**, not "agent": that word already means an AI product here, and a session's helpers are **subagents**.
 
@@ -146,9 +146,7 @@ The spool holds hook input, which includes prompts and replies. It is readable b
 
 One resident process per user per machine sees every event of that machine, in order and with no deadline from Claude Code. It keeps one queue per session so events stay in order, waits for a late question when a turn ends, reads token use from the transcript, runs the summaries (two at once, under the session's own account, or the usual one of Claude for another agent's), finds repositories and pull request links, and keeps a queue per collector. Details in [reporter.md](reporter.md).
 
-**Only Reporter shows notifications.** The collector's tray app shows none, so a machine running both never shows one twice. A click opens the UI at that session.
-
-**On macOS only the tray version of Reporter shows them.** A headless one could, but each click would also bring up an error from macOS ([platforms.md](platforms.md#macos)). It shows none, and its `status` says so. The tray version is the main program of an app bundle marked as a background app (`LSUIElement`), since notifications need a bundle, and macOS starts its main program when an old notification is clicked.
+It shows no [notifications](#notifications): those are the UI's. On macOS the tray version is the main program of an app bundle marked as a background app (`LSUIElement`), so it has no Dock icon.
 
 **The tray version takes over from a headless one.** A hook can have started that first. The tray version finds the lock taken, asks the other over its [local socket](reporter.md#commands) whether it has an icon, and if not, to give way. It tries the lock again until it has it, for 20 s at most. Meanwhile hooks write to the spool. Two tray versions never take over from each other: the second ends. The collector's two programs do the same.
 
@@ -195,11 +193,11 @@ Keys and tokens are the programs' business. Nobody sees one, copies one, or open
 
 - Each machine keeps a **list** of the collectors it is paired with. For each one it knows the last address that worked, any address set by hand (such as a Tailscale name, which discovery cannot find), and what [LAN discovery](collector.md#discovery) answers.
 - Discovery waits for every answer within its second, instead of taking the first, and considers only paired fingerprints, except to list collectors for pairing.
-- **The first in the list is the main one.** The UI and the notifications follow it, and stay with it when it does not answer. The other collectors are for being offline, such as a laptop's own one away from home.
-- **Another one needs my yes.** When the main one has been silent for 10 s and another one answers, the main window asks, and Reporter's menu has the same command. After a minute Reporter also says so in a notification, once, since none comes from the other collector before the yes.
+- **The first in the list is the main one.** The UI and its notifications follow it, and stay with it when it does not answer. The other collectors are for being offline, such as a laptop's own one away from home.
+- **Another one needs my yes.** When the main one has been silent for 10 s and another one answers, the main window asks, and Reporter's menu has the same command. After a minute the UI also says so in a notification, once, since none comes from the other collector before the yes.
 - **One yes is for the whole computer, until the main one is back.** It is kept in the list that Reporter and the UI share, so it outlives a restart. Once the main one has answered steadily for a minute, both go back to it by themselves, and the yes is over: the next time they ask again.
 - Going back to the main one never needs a yes, and neither does making another one the main one, under **Collectors…**.
-- While the main one answers, the UI can show another one after a question. That is for this window only, until the program ends, and the notifications stay with the main one.
+- While the main one answers, the UI can show another one after a question. That is for the UI alone, until the program ends, and its notifications come from that one then too: what it shows is what it tells of.
 - Nothing waits for a collector that is off: all are asked at the same time. The window always shows which one it is on, and why.
 - Events are not part of this: they go to every paired collector.
 
@@ -224,12 +222,12 @@ Each collector has its own categories, project defaults, archive, history and di
 
 Both may decide that the same session needs me.
 
-- Reporter shows the notices of the collector it currently follows, and no other.
-- A notice carries the ID of the event that began the wait. Reporter remembers the waits it has shown, so moving to another collector does not repeat one.
+- The UI shows the notices of the collector it currently follows, and no other.
+- A notice carries the ID of the event that began the wait. The UI remembers the waits it has shown, so moving to another collector does not repeat one.
 - That collector decides [which computer shows it](collector.md#the-computer-in-use): the one in use. After a move, a computer that has shown a wait says so to the next collector, and the others stay quiet.
 - Computers that follow different collectors each show a notice. One collector cannot know what another decides.
 - Late events update the board and the history, and never notify about a wait that is already over.
-- ntfy is sent by the collector itself, so Reporter cannot filter it. It is off unless turned on, and belongs on the home collector only.
+- ntfy is sent by the collector itself, so the UI cannot filter it. It is off unless turned on, and belongs on the home collector only.
 
 ## The UI
 
@@ -247,17 +245,17 @@ One UI runs per user and data folder. A second start asks the first one to show 
 
 ### Hiding to the tray
 
-**File > Settings…** has four choices, all off at first. The first three are kept in `ui/config.json`, and starting at sign-in is kept by the system (the per-user `Run` key on Windows, a LaunchAgent on macOS, an XDG autostart file on Linux), so changes made in the system's settings show here:
+**File > Settings…** has four choices. Only the first is on at first, as [the notifications](#notifications) need the program to run. The first three are kept in `ui/config.json`, and starting at sign-in is kept by the system (the per-user `Run` key on Windows, a LaunchAgent on macOS, an XDG autostart file on Linux), so changes made in the system's settings show here:
 
 - **Closing the window keeps High Raven in the tray.** The detached dashboards and the details windows hide with it, and come back with it. Quit still ends the program.
-- **Minimising the window moves it to the tray.** Only that window: a detached dashboard may be there to stay in sight on another monitor.
+- **Minimising the window moves it to the tray.** Only that window: a detached dashboard may be there to stay in sight on another monitor. On Windows it hides instead of being minimised ([why](platforms.md#from-the-qt-6-guide)), so minimising all windows at once (Win+D, Win+M) leaves it in the taskbar.
 - **A key that works in every program.** When the user works in High Raven it hides all of it, otherwise it brings it to the front. There is no default, as any key could be one that another program uses. One without Ctrl, Alt or Win (Command, Option or Control), other than a function key, is refused: it could no longer be typed.
 - **Start High Raven when I sign in.** Starts High Raven with `--hidden`: when one of the tray options is on it waits in the tray until called (or shows minimised if the desktop has no tray), and otherwise opens its window. Also available in the tray icon's menu and via `highraven autostart on|off|status`. A test copy (`--data`) leaves the system's logon entries alone.
 
 And what follows from them:
 
-- **The icon is there only while one of the three tray options is on,** since Reporter and the collector may each have one already. It shows the raven on its summit. A click opens the window, and the menu has the settings, **Start when I sign in**, and Quit.
-- **Without a place for the icon nothing hides:** closing ends the program, and the key minimises the window.
+- **The icon is there only while one of the three tray options is on.** It shows the raven on its summit. A click opens the window, and the menu has the settings, **Show notifications**, **Start when I sign in**, and Quit.
+- **Without a place for the icon nothing hides:** closing ends the program, and the notifications with it, and the key minimises the window.
 - **A dialog that waits for an answer never hides.** The key and the icon bring it to the front, and Quit in the icon's menu does not end the program under it.
 - **On macOS the app leaves the Dock** while everything is hidden. Opening it again from the Finder shows it.
 
@@ -315,7 +313,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **A guessed wait** ([protocol.md](protocol.md#guessed-waits)) reads "May need you", in a broken outline instead of a filled badge, with a paler edge. Filters, groups, counts and the order treat it as one that needs input, except that "needs input first" puts it after the certain ones. The state's tooltip says what the guess is made from.
 - **What an agent cannot report** is a dash in its column, with the reason in the tooltip, such as "No context window from Antigravity". An empty place means that there is no number yet.
 - **The question,** under the title, when the session waits on one.
-- **What it works on now,** under the title, while it works and its agent keeps a [list of tasks](protocol.md#fields-by-type): how many are done ("4/6"), the step in progress, and for how long. The whole list is in the tooltip. It takes the place of the summary, since it says more of a session at work. One that stopped before its list was done has "2/4" beside its title instead.
+- **What it works on now,** under the title, while it works and its agent keeps a [list of tasks](protocol.md#fields-by-type): how many are done ("4/6"), the step in progress, and for how long. The whole list is in the tooltip. It takes the place of the summary, since it says more of a session at work. One that stopped before its list was done, or with steps that failed, has "2/4" beside its title instead.
 - **The summary,** under the title, cut to the row's width with the full text in the tooltip, then its age and a **manual** badge for an on-demand one. A summary older than the session's last prompt is dimmed: the session has moved on.
 - **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.
 - **Working time** beside the age, with the waiting and idle times in its tooltip.
@@ -343,12 +341,38 @@ A double click on a session, or a click on a notification, opens its **details w
 - **The header** has the title, the status with its reason, the state and since when, the category, the project, machine and account as pills, and the commands: open it, set its category, archive it.
 - **Under it** are cards on the left, and the timeline on the right. A section with nothing to say is left out. In a narrow window the timeline goes below.
 - **The timeline** is newest first, with a dot in the state's colour for each change and how long that state lasted. An outlined dot is a guess, or something that changed no state, such as a notice. It leaves out what the state was before, which the line below says; that stays in the tooltip.
-- **The tasks** are those that the agent lists itself, as they stand: a tick for each that is done, a dot in the colour of "working" for the step in progress, with how long it goes on, and a ring for what is still to do.
+- **The tasks** are those that the agent lists itself, as they stand: a tick for each that is done, a dot in the colour of "working" for the step in progress, with how long it goes on, a red cross for one that failed, and a ring for what is still to do.
 - **Cannot be read** names what the agent writes in another way than Reporter knows ([reporter.md](reporter.md#when-a-format-changes)), such as "the task list". What is missing then is explained, and not just gone.
 
 For a guessed wait it says what the guess is made from: "PreToolUse run_command at 14:02, and nothing after it for 20 s". The names are the agent's own, and only shown. **Not reported** lists what the agent's [capabilities](protocol.md#capabilities) lack. Neither is there for an agent that never said them, which counts as reporting everything.
 
 When the current collector does not know the session, as with a notification from before a switch, the window says so and names the collector. It does not ask the others; another collector can be chosen by hand.
+
+### Notifications
+
+**Only the UI shows notifications,** while it runs, with or without its window, as the desktop apps of the agents do. Reporter and the collector show none, so a machine that runs all three never shows one twice, and a computer without Reporter has them too. Closing the window keeps the program in the tray, and it can start there [at sign-in](#hiding-to-the-tray). The code is in `src/notices`.
+
+It follows the live stream of one collector ([which one](#the-main-collector)) and shows its notices natively ([platforms.md](platforms.md#notifications)). A click opens the [details](#session-details) of the session.
+
+- It shows what it receives and decides nothing, except to skip a wait it has already shown, and a notice that is over 10 minutes old: after a sleep the collector tells of the last hour, and by then most waits are over.
+- **Only the computer in use shows it.** When a notice says so, the UI asks the collector first, and says how long ago this computer was used ([how it is decided](collector.md#the-computer-in-use)). That takes about 1.5 s. Without an answer within 5 s, or with an error, it shows the notice: better twice than never. With `"computers": "all"` in the collector's `notify`, every computer shows it at once.
+- **Only when I use this computer**, in its settings, is on at first. Off, this computer shows every notice at once, also while another computer is in use. It sends no claim and does not tell the collector that it showed it, so the choice among the others stays as it was. It is for one computer, while `"computers": "all"` is for all of them.
+- A computer that would not show a notice does not ask for it, so another one can: its notifications are off, here or in the system's settings, or they are only for the sessions of other machines.
+- A wait that another computer got counts as shown here too, so it does not show after a move. When a collector tells again of a wait that was shown, the UI tells it so, and the other computers stay quiet.
+- A notice that is not decided yet when the UI ends is asked for again after the restart.
+- **How long ago a computer was used** comes from the system ([platforms.md](platforms.md#the-last-input)), only at that moment. On Linux it cannot be told, so a Linux desktop always shows the notice too.
+- **Only of sessions on** limits them to some machines, by their names, and **Show notifications**, in the settings and in the menu of the icon, turns all of them off. Notifications that are turned on again start from then on.
+- **It listens to every paired collector, and shows what the followed one says.** So after a move nothing has to be connected first. What the next one said in the 2 minutes before the move is shown then, unless it was shown already.
+- **It says once that the main collector is away,** when another one has been on offer for a minute. A restart, or a network that comes back after a sleep, takes less. A click brings the window, which asks. This notice is the UI's own (`main_away`), and no collector sends it.
+- The streams go over the same connections as the rest, with the paired key and the UI's token, and the same `CollectorWatch` says which one is followed. A collector that is paired, removed or put in another order counts at once, with no restart.
+- `ui/notices.json` keeps the switches, the last 1,000 waits shown, and the last notice of each collector, by its fingerprint. So a restart repeats nothing, and loses nothing of the last 10 minutes. Without it, what Reporter kept up to version 0.3, when it showed the notifications, is taken over once.
+- **A test copy shows none,** and registers nothing with the system.
+- Notices go through a short queue to one thread, so a slow system call never holds the stream.
+
+The first version shows simple notifications, in one fixed look. Later they become very customizable ([M11](milestones.md#m11-custom-notifications)). Two things keep that open, and nothing more is built for it now:
+
+- a notice stays data (kind, session, reason, project, question, times) until the code that shows it, and is never passed around as finished text;
+- each system's native code sits behind one small interface.
 
 ### Opening a session in its own app
 
@@ -370,7 +394,7 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 - One live connection and one copy of the sessions serve every panel. Panels filter, group and order that copy themselves, so ten panels cost the collector the same as one.
 - Activity and Notifications are loaded in pages, so their filter is applied by the collector, through the API.
 - With no collector reachable, the panels keep what they last showed, marked with its time. What would change something is disabled until it answers.
-- **Pause Updates**, in the collector button's menu and under View, is for a time without a network. The UI closes its connection, tries none, searches for no collector and asks about none, and the panels say that they are paused and since when. **Resume Updates** loads everything again, and which collectors answer is found out anew, as after a start. A pause ends with the program. It is the UI's alone: Reporter goes on, keeps the events for later, and shows notifications.
+- **Pause Updates**, in the collector button's menu and under View, is for a time without a network. The UI closes its connection, tries none, searches for no collector and asks about none, and the panels say that they are paused and since when. **Resume Updates** loads everything again, and which collectors answer is found out anew, as after a start. A pause ends with the program. No notification shows meanwhile; afterwards those of the last 10 minutes do. It is the UI's alone: Reporter goes on, and keeps the events for later.
 - **Hidden panels do no work.** A panel in another tab, or on another dashboard, is brought up to date when it is shown.
 - **What the user looks at stays in its place** when sessions come, go or move, and so does the selection.
 - **A change shows when the collector tells it,** never before, so every window and every computer shows the same.

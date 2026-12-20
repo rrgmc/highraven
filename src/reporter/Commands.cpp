@@ -203,29 +203,6 @@ QString ago(const QString &time)
     return at.isValid() ? at.toLocalTime().toString(u"yyyy-MM-dd HH:mm:ss"_s) : u"never"_s;
 }
 
-void printNotifications(const QJsonObject &notifications)
-{
-    if (const QString why = notifications.value("why_none"_L1).toString(); !why.isEmpty()) {
-        printLine(u"notifications: none, since %1"_s.arg(why));
-        return;
-    }
-    if (!notifications.value("on"_L1).toBool()) {
-        printLine(u"notifications: turned off in its menu"_s);
-        return;
-    }
-    const QString from = notifications.value("from"_L1).toString();
-    printLine(u"notifications: %1, last shown %2"_s.arg(
-        from.isEmpty() ? u"on, but no collector is reached"_s
-                       : u"on, from collector \"%1\""_s.arg(from),
-        ago(notifications.value("last_shown"_L1).toString())));
-    if (!notifications.value("only_in_use"_L1).toBool(true))
-        printLine(u"  also while another computer is in use"_s);
-    if (notifications.value("system"_L1) == "off"_L1)
-        printLine(u"  they are turned off in the system's settings"_s);
-    if (const QString error = notifications.value("last_error"_L1).toString(); !error.isEmpty())
-        printLine(u"  last error: "_s + error);
-}
-
 void printStatus(const QJsonObject &status, const AppPaths &paths)
 {
     printLine(u"running: version %1, process %2, since %3 (data in %4)"_s.arg(
@@ -261,7 +238,6 @@ void printStatus(const QJsonObject &status, const AppPaths &paths)
     }
     if (!unreadable.isEmpty())
         printLine(u"  an update may have changed how it writes that; the rest goes on"_s);
-    printNotifications(status.value("notifications"_L1).toObject());
     const QJsonObject summaries = status.value("summaries"_L1).toObject();
     printLine(u"automatic summaries: %1, last sent %2"_s.arg(
         summaries.value("automatic"_L1).toBool() ? u"on"_s : u"off"_s,
@@ -306,6 +282,23 @@ AgentFolder folderOf(const Command &command, const QString &path)
     if (folder.agent.isEmpty())
         folder.agent = claudeAgent().name();
     return folder;
+}
+
+// What there is to say of the list of tasks that the agent keeps, or not, or empty.
+QString aboutTasks(const Agent &agent, const QString &folder)
+{
+    if (!agent.hasTaskSetting() || !agent.hasUsed(folder))
+        return {};
+    QString error;
+    const auto keeps = agent.keepsTasks(folder, &error);
+    if (!keeps)
+        return u"whether %1 keeps a list of its tasks is not known: %2"_s.arg(agent.title(), error);
+    if (*keeps)
+        return {};
+    const bool isUsual = QFileInfo(folder) == QFileInfo(agent.usualFolder());
+    const QString place = isUsual ? QString() : u" --dir \"%1\""_s.arg(native(folder));
+    return u"%1 keeps no list of its tasks, so the dashboards have none to show. This turns it on: "
+           "install --agent %2%3 --task-list"_s.arg(agent.title(), agent.name(), place);
 }
 
 int status(Command &command)
@@ -355,8 +348,11 @@ int status(Command &command)
         printLine(u"hooks in %1: %2"_s.arg(native(folder), state));
         if (found != AgentHooks::State::Installed && found != AgentHooks::State::Outdated)
             continue;
-        if (const QString trust = agentNamed(place.agent)->trust(hooks); !trust.isEmpty())
+        const Agent &agent = *agentNamed(place.agent);
+        if (const QString trust = agent.trust(hooks); !trust.isEmpty())
             printLine(u"  "_s + trust);
+        if (const QString tasks = aboutTasks(agent, place.path); !tasks.isEmpty())
+            printLine(u"  "_s + tasks);
     }
     return answer ? kDone : kFailed;
 }
@@ -392,6 +388,8 @@ int changeHooks(Command &command, bool install)
 {
     command.option(u"dir"_s, u"config folder"_s);
     command.option(u"agent"_s, agentNames(u"|"_s));
+    if (install)
+        command.option(u"task-list"_s);
     if (!command.parse())
         return command.wrong();
     if (!isAgentKnown(command))
@@ -407,6 +405,9 @@ int changeHooks(Command &command, bool install)
         return command.failed(u"%1 is no folder"_s.arg(native(folder)));
     const AgentFolder place = folderOf(command, folder);
     const Agent &agent = *agentNamed(place.agent);
+    const bool keepTasks = install && command.isSet(u"task-list"_s);
+    if (keepTasks && !agent.hasTaskSetting())
+        return command.wrong(u"%1 has no setting for its list of tasks"_s.arg(agent.title()));
     const AgentHooks::Result result = install ? installAgentHooks(command.paths(), place)
                                               : hooksIn(command.paths(), place).uninstall();
     if (!result.error.isEmpty())
@@ -414,14 +415,25 @@ int changeHooks(Command &command, bool install)
     const QString settings = native(place.path + u'/' + agent.hooks().file);
     if (!result.backup.isEmpty())
         printLine(u"the file as it was: %1"_s.arg(native(result.backup)));
-    if (!result.changed)
-        return Command::done(install ? u"%1 has the hooks already"_s.arg(settings)
-                                     : u"%1 has none of our hooks"_s.arg(settings));
-    printLine(install ? u"hooks installed in %1"_s.arg(settings)
-                      : u"hooks removed from %1"_s.arg(settings));
-    if (const QString next = agent.afterInstall(); install && !next.isEmpty())
+    if (result.changed)
+        printLine(install ? u"hooks installed in %1"_s.arg(settings)
+                          : u"hooks removed from %1"_s.arg(settings));
+    else
+        printLine(install ? u"%1 has the hooks already"_s.arg(settings)
+                          : u"%1 has none of our hooks"_s.arg(settings));
+    if (!install)
+        return kDone;
+    if (const QString next = agent.afterInstall(); result.changed && !next.isEmpty())
         printLine(next);
-    return kDone;
+    if (!keepTasks) {
+        if (const QString tasks = aboutTasks(agent, place.path); !tasks.isEmpty())
+            printLine(tasks);
+        return kDone;
+    }
+    if (QString error; !agent.setKeepsTasks(place.path, true, &error))
+        return command.failed(
+            u"%1 did not take the setting for its list of tasks: %2"_s.arg(agent.title(), error));
+    return Command::done(u"%1 keeps a list of its tasks now, in new sessions"_s.arg(agent.title()));
 }
 
 int skill(Command &command)

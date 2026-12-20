@@ -11,7 +11,6 @@
 #include "reporter/BrokenTurns.h"
 #include "reporter/Liveness.h"
 #include "reporter/Log.h"
-#include "reporter/Notices.h"
 #include "reporter/Outbox.h"
 #include "reporter/ReporterStart.h"
 #include "reporter/SessionCache.h"
@@ -52,7 +51,6 @@ Reporter::Options Reporter::systemOptions(const AppPaths &paths, bool tray)
 {
     Options options;
     options.tray = tray;
-    options.notifier = systemNotifier(paths, tray, &options.whyNoNotifier);
     options.autostart = systemAutostart(paths, App::Reporter);
     return options;
 }
@@ -78,7 +76,6 @@ InstanceLock::Result Reporter::start()
         return result;
     qCWarning(reporterLog).noquote() << "cannot start:" << m_error;
     m_channel.reset();
-    m_notices.reset();
     m_liveness.reset();
     m_brokenTurns.reset();
     m_intake.reset();
@@ -122,10 +119,6 @@ bool Reporter::startWork()
     connect(m_ui.get(), &UiOpener::failed, this, [](const QString &why) {
         qCWarning(reporterLog).noquote() << "cannot open the UI:" << why;
     });
-    m_notices = std::make_unique<Notices>(m_paths, m_config.notifications, *m_collectors,
-                                          std::move(m_options.notifier), m_options.whyNoNotifier,
-                                          Notices::Options());
-    connect(m_notices.get(), &Notices::clicked, this, &Reporter::openUi);
     m_channel = std::make_unique<ProgramChannel>(
         m_paths, App::Reporter,
         [this](const QJsonObject &request, const ProgramChannel::Answer &done) {
@@ -149,7 +142,6 @@ bool Reporter::startWork()
     m_since = now;
     m_running = true;
     noteWhatToStart();
-    m_notices->start();
     qCInfo(reporterLog).noquote() << "started, version" << kVersion << "on port" << m_intake->port()
                                   << "with" << m_collectors->links().size() << "collectors";
     return true;
@@ -160,7 +152,6 @@ void Reporter::stop()
     if (!m_running)
         return;
     m_running = false;
-    m_notices->stop();
     m_liveness.reset(); // what ends from here on is noticed at the next start
     m_brokenTurns.reset();
     m_intake->stopTaking(m_onPurpose ? Intake::Stop::OnPurpose : Intake::Stop::Ending);
@@ -226,15 +217,13 @@ bool Reporter::changeConfig(const ReporterConfig &before, const ReporterConfig &
     m_config = *config;
     if (m_queues)
         m_queues->followConfig();
-    if (m_notices)
-        m_notices->setConfig(m_config.notifications);
     return true;
 }
 
-void Reporter::openUi(const QString &sessionId)
+void Reporter::openUi()
 {
     if (m_ui)
-        m_ui->open(sessionId);
+        m_ui->open();
 }
 
 void Reporter::answer(const QJsonObject &request,
@@ -299,7 +288,6 @@ QJsonObject Reporter::status() const
             {"collectors"_L1, collectors},
             {"offered"_L1, offered ? offered->name() : QString()},
             {"unreadable"_L1, m_queues->formats().toJson()},
-            {"notifications"_L1, m_notices->status()},
             {"summaries"_L1, QJsonObject{{"automatic"_L1, m_config.summaries.automatic},
                                          {"running"_L1, m_summaries->running()},
                                          {"waiting"_L1, m_summaries->waiting()},

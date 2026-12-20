@@ -80,6 +80,7 @@ struct RowPart {
         Arrow,    // of a group: `share` is 1 when it is open
         Meter,    // filled up to `share`
         Done,     // a tick in a circle of the colour
+        Failed,   // a cross in one
         Segments, // a bar made of `segments`, by their sizes
         Question  // the mark before one
     };

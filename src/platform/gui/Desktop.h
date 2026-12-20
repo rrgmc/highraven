@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/rrapps.txt
 #pragma once
 
+#include <QByteArray>
 #include <QMargins>
 #include <QPoint>
 #include <QRect>
@@ -35,6 +36,16 @@ void bringToCurrentDesktop(QWidget *window);
 // Whether the user works in a window of this program. Windows is asked itself: Qt can be late to
 // notice that another program took over.
 bool isInFront();
+
+// Whether a window hears that the user minimises it before it is (asksToMinimise()), and not only
+// afterwards, as a change of its state.
+bool tellsBeforeMinimising();
+
+// For QWidget::nativeEvent(): whether the message is the user's command to minimise the window,
+// which has not happened yet. Windows only, where a window that is to hide must do it now: hidden
+// while the system still draws it shrinking, it can leave that picture on the screen, above all
+// windows. Minimising all windows at once (Win+D, Win+M) gives no such command.
+bool asksToMinimise(const QByteArray &eventType, const void *message);
 
 // macOS: whether the app has an icon in the Dock and a menu bar. Without them it is like an app
 // that lives in the menu bar, for while all of its windows are hidden. Elsewhere nothing.

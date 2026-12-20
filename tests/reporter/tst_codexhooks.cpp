@@ -1,6 +1,8 @@
 // Our hooks in a hooks.json of Codex, always in a scratch folder: never in a real one. What is the
 // same for every agent is in tst_claudehooks.
 #include "reporter/CodexHooks.h"
+#include "reporter/CodexServer.h"
+#include "support/FakeCodex.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -76,6 +78,7 @@ private slots:
     void trust_data();
     void trust();
     void trustOfAnotherFolder();
+    void listOfTasks();
     void asksInVain();
 
 private:
@@ -105,15 +108,8 @@ private:
 void CodexHooksTest::init()
 {
     m_folder = std::make_unique<QTemporaryDir>();
-    // A codex of the test's, found before any other.
-    const QString bin = m_folder->filePath(u"bin"_s);
-    QVERIFY(QDir().mkpath(bin));
-    QVERIFY(QFile::copy(QCoreApplication::applicationDirPath() + u"/fake_codex"_s + kExe,
-                        bin + u"/codex"_s + kExe));
     m_environment = QProcessEnvironment::systemEnvironment();
-    m_environment.insert(u"PATH"_s, QDir::toNativeSeparators(bin) + QDir::listSeparator() +
-                                        m_environment.value(u"PATH"_s));
-    m_environment.insert(u"FAKE_CODEX_FOLDER"_s, m_folder->path());
+    QVERIFY(highraven::testing::putFakeCodex(m_folder->path(), m_environment));
 }
 
 void CodexHooksTest::writesANewFile()
@@ -305,6 +301,24 @@ void CodexHooksTest::trustOfAnotherFolder()
     QVERIFY(hooks.install().error.isEmpty());
     write(u"hooks"_s, "[]");
     QVERIFY(codexTrust(hooks, m_environment).contains("does not see them"_L1));
+}
+
+void CodexHooksTest::listOfTasks()
+{
+    const QString folder = m_folder->path();
+    QString error;
+    QCOMPARE(codexKeepsTasks(folder, m_environment, &error), std::optional(false)); // not said
+    for (const bool on : {true, false}) {
+        QVERIFY2(setCodexKeepsTasks(folder, on, m_environment, &error), qPrintable(error));
+        QCOMPARE(codexKeepsTasks(folder, m_environment, &error), std::optional(on));
+    }
+    write(u"refuse"_s, "");
+    QElapsedTimer time;
+    time.start();
+    QVERIFY(!setCodexKeepsTasks(folder, true, m_environment, &error));
+    QCOMPARE(error, u"the file is broken"_s);
+    QVERIFY(time.elapsed() < 9000); // an error is an answer, and no limit has to end it
+    QCOMPARE(codexKeepsTasks(folder, m_environment, &error), std::optional(false));
 }
 
 void CodexHooksTest::asksInVain()

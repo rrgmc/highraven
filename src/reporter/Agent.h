@@ -73,6 +73,12 @@ public:
     // Asks the agent itself, within a limit, whether it runs the hooks that are in its folder.
     // Gives what there is to say of them, or an empty text when all is well or nothing to ask.
     virtual QString trust(const AgentHooks &) const { return {}; }
+    // Whether it keeps a list of its tasks only when a setting of its own says so. Then the other
+    // two ask the agent itself, within a limit, and only for a folder that it has used.
+    virtual bool hasTaskSetting() const { return false; }
+    // Nothing, with a reason, when it cannot say.
+    virtual std::optional<bool> keepsTasks(const QString &, QString *) const { return true; }
+    virtual bool setKeepsTasks(const QString &, bool, QString *) const { return true; }
     // The session that a command runs in, as the agent's shells say it, or empty.
     virtual QString sessionOfShell() const = 0;
     // Whether our skill, which has a session write its own summary, works in it.

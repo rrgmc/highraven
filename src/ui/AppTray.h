@@ -14,6 +14,8 @@
 namespace highraven
 {
 
+class Notices;
+
 // The icon that the app hides to, and the key that shows or hides it from any program
 // (docs/design.md, "Hiding to the tray"). The window does the hiding.
 class AppTray : public QObject
@@ -28,9 +30,10 @@ public:
         std::function<void()> quit;
     };
 
+    // Without `notices` there is no switch for them.
     AppTray(const QString &name, Commands commands, TrayPlace place,
             std::unique_ptr<GlobalHotkey> key, Autostart *autostart = nullptr,
-            QObject *parent = nullptr);
+            Notices *notices = nullptr, QObject *parent = nullptr);
     ~AppTray() override;
 
     // Takes the key, and shows or removes the icon. Gives what is wrong with the key, or an empty
@@ -48,6 +51,7 @@ signals:
     void gaveUp();
 
 private:
+    Tray::Program program() const;
     void lookAtQuitting() const;
 
     const QString m_name;
@@ -55,6 +59,7 @@ private:
     const TrayPlace m_place;
     const std::unique_ptr<GlobalHotkey> m_key;
     Autostart *const m_autostart = nullptr;
+    Notices *const m_notices = nullptr;
     std::unique_ptr<Tray> m_tray;
     bool m_gaveUp = false;
 };

@@ -1,9 +1,11 @@
-#include "reporter/NoticeState.h"
+#include "notices/NoticeState.h"
 
 #include "platform/core/AppPaths.h"
+#include "platform/core/PrivateFiles.h"
 #include "platform/core/PrivateWrite.h"
 
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -19,21 +21,42 @@ namespace
 // Waits of weeks. Two collectors tell of the same one within a minute or after a trip at most.
 constexpr qsizetype kMaxShown = 1000;
 
+// Empty without it, or for a damaged one: then it starts afresh, and at worst a notice shows again.
+QJsonObject read(const QString &path)
+{
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object()
+                                          : QJsonObject();
+}
+
+// Up to 0.3 Reporter showed the notifications. What was set and shown there goes on here.
+QJsonObject readOfReporter(const AppPaths &paths)
+{
+    QJsonObject json = read(paths.dataFolder(App::Reporter) + u"/notices.json"_s);
+    const QJsonObject config = read(paths.configFile(App::Reporter));
+    json.insert("machines"_L1, config["notifications"_L1]["machines"_L1]);
+    return json;
+}
+
+QStringList toTexts(const QJsonValue &list)
+{
+    QStringList texts;
+    const QJsonArray array = list.toArray();
+    for (const QJsonValue &text : array)
+        texts.append(text.toString());
+    return texts;
+}
+
 } // namespace
 
 NoticeState::NoticeState(const AppPaths &paths)
-    : m_file(paths.dataFolder(App::Reporter) + u"/notices.json"_s)
+    : m_file(paths.dataFolder(App::Ui) + u"/notices.json"_s)
 {
-    // Without it, or with a damaged one, it starts afresh: at worst a notice shows again.
-    QFile file(m_file);
-    if (!file.open(QIODevice::ReadOnly))
-        return;
-    const QJsonObject json = QJsonDocument::fromJson(file.readAll()).object();
+    const QJsonObject json = QFile::exists(m_file) ? read(m_file) : readOfReporter(paths);
     m_off = json.value("off"_L1).toBool();
     m_always = json.value("always"_L1).toBool();
-    const QJsonArray shown = json.value("shown"_L1).toArray();
-    for (const QJsonValue &wait : shown)
-        m_shown.append(wait.toString());
+    m_machines = toTexts(json.value("machines"_L1));
+    m_shown = toTexts(json.value("shown"_L1));
     const QJsonObject last = json.value("last"_L1).toObject();
     for (auto it = last.begin(); it != last.end(); ++it)
         m_lastIds.insert(it.key(), it.value().toInteger());
@@ -77,9 +100,11 @@ bool NoticeState::save(QString *error)
         last.insert(it.key(), it.value());
     const QJsonObject json{{"off"_L1, m_off},
                            {"always"_L1, m_always},
+                           {"machines"_L1, QJsonArray::fromStringList(m_machines)},
                            {"shown"_L1, QJsonArray::fromStringList(m_shown)},
                            {"last"_L1, last}};
-    return writePrivateFile(m_file, QJsonDocument(json).toJson(QJsonDocument::Compact), error);
+    return ensurePrivateFolder(QFileInfo(m_file).path(), error) &&
+           writePrivateFile(m_file, QJsonDocument(json).toJson(QJsonDocument::Compact), error);
 }
 
 } // namespace highraven

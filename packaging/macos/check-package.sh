@@ -36,7 +36,7 @@ pkgutil --expand-full "$PACKAGE" "$BASE/full"
 pkgutil --expand "$PACKAGE" "$BASE/parts" # with its payloads packed, for making it again
 cd "$BASE/full" || exit 1
 is "components" "$(ls -d ./*.pkg | lines)" \
-    "./collector.pkg ./finish.pkg ./main.pkg ./start-collector.pkg ./start-reporter.pkg"
+    "./collector.pkg ./finish.pkg ./main.pkg ./start-collector.pkg ./start-reporter.pkg ./start-ui.pkg"
 for app in main.pkg/"High Raven" main.pkg/"High Raven Reporter" collector.pkg/"High Raven Collector"; do
     bundle="${app%%/*}/Payload/Applications/${app#*/}.app"
     works "${app#*/}: signature" codesign --verify --deep --strict "$bundle"
@@ -79,10 +79,12 @@ while read -r where choice wanted; do
     is "$where: $choice" "$(offers "$BASE/$where" "$choice")" "$wanted"
 done << 'END'
 new main 1 true false
+new startui 1 true true
 new startreporter 1 true true
 new collector 1 true true
 new startcollector 0 true true
 new finish 1 false true
+both startui 0 false true
 both startreporter 0 false true
 both collector 1 true true
 both startcollector 0 false true
@@ -116,7 +118,7 @@ esac
 END
 cat > "$BASE/bin/open" << 'END'
 echo "open $(basename "$1")" >> "$BASE/log"
-"$BASE/bin/begin" "$1"
+pgrep -f "^$1/" > /dev/null || "$BASE/bin/begin" "$1" # one that runs only shows its window
 END
 cat > "$BASE/bin/pkgutil" << 'END'
 if [ "$1" = --pkgs ]; then
@@ -183,10 +185,11 @@ clean
 script main/preinstall
 is "to start" "$(to_start)" "reporter ui"
 put "$APPS"
+script start-ui/postinstall
 script start-reporter/postinstall
 script finish/postinstall
 is "runs, without the collector" "$(running)" "reporter ui"
-is "by" "$(logged)" "highraven-reporter autostart on open High Raven.app"
+is "by" "$(logged)" "highraven autostart on highraven-reporter autostart on open High Raven.app"
 works "the list is gone" test ! -e "$SUPPORT/to-start"
 clean
 script main/preinstall

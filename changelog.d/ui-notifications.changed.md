@@ -1,0 +1,3 @@
+- High Raven itself shows the notifications now, no longer Reporter, and only while it runs. So a computer without coding agents has them too. After an upgrade, turn on **Start High Raven when I sign in** in its settings; a new installation offers it. What you had set for notifications is kept.
+- Closing the window keeps High Raven in the tray, until you choose **Quit** there. It can be turned off in the settings, and stays off where you had turned it off.
+- The choices for notifications are in High Raven's settings, under **Notifications**, and no longer in Reporter's. **Pause Updates** pauses the notifications too.

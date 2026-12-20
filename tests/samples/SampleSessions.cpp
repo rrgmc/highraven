@@ -292,6 +292,10 @@ QList<Event> events(Time now)
         made.tokens(31000, 0);
         events.last().tokens->model = u"gemini-3-pro"_s;
         made.work(now - 12min, now - 7min);
+        made.tasks({u"Ask the harbour's service for the tides"_s,
+                    u"Take them from the printed table instead"_s, u"Draw the chart"_s},
+                   2, now - 9min);
+        events.last().tasks->first().status = Task::Status::Failed;
         Event &runs = made.add(EventType::ToolStart, now - 7min);
         runs.nativeEvent = u"PreToolUse"_s;
         runs.origin = EventOrigin::Hook;

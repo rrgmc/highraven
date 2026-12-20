@@ -256,6 +256,12 @@ void EventTest::cleansTasks()
     QCOMPARE(read->first().text, u"a b"_s);
     QCOMPARE(read->first().status, Task::Status::Pending);
     QCOMPARE(read->last().text.size(), kMaxTask);
+    const QJsonArray failed{QJsonObject{{"text"_L1, "a"_L1}, {"status"_L1, "failed"_L1}}};
+    const auto over = Event::fromJson(with(minimal(), "tasks"_L1, failed))->tasks;
+    QCOMPARE(over->first().status, Task::Status::Failed);
+    QCOMPARE(over->first().toJson().value("status"_L1), QJsonValue("failed"_L1));
+    QCOMPARE(completedTasks(*over), 0);
+    QVERIFY(isOver(*over));
     const QJsonValue first = tasks.first();
     for (int i = 0; i < 100; ++i)
         tasks.append(first);

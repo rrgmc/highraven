@@ -140,10 +140,10 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 
 - The collector speaks HTTPS on every address, or only on the one that [`listen`](collector.md#configuration-and-commands) names, and has the `machines` table, `/machines`, `/pairing`, discovery, and the `pair` and `machines` commands. Plain HTTP and the token set by hand are gone.
 - [A guard in front of Qt's server](protocol.md#what-a-stranger-can-make-it-hold) limits what a stranger can make it hold.
-- `src/paired` is what Reporter and the UI share: the list of collectors, the connection to each, the ranking, and pairing from the machine's side. `CollectorWatch::currentChanged` tells that another collector is followed, and [M7's notifications](reporter.md#notifications) go by it. The UI has the same in `CollectorChoice::currentChanged`.
+- `src/paired` is what Reporter and the UI share: the list of collectors, the connection to each, the ranking, and pairing from the machine's side. `CollectorWatch::currentChanged` tells that another collector is followed, and [M7's notifications](design.md#notifications) go by it. The UI has the same in `CollectorChoice::currentChanged`.
 - `src/dialogs` has the dialogs, which the UI and the menus of the trays open: `ConnectDialog`, `CollectorsDialog`, `MachinesDialog` and `PairMachineDialog`.
 - `tst_severalcollectors` runs two collectors and a Reporter as the real programs on loopback: paired by the commands, the preferred one stopped and back with nothing doubled, a collector with another key at a known address, a machine removed and paired again, and a changed port found by discovery.
-- Measured on macOS with the real programs on loopback: when the preferred collector stopped or was killed, the UI showed the other one after 1 s. Reporter took 15 s there, as a test copy has no notifications and so no stream whose end it notices. With them on it moves at once too (`tst_reporternotices`). Both left a frozen one after 21 s. The way back took 61 to 80 s, the steady minute included.
+- Measured on macOS with the real programs on loopback: when the preferred collector stopped or was killed, the UI showed the other one after 1 s. Reporter took 15 s there, as a test copy has no notifications and so no stream whose end it notices. With them on it moves at once too (`tst_shownnotices`). Both left a frozen one after 21 s. The way back took 61 to 80 s, the steady minute included.
 - **[The main collector](design.md#the-main-collector)** replaced moving to the next one by itself. `CollectorWatch::offered` says whom to ask about, `useInstead` is the yes, and `OfferBanner` asks in the main window. The times above are from before: the yes takes the place of the move, and the way back is the same.
 - The notices of M7 come over the paired connections, a collector and a Reporter on one computer pair by themselves, and the menus of both icons have the pairing dialogs.
 
@@ -211,29 +211,31 @@ Done when a question left unanswered for a minute shows one notification on the 
 - [The rules](collector.md#notifications) are decided from the events and a clock that is passed in. [ntfy](collector.md#ntfy) was tested against a fake server only.
 - **Only the machine in use shows the notification** ([how it is chosen](collector.md#the-computer-in-use)), and each wait shows once. A setting makes every machine show it. Tested with two Reporters on one real collector in one process. How long ago a machine was used was passed in by the tests; the real time was not tried on two machines.
 - A notice stays when its wait ends; taking it back is for [M11](#m11-custom-notifications).
-- [After a move](reporter.md#notifications) nothing has to be connected first, since Reporter listens to every collector. Tested between two real collectors in one process, over the paired connections of M4.
+- [After a move](design.md#notifications) nothing has to be connected first, since the UI listens to every collector. Tested between two real collectors in one process, over the paired connections of M4.
 - [The tray version takes over](design.md#reporter) from a headless one while hooks call, and loses no event (`tst_scriptedday`). On macOS it was also tried with the real programs, while 1,519 hooks ran: both changes took under a second, and no event was lost.
 - [Starting at logon](platforms.md#starting-at-logon) uses a LaunchAgent on macOS, not `SMAppService`, which needs a signed app.
 - `highraven:session/<id>` opens a session from a click on Windows.
 - Every test runs with `HIGHRAVEN_NO_SYSTEM` set, which keeps our programs off the notifications, the registry and the logon entries. So does `--data`.
 - **Not tried:** a hook on a Mac in a session with no desktop, such as over SSH. It starts the tray version there too, which may not be able to run; the events then wait in the spool.
 
+**Since then** (December 2026) [the UI shows the notifications](design.md#notifications), not Reporter: only while it runs, as the desktop apps of the agents do, and it stays in the tray when its window is closed. The same code, moved to `src/notices`. The steps below are for that. On macOS High Raven itself has to be allowed to notify, which was not tried.
+
 **What you must try.** Notifications and starting at logon are off in a test copy, so this needs programs run without `--data`. They keep their files in `~/.highraven` (on Windows `%USERPROFILE%\.highraven`). Steps 3 and 8 write to the registry, or to `~/Library/LaunchAgents`; step 14 takes that out again.
 
-1. Start `highraven-collector run` in a terminal and `highraven-collector-tray` after it. The terminal one ends, and one icon shows. Do the same with `highraven-reporter run` and `highraven-reporter-tray`. On macOS the tray versions are bundles, started with `open <folder>/highraven-reporter-tray.app`; Reporter's asks at its first start whether it may show notifications: allow it.
+1. Start `highraven-collector run` in a terminal and `highraven-collector-tray` after it. The terminal one ends, and one icon shows. Do the same with `highraven-reporter run` and `highraven-reporter-tray`. On macOS the tray versions are bundles, started with `open <folder>/highraven-reporter-tray.app`.
 2. Look at both icons in a light and a dark taskbar or menu bar, and open both menus. Stop the collector: Reporter's icon gets a dot within some seconds, and its menu says why.
-3. With the hooks installed, let a session ask something and leave it for a minute. One notification shows, named "High Raven".
-4. Click it with the UI closed, then one with the UI open, one with the UI minimised, and one with the UI on another virtual desktop or Space. The session's window comes to the front where you are.
+3. Start High Raven, on macOS allow its notifications, and close its window: its icon stays. With the hooks installed, let a session ask something and leave it for a minute. One notification shows, named "High Raven".
+4. Click it with the window closed, then one with the window open, one with it minimised, and one with it on another virtual desktop or Space. The session's window comes to the front where you are.
 5. Let three wait, and click the middle one: it opens its own session.
 6. Answer a question within a minute: nothing shows.
-7. Turn the app's notifications off in the system's settings: Reporter's menu says so.
-8. Tick the first box of **Settings…** in both menus, which starts them at sign-in. Sign out and in: both icons come, also when a session started before them. On Windows look for both under Startup apps in Task Manager, turn one off there, and see that its settings have no tick. On macOS do that under Login Items in the System Settings.
+7. Turn the app's notifications off in the system's settings: the menu of High Raven's icon says so. Quit High Raven, and let a session ask: nothing shows. Click an old notification: it starts High Raven at that session.
+8. Tick **Start when I sign in** in the settings of all three, and sign out and in: the icons come, High Raven's without its window, also when a session started before them. On Windows look for them under Startup apps in Task Manager, turn one off there, and see that its settings have no tick. On macOS do that under Login Items in the System Settings.
 9. End Reporter's tray version by force, then use a session: the hook starts the tray version again. On macOS use Activity Monitor, as an app without a Dock icon is not in the Force Quit window; launchd starts it again by itself, if it had started it at sign-in.
-10. macOS: with no logon entry, end Reporter's tray version by force and use a session, so that a hook starts it. Check that a notification shows and that a click works.
+10. macOS: with no logon entry, end Reporter's tray version by force and use a session, so that a hook starts it. Check that its icon shows and that the session is on the dashboard.
 11. Set an `ntfy` address of your own server, and see the notice on the phone, without the question.
-12. With two computers that follow the same collector, and Reporter's tray version on both: let a session ask something, use one computer, and leave the other alone for a minute. The notification shows on the one in use only, about two seconds after it is due. Then use the other one, and let a session ask again: now it shows there.
+12. With two computers that follow the same collector, and High Raven on both: let a session ask something, use one computer, and leave the other alone for a minute. The notification shows on the one in use only, about two seconds after it is due. Then use the other one, and let a session ask again: now it shows there.
 13. Set `"notify": {"computers": "all"}` in the collector's `config.json` and start it again. The next notification shows on both. Take it out again afterwards.
-14. Untick both, and stop both programs from their menus. On Windows the keys `AppUserModelId\RangelReale.HighRaven` and `highraven` stay under `HKEY_CURRENT_USER\Software\Classes`; delete them to leave nothing.
+14. Untick all three, and stop the programs from their menus. On Windows the keys `AppUserModelId\RangelReale.HighRaven` and `highraven` stay under `HKEY_CURRENT_USER\Software\Classes`; delete them to leave nothing.
 
 ## M8 GitHub and GitLab
 

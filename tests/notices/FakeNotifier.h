@@ -10,7 +10,7 @@
 namespace highraven::testing
 {
 
-// What a FakeNotifier was asked to show. It outlives the notifier, which Reporter owns.
+// What a FakeNotifier was asked to show. It outlives the notifier, which the notices own.
 struct Shown {
     // A list of its own: one that shares its data would be read here without the lock, while
     // show() changes that data in its own thread.
