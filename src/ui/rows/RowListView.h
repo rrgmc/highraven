@@ -28,6 +28,7 @@ public:
 
 signals:
     void rowOpened(const QModelIndex &index); // a double click
+    void middleClicked(const QModelIndex &index, Qt::KeyboardModifiers modifiers);
     void returnPressed(const QModelIndex &index);
     // The right or the left key, on a row that can be opened out.
     void expandRequested(const QModelIndex &index, bool isExpanded);
@@ -49,6 +50,7 @@ private:
     RowDelegate *m_delegate;
     std::function<void(const QUrl &)> m_openLink;
     QUrl m_pressedLink;
+    QString m_middleKey; // of the row that the middle button went down on
 
     // Around a change of rows.
     QString m_topKey; // of the first row in sight; empty when the list is at its start
