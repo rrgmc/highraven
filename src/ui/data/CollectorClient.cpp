@@ -200,7 +200,7 @@ void CollectorClient::take(const EventStreamParser::Message &message)
         m_choice.failed();
         retryLater();
     }
-    // "notice" is for Reporter: the UI shows no notifications.
+    // "notice" is for Notices, which has a stream of its own to every collector.
 }
 
 void CollectorClient::streamEnded(const PinnedAnswer &answer)

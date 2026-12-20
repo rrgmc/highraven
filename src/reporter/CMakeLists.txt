@@ -39,11 +39,6 @@ highraven_add_library(highraven_reporter_core
     JsonText.cpp JsonText.h
     Liveness.cpp Liveness.h
     Log.cpp Log.h
-    NoticeClaim.cpp NoticeClaim.h
-    NoticePresenter.cpp NoticePresenter.h
-    NoticeState.cpp NoticeState.h
-    NoticeStream.cpp NoticeStream.h
-    Notices.cpp Notices.h
     Outbox.cpp Outbox.h
     Projects.cpp Projects.h
     PullRequests.cpp PullRequests.h
@@ -77,5 +72,5 @@ else()
         CodexHooks_posix.cpp PosixCommand.cpp PosixCommand.h ToolPaths_posix.cpp)
 endif()
 target_link_libraries(highraven_reporter_core PUBLIC
-    highraven_paired highraven_platform_channel highraven_platform_core highraven_platform_notify
-    highraven_protocol Qt6::Core Qt6::Network)
+    highraven_paired highraven_platform_channel highraven_platform_core highraven_protocol
+    Qt6::Core Qt6::Network)

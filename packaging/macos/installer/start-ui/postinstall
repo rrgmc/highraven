@@ -1,0 +1,10 @@
+#!/bin/sh
+# Ticked: "Start High Raven when I sign in". This also starts it now, hidden: `finish` then brings
+# its window.
+
+. "$(dirname "$0")/common.sh"
+
+if has_user; then
+    as_user "$APPS/High Raven.app/Contents/MacOS/highraven" autostart on || true
+fi
+exit 0

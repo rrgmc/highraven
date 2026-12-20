@@ -74,10 +74,6 @@ TrayView reporterView(const QJsonObject &status)
             line += Tr::tr(", and %1 more").arg(unreadable.size() - 1);
         view.lines << line;
     }
-    const QJsonObject notices = status.value("notifications"_L1).toObject();
-    if (notices.value("why_none"_L1).toString().isEmpty() && notices.value("on"_L1).toBool() &&
-        notices.value("system"_L1) == "off"_L1)
-        view.lines << Tr::tr("Notifications are off in the system's settings");
     return view;
 }
 

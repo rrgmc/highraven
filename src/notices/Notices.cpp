@@ -1,7 +1,7 @@
-#include "reporter/Notices.h"
+#include "notices/Notices.h"
 
+#include "notices/Log.h"
 #include "paired/CollectorWatch.h"
-#include "reporter/Log.h"
 
 #include <algorithm>
 #include <utility>
@@ -21,26 +21,12 @@ constexpr auto kHold = 2min;
 // After a sleep the collector tells of the last hour, and by then most waits are over.
 constexpr auto kTooOld = 10min;
 
-QString toText(Notifier::Setting setting)
-{
-    switch (setting) {
-    case Notifier::Setting::On:
-        return u"on"_s;
-    case Notifier::Setting::Off:
-        return u"off"_s;
-    case Notifier::Setting::Unknown:
-        break;
-    }
-    return u"unknown"_s;
-}
-
 } // namespace
 
-Notices::Notices(const AppPaths &paths, const ReporterConfig::Notifications &config,
-                 CollectorWatch &collectors, std::unique_ptr<Notifier> notifier,
-                 const QString &whyNone, Options options, QObject *parent)
+Notices::Notices(const AppPaths &paths, CollectorWatch &collectors,
+                 std::unique_ptr<Notifier> notifier, const QString &whyNone, Options options,
+                 QObject *parent)
     : QObject(parent),
-      m_config(config),
       m_collectors(collectors),
       m_whyNone(whyNone),
       m_options(std::move(options)),
@@ -49,18 +35,16 @@ Notices::Notices(const AppPaths &paths, const ReporterConfig::Notifications &con
     if (notifier) {
         m_presenter = std::make_unique<NoticePresenter>(std::move(notifier));
         connect(m_presenter.get(), &NoticePresenter::clicked, this, &Notices::clicked);
-        connect(m_presenter.get(), &NoticePresenter::shown, this, [this] {
-            m_lastShown = QDateTime::currentDateTimeUtc();
-            m_lastError.clear();
-        });
+        connect(m_presenter.get(), &NoticePresenter::shown, this, [this] { m_lastError.clear(); });
         connect(m_presenter.get(), &NoticePresenter::failed, this, [this](const QString &error) {
             m_lastError = error;
-            qCWarning(reporterLog).noquote() << "a notification did not show:" << error;
+            qCWarning(noticesLog).noquote() << "a notification did not show:" << error;
         });
     }
     connect(&collectors, &CollectorWatch::listChanged, this, &Notices::listen);
     connect(&collectors, &CollectorWatch::currentChanged, this, &Notices::follow);
     connect(&collectors, &CollectorWatch::stateChanged, this, &Notices::lookAtOffer);
+    connect(&collectors, &CollectorWatch::stateChanged, this, &Notices::lookAtPause);
     m_offer.setSingleShot(true);
     m_offer.setInterval(m_options.tellOfferAfter);
     connect(&m_offer, &QTimer::timeout, this, &Notices::tellOfOffer);
@@ -74,6 +58,7 @@ Notices::~Notices()
 void Notices::start()
 {
     m_running = true;
+    m_isPaused = m_collectors.isPaused();
     listen();
 }
 
@@ -83,9 +68,25 @@ void Notices::stop()
         return;
     m_running = false;
     m_offer.stop();
+    leave();
+}
+
+void Notices::leave()
+{
     save();
     m_claims.clear();
     m_sources.clear();
+}
+
+void Notices::lookAtPause()
+{
+    const bool isPaused = m_collectors.isPaused();
+    if (std::exchange(m_isPaused, isPaused) == isPaused || !m_running)
+        return;
+    if (isPaused)
+        leave();
+    else
+        listen();
 }
 
 bool Notices::setOn(bool on, QString *error)
@@ -106,9 +107,15 @@ bool Notices::setOnlyInUse(bool only, QString *error)
     return m_state.save(error);
 }
 
+bool Notices::setMachines(const QStringList &machines, QString *error)
+{
+    m_state.setMachines(machines);
+    return m_state.save(error);
+}
+
 void Notices::listen()
 {
-    if (!m_running || !m_presenter || !isOn())
+    if (!m_running || m_isPaused || !m_presenter || !isOn())
         return;
     std::vector<Source> before = std::exchange(m_sources, {});
     QStringList ids;
@@ -181,8 +188,7 @@ void Notices::show(const Source &source, const Notice &notice)
 {
     if (m_options.now() - notice.time > kTooOld)
         return;
-    if (const auto &machines = m_config.machines;
-        !machines.isEmpty() && !machines.contains(notice.machine, Qt::CaseInsensitive))
+    if (!machines().isEmpty() && !machines().contains(notice.machine, Qt::CaseInsensitive))
         return;
     const QString wait = notice.waitEventId.isEmpty()
                              ? source.id.toString() + u'#' + QString::number(notice.id)
@@ -245,7 +251,7 @@ void Notices::save()
         m_state.setLastId(source.id.toString(), *id);
     }
     if (QString error; !m_state.save(&error))
-        qCWarning(reporterLog).noquote() << "cannot remember the notices:" << error;
+        qCWarning(noticesLog).noquote() << "cannot remember the notices:" << error;
 }
 
 void Notices::lookAtOffer()
@@ -272,22 +278,20 @@ void Notices::tellOfOffer()
     m_presenter->show(notice);
 }
 
-QJsonObject Notices::status() const
+QString Notices::from() const
 {
     const CollectorLink *current = m_collectors.current();
     const auto source =
         current ? std::ranges::find(m_sources, current->id(), &Source::id) : m_sources.end();
-    const bool isReached = source != m_sources.end() && source->stream->isReached();
-    if (m_presenter)
-        m_presenter->look(); // for the next time
-    return {
-        {"on"_L1, isOn()},
-        {"only_in_use"_L1, isOnlyInUse()},
-        {"why_none"_L1, m_whyNone},
-        {"from"_L1, isReached ? source->name : QString()},
-        {"system"_L1, toText(m_presenter ? m_presenter->setting() : Notifier::Setting::Unknown)},
-        {"last_shown"_L1, m_lastShown.isValid() ? m_lastShown.toString(Qt::ISODate) : QString()},
-        {"last_error"_L1, m_lastError}};
+    return source != m_sources.end() && source->stream->isReached() ? source->name : QString();
+}
+
+Notifier::Setting Notices::system() const
+{
+    if (!m_presenter)
+        return Notifier::Setting::Unknown;
+    m_presenter->look(); // for the next time
+    return m_presenter->setting();
 }
 
 } // namespace highraven

@@ -1,5 +1,4 @@
 // The menus of the two programs, over the real Reporter and the real collector.
-#include "../reporter/FakeNotifier.h"
 #include "FakeTrayPlace.h"
 #include "collector/Collector.h"
 #include "collector/CollectorConfig.h"
@@ -10,9 +9,7 @@
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
 #include "paired/CollectorWatch.h"
-#include "platform/channel/UiChannel.h"
 #include "platform/core/PrivateFiles.h"
-#include "reporter/Notices.h"
 #include "reporter/Reporter.h"
 #include "reporter/TrackingPause.h"
 #include "secure/Tls.h"
@@ -119,7 +116,6 @@ private slots:
     void reporter();
     void reporterSettings();
     void reporterOfATestCopy();
-    void aClickOpensTheSession();
     void collector();
     void pairsFromTheMenus();
 
@@ -130,10 +126,8 @@ private:
 
 void ProgramTraysTest::reporter()
 {
-    Shown shown;
     Reporter::Options options;
     options.tray = true;
-    options.notifier = std::make_unique<FakeNotifier>(shown);
     options.autostart = std::make_unique<FakeAutostart>();
     Reporter reporter(*m_paths, std::move(options));
     QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
@@ -142,13 +136,6 @@ void ProgramTraysTest::reporter()
     Tray tray(reporterTray(reporter, *m_paths), place.place(), Tray::Timing());
     QVERIFY(place.icon->toolTip.contains("No collector is paired"_L1));
     QVERIFY(tray.menu().actions().first()->text() != "High Raven Reporter"_L1); // a test copy
-
-    QAction *notifications = entry(tray.menu(), u"Show notifications"_s);
-    QVERIFY(notifications->isChecked());
-    notifications->trigger();
-    QVERIFY(!reporter.notices().isOn());
-    QVERIFY(!notifications->isChecked());
-    notifications->trigger();
 
     QAction *pause = entry(tray.menu(), u"Pause tracking"_s);
     QVERIFY(!pause->isChecked());
@@ -163,10 +150,8 @@ void ProgramTraysTest::reporter()
 
 void ProgramTraysTest::reporterSettings()
 {
-    Shown shown;
     Reporter::Options options;
     options.tray = true;
-    options.notifier = std::make_unique<FakeNotifier>(shown);
     options.autostart = std::make_unique<FakeAutostart>();
     Reporter reporter(*m_paths, std::move(options));
     QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
@@ -186,14 +171,6 @@ void ProgramTraysTest::reporterSettings()
     QVERIFY(!QFile::exists(m_paths->reporterStartFile()));
 
     dialog = open();
-    auto *notify = part<QCheckBox>(dialog, "notify");
-    auto *onlyInUse = part<QCheckBox>(dialog, "onlyInUse");
-    QVERIFY(notify->isChecked() && onlyInUse->isChecked());
-    notify->setChecked(false);
-    QVERIFY(!onlyInUse->isEnabled());
-    notify->setChecked(true);
-    onlyInUse->setChecked(false);
-    part<QLineEdit>(dialog, "machines")->setText(u" laptop, ,desk "_s);
     part<QCheckBox>(dialog, "automatic")->setChecked(true);
     part<QSpinBox>(dialog, "interval")->setValue(0);
     part<QSpinBox>(dialog, "heartbeat")->setValue(5);
@@ -208,9 +185,6 @@ void ProgramTraysTest::reporterSettings()
     part<QPushButton>(dialog, "ok")->click();
     QVERIFY(!dialog->isVisible());
 
-    QVERIFY(!reporter.notices().isOnlyInUse());
-    QVERIFY(reporter.notices().isOn());
-    QCOMPARE(reporter.config().notifications.machines, (QStringList{u"laptop"_s, u"desk"_s}));
     QCOMPARE(reporter.config().heartbeat, std::chrono::seconds(5));
     QCOMPARE(reporter.status()["summaries"_L1]["automatic"_L1], QJsonValue(true));
     QString error;
@@ -250,32 +224,10 @@ void ProgramTraysTest::reporterOfATestCopy()
     QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
     FakeTrayPlace place;
     Tray tray(reporterTray(reporter, *m_paths), place.place(), Tray::Timing());
-    QVERIFY(!entry(tray.menu(), u"Show notifications"_s)->isEnabled());
     entry(tray.menu(), u"Settings"_s)->trigger();
     const ReporterSettingsDialog *dialog = shownOf<ReporterSettingsDialog>().value(0);
     QVERIFY(dialog);
     QVERIFY(!part<QCheckBox>(dialog, "startAtSignIn")->isEnabled());
-    QVERIFY(!part<QCheckBox>(dialog, "notify")->isEnabled());
-}
-
-// From the notification to the window of the UI that runs.
-void ProgramTraysTest::aClickOpensTheSession()
-{
-    QJsonObject got;
-    UiChannelServer ui(*m_paths, [&got](const QString &, const QJsonObject &request) {
-        got = request;
-        return true;
-    });
-    QVERIFY(ui.listen());
-    Shown shown;
-    Reporter::Options options;
-    options.notifier = std::make_unique<FakeNotifier>(shown);
-    options.startUi = [](const AppPaths &, QString *) { return false; };
-    Reporter reporter(*m_paths, std::move(options));
-    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
-    shown.click(u"claude:0f"_s);
-    QTRY_COMPARE(got.value("id"_L1).toString(), u"claude:0f"_s);
-    QCOMPARE(got.value("do"_L1).toString(), u"openSession"_s);
 }
 
 void ProgramTraysTest::collector()
