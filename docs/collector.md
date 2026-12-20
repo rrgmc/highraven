@@ -98,17 +98,18 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 
 **The collector alone decides,** and everything else shows what it is given, so nothing notifies twice for one wait.
 
-- **What notifies:** needs input. Errors, possibly stuck, `ci_failed` and `pr_merged` can be turned on. A session that finishes its turn never does.
+- **What notifies:** needs input, and what became of the session's pull requests: `pr_blocked`, `ready_to_merge` and `all_merged`. Errors, possibly stuck, `ci_failed`, `pr_merged` and `not_landed` can be turned on. A session that finishes its turn never does by that alone.
 - **When:** a wait starts with the event that put the session in its state, by that event's time, and ends with the first newer event that moves it out. It notifies once, when it is older than 1 minute (a setting) and still there, so a prompt answered at once never does. Coming back starts a new wait.
 - **A guess** ([a wait that the agent did not announce](protocol.md#guessed-waits)) is a kind of its own, `may_need_input`, and notifies only once it is older than 3 minutes. It is on as long as needs input is, and can be turned off alone. When the agent then does say that it waits, that is a new wait, and notifies as one.
 - Possibly stuck notifies once per spell.
+- **Those of [the status](protocol.md#status)** (`pr_blocked`, `ready_to_merge`, `all_merged`, `not_landed`) notify when it has held for the same minute, so a session that goes on at once says nothing. `not_landed` takes 30 minutes, as work often rests before its pull request. Each is told once per session for what it is about: the pull request, its head commit and the reason, or all the merged ones together. Only a change that was seen counts: within 30 minutes of the session's last event, or of the poll before. A failed check is left to `ci_failed` where that is on.
 - **Never:** archived and stale sessions, and those known only from a summary.
 - **A restart repeats nothing:** what notified is stored with the session. A kind that is turned on, or that an upgrade adds, counts what is already waiting as notified. So does bringing a session back from the archive by hand.
 - A notice is also an entry of the activity feed and of the session's history, with its kind and its question. The Notifications panel shows these entries alone, for as long as the log is kept.
-- Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "after": "1m", "computers": "in_use"}`, which shows the defaults.
+- Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "pr_blocked": true, "ready_to_merge": true, "all_merged": true, "not_landed": false, "after": "1m", "computers": "in_use"}`, which shows the defaults.
 - The same question asked again after an answer is a new wait, and notifies again.
 
-A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one, and the ID of the event that began the wait. The notice is sent as these separate fields, never as finished text, so that each machine can show it [in its own style](reporter.md#notifications). The simple style reads:
+A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one or the status that it tells of, and the ID of the event that began the wait. The notice is sent as these separate fields, never as finished text, so that each machine can show it [in its own style](reporter.md#notifications). The simple style reads:
 
 > **Needs input: Fix the tray icon**
 > Should I merge it? (example/shop, laptop)
@@ -147,7 +148,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 ### What is polled
 
 - For each repository of a session that is not archived, and for an hour after it ends: its pull request, linked or looked up by branch, and with none, the checks of its head commit.
-- **Every 60 s** while a check is queued or running, **every 5 min** otherwise. A new head commit is looked up at once. A merged or closed one is polled once more, then left.
+- **Every 60 s** while a check is queued or running, while it is in a merge queue, and while a session waits on it or the forge has not said yet whether it can be merged; **every 5 min** otherwise. A new head commit is looked up at once. A merged or closed one is polled once more, then left.
 - A branch without an open pull request is looked up again every 5 min, so one made later, or after the last was merged, is found.
 - A merged or closed one is polled again when a session begins to wait on it.
 - The default branch is read once a day. A pull request found on it is ignored: it is a fork's. On any other branch a fork's counts only when its head is the very commit of the session.
@@ -215,7 +216,7 @@ Both forges give the same summary:
 ### Notices
 
 - `ci_failed`: once per session and head commit, as soon as one check fails, required or not. Not for a commit on the default branch, which is everybody's.
-- `pr_merged`: once per session and pull request.
+- `pr_merged`: once per session and pull request. `all_merged` waits for the last of them, and for the session to stop.
 - Neither for an archived or a stale session.
 - Seeing something for the first time never notifies, nor does comparing with a poll over 30 minutes old, so a start makes no burst.
 

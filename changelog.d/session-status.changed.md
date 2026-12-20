@@ -1,0 +1,1 @@
+- A pull request in a merge queue is asked about every minute, so that its merge shows sooner.
