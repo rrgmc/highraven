@@ -1,7 +1,7 @@
 #include "ui/rows/HoursDelegate.h"
 
 #include "ui/data/Texts.h"
-#include "ui/rows/FieldPills.h"
+#include "ui/rows/FieldColumns.h"
 
 namespace highraven
 {
@@ -14,7 +14,8 @@ namespace
 constexpr int kPadding = 4;
 constexpr int kLeft = 10;
 constexpr int kIndent = 8;
-constexpr int kNarrow = 480;
+constexpr int kDot = 8;
+constexpr int kLettersLeft = 26; // for the title, before there is a column
 
 } // namespace
 
@@ -23,14 +24,14 @@ HoursDelegate::HoursDelegate(const HoursModel &model, QObject *parent)
 {
 }
 
-int HoursDelegate::heightOf(const QModelIndex &index, int viewWidth, const RowStyle &style) const
+int HoursDelegate::heightOf(const QModelIndex &index, int /*viewWidth*/,
+                            const RowStyle &style) const
 {
     const HourRow *row = m_model.at(index);
     if (!row)
         return 0;
-    const int small =
-        row->isHeading ? 0 : (viewWidth < kNarrow ? 1 : 0) + (row->summary.isEmpty() ? 0 : 1);
-    return 2 * kPadding + style.lineHeight() + small * style.smallLineHeight();
+    const bool hasSummary = !row->isHeading && !row->summary.isEmpty();
+    return 2 * kPadding + style.lineHeight() + (hasSummary ? style.smallLineHeight() : 0);
 }
 
 RowDrawing HoursDelegate::arrange(const QModelIndex &index, int width, int viewWidth,
@@ -62,39 +63,27 @@ RowDrawing HoursDelegate::arrange(const QModelIndex &index, int width, int viewW
     }
 
     const int left = kLeft + kIndent;
-    int top = kPadding;
-    RowLine line(drawing, style, left, right, top, style.lineHeight());
-    top += style.lineHeight();
-    const auto nextLine = [&] {
-        RowLine next(drawing, style, left, right, top, style.smallLineHeight());
-        top += style.smallLineHeight();
-        return next;
-    };
-    const bool isNarrow = viewWidth < kNarrow;
+    RowLine line(drawing, style, left, right, kPadding, style.lineHeight());
     line.column(row->workedSeconds > 0 ? texts::duration(row->workedSeconds) : QString(),
-                Look::SmallDim, isNarrow ? style.width(u"59 min"_s, Look::SmallDim) : workedWidth);
+                Look::SmallDim, style.width(u"59 min"_s, Look::SmallDim));
+    const std::vector<SessionField> fields{{GroupLevel::Project, row->project},
+                                           {GroupLevel::Machine, row->machine}};
+    fieldcolumns::add(line, style, fieldcolumns::pick(fields, m_columns), kLettersLeft);
     if (row->state) {
         if (RowPart *dot = line.dot(row->isStuck ? rowcolours::attention : colourOf(*row->state)))
             dot->toolTip = row->isStuck
                                ? tr("Possibly stuck at the end of the hour")
                                : tr("%1 at the end of the hour").arg(texts::state(*row->state));
     } else {
-        line.skip(8 + RowLine::kGap); // the titles line up
+        line.skip(kDot + RowLine::kGap); // the titles line up
     }
-    const std::vector<SessionField> fields = FieldPills::fieldsOf(row->project, row->machine);
     const QString title = row->title.isEmpty() ? tr("(no title)") : row->title;
-    if (RowPart *text = line.text(title, Look::Plain, isNarrow ? -1 : line.room() * 2 / 3))
-        text->toolTip = title;
-    if (isNarrow) {
-        RowLine second = nextLine();
-        second.skip(8 + RowLine::kGap);
-        FieldPills::add(second, fields);
-    } else {
-        FieldPills::add(line, fields);
-    }
+    if (RowPart *text = line.text(title, Look::Plain))
+        text->toolTip = fieldcolumns::toolTip(title, fields);
     if (!row->summary.isEmpty()) {
-        RowLine summary = nextLine();
-        summary.skip(8 + RowLine::kGap);
+        RowLine summary(drawing, style, left, right, kPadding + style.lineHeight(),
+                        style.smallLineHeight());
+        summary.skip(kDot + RowLine::kGap);
         if (RowPart *text = summary.text(row->summary.simplified(), Look::SmallDim))
             text->toolTip = row->summary;
     }

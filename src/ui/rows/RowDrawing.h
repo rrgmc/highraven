@@ -151,7 +151,9 @@ public:
     int leastPillWidth() const; // of one that is cut: "exa…" says nothing
     int textWidth(const QString &text, Look look) const { return m_style.width(text, look); }
 
-    // From the right, in a column of this width, so that they line up from row to row.
+    // From the right.
+    RowPart *badgeAtEnd(const QString &text, const QColor &colour);
+    // In a column of this width, so that they line up from row to row.
     RowPart *column(const QString &text, Look look, int width);
     RowPart *columnShape(RowPart::Kind kind, int width, int height);
 
@@ -159,6 +161,7 @@ public:
 
 private:
     RowPart *place(RowPart part, int width, int height, bool fromRight = false);
+    RowPart *placeBadge(const QString &text, const QColor &colour, bool fromRight);
 
     RowDrawing &m_drawing;
     const RowStyle &m_style;

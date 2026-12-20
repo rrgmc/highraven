@@ -421,6 +421,11 @@ struct Pictures {
         form.resize(380, 620);
         take(form, "filter-form-narrow");
         form.hide();
+        PanelSettingsDialog lines(panels.data, FilterSettings(), FilterSettings(),
+                                  {GroupLevel::Machine, GroupLevel::Account}, &window);
+        lines.show();
+        take(lines, "filter-form-lines");
+        lines.hide();
         PanelSettingsDialog unsaved(panels.data, settings, SessionListSettings(), &window);
         unsaved.show();
         take(unsaved, "filter-form-not-saved");
@@ -472,6 +477,9 @@ struct Pictures {
             return shown && shown->isVisible() && shown->model()->rowCount() > 3;
         });
         take(window, "activity-hours");
+        layout.sizes = {1, 3};
+        store.setLayout(window.current(), layout);
+        take(window, "activity-narrow");
 
         panels.data.setPaused(true);
         take(window, "paused");
