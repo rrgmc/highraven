@@ -7,6 +7,8 @@
 namespace highraven
 {
 
+class ActivityDelegate;
+
 // What happened, newest first. A double click opens the session, a middle click opens it in the
 // agent's app, and with Shift in the browser.
 class ActivityPanel : public DataPanel
@@ -30,12 +32,12 @@ signals:
 protected:
     ActivityPanel(const PanelServices &services, ActivityModel::Shows shows, QWidget *parent);
 
-    void editSettings() override { editFilter(m_settings); }
-    SessionFilter filter() const override { return m_settings.filter; }
-    bool isSaved() const override
+    void editSettings() override
     {
-        return isSame(m_settings.filter, FilterSettings::fromJson(saved()).filter);
+        editFilter(m_settings, {GroupLevel::Machine, GroupLevel::Account});
     }
+    SessionFilter filter() const override { return m_settings.filter; }
+    bool isSaved() const override { return isSame(m_settings, FilterSettings::fromJson(saved())); }
     void setActive(bool active) override { m_model->setActive(active); }
     Message emptyMessage() const override;
     bool isEmpty() const override { return m_model->rowCount() == 0; }
@@ -48,6 +50,7 @@ private:
 
     FilterSettings m_settings;
     ActivityModel *m_model = nullptr;
+    ActivityDelegate *m_delegate = nullptr;
     RowListView *m_view = nullptr;
 };
 

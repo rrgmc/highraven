@@ -16,13 +16,16 @@ struct ActivityRow {
     QString key;
     QDate day; // set for a heading
     Activity entry;
+    // How long the session had worked until this entry ended that; -1 when not known.
+    qint64 workedSeconds = -1;
 
     bool isDay() const { return day.isValid(); }
     bool operator==(const ActivityRow &) const = default;
 };
 
-// The activity feed, or the timeline of one session, newest first. It is loaded in pages as the
-// view comes to the end, and the collector applies the filter.
+// The activity feed, or the timeline of one session, newest first. The feed has one line for a
+// turn: that a session began to work goes away once an entry says what became of it. It is loaded
+// in pages as the view comes to the end, and the collector applies the filter.
 class ActivityModel : public RowModelOf<ActivityRow>
 {
     Q_OBJECT

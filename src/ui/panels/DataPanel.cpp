@@ -112,14 +112,13 @@ void DataPanel::change(const QJsonObject &settings, Keep keep)
     emit settingsChanged();
 }
 
-void DataPanel::editFilter(FilterSettings settings)
+void DataPanel::editFilter(FilterSettings settings, const QList<GroupLevel> &columns)
 {
-    PanelSettingsDialog dialog(collector(), settings.filter,
-                               FilterSettings::fromJson(saved()).filter, window());
+    PanelSettingsDialog dialog(collector(), settings, FilterSettings::fromJson(saved()), columns,
+                               window());
     if (dialog.exec() != QDialog::Accepted)
         return;
-    settings.filter = dialog.filter();
-    change(settings.toJson(), dialog.isToSave() ? Keep::Saved : Keep::UntilTheEnd);
+    change(dialog.filterSettings().toJson(), dialog.isToSave() ? Keep::Saved : Keep::UntilTheEnd);
 }
 
 QString DataPanel::note() const

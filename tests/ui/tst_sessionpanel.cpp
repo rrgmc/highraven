@@ -31,6 +31,46 @@
 using namespace highraven;
 using namespace highraven::testing;
 
+namespace
+{
+
+struct FixedRow {
+    QString key;
+    bool operator==(const FixedRow &) const = default;
+};
+
+class FixedRows : public RowModelOf<FixedRow>
+{
+public:
+    FixedRows() { setRows({{"a"}, {"b"}, {"c"}}); }
+    QVariant data(const QModelIndex &index, int role) const override
+    {
+        return role == Qt::DisplayRole ? keyAt(index.row()) : QVariant();
+    }
+};
+
+// Its rows have a second line in a narrow view.
+class FoldingDelegate : public RowDelegate
+{
+public:
+    using RowDelegate::RowDelegate;
+
+    RowDrawing arrange(const QModelIndex &index, int /*width*/, int viewWidth,
+                       const RowStyle &style) const override
+    {
+        RowDrawing drawing;
+        drawing.height = heightOf(index, viewWidth, style);
+        return drawing;
+    }
+    int heightOf(const QModelIndex & /*index*/, int viewWidth,
+                 const RowStyle & /*style*/) const override
+    {
+        return viewWidth < 400 ? 40 : 20;
+    }
+};
+
+} // namespace
+
 class SessionPanelTest : public QObject
 {
     Q_OBJECT
@@ -586,9 +626,21 @@ private slots:
         QCOMPARE(other.settings().order, saved.order);
         QVERIFY(!other.settings().archived && other.settings().summaries);
         QVERIFY(!other.isToSave());
-        // The other panels have only a filter.
-        const PanelSettingsDialog filter(live->data(), SessionFilter(), SessionFilter(), nullptr);
-        QVERIFY(!filter.findChild<QComboBox *>("order"));
+        // The other panels have a filter and the columns of their lines.
+        const FilterSettings stored = FilterSettings::fromJson({{"later", 1}});
+        const PanelSettingsDialog lines(live->data(), stored, stored,
+                                        {GroupLevel::Machine, GroupLevel::Account}, nullptr);
+        QVERIFY(!lines.findChild<QComboBox *>("order"));
+        QVERIFY(lines.findChild<QWidget *>("notSaved")->isHidden());
+        auto *account = lines.findChild<QCheckBox *>("accountColumn");
+        QVERIFY(account && !account->isChecked() && lines.findChild<QCheckBox *>("machineColumn"));
+        account->click();
+        QVERIFY(!lines.findChild<QWidget *>("notSaved")->isHidden());
+        const QJsonObject kept = lines.filterSettings().toJson();
+        QCOMPARE(kept, (QJsonObject{{"later", 1}, {"columns", QJsonArray{"account"}}}));
+        QCOMPARE(FilterSettings::fromJson(kept).columns, QList{GroupLevel::Account});
+        lines.findChild<QPushButton *>("revertToSaved")->click();
+        QCOMPARE(lines.filterSettings().toJson(), stored.stored);
     }
 
     // The order and the case of the values change nothing in what a filter lets in.
@@ -984,6 +1036,28 @@ private slots:
             }
         }
         QVERIFY(hasTime); // in the wide ones
+    }
+
+    // Only the width changes, and with it the height of the rows. Nothing else makes this list lay
+    // its rows out again, as the clock does in a panel.
+    void newWidth()
+    {
+        FixedRows model;
+        RowListView view(&model, new FoldingDelegate(&model));
+        view.resize(500, 300);
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+        const auto tops = [&view, &model] {
+            QList<int> all;
+            for (int row = 0; row < model.rowCount(); ++row)
+                all << view.visualRect(model.index(row)).top();
+            return all;
+        };
+        QTRY_COMPARE(tops(), (QList{0, 20, 40}));
+        view.resize(300, 300);
+        QTRY_COMPARE_WITH_TIMEOUT(tops(), (QList{0, 40, 80}), 1000);
+        view.resize(500, 300);
+        QTRY_COMPARE_WITH_TIMEOUT(tops(), (QList{0, 20, 40}), 1000);
     }
 
 private:

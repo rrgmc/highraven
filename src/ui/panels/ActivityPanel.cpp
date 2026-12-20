@@ -18,10 +18,12 @@ ActivityPanel::ActivityPanel(const PanelServices &services, QWidget *parent)
 
 ActivityPanel::ActivityPanel(const PanelServices &services, ActivityModel::Shows shows,
                              QWidget *parent)
-    : DataPanel(services, parent), m_model(new ActivityModel(services.data, shows, this))
+    : DataPanel(services, parent),
+      m_model(new ActivityModel(services.data, shows, this)),
+      m_delegate(new ActivityDelegate(*m_model, this))
 {
     m_model->setActive(false); // until it is shown
-    m_view = new RowListView(m_model, new ActivityDelegate(*m_model, this), this);
+    m_view = new RowListView(m_model, m_delegate, this);
     const bool isOfNotices = shows == ActivityModel::Shows::Notices;
     m_view->setObjectName(isOfNotices ? u"notificationList"_s : u"activityList"_s);
     m_view->setAccessibleName(isOfNotices ? tr("Notifications") : tr("Activity"));
@@ -68,6 +70,8 @@ void ActivityPanel::setSettings(const QJsonObject &settings)
 {
     m_settings = FilterSettings::fromJson(settings);
     m_model->setFilter(m_settings.filter);
+    m_delegate->setColumns(m_settings.columns);
+    m_view->viewport()->update();
     updateState();
 }
 
