@@ -183,13 +183,26 @@ void HookProcessTest::givesUpAfter200Ms()
     QVERIFY(silent.listen(QHostAddress::LocalHost));
     QVERIFY(wroteEndpoint(copy, silent.serverPort()));
     QElapsedTimer time;
+    qint64 connected = -1;
+    qint64 letGo = -1;
+    connect(&silent, &QTcpServer::newConnection, &silent, [&] {
+        connected = time.elapsed();
+        connect(silent.nextPendingConnection(), &QTcpSocket::disconnected, &silent,
+                [&] { letGo = time.elapsed(); });
+    });
+    ChildResult result;
+    ChildProcess hook;
+    connect(&hook, &ChildProcess::finished, &silent, [&](const ChildResult &end) { result = end; });
     time.start();
-    QVERIFY(runChild(command(copy)).succeeded());
+    hook.start(command(copy));
+    QTRY_VERIFY_WITH_TIMEOUT(!hook.isRunning(), 60000);
     const qint64 elapsed = time.elapsed();
+    QTRY_VERIFY(letGo >= 0);
+    QVERIFY(result.succeeded());
     QVERIFY(spooled(copy));
     QVERIFY(elapsed >= 190);
-    QVERIFY2(elapsed < 5000,
-             qPrintable(QString::number(elapsed))); // a busy machine's process start
+    // Only the wait itself: on a busy machine the start of a process alone can take seconds.
+    QVERIFY2(letGo - connected < 5000, qPrintable(QString::number(letGo - connected)));
 }
 
 // After a crash endpoint.json still names Reporter's old port, which another program can take.
