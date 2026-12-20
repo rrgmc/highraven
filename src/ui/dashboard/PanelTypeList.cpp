@@ -7,7 +7,6 @@
 #include <QApplication>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QScreen>
 #include <QVBoxLayout>
 
 #include <functional>
@@ -124,8 +123,7 @@ PanelTypeList::PanelTypeList(const PanelRegistry &registry, QWidget *parent) : Q
     }
 }
 
-PanelTypePopup::PanelTypePopup(const PanelRegistry &registry, QWidget *parent)
-    : QWidget(parent, Qt::Popup)
+PanelTypePopup::PanelTypePopup(const PanelRegistry &registry, QWidget *parent) : PopupFrame(parent)
 {
     setObjectName(QStringLiteral("panelTypePopup"));
     setAttribute(Qt::WA_DeleteOnClose);
@@ -151,22 +149,10 @@ PanelTypePopup::PanelTypePopup(const PanelRegistry &registry, QWidget *parent)
 void PanelTypePopup::showUnder(const QWidget *button)
 {
     adjustSize();
-    const QRect area = button->screen()->availableGeometry();
-    QPoint at = button->mapToGlobal(QPoint(0, button->height() + 2));
-    at.setX(qBound(area.left(), at.x(), qMax(area.left(), area.right() - width())));
-    move(at);
+    placeUnder(button);
     show();
     if (auto *first = findChild<QAbstractButton *>())
         first->setFocus(Qt::PopupFocusReason);
-}
-
-void PanelTypePopup::paintEvent(QPaintEvent * /*event*/)
-{
-    QPainter painter(this);
-    painter.fillRect(rect(), palette().color(QPalette::Window));
-    painter.setPen(colours::mix(palette().color(QPalette::Window),
-                                palette().color(QPalette::WindowText), 0.25));
-    painter.drawRect(rect().adjusted(0, 0, -1, -1));
 }
 
 } // namespace highraven

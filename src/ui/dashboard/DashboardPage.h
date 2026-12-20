@@ -23,7 +23,7 @@ struct DashboardServices {
     const PanelRegistry &registry;
     LayoutEditor &editor;
     LockState &locks;
-    // For the button that says which collector is shown. A window without one has no button.
+    // For the buttons of the collector and the notifications. A window without it has neither.
     CollectorData *data;
 };
 

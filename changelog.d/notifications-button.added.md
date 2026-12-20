@@ -1,0 +1,1 @@
+- A bell in the top bar opens the last notifications in a list under it, in the main window and in every detached dashboard. One click on a notification opens its session.
