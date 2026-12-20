@@ -64,6 +64,16 @@ TrayView reporterView(const QJsonObject &status)
         view.lines << Tr::tr("No collector is paired");
         worsen(view, TrayView::Health::Waiting);
     }
+    // What depends on it is left out, and all else goes on, so the icon stays as it is.
+    const QJsonArray unreadable = status.value("unreadable"_L1).toArray();
+    if (!unreadable.isEmpty()) {
+        const QJsonValue first = unreadable.first();
+        QString line = Tr::tr("Cannot read %1 of %2")
+                           .arg(first["what"_L1].toString(), first["agent"_L1].toString());
+        if (unreadable.size() > 1)
+            line += Tr::tr(", and %1 more").arg(unreadable.size() - 1);
+        view.lines << line;
+    }
     const QJsonObject notices = status.value("notifications"_L1).toObject();
     if (notices.value("why_none"_L1).toString().isEmpty() && notices.value("on"_L1).toBool() &&
         notices.value("system"_L1) == "off"_L1)

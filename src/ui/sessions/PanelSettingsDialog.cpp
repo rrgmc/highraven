@@ -103,6 +103,8 @@ void PanelSettingsDialog::showSettings()
         m_order->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         connect(m_order, &QComboBox::currentIndexChanged, this, &PanelSettingsDialog::updateSaved);
         form->addRow(tr("Sort by"), m_order);
+        m_tasks =
+            addSwitch(form, tr("Show the step a session works on"), u"tasks"_s, m_settings.tasks);
         m_summaries = addSwitch(form, tr("Show summaries"), u"summaries"_s, m_settings.summaries);
         m_ended = addSwitch(form, tr("Show ended sessions"), u"ended"_s, m_settings.ended);
         m_archived =
@@ -227,6 +229,7 @@ SessionListSettings PanelSettingsDialog::settings() const
     if (m_group) {
         settings.group = m_group->group();
         settings.order = SessionOrder(m_order->currentData().toInt());
+        settings.tasks = m_tasks->isChecked();
         settings.summaries = m_summaries->isChecked();
         settings.ended = m_ended->isChecked();
         settings.archived = m_archived->isChecked();

@@ -1,9 +1,13 @@
 #include "reporter/ClaudeTranscript.h"
 
+#include "reporter/ClaudeAdapter.h"
+
 #include <QJsonDocument>
 
 namespace highraven
 {
+
+using namespace Qt::StringLiterals;
 
 namespace
 {
@@ -18,7 +22,12 @@ void addLine(const QByteArray &line, TranscriptKind kind, TranscriptRead &read)
     if (kind == TranscriptKind::Session && line.contains(kRemote)) {
         const QJsonObject object = QJsonDocument::fromJson(line).object();
         if (object[u"type"].toString() == u"bridge-session") {
-            read.remoteSession = object[u"bridgeSessionId"].toString();
+            const QJsonValue id = object[u"bridgeSessionId"];
+            read.remoteSession = id.toString();
+            const bool isOff = id.isUndefined() || id.isNull() || (id.isString() && id == ""_L1);
+            read.check.expect(Reading::RemoteLink,
+                              isOff || !claudeRemoteId(*read.remoteSession).isEmpty(),
+                              u"bridgeSessionId in the transcript is not cse_..."_s);
             return;
         }
     }
@@ -26,10 +35,14 @@ void addLine(const QByteArray &line, TranscriptKind kind, TranscriptRead &read)
         return;
     const QJsonObject object = QJsonDocument::fromJson(line).object();
     const QJsonObject message = object[u"message"].toObject();
-    if (object[u"type"].toString() != u"assistant" || !message[u"usage"].isObject() ||
+    if (object[u"type"].toString() != u"assistant" ||
         (kind == TranscriptKind::Session && object[u"isSidechain"].toBool()))
         return;
     const QJsonObject usage = message[u"usage"].toObject();
+    if (!read.check.expect(Reading::Tokens,
+                           usage[u"input_tokens"].isDouble() && usage[u"output_tokens"].isDouble(),
+                           u"a reply in the transcript has no usage with its tokens"_s))
+        return;
     const TokenUse use{
         usage[u"input_tokens"].toInteger(), usage[u"cache_creation_input_tokens"].toInteger(),
         usage[u"cache_read_input_tokens"].toInteger(), usage[u"output_tokens"].toInteger()};

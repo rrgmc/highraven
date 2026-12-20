@@ -136,6 +136,17 @@ A turn can end by asking me something, and no hook says so. Three ways to see it
 
 The app's box wins when both are there.
 
+## The list of tasks
+
+The Desktop app shows a list of steps under the last reply, which the session keeps with the tool `mcp__ccd_turn__update_plan`. Its `PostToolUse` carries what changed. Measured on 2026-12-19, in the transcripts of 14 days: 875 of 1,246 sessions used it, about 20 times each, with at most 13 steps of at most 93 characters. Subagents never did, and the command line's `TodoWrite` and `TaskCreate` were not seen at all.
+
+- **A whole list:** `{"items": [{"content": "…", "status": "pending"}]}`, with `pending`, `in_progress` or `completed`. It takes the place of the one before.
+- **The next step:** `{"advance": true}`. What is in progress is completed, and the first pending step begins.
+- **By number, from 1:** `{"done": [2, 3], "start": 4}`.
+- **`mcp__ccd_turn__wrap_up` ticks the whole list off,** but only on the screen: the tool itself keeps it, and a later `advance` goes on from where it was. With `"blocked": true` the session goes on with its list after my answer.
+
+So Reporter has to keep the list itself. A list that it never saw whole stays unknown, and numbers outside of it are ignored. A new prompt takes away a list that is done, and leaves one that is not.
+
 ## Accounts
 
 - Each account has a config folder of its own, with its own `settings.json`, so the hook is installed once per folder. The folder's name says nothing: `.claude` can be one account on one computer and another on the next.

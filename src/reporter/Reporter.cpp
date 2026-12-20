@@ -298,6 +298,7 @@ QJsonObject Reporter::status() const
             {"paused"_L1, isTrackingPaused(m_paths)},
             {"collectors"_L1, collectors},
             {"offered"_L1, offered ? offered->name() : QString()},
+            {"unreadable"_L1, m_queues->formats().toJson()},
             {"notifications"_L1, m_notices->status()},
             {"summaries"_L1, QJsonObject{{"automatic"_L1, m_config.summaries.automatic},
                                          {"running"_L1, m_summaries->running()},

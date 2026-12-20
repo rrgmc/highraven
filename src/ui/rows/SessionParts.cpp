@@ -3,6 +3,7 @@
 #include "protocol/PullRequestUrl.h"
 #include "ui/data/Texts.h"
 
+#include <QHash>
 #include <QLocale>
 
 #include <algorithm>
@@ -402,6 +403,81 @@ QStringList SessionParts::notReported(const Session &session)
     if (!can.contextWindow)
         missing << tr("the context window");
     return missing;
+}
+
+QStringList SessionParts::unreadable(const Session &session)
+{
+    // The names are those of docs/protocol.md. One of a newer Reporter is shown as it is.
+    static const QHash<QString, const char *> known{
+        {u"tool_calls"_s, QT_TR_NOOP("its tools")},
+        {u"task_list"_s, QT_TR_NOOP("the task list")},
+        {u"question"_s, QT_TR_NOOP("its questions")},
+        {u"pull_requests"_s, QT_TR_NOOP("its pull requests")},
+        {u"app_link"_s, QT_TR_NOOP("the link to its app")},
+        {u"remote_link"_s, QT_TR_NOOP("the link for other devices")},
+        {u"tokens"_s, QT_TR_NOOP("the use of tokens")},
+        {u"steps"_s, QT_TR_NOOP("broken off turns")}};
+    QStringList names;
+    for (const QString &what : session.unreadable) {
+        const char *name = known.value(what);
+        names << (name ? tr(name) : what);
+    }
+    return names;
+}
+
+const Task *SessionParts::currentStep(const Session &session)
+{
+    // In another state the list says where it stopped, not what goes on.
+    return session.state == SessionState::Working ? currentTask(session.tasks) : nullptr;
+}
+
+namespace
+{
+
+QString tasksToolTip(const Session &session)
+{
+    QStringList lines;
+    for (const Task &task : session.tasks) {
+        const QChar mark = task.status == Task::Status::Completed    ? QChar(0x2713)
+                           : task.status == Task::Status::InProgress ? QChar(0x25B8)
+                                                                     : QChar(0x2013);
+        lines << mark + u' ' + task.text;
+    }
+    return lines.join(u'\n');
+}
+
+QString progressOf(const Session &session)
+{
+    return u"%1/%2"_s.arg(completedTasks(session.tasks)).arg(session.tasks.size());
+}
+
+} // namespace
+
+void SessionParts::addStep(RowLine &line, const Session &session, Time now)
+{
+    const Task *step = currentStep(session);
+    if (!step)
+        return;
+    const QString toolTip = tasksToolTip(session);
+    if (RowPart *progress = line.text(progressOf(session), Look::SmallDim))
+        progress->toolTip = toolTip;
+    const QString lasts = isSet(step->startedAt) ? texts::age(step->startedAt, now) : QString();
+    const int beside = line.textWidth(lasts, Look::SmallFaint) + RowLine::kGap;
+    if (RowPart *text = line.text(step->text, Look::Small, line.room() - beside))
+        text->toolTip = toolTip;
+    if (RowPart *text = line.text(lasts, Look::SmallFaint))
+        text->toolTip = tr("This step began at %1").arg(texts::fullMoment(step->startedAt));
+}
+
+std::optional<SessionParts::Tag> SessionParts::unfinishedTag(const Session &session)
+{
+    if (session.state == SessionState::Working || session.state == SessionState::Ended ||
+        completedTasks(session.tasks) == session.tasks.size())
+        return std::nullopt;
+    return Tag{.text = progressOf(session),
+               .colour = rowcolours::neutral,
+               .toolTip =
+                   tr("It stopped before its list was done:") + u'\n' + tasksToolTip(session)};
 }
 
 QString SessionParts::noTokens(const Session &session)
