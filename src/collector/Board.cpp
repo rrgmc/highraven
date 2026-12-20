@@ -524,6 +524,7 @@ ActivityPage Board::pageOf(QList<Place> &places, const QString &before, int limi
         activity.summary = place.entry->summary;
         activity.summarySource = place.entry->summarySource;
         activity.detail = place.entry->detail;
+        activity.question = place.entry->question;
         activity.subagents = place.entry->subagents;
         activity.waitPr = place.entry->waitPr;
         activity.background = place.entry->background;
@@ -539,7 +540,8 @@ ActivityPage Board::pageOf(QList<Place> &places, const QString &before, int limi
     return page;
 }
 
-ActivityPage Board::activity(const QString &before, int limit, const SessionFilter &filter)
+ActivityPage Board::activity(const QString &before, int limit, const SessionFilter &filter,
+                             std::optional<ActivityKind> kind)
 {
     const Time time = now();
     settle(time);
@@ -548,14 +550,15 @@ ActivityPage Board::activity(const QString &before, int limit, const SessionFilt
     for (const auto &[id, member] : m_members) {
         Session session = member.timeline.session();
         session.category = categoryOf(member);
-        for (const SessionTimeline::Entry &entry : member.timeline.entries()) {
-            if (entry.time >= oldest && filter.matches(session, entry.state))
-                places.append({&entry, &member});
-        }
-        for (const SessionTimeline::Entry &entry : member.notices) {
-            if (entry.time >= oldest && filter.matches(session, entry.state))
-                places.append({&entry, &member});
-        }
+        const auto add = [&](const auto &entries) {
+            for (const SessionTimeline::Entry &entry : entries) {
+                if ((!kind || entry.kind == *kind) && entry.time >= oldest &&
+                    filter.matches(session, entry.state))
+                    places.append({&entry, &member});
+            }
+        };
+        add(member.timeline.entries());
+        add(member.notices);
     }
     return pageOf(places, before, limit);
 }
@@ -714,6 +717,7 @@ void Board::addToFeed(Member &member, const Notice &notice)
     entry.state = moment ? moment->state : member.timeline.session().state;
     entry.isInferred = notice.kind == "may_need_input"_L1;
     entry.detail = notice.kind;
+    entry.question = notice.question;
     member.notices.push_back(entry);
 }
 
