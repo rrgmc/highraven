@@ -14,6 +14,9 @@ namespace highraven::texts
 
 QString state(SessionState state);        // "Needs input"
 QString state(const Session &session);    // also "May need you", for a guess
+QString status(SessionStatus::Kind kind); // "PR blocked"
+// The same, with the state in place of "Needs you" and "Working", which say less.
+QString status(const Session &session);
 QString agent(const QString &agent);      // "Claude Code"
 QString app(const QString &agent);        // "Claude", its own app or page
 QString uncategorized();                  // the name of no category

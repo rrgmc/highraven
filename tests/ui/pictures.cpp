@@ -17,14 +17,15 @@
 #include "reporter/Reporter.h"
 #include "samples/SampleSessions.h"
 #include "secure/Tls.h"
+#include "support/FakeCodex.h"
 #include "tray/AgentsDialog.h"
 #include "tray/CollectorSettingsDialog.h"
 #include "tray/ReporterSettingsDialog.h"
 #include "tray/Tray.h"
 #include "tray/TrayPicture.h"
 #include "ui/CollectorButton.h"
-#include "ui/NotificationsButton.h"
 #include "ui/MainWindow.h"
+#include "ui/NotificationsButton.h"
 #include "ui/SettingsDialog.h"
 #include "ui/dashboard/DashboardDialog.h"
 #include "ui/dashboard/DashboardPage.h"
@@ -48,6 +49,7 @@
 
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QCheckBox>
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QElapsedTimer>
@@ -373,6 +375,9 @@ struct Pictures {
         panel->setSettings({{"group", QJsonArray{"category", "state"}}, {"summaries", false}});
         take(window, "sessions-by-category");
         panel->setSettings(
+            {{"group", QJsonArray{"status"}}, {"order", "status"}, {"summaries", false}});
+        take(window, "sessions-by-status");
+        panel->setSettings(
             {{"group", QJsonArray()},
              {"order", "title"},
              {"filter", QJsonObject{{"category", QJsonObject{{"include", QJsonArray{"Client work",
@@ -649,12 +654,16 @@ struct Pictures {
         for (const QString &one : {main, work, broken})
             QDir().mkpath(one + "/projects");
         QDir().mkpath(home + "/.codex/sessions");
+        QDir().mkpath(home + "/.codex-work/sessions");
+        const QByteArray path = qgetenv("PATH");
+        if (!highraven::testing::putFakeCodex(folderOfThem.filePath(QStringLiteral("codex"))))
+            qWarning("no stand-in for Codex");
         QDir().mkpath(home + "/.gemini/config");
         QDir().mkpath(home + "/.gemini/antigravity");
         QString error;
-        if (!setUpAgentFolder(paths, {"claude", main}, true, &error) ||
-            !setUpAgentFolder(paths, {"codex", home + "/.codex"}, false, &error) ||
-            !setUpAgentFolder(paths, {"antigravity", home + "/.gemini/config"}, false, &error))
+        if (!setUpAgentFolder(paths, {"claude", main}, true, {}, &error) ||
+            !setUpAgentFolder(paths, {"codex", home + "/.codex"}, false, {}, &error) ||
+            !setUpAgentFolder(paths, {"antigravity", home + "/.gemini/config"}, false, {}, &error))
             qWarning("%s", qPrintable(error));
         AgentHooks(claudeHooks(), work,
                    {.hook = home + "/highraven-hook", .dataOption = paths.arguments()})
@@ -667,9 +676,12 @@ struct Pictures {
         dialog.show();
         auto *list = dialog.findChild<QTreeWidget *>();
         const QStringList names{"claude-installed", "claude-broken", "claude-outdated",
-                                "codex-installed", "antigravity-installed"};
+                                "codex-installed",  "codex-new",     "antigravity-installed"};
         for (int row = 0; row < list->topLevelItemCount(); ++row) {
             list->setCurrentItem(list->topLevelItem(row));
+            auto *tasks = dialog.findChild<QCheckBox *>("tasks");
+            if (tasks->isVisible())
+                wait([&] { return tasks->isEnabled(); }); // Codex has said
             take(dialog, names.value(row));
         }
         const QString fresh = home + "/new";
@@ -677,6 +689,7 @@ struct Pictures {
         dialog.addFolder(fresh);
         take(dialog, "claude-new");
         dialog.hide();
+        qputenv("PATH", path);
     }
 
     // Every page of the two settings windows, over programs that run in folders of their own.

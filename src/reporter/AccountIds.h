@@ -2,6 +2,7 @@
 
 #include "platform/core/AppPaths.h"
 #include "platform/core/ChildProcess.h"
+#include "reporter/FormatCheck.h"
 
 #include <QElapsedTimer>
 #include <QObject>
@@ -45,6 +46,7 @@ public:
     struct Known {
         QString id;    // empty while it is not known
         QString place; // where it is signed in, for people: "~/.claude-work", "Claude Desktop"
+        FormatCheck check{}; // whether the last answer could be read
     };
 
     // All of these must outlive it.
@@ -70,6 +72,7 @@ private:
         bool isAsked = false; // Claude Code can say, and it has our hooks
         QString place;
         QString id;
+        FormatCheck check;
         std::unique_ptr<ChildProcess> call;
         QElapsedTimer since; // the last call; not valid before the first
     };

@@ -387,7 +387,7 @@ void PinnedClientTest::saysWhenTheAnswerBreaksOff()
     PinnedClient client(home());
     client.setAddress(QStringLiteral("127.0.0.1"), server.port());
     PinnedReply *reply = client.send("GET", "/", {}, cleanly ? 2s : 30s);
-    QTRY_VERIFY(!server.received().isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(!server.received().isEmpty(), 20000); // a busy machine's handshake
     server.socket()->write(half);
     if (cleanly) {
         server.socket()->disconnectFromHost();
@@ -409,7 +409,7 @@ void PinnedClientTest::aborts()
     client.setAddress(QStringLiteral("127.0.0.1"), server.port());
     PinnedReply *reply = client.send("GET", "/");
     QSignalSpy finished(reply, &PinnedReply::finished);
-    QTRY_VERIFY(!server.received().isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(!server.received().isEmpty(), 20000); // a busy machine's handshake
     reply->abort();
     QCOMPARE(finished.count(), 1);
     QCOMPARE(finished.first().first().value<PinnedAnswer>().result, Result::Aborted);

@@ -22,7 +22,7 @@ public:
     // The colour that marks an entry: the state after it, but for what is not about the state.
     static QColor markOf(const Activity &entry);
     // The line of its own under an entry. Only a summary or a notice has one, and never both.
-    static const QString &longTextOf(const Activity &entry);
+    static QString longTextOf(const Activity &entry);
 
     RowDrawing arrange(const QModelIndex &index, int width, int viewWidth,
                        const RowStyle &style) const override;

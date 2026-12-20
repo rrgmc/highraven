@@ -1,6 +1,7 @@
 #include "reporter/CodexAdapter.h"
 
 #include "reporter/CodexHooks.h"
+#include "reporter/CodexServer.h"
 #include "reporter/CodexTools.h"
 #include "reporter/CodexTranscript.h"
 #include "reporter/HandOver.h"
@@ -143,6 +144,15 @@ public:
     QString trust(const AgentHooks &hooks) const override
     {
         return codexTrust(hooks, QProcessEnvironment::systemEnvironment());
+    }
+    bool hasTaskSetting() const override { return true; }
+    std::optional<bool> keepsTasks(const QString &folder, QString *error) const override
+    {
+        return codexKeepsTasks(folder, QProcessEnvironment::systemEnvironment(), error);
+    }
+    bool setKeepsTasks(const QString &folder, bool on, QString *error) const override
+    {
+        return setCodexKeepsTasks(folder, on, QProcessEnvironment::systemEnvironment(), error);
     }
     QString sessionOfShell() const override
     {

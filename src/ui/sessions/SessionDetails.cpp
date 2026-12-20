@@ -1,5 +1,6 @@
 #include "ui/sessions/SessionDetails.h"
 
+#include "protocol/NoticeText.h"
 #include "ui/WindowMenu.h"
 #include "ui/data/ActivityModel.h"
 #include "ui/data/Texts.h"
@@ -541,8 +542,9 @@ void SessionDetails::show(const SessionPointer &known)
         RowDrawing drawing;
         drawing.height = style.lineHeight();
         RowLine line(drawing, style, 0, width, 0, drawing.height);
-        SessionParts::addState(line, of, now);
+        SessionParts::addStatus(line, of, now, SessionParts::AgentState::Badge);
         line.text(tr("since %1").arg(texts::moment(of.stateSince, now)), Look::SmallDim);
+        line.text(statusReason(of.status), Look::Small);
         if (const QString waits = texts::background(of.subagents, of.waitPr, of.background);
             of.state == SessionState::Background)
             line.text(waits, Look::SmallDim);
@@ -670,6 +672,9 @@ void SessionDetails::showTasks()
             if (isDone) {
                 if (RowPart *tick = line.shape(RowPart::Kind::Done, mark, mark))
                     tick->colour = rowcolours::good;
+            } else if (task.status == Task::Status::Failed) {
+                if (RowPart *cross = line.shape(RowPart::Kind::Failed, mark, mark))
+                    cross->colour = rowcolours::bad;
             } else {
                 line.skip((mark - dot) / 2);
                 if (RowPart *ring = line.shape(RowPart::Kind::Dot, dot, dot)) {
@@ -697,6 +702,7 @@ void SessionDetails::showTasks()
     QStringList said;
     for (const Task &task : tasks) {
         said << (task.status == Task::Status::Completed    ? tr("%1: done")
+                 : task.status == Task::Status::Failed     ? tr("%1: failed")
                  : task.status == Task::Status::InProgress ? tr("%1: in progress")
                                                            : tr("%1: to do"))
                     .arg(task.text);

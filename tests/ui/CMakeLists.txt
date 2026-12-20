@@ -37,5 +37,6 @@ highraven_add_program(highraven_pictures
     SOURCES pictures.cpp RealPanels.h
     LIBRARIES highraven_ui highraven_tray highraven_collector_core highraven_secure_test_support
             highraven_reporter_tray_core highraven_collector_tray_core
-            highraven_test_samples)
+            highraven_test_samples highraven_test_support)
+add_dependencies(highraven_pictures fake_codex)
 set_target_properties(highraven_pictures PROPERTIES EXCLUDE_FROM_ALL TRUE)

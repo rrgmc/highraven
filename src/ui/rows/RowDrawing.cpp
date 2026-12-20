@@ -154,6 +154,33 @@ QColor colourOf(SessionState state)
     return rowcolours::neutral;
 }
 
+QColor colourOf(SessionStatus::Kind kind)
+{
+    using Kind = SessionStatus::Kind;
+    switch (kind) {
+    case Kind::NeedsYou:
+        return colourOf(SessionState::NeedsInput);
+    case Kind::PullBlocked:
+        return rowcolours::bad;
+    case Kind::ReadyToMerge:
+    case Kind::YourTurn:
+        return rowcolours::good;
+    case Kind::NotLanded:
+        return rowcolours::unlanded;
+    case Kind::Merged:
+        return rowcolours::merged;
+    case Kind::Waiting:
+        return colourOf(SessionState::Background);
+    case Kind::Working:
+        return colourOf(SessionState::Working);
+    case Kind::Idle:
+    case Kind::Ended:
+    case Kind::Unknown:
+        break;
+    }
+    return rowcolours::neutral;
+}
+
 RowLine::RowLine(RowDrawing &drawing, const RowStyle &style, int left, int right, int top,
                  int height)
     : m_drawing(drawing), m_style(style), m_left(left), m_right(right), m_top(top), m_height(height)
@@ -396,19 +423,28 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                 painter.drawEllipse(rect);
             }
             break;
-        case RowPart::Kind::Done: {
+        case RowPart::Kind::Done:
+        case RowPart::Kind::Failed: {
             painter.setPen(Qt::NoPen);
             painter.setBrush(style.fill(part.colour));
             painter.drawEllipse(rect);
             const QPointF middle = QRectF(rect).center();
             const qreal unit = rect.width() / 12.0;
-            const QPolygonF tick{{middle + QPointF(-2.6, 0.2) * unit,
-                                  middle + QPointF(-0.7, 2.1) * unit,
-                                  middle + QPointF(2.8, -1.9) * unit}};
             painter.setPen(QPen(style.inked(part.colour), 1.5 * unit, Qt::SolidLine, Qt::RoundCap,
                                 Qt::RoundJoin));
             painter.setBrush(Qt::NoBrush);
-            painter.drawPolyline(tick);
+            const auto draw = [&](std::initializer_list<QPointF> points) {
+                QPolygonF line;
+                for (const QPointF &point : points)
+                    line.append(middle + point * unit);
+                painter.drawPolyline(line);
+            };
+            if (part.kind == RowPart::Kind::Done) {
+                draw({{-2.6, 0.2}, {-0.7, 2.1}, {2.8, -1.9}});
+            } else {
+                draw({{-2.0, -2.0}, {2.0, 2.0}});
+                draw({{-2.0, 2.0}, {2.0, -2.0}});
+            }
             break;
         }
         case RowPart::Kind::Rail:

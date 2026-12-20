@@ -4,6 +4,7 @@
 #include "reporter/AgentSetup.h"
 #include "reporter/ClaudeHooks.h"
 #include "reporter/Skill.h"
+#include "support/FakeCodex.h"
 #include "support/TestFolder.h"
 #include "tray/AgentsDialog.h"
 
@@ -31,7 +32,10 @@ class AgentsDialogTest : public QObject
 private slots:
     void init()
     {
+        qputenv("PATH", m_path); // without the stand-in of the test before
         m_folder = std::make_unique<TestFolder>(u"data"_s);
+        QVERIFY(QDir().mkpath(m_folder->filePath(u"codex"_s)));
+        QVERIFY(highraven::testing::putFakeCodex(m_folder->filePath(u"codex"_s)));
         m_paths = std::make_unique<AppPaths>(m_folder->filePath(u"data"_s));
         m_home = m_folder->filePath(u"home"_s);
         QVERIFY(QDir().mkpath(m_home));
@@ -44,6 +48,8 @@ private slots:
     void showsWhatWentWrong();
     void takesAFolderFromElsewhere();
     void bothAgents();
+    void codexsTasks();
+    void codexRefuses();
     void antigravity();
     void asksOnlyOnce();
 
@@ -67,6 +73,14 @@ private:
         return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
     }
 
+    // What the stand-in for Codex has as its setting, or nothing.
+    QByteArray codexsSetting() const
+    {
+        QFile file(m_folder->filePath(u"codex/tasks"_s));
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    }
+
+    const QByteArray m_path = qgetenv("PATH");
     std::unique_ptr<TestFolder> m_folder;
     std::unique_ptr<AppPaths> m_paths;
     QString m_home;
@@ -273,6 +287,65 @@ void AgentsDialogTest::bothAgents()
     QCOMPARE(textOf(dialog, 2, 0), u"Codex"_s);
 }
 
+// It is offered for a new folder, and shown as it is for one that has the hooks.
+void AgentsDialogTest::codexsTasks()
+{
+    QVERIFY(QDir().mkpath(m_home + u"/.codex/sessions"_s));
+    AgentsDialog dialog(*m_paths, m_home);
+    dialog.show();
+    auto *tasks = part<QCheckBox>(dialog, "tasks");
+    auto *hint = part<QLabel>(dialog, "hint");
+    auto *setUp = part<QPushButton>(dialog, "setUp");
+    const auto isOffered = [hint] { return hint->text().contains("task list is off"_L1); };
+    QVERIFY(tasks->isVisible() && tasks->isEnabled() && tasks->isChecked());
+    QVERIFY(tasks->text().contains("Codex"_L1));
+    tasks->setChecked(false);
+    setUp->click();
+    QTRY_COMPARE(textOf(dialog, 0, 2), u"installed"_s);
+    QTRY_VERIFY(isOffered());
+    QVERIFY(hint->text().contains("/hooks"_L1)); // which is still to be done as well
+    QCOMPARE(codexsSetting(), QByteArray());     // left out, it stays as it was
+    QVERIFY(tasks->isEnabled() && !tasks->isChecked() && !setUp->isEnabled());
+
+    tasks->setChecked(true);
+    QVERIFY(setUp->isEnabled());
+    setUp->click();
+    QTRY_COMPARE(codexsSetting(), QByteArray("true"));
+    QTRY_VERIFY(tasks->isEnabled());
+    QVERIFY(tasks->isChecked() && !isOffered() && !setUp->isEnabled());
+
+    AgentsDialog again(*m_paths, m_home);
+    again.show();
+    QTRY_VERIFY(part<QCheckBox>(again, "tasks")->isEnabled());
+    QVERIFY(part<QCheckBox>(again, "tasks")->isChecked());
+
+    tasks->setChecked(false);
+    setUp->click();
+    QTRY_COMPARE(codexsSetting(), QByteArray("false"));
+    QTRY_VERIFY(isOffered());
+    // Taking the hooks out is no reason to change how Codex works.
+    QFile file(m_folder->filePath(u"codex/tasks"_s));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("true");
+    file.close();
+    part<QPushButton>(dialog, "removeHooks")->click();
+    QTRY_COMPARE(textOf(dialog, 0, 2), u"not installed"_s);
+    QCOMPARE(codexsSetting(), QByteArray("true"));
+}
+
+void AgentsDialogTest::codexRefuses()
+{
+    QVERIFY(QDir().mkpath(m_home + u"/.codex/sessions"_s));
+    write(m_folder->filePath(u"codex/refuse"_s), "");
+    AgentsDialog dialog(*m_paths, m_home);
+    dialog.show();
+    part<QPushButton>(dialog, "setUp")->click();
+    auto *result = part<QLabel>(dialog, "result");
+    QTRY_VERIFY(result->text().contains("the file is broken"_L1));
+    QVERIFY(result->text().contains("hooks are in"_L1));
+    QCOMPARE(textOf(dialog, 0, 2), u"installed"_s);
+}
+
 void AgentsDialogTest::antigravity()
 {
     QVERIFY(QDir().mkpath(m_home + u"/.gemini/config"_s));
@@ -284,6 +357,7 @@ void AgentsDialogTest::antigravity()
     QCOMPARE(textOf(dialog, 0, 0), u"Antigravity"_s);
     list->setCurrentItem(list->topLevelItem(0));
     QVERIFY(!part<QCheckBox>(dialog, "skill")->isVisible());
+    QVERIFY(!part<QCheckBox>(dialog, "tasks")->isVisible()); // it always keeps one
     part<QPushButton>(dialog, "setUp")->click();
     QTRY_COMPARE(textOf(dialog, 0, 2), u"installed"_s);
     QFile hooks(m_home + u"/.gemini/config/hooks.json"_s);

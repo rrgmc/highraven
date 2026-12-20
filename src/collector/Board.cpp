@@ -26,6 +26,8 @@ constexpr qsizetype kMaxAccountName = 64;
 // long.
 constexpr int kPruneSessions = 20;
 constexpr auto kNoticesFor = 1h;
+// A status is news only when the session, or what a forge said of it, is no older than this.
+constexpr auto kFreshStatus = 30min;
 
 // For new categories, in this order.
 constexpr QLatin1StringView kColours[] = {
@@ -173,6 +175,14 @@ void Board::watchKinds(Time now)
     for (const QString &kind : {u"needs_input"_s, u"may_need_input"_s, u"error"_s, u"stuck"_s}) {
         if (m_settings.notices.isOn(kind))
             watched.append(kind);
+    }
+    m_newKinds.clear();
+    for (const QString &kind : statusNoticeKinds()) {
+        if (!m_settings.notices.isOn(kind))
+            continue;
+        watched.append(kind);
+        if (!before.contains(kind))
+            m_newKinds.append(kind); // told of at the first tick, when the forges are there
     }
     if (watched == before)
         return;
@@ -339,8 +349,22 @@ Session Board::described(const Member &member, Time now) const
     // Old news is not a crash to look at now.
     session.stuck = session.stuck && !session.stale;
     session.times = member.timeline.timesIn(kNoTime, now);
+    addStatus(session);
+    return session;
+}
+
+void Board::addStatus(Session &session) const
+{
     if (m_forges)
         session.forge = m_forges->statusOf(session);
+    session.status = statusOf(session);
+}
+
+Session Board::filterable(const Member &member, const SessionFilter &filter) const
+{
+    Session session = labelled(member);
+    if (!filter.status.isEmpty())
+        addStatus(session);
     return session;
 }
 
@@ -625,6 +649,7 @@ ActivityPage Board::pageOf(QList<Place> &places, const QString &before, int limi
         activity.summarySource = place.entry->summarySource;
         activity.detail = place.entry->detail;
         activity.question = place.entry->question;
+        activity.status = place.entry->status;
         activity.subagents = place.entry->subagents;
         activity.waitPr = place.entry->waitPr;
         activity.background = place.entry->background;
@@ -648,7 +673,7 @@ ActivityPage Board::activity(const QString &before, int limit, const SessionFilt
     const Time oldest = filter.maxAge.count() > 0 ? time - filter.maxAge : kNoTime;
     QList<Place> places;
     for (const auto &[id, member] : m_members) {
-        const Session session = labelled(member);
+        const Session session = filterable(member, filter);
         const auto add = [&](const auto &entries) {
             for (const SessionTimeline::Entry &entry : entries) {
                 if ((!kind || entry.kind == *kind) && entry.time >= oldest &&
@@ -728,7 +753,7 @@ Hour Board::hour(Time start, Time end, Time now, const SessionFilter &filter) co
     const Rules &rules = m_settings.rules;
     for (const auto &[id, member] : m_members) {
         const SessionTimeline &timeline = member.timeline;
-        const Session session = labelled(member);
+        const Session session = filterable(member, filter);
         const auto moment = timeline.momentBefore(until);
         const SessionState state = moment ? moment->state : session.state;
         if (!filter.matches(session, state))
@@ -816,6 +841,7 @@ void Board::addToFeed(Member &member, const Notice &notice)
     entry.isInferred = notice.kind == "may_need_input"_L1;
     entry.detail = notice.kind;
     entry.question = notice.question;
+    entry.status = notice.status;
     member.notices.push_back(entry);
 }
 
@@ -845,6 +871,7 @@ void Board::tick()
     settle(time);
     archiveWhatIsDue(time);
     tellWhatIsDue(time);
+    tellStatuses(time);
 }
 
 std::chrono::milliseconds Board::tickInterval() const
@@ -910,13 +937,7 @@ void Board::tellWhatIsDue(Time now)
         const Session &session = member.timeline.session();
         QList<Notice> notices;
         for (const Wait &wait : std::as_const(due)) {
-            Notice notice;
-            notice.kind = wait.kind;
-            notice.time = now;
-            notice.sessionId = id;
-            notice.title = session.title;
-            notice.project = session.project;
-            notice.machine = session.machine;
+            Notice notice = noticeOf(session, wait.kind, now);
             notice.question = session.needs ? session.needs->message : QString();
             notice.waitEventId = wait.id;
             notices.append(notice);
@@ -930,6 +951,79 @@ void Board::tellWhatIsDue(Time now)
         countAsTold(member, due);
         for (const Notice &notice : std::as_const(notices))
             addToFeed(member, notice);
+        hasNews = true;
+    }
+    if (hasNews) {
+        emit noticeAdded();
+        emit activityChanged();
+    }
+}
+
+Notice Board::noticeOf(const Session &session, const QString &kind, Time now)
+{
+    Notice notice;
+    notice.kind = kind;
+    notice.time = now;
+    notice.sessionId = session.id;
+    notice.title = session.title;
+    notice.project = session.project;
+    notice.machine = session.machine;
+    return notice;
+}
+
+// Notes how the session stands now, and says whether it has to be told of. Only a change that was
+// seen to happen is told: not what a forge is asked about for the first time, nor what it was last
+// asked about long ago.
+bool Board::isDue(Member &member, const Session &session, Time now)
+{
+    const auto isFresh = [now](Time time) { return isSet(time) && now - time <= kFreshStatus; };
+    const std::optional<StatusNews> news = statusNews(session);
+    const Time polledAt = lastPolled(session);
+    std::optional<Standing> &standing = member.standing;
+    if (!standing || standing->news != news) {
+        const bool isNews =
+            isFresh(session.lastEventAt) || (standing && isFresh(standing->polledAt));
+        standing = Standing{news, now, polledAt, news && isNews};
+    }
+    standing->polledAt = polledAt;
+    if (!standing->isToTell)
+        return false;
+    const NoticeRules &rules = m_settings.notices;
+    // Its own notice told of the check.
+    const bool isToldAlready =
+        rules.ciFailed && session.status.reason == SessionStatus::Reason::ChecksFailed;
+    return rules.isOn(news->kind) && !isToldAlready &&
+           now - standing->since >= rules.afterFor(news->kind);
+}
+
+void Board::tellStatuses(Time now)
+{
+    const QStringList newKinds = std::exchange(m_newKinds, {});
+    bool hasNews = false;
+    for (auto &[id, member] : m_members) {
+        Session session = member.timeline.session();
+        const bool isOut = member.archived || !isSet(session.startedAt) || isStale(session, now);
+        if (isOut && newKinds.isEmpty())
+            continue;
+        addStatus(session);
+        const bool due = isDue(member, session, now);
+        const std::optional<StatusNews> &news = member.standing->news;
+        // What was so before its kind was on was seen, and must not come up all at once.
+        const bool isOld = news && newKinds.contains(news->kind);
+        if (!isOld && (isOut || !due))
+            continue;
+        Store::Transaction transaction(m_store);
+        const bool isFirst = m_toldStatuses.remember(id, news->kind, news->subject, now);
+        Notice notice = noticeOf(session, news->kind, now);
+        notice.status = session.status;
+        notice.waitEventId = news->kind + u':' + news->subject;
+        if (isFirst && !isOld)
+            notice.id = m_store.addNotice(notice);
+        transaction.commit();
+        member.standing->isToTell = false;
+        if (notice.id == 0)
+            continue;
+        addToFeed(member, notice);
         hasNews = true;
     }
     if (hasNews) {

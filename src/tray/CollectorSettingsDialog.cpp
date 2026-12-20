@@ -148,6 +148,16 @@ void CollectorSettingsDialog::addNotifications()
     addKind(u"stuck"_s, tr("A session is possibly &stuck"), &NoticeRules::stuck);
     addKind(u"ciFailed"_s, tr("The &checks of a pull request failed"), &NoticeRules::ciFailed);
     addKind(u"prMerged"_s, tr("A pull request was mer&ged"), &NoticeRules::prMerged);
+    addKind(u"prBlocked"_s, tr("A session stopped, and its pull request is &blocked"),
+            &NoticeRules::prBlocked)
+        ->setToolTip(tr("A check failed, it has a conflict, or changes were requested."));
+    addKind(u"readyToMerge"_s, tr("A pull request is rea&dy to merge"), &NoticeRules::readyToMerge);
+    addKind(u"allMerged"_s, tr("&All pull requests of a session are merged"),
+            &NoticeRules::allMerged)
+        ->setToolTip(tr("Once nothing of the session is left open and it has stopped."));
+    addKind(u"notLanded"_s, tr("Work was &left on a branch without a pull request"),
+            &NoticeRules::notLanded)
+        ->setToolTip(tr("Half an hour after the session stopped."));
 
     const auto addTime = [&](const QString &name, const QString &text,
                              std::chrono::milliseconds value) {

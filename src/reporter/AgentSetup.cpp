@@ -110,7 +110,7 @@ AgentHooks::Result installAgentHooks(const AppPaths &paths, const AgentFolder &f
 }
 
 bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool withSkill,
-                      QString *error)
+                      std::optional<bool> keepTasks, QString *error)
 {
     const SkillSetup skill = skillFor(paths);
     // Before anything is written: a path that the skill cannot have stops all of it.
@@ -121,7 +121,15 @@ bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool wit
         *error = result.error;
         return false;
     }
-    if (!agentOf(folder).takesSkill())
+    const Agent &agent = agentOf(folder);
+    if (QString why; keepTasks && agent.hasTaskSetting() &&
+                     !agent.setKeepsTasks(folder.path, *keepTasks, &why)) {
+        *error =
+            u"The hooks are in, but %1 did not take the setting for its list of tasks: %2"_s.arg(
+                agent.title(), why);
+        return false;
+    }
+    if (!agent.takesSkill())
         return true;
     return withSkill ? writeSkill(folder.path, skill, false, error)
                      : removeSkill(folder.path, error);

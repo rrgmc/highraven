@@ -1,5 +1,6 @@
 #include "ui/rows/SessionParts.h"
 
+#include "protocol/NoticeText.h"
 #include "protocol/PullRequestUrl.h"
 #include "ui/data/Texts.h"
 
@@ -26,18 +27,6 @@ struct RepoLine {
     const RepoStatus *status = nullptr;
     bool isActive = false; // the session works in it
 };
-
-// Reporter tells a touch again only after this long, so a repository can have been worked in up to
-// this much later than it says.
-constexpr auto kTouchAgain = std::chrono::minutes(10);
-
-// The first one is the last that was worked in: all there is to go by when none was since the
-// prompt, or when the prompt is not known.
-bool isWorkedIn(const Session &session, qsizetype index)
-{
-    return index == 0 || (isSet(session.lastPromptAt) &&
-                          session.repos.at(index).touchedAt + kTouchAgain > session.lastPromptAt);
-}
 
 // The main checkout, while the session works in a worktree of the same repository: it is only where
 // the work starts from.
@@ -330,14 +319,29 @@ void SessionParts::addTag(RowLine &line, const Tag &tag)
     }
 }
 
-RowPart *SessionParts::addState(RowLine &line, const Session &session, Time now)
+QColor SessionParts::statusColour(const Session &session)
 {
-    RowPart *badge = line.badge(texts::state(session), colourOf(session.state));
-    if (badge) {
+    using Kind = SessionStatus::Kind;
+    const Kind kind = session.status.kind;
+    // These two have states of different colours.
+    return kind == Kind::NeedsYou || kind == Kind::Working ? colourOf(session.state)
+                                                           : colourOf(kind);
+}
+
+void SessionParts::addStatus(RowLine &line, const Session &session, Time now, AgentState state)
+{
+    const QString toolTip = statusToolTip(session, now);
+    const QString status = texts::status(session);
+    if (RowPart *badge = line.badge(status, statusColour(session))) {
         badge->isGuess = session.mayNeedInput();
-        badge->toolTip = stateToolTip(session, now);
+        badge->toolTip = toolTip;
     }
-    return badge;
+    const QString reported = texts::state(session);
+    if (reported == status)
+        return;
+    const QColor colour = colourOf(session.state);
+    if (RowPart *part = state == AgentState::Dot ? line.dot(colour) : line.badge(reported, colour))
+        part->toolTip = toolTip;
 }
 
 QString SessionParts::howKnown(const Session &session, Time now)
@@ -416,7 +420,8 @@ QStringList SessionParts::unreadable(const Session &session)
         {u"app_link"_s, QT_TR_NOOP("the link to its app")},
         {u"remote_link"_s, QT_TR_NOOP("the link for other devices")},
         {u"tokens"_s, QT_TR_NOOP("the use of tokens")},
-        {u"steps"_s, QT_TR_NOOP("broken off turns")}};
+        {u"steps"_s, QT_TR_NOOP("broken off turns")},
+        {u"account"_s, QT_TR_NOOP("its account")}};
     QStringList names;
     for (const QString &what : session.unreadable) {
         const char *name = known.value(what);
@@ -439,6 +444,7 @@ QString tasksToolTip(const Session &session)
     QStringList lines;
     for (const Task &task : session.tasks) {
         const QChar mark = task.status == Task::Status::Completed    ? QChar(0x2713)
+                           : task.status == Task::Status::Failed     ? QChar(0x2717)
                            : task.status == Task::Status::InProgress ? QChar(0x25B8)
                                                                      : QChar(0x2013);
         lines << mark + u' ' + task.text;
@@ -476,8 +482,9 @@ std::optional<SessionParts::Tag> SessionParts::unfinishedTag(const Session &sess
         return std::nullopt;
     return Tag{.text = progressOf(session),
                .colour = rowcolours::neutral,
-               .toolTip =
-                   tr("It stopped before its list was done:") + u'\n' + tasksToolTip(session)};
+               .toolTip = (isOver(session.tasks) ? tr("Not all of its list worked out:")
+                                                 : tr("It stopped before its list was done:")) +
+                          u'\n' + tasksToolTip(session)};
 }
 
 QString SessionParts::noTokens(const Session &session)
@@ -494,7 +501,7 @@ QString SessionParts::noWindow(const Session &session)
                : QString();
 }
 
-QString SessionParts::stateToolTip(const Session &session, Time now)
+QString SessionParts::statusToolTip(const Session &session, Time now)
 {
     QStringList lines{
         tr("%1 since %2").arg(texts::state(session), texts::fullMoment(session.stateSince))};
@@ -504,6 +511,10 @@ QString SessionParts::stateToolTip(const Session &session, Time now)
             !waits.isEmpty())
             lines[0] += u" · "_s + waits;
     }
+    const QString status = texts::status(session);
+    const QString why = statusReason(session.status);
+    if (status != texts::state(session) || !why.isEmpty())
+        lines.prepend(why.isEmpty() ? status : status + u" · "_s + why);
     if (session.state == SessionState::Unknown)
         lines << tr("Nothing has said yet what it is doing.");
     const QString known = howKnown(session, now);

@@ -1,8 +1,10 @@
 #pragma once
 
 #include "protocol/Task.h"
+#include "reporter/FormatCheck.h"
 
 #include <QJsonObject>
+#include <QJsonValue>
 #include <QList>
 
 #include <optional>
@@ -18,6 +20,17 @@ struct TaskChange {
     int started = 0;                // this one begins, counted from 1; 0 for none
     bool closes = false; // all of it counts as done, until the agent goes on with it after all
 };
+
+// How an agent writes the steps of a whole list, each an object with a text and a status.
+struct TaskFormat {
+    QLatin1StringView text;                   // the field that has it
+    QLatin1StringView completed{"completed"}; // its word for one that is done
+};
+
+// The list of such a call. When it is not as it is known to be, the check says `why`, and the list
+// is empty: one that nobody follows any more would be wrong from here on.
+TaskChange wholeList(const QJsonValue &steps, const TaskFormat &format, FormatCheck &check,
+                     const QString &why);
 
 // The list itself. An agent may send it whole only once, and then what changes in it.
 class TaskList

@@ -1,6 +1,7 @@
 #include "reporter/TaskList.h"
 
 #include "protocol/Json.h"
+#include "reporter/Text.h"
 
 #include <algorithm>
 
@@ -27,7 +28,38 @@ void complete(Task &task)
     task.startedAt = {};
 }
 
+// Nothing when one of them is not as it is known to be.
+std::optional<QList<Task>> readSteps(const QJsonValue &steps, const TaskFormat &format)
+{
+    if (!steps.isArray())
+        return std::nullopt;
+    QList<Task> tasks;
+    const QJsonArray all = steps.toArray();
+    for (const QJsonValue &step : all) {
+        const QString word = step["status"_L1].toString();
+        const bool isDone = word == format.completed;
+        const Task task{.text =
+                            cleanLine(withoutLocalPaths(step[format.text].toString()), kMaxTask),
+                        .status = isDone ? Status::Completed : taskStatusFromText(word),
+                        .startedAt = {}};
+        const bool isKnown =
+            isDone || (task.status != Status::Completed && toText(task.status) == word);
+        if (task.text.isEmpty() || !isKnown)
+            return std::nullopt;
+        tasks.append(task);
+    }
+    return tasks;
+}
+
 } // namespace
+
+TaskChange wholeList(const QJsonValue &steps, const TaskFormat &format, FormatCheck &check,
+                     const QString &why)
+{
+    const auto tasks = readSteps(steps, format);
+    check.expect(Reading::TaskList, tasks.has_value(), why);
+    return {.all = tasks.value_or(QList<Task>())};
+}
 
 bool TaskList::apply(const TaskChange &change, Time at)
 {
@@ -71,8 +103,7 @@ bool TaskList::apply(const TaskChange &change, Time at)
 
 bool TaskList::beginTurn()
 {
-    const bool isOver = m_isClosed || completedTasks(m_tasks) == m_tasks.size();
-    if (m_tasks.isEmpty() || !isOver)
+    if (m_tasks.isEmpty() || !(m_isClosed || isOver(m_tasks)))
         return false;
     *this = {};
     return true;

@@ -15,26 +15,14 @@ namespace
 // The list that the desktop app shows under the last reply.
 TaskChange taskChange(const QJsonObject &input, FormatCheck &check)
 {
+    const QString why = u"update_plan has no list that is known"_s;
+    if (const QJsonValue items = input.value("items"_L1); items.isArray())
+        return wholeList(items, {.text = "content"_L1}, check, why);
     TaskChange change;
     const auto isWell = [&] {
-        const QJsonValue items = input.value("items"_L1);
         const QJsonValue advance = input.value("advance"_L1);
         const QJsonValue done = input.value("done"_L1);
         const QJsonValue started = input.value("start"_L1);
-        if (items.isArray()) {
-            change.all.emplace();
-            const QJsonArray all = items.toArray();
-            for (const QJsonValue &item : all) {
-                const QString text =
-                    cleanLine(withoutLocalPaths(item["content"_L1].toString()), kMaxTask);
-                const QString status = item["status"_L1].toString();
-                Task task{.text = text, .status = taskStatusFromText(status), .startedAt = {}};
-                if (text.isEmpty() || toText(task.status) != status)
-                    return false;
-                change.all->append(task);
-            }
-            return true;
-        }
         if (done.isArray()) {
             const QJsonArray numbers = done.toArray();
             for (const QJsonValue &number : numbers) {
@@ -48,7 +36,7 @@ TaskChange taskChange(const QJsonObject &input, FormatCheck &check)
         return advance.isBool() || done.isArray() || started.isDouble();
     }();
     // A list that nobody follows any more would be wrong from here on.
-    if (!check.expect(Reading::TaskList, isWell, u"update_plan has no list that is known"_s))
+    if (!check.expect(Reading::TaskList, isWell, why))
         return {.all = QList<Task>()};
     return change;
 }

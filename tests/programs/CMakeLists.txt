@@ -7,6 +7,7 @@ highraven_add_test(tst_uiandcollector
 highraven_add_test(tst_reportercommands
     SOURCES tst_reportercommands.cpp
     LIBRARIES highraven_test_support highraven_reporter_core)
+add_dependencies(tst_reportercommands fake_codex)
 highraven_add_test(tst_scriptedday
     SOURCES tst_scriptedday.cpp
     LIBRARIES highraven_test_support highraven_reporter_core highraven_secure Qt6::Sql)
