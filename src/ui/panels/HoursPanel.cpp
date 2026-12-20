@@ -3,6 +3,7 @@
 #include "ui/data/Texts.h"
 #include "ui/rows/HoursDelegate.h"
 #include "ui/rows/RowListView.h"
+#include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionWindows.h"
 #include "ui/style/Icons.h"
 
@@ -33,6 +34,11 @@ HoursPanel::HoursPanel(const PanelServices &services, QWidget *parent)
     };
     connect(view, &RowListView::rowOpened, this, open);
     connect(view, &RowListView::returnPressed, this, open);
+    connect(view, &RowListView::middleClicked, this,
+            [this](const QModelIndex &index, Qt::KeyboardModifiers modifiers) {
+                if (const HourRow *row = m_model->at(index); row && !row->isHeading)
+                    SessionCommands::openAtMiddleClick(collector(), row->sessionId, modifiers);
+            });
     connect(m_model, &HoursModel::changed, this, [this] {
         showDay();
         updateState();

@@ -193,6 +193,51 @@ private slots:
                      QStringLiteral("Open in Claude (work)"));
     }
 
+    void middleClickOpensItInItsApp()
+    {
+        Event open = one->turn(live->now());
+        open.open = OpenLinks{
+            "https://claude.ai/code/session_01AB", "claude://claude.ai/code/session_01AB", {}};
+        Event onlyPage = three->turn(live->now());
+        onlyPage.open = OpenLinks{"https://claude.ai/code/session_02CD", {}, {}};
+        live->board().apply({open, onlyPage});
+        start();
+        UrlSink sink;
+        const auto middle = [this](const QString &text,
+                                   Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+            QTest::mouseClick(list()->viewport(), Qt::MiddleButton, modifiers,
+                              middleOf(list(), text));
+        };
+        click("Third"); // selected, and stays so
+        middle("First");
+        // Never the page in place of the app, which this computer has or has not.
+        QCOMPARE(sink.opened, desktop::hasProgramFor("claude") ? QUrl(open.open->app) : QUrl());
+        sink.opened.clear();
+        middle("Third");
+        QVERIFY(sink.opened.isEmpty());
+        // With Shift always the page.
+        middle("Third", Qt::ShiftModifier);
+        QCOMPARE(sink.opened, QUrl(onlyPage.open->web));
+        middle("First", Qt::ShiftModifier);
+        QCOMPARE(sink.opened, QUrl(open.open->web));
+        QCOMPARE(list()->selectionModel()->selectedIndexes(),
+                 QModelIndexList{indexOf(list(), "Third")});
+        QVERIFY(!windowNamed("sessionDetails"));
+
+        // Nothing for a session without links, for a group, or when let go on another row.
+        sink.opened.clear();
+        middle("Second");
+        middle("Second", Qt::ShiftModifier);
+        const int rows = list()->model()->rowCount();
+        middle("example/shop");
+        QCOMPARE(list()->model()->rowCount(), rows);
+        QTest::mousePress(list()->viewport(), Qt::MiddleButton, Qt::ShiftModifier,
+                          middleOf(list(), "First"));
+        QTest::mouseRelease(list()->viewport(), Qt::MiddleButton, Qt::ShiftModifier,
+                            middleOf(list(), "Third"));
+        QVERIFY(sink.opened.isEmpty());
+    }
+
     void categoriesFromTheMenu()
     {
         const Category work = live->board().addCategory("Client & work", "#3b82f6");

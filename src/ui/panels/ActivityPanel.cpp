@@ -3,6 +3,7 @@
 #include "ui/data/Texts.h"
 #include "ui/rows/ActivityDelegate.h"
 #include "ui/rows/RowListView.h"
+#include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionWindows.h"
 
 namespace highraven
@@ -29,6 +30,7 @@ ActivityPanel::ActivityPanel(const PanelServices &services, ActivityModel::Shows
 
     connect(m_view, &RowListView::rowOpened, this, &ActivityPanel::open);
     connect(m_view, &RowListView::returnPressed, this, &ActivityPanel::open);
+    connect(m_view, &RowListView::middleClicked, this, &ActivityPanel::openAtMiddleClick);
     connect(m_model, &ActivityModel::changed, this, &ActivityPanel::updateState);
 }
 
@@ -40,6 +42,14 @@ void ActivityPanel::open(const QModelIndex &index)
     const QString session = row->entry.sessionId;
     emit opening();
     services().windows.open(session);
+}
+
+void ActivityPanel::openAtMiddleClick(const QModelIndex &index, Qt::KeyboardModifiers modifiers)
+{
+    const ActivityRow *row = m_model->at(index);
+    if (row && !row->isDay() &&
+        SessionCommands::openAtMiddleClick(collector(), row->entry.sessionId, modifiers))
+        emit opening();
 }
 
 void ActivityPanel::openAtOneClick()
