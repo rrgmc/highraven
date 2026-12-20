@@ -402,12 +402,18 @@ QJsonObject Collector::answer(const QJsonObject &request)
 
 QJsonObject Collector::status() const
 {
+    const QList<Machine> machines = m_machines->list();
     QJsonObject status{{"ok"_L1, true},
                        {"tray"_L1, m_options.tray},
                        {"version"_L1, QLatin1StringView(kVersion)},
                        {"pid"_L1, QCoreApplication::applicationPid()},
                        {"place"_L1, m_place},
-                       {"machines"_L1, m_machines->list().size()},
+                       {"machines"_L1, machines.size()},
+                       // that report to it, besides its own
+                       {"other_machines"_L1, qint64(std::count_if(machines.begin(), machines.end(),
+                                                                  [](const Machine &machine) {
+                                                                      return !machine.isLocal;
+                                                                  }))},
                        {"pairing"_L1, m_pairing->isOpen()},
                        {"ntfy_error"_L1, m_phoneError}};
     QString error = m_clockError;
