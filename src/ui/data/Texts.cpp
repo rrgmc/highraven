@@ -1,5 +1,7 @@
 #include "ui/data/Texts.h"
 
+#include "protocol/NoticeText.h"
+
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QLocale>
@@ -356,6 +358,12 @@ QString reason(const Activity &entry)
     if (entry.from == entry.state)
         return tr("going on");
     return {};
+}
+
+QString notice(const Activity &entry)
+{
+    const QString heading = noticeHeading(entry.detail);
+    return heading.isEmpty() ? tr("Notified") : heading;
 }
 
 } // namespace highraven::texts

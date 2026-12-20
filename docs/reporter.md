@@ -177,9 +177,9 @@ A session can work in several, such as one started in a folder that holds many.
 
 - **Finding them.** From `cwd`, and from each path in a tool's input: `file_path`, `path`, `notebook_path`, and in shell commands the folder after `cd`, `chdir`, `Set-Location`, `sl` or `git -C`, at the start and after `&&`, `||`, `;`, `|`, `&` or a line break. Each `cd` moves the folder that later paths start from, until one that cannot be resolved (`cd -`, a variable). In Git Bash on Windows, `/x/folder` is a drive. The repository is the nearest folder upward with a `.git` folder or file. A worktree is a repository of its own.
 - **Not on other servers.** On Windows, only looking at `\\server\share` signs in to that server, and one that is not there takes seconds. So such a path counts only when the session itself works on that server.
-- **Reading one,** with no git process: a `.git` file leads to the worktree's git folder, and its `commondir` to the main one. `HEAD` holds a branch or a commit. The commit of a branch is in its loose file, else in `packed-refs`. What cannot be read is sent with no branch.
+- **Reading one,** with no git process: a `.git` file leads to the worktree's git folder, and its `commondir` to the main one; that is also how a worktree is told from a main checkout, which a submodule is too. `HEAD` holds a branch or a commit. The commit of a branch is in its loose file, else in `packed-refs`. What cannot be read is sent with no branch.
 - **Remembering them.** At most 10 per session, the most recently touched first, each dropped after a day untouched, or at the next event once its folder is gone, as a worktree's is after the merge. One that is there but cannot be read stays. Branches are read again for every event, since they change under a session.
-- **On the wire,** `dir` is relative to `cwd`: `.` for the repository holding it, a relative path inside it, and only the folder's name for one outside, so no other absolute path is sent.
+- **On the wire,** `dir` is relative to `cwd`: `.` for the nearest repository holding it, a relative path inside it, and only the folder's name for one outside, such as the main checkout around a worktree, so no other absolute path is sent.
 - `SessionEnd` sends none.
 
 ## Pull requests

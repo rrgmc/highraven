@@ -1,0 +1,1 @@
+- The lines of a list no longer lie over each other after its panel was made narrower or wider.

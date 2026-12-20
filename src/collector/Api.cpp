@@ -146,6 +146,18 @@ SessionFilter filterOf(const HttpRequest &request)
     return SessionFilter::fromJson(document.object());
 }
 
+// Which entries of the feed are asked for; none for all of them.
+std::optional<ActivityKind> kindOf(const HttpRequest &request)
+{
+    const QString text = parameter(request, u"kind"_s);
+    if (text.isEmpty())
+        return {};
+    const auto kind = activityKindFromText(text);
+    if (!kind)
+        refuse(u"\"kind\" is not a kind of activity"_s);
+    return kind;
+}
+
 std::optional<QString> textIn(const QJsonObject &object, QLatin1StringView key)
 {
     const QJsonValue value = object.value(key);
@@ -299,13 +311,13 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
     if (isOfANotice)
         return noticeRoute(request, access);
     if (path == "/activity"_L1) {
-        return byMethod(request,
-                        {{"GET", [&] {
-                              return json(m_board
-                                              .activity(parameter(request, u"before"_s),
-                                                        pageSize(request), filterOf(request))
-                                              .toJson());
-                          }}});
+        return byMethod(request, {{"GET", [&] {
+                                       return json(m_board
+                                                       .activity(parameter(request, u"before"_s),
+                                                                 pageSize(request),
+                                                                 filterOf(request), kindOf(request))
+                                                       .toJson());
+                                   }}});
     }
     if (path == "/hours"_L1) {
         return byMethod(request, {{"GET", [&] {

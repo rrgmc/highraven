@@ -111,7 +111,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `needs` | `input.required`, `turn.end` | `reason` (`approval`, `question`, `confirmation`, `auth`, `other`; an agent's own are prefixed, such as `claude:elicitation`), `message` (the question), `tool`, `subagent_id` |
 | `tool` | `tool.start`, `tool.end` | the tool's name, as the agent has it |
 | `worry_after_ms` | `tool.start` | for how long silence after it means nothing, when the agent says how long it waits for the tool. Between 1 s and 1 h. Reporter adds what the agent needs beyond its own limit |
-| `repos` | any but `session.end` | the repositories the session works in ([reporter.md](reporter.md#repositories)): `[{"dir", "repo", "branch", "head_sha", "touched_at"}]`, at most 10 |
+| `repos` | any but `session.end` | the repositories the session works in ([reporter.md](reporter.md#repositories)): `[{"dir", "repo", "branch", "head_sha", "touched_at", "worktree"}]`, at most 10. `worktree` is `true` for a git worktree, and left out for a main checkout |
 | `last_seen_at` | `session.end` | when the session was last heard of. It is there only when nobody knows when the session ended: some time between the two |
 | `pr_urls` | `tool.end`, `pr.link` | pull or merge request URLs, at most 5 |
 | `background` | `turn.end` | `true` when the agent says that something it began goes on, and that it will go on itself when that is over: a command, or anything else that has no events of its own. Left out otherwise |
@@ -243,7 +243,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category` | `{"archived": true}`; `{"category": id}`, with `0` for Uncategorized and `null` for the project's default |
 | `GET`, `POST /categories`, `PATCH`, `DELETE /categories/{id}`, `PUT /categories/order` | my categories, and the projects' defaults; the order is `{"ids": […]}`, every category once |
 | `PUT /projects/{project}/category` | a project's default category, `{"category": id}` or `null`; project names hold slashes |
-| `GET /activity?before=…&limit=…&filter=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector |
+| `GET /activity?before=…&limit=…&filter=…&kind=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector. `kind` asks for one kind of entry only, such as `notice` |
 | `GET /hours?day=…&filter=…` | a day's digests with each hour's working times |
 | `GET /notices?since=…` | the notices of the last hour after that ID, oldest first, and the newest ID: `{"notices", "newest"}` |
 | `POST /notices/{id}/claim` | [whether this machine shows the notice](#claiming-a-notice) |
@@ -263,7 +263,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 - **The filter** is JSON in the query: `state`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`.
 - **Times** are UTC with milliseconds, and durations are whole seconds (`worked_seconds`, `waiting_seconds`, `idle_seconds`).
 
-**A session says how its state is known:** `state_event` (the agent's own name of the event), `state_origin` and `state_confidence`, as in [the event](#how-it-is-known). `state_event_at` is there for a guess: when the event happened after which nothing came. It is also there for an end whose time nobody knows, as its `last_seen_at`. `capabilities` is left out while its agent never said them. An entry of the feed has `"inferred": true` when its state is a guess.
+**A session says how its state is known:** `state_event` (the agent's own name of the event), `state_origin` and `state_confidence`, as in [the event](#how-it-is-known). `state_event_at` is there for a guess: when the event happened after which nothing came. It is also there for an end whose time nobody knows, as its `last_seen_at`. `capabilities` is left out while its agent never said them. An entry of the feed has `"inferred": true` when its state is a guess, and a notice's entry the `question` that its session asked.
 
 The JSON of sessions, categories, entries, hours and notices is written and read by `src/protocol`, which every app uses.
 

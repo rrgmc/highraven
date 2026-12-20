@@ -1,0 +1,1 @@
+- A **Notifications** panel lists the last notifications, newest first, with the question that each session asked. A double click opens the session. A new standard dashboard has it as a tab; in a dashboard that you already have, unlock it and add it with **Add panel**.

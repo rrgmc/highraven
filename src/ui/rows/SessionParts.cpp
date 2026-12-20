@@ -33,10 +33,30 @@ constexpr auto kTouchAgain = std::chrono::minutes(10);
 
 // The first one is the last that was worked in: all there is to go by when none was since the
 // prompt, or when the prompt is not known.
-bool isActive(const Session &session, qsizetype index)
+bool isWorkedIn(const Session &session, qsizetype index)
 {
     return index == 0 || (isSet(session.lastPromptAt) &&
                           session.repos.at(index).touchedAt + kTouchAgain > session.lastPromptAt);
+}
+
+// The main checkout, while the session works in a worktree of the same repository: it is only where
+// the work starts from.
+bool isStartingPoint(const Session &session, qsizetype index)
+{
+    const Repo &repo = session.repos.at(index);
+    if (repo.isWorktree || repo.repo.isEmpty())
+        return false;
+    for (qsizetype i = 0; i < session.repos.size(); ++i) {
+        const Repo &other = session.repos.at(i);
+        if (other.isWorktree && other.repo == repo.repo && isWorkedIn(session, i))
+            return true;
+    }
+    return false;
+}
+
+bool isActive(const Session &session, qsizetype index)
+{
+    return isWorkedIn(session, index) && !isStartingPoint(session, index);
 }
 
 // Not merged or closed. One that no forge told of can be open.
