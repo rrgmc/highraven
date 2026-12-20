@@ -25,9 +25,11 @@ QString toText(Reading reading)
     case Reading::Tokens:
         return u"tokens"_s;
     case Reading::Steps:
+        return u"steps"_s;
+    case Reading::Account:
         break;
     }
-    return u"steps"_s;
+    return u"account"_s;
 }
 
 QString nameOf(Reading reading)
@@ -50,9 +52,11 @@ QString nameOf(Reading reading)
     case Reading::Tokens:
         return u"the use of tokens"_s;
     case Reading::Steps:
+        return u"broken off turns"_s;
+    case Reading::Account:
         break;
     }
-    return u"broken off turns"_s;
+    return u"its account"_s;
 }
 
 bool FormatCheck::expect(Reading reading, bool isWell, const QString &why)

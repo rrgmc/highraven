@@ -141,14 +141,23 @@ std::optional<ChildCommand> accountCommand(const QString &program, const QString
     return command;
 }
 
-std::optional<ClaudeAccount> accountIn(const QByteArray &output)
+std::optional<ClaudeAccount> accountIn(const QByteArray &output, QString *why)
 {
     const QJsonObject answer = QJsonDocument::fromJson(output).object();
     const QJsonValue isSignedIn = answer.value("loggedIn"_L1);
-    if (!isSignedIn.isBool())
+    if (!isSignedIn.isBool()) {
+        *why = u"auth status has no loggedIn"_s;
         return std::nullopt;
-    return ClaudeAccount{isSignedIn.toBool(), answer.value("email"_L1).toString(),
-                         answer.value("orgId"_L1).toString()};
+    }
+    const ClaudeAccount account{isSignedIn.toBool(), answer.value("email"_L1).toString(),
+                                answer.value("orgId"_L1).toString()};
+    // Without one of them it would pass for a key, or for another account.
+    if (account.isSignedIn && answer.value("authMethod"_L1) == "claude.ai"_L1 &&
+        (account.email.isEmpty() || account.organization.isEmpty())) {
+        *why = u"auth status has no email or no orgId"_s;
+        return std::nullopt;
+    }
+    return account;
 }
 
 } // namespace highraven

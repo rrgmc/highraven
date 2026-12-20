@@ -672,6 +672,9 @@ void SessionDetails::showTasks()
             if (isDone) {
                 if (RowPart *tick = line.shape(RowPart::Kind::Done, mark, mark))
                     tick->colour = rowcolours::good;
+            } else if (task.status == Task::Status::Failed) {
+                if (RowPart *cross = line.shape(RowPart::Kind::Failed, mark, mark))
+                    cross->colour = rowcolours::bad;
             } else {
                 line.skip((mark - dot) / 2);
                 if (RowPart *ring = line.shape(RowPart::Kind::Dot, dot, dot)) {
@@ -699,6 +702,7 @@ void SessionDetails::showTasks()
     QStringList said;
     for (const Task &task : tasks) {
         said << (task.status == Task::Status::Completed    ? tr("%1: done")
+                 : task.status == Task::Status::Failed     ? tr("%1: failed")
                  : task.status == Task::Status::InProgress ? tr("%1: in progress")
                                                            : tr("%1: to do"))
                     .arg(task.text);

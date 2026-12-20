@@ -449,6 +449,7 @@ void SessionQueues::addAccount(AgentEvent &read, bool isOfHook) const
         const AccountIds::Known account = m_accounts->of(read);
         event.accountId = account.id;
         event.accountPlace = account.place;
+        read.check.add(account.check);
     }
     if (event.accountId.isEmpty() && isKnown) {
         event.accountId = session->accountId;
