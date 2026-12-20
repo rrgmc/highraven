@@ -8,6 +8,7 @@
 #include <QPointer>
 #include <QTimer>
 
+#include <chrono>
 #include <functional>
 #include <memory>
 
@@ -36,6 +37,8 @@ public:
 
     // Also for pictures and tests.
     void showMachines(const QList<Machine> &machines);
+    // For the tests: how long until it asks again.
+    void setPause(std::chrono::milliseconds pause) { m_pause = pause; }
 
 protected:
     void showEvent(QShowEvent *event) override;
@@ -52,6 +55,7 @@ private:
     const OwnerClient m_owner;
     QList<Machine> m_machines;
     QTimer m_refresh;
+    std::chrono::milliseconds m_pause = std::chrono::seconds(5);
     QTreeWidget *m_list = nullptr;
     QLabel *m_problem = nullptr;
     QPushButton *m_remove = nullptr;

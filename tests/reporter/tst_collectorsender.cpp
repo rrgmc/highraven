@@ -2,8 +2,7 @@
 #include "QueueFixture.h"
 #include "paired/CollectorWatch.h"
 #include "reporter/Outbox.h"
-
-#include <QTest>
+#include "support/Wait.h"
 
 #include <algorithm>
 #include <memory>
@@ -110,7 +109,8 @@ void CollectorSenderTest::start(const QList<KnownCollector> &collectors)
     pair(collectors.isEmpty() ? QList<KnownCollector>{m_collector->known()} : collectors);
     m_watch = std::make_unique<CollectorWatch>(
         m_fixture->paths, TokenKind::Reporter,
-        CollectorLink::Timing{.lookEvery = 1min, .firstPause = 10ms, .lastPause = 40ms});
+        CollectorLink::Timing{
+            .lookEvery = 1min, .firstPause = 10ms, .lastPause = 40ms, .searchFor = 50ms});
     QString error;
     QVERIFY2(m_watch->start(&error), qPrintable(error));
     m_outbox = std::make_unique<Outbox>(m_fixture->paths, *m_watch, m_options);

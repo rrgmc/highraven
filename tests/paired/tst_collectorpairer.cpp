@@ -2,10 +2,10 @@
 #include "paired/CollectorPairer.h"
 #include "secure/TestTls.h"
 #include "support/TestFolder.h"
+#include "support/Wait.h"
 
 #include <QSignalSpy>
 #include <QTcpServer>
-#include <QTest>
 
 using namespace highraven;
 using namespace highraven::testing;

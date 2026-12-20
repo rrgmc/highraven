@@ -9,10 +9,10 @@
 #include "reporter/Notices.h"
 #include "secure/TestTls.h"
 #include "support/AwayPort.h"
+#include "support/Wait.h"
 
 #include <QSignalSpy>
 #include <QTemporaryDir>
-#include <QTest>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -167,7 +167,8 @@ void ReporterNoticesTest::start(std::chrono::milliseconds lookEvery)
     pair();
     m_watch = std::make_unique<CollectorWatch>(
         *m_paths, TokenKind::Reporter,
-        CollectorLink::Timing{.lookEvery = lookEvery, .firstPause = 20ms, .lastPause = 50ms},
+        CollectorLink::Timing{
+            .lookEvery = lookEvery, .firstPause = 20ms, .lastPause = 50ms, .searchFor = 50ms},
         clock);
     QString error;
     QVERIFY2(m_watch->start(&error), qPrintable(error));

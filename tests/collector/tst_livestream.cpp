@@ -1,5 +1,6 @@
 #include "FakeForges.h"
 #include "TestServer.h"
+#include "support/Wait.h"
 
 #include "collector/SocketOptions.h"
 
@@ -8,7 +9,6 @@
 #include <QSignalSpy>
 #include <QSslSocket>
 #include <QTcpSocket>
-#include <QTest>
 
 #include <memory>
 #include <vector>

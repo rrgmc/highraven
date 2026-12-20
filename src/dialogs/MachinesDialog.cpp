@@ -90,7 +90,7 @@ void MachinesDialog::ask(const QByteArray &method, const QByteArray &path)
                     say({});
                 if (isList && answer.status == 200)
                     showMachines(fromJsonArray<Machine>(json.value("machines"_L1).toArray()));
-                m_refresh.start(isList ? 5s : 0s); // at once after a change
+                m_refresh.start(isList ? m_pause : 0ms); // at once after a change
             });
 }
 

@@ -5,10 +5,10 @@
 #include "secure/TestTls.h"
 #include "secure/Tls.h"
 #include "support/TestFolder.h"
+#include "support/Wait.h"
 
 #include <QSignalSpy>
 #include <QTcpSocket>
-#include <QTest>
 #include <QTimer>
 
 using namespace highraven;
@@ -22,7 +22,11 @@ namespace
 // Quick, so that the tests need not wait.
 CollectorLink::Timing quick()
 {
-    return {50ms, 50ms, 200ms, 5s};
+    return {.lookEvery = 50ms,
+            .firstPause = 50ms,
+            .lastPause = 200ms,
+            .searchFor = 100ms,
+            .lookAtFiles = 200ms};
 }
 
 KnownCollector pairedWith(const RunningCollector &collector, const QString &name)
@@ -269,7 +273,7 @@ void CollectorWatchTest::staysWhileItsStreamLives()
     bool wasLost = false;
     connect(&link, &CollectorLink::stateChanged, this,
             [&] { wasLost = wasLost || !link.isAnswering(); });
-    QTest::qWait(1500); // it looks every 50 ms, and a search would take a second
+    QTest::qWait(500); // it looks every 50 ms, and a search would take 100
     QVERIFY(stream);
     QVERIFY(!wasLost);
     QVERIFY(link.isAnswering());
@@ -285,7 +289,10 @@ void CollectorWatchTest::findsItAgainAtAnotherPort()
 {
     // In the same folder, as a test copy asks for collectors at a port of its own.
     RunningCollector own(folder(u"this"_s), u"Own"_s);
-    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    // It ends with the answer, and the next search would only come after a minute.
+    CollectorLink::Timing timing = quick();
+    timing.searchFor = 5s;
+    CollectorWatch watch(*m_paths, TokenKind::Reporter, timing);
     QVERIFY(watch.start());
     QTRY_VERIFY(watch.current() && watch.current()->isAnswering());
     const quint16 before = own.port();

@@ -2,11 +2,11 @@
 #include "paired/CollectorPairer.h"
 #include "secure/Tls.h"
 #include "support/TestFolder.h"
+#include "support/Wait.h"
 #include "ui/data/CollectorData.h"
 #include "ui/data/PairedChoice.h"
 
 #include <QSignalSpy>
-#include <QTest>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -29,7 +29,10 @@ private slots:
 private:
     QString folder(const QString &name) const { return m_folder->filePath(name); }
     AppPaths paths() const { return AppPaths(folder(u"this"_s)); }
-    static CollectorLink::Timing quick() { return {50ms, 50ms, 200ms, 5s}; }
+    static CollectorLink::Timing quick()
+    {
+        return {.lookEvery = 50ms, .firstPause = 50ms, .lastPause = 200ms, .searchFor = 100ms};
+    }
     void pairWith(RunningCollector &collector)
     {
         allowNext(collector->pairing());

@@ -1,4 +1,5 @@
 #include "secure/MachinePairer.h"
+#include "support/Wait.h"
 
 #include "platform/core/PrivateFiles.h"
 #include "secure/CollectorPairing.h"
@@ -12,7 +13,6 @@
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTemporaryDir>
-#include <QTest>
 
 using namespace highraven;
 using namespace std::chrono_literals;

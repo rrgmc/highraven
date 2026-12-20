@@ -5,6 +5,7 @@
 #include "collector/PairingDesk.h"
 #include "secure/LocalPairing.h"
 #include "secure/PrivateStore.h"
+#include "secure/TestServer.h"
 #include "support/AwayPort.h"
 
 #include <QFile>
@@ -38,6 +39,8 @@ public:
         if (!writePrivate(m_paths.configFile(App::Collector), QJsonDocument(config).toJson(),
                           &error))
             qFatal("cannot configure a collector: %s", qPrintable(error));
+        // Making a key takes a while, and no test here is about it.
+        putTestIdentity(m_paths.dataFolder(App::Collector), QStringLiteral("running ") + m_name);
         m_collector = std::make_unique<Collector>(m_paths, Collector::Options());
         if (m_collector->start() != InstanceLock::Result::Taken)
             qFatal("a collector does not start: %s", qPrintable(m_collector->errorString()));

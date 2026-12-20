@@ -12,6 +12,7 @@
 #include "secure/OwnerClient.h"
 #include "secure/TestTls.h"
 #include "support/TestFolder.h"
+#include "support/Wait.h"
 
 #include <QDir>
 #include <QElapsedTimer>
@@ -21,7 +22,6 @@
 #include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTcpServer>
-#include <QTest>
 
 #include <memory>
 

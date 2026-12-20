@@ -10,6 +10,7 @@
 #include "secure/OwnerClient.h"
 #include "secure/Tls.h"
 #include "support/TestFolder.h"
+#include "support/Wait.h"
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -19,7 +20,6 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSignalSpy>
-#include <QTest>
 #include <QTreeWidget>
 
 using namespace highraven;
@@ -253,6 +253,7 @@ void CollectorDialogsTest::machines()
     pairWith(collector);
     const auto client = ownerOf(collector);
     MachinesDialog dialog(client.get(), u"Home"_s, [&] { return ownerOf(collector); });
+    dialog.setPause(200ms);
     dialog.show();
     auto *found = dialog.findChild<QTreeWidget *>(u"machines"_s);
     QTRY_COMPARE(found->topLevelItemCount(), 1);
@@ -383,7 +384,8 @@ void CollectorDialogsTest::whichOneIsMain()
     RunningCollector office(folder(u"office"_s), u"Office"_s);
     pairWith(home);
     pairWith(office);
-    const CollectorLink::Timing quick{50ms, 50ms, 200ms, 5s};
+    const CollectorLink::Timing quick{
+        .lookEvery = 50ms, .firstPause = 50ms, .lastPause = 200ms, .searchFor = 100ms};
     CollectorWatch watch(*m_paths, TokenKind::Ui, quick);
     QString error;
     QVERIFY2(watch.start(&error), qPrintable(error));
