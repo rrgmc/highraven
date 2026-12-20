@@ -20,6 +20,9 @@ public:
 
     QList<GroupLevel> group() const { return m_group; }
 
+signals:
+    void changed();
+
 private:
     void show();
     void choose(int level, int index);

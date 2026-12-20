@@ -52,7 +52,7 @@ private slots:
         const int timesSet = a->timesSet;
 
         a->choose("running");
-        QCOMPARE(layout::findPanel(tree(), "a")->settings.value("filter").toString(),
+        QCOMPARE(layout::findPanel(tree(), "a")->shownSettings().value("filter").toString(),
                  QStringLiteral("running"));
         QCOMPARE(FakePanel::made, 0);
         QCOMPARE(panel({0}), a);
@@ -62,7 +62,7 @@ private slots:
 
         // Changed elsewhere, it is told.
         Panel changed = *layout::findPanel(tree(), "a");
-        changed.settings.insert("filter", "idle");
+        changed.unsaved->insert("filter", "idle");
         store->setPanel(id, changed);
         QCOMPARE(a->timesSet, timesSet + 1);
         QCOMPARE(a->settings().value("filter").toString(), QStringLiteral("idle"));
@@ -77,6 +77,30 @@ private slots:
         QCOMPARE(FakePanel::made, 1);
         QCOMPARE(panel({0}), a);
         QCOMPARE(panel({2}), b);
+    }
+
+    // A change lasts as long as the program, and a start shows what was saved.
+    void aChangeIsNotSavedByItself()
+    {
+        show(panelCell("a"));
+        panel({})->choose("running");
+        panel({})->save();
+        panel({})->choose("idle");
+        QCOMPARE(frame({})->title(), QStringLiteral("idle"));
+
+        // A dashboard that is closed and opened again.
+        page = std::make_unique<DashboardPage>(
+            DashboardServices{*store, *registry, *editor, *locks, nullptr}, id);
+        QCOMPARE(panel({})->settings().value("filter").toString(), QStringLiteral("idle"));
+        QCOMPARE(panel({})->saved().value("filter").toString(), QStringLiteral("running"));
+
+        page.reset();
+        QVERIFY(store->flush());
+        DashboardStore next(folder->path());
+        next.load();
+        const Panel *loaded = layout::findPanel(*next.layout(id), "a");
+        QVERIFY(loaded && !loaded->unsaved);
+        QCOMPARE(loaded->shownSettings().value("filter").toString(), QStringLiteral("running"));
     }
 
     void counts()
@@ -159,7 +183,7 @@ private slots:
         QVERIFY(!b->isVisible());
         // Its filter still works.
         a->choose("x");
-        QCOMPARE(layout::findPanel(tree(), "a")->settings.value("filter").toString(),
+        QCOMPARE(layout::findPanel(tree(), "a")->shownSettings().value("filter").toString(),
                  QStringLiteral("x"));
         QVERIFY(page->isMaximised());
 

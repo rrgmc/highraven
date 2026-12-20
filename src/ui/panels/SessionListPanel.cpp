@@ -82,19 +82,13 @@ QString SessionListPanel::counts() const
                : all;
 }
 
-void SessionListPanel::change(const SessionListSettings &settings)
-{
-    m_model->setSettings(settings);
-    updateState();
-    emit settingsChanged();
-}
-
 void SessionListPanel::editSettings()
 {
-    PanelSettingsDialog dialog(collector(), m_model->settings(), window());
+    PanelSettingsDialog dialog(collector(), m_model->settings(),
+                               SessionListSettings::fromJson(saved()), window());
     if (dialog.exec() != QDialog::Accepted)
         return;
-    change(dialog.settings());
+    change(dialog.settings().toJson(), dialog.isToSave() ? Keep::Saved : Keep::UntilTheEnd);
 }
 
 DataPanel::Message SessionListPanel::emptyMessage() const
@@ -110,6 +104,19 @@ DataPanel::Message SessionListPanel::emptyMessage() const
 void SessionListPanel::collapse(const QString &path, bool isCollapsed)
 {
     m_model->setCollapsed(path, isCollapsed);
+    saveCollapsed();
+}
+
+// At once, and nothing else with it: which groups are open is no choice to think about.
+void SessionListPanel::saveCollapsed()
+{
+    const QString key = u"collapsed"_s;
+    QJsonObject kept = saved();
+    if (const QJsonValue collapsed = settings().value(key); collapsed.isUndefined())
+        kept.remove(key);
+    else
+        kept.insert(key, collapsed);
+    setSaved(kept);
     emit settingsChanged();
 }
 
@@ -173,7 +180,7 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
         const auto all = [&](const QString &text, bool areCollapsed) {
             menu->addAction(text, this, [this, areCollapsed] {
                 m_model->setAllCollapsed(areCollapsed);
-                emit settingsChanged();
+                saveCollapsed();
             });
         };
         all(tr("Expand All Groups"), false);
@@ -194,7 +201,7 @@ void SessionListPanel::addMenuActions(QMenu *menu)
         QAction *action = order->addAction(nameOf(choice), this, [this, choice] {
             SessionListSettings changed = m_model->settings();
             changed.order = choice;
-            change(changed);
+            change(changed.toJson());
         });
         action->setCheckable(true);
         action->setChecked(settings.order == choice);
@@ -204,7 +211,7 @@ void SessionListPanel::addMenuActions(QMenu *menu)
         QAction *action = menu->addAction(text, this, [this, member] {
             SessionListSettings changed = m_model->settings();
             changed.*member = !(changed.*member);
-            change(changed);
+            change(changed.toJson());
         });
         action->setCheckable(true);
         action->setChecked(settings.*member);
@@ -212,6 +219,7 @@ void SessionListPanel::addMenuActions(QMenu *menu)
     add(tr("Summaries"), &SessionListSettings::summaries);
     add(tr("Ended Sessions"), &SessionListSettings::ended);
     add(tr("Archived Sessions"), &SessionListSettings::archived);
+    addSaveActions(menu);
     SessionCommands::addManageCategories(menu, collector());
 }
 

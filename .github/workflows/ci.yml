@@ -1,0 +1,96 @@
+# Managed by personal-rules (v0.15.0); /personal-rules:check compares it with the template.
+name: CI
+
+# Pull request runs are titled "PR #<number>: <title>"; an empty run-name keeps GitHub's default.
+run-name: >-
+  ${{ github.event_name == 'pull_request'
+  && format('PR #{0}: {1}', github.event.pull_request.number, github.event.pull_request.title)
+  || '' }}
+
+on:
+  push:
+    branches: [master]
+  # labeled/unlabeled: the label ci:full runs every platform; adding or removing it re-runs CI.
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  # The merge queue's runs, when the repository turns the queue on; they run every platform.
+  merge_group:
+  # The release runs this workflow on the tag, with every platform, before it publishes.
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run; every other run has a group of its own, because
+# a group keeps one waiting run and cancels the rest, and the full runs on master must all finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # docs, version or code, and which parts changed: docs-only and version-only changes skip builds.
+  # Tiered CI: a pull request builds on Linux; pushes to master, the merge queue, releases and the
+  # label ci:full run every platform. `ci-mode: full` in .github/personal-rules.yml runs every
+  # platform every time (/personal-rules:ci-mode full).
+  changes:
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.15.0
+    with:
+      version-files: CMakeLists.txt
+      # What no build or test reads. The installers and the archives are only made and tried by the
+      # release, and sanitizers.yml uses tools/linux. packaging/linux/desktop has a test.
+      ignore: >-
+        Taskfile.yml .clang-format .dockerignore licenses/ probes/ tools/linux/
+        packaging/macos/ packaging/windows/ packaging/linux/*.sh packaging/linux/Dockerfile*
+      # Code only one platform compiles: changing it also runs that platform on a pull request.
+      # The _posix files are also macOS's. Linux always runs.
+      platforms: |
+        windows: *_windows.* resources/*.ico scripts/setup.ps1
+        macos: *_mac.* *_posix.* resources/*.icns scripts/setup.sh
+      # These hold conditions for every platform.
+      full-paths: CMakeLists.txt cmake/HighRavenQt.cmake cmake/HighRavenTargets.cmake cmake/HighRavenPrecompiled.*
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.main == 'true'
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v0.15.0
+    with:
+      full: ${{ needs.changes.outputs.full }}  # all platforms only when it matters
+      platforms: ${{ needs.changes.outputs.platforms }}  # and one platform when its own code changed
+      # Not windows-2022, as the release: some of its images lack the unzip that installs ccache.
+      # Presets without precompiled headers, which ccache serves badly and which hide a forgotten
+      # include, and without the Intel half of the macOS programs, which the release builds.
+      matrix: >-
+        [
+          {"os": "ubuntu-24.04", "preset": "linux", "setup": "sh scripts/setup.sh"},
+          {"os": "windows-2025", "preset": "windows-ci", "setup": "pwsh -File scripts/setup.ps1"},
+          {"os": "macos-26", "preset": "macos-ci", "setup": "sh scripts/setup.sh"}
+        ]
+      quick-matrix: '[{"os": "ubuntu-24.04", "preset": "linux", "setup": "sh scripts/setup.sh"}]'
+      # As tools/linux/Dockerfile has them.
+      linux-packages: >-
+        ninja-build libssl-dev libgssapi-krb5-2 libdbus-1-3 libegl-dev libfontconfig1 libfreetype6
+        libgl-dev libopengl-dev libxkbcommon0 fonts-dejavu-core
+
+  # Fragments in changelog.d/; passes when the repository keeps none.
+  changelog:
+    needs: changes
+    if: github.event_name == 'pull_request'
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v0.15.0
+
+  # The only check branch protection requires. Skipped jobs pass, so jobs can be added without
+  # touching the protection: list every other job in needs.
+  ci-result:
+    name: CI result
+    needs: [changes, build, changelog]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in success | skipped) ;; *) exit 1 ;; esac
+          done

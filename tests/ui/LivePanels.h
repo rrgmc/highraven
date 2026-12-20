@@ -36,6 +36,7 @@ struct LivePanels {
     std::unique_ptr<PanelWidget> make(const QString &type, const QJsonObject &settings = {})
     {
         std::unique_ptr<PanelWidget> panel(panels.registry.type(type).createWidget(nullptr));
+        panel->setSaved(settings);
         panel->setSettings(settings);
         return panel;
     }

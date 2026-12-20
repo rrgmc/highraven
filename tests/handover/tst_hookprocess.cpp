@@ -122,7 +122,9 @@ void HookProcessTest::handsOver()
     QVERIFY(!event.spooled);
     QVERIFY(before.msecsTo(event.at) >= -50);
     QVERIFY(event.at <= event.arrived);
-    QCOMPARE(copy.spoolFiles(), QStringList());
+    // Reporter keeps a copy there while the event is not handled, which here is until the hook's
+    // process has ended. One that the hook itself spooled would show above or below.
+    QTRY_COMPARE(copy.spoolFiles(), QStringList());
     QVERIFY(!triedToStart(copy));
 }
 

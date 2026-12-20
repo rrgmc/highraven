@@ -16,6 +16,7 @@ namespace highraven
 class NoteBar;
 class RowListView;
 class SessionWindows;
+struct FilterSettings;
 
 // What the panels over sessions work with. One set for the whole program.
 struct PanelServices {
@@ -35,6 +36,7 @@ public:
 
     QWidget *headerWidget() override;
     void addMenuActions(QMenu *menu) override;
+    void setSaved(const QJsonObject &settings) override;
 
 protected:
     // Once, from the constructor. The panel shows it.
@@ -47,7 +49,16 @@ protected:
 
     // Opens the form, and takes what it says.
     virtual void editSettings() = 0;
+    // The same for a panel that has only a filter.
+    void editFilter(FilterSettings settings);
     virtual SessionFilter filter() const = 0;
+    // Whether what it shows is what is saved.
+    virtual bool isSaved() const = 0;
+    enum class Keep { UntilTheEnd, Saved };
+    // What the user chose: shows it, and saves it if asked to.
+    void change(const QJsonObject &settings, Keep keep = Keep::UntilTheEnd);
+    // The commands that save what it shows, and go back to what is saved.
+    void addSaveActions(QMenu *menu);
     // While hidden, a panel does no work.
     virtual void setActive(bool active) = 0;
 

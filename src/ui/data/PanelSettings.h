@@ -9,6 +9,9 @@
 namespace highraven
 {
 
+// Whether both let the same sessions in, whatever the order of their values.
+bool isSame(const SessionFilter &a, const SessionFilter &b);
+
 // What every panel over sessions keeps: {"filter": {...}}. In each of these, what a newer version
 // put into the settings is written back as it was.
 struct FilterSettings {
@@ -49,5 +52,7 @@ struct SessionListSettings {
     static SessionListSettings fromJson(const QJsonObject &json);
     QJsonObject toJson() const;
 };
+// Whether both show the same. Which groups are collapsed does not count.
+bool isSame(const SessionListSettings &a, const SessionListSettings &b);
 
 } // namespace highraven

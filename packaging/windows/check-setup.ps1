@@ -1,6 +1,7 @@
 # Tries a finished setup: installs a test copy in a temporary folder, upgrades it while its programs
-# run and hooks come in, and removes it. Shows no window, and leaves the installed copy, the user's
-# home folder and the agents' settings alone.
+# run and hooks come in, silently and through its pages, and removes it. Shows no window, as the pages
+# are on a desktop of their own, and leaves the installed copy, the user's home folder and the agents'
+# settings alone.
 #
 #   powershell -ExecutionPolicy Bypass -File packaging\windows\check-setup.ps1 <setup> <Qt folder>
 #
@@ -60,7 +61,144 @@ function Install-Copy { Invoke-Program $Setup "/S /TEST /D=$folder" }
 
 function Get-Settings { Get-Content (Join-Path $claude 'settings.json') -Raw }
 
+# A desktop that is never shown. Windows takes messages only from a thread on the same one.
+Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+
+public sealed class HiddenDesktop
+{
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct StartupInfo
+    {
+        public int size; public string reserved, desktop, title;
+        public int x, y, width, height, columns, rows, fill, flags;
+        public short show, reservedSize; public IntPtr reservedData, input, output, error;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct ProcessInfo { public IntPtr process, thread; public int processId, threadId; }
+    delegate bool Visit(IntPtr window, IntPtr data);
+
+    [DllImport("user32", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern IntPtr CreateDesktop(string name, IntPtr device, IntPtr mode, int flags, uint access, IntPtr security);
+    [DllImport("user32", SetLastError = true)] static extern bool SetThreadDesktop(IntPtr desktop);
+    [DllImport("user32")] static extern bool EnumDesktopWindows(IntPtr desktop, Visit visit, IntPtr data);
+    [DllImport("user32")] static extern bool EnumChildWindows(IntPtr window, Visit visit, IntPtr data);
+    [DllImport("user32")] static extern int GetWindowThreadProcessId(IntPtr window, out int process);
+    [DllImport("user32")] static extern IntPtr GetDlgItem(IntPtr window, int id);
+    [DllImport("user32")] static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32", CharSet = CharSet.Unicode)]
+    static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
+    [DllImport("user32", CharSet = CharSet.Unicode)]
+    static extern IntPtr SendMessageTimeout(IntPtr window, int message, IntPtr first, IntPtr second, int flags, int ms, out IntPtr answer);
+    [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool CreateProcess(string program, StringBuilder line, IntPtr a, IntPtr b, bool inherit, int flags, IntPtr environment, string folder, ref StartupInfo start, out ProcessInfo started);
+    [DllImport("kernel32")] static extern bool CloseHandle(IntPtr handle);
+
+    readonly string name = "highraven-check-" + Guid.NewGuid().ToString("N");
+    readonly IntPtr desktop;
+
+    public HiddenDesktop()
+    {
+        desktop = CreateDesktop(name, IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, IntPtr.Zero);
+        if (desktop == IntPtr.Zero) throw new Win32Exception();
+    }
+
+    public Process Start(string line)
+    {
+        var start = new StartupInfo { desktop = name };
+        start.size = Marshal.SizeOf(start);
+        ProcessInfo started;
+        if (!CreateProcess(null, new StringBuilder(line), IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, null, ref start, out started))
+            throw new Win32Exception();
+        var process = Process.GetProcessById(started.processId);
+        CloseHandle(started.process);
+        CloseHandle(started.thread);
+        return process;
+    }
+
+    // Presses the button that goes on, when it can be pressed and is not yet `last`. Says what it was.
+    public string GoOn(Process setup, string last)
+    {
+        return On(setup, window => {
+            var button = GetDlgItem(window, 1);
+            var text = Text(button);
+            if (text != last && IsWindowEnabled(button)) Send(window, 0x111, 1, button); // WM_COMMAND
+            return text;
+        });
+    }
+
+    // The box with this text: 1 is ticked, 0 is not, -1 is not there.
+    public int Box(Process setup, string text) { return On(setup, window => (int)Send(FindBox(window, text), 0xF0, 0, IntPtr.Zero), -1); }
+    public void Untick(Process setup, string text) { On(setup, window => (int)Send(FindBox(window, text), 0xF1, 0, IntPtr.Zero), -1); }
+
+    static IntPtr FindBox(IntPtr window, string text)
+    {
+        var found = IntPtr.Zero;
+        EnumChildWindows(window, (child, data) => {
+            if (Text(child) == text && IsWindowVisible(child)) found = child;
+            return found == IntPtr.Zero;
+        }, IntPtr.Zero);
+        if (found == IntPtr.Zero) throw new InvalidOperationException("no box: " + text);
+        return found;
+    }
+
+    static string Text(IntPtr window)
+    {
+        var text = new StringBuilder(200);
+        GetWindowText(window, text, text.Capacity);
+        return text.ToString().Replace("&", "");
+    }
+
+    static IntPtr Send(IntPtr window, int message, int first, IntPtr second)
+    {
+        IntPtr answer;
+        SendMessageTimeout(window, message, (IntPtr)first, second, 0, 10000, out answer);
+        return answer;
+    }
+
+    T On<T>(Process setup, Func<IntPtr, T> act, T none = default(T))
+    {
+        T result = none;
+        Exception failure = null;
+        var thread = new Thread(() => {
+            try {
+                if (!SetThreadDesktop(desktop)) throw new Win32Exception();
+                var found = IntPtr.Zero;
+                EnumDesktopWindows(desktop, (window, data) => {
+                    int owner;
+                    GetWindowThreadProcessId(window, out owner);
+                    if (owner == setup.Id && IsWindowVisible(window) && GetDlgItem(window, 1) != IntPtr.Zero) found = window;
+                    return true;
+                }, IntPtr.Zero);
+                if (found != IntPtr.Zero) result = act(found);
+            } catch (Exception e) { failure = e; }
+        });
+        thread.Start();
+        thread.Join();
+        if (failure != null) throw failure;
+        return result;
+    }
+}
+'@
+
+# An upgrade through the pages, up to the last one, which it leaves open.
+function Start-Upgrade([HiddenDesktop]$Desktop) {
+    $pages = $Desktop.Start("`"$Setup`" /TEST /D=$folder")
+    if (-not (Wait-Until { $Desktop.GoOn($pages, 'Finish') -eq 'Finish' } 120)) {
+        Stop-Process -Id $pages.Id -Force
+        throw 'the setup does not come to its last page'
+    }
+    return $pages
+}
+
 $all = 'highraven highraven-collector-tray highraven-reporter-tray'
+$withoutWindow = 'highraven-collector-tray highraven-reporter-tray'
 $environment = @{
     USERPROFILE = $userHome; HIGHRAVEN_NO_SYSTEM = '1'; QT_QPA_PLATFORM = 'offscreen'
     QT_QPA_PLATFORM_PLUGIN_PATH = (Join-Path $Qt 'plugins\platforms')
@@ -145,6 +283,24 @@ try {
         })
     Test-That 'nothing old is left' (-not (Test-Path (Join-Path $folder 'highraven-hook.old')))
     Test-That "the user's file stays" (Test-Path (Join-Path $folder 'mine.txt'))
+
+    # ---- Upgrades through the pages: the window waits for the last one
+    $desktop = New-Object HiddenDesktop
+    $box = 'Start High Raven'
+    $pages = Start-Upgrade $desktop
+    Test-That 'with pages, Reporter and the collector start at once' (Wait-Until { (Get-RunningNames) -match $withoutWindow })
+    Start-Sleep -Seconds 2 # for a window that should not come
+    Test-That "and the window waits for the last page: $(Get-RunningNames)" ((Get-RunningNames) -eq $withoutWindow)
+    Test-That 'whose box is ticked' ($desktop.Box($pages, $box) -eq 1)
+    $desktop.Untick($pages, $box)
+    $null = $desktop.GoOn($pages, '')
+    Test-That 'it ends' ($pages.WaitForExit(30000))
+    Start-Sleep -Seconds 2
+    Test-That 'without the tick the window stays closed' ((Get-RunningNames) -eq $withoutWindow)
+    $pages = Start-Upgrade $desktop
+    $null = $desktop.GoOn($pages, '')
+    Test-That 'with it the window opens' ($pages.WaitForExit(30000) -and (Wait-Until { (Get-RunningNames) -eq $all }))
+    Test-That 'and each program runs once' (Wait-Until { @(Get-Running).Count -eq 3 })
 
     # ---- An upgrade that cannot be
     $busy = [IO.File]::Open((Join-Path $folder 'Qt6Core.dll'), 'Open', 'Read', 'Read')

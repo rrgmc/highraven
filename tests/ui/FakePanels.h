@@ -29,6 +29,11 @@ public:
         m_settings.insert(QStringLiteral("filter"), filter);
         emit settingsChanged();
     }
+    void save()
+    {
+        setSaved(m_settings);
+        emit settingsChanged();
+    }
     void count(const QString &counts)
     {
         m_counts = counts;

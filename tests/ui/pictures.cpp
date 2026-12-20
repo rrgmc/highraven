@@ -316,8 +316,15 @@ struct Pictures {
         panels.data.start();
         window.start();
         wait([&] { return panels.data.isLive(); });
-        for (const SessionPointer &known : panels.data.sessions().values())
-            panels.data.put(samples::withForge(known->session, currentTime()));
+        for (const SessionPointer &known : panels.data.sessions().values()) {
+            Session session = samples::withForge(known->session, currentTime());
+            // Its details have the button that opens it, with a menu where the app is installed.
+            if (session.id == "claude:release") {
+                session.open.web = "https://claude.ai/code/session_01AB";
+                session.open.app = "claude://claude.ai/code/session_01AB";
+            }
+            panels.data.put(session);
+        }
         auto *list = window.findChild<RowListView *>("sessionList");
         wait([&] { return list->model()->rowCount() > 10; });
         wait([&] {
@@ -387,12 +394,18 @@ struct Pictures {
         SessionListSettings settings;
         settings.filter.state.exclude = {"ended"};
         settings.filter.project.include = {"example/shop", "example/gone"};
-        PanelSettingsDialog form(panels.data, settings, &window);
+        PanelSettingsDialog form(panels.data, settings, settings, &window);
         form.show();
         take(form, "filter-form");
         form.resize(380, 620);
         take(form, "filter-form-narrow");
         form.hide();
+        PanelSettingsDialog unsaved(panels.data, settings, SessionListSettings(), &window);
+        unsaved.show();
+        take(unsaved, "filter-form-not-saved");
+        unsaved.resize(380, 620);
+        take(unsaved, "filter-form-not-saved-narrow");
+        unsaved.hide();
         CategoriesDialog categories(panels.data, &window);
         categories.show();
         take(categories, "categories");

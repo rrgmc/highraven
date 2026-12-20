@@ -3,7 +3,8 @@
 ;
 ; - For the user who runs it, with no administrator: everything else of High Raven is the user's too.
 ; - An upgrade stops what runs from its folder, and nothing that runs from another one, and starts it
-;   again at the end. Hooks go on meanwhile: theirs is the one program that is never missing.
+;   again at the end, the window only after the last page. Hooks go on meanwhile: theirs is the one
+;   program that is never missing.
 ; - Removing High Raven takes the hooks out of the agents' settings first, as one whose program is
 ;   gone shows an error in every session. The user's data stays.
 ;
@@ -286,6 +287,11 @@ Section "-end"
   !insertmacro applyAtLogon ${SecReporterStart} $ReporterAtLogon "highraven-reporter.exe"
   !insertmacro applyAtLogon ${SecCollectorStart} $CollectorAtLogon "highraven-collector.exe"
   Delete "$INSTDIR\highraven-hook.old" ; when it ran until now
+  ; Reporter and the collector at once, as events wait for them. The window only when the last page is
+  ; closed with its box ticked (startAll), where there is such a page.
+  ${IfNot} ${Silent}
+    StrCpy $UiRan 0
+  ${EndIf}
   Call startAgain
   !insertmacro hasService $R0
   ${If} $R0 == 1

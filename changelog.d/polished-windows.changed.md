@@ -1,0 +1,3 @@
+- The filter window has a new look: its choices stand in cards, with round buttons that show the colour of each state and category, and switches for what a list shows.
+- The details window has a new look: a header with the session's state and its commands, and cards for the summary, repositories, working time, tokens and facts.
+- The timeline in the details window joins its entries with a line, and says how long each state lasted.

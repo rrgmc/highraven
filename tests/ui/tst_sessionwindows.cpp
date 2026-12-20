@@ -20,6 +20,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QScrollBar>
 #include <QSplitter>
 #include <QTemporaryDir>
@@ -227,8 +228,12 @@ private slots:
         };
         QVERIFY(text("question").startsWith("The old layout is still used"));
         QVERIFY(text("summary").startsWith("Moved the button"));
-        QVERIFY(text("tokens").contains("claude-opus-5-5"));
-        QVERIFY(text("times").contains("working"));
+        QVERIFY(text("context").contains("of 200k tokens"));
+        QVERIFY(text("contextShare").endsWith('%'));
+        QVERIFY(text("tokensNote").isEmpty());
+        QVERIFY(factsOf(*details).contains("claude-opus-5-5"));
+        for (const char *name : {"timeWorking", "timeWaiting", "timeIdle"})
+            QVERIFY2(!text(name).isEmpty(), name);
         auto *timeline = details->findChild<RowListView *>("timeline");
         QTRY_VERIFY(timeline->model()->rowCount() > 5);
 
@@ -243,7 +248,7 @@ private slots:
         turn.id = "another-turn";
         turn.open = OpenLinks{"https://claude.ai/code/session_01AB", {}, {}};
         live->board().apply({turn});
-        QTRY_VERIFY(details->findChild<QLabel *>("question")->isHidden());
+        QTRY_VERIFY(!details->findChild<QLabel *>("question")->isVisible());
         QVERIFY(open->isVisible());
         QVERIFY(open->text().startsWith("Open in Claude"));
         QVERIFY(!factsOf(*details).contains("/remote-control"));
@@ -271,6 +276,47 @@ private slots:
         QTRY_VERIFY(!guard);
     }
 
+    // Each line has its dot, says how long a state lasted, and stays inside of the row.
+    void timelineRows()
+    {
+        QVERIFY(live->connect());
+        SessionDetails *details = live->panels.windows.open("claude:checkout");
+        const auto *view = details->findChild<RowListView *>("timeline");
+        QTRY_VERIFY(view->model()->rowCount() > 5);
+        const auto *model = qobject_cast<ActivityModel *>(view->model());
+        const auto *delegate = qobject_cast<RowDelegate *>(view->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*view);
+        for (const int width : {60, 120, 200, 400, 900}) {
+            int states = 0;
+            for (int row = 0; row < model->rowCount(); ++row) {
+                const QModelIndex index = model->index(row, 0);
+                const RowDrawing drawing = delegate->arrange(index, width, width, style);
+                QCOMPARE(drawing.height, delegate->heightOf(index, width, style));
+                int dots = 0;
+                QStringList texts;
+                for (const RowPart &part : drawing.parts) {
+                    QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
+                    QVERIFY(part.rect.top() >= 0 && part.rect.bottom() < drawing.height);
+                    dots += part.kind == RowPart::Kind::Dot ? 1 : 0;
+                    if (part.kind == RowPart::Kind::Text)
+                        texts << part.text;
+                }
+                if (width < 900)
+                    continue;
+                const ActivityRow *shown = model->at(index);
+                QCOMPARE(dots, shown->isDay() ? 0 : 1);
+                if (shown->isDay() || shown->entry.kind != ActivityKind::State)
+                    continue;
+                // The newest is the state that it is in, and lasts.
+                const QString last = texts.filter(QRegularExpression("^\\d+ (s|min|h)")).join(' ');
+                QCOMPARE(last.isEmpty(), states++ == 0);
+                QVERIFY(texts.filter("was ").isEmpty());
+            }
+            QVERIFY(width < 900 || states > 2);
+        }
+        details->close();
+    }
+
     // A guess says what it is made from, and what is never reported is named.
     void detailsOfAGuess()
     {
@@ -286,7 +332,7 @@ private slots:
                                 "This is a guess: PreToolUse run_command at %1, and nothing after "
                                 "it for 20 s.")
                      .arg(at));
-        QVERIFY(text("tokens").contains("No context window from Antigravity"));
+        QVERIFY(text("tokensNote").contains("No context window from Antigravity"));
         QVERIFY(factsOf(*details).contains("the end of a session, the context window"));
         details->close();
 
