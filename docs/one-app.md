@@ -1,0 +1,193 @@
+# One app, and secondary collectors
+
+Status: design, written 2026-12-20. Nothing of it is built. The work is in [milestones.md](milestones.md): [M14](milestones.md#m14-one-app), [M15](milestones.md#m15-secondary-collector), [M16](milestones.md#m16-a-secondary-for-other-computers) and [M17](milestones.md#m17-moving-to-a-new-primary). Until then the other documents describe what there is; each milestone corrects them.
+
+**Why.** A laptop away from home needs [a collector of its own](design.md#several-collectors). That works today, but it is a second app to install, start and set up, with an icon that is seldom used and settings that differ from those at home. So:
+
+- Reporter and the collector become **one app with one icon**, the same on every computer;
+- a collector can be a **secondary**: it takes its settings from the primary one, and stands in for it when that one cannot be reached.
+
+## Decisions
+
+| Topic | Decision | |
+|---|---|---|
+| Apps | One resident app for Reporter and the collector. The UI stays an app of its own | Decided |
+| Processes | Two: the app holds Reporter, and starts the headless collector | Decided |
+| Collector of a computer | **Primary**, **Secondary** or **Off**. One role, the same wherever the computer is. No profiles | Decided |
+| Primary | One single root for all computers. Secondaries copy from it alone, never from each other | Decided |
+| Settings of a secondary | Read-only there, whoever asks. They come only from the primary | Decided |
+| Tokens for GitHub and GitLab | Copied to the secondaries too | Decided |
+| Going over to a secondary | By my yes, and back by itself, [as today](design.md#the-main-collector) | Decided |
+| Who reports to a secondary | Its own computer. Others only with a switch, off at first, and paired with it separately | Decided |
+| Sessions of those others | They stay on that secondary. Collectors never send each other sessions | Decided |
+| Archiving, and a session's category | Can be changed on a secondary, and reach the primary later | Proposed |
+| ntfy | Only the primary sends it | Proposed |
+| When the primary is gone for good | A secondary that I choose becomes the primary, and the other computers move to it after a yes on each, without pairing again | Proposed |
+| The app's name and program | Reporter's, so its entry at sign-in and its permissions stay | Proposed |
+
+## One app
+
+| Program | Becomes |
+|---|---|
+| `highraven-reporter-tray` | the app: Reporter, the one icon, the settings of both, and the one that starts the collector |
+| `highraven-collector-tray` | goes |
+| `highraven-collector` | as it is: started by the app, or on a server, in a container or as a service |
+| `highraven-reporter`, `highraven-hook`, `highraven` | as they are |
+
+**Why not one process.** Reporter has to answer a hook within 200 ms on every computer. The collector has the database, the web server and the polling. In one process, a collector that hangs or crashes would take Reporter with it, and every change of the port would restart both. The headless collector has to exist anyway.
+
+### The app and the collector
+
+- **The app starts the collector when its role is not Off,** and starts it again when it ends by itself: after 5 s, then 1 min, then every 5 min, as [the Windows service](collector.md#the-windows-service) does. The icon then shows trouble, and the menu the reason.
+- **One that runs already is used as it is,** such as one started in a terminal: the lock says so. When the app crashes, the collector goes on, and the next start finds it.
+- **The app speaks to it as any program beside it does:** over the local socket for its state, and over HTTPS with [the owner's token](protocol.md#the-collectors-own-machine) for the rest. It links nothing of the collector.
+- **A headless Reporter starts no collector.** When the hook started that one first, the app [takes over](design.md#reporter), and starts the collector then.
+- **Stopping the app stops both.** With computers that report to this one, it asks first and says how many.
+- **A collector that runs as a service** belongs to administrators. The app shows that it is there, leaves it alone, and starts none of its own.
+
+### The icon and the settings
+
+- One icon, Reporter's. It shows the worse state of the two, and the first lines of the menu tell of each.
+- The menu: High Raven, **Connect to a Collector…**, **Pair a Machine…** where others can pair, **Pause tracking**, **Settings…** and **Stop**.
+- One settings window. Reporter's pages come first: General, Coding Agents, Summaries. Then **Collector**, with the role and this computer's own settings of it, and while it is not Off: Paired Machines, GitHub and GitLab, Notifications, Time Limits.
+- On a secondary the copied pages are shown in grey, with the name of the primary and when they were last copied.
+
+### Settings through the API
+
+The collector's settings window changes the collector in its own process today. From the app they go through the API, which the copying needs as well, and which gives a collector without an icon its settings in the UI.
+
+| Request | What |
+|---|---|
+| `GET /settings` | the [shared settings](#what-is-copied), with a `revision` that grows with each change; `role`, and for a secondary `primary` (its name and fingerprint) and `copied_at`. Tokens are left out, except [for a secondary](#becoming-a-secondary) |
+| `PUT /settings` | changes `rules`, `notify` or `ntfy`. Counts at once |
+| `GET`, `PUT /settings/own` | this collector's own: name, address, port, role. Only for the owner, as `/pairing`. Answers whether it has to start again |
+
+The categories, the names of accounts and the tokens keep [the requests they have](protocol.md#api). The stream gets an event `settings`, empty: they have changed.
+
+### From the two apps of today
+
+At the first start after the upgrade:
+
+| Before | Then |
+|---|---|
+| the collector starts at sign-in, or runs | Primary. Its entry at sign-in goes, as the app has one |
+| it is installed but does not start by itself | Off. Its data stays, and the settings say that it can be a secondary |
+| there is a Windows service | Off here, and the service goes on |
+| no collector | Off |
+
+Its folder, its key and its port stay, so every paired computer stays paired. A `config.json` without a role means a primary, which keeps servers and containers as they are.
+
+## Primary and secondary
+
+- **The primary** is the collector of today: every computer reports to it, its settings count, and it is always on.
+- **A secondary** gets the events of its own computer all the time, as Reporter [sends to every paired collector](design.md#delivery). So its board is ready at the moment it is needed, with its history. The primary gets later what it missed.
+- **On the computer itself** the primary is the main one in the list, and the secondary comes after it. Going over and coming back are [what they are today](design.md#the-main-collector).
+- **Offline, only this computer's sessions show.** Those of the others are on the primary.
+
+**One root.** A collector that is a secondary refuses to be copied from, so there can be no chain and no circle. The app cannot see two primaries that know nothing of each other. A computer can still be paired with both, as today, but a secondary has one of them, by its fingerprint, and never changes to another by itself.
+
+**Two homes** need no more than this. When one private network joins them, one primary serves both. When not, a computer that stays in the second home can be a secondary that [takes other computers](#a-secondary-for-other-computers).
+
+### What is copied
+
+| Copied, read-only on a secondary | This computer's own |
+|---|---|
+| categories with their order and colours, and the projects' defaults | role, and which collector is the primary |
+| names of accounts | name, address, port |
+| time limits (`rules`) | whether it takes other computers, and the ones paired with it |
+| which notifications there are (`notify`) | its key |
+| tokens for GitHub and GitLab | `ecapplog` |
+
+- **A change on a secondary is refused** with 409 `read_only` and the name of the primary, whoever asks: the app, the UI, or another computer. The UI turns those commands off and says why.
+- **The primary's category IDs are taken over,** so a session's category means the same on both.
+- **ntfy is not copied.** Its server is usually on the home network, and two collectors would both send.
+- Dashboards are not the collector's. They stay on each computer.
+
+### Copying
+
+- The secondary opens the primary's stream with a token of its own. It asks for the settings at the start of each connection, and again at each `settings` event, and takes over the whole set in one transaction. A set with something wrong in it changes nothing and is named in the log and in the settings window.
+- Without the primary it goes on with the last copy, for as long as that takes.
+- It is written to the collector's own files, with the tokens readable by the owner only, as today.
+- A primary that is too old to know `/settings` answers 404: the secondary says that it needs an upgrade. Keys that the secondary is too old to know are kept and not used.
+
+### Sessions' marks
+
+Archiving a session or giving it a category is not a setting, and I want to tidy the board on a trip too. So these marks can be changed on a secondary:
+
+- Each mark made by hand has its time. A secondary sends its own when the primary is back, and takes the primary's for the sessions it has. **The latest one counts.**
+- Only for sessions of its own computer.
+- A mark for a session that the primary does not know yet waits until its events have arrived, 30 days at most.
+- What the clocks archive is never sent: each collector does that by itself.
+
+| Request, on the primary, for a secondary only | What |
+|---|---|
+| `GET /marks?since=…` | the marks of the sessions of its computer that changed since then |
+| `POST /marks` | `{"marks": [{"session", "archived", "category", "at"}]}`, answers which sessions it does not know |
+
+### Becoming a secondary
+
+1. The computer is [paired](design.md#pairing-a-machine) with the primary. At the end, **Connect to a Collector…** offers **Work without it too**: a secondary here, with a copy of its settings and tokens. Later it is **Secondary** on the page **Collector**.
+2. The primary asks: "Let Laptop work as a secondary? It gets a copy of the settings, with the tokens for GitHub and GitLab." During pairing it is a tick beside **Allow**.
+3. The yes gives the computer a third token, for its collector. It opens reading the settings with the tokens, the marks, and a stream of nothing else.
+
+- **The yes is the primary's owner's alone,** as for pairing. The UI's token of a paired machine does everything else, but with it nobody can get the tokens. Where there is no screen, `highraven-collector machines allow-secondary <number or name>` gives it.
+- **A collector that was used before** has settings of its own. The question says that the primary's take their place. Sessions keep their category where the primary has one of the same name.
+- **Taking it back,** or removing the machine: the secondary is told, deletes the copied tokens, and keeps the rest. **One that is lost or offline keeps them,** so the question on the primary says to revoke them at GitHub and GitLab too.
+
+### When it works, and when it is quiet
+
+A secondary always stores events, keeps the states and decides about notices; the UI [shows only those of the collector it follows](design.md#notifications-with-two-collectors). It asks GitHub and GitLab only while somebody follows it, or every token would be used twice at home.
+
+- A program that follows a collector says so: `PUT /following` with `{"following": true}`, which counts for as long as its stream is open. The primary needs no such word.
+- When the first one follows, the poller asks at once. What it sees for the first time [never notifies](collector.md#notices).
+
+### When the primary is gone for good
+
+**Make This the Primary…** on a secondary makes the copy its own, and its settings can be changed. It keeps its key and its history. When several computers have a secondary, I choose one.
+
+**The other computers move to it** without pairing again ([M17](milestones.md#m17-moving-to-a-new-primary)), because the old primary prepared it while it was there:
+
+- **Each computer knows the secondaries,** by name and fingerprint, as the primary tells them to every computer that is paired with it. So a stranger cannot call itself the new primary.
+- **Each secondary knows the computers:** the names, the hashes of their tokens, and which of them may be a secondary are part of the copy. It accepts nobody by them until it is the primary.
+- **A computer asks once:** "Laptop is the new primary, in place of Home. Use it from now on?" With the yes it shows its old tokens, gets new ones, and the new primary takes the place of the old one in its list. A secondary copies from the new one from then on.
+- **What waited for the old primary goes to the new one,** so what happened since the old one was lost is not.
+- **The history of the other computers before that is lost** with the old primary: a secondary has only the sessions of the computers that report to it. A backup of the old collector's folder brings back everything, with its key, and then nobody has to move.
+- A computer that was never told of the secondaries pairs as with any new collector.
+
+**There is still one root:**
+
+- While the old primary answers, as when the collector moves to a new computer, it is asked to step down first. It becomes a secondary of the new one, and the computers move in the same way.
+- When it comes back later, the new primary, which tries its old address and discovery for 30 days, tells it. The old one then takes no changes of its settings, and asks on its own computer whether to be a secondary or Off.
+
+## A secondary for other computers
+
+For a second home, or a trip with two laptops. **Let other computers report to this one** is a switch on the page **Collector** of a secondary, off at first.
+
+| | Off | On |
+|---|---|---|
+| Listens on | this computer only | the address and port of its settings |
+| Answers discovery | no | yes, and the list calls it a secondary of its primary |
+| Pairing | its own computer, by itself | others too, [with the number](design.md#pairing-a-machine) |
+
+- **Its list of machines is its own.** Being paired with the primary gives nothing here, and the other way round. Turned off, the list stays and those computers find nobody. Their events wait, 30 days at most, until it is on again.
+- **They are ordinary computers:** it is the main collector in their list, or stands in for theirs. They see and mark sessions on it, but its settings are read-only for them too, and they never get its tokens.
+- **Their sessions and marks stay there,** and never reach the primary. A computer that should show on both is paired with both.
+- **They can have a secondary of their own** only from the primary, so only when they are paired with that one.
+- **It works while any of them follows it,** also while its own computer follows the primary.
+- When it leaves, they have no board. So the computer that stays is the better one for it.
+
+## Security
+
+What changes in [Security and privacy](design.md#security-and-privacy):
+
+- A collector gives its tokens for GitHub and GitLab to one kind of caller, a secondary that its owner has allowed, over the connection that is checked by fingerprint. They are then on that computer too, readable by its owner only.
+- From M17 on, a secondary also has the names of the computers that are paired with the primary and the hashes of their tokens. A hash lets it recognise a computer, not act as one.
+- A secondary that takes no other computers listens on loopback alone. Today's collector on a laptop listens on every address.
+
+## To check first
+
+On real machines, before M14 is built, as each could change it:
+
+- **macOS:** whether the question about the local network is asked for a collector that another app started, under which name, and whether it counts after an upgrade. Whether the old collector's entry at sign-in can be taken away by the new app, or only by the old one.
+- **Windows:** the firewall asks by program, so the headless collector is a new one for it, and other computers may be shut out until somebody answers. Whether the collector closes its database properly at a sign-out when it has no window and the app ends at the same moment.
+- **Both:** the time and memory of a collector beside every Reporter, on a secondary with 35 days of one computer's events.
