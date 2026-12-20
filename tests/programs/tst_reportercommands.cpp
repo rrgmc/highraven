@@ -416,8 +416,9 @@ void ReporterCommandsTest::summaryWithReporter()
     const Said said = run({u"summary"_s, u"--text"_s, u"The cart works."_s}, u"s1"_s);
     QVERIFY2(said.code == 0, qPrintable(said.error));
     QCOMPARE(said.output, u"summary sent"_s);
-    // On a slow computer it is in the spool for a moment, until it is dealt with.
-    QTRY_COMPARE(spooled().size(), 0);
+    // It is in the spool until it is dealt with. Reading the repository and asking git may take
+    // 4.5 s of that (SessionQueues::Options), and a slow computer adds its own.
+    QTRY_COMPARE_WITH_TIMEOUT(spooled().size(), 0, 15'000);
     QVERIFY(reporter.stop());
 }
 
