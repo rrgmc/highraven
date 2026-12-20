@@ -58,7 +58,7 @@ jobs:
     if: >-
       needs.changes.outputs.main == 'true'
       && (needs.changes.outputs.full == 'true' || needs.changes.outputs.platforms != '[]')
-    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v0.15.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@339a39e26bf6f5c3978a46d206d17b677de396f8  # its branch ci-cache-name, until a release has it
     with:
       full: ${{ needs.changes.outputs.full }}  # all platforms only when it matters
       platforms: ${{ needs.changes.outputs.platforms }}  # otherwise those whose own code changed
