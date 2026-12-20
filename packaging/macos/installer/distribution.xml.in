@@ -25,6 +25,7 @@
     <!-- In this order, and one after the other. -->
     <choices-outline>
         <line choice="main"/>
+        <line choice="startui"/>
         <line choice="startreporter"/>
         <line choice="collector"/>
         <line choice="startcollector"/>
@@ -36,6 +37,11 @@
     <choice id="main" title="High Raven and Reporter" start_enabled="false"
             description="The dashboards, and Reporter, which follows the sessions of this Mac.">
         <pkg-ref id="com.rangelreale.highraven.main"/>
+    </choice>
+    <choice id="startui" title="Start High Raven when I sign in"
+            start_selected="isNew()" start_visible="isNew()"
+            description="Notifications show only while it runs. It starts without its window, in the menu bar.">
+        <pkg-ref id="com.rangelreale.highraven.startui"/>
     </choice>
     <choice id="startreporter" title="Start Reporter when I sign in"
             start_selected="isNew()" start_visible="isNew()"
@@ -59,6 +65,7 @@
     </choice>
 
     <pkg-ref id="com.rangelreale.highraven.main" version="@VERSION@">main.pkg</pkg-ref>
+    <pkg-ref id="com.rangelreale.highraven.startui" version="@VERSION@">start-ui.pkg</pkg-ref>
     <pkg-ref id="com.rangelreale.highraven.startreporter" version="@VERSION@">start-reporter.pkg</pkg-ref>
     <pkg-ref id="com.rangelreale.highraven.collector" version="@VERSION@">collector.pkg</pkg-ref>
     <pkg-ref id="com.rangelreale.highraven.startcollector" version="@VERSION@">start-collector.pkg</pkg-ref>
