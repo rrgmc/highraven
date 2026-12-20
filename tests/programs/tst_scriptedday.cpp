@@ -357,8 +357,9 @@ void ScriptedDayTest::theTrayTakesOver()
     QVERIFY(status["pid"_L1].toInteger() != headless);
     QCOMPARE(status["tray"_L1], QJsonValue(true));
     hook(u"goes-on"_s, u"Stop"_s, reply(u"Done."_s));
-    QTRY_COMPARE(session(u"goes-on"_s)["state"_L1].toString(), u"ready"_s);
-    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), 60000); // with a look at the spool every 30 s
+    // With a look at the spool every 30 s.
+    QTRY_COMPARE_WITH_TIMEOUT(session(u"goes-on"_s)["state"_L1].toString(), u"ready"_s, 60000);
+    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), 60000);
 }
 
 void ScriptedDayTest::theCollectorGoesAway()
