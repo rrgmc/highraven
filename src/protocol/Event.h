@@ -74,6 +74,8 @@ struct Needs {
     QString message; // the question, when there is one
     QString tool;
     QString subagentId;
+    // A question that a turn ended with: nothing stops for it, so it waits while work goes on.
+    bool canWait = false;
 
     QJsonObject toJson() const;
     static Needs fromJson(const QJsonObject &json);

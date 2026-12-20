@@ -307,15 +307,17 @@ void AntigravitySessionsTest::aQuestionInTheReply()
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(state(), u"ready"_s);
     QVERIFY(last().confidence == Confidence::Announced);
-    // While work goes on, the question still wins, until the agent goes on by itself.
+    // While work goes on, the question can wait, until the agent goes on by itself.
     take(5, "PreInvocation", model(0, 5, "Run it"));
     transcript(reply(6, "It runs. Anything else?"));
     take(6, "Stop", stop(false));
     QTRY_VERIFY(m_queues->isIdle());
-    QCOMPARE(asksMe(), u"Anything else?"_s);
+    QVERIFY(timeline().session().asksMeanwhile());
+    QCOMPARE(timeline().session().needs->message, u"Anything else?"_s);
     take(7, "PreInvocation", model(0, 7, "Run it"));
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(state(), u"working"_s);
+    QVERIFY(!timeline().session().needs);
 }
 
 // What the agent says itself is no guess.

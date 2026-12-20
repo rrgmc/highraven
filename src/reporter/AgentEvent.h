@@ -54,6 +54,11 @@ struct AgentEvent {
     // asks nothing. InputRequired: what it asks, when that is asked until I answer it, whatever
     // the session does meanwhile; a ToolEnd with an empty text is the answer.
     std::optional<QString> question;
+    // ToolEnd: the agent does not stop for the answer to it.
+    bool questionCanWait = false;
+    // TurnEnd: the agent says that something other than a subagent goes on, and that it will go on
+    // itself after that. Only for an agent whose Event::background does not always say so.
+    bool leavesWork = false;
 
     QString transcript; // the session's
     // What the hook could not say, and the transcript does: whether the session can be opened

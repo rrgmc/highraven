@@ -22,7 +22,7 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 | `PermissionRequest` | `tool_name`, `tool_input`; comes before the dialog shows |
 | `Notification` | `notification_type`, `message` |
 | `PostToolUse` | `tool_name`, `tool_input`, `tool_response`; only for a tool that succeeded |
-| `Stop` | `last_assistant_message`, `model`, `context_window.context_window_size` |
+| `Stop` | `last_assistant_message`, `model`, `context_window.context_window_size`, [`background_tasks`](#work-in-the-background) |
 | `StopFailure` | the turn ended with an error |
 | `SubagentStart`, `SubagentStop` | `agent_id`, `agent_type`; on stop also `agent_transcript_path`, `model` and the window, and no `last_assistant_message` |
 | `SessionEnd` | `reason`: `clear`, `resume`, `logout`, `prompt_input_exit`, `other` |
@@ -135,6 +135,16 @@ A turn can end by asking me something, and no hook says so. Three ways to see it
 - **The command line has no box.** Take the reply's last line that is not empty: when it ends in "?" once the Markdown emphasis is trimmed, its last sentence is the question. A reply that ends in a code block asks nothing. A closing "?" that expects no answer shows as a question too; that is accepted.
 
 The app's box wins when both are there.
+
+**Whether the session stops for the answer:** `wrap_up` has `"blocked": true` when it does, and leaves it out when the answer can wait. Of 210 questions in the transcripts of one project (2026-12-20), 11 had it. So most questions come when all is done, and what goes on meanwhile has to be looked at too.
+
+## Work in the background
+
+`Stop` lists what still runs, and the agent goes on by itself when that ends. Seen with `claude -p` 2.1.353 on Windows, with a `sleep` in the background: one entry in the first `Stop`, and `[]` in the second.
+
+- **`background_tasks`:** `[{"id", "type", "status", "description", "command"}]`. The `type` was `shell` and the `status` `running`. The [documentation](https://code.claude.com/docs/en/hooks) also names the types `subagent`, `monitor`, `workflow`, `teammate`, `cloud session` and `MCP task`, and lists no other status. Reporter takes only whether anything but a subagent is `running`, and nothing of it leaves the machine.
+- **`session_crons`:** what is scheduled, also as a wakeup. Not used: it can be hours away.
+- A server that was left running is a `shell` like any other, so an entry does not say that it will ever end.
 
 ## The list of tasks
 

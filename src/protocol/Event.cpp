@@ -167,6 +167,8 @@ QJsonObject Needs::toJson() const
     put(json, "message"_L1, message);
     put(json, "tool"_L1, tool);
     put(json, "subagent_id"_L1, subagentId);
+    if (canWait)
+        json.insert("can_wait"_L1, true);
     return json;
 }
 
@@ -179,6 +181,7 @@ Needs Needs::fromJson(const QJsonObject &json)
     needs.message = cleanLine(json.value("message"_L1).toString());
     needs.tool = text(json, "tool"_L1, kMaxId);
     needs.subagentId = text(json, "subagent_id"_L1, kMaxId);
+    needs.canWait = json.value("can_wait"_L1).toBool();
     return needs;
 }
 

@@ -1,0 +1,1 @@
+- A session that ends its turn with a question while its work goes on, such as a watch over a pull request, now shows as "Background" with the question in grey, and not as "Needs input". Once that work is over, or silent for 20 minutes, it needs input and notifies. A question that the session stops for shows as before.

@@ -255,6 +255,14 @@ void ClaudeAdapterTest::questions()
                                     {"tool_input"_L1, QJsonObject{{"ask"_L1, question}}}}))
             ->question;
     };
+    const auto canWait = [](const QJsonObject &input) {
+        return readAgentEvent(
+                   hook(1, u"PostToolUse"_s,
+                        {{"tool_name"_L1, "mcp__ccd_turn__wrap_up"_L1}, {"tool_input"_L1, input}}))
+            ->questionCanWait;
+    };
+    QVERIFY(canWait({{"ask"_L1, "Merge it?"_L1}}));
+    QVERIFY(!canWait({{"ask"_L1, "Merge it?"_L1}, {"blocked"_L1, true}}));
     QCOMPARE(wrapped(u"Merge it?"_s), std::optional(u"Merge it?"_s));
     QCOMPARE(wrapped({}), std::optional(QString()));
     QVERIFY(!readAgentEvent(hook(1, u"PostToolUse"_s, {{"tool_name"_L1, "Read"_L1}}))->question);
@@ -271,6 +279,16 @@ void ClaudeAdapterTest::theTurnsEnd()
     QCOMPARE(read->reply, u"All done."_s);
     QCOMPARE(read->model, u"some-model"_s);
     QCOMPARE(read->window, 1000000);
+    QVERIFY(!read->leavesWork);
+
+    const auto leaves = [](const QString &type, const QString &status) {
+        const QJsonArray tasks{QJsonObject{{"type"_L1, type}, {"status"_L1, status}}};
+        return readAgentEvent(hook(1, u"Stop"_s, {{"background_tasks"_L1, tasks}}))->leavesWork;
+    };
+    QVERIFY(leaves(u"shell"_s, u"running"_s));
+    QVERIFY(leaves(u"monitor"_s, u"running"_s));
+    QVERIFY(!leaves(u"shell"_s, u"completed"_s));
+    QVERIFY(!leaves(u"subagent"_s, u"running"_s)); // which has events of its own
 }
 
 void ClaudeAdapterTest::subagents()

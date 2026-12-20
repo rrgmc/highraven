@@ -123,6 +123,7 @@ private:
     void watch(const Event &event, const Rules &rules);  // the silent tools
     void rememberTurn(const Event &event);
     void guessAWait(Time time);
+    void dueQuestion(Time time); // the open question has waited for long enough
     void act(const Event &event, const Rules &rules);
     void endCiWait(Time time, const QString &reason);
 

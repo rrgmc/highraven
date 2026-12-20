@@ -64,8 +64,9 @@ struct Order {
             const auto part = [](const Session &session) {
                 return session.mayNeedInput()                      ? 1 // after what is certain
                        : session.state == SessionState::NeedsInput ? 0
-                       : session.state == SessionState::Ended      ? 3
-                                                                   : 2;
+                       : session.asksMeanwhile()                   ? 2
+                       : session.state == SessionState::Ended      ? 4
+                                                                   : 3;
             };
             if (part(a) != part(b))
                 return part(a) < part(b);

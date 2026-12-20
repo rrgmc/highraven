@@ -8,6 +8,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QRegularExpression>
 
 #include <algorithm>
@@ -67,6 +68,16 @@ QString cleanPath(const QJsonValue &path)
 {
     const QString text = path.toString();
     return text.isEmpty() ? text : QDir::cleanPath(QDir::fromNativeSeparators(text));
+}
+
+// Whether something goes on that has no events of its own, as a subagent has: a command, a monitor,
+// a workflow.
+bool leavesWork(const QJsonArray &tasks)
+{
+    return std::any_of(tasks.begin(), tasks.end(), [](const QJsonValue &task) {
+        return task["status"_L1].toString() == "running"_L1 &&
+               task["type"_L1].toString() != "subagent"_L1;
+    });
 }
 
 // The desktop app's own link to a session that runs in it.
@@ -292,12 +303,15 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         event.tool = call.tool;
         read.call = call;
         // The other tool with a question, AskUserQuestion, has its answer once it ends.
-        if (call.tool == "mcp__ccd_turn__wrap_up"_L1)
+        if (call.tool == "mcp__ccd_turn__wrap_up"_L1) {
             read.question = askedQuestion(call);
+            read.questionCanWait = questionCanWait(call);
+        }
         break;
     case EventType::TurnEnd:
         event.stopReason = u"end_turn"_s;
         read.reply = input.value("last_assistant_message"_L1).toString();
+        read.leavesWork = leavesWork(input.value("background_tasks"_L1).toArray());
         break;
     case EventType::SubagentStart:
     case EventType::SubagentEnd:

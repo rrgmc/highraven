@@ -48,6 +48,7 @@ class NoticesTest : public QObject
 
 private slots:
     void tellsOfAWaitOnce();
+    void aQuestionThatCanWaitIsToldLater();
     void leavesAQuickAnswerAlone();
     void countsFromTheFirstEventOfTheWait();
     void comingBackIsANewWait();
@@ -98,6 +99,26 @@ void NoticesTest::tellsOfAWaitOnce()
     QVERIFY(notice.time == kNoon + 70s);
     tickAt(board, kNoon + 5h);
     QCOMPARE(told(board), 1);
+}
+
+void NoticesTest::aQuestionThatCanWaitIsToldLater()
+{
+    TestBoard board;
+    Script s(u"s1"_s);
+    const Event question = s.questionMeanwhile(kNoon + 10s, u"Should I merge it?"_s);
+    board->apply(
+        {s.turn(kNoon), s.subagent(EventType::SubagentStart, kNoon + 5s, u"a1"_s), question});
+    tickAt(board, kNoon + 10min);
+    QCOMPARE(told(board), 0);
+    board->apply({s.subagent(EventType::SubagentEnd, kNoon + 10min, u"a1"_s)});
+    tickAt(board, kNoon + 10min + 59s);
+    QCOMPARE(told(board), 0);
+    tickAt(board, kNoon + 11min);
+    const QList<Notice> notices = board->noticesAfter(0);
+    QCOMPARE(notices.size(), 1);
+    QCOMPARE(notices.first().kind, u"needs_input"_s);
+    QCOMPARE(notices.first().question, u"Should I merge it?"_s);
+    QCOMPARE(notices.first().waitEventId, question.id);
 }
 
 void NoticesTest::leavesAQuickAnswerAlone()

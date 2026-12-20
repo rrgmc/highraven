@@ -67,10 +67,11 @@ struct Session {
     // For a state that the silence after an event led to: when that event happened. For an end
     // whose time is not known: when the session was last heard of.
     Time stateEventAt{};
-    std::optional<Needs> needs; // while the state is NeedsInput
-    int subagents = 0;          // running now
-    QString waitPr;             // the CI wait: an address, kWaitOnCi, or empty
-    bool background = false;    // something else that the last turn started goes on
+    // While the state is NeedsInput, and for a question that can wait also in Background.
+    std::optional<Needs> needs;
+    int subagents = 0;       // running now
+    QString waitPr;          // the CI wait: an address, kWaitOnCi, or empty
+    bool background = false; // something else that the last turn started goes on
     Time waitSince{};
 
     // Not set for a session that is known only from a summary.
@@ -105,6 +106,8 @@ struct Session {
     {
         return state == SessionState::NeedsInput && stateConfidence == Confidence::Inferred;
     }
+    // It asked something, and goes on without the answer for now.
+    bool asksMeanwhile() const { return state == SessionState::Background && needs.has_value(); }
     // The session was asked something after its summary was written.
     bool isSummaryOutdated() const { return !summary.isEmpty() && summaryAt < lastPromptAt; }
 

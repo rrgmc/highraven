@@ -46,6 +46,7 @@ private slots:
     void forgetsWhatWasDeleted();
     void holdsATurnsEnd();
     void holdsNoLongerThanNeeded();
+    void aQuestionCanWaitForWork();
     void theHoldEnds();
     void subagentsToolsHoldNothing();
     void waitsForTheLastReply();
@@ -274,6 +275,43 @@ void SessionQueuesTest::holdsATurnsEnd()
     QCOMPARE(end.needs->message, u"Merge it?"_s);
     // So that the collector, which goes by the time, does not see it work again.
     QCOMPARE(end.time, timeFromText(u"2026-12-18T09:00:00.130Z"));
+}
+
+void SessionQueuesTest::aQuestionCanWaitForWork()
+{
+    const QJsonArray tasks{QJsonObject{{"type"_L1, "shell"_L1}, {"status"_L1, "running"_L1}}};
+    const auto endOf = [&](const QString &session, const QJsonObject &asked, const QString &reply) {
+        take(hook(1, u"UserPromptSubmit"_s, {}, session));
+        take(hook(2, u"PostToolUse"_s,
+                  {{"tool_name"_L1, "mcp__ccd_turn__wrap_up"_L1}, {"tool_input"_L1, asked}},
+                  session, kMorning.addSecs(1)));
+        take(hook(3, u"Stop"_s,
+                  {{"last_assistant_message"_L1, reply}, {"background_tasks"_L1, tasks}}, session,
+                  kMorning.addSecs(2)));
+    };
+    const auto last = [&] { return m_fixture->sink.events.last(); };
+    endOf(u"s1"_s, {{"ask"_L1, "Merge it?"_L1}}, u"Done."_s);
+    QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s1"_s);
+    QVERIFY(last().needs->canWait);
+    QVERIFY(last().background);
+
+    endOf(u"s2"_s, {{"ask"_L1, "Merge it?"_L1}, {"blocked"_L1, true}}, u"Done."_s);
+    QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s2"_s);
+    QVERIFY(!last().needs->canWait);
+    QVERIFY(!last().background);
+
+    // Only the reply asks.
+    endOf(u"s3"_s, {{"recap"_L1, "Done."_L1}}, u"Done. Shall I merge it?"_s);
+    QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s3"_s);
+    QCOMPARE(last().needs->message, u"Shall I merge it?"_s);
+    QVERIFY(last().needs->canWait);
+    QVERIFY(last().background);
+
+    // Without a question nothing is said of the work: it can be a server that never ends.
+    endOf(u"s4"_s, {{"recap"_L1, "Done."_L1}}, u"Done."_s);
+    QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s4"_s);
+    QVERIFY(!last().needs);
+    QVERIFY(!last().background);
 }
 
 void SessionQueuesTest::holdsNoLongerThanNeeded()

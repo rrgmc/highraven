@@ -344,6 +344,11 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
         part->toolTip = toolTip;
 }
 
+QString SessionParts::whyItCanWait()
+{
+    return tr("This can wait: its work goes on meanwhile.");
+}
+
 QString SessionParts::howKnown(const Session &session, Time now)
 {
     // The names are the agent's own, so they stand as they are.

@@ -110,7 +110,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | Field | On | What |
 |---|---|---|
 | `stop_reason` | `turn.end` | `end_turn`, `cancelled`, `max_tokens`, `max_turn_requests`, `refusal` or `error` (the Agent Client Protocol's names, plus `error`) |
-| `needs` | `input.required`, `turn.end` | `reason` (`approval`, `question`, `confirmation`, `auth`, `other`; an agent's own are prefixed, such as `claude:elicitation`), `message` (the question), `tool`, `subagent_id` |
+| `needs` | `input.required`, `turn.end` | `reason` (`approval`, `question`, `confirmation`, `auth`, `other`; an agent's own are prefixed, such as `claude:elicitation`), `message` (the question), `tool`, `subagent_id`, and `can_wait`, `true` on a `turn.end` when the agent does not stop for the answer ([below](#questions-that-can-wait)) |
 | `tool` | `tool.start`, `tool.end` | the tool's name, as the agent has it |
 | `worry_after_ms` | `tool.start` | for how long silence after it means nothing, when the agent says how long it waits for the tool. Between 1 s and 1 h. Reporter adds what the agent needs beyond its own limit |
 | `repos` | any but `session.end` | the repositories the session works in ([reporter.md](reporter.md#repositories)): `[{"dir", "repo", "branch", "head_sha", "touched_at", "worktree"}]`, at most 10. `worktree` is `true` for a git worktree, and left out for a main checkout |
@@ -189,7 +189,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 | `session.start` | `idle`; with source `compact`, no change: the session goes on with what it was doing |
 | `turn.start`, `tool.start`, `tool.end` | `working` |
 | `input.required` | `needs_input` |
-| `turn.end` | `needs_input` when it carries a question; else `error` when `stop_reason` is `error`; else `background` when it carries that, subagents run or CI is awaited; else `ready` |
+| `turn.end` | `needs_input` when it carries a question, except for [one that can wait](#questions-that-can-wait); else `error` when `stop_reason` is `error`; else `background` when it carries that, subagents run or CI is awaited; else `ready` |
 | `turn.idle` | as a `turn.end` without a question, except for an open question, below |
 | `turn.error` | `error` |
 | `session.end` | `ended` |
@@ -204,6 +204,18 @@ Only an event newer than the one that set the state can change it.
 - A `turn.end` whose question was only read from the reply says so: its origin is `text`, and its confidence `inferred`. It is a [guess](collector.md#notifications) like one from silence, and shows and notifies as one.
 - Any other newer event that changes the state ends the question.
 - A question that a subagent asked ends only with that subagent's own events, or the session's: the other subagents go on working meanwhile.
+
+### Questions that can wait
+
+A session can end its turn with a question and still have work that goes on, such as a watch over a merge queue. Then nothing stops for my answer yet, and it should not look as urgent as a session that does nothing without it.
+
+- **A question can wait when its agent does not say that it stops for it.** Claude Code's app says so with [`blocked`](claude-code.md#questions-at-the-end-of-a-turn), and a question that was only read from the reply never does. Any other question cannot wait, such as one for an approval. Reporter sends `can_wait`; one from before it sends none, and its questions never wait.
+- **A `turn.end` with such a question makes the session `background`** while subagents run, CI is awaited or the event has `background`. The session keeps `needs`, so the question is there to see. With nothing left to do it is `needs_input` at once.
+- **When that work is over, the session is `needs_input`,** from then on, and notifies as any other. Usually the agent goes on by itself before, and may ask again.
+- **After 20 min of silence it is `needs_input` too** (`background_stuck` in the [rules](collector.md#clocks)), in place of possibly stuck: a server that was left running never ends. One that waits only on CI has the limit of [that wait](#waiting-on-ci).
+- A subagent that needs an approval meanwhile takes the place of the question.
+- The UI shows the state as "Background", with the question in grey below the title, not in the colour of what waits for me. It is not counted as one that needs input. "Needs input first" puts it after those, and before the rest.
+- An older UI shows only "Background", and an older collector `needs_input` at once.
 
 ### Guessed waits
 
@@ -243,13 +255,13 @@ Dropped means that it changes nothing, not even the time of the last activity. I
 - The last `subagent.end` makes a `background` session `ready`, unless it also waits on CI or on a task of its own.
 - A subagent whose end is lost is dropped when the session's next event comes after an hour without one from it (a setting), when the session ends, or when a new process starts (`session.start` with `startup` or `resume`).
 
-Known limits: Claude Code and Codex do not say that a shell command goes on in the background, so a session of theirs waiting only on one shows `ready`. A permission that a background subagent asks for after the turn ended leaves the session `working`, not `background`, once approved.
+Known limits: Codex does not say that a shell command goes on in the background, so a session waiting only on one shows `ready`. Claude Code does, but Reporter sends it only with a question that can wait: a server that was left running would hide for good that the session is ready. A permission that a background subagent asks for after the turn ended leaves the session `working`, not `background`, once approved.
 
 ### Waiting on CI
 
 A turn often ends while GitHub works: the session turned on auto-merge, joined a merge queue, or asked its app to watch the checks. Nothing runs locally, so no event comes when CI ends.
 
-- A `turn.end` with `wait_pr` makes the session `background`, with CI as the reason. A question wins over the wait.
+- A `turn.end` with `wait_pr` makes the session `background`, with CI as the reason. A question wins over the wait, unless it [can wait](#questions-that-can-wait).
 - The wait ends at the next `turn.start`, `turn.error` or `session.end`; when the [poller](collector.md#pull-requests-and-ci) sees the pull request merged, closed, or failing a check in a poll made since the wait began; or after 2 hours (a setting).
 - When the poller ends the wait, the collector logs an event of its own, `ci.wait.end`, with the reason, so the feed can say why, and leaves the session's last activity alone. Reporters cannot send that event.
 - The 2 hours need no event: they are read from the clock, like a stuck spell, and the feed gives `cap` as the reason.
