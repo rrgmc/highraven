@@ -125,13 +125,15 @@ private slots:
         QTest::addColumn<int>("order");
         QTest::addColumn<QStringList>("lines");
         QTest::newRow("needs input")
-            << int(SessionOrder::NeedsInput) << QStringList{"asks", "guess", "new", "old", "ended"};
-        QTest::newRow("last activity") << int(SessionOrder::LastActivity)
-                                       << QStringList{"ended", "new", "asks", "guess", "old"};
+            << int(SessionOrder::NeedsInput)
+            << QStringList{"asks", "guess", "meanwhile", "new", "old", "ended"};
+        QTest::newRow("last activity")
+            << int(SessionOrder::LastActivity)
+            << QStringList{"ended", "new", "asks", "guess", "old", "meanwhile"};
         QTest::newRow("start") << int(SessionOrder::Start)
-                               << QStringList{"guess", "old", "asks", "new", "ended"};
+                               << QStringList{"guess", "old", "asks", "new", "ended", "meanwhile"};
         QTest::newRow("title") << int(SessionOrder::Title)
-                               << QStringList{"old", "ended", "new", "asks", "guess"};
+                               << QStringList{"old", "ended", "new", "asks", "guess", "meanwhile"};
     }
     void orders()
     {
@@ -153,6 +155,11 @@ private slots:
         Session guess = data->find("guess")->session;
         guess.stateConfidence = Confidence::Inferred;
         put(guess);
+        // And one that asks something that can wait after both.
+        add("meanwhile", SessionState::Background, "foxtrot", 50min, 10min);
+        Session meanwhile = data->find("meanwhile")->session;
+        meanwhile.needs.emplace().canWait = true;
+        put(meanwhile);
         add("new", SessionState::Ready, "Charlie", 30min, 2min);
         add("ended", SessionState::Ended, "bravo", 40min, 1min);
         SessionListSettings settings = groupedBy({});

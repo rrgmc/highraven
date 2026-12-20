@@ -563,7 +563,8 @@ void SessionDetails::show(const SessionPointer &known)
         return drawing;
     });
 
-    const bool asks = session.state == SessionState::NeedsInput && session.needs;
+    const bool canWait = session.asksMeanwhile();
+    const bool asks = (session.state == SessionState::NeedsInput || canWait) && session.needs;
     if (asks) {
         QString text = !session.needs->message.isEmpty() ? session.needs->message
                        : !session.needs->tool.isEmpty()
@@ -577,9 +578,12 @@ void SessionDetails::show(const SessionPointer &known)
             text += u'\n' +
                     (why.isEmpty() ? tr("This is a guess.") : tr("This is a guess: %1.").arg(why));
         }
+        if (canWait)
+            text += u'\n' + SessionParts::whyItCanWait();
         m_question->setText(text);
-        m_questionSection.heading->setText(session.mayNeedInput() ? tr("May wait for you")
-                                                                  : tr("Waits for an answer"));
+        m_questionSection.heading->setText(canWait                  ? tr("Asks you")
+                                           : session.mayNeedInput() ? tr("May wait for you")
+                                                                    : tr("Waits for an answer"));
     }
     m_questionSection.setVisible(asks);
 

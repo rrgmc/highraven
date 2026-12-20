@@ -5,6 +5,8 @@
 
 #include <QJsonArray>
 
+#include <algorithm>
+
 using namespace highraven;
 using namespace highraven::testing;
 
@@ -125,6 +127,47 @@ private slots:
         QCoreApplication::processEvents();
         for (const RowPart &pill : partsOf(RowPart::Kind::Pill))
             QVERIFY(!pill.toolTip.startsWith("Agent")); // the group names it
+    }
+
+    // One that can wait is there to read, and does not stand out.
+    void questions()
+    {
+        start({{"group", QJsonArray()}});
+        Session session = live->data().find(two->key())->session;
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        const auto arranged = [&] {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            return delegate->arrange(indexOf(list(), "Second"), 1400, 1400, style);
+        };
+        const auto partOf = [](const RowDrawing &drawing, const auto &isIt) {
+            const auto part = std::ranges::find_if(drawing.parts, isIt);
+            return part == drawing.parts.end() ? RowPart{} : *part;
+        };
+        const auto isMark = [](const RowPart &part) {
+            return part.kind == RowPart::Kind::Question;
+        };
+        const auto isText = [](const RowPart &part) { return part.text == "Merge it?"; };
+
+        session.needs.emplace().message = "Merge it?";
+        session.state = SessionState::NeedsInput;
+        const RowDrawing urgent = arranged();
+        QCOMPARE(urgent.edge, rowcolours::attention);
+        QCOMPARE(partOf(urgent, isMark).colour, rowcolours::attention);
+        QCOMPARE(partOf(urgent, isText).colour, rowcolours::attention);
+
+        session.state = SessionState::Background;
+        const RowDrawing calm = arranged();
+        QCOMPARE(calm.height, urgent.height);
+        QCOMPARE(delegate->heightOf(indexOf(list(), "Second"), 1400, style), calm.height);
+        QVERIFY(!calm.edge.isValid());
+        QCOMPARE(partOf(calm, isMark).colour, rowcolours::neutral);
+        QVERIFY(!partOf(calm, isText).colour.isValid());
+        QVERIFY(partOf(calm, isText).toolTip.contains("This can wait"));
+
+        session.needs.reset();
+        QVERIFY(arranged().height < calm.height);
     }
 
     // What the groups do not name is in pills after the title. Where they do not fit, the long ones

@@ -25,8 +25,8 @@ constexpr int kMeterHeight = 5;
 
 bool hasQuestion(const Session &session)
 {
-    return session.state == SessionState::NeedsInput && session.needs &&
-           !session.needs->message.isEmpty();
+    return (session.state == SessionState::NeedsInput || session.asksMeanwhile()) &&
+           session.needs && !session.needs->message.isEmpty();
 }
 
 bool hasStep(const SessionRow &row)
@@ -222,10 +222,17 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     if (hasQuestion(session)) {
         RowLine question = nextLine();
         const int side = style.metrics(Look::Small).height();
-        question.shape(RowPart::Kind::Question, side, side);
-        if (RowPart *text = question.text(session.needs->message.simplified(), Look::Small)) {
+        // One that can wait does not stand out.
+        const bool canWait = session.asksMeanwhile();
+        if (RowPart *mark = question.shape(RowPart::Kind::Question, side, side))
+            mark->colour = canWait ? rowcolours::neutral : rowcolours::attention;
+        if (RowPart *text = question.text(session.needs->message.simplified(),
+                                          canWait ? Look::SmallDim : Look::Small)) {
             text->toolTip = session.needs->message;
-            text->colour = rowcolours::attention;
+            if (canWait)
+                text->toolTip += "\n\n"_L1 + SessionParts::whyItCanWait();
+            else
+                text->colour = rowcolours::attention;
         }
     }
     if (hasStep(row)) {

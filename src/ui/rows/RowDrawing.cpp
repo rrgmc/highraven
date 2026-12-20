@@ -473,9 +473,9 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             break;
         case RowPart::Kind::Question:
             painter.setPen(Qt::NoPen);
-            painter.setBrush(style.fill(rowcolours::attention));
+            painter.setBrush(style.fill(part.colour));
             painter.drawEllipse(rect);
-            painter.setPen(style.inked(rowcolours::attention));
+            painter.setPen(style.inked(part.colour));
             painter.setFont(style.font(Look::Small));
             painter.drawText(rect, Qt::AlignCenter, QStringLiteral("?"));
             break;
