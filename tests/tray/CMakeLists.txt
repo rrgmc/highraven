@@ -6,3 +6,13 @@ highraven_add_test(tst_agentsdialog
     SOURCES tst_agentsdialog.cpp
     LIBRARIES highraven_reporter_tray_core highraven_test_support)
 add_dependencies(tst_agentsdialog highraven-hook fake_codex)
+# The collector that the app starts, with the real programs. A stand-in for the app, to be killed.
+highraven_add_program(collector_starter_app
+    SOURCES collector_starter_app.cpp
+    LIBRARIES highraven_collector_starter)
+highraven_add_test(tst_collectorstarter
+    SOURCES tst_collectorstarter.cpp
+    LIBRARIES highraven_collector_starter highraven_test_support)
+target_compile_definitions(tst_collectorstarter PRIVATE
+    HIGHRAVEN_STARTER_APP="$<TARGET_FILE:collector_starter_app>")
+add_dependencies(tst_collectorstarter collector_starter_app)

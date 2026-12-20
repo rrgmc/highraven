@@ -46,9 +46,7 @@ bool removeFolder(const QString &path)
 
 QString ServicePlaces::name() const
 {
-    const QString name = u"HighRavenCollector"_s;
-    // The mark of its folder, as in the names that the whole computer shares.
-    return data.isTest() ? name + u'-' + data.socketName(App::Collector).section(u'-', -1) : name;
+    return collectorServiceName(data);
 }
 
 QString ServicePlaces::title() const

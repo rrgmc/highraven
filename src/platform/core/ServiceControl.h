@@ -1,5 +1,7 @@
 #pragma once
 
+#include "platform/core/AppPaths.h"
+
 #include <QString>
 #include <QStringList>
 
@@ -54,6 +56,10 @@ QString serviceCommand(const QString &program, const QStringList &arguments);
 // service or user. Its ID is worked out from the name, so it is known before the service is there.
 QString serviceAccount(const QString &service);
 QString serviceAccountSid(const QString &service);
+
+// "HighRavenCollector": the service of this computer's collector. A test copy's has a name of its
+// own, with the mark of its folder.
+QString collectorServiceName(const AppPaths &paths);
 
 // Windows' own. Windows only.
 std::unique_ptr<ServiceControl> systemServices();
