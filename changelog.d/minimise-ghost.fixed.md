@@ -1,1 +1,0 @@
-- On Windows, minimising High Raven to the tray no longer risks leaving a picture of its window on the screen, above all other windows.

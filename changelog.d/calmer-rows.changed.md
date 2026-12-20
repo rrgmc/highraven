@@ -1,2 +1,0 @@
-- Activity has one line for each turn, which says how long the session worked ("Ready after 2 min"), in place of one line when it began and one when it ended.
-- Activity and Hours are easier to read: the project is a plain text at the right, and only what needs you stands out in colour. The computer and the account are in the tooltip, or in columns that you turn on in the panel's filter form.

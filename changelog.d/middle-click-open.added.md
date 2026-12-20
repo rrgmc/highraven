@@ -1,1 +1,0 @@
-- A middle click on a session opens it in the agent's own app, in every list: sessions, activity, notifications and hours. It does nothing when the agent has no app for it on this computer. `Shift` and a middle click opens the session's page in the browser.

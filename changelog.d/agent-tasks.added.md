@@ -1,1 +1,0 @@
-- The session list and the details window show the task list of Antigravity and Codex sessions too, as they do for Claude Code. Codex keeps one only when that is turned on: **Coding Agents** in Reporter's settings offers it, and `install --agent codex --task-list` does it. A step that failed has a red cross.
