@@ -286,17 +286,17 @@ private slots:
         apply(events);
         data->start();
         ActivityModel feed(*data);
-        QTRY_COMPARE(entriesOf(feed), 100);
+        QTRY_COMPARE(entriesOf(feed), 50); // of 100 entries: each turn is a line
         QVERIFY(!feed.isComplete());
         QVERIFY(feed.rows()[0].isDay());
         QVERIFY(feed.canFetchMore({}));
         feed.fetchMore({});
-        QTRY_COMPARE(entriesOf(feed), 200);
+        QTRY_COMPARE(entriesOf(feed), 100);
 
         // Something new leaves what was loaded where it is.
         const QSignalSpy reset(&feed, &QAbstractItemModel::modelReset);
         apply({site.turn(kNoon - 1min)});
-        QTRY_COMPARE(entriesOf(feed), 201);
+        QTRY_COMPARE(entriesOf(feed), 101);
         QCOMPARE(feed.rows()[1].entry.sessionId, site.key());
         QCOMPARE(reset.size(), 0);
         while (feed.canFetchMore({})) {
@@ -304,13 +304,74 @@ private slots:
             feed.fetchMore({});
             QTRY_VERIFY(entriesOf(feed) > before);
         }
-        QCOMPARE(entriesOf(feed), 263);
+        QCOMPARE(entriesOf(feed), 133);
         QVERIFY(feed.isComplete());
 
         SessionFilter filter;
         filter.project.include = {"example/site"};
         feed.setFilter(filter);
         QTRY_COMPARE(entriesOf(feed), 2);
+    }
+
+    // That a session began to work goes away when an entry says what became of it.
+    void feedByTurns()
+    {
+        Script shop("s1");
+        Script site("s2", "example/site");
+        apply({shop.start(kNoon - 60min), shop.turn(kNoon - 50min), site.start(kNoon - 48min),
+               site.turn(kNoon - 47min), shop.turnEnd(kNoon - 45min), shop.turn(kNoon - 40min),
+               shop.question(kNoon - 38min, "Which?"), shop.turn(kNoon - 30min),
+               shop.turnEnd(kNoon - 29min), shop.turn(kNoon - 2min)});
+        data->start();
+        const auto linesOf = [](const ActivityModel &model) {
+            QStringList lines;
+            for (const ActivityRow &row : model.rows()) {
+                if (!row.isDay()) {
+                    lines << QStringLiteral("%1 %2 %3 %4")
+                                 .arg(row.entry.project.section('/', -1), toText(row.entry.kind),
+                                      toText(row.entry.state))
+                                 .arg(row.workedSeconds);
+                }
+            }
+            return lines;
+        };
+        SessionFilter filter;
+        filter.project.include = {"example/shop"};
+        ActivityModel feed(*data);
+        feed.setFilter(filter);
+        const QStringList turns{"shop state working -1", "shop state ready 60",
+                                "shop state needs_input 120", "shop state ready 300"};
+        QTRY_COMPARE(linesOf(feed).first(std::min<qsizetype>(4, linesOf(feed).size())), turns);
+        QCOMPARE(entriesOf(feed), 5); // and the start
+
+        // Those that ended the spells are not there, so each spell stays.
+        filter.state.include = {"working"};
+        feed.setFilter(filter);
+        QTRY_COMPARE(linesOf(feed), QStringList(4, "shop state working -1"));
+
+        // A timeline has every entry.
+        ActivityModel timeline(*data, shop.key());
+        QTRY_COMPARE(entriesOf(timeline), 8);
+    }
+
+    // Silence is no work, and what went stuck stays in the feed.
+    void stuckTurn()
+    {
+        Script shop("s1");
+        apply({shop.start(kNoon - 3h), shop.turn(kNoon - 3h), shop.turnEnd(kNoon - 1h)});
+        data->start();
+        ActivityModel feed(*data);
+        QTRY_VERIFY(feed.rowCount() > 0);
+        const ActivityRow *stuck = nullptr;
+        for (const ActivityRow &row : feed.rows()) {
+            if (row.entry.kind == ActivityKind::Stuck)
+                stuck = &row;
+        }
+        QVERIFY(stuck);
+        QCOMPARE(feed.rows()[1].entry.state, SessionState::Ready);
+        const auto worked = stuck->entry.time - (kNoon - 3h);
+        QCOMPARE(std::chrono::seconds(feed.rows()[1].workedSeconds), worked);
+        QVERIFY(worked < 2h);
     }
 
     // Only the notices, which come again after a restart of the collector with what was asked.
@@ -472,6 +533,12 @@ private slots:
         QCOMPARE(texts::state(session), QStringLiteral("May need you"));
         session.state = SessionState::Ready; // only a wait is put otherwise
         QCOMPARE(texts::state(session), QStringLiteral("Ready"));
+        // The status says more than "Ready", but less than a state that waits or works.
+        session.status.kind = SessionStatus::Kind::Merged;
+        QCOMPARE(texts::status(session), QStringLiteral("Merged"));
+        session.state = SessionState::NeedsInput;
+        session.status.kind = SessionStatus::Kind::NeedsYou;
+        QCOMPARE(texts::status(session), texts::state(session));
         QCOMPARE(texts::agent("antigravity"), QStringLiteral("Antigravity"));
         QCOMPARE(texts::count(870), QStringLiteral("870"));
         QCOMPARE(texts::count(9599), QStringLiteral("9.5k"));

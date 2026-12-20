@@ -10,6 +10,8 @@ class QToolButton;
 namespace highraven
 {
 
+class HoursDelegate;
+
 // A day's hours, with the day to choose above them. The day is not a setting: every start shows
 // today.
 class HoursPanel : public DataPanel
@@ -23,12 +25,9 @@ public:
     QJsonObject settings() const override { return m_settings.toJson(); }
 
 protected:
-    void editSettings() override { editFilter(m_settings); }
+    void editSettings() override { editFilter(m_settings, {GroupLevel::Machine}); }
     SessionFilter filter() const override { return m_settings.filter; }
-    bool isSaved() const override
-    {
-        return isSame(m_settings.filter, FilterSettings::fromJson(saved()).filter);
-    }
+    bool isSaved() const override { return isSame(m_settings, FilterSettings::fromJson(saved())); }
     void setActive(bool active) override { m_model->setActive(active); }
     Message emptyMessage() const override;
     bool isEmpty() const override { return m_model->rowCount() == 0; }
@@ -43,6 +42,8 @@ private:
 
     FilterSettings m_settings;
     HoursModel *m_model = nullptr;
+    HoursDelegate *m_delegate = nullptr;
+    RowListView *m_view = nullptr;
     QToolButton *m_previous = nullptr;
     QToolButton *m_day = nullptr;
     QToolButton *m_next = nullptr;

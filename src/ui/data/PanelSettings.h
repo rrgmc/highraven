@@ -12,16 +12,6 @@ namespace highraven
 // Whether both let the same sessions in, whatever the order of their values.
 bool isSame(const SessionFilter &a, const SessionFilter &b);
 
-// What every panel over sessions keeps: {"filter": {...}}. In each of these, what a newer version
-// put into the settings is written back as it was.
-struct FilterSettings {
-    SessionFilter filter;
-    QJsonObject stored; // as it was read
-
-    static FilterSettings fromJson(const QJsonObject &json);
-    QJsonObject toJson() const;
-};
-
 // How the session list can be grouped, in the order in which the levels are offered.
 enum class GroupLevel { Category, Project, Machine, Account, Status, State, Agent };
 inline constexpr GroupLevel kGroupLevels[] = {
@@ -29,6 +19,21 @@ inline constexpr GroupLevel kGroupLevels[] = {
     GroupLevel::Status,   GroupLevel::State,   GroupLevel::Agent};
 QString toText(GroupLevel level); // "category", as it is saved
 QString nameOf(GroupLevel level); // translated
+
+// What every panel over sessions keeps: {"filter": {...}}. In each of these, what a newer version
+// put into the settings is written back as it was.
+struct FilterSettings {
+    SessionFilter filter;
+    // What the lines of the activity and the hours say beside the project: {"columns":
+    // ["machine"]}.
+    QList<GroupLevel> columns;
+    QJsonObject stored; // as it was read
+
+    static FilterSettings fromJson(const QJsonObject &json);
+    QJsonObject toJson() const;
+};
+// Whether both show the same.
+bool isSame(const FilterSettings &a, const FilterSettings &b);
 
 enum class SessionOrder { NeedsInput, Status, LastActivity, Start, Title };
 inline constexpr SessionOrder kSessionOrders[] = {SessionOrder::NeedsInput, SessionOrder::Status,
