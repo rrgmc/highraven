@@ -42,11 +42,40 @@ function(highraven_targets_below folder result)
     set(${result} ${targets} PARENT_SCOPE)
 endfunction()
 
+# With ccache, writes the checksum of a precompiled header beside it. ccache then reads that for each
+# file that uses the header, instead of its 300 MB (CCACHE_PCH_EXTSUM, scripts/ci-ccache.ps1).
+function(highraven_precompiled_checksum name)
+    set(header ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${name}.dir/$<CONFIG>/cmake_pch.cxx.pch)
+    add_custom_command(OUTPUT ${header}.sum
+        COMMAND ${CMAKE_COMMAND} -E sha256sum ${header} > ${header}.sum
+        DEPENDS $<TARGET_OBJECTS:${name}>
+        VERBATIM)
+    add_custom_target(${name}_sum DEPENDS ${header}.sum)
+endfunction()
+
+# In its depend mode ccache learns the headers of a file from what the compiler prints. If that is in
+# another language, ccache sees no headers and serves old objects after one has changed.
+function(highraven_check_ccache_prefix)
+    if(NOT "$ENV{CCACHE_DEPEND}" STREQUAL "true")
+        return()
+    endif()
+    string(STRIP "${CMAKE_CXX_CL_SHOWINCLUDES_PREFIX}" prefix)
+    if(NOT prefix STREQUAL "Note: including file:")
+        message(FATAL_ERROR "ccache's depend mode needs the compiler's messages in English "
+            "(VSLANG=1033). It prints \"${prefix}\" before the name of a header.")
+    endif()
+endfunction()
+
 # highraven_precompile_headers()
 # Called once, when every target exists.
 function(highraven_precompile_headers)
     set(stub ${CMAKE_BINARY_DIR}/generated/precompiled.cpp)
     file(CONFIGURE OUTPUT ${stub} CONTENT "// Nothing: a target needs a source.\n")
+    set(ccache OFF)
+    if(MSVC AND CMAKE_GENERATOR MATCHES "Ninja" AND CMAKE_CXX_COMPILER_LAUNCHER MATCHES "ccache")
+        set(ccache ON)
+        highraven_check_ccache_prefix()
+    endif()
 
     highraven_targets_below(${PROJECT_SOURCE_DIR} targets)
     foreach(target IN LISTS targets)
@@ -71,7 +100,23 @@ function(highraven_precompile_headers)
             highraven_compile_options(${name})
             target_precompile_headers(${name} PRIVATE
                 ${PROJECT_SOURCE_DIR}/cmake/HighRavenPrecompiled.h)
+            if(ccache)
+                highraven_precompiled_checksum(${name})
+            endif()
         endif()
         target_precompile_headers(${target} REUSE_FROM ${name})
+        if(ccache)
+            add_dependencies(${target} ${name}_sum)
+        endif()
+
+        # Only Windows compiles these, so no other system would find an include that they forget.
+        get_target_property(sources ${target} SOURCES)
+        get_target_property(folder ${target} SOURCE_DIR)
+        list(FILTER sources INCLUDE REGEX "_windows\\.cpp$")
+        foreach(source IN LISTS sources)
+            cmake_path(ABSOLUTE_PATH source BASE_DIRECTORY ${folder})
+            set_source_files_properties(${source} TARGET_DIRECTORY ${target}
+                PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+        endforeach()
     endforeach()
 endfunction()

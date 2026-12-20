@@ -47,7 +47,7 @@ jobs:
       # it was written on may not build it. The _posix files are both Linux's and macOS's.
       platforms: |
         linux: *_linux.* *_posix.*
-        windows: *_windows.* resources/*.ico scripts/setup.ps1
+        windows: *_windows.* resources/*.ico scripts/*.ps1
         macos: *_mac.* *_posix.* resources/*.icns scripts/setup.sh
       # These hold conditions for every platform.
       full-paths: CMakeLists.txt cmake/HighRavenQt.cmake cmake/HighRavenTargets.cmake cmake/HighRavenPrecompiled.*
@@ -63,8 +63,9 @@ jobs:
       full: ${{ needs.changes.outputs.full }}  # all platforms only when it matters
       platforms: ${{ needs.changes.outputs.platforms }}  # otherwise those whose own code changed
       # Not windows-2022, as the release: some of its images lack the unzip that installs ccache.
-      # Presets without precompiled headers, which ccache serves badly and which hide a forgotten
-      # include, and without the Intel half of the macOS programs, which the release builds.
+      # Windows has the slowest compiler, so it precompiles headers, with a ccache and settings of its
+      # own (scripts/ci-ccache.ps1). Linux and macOS do not, so they find a forgotten include. The
+      # macOS programs are without their Intel half, which the release builds.
       # They give a failed test one more try. The log still has the first: "***Failed", then "Passed".
       # A repository variable LARGE_LINUX_RUNNER, LARGE_WINDOWS_RUNNER or LARGE_MACOS_RUNNER that is
       # "on" gives the merge queue and pull requests, which someone waits for, a larger and dearer
@@ -77,7 +78,7 @@ jobs:
           {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request') && vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04' }}",
            "cache": "ubuntu-24.04", "preset": "linux-ci", "setup": "sh scripts/setup.sh"},
           {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request' || github.ref == 'refs/heads/master') && vars.LARGE_WINDOWS_RUNNER == 'on' && 'windows-8core' || 'windows-2025' }}",
-           "preset": "windows-ci", "setup": "pwsh -File scripts/setup.ps1"},
+           "preset": "windows-ci", "setup": "pwsh -File scripts/setup.ps1 && pwsh -File scripts/ci-ccache.ps1"},
           {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request') && vars.LARGE_MACOS_RUNNER == 'on' && 'macos-26-xlarge' || 'macos-26' }}",
            "cache": "macos-26", "preset": "macos-ci", "setup": "sh scripts/setup.sh"}
         ]
