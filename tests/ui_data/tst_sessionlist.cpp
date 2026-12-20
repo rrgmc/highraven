@@ -136,12 +136,17 @@ private slots:
         put(madeSession("a"));
         show(groupedBy({GroupLevel::Machine}));
         using Fields = std::vector<SessionField>;
-        QCOMPARE(model->rows()[1].fields,
-                 (Fields{{GroupLevel::Project, "example/shop"}, {GroupLevel::Account, "work"}}));
+        QCOMPARE(model->rows()[1].fields, (Fields{{GroupLevel::Agent, "claude"},
+                                                  {GroupLevel::Project, "example/shop"},
+                                                  {GroupLevel::Account, "work"}}));
         QVERIFY(model->rows()[1].showsCategory);
         show(groupedBy({GroupLevel::Category, GroupLevel::Project, GroupLevel::Account}));
-        QCOMPARE(model->rows()[3].fields, (Fields{{GroupLevel::Machine, "laptop"}}));
+        QCOMPARE(model->rows()[3].fields,
+                 (Fields{{GroupLevel::Agent, "claude"}, {GroupLevel::Machine, "laptop"}}));
         QVERIFY(!model->rows()[3].showsCategory);
+        show(groupedBy({GroupLevel::Agent, GroupLevel::Project}));
+        QCOMPARE(model->rows()[2].fields,
+                 (Fields{{GroupLevel::Machine, "laptop"}, {GroupLevel::Account, "work"}}));
     }
 
     void filters()
