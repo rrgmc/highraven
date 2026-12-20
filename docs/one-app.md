@@ -20,10 +20,10 @@ Status: design, written 2026-12-20. Nothing of it is built. The work is in [mile
 | Going over to a secondary | By my yes, and back by itself, [as today](design.md#the-main-collector) | Decided |
 | Who reports to a secondary | Its own computer. Others only with a switch, off at first, and paired with it separately | Decided |
 | Sessions of those others | They stay on that secondary. Collectors never send each other sessions | Decided |
-| Archiving, and a session's category | Can be changed on a secondary, and reach the primary later | Proposed |
-| ntfy | Only the primary sends it | Proposed |
-| When the primary is gone for good | A secondary that I choose becomes the primary, and the other computers move to it after a yes on each, without pairing again | Proposed |
-| The app's name and program | Reporter's, so its entry at sign-in and its permissions stay | Proposed |
+| Archiving, and a session's category | Can be changed on a secondary, and reach the primary later | Decided |
+| ntfy | Only the primary sends it | Decided |
+| When the primary is gone for good | A secondary that I choose becomes the primary, and the other computers move to it after a yes on each, without pairing again | Decided |
+| The app's name and program | Reporter's, so its entry at sign-in and its permissions stay | Decided |
 
 ## One app
 
