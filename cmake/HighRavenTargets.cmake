@@ -22,9 +22,11 @@ function(highraven_compile_options target)
         target_compile_options(${target} PRIVATE
             -fsanitize=${HIGHRAVEN_SANITIZE} -fno-omit-frame-pointer -fno-sanitize-recover=all)
         target_link_options(${target} PRIVATE -fsanitize=${HIGHRAVEN_SANITIZE})
-        # With the sanitizers' own code in between, gcc loses sight of an optional being tested
-        # before it is read. The plain build keeps the warning.
-        target_compile_options(${target} PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Wno-maybe-uninitialized>)
+        # With this sanitizer gcc 14 takes an empty std::optional for one whose value is read, even
+        # right after a check. The builds without it still have the warning.
+        if(HIGHRAVEN_SANITIZE MATCHES "thread" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+            target_compile_options(${target} PRIVATE -Wno-maybe-uninitialized)
+        endif()
     endif()
 endfunction()
 
