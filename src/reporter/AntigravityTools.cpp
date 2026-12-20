@@ -49,6 +49,10 @@ ToolCall antigravityCall(const QJsonObject &toolCall, const QJsonValue &result)
                               u"%1 has no Path"_s.arg(call.tool)))
             call.paths.append(path);
         call.isWork = call.tool != "read_file"_L1;
+    } else if (call.tool == "update_steps"_L1) {
+        call.tasks =
+            wholeList(call.input.value("steps"_L1), {.text = "title"_L1, .completed = "done"_L1},
+                      call.check, u"update_steps has no steps that are known"_s);
     }
     return call;
 }

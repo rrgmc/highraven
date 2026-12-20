@@ -1,5 +1,6 @@
 #include "reporter/TaskList.h"
 
+#include <QJsonArray>
 #include <QTest>
 
 using namespace highraven;
@@ -12,12 +13,13 @@ namespace
 
 const Time kStart = timeFromText(u"2026-12-18T09:00:00Z");
 
-// "xo.": done, in progress, to do.
+// "xo.!": done, in progress, to do, failed.
 QString marks(const TaskList &list)
 {
     QString marks;
     for (const Task &task : list.tasks())
         marks += task.status == Status::Completed    ? u'x'
+                 : task.status == Status::Failed     ? u'!'
                  : task.status == Status::InProgress ? u'o'
                                                      : u'.';
     return marks;
@@ -31,6 +33,7 @@ TaskChange whole(const QString &marks)
         Task task;
         task.text = u"step %1"_s.arg(tasks.size() + 1);
         task.status = mark == u'x'   ? Status::Completed
+                      : mark == u'!' ? Status::Failed
                       : mark == u'o' ? Status::InProgress
                                      : Status::Pending;
         tasks.append(task);
@@ -111,6 +114,10 @@ private slots:
         list.apply(end(), kStart);
         QVERIFY(list.beginTurn());
         QVERIFY(list.isEmpty());
+        list.apply(whole(u"x!."_s), kStart);
+        QVERIFY(!list.beginTurn());
+        list.apply(whole(u"x!x"_s), kStart); // nothing is left to do
+        QVERIFY(list.beginTurn());
     }
 
     void survivesARestart()
@@ -122,6 +129,35 @@ private slots:
         QCOMPARE(marks(again), u"xxx"_s);
         again.apply(next(), kStart + 1min);
         QCOMPARE(marks(again), u"xxo"_s);
+    }
+
+    // An agent's own words for the text and for what is done.
+    void wholeLists()
+    {
+        const auto step = [](const QString &field, const QString &text, const QString &status) {
+            return QJsonObject{{field, text}, {"status"_L1, status}};
+        };
+        const TaskFormat format{.text = "title"_L1, .completed = "done"_L1};
+        FormatCheck check;
+        TaskList list;
+        list.apply(wholeList(QJsonArray{step(u"title"_s, u"a"_s, u"done"_s),
+                                        step(u"title"_s, u"b"_s, u"failed"_s),
+                                        step(u"title"_s, u"c"_s, u"in_progress"_s),
+                                        step(u"title"_s, u"d"_s, u"pending"_s)},
+                             format, check, u"why"_s),
+                   kStart);
+        QCOMPARE(marks(list), u"x!o."_s);
+        QVERIFY(check.results().value(Reading::TaskList).isEmpty());
+
+        for (const QJsonValue &steps :
+             {QJsonValue(QJsonArray{step(u"name"_s, u"a"_s, u"done"_s)}),
+              QJsonValue(QJsonArray{step(u"title"_s, u"a"_s, u"completed"_s)}), // another's word
+              QJsonValue(QJsonArray{u"a"_s}), QJsonValue(QJsonObject()), QJsonValue()}) {
+            list.apply(whole(u"o"_s), kStart);
+            list.apply(wholeList(steps, format, check, u"why"_s), kStart);
+            QVERIFY(list.isEmpty());
+            QCOMPARE(check.results().value(Reading::TaskList), u"why"_s);
+        }
     }
 
     void isNeverEndless()

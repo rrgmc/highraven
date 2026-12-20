@@ -67,6 +67,13 @@ So the hook needs no answer for this agent. **Older versions could not be tried.
 - **The parent can wake before the subagent's `Stop`:** the subagent reports to it with a tool, `send_message`, and then ends its own turn.
 - **`continuationActive` is not background work.** It says that an earlier `Stop` hook made the agent go on (changelog).
 
+## The list of tasks
+
+The agent keeps a list of its work with the tool `update_steps`. Both `PreToolUse` and `PostToolUse` carry it in `toolCall.args`, whole every time (seen with `agy` 1.6.1): `{"steps": [{"title": "…", "status": "pending"}]}`, with `pending`, `in_progress`, `done` or `failed`.
+
+- Measured on 2026-12-20, in 116 conversations: 53 used it or `update_focus`, with at most 9 steps of at most 62 characters. In 102 of 597 calls no step was in progress, and in a few there were several. Then the first one is shown.
+- `update_focus` is one line on what it does now, `{"focus": "…"}`. It is not read.
+
 ## Telling a wait from a slow tool
 
 - File tools ended within about 0.1 s.

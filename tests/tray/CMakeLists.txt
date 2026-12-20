@@ -5,4 +5,4 @@ highraven_add_test(tst_programtrays
 highraven_add_test(tst_agentsdialog
     SOURCES tst_agentsdialog.cpp
     LIBRARIES highraven_reporter_tray_core highraven_test_support)
-add_dependencies(tst_agentsdialog highraven-hook)
+add_dependencies(tst_agentsdialog highraven-hook fake_codex)

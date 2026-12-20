@@ -6,6 +6,8 @@
 #include <QList>
 #include <QString>
 
+#include <optional>
+
 namespace highraven
 {
 
@@ -36,9 +38,10 @@ AgentHooks hooksIn(const AppPaths &paths, const AgentFolder &folder);
 // could end the hook before it runs, so this starts it once.
 AgentHooks::Result installAgentHooks(const AppPaths &paths, const AgentFolder &folder);
 
-// The hooks, and the skill with them or without. On failure gives false and says why in `error`.
+// The hooks, and the skill with them or without. `keepTasks` is for an agent with a setting for
+// that, and without a value leaves it as it is. On failure gives false and says why in `error`.
 bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool withSkill,
-                      QString *error);
+                      std::optional<bool> keepTasks, QString *error);
 
 // Takes the hooks and the skill out. `changed` says whether there were hooks.
 bool clearAgentFolder(const AppPaths &paths, const AgentFolder &folder, QString *error,

@@ -21,7 +21,9 @@ foreach(test tst_antigravitysessions tst_codexsessions tst_liveness)
 endforeach()
 # Codex's hooks, with a program in the place of codex.
 highraven_add_program(fake_codex SOURCES fake_codex.cpp LIBRARIES Qt6::Core)
-highraven_add_test(tst_codexhooks SOURCES tst_codexhooks.cpp LIBRARIES highraven_reporter_core)
+highraven_add_test(tst_codexhooks
+    SOURCES tst_codexhooks.cpp
+    LIBRARIES highraven_reporter_core highraven_test_support)
 add_dependencies(tst_codexhooks fake_codex)
 # The same program, for what the shell makes of a command.
 highraven_add_test(tst_antigravityhooks

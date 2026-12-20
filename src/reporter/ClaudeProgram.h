@@ -42,7 +42,8 @@ struct ClaudeAccount {
     QString email; // empty for a key in place of an account
     QString organization;
 };
-// Nothing for an answer that makes no sense.
-std::optional<ClaudeAccount> accountIn(const QByteArray &output);
+// Nothing for an answer that is not as it is known to be, and then `why` says what it lacks, never
+// what is in it.
+std::optional<ClaudeAccount> accountIn(const QByteArray &output, QString *why);
 
 } // namespace highraven

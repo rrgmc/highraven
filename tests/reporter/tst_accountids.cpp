@@ -63,6 +63,7 @@ private slots:
     void keepsTheAccountOfWhoSignedOut();
     void theFolderStandsForIt_data();
     void theFolderStandsForIt();
+    void anAnswerThatIsNone_data();
     void anAnswerThatIsNone();
     void theApp();
 
@@ -251,15 +252,40 @@ void AccountIdsTest::theFolderStandsForIt()
     QVERIFY(m_accounts->of(read).id != known.id);
 }
 
+void AccountIdsTest::anAnswerThatIsNone_data()
+{
+    QTest::addColumn<QByteArray>("says");
+    QTest::newRow("no such command") << QByteArray("error: unknown command 'auth'\n");
+    QTest::newRow("another name for loggedIn") << QByteArray(R"({"signedIn": true})");
+    // Neither passes for a key or for another account.
+    QTest::newRow("another name for the address") << QByteArray(
+        R"({"loggedIn": true, "authMethod": "claude.ai", "mail": "a@example.com", "orgId": "1"})");
+    QTest::newRow("another name for the organization") << QByteArray(
+        R"({"loggedIn": true, "authMethod": "claude.ai", "email": "a@example.com", "org": "1"})");
+}
+
 void AccountIdsTest::anAnswerThatIsNone()
 {
-    answer("error: unknown command 'auth'\n");
+    QFETCH(QByteArray, says);
+    start({.oldAtStart = 0ms});
+    answer(says);
     const QSignalSpy answered(m_accounts.get(), &AccountIds::answered);
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"did not say which account"_s));
     m_accounts->of(eventIn());
     QTRY_COMPARE(answered.size(), 1);
-    QCOMPARE(m_accounts->of(eventIn()).id, QString());
+    const AccountIds::Known unknown = m_accounts->of(eventIn());
+    QCOMPARE(unknown.id, QString());
     QCOMPARE(calls().size(), 1); // not again at every event
+    QVERIFY(!unknown.check.results().value(Reading::Account).isEmpty());
+
+    answer(kSignedIn); // one that can be read again
+    QTest::qWait(5);
+    m_accounts->of(eventIn({}, EventType::SessionStart));
+    QTRY_COMPARE(answered.size(), 2);
+    const AccountIds::Known known = m_accounts->of(eventIn());
+    QCOMPARE(known.id, accountId(kClaude, kEmail, kOrganization));
+    QVERIFY(known.check.has(Reading::Account));
+    QVERIFY(known.check.results().value(Reading::Account).isEmpty());
 }
 
 void AccountIdsTest::theApp()
