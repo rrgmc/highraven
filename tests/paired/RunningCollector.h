@@ -5,6 +5,7 @@
 #include "collector/PairingDesk.h"
 #include "secure/LocalPairing.h"
 #include "secure/PrivateStore.h"
+#include "support/AwayPort.h"
 
 #include <QFile>
 #include <QJsonDocument>
@@ -24,10 +25,12 @@ public:
         start(0);
     }
 
-    // At this port, or a free one.
+    // At this port, or a free one, which is another than before.
     void start(quint16 port)
     {
         m_collector.reset();
+        if (port == m_port)
+            m_away.leave();
         const QJsonObject config{{QStringLiteral("name"), m_name},
                                  {QStringLiteral("listen"), QStringLiteral("127.0.0.1")},
                                  {QStringLiteral("port"), port}};
@@ -41,7 +44,11 @@ public:
         m_port = m_collector->port();
     }
     void startAgain() { start(m_port); }
-    void stop() { m_collector.reset(); }
+    void stop()
+    {
+        m_collector.reset();
+        m_away.take(m_port);
+    }
 
     const AppPaths &paths() const { return m_paths; }
     quint16 port() const { return m_port; }
@@ -51,6 +58,7 @@ private:
     const AppPaths m_paths;
     const QString m_name;
     std::unique_ptr<Collector> m_collector;
+    AwayPort m_away;
     quint16 m_port = 0;
 };
 

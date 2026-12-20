@@ -3,6 +3,7 @@
 #include "paired/PairedList.h"
 #include "secure/TestTls.h"
 #include "secure/Tls.h"
+#include "support/AwayPort.h"
 
 #include <QHash>
 #include <QJsonArray>
@@ -65,6 +66,7 @@ public:
     // Again on the same port after the first time.
     void listen()
     {
+        m_away.leave();
         if (!m_server.listen(QHostAddress::LocalHost, m_port))
             qFatal("cannot listen: %s", qPrintable(m_server.errorString()));
         m_port = m_server.serverPort();
@@ -75,6 +77,7 @@ public:
         const auto sockets = m_server.findChildren<QTcpSocket *>();
         for (QTcpSocket *socket : sockets)
             socket->abort();
+        m_away.take(m_port);
     }
     // As this computer knows it once they are paired.
     KnownCollector known() const
@@ -88,8 +91,7 @@ public:
         return collector;
     }
 
-    // While it is away, something in front of it answers. Unlike with a closed port, whose end
-    // Windows waits 2 s for, that shows at once.
+    // While it is away, something in front of it answers.
     bool isAway = false;
 
     static Answer healthy() { return {.body = R"({"app":"highraven-collector","protocol":1})"}; }
@@ -147,6 +149,7 @@ private:
 
     const QString m_name;
     QSslServer m_server;
+    AwayPort m_away;
     quint16 m_port = 0;
     QHash<QTcpSocket *, QByteArray> m_data;
 };
