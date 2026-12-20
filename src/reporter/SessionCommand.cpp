@@ -34,7 +34,6 @@ HandOver SessionCommand::handOver() const
     made.id = randomId();
     made.at = QDateTime::currentDateTimeUtc();
     made.agent = kSessionCommandAgent;
-    made.account = account;
     made.version = QLatin1StringView(kVersion);
     made.input = {{"agent"_L1, agent},
                   {"session_id"_L1, sessionId},
@@ -52,7 +51,6 @@ std::optional<AgentEvent> readSessionCommand(const HandOver &handOver)
     event.id = eventId(handOver, "event");
     event.agent = input.value("agent"_L1).toString();
     event.sessionId = input.value("session_id"_L1).toString();
-    event.account = handOver.account;
     event.time = Time(std::chrono::milliseconds(handOver.at.toMSecsSinceEpoch()));
     event.cwd = input.value("cwd"_L1).toString();
     if (event.agent.isEmpty() || event.sessionId.isEmpty())

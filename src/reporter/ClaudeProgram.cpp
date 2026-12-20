@@ -8,6 +8,8 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QStandardPaths>
 
 namespace highraven
@@ -28,6 +30,20 @@ const QString kSystemPrompt = QStringLiteral(
 const QString kInstruction = QStringLiteral(
     "Write the one-line status of the %1 session whose recent prompts and last reply are "
     "given as input.");
+
+// For `program` under the account of a config folder, or of the usual one when that is empty.
+QProcessEnvironment variablesFor(const QString &program, const QString &configFolder,
+                                 QProcessEnvironment variables)
+{
+    if (configFolder.isEmpty())
+        variables.remove(u"CLAUDE_CONFIG_DIR"_s);
+    else
+        variables.insert(u"CLAUDE_CONFIG_DIR"_s, configFolder);
+    // What a service manager gives as the PATH may lack the program beside it that runs it (node).
+    const QString beside = QDir::toNativeSeparators(QFileInfo(program).absolutePath());
+    variables.insert(u"PATH"_s, beside + QDir::listSeparator() + variables.value(u"PATH"_s));
+    return variables;
+}
 
 } // namespace
 
@@ -74,17 +90,10 @@ std::optional<ChildCommand> summaryCommand(const QString &program, const QString
     auto command = programCommand(program, arguments, environment, error);
     if (!command)
         return std::nullopt;
-    QProcessEnvironment variables = environment;
-    variables.insert(u"HIGHRAVEN_SUMMARY"_s, u"1"_s); // our own hook does nothing then
     // The session's account pays for its summary, and the usual one for another agent's.
     const QString folder = session.agent == claudeAgent().name() ? session.configFolder : QString();
-    if (folder.isEmpty())
-        variables.remove(u"CLAUDE_CONFIG_DIR"_s);
-    else
-        variables.insert(u"CLAUDE_CONFIG_DIR"_s, folder);
-    // What a service manager gives as the PATH may lack the program beside it that runs it (node).
-    const QString beside = QDir::toNativeSeparators(QFileInfo(program).absolutePath());
-    variables.insert(u"PATH"_s, beside + QDir::listSeparator() + variables.value(u"PATH"_s));
+    QProcessEnvironment variables = variablesFor(program, folder, environment);
+    variables.insert(u"HIGHRAVEN_SUMMARY"_s, u"1"_s); // our own hook does nothing then
     command->environment = variables;
     command->input = summaryInput(session);
     command->outputLimit = 64 * 1024;
@@ -118,6 +127,28 @@ QString summaryIn(const QByteArray &output)
             return summary;
     }
     return {};
+}
+
+std::optional<ChildCommand> accountCommand(const QString &program, const QString &configFolder,
+                                           const QProcessEnvironment &environment, QString *error)
+{
+    auto command =
+        programCommand(program, {u"auth"_s, u"status"_s, u"--json"_s}, environment, error);
+    if (!command)
+        return std::nullopt;
+    command->environment = variablesFor(program, configFolder, environment);
+    command->outputLimit = 64 * 1024;
+    return command;
+}
+
+std::optional<ClaudeAccount> accountIn(const QByteArray &output)
+{
+    const QJsonObject answer = QJsonDocument::fromJson(output).object();
+    const QJsonValue isSignedIn = answer.value("loggedIn"_L1);
+    if (!isSignedIn.isBool())
+        return std::nullopt;
+    return ClaudeAccount{isSignedIn.toBool(), answer.value("email"_L1).toString(),
+                         answer.value("orgId"_L1).toString()};
 }
 
 } // namespace highraven

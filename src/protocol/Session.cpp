@@ -44,6 +44,8 @@ QJsonObject Session::toJson() const
     put(json, "agent_version"_L1, agentVersion);
     put(json, "machine"_L1, machine);
     put(json, "account"_L1, account);
+    put(json, "account_id"_L1, accountId);
+    put(json, "account_place"_L1, accountPlace);
     put(json, "project"_L1, project);
     put(json, "cwd"_L1, cwd);
     put(json, "title"_L1, title);
@@ -99,6 +101,8 @@ Session Session::fromJson(const QJsonObject &json)
     session.agentVersion = json.value("agent_version"_L1).toString();
     session.machine = json.value("machine"_L1).toString();
     session.account = json.value("account"_L1).toString();
+    session.accountId = json.value("account_id"_L1).toString();
+    session.accountPlace = json.value("account_place"_L1).toString();
     session.project = json.value("project"_L1).toString();
     session.cwd = json.value("cwd"_L1).toString();
     session.title = json.value("title"_L1).toString();

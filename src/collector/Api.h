@@ -36,6 +36,7 @@ private:
     HttpResponse openStream(const HttpRequest &request, const Access &access);
     HttpResponse sessionRoute(const HttpRequest &request);
     HttpResponse categoryRoute(const HttpRequest &request);
+    HttpResponse accountRoute(const HttpRequest &request);
     HttpResponse projectRoute(const HttpRequest &request);
     HttpResponse machineRoute(const HttpRequest &request, const Access &access);
     HttpResponse pairingRoute(const HttpRequest &request);

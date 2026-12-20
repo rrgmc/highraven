@@ -18,7 +18,6 @@ inline constexpr QLatin1StringView kSessionCommandAgent{"highraven"};
 struct SessionCommand {
     QString agent; // the session's: "claude"
     QString sessionId;
-    QString account;
     QString folder; // where the command was run
 
     // One of these.

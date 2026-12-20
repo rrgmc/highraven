@@ -7,6 +7,7 @@
 #include "collector/SessionTimeline.h"
 #include "collector/StatusNews.h"
 #include "collector/Store.h"
+#include "protocol/Account.h"
 #include "protocol/Activity.h"
 #include "protocol/Hours.h"
 #include "protocol/Notice.h"
@@ -94,6 +95,11 @@ public:
     // 0 removes the default.
     void setProjectCategory(const QString &project, qint64 categoryId);
 
+    // The accounts of all sessions, the most recently active first.
+    QList<Account> accounts() const;
+    // An empty name takes it away. Several accounts may have the same one.
+    void setAccountName(const QString &id, const QString &name);
+
     // The entries older than the one that the cursor `before` names; empty starts at the newest.
     // Of one kind, or of all.
     ActivityPage activity(const QString &before, int limit, const SessionFilter &filter = {},
@@ -175,10 +181,13 @@ private:
     static void addToFeed(Member &member, const Notice &notice);
     bool mustClaim() const { return m_settings.notices.computers == NoticeRules::Computers::InUse; }
     Session described(const Member &member, Time now) const;
-    // The session with its category, and with its status when `filter` asks for that.
+    // labelled(), with its status when `filter` asks for that.
     Session filterable(const Member &member, const SessionFilter &filter) const;
     void addStatus(Session &session) const;
     SessionCategory categoryOf(const Member &member) const;
+    QString accountOf(const Member &member) const;
+    // With what is not the timeline's to know, and a filter asks for.
+    Session labelled(const Member &member) const;
     bool isStale(const Session &session, Time now) const;
     ActivityPage pageOf(QList<Place> &places, const QString &before, int limit) const;
     Hour hour(Time start, Time end, Time now, const SessionFilter &filter) const;
@@ -197,6 +206,7 @@ private:
     const ForgeView *m_forges = nullptr;
     Members m_members;
     Categories m_categories;
+    QHash<QString, QString> m_accountNames; // by ID
     Time m_logStart{};
     Time m_currentHour{};
 };

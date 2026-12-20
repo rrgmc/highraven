@@ -254,6 +254,8 @@ QJsonObject Event::toJson() const
     put(json, "origin"_L1, toText(origin));
     put(json, "confidence"_L1, toText(confidence));
     put(json, "machine"_L1, machine);
+    put(json, "account_id"_L1, accountId);
+    put(json, "account_place"_L1, accountPlace);
     put(json, "account"_L1, account);
     put(json, "session_id"_L1, sessionId);
     put(json, "subagent_id"_L1, subagentId);
@@ -324,6 +326,8 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
     event.nativeEvent = text(json, "native_event"_L1, kMaxWord);
     event.origin = eventOriginFromText(json.value("origin"_L1).toString());
     event.confidence = confidenceFromText(json.value("confidence"_L1).toString());
+    event.accountId = text(json, "account_id"_L1, kMaxWord);
+    event.accountPlace = text(json, "account_place"_L1, kMaxPath);
     event.account = text(json, "account"_L1, kMaxWord);
     event.subagentId = text(json, "subagent_id"_L1, kMaxId);
     event.turnId = text(json, "turn_id"_L1, kMaxId);

@@ -113,7 +113,7 @@ Headless.
 1. Build, and copy the programs out of the build folder, with the Qt files beside them, to a folder of their own: `<programs>`. The hooks point there, and a build cannot replace programs that run.
 2. Start `highraven-collector run` in a terminal, and leave it open. Without a `config.json` it listens on every address, so Windows may ask about the network; `{"listen": "localhost"}` in `~/.highraven/collector/config.json` keeps it to this computer.
 3. Reporter pairs with a collector on the same computer by itself. To try automatic summaries, which use the account's allowance, write `{"summaries": {"automatic": true}}` to `~/.highraven/reporter/config.json`.
-4. For each Claude account, **Coding Agents** in the settings of Reporter's icon, or: `highraven-reporter install --dir <config folder> --account <label>`, and for `/highraven-summary` also `highraven-reporter skill --dir <config folder> --account <label>`. Other hooks in the file stay, and the old file is kept beside it.
+4. For each Claude account, **Coding Agents** in the settings of Reporter's icon, or: `highraven-reporter install --dir <config folder>`, and for `/highraven-summary` also `highraven-reporter skill --dir <config folder>`. Other hooks in the file stay, and the old file is kept beside it.
 5. `highraven-reporter start`, then work in new sessions. `highraven-reporter status --dir <config folder>` shows the queue, the last error and the hooks.
 6. See the states in the UI, `highraven`. Stop and start each program now and then, and let the machine sleep.
 7. To undo it: `highraven-reporter uninstall --dir <config folder>` for each account, then `highraven-reporter stop`, and delete `<config folder>/skills/highraven-summary`.
@@ -300,7 +300,7 @@ How much of each account's plan is used, and when each limit starts again, besid
 - **Other agents** show nothing until their adapter finds a source.
 - **Neutral, like the events:** a reading has the agent, the account, the time it was taken, and a list of limits, each with a name, the percentage used and when it starts again. Agents and plans differ in how many limits they have and how long those last, so none is built in.
 - **What leaves the machine** is that and nothing else. Claude's answer also names skills, subagents, plugins and MCP servers: those stay. The list in [Security and privacy](design.md#security-and-privacy) changes with it.
-- **One account on several machines** is one entry, with the newest reading. The label is all that says it is the same account, and two machines can use one label for two accounts: to decide.
+- **One account on several machines** is one entry, with the newest reading. [The account's ID](reporter.md#accounts) says that it is the same one, for Claude.
 - **The UI:** a panel with a bar for each limit, when it starts again, and the age of the reading.
 - **Not the saved login.** Asking Anthropic directly with Claude Code's own token is ruled out: its [terms](https://code.claude.com/docs/en/legal-and-compliance) do not let other programs handle those credentials.
 

@@ -14,7 +14,6 @@ namespace highraven
 struct SkillSetup {
     QString program;        // highraven-reporter, an absolute path
     QStringList dataOption; // AppPaths::arguments()
-    QString account;        // the label, or empty
 };
 
 // `words` as a command line that Git Bash and PowerShell read alike: forward slashes, and single

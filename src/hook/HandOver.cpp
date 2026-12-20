@@ -70,8 +70,6 @@ std::string handOverBody(const HookOptions &options, const std::string &id, std:
 {
     std::string body = "{\"id\":" + jsonString(id) + ",\"at\":" + jsonString(isoTime(at)) +
                        ",\"agent\":" + jsonString(options.agent);
-    if (!options.account.empty())
-        body += ",\"account\":" + jsonString(options.account);
     // One agent can have been started by another, whose variables say nothing of its sessions.
     const bool isClaude = options.agent == "claude";
     const auto ofClaude = [isClaude](const char *name) {
@@ -87,6 +85,14 @@ std::string handOverBody(const HookOptions &options, const std::string &id, std:
         body += ",\"remote_session\":" + jsonString(*remote);
     if (const auto session = ofClaude("CLAUDE_CODE_HOST_SESSION_ID"))
         body += ",\"app_session\":" + jsonString(*session);
+    // The sign-in of the desktop app. A session that its session starts inherits these too, and
+    // then they are not its own: Reporter tells the two apart by the processes.
+    if (const auto email = ofClaude("CLAUDE_CODE_USER_EMAIL")) {
+        body += ",\"app_account\":{\"email\":" + jsonString(*email);
+        if (const auto organization = ofClaude("CLAUDE_CODE_ORGANIZATION_UUID"))
+            body += ",\"organization\":" + jsonString(*organization);
+        body += '}';
+    }
     if (!ancestors.empty()) {
         body += ",\"processes\":[";
         for (const HookProcess &process : ancestors) {

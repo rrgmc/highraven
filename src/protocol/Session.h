@@ -49,7 +49,9 @@ struct Session {
     QString agent;
     QString agentVersion;
     QString machine;
-    QString account;
+    QString account; // its name, as the collector has it; empty while it has none
+    QString accountId;
+    QString accountPlace; // where it is signed in on that machine
     QString project;
     QString cwd;
     QString title;

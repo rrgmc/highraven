@@ -73,7 +73,8 @@ void Summaries::consider(const QString &key, const Event &turnEnd)
     job.event.agent = turnEnd.agent;
     job.event.nativeEvent = turnEnd.nativeEvent;
     job.event.machine = turnEnd.machine;
-    job.event.account = turnEnd.account;
+    job.event.accountId = turnEnd.accountId;
+    job.event.accountPlace = turnEnd.accountPlace;
     job.event.sessionId = turnEnd.sessionId;
     job.event.cwd = turnEnd.cwd;
     job.event.project = turnEnd.project;
@@ -104,7 +105,8 @@ void Summaries::write(const QString &key, bool dryRun, Done done)
     job.event.id = QUuid::createUuid().toString(QUuid::Id128) + u"-auto-summary"_s;
     job.event.agent = session->agent;
     job.event.machine = m_config.machine;
-    job.event.account = session->account;
+    job.event.accountId = session->accountId;
+    job.event.accountPlace = session->accountPlace;
     job.event.sessionId = session->id;
     job.event.cwd = session->folder;
     m_waiting.prepend(job);

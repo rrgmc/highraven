@@ -29,6 +29,16 @@ struct AgentEvent {
     SessionProcess process; // what runs the session
 
     QString configFolder; // the agent's, of this session's account; empty for its usual one
+    // The account of a session that the agent's desktop app signs in itself, whatever account its
+    // config folder has.
+    struct AppAccount {
+        QString email;
+        QString organization;
+        QString place; // the app's name, for people
+    };
+    std::optional<AppAccount> appAccount;
+    // It may be such a session or not, so what is known of it already counts.
+    bool isAccountUnsure = false;
 
     QString prompt; // TurnStart: what I wrote
     // TurnStart: the agent says the same when it goes on by itself, because work that its last turn

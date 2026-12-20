@@ -106,6 +106,7 @@ void HookProcessTest::handsOver()
     QString error;
     QVERIFY(intake.start(&error));
     const QDateTime before = QDateTime::currentDateTimeUtc();
+    // The label is of an older installation, and means nothing.
     ChildCommand hook = command(copy, {QStringLiteral("--account"), QStringLiteral("my work")},
                                 hookInput(1, 200000));
     set(hook, "CLAUDE_CONFIG_DIR", "somewhere");
@@ -116,7 +117,6 @@ void HookProcessTest::handsOver()
     QTRY_COMPARE(sink.events.size(), 1);
     const HandOver event = sink.events.first();
     QCOMPARE(event.agent, QStringLiteral("claude"));
-    QCOMPARE(event.account, QStringLiteral("my work"));
     QCOMPARE(event.configDir, QStringLiteral("somewhere"));
     QCOMPARE(event.input[QStringLiteral("padding")].toString().size(), 200000);
     QVERIFY(!event.spooled);

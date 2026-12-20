@@ -124,11 +124,11 @@ Every file of every app hangs from one folder, the **root**: `.highraven` in the
 
 The agent runs the hook once per event, so it does as little as it can:
 
-1. Read stdin, and add what only its own process knows (the account label, the config folder in `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, the bridge variable), plus a new random ID for the event.
+1. Read stdin, and add what only its own process knows (the config folder in `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, the bridge variable, the Desktop app's account), plus a new random ID for the event.
 2. Post it to Reporter on loopback, with the local token, within 200 ms. On a `202` it is done.
 3. With no answer, write the event to the spool folder as a file of its own (written under another name, then renamed, so no lock is needed), and start Reporter detached, at most once a minute.
 
-The hook knows nothing of any agent but the names of those variables: its command line names the agent and the account, and `--spool-first` swaps steps 2 and 3 for an event whose hooks have little time. Started with `HIGHRAVEN_SUMMARY` set, it does nothing.
+The hook knows nothing of any agent but the names of those variables: its command line names the agent, and `--spool-first` swaps steps 2 and 3 for an event whose hooks have little time. Started with `HIGHRAVEN_SUMMARY` set, it does nothing.
 
 Reporter empties the spool folder in order when it starts, and before it handles a newer event of the same session. The ID makes a doubled hand-over harmless: when Reporter took the event but its answer came too late, the spooled copy has the same ID and is dropped.
 
@@ -302,6 +302,10 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Panel types are classes behind one interface** (create the widget, read and write settings, describe the filter), listed in a registry, so a new type touches no layout code. Session details, and pull requests with CI, are the likely next ones.
 - **A panel of an unknown type,** from a dashboard made by a newer version, shows as unknown and keeps its settings.
 
+### Accounts
+
+**Name Accounts…**, beside the categories in the menus, lists the accounts of the collector's sessions, each with its agent and where it is signed in, to give them names. The names are the collector's, so nothing is set on the machines that run the sessions ([how an account is known](reporter.md#accounts)).
+
 ### A session's line
 
 - **Always:** the badge of [its status](protocol.md#status), the title, the category's badge in its colour (italic when it comes from the project's default), the agent, project, machine and account that its groups don't already name, and the age.
@@ -428,7 +432,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 ## Security and privacy
 
-- **What leaves a machine:** titles, states, project, machine and account names, the session's folder, repository names, branches, commits and pull request links, one-line summaries, the question a session asks, the steps of the task list that an agent keeps, token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
+- **What leaves a machine:** titles, states, project and machine names, [an ID for the account](reporter.md#accounts) that is a hash of its email address and not the address, with the name of its config folder, the session's folder, repository names, branches, commits and pull request links, one-line summaries, the question a session asks, the steps of the task list that an agent keeps, token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
 - **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on. A question never goes to ntfy.
 - **Tokens:** a forge's token is read-only and stays in the collector's config file. The UI of a paired machine can add, replace and remove one, but the collector never gives it back. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events, and reads and claims notices, and the UI's does everything. The collector keeps only their hashes.
 - **Reporter listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.
