@@ -21,6 +21,7 @@ highraven_add_library(highraven_reporter_core
     ClaudeTranscript.cpp ClaudeTranscript.h
     CodexAdapter.cpp CodexAdapter.h
     CodexHooks.cpp CodexHooks.h
+    CodexServer.cpp CodexServer.h
     CodexTools.cpp CodexTools.h
     CodexTranscript.cpp CodexTranscript.h
     CollectorCommands.cpp CollectorCommands.h

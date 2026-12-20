@@ -33,6 +33,8 @@ private:
     void refresh(const std::optional<AgentFolder> &choose = {});
     const AgentAccount *current() const;
     void showCurrent();
+    void showHint();
+    void askForTasks();
     void update();
     void choose();
     void setUp();
@@ -47,10 +49,15 @@ private:
     QList<AgentFolder> m_added;
     QList<AgentAccount> m_folders;
     bool m_isBusy = false;
+    // What the agent of the current folder said of its list of tasks, and why it did not.
+    std::optional<bool> m_keepsTasks;
+    QString m_tasksError;
+    int m_asked = 0; // only the last answer counts
 
     QTreeWidget *m_list = nullptr;
     QLabel *m_hint = nullptr;
     QCheckBox *m_skill = nullptr;
+    QCheckBox *m_tasks = nullptr;
     QPushButton *m_setUp = nullptr;
     QPushButton *m_remove = nullptr;
     QPushButton *m_add = nullptr;
