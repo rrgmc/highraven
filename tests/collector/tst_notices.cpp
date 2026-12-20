@@ -58,6 +58,7 @@ private slots:
     void neverForWhatIsOutOfSight();
     void aRestartRepeatsNothing();
     void aNewKindStartsWithWhatComes();
+    void rulesChangeWhileItRuns();
     void tellsOfAGuessLater();
     void leavesAGuessThatWasWrongAlone();
     void aGuessCanStayQuiet();
@@ -264,6 +265,41 @@ void NoticesTest::aNewKindStartsWithWhatComes()
     board.reopen(NoticeRules());
     board->tick();
     QCOMPARE(told(board), 1);
+}
+
+// The same as a restart with another config file, without one.
+void NoticesTest::rulesChangeWhileItRuns()
+{
+    NoticeRules off;
+    off.needsInput = false;
+    TestBoard board({}, QTimeZone::UTC, off);
+    Script waits(u"s1"_s);
+    Script works(u"s2"_s);
+    board->apply({waits.turn(kNoon), waits.ask(kNoon, u"May I?"_s), works.turn(kNoon)});
+    tickAt(board, kNoon + 10min);
+    QVERIFY(!board->session(works.key()).stuck);
+    const QSignalSpy changed(&*board, &Board::sessionsChanged);
+
+    Rules strict;
+    strict.stuck = 5min;
+    NoticeRules on;
+    on.after = 10s;
+    board->setRules(strict, on);
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(changed.first().first().value<QSet<QString>>().size(), 2);
+    QVERIFY(board->session(works.key()).stuck);
+    board->tick();
+    QCOMPARE(told(board), 0); // it waited already
+    board->apply({waits.tool(kNoon + 10min), waits.ask(kNoon + 10min, u"And now?"_s)});
+    tickAt(board, kNoon + 10min + 10s);
+    QCOMPARE(told(board), 1);
+
+    // It is what a restart makes of it, too.
+    board->setRules({}, on);
+    QVERIFY(!board->session(works.key()).stuck);
+    QCOMPARE(told(board), 1);
+    board->setRules({}, on);
+    QCOMPARE(changed.count(), 3); // the same again tells nobody
 }
 
 void NoticesTest::tellsOfAGuessLater()

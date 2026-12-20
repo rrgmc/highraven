@@ -95,6 +95,20 @@ std::optional<NoticeRules> NoticeRules::fromJson(const QJsonValue &json, QString
     return rules;
 }
 
+void NoticeRules::writeChanges(const NoticeRules &before, QJsonObject &json) const
+{
+    for (const NamedKind &kind : kKinds) {
+        if (this->*(kind.value) != before.*(kind.value))
+            json.insert(kind.name, this->*(kind.value));
+    }
+    if (after != before.after)
+        json.insert("after"_L1, durationToText(after));
+    if (mayNeedInputAfter != before.mayNeedInputAfter)
+        json.insert("may_need_input_after"_L1, durationToText(mayNeedInputAfter));
+    if (computers != before.computers)
+        json.insert("computers"_L1, computers == Computers::All ? "all"_L1 : "in_use"_L1);
+}
+
 QList<Wait> openWaits(const Session &session, const QString &stateEventId)
 {
     QList<Wait> waits;

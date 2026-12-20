@@ -12,10 +12,12 @@ namespace highraven::testing
 
 // What a FakeNotifier was asked to show. It outlives the notifier, which Reporter owns.
 struct Shown {
+    // A list of its own: one that shares its data would be read here without the lock, while
+    // show() changes that data in its own thread.
     QList<Notice> notices() const
     {
         const QMutexLocker lock(&mutex);
-        return list;
+        return QList<Notice>(list.begin(), list.end());
     }
     QStringList titles() const
     {

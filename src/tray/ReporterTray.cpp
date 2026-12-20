@@ -7,7 +7,8 @@
 #include "reporter/AgentSetup.h"
 #include "reporter/Notices.h"
 #include "reporter/Reporter.h"
-#include "tray/AgentsDialog.h"
+#include "reporter/TrackingPause.h"
+#include "tray/ReporterSettingsDialog.h"
 #include "tray/TrayDialog.h"
 
 #include <QCoreApplication>
@@ -16,6 +17,8 @@
 
 namespace highraven
 {
+
+using namespace Qt::StringLiterals;
 
 namespace
 {
@@ -50,36 +53,15 @@ Tray::Switch notifications(Reporter &reporter)
                 }};
 }
 
-// Grey without the notifications that it is about.
-Tray::Switch onlyInUse(Reporter &reporter)
+// Reporter itself goes on: what it already has is still sent.
+Tray::Switch pause(const AppPaths &paths)
 {
-    return {.text = Tr::tr("Only &when I use this computer"),
-            .state = [&reporter]() -> std::optional<bool> {
-                const Notices &notices = reporter.notices();
-                if (!notices.canShow() || !notices.isOn())
-                    return std::nullopt;
-                return notices.isOnlyInUse();
-            },
+    return {.text = Tr::tr("&Pause tracking"),
+            .state = [paths]() -> std::optional<bool> { return isTrackingPaused(paths); },
             .set =
-                [&reporter](bool on) {
+                [paths](bool on) {
                     QString error;
-                    reporter.notices().setOnlyInUse(on, &error);
-                    return error;
-                }};
-}
-
-Tray::Switch autostart(Reporter &reporter)
-{
-    return {.text = Tr::tr("Start when I &sign in"),
-            .state = [&reporter]() -> std::optional<bool> {
-                if (!reporter.autostart())
-                    return std::nullopt;
-                return reporter.autostart()->state() == Autostart::State::On;
-            },
-            .set =
-                [&reporter](bool on) {
-                    QString error;
-                    reporter.setAutostart(on, &error);
+                    setTrackingPaused(paths, on, &error);
                     return error;
                 }};
 }
@@ -119,35 +101,38 @@ Tray::Command connectTo(Reporter &reporter, const AppPaths &paths)
             })};
 }
 
-// The hooks, without a terminal. It opens by itself when nobody has chosen an account yet, as after
-// the first install, and when the hooks have to be put right.
-Tray::Command agents(Reporter &reporter, const AppPaths &paths)
+// It opens by itself, at the hooks, when nobody has chosen an account yet, as after the first
+// install, and when the hooks have to be put right.
+Tray::Command settings(Reporter &reporter, const AppPaths &paths)
 {
-    const TrayDialog dialog(
-        [paths] { return std::make_unique<AgentsDialog>(paths, QDir::homePath()); });
+    const TrayDialog dialog([&reporter, paths] {
+        return std::make_unique<ReporterSettingsDialog>(reporter, paths, QDir::homePath());
+    });
     if (maySetUpSystem(paths)) {
         QTimer::singleShot(0, &reporter, [paths, dialog] {
             if (!agentFoldersNeedALook(paths, QDir::homePath()))
                 return;
             startAgentFolders(paths); // asked once is enough
-            dialog();
+            if (auto *shown = qobject_cast<ReporterSettingsDialog *>(dialog()))
+                shown->showPage(ReporterSettingsDialog::kAgentsPage);
         });
     }
-    return {.text = Tr::tr("Coding &Agents..."), .run = dialog};
+    return {.text = Tr::tr("&Settings..."), .run = dialog};
 }
 
 } // namespace
 
 Tray::Program reporterTray(Reporter &reporter, const AppPaths &paths)
 {
-    return {.app = App::Reporter,
-            .name = paths.titled(QStringLiteral("High Raven Reporter")),
-            .look = [&reporter] { return reporterView(reporter.status()); },
-            .openUi = [&reporter] { reporter.openUi(); },
-            .commands = {useOffered(reporter), connectTo(reporter, paths), agents(reporter, paths)},
-            .switches = {notifications(reporter), onlyInUse(reporter), autostart(reporter)},
-            .stopText = Tr::tr("S&top Reporter"),
-            .stop = [&reporter] { reporter.quitOnPurpose(); }};
+    return {
+        .app = App::Reporter,
+        .name = paths.titled(QStringLiteral("High Raven Reporter")),
+        .look = [&reporter] { return reporterView(reporter.status()); },
+        .openUi = [&reporter] { reporter.openUi(); },
+        .commands = {useOffered(reporter), connectTo(reporter, paths), settings(reporter, paths)},
+        .switches = {notifications(reporter), pause(paths)},
+        .stopText = Tr::tr("S&top Reporter"),
+        .stop = [&reporter] { reporter.quitOnPurpose(); }};
 }
 
 } // namespace highraven

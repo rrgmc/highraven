@@ -36,6 +36,7 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 | Keep events | 35 days | older events and notices are deleted, once an hour, in small batches. What they made of a session goes into its base in the same transaction |
 
 - `0` turns a rule off.
+- Changed [while it runs](#configuration-and-commands), they count as after a restart: the sessions are made anew from the log, at once.
 - A stuck spell and the end of a CI wait are read from the clock, so nothing is logged for them, and a collector that was off at that moment still gives them their right time.
 - A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the notification delay. For a silent tool there is a timer of its own, so that it shows in time and nothing ticks faster without one.
 - In `config.json` they are `rules`: `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `stale`, `archive_ended`, `archive_idle` and `keep_events`, each a text such as `"20s"`, `"2h"` or `"35d"`.
@@ -116,7 +117,7 @@ A guess reads "May need input: …" instead. Never a prompt, a reply or a summar
 
 ### The computer in use
 
-Only the computer in use shows a notice: the one with the latest keyboard or mouse input. `"computers": "all"` in `notify` makes every computer show it. One computer alone is set in [its Reporter's menu](reporter.md#notifications), and then sends no claim.
+Only the computer in use shows a notice: the one with the latest keyboard or mouse input. `"computers": "all"` in `notify` makes every computer show it. One computer alone is set in [its Reporter's settings](reporter.md#notifications), and then sends no claim.
 
 The choice is made when there is a notice, so no computer reports all the time what its user does. The notice says that it has to be asked for, and every Reporter that would show it [sends a claim](protocol.md#claiming-a-notice) with how long ago its computer was used.
 
@@ -134,7 +135,7 @@ The collector chooses among the computers that follow it. Computers that follow 
 
 For the phone. Off until an address is set, and meant for a server of my own on the home network: with a public one, titles and projects leave it.
 
-- Set in `config.json`: `"ntfy": {"address": "http://ntfy.example/topic", "token": "…"}`. The token may be left out.
+- Set in `config.json`: `"ntfy": {"address": "http://ntfy.example/topic", "token": "…"}`. The token may be left out. With an empty address the token stays for later, and nothing is sent.
 - Publish as JSON to the server's root, with the topic in the body, so titles need no header encoding. No redirect is followed, and no proxy used.
 - The priority is high for needs input, but not for a guess. The question is never sent.
 - A failed post is logged and dropped. One goes out at a time, with 10 s each.
@@ -156,7 +157,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 
 ### Tokens and forges
 
-**GitHub and GitLab…**, in the UI's collector menu and in the menu of the collector's icon, lists the tokens with whether each works, and adds, changes and removes them. A change [goes through the collector](protocol.md#the-tokens-for-github-and-gitlab) and counts at once. They are kept in its config file, readable by its owner only, and never on a command line:
+**GitHub and GitLab**, in the UI's collector menu and in the collector's settings, lists the tokens with whether each works, and adds, changes and removes them. A change [goes through the collector](protocol.md#the-tokens-for-github-and-gitlab) and counts at once. They are kept in its config file, readable by its owner only, and never on a command line:
 
 ```json
 {"forges": [
@@ -254,6 +255,11 @@ So that a machine whose address changes is still found. Reporters and the UI sen
 - `notify` and `ntfy` are described under [Notifications](#notifications).
 - `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `ci_wait`, `stale`, `archive_ended`, `archive_idle`, `keep_events`. An unknown name or a wrong value stops the start with a message.
 - `forges` has the [tokens](#tokens-and-forges) for GitHub and GitLab, which the UI can change.
+- **Settings…** in the menu of its icon changes all of it, so nobody has to write the file. It writes only what was changed there and leaves the rest as it is, unknown keys too, and writes nothing into a file that is wrong.
+  - `rules`, `notify`, `ntfy` and the tokens count at once, as after a restart.
+  - `name`, `listen` and `port` need one, so **OK** becomes **Save and Restart**: the program ends and starts itself again. Machines stay paired, keep their events meanwhile, and [find it again](#discovery). One with an address set by hand needs the new port there.
+  - It first tries that it could listen on the new port, and that the address is one of this computer's. If not, it says so and changes nothing.
+  - A collector without an icon, as a service, in a container or on a server, has only the file, which it reads when it starts.
 - A file that others can read is made private at the next start, with a warning when it holds a token. The collector does not start when that fails.
 - `highraven-collector run` serves until it is stopped, `stop` stops the running one, and `status` says whether it runs, where, and which version. `autostart on`, `off` and `status` are about starting the tray version at logon.
 - `highraven-collector pair` opens it for pairing, shows the number of the machine that asks, and takes a yes or no. Ctrl+C closes it. `machines` lists the paired ones, and `machines remove <number or name>` revokes one. All of them ask the running collector.

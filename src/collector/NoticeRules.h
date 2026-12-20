@@ -2,6 +2,7 @@
 
 #include "protocol/Session.h"
 
+#include <QJsonObject>
 #include <QJsonValue>
 #include <QList>
 #include <QString>
@@ -38,6 +39,10 @@ struct NoticeRules {
     // Reads {"error": true, "after": "2m"}. What is not there keeps its default. Gives nothing for
     // a wrong name or value, and says which in `error`.
     static std::optional<NoticeRules> fromJson(const QJsonValue &json, QString &error);
+    // Puts what differs from `before` into `json`, so that fromJson() gives it back.
+    void writeChanges(const NoticeRules &before, QJsonObject &json) const;
+
+    bool operator==(const NoticeRules &) const = default;
 };
 
 // Something that a session waits for, as long as it does.

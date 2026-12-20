@@ -39,8 +39,9 @@ std::optional<NtfyAddress> NtfyAddress::fromJson(const QJsonValue &json, QString
             return fail(u"has an unknown \"%1\""_s.arg(key));
     }
     const QString text = json["address"_L1].toString().trimmed();
+    const QString token = json["token"_L1].toString().trimmed();
     if (text.isEmpty()) // off, with the token kept for later
-        return NtfyAddress();
+        return NtfyAddress{.server = {}, .topic = {}, .token = token};
     QUrl url(text, QUrl::StrictMode);
     if (!url.isValid() || url.host().isEmpty() ||
         (url.scheme() != "http"_L1 && url.scheme() != "https"_L1))
@@ -56,7 +57,7 @@ std::optional<NtfyAddress> NtfyAddress::fromJson(const QJsonValue &json, QString
     address.topic = found.captured(2);
     url.setPath(found.captured(1));
     address.server = url;
-    address.token = json["token"_L1].toString().trimmed();
+    address.token = token;
     return address;
 }
 
