@@ -18,7 +18,8 @@ enum class Reading {
     AppLink,      // the session's ID in the agent's app
     RemoteLink,   // its ID for remote use
     Tokens,       // the replies in the transcript, with what they used
-    Steps         // the numbers of the transcript's steps
+    Steps,        // the numbers of the transcript's steps
+    Account       // whose account its folder is signed in to
 };
 
 // "task_list", as the protocol writes it.

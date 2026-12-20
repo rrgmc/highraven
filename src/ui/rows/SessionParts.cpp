@@ -416,7 +416,8 @@ QStringList SessionParts::unreadable(const Session &session)
         {u"app_link"_s, QT_TR_NOOP("the link to its app")},
         {u"remote_link"_s, QT_TR_NOOP("the link for other devices")},
         {u"tokens"_s, QT_TR_NOOP("the use of tokens")},
-        {u"steps"_s, QT_TR_NOOP("broken off turns")}};
+        {u"steps"_s, QT_TR_NOOP("broken off turns")},
+        {u"account"_s, QT_TR_NOOP("its account")}};
     QStringList names;
     for (const QString &what : session.unreadable) {
         const char *name = known.value(what);

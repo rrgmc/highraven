@@ -136,6 +136,7 @@ What can be in `unreadable`; a name that is not known is shown as it is:
 | `app_link`, `remote_link` | `open.local`; `open.web` and `open.app` |
 | `tokens` | `tokens`, or what is new in them |
 | `steps` | that a turn was broken off, for an agent whose hooks do not say it |
+| `account` | `account_id`, unless it was known before |
 
 The question, the steps and the summary are cleaned the same way on both sides: runs of white space become one space, the ends are trimmed, and a longer line is cut to 300 characters, ending in "…". Reporter also cuts any absolute local path in them to its last part.
 

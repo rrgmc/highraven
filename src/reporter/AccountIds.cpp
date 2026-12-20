@@ -91,7 +91,7 @@ AccountIds::Known AccountIds::of(const AgentEvent &read)
     if (folder.isAsked && !folder.call &&
         (!folder.since.isValid() || folder.since.hasExpired(old.count())))
         ask(folder);
-    return {folder.id, folder.id.isEmpty() ? QString() : folder.place};
+    return {folder.id, folder.id.isEmpty() ? QString() : folder.place, folder.check};
 }
 
 AccountIds::Folder &AccountIds::folderOf(const QString &agent, const QString &configFolder)
@@ -155,8 +155,12 @@ void AccountIds::take(Folder &folder, const ChildResult &result)
     folder.call.release()->deleteLater(); // this is its own signal
     folder.since.start();
     // Its exit code says whether anyone is signed in, so the output decides.
-    const auto account =
-        result.end == ChildResult::End::Exited ? accountIn(result.output) : std::nullopt;
+    std::optional<ClaudeAccount> account;
+    if (result.end == ChildResult::End::Exited) {
+        QString why;
+        account = accountIn(result.output, &why);
+        folder.check.expect(Reading::Account, account.has_value(), why);
+    }
     if (!account) {
         qCWarning(reporterLog).noquote()
             << "Claude Code did not say which account" << folder.place << "has";
