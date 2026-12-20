@@ -66,10 +66,14 @@ jobs:
       # Presets without precompiled headers, which ccache serves badly and which hide a forgotten
       # include, and without the Intel half of the macOS programs, which the release builds.
       # They give a failed test one more try. The log still has the first: "***Failed", then "Passed".
+      # The repository variable WINDOWS_RUNNER names a larger, paid runner for the merge queue, which
+      # waits longest for Windows; without it, the standard one. It shares the cache that the runs on
+      # master save, so those, which nobody waits for, stay on the standard one.
       matrix: >-
         [
           {"os": "ubuntu-24.04", "preset": "linux-ci", "setup": "sh scripts/setup.sh"},
-          {"os": "windows-2025", "preset": "windows-ci", "setup": "pwsh -File scripts/setup.ps1"},
+          {"os": "${{ github.event_name == 'merge_group' && vars.WINDOWS_RUNNER || 'windows-2025' }}",
+           "cache": "windows-2025", "preset": "windows-ci", "setup": "pwsh -File scripts/setup.ps1"},
           {"os": "macos-26", "preset": "macos-ci", "setup": "sh scripts/setup.sh"}
         ]
       quick-matrix: '[]'
