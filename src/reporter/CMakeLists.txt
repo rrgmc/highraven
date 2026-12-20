@@ -1,5 +1,6 @@
 # Reporter (docs/reporter.md), shared by its tray and headless programs. Never Qt Gui or Widgets.
 highraven_add_library(highraven_reporter_core
+    AccountIds.cpp AccountIds.h
     Agent.cpp Agent.h
     AgentEvent.cpp AgentEvent.h
     AgentFolders.cpp AgentFolders.h

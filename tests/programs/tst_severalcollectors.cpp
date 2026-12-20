@@ -184,8 +184,7 @@ public:
     // One event of a new session, from the hook program. The hook's own time in milliseconds.
     qint64 work(const QString &session) const
     {
-        Program hook(u"highraven-hook"_s,
-                     {u"--data"_s, data(), u"--agent"_s, u"claude"_s, u"--account"_s, u"work"_s},
+        Program hook(u"highraven-hook"_s, {u"--data"_s, data(), u"--agent"_s, u"claude"_s},
                      m_folder.filePath(u"home"_s));
         QProcessEnvironment environment = hook.process().processEnvironment();
         for (const QString &variable : environment.keys()) { // of a session that runs this test

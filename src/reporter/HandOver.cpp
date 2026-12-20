@@ -27,11 +27,13 @@ std::optional<HandOver> HandOver::fromJson(const QByteArray &json)
     event.id = object[u"id"].toString();
     event.at = QDateTime::fromString(object[u"at"].toString(), Qt::ISODateWithMs);
     event.agent = object[u"agent"].toString();
-    event.account = object[u"account"].toString();
     event.configDir = object[u"config_dir"].toString();
     event.remoteControl = object[u"remote_control"].toBool();
     event.remoteSession = object[u"remote_session"].toString();
     event.appSession = object[u"app_session"].toString();
+    const QJsonObject appAccount = object[u"app_account"].toObject();
+    event.appEmail = appAccount[u"email"].toString();
+    event.appOrganization = appAccount[u"organization"].toString();
     const QJsonArray processes = object[u"processes"].toArray();
     for (const QJsonValue &process : processes) {
         event.processes.append({process[u"id"].toInteger(), process[u"started"].toString(),
@@ -55,14 +57,16 @@ QByteArray HandOver::toJson() const
         {QStringLiteral("version"), version},
         {QStringLiteral("input"), input},
     };
-    if (!account.isEmpty())
-        object[QStringLiteral("account")] = account;
     if (!configDir.isEmpty())
         object[QStringLiteral("config_dir")] = configDir;
     if (!remoteSession.isEmpty())
         object[QStringLiteral("remote_session")] = remoteSession;
     if (!appSession.isEmpty())
         object[QStringLiteral("app_session")] = appSession;
+    if (!appEmail.isEmpty()) {
+        object[QStringLiteral("app_account")] = QJsonObject{
+            {QStringLiteral("email"), appEmail}, {QStringLiteral("organization"), appOrganization}};
+    }
     QJsonArray above;
     for (const Process &process : processes) {
         above.append(QJsonObject{{QStringLiteral("id"), process.id},

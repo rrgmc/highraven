@@ -182,7 +182,6 @@ std::optional<AgentEvent> readCodexEvent(const HandOver &handOver)
     event.sessionId = input.value("session_id"_L1).toString();
     event.subagentId = input.value("agent_id"_L1).toString();
     event.time = Time(std::chrono::milliseconds(handOver.at.toMSecsSinceEpoch()));
-    event.account = handOver.account;
     event.cwd = cleanPath(input.value("cwd"_L1));
     if (event.sessionId.isEmpty())
         return std::nullopt;
