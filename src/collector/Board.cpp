@@ -797,6 +797,17 @@ void Board::takeCopy(const Categories &categories, const QHash<QString, QString>
     std::map<QString, SessionCategory> before;
     for (const auto &[id, member] : m_members)
         before.emplace(id, categoryOf(member));
+    // A mark of a category that is gone cannot count on the primary either: it is not sent. This
+    // changes no mark, and makes none (docs/protocol.md, "Marks").
+    std::map<QString, Store::Marks> unsent;
+    for (const auto &[id, category] : kept) {
+        const Store::Marks &marks = m_members.at(id).marks;
+        if (category == 0 && (marks.unsent & Store::Marks::Category) != 0) {
+            Store::Marks left = marks;
+            left.unsent &= ~Store::Marks::Category;
+            unsent.emplace(id, left);
+        }
+    }
     {
         Store::Transaction transaction(m_store);
         m_store.replaceCopied(categories, accountNames);
@@ -804,6 +815,8 @@ void Board::takeCopy(const Categories &categories, const QHash<QString, QString>
             if (category != 0)
                 m_store.setSessionCategory(id, true, category);
         }
+        for (const auto &[id, marks] : unsent)
+            m_store.setMarks(id, marks);
         m_store.setCategoriesFrom(from);
         inTransaction();
         transaction.commit();
@@ -813,6 +826,8 @@ void Board::takeCopy(const Categories &categories, const QHash<QString, QString>
         member.categoryId = category;
         member.isCategoryManual = category != 0;
     }
+    for (const auto &[id, marks] : unsent)
+        m_members.at(id).marks = marks;
     m_categories = m_store.categories();
     QHash<QString, QString> names = m_store.accountNames();
     const bool isRenamed = names != m_accountNames;

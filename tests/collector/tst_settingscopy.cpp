@@ -2,6 +2,7 @@
 #include "Events.h"
 #include "TestServer.h"
 #include "collector/SettingsCopy.h"
+#include "protocol/SessionMark.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -9,6 +10,9 @@
 #include <QJsonObject>
 #include <QSignalSpy>
 #include <QTest>
+
+#include <algorithm>
+#include <optional>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -100,6 +104,7 @@ void SettingsCopyTest::takesTheWholeSet()
     board.setSessionCategory(none.key(), 0); // Uncategorized by hand
     board.setAccountName(u"0a1b"_s, u"mine"_s);
     const qint64 revision = server.settings.revision();
+    const qint64 marked = server.board.store().newestMarkNumber();
     QSignalSpy told(&server.settings, &SettingsDesk::changed);
 
     SettingsCopy copy(server.paths, kPrimary, board, server.settings, server.forges);
@@ -123,6 +128,16 @@ void SettingsCopyTest::takesTheWholeSet()
     QCOMPARE(board.session(none.key()).category.id, qint64(0));
     QCOMPARE(board.session(none.key()).category.source, SessionCategory::Source::Manual);
     QCOMPARE(board.session(byProject.key()).category.id, qint64(7));
+    // The copy makes no mark. The marks by hand go to the primary with its IDs, but not one of a
+    // category that is gone.
+    QCOMPARE(server.board.store().newestMarkNumber(), marked);
+    QList<SessionMark> pending = board.pendingMarks(u"laptop"_s);
+    std::ranges::sort(pending, {}, &SessionMark::session);
+    QCOMPARE(pending.size(), 2);
+    QCOMPARE(pending[0].session, byName.key());
+    QCOMPARE(pending[0].category, std::optional<qint64>(9));
+    QCOMPARE(pending[1].session, none.key());
+    QCOMPARE(pending[1].category, std::optional<qint64>(0));
     // A new category takes no ID of the primary's.
     QVERIFY(server.board.store().addCategory(u"Later"_s, u"#123456"_s) > 9);
 
