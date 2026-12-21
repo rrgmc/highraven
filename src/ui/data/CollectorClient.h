@@ -22,7 +22,8 @@ class CollectorChoice;
 
 // The one connection of the UI to the collector it shows: the live stream, which it opens again
 // whenever it ends, and the requests (docs/protocol.md, "API"). What is known is kept by
-// CollectorData.
+// CollectorData. It tells the collector that it follows it, with each stream, and tells it when it
+// no longer does: a secondary asks GitHub and GitLab only while it is followed.
 class CollectorClient : public QObject
 {
     Q_OBJECT
@@ -98,6 +99,10 @@ private:
     void take(const EventStreamParser::Message &message);
     void retryLater();
     void setState(State state, const QString &problem = {});
+    // Says so to that collector, and forgets about the answer.
+    void tellFollowing(const QString &id, bool following);
+    // To the one that it followed, unless that is `except`.
+    void stopFollowing(const QString &except = {});
 
     CollectorChoice &m_choice;
     const Timing m_timing;
@@ -110,6 +115,7 @@ private:
     std::chrono::milliseconds m_wait;
     State m_state = State::NoCollector;
     QString m_problem;
+    QString m_followed; // the ID of the collector that was told so
     bool m_started = false;
     bool m_paused = false;
 };
