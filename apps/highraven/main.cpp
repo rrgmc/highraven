@@ -12,6 +12,7 @@
 #include "platform/gui/Desktop.h"
 #include "platform/gui/GlobalHotkey.h"
 #include "platform/gui/GuiApplication.h"
+#include "platform/gui/NoticePicture.h"
 #include "platform/gui/TrayIcon.h"
 #include "platform/notify/Notifier.h"
 #include "secure/Tls.h"
@@ -144,6 +145,11 @@ int main(int argc, char *argv[])
     // and is told at once.
     QString whyNone;
     auto notifier = systemNotifier(paths, &whyNone);
+    if (notifier)
+        notifier->setPicture([folder = paths.cacheFolder(App::Ui) +
+                                       QStringLiteral("/notices")](const Notice &notice) {
+            return writeNoticePicture(folder, notice.kind);
+        });
     Notices notices(paths, *choice.watch(), std::move(notifier), whyNone, Notices::Options());
     CollectorData data(choice);
     SessionWindows sessions(data);

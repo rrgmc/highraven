@@ -58,10 +58,15 @@ QString noticePlace(const Notice &notice)
     return parts.join(u", "_s);
 }
 
+QString noticeAbout(const Notice &notice)
+{
+    return notice.question.isEmpty() ? statusReason(notice.status) : notice.question;
+}
+
 QString noticeBody(const Notice &notice)
 {
     const QString place = noticePlace(notice);
-    const QString about = notice.question.isEmpty() ? statusReason(notice.status) : notice.question;
+    const QString about = noticeAbout(notice);
     if (about.isEmpty())
         return place;
     return place.isEmpty() ? about : about + u" ("_s + place + u')';

@@ -22,6 +22,7 @@
 #include "platform/core/PrivateWrite.h"
 #include "platform/gui/AppPicture.h"
 #include "platform/gui/GuiApplication.h"
+#include "platform/gui/NoticePicture.h"
 #include "protocol/ProtocolVersion.h"
 #include "reporter/ClaudeHooks.h"
 #include "reporter/Reporter.h"
@@ -67,6 +68,7 @@
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QElapsedTimer>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLabel>
@@ -175,6 +177,31 @@ void drawAppIcons(const QString &file, bool dark)
         qWarning("cannot write %s", qPrintable(file));
 }
 
+// The pictures beside the notifications, at the sizes Windows shows them, on a toast of this theme.
+void drawNoticePictures(const QString &file, bool dark)
+{
+    const QStringList kinds{"needs_input",    "may_need_input", "error",     "stuck",
+                            "ci_failed",      "pr_blocked",     "pr_merged", "all_merged",
+                            "ready_to_merge", "not_landed",     "main_away", "unknown"};
+    QImage sheet(12 + kinds.size() * 108, 12 + 96 + 12 + 48 + 12,
+                 QImage::Format_ARGB32_Premultiplied);
+    sheet.fill(dark ? QColor(0x2b, 0x2b, 0x2b) : QColor(0xf9, 0xf9, 0xf9));
+    QPainter painter(&sheet);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    int x = 12;
+    for (const QString &kind : kinds) {
+        // As the UI writes them, to try in a real notification.
+        writeNoticePicture(QFileInfo(file).dir().filePath("notices"), kind);
+        const QImage picture = noticePicture(kind, 96);
+        painter.drawImage(x, 12, picture);
+        painter.drawImage(QRect(x + 24, 120, 48, 48), picture);
+        x += 108;
+    }
+    painter.end();
+    if (!sheet.save(file))
+        qWarning("cannot write %s", qPrintable(file));
+}
+
 struct Pictures {
     QDir folder;
     QString theme;
@@ -196,6 +223,7 @@ struct Pictures {
     void trays() const
     {
         drawAppIcons(folder.filePath(theme + "-app-icons.png"), theme == "dark");
+        drawNoticePictures(folder.filePath(theme + "-notice-pictures.png"), theme == "dark");
         drawTrayIcons(folder.filePath(theme + "-tray-icons.png"), theme == "dark");
         Tray::Program program;
         program.app = App::Reporter;

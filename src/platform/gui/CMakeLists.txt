@@ -5,6 +5,7 @@ highraven_add_library(highraven_platform_gui
     Desktop.cpp Desktop.h
     GlobalHotkey.cpp GlobalHotkey.h
     GuiApplication.cpp GuiApplication.h
+    NoticePicture.cpp NoticePicture.h
     TrayIcon.h
     WindowPlacement.cpp WindowPlacement.h)
 target_link_libraries(highraven_platform_gui PUBLIC highraven_platform_core Qt6::Widgets)

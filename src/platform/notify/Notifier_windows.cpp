@@ -31,7 +31,7 @@ public:
         m_registered = true;
         try {
             winrt::Windows::Data::Xml::Dom::XmlDocument xml;
-            xml.LoadXml(toast::xml(notice).toStdWString());
+            xml.LoadXml(toast::xml(notice, picture(notice)).toStdWString());
             notifier().Show(ToastNotification(xml));
             return true;
         } catch (const winrt::hresult_error &e) {

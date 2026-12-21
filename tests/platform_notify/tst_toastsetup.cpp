@@ -40,6 +40,7 @@ class ToastSetupTest : public QObject
 private slots:
     void registersTheApp();
     void writesTheToast();
+    void leavesOutWhatIsMissing();
     void testsShowNone();
 };
 
@@ -67,21 +68,42 @@ void ToastSetupTest::writesTheToast()
     notice.question = u"Merge %1 & go? <yes>"_s;
     notice.project = u"example/shop"_s;
     notice.machine = u"laptop"_s;
-    QXmlStreamReader xml(toast::xml(notice));
+    QXmlStreamReader xml(toast::xml(notice, u"C:/Cache 1/notices/needs_input.png"_s));
     QString launch;
+    QString picture;
     QStringList texts;
+    QString foot;
     while (!xml.atEnd()) {
         xml.readNext();
         if (xml.isStartElement() && xml.name() == "toast"_L1)
             launch = xml.attributes().value("launch"_L1).toString();
-        if (xml.isStartElement() && xml.name() == "text"_L1)
-            texts << xml.readElementText();
+        if (xml.isStartElement() && xml.name() == "image"_L1) {
+            QCOMPARE(xml.attributes().value("placement"_L1), "appLogoOverride"_L1);
+            picture = xml.attributes().value("src"_L1).toString();
+        }
+        if (xml.isStartElement() && xml.name() == "text"_L1) {
+            const bool atFoot = xml.attributes().value("placement"_L1) == "attribution"_L1;
+            (atFoot ? foot : texts.emplaceBack()) = xml.readElementText();
+        }
     }
     QVERIFY2(!xml.hasError(), qPrintable(xml.errorString()));
     QCOMPARE(launch, u"highraven:session/claude%3A0f%26%221"_s);
+    QCOMPARE(picture, u"file:///C:/Cache%201/notices/needs_input.png"_s);
     QCOMPARE(texts.size(), 2);
     QVERIFY2(texts[0].contains("<b>Fix & \"finish\"</b>"_L1), qPrintable(texts[0]));
-    QVERIFY2(texts[1].startsWith("Merge %1 & go? <yes>"_L1), qPrintable(texts[1]));
+    QCOMPARE(texts[1], u"Merge %1 & go? <yes>"_s);
+    QCOMPARE(foot, u"example/shop, laptop"_s);
+}
+
+void ToastSetupTest::leavesOutWhatIsMissing()
+{
+    Notice notice;
+    notice.kind = u"stuck"_s;
+    notice.sessionId = u"claude:1"_s;
+    const QString text = toast::xml(notice);
+    QVERIFY2(!text.contains("<image"_L1), qPrintable(text));
+    QVERIFY2(!text.contains("attribution"_L1), qPrintable(text));
+    QCOMPARE(text.count("<text>"_L1), 1);
 }
 
 void ToastSetupTest::testsShowNone()

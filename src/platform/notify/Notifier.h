@@ -25,6 +25,8 @@ public:
         Off
     };
     using Clicked = std::function<void(const QString &sessionId)>;
+    // The file of a picture to show beside a notice, or nothing. Called in the thread of show().
+    using Picture = std::function<QString(const Notice &notice)>;
 
     virtual ~Notifier() = default;
 
@@ -36,6 +38,8 @@ public:
     // Called from any thread when the user clicks one. To be set before the event loop runs. Not
     // called on Windows, where a click opens the UI directly (SessionLink.h).
     void setClicked(Clicked clicked) { m_clicked = std::move(clicked); }
+    // To be set before the event loop runs. Only Windows shows it so far.
+    void setPicture(Picture picture) { m_picture = std::move(picture); }
 
 protected:
     void clicked(const QString &sessionId) const
@@ -43,9 +47,14 @@ protected:
         if (m_clicked)
             m_clicked(sessionId);
     }
+    QString picture(const Notice &notice) const
+    {
+        return m_picture ? m_picture(notice) : QString();
+    }
 
 private:
     Clicked m_clicked;
+    Picture m_picture;
 };
 
 // The system's own, for the UI: macOS wants the main program of an app bundle. Null when this copy
