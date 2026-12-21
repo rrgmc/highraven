@@ -297,14 +297,16 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET`, `PUT /settings/own` | [this collector's own settings](#its-own-settings): name, address, port and role |
 | `GET /stream` | the live stream |
 | `POST /pair` | [pairing](#pairing), from the machine. It needs no token, and is refused unless pairing is open |
-| `GET /machines` | the paired machines: `{"machines": [{"id", "name", "local", "you", "paired_at", "last_heard"}]}`, where `you` marks the one that asks |
+| `GET /machines` | the paired machines: `{"machines": [{"id", "name", "local", "you", "paired_at", "last_heard", "secondary"}]}`, where `you` marks the one that asks, and `secondary` is `asked` or `allowed` for [a secondary](#a-secondarys-token) |
 | `DELETE /machines/{id}` | revoke one. With `this` in place of the ID, the one that asks: what a machine sends when its user takes the collector off the list |
-| `GET`, `POST`, `DELETE /pairing`, `PUT /pairing/{id}` | pairing, from the collector's own user: look, open, close, and `{"allow": true}` for the request with that ID. Each answers with the state: whether it is open, for how long, why not, and the machine that asks with its number |
+| `GET`, `POST`, `DELETE /pairing`, `PUT /pairing/{id}` | pairing, from the collector's own user: look, open, close, and `{"allow": true}` for the request with that ID, with `"secondary": true` for the tick of [a secondary](#a-secondarys-token). Each answers with the state: whether it is open, for how long, why not, and the machine that asks with its number, and `secondary` when it asks to work as one |
+| `POST`, `DELETE /machines/this/secondary` | [a secondary](#a-secondarys-token), from the machine: ask for its collector's token, or give it up |
+| `PUT /machines/{id}/secondary` | `{"allow": true}` or `false`, from the collector's own user: [let the machine work as a secondary](#a-secondarys-token), or take it back |
 
 - **Batches in one transaction** also settle a small race: when a queue delivers the event that began a wait and the one that ended it, the notification tick never sees the session between the two.
 - **A refused event is dropped by Reporter,** not queued again, so the collector refuses only what is malformed. Anything else is a failure to retry. An event older than the log is not refused either: it is taken and changes nothing.
 - **A newer protocol is never dropped:** a batch with one event of a higher `v` is answered 426 as a whole, and waits in the queue until the collector is upgraded.
-- **What a caller may do** comes from [its token](#tokens) alone, in one place: send events, read and claim notices, or everything. `/pairing`, `/settings/own` and a change of `ntfy` in `PUT /settings` take only [the owner's token](#the-collectors-own-machine).
+- **What a caller may do** comes from [its token](#tokens) alone, in one place, a table of every request that the router goes by: send events, read and claim notices, everything, or [what a secondary copies](#a-secondarys-token). `/pairing`, `/settings/own`, `PUT /machines/{id}/secondary` and a change of `ntfy` in `PUT /settings` take only [the owner's token](#the-collectors-own-machine). A path that is not in the table is answered 404 whatever the token.
 - **A secondary changes nothing that it copies** from its primary ([one-app.md](one-app.md#what-is-copied)), whoever asks, the owner too: every request but `GET` to `/categories`, `/projects/…`, `/accounts/…` and `/forges/tokens`, and a `PUT /settings` with `rules` or `notify`, is answered 409 `read_only`, with `primary`, its `name` and `fingerprint`, after the check of the token and before anything else. Nothing of it changes then. A session's archive and category are marks, not settings, and stay changeable, as do `ntfy` and [its own settings](#its-own-settings).
 - **A page goes on** from the `cursor` of its last entry, in `before`. `log_start` says how far back the log reaches, and `start_is_cut` that a session began before it.
 - **The filter** is JSON in the query: `state`, `status`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`. `status` is the one that the session has now, also for an entry of the feed and for the hours.
@@ -355,7 +357,7 @@ What a collector's settings window changes, through the API as every program bes
 }
 ```
 
-- **No token is in it,** neither ntfy's nor those for GitHub and GitLab, which have [requests of their own](#the-tokens-for-github-and-gitlab).
+- **No token is in it,** neither ntfy's nor those for GitHub and GitLab, which have [requests of their own](#the-tokens-for-github-and-gitlab). The one exception is the answer to [a secondary's token](#a-secondarys-token), which has `forges` too.
 - **The revision** grows with each change, whatever request made it: of the categories, the projects' defaults, the names of accounts, the tokens for GitHub and GitLab, and of `PUT /settings`. A `config.json` changed by hand counts at the next start. A session's own category or archive is no setting.
 - **The stream** says `settings` at each change, so that a client asks again.
 - **`primary` and `copied_at`** are there for a secondary only. Its settings are [read-only](#api), and the UI and the settings window turn their commands off and say where they are changed. A client skips keys and rules that it does not know, and takes an older collector that answers 404 for a primary.
@@ -383,6 +385,40 @@ What a collector's settings window changes, through the API as every program bes
 
 - **They count after a restart,** which the collector does not make by itself: whoever changed them stops it and starts it again. Reporter's app does so with **Save and Restart** on its page **Collector**, when the answer to its `PUT` says `restart`.
 - **A `PUT` first tries** that the collector could listen there, and answers 409 with the reason if not. Nothing has changed then.
+
+### A secondary's token
+
+A paired machine whose collector is to be [a secondary](one-app.md#becoming-a-secondary) gets a third token, for that collector, with the yes of the primary's owner alone. It opens what a secondary copies, and nothing else:
+
+| Request | Reporter's | the UI's | the owner's | a secondary's |
+|---|---|---|---|---|
+| `POST /events` | yes | yes | yes | no |
+| `GET /notices`, `POST /notices/{id}/claim` | yes | yes | yes, but claims nothing | no |
+| `GET /stream` | `reset` and `notice` | everything | everything | `settings` alone |
+| `GET /settings` | no | without tokens | without tokens | **with the tokens for GitHub and GitLab** |
+| `GET`, `POST /marks` ([one-app.md](one-app.md#sessions-marks), not built yet) | no | no | no | yes |
+| `PUT /machines/{id}/secondary`, `/pairing`, `/settings/own` | no | no | yes | no |
+| `POST`, `DELETE /machines/this/secondary` | no | yes | no | no |
+| every other request | no | yes | yes | no |
+
+A request that its token does not open is answered 403 `forbidden`.
+
+- **The tokens for GitHub and GitLab** leave the collector in one answer only: `GET /settings` to this token, as `forges`, each as the config file has it, with `host`, `kind`, `token`, and maybe `owners` and `api`. No other answer to any token holds them, as [before](#the-tokens-for-github-and-gitlab).
+- **A secondary is never copied from:** a collector that is a secondary itself answers every request of this token 409 `read_only`, naming its own primary.
+
+How a machine gets it:
+
+- **When pairing,** the machine says `"secondary": true` in `start`. The owner sees it with the request, as a tick beside **Allow**, off at first, and `PUT /pairing/{id}` with `{"allow": true, "secondary": true}` says yes to both. `collect` then answers with `collector_token` too. Without the tick the machine is paired as any other. The flag is not covered by the number: a program in between can add it or take it away, but only the owner's tick gives the token, and only to the machine with the proof.
+- **When it is paired already,** `POST /machines/this/secondary` with the UI's token of the machine asks. The answer is `{"state": "asked"}` until the owner says yes; the machine asks again to learn it, which changes nothing. After the yes it is `{"state": "allowed", "collector_token": "hrc_…"}`: a new token at each request, which takes the place of the one before, so a machine that lost its answer asks again.
+- **The owner says yes** with `PUT /machines/{id}/secondary` and `{"allow": true}`, whether or not the machine asked: the app asks the question for a machine that asked, and `highraven-collector machines allow-secondary <number or name>` gives it where there is no screen. The answer is the machine, as `GET /machines` has it.
+- **The machine keeps the token** in its list of collectors (`reporter/collectors.json`), beside the other two, readable by its owner only. Its own collector reads it there.
+
+How it ends:
+
+- **Taking it back:** `PUT /machines/{id}/secondary` with `{"allow": false}`, or `machines deny-secondary <number or name>`; or the machine gives it up with `DELETE /machines/this/secondary`. The token stops working at once. From then on it gets 401 `revoked`, and its open stream gets `revoked` and ends. The machine's other two tokens go on.
+- **Removing the machine** revokes all three: 401 `removed`, and `removed` on the stream.
+- **Either is the signal to delete the copied tokens** for GitHub and GitLab on the secondary. One that is lost or offline never gets it and keeps them, so the question on the primary says to revoke them at GitHub and GitLab too.
+- The collector keeps the hash of the last token that was taken back, only to answer `revoked` in place of `unauthorized`. A yes later never makes an old token work again: the machine gets a new one.
 
 ### Claiming a notice
 
@@ -414,6 +450,7 @@ Its rules:
 | 400 | `bad_request` | malformed, or no protocol version |
 | 401 | `unauthorized` | no token, or a wrong one |
 | 401 | `removed` | the token of a machine that was removed: it has to be paired again |
+| 401 | `revoked` | [a secondary's token](#a-secondarys-token) that the collector's owner took back, or that its machine gave up: the machine stays paired, and deletes what it copied |
 | 403 | `forbidden` | the token does not open this |
 | 404, 405 | `not_found`, `method_not_allowed` | no such route or thing; `Allow` says what the route takes |
 | 409 | `conflict` | a category's name is taken, a token does not go with the others, a `config.json` with a mistake in it, or a port that is taken |
@@ -438,8 +475,9 @@ Server-sent events:
 | `settings` | empty: [the shared settings](#settings) have changed |
 | `notice` | one notice, with its ID as the event's |
 | `removed` | the machine was removed. The stream ends, and the client must not try again with this token |
+| `revoked` | only to [a secondary's token](#a-secondarys-token): it was taken back. The stream ends, and the client must not try again with this token |
 
-A caller that may only read notices gets `reset` and `notice`.
+A caller that may only read notices gets `reset` and `notice`. [A secondary's token](#a-secondarys-token) gets `settings` and nothing else: one first, in place of `reset`, and one at each change, then `revoked` or `removed` at the end.
 
 Its rules:
 
@@ -469,10 +507,10 @@ Every message is a `POST /pair` with a JSON object, over HTTPS and with no token
 
 | `step` | From the machine | The collector's answer |
 |---|---|---|
-| `start` | `version` (1), `name`, `machine_key`, `commitment` | `id`, `name`, `random` (the collector's) |
+| `start` | `version` (1), `name`, `machine_key`, `commitment`, and `"secondary": true` when it asks to [work as a secondary](#a-secondarys-token) too | `id`, `name`, `random` (the collector's) |
 | `reveal` | `id`, `random` (the machine's) | `{"state": "waiting"}` |
 | `status` | `id`; about once a second | `{"state": "waiting"}` or `{"state": "allowed"}` |
-| `collect` | `id`, `proof` | `reporter_token`, `ui_token` |
+| `collect` | `id`, `proof` | `reporter_token`, `ui_token`, and `collector_token` when the owner ticked [secondary](#a-secondarys-token) |
 | `cancel` | `id` | `{}` |
 | `local` | `version`, `name`, `secret` | `name`, `reporter_token`, `ui_token` ([below](#the-collectors-own-machine)) |
 
@@ -539,6 +577,6 @@ Reporter and the UI pair with the collector beside them without any step. Each t
 
 ### Tokens
 
-- `hrr_` (Reporter's) or `hru_` (the UI's), and 32 secure random bytes as 43 characters of base64url. Reporter's sends events, and reads and claims notices; the UI's reads and changes everything. What a token may do comes from the collector's list, never from its first letters. Removing a machine revokes both.
+- `hrr_` (Reporter's), `hru_` (the UI's) or `hrc_` (the collector's of [a secondary](#a-secondarys-token)), and 32 secure random bytes as 43 characters of base64url. Reporter's sends events, and reads and claims notices; the UI's reads and changes everything; the third reads what a secondary copies. What a token may do comes from the collector's list, never from its first letters. Removing a machine revokes all of them.
 - The collector keeps `sha256:` and the hash in hexadecimal, never the token. A token is too long to guess, so it needs no salt and no slow hash. Hashes are compared in constant time.
 - On the machine, tokens are in files that only the user can read. They are never in a log or on a command line.
