@@ -13,7 +13,7 @@ if(APPLE)
     set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
 endif()
 
-# Every program goes to one folder: the hook, Reporter and the UI look for each other beside
+# Every program goes to one folder: the hook, Watcher and the UI look for each other beside
 # themselves.
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 

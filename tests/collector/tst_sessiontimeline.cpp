@@ -966,7 +966,7 @@ void SessionTimelineTest::endsOnce()
              u"start idle (startup); end ended"_s);
 }
 
-// Reporter found its process gone, some time after the last sign of it.
+// Watcher found its process gone, some time after the last sign of it.
 void SessionTimelineTest::endsWithItsProcess()
 {
     Script s(u"s1"_s);

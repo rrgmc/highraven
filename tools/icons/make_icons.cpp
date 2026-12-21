@@ -165,7 +165,7 @@ int main(int argc, char *argv[])
     const QDir folder(QString::fromLocal8Bit(argv[argc - 1]));
     const std::pair<App, QString> programs[] = {
         {App::Ui, QStringLiteral("highraven")},
-        {App::Reporter, QStringLiteral("highraven-reporter-tray")},
+        {App::Watcher, QStringLiteral("highraven-reporter-tray")},
     };
     for (const auto &[app, name] : programs) {
         if (isTheme) {

@@ -175,7 +175,7 @@ void ClaimDeskTest::aLateOneWhenNobodyHasWon()
     QVERIFY(isNotToShow(ask(kServer, 0s)));
 }
 
-// Its Reporter started again and does not know that it has asked.
+// Its Watcher started again and does not know that it has asked.
 void ClaimDeskTest::theWinnerCanAskAgain()
 {
     ask(kLaptop, 1s);

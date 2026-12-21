@@ -11,7 +11,7 @@ namespace highraven
 // is doing.
 bool isProgramRunning(const AppPaths &paths, App app);
 
-// Asks Reporter or the collector that runs to stop, and waits until it has. True as well when none
+// Asks Watcher or the collector that runs to stop, and waits until it has. True as well when none
 // runs. On failure gives false and says why in `error`.
 bool stopProgram(const AppPaths &paths, App app, QString *error);
 

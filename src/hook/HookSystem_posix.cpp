@@ -173,7 +173,7 @@ bool hookLockIsHeld(const std::filesystem::path &file)
     const int handle = ::open(file.c_str(), O_RDONLY | O_CLOEXEC);
     if (handle < 0)
         return false;
-    // Shared, so that hooks never take each other for Reporter.
+    // Shared, so that hooks never take each other for Watcher.
     const bool held = ::flock(handle, LOCK_SH | LOCK_NB) != 0 && errno == EWOULDBLOCK;
     ::close(handle); // and the lock with it
     return held;

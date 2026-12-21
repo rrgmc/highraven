@@ -1,6 +1,6 @@
 #pragma once
 
-// What the tests of secondaries with a Reporter as the real program share: the machine's list of
+// What the tests of secondaries with a Watcher as the real program share: the machine's list of
 // collectors, its tokens, a collector made a secondary, and what a collector says of sessions.
 #include "CollectorPrograms.h"
 #include "paired/PairedList.h"
@@ -119,15 +119,15 @@ inline QString makeSecondary(CollectorProgram &collector, const Machine &machine
     return collector.start() ? QString() : u"did not start"_s;
 }
 
-// The machine's Reporter, in the foreground: so the test ends it, and on macOS "start" would start
+// The machine's Watcher, in the foreground: so the test ends it, and on macOS "start" would start
 // the app, which keeps the collector of the machine's folder.
-inline std::unique_ptr<Program> runReporter(const Machine &machine)
+inline std::unique_ptr<Program> runWatcher(const Machine &machine)
 {
-    auto reporter = machine.command({u"run"_s});
-    reporter->start();
-    if (!reporter->waitForOutput("running for"))
-        qWarning("Reporter did not start: %s", reporter->errorOutput().constData());
-    return reporter;
+    auto watcher = machine.command({u"run"_s});
+    watcher->start();
+    if (!watcher->waitForOutput("running for"))
+        qWarning("Reporter did not start: %s", watcher->errorOutput().constData());
+    return watcher;
 }
 
 inline QJsonArray categoriesOf(const CollectorProgram &collector)

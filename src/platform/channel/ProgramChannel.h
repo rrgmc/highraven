@@ -13,13 +13,13 @@
 namespace highraven
 {
 
-// How the commands, and the tray version that takes over, talk to the Reporter or the collector
+// How the commands, and the tray version that takes over, talk to the Watcher or the collector
 // that runs for the same user and data folder: a local socket that only this user can open. One
 // line of JSON asks, such as {"do": "status"}, and one answers. The hooks do not use it: they have
 // their own way in, which answers before it does anything. The UI has a channel of its own
 // (UiChannel.h).
 //
-// Both programs know "status", whose answer has "tray": whether it has an icon. Reporter knows
+// Both programs know "status", whose answer has "tray": whether it has an icon. Watcher knows
 // "giveWay": it ends in order, and is not marked as stopped on purpose. The collector refuses it,
 // which only its own app of 0.4.0 asked for.
 

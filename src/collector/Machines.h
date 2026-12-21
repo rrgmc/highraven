@@ -65,7 +65,7 @@ public:
     std::optional<Successor> collectorOf(qint64 id) const;
     // When it was paired; kNoTime for no such machine.
     Time pairedAt(qint64 id) const;
-    // Whether the collector's own computer is paired with it: it has a Reporter beside it.
+    // Whether the collector's own computer is paired with it: it has a Watcher beside it.
     bool hasLocal() const;
     // Grows the revision with no change of either list, as a primary that steps down does one last
     // time (docs/protocol.md, "Stepping down"), so that its successor asks for the list again.

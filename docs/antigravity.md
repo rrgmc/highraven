@@ -37,10 +37,10 @@ So the hook needs no answer for this agent. **Older versions could not be tried.
 | `Stop` | `turn.end`, with `background` when `fullyIdle` is false; `turn.error` for `ERROR` |
 | the first `PreInvocation` of a subagent, its `Stop` | `subagent.start`, `subagent.end` |
 | none | a turn that was broken off, from the [transcript](#the-transcript) |
-| none | `session.end`, from [the process](reporter.md#when-the-process-ends) |
+| none | `session.end`, from [the process](watcher.md#when-the-process-ends) |
 
 - A question ends with the `PostToolUse` of `ask_question`. A plan to review is a question too, and the session waits on it from its `Stop` on.
-- A reply that closes with a question makes the `turn.end` a [guess](reporter.md#a-turns-end) that it waits for me. With `fullyIdle` false it [can wait](protocol.md#questions-that-can-wait).
+- A reply that closes with a question makes the `turn.end` a [guess](watcher.md#a-turns-end) that it waits for me. With `fullyIdle` false it [can wait](protocol.md#questions-that-can-wait).
 - `terminationReason`: `NO_TOOL_CALL` is `end_turn`, `USER_CANCELED` is `cancelled`, `MAX_INVOCATIONS` is `max_turn_requests`. Only the first was seen.
 
 ## What happens, and what the hooks say

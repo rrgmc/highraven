@@ -271,7 +271,7 @@ void MachinesDialog::stepDown()
         return;
     const Machine machine = *found; // the list can change while the question is open
     const QString name = dialogs::shortName(this, machine.name);
-    // Without a Reporter beside it, it has no computer that could move: it can only be turned off.
+    // Without a Watcher beside it, it has no computer that could move: it can only be turned off.
     const bool hasOwnComputer = std::ranges::any_of(m_machines, &Machine::isLocal);
     const bool tookPlace = machine.stepDown == "took_place"_L1;
     QMessageBox question(QMessageBox::Question, tr("Step Down"), QString(), QMessageBox::Cancel,

@@ -12,16 +12,16 @@ namespace highraven
 // Whose token a request takes (docs/protocol.md, "A secondary's token").
 enum class ApiCaller {
     Anyone,         // no token at all: /healthz, /pair and /move
-    EventSender,    // Reporter's, the UI's and the owner's
+    EventSender,    // Watcher's, the UI's and the owner's
     NoticeReader,   // the same
-    NoticeClaimer,  // Reporter's and the UI's of a machine, which the collector must know
+    NoticeClaimer,  // Watcher's and the UI's of a machine, which the collector must know
     StreamReader,   // every token, each getting its part of the stream
     SettingsReader, // the UI's and the owner's, and a secondary's with the tokens for the forges
     Everything,     // the UI's and the owner's
     Machine,        // the UI's of a machine, about the machine itself
     Owner,          // the collector's own user
     Secondary,      // the collector of a secondary alone: its marks (docs/one-app.md)
-    // Reporter's, the UI's and the owner's: the secondaries that may take this one's place
+    // Watcher's, the UI's and the owner's: the secondaries that may take this one's place
     // (docs/protocol.md, "Moving to a new primary")
     SuccessorReader,
 };

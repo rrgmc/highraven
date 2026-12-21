@@ -26,7 +26,7 @@ std::optional<MachineChange> machineChangeOf(const QString &word);
 int changeMachine(const AppPaths &paths, MachineChange change, const QString &which);
 // "step-down <number or name> [secondary|off|refuse]": this collector's owner answers the machine
 // whose collector asks to take its place (docs/protocol.md, "Stepping down"). Without the last
-// word it becomes a secondary of that one, or Off when no Reporter beside it reports to it.
+// word it becomes a secondary of that one, or Off when no Watcher beside it reports to it.
 int stepDown(const AppPaths &paths, const QString &which, const QString &then);
 // Whether that is a last word that stepDown() takes.
 bool isStepDownAnswer(const QString &word);

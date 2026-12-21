@@ -37,7 +37,7 @@ bool HookSpool::write(std::string_view body)
 void HookSpool::remove()
 {
     std::error_code error;
-    std::filesystem::remove(m_file, error); // Reporter may have been faster
+    std::filesystem::remove(m_file, error); // Watcher may have been faster
     m_written = false;
 }
 

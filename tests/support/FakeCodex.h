@@ -8,7 +8,7 @@
 namespace highraven::testing
 {
 
-// Puts tests/reporter/fake_codex into `folder` as `codex`, to be found before a real one, which a
+// Puts tests/watcher/fake_codex into `folder` as `codex`, to be found before a real one, which a
 // test must never run. What it answers is in `folder` too.
 inline void addFakeCodex(const QString &folder, QProcessEnvironment &environment)
 {

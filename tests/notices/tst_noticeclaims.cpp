@@ -2,7 +2,7 @@
 // notice. The collectors are real, or answer what they should not. Nothing here asks the system how
 // long nobody has used it.
 #include "../collector/TestServer.h"
-#include "../reporter/FakeCollector.h"
+#include "../watcher/FakeCollector.h"
 #include "FakeNotifier.h"
 #include "notices/Notices.h"
 #include "paired/CollectorWatch.h"
@@ -106,7 +106,7 @@ public:
     void pair(QList<KnownCollector> collectors)
     {
         for (KnownCollector &known : collectors) {
-            known.reporterToken = "for its Reporter";
+            known.watcherToken = "for its Reporter";
             known.uiToken = m_token.toUtf8();
         }
         QString error;

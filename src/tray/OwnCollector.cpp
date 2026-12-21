@@ -237,7 +237,7 @@ bool OwnCollector::becomePrimary(QString *error)
         return false;
     m_role = readCollectorRole(m_paths);
     // Its own dashboard follows it, as the old primary may be gone. This computer moves to it at
-    // once, as the click was its yes (docs/protocol.md, "A computer moving"): Reporter makes the
+    // once, as the click was its yes (docs/protocol.md, "A computer moving"): Watcher makes the
     // move once it answers as the primary, and the old one leaves the list then.
     QString problem;
     const PairedList list(m_paths);
@@ -274,7 +274,7 @@ void OwnCollector::followStepDown()
 }
 
 // The yes on the old primary was its owner's, so this computer moves to the new one at once, as
-// Make This the Primary gives it on the new one (docs/protocol.md, "Stepping down"): Reporter
+// Make This the Primary gives it on the new one (docs/protocol.md, "Stepping down"): Watcher
 // makes the move as soon as it finds the new one, which the old one names in `moved`.
 void OwnCollector::moveAfterSteppingDown()
 {

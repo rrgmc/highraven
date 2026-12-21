@@ -1,8 +1,8 @@
 #pragma once
 
 #include "platform/core/AppPaths.h"
-#include "reporter/HandOver.h"
-#include "reporter/Intake.h"
+#include "watcher/HandOver.h"
+#include "watcher/Intake.h"
 
 #include <QDeadlineTimer>
 #include <QElapsedTimer>
@@ -16,7 +16,7 @@
 namespace highraven
 {
 
-// A copy of the hook in a folder of its own, and a data folder for it. The hook starts the Reporter
+// A copy of the hook in a folder of its own, and a data folder for it. The hook starts the Watcher
 // that is beside it, so the tests decide what that is: nothing, or handover_recorder.
 class HookCopy
 {

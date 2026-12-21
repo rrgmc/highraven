@@ -221,11 +221,11 @@ CollectorPairing::Answer CollectorPairing::collect(const QJsonObject &message)
     if (session.phase < Phase::Allowed)
         return failure(409, "pairing_waiting"_L1, u"nobody has allowed it yet"_s);
     if (session.phase == Phase::Allowed) {
-        session.reporterToken = newToken(TokenKind::Reporter, m_random);
+        session.watcherToken = newToken(TokenKind::Watcher, m_random);
         session.uiToken = newToken(TokenKind::Ui, m_random);
         if (session.isSecondary)
             session.collectorToken = newToken(TokenKind::Collector, m_random);
-        if (!m_store({session.machine, TokenHash::of(session.reporterToken),
+        if (!m_store({session.machine, TokenHash::of(session.watcherToken),
                       TokenHash::of(session.uiToken), false,
                       session.isSecondary ? TokenHash::of(session.collectorToken) : TokenHash()})) {
             endSession("failed");
@@ -235,7 +235,7 @@ CollectorPairing::Answer CollectorPairing::collect(const QJsonObject &message)
     }
     // Again for a machine that did not get the first answer, until kCollectWithin is over.
     Answer answer{200,
-                  {{"reporter_token"_L1, QString::fromLatin1(session.reporterToken)},
+                  {{"reporter_token"_L1, QString::fromLatin1(session.watcherToken)},
                    {"ui_token"_L1, QString::fromLatin1(session.uiToken)}}};
     if (session.isSecondary)
         answer.body.insert("collector_token"_L1, QString::fromLatin1(session.collectorToken));
@@ -252,13 +252,13 @@ CollectorPairing::Answer CollectorPairing::pairLocally(const QJsonObject &messag
         return failure(403, "forbidden"_L1,
                        u"only a program of the same user on the collector's machine may do this"_s);
     }
-    const QByteArray reporterToken = newToken(TokenKind::Reporter, m_random);
+    const QByteArray watcherToken = newToken(TokenKind::Watcher, m_random);
     const QByteArray uiToken = newToken(TokenKind::Ui, m_random);
-    if (!m_store({machine, TokenHash::of(reporterToken), TokenHash::of(uiToken), true}))
+    if (!m_store({machine, TokenHash::of(watcherToken), TokenHash::of(uiToken), true}))
         return failure(500, "store"_L1, u"the machine could not be stored"_s);
     return {200,
             {{"name"_L1, m_name},
-             {"reporter_token"_L1, QString::fromLatin1(reporterToken)},
+             {"reporter_token"_L1, QString::fromLatin1(watcherToken)},
              {"ui_token"_L1, QString::fromLatin1(uiToken)}}};
 }
 

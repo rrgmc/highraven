@@ -1,7 +1,7 @@
 #pragma once
 
 // The programs of tests with several collectors, all as the real programs, on loopback and in
-// folders of the test: a collector, and a laptop with its Reporter and commands.
+// folders of the test: a collector, and a laptop with its Watcher and commands.
 #include "platform/channel/ProgramChannel.h"
 #include "platform/core/InstanceLock.h"
 #include "platform/core/PrivateFiles.h"
@@ -68,7 +68,7 @@ public:
     bool start()
     {
         QJsonObject config{{"name"_L1, m_name}, {"listen"_L1, "127.0.0.1"_L1}, {"port"_L1, m_port}};
-        // In a machine's folder, Reporter's app would take it for its own: on macOS "start" starts
+        // In a machine's folder, Watcher's app would take it for its own: on macOS "start" starts
         // the app, whose first start keeps a collector that runs as the primary, and stops it as it
         // ends. "off" leaves it to the test; the collector runs whatever its role.
         if (m_data != m_folder.path())
@@ -155,14 +155,14 @@ private:
     std::unique_ptr<Program> m_program;
 };
 
-// The laptop: its hooks, its Reporter and the commands of that.
+// The laptop: its hooks, its Watcher and the commands of that.
 class Machine
 {
 public:
     explicit Machine(const QString &name) : m_name(name)
     {
         QDir().mkpath(m_folder.filePath(u"home"_s));
-        write(paths().configFile(App::Reporter),
+        write(paths().configFile(App::Watcher),
               {{"machine"_L1, name}, {"heartbeat_seconds"_L1, 0}});
     }
     ~Machine()
@@ -188,15 +188,15 @@ public:
     }
     bool isRunning() const
     {
-        InstanceLock lock(paths(), App::Reporter);
+        InstanceLock lock(paths(), App::Watcher);
         return lock.take() == InstanceLock::Result::AlreadyRunning;
     }
     QJsonObject status() const
     {
-        return askProgram(paths(), App::Reporter, {{"do"_L1, "status"_L1}}, 2s)
+        return askProgram(paths(), App::Watcher, {{"do"_L1, "status"_L1}}, 2s)
             .value_or(QJsonObject());
     }
-    // What Reporter says of the collector with this name.
+    // What Watcher says of the collector with this name.
     QJsonObject collector(const QString &name) const
     {
         const QJsonArray all = status()["collectors"_L1].toArray();
@@ -245,10 +245,10 @@ inline QByteArray numberIn(const QByteArray &output)
     return six.match(QString::fromUtf8(output.mid(at))).captured().toLatin1();
 }
 
-// What Reporter says of itself and has logged, for a wait that was in vain.
+// What Watcher says of itself and has logged, for a wait that was in vain.
 inline QByteArray storyOf(const Machine &machine)
 {
-    QFile log(machine.paths().dataFolder(App::Reporter) + u"/reporter.log"_s);
+    QFile log(machine.paths().dataFolder(App::Watcher) + u"/reporter.log"_s);
     QByteArray lines = "no log";
     if (log.open(QIODevice::ReadOnly))
         lines = log.readAll();

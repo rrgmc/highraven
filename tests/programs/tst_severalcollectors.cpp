@@ -1,4 +1,4 @@
-// Several collectors and one Reporter, all as the real programs, on loopback and in folders of the
+// Several collectors and one Watcher, all as the real programs, on loopback and in folders of the
 // test: pairing by the commands, a collector that goes away and comes back, one that has moved, a
 // stranger at a known address, and a machine that is removed.
 #include "CollectorPrograms.h"

@@ -1,0 +1,263 @@
+#include "watcher/PushedTags.h"
+
+#include "protocol/TagLink.h"
+#include "watcher/Projects.h"
+#include "watcher/ShellCommand.h"
+#include "watcher/ToolCall.h"
+
+#include <QDir>
+#include <QRegularExpression>
+#include <QUrl>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+constexpr qsizetype kMaxTags = 5;
+
+// A folder that a command names, from `base`. Git Bash on Windows writes /c/Users for C:/Users.
+QString folderFrom(const QString &base, const QString &path)
+{
+    QString text = path;
+    if (text.startsWith(u'~'))
+        text = QDir::homePath() + text.sliced(1);
+#ifdef Q_OS_WIN
+    static const QRegularExpression msys(u"^/([A-Za-z])(/|$)"_s);
+    if (const auto match = msys.match(text); match.hasMatch())
+        text = match.captured(1).toUpper() + u":/"_s + text.sliced(match.capturedEnd());
+#endif
+    return QDir::cleanPath(QDir(base).absoluteFilePath(QDir::fromNativeSeparators(text)));
+}
+
+// What can stand before the command itself: a shell's own words and variables for it.
+bool isPrefix(const QString &word)
+{
+    static const QStringList words{u"do"_s,    u"then"_s, u"else"_s, u"time"_s, u"env"_s,
+                                   u"nohup"_s, u"{"_s,    u"("_s,    u"!"_s,    u"&"_s};
+    return words.contains(word) || (word.contains(u'=') && !word.startsWith(u'-'));
+}
+
+bool isChangeOfFolder(const QString &name)
+{
+    return name == u"cd" || name == u"pushd" || name == u"set-location" || name == u"sl" ||
+           name == u"chdir";
+}
+
+// git push's options that take the next word as their value.
+bool takesValue(const QString &option)
+{
+    static const QStringList options{u"-o"_s, u"--push-option"_s, u"--repo"_s, u"--exec"_s,
+                                     u"--receive-pack"_s};
+    return options.contains(option);
+}
+
+bool isRemoteAddress(const QString &remote)
+{
+    return remote.contains("://"_L1) || remote.contains(u'@') ||
+           (remote.contains(u':') && !remote.contains(u'/'));
+}
+
+// The tag's name in a refspec, or nothing for a branch, a deletion or anything else.
+QString tagOfRefspec(const QString &refspec)
+{
+    QString spec = refspec.startsWith(u'+') ? refspec.sliced(1) : refspec;
+    if (const qsizetype colon = spec.indexOf(u':'); colon >= 0) {
+        if (colon == 0)
+            return {}; // :refs/tags/v1 deletes it
+        spec = spec.sliced(colon + 1);
+    }
+    if (spec.startsWith("refs/tags/"_L1))
+        return spec.sliced(10);
+    if (spec.startsWith("refs/"_L1))
+        return {};
+    return looksLikeVersion(spec) ? spec : QString();
+}
+
+// What git push wrote: the address it pushed to, and the tags that were new there.
+struct PushOutput {
+    QString repo;
+    QStringList tags;
+};
+
+PushOutput readPushOutput(const QStringList &texts)
+{
+    static const QRegularExpression to(u"^To\\s+(\\S+)\\s*$"_s);
+    static const QRegularExpression newTag(
+        u"^\\s*[*+]?\\s*\\[new tag\\]\\s+(\\S+)\\s+->\\s+(\\S+)"_s);
+    PushOutput output;
+    for (const QString &text : texts) {
+        for (const QStringView line : QStringView(text).split(u'\n')) {
+            const QString plain = line.trimmed().toString();
+            if (const auto match = to.match(plain); match.hasMatch() && output.repo.isEmpty())
+                output.repo = repositoryFromRemote(match.captured(1));
+            else if (const auto tag = newTag.match(plain); tag.hasMatch())
+                output.tags.append(tag.captured(2));
+        }
+    }
+    return output;
+}
+
+void add(QList<TagPush> &pushes, const TagPush &push)
+{
+    if (isTagName(push.name) && !pushes.contains(push) && pushes.size() < kMaxTags)
+        pushes.append(push);
+}
+
+// git [-C folder]… push …, from words[at], which is git.
+void readGitPush(const QStringList &words, qsizetype at, const QString &folder,
+                 const QStringList &output, QList<TagPush> &pushes)
+{
+    QString where = folder;
+    qsizetype i = at + 1;
+    while (i < words.size() && words[i].startsWith(u'-')) {
+        if (words[i] == u"-C" && i + 1 < words.size()) {
+            where = folderFrom(where, words[i + 1]);
+            i += 2;
+        } else if (words[i] == u"-c" && i + 1 < words.size()) {
+            i += 2;
+        } else {
+            ++i;
+        }
+    }
+    if (i >= words.size() || words[i] != u"push")
+        return;
+    QStringList positional;
+    bool deletes = false;
+    for (qsizetype j = i + 1; j < words.size(); ++j) {
+        const QString &word = words[j];
+        if (word == u"--delete" || word == u"-d") {
+            deletes = true;
+        } else if (takesValue(word)) {
+            ++j;
+        } else if (!word.startsWith(u'-')) {
+            positional.append(word);
+        }
+    }
+    if (deletes)
+        return;
+    const PushOutput said = readPushOutput(output);
+    // The repository: the folder's own for origin, else only the one that the output names.
+    const QString remote = positional.isEmpty() ? QString() : positional.first();
+    QString repo;
+    bool isOwn = remote.isEmpty() || remote == u"origin";
+    if (isRemoteAddress(remote)) {
+        repo = repositoryFromRemote(remote);
+        isOwn = false;
+    } else if (!isOwn) {
+        repo = said.repo;
+    }
+    if (!isOwn && repo.isEmpty())
+        return;
+    const auto push = [&](const QString &name) {
+        add(pushes, isOwn ? TagPush{where, name, {}} : TagPush{{}, name, repo});
+    };
+    for (qsizetype j = 1; j < positional.size(); ++j) {
+        if (positional[j] == u"tag" && j + 1 < positional.size()) {
+            push(positional[++j]);
+        } else if (const QString name = tagOfRefspec(positional[j]); !name.isEmpty()) {
+            push(name);
+        }
+    }
+    for (const QString &name : said.tags)
+        push(name);
+}
+
+// gh release create <tag> …, or glab's, from words[at].
+void readRelease(const QStringList &words, qsizetype at, const QString &folder,
+                 const QStringList &output, QList<TagPush> &pushes)
+{
+    static const QStringList valued{u"-t"_s,
+                                    u"--title"_s,
+                                    u"-n"_s,
+                                    u"--notes"_s,
+                                    u"-F"_s,
+                                    u"--notes-file"_s,
+                                    u"--target"_s,
+                                    u"--notes-start-tag"_s,
+                                    u"--discussion-category"_s,
+                                    u"-R"_s,
+                                    u"--repo"_s,
+                                    u"-r"_s,
+                                    u"--ref"_s,
+                                    u"-N"_s,
+                                    u"--name"_s,
+                                    u"-a"_s,
+                                    u"--assets-links"_s,
+                                    u"--milestone"_s,
+                                    u"-m"_s,
+                                    u"--released-at"_s};
+    if (at + 2 >= words.size() || words[at + 1] != u"release" || words[at + 2] != u"create")
+        return;
+    QString name;
+    bool namesRepo = false;
+    for (qsizetype j = at + 3; j < words.size(); ++j) {
+        const QString &word = words[j];
+        if (word == u"--draft" || word == u"-d")
+            return; // a draft has no tag yet
+        if (word == u"-R" || word == u"--repo" || word.startsWith("--repo="_L1))
+            namesRepo = true;
+        if (valued.contains(word)) {
+            ++j;
+        } else if (!word.startsWith(u'-') && name.isEmpty()) {
+            name = word;
+        }
+    }
+    static const QRegularExpression page(
+        u"(https?)://([A-Za-z0-9.-]+(?::[0-9]+)?)/((?:[A-Za-z0-9_.-]+/)+?)(?:-/)?(?:releases/tag|releases)/([^\\s?#]+)"_s);
+    for (const QString &text : output) {
+        if (const auto match = page.match(text); match.hasMatch()) {
+            const QString repo = match.captured(2).toLower() + u'/' + match.captured(3).chopped(1);
+            const QString said = QUrl::fromPercentEncoding(match.captured(4).toUtf8());
+            add(pushes, {{}, said, repo});
+            return;
+        }
+    }
+    if (!name.isEmpty() && !namesRepo)
+        add(pushes, {folder, name, {}});
+}
+
+} // namespace
+
+bool looksLikeVersion(const QString &name)
+{
+    static const QRegularExpression version(
+        u"^(?:[A-Za-z0-9_.-]+/)*(?:v[0-9]+(?:\\.[0-9]+)*|[0-9]+(?:\\.[0-9]+)+)(?:[-+][0-9A-Za-z.+-]+)?$"_s);
+    return version.match(name).hasMatch();
+}
+
+QList<TagPush> tagPushesOf(const ToolCall &call, const QString &cwd)
+{
+    QList<TagPush> pushes;
+    if (call.command.isEmpty())
+        return pushes;
+    const QStringList output = call.responseTexts();
+    QString folder = QDir::cleanPath(cwd);
+    for (const QStringList &words : splitCommand(call.command)) {
+        for (qsizetype i = 0; i < words.size(); ++i) {
+            const QString name = commandName(words[i]);
+            if (isChangeOfFolder(name) && i + 1 < words.size() && !cwd.isEmpty()) {
+                folder = folderFrom(folder, words[i + 1]);
+                break;
+            }
+            if (name == u"git") {
+                readGitPush(words, i, folder, output, pushes);
+                break;
+            }
+            if (name == u"gh" || name == u"glab") {
+                readRelease(words, i, folder, output, pushes);
+                break;
+            }
+            if (!isPrefix(words[i]))
+                break;
+        }
+    }
+    if (cwd.isEmpty())
+        pushes.removeIf([](const TagPush &push) { return push.repo.isEmpty(); });
+    return pushes;
+}
+
+} // namespace highraven

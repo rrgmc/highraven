@@ -31,7 +31,7 @@ HookOptions HookOptions::parse(const std::vector<std::string> &arguments)
         } else if (arguments[i] == "--agent") {
             options.agent = value();
         } else if (arguments[i] == "--account") {
-            value(); // a label, by an older Reporter: the collector names the accounts now
+            value(); // a label, by an older Watcher: the collector names the accounts now
         } else if (arguments[i] == "--spool-first") {
             options.spoolFirst = true;
         } else if (arguments[i] == "--hand-over-ms") {

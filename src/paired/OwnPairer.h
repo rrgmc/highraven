@@ -13,7 +13,7 @@ namespace highraven
 {
 
 // Pairs this computer with the collector that runs on it, which takes no user (secure/
-// LocalPairing.h). Reporter and the UI both look for one, so whoever comes first takes a lock, and
+// LocalPairing.h). Watcher and the UI both look for one, so whoever comes first takes a lock, and
 // the other one finds the entry in the list they share: the collector gets one machine.
 class OwnPairer : public QObject
 {

@@ -57,10 +57,10 @@ private slots:
     void dropsTheOldest();
     void claimsOnceInAnInterval();
     void claimsOnceAmongMany();
-    void knowsWhetherReporterRuns();
-    void isNeverTakenForReporter();
+    void knowsWhetherWatcherRuns();
+    void isNeverTakenForWatcher();
     void knowsTheSessionsVariables();
-    void findsTheReporterToStart();
+    void findsTheWatcherToStart();
 };
 
 void HookFilesTest::whoeverMakesTheRootMakesItPrivate_data()
@@ -82,14 +82,14 @@ void HookFilesTest::whoeverMakesTheRootMakesItPrivate()
 
     const auto runHook = [&] { return HookSpool(hook.spoolFolder(), 1, "0f").write("{}"); };
     const auto runProgram = [&] {
-        InstanceLock lock(app, App::Reporter);
+        InstanceLock lock(app, App::Watcher);
         return lock.take() == InstanceLock::Result::Taken;
     };
     QVERIFY(hookFirst ? runHook() : runProgram());
     QVERIFY(isPrivate(root));
     QVERIFY(hookFirst ? runProgram() : runHook());
 
-    for (const QString &path : {root, app.dataFolder(App::Reporter), app.spoolFolder()})
+    for (const QString &path : {root, app.dataFolder(App::Watcher), app.spoolFolder()})
         QVERIFY2(isPrivate(path), qPrintable(path));
     QVERIFY(!isPrivate(folder.path())); // what is above was there
 }
@@ -111,9 +111,9 @@ void HookFilesTest::leavesAGivenFolderAsItIs()
         QVERIFY(HookSpool(hook.spoolFolder(), 1, "0f").write("{}"));
         QVERIFY(isPrivate(app.spoolFolder()));
     } else {
-        InstanceLock lock(app, App::Reporter);
+        InstanceLock lock(app, App::Watcher);
         QCOMPARE(lock.take(), InstanceLock::Result::Taken);
-        QVERIFY(isPrivate(app.dataFolder(App::Reporter)));
+        QVERIFY(isPrivate(app.dataFolder(App::Watcher)));
     }
     QVERIFY(!isPrivate(folder.path()));
     QCOMPARE(QFile::permissions(folder.path()), before);
@@ -137,7 +137,7 @@ void HookFilesTest::spoolsAWholeFile()
     file.close();
     spool.remove();
     QCOMPARE(names(path), QStringList());
-    spool.remove(); // Reporter may have been faster
+    spool.remove(); // Watcher may have been faster
 }
 
 void HookFilesTest::namesSortByTime()
@@ -197,28 +197,28 @@ void HookFilesTest::claimsOnceAmongMany()
     }
 }
 
-void HookFilesTest::knowsWhetherReporterRuns()
+void HookFilesTest::knowsWhetherWatcherRuns()
 {
     const QTemporaryDir folder;
     const AppPaths paths(folder.path());
-    const std::filesystem::path file = native(paths.lockFile(App::Reporter));
+    const std::filesystem::path file = native(paths.lockFile(App::Watcher));
     QVERIFY(!hookLockIsHeld(file)); // it has never run
     {
-        InstanceLock lock(paths, App::Reporter);
+        InstanceLock lock(paths, App::Watcher);
         QCOMPARE(lock.take(), InstanceLock::Result::Taken);
         QVERIFY(hookLockIsHeld(file));
     }
     QVERIFY(!hookLockIsHeld(file));
-    QVERIFY(QFile::exists(paths.lockFile(App::Reporter)));
+    QVERIFY(QFile::exists(paths.lockFile(App::Watcher)));
 }
 
-// Reporter starts while many hooks look whether it runs.
-void HookFilesTest::isNeverTakenForReporter()
+// Watcher starts while many hooks look whether it runs.
+void HookFilesTest::isNeverTakenForWatcher()
 {
     const QTemporaryDir folder;
     const AppPaths paths(folder.path());
-    const std::filesystem::path file = native(paths.lockFile(App::Reporter));
-    QVERIFY(ensurePrivateFolder(paths.dataFolder(App::Reporter)));
+    const std::filesystem::path file = native(paths.lockFile(App::Watcher));
+    QVERIFY(ensurePrivateFolder(paths.dataFolder(App::Watcher)));
     std::atomic<bool> done = false;
     std::vector<std::thread> hooks;
     for (int i = 0; i < 2; ++i) {
@@ -231,7 +231,7 @@ void HookFilesTest::isNeverTakenForReporter()
     }
     int taken = 0;
     for (int i = 0; i < 200; ++i) {
-        InstanceLock lock(paths, App::Reporter);
+        InstanceLock lock(paths, App::Watcher);
         taken += lock.take() == InstanceLock::Result::Taken ? 1 : 0;
     }
     done = true;
@@ -251,8 +251,8 @@ void HookFilesTest::knowsTheSessionsVariables()
         QVERIFY2(!hookIsSessionVariable(name), name);
 }
 
-// Reporter writes the name with Qt, and the hook reads it without.
-void HookFilesTest::findsTheReporterToStart()
+// Watcher writes the name with Qt, and the hook reads it without.
+void HookFilesTest::findsTheWatcherToStart()
 {
     const QTemporaryDir folder;
     const QString file = folder.filePath(QStringLiteral("start.json"));
@@ -263,23 +263,23 @@ void HookFilesTest::findsTheReporterToStart()
     const auto named = [](const QString &program) {
         return QJsonDocument(QJsonObject{{QStringLiteral("program"), program}}).toJson();
     };
-    QVERIFY(hookReporterToStart(native(file)).empty());
+    QVERIFY(hookWatcherToStart(native(file)).empty());
 
     const QString program = folder.filePath(QString::fromUtf8("a\xc3\xa7\xc3\xa3o's reporter"));
     QVERIFY(write(named(program)));
-    QVERIFY(hookReporterToStart(native(file)).empty()); // it is gone
+    QVERIFY(hookWatcherToStart(native(file)).empty()); // it is gone
     QFile made(program);
     QVERIFY(made.open(QIODevice::WriteOnly));
     made.close();
-    QCOMPARE(hookReporterToStart(native(file)), native(program).make_preferred());
+    QCOMPARE(hookWatcherToStart(native(file)), native(program).make_preferred());
     QVERIFY(write(named(QDir::toNativeSeparators(program))));
-    QCOMPARE(hookReporterToStart(native(file)), native(program).make_preferred());
+    QCOMPARE(hookWatcherToStart(native(file)), native(program).make_preferred());
 
     for (const QByteArray &text :
          {QByteArray("{"), QByteArray("{\"program\": 5}"), QByteArray("{}"),
           named(QStringLiteral("reporter")), named(folder.path())}) {
         QVERIFY(write(text));
-        QVERIFY2(hookReporterToStart(native(file)).empty(), text);
+        QVERIFY2(hookWatcherToStart(native(file)).empty(), text);
     }
 }
 

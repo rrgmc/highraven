@@ -424,7 +424,7 @@ void EventTest::namesEveryOrigin()
     QCOMPARE(toText(EventOrigin::NotSaid), QString());
 }
 
-// From a newer Reporter, or a broken one: never a reason to refuse an event.
+// From a newer Watcher, or a broken one: never a reason to refuse an event.
 void EventTest::toleratesOddOrigins()
 {
     QJsonObject json = minimal();

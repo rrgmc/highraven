@@ -573,7 +573,7 @@ QStringList SessionParts::notReported(const Session &session)
 
 QStringList SessionParts::unreadable(const Session &session)
 {
-    // The names are those of docs/protocol.md. One of a newer Reporter is shown as it is.
+    // The names are those of docs/protocol.md. One of a newer Watcher is shown as it is.
     static const QHash<QString, const char *> known{
         {u"tool_calls"_s, QT_TR_NOOP("its tools")},
         {u"task_list"_s, QT_TR_NOOP("the task list")},

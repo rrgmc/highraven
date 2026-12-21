@@ -50,7 +50,7 @@ QString claimPath(qint64 notice)
 
 } // namespace
 
-// Over a real connection, as Reporter and the UI speak to it.
+// Over a real connection, as Watcher and the UI speak to it.
 class ApiTest : public QObject
 {
     Q_OBJECT
@@ -452,7 +452,7 @@ void ApiTest::givesNotices()
     QCOMPARE(answer.json["newest"_L1].toInteger(), 2);
 }
 
-// Two machines, each with its Reporter's token.
+// Two machines, each with its Watcher's token.
 void ApiTest::letsOneMachineShowANotice()
 {
     TestServer server;
@@ -465,7 +465,7 @@ void ApiTest::letsOneMachineShowANotice()
         const auto answer = server.send("POST", request, QJsonDocument(body).toJson());
         return answer.status == 200 ? answer.json : QJsonObject{{"status"_L1, answer.status}};
     };
-    const QByteArray laptop = kReporterToken.toUtf8();
+    const QByteArray laptop = kWatcherToken.toUtf8();
     const QByteArray desktop = "the desktop's";
     const QJsonObject yes{{"show"_L1, true}};
     const QJsonObject no{{"show"_L1, false}};
@@ -486,12 +486,12 @@ void ApiTest::letsOneMachineShowANotice()
     QCOMPARE(claim(second, laptop, {{"shown"_L1, true}}), no);
     QCOMPARE(claim(second, desktop, {{"idle_ms"_L1, 0}}), no);
 
-    // Not for what is no machine, and nothing else is open to Reporter's token with it.
+    // Not for what is no machine, and nothing else is open to Watcher's token with it.
     QCOMPARE(claim(second, kOwnerToken.toUtf8(), {{"idle_ms"_L1, 0}}),
              (QJsonObject{{"status"_L1, 403}}));
-    QNetworkRequest asReporter = server.request(u"/sessions"_s);
-    asReporter.setRawHeader("Authorization", "Bearer " + laptop);
-    QCOMPARE(server.send("GET", asReporter, {}).status, 403);
+    QNetworkRequest asWatcher = server.request(u"/sessions"_s);
+    asWatcher.setRawHeader("Authorization", "Bearer " + laptop);
+    QCOMPARE(server.send("GET", asWatcher, {}).status, 403);
 }
 
 void ApiTest::refusesOddClaims()
@@ -556,10 +556,10 @@ void ApiTest::givesWhatTheForgesSay()
              QJsonArray{status.toJson()});
     QCOMPARE(server.get(u"/sessions"_s).json["sessions"_L1][0]["forge"_L1].toArray().size(), 1);
     QCOMPARE(server.send("POST", u"/forges"_s).status, 405);
-    // Not for Reporter's token, which only sends events and reads notices.
-    QNetworkRequest asReporter = server.request(u"/forges"_s);
-    asReporter.setRawHeader("Authorization", "Bearer " + kReporterToken.toUtf8());
-    QCOMPARE(server.send("GET", asReporter, {}).status, 403);
+    // Not for Watcher's token, which only sends events and reads notices.
+    QNetworkRequest asWatcher = server.request(u"/forges"_s);
+    asWatcher.setRawHeader("Authorization", "Bearer " + kWatcherToken.toUtf8());
+    QCOMPARE(server.send("GET", asWatcher, {}).status, 403);
     server.board->setForges(nullptr);
 }
 
@@ -645,13 +645,13 @@ void ApiTest::changesTheTokens()
     QCOMPARE(fileOf(server)["forges"_L1][0]["token"_L1].toString(), u"SECRET-1"_s);
     QCOMPARE(fileOf(server)["forges"_L1][0]["owners"_L1].toArray(), QJsonArray{"example-org"_L1});
 
-    // A paired computer gets the token itself in one place, and Reporter's token does not open it.
+    // A paired computer gets the token itself in one place, and Watcher's token does not open it.
     const QString access = u"/forges/access"_s;
     QCOMPARE(server.get(access).json["forges"_L1].toArray(), fileOf(server)["forges"_L1].toArray());
     QVERIFY(!QJsonDocument(server.get(path).json).toJson().contains("SECRET"));
-    QNetworkRequest asReporter = server.request(access);
-    asReporter.setRawHeader("Authorization", "Bearer " + kReporterToken.toUtf8());
-    QCOMPARE(server.send("GET", asReporter, QByteArray()).status, 403);
+    QNetworkRequest asWatcher = server.request(access);
+    asWatcher.setRawHeader("Authorization", "Bearer " + kWatcherToken.toUtf8());
+    QCOMPARE(server.send("GET", asWatcher, QByteArray()).status, 403);
 
     // The one that somebody else still sees is gone.
     QCOMPARE(server.send("DELETE", path + u'/' + first).status, 404);
@@ -686,10 +686,10 @@ void ApiTest::refusesWrongTokens()
     }
     QCOMPARE(fileOf(server)["forges"_L1].toArray(), QJsonArray{kGitHub});
 
-    QNetworkRequest asReporter = server.request(path);
-    asReporter.setRawHeader("Authorization", "Bearer " + kReporterToken.toUtf8());
-    QCOMPARE(server.send("GET", asReporter, {}).status, 403);
-    QCOMPARE(server.send("POST", asReporter, QJsonDocument(kGitHub).toJson()).status, 403);
+    QNetworkRequest asWatcher = server.request(path);
+    asWatcher.setRawHeader("Authorization", "Bearer " + kWatcherToken.toUtf8());
+    QCOMPARE(server.send("GET", asWatcher, {}).status, 403);
+    QCOMPARE(server.send("POST", asWatcher, QJsonDocument(kGitHub).toJson()).status, 403);
     QCOMPARE(server.send("DELETE", path).status, 405);
     QCOMPARE(server.get(u"/forges/other"_s).status, 404);
 }
@@ -840,9 +840,9 @@ void ApiTest::refusesWrongSettings()
     QCOMPARE(QJsonDocument(fileOf(server)).toJson(), before);
     QCOMPARE(server.settings.running().rules, Rules());
 
-    QNetworkRequest asReporter = server.request(u"/settings"_s);
-    asReporter.setRawHeader("Authorization", "Bearer " + kReporterToken.toUtf8());
-    QCOMPARE(server.send("GET", asReporter, {}).status, 403);
+    QNetworkRequest asWatcher = server.request(u"/settings"_s);
+    asWatcher.setRawHeader("Authorization", "Bearer " + kWatcherToken.toUtf8());
+    QCOMPARE(server.send("GET", asWatcher, {}).status, 403);
     QCOMPARE(server.send("DELETE", u"/settings"_s).status, 405);
 
     // One with a mistake is left for its author.
@@ -1087,8 +1087,8 @@ void ApiTest::refusesChangesOfACopy()
     const QJsonObject tokens = server.get(u"/forges/tokens"_s).json;
     const QJsonObject file = fileOf(server);
 
-    QNetworkRequest asReporter = server.request(path);
-    asReporter.setRawHeader("Authorization", "Bearer " + kReporterToken.toUtf8());
+    QNetworkRequest asWatcher = server.request(path);
+    asWatcher.setRawHeader("Authorization", "Bearer " + kWatcherToken.toUtf8());
     const QByteArray sent = body.isEmpty() ? QByteArray() : QJsonDocument(body).toJson();
     const QList<std::pair<QString, TestServer::Answer>> answers{
         {u"the UI"_s, server.send(method, path, body)},
@@ -1102,7 +1102,7 @@ void ApiTest::refusesChangesOfACopy()
         QCOMPARE(answer.json["primary"_L1]["fingerprint"_L1].toString(), kPrimaryFingerprint);
     }
     // Which may not even ask.
-    QCOMPARE(server.send(method, asReporter, sent).status, 403);
+    QCOMPARE(server.send(method, asWatcher, sent).status, 403);
 
     QCOMPARE(server.get(u"/settings"_s).json, before); // the revision too
     QCOMPARE(server.get(u"/forges/tokens"_s).json, tokens);
@@ -1172,8 +1172,8 @@ namespace
 {
 
 // Who asks, in the table of letsEachTokenDoItsPart().
-enum Caller { Nobody = 1, Reporter = 2, Ui = 4, Owner = 8, Secondary = 16 };
-constexpr int kEveryone = Nobody | Reporter | Ui | Owner | Secondary;
+enum Caller { Nobody = 1, Watcher = 2, Ui = 4, Owner = 8, Secondary = 16 };
+constexpr int kEveryone = Nobody | Watcher | Ui | Owner | Secondary;
 
 // What each token may ask (docs/protocol.md, "A secondary's token"). Every request of the router
 // must be here: a new one fails the test until somebody has said who may make it.
@@ -1183,11 +1183,11 @@ const QMap<QString, int> &whoMayAsk()
         {u"GET /healthz"_s, kEveryone},
         {u"POST /pair"_s, kEveryone},
         {u"POST /move"_s, kEveryone},
-        {u"POST /events"_s, Reporter | Ui | Owner},
-        {u"GET /stream"_s, Reporter | Ui | Owner | Secondary},
+        {u"POST /events"_s, Watcher | Ui | Owner},
+        {u"GET /stream"_s, Watcher | Ui | Owner | Secondary},
         {u"PUT /following"_s, Ui | Owner},
-        {u"GET /notices"_s, Reporter | Ui | Owner},
-        {u"POST /notices/{id}/claim"_s, Reporter | Ui},
+        {u"GET /notices"_s, Watcher | Ui | Owner},
+        {u"POST /notices/{id}/claim"_s, Watcher | Ui},
         {u"GET /activity"_s, Ui | Owner},
         {u"GET /hours"_s, Ui | Owner},
         {u"GET /sessions"_s, Ui | Owner},
@@ -1228,7 +1228,7 @@ const QMap<QString, int> &whoMayAsk()
         {u"PUT /settings/own"_s, Owner},
         {u"GET /marks"_s, Secondary},
         {u"POST /marks"_s, Secondary},
-        {u"GET /successors"_s, Reporter | Ui | Owner},
+        {u"GET /successors"_s, Watcher | Ui | Owner},
         {u"GET /successors/machines"_s, Secondary},
     };
     return table;
@@ -1313,7 +1313,7 @@ void ApiTest::letsEachTokenDoItsPart()
         QVERIFY2(routes.contains(name), qPrintable(u"the router has no \"%1\""_s.arg(name)));
 
     const QList<std::pair<Caller, QByteArray>> callers{{Nobody, {}},
-                                                       {Reporter, kReporterToken.toUtf8()},
+                                                       {Watcher, kWatcherToken.toUtf8()},
                                                        {Ui, kToken.toUtf8()},
                                                        {Owner, kOwnerToken.toUtf8()},
                                                        {Secondary, kSecondaryToken}};
@@ -1390,12 +1390,12 @@ void keepHomesMachines(Machines &machines)
         qFatal("cannot keep the machines of Home");
 }
 
-QJsonObject move(const QByteArray &reporter, const QByteArray &ui, QChar key = u'1')
+QJsonObject move(const QByteArray &watcher, const QByteArray &ui, QChar key = u'1')
 {
     return {{"version"_L1, 1},
             {"replaces"_L1, kPrimaryFingerprint},
             {"name"_L1, "my own name"_L1},
-            {"reporter_token"_L1, QString::fromLatin1(reporter)},
+            {"reporter_token"_L1, QString::fromLatin1(watcher)},
             {"ui_token"_L1, QString::fromLatin1(ui)},
             {"key"_L1, QString(64, key)}};
 }
@@ -1466,10 +1466,10 @@ void ApiTest::movesAComputerOfTheOldPrimary()
     QCOMPARE(answer.status, 404);
     QCOMPARE(answer.json["error"_L1].toString(), u"not_replacing"_s);
     // Both tokens, of one machine.
-    for (const auto &[reporter, ui] :
+    for (const auto &[watcher, ui] :
          {std::pair("hrr_desk", "hru_attic"), std::pair("hrr_desk", "hru_wrong"),
           std::pair("hrr_wrong", "hru_desk")}) {
-        answer = askToMove(server, move(reporter, ui));
+        answer = askToMove(server, move(watcher, ui));
         QCOMPARE(answer.status, 403);
         QCOMPARE(answer.json["error"_L1].toString(), u"not_known"_s);
     }
@@ -1478,9 +1478,9 @@ void ApiTest::movesAComputerOfTheOldPrimary()
     // A move: new tokens, under the name that Home knew it by.
     answer = askToMove(server, move("hrr_desk", "hru_desk"));
     QCOMPARE(answer.status, 200);
-    const QByteArray reporter = answer.json["reporter_token"_L1].toString().toLatin1();
+    const QByteArray watcher = answer.json["reporter_token"_L1].toString().toLatin1();
     const QByteArray ui = answer.json["ui_token"_L1].toString().toLatin1();
-    QCOMPARE(kindOfToken(reporter), TokenKind::Reporter);
+    QCOMPARE(kindOfToken(watcher), TokenKind::Watcher);
     QCOMPARE(kindOfToken(ui), TokenKind::Ui);
     QVERIFY(!answer.json.contains("collector_token"_L1)); // it did not ask
     const QJsonObject first = answer.json;
@@ -1492,9 +1492,9 @@ void ApiTest::movesAComputerOfTheOldPrimary()
     const auto desk = std::ranges::find(machines, true, &Machine::isAsking);
     QVERIFY(desk != machines.end());
     QCOMPARE(desk->name, u"desk"_s);
-    QNetworkRequest asDeskReporter = server.request(u"/notices"_s);
-    asDeskReporter.setRawHeader("Authorization", "Bearer " + reporter);
-    QCOMPARE(server.send("GET", asDeskReporter, {}).status, 200);
+    QNetworkRequest asDeskWatcher = server.request(u"/notices"_s);
+    asDeskWatcher.setRawHeader("Authorization", "Bearer " + watcher);
+    QCOMPARE(server.send("GET", asDeskWatcher, {}).status, 200);
     QCOMPARE(waitingIn(server).size(), 3);
     // The same key again: the answer may have been lost. Any other: once only.
     answer = askToMove(server, move("hrr_desk", "hru_desk"));
@@ -1739,8 +1739,8 @@ void ApiTest::refusesOtherComputersWhileOff()
         {"GET", u"/healthz"_s, kToken, {}},
         {"GET", u"/sessions"_s, kToken, {}},
         {"GET", u"/stream"_s, kToken, {}},
-        {"GET", u"/notices"_s, kReporterToken, {}},
-        {"POST", u"/events"_s, kReporterToken, QJsonDocument(batch({s.turn(kNoon)})).toJson()}};
+        {"GET", u"/notices"_s, kWatcherToken, {}},
+        {"POST", u"/events"_s, kWatcherToken, QJsonDocument(batch({s.turn(kNoon)})).toJson()}};
     for (const auto &[method, path, token, body] : asked) {
         const Seen seen = ask(server, method, path, token.toUtf8(), body);
         QVERIFY2(seen.status == 503, qPrintable(path));
@@ -1784,7 +1784,7 @@ void ApiTest::pairsOtherComputersWhileOn()
     TestServer server(TestServer::secondary());
     QVERIFY(server.settings.running().takesOthers());
     QCOMPARE(server.get(u"/sessions"_s).status, 200);
-    QCOMPARE(ask(server, "GET", u"/notices"_s, kReporterToken.toUtf8(), {}).status, 200);
+    QCOMPARE(ask(server, "GET", u"/notices"_s, kWatcherToken.toUtf8(), {}).status, 200);
 
     // With the number, as on a primary.
     QCOMPARE(asOwner(server, "POST", u"/pairing"_s).status, 200);
@@ -2081,7 +2081,7 @@ void ApiTest::preparesItsSuccessors()
     QVERIFY(first > 0);
     QVERIFY(successors().successors.isEmpty());
     QCOMPARE(health(kToken.toUtf8())["successors"_L1].toInteger(), first);
-    QCOMPARE(health(kReporterToken.toUtf8())["successors"_L1].toInteger(), first);
+    QCOMPARE(health(kWatcherToken.toUtf8())["successors"_L1].toInteger(), first);
     QVERIFY(!server.send("GET", QNetworkRequest(server.url(u"/healthz"_s)), {})
                  .json.contains("successors"_L1));
 
@@ -2100,7 +2100,7 @@ void ApiTest::preparesItsSuccessors()
     const qint64 named = revision();
     QVERIFY(named > allowed);
     QCOMPARE(successors().successors, (QList<Successor>{{u"Laptop"_s, kLaptopKey}}));
-    QCOMPARE(health(kReporterToken.toUtf8())["successors"_L1].toInteger(), named);
+    QCOMPARE(health(kWatcherToken.toUtf8())["successors"_L1].toInteger(), named);
     // Again the same changes nothing.
     QCOMPARE(
         withToken(server, token, "PUT", u"/machines/this/collector"_s, laptopCollector()).status,
@@ -2121,10 +2121,10 @@ void ApiTest::preparesItsSuccessors()
     QVERIFY(machines);
     QCOMPARE(machines->revision, named);
     QCOMPARE(machines->primary, (Successor{u"Home"_s, TestServer::identity().fingerprint()}));
-    QCOMPARE(machines->machines, (QList<SuccessorMachines::Machine>{
-                                     {u"laptop"_s, TokenHash::of(kReporterToken.toUtf8()),
-                                      TokenHash::of(kToken.toUtf8()), false, true,
-                                      Successor{u"Laptop"_s, kLaptopKey}}}));
+    QCOMPARE(machines->machines,
+             (QList<SuccessorMachines::Machine>{{u"laptop"_s, TokenHash::of(kWatcherToken.toUtf8()),
+                                                 TokenHash::of(kToken.toUtf8()), false, true,
+                                                 Successor{u"Laptop"_s, kLaptopKey}}}));
     QVERIFY(
         !QJsonDocument(answer.json).toJson().contains(TokenHash::of(token).toString().toLatin1()));
 

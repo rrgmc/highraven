@@ -127,7 +127,7 @@ void AutostartTest::testsStayOffTheSystem()
 {
     QVERIFY(qEnvironmentVariableIsSet("HIGHRAVEN_NO_SYSTEM"));
     QVERIFY(!maySetUpSystem(AppPaths()));
-    QVERIFY(!systemAutostart(AppPaths(), App::Reporter));
+    QVERIFY(!systemAutostart(AppPaths(), App::Watcher));
     QVERIFY(!systemAutostart(AppPaths(), App::Ui));
     const QTemporaryDir folder;
     QVERIFY(!systemAutostart(AppPaths(folder.path()), App::Collector));

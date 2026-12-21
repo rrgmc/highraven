@@ -121,7 +121,7 @@ public:
         board->apply({event});
     }
 
-    // The session pushes tags, as Reporter tells it.
+    // The session pushes tags, as Watcher tells it.
     void push(Script &script, const QList<TagLink> &tags)
     {
         Event event = script.tool(board.time());

@@ -508,16 +508,16 @@ void OwnCollectorTest::saysWhenTheRoleCannotBeRead()
 
 void OwnCollectorTest::joinsTheWorseView()
 {
-    const TrayView reporter{.health = Health::Waiting, .lines = {u"Home: not reached"_s}};
+    const TrayView watcher{.health = Health::Waiting, .lines = {u"Home: not reached"_s}};
     const TrayView good{.health = Health::Good, .lines = {u"running"_s}};
     const TrayView trouble{.health = Health::Trouble, .lines = {u"stopped"_s}};
-    QCOMPARE(joinedView(reporter, good).health, Health::Waiting);
-    QCOMPARE(joinedView(reporter, trouble).health, Health::Trouble);
-    QCOMPARE(joinedView(reporter, trouble).lines,
+    QCOMPARE(joinedView(watcher, good).health, Health::Waiting);
+    QCOMPARE(joinedView(watcher, trouble).health, Health::Trouble);
+    QCOMPARE(joinedView(watcher, trouble).lines,
              (QStringList{u"Home: not reached"_s, u"stopped"_s}));
-    QCOMPARE(joinedView(reporter, {.health = Health::Good, .lines = {}}), reporter);
+    QCOMPARE(joinedView(watcher, {.health = Health::Good, .lines = {}}), watcher);
     const TrayView with{.health = Health::Good, .lines = {}, .withCollector = true};
-    QVERIFY(joinedView(reporter, with).withCollector);
+    QVERIFY(joinedView(watcher, with).withCollector);
 }
 
 QTEST_MAIN(OwnCollectorTest)

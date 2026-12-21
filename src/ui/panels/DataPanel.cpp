@@ -164,7 +164,7 @@ void DataPanel::updateState()
             return;
         }
     } else if (state == CollectorClient::State::Connecting ||
-             state == CollectorClient::State::Connected)
+               state == CollectorClient::State::Connected)
         message.title = tr("Loading...");
     else if (state == CollectorClient::State::Paused)
         message = {tr("Paused"), tr("Nothing is loaded until you resume."), false};

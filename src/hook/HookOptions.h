@@ -14,19 +14,19 @@ struct HookOptions {
     // --data was given, with a folder or without one.
     bool testMode = false;
     std::string dataFolder;
-    // Whose event this is, such as "claude". Reporter needs it to read the input.
+    // Whose event this is, such as "claude". Watcher needs it to read the input.
     std::string agent;
     // For an event whose hook is killed soon (Claude Code's SessionEnd): write the spool file
     // before anything else.
     bool spoolFirst = false;
-    // --hand-over-ms: the milliseconds that a test copy gives Reporter, in place of 200. For a test
+    // --hand-over-ms: the milliseconds that a test copy gives Watcher, in place of 200. For a test
     // on a machine so busy that a process can wait longer than that for a processor.
     std::int64_t handOverMilliseconds = 0;
 
     // A --data without a folder must not fall back to the installed copy's files.
     bool usable() const { return !testMode || !dataFolder.empty(); }
-    // The time that Reporter has to take an event, in microseconds. An installed copy has 200 ms
-    // whatever its command line says (docs/reporter.md, "The hand-over").
+    // The time that Watcher has to take an event, in microseconds. An installed copy has 200 ms
+    // whatever its command line says (docs/watcher.md, "The hand-over").
     std::int64_t handOverTime() const;
 
     // `arguments` does not hold the program's name.

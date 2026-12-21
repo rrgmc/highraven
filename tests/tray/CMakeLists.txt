@@ -1,11 +1,11 @@
 highraven_add_test(tst_tray SOURCES tst_tray.cpp FakeTrayPlace.h LIBRARIES highraven_tray)
 highraven_add_test(tst_programtrays
     SOURCES tst_programtrays.cpp FakeTrayPlace.h
-    LIBRARIES highraven_reporter_tray_core highraven_collector_core highraven_fake_forges
+    LIBRARIES highraven_watcher_tray_core highraven_collector_core highraven_fake_forges
         highraven_test_support)
 highraven_add_test(tst_agentsdialog
     SOURCES tst_agentsdialog.cpp
-    LIBRARIES highraven_reporter_tray_core highraven_test_support)
+    LIBRARIES highraven_watcher_tray_core highraven_test_support)
 add_dependencies(tst_agentsdialog highraven-hook fake_codex)
 # The collector that the app starts, with the real programs. A stand-in for the app, to be killed.
 highraven_add_program(collector_starter_app
@@ -20,4 +20,4 @@ add_dependencies(tst_collectorstarter collector_starter_app)
 # The one app's collector: its role, and the real collector that it starts and stops.
 highraven_add_test(tst_owncollector
     SOURCES tst_owncollector.cpp
-    LIBRARIES highraven_reporter_tray_core highraven_test_support)
+    LIBRARIES highraven_watcher_tray_core highraven_test_support)

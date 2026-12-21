@@ -2,13 +2,13 @@
 
 Status: review of commit `539c463`, written 2026-12-19.
 
-This document records an in-depth source-code security review of High Raven against the threat model and invariants described in [design.md](design.md), [protocol.md](protocol.md), [collector.md](collector.md), and [reporter.md](reporter.md).
+This document records an in-depth source-code security review of High Raven against the threat model and invariants described in [design.md](design.md), [protocol.md](protocol.md), [collector.md](collector.md), and [watcher.md](watcher.md).
 
 **Scope:**
 
 - Cryptography, TLS, and pairing (`src/secure/`, `src/paired/`)
 - Collector HTTP server, authorization, SQLite storage, live stream, `ntfy`, and forge clients (`src/collector/`, `src/forge/`)
-- Hook and Reporter, spool, transcript reader, git helpers, and summary runner (`apps/highraven-hook/`, `src/hook/`, `src/reporter/`)
+- Hook and Reporter, spool, transcript reader, git helpers, and summary runner (`apps/highraven-hook/`, `src/hook/`, `src/watcher/`)
 - Platform IPC, file permissions/ACLs, autostart, notifications, and process management (`src/platform/`)
 - Protocol parsing, desktop UI, dialogs, trays, and LAN UDP discovery (`src/protocol/`, `src/ui/`, `src/dialogs/`, `src/tray/`, `src/discovery/`)
 - Build configuration, installers, setup scripts, and release CI (`cmake/`, `packaging/`, `scripts/`, `.github/workflows/`, `tools/`)
@@ -33,7 +33,7 @@ The following controls were inspected in source and confirmed sound:
 - **Pairing and cryptography** ([CollectorPairing.cpp](../src/secure/CollectorPairing.cpp), [MachinePairing.cpp](../src/secure/MachinePairing.cpp), [PairingNumber.cpp](../src/secure/PairingNumber.cpp), [Tokens.cpp](../src/secure/Tokens.cpp)): Vaudenay-style commit-then-reveal SAS protocol binding collector SPKI fingerprint, names, machine key (`H(proof)`), and both 256-bit nonces with domain-separated length-prefixed SHA-256; 5-try cap enforced at `start`; RSA-3072 keys; OS CSPRNG (`BCryptGenRandom` / `getentropy`); SHA-256 token hashing with volatile constant-time comparison (`isSameSecret`).
 - **TLS certificate pinning** ([PinnedClient.cpp](../src/secure/PinnedClient.cpp)): Disables proxies, redirects, cookies, and caching; clears CA certificates and sets `collector.invalid` as peer verify name so Qt always pauses in `sslErrors` to validate the pinned SPKI fingerprint before transmitting Bearer tokens.
 - **SQL and forge query safety** ([Store.cpp](../src/collector/Store.cpp), [GitHubClient.cpp](../src/forge/GitHubClient.cpp), [GitLabClient.cpp](../src/forge/GitLabClient.cpp)): All SQLite queries use bound parameters; GitHub GraphQL passes session values as typed variables; GitLab rejects empty/`.`/`..` segments and percent-encodes paths/queries; `ForgeSession.cpp` validates SHAs as 40/64 lowercase hex characters.
-- **`claude -p` summarizer sandboxing** ([ClaudeProgram.cpp](../src/reporter/ClaudeProgram.cpp), [ClaudeProgram_windows.cpp](../src/reporter/ClaudeProgram_windows.cpp)): Runs with `--tools ""`, `--strict-mcp-config`, `--disable-slash-commands`, `--settings '{"disableAllHooks": true}'`, `--setting-sources ""`, `--no-session-persistence`, private working directory, and Windows `.cmd` metacharacter rejection (`%`, `!`, `\r`, `\n`).
+- **`claude -p` summarizer sandboxing** ([ClaudeProgram.cpp](../src/watcher/ClaudeProgram.cpp), [ClaudeProgram_windows.cpp](../src/watcher/ClaudeProgram_windows.cpp)): Runs with `--tools ""`, `--strict-mcp-config`, `--disable-slash-commands`, `--settings '{"disableAllHooks": true}'`, `--setting-sources ""`, `--no-session-persistence`, private working directory, and Windows `.cmd` metacharacter rejection (`%`, `!`, `\r`, `\n`).
 - **URL and protocol-handler hardening** ([OpenLinks.cpp](../src/protocol/OpenLinks.cpp), [PullRequestUrl.cpp](../src/protocol/PullRequestUrl.cpp), [StartOptions.cpp](../src/platform/core/StartOptions.cpp)): Anchored allowlist for `claude://` links, strict `QUrl` validation, and early CLI argument validation before `QApplication` parses Qt flags.
 - **Windows NSIS installer** ([setup.nsi.in](../packaging/windows/setup.nsi.in)): Runs strictly per-user (`RequestExecutionLevel user`, `$LOCALAPPDATA`, `HKCU`), quotes all executed paths, and removes only manifest-enumerated files.
 - **macOS signing secret isolation** ([release.yml](../.github/workflows/release.yml), [sign.sh](../packaging/macos/sign.sh)): Separate `macos-sign` job with commit-SHA-pinned actions, `persist-credentials: false`, ephemeral keychain, `umask 077`, hardened runtime, and `BundleIsRelocatable = false`.
@@ -63,7 +63,7 @@ The following controls were inspected in source and confirmed sound:
 
 ### H-03 — Unrestricted `gitdir:` / `commondir` resolution and unbounded `packed-refs` read in untrusted Git repositories
 
-- **Locations:** [GitRepository.cpp](../src/reporter/GitRepository.cpp) (lines 30–95), [ToolPaths.cpp](../src/reporter/ToolPaths.cpp) (lines 109–125), [Aside.h](../src/reporter/Aside.h) (lines 30–48), [Aside.cpp](../src/reporter/Aside.cpp) (line 11)
+- **Locations:** [GitRepository.cpp](../src/watcher/GitRepository.cpp) (lines 30–95), [ToolPaths.cpp](../src/watcher/ToolPaths.cpp) (lines 109–125), [Aside.h](../src/watcher/Aside.h) (lines 30–48), [Aside.cpp](../src/watcher/Aside.cpp) (line 11)
 - **Root cause:**
   1. `ToolPaths.cpp:118` blocks UNC paths (`//server/share`) to prevent Windows outbound SMB authentication. However, `GitRepository.cpp:61-78` (`foldersOf`) reads `.git` (`gitdir: <path>`) and `commondir` and resolves arbitrary absolute or UNC paths via `joined()` with no UNC/server check, bypassing `ToolPaths.cpp:118`.
   2. `packedCommit()` (lines 80–95) reads `packed-refs` with unbounded `file.readLine()` and no file-size cap.
@@ -107,7 +107,7 @@ The following controls were inspected in source and confirmed sound:
 
 ### M-02 — Unvalidated `transcript_path` / `agent_transcript_path` file reads
 
-- **Locations:** [Transcript.cpp](../src/reporter/Transcript.cpp) (lines 74–120), [ClaudeAdapter.cpp](../src/reporter/ClaudeAdapter.cpp) (lines 141, 184), [SessionQueues.cpp](../src/reporter/SessionQueues.cpp) (lines 356–432)
+- **Locations:** [Transcript.cpp](../src/watcher/Transcript.cpp) (lines 74–120), [ClaudeAdapter.cpp](../src/watcher/ClaudeAdapter.cpp) (lines 141, 184), [SessionQueues.cpp](../src/watcher/SessionQueues.cpp) (lines 356–432)
 - **Root cause:** `readTranscript()` opens hook-supplied `transcript_path` and `agent_transcript_path` directly with `QFile::open()` without rejecting UNC/device/pipe paths, without checking `S_ISREG` / `FILE_TYPE_DISK`, without verifying containment in expected Claude config folders, and with no total bytes-read cap (even when `skipping == true`, `while (true)` reads until EOF).
 - **Impact:** Crafted hook events can trigger Windows Net-NTLMv2 leaks via UNC paths, permanently wedge all 8 `Aside` worker threads via `/dev/zero` or a FIFO, or point `transcript_path` at arbitrary readable files to spoof `bridgeSessionId`.
 - **Remediation:** Reject UNC/device/pipe paths, require regular `.jsonl` files under known Claude config folders, cap total bytes read per call (e.g., 64 MB), and honor a cancellation/deadline flag inside the read loop.
@@ -123,14 +123,14 @@ The following controls were inspected in source and confirmed sound:
 
 ### M-04 — `HookListener` stale-port / lock-order TOCTOU and static bearer token reuse
 
-- **Locations:** [Endpoint.cpp](../src/reporter/Endpoint.cpp) (lines 31–41), [Reporter.cpp](../src/reporter/Reporter.cpp) (lines 64–127), [hook.cpp](../apps/highraven-hook/hook.cpp) (lines 96–102), [Commands.cpp](../src/reporter/Commands.cpp) (lines 381–402)
+- **Locations:** [Endpoint.cpp](../src/watcher/Endpoint.cpp) (lines 31–41), [Reporter.cpp](../src/watcher/Watcher.cpp) (lines 64–127), [hook.cpp](../apps/highraven-hook/hook.cpp) (lines 96–102), [Commands.cpp](../src/watcher/Commands.cpp) (lines 381–402)
 - **Root cause:** `Endpoint` loads and reuses the same static 256-bit bearer token from `endpoint.json` across restarts indefinitely. `Reporter::start()` acquires `instance.lock` early (line 66) and only updates `endpoint.json` with the new listening port at the end of startup (line 125), while `hook.cpp:96-101` and `Commands.cpp:383-393` read `endpoint.json` before checking `hookLockIsHeld()` and then send `Authorization: Bearer <token>` and the raw hook payload over plaintext `127.0.0.1:<port>`.
 - **Impact:** On a multi-user host (or with an untrusted local process), a local squatter binding Reporter's previous port after a crash or racing a restart captures both raw prompts/replies and the permanent `/hook` bearer token.
 - **Remediation:** Generate a fresh random bearer token on every Reporter startup, clear `endpoint.json` (`port: 0`) immediately upon acquiring `instance.lock`, and check `hookLockIsHeld()` before reading `endpoint.json`. Long-term, consider migrating hook hand-over to a user-private Unix domain socket / authenticated Windows named pipe.
 
 ### M-05 — `HookListener` HTTP parsing and resource exhaustion DoS
 
-- **Location:** [HookListener.cpp](../src/reporter/HookListener.cpp) (lines 21–29, 73–147)
+- **Location:** [HookListener.cpp](../src/watcher/HookListener.cpp) (lines 21–29, 73–147)
 - **Root cause:**
   1. `if (request.data.size() > kMaxHeader)` (line 97) is only checked inside `if (end < 0)`; an oversized header block containing `\r\n\r\n` bypasses `kMaxHeader` completely.
   2. `socket->readAll()` (line 93) reads unbounded data before auth or size checks.
@@ -149,7 +149,7 @@ The following controls were inspected in source and confirmed sound:
 
 ### M-07 — Symlink following, path TOCTOU, macOS extended ACLs, and file-creation permission windows
 
-- **Locations:** [PrivateFiles_posix.cpp](../src/platform/core/PrivateFiles_posix.cpp) (lines 26–54), [PrivateWrite.cpp](../src/platform/core/PrivateWrite.cpp) (lines 10–28), [PrivateStore.cpp](../src/secure/PrivateStore.cpp) (lines 18–30), [LogFile.cpp](../src/platform/core/LogFile.cpp) (lines 21–38), [Collector.cpp](../src/collector/Collector.cpp) (lines 143–149), [ClaudeHooks.cpp](../src/reporter/ClaudeHooks.cpp) (lines 340–362), [HookSystem_posix.cpp](../src/hook/HookSystem_posix.cpp) (lines 138–147), [HookSystem_windows.cpp](../src/hook/HookSystem_windows.cpp) (lines 187–233)
+- **Locations:** [PrivateFiles_posix.cpp](../src/platform/core/PrivateFiles_posix.cpp) (lines 26–54), [PrivateWrite.cpp](../src/platform/core/PrivateWrite.cpp) (lines 10–28), [PrivateStore.cpp](../src/secure/PrivateStore.cpp) (lines 18–30), [LogFile.cpp](../src/platform/core/LogFile.cpp) (lines 21–38), [Collector.cpp](../src/collector/Collector.cpp) (lines 143–149), [ClaudeHooks.cpp](../src/watcher/ClaudeHooks.cpp) (lines 340–362), [HookSystem_posix.cpp](../src/hook/HookSystem_posix.cpp) (lines 138–147), [HookSystem_windows.cpp](../src/hook/HookSystem_windows.cpp) (lines 187–233)
 - **Root cause:**
   1. `PrivateFiles_posix.cpp` uses path-based `::stat()`/`::chmod()` (following symlinks and racing between `stat` and `chmod`), omits `S_ISDIR` in `ensurePrivateFolder()`, and on macOS does not check NFSv4 extended ACLs (`acl_get_fd_np(..., ACL_TYPE_EXTENDED)`), which override `0600`/`0700` modes.
   2. `PrivateStore::readPrivate()` opens `QFile` first and then calls path-based `isPrivate(path)` (path-vs-fd TOCTOU).
@@ -160,7 +160,7 @@ The following controls were inspected in source and confirmed sound:
 
 ### M-08 — Indirect prompt injection in automatic summaries and unvalidated `CLAUDE_CONFIG_DIR` forwarding
 
-- **Locations:** [ClaudeProgram.cpp](../src/reporter/ClaudeProgram.cpp) (lines 19–26, 91–122), [Summaries.cpp](../src/reporter/Summaries.cpp) (lines 168–232)
+- **Locations:** [ClaudeProgram.cpp](../src/watcher/ClaudeProgram.cpp) (lines 19–26, 91–122), [Summaries.cpp](../src/watcher/Summaries.cpp) (lines 168–232)
 - **Root cause:**
   1. `summaryInput()` concatenates raw recent user prompts (`[prompt 1..5]`, which may hold pasted credentials or sensitive data) with the last assistant reply (reflecting untrusted repo files, PRs, or web content) into one plain-text prompt for `claude -p`. Output is broadcast to all paired Collectors without secret scrubbing.
   2. `summaryCommand()` (lines 91–95) passes `session.configFolder` (from untrusted hook input `CLAUDE_CONFIG_DIR`) directly into `claude -p`'s `CLAUDE_CONFIG_DIR` environment without verifying it against configured/known Claude account folders.
@@ -169,14 +169,14 @@ The following controls were inspected in source and confirmed sound:
 
 ### M-09 — Shell command injection risk in `/highraven-summary` skill template
 
-- **Location:** [Skill.cpp](../src/reporter/Skill.cpp) (lines 22–41)
+- **Location:** [Skill.cpp](../src/watcher/Skill.cpp) (lines 22–41)
 - **Root cause:** The generated `SKILL.md` instructs Claude Code to execute `%COMMAND% summary%ACCOUNT% --text 'TEXT'` (and `link --pr 'URL'`) in the shell, relying solely on a prompt instruction ("no quotes, apostrophes or backticks") to keep LLM-generated text inside single quotes.
 - **Impact:** Under indirect prompt injection—especially when a user auto-allows `Bash(highraven-reporter:*)`—a single quote in `TEXT` breaks out of single-quoted shell arguments and runs arbitrary commands.
 - **Remediation:** Add stdin support to `highraven-reporter summary` (`--text -` or implicit stdin) and update `SKILL.md` to use a single-quoted heredoc (`<<'HIGHRAVEN_EOF'`), documenting against wildcard Bash allowlists.
 
 ### M-10 — Polynomial ReDoS on Reporter main thread in `promptTitle()`
 
-- **Locations:** [Text.cpp](../src/reporter/Text.cpp) (lines 63–81), [ClaudeAdapter.cpp](../src/reporter/ClaudeAdapter.cpp) (lines 154–159)
+- **Locations:** [Text.cpp](../src/watcher/Text.cpp) (lines 63–81), [ClaudeAdapter.cpp](../src/watcher/ClaudeAdapter.cpp) (lines 154–159)
 - **Root cause:** `promptTitle()` runs regex `<(system-reminder|local-command-(?:caveat|stdout|stderr))\b[^<>]*>.*?</\1\s*>` (`DotMatchesEverythingOption`) over the untruncated prompt (up to 16 MB). With backreference `\1`, repeated unclosed opening tags trigger quadratic scanning synchronously on Reporter's main event loop.
 - **Impact:** A large prompt or forged hook event with many unclosed `<system-reminder>` tags freezes Reporter's main thread.
 - **Remediation:** Replace the backreference regex with a linear-time single-pass tag stripper (and cap the scanned input size if appropriate).
@@ -257,12 +257,12 @@ The following controls were inspected in source and confirmed sound:
 | L-07 | Low | [ForgeHttp.cpp](../src/forge/ForgeHttp.cpp) (line 20), [ForgePoller.cpp](../src/collector/ForgePoller.cpp) (lines 183–191), [ForgeConfig.cpp](../src/forge/ForgeConfig.cpp) (lines 72–93) | `SameOriginRedirectPolicy` forwards forge tokens across same-origin redirects; `warnOfPlainHttp()` checks case-sensitive `"http:"` (`"HTTP://"` bypasses warning); `ownersOf()` permits `\n`/`\r`, enabling `ForgeEntry::id()` collisions and log injection. **Fix:** Use `ManualRedirectPolicy`, normalize scheme, restrict `owners` characters, and hash unambiguous JSON for `id()`. |
 | L-08 | Low | [Ntfy.cpp](../src/collector/Ntfy.cpp) (lines 59, 81–126) | `Ntfy::next()` has no response byte cap (OOM if server streams an unbounded body); `ntfy.token` is not checked for `isString()` or CR/LF/control chars; `noticeTitle()` sends raw first-prompt titles (`TitleSource::Prompt`, up to 80 chars) to external/plain-HTTP `ntfy`. **Fix:** Abort responses > 64 KB, validate printable ASCII token, and consider omitting prompt-derived titles in `ntfy`. |
 | L-09 | Low | [CollectorConfig.cpp](../src/collector/CollectorConfig.cpp) (lines 60–98) | Unknown top-level keys (e.g., a typo in `"listen"`) are silently ignored, failing open to `QHostAddress::Any`; non-object `"rules"` silently resets to defaults. **Fix:** Allowlist top-level keys and require `rules.isObject()`. |
-| L-10 | Low | [ReporterStart.cpp](../src/reporter/ReporterStart.cpp) (lines 45–58), [Projects.cpp](../src/reporter/Projects.cpp) (lines 128–149), [HandOver.cpp](../src/hook/HandOver.cpp) (lines 28–32) | `reporterToStart()` omits `isAbsolute()`; `askForRemote()` uses unfiltered `PATH` for `git` and does not strip `GIT_CONFIG_*`/`GIT_EXEC_PATH`; `HookEndpoint::read()` skips hex/quote validation on `token` before raw HTTP header concatenation. **Fix:** Require absolute expected binary paths, filter `PATH` and strip all `GIT_*` vars, and strictly validate 64-char lowercase hex tokens. |
-| L-11 | Low | [Text.cpp](../src/reporter/Text.cpp) (lines 63–81), [ClaudeAdapter.cpp](../src/reporter/ClaudeAdapter.cpp) (lines 156–159) | `promptTitle()` does not apply `withoutLocalPaths()`, leaking absolute local paths and OS usernames in `event.title` to collectors and dashboards. **Fix:** Apply `withoutLocalPaths()` in `promptTitle()`. |
+| L-10 | Low | [ReporterStart.cpp](../src/watcher/WatcherStart.cpp) (lines 45–58), [Projects.cpp](../src/watcher/Projects.cpp) (lines 128–149), [HandOver.cpp](../src/hook/HandOver.cpp) (lines 28–32) | `reporterToStart()` omits `isAbsolute()`; `askForRemote()` uses unfiltered `PATH` for `git` and does not strip `GIT_CONFIG_*`/`GIT_EXEC_PATH`; `HookEndpoint::read()` skips hex/quote validation on `token` before raw HTTP header concatenation. **Fix:** Require absolute expected binary paths, filter `PATH` and strip all `GIT_*` vars, and strictly validate 64-char lowercase hex tokens. |
+| L-11 | Low | [Text.cpp](../src/watcher/Text.cpp) (lines 63–81), [ClaudeAdapter.cpp](../src/watcher/ClaudeAdapter.cpp) (lines 156–159) | `promptTitle()` does not apply `withoutLocalPaths()`, leaking absolute local paths and OS usernames in `event.title` to collectors and dashboards. **Fix:** Apply `withoutLocalPaths()` in `promptTitle()`. |
 | L-12 | Low | [RunKeyAutostart.cpp](../src/platform/core/RunKeyAutostart.cpp) (lines 16–22), [UserRegistry_windows.cpp](../src/platform/core/UserRegistry_windows.cpp) (lines 30–37) | `RunKeyAutostart::command()` appends `m_entry.arguments` unquoted; `SystemRegistry::text()` performs a 1-byte over-read if a `REG_SZ` registry value has 0 bytes. **Fix:** Quote all arguments with `appendQuoted`; verify `data.size() >= sizeof(wchar_t)` and pass an explicit length to `fromWCharArray()`. |
 | L-13 | Low | [ToastSetup.cpp](../src/platform/notify/ToastSetup.cpp) (lines 26–33), [Notifier_mac.mm](../src/platform/notify/Notifier_mac.mm) (lines 58–75), [LiveStream.cpp](../src/collector/LiveStream.cpp) (lines 78–131) | Windows `toast::xml()` omits stripping XML 1.0 illegal control characters (causing toast drop); `Notifier_mac.mm` captures raw `[this]` without shutdown synchronization; `LiveStream::remove()` does not disconnect `HttpStream` signals before erasing `shared_ptr<Client>`. **Fix:** Strip XML 1.0 control characters; use shared synchronized state in `Notifier_mac.mm`; disconnect stream and capture `weak_ptr` in `LiveStream`. |
 | L-14 | Low | [HighRavenTargets.cmake](../cmake/HighRavenTargets.cmake) (lines 9–26) | Missing explicit compiler/linker hardening flags: MSVC `/guard:cf`, `/CETCOMPAT`, `/HIGHENTROPYVA`, `/SDL`; Linux GCC/Clang `-fstack-protector-strong`, `-D_FORTIFY_SOURCE=2/3`, `-fPIE`/`-pie`, `-Wl,-z,relro,-z,now`, `-fstack-clash-protection`. **Fix:** Add platform hardening flags in `highraven_compile_options()`. |
-| L-15 | Info | [OpenLinks.cpp](../src/protocol/OpenLinks.cpp) (lines 18–24), [DashboardFiles.cpp](../src/ui/dashboard/DashboardFiles.cpp) (lines 61–65), [LayoutTreeJson.cpp](../src/ui/layout/LayoutTreeJson.cpp) (lines 84–133), [Spool.cpp](../src/reporter/Spool.cpp) (lines 56–62), [RsaKey_windows.cpp](../src/secure/RsaKey_windows.cpp) (lines 54–81) | Defense-in-depth items: (a) allowlist or display target host for `OpenLinks::web`; (b) cap layout recursion depth/panel count and read bounded bytes in `DashboardFiles`/`Spool`; (c) add `--` separator in `ToastSetup.cpp:23` URI registration; (d) explicitly zero private key and proof buffers (`SecureZeroMemory` / `OPENSSL_cleanse`); (e) consider requiring `access.openPairing` for `DELETE /machines/<id>` on other machines (especially `isLocal`). |
+| L-15 | Info | [OpenLinks.cpp](../src/protocol/OpenLinks.cpp) (lines 18–24), [DashboardFiles.cpp](../src/ui/dashboard/DashboardFiles.cpp) (lines 61–65), [LayoutTreeJson.cpp](../src/ui/layout/LayoutTreeJson.cpp) (lines 84–133), [Spool.cpp](../src/watcher/Spool.cpp) (lines 56–62), [RsaKey_windows.cpp](../src/secure/RsaKey_windows.cpp) (lines 54–81) | Defense-in-depth items: (a) allowlist or display target host for `OpenLinks::web`; (b) cap layout recursion depth/panel count and read bounded bytes in `DashboardFiles`/`Spool`; (c) add `--` separator in `ToastSetup.cpp:23` URI registration; (d) explicitly zero private key and proof buffers (`SecureZeroMemory` / `OPENSSL_cleanse`); (e) consider requiring `access.openPairing` for `DELETE /machines/<id>` on other machines (especially `isLocal`). |
 
 ## Open design decisions
 

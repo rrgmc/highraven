@@ -36,7 +36,7 @@ struct PinnedAnswer;
 // program of this computer, it sends POST /move with Home's tokens, and Laptop takes Home's place
 // in the list with new ones. Home is kept aside for 30 days.
 //
-// Only Reporter runs one: the UI follows the list.
+// Only Watcher runs one: the UI follows the list.
 class CollectorMover : public QObject
 {
     Q_OBJECT
@@ -100,7 +100,7 @@ public:
     // was, or none was tried.
     QString lastError() const { return m_error; }
 
-    // For Reporter's status: the offers, and the moves that wait.
+    // For Watcher's status: the offers, and the moves that wait.
     QJsonObject status() const;
 
 signals:

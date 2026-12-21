@@ -1,8 +1,8 @@
 #include "tray/AgentsDialog.h"
 
 #include "dialogs/DialogParts.h"
-#include "reporter/Agent.h"
-#include "reporter/ClaudeAdapter.h"
+#include "watcher/Agent.h"
+#include "watcher/ClaudeAdapter.h"
 
 #include <QCheckBox>
 #include <QDialogButtonBox>

@@ -1,4 +1,4 @@
-// The menus of the app, over the real Reporter and the real collector.
+// The menus of the app, over the real Watcher and the real collector.
 #include "FakeTrayPlace.h"
 #include "collector/Collector.h"
 #include "collector/Machines.h"
@@ -19,8 +19,6 @@
 #include "protocol/Event.h"
 #include "protocol/ProtocolVersion.h"
 #include "protocol/Time.h"
-#include "reporter/Reporter.h"
-#include "reporter/TrackingPause.h"
 #include "secure/LocalPairing.h"
 #include "secure/PinnedClient.h"
 #include "secure/Tls.h"
@@ -30,8 +28,10 @@
 #include "support/Wait.h"
 #include "tray/AgentsDialog.h"
 #include "tray/OwnCollector.h"
-#include "tray/ReporterSettingsDialog.h"
-#include "tray/ReporterTray.h"
+#include "tray/WatcherSettingsDialog.h"
+#include "tray/WatcherTray.h"
+#include "watcher/TrackingPause.h"
+#include "watcher/Watcher.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -96,8 +96,8 @@ bool hasEntry(const QMenu &menu, const QString &part)
 constexpr std::chrono::seconds kLong(30);
 constexpr int kLongMs = 60000;
 
-// Sends events of a session to this computer's collector, as Reporter does with what the hooks
-// tell it, with Reporter's token.
+// Sends events of a session to this computer's collector, as Watcher does with what the hooks
+// tell it, with Watcher's token.
 const QString kFixSha = QString(40, u'b');
 
 bool report(const AppPaths &paths, const QString &session, const QList<EventType> &types,
@@ -133,7 +133,7 @@ bool report(const AppPaths &paths, const QString &session, const QList<EventType
     }
     PinnedClient client(own->id);
     client.setAddress(own->last->host, own->last->port);
-    client.setToken(own->reporterToken);
+    client.setToken(own->watcherToken);
     client.setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
     std::optional<int> status;
     QObject::connect(client.send("POST", "/events", {{"events"_L1, events}}, kLong),
@@ -317,9 +317,9 @@ private slots:
         m_folder = std::make_unique<TestFolder>();
         m_paths = std::make_unique<AppPaths>(m_folder->path());
     }
-    void reporter();
-    void reporterSettings();
-    void reporterOfATestCopy();
+    void watcher();
+    void watcherSettings();
+    void watcherOfATestCopy();
     void pairsFromTheMenus();
     void oneApp();
     void countsWhatDependsOnMe();
@@ -337,16 +337,16 @@ private:
     std::unique_ptr<AppPaths> m_paths;
 };
 
-void ProgramTraysTest::reporter()
+void ProgramTraysTest::watcher()
 {
-    Reporter::Options options;
+    Watcher::Options options;
     options.tray = true;
     options.autostart = std::make_unique<FakeAutostart>();
-    Reporter reporter(*m_paths, std::move(options));
-    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
-    QCOMPARE(reporter.status().value("tray"_L1), QJsonValue(true));
+    Watcher watcher(*m_paths, std::move(options));
+    QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
+    QCOMPARE(watcher.status().value("tray"_L1), QJsonValue(true));
     FakeTrayPlace place;
-    Tray tray(reporterTray(reporter, *m_paths), place.place(), Tray::Timing());
+    Tray tray(watcherTray(watcher, *m_paths), place.place(), Tray::Timing());
     QVERIFY(place.icon->toolTip.contains("No collector is paired"_L1));
     QVERIFY(tray.menu().actions().first()->text() != "High Raven Reporter"_L1); // a test copy
 
@@ -361,27 +361,27 @@ void ProgramTraysTest::reporter()
     QVERIFY(!place.icon->toolTip.contains("paused"_L1));
 }
 
-void ProgramTraysTest::reporterSettings()
+void ProgramTraysTest::watcherSettings()
 {
-    Reporter::Options options;
+    Watcher::Options options;
     options.tray = true;
     options.autostart = std::make_unique<FakeAutostart>();
-    Reporter reporter(*m_paths, std::move(options));
-    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    Watcher watcher(*m_paths, std::move(options));
+    QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     FakeTrayPlace place;
-    Tray tray(reporterTray(reporter, *m_paths), place.place(), Tray::Timing());
+    Tray tray(watcherTray(watcher, *m_paths), place.place(), Tray::Timing());
     const auto open = [&tray] {
         entry(tray.menu(), u"Settings"_s)->trigger();
-        return shownOf<ReporterSettingsDialog>().value(0);
+        return shownOf<WatcherSettingsDialog>().value(0);
     };
 
     // Nothing is written for a look.
-    ReporterSettingsDialog *dialog = open();
+    WatcherSettingsDialog *dialog = open();
     QVERIFY(dialog);
     part<QPushButton>(dialog, "ok")->click();
     QVERIFY(!dialog->isVisible());
-    QVERIFY(!QFile::exists(m_paths->configFile(App::Reporter)));
-    QVERIFY(!QFile::exists(m_paths->reporterStartFile()));
+    QVERIFY(!QFile::exists(m_paths->configFile(App::Watcher)));
+    QVERIFY(!QFile::exists(m_paths->watcherStartFile()));
 
     dialog = open();
     part<QCheckBox>(dialog, "automatic")->setChecked(true);
@@ -393,34 +393,34 @@ void ProgramTraysTest::reporterSettings()
     QVERIFY(dialog->isVisible()); // there is no such program, and so nothing has changed
     QVERIFY(claude->isVisible()); // its page is in front
     QVERIFY(part<QLabel>(dialog, "problem")->isVisible());
-    QVERIFY(!QFile::exists(m_paths->configFile(App::Reporter)));
+    QVERIFY(!QFile::exists(m_paths->configFile(App::Watcher)));
     claude->clear();
     part<QPushButton>(dialog, "ok")->click();
     QVERIFY(!dialog->isVisible());
 
-    QCOMPARE(reporter.config().heartbeat, std::chrono::seconds(5));
-    QCOMPARE(reporter.status()["summaries"_L1]["automatic"_L1], QJsonValue(true));
+    QCOMPARE(watcher.config().heartbeat, std::chrono::seconds(5));
+    QCOMPARE(watcher.status()["summaries"_L1]["automatic"_L1], QJsonValue(true));
     QString error;
-    const auto written = ReporterConfig::load(*m_paths, error);
+    const auto written = WatcherConfig::load(*m_paths, error);
     QVERIFY2(written, qPrintable(error));
-    QCOMPARE(*written, reporter.config());
+    QCOMPARE(*written, watcher.config());
 
     // Cancel leaves everything, and so does Escape on a page that is a dialog itself.
     dialog = open();
     part<QCheckBox>(dialog, "automatic")->setChecked(false);
-    dialog->showPage(ReporterSettingsDialog::kAgentsPage);
+    dialog->showPage(WatcherSettingsDialog::kAgentsPage);
     auto *agents = dialog->findChild<AgentsDialog *>();
     QVERIFY(agents && agents->isVisible());
     QTest::keyClick(agents, Qt::Key_Escape);
     QVERIFY(!dialog->isVisible());
-    QVERIFY(reporter.config().summaries.automatic);
+    QVERIFY(watcher.config().summaries.automatic);
 
     // Hooks start what the logon entry starts.
     dialog = open();
     part<QCheckBox>(dialog, "startAtSignIn")->setChecked(true);
     part<QPushButton>(dialog, "ok")->click();
-    QCOMPARE(reporter.autostart()->state(), Autostart::State::On);
-    QFile file(m_paths->reporterStartFile());
+    QCOMPARE(watcher.autostart()->state(), Autostart::State::On);
+    QFile file(m_paths->watcherStartFile());
     QVERIFY(file.open(QIODevice::ReadOnly));
     const QString program = QJsonDocument::fromJson(file.readAll())["program"_L1].toString();
     QVERIFY2(program.contains("highraven-reporter-tray"_L1), qPrintable(program));
@@ -428,17 +428,17 @@ void ProgramTraysTest::reporterSettings()
     dialog = open();
     part<QCheckBox>(dialog, "startAtSignIn")->setChecked(false);
     part<QPushButton>(dialog, "ok")->click();
-    QVERIFY(!QFile::exists(m_paths->reporterStartFile()));
+    QVERIFY(!QFile::exists(m_paths->watcherStartFile()));
 }
 
-void ProgramTraysTest::reporterOfATestCopy()
+void ProgramTraysTest::watcherOfATestCopy()
 {
-    Reporter reporter(*m_paths, Reporter::systemOptions(*m_paths, true));
-    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    Watcher watcher(*m_paths, Watcher::systemOptions(*m_paths, true));
+    QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     FakeTrayPlace place;
-    Tray tray(reporterTray(reporter, *m_paths), place.place(), Tray::Timing());
+    Tray tray(watcherTray(watcher, *m_paths), place.place(), Tray::Timing());
     entry(tray.menu(), u"Settings"_s)->trigger();
-    const ReporterSettingsDialog *dialog = shownOf<ReporterSettingsDialog>().value(0);
+    const WatcherSettingsDialog *dialog = shownOf<WatcherSettingsDialog>().value(0);
     QVERIFY(dialog);
     QVERIFY(!part<QCheckBox>(dialog, "startAtSignIn")->isEnabled());
 }
@@ -451,19 +451,19 @@ void ProgramTraysTest::pairsFromTheMenus()
     QVERIFY(letTheSystemChooseThePort(there));
     Collector collector(there, Collector::Options());
     QVERIFY2(collector.start() == InstanceLock::Result::Taken, qPrintable(collector.errorString()));
-    Reporter reporter(*m_paths, Reporter::Options());
-    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    Watcher watcher(*m_paths, Watcher::Options());
+    QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     FakeTrayPlace place;
-    Tray reporterIcon(reporterTray(reporter, *m_paths), place.place(), Tray::Timing());
+    Tray watcherIcon(watcherTray(watcher, *m_paths), place.place(), Tray::Timing());
 
     // Neither dialog holds up the program, so both can be in this one.
     PairMachineDialog allowing(PairMachineDialog::ownerOf(there));
     allowing.show();
     QTRY_VERIFY(collector.pairing().isOpen());
-    entry(reporterIcon.menu(), u"Connect to a Collector"_s)->trigger();
-    entry(reporterIcon.menu(), u"Connect to a Collector"_s)->trigger(); // the same one again
+    entry(watcherIcon.menu(), u"Connect to a Collector"_s)->trigger();
+    entry(watcherIcon.menu(), u"Connect to a Collector"_s)->trigger(); // the same one again
     QCOMPARE(shownOf<ConnectDialog>().size(), 1);
-    QCOMPARE(shownOf<ReporterSettingsDialog>().size(), 0); // in no test by itself
+    QCOMPARE(shownOf<WatcherSettingsDialog>().size(), 0); // in no test by itself
     ConnectDialog *connecting = shownOf<ConnectDialog>().first();
     connecting->findChild<QLineEdit *>(u"address"_s)
         ->setText(u"127.0.0.1:%1"_s.arg(collector.port()));
@@ -473,8 +473,8 @@ void ProgramTraysTest::pairsFromTheMenus()
     yes->click();
     connecting->findChild<QPushButton *>(u"next"_s)->click();
     QTRY_COMPARE(shownOf<ConnectDialog>().size(), 0);
-    QTRY_COMPARE(reporter.collectors().links().size(), std::size_t(1));
-    QTRY_VERIFY(reporter.collectors().links().front()->isAnswering());
+    QTRY_COMPARE(watcher.collectors().links().size(), std::size_t(1));
+    QTRY_VERIFY(watcher.collectors().links().front()->isAnswering());
     QCOMPARE(collector.status()["machines"_L1].toInteger(), 1);
 }
 
@@ -484,13 +484,13 @@ void ProgramTraysTest::oneApp()
     using State = CollectorStarter::State;
     const LeftOver left{*m_paths};
     QVERIFY(makePrimary(*m_paths));
-    Reporter reporter(*m_paths, Reporter::Options());
-    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    Watcher watcher(*m_paths, Watcher::Options());
+    QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     OwnCollector collector(*m_paths, quickCollector());
     FakeTrayPlace place;
     Tray::Timing timing;
     timing.look = std::chrono::milliseconds(20);
-    Tray tray(reporterTray(reporter, *m_paths, &collector), place.place(), timing);
+    Tray tray(watcherTray(watcher, *m_paths, &collector), place.place(), timing);
     // One icon, with the lines of both: the tool tip is too short for them with a test folder.
     const auto shows = [&tray](const QString &part) {
         emit tray.menu().aboutToShow();
@@ -502,7 +502,7 @@ void ProgramTraysTest::oneApp()
     QVERIFY(hasEntry(tray.menu(), u"Connect to a Collector"_s));
     QVERIFY(!hasEntry(tray.menu(), u"Pair a Machine"_s)); // only programs of this computer reach it
 
-    // Off: as Reporter alone.
+    // Off: as Watcher alone.
     QString error;
     QVERIFY(collector.setRole(CollectorRole::Off, &error));
     QTRY_VERIFY_WITH_TIMEOUT(
@@ -534,13 +534,13 @@ void ProgramTraysTest::countsWhatDependsOnMe()
                                                {"kind"_L1, "github"_L1},
                                                {"api"_L1, github.address()},
                                                {"token"_L1, "SECRET-1"_L1}}}));
-    Reporter reporter(*m_paths, Reporter::Options());
-    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    Watcher watcher(*m_paths, Watcher::Options());
+    QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     OwnCollector collector(*m_paths, quickCollector());
     FakeTrayPlace place;
     Tray::Timing timing;
     timing.look = std::chrono::milliseconds(20);
-    Tray tray(reporterTray(reporter, *m_paths, &collector), place.place(), timing);
+    Tray tray(watcherTray(watcher, *m_paths, &collector), place.place(), timing);
     const auto shows = [&tray](const QString &part) {
         emit tray.menu().aboutToShow();
         return hasEntry(tray.menu(), part);
@@ -593,15 +593,15 @@ void ProgramTraysTest::oneAppSettings()
     using State = CollectorStarter::State;
     const LeftOver left{*m_paths};
     QVERIFY(makePrimary(*m_paths));
-    Reporter reporter(*m_paths, Reporter::Options());
-    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    Watcher watcher(*m_paths, Watcher::Options());
+    QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     OwnCollector collector(*m_paths, quickCollector());
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
     FakeTrayPlace place;
-    Tray tray(reporterTray(reporter, *m_paths, &collector), place.place(), Tray::Timing());
+    Tray tray(watcherTray(watcher, *m_paths, &collector), place.place(), Tray::Timing());
     const auto open = [&tray] {
         entry(tray.menu(), u"Settings"_s)->trigger();
-        return shownOf<ReporterSettingsDialog>().value(0);
+        return shownOf<WatcherSettingsDialog>().value(0);
     };
     const auto isClosed = [](const QDialog *dialog) {
         return waitUntil([dialog] { return !dialog->isVisible(); }, kLong);
@@ -612,8 +612,8 @@ void ProgramTraysTest::oneAppSettings()
                                             : QJsonObject();
     };
 
-    // Reporter's pages, then the collector's.
-    ReporterSettingsDialog *dialog = open();
+    // Watcher's pages, then the collector's.
+    WatcherSettingsDialog *dialog = open();
     QVERIFY(dialog);
     QVERIFY(waitUntil([dialog] { return dialog->isLoaded(); }, kLong));
     const auto *pages = dialog->findChild<QTabWidget *>();
@@ -645,7 +645,7 @@ void ProgramTraysTest::oneAppSettings()
     const auto *change = part<QLabel>(dialog, "roleChange");
     QVERIFY(!change->isVisible());
     role->setCurrentIndex(role->findData(int(CollectorRole::Off)));
-    dialog->showPage(ReporterSettingsDialog::kCollectorPage);
+    dialog->showPage(WatcherSettingsDialog::kCollectorPage);
     QVERIFY(change->isVisible());
     part<QPushButton>(dialog, "ok")->click();
     QVERIFY(isClosed(dialog));
@@ -678,18 +678,18 @@ void ProgramTraysTest::collectorPages()
     using State = CollectorStarter::State;
     const LeftOver left{*m_paths};
     QVERIFY(makePrimary(*m_paths));
-    Reporter reporter(*m_paths, Reporter::Options());
-    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    Watcher watcher(*m_paths, Watcher::Options());
+    QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     OwnCollector collector(*m_paths, quickCollector());
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
-    const auto open = [this, &reporter, &collector] {
-        auto dialog = std::make_unique<ReporterSettingsDialog>(reporter, *m_paths, QDir::homePath(),
-                                                               &collector);
+    const auto open = [this, &watcher, &collector] {
+        auto dialog = std::make_unique<WatcherSettingsDialog>(watcher, *m_paths, QDir::homePath(),
+                                                              &collector);
         dialog->show();
-        dialog->showPage(ReporterSettingsDialog::kCollectorPage);
+        dialog->showPage(WatcherSettingsDialog::kCollectorPage);
         return dialog;
     };
-    const auto isLoaded = [](const ReporterSettingsDialog &dialog) {
+    const auto isLoaded = [](const WatcherSettingsDialog &dialog) {
         return waitUntil([&dialog] { return dialog.isLoaded(); }, kLong);
     };
     const auto isClosed = [](const QDialog &dialog) {
@@ -841,8 +841,8 @@ void ProgramTraysTest::pagesOfASecondary()
                                 QByteArray(64, 'a') + R"("}})";
         QVERIFY(config.open(QIODevice::WriteOnly) && config.write(json) == json.size());
     }
-    Reporter reporter(*m_paths, Reporter::Options());
-    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    Watcher watcher(*m_paths, Watcher::Options());
+    QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     OwnCollector collector(*m_paths, quickCollector());
     QCOMPARE(collector.role(), CollectorRole::Secondary);
     QCOMPARE(collector.primary(), u"Home"_s);
@@ -855,9 +855,9 @@ void ProgramTraysTest::pagesOfASecondary()
     const QJsonObject before = file();
 
     auto dialog =
-        std::make_unique<ReporterSettingsDialog>(reporter, *m_paths, QDir::homePath(), &collector);
+        std::make_unique<WatcherSettingsDialog>(watcher, *m_paths, QDir::homePath(), &collector);
     dialog->show();
-    dialog->showPage(ReporterSettingsDialog::kCollectorPage);
+    dialog->showPage(WatcherSettingsDialog::kCollectorPage);
     QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
 
     // It stays a secondary here.
@@ -932,9 +932,9 @@ void ProgramTraysTest::pagesOfASecondary()
     // Turned on, it starts again.
     const qint64 first = collector.starter().processId();
     dialog =
-        std::make_unique<ReporterSettingsDialog>(reporter, *m_paths, QDir::homePath(), &collector);
+        std::make_unique<WatcherSettingsDialog>(watcher, *m_paths, QDir::homePath(), &collector);
     dialog->show();
-    dialog->showPage(ReporterSettingsDialog::kCollectorPage);
+    dialog->showPage(WatcherSettingsDialog::kCollectorPage);
     QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
     part<QCheckBox>(dialog.get(), "otherComputers")->setChecked(true);
     part<QPushButton>(dialog.get(), "ok")->click();
@@ -945,9 +945,9 @@ void ProgramTraysTest::pagesOfASecondary()
                                  collector.starter().processId() != first,
                              kLongMs);
     dialog =
-        std::make_unique<ReporterSettingsDialog>(reporter, *m_paths, QDir::homePath(), &collector);
+        std::make_unique<WatcherSettingsDialog>(watcher, *m_paths, QDir::homePath(), &collector);
     dialog->show();
-    dialog->showPage(ReporterSettingsDialog::kCollectorPage);
+    dialog->showPage(WatcherSettingsDialog::kCollectorPage);
     QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
     QVERIFY(part<QCheckBox>(dialog.get(), "otherComputers")->isChecked());
     QVERIFY(part<QComboBox>(dialog.get(), "listen")->isEnabled());
@@ -969,14 +969,14 @@ void ProgramTraysTest::becomesASecondaryWhenPairing()
     QVERIFY(configure(there, named(u"Home"_s)));
     Collector home(there, Collector::Options());
     QVERIFY2(home.start() == InstanceLock::Result::Taken, qPrintable(home.errorString()));
-    Reporter reporter(*m_paths, Reporter::Options());
-    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    Watcher watcher(*m_paths, Watcher::Options());
+    QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     OwnCollector collector(*m_paths, quickCollector());
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
     QTRY_VERIFY_WITH_TIMEOUT(collector.wasUsed(), kLongMs);
     const qint64 first = collector.starter().processId();
     FakeTrayPlace place;
-    Tray tray(reporterTray(reporter, *m_paths, &collector), place.place(), Tray::Timing());
+    Tray tray(watcherTray(watcher, *m_paths, &collector), place.place(), Tray::Timing());
 
     PairMachineDialog allowing(PairMachineDialog::ownerOf(there));
     allowing.show();
@@ -1066,19 +1066,19 @@ void ProgramTraysTest::becomesASecondaryOnThePage()
     office = std::make_unique<Collector>(elsewhere, Collector::Options());
     QVERIFY2(office->start() == InstanceLock::Result::Taken, qPrintable(office->errorString()));
 
-    Reporter reporter(*m_paths, Reporter::Options());
-    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    Watcher watcher(*m_paths, Watcher::Options());
+    QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     OwnCollector collector(*m_paths, quickCollector());
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
     QTRY_VERIFY_WITH_TIMEOUT(collector.wasUsed(), kLongMs);
     const qint64 first = collector.starter().processId();
     auto dialog =
-        std::make_unique<ReporterSettingsDialog>(reporter, *m_paths, QDir::homePath(), &collector);
+        std::make_unique<WatcherSettingsDialog>(watcher, *m_paths, QDir::homePath(), &collector);
     SecondaryRequest::Options often;
     often.askEvery = std::chrono::milliseconds(50);
     dialog->setSecondaryOptions(often);
     dialog->show();
-    dialog->showPage(ReporterSettingsDialog::kCollectorPage);
+    dialog->showPage(WatcherSettingsDialog::kCollectorPage);
     QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
 
     auto *role = part<QComboBox>(dialog.get(), "role");
@@ -1146,8 +1146,8 @@ void ProgramTraysTest::makesThisThePrimary()
         {"host"_L1, "gitlab.example"_L1}, {"kind"_L1, "gitlab"_L1}, {"token"_L1, "SECRET-1"_L1}};
     QVERIFY(askCollector(there, "POST", "/forges/tokens", gitlab).status < 300);
 
-    Reporter reporter(*m_paths, Reporter::Options());
-    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    Watcher watcher(*m_paths, Watcher::Options());
+    QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     OwnCollector collector(*m_paths, quickCollector());
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
     QVERIFY(pairQuietly(*m_paths, home));
@@ -1172,11 +1172,11 @@ void ProgramTraysTest::makesThisThePrimary()
     QCOMPARE(file()["forges"_L1].toArray(), QJsonArray{gitlab});
 
     // Offered on a secondary.
-    const auto open = [this, &reporter, &collector] {
-        auto dialog = std::make_unique<ReporterSettingsDialog>(reporter, *m_paths, QDir::homePath(),
-                                                               &collector);
+    const auto open = [this, &watcher, &collector] {
+        auto dialog = std::make_unique<WatcherSettingsDialog>(watcher, *m_paths, QDir::homePath(),
+                                                              &collector);
         dialog->show();
-        dialog->showPage(ReporterSettingsDialog::kCollectorPage);
+        dialog->showPage(WatcherSettingsDialog::kCollectorPage);
         return dialog;
     };
     auto dialog = open();
@@ -1280,8 +1280,8 @@ void ProgramTraysTest::asksTheOldPrimaryFirst()
     QVERIFY2(home->start() == InstanceLock::Result::Taken, qPrintable(home->errorString()));
     const quint16 port = home->port();
 
-    Reporter reporter(*m_paths, Reporter::Options());
-    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    Watcher watcher(*m_paths, Watcher::Options());
+    QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     OwnCollector collector(*m_paths, quickCollector());
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
     QVERIFY(pairQuietly(*m_paths, *home));
@@ -1296,11 +1296,11 @@ void ProgramTraysTest::asksTheOldPrimaryFirst()
     QVERIFY(waitUntil([&] { return home->machines().collectorOf(laptop).has_value(); }, kLong));
 
     auto dialog =
-        std::make_unique<ReporterSettingsDialog>(reporter, *m_paths, QDir::homePath(), &collector);
+        std::make_unique<WatcherSettingsDialog>(watcher, *m_paths, QDir::homePath(), &collector);
     dialog->setStepDownOptions({.ask = {.askEvery = std::chrono::milliseconds(200),
                                         .answerLimit = std::chrono::seconds(5)}});
     dialog->show();
-    dialog->showPage(ReporterSettingsDialog::kCollectorPage);
+    dialog->showPage(WatcherSettingsDialog::kCollectorPage);
     QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
     auto *makePrimary = part<QPushButton>(dialog.get(), "makePrimary");
     auto *anyway = part<QPushButton>(dialog.get(), "makePrimaryAnyway");
@@ -1371,15 +1371,15 @@ void ProgramTraysTest::followsItsCollectorThatSteppedDown()
     using State = CollectorStarter::State;
     const LeftOver left{*m_paths};
     QVERIFY(makePrimary(*m_paths));
-    Reporter reporter(*m_paths, Reporter::Options());
-    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    Watcher watcher(*m_paths, Watcher::Options());
+    QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     OwnCollector::Options options = quickCollector();
     options.afterSteppingDown = std::chrono::milliseconds(100);
     OwnCollector collector(*m_paths, options);
     FakeTrayPlace place;
     Tray::Timing timing;
     timing.look = std::chrono::milliseconds(20);
-    Tray tray(reporterTray(reporter, *m_paths, &collector), place.place(), timing);
+    Tray tray(watcherTray(watcher, *m_paths, &collector), place.place(), timing);
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
     const auto local = LocalPairing::read(m_paths->dataFolder(App::Collector), nullptr);
     QVERIFY(local);

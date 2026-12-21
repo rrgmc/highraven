@@ -109,7 +109,7 @@ QJsonArray eventsOf(const QList<Event> &events)
     return array;
 }
 
-// As the computer's own Reporter would send them to its collector.
+// As the computer's own Watcher would send them to its collector.
 bool postAsOwner(const CollectorProgram &collector, const QList<Event> &events)
 {
     return askCollector(collector.paths(), "POST", "/events", {{"events"_L1, eventsOf(events)}})
@@ -294,7 +294,7 @@ void SecondaryLimitsTest::keepsOtherComputersAtTheSecondary()
     QVERIFY(paired->tokens.collector.isEmpty());
     step("a machine that asks when pairing gets no token");
 
-    // The sessions: the laptop's own, which its Reporter sends to both collectors; and the
+    // The sessions: the laptop's own, which its Watcher sends to both collectors; and the
     // desk's, with its token, one of them to the primary too, as if it was paired with both.
     Script own(u"own"_s), away(u"away"_s), both(u"both"_s);
     const Time at = now();
@@ -303,7 +303,7 @@ void SecondaryLimitsTest::keepsOtherComputersAtTheSecondary()
     const QList<Event> bothEvents{both.start(at)};
     QVERIFY(postAsOwner(home, ownEvents + bothEvents));
     QVERIFY(postAsOwner(secondary, ownEvents));
-    QCOMPARE(askAs(*laptopAtDesk, laptopAtDesk->reporterToken, secondary, "POST", "/events",
+    QCOMPARE(askAs(*laptopAtDesk, laptopAtDesk->watcherToken, secondary, "POST", "/events",
                    {{"events"_L1, eventsOf(awayEvents + bothEvents)}})
                  .status,
              200);

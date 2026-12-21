@@ -2,7 +2,7 @@
 // paired with, with a fake in the place of the system that shows them. Every computer shows them
 // here; for the one in use see tst_noticeclaims.
 #include "../collector/TestServer.h"
-#include "../reporter/FakeCollector.h"
+#include "../watcher/FakeCollector.h"
 #include "FakeNotifier.h"
 #include "notices/Notices.h"
 #include "paired/CollectorWatch.h"
@@ -72,7 +72,7 @@ private slots:
     void goesOnWhenItIsPairedAgain();
     void oneNotificationForAQuestion();
     void isSilentWhilePaused();
-    void goesOnAfterReporter();
+    void goesOnAfterWatcher();
     void withoutANotifier();
 
 private:
@@ -145,7 +145,7 @@ void ShownNoticesTest::addCollector(const QString &name)
     KnownCollector known;
     known.id = testIdentity(name).fingerprint();
     known.name = name;
-    known.reporterToken = kReporterToken.toUtf8();
+    known.watcherToken = kWatcherToken.toUtf8();
     known.uiToken = kToken.toUtf8();
     known.last = HostPort{u"127.0.0.1"_s, m_collectors.back()->server.port()};
     m_known.append(known);
@@ -541,22 +541,22 @@ void ShownNoticesTest::isSilentWhilePaused()
     QCOMPARE(from(), u"Home"_s);
 }
 
-// Reporter showed them up to 0.3. An upgrade keeps what was set there, and repeats nothing.
-void ShownNoticesTest::goesOnAfterReporter()
+// Watcher showed them up to 0.3. An upgrade keeps what was set there, and repeats nothing.
+void ShownNoticesTest::goesOnAfterWatcher()
 {
     addCollector(u"home"_s);
     pair(); // makes the folder
     const qint64 before =
         m_collectors[0]->board->addNotice(notice(u"shown by Reporter"_s, u"e0"_s)).id;
     m_collectors[0]->board->addNotice(notice(u"during the upgrade"_s, u"e1"_s));
-    const QString folder = m_paths->dataFolder(App::Reporter);
+    const QString folder = m_paths->dataFolder(App::Watcher);
     const QJsonObject last{{m_known[0].id.toString(), before}};
     const QJsonObject state{{"off"_L1, false},
                             {"always"_L1, true},
                             {"shown"_L1, QJsonArray{u"e0"_s}},
                             {"last"_L1, last}};
     QVERIFY(writePrivateFile(folder + u"/notices.json"_s, QJsonDocument(state).toJson()));
-    QVERIFY(writePrivateFile(m_paths->configFile(App::Reporter),
+    QVERIFY(writePrivateFile(m_paths->configFile(App::Watcher),
                              R"({"notifications": {"machines": ["laptop"]}})"));
     startAndWait();
     QTRY_COMPARE(m_shown.titles(), QStringList{u"during the upgrade"_s});

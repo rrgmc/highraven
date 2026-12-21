@@ -27,7 +27,7 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 
 | Rule | Default | What happens |
 |---|---|---|
-| Possibly stuck | 20 min | a `working` session with no event for that long. Where Reporter does not know [the agent's process](reporter.md#when-the-process-ends), this is the only sign of a crash. One long tool call also sends nothing |
+| Possibly stuck | 20 min | a `working` session with no event for that long. Where Reporter does not know [the agent's process](watcher.md#when-the-process-ends), this is the only sign of a crash. One long tool call also sends nothing |
 | Possibly stuck in the background | 20 min | the same for `background` with subagents, with its own setting. With only tasks of its own the session is `ready` then instead, and the feed says that its work in the background [went quiet](protocol.md#background) (M20) |
 | Subagent gone quiet | 1 h | an open subagent is dropped when the session's next event comes |
 | Silent tool | 20 s | a tool that began, with nothing since, [counts as waiting for me](protocol.md#guessed-waits). Only where the agent cannot announce an approval. An event can bring a time of its own |
@@ -68,7 +68,7 @@ My own labels, such as "client work" or "side projects". Claude never sees them.
 
 ## Accounts
 
-A Reporter sends [an ID for the account](reporter.md#accounts) of a session, and the collector alone has the names, so one change shows on every dashboard.
+A Reporter sends [an ID for the account](watcher.md#accounts) of a session, and the collector alone has the names, so one change shows on every dashboard.
 
 - **An account without a name shows none:** no pill, and the group "(no account)". Its config folder is no name, since the same one can be another account on the next machine.
 - **Two IDs can have one name.** They are then one in pills, groups and filters, as for an agent whose ID differs on each machine.
@@ -179,7 +179,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 
 ### Tags
 
-A tag that a session pushed is a release, or something else that sets off CI without a pull request ([reporter.md](reporter.md#tags)).
+A tag that a session pushed is a release, or something else that sets off CI without a pull request ([watcher.md](watcher.md#tags)).
 
 - **Looked up once** when it is pushed: its commit, through an annotated tag too. Again when it is pushed again, as one that was moved. A forge that does not have it yet is asked every minute for its first 15 minutes, then every 5.
 - **Its commit's checks** are then polled as a head commit's are, and every minute for its first 15 minutes even with none, since a run can take a while to start. For **6 hours** after the push, then it is left.

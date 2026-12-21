@@ -100,7 +100,7 @@ Time now()
         std::chrono::system_clock::now());
 }
 
-// As Reporter would send them to each collector that the laptop is paired with.
+// As Watcher would send them to each collector that the laptop is paired with.
 bool post(const CollectorProgram &collector, const QList<Event> &events)
 {
     QJsonArray array;
@@ -254,7 +254,7 @@ void SecondaryCollectorTest::copiesFromThePrimary()
     QCOMPARE(laptop.status()["copy"_L1]["state"_L1].toString(), u"copied"_s);
     step("the primary is back");
 
-    // The laptop's sessions, on both, as its Reporter sends them to each.
+    // The laptop's sessions, on both, as its Watcher sends them to each.
     const qint64 garden = categoriesOf(home)[0]["id"_L1].toInteger();
     Script one(u"one"_s), two(u"two"_s), three(u"three"_s);
     const Time at = now();

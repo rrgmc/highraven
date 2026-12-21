@@ -13,7 +13,7 @@ This document holds the decisions and the shape of the whole. The details are in
 | Document | What |
 |---|---|
 | [protocol.md](protocol.md) | the events, the session states and their rules, the collector's API |
-| [reporter.md](reporter.md) | the hook and Reporter: queues, repositories, tokens, summaries |
+| [watcher.md](watcher.md) | the hook and Reporter: queues, repositories, tokens, summaries |
 | [collector.md](collector.md) | the collector: storage, clocks, history, notification rules, GitHub and GitLab |
 | [claude-code.md](claude-code.md) | how Claude Code behaves: hooks, their limits, the transcript |
 | [codex.md](codex.md), [antigravity.md](antigravity.md) | the same for Codex and Antigravity |
@@ -97,7 +97,7 @@ The per-machine app is called **Reporter**, not "agent": that word already means
 - **The libraries behind the headless programs never link Qt Gui or Widgets.** A test checks it, since one careless include would bring graphics libraries to the server.
 - **The collector does not host Reporter.** On the collector's machine Reporter is an ordinary client over loopback.
 - **The apps work without a tray.** GNOME shows tray icons only with an extension. With no tray available, after trying for a minute at sign-in, the app keeps running, and the UI shows the state of Reporter and the collector.
-- **Each program with a window or an icon has its own app icon, and the two are a family:** the moon in a night sky, and before it a raven on a summit (the UI) or a raven's head (Reporter's app). The second is what its [tray icon](reporter.md#the-tray) shows, which has no background and changes with the state. Up to 32 pixels each is a simpler drawing with larger parts. They are drawn in `src/platform/gui/AppPicture.cpp`, and the target `highraven_icons` makes the `.ico` and `.icns` files in `resources/` from them. On macOS the windows set no icon: it would take the place of the bundle's in the Dock, which has the margin that macOS wants.
+- **Each program with a window or an icon has its own app icon, and the two are a family:** the moon in a night sky, and before it a raven on a summit (the UI) or a raven's head (Reporter's app). The second is what its [tray icon](watcher.md#the-tray) shows, which has no background and changes with the state. Up to 32 pixels each is a simpler drawing with larger parts. They are drawn in `src/platform/gui/AppPicture.cpp`, and the target `highraven_icons` makes the `.ico` and `.icns` files in `resources/` from them. On macOS the windows set no icon: it would take the place of the bundle's in the Dock, which has the margin that macOS wants.
 - **Every app takes `--data <folder>`**, a test mode that keeps all its state, locks and ports apart from the installed copy ([how](#files-and-the-test-mode)).
 - **Versions.** Machines are upgraded at different times. Every request says which protocol version it speaks, and a newer collector accepts older Reporters. An app that meets a version it cannot speak to says so by name, and never drops data for it.
 
@@ -109,7 +109,7 @@ Every file of every app hangs from one folder, the **root**: `.highraven` in the
 |---|---|
 | `reporter/`, `collector/`, `ui/` | each app's own files, readable by the owner only: `config.json`, `instance.lock`, and what it stores |
 | `reporter/endpoint.json` | the port and the token of the running Reporter, for the hook |
-| `reporter/hook.json` | whether [tracking is paused](reporter.md#pausing), for the hook |
+| `reporter/hook.json` | whether [tracking is paused](watcher.md#pausing), for the hook |
 | `spool/` | the events that the hook could not hand over |
 | `cache/<app>/` | what can be made again |
 
@@ -145,11 +145,11 @@ The spool holds hook input, which includes prompts and replies. It is readable b
 
 ### Reporter
 
-One resident process per user per machine sees every event of that machine, in order and with no deadline from Claude Code. It keeps one queue per session so events stay in order, waits for a late question when a turn ends, reads token use from the transcript, runs the summaries (two at once, under the session's own account, or the usual one of Claude for another agent's), finds repositories and pull request links, and keeps a queue per collector. Details in [reporter.md](reporter.md).
+One resident process per user per machine sees every event of that machine, in order and with no deadline from Claude Code. It keeps one queue per session so events stay in order, waits for a late question when a turn ends, reads token use from the transcript, runs the summaries (two at once, under the session's own account, or the usual one of Claude for another agent's), finds repositories and pull request links, and keeps a queue per collector. Details in [watcher.md](watcher.md).
 
 It shows no [notifications](#notifications): those are the UI's. On macOS the app is the main program of an app bundle marked as a background app (`LSUIElement`), so it has no Dock icon. The bundle holds the headless collector too.
 
-**The app takes over from a headless Reporter.** A hook can have started that first. The app finds the lock taken, asks the other over its [local socket](reporter.md#commands) whether it has an icon, and if not, to give way. It tries the lock again until it has it, for 20 s at most. Meanwhile hooks write to the spool. Two apps never take over from each other: the second ends. The collector has one program, which never gives way.
+**The app takes over from a headless Reporter.** A hook can have started that first. The app finds the lock taken, asks the other over its [local socket](watcher.md#commands) whether it has an icon, and if not, to give way. It tries the lock again until it has it, for 20 s at most. Meanwhile hooks write to the spool. Two apps never take over from each other: the second ends. The collector has one program, which never gives way.
 
 ### The collector on a server
 
@@ -210,7 +210,7 @@ Reporter keeps **one queue per paired collector** and sends every event to each 
 
 - **Event IDs.** Each event's ID comes from the hook's ID, so it is the same on every collector and on every retry. A collector ignores an ID it already has.
 - **Pairing decides who reports where.** A collector that runs only on a laptop is normally paired with that laptop alone. Otherwise the other machines would keep a queue for a collector that is usually off.
-- **Limits.** Events wait for **30 days**, enough for a long trip, with a limit of **256 MB** per collector as a safety net ([why](reporter.md#sending)). Past either one, the oldest go first. A collector keeps its log for 35 days, so it still knows every ID a queue can repeat, and a long trip leaves [no hole in its history](collector.md#late-events).
+- **Limits.** Events wait for **30 days**, enough for a long trip, with a limit of **256 MB** per collector as a safety net ([why](watcher.md#sending)). Past either one, the oldest go first. A collector keeps its log for 35 days, so it still knows every ID a queue can repeat, and a long trip leaves [no hole in its history](collector.md#late-events).
 - A newly paired collector gets events from then on, not the past.
 
 ### What "separate" means in use
@@ -323,7 +323,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 ### Accounts
 
-**Name Accounts…** lists the accounts of the collector's sessions, each with its agent and where it is signed in, to give them names. The names are the collector's, so nothing is set on the machines that run the sessions ([how an account is known](reporter.md#accounts)).
+**Name Accounts…** lists the accounts of the collector's sessions, each with its agent and where it is signed in, to give them names. The names are the collector's, so nothing is set on the machines that run the sessions ([how an account is known](watcher.md#accounts)).
 
 ### A session's line
 
@@ -365,7 +365,7 @@ A double click on a session, or a click on a notification, opens its **details w
 - **Under it** are cards on the left, and the timeline on the right. A section with nothing to say is left out. In a narrow window the timeline goes below.
 - **The timeline** is newest first, with a dot in the state's colour for each change and how long that state lasted. An outlined dot is a guess, or something that changed no state, such as a notice. It leaves out what the state was before, which the line below says; that stays in the tooltip.
 - **The tasks** are those that the agent lists itself, as they stand: a tick for each that is done, a dot in the colour of "working" for the step in progress, with how long it goes on, a red cross for one that failed, and a ring for what is still to do. Under them is how long ago the agent last changed the list, "Updated 3 h ago", with the moment in the tooltip. A list that [may be out of date](protocol.md#how-old-a-list-of-tasks-is) is greyed, ticks and dots too, and the line under it says why: "Out of date? It was not updated after the context was compacted at 14:02. Updated 3 h ago." It stays so for a session that ended.
-- **Cannot be read** names what the agent writes in another way than Reporter knows ([reporter.md](reporter.md#when-a-format-changes)), such as "the task list". What is missing then is explained, and not just gone.
+- **Cannot be read** names what the agent writes in another way than Reporter knows ([watcher.md](watcher.md#when-a-format-changes)), such as "the task list". What is missing then is explained, and not just gone.
 
 For a guessed wait it says what the guess is made from: "PreToolUse run_command at 14:02, and nothing after it for 20 s". The names are the agent's own, and only shown. **Not reported** lists what the agent's [capabilities](protocol.md#capabilities) lack. Neither is there for an agent that never said them, which counts as reporting everything.
 
@@ -479,7 +479,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 ## Security and privacy
 
-- **What leaves a machine:** titles, states, project and machine names, [an ID for the account](reporter.md#accounts) that is a hash of its email address and not the address, with the name of its config folder, the session's folder, repository names, branches, the tags a session pushes, commits and pull request links, one-line summaries, the question a session asks, the steps of the task list that an agent keeps, token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
+- **What leaves a machine:** titles, states, project and machine names, [an ID for the account](watcher.md#accounts) that is a hash of its email address and not the address, with the name of its config folder, the session's folder, repository names, branches, the tags a session pushes, commits and pull request links, one-line summaries, the question a session asks, the steps of the task list that an agent keeps, token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
 - **What goes between a primary and its secondaries** ([one-app.md](one-app.md#primary-and-secondary)), over the connection that is checked by fingerprint, with the token of a secondary that the primary's owner allowed. A secondary gets the primary's settings: the categories with their order and colours, the projects' defaults, the names of accounts, the time limits and which notifications there are, and the tokens for GitHub and GitLab (below). The two trade the marks of the secondary's own computer's sessions: the session's ID, whether it is archived, the category given by hand, and when. A secondary names its collector's name and fingerprint to the primary. For [moving to a new primary](protocol.md#what-the-old-primary-prepares), the primary tells every computer paired with it the names and fingerprints of its secondaries, and gives each secondary the names of the computers, the hashes of their tokens, which may be secondaries, and the names and fingerprints of their collectors. Sessions and events never go between collectors, and nothing of prompts, replies, transcripts or tool output does: those never leave the computer at all.
 - **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on. A question never goes to ntfy.
 - **Tokens:** a forge's token is read-only and stays in the collector's config file. The UI of a paired machine can add, replace and remove one, and gets them itself, to ask the forges directly ([protocol.md](protocol.md#the-tokens-for-a-paired-computer)): it keeps them in memory alone, and pairing says so. The collector of [a secondary](one-app.md#becoming-a-secondary) that the collector's owner has allowed gets a copy, over the connection that is checked by fingerprint, in `GET /settings` alone. A lost or offline secondary keeps that copy when it is taken back, so the forges' tokens are then revoked there too. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events, and reads and claims notices, the UI's does everything, and a secondary's, the third, reads only what a secondary copies ([the table](protocol.md#a-secondarys-token)). The collector keeps only their hashes.

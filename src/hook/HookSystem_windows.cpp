@@ -247,7 +247,7 @@ bool hookLockIsHeld(const std::filesystem::path &path)
         path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, OPEN_EXISTING);
     if (!file)
         return false;
-    // Shared, so that hooks never take each other for Reporter.
+    // Shared, so that hooks never take each other for Watcher.
     OVERLAPPED where = {};
     if (!LockFileEx(file.get(), LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &where))
         return GetLastError() == ERROR_LOCK_VIOLATION || GetLastError() == ERROR_IO_PENDING;

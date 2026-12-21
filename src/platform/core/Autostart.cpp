@@ -33,7 +33,7 @@ AutostartEntry autostartEntry(App app)
         return {QStringLiteral("com.rangelreale.highraven.collector"),
                 QStringLiteral("High Raven Collector"),
                 programFile(QStringLiteral("highraven-collector-tray"))};
-    case App::Reporter:
+    case App::Watcher:
         return {QStringLiteral("com.rangelreale.highraven.reporter"),
                 QStringLiteral("High Raven Reporter"), trayProgram()};
     }

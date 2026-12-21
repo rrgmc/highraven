@@ -68,7 +68,7 @@ qint64 Machines::store(const PairedMachine &machine, const std::function<void()>
     const Time now = m_clock();
     MachineStore::Row row{0,
                           machine.name,
-                          machine.reporterToken,
+                          machine.watcherToken,
                           machine.uiToken,
                           machine.isLocal,
                           now,
@@ -321,7 +321,7 @@ SuccessorMachines Machines::successorMachines(const Successor &primary) const
     for (const MachineStore::Row &row : m_rows) {
         if (isSet(row.removedAt))
             continue;
-        machines.machines.append({row.name, row.reporterToken, row.uiToken, row.isLocal,
+        machines.machines.append({row.name, row.watcherToken, row.uiToken, row.isLocal,
                                   row.secondary == kAllowed, row.collector});
     }
     return machines;
@@ -380,7 +380,7 @@ void Machines::renewAccess()
 {
     QList<AccessList::Entry> entries;
     for (const MachineStore::Row &row : std::as_const(m_rows))
-        entries.append({row.id, row.reporterToken, row.uiToken, isSet(row.removedAt), row.isLocal,
+        entries.append({row.id, row.watcherToken, row.uiToken, isSet(row.removedAt), row.isLocal,
                         row.collectorToken, row.revokedCollectorToken});
     m_access.setMachines(entries);
     m_access.setOwner(m_owner);

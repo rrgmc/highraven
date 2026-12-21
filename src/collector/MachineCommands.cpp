@@ -328,7 +328,7 @@ int stepDown(const AppPaths &paths, const QString &which, const QString &then)
     if (machine->stepDown.isEmpty()) {
         return failed(u"\"%1\" does not ask this collector to step down"_s.arg(machine->name));
     }
-    // A collector with no Reporter beside it has no computer that could move, so it can only be
+    // A collector with no Watcher beside it has no computer that could move, so it can only be
     // turned off.
     const bool hasOwnComputer = std::ranges::any_of(*machines, &Machine::isLocal);
     const QString answer = !then.isEmpty() ? then : hasOwnComputer ? u"secondary"_s : u"off"_s;

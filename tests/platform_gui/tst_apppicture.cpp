@@ -26,7 +26,7 @@ void AppPictureTest::theFileIsTheDrawing_data()
 {
     QTest::addColumn<App>("app");
     QTest::newRow("highraven") << App::Ui;
-    QTest::newRow("highraven-reporter-tray") << App::Reporter;
+    QTest::newRow("highraven-reporter-tray") << App::Watcher;
 }
 
 // Says when the drawing changed and the target `highraven_icons` was not run. Not to the last

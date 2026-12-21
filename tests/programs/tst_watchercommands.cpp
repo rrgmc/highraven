@@ -1,0 +1,501 @@
+// The commands of highraven-reporter, each as a process of its own, on folders of the test.
+#include "platform/core/AppPaths.h"
+#include "platform/core/InstanceLock.h"
+#include "support/FakeCodex.h"
+#include "support/Program.h"
+#include "support/TestFolder.h"
+#include "support/Wait.h"
+#include "watcher/Skill.h"
+#include "watcher/Spool.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcessEnvironment>
+
+#include <chrono>
+#include <memory>
+
+using namespace highraven;
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+
+class WatcherCommandsTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init();
+    void cleanup();
+    void wrongUse_data();
+    void wrongUse();
+    void startsAndStops();
+    void aConfigThatIsWrong();
+    void statusWithoutWatcher();
+    void installsAndUninstalls();
+    void uninstallsEverywhere();
+    void installsForCodex();
+    void turnsOnTheTaskList();
+    void installsForAntigravity();
+    void installsNowhereElse();
+    void writesTheSkill();
+    void theSkillsCommandLine_data();
+    void theSkillsCommandLine();
+    void summaryWithWatcher();
+    void summaryWithoutWatcher();
+    void pausesAndResumes();
+    void links();
+    void summarizesNothing();
+
+private:
+    struct Said {
+        int code = -1;
+        QString output;
+        QString error;
+    };
+    Said run(const QStringList &arguments, const QString &session = {});
+    QString at(const QString &name) const { return m_folder->filePath(name); }
+    bool isWatcherRunning() const;
+    QList<Spool::File> spooled() const { return Spool(*m_paths).files(); }
+
+    std::unique_ptr<TestFolder> m_folder;
+    std::unique_ptr<AppPaths> m_paths;
+    bool m_hasCodex = false; // a stand-in for it
+};
+
+void WatcherCommandsTest::init()
+{
+    m_folder = std::make_unique<TestFolder>(u"data"_s);
+    m_paths = std::make_unique<AppPaths>(at(u"data"_s));
+    m_hasCodex = false;
+    QVERIFY(QDir().mkpath(at(u"home"_s)));
+}
+
+// A Watcher that `start` or a command left running is a process of its own.
+void WatcherCommandsTest::cleanup()
+{
+    if (isWatcherRunning())
+        run({u"stop"_s});
+    QVERIFY2(!isWatcherRunning(), "a Reporter was left running");
+    QCOMPARE(QDir(at(u"home"_s)).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot),
+             QStringList()); // everything stays in its data folder
+}
+
+bool WatcherCommandsTest::isWatcherRunning() const
+{
+    InstanceLock lock(*m_paths, App::Watcher);
+    return lock.take() == InstanceLock::Result::AlreadyRunning;
+}
+
+WatcherCommandsTest::Said WatcherCommandsTest::run(const QStringList &arguments,
+                                                   const QString &session)
+{
+    Program program(u"highraven-reporter"_s, QStringList{u"--data"_s, at(u"data"_s)} + arguments,
+                    at(u"home"_s));
+    QProcessEnvironment environment = program.process().processEnvironment();
+    environment.remove(u"CLAUDE_CODE_SESSION_ID"_s); // of a session that runs this test
+    environment.remove(u"CODEX_SESSION_ID"_s);
+    environment.insert(u"CODEX_HOME"_s, at(u"codex home"_s));
+    // A real Codex of this computer is not to be found. Qt still is.
+    QStringList path = environment.value(u"PATH"_s).split(QDir::listSeparator());
+    path.removeIf([](const QString &folder) {
+        return !QDir(folder).entryList({u"codex"_s, u"codex.*"_s}, QDir::Files).isEmpty();
+    });
+    environment.insert(u"PATH"_s, path.join(QDir::listSeparator()));
+    if (m_hasCodex)
+        highraven::testing::addFakeCodex(at(u"codex"_s), environment);
+    for (const QString &name : {u"LOCALAPPDATA"_s, u"APPDATA"_s})
+        environment.insert(name, at(u"nothing"_s));
+    if (!session.isEmpty())
+        environment.insert(u"CLAUDE_CODE_SESSION_ID"_s, session);
+    program.process().setProcessEnvironment(environment);
+    if (!program.run())
+        qWarning("%s", qPrintable(program.process().errorString()));
+    return {program.process().exitCode(), QString::fromUtf8(program.output()).trimmed(),
+            QString::fromUtf8(program.errorOutput()).trimmed()};
+}
+
+void WatcherCommandsTest::wrongUse_data()
+{
+    QTest::addColumn<QStringList>("arguments");
+    QTest::addColumn<QString>("says");
+    QTest::newRow("unknown") << QStringList{u"dance"_s} << u"unknown command"_s;
+    QTest::newRow("more than run") << QStringList{u"run"_s, u"fast"_s} << u"unknown command"_s;
+    QTest::newRow("an unknown option") << QStringList{u"stop"_s, u"--now"_s} << u"now"_s;
+    QTest::newRow("install without a folder") << QStringList{u"install"_s} << u"--dir"_s;
+    QTest::newRow("another agent")
+        << QStringList{u"install"_s, u"--agent"_s, u"x"_s, u"--dir"_s, u"."_s} << u"agent"_s;
+    QTest::newRow("summary without a text") << QStringList{u"summary"_s} << u"--text"_s;
+    QTest::newRow("collectors, unknown")
+        << QStringList{u"collectors"_s, u"dance"_s} << u"collectors"_s;
+    QTest::newRow("link without an address") << QStringList{u"link"_s} << u"--pr"_s;
+    QTest::newRow("link to something else")
+        << QStringList{u"link"_s, u"--pr"_s, u"https://example.com/x"_s}
+        << u"not the address of a pull"_s;
+}
+
+void WatcherCommandsTest::wrongUse()
+{
+    QFETCH(QStringList, arguments);
+    QFETCH(QString, says);
+    const Said said = run(arguments);
+    QCOMPARE(said.code, 2);
+    QCOMPARE(said.output, QString());
+    QVERIFY2(said.error.contains(says), qPrintable(said.error));
+    QVERIFY2(said.error.contains("usage: "_L1), qPrintable(said.error));
+}
+
+void WatcherCommandsTest::startsAndStops()
+{
+    Said said = run({u"start"_s});
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QVERIFY2(said.output.startsWith("started"_L1), qPrintable(said.output));
+    QVERIFY(isWatcherRunning());
+    QCOMPARE(run({u"start"_s}).output, u"already running"_s);
+
+    said = run({u"status"_s});
+    QCOMPARE(said.code, 0);
+    QVERIFY2(said.output.startsWith("running: version "_L1), qPrintable(said.output));
+    QVERIFY2(said.output.contains("no collector is paired"_L1), qPrintable(said.output));
+    QVERIFY2(said.output.contains("automatic summaries: off"_L1), qPrintable(said.output));
+    QVERIFY(QFile::exists(m_paths->dataFolder(App::Watcher) + u"/reporter.log"_s));
+
+    said = run({u"stop"_s});
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QVERIFY(!isWatcherRunning());
+    said = run({u"status"_s});
+    QCOMPARE(said.code, 1);
+    QVERIFY2(said.output.startsWith("stopped on purpose"_L1), qPrintable(said.output));
+    // And again, from there.
+    QCOMPARE(run({u"start"_s}).code, 0);
+    QCOMPARE(run({u"status"_s}).code, 0);
+}
+
+void WatcherCommandsTest::aConfigThatIsWrong()
+{
+    QVERIFY(QDir().mkpath(m_paths->dataFolder(App::Watcher)));
+    QFile config(m_paths->configFile(App::Watcher));
+    QVERIFY(config.open(QIODevice::WriteOnly));
+    config.write("{\"heartbeat_seconds\": \"often\"}");
+    config.close();
+    for (const QString &command : {u"start"_s, u"run"_s}) {
+        const Said said = run({command});
+        QCOMPARE(said.code, 1);
+        QVERIFY2(said.error.contains("heartbeat_seconds"_L1), qPrintable(said.error));
+    }
+}
+
+void WatcherCommandsTest::statusWithoutWatcher()
+{
+    Said said = run({u"status"_s});
+    QCOMPARE(said.code, 1);
+    QVERIFY2(said.output.startsWith("not running"_L1), qPrintable(said.output));
+    QCOMPARE(run({u"stop"_s}).code, 0); // it stays stopped
+    said = run({u"status"_s});
+    QVERIFY2(said.output.startsWith("stopped on purpose"_L1), qPrintable(said.output));
+}
+
+void WatcherCommandsTest::installsAndUninstalls()
+{
+    const QString folder = at(u"config folder"_s);
+    QVERIFY(QDir().mkpath(folder));
+    QFile settings(folder + u"/settings.json"_s);
+    const QByteArray before = "{\n  \"model\": \"some-model\"\n}\n";
+    QVERIFY(settings.open(QIODevice::WriteOnly));
+    settings.write(before);
+    settings.close();
+    const QStringList there{u"--dir"_s, folder};
+
+    Said said = run(QStringList{u"install"_s} + there);
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QVERIFY2(said.output.contains("hooks installed in"_L1), qPrintable(said.output));
+    QVERIFY2(said.output.contains("highraven-backup"_L1), qPrintable(said.output));
+    QVERIFY(settings.open(QIODevice::ReadOnly));
+    const QByteArray installed = settings.readAll();
+    settings.close();
+    QVERIFY(installed.contains("highraven-hook"));
+    QVERIFY(installed.contains("some-model"));
+    QVERIFY(QJsonDocument::fromJson(installed).isObject());
+
+    said = run(QStringList{u"status"_s} + there);
+    QVERIFY2(said.output.endsWith(": installed"_L1), qPrintable(said.output));
+    said = run(QStringList{u"install"_s} + there);
+    QVERIFY2(said.output.contains("has the hooks already"_L1), qPrintable(said.output));
+
+    said = run({u"uninstall"_s, u"--dir"_s, folder});
+    QCOMPARE(said.code, 0);
+    QVERIFY(settings.open(QIODevice::ReadOnly));
+    QCOMPARE(settings.readAll(), before);
+    settings.close();
+    said = run(QStringList{u"status"_s} + there);
+    QVERIFY2(said.output.endsWith(": not installed"_L1), qPrintable(said.output));
+}
+
+// What a setup runs before it takes the programs away.
+void WatcherCommandsTest::uninstallsEverywhere()
+{
+    QCOMPARE(run({u"uninstall"_s}).output, u"no folder has had our hooks"_s);
+    const QString one = at(u"config one"_s);
+    const QString two = at(u"config two"_s);
+    const QString gone = at(u"config gone"_s);
+    for (const QString &folder : {one, two, gone}) {
+        QVERIFY(QDir().mkpath(folder));
+        QCOMPARE(run({u"install"_s, u"--dir"_s, folder}).code, 0);
+    }
+    QCOMPARE(run({u"skill"_s, u"--dir"_s, two}).code, 0);
+    QFile other(one + u"/skills/highraven-summary/SKILL.md"_s); // someone's own
+    QVERIFY(QDir().mkpath(one + u"/skills/highraven-summary"_s));
+    QVERIFY(other.open(QIODevice::WriteOnly));
+    other.write("mine");
+    other.close();
+    QVERIFY(QDir(gone).removeRecursively());
+
+    const Said said = run({u"uninstall"_s});
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QCOMPARE(said.error, QString());
+    for (const QString &folder : {one, two}) {
+        QFile settings(folder + u"/settings.json"_s);
+        QVERIFY(!settings.open(QIODevice::ReadOnly) ||
+                !settings.readAll().contains("highraven-hook"));
+    }
+    QVERIFY(other.exists());
+    QVERIFY(!QFile::exists(skillFile(two)));
+    QVERIFY(!QFile::exists(gone));
+}
+
+void WatcherCommandsTest::installsForCodex()
+{
+    const QString folder = at(u"codex home"_s); // the one of CODEX_HOME
+    Said said = run({u"install"_s, u"--agent"_s, u"codex"_s});
+    QCOMPARE(said.code, 1);
+    QVERIFY2(said.error.contains("is no folder"_L1), qPrintable(said.error));
+    QVERIFY(QDir().mkpath(folder));
+    said = run({u"install"_s, u"--agent"_s, u"codex"_s});
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QVERIFY2(said.output.contains("hooks.json"_L1), qPrintable(said.output));
+    QVERIFY2(said.output.contains("/hooks in Codex"_L1), qPrintable(said.output));
+    QFile hooks(folder + u"/hooks.json"_s);
+    QVERIFY(hooks.open(QIODevice::ReadOnly));
+    QVERIFY(hooks.readAll().contains("--agent codex"));
+    hooks.close();
+
+    said = run({u"status"_s, u"--dir"_s, folder}); // it is known
+    QVERIFY2(said.output.contains(": installed"_L1), qPrintable(said.output));
+#ifdef Q_OS_WIN // elsewhere one can be in a folder that every user has
+    QVERIFY2(said.output.contains("is not known: codex was not found"_L1), qPrintable(said.output));
+#endif
+
+    const QString claude = at(u"claude home"_s);
+    QVERIFY(QDir().mkpath(claude));
+    QCOMPARE(run({u"install"_s, u"--dir"_s, claude}).code, 0);
+    QCOMPARE(run({u"uninstall"_s, u"--agent"_s, u"codex"_s}).code, 0);
+    QVERIFY(!hooks.open(QIODevice::ReadOnly) || !hooks.readAll().contains("highraven"));
+    said = run({u"status"_s, u"--dir"_s, claude});
+    QVERIFY2(said.output.endsWith(": installed"_L1), qPrintable(said.output));
+}
+
+void WatcherCommandsTest::turnsOnTheTaskList()
+{
+    const QString folder = at(u"codex home"_s);
+    QVERIFY(QDir().mkpath(folder + u"/sessions"_s)); // it has been used
+    QProcessEnvironment unused;
+    QVERIFY(highraven::testing::putFakeCodex(at(u"codex"_s), unused));
+    m_hasCodex = true;
+    const QStringList install{u"install"_s, u"--agent"_s, u"codex"_s};
+    Said said = run(install);
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QVERIFY2(said.output.contains("--task-list"_L1), qPrintable(said.output));
+    said = run({u"status"_s, u"--agent"_s, u"codex"_s});
+    QVERIFY2(said.output.contains("install --agent codex --task-list"_L1), qPrintable(said.output));
+    const QString other = at(u"codex two"_s); // of another account, which the command then names
+    QVERIFY(QDir().mkpath(other + u"/sessions"_s));
+    said = run(install + QStringList{u"--dir"_s, other});
+    QVERIFY2(said.output.contains("codex two\" --task-list"_L1), qPrintable(said.output));
+    said = run(install + QStringList{u"--task-list"_s}); // the hooks are there already
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QVERIFY2(said.output.contains("keeps a list"_L1), qPrintable(said.output));
+    said = run({u"status"_s, u"--agent"_s, u"codex"_s});
+    QVERIFY2(!said.output.contains("--task-list"_L1), qPrintable(said.output));
+
+    said = run({u"install"_s, u"--agent"_s, u"claude"_s, u"--dir"_s, folder, u"--task-list"_s});
+    QCOMPARE(said.code, 2);
+    QVERIFY2(said.error.contains("no setting"_L1), qPrintable(said.error));
+}
+
+void WatcherCommandsTest::installsForAntigravity()
+{
+    const QString folder = at(u"antigravity home"_s);
+    QVERIFY(QDir().mkpath(folder));
+    const QString name = folder + u"/hooks.json"_s;
+    const auto write = [&name](const QByteArray &text) {
+        QFile file(name);
+        return file.open(QIODevice::WriteOnly) && file.write(text) == text.size();
+    };
+    const auto text = [&name] {
+        QFile file(name);
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const QStringList there{u"--agent"_s, u"antigravity"_s, u"--dir"_s, folder};
+    const QByteArray broken = "{\"other\": ";
+    QVERIFY(write(broken));
+    Said said = run(QStringList{u"install"_s} + there);
+    QCOMPARE(said.code, 1);
+    QVERIFY(!said.error.isEmpty());
+    QCOMPARE(text(), broken);
+
+    const QByteArray other = "{\n  \"other\": {\"Stop\": []}\n}\n";
+    QVERIFY(write(other));
+    said = run(QStringList{u"install"_s} + there);
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QVERIFY2(said.output.contains("Restart Antigravity"_L1), qPrintable(said.output));
+    QVERIFY(text().contains("--agent antigravity"));
+    said = run({u"status"_s, u"--dir"_s, folder}); // it is known
+    QVERIFY2(said.output.contains(": installed"_L1), qPrintable(said.output));
+
+    QCOMPARE(run({u"uninstall"_s}).code, 0);
+    QCOMPARE(text(), other);
+}
+
+void WatcherCommandsTest::installsNowhereElse()
+{
+    const Said said = run({u"install"_s, u"--dir"_s, at(u"typing-error"_s)});
+    QCOMPARE(said.code, 1);
+    QVERIFY(!QFile::exists(at(u"typing-error"_s)));
+}
+
+void WatcherCommandsTest::writesTheSkill()
+{
+    const QString folder = at(u"config"_s);
+    QVERIFY(QDir().mkpath(folder));
+    Said said = run({u"skill"_s, u"--dir"_s, folder});
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QFile file(skillFile(folder));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QByteArray text = file.readAll();
+    file.close();
+    QVERIFY(text.startsWith("---\nname: highraven-summary\n"));
+    QVERIFY(text.contains(" summary --text 'TEXT'"));
+    QVERIFY(!text.contains('\\')); // which bash would take away
+    QCOMPARE(text.count('%'), 0);
+    QCOMPARE(run({u"skill"_s, u"--dir"_s, folder}).code, 0); // over our own
+
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("my own skill\n");
+    file.close();
+    said = run({u"skill"_s, u"--dir"_s, folder});
+    QCOMPARE(said.code, 1);
+    QVERIFY2(said.error.contains("someone else"_L1), qPrintable(said.error));
+    QCOMPARE(run({u"skill"_s, u"--dir"_s, folder, u"--force"_s}).code, 0);
+    QVERIFY(run({u"skill"_s}).output.startsWith("---\nname: highraven-summary"_L1));
+}
+
+void WatcherCommandsTest::theSkillsCommandLine_data()
+{
+    QTest::addColumn<QStringList>("words");
+    QTest::addColumn<QString>("line");
+    QTest::newRow("plain") << QStringList{u"/opt/raven/highraven-reporter"_s, u"--data"_s, u"/d"_s}
+                           << u"/opt/raven/highraven-reporter --data /d"_s;
+    QTest::newRow("a space") << QStringList{u"C:/Program Files/raven.exe"_s}
+                             << u"'C:/Program Files/raven.exe'"_s;
+    QTest::newRow("for the shell")
+        << QStringList{u"a$b"_s, u"c;d"_s, QString()} << u"'a$b' 'c;d' ''"_s;
+    QTest::newRow("a quote") << QStringList{u"it's"_s} << QString();
+}
+
+void WatcherCommandsTest::theSkillsCommandLine()
+{
+    QFETCH(QStringList, words);
+    QFETCH(QString, line);
+    QCOMPARE(sharedCommandLine(words).value_or(QString()), line);
+}
+
+void WatcherCommandsTest::summaryWithWatcher()
+{
+    Program watcher(u"highraven-reporter"_s, {u"--data"_s, at(u"data"_s), u"run"_s}, at(u"home"_s));
+    watcher.start();
+    QVERIFY2(watcher.waitForOutput("running for"), watcher.errorOutput().constData());
+    const Said said = run({u"summary"_s, u"--text"_s, u"The cart works."_s}, u"s1"_s);
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QCOMPARE(said.output, u"summary sent"_s);
+    // It is in the spool until it is dealt with. Reading the repository and asking git may take
+    // 4.5 s of that (SessionQueues::Options), and a busy computer adds its own: with the tests of
+    // several branches at once it took more than 15 s. Should it stay, what is left and what
+    // Watcher said tell why.
+    const auto whatIsLeft = [this, &watcher] {
+        QByteArray text = watcher.process().state() == QProcess::Running ? "Reporter runs; "
+                                                                         : "Reporter has ended; ";
+        text += "left in the spool:";
+        for (const Spool::File &file : spooled())
+            text += ' ' + QFileInfo(file.path).fileName().toUtf8();
+        QFile log(m_paths->dataFolder(App::Watcher) + u"/reporter.log"_s);
+        return text + "\nreporter.log:\n" +
+               (log.open(QIODevice::ReadOnly) ? log.readAll() : QByteArray("-"));
+    };
+    // Not QTRY_*, which would wait twice as long again to say how long was enough: ctest would end
+    // the test first, and nothing would be said.
+    QVERIFY2(highraven::testing::waitUntil([this] { return spooled().isEmpty(); }, 60s),
+             whatIsLeft().constData());
+    QVERIFY(watcher.stop());
+}
+
+// Watcher was stopped on purpose, so the summary waits, and Watcher is not started.
+void WatcherCommandsTest::summaryWithoutWatcher()
+{
+    QCOMPARE(run({u"stop"_s}).code, 0);
+    QVERIFY(run({u"summary"_s, u"--text"_s, u"x"_s}).error.contains("no session"_L1));
+    QCOMPARE(spooled().size(), 0);
+    // With a label, as the skill of an older version has it.
+    const Said said = run({u"summary"_s, u"--account"_s, u"work"_s, u"--text"_s,
+                           u"The cart works;\n tests are in /home/someone/shop"_s},
+                          u"s1"_s);
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QCOMPARE(said.output, u"summary kept until Reporter runs"_s);
+    const QList<Spool::File> files = spooled();
+    QCOMPARE(files.size(), 1);
+    const QByteArray kept = *Spool::read(files.first());
+    QVERIFY(kept.contains("tests are in shop"));
+    QVERIFY(!kept.contains("someone/shop"));
+    QVERIFY(!isWatcherRunning());
+}
+
+// Also what a session says of itself, which goes the hooks' way.
+void WatcherCommandsTest::pausesAndResumes()
+{
+    QCOMPARE(run({u"pause"_s}).code, 0);
+    QVERIFY(run({u"status"_s}).output.contains("tracking is paused"_L1));
+    const QStringList summary{u"summary"_s, u"--text"_s, u"Fixing it"_s, u"--session"_s, u"a"_s};
+    const Said refused = run(summary);
+    QCOMPARE(refused.code, 1);
+    QVERIFY2(refused.error.contains("paused"_L1), qPrintable(refused.error));
+    QCOMPARE(spooled().size(), 0);
+    QCOMPARE(run({u"resume"_s}).code, 0);
+    QVERIFY(!run({u"status"_s}).output.contains("paused"_L1));
+}
+
+void WatcherCommandsTest::links()
+{
+    QCOMPARE(run({u"stop"_s}).code, 0);
+    const Said said = run({u"link"_s, u"--session"_s, u"s1"_s, u"--pr"_s,
+                           u"https://github.com/example/shop/pull/3"_s, u"--pr"_s,
+                           u"https://github.com/example/shop/pull/4"_s});
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QCOMPARE(said.output, u"links to 2 pull requests kept until Reporter runs"_s);
+    QCOMPARE(spooled().size(), 1);
+}
+
+void WatcherCommandsTest::summarizesNothing()
+{
+    QCOMPARE(run({u"stop"_s}).code, 0);
+    Said said = run({u"summarize"_s, u"--session"_s, u"s1"_s});
+    QCOMPARE(said.code, 1);
+    QVERIFY2(said.error.contains("does not run"_L1), qPrintable(said.error));
+    QCOMPARE(run({u"start"_s}).code, 0);
+    said = run({u"summarize"_s, u"--session"_s, u"s1"_s, u"--dry-run"_s});
+    QCOMPARE(said.code, 1);
+    QVERIFY2(said.error.contains("nothing is known"_L1), qPrintable(said.error));
+}
+
+QTEST_GUILESS_MAIN(WatcherCommandsTest)
+#include "tst_watchercommands.moc"

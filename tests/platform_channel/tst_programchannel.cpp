@@ -1,4 +1,4 @@
-// What one program asks of another: the channel of Reporter and the collector, taking over, the
+// What one program asks of another: the channel of Watcher and the collector, taking over, the
 // autostart command, a session's address, and opening the UI.
 #include "platform/channel/AutostartCommand.h"
 #include "platform/channel/ProgramChannel.h"
@@ -103,8 +103,8 @@ private:
     InstanceLock::Result takeOver(std::chrono::milliseconds limit)
     {
         return aside([this, limit] {
-            InstanceLock lock(*m_paths, App::Reporter);
-            return startOrTakeOver(*m_paths, App::Reporter, [&lock] { return lock.take(); }, limit);
+            InstanceLock lock(*m_paths, App::Watcher);
+            return startOrTakeOver(*m_paths, App::Watcher, [&lock] { return lock.take(); }, limit);
         });
     }
 
@@ -114,36 +114,36 @@ private:
 
 void ProgramChannelTest::eachProgramHasItsOwn()
 {
-    Running reporter(*m_paths, App::Reporter, false);
+    Running watcher(*m_paths, App::Watcher, false);
     Running collector(*m_paths, App::Collector, true);
     const auto ask = [this](App app) {
         return aside([this, app] {
             return askProgram(*m_paths, app, {{"do"_L1, "status"_L1}}, 10s).value_or(QJsonObject());
         });
     };
-    QCOMPARE(ask(App::Reporter).value("tray"_L1), QJsonValue(false));
+    QCOMPARE(ask(App::Watcher).value("tray"_L1), QJsonValue(false));
     QCOMPARE(ask(App::Collector).value("tray"_L1), QJsonValue(true));
-    QCOMPARE(reporter.asked.size(), 1);
+    QCOMPARE(watcher.asked.size(), 1);
     QCOMPARE(collector.asked.size(), 1);
 }
 
 void ProgramChannelTest::takesOver()
 {
-    Running headless(*m_paths, App::Reporter, false);
+    Running headless(*m_paths, App::Watcher, false);
     QCOMPARE(takeOver(30s), InstanceLock::Result::Taken);
     QCOMPARE(headless.asked, (QStringList{u"status"_s, u"giveWay"_s}));
 }
 
 void ProgramChannelTest::leavesAnotherIconAlone()
 {
-    Running tray(*m_paths, App::Reporter, true);
+    Running tray(*m_paths, App::Watcher, true);
     QCOMPARE(takeOver(30s), InstanceLock::Result::AlreadyRunning);
     QCOMPARE(tray.asked, QStringList{u"status"_s});
 }
 
 void ProgramChannelTest::givesUp()
 {
-    Running stubborn(*m_paths, App::Reporter, false);
+    Running stubborn(*m_paths, App::Watcher, false);
     stubborn.obeys = false;
     QCOMPARE(takeOver(200ms), InstanceLock::Result::AlreadyRunning);
     QVERIFY(stubborn.asked.contains("giveWay"_L1));
@@ -158,7 +158,7 @@ void ProgramChannelTest::autostartCommand()
 {
     FakeAutostart autostart;
     const auto run = [&](const QStringList &arguments, Autostart *of) {
-        return runAutostartCommand(u"test"_s, *m_paths, App::Reporter, arguments, of);
+        return runAutostartCommand(u"test"_s, *m_paths, App::Watcher, arguments, of);
     };
     qunsetenv("CLAUDECODE");
     QCOMPARE(run({u"autostart"_s}, &autostart), 2);
@@ -182,9 +182,9 @@ void ProgramChannelTest::autostartCommand()
 #endif
 
     // With one that runs, that one does it.
-    Running reporter(*m_paths, App::Reporter, true);
+    Running watcher(*m_paths, App::Watcher, true);
     aside([&] { return run({u"autostart"_s, u"on"_s}, &autostart); });
-    QCOMPARE(reporter.asked, QStringList{u"autostart"_s});
+    QCOMPARE(watcher.asked, QStringList{u"autostart"_s});
     QCOMPARE(autostart.state(), Autostart::State::Off);
 
     QCOMPARE(answerAutostart({{"set"_L1, "on"_L1}}, &autostart).value("state"_L1), "on"_L1);

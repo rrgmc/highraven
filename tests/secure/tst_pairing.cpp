@@ -200,9 +200,9 @@ void PairingTest::pairs()
     QCOMPARE(m_stored.size(), 1);
     QCOMPARE(m_stored.first().name, QStringLiteral("laptop"));
     QVERIFY(!m_stored.first().isLocal);
-    QVERIFY(m_stored.first().reporterToken.matches(tokens->reporter));
+    QVERIFY(m_stored.first().watcherToken.matches(tokens->watcher));
     QVERIFY(m_stored.first().uiToken.matches(tokens->ui));
-    QVERIFY(!m_stored.first().uiToken.matches(tokens->reporter));
+    QVERIFY(!m_stored.first().uiToken.matches(tokens->watcher));
     QVERIFY(!m_collector->request(m_now)); // the user has nothing left to do
 }
 
@@ -616,7 +616,7 @@ void PairingTest::pairsItsOwnMachineWithTheSecret()
                               {QStringLiteral("version"), kPairingVersion},
                               {QStringLiteral("name"), QStringLiteral("desktop")},
                               {QStringLiteral("secret"), toHex(secret)}};
-    // Reporter and the UI may both come.
+    // Watcher and the UI may both come.
     for (int i = 1; i <= 2; ++i) {
         const Answer answer = m_collector->handle(message, true, m_now);
         QCOMPARE(answer.status, 200);
@@ -733,20 +733,20 @@ void PairingTest::theMachineRefusesMalformedAnswers()
     QVERIFY(machine.reveal(good, m_key));
     QVERIFY(!machine.reveal(good, m_key)); // a second value for the same try
 
-    const QString reporter = QString::fromLatin1(newToken(TokenKind::Reporter));
+    const QString watcher = QString::fromLatin1(newToken(TokenKind::Watcher));
     const QString ui = QString::fromLatin1(newToken(TokenKind::Ui));
     const auto tokens = [](const QString &first, const QString &second) {
         return MachinePairing::tokensIn({{QStringLiteral("reporter_token"), first},
                                          {QStringLiteral("ui_token"), second}})
             .has_value();
     };
-    QVERIFY(tokens(reporter, ui));
-    QVERIFY(!tokens(ui, reporter));
-    QVERIFY(!tokens(reporter, QString()));
+    QVERIFY(tokens(watcher, ui));
+    QVERIFY(!tokens(ui, watcher));
+    QVERIFY(!tokens(watcher, QString()));
 
     // A secondary's (docs/protocol.md, "A secondary's token").
     const auto withCollector = [&](const QString &token) {
-        return MachinePairing::tokensIn({{QStringLiteral("reporter_token"), reporter},
+        return MachinePairing::tokensIn({{QStringLiteral("reporter_token"), watcher},
                                          {QStringLiteral("ui_token"), ui},
                                          {QStringLiteral("collector_token"), token}});
     };

@@ -30,7 +30,7 @@ function(check_links test program forbidden)
     endif()
 endfunction()
 
-check_links(links_reporter highraven-reporter "${gui}")
+check_links(links_watcher highraven-reporter "${gui}")
 check_links(links_collector highraven-collector "${gui}")
 # The hook's C runtime is inside it on Windows.
 check_links(links_hook highraven-hook ".+" FILES "^(vcruntime|msvcp|ucrtbase|api-ms-win-crt)")

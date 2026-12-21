@@ -21,7 +21,7 @@ struct KnownCollector {
     Fingerprint id;
     QString name;
     bool isLocal = false; // it paired as the collector of this computer
-    QByteArray reporterToken;
+    QByteArray watcherToken;
     QByteArray uiToken;
     // For this computer's collector, when it may be a secondary of that one (docs/protocol.md, "A
     // secondary's token"). Empty for none.
@@ -29,15 +29,15 @@ struct KnownCollector {
     std::optional<HostPort> last; // where it answered last
     QList<HostPort> byHand;       // told by the user, such as a Tailscale name
     // Its secondaries, as it said last, which may take its place (docs/protocol.md, "Moving to a
-    // new primary"). Reporter asks for them when /healthz says a greater revision; the rest only
+    // new primary"). Watcher asks for them when /healthz says a greater revision; the rest only
     // read them.
     Successors successors{};
 
     const QByteArray &token(TokenKind kind) const
     {
         switch (kind) {
-        case TokenKind::Reporter:
-            return reporterToken;
+        case TokenKind::Watcher:
+            return watcherToken;
         case TokenKind::Ui:
             return uiToken;
         case TokenKind::Collector:
@@ -49,7 +49,7 @@ struct KnownCollector {
     bool operator==(const KnownCollector &) const = default;
 };
 
-// The collectors that this computer is paired with, the main one first. Reporter, the UI and
+// The collectors that this computer is paired with, the main one first. Watcher, the UI and
 // the commands share the one file, so pairing in any of them is pairing for all, and the collector
 // knows this computer as one machine.
 //
@@ -131,7 +131,7 @@ private:
     QString m_path;
 };
 
-// What this computer calls itself to a collector: the name in Reporter's config.json, or the
+// What this computer calls itself to a collector: the name in Watcher's config.json, or the
 // system's.
 QString machineName(const AppPaths &paths);
 

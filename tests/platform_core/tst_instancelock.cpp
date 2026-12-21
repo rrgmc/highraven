@@ -22,11 +22,11 @@ void InstanceLockTest::oneHolderAtATime()
 {
     const QTemporaryDir folder;
     const AppPaths paths(folder.path());
-    InstanceLock first(paths, App::Reporter);
-    InstanceLock second(paths, App::Reporter);
+    InstanceLock first(paths, App::Watcher);
+    InstanceLock second(paths, App::Watcher);
     QCOMPARE(first.take(), InstanceLock::Result::Taken);
     QCOMPARE(first.take(), InstanceLock::Result::Taken);
-    QVERIFY(isPrivate(paths.dataFolder(App::Reporter)));
+    QVERIFY(isPrivate(paths.dataFolder(App::Watcher)));
     QCOMPARE(second.take(), InstanceLock::Result::AlreadyRunning);
     QVERIFY(second.errorString().isEmpty());
     first.release();
@@ -38,10 +38,10 @@ void InstanceLockTest::appsAndFoldersAreApart()
 {
     const QTemporaryDir folder;
     const QTemporaryDir other;
-    InstanceLock reporter(AppPaths(folder.path()), App::Reporter);
+    InstanceLock watcher(AppPaths(folder.path()), App::Watcher);
     InstanceLock collector(AppPaths(folder.path()), App::Collector);
-    InstanceLock elsewhere(AppPaths(other.path()), App::Reporter);
-    QCOMPARE(reporter.take(), InstanceLock::Result::Taken);
+    InstanceLock elsewhere(AppPaths(other.path()), App::Watcher);
+    QCOMPARE(watcher.take(), InstanceLock::Result::Taken);
     QCOMPARE(collector.take(), InstanceLock::Result::Taken);
     QCOMPARE(elsewhere.take(), InstanceLock::Result::Taken);
 }
@@ -52,7 +52,7 @@ void InstanceLockTest::saysWhatFailed()
     const QString path = folder.filePath(QStringLiteral("file"));
     QFile file(path);
     QVERIFY(file.open(QIODevice::WriteOnly));
-    InstanceLock lock(AppPaths(path), App::Reporter);
+    InstanceLock lock(AppPaths(path), App::Watcher);
     QCOMPARE(lock.take(), InstanceLock::Result::Failed);
     QVERIFY(!lock.errorString().isEmpty());
 }

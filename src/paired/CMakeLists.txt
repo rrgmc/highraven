@@ -1,6 +1,6 @@
 # The collectors that this computer is paired with (docs/design.md, "Several collectors"): their
 # shared list, pairing with one more, finding each again by its key, and which one to follow. For
-# Reporter and the UI. Never Qt Gui or Widgets.
+# Watcher and the UI. Never Qt Gui or Widgets.
 highraven_add_library(highraven_paired
     CollectorLink.cpp CollectorLink.h
     CollectorMover.cpp CollectorMover.h

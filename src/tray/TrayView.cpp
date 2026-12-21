@@ -48,7 +48,7 @@ void addCollector(TrayView &view, const QJsonObject &collector)
 
 } // namespace
 
-TrayView reporterView(const QJsonObject &status)
+TrayView watcherView(const QJsonObject &status)
 {
     TrayView view{.health = TrayView::Health::Good, .lines = {}};
     const QJsonArray collectors = status.value("collectors"_L1).toArray();

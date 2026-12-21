@@ -18,7 +18,7 @@ std::string hookRandomId()
     return id;
 }
 
-// A folder's settings can name an account's key or address, and Reporter would use them for every
+// A folder's settings can name an account's key or address, and Watcher would use them for every
 // session's summary.
 bool hookIsSessionVariable(std::string_view name)
 {

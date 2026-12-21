@@ -25,7 +25,7 @@ constexpr quint32 kTestPortSets = 3333;
 QString folderName(App app)
 {
     switch (app) {
-    case App::Reporter:
+    case App::Watcher:
         return QStringLiteral("reporter");
     case App::Collector:
         return QStringLiteral("collector");
@@ -91,29 +91,29 @@ QString AppPaths::spoolFolder() const
     return m_root + QStringLiteral("/spool");
 }
 
-QString AppPaths::reporterEndpointFile() const
+QString AppPaths::watcherEndpointFile() const
 {
-    return dataFolder(App::Reporter) + QStringLiteral("/endpoint.json");
+    return dataFolder(App::Watcher) + QStringLiteral("/endpoint.json");
 }
 
 QString AppPaths::collectorsFile() const
 {
-    return dataFolder(App::Reporter) + QStringLiteral("/collectors.json");
+    return dataFolder(App::Watcher) + QStringLiteral("/collectors.json");
 }
 
 QString AppPaths::hookSettingsFile() const
 {
-    return dataFolder(App::Reporter) + QStringLiteral("/hook.json");
+    return dataFolder(App::Watcher) + QStringLiteral("/hook.json");
 }
 
-QString AppPaths::reporterStartFile() const
+QString AppPaths::watcherStartFile() const
 {
-    return dataFolder(App::Reporter) + QStringLiteral("/start.json");
+    return dataFolder(App::Watcher) + QStringLiteral("/start.json");
 }
 
 QString AppPaths::agentFoldersFile() const
 {
-    return dataFolder(App::Reporter) + QStringLiteral("/agent-folders.json");
+    return dataFolder(App::Watcher) + QStringLiteral("/agent-folders.json");
 }
 
 QByteArray AppPaths::mark() const

@@ -56,7 +56,7 @@ make_archive() { # <component> <folder>, without the version: the hooks and the 
         gzip -9n > "/out/$2-$VERSION-linux-x86_64.tar.gz"
 }
 
-make_archive reporter highraven-reporter
+make_archive watcher highraven-reporter
 make_archive collector highraven-collector
 make_archive desktop highraven
 ls -l /out

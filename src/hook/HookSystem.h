@@ -44,7 +44,7 @@ std::string hookRandomId();
 bool hookMakePrivateFolder(const std::filesystem::path &path);
 // Writes a new file that only the user can read.
 bool hookWriteFile(const std::filesystem::path &path, std::string_view data);
-// Reads a small file. A reader never stops Reporter from replacing it.
+// Reads a small file. A reader never stops Watcher from replacing it.
 std::optional<std::string> hookReadFile(const std::filesystem::path &path, std::size_t limit);
 
 // Whether another process holds the lock of `file`, as an InstanceLock of platform/core takes it.
@@ -56,7 +56,7 @@ bool hookLockIsHeld(const std::filesystem::path &file);
 // waited for: who finds it taken is refused.
 bool hookClaim(const std::filesystem::path &file, std::int64_t now, std::int64_t interval);
 
-// Whether a variable belongs to the session that runs the hook, and not to Reporter, which serves
+// Whether a variable belongs to the session that runs the hook, and not to Watcher, which serves
 // every session. `name` in capitals.
 bool hookIsSessionVariable(std::string_view name);
 // Starts a program that outlives the hook, its session, and the way the agent ends its hooks: with

@@ -82,7 +82,7 @@ public:
     PinnedClient &client() { return m_client; }
 
     // The revision of its secondaries that /healthz said last; 0 for none (docs/protocol.md,
-    // "Moving to a new primary"). With Reporter's token, a greater one than the file has is asked
+    // "Moving to a new primary"). With Watcher's token, a greater one than the file has is asked
     // for, and learnedSuccessors() tells it.
     qint64 announcedSuccessors() const { return m_announced; }
 

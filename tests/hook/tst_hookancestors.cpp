@@ -1,4 +1,4 @@
-// What the hook says of the processes above it, against what Reporter sees of them.
+// What the hook says of the processes above it, against what Watcher sees of them.
 #include "hook/HookAncestors.h"
 #include "platform/core/ProcessIdentity.h"
 
@@ -34,7 +34,7 @@ class HookAncestorsTest : public QObject
 
 private slots:
     void namesWhatRunsIt();
-    void theSameAsReporterSees();
+    void theSameAsWatcherSees();
     void noMoreThanAsked();
 };
 
@@ -49,7 +49,7 @@ void HookAncestorsTest::namesWhatRunsIt()
              QFileInfo(QCoreApplication::applicationFilePath()).canonicalFilePath());
 }
 
-void HookAncestorsTest::theSameAsReporterSees()
+void HookAncestorsTest::theSameAsWatcherSees()
 {
     QCOMPARE(QString::fromStdString(hookProcessPlace()), processPlace());
     const std::vector<HookProcess> above = hookAncestors();

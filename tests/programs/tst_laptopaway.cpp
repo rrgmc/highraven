@@ -1,6 +1,6 @@
-// The laptop away from home (docs/one-app.md, "Primary and secondary"), with its Reporter and both
+// The laptop away from home (docs/one-app.md, "Primary and secondary"), with its Watcher and both
 // collectors as the real programs, on loopback and in folders of the test, from the hook on: its
-// Reporter sends its sessions to the primary and to the laptop's own collector, a secondary, which
+// Watcher sends its sessions to the primary and to the laptop's own collector, a secondary, which
 // goes on with the copied settings while the primary is stopped, and takes marks. Back, the primary
 // has the marks and the events that waited for it, nothing twice.
 #include "SecondaryPrograms.h"
@@ -17,7 +17,7 @@ using namespace highraven;
 using namespace highraven::testing;
 using namespace Qt::StringLiterals;
 
-// Once the limit is over it says why, with what Reporter says of itself and has logged.
+// Once the limit is over it says why, with what Watcher says of itself and has logged.
 #define WAIT_UNTIL(condition, limit)                                                               \
     do {                                                                                           \
         if (!QTest::qWaitFor([&] { return condition; }, limit)) {                                  \
@@ -44,10 +44,10 @@ private:
     }
 
     QElapsedTimer m_since;
-    const Machine *m_watched = nullptr; // whose Reporter a wait in vain tells of
+    const Machine *m_watched = nullptr; // whose Watcher a wait in vain tells of
 };
 
-// M15: a primary, the laptop's collector as its secondary, and the laptop's Reporter.
+// M15: a primary, the laptop's collector as its secondary, and the laptop's Watcher.
 void LaptopAwayTest::laptopAwayFromHome()
 {
     CollectorProgram home(u"Home"_s);
@@ -72,8 +72,8 @@ void LaptopAwayTest::laptopAwayFromHome()
     QCOMPARE(fileOf(secondary)["forges"_L1].toArray(), QJsonArray{kGitHub});
     step("the laptop's collector is a secondary");
 
-    // Its Reporter pairs with the collector beside it by itself, and sends to both.
-    const auto reporter = runReporter(laptop);
+    // Its Watcher pairs with the collector beside it by itself, and sends to both.
+    const auto watcher = runWatcher(laptop);
     WAIT_UNTIL(!laptop.collector(u"Laptop"_s).isEmpty() &&
                    laptop.collector(u"Laptop"_s)["reached"_L1].toBool() &&
                    laptop.collector(u"Home"_s)["reached"_L1].toBool(),
@@ -135,7 +135,7 @@ void LaptopAwayTest::laptopAwayFromHome()
     QVERIFY(!isArchived(home, u"two"_s) && !isArchived(home, u"three"_s));
     QCOMPARE(home.machines().size(), 1);
 
-    QVERIFY(reporter->stop());
+    QVERIFY(watcher->stop());
     QVERIFY(secondary.stop());
     QVERIFY(home.stop());
 }

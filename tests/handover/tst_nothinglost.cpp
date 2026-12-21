@@ -1,9 +1,9 @@
-// Hundreds of hooks at the same moment, while Reporter stops, starts again, is slow or is not
+// Hundreds of hooks at the same moment, while Watcher stops, starts again, is slow or is not
 // there: every event must come out, once.
 #include "handover/HookCopy.h"
 #include "platform/core/InstanceLock.h"
-#include "reporter/Endpoint.h"
 #include "support/Wait.h"
+#include "watcher/Endpoint.h"
 
 #include <QDeadlineTimer>
 #include <QHostAddress>
@@ -22,9 +22,9 @@ using namespace std::chrono_literals;
 namespace
 {
 
-// All at once, against Reporter as it runs.
+// All at once, against Watcher as it runs.
 constexpr int kCrowd = 300;
-// Where Reporter stops, is slow or is not there. Starting the hooks is most of the test's time:
+// Where Watcher stops, is slow or is not there. Starting the hooks is most of the test's time:
 // under load, 100 of them took up to 9 s.
 constexpr int kHooks = 100;
 
@@ -59,18 +59,18 @@ public:
 private:
     void join(QTcpSocket *hook, quint16 target, std::chrono::milliseconds delay)
     {
-        auto *reporter = new QTcpSocket(hook);
-        reporter->connectToHost(QHostAddress::LocalHost, target);
-        const auto pass = [hook, reporter] { reporter->write(hook->readAll()); };
-        connect(hook, &QTcpSocket::readyRead, reporter, pass);
-        connect(reporter, &QTcpSocket::readyRead, hook, [hook, reporter, delay] {
-            QTimer::singleShot(delay, hook, [hook, answer = reporter->readAll()] {
+        auto *watcher = new QTcpSocket(hook);
+        watcher->connectToHost(QHostAddress::LocalHost, target);
+        const auto pass = [hook, watcher] { watcher->write(hook->readAll()); };
+        connect(hook, &QTcpSocket::readyRead, watcher, pass);
+        connect(watcher, &QTcpSocket::readyRead, hook, [hook, watcher, delay] {
+            QTimer::singleShot(delay, hook, [hook, answer = watcher->readAll()] {
                 hook->write(answer);
                 hook->disconnectFromHost();
             });
         });
         // Not when the hook goes: what it sent is on its way.
-        connect(reporter, &QTcpSocket::disconnected, hook,
+        connect(watcher, &QTcpSocket::disconnected, hook,
                 [hook, delay] { QTimer::singleShot(2 * delay, hook, &QObject::deleteLater); });
         pass();
     }
@@ -117,7 +117,7 @@ private:
     const QDeadlineTimer m_deadline = testDeadline();
     std::unique_ptr<HookCopy> m_copy;
     std::unique_ptr<RecordingSink> m_sink;
-    std::unique_ptr<InstanceLock> m_lock; // held as by a running Reporter
+    std::unique_ptr<InstanceLock> m_lock; // held as by a running Watcher
     std::unique_ptr<Intake> m_intake;
 };
 
@@ -133,7 +133,7 @@ void NothingLostTest::init()
 
 void NothingLostTest::startIntake()
 {
-    m_lock = std::make_unique<InstanceLock>(m_copy->paths(), App::Reporter);
+    m_lock = std::make_unique<InstanceLock>(m_copy->paths(), App::Watcher);
     QCOMPARE(m_lock->take(), InstanceLock::Result::Taken);
     m_intake =
         std::make_unique<Intake>(m_copy->paths(), *m_sink, Intake::Options{.spoolInterval = 200ms});
@@ -251,7 +251,7 @@ void NothingLostTest::whileItIsSlow()
     checkAllCameOnce(kHooks);
 }
 
-// Reporter's own thread does not even look, and the hooks still get their answers.
+// Watcher's own thread does not even look, and the hooks still get their answers.
 void NothingLostTest::whileItsOwnerIsBusy()
 {
     startIntake();

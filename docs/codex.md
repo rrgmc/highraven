@@ -27,7 +27,7 @@ Reference: <https://learn.chatgpt.com/codex/hooks.md>
 | `PreToolUse`, only for `^request_user_input` | `input.required` |
 | `PostToolUse` | `tool.end`, except of `request_user_input_async` |
 | `PostModelRequest`, `async` | `turn.error` when it failed and the transcript says that the turn ended so |
-| `Stop`, `Interrupt` | `turn.end`, with `end_turn` or `cancelled`. A reply that closes with a question makes it a [guess](reporter.md#a-turns-end) that it waits for me |
+| `Stop`, `Interrupt` | `turn.end`, with `end_turn` or `cancelled`. A reply that closes with a question makes it a [guess](watcher.md#a-turns-end) that it waits for me |
 | `SubagentStart`, `SubagentStop` | `subagent.start`, `subagent.end` |
 | `PreCompact` | `context.compact` |
 | `SessionEnd` | `session.end`, spooled first |
@@ -76,7 +76,7 @@ The tool is `update_plan`. Its `PostToolUse` has the whole list in `tool_input` 
 enabled = true
 ```
 
-Reporter leaves the file to Codex, over `codex app-server` (0.179.0, Windows, `src/reporter/CodexServer`):
+Reporter leaves the file to Codex, over `codex app-server` (0.179.0, Windows, `src/watcher/CodexServer`):
 
 - `config/value/write` with the `keyPath` `tools.update_plan.enabled` changes only that. Comments and all else stay, except that an inline `tools = {…}` becomes a section. A file that is not valid TOML is refused and left alone.
 - `config/read` leaves the setting out of its merged `config`. With `includeLayers` it is in `layers`, the strongest first.

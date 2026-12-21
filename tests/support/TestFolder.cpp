@@ -49,7 +49,7 @@ std::unique_ptr<QLockFile> keepPorts(const QString &data)
     lock->setStaleLockTime(0); // only with the process that has it
     if (!lock->tryLock(0))
         return nullptr;
-    if (!isUdpFree(ports.discovery) || !isTcpFree(ports.collector) || !isTcpFree(ports.reporter))
+    if (!isUdpFree(ports.discovery) || !isTcpFree(ports.collector) || !isTcpFree(ports.watcher))
         return nullptr;
     return lock;
 }

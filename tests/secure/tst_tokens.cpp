@@ -26,7 +26,7 @@ void TokensTest::makesOneOfEachKind()
 {
     QSet<QByteArray> seen;
     for (int i = 0; i < 100; ++i) {
-        for (const TokenKind kind : {TokenKind::Reporter, TokenKind::Ui, TokenKind::Collector}) {
+        for (const TokenKind kind : {TokenKind::Watcher, TokenKind::Ui, TokenKind::Collector}) {
             const QByteArray token = newToken(kind);
             QCOMPARE(kindOfToken(token), kind);
             QVERIFY(!seen.contains(token));
@@ -43,7 +43,7 @@ void TokensTest::makesOneOfEachKind()
 void TokensTest::knowsTheForm_data()
 {
     QTest::addColumn<QByteArray>("token");
-    const QByteArray good = newToken(TokenKind::Reporter);
+    const QByteArray good = newToken(TokenKind::Watcher);
     QTest::newRow("empty") << QByteArray();
     QTest::newRow("another prefix") << "hrx_" + good.sliced(4);
     QTest::newRow("too short") << good.chopped(1);
@@ -61,10 +61,10 @@ void TokensTest::knowsTheForm()
 
 void TokensTest::storesAHash()
 {
-    const QByteArray token = newToken(TokenKind::Reporter);
+    const QByteArray token = newToken(TokenKind::Watcher);
     const TokenHash hash = TokenHash::of(token);
     QVERIFY(hash.matches(token));
-    QVERIFY(!hash.matches(newToken(TokenKind::Reporter)));
+    QVERIFY(!hash.matches(newToken(TokenKind::Watcher)));
     QVERIFY(!hash.matches(token.chopped(1)));
     QVERIFY(!hash.matches(QByteArray()));
 

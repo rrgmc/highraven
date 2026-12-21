@@ -235,10 +235,10 @@ void CollectorLink::found(const HostPort &place, const PinnedAnswer &answer)
         setState(State::Refused, u"it does not know this computer's token: pair again"_s);
 }
 
-// Only Reporter keeps them in the file, so that the programs of this computer do not all ask.
+// Only Watcher keeps them in the file, so that the programs of this computer do not all ask.
 void CollectorLink::askSuccessors()
 {
-    if (m_kind != TokenKind::Reporter || m_isAskingSuccessors ||
+    if (m_kind != TokenKind::Watcher || m_isAskingSuccessors ||
         m_announced <= m_collector.successors.revision)
         return;
     m_isAskingSuccessors = true;

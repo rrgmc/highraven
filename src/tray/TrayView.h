@@ -22,7 +22,7 @@ struct TrayView {
 };
 
 // From what the programs answer to {"do": "status"}.
-TrayView reporterView(const QJsonObject &status);
+TrayView watcherView(const QJsonObject &status);
 TrayView collectorView(const QJsonObject &status);
 
 // The name and the lines, cut to what Windows shows of a tool tip (127 UTF-16 units).

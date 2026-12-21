@@ -68,10 +68,10 @@ jobs:
       # notify, which only sleep or run in one thread. A group takes one line per entry: hence the
       # repeated name.
       groups: |
-        sanitizers: src/hook src/reporter src/collector src/paired src/platform/core src/protocol
+        sanitizers: src/hook src/watcher src/collector src/paired src/platform/core src/protocol
         sanitizers: src/forge src/notices src/platform/channel
         sanitizers: apps/highraven-hook apps/highraven-reporter apps/highraven-collector
-        sanitizers: tests/hook tests/reporter tests/collector tests/paired tests/platform_core
+        sanitizers: tests/hook tests/watcher tests/collector tests/paired tests/platform_core
         sanitizers: tests/protocol tests/forge tests/notices tests/platform_channel tests/handover
         sanitizers: tests/programs tests/support
         sanitizers: tools/linux/ scripts/setup.sh CMakePresets.json cmake/HighRavenTargets.cmake

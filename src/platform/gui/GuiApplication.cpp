@@ -18,7 +18,7 @@ namespace
 QString desktopFileName(App app)
 {
     switch (app) {
-    case App::Reporter:
+    case App::Watcher:
         return QStringLiteral("highraven-reporter-tray");
     case App::Collector: // has no window
     case App::Ui:

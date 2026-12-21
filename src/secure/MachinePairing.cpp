@@ -77,7 +77,7 @@ std::optional<MachineTokens> MachinePairing::tokensIn(const QJsonObject &answer)
     const MachineTokens tokens{answer.value("reporter_token"_L1).toString().toUtf8(),
                                answer.value("ui_token"_L1).toString().toUtf8(),
                                answer.value("collector_token"_L1).toString().toUtf8()};
-    if (kindOfToken(tokens.reporter) != TokenKind::Reporter ||
+    if (kindOfToken(tokens.watcher) != TokenKind::Watcher ||
         kindOfToken(tokens.ui) != TokenKind::Ui ||
         (!tokens.collector.isEmpty() && kindOfToken(tokens.collector) != TokenKind::Collector))
         return std::nullopt;

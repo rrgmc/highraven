@@ -17,7 +17,7 @@ struct HookProcess {
 
 // What runs this hook: its parent first, then the parent's parent, at most `limit` of them. It ends
 // where one is gone or cannot be seen, so it is empty when the hook has lost its parent already.
-// The hook does not know which of them is the agent: that is Reporter's to say.
+// The hook does not know which of them is the agent: that is Watcher's to say.
 std::vector<HookProcess> hookAncestors(std::size_t limit = 8);
 
 // Where these IDs mean something, or empty where that is the whole computer: the same as

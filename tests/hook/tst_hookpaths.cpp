@@ -58,10 +58,10 @@ void HookPathsTest::agrees()
     QCOMPARE(text(hook.root()), app.root());
     // A root such as "/" or "C:/" ends in a slash, which AppPaths doubles and the system ignores.
     QCOMPARE(text(hook.spoolFolder()), QDir::cleanPath(app.spoolFolder()));
-    QCOMPARE(text(hook.reporterEndpointFile()), QDir::cleanPath(app.reporterEndpointFile()));
+    QCOMPARE(text(hook.watcherEndpointFile()), QDir::cleanPath(app.watcherEndpointFile()));
     QCOMPARE(text(hook.settingsFile()), QDir::cleanPath(app.hookSettingsFile()));
-    QCOMPARE(text(hook.reporterStartFile()), QDir::cleanPath(app.reporterStartFile()));
-    QCOMPARE(text(hook.reporterLockFile()), QDir::cleanPath(app.lockFile(App::Reporter)));
+    QCOMPARE(text(hook.watcherStartFile()), QDir::cleanPath(app.watcherStartFile()));
+    QCOMPARE(text(hook.watcherLockFile()), QDir::cleanPath(app.lockFile(App::Watcher)));
 }
 
 void HookPathsTest::agreesOnTheInstalledCopy()
@@ -71,7 +71,7 @@ void HookPathsTest::agreesOnTheInstalledCopy()
     QVERIFY(!app.root().isEmpty());
     QCOMPARE(text(hook.root()), app.root());
     QCOMPARE(text(hook.spoolFolder()), app.spoolFolder());
-    QCOMPARE(text(hook.reporterEndpointFile()), app.reporterEndpointFile());
+    QCOMPARE(text(hook.watcherEndpointFile()), app.watcherEndpointFile());
 }
 
 void HookPathsTest::dataWithoutAFolderGoesNowhere()

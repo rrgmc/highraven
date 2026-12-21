@@ -180,7 +180,7 @@ void MachinePairerTest::pairs()
     QCOMPARE(machine.paired->host, kHere);
     QCOMPARE(machine.paired->port, collector.server.port());
     QCOMPARE(collector.stored.size(), 1);
-    QVERIFY(collector.stored.first().reporterToken.matches(machine.paired->tokens.reporter));
+    QVERIFY(collector.stored.first().watcherToken.matches(machine.paired->tokens.watcher));
     QVERIFY(collector.stored.first().uiToken.matches(machine.paired->tokens.ui));
     QVERIFY(!machine.failure);
 }

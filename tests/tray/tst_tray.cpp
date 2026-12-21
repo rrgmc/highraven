@@ -40,7 +40,7 @@ QAction *entry(const QMenu &menu, const QString &text)
     return nullptr;
 }
 
-QJsonObject reporter(const QJsonObject &collector)
+QJsonObject watcher(const QJsonObject &collector)
 {
     return {{"collectors"_L1, QJsonArray{collector}}};
 }
@@ -59,8 +59,8 @@ private slots:
     void opensTheUi();
     void commandThatComesAndGoes();
     void switches();
-    void reporterViews_data();
-    void reporterViews();
+    void watcherViews_data();
+    void watcherViews();
     void collectorViews();
     void toolTipIsShort();
     void picturesDiffer();
@@ -97,7 +97,7 @@ Tray::Program TrayTest::program()
         return m_problem;
     };
     Tray::Program program;
-    program.app = App::Reporter;
+    program.app = App::Watcher;
     program.name = u"Example"_s;
     program.look = [this] { return m_view; };
     program.openUi = [this] { ++m_opened; };
@@ -221,33 +221,33 @@ void TrayTest::switches()
     QVERIFY(!action->isEnabled());
 }
 
-void TrayTest::reporterViews_data()
+void TrayTest::watcherViews_data()
 {
     QTest::addColumn<QJsonObject>("status");
     QTest::addColumn<Health>("health");
     QTest::addColumn<QString>("line");
     const QJsonObject good{{"name"_L1, "home"_L1}, {"reached"_L1, true}};
-    QTest::newRow("good") << reporter(good) << Health::Good << u"home: connected"_s;
-    QJsonObject offered = reporter({{"name"_L1, "home"_L1}, {"last_error"_L1, "gone"_L1}});
+    QTest::newRow("good") << watcher(good) << Health::Good << u"home: connected"_s;
+    QJsonObject offered = watcher({{"name"_L1, "home"_L1}, {"last_error"_L1, "gone"_L1}});
     offered.insert("offered"_L1, "laptop"_L1);
     QTest::newRow("another one") << offered << Health::Waiting
                                  << u"laptop could be used meanwhile"_s;
     QTest::newRow("none") << QJsonObject() << Health::Waiting << u"No collector is paired"_s;
-    QTest::newRow("starting") << reporter({{"name"_L1, "home"_L1}}) << Health::Starting
+    QTest::newRow("starting") << watcher({{"name"_L1, "home"_L1}}) << Health::Starting
                               << u"home: connecting..."_s;
-    QTest::newRow("away") << reporter({{"name"_L1, "home"_L1},
-                                       {"last_error"_L1, "refused"_L1},
-                                       {"queued"_L1, 12}})
+    QTest::newRow("away") << watcher({{"name"_L1, "home"_L1},
+                                      {"last_error"_L1, "refused"_L1},
+                                      {"queued"_L1, 12}})
                           << Health::Waiting << u"home: not reached, 12 events wait"_s;
-    QTest::newRow("lost") << reporter(
+    QTest::newRow("lost") << watcher(
                                  {{"name"_L1, "home"_L1}, {"reached"_L1, true}, {"dropped"_L1, 3}})
                           << Health::Trouble << u"home: 3 events were too many, and are lost"_s;
-    QJsonObject paused = reporter(good);
+    QJsonObject paused = watcher(good);
     paused.insert("paused"_L1, true);
     QTest::newRow("paused") << paused << Health::Waiting << u"Tracking is paused"_s;
     const QJsonObject list{{"agent"_L1, "Claude Code"_L1}, {"what"_L1, "the task list"_L1}};
     const QJsonObject use{{"agent"_L1, "Codex"_L1}, {"what"_L1, "the use of tokens"_L1}};
-    QJsonObject changed = reporter(good);
+    QJsonObject changed = watcher(good);
     changed.insert("unreadable"_L1, QJsonArray{list});
     QTest::newRow("a changed format")
         << changed << Health::Good << u"Cannot read the task list of Claude Code"_s;
@@ -256,12 +256,12 @@ void TrayTest::reporterViews_data()
                                  << u"Cannot read the task list of Claude Code, and 1 more"_s;
 }
 
-void TrayTest::reporterViews()
+void TrayTest::watcherViews()
 {
     QFETCH(const QJsonObject, status);
     QFETCH(const Health, health);
     QFETCH(const QString, line);
-    const TrayView view = reporterView(status);
+    const TrayView view = watcherView(status);
     QCOMPARE(view.health, health);
     QCOMPARE(view.lines.last(), line);
 }
@@ -308,7 +308,7 @@ void TrayTest::picturesDiffer()
 {
     for (const bool oneColour : {false, true}) {
         QList<QImage> seen;
-        for (const App app : {App::Reporter, App::Collector}) {
+        for (const App app : {App::Watcher, App::Collector}) {
             for (const Health health :
                  {Health::Good, Health::Starting, Health::Waiting, Health::Trouble}) {
                 const QIcon icon = trayPicture(app, health, oneColour);

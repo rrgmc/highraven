@@ -12,11 +12,11 @@ using namespace highraven;
 namespace
 {
 
-constexpr App kApps[] = {App::Reporter, App::Collector, App::Ui};
+constexpr App kApps[] = {App::Watcher, App::Collector, App::Ui};
 
 QStringList everyPath(const AppPaths &paths)
 {
-    QStringList all{paths.spoolFolder(), paths.reporterEndpointFile()};
+    QStringList all{paths.spoolFolder(), paths.watcherEndpointFile()};
     for (const App app : kApps)
         all << paths.dataFolder(app) << paths.configFile(app) << paths.lockFile(app)
             << paths.cacheFolder(app);
@@ -48,7 +48,7 @@ void AppPathsTest::installedCopy()
     const AppPaths::Ports ports = paths.ports();
     QCOMPARE(ports.discovery, 47610);
     QCOMPARE(ports.collector, 47611);
-    QCOMPARE(ports.reporter, 47612);
+    QCOMPARE(ports.watcher, 47612);
     QCOMPARE(paths.titled(QStringLiteral("High Raven")), QStringLiteral("High Raven"));
     QVERIFY(paths.arguments().isEmpty());
 }
@@ -86,9 +86,9 @@ void AppPathsTest::portsOfManyFolders()
     for (int i = 0; i < 1000; ++i) {
         const AppPaths paths(QStringLiteral("/highraven-test/%1").arg(i));
         const AppPaths::Ports ports = paths.ports();
-        QVERIFY(ports.discovery >= 20000 && ports.reporter < 30000);
+        QVERIFY(ports.discovery >= 20000 && ports.watcher < 30000);
         QCOMPARE(ports.collector, ports.discovery + 1);
-        QCOMPARE(ports.reporter, ports.discovery + 2);
+        QCOMPARE(ports.watcher, ports.discovery + 2);
         QCOMPARE(ports.discovery, paths.ports().discovery);
     }
 }
@@ -112,11 +112,11 @@ void AppPathsTest::sameMarkBeforeAndAfterTheFolderIsMade()
 {
     const QTemporaryDir folder;
     const AppPaths paths(folder.filePath(QStringLiteral("New/Folder")));
-    const QString name = paths.socketName(App::Reporter);
-    const quint16 port = paths.ports().reporter;
+    const QString name = paths.socketName(App::Watcher);
+    const quint16 port = paths.ports().watcher;
     QVERIFY(QDir().mkpath(paths.root()));
-    QCOMPARE(paths.socketName(App::Reporter), name);
-    QCOMPARE(paths.ports().reporter, port);
+    QCOMPARE(paths.socketName(App::Watcher), name);
+    QCOMPARE(paths.ports().watcher, port);
 }
 
 void AppPathsTest::followsLinks()

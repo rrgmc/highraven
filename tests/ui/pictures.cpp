@@ -24,8 +24,6 @@
 #include "platform/gui/AppPicture.h"
 #include "platform/gui/GuiApplication.h"
 #include "protocol/ProtocolVersion.h"
-#include "reporter/ClaudeHooks.h"
-#include "reporter/Reporter.h"
 #include "samples/SampleSessions.h"
 #include "secure/PinnedClient.h"
 #include "secure/Tls.h"
@@ -33,9 +31,9 @@
 #include "support/FakeCodex.h"
 #include "tray/AgentsDialog.h"
 #include "tray/OwnCollector.h"
-#include "tray/ReporterSettingsDialog.h"
 #include "tray/Tray.h"
 #include "tray/TrayPicture.h"
+#include "tray/WatcherSettingsDialog.h"
 #include "ui/CollectorButton.h"
 #include "ui/MainWindow.h"
 #include "ui/NotificationsButton.h"
@@ -60,6 +58,8 @@
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/SessionDetails.h"
 #include "ui/style/AppStyle.h"
+#include "watcher/ClaudeHooks.h"
+#include "watcher/Watcher.h"
 
 #include <QAbstractItemView>
 #include <QApplication>
@@ -128,7 +128,7 @@ void drawTrayIcons(const QString &file, bool dark)
     QPainter painter(&sheet);
     int row = 0;
     for (const bool oneColour : {false, true}) {
-        for (const App app : {App::Ui, App::Reporter, App::Collector}) {
+        for (const App app : {App::Ui, App::Watcher, App::Collector}) {
             int column = 0;
             for (const Health health :
                  {Health::Good, Health::Starting, Health::Waiting, Health::Trouble}) {
@@ -165,7 +165,7 @@ void drawAppIcons(const QString &file, bool dark)
     sheet.fill(dark ? QColor(0x20, 0x20, 0x20) : QColor(0xf0, 0xf0, 0xf0));
     QPainter painter(&sheet);
     int y = 12;
-    for (const App app : {App::Ui, App::Reporter}) {
+    for (const App app : {App::Ui, App::Watcher}) {
         int x = 12;
         for (const int size : {16, 20, 24, 32, 40, 48, 64, 128, 256}) {
             painter.drawImage(x, y, appPicture(app, size));
@@ -253,7 +253,7 @@ struct Pictures {
             drawNoticeStrips(folder.filePath("notice-strips.png"));
         drawTrayIcons(folder.filePath(theme + "-tray-icons.png"), theme == "dark");
         Tray::Program program;
-        program.app = App::Reporter;
+        program.app = App::Watcher;
         program.name = "High Raven Reporter";
         program.look = [] {
             return TrayView{.health = TrayView::Health::Waiting,
@@ -1006,12 +1006,12 @@ struct Pictures {
         const AppPaths paths(folderOfThem.filePath(QStringLiteral("data")));
         const QString home = folderOfThem.filePath(QStringLiteral("home"));
         QDir().mkpath(home + "/.claude/projects");
-        Reporter reporter(paths, Reporter::Options());
-        if (reporter.start() != InstanceLock::Result::Taken)
-            qWarning("no Reporter: %s", qPrintable(reporter.errorString()));
-        ReporterSettingsDialog ofReporter(reporter, paths, home);
-        pages(ofReporter, "settings-reporter-");
-        ofReporter.hide();
+        Watcher watcher(paths, Watcher::Options());
+        if (watcher.start() != InstanceLock::Result::Taken)
+            qWarning("no Reporter: %s", qPrintable(watcher.errorString()));
+        WatcherSettingsDialog ofWatcher(watcher, paths, home);
+        pages(ofWatcher, "settings-reporter-");
+        ofWatcher.hide();
 
         Collector collector(paths, Collector::Options());
         if (collector.start() != InstanceLock::Result::Taken)
@@ -1024,11 +1024,11 @@ struct Pictures {
         options.starter.hasService = [] { return false; };
         OwnCollector own(paths, options);
         wait([&] { return !own.starter().status().isEmpty(); });
-        ReporterSettingsDialog ofApp(reporter, paths, home, &own);
+        WatcherSettingsDialog ofApp(watcher, paths, home, &own);
         wait([&] { return ofApp.isLoaded(); });
         pages(ofApp, "settings-app-");
         ofApp.findChild<QLineEdit *>("name")->setText("Attic");
-        ofApp.showPage(ReporterSettingsDialog::kCollectorPage);
+        ofApp.showPage(WatcherSettingsDialog::kCollectorPage);
         take(ofApp, "settings-app-restart");
         ofApp.hide();
 
@@ -1047,10 +1047,10 @@ struct Pictures {
                              {}});
             },
             &error);
-        ReporterSettingsDialog toSecondary(reporter, paths, home, &own);
+        WatcherSettingsDialog toSecondary(watcher, paths, home, &own);
         wait([&] { return toSecondary.isLoaded(); });
         toSecondary.show();
-        toSecondary.showPage(ReporterSettingsDialog::kCollectorPage);
+        toSecondary.showPage(WatcherSettingsDialog::kCollectorPage);
         auto *roles = toSecondary.findChild<QComboBox *>("role");
         roles->setCurrentIndex(roles->findData(int(CollectorRole::Secondary)));
         auto *primary = toSecondary.findChild<QComboBox *>("primary");
@@ -1062,14 +1062,14 @@ struct Pictures {
         take(toSecondary, "settings-app-secondary-waiting");
         toSecondary.reject();
 
-        secondary(reporter, home);
+        secondary(watcher, home);
 
         // Off, in a folder with no collector.
         const AppPaths elsewhere(folderOfThem.filePath(QStringLiteral("off")));
         OwnCollector off(elsewhere, options);
-        ReporterSettingsDialog ofAppOff(reporter, elsewhere, home, &off);
+        WatcherSettingsDialog ofAppOff(watcher, elsewhere, home, &off);
         ofAppOff.show();
-        ofAppOff.showPage(ReporterSettingsDialog::kCollectorPage);
+        ofAppOff.showPage(WatcherSettingsDialog::kCollectorPage);
         take(ofAppOff, "settings-app-off");
         auto *role = ofAppOff.findChild<QComboBox *>("role");
         role->setCurrentIndex(role->findData(int(CollectorRole::Primary)));
@@ -1080,7 +1080,7 @@ struct Pictures {
     // This computer's collector as a secondary of a primary in this process, which copies, is asked
     // to become the primary, and is removed there (docs/one-app.md, "When the primary is gone for
     // good").
-    void secondary(Reporter &reporter, const QString &home) const
+    void secondary(Watcher &watcher, const QString &home) const
     {
         const QTemporaryDir folderOfThem;
         const AppPaths there(folderOfThem.filePath(QStringLiteral("home")));
@@ -1172,10 +1172,10 @@ struct Pictures {
         wait([&] { return !own.starter().status().isEmpty(); });
 
         const auto show = [&](const QString &name) {
-            ReporterSettingsDialog dialog(reporter, paths, home, &own);
+            WatcherSettingsDialog dialog(watcher, paths, home, &own);
             wait([&] { return dialog.isLoaded(); });
             dialog.show();
-            dialog.showPage(ReporterSettingsDialog::kCollectorPage);
+            dialog.showPage(WatcherSettingsDialog::kCollectorPage);
             take(dialog, name);
             if (name == "settings-app-secondary") {
                 dialog.findChild<QAbstractButton *>("makePrimary")->click();
