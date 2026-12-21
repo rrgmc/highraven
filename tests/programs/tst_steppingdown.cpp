@@ -11,6 +11,7 @@
 #include "secure/MachinePairer.h"
 #include "secure/PinnedClient.h"
 #include "secure/Tls.h"
+#include "support/Wait.h"
 #include "tray/CollectorRole.h"
 
 #include <QDateTime>
@@ -20,7 +21,6 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSignalSpy>
-#include <QTest>
 
 #include <chrono>
 #include <cstdio>
@@ -113,7 +113,7 @@ QJsonObject fileOf(const CollectorProgram &collector)
 // Once the limit is over it says why.
 #define WAIT_UNTIL(condition, limit)                                                               \
     do {                                                                                           \
-        if (!QTest::qWaitFor([&] { return condition; }, limit)) {                                  \
+        if (!waitUntil([&] { return condition; }, std::chrono::milliseconds(limit))) {             \
             step(("in vain: " #condition "\n" + QJsonDocument(home.status()).toJson() +            \
                   QJsonDocument(laptop.status()).toJson())                                         \
                      .constData());                                                                \
@@ -149,7 +149,7 @@ void SteppingDownTest::stepsDownForItsSecondary()
         MachinePairer own(u"home"_s);
         QSignalSpy paired(&own, &MachinePairer::paired);
         own.startLocally(home.paths().dataFolder(App::Collector));
-        QVERIFY(QTest::qWaitFor([&] { return paired.count() == 1; }, 60000));
+        QVERIFY(waitUntil([&] { return paired.count() == 1; }, 60s));
     }
     const Machine machine(u"laptop"_s);
     pairWith(machine, home, {home.place()});
