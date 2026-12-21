@@ -100,6 +100,10 @@ void SessionDelegate::arrangeGroup(RowDrawing &drawing, const SessionRow &row, i
         arrow->share = row.isCollapsed ? 0 : 1;
     if (!row.colour.isEmpty())
         line.dot(QColor(row.colour));
+    if (row.isPinned) {
+        if (RowPart *pin = line.icon(icons::Icon::Pin, Look::Dim))
+            pin->toolTip = tr("Pinned to the top");
+    }
     // The counts matter more than the end of a long name.
     const QString count = QString::number(row.count);
     int needed = style.width(count, Look::Dim) + RowLine::kGap;

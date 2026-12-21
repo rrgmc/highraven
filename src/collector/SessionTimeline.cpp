@@ -231,6 +231,10 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     if (event.open)
         m_session.open = *event.open;
     if (event.tasks) {
+        if (event.tasks->isEmpty())
+            m_session.tasksSince = kNoTime;
+        else if (beginsAnew(m_session.tasks, *event.tasks))
+            m_session.tasksSince = event.time; // one begun before it was kept gets none
         m_session.tasks = *event.tasks;
         m_session.tasksAt = event.time;
     }

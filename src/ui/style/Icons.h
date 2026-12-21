@@ -35,6 +35,7 @@ enum class Icon {
     Resume,
     Categories,
     Settings,
+    Pin, // a group kept at the top
     // Panel types
     Sessions,
     Activity,

@@ -356,6 +356,22 @@ An agent can stop keeping its list of tasks, most often after its context was co
 
 `Session::tasksMayBeOutOfDate()` in `src/protocol` is the rule, for every app.
 
+### When a list of tasks may end
+
+A session also says when its list began, so that a UI can tell at what pace its steps go:
+
+| Field | What |
+|---|---|
+| `tasks_since` | the time of the event that began the current list. There while the list is not empty and its beginning is known |
+
+- **A list begins anew** when the one before was empty or over (every step done or failed), or when it has fewer steps done than the one before: the agent started on other work. Steps added or reworded on the way keep the beginning. A list that began before the collector kept `tasks_since` has none until the next one begins.
+- **The time left** is the time that the finished steps took, from `tasks_since` to the start of the step in progress (or to `tasks_at` between two steps), divided by how many are done, times the steps still to do, the one in progress included, less how long that one goes on already. Never below nothing: a step that takes longer than the others may end any moment.
+- **There is none** without a step done to go by, for a list that is over or [may be out of date](#how-old-a-list-of-tasks-is), and for a session that ended.
+- **It is time on the clock,** waits for an answer included: the list does not say what each step spent.
+- Like `tasks_at` it comes from events that the collector has already, and is kept in a session's base.
+
+`Session::timeLeft()` in `src/protocol` is the rule, for every app.
+
 ### Pull requests in a session
 
 A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-requests-and-ci) about its repositories. It is left out when nothing is known, and the UI draws what is there:
