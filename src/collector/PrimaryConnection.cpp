@@ -128,6 +128,11 @@ void PrimaryConnection::take(const KnownCollector &known)
     m_link->setPaused(false);
 }
 
+bool PrimaryConnection::isAtASecondary() const
+{
+    return m_state == State::Away && m_link && m_link->isOthersOff();
+}
+
 void PrimaryConnection::linkChanged()
 {
     if (!m_link || m_takenBack)

@@ -24,6 +24,9 @@ struct Access {
     bool copySettings = false;
 
     qint64 machine = 0; // whose token it is; 0 for none of the machines'
+    // The machine is another computer, not the collector's own. A secondary refuses them while its
+    // switch is off (docs/one-app.md, "A secondary for other computers").
+    bool isOtherComputer = false;
     // The token was right once. Its machine was removed, and is told so.
     bool wasRemoved = false;
     // The token of a secondary that was taken back. Its machine is still paired.
@@ -45,6 +48,7 @@ public:
         TokenHash reporterToken;
         TokenHash uiToken;
         bool wasRemoved = false;
+        bool isLocal = false; // the collector's own computer, paired by its pairing.json
         // Of its collector while it may be a secondary, and null otherwise.
         TokenHash collectorToken{};
         TokenHash revokedCollectorToken{}; // the last one that was taken back

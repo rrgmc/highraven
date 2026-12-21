@@ -45,11 +45,13 @@ public:
     struct Config {
         QByteArray json;
     };
-    // That of a secondary of "Home".
-    static Config secondary(const QByteArray &more = {})
+    // That of a secondary of "Home". The machine of the tests is another computer, which it
+    // refuses unless it takes other computers (docs/one-app.md, "A secondary for other computers").
+    static Config secondary(const QByteArray &more = {}, bool takesOthers = true)
     {
         return {R"({"role": "secondary", "primary": {"name": "Home", "fingerprint": ")" +
-                kPrimaryFingerprint.toLatin1() + R"("})" + more + "}"};
+                kPrimaryFingerprint.toLatin1() + R"("}, "other_computers": )" +
+                (takesOthers ? "true" : "false") + more + "}"};
     }
 
     explicit TestServer(const LiveStream::Timing &timing = {},
