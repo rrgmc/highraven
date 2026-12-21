@@ -4,8 +4,9 @@
 
 #include <QCoreApplication>
 #include <QDir>
-#include <QElapsedTimer>
 #include <QFile>
+
+#include <algorithm>
 
 namespace highraven
 {
@@ -76,39 +77,74 @@ HookCrowd::~HookCrowd()
         hook->waitForFinished();
 }
 
-bool HookCrowd::start()
+bool HookCrowd::start(QString *why)
 {
+    m_started.start();
     for (const auto &hook : m_hooks)
         hook->start();
-    for (const auto &hook : m_hooks) {
-        if (!hook->waitForStarted())
+    for (std::size_t i = 0; i < m_hooks.size(); ++i) {
+        if (!m_hooks[i]->waitForStarted()) {
+            *why = QStringLiteral("hook %1 of %2 did not start: %3")
+                       .arg(static_cast<int>(i) + 1)
+                       .arg(static_cast<int>(m_hooks.size()))
+                       .arg(m_hooks[i]->errorString());
             return false;
+        }
     }
     return true;
 }
 
-void HookCrowd::release()
+bool HookCrowd::release(QString *why)
 {
+    for (std::size_t i = 0; i < m_hooks.size(); ++i) {
+        if (m_hooks[i]->state() != QProcess::Running) {
+            *why =
+                QStringLiteral("hook %1 of %2 ended before its input, which came %3 ms after the "
+                               "start of the first")
+                    .arg(static_cast<int>(i) + 1)
+                    .arg(static_cast<int>(m_hooks.size()))
+                    .arg(m_started.elapsed());
+            return false;
+        }
+    }
     int number = m_first;
     for (const auto &hook : m_hooks) {
         hook->write(hookInput(number++, m_padding));
         hook->closeWriteChannel();
     }
+    return true;
 }
 
-bool HookCrowd::wait()
+bool HookCrowd::wait(QDeadlineTimer deadline, QString *why)
 {
-    QElapsedTimer time;
-    time.start();
-    for (const auto &hook : m_hooks) {
-        while (hook->state() != QProcess::NotRunning) {
-            if (time.hasExpired(60000))
+    for (std::size_t i = 0; i < m_hooks.size(); ++i) {
+        QProcess &hook = *m_hooks[i];
+        while (hook.state() != QProcess::NotRunning) {
+            if (deadline.hasExpired()) {
+                const auto running =
+                    std::count_if(m_hooks.cbegin(), m_hooks.cend(), [](const auto &other) {
+                        return other->state() != QProcess::NotRunning;
+                    });
+                *why = QStringLiteral("%1 of %2 hooks still run at the deadline")
+                           .arg(static_cast<int>(running))
+                           .arg(static_cast<int>(m_hooks.size()));
                 return false;
+            }
             QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents, 50);
         }
-        if (hook->exitStatus() != QProcess::NormalExit || hook->exitCode() != 0 ||
-            !hook->readAllStandardOutput().isEmpty())
+        const QByteArray output = hook.readAllStandardOutput();
+        if (hook.exitStatus() != QProcess::NormalExit || hook.exitCode() != 0 ||
+            !output.isEmpty()) {
+            *why =
+                QStringLiteral("hook %1 (event %2) ended with status %3, code %4, output \"%5\", "
+                               "errors \"%6\"")
+                    .arg(static_cast<int>(i) + 1)
+                    .arg(m_first + static_cast<int>(i))
+                    .arg(static_cast<int>(hook.exitStatus()))
+                    .arg(hook.exitCode())
+                    .arg(QString::fromUtf8(output), QString::fromUtf8(hook.readAllStandardError()));
             return false;
+        }
     }
     return true;
 }
