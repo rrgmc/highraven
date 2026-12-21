@@ -1,5 +1,6 @@
 #pragma once
 
+#include "collector/PrimaryConnection.h"
 #include "platform/core/Autostart.h"
 #include "platform/core/EcAppLog.h"
 #include "platform/core/InstanceLock.h"
@@ -27,7 +28,9 @@ class LiveStream;
 class Machines;
 class Ntfy;
 class PairingDesk;
+class PrimaryCopy;
 class ProgramChannel;
+class SettingsCopy;
 class SettingsDesk;
 class Store;
 struct CollectorConfig;
@@ -47,6 +50,8 @@ public:
         std::unique_ptr<Autostart> autostart;
         // How often the poller of GitHub and GitLab ticks by itself.
         std::chrono::milliseconds forgeTick = std::chrono::seconds(15);
+        // A secondary's, of its connection to the primary.
+        PrimaryConnection::Timing primary = {};
     };
     // The real ones, as far as this copy may have them.
     static Options systemOptions(const AppPaths &paths);
@@ -95,6 +100,8 @@ private:
     QString whyNotAt(const CollectorConfig &config) const;
     // The rules, notify and ntfy of `config`, at once.
     void takeShared(const CollectorConfig &config);
+    // A secondary's: the connection to its primary, and what it copies over it.
+    void copyFromPrimary(const CollectorConfig &config);
 
     const AppPaths m_paths;
     const Options m_options;
@@ -122,6 +129,9 @@ private:
     std::unique_ptr<DiscoveryResponder> m_discovery;
     std::unique_ptr<Ntfy> m_ntfy;
     std::unique_ptr<ProgramChannel> m_channel;
+    std::unique_ptr<PrimaryConnection> m_primary;
+    std::unique_ptr<SettingsCopy> m_settingsCopy;
+    std::unique_ptr<PrimaryCopy> m_primaryCopy;
     qint64 m_sentToPhone = 0; // the last notice
     QTimer m_tick;
     QTimer m_guess; // for the moment at which a silent tool counts as waiting

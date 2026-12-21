@@ -97,6 +97,7 @@ SharedSettings SettingsDesk::shared() const
         settings.primary = SharedSettings::Primary{m_running.primary->name,
                                                    m_running.primary->fingerprint.toString()};
         settings.copiedAt = m_running.primary->copiedAt;
+        settings.copy = m_copy;
     }
     settings.categories = m_board.categories();
     const QHash<QString, QString> &names = m_board.accountNames();
@@ -214,6 +215,29 @@ void SettingsDesk::noteChange()
         qWarning("cannot count a change of the settings: %s", qPrintable(error.message()));
     }
     emit changed();
+}
+
+void SettingsDesk::takeCopy(const CollectorConfig &copied)
+{
+    if (copied.rules != m_running.rules || copied.notices != m_running.notices) {
+        CollectorConfig next = m_running;
+        next.rules = copied.rules;
+        next.notices = copied.notices;
+        m_hooks.apply(next);
+    }
+    m_running.rules = copied.rules;
+    m_running.notices = copied.notices;
+    m_running.forges = copied.forges;
+    m_running.primary = copied.primary;
+    noteChange();
+}
+
+void SettingsDesk::setCopy(const SharedSettings::Copy &copy)
+{
+    if (copy == m_copy)
+        return;
+    m_copy = copy;
+    noteChange();
 }
 
 CollectorConfig SettingsDesk::file() const

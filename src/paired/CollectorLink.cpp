@@ -203,6 +203,7 @@ void CollectorLink::found(const HostPort &place, const PinnedAnswer &answer)
     m_client.setAddress(place.host, place.port);
     if (isNews)
         emit learned(known);
+    m_refusal = answer.status == 200 ? QString() : body.value("error"_L1).toString();
     if (answer.status == 200) {
         m_next.start(m_timing.lookEvery);
         setState(State::Answering);

@@ -40,6 +40,7 @@ const QString kLogStart = u"log_start"_s;
 const QString kSettingsRevision = u"settings_revision"_s;
 const QString kSettingsDigest = u"settings_digest"_s;
 const QString kWatchedKinds = u"watched_kinds"_s;
+const QString kCategoriesFrom = u"categories_from"_s;
 const QString kMarksChanged = u"marks_changed"_s;
 const QString kMarksFetched = u"marks_fetched"_s;
 
@@ -313,6 +314,34 @@ void Store::setProjectCategory(const QString &project, qint64 categoryId)
     run(u"INSERT INTO project_categories (project, category_id) VALUES (?, ?) "
         "ON CONFLICT(project) DO UPDATE SET category_id = excluded.category_id"_s,
         {project, categoryId});
+}
+
+void Store::replaceCopied(const Categories &categories, const QHash<QString, QString> &accountNames)
+{
+    // The foreign keys take the categories off the sessions, and the projects' defaults with them.
+    run(u"UPDATE sessions SET category_manual = 0 WHERE category_id IS NOT NULL"_s);
+    run(u"DELETE FROM project_categories"_s);
+    run(u"DELETE FROM categories"_s);
+    for (qsizetype i = 0; i < categories.categories.size(); ++i) {
+        const Category &category = categories.categories.at(i);
+        run(u"INSERT INTO categories (id, name, colour, position) VALUES (?, ?, ?, ?)"_s,
+            {category.id, category.name, category.colour, i + 1});
+    }
+    for (auto it = categories.projects.cbegin(); it != categories.projects.cend(); ++it)
+        setProjectCategory(it.key(), it.value());
+    run(u"DELETE FROM account_names"_s);
+    for (auto it = accountNames.cbegin(); it != accountNames.cend(); ++it)
+        setAccountName(it.key(), it.value());
+}
+
+QString Store::categoriesFrom() const
+{
+    return setting(kCategoriesFrom);
+}
+
+void Store::setCategoriesFrom(const QString &fingerprint)
+{
+    setSetting(kCategoriesFrom, fingerprint);
 }
 
 QHash<QString, QString> Store::accountNames() const

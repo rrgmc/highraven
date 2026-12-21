@@ -351,6 +351,7 @@ What a collector's settings window changes, through the API as every program bes
   "role": "secondary",             // or "primary": a config.json without a role means a primary
   "primary": {"name": "Home", "fingerprint": "…"}, // a secondary's alone, the one it copies from
   "copied_at": null,               // a secondary's alone: when it copied them last, or null
+  "copy": {"state": "failed", "error": "…"}, // a secondary's alone: how the copying goes
   "categories": { … },             // as GET /categories gives them, with the projects' defaults
   "accounts": [{"id": "0a1b", "name": "work"}], // the names given to accounts
   "rules": {"stuck": "20m", …},    // every one, as config.json names them
@@ -363,6 +364,7 @@ What a collector's settings window changes, through the API as every program bes
 - **The revision** grows with each change, whatever request made it: of the categories, the projects' defaults, the names of accounts, the tokens for GitHub and GitLab, and of `PUT /settings`. A `config.json` changed by hand counts at the next start. A session's own category or archive is no setting.
 - **The stream** says `settings` at each change, so that a client asks again.
 - **`primary` and `copied_at`** are there for a secondary only. Its settings are [read-only](#api), and the UI and the settings window turn their commands off and say where they are changed. A client skips keys and rules that it does not know, and takes an older collector that answers 404 for a primary.
+- **`copy`** is a secondary's alone too, and says how [its copying](#how-a-secondary-copies) goes: `waiting` (for the primary, with the last copy meanwhile), `copied`, `failed` (a set with a mistake in it, or another answer that copies nothing, with the `error` that the log has too), `upgrade` (the primary is too old to be copied from), `no_token` (its computer has no token of the primary for it) or `revoked` (taken back or removed; the copied tokens for GitHub and GitLab are deleted). A change of it grows the revision.
 
 `PUT /settings` changes `rules`, `notify` and `ntfy`, which count at once, and answers as `GET` does:
 
@@ -422,6 +424,15 @@ How it ends:
 - **Removing the machine** revokes all three: 401 `removed`, and `removed` on the stream.
 - **Either is the signal to delete the copied tokens** for GitHub and GitLab on the secondary. One that is lost or offline never gets it and keeps them, so the question on the primary says to revoke them at GitHub and GitLab too.
 - The collector keeps the hash of the last token that was taken back, only to answer `revoked` in place of `unauthorized`. A yes later never makes an old token work again: the machine gets a new one.
+
+#### How a secondary copies
+
+- **It finds its primary** as Reporter does: its computer's list of collectors (`reporter/collectors.json`) has the primary's token, its last address and those set by hand, and discovery looks for its fingerprint. The secondary reads the list itself, as a program of the same user, and looks at it again when it changes, so a new token counts at once. It keeps an address that it found in memory, and never writes the list.
+- **It follows the stream** with its token, and asks `GET /settings` at the first message of each connection, and again at each `settings`. Without the primary it goes on with the last copy, and tries again with growing pauses, from 2 s to 30 s.
+- **It takes the whole set in one transaction:** the categories with the primary's IDs, order and colours, the projects' defaults and the names of accounts in its database, and `rules`, `notify` and `forges` in its `config.json`, written before the transaction ends and put back if it fails, then `copied_at`. A set with a mistake in it changes nothing: an unknown kind of forge, a category without a name, a colour that is not `#rrggbb`, a project's default that is no category of the set, a rule that the secondary knows with a wrong value. Rules and notices that it does not know are kept in `config.json` and not used.
+- **Its own categories go** at the first copy from a primary. A session given a category by hand keeps it where the primary has one of the same name, with the primary's ID; any other loses it, and follows its project's default again, as when a category is deleted. After that, the IDs are the primary's, so a session keeps its category by ID.
+- **An older primary** answers 404 to `GET /settings`: the secondary says that it needs an upgrade, and goes on with what it has. One that is a secondary itself answers 409 `read_only`, and is not copied from.
+- **`revoked` or `removed`** on the stream, or 401 with either: it looks in its list for a newer token for 15 s, as a machine that asked again writes the new one after the old one's streams ended. With none, it deletes the copied tokens for GitHub and GitLab, keeps the rest, and stops copying until the list has a new token.
 
 ### Marks
 

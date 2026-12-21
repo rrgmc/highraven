@@ -44,6 +44,12 @@ QJsonObject SharedSettings::toJson() const
         json.insert("copied_at"_L1,
                     isSet(copiedAt) ? QJsonValue(timeToText(copiedAt)) : QJsonValue::Null);
     }
+    if (copy) {
+        QJsonObject state{{"state"_L1, copy->state}};
+        if (!copy->error.isEmpty())
+            state.insert("error"_L1, copy->error);
+        json.insert("copy"_L1, state);
+    }
     return json;
 }
 
@@ -57,6 +63,8 @@ std::optional<SharedSettings> SharedSettings::fromJson(const QJsonObject &json, 
             Primary{primary["name"_L1].toString(), primary["fingerprint"_L1].toString()};
         settings.copiedAt = timeFromText(json.value("copied_at"_L1).toString());
     }
+    if (const QJsonValue copy = json.value("copy"_L1); copy.isObject())
+        settings.copy = Copy{copy["state"_L1].toString(), copy["error"_L1].toString()};
     settings.categories = Categories::fromJson(json.value("categories"_L1).toObject());
     const QJsonArray accounts = json.value("accounts"_L1).toArray();
     for (const auto &account : accounts) {

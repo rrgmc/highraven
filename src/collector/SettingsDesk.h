@@ -56,6 +56,12 @@ public:
     // a database that fails is logged.
     void noteChange();
 
+    // A secondary has copied what config.json says now from its primary (collector/SettingsCopy.h):
+    // its rules and notify count at once, and when it was copied shows.
+    void takeCopy(const CollectorConfig &copied);
+    // How the copying goes, for GET /settings. Only on a secondary.
+    void setCopy(const SharedSettings::Copy &copy);
+
 signals:
     void changed();
 
@@ -72,6 +78,7 @@ private:
     CollectorConfig m_running;
     const Hooks m_hooks;
     Store::SettingsRevision m_revision;
+    SharedSettings::Copy m_copy{.state = QStringLiteral("waiting"), .error = {}};
 };
 
 } // namespace highraven

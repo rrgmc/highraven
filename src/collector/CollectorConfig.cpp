@@ -141,11 +141,14 @@ std::optional<CollectorConfig> CollectorConfig::parsed(const QJsonObject &json,
         error = u"a \"secondary\" needs the \"primary\" that it copies from"_s;
         return std::nullopt;
     }
-    const auto rules = Rules::fromJson(json.value("rules"_L1).toObject(), error);
+    // A secondary's are its primary's, which may know more of them: those are kept and not used
+    // (docs/one-app.md, "Copying").
+    const auto unknown = config.isSecondary() ? Rules::Unknown::Skip : Rules::Unknown::Refuse;
+    const auto rules = Rules::fromJson(json.value("rules"_L1).toObject(), error, unknown);
     if (!rules)
         return std::nullopt;
     config.rules = *rules;
-    const auto notices = NoticeRules::fromJson(json.value("notify"_L1), error);
+    const auto notices = NoticeRules::fromJson(json.value("notify"_L1), error, unknown);
     if (!notices)
         return std::nullopt;
     config.notices = *notices;
@@ -162,6 +165,12 @@ std::optional<CollectorConfig> CollectorConfig::parsed(const QJsonObject &json,
         return std::nullopt;
     config.ecapplog = *ecapplog;
     return config;
+}
+
+std::optional<CollectorConfig> CollectorConfig::fromJson(const AppPaths &paths,
+                                                         const QJsonObject &json, QString &error)
+{
+    return parsed(json, defaults(paths), error);
 }
 
 std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QString &error)
