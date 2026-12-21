@@ -89,7 +89,7 @@ A session's timeline is the same entries for that session alone.
 From a session's first event to its end, or now, each stretch is one of three:
 
 - **Working:** `working`, or `background` while subagents or a task of its own run.
-- **Waiting on me:** `needs_input`, `ready` or `error`.
+- **Waiting on me:** `needs_input`, `ready` or `error`. From [M19](milestones.md#idle) on, `ready` is idle: a finished turn asked nothing.
 - **Idle:** the rest: `idle`, a turn that waits only on CI, and a working spell from the moment it became possibly stuck, so a crashed session does not run up hours.
 
 It comes from the same replay as the feed, so late events correct it, and nothing new is stored. It covers only what the log keeps. Show it per session, per day for a session that spans several, and per hour below.
