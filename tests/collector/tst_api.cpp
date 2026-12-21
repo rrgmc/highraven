@@ -229,6 +229,15 @@ void ApiTest::givesSessions()
     QCOMPARE(server.get(u"/sessions/claude:s1"_s).json, session.toObject());
     QCOMPARE(server.get(u"/sessions/claude%3As1"_s).json, session.toObject());
     QCOMPARE(server.get(u"/sessions/claude:none"_s).status, 404);
+
+    // How old its list of tasks is, and when its context was compacted.
+    Event listed = s.tool(kNoon + 1min);
+    listed.tasks = QList<Task>{{u"Build"_s, Task::Status::InProgress, kNoon + 1min}};
+    server.board->apply({listed, s.event(EventType::ContextCompact, kNoon + 2min)});
+    const QJsonObject listing = server.get(u"/sessions/claude:s1"_s).json;
+    QCOMPARE(listing.value("tasks_at"_L1).toString(), u"2026-12-18T12:01:00.000Z"_s);
+    QCOMPARE(listing.value("compacted_at"_L1).toString(), u"2026-12-18T12:02:00.000Z"_s);
+    QVERIFY(Session::fromJson(listing).tasksMayBeOutOfDate());
 }
 
 void ApiTest::pagesHistoryAndActivity()
