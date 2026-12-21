@@ -19,6 +19,7 @@ namespace
 {
 
 constexpr qsizetype kMaxPulls = 50; // the most recently linked
+constexpr qsizetype kMaxTags = 5;   // the most recently pushed
 constexpr qsizetype kMaxPastTurns = 20;
 
 // How a session started and why it ended are shown only when they are plain words, never free text.
@@ -329,6 +330,16 @@ void SessionTimeline::link(const Event &event)
     }
     if (m_session.pulls.size() > kMaxPulls)
         m_session.pulls.resize(kMaxPulls);
+    // The first that an event names stays first.
+    for (auto it = event.tags.crbegin(); it != event.tags.crend(); ++it) {
+        const TagLink &tag = *it;
+        m_session.tags.removeIf([&tag](const TagLink &known) {
+            return known.repo == tag.repo && known.name == tag.name;
+        });
+        m_session.tags.prepend({tag.repo, tag.name, event.time});
+    }
+    if (m_session.tags.size() > kMaxTags)
+        m_session.tags.resize(kMaxTags);
 }
 
 void SessionTimeline::follow(const Event &event, const Rules &rules)

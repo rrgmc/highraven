@@ -64,6 +64,18 @@ QList<DueNotice> dueNotices(const QList<ForgeSession> &sessions, const ForgeTabl
             if (rules.ciFailed && hasNewFailure(old->status, latest->status))
                 add(session.id, u"ci_failed"_s, repo + u'@' + latest->status.headSha);
         }
+        // A release's failure is the session's, also on the default branch.
+        for (const ForgeSession::Tag &tag : session.tags) {
+            const QString sha = after.tags.value(tag.tag).sha;
+            const ForgeTables::CommitKey key{tag.tag.first, sha};
+            const auto old = before.commits.constFind(key);
+            const auto latest = changed.commits.constFind(key);
+            if (!rules.ciFailed || sha.isEmpty() || old == before.commits.constEnd() ||
+                latest == changed.commits.constEnd() || !isComparable(*old, now) ||
+                !hasFailed(latest->checks) || hasFailed(old->checks))
+                continue;
+            add(session.id, u"ci_failed"_s, tag.tag.first + u'@' + sha);
+        }
         for (const ForgeSession::Line &line : session.lines) {
             const ForgeTables::CommitKey key{line.repo, line.headSha};
             const auto old = before.commits.constFind(key);
