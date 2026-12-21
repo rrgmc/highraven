@@ -110,6 +110,10 @@ public:
         // its collector that `to` has, and its addresses. The yes for `from` is done. False when
         // `from` is not on the list.
         bool moveTo(const Fingerprint &from, const KnownCollector &to, const QDateTime &at);
+        // The collector on the list that took the place of `from`, which is no longer on it,
+        // through each move this computer made since (docs/protocol.md, "The secondaries move").
+        // Nothing while `from` is on the list, or when there was no such move.
+        const KnownCollector *movedTo(const Fingerprint &from) const;
 
         bool operator==(const Content &) const = default;
     };
