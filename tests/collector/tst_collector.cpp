@@ -408,11 +408,33 @@ void CollectorTest::keepsASecondaryToThisComputer()
         return address.protocol() == QAbstractSocket::IPv4Protocol && !address.isLoopback() &&
                !address.isLinkLocal();
     });
-    if (other != addresses.end()) {
+    if (other == addresses.end())
+        return;
+    const auto reaches = [&other](quint16 port) {
         QTcpSocket socket;
-        socket.connectToHost(*other, collector.port());
-        QVERIFY2(!socket.waitForConnected(5000), qPrintable(other->toString()));
-    }
+        socket.connectToHost(*other, port);
+        const bool isConnected = socket.waitForConnected(5000);
+        qInfo("%s, port %d: %s", qPrintable(other->toString()), int(port),
+              isConnected ? "connected" : qPrintable(socket.errorString()));
+        return isConnected;
+    };
+    // What this computer does with a listener of loopback alone, and with a port where nothing
+    // listens: a filter of the network on it may take every connection.
+    QTcpServer here;
+    QVERIFY(here.listen(QHostAddress::LocalHost, 0));
+    QTcpServer gone;
+    QVERIFY(gone.listen(QHostAddress::LocalHost, 0));
+    const quint16 free = gone.serverPort();
+    gone.close();
+    const bool reachesFree = reaches(free);
+    const bool reachesHere = reaches(here.serverPort());
+    const bool reachesCollector = reaches(collector.port());
+    QCOMPARE(reachesCollector, reachesHere);
+    if (reachesFree || reachesHere)
+        qWarning("this computer connects to its own address where nothing listens there, so "
+                 "this cannot tell");
+    else
+        QVERIFY(!reachesCollector);
 }
 
 void CollectorTest::keepsItsConfigFromOthers()
