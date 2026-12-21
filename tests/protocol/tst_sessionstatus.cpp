@@ -67,6 +67,10 @@ private slots:
     void needsAllToBeMerged();
     void knowsWorkWithoutAPull();
     void waitsOnWhatItArmed();
+    void waitsBesideTheWork_data();
+    void waitsBesideTheWork();
+    void aMergeItArmedHidesNothing();
+    void goesOverTheWire();
     void isMadeHereForAnOlderCollector();
     void dependsOnMeOrNot();
     void saysWhy_data();
@@ -244,10 +248,138 @@ void SessionStatusTest::waitsOnWhatItArmed()
     QCOMPARE(status.reason, Reason::Checks);
     QCOMPARE(status.pull, pull(8).url);
 
+    // A trouble waits beside the wait, which it ends at the next poll (M20).
     session.forge.first().pulls.first().mergeable = u"conflicting"_s;
-    QCOMPARE(statusOf(session).kind, Kind::PullBlocked);
+    SessionStatuses statuses = statusesOf(session, kPrompt, 1min);
+    QCOMPARE(statuses.status.kind, Kind::Waiting);
+    QCOMPARE(statuses.afterWork->kind, Kind::PullBlocked);
     session.subagents = 1;
-    QCOMPARE(statusOf(session).kind, Kind::Working);
+    statuses = statusesOf(session, kPrompt, 1min);
+    QCOMPARE(statuses.status.kind, Kind::Working);
+    QCOMPARE(statuses.afterWork->kind, Kind::PullBlocked);
+}
+
+// docs/milestones.md, M20 "The second status": each row of its table, while the session is at work
+// in each way, and after it.
+void SessionStatusTest::waitsBesideTheWork_data()
+{
+    QTest::addColumn<PullStatus>("pull");
+    QTest::addColumn<bool>("isPull"); // or else work on a branch with none
+    QTest::addColumn<Kind>("kind");
+    PullStatus blocked = pull(8);
+    blocked.mergeable = u"conflicting"_s;
+    PullStatus failed = pull(8);
+    failed.checks->failed = 1;
+    PullStatus draft = pull(8);
+    draft.draft = true;
+    PullStatus queued = pull(8);
+    queued.mergeQueue = 1;
+    QTest::newRow("blocked") << blocked << true << Kind::PullBlocked;
+    QTest::newRow("a failed check") << failed << true << Kind::PullBlocked;
+    QTest::newRow("ready to merge") << pull(8) << true << Kind::ReadyToMerge;
+    QTest::newRow("a draft") << draft << true << Kind::YourTurn;
+    QTest::newRow("not landed") << PullStatus() << false << Kind::NotLanded;
+    QTest::newRow("waiting") << queued << true << Kind::Waiting;
+    QTest::newRow("merged") << pull(8, u"merged"_s) << true << Kind::Merged;
+}
+
+void SessionStatusTest::waitsBesideTheWork()
+{
+    QFETCH(const PullStatus, pull);
+    QFETCH(const bool, isPull);
+    QFETCH(const Kind, kind);
+    const bool isTrouble = kind != Kind::Waiting && kind != Kind::Merged;
+    const Session base = isPull ? stopped({pull}) : withoutPull();
+
+    // At work: a turn, a subagent, a task of its own.
+    const auto atWork = [&base](auto change) {
+        Session session = base;
+        change(session);
+        return session;
+    };
+    const QList<Session> working{
+        atWork([](Session &s) { s.state = SessionState::Working; }),
+        atWork([](Session &s) {
+            s.state = SessionState::Background;
+            s.subagents = 2;
+        }),
+        atWork([](Session &s) {
+            s.state = SessionState::Background;
+            s.background = true;
+        }),
+    };
+    for (Session session : working) {
+        QVERIFY(isAtWork(session));
+        const SessionStatuses statuses = statusesOf(session, kPrompt + 1h, 1min);
+        QCOMPARE(statuses.status.kind, Kind::Working);
+        QCOMPARE(statuses.afterWork.has_value(), isTrouble);
+        if (isTrouble)
+            QCOMPARE(statuses.afterWork->kind, kind);
+        session.status = statuses.status;
+        QVERIFY(!dependsOnMe(session)); // the tray does not count it
+    }
+
+    // Beside a question or an error, both show.
+    Session asks = base;
+    asks.state = SessionState::NeedsInput;
+    const SessionStatuses besideAQuestion = statusesOf(asks, kPrompt + 1h, 1min);
+    QCOMPARE(besideAQuestion.status.kind, Kind::NeedsYou);
+    QCOMPARE(besideAQuestion.afterWork.has_value(), isTrouble);
+
+    // Stopped: the trouble waits for a minute, then it is the status, and depends on me.
+    Session stops = base;
+    stops.stateSince = kPrompt;
+    const SessionStatuses inGrace = statusesOf(stops, kPrompt + 59s, 1min);
+    const SessionStatuses after = statusesOf(stops, kPrompt + 1min, 1min);
+    QCOMPARE(after.status.kind, kind);
+    QVERIFY(!after.afterWork);
+    QCOMPARE(inGrace.status.kind, isTrouble ? Kind::Idle : kind);
+    QCOMPARE(inGrace.afterWork.has_value(), isTrouble);
+    stops.status = after.status;
+    QCOMPARE(dependsOnMe(stops), isTrouble);
+    stops.status = inGrace.status;
+    QVERIFY(!dependsOnMe(stops));
+    // With no grace it is the status at once, as before M20.
+    QCOMPARE(statusesOf(stops, kPrompt, 0ms).status.kind, kind);
+    QCOMPARE(statusOf(stops).kind, kind);
+
+    // An ended session has no grace.
+    Session ended = stops;
+    ended.state = SessionState::Ended;
+    QCOMPARE(statusesOf(ended, kPrompt, 1min).status.kind, kind);
+}
+
+void SessionStatusTest::aMergeItArmedHidesNothing()
+{
+    // The forge merges it, and the session waits for that.
+    Session session = stopped({pull(8)});
+    session.state = SessionState::Background;
+    session.waitPr = pull(8).url;
+    QVERIFY(isAtWork(session));
+    const SessionStatuses statuses = statusesOf(session, kPrompt, 1min);
+    QCOMPARE(statuses.status.kind, Kind::Waiting);
+    QVERIFY(!statuses.afterWork);
+}
+
+void SessionStatusTest::goesOverTheWire()
+{
+    Session session = stopped();
+    session.status = {Kind::Working, Reason::None, {}, {}};
+    session.statusAfterWork = SessionStatus{Kind::PullBlocked, Reason::Conflict, pull(8).url, {}};
+    const QJsonObject json = session.toJson();
+    QCOMPARE(json["status_after_work"_L1]["kind"_L1].toString(), u"pr_blocked"_s);
+    const Session read = Session::fromJson(json);
+    QCOMPARE(read.statusAfterWork, session.statusAfterWork);
+
+    // An older collector sends the trouble as the status, and no second one.
+    QJsonObject older = json;
+    older.remove("status_after_work"_L1);
+    older.insert("status"_L1, QJsonObject{{"kind"_L1, "pr_blocked"_L1}});
+    QVERIFY(!Session::fromJson(older).statusAfterWork);
+    QCOMPARE(Session::fromJson(older).status.kind, Kind::PullBlocked);
+    // One that only a newer collector knows is none.
+    older.insert("status_after_work"_L1, QJsonObject{{"kind"_L1, "dreaming"_L1}});
+    QVERIFY(!Session::fromJson(older).statusAfterWork);
 }
 
 void SessionStatusTest::isMadeHereForAnOlderCollector()

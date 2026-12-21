@@ -9,6 +9,7 @@
 #include "dialogs/ForgeTokensDialog.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
+#include "forge/FakeGitHub.h"
 #include "paired/CollectorPairer.h"
 #include "paired/CollectorWatch.h"
 #include "paired/PairedList.h"
@@ -96,7 +97,10 @@ constexpr int kLongMs = 60000;
 
 // Sends events of a session to this computer's collector, as Reporter does with what the hooks
 // tell it, with Reporter's token.
-bool report(const AppPaths &paths, const QString &session, const QList<EventType> &types)
+const QString kFixSha = QString(40, u'b');
+
+bool report(const AppPaths &paths, const QString &session, const QList<EventType> &types,
+            const QList<Repo> &repos = {})
 {
     std::optional<KnownCollector> own;
     const bool isPaired = waitUntil(
@@ -122,6 +126,8 @@ bool report(const AppPaths &paths, const QString &session, const QList<EventType
         event.account = u"work"_s;
         event.sessionId = session;
         event.time = time += std::chrono::minutes(1);
+        if (type == EventType::TurnStart)
+            event.repos = repos;
         events.append(event.toJson());
     }
     PinnedClient client(own->id);
@@ -146,13 +152,16 @@ OwnCollector::Options quickCollector()
     return options;
 }
 
-bool makePrimary(const AppPaths &paths)
+bool makePrimary(const AppPaths &paths, const QJsonArray &forges = {})
 {
     const QString folder = paths.dataFolder(App::Collector);
     if (!ensurePrivateFolder(folder))
         return false;
     QFile file(QDir(folder).filePath(u"config.json"_s));
-    const QByteArray config = R"({"role": "primary", "listen": "127.0.0.1", "port": 0})";
+    QJsonObject json{{"role"_L1, "primary"_L1}, {"listen"_L1, "127.0.0.1"_L1}, {"port"_L1, 0}};
+    if (!forges.isEmpty())
+        json.insert("forges"_L1, forges);
+    const QByteArray config = QJsonDocument(json).toJson();
     return file.open(QIODevice::WriteOnly) && file.write(config) == config.size();
 }
 
@@ -504,11 +513,26 @@ void ProgramTraysTest::oneApp()
     QVERIFY(!shows(u"This computer's collector"_s));
 }
 
-// The tray counts the sessions that depend on me, and not a finished turn (M19).
+// The tray counts the sessions that depend on me, and not a finished turn (M19), nor a pull
+// request's trouble while the session is at work (M20).
 void ProgramTraysTest::countsWhatDependsOnMe()
 {
     const LeftOver left{*m_paths};
-    QVERIFY(makePrimary(*m_paths));
+    FakeGitHub github;
+    github.tokens.insert("SECRET-1", {});
+    FakeGitHub::Pull pull;
+    pull.title = u"Fix the login"_s;
+    pull.headBranch = u"fix-login"_s;
+    pull.headSha = kFixSha;
+    pull.mergeable = u"CONFLICTING"_s;
+    FakeGitHub::Repository repository;
+    repository.pulls.insert(12, pull);
+    repository.commits.insert(kFixSha, {FakeGitHub::passed(u"test"_s)});
+    github.repositories.insert(u"example/shop"_s, repository);
+    QVERIFY(makePrimary(*m_paths, {QJsonObject{{"host"_L1, "github.com"_L1},
+                                               {"kind"_L1, "github"_L1},
+                                               {"api"_L1, github.address()},
+                                               {"token"_L1, "SECRET-1"_L1}}}));
     Reporter reporter(*m_paths, Reporter::Options());
     QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
     OwnCollector collector(*m_paths, quickCollector());
@@ -544,6 +568,23 @@ void ProgramTraysTest::countsWhatDependsOnMe()
     QVERIFY(report(*m_paths, u"s2"_s, {EventType::TurnStart, EventType::TurnError}));
     QTRY_COMPARE_WITH_TIMEOUT(states(), (QStringList{u"error"_s, u"ready"_s}), kLongMs);
     QTRY_VERIFY_WITH_TIMEOUT(shows(u"1 session depends on you"_s), kLongMs);
+
+    // M20: a conflict on its pull request does not count while the session is at work on it.
+    const Repo shop{u"."_s, u"github.com/example/shop"_s, u"fix-login"_s, kFixSha, {}};
+    QVERIFY(report(*m_paths, u"s3"_s, {EventType::TurnStart}, {shop}));
+    const auto afterWork = [this] {
+        return askCollector(*m_paths, "GET", "/sessions/claude:s3")
+            .json()
+            .value_or(QJsonObject())
+            .value("status_after_work"_L1)["kind"_L1]
+            .toString();
+    };
+    QTRY_COMPARE_WITH_TIMEOUT(afterWork(), u"pr_blocked"_s, kLongMs);
+    QVERIFY(shows(u"1 session depends on you"_s));
+    // It stopped, long enough ago, and left it.
+    QVERIFY(report(*m_paths, u"s3"_s, {EventType::TurnStart, EventType::TurnEnd}, {shop}));
+    QTRY_VERIFY_WITH_TIMEOUT(shows(u"2 sessions depend on you"_s), kLongMs);
+    QCOMPARE(afterWork(), QString());
 }
 
 void ProgramTraysTest::oneAppSettings()
@@ -686,6 +727,8 @@ void ProgramTraysTest::collectorPages()
     part<QCheckBox>(dialog.get(), "error")->setChecked(true);
     part<DurationField>(dialog.get(), "after")->setValue(std::chrono::seconds(90));
     part<DurationField>(dialog.get(), "stuckLimit")->setValue(std::chrono::hours(1));
+    QVERIFY(part<DurationField>(dialog.get(), "prAfterWork")->value() == std::chrono::minutes(1));
+    part<DurationField>(dialog.get(), "prAfterWork")->setValue(std::chrono::minutes(3));
     part<DurationField>(dialog.get(), "archiveIdle")->setValue({});
     part<QLineEdit>(dialog.get(), "ntfy")->setText(u"no address"_s);
     part<QPushButton>(dialog.get(), "ok")->click();
@@ -704,14 +747,16 @@ void ProgramTraysTest::collectorPages()
     QCOMPARE(written["listen"_L1].toString(), u"127.0.0.1"_s);
     QCOMPARE(written["notify"_L1].toObject(),
              (QJsonObject{{"error"_L1, true}, {"after"_L1, "90s"_L1}}));
-    QCOMPARE(written["rules"_L1].toObject(),
-             (QJsonObject{{"stuck"_L1, "1h"_L1}, {"archive_idle"_L1, "0"_L1}}));
+    QCOMPARE(written["rules"_L1].toObject(), (QJsonObject{{"stuck"_L1, "1h"_L1},
+                                                          {"pr_after_work"_L1, "3m"_L1},
+                                                          {"archive_idle"_L1, "0"_L1}}));
     QCOMPARE(written["ntfy"_L1].toObject(),
              (QJsonObject{{"address"_L1, "https://ntfy.example/topic"_L1},
                           {"token"_L1, "tk_example"_L1}}));
     // The collector runs with them.
     QJsonObject now = settings();
     QCOMPARE(now["rules"_L1]["stuck"_L1].toString(), u"1h"_s);
+    QCOMPARE(now["rules"_L1]["pr_after_work"_L1].toString(), u"3m"_s);
     QCOMPARE(now["notify"_L1]["error"_L1].toBool(), true);
     QCOMPARE(now["ntfy"_L1]["address"_L1].toString(), u"https://ntfy.example/topic"_s);
     QVERIFY(now["ntfy"_L1]["has_token"_L1].toBool());

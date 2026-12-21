@@ -41,6 +41,7 @@ private slots:
     void refuses_data();
     void refuses();
     void dropsWhatTheTypeDoesNotHave();
+    void boundsTheRunningSubagents();
     void cleansTexts();
     void keepsOnlyPullRequests();
     void keepsOnlyTags();
@@ -82,7 +83,7 @@ void EventTest::keepsEveryField()
             "turn_id":"t1","time":"2026-12-18T10:30:00.125Z","cwd":"/code/shop",
             "project":"example/shop","title":"Add a cart","title_source":"custom",
             "stop_reason":"end_turn","wait_pr":"https://github.com/example/shop/pull/4",
-            "background":true,
+            "background":true,"running_subagents":2,
             "needs":{"reason":"question","message":"Which one?","tool":"Ask","subagent_id":"a1",
                 "can_wait":true},
             "repos":[{"dir":".","repo":"github.com/example/shop","branch":"cart",
@@ -180,6 +181,7 @@ void EventTest::dropsWhatTheTypeDoesNotHave()
     json.insert("summary"_L1, u"x"_s);
     json.insert("wait_pr"_L1, u"ci"_s);
     json.insert("background"_L1, true);
+    json.insert("running_subagents"_L1, 2);
     json.insert("needs"_L1, QJsonObject{{"reason"_L1, "question"_L1}});
     json.insert("tokens"_L1, QJsonObject{{"input"_L1, 5}});
     json.insert("pr_urls"_L1, QJsonArray{"https://github.com/example/shop/pull/4"_L1});
@@ -187,6 +189,22 @@ void EventTest::dropsWhatTheTypeDoesNotHave()
     const auto event = Event::fromJson(json);
     QVERIFY(event);
     QCOMPARE(event->toJson(), minimal(u"turn.start"_s));
+}
+
+// M20: how many subagents still run at a turn's end, within reason.
+void EventTest::boundsTheRunningSubagents()
+{
+    const auto read = [](const QJsonValue &value) {
+        QJsonObject json = minimal(u"turn.end"_s);
+        json.insert("running_subagents"_L1, value);
+        return Event::fromJson(json)->runningSubagents;
+    };
+    QCOMPARE(read(0), 0);
+    QCOMPARE(read(3), 3);
+    QCOMPARE(read(-2), 0);
+    QCOMPARE(read(100000), 100); // more is a mistake
+    QVERIFY(!read(u"3"_s));
+    QVERIFY(!read(QJsonValue()));
 }
 
 void EventTest::cleansTexts()

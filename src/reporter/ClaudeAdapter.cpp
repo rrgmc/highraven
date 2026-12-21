@@ -70,22 +70,50 @@ QString cleanPath(const QJsonValue &path)
     return text.isEmpty() ? text : QDir::cleanPath(QDir::fromNativeSeparators(text));
 }
 
-// What still runs of the turn's work and has no events of its own, as a subagent has: a command, a
-// monitor, a workflow. What of it watches CI goes to `watches`, and whether anything else is left
-// to the result.
-bool leavesWork(const QJsonArray &tasks, QList<CiWait> &watches)
+// How a prompt of the agent's own begins: the work that its last turn left in the background ended,
+// and it goes on by itself (docs/claude-code.md, "Work in the background"). Not checked on a real
+// session yet (docs/milestones.md, M20 step 1): a tag that it turns out to use is added here.
+constexpr QLatin1StringView kOwnPromptTags[] = {"<task-notification>"_L1};
+
+// Whether `Stop` lists the subagents that run in `background_tasks`, as its documentation says, so
+// that their count can correct the collector's (docs/protocol.md, "Background"). Not seen on a real
+// session yet (M20 step 1): if it does not, a count of 0 would end those that run, so this is
+// turned off then.
+constexpr bool kStopCountsSubagents = true;
+
+bool isOwnPrompt(const QString &prompt)
 {
-    bool leaves = false;
+    const QStringView text = QStringView(prompt).trimmed();
+    return std::ranges::any_of(kOwnPromptTags,
+                               [text](QLatin1StringView tag) { return text.startsWith(tag); });
+}
+
+// What still runs of the turn's work and has no events of its own, as a subagent has: a command, a
+// monitor, a workflow. What of it watches CI goes to `watches`, whether anything else is left to
+// `leaves`, and how many subagents run to the result. Nothing more of the list leaves the machine.
+int readTasks(const QJsonArray &tasks, QList<CiWait> &watches, bool &leaves)
+{
+    int subagents = 0;
+    leaves = false;
     for (const QJsonValue &task : tasks) {
-        if (task["status"_L1].toString() != "running"_L1 ||
-            task["type"_L1].toString() == "subagent"_L1)
+        const QString status = task["status"_L1].toString();
+        if (task["type"_L1].toString() == "subagent"_L1) {
+            // The list holds what is in flight. A subagent's status was not seen yet, so only one
+            // that says it is over does not count: a count too low would end those that run.
+            static const QStringList over{u"completed"_s, u"failed"_s, u"killed"_s, u"cancelled"_s,
+                                          u"stopped"_s};
+            if (!over.contains(status))
+                ++subagents;
+            continue;
+        }
+        if (status != "running"_L1)
             continue;
         if (const auto watch = ciWatchOf(task["command"_L1].toString()))
             watches.append(*watch);
         else
             leaves = true;
     }
-    return leaves;
+    return subagents;
 }
 
 // The desktop app's own link to a session that runs in it.
@@ -293,7 +321,10 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     case EventType::TurnStart:
         read.prompt = input.value("prompt"_L1).toString();
         read.asksForSummary = runsOurSkill(read.prompt);
-        if (event.title.isEmpty() && !read.asksForSummary) {
+        read.isOwnPrompt = isOwnPrompt(read.prompt);
+        if (read.isOwnPrompt)
+            read.prompt.clear(); // not mine: no title, and nothing for a summary
+        if (event.title.isEmpty() && !read.asksForSummary && !read.isOwnPrompt) {
             event.title = promptTitle(read.prompt);
             event.titleSource = TitleSource::Prompt;
         }
@@ -319,7 +350,12 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     case EventType::TurnEnd:
         event.stopReason = u"end_turn"_s;
         read.reply = input.value("last_assistant_message"_L1).toString();
-        read.leavesWork = leavesWork(input.value("background_tasks"_L1).toArray(), read.ciWatches);
+        // Absent when its list of tasks cannot be reached: then nothing is said of what runs.
+        if (const QJsonValue tasks = input.value("background_tasks"_L1); tasks.isArray()) {
+            const int subagents = readTasks(tasks.toArray(), read.ciWatches, read.leavesWork);
+            if constexpr (kStopCountsSubagents)
+                event.runningSubagents = subagents;
+        }
         break;
     case EventType::SubagentStart:
     case EventType::SubagentEnd:

@@ -1,1 +1,0 @@
-- A session list can leave out the repositories and branches under each session (**Repositories** in its menu, or **Show repositories and branches** in Filter and Groups), so that with the steps and summaries off a session takes one line.

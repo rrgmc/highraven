@@ -160,6 +160,40 @@ private slots:
         QCOMPARE(linesOf(*model), (QStringList{"pr_blocked", "merged"}));
     }
 
+    // M20: the filter, the groups and the order go by the status, not by the trouble beside the
+    // work, since they say whose move it is.
+    void goByTheStatusAlone()
+    {
+        using Kind = SessionStatus::Kind;
+        using Reason = SessionStatus::Reason;
+        const QString url = u"https://github.com/example/shop/pull/8"_s;
+        Session working = madeSession("working", SessionState::Working);
+        working.status = {Kind::Working, Reason::None, {}, {}};
+        working.statusAfterWork = SessionStatus{Kind::PullBlocked, Reason::Conflict, url, {}};
+        put(working);
+        Session left = madeSession("left", SessionState::Ready);
+        left.status = {Kind::PullBlocked, Reason::Conflict, url, {}};
+        put(left);
+        Session idle = madeSession("idle", SessionState::Ready);
+        idle.status = {Kind::Idle, Reason::None, {}, {}};
+        idle.statusAfterWork = SessionStatus{Kind::ReadyToMerge, Reason::None, url, {}};
+        put(idle);
+
+        show(groupedBy({GroupLevel::Status}));
+        QCOMPARE(linesOf(*model), (QStringList{"[PR blocked 1]", " left", "[Working 1]", " working",
+                                               "[Idle 1]", " idle"}));
+        SessionListSettings settings = groupedBy({});
+        settings.order = SessionOrder::Status;
+        show(settings);
+        QCOMPARE(linesOf(*model), (QStringList{"left", "working", "idle"}));
+        settings.filter.status.include = {u"pr_blocked"_s, u"ready_to_merge"_s};
+        show(settings);
+        QCOMPARE(linesOf(*model), QStringList{"left"});
+        settings.filter.status = {{}, {u"pr_blocked"_s}};
+        show(settings);
+        QCOMPARE(linesOf(*model), (QStringList{"working", "idle"}));
+    }
+
     void orders_data()
     {
         QTest::addColumn<int>("order");

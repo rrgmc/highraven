@@ -22,6 +22,7 @@ constexpr NamedRule kRules[] = {
     {"subagent_quiet"_L1, &Rules::subagentQuiet},
     {"ci_wait"_L1, &Rules::ciWait},
     {"silent_tool"_L1, &Rules::silentTool},
+    {"pr_after_work"_L1, &Rules::prAfterWork},
     {"stale"_L1, &Rules::stale},
     {"archive_ended"_L1, &Rules::archiveEnded},
     {"archive_idle"_L1, &Rules::archiveIdle},

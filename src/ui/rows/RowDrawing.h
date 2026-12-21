@@ -92,8 +92,9 @@ struct RowPart {
     QColor colour;                           // in place of the look's
     icons::Icon icon = icons::Icon::Unknown; // of an icon or a pill
     bool isItalic = false;
-    bool isGuess = false; // a badge or a dot that is only an outline
-    bool isRight = false; // the text ends at the right edge
+    bool isGuess = false;   // a badge or a dot that is only a broken outline
+    bool isOutline = false; // a badge or a dot that is only a whole outline: it does not count yet
+    bool isRight = false;   // the text ends at the right edge
     qreal share = 0;
     std::vector<std::pair<QColor, int>> segments;
     QString toolTip;
@@ -146,6 +147,9 @@ public:
     // was placed.
     RowPart *text(const QString &text, Look look, int maxWidth = -1);
     RowPart *badge(const QString &text, const QColor &colour);
+    // Smaller, in an outline of its colour with no fill: what does not count yet.
+    RowPart *outlineBadge(const QString &text, const QColor &colour);
+    int outlineBadgeWidth(const QString &text) const;
     // Quieter than a badge: it names something, and says nothing of how it goes.
     RowPart *pill(const QString &text, icons::Icon icon, const QColor &colour, int maxWidth = -1);
     RowPart *dot(const QColor &colour);

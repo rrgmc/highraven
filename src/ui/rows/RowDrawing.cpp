@@ -14,6 +14,7 @@ namespace
 {
 
 constexpr int kBadgePadding = 5;
+constexpr int kOutlinePadding = 4;
 constexpr int kPillPadding = 7;
 constexpr int kPillIconGap = 3;
 
@@ -240,6 +241,23 @@ RowPart *RowLine::placeBadge(const QString &text, const QColor &colour, bool fro
                  std::min(m_height, m_style.metrics(Look::Small).height() + 2), fromRight);
 }
 
+int RowLine::outlineBadgeWidth(const QString &text) const
+{
+    return m_style.width(text, Look::Small) + 2 * kOutlinePadding;
+}
+
+RowPart *RowLine::outlineBadge(const QString &text, const QColor &colour)
+{
+    RowPart part;
+    part.kind = RowPart::Kind::Badge;
+    part.text = text;
+    part.look = Look::Small;
+    part.colour = colour;
+    part.isOutline = true;
+    return place(std::move(part), outlineBadgeWidth(text),
+                 std::min(m_height, m_style.metrics(Look::Small).height() - 1));
+}
+
 int RowLine::pillWidth(const QString &text) const
 {
     return m_style.width(text, Look::Small) + pillIconSize(m_style) + kPillIconGap +
@@ -375,10 +393,11 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                       part.colour.isValid() ? style.inked(part.colour) : style.colour(part.look),
                       part.isRight ? Qt::AlignRight : Qt::AlignLeft);
             break;
-        case RowPart::Kind::Badge:
-            if (part.isGuess) {
+        case RowPart::Kind::Badge: {
+            if (part.isGuess || part.isOutline) {
                 QPen pen(style.inked(part.colour), 1);
-                pen.setDashPattern({3, 2});
+                if (part.isGuess)
+                    pen.setDashPattern({3, 2});
                 painter.setPen(pen);
                 painter.setBrush(Qt::NoBrush);
                 painter.drawRoundedRect(QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
@@ -387,9 +406,11 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                 painter.setBrush(style.fill(part.colour));
                 painter.drawRoundedRect(rect, 4, 4);
             }
-            paintText(painter, part, rect.adjusted(kBadgePadding - 1, 0, -kBadgePadding + 1, 0),
-                      style, style.inked(part.colour), Qt::AlignHCenter);
+            const int padding = (part.isOutline ? kOutlinePadding : kBadgePadding) - 1;
+            paintText(painter, part, rect.adjusted(padding, 0, -padding, 0), style,
+                      style.inked(part.colour), Qt::AlignHCenter);
             break;
+        }
         case RowPart::Kind::Icon:
             icons::paint(painter, rect, part.icon,
                          part.colour.isValid() ? style.inked(part.colour)
@@ -412,7 +433,7 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             break;
         }
         case RowPart::Kind::Dot:
-            if (part.isGuess) {
+            if (part.isGuess || part.isOutline) {
                 painter.setPen(QPen(part.colour, 1.6));
                 painter.setBrush(style.palette().color(QPalette::Base));
                 painter.drawEllipse(QRectF(rect).adjusted(0.8, 0.8, -0.8, -0.8));

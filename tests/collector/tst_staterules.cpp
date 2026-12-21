@@ -93,6 +93,7 @@ private slots:
     void leadsTo();
     void followsTheWaitOnCi();
     void followsOtherWork();
+    void followsWorkAfterTheTurn();
     void readsRules();
     void refusesOddRules();
     void looksOftenEnough();
@@ -257,6 +258,27 @@ void StateRulesTest::followsOtherWork()
     QCOMPARE(stateAfter(an(EventType::SubagentEnd, u"a1"_s), atWork), std::nullopt);
 }
 
+// M20: a turn that leaves a command running, and the agent that goes on by itself when it ends.
+void StateRulesTest::followsWorkAfterTheTurn()
+{
+    Event end = an(EventType::TurnEnd);
+    end.background = true;
+    Situation working;
+    working.state = SessionState::Working;
+    working.hasOtherWork = hasOtherWorkAfter(end, false);
+    QCOMPARE(stateAfter(end, working), SessionState::Background);
+    // Its own prompt, when the work ends, is a turn's start as any other.
+    Situation left;
+    left.state = SessionState::Background;
+    left.hasOtherWork = true;
+    QCOMPARE(stateAfter(an(EventType::TurnStart), left), SessionState::Working);
+    QVERIFY(!hasOtherWorkAfter(an(EventType::TurnStart), true));
+    // A count of subagents alone says nothing of other work.
+    Event counted = an(EventType::TurnEnd);
+    counted.runningSubagents = 2;
+    QVERIFY(!hasOtherWorkAfter(counted, false));
+}
+
 void StateRulesTest::readsRules()
 {
     QString error;
@@ -267,6 +289,11 @@ void StateRulesTest::readsRules()
     QVERIFY(rules->keepEvents == 0s);
     QVERIFY(rules->stale == 48h);
     QVERIFY(rules->ciWait == 2h);
+    QVERIFY(rules->prAfterWork == 1min);
+    const auto none = Rules::fromJson({{"pr_after_work"_L1, "0"_L1}}, error);
+    QVERIFY(none);
+    QVERIFY(none->prAfterWork == 0s);
+    QVERIFY(Rules::fromJson({{"pr_after_work"_L1, "3m"_L1}}, error)->prAfterWork == 3min);
 }
 
 void StateRulesTest::refusesOddRules()

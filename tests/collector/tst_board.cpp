@@ -1,3 +1,4 @@
+#include "FakeForges.h"
 #include "TestBoard.h"
 
 #include <QJsonArray>
@@ -51,6 +52,7 @@ private slots:
     void lateEventsTakeTheirPlace();
     void survivesARestart();
     void tellsWhatChanged();
+    void endsTheGraceByTheClock();
     void archivesAndBringsBack();
     void hidesWhatEndedEmpty();
     void aRepeatBringsNothingBack();
@@ -171,6 +173,65 @@ void BoardTest::tellsWhatChanged()
     board.setTime(kNoon + 1h);
     board->tick();
     QCOMPARE(activity.count(), 3);
+}
+
+// M20: a trouble of its pull requests waits beside the work, and a minute after the session
+// stopped it is the status. The tick that sees it sends the session on the stream.
+void BoardTest::endsTheGraceByTheClock()
+{
+    Script s(u"s1"_s);
+    PullStatus pull;
+    pull.number = 8;
+    pull.url = u"https://github.com/example/shop/pull/8"_s;
+    pull.state = u"open"_s;
+    pull.mergeable = u"conflicting"_s;
+    RepoStatus repo;
+    repo.dir = u"."_s;
+    repo.repo = u"github.com/example/shop"_s;
+    repo.pulls = {pull};
+    FakeForges forges;
+    forges.statuses.insert(s.key(), {repo});
+    TestBoard board;
+    board->setForges(&forges);
+    using Kind = SessionStatus::Kind;
+
+    board->apply({s.turn(kNoon)});
+    Session session = board->session(s.key());
+    QCOMPARE(session.status.kind, Kind::Working);
+    QCOMPARE(session.statusAfterWork->kind, Kind::PullBlocked);
+    QVERIFY(!dependsOnMe(session));
+
+    board->apply({s.turnEnd(kNoon + 1min)});
+    QSignalSpy sessions(&*board, &Board::sessionsChanged);
+    board.setTime(kNoon + 1min + 59s);
+    board->tick();
+    QCOMPARE(sessions.count(), 0);
+    session = board->session(s.key());
+    QCOMPARE(session.status.kind, Kind::Idle);
+    QCOMPARE(session.statusAfterWork->kind, Kind::PullBlocked);
+    QVERIFY(!dependsOnMe(session));
+
+    board.setTime(kNoon + 2min);
+    board->tick();
+    QCOMPARE(sessions.count(), 1);
+    QCOMPARE(sessions.takeFirst().first().value<QSet<QString>>(), QSet<QString>{s.key()});
+    session = board->session(s.key());
+    QCOMPARE(session.status.kind, Kind::PullBlocked);
+    QVERIFY(!session.statusAfterWork);
+    QVERIFY(dependsOnMe(session));
+    board.setTime(kNoon + 3min);
+    board->tick();
+    QCOMPARE(sessions.count(), 0);
+
+    // A session that left no trouble is not sent for it.
+    forges.statuses.clear();
+    board.setTime(kNoon + 5min);
+    board->apply({s.turn(kNoon + 4min), s.turnEnd(kNoon + 5min)});
+    sessions.clear();
+    board.setTime(kNoon + 7min);
+    board->tick();
+    QCOMPARE(sessions.count(), 0);
+    board->setForges(nullptr);
 }
 
 void BoardTest::aRepeatBringsNothingBack()

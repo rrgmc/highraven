@@ -256,6 +256,7 @@ private:
     // labelled(), with its status when `filter` asks for that.
     Session filterable(const Member &member, const SessionFilter &filter) const;
     void addStatus(Session &session) const;
+    bool isGraceOver(const Session &session, Time from, Time to) const;
     SessionCategory categoryOf(const Member &member) const;
     QString accountOf(const Member &member) const;
     // With what is not the timeline's to know, and a filter asks for.
@@ -289,6 +290,7 @@ private:
     QHash<QString, QString> m_accountNames; // by ID
     Time m_logStart{};
     Time m_currentHour{};
+    Time m_settledAt{}; // the last settle()
 };
 
 } // namespace highraven

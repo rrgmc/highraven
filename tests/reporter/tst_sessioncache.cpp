@@ -63,6 +63,7 @@ private slots:
     void keepsTheLastPrompts();
     void keepsTheLastReply();
     void aPromptEndsWhatWasOpen();
+    void theAgentGoesOnByItself();
     void theSkillsTurnIsNoWork();
     void repositories();
     void whenASummaryIsDue();
@@ -138,6 +139,25 @@ void SessionCacheTest::aPromptEndsWhatWasOpen()
     session.record(prompt(u"yes"_s), 5);
     QCOMPARE(session.question, QString());
     QCOMPARE(session.waits.size(), 0);
+}
+
+// M20: when its work in the background ends, the agent goes on by itself. I asked nothing, so its
+// waits go on, and nothing of the prompt is kept.
+void SessionCacheTest::theAgentGoesOnByItself()
+{
+    CachedSession session;
+    session.record(prompt(u"build it"_s), 5);
+    session.record(autoMerge(true), 5);
+    session.record(stop(u"Waiting for the build."_s), 5);
+    session.record(prompt(u"<task-notification>\n<task-id>b1</task-id>"_s), 5);
+    QCOMPARE(session.prompts, QStringList{u"build it"_s});
+    QCOMPARE(session.waits.size(), 1);
+    session.record(stop(u"It is built."_s), 5);
+    QCOMPARE(session.reply, u"It is built."_s);
+    // My next prompt ends them, as always.
+    session.record(prompt(u"thanks"_s), 5);
+    QCOMPARE(session.waits.size(), 0);
+    QCOMPARE(session.prompts, (QStringList{u"build it"_s, u"thanks"_s}));
 }
 
 void SessionCacheTest::theSkillsTurnIsNoWork()

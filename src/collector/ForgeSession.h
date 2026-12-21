@@ -56,6 +56,10 @@ struct ForgeSession {
     std::optional<Link> namedWait;
     bool isWaiting = false; // on CI
     Time waitSince{};
+    // When it stopped working, while it has not gone on: its open pull requests are asked about at
+    // once then, since a push can have mended what they wait for (docs/collector.md, "What is
+    // polled").
+    Time stoppedAt{};
 };
 
 // "github.com/Example/Shop" as ForgeTables has it.

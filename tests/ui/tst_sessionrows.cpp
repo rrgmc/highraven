@@ -129,6 +129,111 @@ private slots:
             QVERIFY(!pill.toolTip.startsWith("Agent")); // the group names it
     }
 
+    // M20: a trouble of its pull requests waits beside the work, in a quieter badge, and is the
+    // status once the session stopped and left it.
+    void secondStatus()
+    {
+        start({{"group", QJsonArray()}});
+        Session session = live->data().find(two->key())->session;
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        const auto arranged = [&](int width = 1400) {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            return delegate->arrange(indexOf(list(), "Second"), width, width, style);
+        };
+        const auto partsOf = [](const RowDrawing &drawing, RowPart::Kind kind) {
+            std::vector<RowPart> parts;
+            for (const RowPart &part : drawing.parts) {
+                if (part.kind == kind)
+                    parts.push_back(part);
+            }
+            return parts;
+        };
+        const auto hasText = [](const RowDrawing &drawing, const QString &text) {
+            return std::ranges::any_of(drawing.parts,
+                                       [&text](const RowPart &part) { return part.text == text; });
+        };
+        using Kind = SessionStatus::Kind;
+        using Reason = SessionStatus::Reason;
+        const QString url = "https://github.com/example/shop/pull/7";
+        PullStatus pull;
+        pull.number = 7;
+        pull.url = url;
+        pull.state = "open";
+        pull.checks.emplace().failed = 1;
+        session.forge = {{".", "github.com/example/shop", {}, {pull}, {}, {}}};
+
+        // At work: the status says what it does, and the trouble waits beside it.
+        session.state = SessionState::Working;
+        session.status = {Kind::Working, Reason::None, {}, {}};
+        session.statusAfterWork = SessionStatus{Kind::PullBlocked, Reason::Conflict, url, {}};
+        RowDrawing drawing = arranged();
+        std::vector<RowPart> badges = partsOf(drawing, RowPart::Kind::Badge);
+        QCOMPARE(badges.at(0).text, QStringLiteral("Working"));
+        QVERIFY(!badges.at(0).isOutline);
+        QCOMPARE(badges.at(1).text, QStringLiteral("PR blocked"));
+        QVERIFY(badges.at(1).isOutline);
+        QVERIFY(badges.at(1).rect.left() > badges.at(0).rect.right());
+        QVERIFY(badges.at(1).rect.height() < badges.at(0).rect.height());
+        QCOMPARE(badges.at(1).toolTip,
+                 QStringLiteral("#7 has a conflict. The session is still at work and may fix it. "
+                                "If it is still there a minute after the session stops, it needs "
+                                "you."));
+        QVERIFY(!drawing.edge.isValid());            // not red while it is not the status
+        QVERIFY(hasText(drawing, "checks failing")); // which the conflict does not say
+        // A failed check that the second badge says already has no badge of its own.
+        session.statusAfterWork->reason = Reason::ChecksFailed;
+        drawing = arranged();
+        QVERIFY(!hasText(drawing, "checks failing"));
+        QVERIFY(!drawing.edge.isValid());
+        QCOMPARE(partsOf(drawing, RowPart::Kind::Badge).at(1).toolTip.left(21),
+                 QStringLiteral("A check of #7 failed."));
+
+        // In a narrow panel it is a ring beside the state's dot.
+        drawing = arranged(500);
+        const std::vector<RowPart> dots = partsOf(drawing, RowPart::Kind::Dot);
+        QVERIFY(std::ranges::any_of(dots, [](const RowPart &dot) {
+            return dot.isOutline && dot.colour == colourOf(SessionStatus::Kind::PullBlocked) &&
+                   dot.toolTip.startsWith("A check of #7 failed.");
+        }));
+        // Even where the status is only a dot.
+        drawing = arranged(200);
+        QCOMPARE(partsOf(drawing, RowPart::Kind::Dot).size(), size_t(2));
+        QVERIFY(partsOf(drawing, RowPart::Kind::Dot).at(1).isOutline);
+
+        // Beside a question, both show.
+        session.state = SessionState::NeedsInput;
+        session.status = {Kind::NeedsYou, Reason::None, {}, {}};
+        badges = partsOf(arranged(), RowPart::Kind::Badge);
+        QCOMPARE(badges.at(0).text, QStringLiteral("Needs input"));
+        QCOMPARE(badges.at(1).text, QStringLiteral("PR blocked"));
+        QVERIFY(badges.at(1).toolTip.contains("waits for you first"));
+
+        // Stopped, within the minute.
+        session.state = SessionState::Ready;
+        session.stateSince = live->data().asOf() - std::chrono::seconds(20);
+        session.status = {Kind::Idle, Reason::None, {}, {}};
+        session.statusAfterWork->reason = Reason::Conflict;
+        badges = partsOf(arranged(), RowPart::Kind::Badge);
+        QCOMPARE(badges.at(1).text, QStringLiteral("PR blocked"));
+        QVERIFY(badges.at(1).toolTip.contains("The session stopped at "));
+        QVERIFY(badges.at(1).toolTip.endsWith("If it is still there a minute after that, it needs "
+                                              "you."));
+
+        // Then it is the status, in red, and says since when.
+        session.stateSince = live->data().asOf() - std::chrono::minutes(3);
+        session.status = {Kind::PullBlocked, Reason::Conflict, url, {}};
+        session.statusAfterWork.reset();
+        drawing = arranged();
+        badges = partsOf(drawing, RowPart::Kind::Badge);
+        QCOMPARE(badges.at(0).text, QStringLiteral("PR blocked"));
+        QVERIFY(std::ranges::none_of(badges, [](const RowPart &badge) { return badge.isOutline; }));
+        QVERIFY(badges.at(0).toolTip.contains(
+            "#7 has a conflict. The session stopped 3 min ago and left it."));
+        QCOMPARE(drawing.edge, rowcolours::bad);
+    }
+
     // One that can wait is there to read, and does not stand out.
     void questions()
     {

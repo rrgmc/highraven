@@ -399,6 +399,12 @@ QString reason(const Activity &entry)
         return tr("the wait on CI is over: closed");
     if (entry.detail == "failed"_L1)
         return tr("the wait on CI is over: a check failed");
+    if (entry.detail == "conflict"_L1)
+        return tr("the wait on CI is over: a conflict");
+    if (entry.detail == "changes_requested"_L1)
+        return tr("the wait on CI is over: changes requested");
+    if (entry.detail == "quiet"_L1)
+        return tr("its work in the background went quiet");
     if (const QString waits = background(entry.subagents, entry.waitPr, entry.background);
         !waits.isEmpty())
         return waits;

@@ -299,6 +299,43 @@ void ScriptedDayTest::sessionsAtWork()
     hook(u"shop"_s, u"Stop"_s, reply(u"The cart works."_s));
     QTRY_COMPARE_WITH_TIMEOUT(session(u"shop"_s)["state"_L1].toString(), u"ready"_s, kArrives);
 
+    // M20: a turn that leaves a subagent and a command running is at work until both end and the
+    // agent goes on by itself.
+    const QJsonObject subagent{{"id"_L1, "c1"_L1},
+                               {"type"_L1, "subagent"_L1},
+                               {"status"_L1, "running"_L1},
+                               {"agent_type"_L1, "x"_L1}};
+    const QJsonObject command{{"id"_L1, "b1"_L1},
+                              {"type"_L1, "shell"_L1},
+                              {"status"_L1, "running"_L1},
+                              {"command"_L1, "sleep 300"_L1},
+                              {"description"_L1, "a long wait"_L1}};
+    hook(u"leaves-work"_s, u"UserPromptSubmit"_s, {{"prompt"_L1, "Look around"_L1}});
+    hook(u"leaves-work"_s, u"SubagentStart"_s,
+         {{"agent_id"_L1, "c1"_L1}, {"agent_type"_L1, "x"_L1}});
+    QJsonObject leaves = reply(u"Both run."_s);
+    leaves.insert("background_tasks"_L1, QJsonArray{subagent, command});
+    hook(u"leaves-work"_s, u"Stop"_s, leaves);
+    QTRY_COMPARE_WITH_TIMEOUT(session(u"leaves-work"_s)["state"_L1].toString(), u"background"_s,
+                              kArrives);
+    QCOMPARE(session(u"leaves-work"_s)["subagents"_L1].toInt(), 1);
+    QVERIFY(session(u"leaves-work"_s)["background"_L1].toBool());
+    QCOMPARE(session(u"leaves-work"_s)["status"_L1]["kind"_L1].toString(), u"working"_s);
+    hook(u"leaves-work"_s, u"SubagentStop"_s, {{"agent_id"_L1, "c1"_L1}});
+    QTRY_COMPARE_WITH_TIMEOUT(session(u"leaves-work"_s)["subagents"_L1].toInt(), 0, kArrives);
+    QCOMPARE(session(u"leaves-work"_s)["state"_L1].toString(), u"background"_s); // the command
+    // It ends, and the agent goes on by itself.
+    hook(u"leaves-work"_s, u"UserPromptSubmit"_s,
+         {{"prompt"_L1, "<task-notification>\n<task-id>b1</task-id>"_L1}});
+    QTRY_COMPARE_WITH_TIMEOUT(session(u"leaves-work"_s)["state"_L1].toString(), u"working"_s,
+                              kArrives);
+    QCOMPARE(session(u"leaves-work"_s)["title"_L1].toString(), u"Look around"_s);
+    QJsonObject done = reply(u"Both are done."_s);
+    done.insert("background_tasks"_L1, QJsonArray());
+    hook(u"leaves-work"_s, u"Stop"_s, done);
+    QTRY_COMPARE_WITH_TIMEOUT(session(u"leaves-work"_s)["state"_L1].toString(), u"ready"_s,
+                              kArrives);
+
     // The hook of a tool's end is overtaken by that of the turn's end.
     hook(u"overtaken"_s, u"UserPromptSubmit"_s);
     const auto late = hookFor(u"PostToolUse"_s);

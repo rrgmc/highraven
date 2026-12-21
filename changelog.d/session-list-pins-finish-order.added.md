@@ -1,2 +1,0 @@
-- A session list can be ordered by **Finishes soonest**: the sessions whose list of steps may end first, at the pace of the steps already done. The estimate shows in the steps' tooltip and the details window.
-- A group of the session list can be pinned to the top from its menu (**Pin to Top**).

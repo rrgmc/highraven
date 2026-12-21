@@ -24,6 +24,9 @@ public:
     void setArrange(Arrange arrange);
     void setOpenLink(std::function<void(const QUrl &)> open) { m_openLink = std::move(open); }
 
+    // What it shows at its width now.
+    RowDrawing shown() const { return drawing(width()); }
+
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override;
 
