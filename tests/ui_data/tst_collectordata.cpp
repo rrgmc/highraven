@@ -263,6 +263,33 @@ private slots:
         QCOMPARE(feed.rowCount(), 0);
     }
 
+    // It tells the one it shows that it follows it, and tells the last one that it no longer does
+    // (docs/protocol.md, "Following"), though another stream of the same token is still open there.
+    void followsTheOneItShows()
+    {
+        TestServer second(quickStream());
+        choice->known.append({"two", "Laptop", second.place(), true, {}});
+        QNetworkAccessManager network;
+        network.setProxy(QNetworkProxy::NoProxy);
+        std::unique_ptr<QNetworkReply> notices(network.get(server->request("/stream")));
+        notices->ignoreSslErrors(); // as Notices has
+        QTRY_COMPARE(server->stream.clientCount(), 1);
+        data->start();
+        QTRY_COMPARE(server->stream.followerCount(), 1);
+        QCOMPARE(second.stream.followerCount(), 0);
+
+        choice->choose("two");
+        QTRY_COMPARE(second.stream.followerCount(), 1);
+        QTRY_COMPARE(server->stream.followerCount(), 0);
+        QCOMPARE(server->stream.clientCount(), 1);
+
+        data->setPaused(true);
+        QTRY_COMPARE(second.stream.followerCount(), 0);
+        // A new stream says it again.
+        data->setPaused(false);
+        QTRY_COMPARE(second.stream.followerCount(), 1);
+    }
+
     void missingCategories()
     {
         server->board->addCategory("Work", {});

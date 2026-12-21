@@ -20,6 +20,8 @@ private slots:
     void isSilentAtAFirstSight();
     void isSilentAfterALongTimeWithoutAPoll();
     void comparesAcrossARestart();
+    void tellsWhatChangedInAShortQuietSpell();
+    void isSilentAfterALongQuietSpell();
     void isSilentForStaleAndArchivedSessions();
     void tellsEachSession();
     void endsAWait_data();
@@ -206,6 +208,49 @@ void ForgeNewsTest::comparesAcrossARestart()
     m_rig->shop().commits[kFixSha] = {FakeGitHub::failed(u"test"_s)};
     m_rig->itemsAfter(5min);
     QCOMPARE(kinds(), QStringList{u"ci_failed"_s}); // told before
+}
+
+// Of a secondary that nobody followed for a while: the rules are those of a collector that was off.
+void ForgeNewsTest::tellsWhatChangedInAShortQuietSpell()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    m_rig->poller->setQuiet(true);
+    m_rig->shop().commits[kFixSha] = {FakeGitHub::failed(u"test"_s)};
+    // A merged one that it never saw.
+    FakeGitHub::Pull merged = m_rig->shop().pulls[12];
+    merged.state = u"MERGED"_s;
+    m_rig->shop().pulls.insert(3, merged);
+    m_rig->link(s, {u"https://github.com/example/shop/pull/3"_s});
+    m_rig->itemsAfter(10min);
+    QVERIFY(!hasFailingChecks(m_rig->forge(s)));
+    QCOMPARE(kinds(), QStringList());
+
+    // A change of what it knew from under 30 minutes ago is told, and only that.
+    m_rig->poller->setQuiet(false);
+    m_rig->poll();
+    QVERIFY(hasFailingChecks(m_rig->forge(s)));
+    QCOMPARE(m_rig->forge(s).first().pulls.size(), 2);
+    QCOMPARE(kinds(), QStringList{u"ci_failed"_s});
+}
+
+void ForgeNewsTest::isSilentAfterALongQuietSpell()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->link(s, {kFixUrl});
+    m_rig->poll();
+    m_rig->poller->setQuiet(true);
+    m_rig->shop().commits[kFixSha] = {FakeGitHub::failed(u"test"_s)};
+    m_rig->itemsAfter(1h);
+    m_rig->shop().pulls[12].state = u"MERGED"_s;
+    m_rig->itemsAfter(1h);
+    m_rig->board->apply({s.turn(m_rig->board.time())}); // the session goes on meanwhile
+    m_rig->poller->setQuiet(false);
+    m_rig->poll();
+    QCOMPARE(m_rig->forge(s).first().pulls.first().state, u"merged"_s);
+    QCOMPARE(kinds(), QStringList());
 }
 
 void ForgeNewsTest::isSilentForStaleAndArchivedSessions()

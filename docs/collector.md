@@ -163,6 +163,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 - A branch without an open pull request is looked up again every 5 min, so one made later, or after the last was merged, is found.
 - A merged or closed one is polled again when a session begins to wait on it.
 - The default branch is read once a day. A pull request found on it is ignored: it is a fork's. On any other branch a fork's counts only when its head is the very commit of the session.
+- **A [secondary](one-app.md#when-it-works-and-when-it-is-quiet) asks only while somebody follows it** ([`PUT /following`](protocol.md#following)), or every token would be used twice at home. Quiet, it asks nothing, not even whether a token works, and shows what it knew. When the first one follows, it asks at once. A primary always asks.
 - The poller ticks every 15 s on its own, off the main tick, with at most one query per token. Each query runs on a thread of its own, for at most 60 s, and stopping the collector drops it.
 - With more to ask than fits in one query, the longest waiting comes first. What was asked in vain goes to the back.
 - **Time left:** how long each check took when it last passed, less how long it has run, and the longest of those. Shown only when every running check has one.
@@ -230,6 +231,7 @@ Both forges give the same summary:
 - `pr_merged`: once per session and pull request. `all_merged` waits for the last of them, and for the session to stop.
 - Neither for an archived or a stale session.
 - Seeing something for the first time never notifies, nor does comparing with a poll over 30 minutes old, so a start makes no burst.
+- **A secondary that nobody followed** ([quiet](#what-is-polled)) is a collector that was off: a change of what it last polled under 30 minutes before is told when it asks again, once, and one after a longer spell is not. A pull request that it never saw tells nothing, whenever it changed. The notices of [the status](#notifications) go by their own rule, which looks at the session's last event as well.
 
 ### Not checked yet
 

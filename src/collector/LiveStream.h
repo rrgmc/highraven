@@ -48,9 +48,17 @@ public:
     bool hasEnded() const { return m_ended; }
     int clientCount() const { return static_cast<int>(m_clients.size()); }
 
+    // Who follows this collector (docs/protocol.md, "Following"): a program that reads all of its
+    // stream says so, and counts while a stream of its token is open. False, and nothing changes,
+    // when it has none open, or reads only notices.
+    bool follow(const Access &access, bool following);
+    // How many tokens follow it.
+    int followerCount() const { return static_cast<int>(m_followers.size()); }
+
 signals:
     // A client left, or was dropped.
     void clientLeft();
+    void followersChanged();
 
 private:
     using Clock = std::chrono::steady_clock;
@@ -88,10 +96,12 @@ private:
     void flushTo(Client &client, QHash<QString, QByteArray> &sessions);
     void look(); // at the clock
     void remove(const Client *client);
+    bool hasStream(qint64 machine) const;
 
     Board &m_board;
     const Timing m_timing;
     Clients m_clients;
+    QSet<qint64> m_followers; // by Access::machine, 0 for the owner
     QTimer m_gather;
     QTimer m_look;
     bool m_ended = false;

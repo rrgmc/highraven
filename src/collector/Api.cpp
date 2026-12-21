@@ -339,6 +339,8 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
         return byMethod(request, {{"POST", [&] { return addEvents(request); }}});
     if (path == "/stream"_L1)
         return byMethod(request, {{"GET", [&] { return openStream(request, access); }}});
+    if (path == "/following"_L1)
+        return byMethod(request, {{"PUT", [&] { return follow(request, access); }}});
     if (path == "/notices"_L1) {
         return byMethod(request,
                         {{"GET", [&] {
@@ -477,6 +479,17 @@ HttpResponse Api::openStream(const HttpRequest &request, const Access &access)
         m_stream.add(stream, access, lastNotice);
     };
     return response;
+}
+
+// For as long as a stream of the same token is open (docs/protocol.md, "Following").
+HttpResponse Api::follow(const HttpRequest &request, const Access &access)
+{
+    const QJsonValue following = bodyOf(request).value("following"_L1);
+    if (!following.isBool())
+        refuse(u"\"following\" is not true or false"_s);
+    if (!m_stream.follow(access, following.toBool()))
+        return failure(409, "no_stream"_L1, u"this token has no stream open to follow with"_s);
+    return nothing();
 }
 
 HttpResponse Api::sessionRoute(const HttpRequest &request)
