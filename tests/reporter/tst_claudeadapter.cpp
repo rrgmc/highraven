@@ -26,6 +26,8 @@ private slots:
     void titles();
     void questions();
     void theTurnsEnd();
+    void whatRunsAfterTheTurn();
+    void theAgentsOwnPrompt();
     void subagents();
     void ourSkill_data();
     void ourSkill();
@@ -306,6 +308,66 @@ void ClaudeAdapterTest::theTurnsEnd()
     watches = readAgentEvent(hook(1, u"Stop"_s, {{"background_tasks"_L1, both}}));
     QVERIFY(watches->leavesWork);
     QCOMPARE(watches->ciWatches.size(), 1);
+}
+
+// M20: what still runs at a turn's end, as Claude Code's documents give `background_tasks`.
+void ClaudeAdapterTest::whatRunsAfterTheTurn()
+{
+    const auto stop = [](const QJsonArray &tasks) {
+        return readAgentEvent(hook(1, u"Stop"_s, {{"background_tasks"_L1, tasks}}));
+    };
+    const auto task = [](const char *id, const char *type, const char *status) {
+        return QJsonObject{{"id"_L1, QLatin1StringView(id)},
+                           {"type"_L1, QLatin1StringView(type)},
+                           {"status"_L1, QLatin1StringView(status)},
+                           {"description"_L1, "what it does"_L1}};
+    };
+    // A command running.
+    auto read = stop({task("b1", "shell", "running")});
+    QVERIFY(read->leavesWork);
+    QCOMPARE(read->event.runningSubagents, 0);
+    // A monitor.
+    read = stop({task("m1", "monitor", "running")});
+    QVERIFY(read->leavesWork);
+    QCOMPARE(read->event.runningSubagents, 0);
+    // Two subagents, and one that is over.
+    read = stop({task("a1", "subagent", "running"), task("a2", "subagent", "running"),
+                 task("a3", "subagent", "completed")});
+    QVERIFY(!read->leavesWork);
+    QCOMPARE(read->event.runningSubagents, 2);
+    // A list that is empty: nothing runs.
+    read = stop({});
+    QVERIFY(!read->leavesWork);
+    QCOMPARE(read->event.runningSubagents, 0);
+    // None at all: nothing is said, and the collector goes by what it knows.
+    read = readAgentEvent(hook(1, u"Stop"_s));
+    QVERIFY(!read->leavesWork);
+    QVERIFY(!read->event.runningSubagents);
+    // Only a turn's end says it.
+    QVERIFY(!readAgentEvent(
+                 hook(1, u"SubagentStop"_s,
+                      {{"agent_id"_L1, "a1"_L1},
+                       {"background_tasks"_L1, QJsonArray{task("a2", "subagent", "running")}}}))
+                 ->event.runningSubagents);
+}
+
+// M20: when its work in the background ends, the agent goes on by itself with a prompt of its own.
+void ClaudeAdapterTest::theAgentsOwnPrompt()
+{
+    const auto own = readAgentEvent(
+        hook(1, u"UserPromptSubmit"_s,
+             {{"prompt"_L1,
+               "<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>"_L1}}));
+    QCOMPARE(own->event.type, EventType::TurnStart);
+    QVERIFY(own->isOwnPrompt);
+    QCOMPARE(own->event.titleSource, TitleSource::None);
+    QCOMPARE(own->event.title, QString());
+    QCOMPARE(own->prompt, QString());
+
+    const auto mine = readAgentEvent(
+        hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "Look at <task-notification> here"_L1}}));
+    QVERIFY(!mine->isOwnPrompt);
+    QCOMPARE(mine->event.titleSource, TitleSource::Prompt);
 }
 
 void ClaudeAdapterTest::subagents()

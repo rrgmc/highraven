@@ -47,6 +47,7 @@ private slots:
     void holdsATurnsEnd();
     void holdsNoLongerThanNeeded();
     void aQuestionCanWaitForWork();
+    void saysWhatRunsWithoutAQuestion();
     void aWatchWaitsOnCi();
     void namesPushedTags();
     void theHoldEnds();
@@ -300,7 +301,7 @@ void SessionQueuesTest::aQuestionCanWaitForWork()
     endOf(u"s2"_s, {{"ask"_L1, "Merge it?"_L1}, {"blocked"_L1, true}}, u"Done."_s);
     QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s2"_s);
     QVERIFY(!last().needs->canWait);
-    QVERIFY(!last().background);
+    QVERIFY(last().background); // what runs is said with any question (M20)
 
     // Only the reply asks.
     endOf(u"s3"_s, {{"recap"_L1, "Done."_L1}}, u"Done. Shall I merge it?"_s);
@@ -308,12 +309,42 @@ void SessionQueuesTest::aQuestionCanWaitForWork()
     QCOMPARE(last().needs->message, u"Shall I merge it?"_s);
     QVERIFY(last().needs->canWait);
     QVERIFY(last().background);
+}
 
-    // Without a question nothing is said of the work: it can be a server that never ends.
-    endOf(u"s4"_s, {{"recap"_L1, "Done."_L1}}, u"Done."_s);
+// M20: at every turn's end, what still runs, also without a question. The collector lets a server
+// that never ends go quiet after its limit.
+void SessionQueuesTest::saysWhatRunsWithoutAQuestion()
+{
+    const auto endOf = [&](const QString &session, const QJsonArray &tasks) {
+        take(hook(1, u"UserPromptSubmit"_s, {}, session));
+        take(hook(2, u"Stop"_s,
+                  {{"last_assistant_message"_L1, "Done."_L1}, {"background_tasks"_L1, tasks}},
+                  session, kMorning.addSecs(2)));
+    };
+    const auto last = [&] { return m_fixture->sink.events.last(); };
+    endOf(u"s4"_s, {QJsonObject{{"id"_L1, "b1"_L1},
+                                {"type"_L1, "shell"_L1},
+                                {"status"_L1, "running"_L1},
+                                {"command"_L1, "npm run dev"_L1},
+                                {"description"_L1, "the dev server"_L1}},
+                    QJsonObject{{"id"_L1, "a1"_L1},
+                                {"type"_L1, "subagent"_L1},
+                                {"status"_L1, "running"_L1},
+                                {"agent_type"_L1, "Explore"_L1}}});
     QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s4"_s);
     QVERIFY(!last().needs);
+    QVERIFY(last().background);
+    QCOMPARE(last().runningSubagents, 1);
+    // Nothing else of the list leaves the machine.
+    const QByteArray sent = QJsonDocument(last().toJson()).toJson();
+    QVERIFY(!sent.contains("npm run dev"));
+    QVERIFY(!sent.contains("dev server"));
+    QVERIFY(!sent.contains("Explore"));
+
+    endOf(u"s5"_s, {});
+    QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s5"_s);
     QVERIFY(!last().background);
+    QCOMPARE(last().runningSubagents, 0);
 }
 
 void SessionQueuesTest::namesPushedTags()

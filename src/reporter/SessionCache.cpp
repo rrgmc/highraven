@@ -84,6 +84,14 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
             summaryTurn = true;
             return;
         }
+        if (read.isOwnPrompt) {
+            // The agent goes on by itself: I asked nothing new, so its waits on CI and its list
+            // go on. Its next turn's end says what it asks then.
+            question.clear();
+            questionOpen = false;
+            approvals.clear();
+            return;
+        }
         question.clear();
         questionOpen = false;
         approvals.clear();

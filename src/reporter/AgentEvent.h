@@ -45,6 +45,9 @@ struct AgentEvent {
     // left in the background is over. Then the prompt is still the last one. TurnEnd: such an agent
     // always says when it goes on, so a tool that ends before that is one that was left.
     bool mayGoOnByItself = false;
+    // TurnStart: the prompt is the agent's own, not mine: it goes on by itself, as work that its
+    // last turn left in the background has ended. It gives no title, and leaves the waits on CI.
+    bool isOwnPrompt = false;
     // The prompt runs our own skill, so the turn's reply is a summary (docs/reporter.md, "On
     // demand").
     bool asksForSummary = false;
@@ -57,7 +60,7 @@ struct AgentEvent {
     // ToolEnd: the agent does not stop for the answer to it.
     bool questionCanWait = false;
     // TurnEnd: the agent says that something other than a subagent goes on, and that it will go on
-    // itself after that. Only for an agent whose Event::background does not always say so.
+    // itself after that. Only for an agent whose Event::background does not say so already.
     bool leavesWork = false;
     // TurnEnd: what of that watches CI, and so ends by itself (ciWatchOf). It is not in
     // `leavesWork`.
