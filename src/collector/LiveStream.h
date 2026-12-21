@@ -3,6 +3,7 @@
 #include "collector/Access.h"
 #include "collector/HttpServer.h"
 
+#include <QJsonObject>
 #include <QObject>
 #include <QSet>
 #include <QTimer>
