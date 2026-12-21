@@ -87,10 +87,12 @@ struct Session {
     QList<PullLink> pulls; // most recently linked first
     std::optional<Tokens> tokens;
     OpenLinks open;
-    QList<Task> tasks;                        // the list that the agent keeps of its work
-    QStringList unreadable;                   // what Reporter cannot read of it, as in Event
-    QList<RepoStatus> forge;                  // what the forges say about them
-    QJsonObject agentData;                    // the agent's own data, under its name in the JSON
+    QList<Task> tasks;       // the list that the agent keeps of its work
+    Time tasksAt{};          // when the agent last changed it
+    Time compactedAt{};      // when the context of its own agent was last compacted
+    QStringList unreadable;  // what Reporter cannot read of it, as in Event
+    QList<RepoStatus> forge; // what the forges say about them
+    QJsonObject agentData;   // the agent's own data, under its name in the JSON
     std::optional<Capabilities> capabilities; // nothing when its agent never said
 
     // Worked out by the collector when it answers.
@@ -110,6 +112,13 @@ struct Session {
     bool asksMeanwhile() const { return state == SessionState::Background && needs.has_value(); }
     // The session was asked something after its summary was written.
     bool isSummaryOutdated() const { return !summary.isEmpty() && summaryAt < lastPromptAt; }
+    // The agent may have lost its list of tasks with its context: a step goes on in it, and the
+    // list did not change after the last compaction (docs/protocol.md, "How old a list of tasks
+    // is").
+    bool tasksMayBeOutOfDate() const
+    {
+        return isSet(compactedAt) && !isOver(tasks) && !(compactedAt < tasksAt);
+    }
 
     QJsonObject toJson() const;
     static Session fromJson(const QJsonObject &json);

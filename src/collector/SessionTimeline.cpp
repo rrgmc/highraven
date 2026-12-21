@@ -28,6 +28,15 @@ QString plainWord(const QString &text)
     return pattern.match(text).hasMatch() ? text : QString();
 }
 
+// The context of the session's own agent was compacted, so it may have forgotten its list of tasks.
+// A subagent keeps none.
+bool isCompaction(const Event &event)
+{
+    return event.subagentId.isEmpty() && (event.type == EventType::ContextCompact ||
+                                          (event.type == EventType::SessionStart &&
+                                           event.source == QLatin1String(kSourceCompact)));
+}
+
 bool isNewProcess(const Event &event)
 {
     return event.type == EventType::SessionStart &&
@@ -219,8 +228,12 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
         m_session.tokens = event.tokens;
     if (event.open)
         m_session.open = *event.open;
-    if (event.tasks)
+    if (event.tasks) {
         m_session.tasks = *event.tasks;
+        m_session.tasksAt = event.time;
+    }
+    if (isCompaction(event))
+        m_session.compactedAt = event.time;
     if (event.unreadable)
         m_session.unreadable = *event.unreadable;
     link(event);

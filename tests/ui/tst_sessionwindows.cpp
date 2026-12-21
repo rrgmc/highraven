@@ -426,6 +426,7 @@ private slots:
         QVERIFY(tasks->isVisible());
         QVERIFY(tasks->accessibleDescription().contains("The same on the registration page: in"));
         QVERIFY(!factsOf(*details).contains("the task list"));
+        QVERIFY2(text("tasksNote").startsWith("Updated "), qPrintable(text("tasksNote")));
         QVERIFY(text("context").contains("of 200k tokens"));
         QVERIFY(text("contextShare").endsWith('%'));
         QVERIFY(text("tokensNote").isEmpty());
@@ -450,7 +451,24 @@ private slots:
         QVERIFY(open->isVisible());
         QVERIFY(open->text().startsWith("Open in Claude"));
         QVERIFY(!factsOf(*details).contains("/remote-control"));
-        Event changed = answered.event(EventType::ToolEnd, live->now());
+
+        // After a compaction its list may be out of date, until the agent changes it.
+        Event compacted = answered.event(EventType::ContextCompact, live->now());
+        compacted.id = "a-compaction";
+        live->board().apply({compacted});
+        QTRY_VERIFY2(text("tasksNote")
+                         .startsWith("Out of date? It was not updated after the "
+                                     "context was compacted at "),
+                     qPrintable(text("tasksNote")));
+        QVERIFY(text("tasksNote").contains("Updated "));
+        Event goesOn = answered.event(EventType::ToolEnd, live->now() + std::chrono::seconds(1));
+        goesOn.id = "goes-on";
+        goesOn.tasks = QList<Task>{{"Run the tests", Task::Status::InProgress, goesOn.time}};
+        live->board().apply({goesOn});
+        QTRY_COMPARE(text("tasksNote"), QStringLiteral("Updated just now."));
+        QVERIFY(tasks->accessibleDescription().contains("Run the tests: in progress"));
+
+        Event changed = answered.event(EventType::ToolEnd, live->now() + std::chrono::seconds(2));
         changed.id = "another-format";
         changed.tasks.emplace();
         changed.unreadable = QStringList{"task_list"};

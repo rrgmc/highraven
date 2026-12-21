@@ -48,6 +48,7 @@ private slots:
     void hoursGoBothWays();
     void noticesGoBothWays();
     void knowsAnOutdatedSummary();
+    void knowsTasksThatMayBeOutOfDate();
     void filters_data();
     void filters();
     void filtersByAge();
@@ -88,6 +89,7 @@ void SessionTest::sessionsGoBothWays()
         "tasks":[{"text":"Look","status":"completed"},
                  {"text":"Build","status":"in_progress","started_at":"2026-12-18T10:29:30.000Z"},
                  {"text":"Test","status":"pending"}],
+        "tasks_at":"2026-12-18T10:29:30.000Z","compacted_at":"2026-12-18T10:29:50.000Z",
         "unreadable":["tokens"],
         "stuck":true,"stale":true,"archived":true,
         "category":{"id":3,"name":"Work","colour":"#0d6efd","source":"project"},
@@ -161,6 +163,33 @@ void SessionTest::knowsAnOutdatedSummary()
     QVERIFY(session.isSummaryOutdated());
     session.summaryAt = session.lastPromptAt;
     QVERIFY(!session.isSummaryOutdated());
+}
+
+void SessionTest::knowsTasksThatMayBeOutOfDate()
+{
+    Session session = sample();
+    session.compactedAt = session.lastEventAt;
+    QVERIFY(!session.tasksMayBeOutOfDate()); // there is no list
+    session.tasks = {{u"Build"_s, Task::Status::InProgress, session.lastEventAt - 1min},
+                     {u"Test"_s, Task::Status::Pending, {}}};
+    session.tasksAt = session.lastEventAt - 1min;
+    QVERIFY(session.tasksMayBeOutOfDate());
+    session.tasksAt = session.compactedAt; // changed on the same event: not after it
+    QVERIFY(session.tasksMayBeOutOfDate());
+    session.tasksAt = session.compactedAt + 1ms;
+    QVERIFY(!session.tasksMayBeOutOfDate());
+    session.tasksAt = kNoTime; // from before the collector kept it
+    QVERIFY(session.tasksMayBeOutOfDate());
+    session.compactedAt = kNoTime; // its agent never said
+    QVERIFY(!session.tasksMayBeOutOfDate());
+    session.compactedAt = session.lastEventAt;
+    session.tasks[0].status = Task::Status::Completed;
+    session.tasks[1].status = Task::Status::Failed; // nothing goes on in it
+    QVERIFY(!session.tasksMayBeOutOfDate());
+    // Without a list there is no time of it either.
+    session.tasks.clear();
+    session.tasksAt = session.lastEventAt;
+    QVERIFY(!Session::fromJson(session.toJson()).toJson().contains("tasks_at"_L1));
 }
 
 void SessionTest::filters_data()

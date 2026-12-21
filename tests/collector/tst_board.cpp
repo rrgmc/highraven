@@ -129,12 +129,18 @@ void BoardTest::survivesARestart()
     Script s(u"s1"_s);
     TestBoard board;
     board.setTime(kNoon + 1h);
-    board->apply({s.start(kNoon), s.turn(kNoon + 1min), s.ask(kNoon + 2min, u"Which one?"_s),
+    Event listed = s.tool(kNoon + 30s);
+    listed.tasks = QList<Task>{{u"Build"_s, Task::Status::InProgress, kNoon + 30s}};
+    board->apply({s.start(kNoon), listed, s.event(EventType::ContextCompact, kNoon + 50s),
+                  s.turn(kNoon + 1min), s.ask(kNoon + 2min, u"Which one?"_s),
                   s.summary(kNoon + 3min, u"Adding a cart"_s)});
     board->setSessionCategory(s.key(), board->addCategory(u"Work"_s, {}).id);
+    QVERIFY(board->session(s.key()).tasksMayBeOutOfDate());
     const QByteArray before = everything(board);
     board.reopen();
     QCOMPARE(everything(board), before);
+    QCOMPARE(board->session(s.key()).tasksAt, kNoon + 30s);
+    QCOMPARE(board->session(s.key()).compactedAt, kNoon + 50s);
 }
 
 void BoardTest::tellsWhatChanged()

@@ -22,6 +22,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M15 Secondary collector](#m15-secondary-collector) | M8, M14 |
 | [ ] | [M16 A secondary for other computers](#m16-a-secondary-for-other-computers) | M15 |
 | [ ] | [M17 Moving to a new primary](#m17-moving-to-a-new-primary) | M15 |
+| [x] | [M18 Stale task lists](#m18-stale-task-lists) | M6 (M10 is not needed) |
 | [ ] | [M19 Hours settings and idle](#m19-hours-settings-and-idle) | M6 |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
@@ -387,6 +388,20 @@ When the [primary is gone for good](one-app.md#when-the-primary-is-gone-for-good
 Done when, with a primary, a secondary and a third computer as the real programs, the primary is stopped for good, the secondary becomes the primary, and the third one goes over after one yes, with the events of the time between, nothing doubled, and no pairing; and when the old primary comes back and does not stay a second root.
 
 **Built so far:** step 1, [preparing](protocol.md#what-the-old-primary-prepares): a secondary names its collector with `PUT /machines/this/collector` as each stream to its primary opens; the primary gives `GET /successors` to the tokens of its computers, with the revision in `/healthz`, and `GET /successors/machines` to a secondary's token alone, which `tst_api` goes through with each kind of token; both lists have one revision, kept with migration 8, and the stream says `successors` to a secondary at each. Reporter keeps the successors of each collector in `reporter/collectors.json`, and a secondary its primary's machines in its database, each of a greater revision only. Nothing uses them yet: that is steps 3 to 5.
+
+## M18 Stale task lists
+
+An agent can stop keeping its [list of tasks](protocol.md#fields-by-type), most often after its context was compacted: it no longer knows the list, which then shows a step in progress for hours after it was done. A limit of time would be wrong, since a step can wait an hour on CI, and hiding the list would hide what is still true of it. So the list shows its age, and is marked as possibly out of date after a compaction, until the agent sends a list again ([the rules](protocol.md#how-old-a-list-of-tasks-is)).
+
+1. **The documents:** the fields and the rule in [protocol.md](protocol.md#how-old-a-list-of-tasks-is), and what the session's line and the details window show in [design.md](design.md#a-sessions-line).
+2. **The collector:** `tasks_at` and `compacted_at` in a session, from the events that it has already. They are kept in the session's base, so nothing new is stored, and no migration is needed. Reporter sends nothing new.
+3. **The rule** in `src/protocol`, which every app uses: `Session::tasksMayBeOutOfDate()`.
+4. **The UI:** in the session's line the age in the tooltip, and the count and the step greyed with "out of date?" when the list may be out of date; the same in the tooltip of the "2/4" beside the title; in the details window "Updated 3 h ago" under the list, and the list greyed with the reason.
+5. **The tests:** the timeline (a compaction of the agent and of a subagent, a list after it, a base kept across a restart), the API's answer, the rule, the session's line and the details window offscreen, and `highraven_pictures` with a list that is fresh, old and out of date, in both themes.
+
+Done when a session whose context was compacted while a step was in progress shows its list as possibly out of date, in the panel and in the details window, with how old it is; when it is shown as before once the agent changes the list again; and when a collector that is started again says the same.
+
+**Built** (December 2026, Windows 11): all five steps. The ages are drawn again at the UI's tick, twice a minute, with no timer of their own. `tst_sessiontimeline` goes through a compaction of the agent and of a subagent, a list after it, a list that is over, an ended session and the base, `tst_board` through a restart, `tst_api` through the answer, `tst_session` through the rule, `tst_sessionrows` through the session's line and its tooltips, and `tst_sessionwindows` through the details window, from a compaction to the next list. `highraven_pictures` has `details-tasks-fresh`, `-old`, `-out-of-date` and `-out-of-date-ended`, and `sessions-tasks-out-of-date`. Not seen yet with a real session whose context was compacted.
 
 ## M19 Hours settings and idle
 

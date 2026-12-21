@@ -123,7 +123,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `unreadable` | any of the session's own | what Reporter [cannot read](reporter.md#when-a-format-changes) of this session, since the agent writes it in another way than it did: below. It is sent when that changed, and `[]` says that all is well again |
 | `summary`, `summary_source` | `summary` | one line of at most 300 characters; `auto` or `manual` |
 
-"The session's own" are all but `summary`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones.
+"The session's own" are all but `summary`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones, with [how old the list is](#how-old-a-list-of-tasks-is).
 
 What can be in `unreadable`; a name that is not known is shown as it is:
 
@@ -321,6 +321,24 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 **A session says how its state is known:** `state_event` (the agent's own name of the event), `state_origin` and `state_confidence`, as in [the event](#how-it-is-known). `state_event_at` is there for a guess: when the event happened after which nothing came. It is also there for an end whose time nobody knows, as its `last_seen_at`. `capabilities` is left out while its agent never said them. An entry of the feed has `"inferred": true` when its state is a guess, and a notice's entry the `question` that its session asked, or the `status` that it tells of.
 
 The JSON of sessions, categories, entries, hours, notices and settings is written and read by `src/protocol`, which every app uses.
+
+### How old a list of tasks is
+
+An agent can stop keeping its list of tasks, most often after its context was compacted: it no longer knows the list, and a step stays in progress long after it was done. So a session says how old its list is, and whether it may be out of date ([M18](milestones.md#m18-stale-task-lists)):
+
+| Field | What |
+|---|---|
+| `tasks_at` | when the agent last changed the list: the time of the event that last carried `tasks`. There while the list is not empty |
+| `compacted_at` | when the context of the session's own agent was last compacted: the time of its last `context.compact`, or `session.start` with source `compact`. A subagent's does not count, since a subagent does not keep the list |
+
+- **A list may be out of date** when it still has a step that is pending or in progress, and `compacted_at` is not before `tasks_at`: no change came after the compaction. The next list that the agent sends takes the mark away. A list whose steps are all done or failed says nothing that goes on, and is never marked.
+- **No limit of time** makes a list out of date, since a step can wait an hour on CI. Only its age is shown.
+- **An agent that does not tell of a compaction** (Antigravity, [the table](other-agents.md#events)) has no `compacted_at`, so its list has only its age.
+- **A session that ended** keeps the mark, since its list stays as it was left, and is no truer for the end.
+- **Reporter sends a list only when it changed,** so a list that the agent sends again unchanged after a compaction leaves the mark. The next step that it ticks off takes it away.
+- **Both come from events that the collector has already,** in its log and in a session's base, so nothing more leaves a machine and nothing more is stored. A session whose list came before the collector kept `tasks_at` has none, and shows no age.
+
+`Session::tasksMayBeOutOfDate()` in `src/protocol` is the rule, for every app.
 
 ### Pull requests in a session
 

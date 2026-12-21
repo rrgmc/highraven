@@ -186,7 +186,8 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
 
     // The title gives way to what stands after it, as far as a third of the room.
     std::vector<SessionParts::Tag> tags = SessionParts::tagsOf(session);
-    if (const auto unfinished = SessionParts::unfinishedTag(session); unfinished && row.showsTasks)
+    if (const auto unfinished = SessionParts::unfinishedTag(session, now);
+        unfinished && row.showsTasks)
         tags.push_back(*unfinished);
     const bool showsCategory = row.showsCategory && session.category.id != 0;
     if (showsCategory && !isNarrow)
