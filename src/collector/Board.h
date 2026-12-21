@@ -116,6 +116,8 @@ public:
     // Takes the answer of GET /marks: the primary's marks where they are as late as those here or
     // later, and `newest` as the next `since`.
     void takePrimaryMarks(const QList<SessionMark> &marks, qint64 newest, const QString &machine);
+    // The primary whose category IDs these are, by its fingerprint; empty before the first copy.
+    QString categoriesFrom() const { return m_store.categoriesFrom(); }
 
     const Categories &categories() const { return m_categories; }
     // An empty colour takes one that no category has.
@@ -193,6 +195,8 @@ signals:
     void activityChanged();
     void noticeAdded();
     void forgeTroublesChanged();
+    // A mark made by hand here, by setArchived() or setSessionCategory(), after sessionsChanged().
+    void markMade();
 
 private:
     // What there is to tell of a session's status, and since when it has been so.

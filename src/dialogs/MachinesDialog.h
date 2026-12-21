@@ -21,7 +21,8 @@ namespace highraven
 
 // The machines that are paired with a collector, with when each was last heard from, and Remove.
 // For the collector of this computer also whether each may be a secondary of it, which only its
-// owner allows or takes back (docs/protocol.md, "A secondary's token").
+// owner allows or takes back (docs/protocol.md, "A secondary's token"), unless it is a secondary
+// itself.
 class MachinesDialog : public QDialog
 {
     Q_OBJECT
@@ -47,6 +48,7 @@ protected:
 
 private:
     void ask(const QByteArray &method, const QByteArray &path);
+    void askRole();
     const Machine *current() const;
     void remove();
     void changeSecondary();
@@ -62,7 +64,7 @@ private:
     QTreeWidget *m_list = nullptr;
     QLabel *m_problem = nullptr;
     QPushButton *m_remove = nullptr;
-    QPushButton *m_secondary = nullptr; // only with the owner
+    QPushButton *m_secondary = nullptr; // only with the owner, and not on a secondary
 };
 
 } // namespace highraven

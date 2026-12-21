@@ -584,6 +584,24 @@ struct Pictures {
             asSecondary.findChild<QAbstractButton *>("secondary")->click();
             take(asSecondary, name("connect-secondary"));
             asSecondary.hide();
+            // A secondary that takes other computers, picked as it is open: never copied from, so
+            // no tick for it.
+            const QList<CollectorPairer::Candidate> withSecondary{
+                {key('d'), laptop, "1.0", true, false, {place}, home},
+                {key('a'), home, "1.0", false, true, {place}, {}}};
+            ConnectDialog ofSecondary(paths);
+            ofSecondary.offerSecondary(
+                {.wasUsed = false, .become = [](const KnownCollector &) { return QString(); }});
+            ofSecondary.show();
+            ofSecondary.findChild<QAbstractButton *>("secondary")->click();
+            ofSecondary.showFound(withSecondary, {});
+            take(ofSecondary, name("connect-of-secondary"));
+            ofSecondary.hide();
+            ConnectDialog uiOfSecondary(paths); // the UI's, which offers no secondary
+            uiOfSecondary.show();
+            uiOfSecondary.showFound(withSecondary, {});
+            take(uiOfSecondary, name("connect-of-secondary-ui"));
+            uiOfSecondary.hide();
             ConnectDialog none(paths);
             none.show();
             none.showFound({}, {});

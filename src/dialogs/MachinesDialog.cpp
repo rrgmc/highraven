@@ -73,8 +73,24 @@ void MachinesDialog::showEvent(QShowEvent *event)
 {
     QDialog::showEvent(event);
     dialogs::fit(this);
-    if (!event->spontaneous())
+    if (!event->spontaneous()) {
         m_refresh.start(0ms);
+        askRole();
+    }
+}
+
+// A secondary is never copied from (docs/one-app.md, "Primary and secondary"), so its owner has no
+// machine to allow as one. A collector too old to say keeps the button.
+void MachinesDialog::askRole()
+{
+    if (!m_secondary || !m_client)
+        return;
+    connect(m_client->send("GET", "/settings", {}, 10s), &PinnedReply::finished, this,
+            [this](const PinnedAnswer &answer) {
+                const QJsonObject json = answer.json().value_or(QJsonObject());
+                if (answer.status == 200 && json.value("role"_L1) == "secondary"_L1)
+                    m_secondary->hide();
+            });
 }
 
 void MachinesDialog::ask(const QByteArray &method, const QByteArray &path)

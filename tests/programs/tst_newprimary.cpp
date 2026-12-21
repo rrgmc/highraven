@@ -11,6 +11,7 @@
 #include "tray/CollectorRole.h"
 
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QEventLoop>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -19,6 +20,7 @@
 #include <QSqlQuery>
 #include <QTest>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 
@@ -190,12 +192,25 @@ void NewPrimaryTest::becomesThePrimary()
     WAIT_UNTIL(primaryMachines(laptop) != u"0"_s, 60000);
     step("a secondary that has copied");
 
-    // A session of the laptop on both, archived on the laptop while the primary is away: a mark
-    // that waits for the primary.
-    Script one(u"one"_s);
-    const QList<Event> events{one.start(now())};
+    // Sessions of the laptop on both. While it is a secondary, a mark made on it reaches the
+    // primary: so the marks go over its connection, and this is how long they take.
+    Script one(u"one"_s), two(u"two"_s);
+    const Time at = now();
+    const QList<Event> events{one.start(at), two.start(at)};
     QVERIFY(post(home, events));
     QVERIFY(post(laptop, events));
+    QElapsedTimer took;
+    took.start();
+    QCOMPARE(askCollector(laptop.paths(), "PUT", "/sessions/claude:two/archived",
+                          {{"archived"_L1, true}})
+                 .status,
+             204);
+    WAIT_UNTIL(isArchived(home, two), 60000);
+    const qint64 markTook = took.elapsed();
+    WAIT_UNTIL(unsentMarks(laptop) == u"0"_s, 60000);
+    step("a mark reaches the primary");
+
+    // One made while the primary is away waits for it.
     QVERIFY(home.stop());
     WAIT_UNTIL(laptop.status()["copy"_L1]["state"_L1] == "waiting"_L1, 60000);
     QCOMPARE(askCollector(laptop.paths(), "PUT", "/sessions/claude:one/archived",
@@ -205,8 +220,10 @@ void NewPrimaryTest::becomesThePrimary()
     QCOMPARE(unsentMarks(laptop), u"1"_s);
     step("a mark waits for the primary");
 
-    // Make This the Primary, as the app does it: config.json, then a restart.
+    // Make This the Primary, as the app does it: config.json, then a restart. The old primary is
+    // back first, so that a secondary would reach it at once, and send its mark.
     QVERIFY(laptop.stop());
+    QVERIFY(home.start());
     QVERIFY2(writePrimaryRole(laptop.paths(), QDateTime::currentDateTimeUtc(), &error),
              qPrintable(error));
     QVERIFY(laptop.startAsItIs());
@@ -214,13 +231,16 @@ void NewPrimaryTest::becomesThePrimary()
     QCOMPARE(settings["role"_L1].toString(), u"primary"_s);
     QVERIFY(!settings.contains("copy"_L1));
     QVERIFY(!settings.contains("primary"_L1));
+    // Neither copies nor sends marks.
     QVERIFY(!laptop.status().contains("copy"_L1));
+    QVERIFY(!laptop.status().contains("marks"_L1));
     // It keeps what it copied, and forgets what it kept for the old primary.
     QCOMPARE(settings["categories"_L1]["categories"_L1].toArray().size(), 1);
     QCOMPARE(fileOf(laptop)["forges"_L1].toArray(), QJsonArray{kGitLab});
     QCOMPARE(fileOf(laptop)["replaces"_L1]["fingerprint"_L1].toString(), fingerprint);
     QVERIFY(isArchived(laptop, one));
     QCOMPARE(setting(laptop, u"categories_from"_s), QString());
+    QCOMPARE(setting(laptop, u"marks_fetched"_s), u"0"_s);
     QCOMPARE(unsentMarks(laptop), u"0"_s);
     QVERIFY(primaryMachines(laptop) != u"0"_s); // what it will accept the computers by
     step("the primary now");
@@ -231,15 +251,15 @@ void NewPrimaryTest::becomesThePrimary()
     QCOMPARE(settings["rules"_L1]["stuck"_L1].toString(), u"2h"_s);
     QVERIFY(laptop.ask("GET", "/forges/tokens").contains("tokens"_L1));
 
-    // The old primary is back, is not told, and gets no mark: it is no primary of the laptop's
-    // collector any more.
-    QVERIFY(home.start());
+    // The old primary is not told, and gets no mark: it is no primary of the laptop's collector
+    // any more. Far longer than a mark took above.
     QCOMPARE(home.machines().first()["secondary"_L1].toString(), u"allowed"_s);
-    QTest::qWait(3000); // to see that nothing arrives
+    QTest::qWait(int(std::max<qint64>(5000, 3 * markTook))); // to see that nothing arrives
     QVERIFY(!isArchived(home, one));
-    QVERIFY(!laptop.status().contains("copy"_L1));
+    QVERIFY(isArchived(home, two));
+    QVERIFY(!laptop.status().contains("marks"_L1));
     QCOMPARE(unsentMarks(laptop), u"0"_s);
-    step("the old primary is back");
+    step("the old primary gets nothing");
 
     QVERIFY(laptop.stop());
     QVERIFY(home.stop());

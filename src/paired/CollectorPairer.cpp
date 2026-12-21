@@ -67,7 +67,8 @@ CollectorPairer::CollectorPairer(const AppPaths &paths, QObject *parent)
                                        one.answer.version,
                                        one.answer.isOpenForPairing,
                                        list.find(one.answer.fingerprint) != nullptr,
-                                       {place}});
+                                       {place},
+                                       one.answer.secondaryOf});
                 }
                 // Those that can be picked first.
                 std::ranges::stable_sort(candidates, [](const Candidate &a, const Candidate &b) {
