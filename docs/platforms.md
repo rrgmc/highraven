@@ -342,29 +342,43 @@ Not checked yet, for a person on Windows: **a real sign-out.**
 2. Sign out, sign in again, and run `m14.py after <folder>`.
 3. Look for `commitDataRequest` and `stop (end of the session)` in the launcher's log, and whether the `-wal` file is gone. Then the same with `--leave`, which should leave a `-wal` file and a whole database.
 
-### The Windows firewall
+### The Windows firewall (seen)
 
-Not checked yet. On this computer the scripts above listen on loopback alone, which never asks, and no rule was changed. For a person:
+Seen on Windows 11 (10.0.26300), 2026-12-20, with the collector of master copied to a folder that the firewall had never seen, listening on every address (`<folder>/collector/config.json` with `{"listen": "*"}`; with no such file a collector started with `--data` listens on 127.0.0.1 and never asks).
 
-1. With `highraven-collector.exe` in a folder that the firewall has never seen (a new build folder, or a copy), start `m14-launcher --data <new folder>`: with no `config.json` the collector listens on every address.
-2. Look whether Windows asks, under which name (the program's description or its file name), and for which networks.
-3. Before answering, try from another computer: `curl -k https://<this computer>:<port>/healthz`, with the port from the collector's line in `m14-collector.out`. Does it answer at all, even with 401, or wait until it times out?
-4. Answer Allow for private networks, and try again. Cancel would make a rule that blocks the program.
-5. Afterwards, remove the rules that were made: Windows Defender Firewall, Advanced settings, Inbound Rules, the ones for that path.
+1. Start `m14-launcher --data <new folder>`.
+2. Try from another computer of the network: `curl -k https://<this computer>:<port>/healthz`, before and after answering.
 
-### macOS: the local network
+- **Windows asked as soon as the collector started listening.** The wording of the prompt and the boxes it offered were not noted.
+- **Until it was answered, the other computer got no answer at all:** `curl` from a Mac timed out after 8 s. There was no refusal: the packets are dropped.
+- **After Allow, the same request answered 200 in 0.07 s.**
+- **The answer made two inbound Allow rules,** for the Private and the Public profiles. Both are named `highraven-collector.exe`, the file name, so the program carries no description that Windows shows.
 
-Not checked yet. On a Mac, with the launcher built with `-DCOLLECTOR=…`, so that the collector is inside its bundle as in the app, and signed as the release (`-DIDENTITY=…`):
+So: a new collector program, or one in a new path, is shut out from other computers until somebody at that computer answers. The installer should add the firewall rule for the collector itself (private networks), and the program should carry a description so that a prompt names it properly.
 
-1. `open build/m14-launcher.app --args --data <new folder>`. With no `config.json` the collector listens on every address and answers discovery.
-2. From another computer of the network, look for it (`highraven` there, Connect to a Collector…, or `curl -k https://<mac>.local:<port>/healthz`).
-3. Look whether macOS asks about the local network, and under which name: the launcher's ("High Raven M14"), the collector's, or none. Then System Settings > Privacy & Security > Local Network: which entry is there?
-4. **After an upgrade:** build again with `-DVERSION=2` and the same identity, start it, and look whether it asks again and whether the other computer still reaches the collector. Also once with ad hoc signing, whose signature changes with each build.
-5. The same with the collector started from a terminal, for comparison: Terminal's permission may count for it.
+### macOS: the local network (seen)
+
+Seen on macOS 27.3, 2026-12-20, with the launcher built with the collector inside its bundle, signed with a Developer ID with a secure timestamp but without the hardened runtime, and not notarized. The data folder had `collector/config.json` with `{"listen": "*"}`.
+
+1. `open build/m14-launcher.app --args --data <new folder>`.
+2. From another computer: `curl -k https://<mac>.local:<port>/healthz`, and a discovery request (see the README of `probes/m14`).
+3. Look whether macOS asks, and under which name, and then System Settings > Privacy & Security > Local Network.
+4. Build again with `-DVERSION=2`, the same identity, and start it from another path.
+
+- **Listening on every address and accepting HTTPS from another computer needed no permission.** There was no prompt, `GET /healthz` from Windows answered 200, and no Local Network entry appeared.
+- **The first discovery answer set off the prompt:** the UDP reply going out to the other computer. It named the app that started the collector, "m14-launcher", not the collector, and that is the entry in the Local Network list. The first answer still arrived before the prompt was answered. Allowed.
+- **After an upgrade** (version 2: the same Developer ID and bundle id, another path, `CFBundleVersion` 2) nothing was asked again, discovery and HTTPS still answered, and there was still one entry.
+- **Not checked:** ad hoc signing (the release is signed with a Developer ID), and what Don't Allow does to discovery.
+
+So: in the one app the permission is the app's, under its name, asked at the first discovery answer, and kept over upgrades. A secondary (M15) also connects out to its primary, which is the case the permission is mainly for: check it then.
+
+### macOS: quitting
+
+- **An ordinary quit reaches a Qt app as `commitDataRequest` too** (Cmd+Q, Quit from the Dock), so the app cannot tell a quit from a sign-out by that signal.
 
 ### macOS: the old collector's entry at sign-in
 
-Not checked yet. On a Mac with 0.4.0 installed and the collector set to start at sign-in, so that `~/Library/LaunchAgents/com.rangelreale.highraven.collector.plist` is there:
+Not checked yet: the Mac used had no collector entry at sign-in, only Reporter's. On a Mac with 0.4.0 installed and the collector set to start at sign-in, so that `~/Library/LaunchAgents/com.rangelreale.highraven.collector.plist` is there:
 
 1. Start the launcher and click **Remove the old collector's sign-in entry**: it does what the new app would do, `launchctl bootout` and deleting the file.
 2. Its log says whether each step worked. Then look at System Settings > General > Login Items & Extensions, and `sfltool dumpbtm`: is the entry gone, or is High Raven Collector still listed?

@@ -48,7 +48,9 @@ open build/m14-launcher.app --args --data <folder>          # macOS
 
 It starts the collector at once, and has buttons to start and stop it. At the end of the session, or when its window is closed, it asks the collector to stop first; with `--leave` it does not. It logs to `<folder>/m14-launcher.log`, and the collector's output goes to `<folder>/m14-collector.out`.
 
-A folder that `fill` did not make gets a collector that listens on every address, as a collector does by default. That is the one for the firewall and the local network.
+Every collector started with `--data` listens on 127.0.0.1 only, unless `<folder>/collector/config.json` says `{"listen": "*"}`. For the firewall and local-network checks, write that file first.
+
+The discovery answer of a `--data` collector goes on a port of its own, not the usual one, so an installed app's Connect to a Collector… does not list it. To see it answer, send the text `highraven discover v1` by UDP to that port.
 
 ## The checks
 
