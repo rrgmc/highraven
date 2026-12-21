@@ -3,6 +3,7 @@
 #include "platform/core/AppPaths.h"
 #include "platform/core/ChildProcess.h"
 #include "platform/core/PrivateWrite.h"
+#include "platform/core/SignInPath.h"
 #include "reporter/Agent.h"
 #include "reporter/GitRepository.h"
 #include "reporter/Log.h"
@@ -129,8 +130,14 @@ QString projectFromFolder(const QString &folder)
 
 std::optional<QString> askForRemote(const QString &folder)
 {
-    // Looked up here: the system's own search can take one from the folder itself.
-    static const QString git = QStandardPaths::findExecutable(QStringLiteral("git"));
+    // Looked up here: the system's own search can take one from the folder itself. Each time, on
+    // the PATH of a new sign-in too, as git may have been installed since Reporter started.
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    environment.insert(QStringLiteral("PATH"),
+                       withSignInPath(environment.value(QStringLiteral("PATH"))));
+    const QString git = QStandardPaths::findExecutable(
+        QStringLiteral("git"),
+        environment.value(QStringLiteral("PATH")).split(QDir::listSeparator(), Qt::SkipEmptyParts));
     if (git.isEmpty())
         return QString();
     ChildCommand command;
@@ -139,7 +146,7 @@ std::optional<QString> askForRemote(const QString &folder)
                          QStringLiteral("remote"), QStringLiteral("get-url"),
                          QStringLiteral("origin")};
     command.limit = kGitTime;
-    command.environment = QProcessEnvironment::systemEnvironment();
+    command.environment = environment;
     // These would make it answer for another repository, such as when a session that was started
     // by a git hook has started Reporter.
     for (const char *name : {"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE"})

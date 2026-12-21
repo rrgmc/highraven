@@ -25,6 +25,7 @@ highraven_add_library(highraven_platform_core
     ServiceRun.h
     ServiceStates.cpp ServiceStates.h
     SessionVariables.cpp SessionVariables.h
+    SignInPath.cpp SignInPath.h
     StartOptions.cpp StartOptions.h
     StopSignals.h
     SystemChanges.cpp SystemChanges.h
@@ -49,10 +50,11 @@ if(WIN32)
         Programs_windows.cpp
         ServiceControl_windows.cpp
         ServiceRun_windows.cpp
+        SignInPath_windows.cpp
         StopSignals_windows.cpp
         SystemFolders_windows.cpp
         UserRegistry_windows.cpp)
-    target_link_libraries(highraven_platform_core PRIVATE Advapi32 Ole32 Shell32 User32)
+    target_link_libraries(highraven_platform_core PRIVATE Advapi32 Ole32 Shell32 User32 Userenv)
 else()
     target_sources(highraven_platform_core PRIVATE
         Console_posix.cpp
@@ -60,6 +62,7 @@ else()
         InstanceLock_posix.cpp
         PrivateFiles_posix.cpp
         ProcessTree_posix.cpp
+        SignInPath_posix.cpp
         StopSignals_posix.cpp
         SystemFolders_posix.cpp)
     if(APPLE)
