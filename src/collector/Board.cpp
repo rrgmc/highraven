@@ -516,6 +516,9 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
         Time unarchivedAt{};
         bool isCategoryManual = false;
         qint64 categoryId = 0;
+        // On a primary, a secondary's mark did not count, and its own differs: it goes to the
+        // secondary again with the next GET /marks, so that both end the same.
+        bool isToTell = false;
     };
     QStringList unknown;
     std::map<QString, Change> changes;
@@ -532,12 +535,19 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
         Change &change = changes
                              .try_emplace(mark.session,
                                           Change{member.marks, member.archived, member.unarchivedAt,
-                                                 member.isCategoryManual, member.categoryId})
+                                                 member.isCategoryManual, member.categoryId, false})
                              .first->second;
         const bool isArchive = mark.kind == SessionMark::Kind::Archived;
         const Time own = isArchive ? change.marks.archivedAt : change.marks.categoryAt;
-        if (isSet(own) && (mark.at < own || (mark.at == own && tie == Tie::KeepOwn)))
+        if (isSet(own) && (mark.at < own || (mark.at == own && tie == Tie::KeepOwn))) {
+            if (tie == Tie::KeepOwn) {
+                const std::optional<qint64> category =
+                    change.isCategoryManual ? std::optional(change.categoryId) : std::nullopt;
+                change.isToTell |= isArchive ? mark.archived != change.marks.archived
+                                             : mark.category != category;
+            }
             continue;
+        }
         if (isArchive) {
             change.marks.archived = mark.archived;
             change.marks.archivedAt = mark.at;
@@ -567,7 +577,8 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
         for (auto &[id, change] : changes) {
             const Member &member = m_members.at(id);
             // A tie taken from the primary can change the category alone.
-            if (change.marks == member.marks && change.archived == member.archived &&
+            if (!change.isToTell && change.marks == member.marks &&
+                change.archived == member.archived &&
                 change.unarchivedAt == member.unarchivedAt &&
                 change.isCategoryManual == member.isCategoryManual &&
                 change.categoryId == member.categoryId)

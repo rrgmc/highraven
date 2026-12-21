@@ -111,7 +111,7 @@ void MarksTest::takesTheLatestFromASecondary()
     primary->setArchived(s.key(), true);
     primary->setSessionCategory(s.key(), work.id);
 
-    // Older, and as old: nothing changes.
+    // Older, and as old: nothing changes, and its own go to the secondary again.
     QVERIFY(
         primary
             ->takeSecondaryMarks({archive(s, false, kNoon + 5min), archive(s, false, kNoon + 10min),
@@ -120,7 +120,13 @@ void MarksTest::takesTheLatestFromASecondary()
             .isEmpty());
     QVERIFY(primary->session(s.key()).archived);
     QCOMPARE(primary->session(s.key()).category.id, work.id);
-    QCOMPARE(primary->marksAfter(0, kLaptop).newest, 2);
+    QCOMPARE(primary->marksAfter(2, kLaptop).marks,
+             (QList{archive(s, true, kNoon + 10min), category(s, work.id, kNoon + 10min)}));
+    QCOMPARE(primary->marksAfter(0, kLaptop).newest, 3);
+    // Not again for the same ones as its own.
+    primary->takeSecondaryMarks({archive(s, true, kNoon + 5min), category(s, work.id, kNoon)},
+                                kLaptop);
+    QCOMPARE(primary->marksAfter(0, kLaptop).newest, 3);
 
     // Later, each kind for itself.
     primary->takeSecondaryMarks({archive(s, false, kNoon + 5min), category(s, 0, kNoon + 11min)},
@@ -132,12 +138,12 @@ void MarksTest::takesTheLatestFromASecondary()
     QVERIFY(!primary->session(s.key()).archived);
 
     // What it took goes to the secondary with its own time, and is none of the primary's own.
-    const Board::MarksPage page = primary->marksAfter(2, kLaptop);
-    QCOMPARE(page.newest, 4);
+    const Board::MarksPage page = primary->marksAfter(3, kLaptop);
+    QCOMPARE(page.newest, 5);
     QCOMPARE(page.marks, (QList{archive(s, false, kNoon + 12min), category(s, 0, kNoon + 11min)}));
     QVERIFY(primary->pendingMarks(kLaptop).isEmpty());
     primary.reopen();
-    QCOMPARE(primary->marksAfter(2, kLaptop).marks, page.marks);
+    QCOMPARE(primary->marksAfter(3, kLaptop).marks, page.marks);
     QVERIFY(!primary->session(s.key()).archived);
 }
 
