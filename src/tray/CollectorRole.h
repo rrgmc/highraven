@@ -2,6 +2,7 @@
 
 #include "platform/core/AppPaths.h"
 
+#include <QDateTime>
 #include <QString>
 
 namespace highraven
@@ -46,6 +47,16 @@ bool writeCollectorRole(const AppPaths &paths, CollectorRole role, QString *erro
 // nothing.
 bool writeSecondaryRole(const AppPaths &paths, const QString &primaryName, const QString &primaryId,
                         QString *error);
+
+// Makes a secondary the primary, Make This the Primary (docs/one-app.md, "When the primary is gone
+// for good"): `role` "primary", and in place of `primary` and `other_computers`, `replaces` with
+// the name and fingerprint of the one it copied from and `since`, for the move of the other
+// computers (docs/protocol.md, "A computer moving"), which nothing reads yet. The rules and notices
+// that it kept unused, as its primary knew more of them, go, as a primary refuses those. The rest
+// stays as it is, the copied tokens for GitHub and GitLab too: a primary needs them. Refused for a
+// collector that is not a secondary. On failure gives false, says why in `error`, and has changed
+// nothing.
+bool writePrimaryRole(const AppPaths &paths, const QDateTime &since, QString *error);
 
 // What this computer's collector was before the one app, as the two apps of 0.4.0 left it.
 struct CollectorBefore {
