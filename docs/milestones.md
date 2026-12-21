@@ -367,6 +367,8 @@ The [switch](one-app.md#a-secondary-for-other-computers) that lets other compute
 
 Done when a second computer is paired with a secondary only, shows its sessions there with the primary's categories, cannot change them, and goes on after the switch was off for a while, with its events caught up.
 
+**Built so far:** step 1, [the switch](one-app.md#a-secondary-for-other-computers): `other_computers` in `config.json` and `/settings/own`, on the page **Collector**; where it listens, `secondary_of` in the answer to discovery, pairing only while it is on, and 503 `others_off` for the tokens of other computers while it is off, with the list kept.
+
 ## M17 Moving to a new primary
 
 When the [primary is gone for good](one-app.md#when-the-primary-is-gone-for-good), or the collector moves to another computer, every computer goes over without pairing again. It helps only with a primary that had this version before it was lost, so it comes soon after M15, and can come before M16.

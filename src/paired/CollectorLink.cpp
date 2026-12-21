@@ -102,6 +102,7 @@ void CollectorLink::look()
 {
     m_tried.clear();
     m_lookError.clear();
+    m_isOthersOff = false;
     QList<HostPort> places;
     if (m_collector.last)
         places.append(*m_collector.last);
@@ -162,8 +163,15 @@ void CollectorLink::heard(const HostPort &place, const PinnedAnswer &answer)
         found(place, answer);
         return;
     }
-    // Another collector at the old address says more than one that is off.
-    if (m_lookError.isEmpty() || answer.result == PinnedAnswer::Result::WrongServer) {
+    // Its own key, which takes no other computers now: that says more than anything else.
+    if (answer.result == PinnedAnswer::Result::Answered && answer.status == 503 &&
+        answer.json().value_or(QJsonObject()).value("error"_L1) == "others_off"_L1) {
+        m_isOthersOff = true;
+        m_lookError =
+            u"%1 is a secondary that takes no other computers now"_s.arg(place.toString());
+    } else if (!m_isOthersOff &&
+               (m_lookError.isEmpty() || answer.result == PinnedAnswer::Result::WrongServer)) {
+        // Another collector at the old address says more than one that is off.
         m_lookError = answer.result == PinnedAnswer::Result::WrongServer
                           ? u"another program or collector is at %1 now"_s.arg(place.toString())
                       : answer.result == PinnedAnswer::Result::Answered
@@ -192,6 +200,7 @@ void CollectorLink::found(const HostPort &place, const PinnedAnswer &answer)
 {
     dropProbes();
     m_isSearching = false;
+    m_isOthersOff = false;
     m_pause = m_timing.firstPause;
     const QJsonObject body = answer.json().value_or(QJsonObject());
     KnownCollector known = m_collector;

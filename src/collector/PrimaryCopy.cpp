@@ -92,6 +92,10 @@ void PrimaryCopy::connectionChanged()
         return; // opened() asks
     case PrimaryConnection::State::Away:
         m_droppedForges = false;
+        if (m_connection.isAtASecondary()) {
+            setState(kFailed, isASecondary());
+            return;
+        }
         // A set with a mistake, or a primary to upgrade, is still the last word of it.
         if (m_state.state != kFailed && m_state.state != kUpgrade)
             setState(kWaiting);
@@ -160,8 +164,9 @@ void PrimaryCopy::heard(const PinnedAnswer &answer)
                  u"\"%1\" is too old to be copied from: it needs an upgrade"_s.arg(m_name));
     } else if (answer.status == 401) {
         m_connection.lookNow(); // it learns whether it was taken back
-    } else if (answer.status == 409 && json && json->value("error"_L1) == "read_only"_L1) {
-        setState(kFailed, u"\"%1\" is a secondary itself, and is not copied from"_s.arg(m_name));
+    } else if ((answer.status == 409 && json && json->value("error"_L1) == "read_only"_L1) ||
+               (answer.status == 503 && json && json->value("error"_L1) == "others_off"_L1)) {
+        setState(kFailed, isASecondary());
     } else {
         const QString message = json ? json->value("message"_L1).toString() : QString();
         setState(kFailed,
@@ -170,6 +175,11 @@ void PrimaryCopy::heard(const PinnedAnswer &answer)
     }
     if (m_askAgain)
         ask();
+}
+
+QString PrimaryCopy::isASecondary() const
+{
+    return u"\"%1\" is a secondary itself, and is not copied from"_s.arg(m_name);
 }
 
 void PrimaryCopy::setState(const QString &state, const QString &error)

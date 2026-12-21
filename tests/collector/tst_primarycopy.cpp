@@ -212,6 +212,7 @@ private slots:
     void changesNothingWithAMistake();
     void saysThatAnOlderPrimaryNeedsAnUpgrade();
     void waitsForAToken();
+    void saysThatItsPrimaryIsASecondary();
 };
 
 void PrimaryCopyTest::copiesFromItsPrimary()
@@ -321,6 +322,24 @@ void PrimaryCopyTest::waitsForAToken()
     QCOMPARE(primary.asked, 0);
     QVERIFY(laptop.giveToken("hrc_token"));
     WAIT_FOR(laptop.state() == "copied"_L1);
+}
+
+// A "primary" that is a secondary itself, which takes no other computers (docs/one-app.md, "A
+// secondary for other computers"): it answers 503 others_off, which says as much as read_only.
+void PrimaryCopyTest::saysThatItsPrimaryIsASecondary()
+{
+    TestServer primary(TestServer::secondary({}, false));
+    QVERIFY(primary.machines.allowSecondary(1, true));
+    const auto allowed = primary.machines.askSecondary(1);
+    QVERIFY(allowed && allowed->isAllowed);
+    Secondary laptop(TestServer::identity().fingerprint(), primary.server.port(), allowed->token);
+    laptop.start();
+    WAIT_FOR(laptop.state() == "failed"_L1);
+    const QString error = laptop.copy()["error"_L1].toString();
+    QVERIFY2(error.contains("is a secondary itself"_L1), qPrintable(error));
+    QVERIFY2(laptop.copy()["connection_error"_L1].toString().contains("no other computers"_L1),
+             qPrintable(laptop.copy()["connection_error"_L1].toString()));
+    QVERIFY(laptop.categories().isEmpty());
 }
 
 QTEST_GUILESS_MAIN(PrimaryCopyTest)

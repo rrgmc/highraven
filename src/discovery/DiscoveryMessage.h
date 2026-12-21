@@ -25,6 +25,10 @@ struct DiscoveryAnswer {
     QString version;
     QString name;
     bool isOpenForPairing = false;
+    // The name of the primary of a secondary, which other computers may report to (docs/one-app.md,
+    // "A secondary for other computers"); empty for a primary. Older apps skip it. Shortened, with
+    // "…", where the answer would not fit otherwise.
+    QString secondaryOf{};
 
     // As the JSON of the datagram. Nothing for an answer that parse() would refuse.
     std::optional<QByteArray> toDatagram() const;

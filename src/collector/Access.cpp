@@ -23,10 +23,15 @@ Access AccessList::accessOf(const QByteArray &authorization, bool isFromHere) co
             return {.machine = entry.machine, .wasRemoved = true};
         if (isRevoked)
             return {.machine = entry.machine, .wasRevoked = true};
-        if (isCollector)
-            return {.copySettings = true, .machine = entry.machine};
-        return {
-            .sendEvents = true, .readNotices = true, .everything = isUi, .machine = entry.machine};
+        if (isCollector) {
+            return {
+                .copySettings = true, .machine = entry.machine, .isOtherComputer = !entry.isLocal};
+        }
+        return {.sendEvents = true,
+                .readNotices = true,
+                .everything = isUi,
+                .machine = entry.machine,
+                .isOtherComputer = !entry.isLocal};
     }
     return {};
 }

@@ -169,15 +169,18 @@ OwnSettings SettingsDesk::own() const
     own.listen = now.listen;
     own.port = now.port.value_or(m_paths.ports().collector);
     own.role = nameOf(now.role);
+    own.otherComputers = now.isSecondary() && now.otherComputers;
     own.restart = now.name != m_running.name || now.listen != m_running.listen ||
-                  now.port != m_running.port || now.isSecondary() != m_running.isSecondary();
+                  now.port != m_running.port || now.isSecondary() != m_running.isSecondary() ||
+                  now.takesOthers() != m_running.takesOthers();
     return own;
 }
 
 OwnSettings SettingsDesk::changeOwn(const QJsonObject &body)
 {
     for (const QString &key : body.keys()) {
-        if (key != "name"_L1 && key != "listen"_L1 && key != "port"_L1 && key != "role"_L1)
+        if (key != "name"_L1 && key != "listen"_L1 && key != "port"_L1 && key != "role"_L1 &&
+            key != "other_computers"_L1)
             refuse(u"\"%1\" is not a setting of this collector's own"_s.arg(key));
     }
     const CollectorConfig before = file();
@@ -195,6 +198,18 @@ OwnSettings SettingsDesk::changeOwn(const QJsonObject &body)
     QString error;
     if (!CollectorConfig::readOwn(body, after, error))
         refuse(error);
+    // A secondary's switch (docs/one-app.md, "A secondary for other computers"). A primary takes
+    // other computers wherever it listens, and one that becomes a secondary starts with it off.
+    if (const QJsonValue others = body.value("other_computers"_L1); !others.isUndefined()) {
+        if (!others.isBool())
+            refuse(u"\"other_computers\" is not true or false"_s);
+        if (!before.isSecondary() && others.toBool()) {
+            throw RequestError(RequestError::Kind::Conflict,
+                               u"only a secondary has this switch: a primary takes other "
+                               "computers wherever it listens"_s);
+        }
+        after.otherComputers = before.isSecondary() && others.toBool();
+    }
     // The port that it is to listen on already, though the file does not say it.
     if (after.port && after.port == before.port.value_or(m_paths.ports().collector))
         after.port = before.port;

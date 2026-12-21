@@ -44,6 +44,8 @@ private:
     void ask();
     void heard(const PinnedAnswer &answer);
     void setState(const QString &state, const QString &error = {});
+    // Why a primary that is a secondary itself is not copied from.
+    QString isASecondary() const;
 
     PrimaryConnection &m_connection;
     SettingsCopy &m_copy;

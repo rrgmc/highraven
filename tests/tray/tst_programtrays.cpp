@@ -480,6 +480,8 @@ void ProgramTraysTest::collectorPages()
     QVERIFY(isLoaded(*dialog));
     QCOMPARE(part<QSpinBox>(dialog.get(), "port")->value(), 0);
     QCOMPARE(part<QComboBox>(dialog.get(), "listen")->currentData().toString(), u"127.0.0.1"_s);
+    QVERIFY(part<QComboBox>(dialog.get(), "listen")->isEnabled());
+    QVERIFY(part<QCheckBox>(dialog.get(), "otherComputers")->isHidden()); // a secondary's alone
     part<QPushButton>(dialog.get(), "ok")->click();
     QVERIFY(isClosed(*dialog));
     QCOMPARE(file(), asItWas);
@@ -635,6 +637,21 @@ void ProgramTraysTest::pagesOfASecondary()
     QVERIFY2(copyState->text().contains("Not copied yet"_L1), qPrintable(copyState->text()));
     QVERIFY(part<QLineEdit>(dialog.get(), "name")->isEnabled()); // its own
 
+    // Its switch, off at first, which lets it be reached as its settings say (docs/one-app.md, "A
+    // secondary for other computers").
+    auto *others = part<QCheckBox>(dialog.get(), "otherComputers");
+    QVERIFY(!others->isHidden());
+    QVERIFY(others->isEnabled());
+    QVERIFY(!others->isChecked());
+    others->setChecked(true);
+    QVERIFY(part<QComboBox>(dialog.get(), "listen")->isEnabled());
+    QVERIFY(part<QLabel>(dialog.get(), "listenHere")->isHidden());
+    QVERIFY(!part<QLabel>(dialog.get(), "restart")->isHidden());
+    others->setChecked(false);
+    QVERIFY(!part<QComboBox>(dialog.get(), "listen")->isEnabled());
+    QVERIFY(!part<QLabel>(dialog.get(), "listenHere")->isHidden());
+    QVERIFY(part<QLabel>(dialog.get(), "restart")->isHidden());
+
     // The copied pages are off, and say where they are changed.
     for (const char *name : {"needsInput", "error", "ciFailed"})
         QVERIFY2(!part<QCheckBox>(dialog.get(), name)->isEnabled(), name);
@@ -666,6 +683,30 @@ void ProgramTraysTest::pagesOfASecondary()
     QJsonObject wanted = before;
     wanted.insert("ntfy"_L1, QJsonObject{{"address"_L1, "https://ntfy.example/topic"_L1}});
     QCOMPARE(file(), wanted);
+
+    // Turned on, it starts again.
+    const qint64 first = collector.starter().processId();
+    dialog =
+        std::make_unique<ReporterSettingsDialog>(reporter, *m_paths, QDir::homePath(), &collector);
+    dialog->show();
+    dialog->showPage(ReporterSettingsDialog::kCollectorPage);
+    QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
+    part<QCheckBox>(dialog.get(), "otherComputers")->setChecked(true);
+    part<QPushButton>(dialog.get(), "ok")->click();
+    QVERIFY(waitUntil([&dialog] { return !dialog->isVisible(); }, kLong));
+    wanted.insert("other_computers"_L1, true);
+    QCOMPARE(file(), wanted);
+    QTRY_VERIFY_WITH_TIMEOUT(collector.starter().state() == State::Running &&
+                                 collector.starter().processId() != first,
+                             kLongMs);
+    dialog =
+        std::make_unique<ReporterSettingsDialog>(reporter, *m_paths, QDir::homePath(), &collector);
+    dialog->show();
+    dialog->showPage(ReporterSettingsDialog::kCollectorPage);
+    QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
+    QVERIFY(part<QCheckBox>(dialog.get(), "otherComputers")->isChecked());
+    QVERIFY(part<QComboBox>(dialog.get(), "listen")->isEnabled());
+    QVERIFY(part<QLabel>(dialog.get(), "restart")->isHidden());
     dialog.reset();
     collector.stopNow();
 }

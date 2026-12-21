@@ -258,11 +258,13 @@ void Collector::setPhone(const NtfyAddress &address)
 QString Collector::whyNotAt(const CollectorConfig &config) const
 {
     const CollectorConfig &now = this->config();
+    // As a secondary's switch says it, too.
+    const QString listen = config.listensOn();
     const QHostAddress address =
-        config.listen.isEmpty() ? QHostAddress(QHostAddress::Any) : QHostAddress(config.listen);
-    if (config.listen != now.listen && !config.listen.isEmpty() && !address.isLoopback() &&
+        listen.isEmpty() ? QHostAddress(QHostAddress::Any) : QHostAddress(listen);
+    if (listen != now.listensOn() && !listen.isEmpty() && !address.isLoopback() &&
         !QNetworkInterface::allAddresses().contains(address))
-        return u"this computer has no address %1"_s.arg(config.listen);
+        return u"this computer has no address %1"_s.arg(listen);
     const quint16 wanted = config.port.value_or(m_paths.ports().collector);
     if (config.port == now.port || wanted == 0 || wanted == port())
         return {};
@@ -300,8 +302,10 @@ bool Collector::listen(const CollectorConfig &config)
     m_place = listen.isEmpty() ? u"port %1 of every address"_s.arg(m_server->port())
                                : u"%1, port %2"_s.arg(listen).arg(m_server->port());
     m_localOnly = !listen.isEmpty() && address.isLoopback();
-    if (config.isSecondary() && config.listen != listen)
-        qInfo("a secondary listens on this computer only, whatever \"listen\" says");
+    if (config.listen != listen) {
+        qInfo("a secondary that takes no other computers listens on this computer only, whatever "
+              "\"listen\" says");
+    }
     return true;
 }
 
@@ -326,9 +330,14 @@ void Collector::answerDiscovery(const CollectorConfig &config)
         qWarning("%s", qPrintable(scope.note()));
         return;
     }
-    m_discovery = std::make_unique<DiscoveryResponder>(scope, [this, name = config.name] {
-        return DiscoveryAnswer{m_server->port(), m_identity->fingerprint(), QLatin1String(kVersion),
+    // A secondary says whose it is, so that the list that a new machine picks from can tell
+    // (docs/one-app.md, "A secondary for other computers").
+    const QString primary = config.isSecondary() ? config.primary->name : QString();
+    m_discovery = std::make_unique<DiscoveryResponder>(scope, [this, name = config.name, primary] {
+        DiscoveryAnswer answer{m_server->port(), m_identity->fingerprint(), QLatin1String(kVersion),
                                name, m_pairing->isOpen()};
+        answer.secondaryOf = primary;
+        return answer;
     });
     QString error;
     // Machines that know the address, and those told it by hand, still find it.

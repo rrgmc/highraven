@@ -75,6 +75,7 @@ private:
     void say(const QString &problem);
     void showSettings();
     void showCopied();
+    void showReach();
     // How a secondary's copying goes.
     QString copyText() const;
     QJsonObject sharedChanges() const;
@@ -94,6 +95,7 @@ private:
 
     QList<QWidget *> m_forms; // off until the collector has told its settings
     QLineEdit *m_name = nullptr;
+    QCheckBox *m_others = nullptr;
     QComboBox *m_listen = nullptr;
     QSpinBox *m_port = nullptr;
     QLabel *m_restart = nullptr;
