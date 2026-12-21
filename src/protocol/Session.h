@@ -70,7 +70,7 @@ struct Session {
     // While the state is NeedsInput, and for a question that can wait also in Background.
     std::optional<Needs> needs;
     int subagents = 0;       // running now
-    QString waitPr;          // the CI wait: an address, kWaitOnCi, or empty
+    QString waitPr;          // the CI wait: an address, kWaitOnCi, kWaitOnRun, or empty
     bool background = false; // something else that the last turn started goes on
     Time waitSince{};
 

@@ -70,14 +70,22 @@ QString cleanPath(const QJsonValue &path)
     return text.isEmpty() ? text : QDir::cleanPath(QDir::fromNativeSeparators(text));
 }
 
-// Whether something goes on that has no events of its own, as a subagent has: a command, a monitor,
-// a workflow.
-bool leavesWork(const QJsonArray &tasks)
+// What still runs of the turn's work and has no events of its own, as a subagent has: a command, a
+// monitor, a workflow. What of it watches CI goes to `watches`, and whether anything else is left
+// to the result.
+bool leavesWork(const QJsonArray &tasks, QList<CiWait> &watches)
 {
-    return std::any_of(tasks.begin(), tasks.end(), [](const QJsonValue &task) {
-        return task["status"_L1].toString() == "running"_L1 &&
-               task["type"_L1].toString() != "subagent"_L1;
-    });
+    bool leaves = false;
+    for (const QJsonValue &task : tasks) {
+        if (task["status"_L1].toString() != "running"_L1 ||
+            task["type"_L1].toString() == "subagent"_L1)
+            continue;
+        if (const auto watch = ciWatchOf(task["command"_L1].toString()))
+            watches.append(*watch);
+        else
+            leaves = true;
+    }
+    return leaves;
 }
 
 // The desktop app's own link to a session that runs in it.
@@ -311,7 +319,8 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     case EventType::TurnEnd:
         event.stopReason = u"end_turn"_s;
         read.reply = input.value("last_assistant_message"_L1).toString();
-        read.leavesWork = leavesWork(input.value("background_tasks"_L1).toArray());
+        read.leavesWork =
+            leavesWork(input.value("background_tasks"_L1).toArray(), read.ciWatches);
         break;
     case EventType::SubagentStart:
     case EventType::SubagentEnd:

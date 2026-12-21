@@ -224,6 +224,7 @@ void EventTest::cleansTheWaitOnCi_data()
     QTest::newRow("a pull request") << u"https://github.com/example/shop/pull/4"_s
                                     << u"https://github.com/example/shop/pull/4"_s;
     QTest::newRow("not known") << u"ci"_s << u"ci"_s;
+    QTest::newRow("a run") << u"run"_s << u"run"_s;
     QTest::newRow("something else") << u"https://example.test/"_s << u"ci"_s;
 }
 

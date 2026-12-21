@@ -417,7 +417,7 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
     if (session->tasksChanged)
         event.tasks = session->tasks.tasks();
     if (event.type == EventType::TurnEnd) {
-        addTurnEnd(event, *session);
+        addTurnEnd(event, *session, read.ciWatches);
         addReplyQuestion(event, *session, read.reply);
         // Said only with a question, which then waits: a server that was left running would keep
         // any other session at work for good.
@@ -530,7 +530,8 @@ void SessionQueues::forget(const QString &key)
     emit processesChanged();
 }
 
-void SessionQueues::addTurnEnd(Event &event, const CachedSession &session) const
+void SessionQueues::addTurnEnd(Event &event, const CachedSession &session,
+                               const QList<CiWait> &watches) const
 {
     if (!session.question.isEmpty() || session.questionOpen)
         event.needs = Needs{.reason = u"question"_s,
@@ -538,7 +539,8 @@ void SessionQueues::addTurnEnd(Event &event, const CachedSession &session) const
                             .tool = {},
                             .subagentId = {},
                             .canWait = session.questionCanWait && !session.questionOpen};
-    event.waitPr = waitedFor(session.waits);
+    // A watch is one only while it runs, so it ends with the turn that it was left by.
+    event.waitPr = waitedFor(session.waits + watches);
 }
 
 // What the turn's reply asks, when the agent has not said itself that it asks something.

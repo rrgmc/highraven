@@ -31,6 +31,7 @@ private slots:
     void looksAgainAtASettledPull();
     void pollsWhatASessionWaitsOn();
     void endsAWaitOnItsOnlyPull();
+    void keepsAWaitOnARun();
     void keepsAWaitOnOneOfTwo();
     void readsItsSwitches();
 
@@ -396,6 +397,22 @@ void ForgeNewsTest::endsAWaitOnItsOnlyPull()
     m_rig->shop().pulls[12].state = u"MERGED"_s;
     m_rig->shop().pulls[12].headSha = kNextSha;
     m_rig->itemsAfter(1min);
+    QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Ready);
+}
+
+void ForgeNewsTest::keepsAWaitOnARun()
+{
+    // A release's run, say, while the session's only pull request is merged.
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    m_rig->pass(10s);
+    m_rig->board->apply({s.turnEnd(m_rig->board.time(), kWaitOnRun)});
+    m_rig->shop().pulls[12].state = u"MERGED"_s;
+    m_rig->itemsAfter(5min);
+    QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Background);
+    QCOMPARE(m_rig->board->session(s.key()).waitPr, u"run"_s);
+    m_rig->pass(2h); // until its limit
     QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Ready);
 }
 

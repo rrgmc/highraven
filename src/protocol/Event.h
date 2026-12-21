@@ -116,6 +116,9 @@ struct Tokens {
 
 // Event::waitPr when the turn waits on CI for a pull request that is not known.
 inline constexpr char kWaitOnCi[] = "ci";
+// Event::waitPr when the turn waits on a run of CI that no pull request is known to hold, such as
+// that of a pushed tag. The forges' poller never ends it.
+inline constexpr char kWaitOnRun[] = "run";
 
 // Event::source of a session that only goes on after a compaction.
 inline constexpr char kSourceCompact[] = "compact";
@@ -172,7 +175,7 @@ struct Event {
     // again.
     std::optional<QStringList> unreadable;
     QStringList prUrls;
-    QString waitPr; // TurnEnd: the wait on CI it left armed, an address or kWaitOnCi
+    QString waitPr; // TurnEnd: the wait on CI it left armed: an address, kWaitOnCi or kWaitOnRun
     // TurnEnd: something that it started, and that is neither a subagent nor a wait on CI, goes on.
     // The agent goes on by itself once that is over.
     bool background = false;

@@ -47,6 +47,7 @@ private slots:
     void holdsATurnsEnd();
     void holdsNoLongerThanNeeded();
     void aQuestionCanWaitForWork();
+    void aWatchWaitsOnCi();
     void theHoldEnds();
     void subagentsToolsHoldNothing();
     void waitsForTheLastReply();
@@ -312,6 +313,35 @@ void SessionQueuesTest::aQuestionCanWaitForWork()
     QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s4"_s);
     QVERIFY(!last().needs);
     QVERIFY(!last().background);
+}
+
+void SessionQueuesTest::aWatchWaitsOnCi()
+{
+    const auto endOf = [&](const QString &session, const QJsonArray &tasks) {
+        take(hook(1, u"UserPromptSubmit"_s, {}, session));
+        take(hook(2, u"Stop"_s,
+                  {{"last_assistant_message"_L1, "Waiting for the run."_L1},
+                   {"background_tasks"_L1, tasks}},
+                  session, kMorning.addSecs(1)));
+    };
+    const auto last = [&] { return m_fixture->sink.events.last(); };
+    const auto task = [](const char *command) {
+        return QJsonObject{{"type"_L1, "shell"_L1},
+                           {"status"_L1, "running"_L1},
+                           {"command"_L1, QLatin1StringView(command)}};
+    };
+    endOf(u"s1"_s, {task("gh run watch 7 --exit-status")});
+    QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s1"_s);
+    QCOMPARE(last().waitPr, u"run"_s);
+    QVERIFY(!last().background);
+
+    endOf(u"s2"_s, {task("gh pr checks 4 --watch"), task("gh run watch 7")});
+    QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s2"_s);
+    QCOMPARE(last().waitPr, u"ci"_s);
+
+    endOf(u"s3"_s, {task("npm run dev")});
+    QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s3"_s);
+    QVERIFY(last().waitPr.isEmpty());
 }
 
 void SessionQueuesTest::holdsNoLongerThanNeeded()

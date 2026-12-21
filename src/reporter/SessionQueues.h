@@ -125,7 +125,8 @@ private:
     // The steps of one event, each of which calls the next.
     void findRepositories(const WorkPointer &work);
     void record(const WorkPointer &work, const std::optional<Found> &found);
-    void addTurnEnd(Event &event, const CachedSession &session) const;
+    void addTurnEnd(Event &event, const CachedSession &session,
+                    const QList<CiWait> &watches) const;
     void addReplyQuestion(Event &event, const CachedSession &session, const QString &reply) const;
     void addAccount(AgentEvent &read, bool isOfHook) const;
     bool isAlreadyEnded(const AgentEvent &read) const;

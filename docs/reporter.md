@@ -219,8 +219,9 @@ A session's pull requests come from its own actions, so reading someone else's d
 ### Waits on CI
 
 - **Armed by** the Desktop app's `set_auto_merge` (`enabled`) and `set_monitor` (`auto_fix`), `gh pr merge --auto`, `gh pr merge` whose output mentions a merge queue, and `glab mr merge --auto-merge` or `--when-pipeline-succeeds`. Turning one off ends only that kind of wait on that pull request.
+- **A watch left running.** A command still `running` at the end of the turn is a wait while it runs when it watches CI: `gh run watch`, `gh pr checks --watch`, `glab ci status --live` or `glab ci trace`, or a loop or a `sleep` with `gh run|pr|api` or `glab ci|mr|api` in it. Its pull request is the link it names; `ci` when it names a pull request only by its number; else `run`. It is not other work in the background, and the next turn ends it, since the agent goes on when the command ends.
 - A new prompt clears them, except the summary skill's.
-- Every `turn.end` carries the newest wait that names a pull request, else `ci`.
+- Every `turn.end` carries the newest wait that names a pull request, else `ci` when one does by number or not at all, else `run`.
 
 ## Tokens
 

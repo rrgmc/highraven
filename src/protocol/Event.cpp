@@ -90,7 +90,7 @@ qint64 count(const QJsonObject &json, QLatin1StringView key)
 // A wait on something that is not a pull request's address is still a wait.
 QString cleanWait(const QString &wait)
 {
-    if (wait.isEmpty() || PullRequestUrl::parse(wait))
+    if (wait.isEmpty() || wait == QLatin1StringView(kWaitOnRun) || PullRequestUrl::parse(wait))
         return wait;
     return QString::fromLatin1(kWaitOnCi);
 }

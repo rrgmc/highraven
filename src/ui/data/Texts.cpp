@@ -298,7 +298,7 @@ QString background(int subagents, const QString &waitPr, bool otherWork)
         parts << (subagents == 1 ? tr("1 subagent") : tr("%1 subagents").arg(subagents));
     if (otherWork)
         parts << tr("a background task");
-    if (waitPr == QLatin1StringView(kWaitOnCi))
+    if (waitPr == QLatin1StringView(kWaitOnCi) || waitPr == QLatin1StringView(kWaitOnRun))
         parts << tr("waits on CI");
     else if (!waitPr.isEmpty())
         parts << tr("waits on CI of %1").arg("#"_L1 + waitPr.section(u'/', -1));

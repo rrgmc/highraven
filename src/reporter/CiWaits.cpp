@@ -6,6 +6,8 @@
 
 #include <algorithm>
 
+using namespace Qt::StringLiterals;
+
 namespace highraven
 {
 
@@ -63,6 +65,12 @@ QList<CiWaitChange> shellChanges(const ToolCall &call)
     return changes;
 }
 
+bool isLoop(const QString &name)
+{
+    static const QStringList loops{u"while"_s, u"until"_s, u"for"_s, u"sleep"_s, u"start-sleep"_s};
+    return loops.contains(name);
+}
+
 } // namespace
 
 QString firstPullRequest(const QStringList &texts)
@@ -97,10 +105,62 @@ QList<CiWait> withChanges(QList<CiWait> waits, const QList<CiWaitChange> &change
 QString waitedFor(const QList<CiWait> &waits)
 {
     for (auto wait = waits.crbegin(); wait != waits.crend(); ++wait) {
-        if (wait->pullRequest != kUnknownPullRequest)
+        if (wait->pullRequest != kUnknownPullRequest && wait->pullRequest != kRunOnly)
             return wait->pullRequest;
     }
-    return waits.isEmpty() ? QString() : kUnknownPullRequest;
+    if (waits.isEmpty())
+        return {};
+    const bool unknown = std::any_of(waits.begin(), waits.end(), [](const CiWait &wait) {
+        return wait.pullRequest == kUnknownPullRequest;
+    });
+    return unknown ? kUnknownPullRequest : kRunOnly;
+}
+
+std::optional<CiWait> ciWatchOf(const QString &command)
+{
+    bool watches = false;
+    bool loops = false;
+    bool asks = false;
+    QString pullRequest;
+    for (const QStringList &words : splitCommand(command)) {
+        for (qsizetype i = 0; i < words.size(); ++i) {
+            const QString name = commandName(words[i]);
+            if (i == 0 && isLoop(name))
+                loops = true;
+            if ((name != u"gh" && name != u"glab") || i + 1 >= words.size())
+                continue;
+            const QStringList arguments = words.sliced(i + 1);
+            const QString &group = arguments[0];
+            const QString action = arguments.size() > 1 ? arguments[1] : QString();
+            if (name == u"gh") {
+                if (group == u"run" && action == u"watch") {
+                    watches = true;
+                } else if (group == u"pr" && action == u"checks" &&
+                           isOn(arguments, u"--watch"_s)) {
+                    watches = true;
+                    if (pullRequest.isEmpty())
+                        pullRequest = firstPullRequest(arguments.sliced(2));
+                }
+                asks = asks || group == u"run" || group == u"pr" || group == u"api";
+            } else {
+                if (group == u"ci" &&
+                    (action == u"trace" ||
+                     (action == u"status" &&
+                      (isOn(arguments, u"--live"_s) || arguments.contains(u"-l"_s)))))
+                    watches = true;
+                asks = asks || group == u"ci" || group == u"mr" || group == u"api";
+            }
+            if (pullRequest.isEmpty() || pullRequest == kUnknownPullRequest) {
+                if (const QString named = firstPullRequest(arguments);
+                    named != kUnknownPullRequest)
+                    pullRequest = named;
+            }
+            break;
+        }
+    }
+    if (!watches && !(loops && asks))
+        return std::nullopt;
+    return CiWait{CiWait::Kind::Watch, pullRequest.isEmpty() ? kRunOnly : pullRequest};
 }
 
 } // namespace highraven
