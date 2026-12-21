@@ -21,7 +21,20 @@ namespace highraven::testing
 class RunningCollector
 {
 public:
-    RunningCollector(const QString &folder, const QString &name) : m_paths(folder), m_name(name)
+    // What config.json says of a secondary of `primary` that takes other computers
+    // (docs/one-app.md, "A secondary for other computers"). It has no token to copy with.
+    static QJsonObject secondaryOf(const QString &primary)
+    {
+        return {{QStringLiteral("role"), QStringLiteral("secondary")},
+                {QStringLiteral("other_computers"), true},
+                {QStringLiteral("primary"),
+                 QJsonObject{{QStringLiteral("name"), primary},
+                             {QStringLiteral("fingerprint"), QString(64, QLatin1Char('a'))}}}};
+    }
+
+    // `more` goes into its config.json too, such as secondaryOf().
+    RunningCollector(const QString &folder, const QString &name, const QJsonObject &more = {})
+        : m_paths(folder), m_name(name), m_more(more)
     {
         start(0);
     }
@@ -32,9 +45,11 @@ public:
         m_collector.reset();
         if (port == m_port)
             m_away.leave();
-        const QJsonObject config{{QStringLiteral("name"), m_name},
-                                 {QStringLiteral("listen"), QStringLiteral("127.0.0.1")},
-                                 {QStringLiteral("port"), port}};
+        QJsonObject config{{QStringLiteral("name"), m_name},
+                           {QStringLiteral("listen"), QStringLiteral("127.0.0.1")},
+                           {QStringLiteral("port"), port}};
+        for (auto it = m_more.begin(); it != m_more.end(); ++it)
+            config.insert(it.key(), it.value());
         QString error;
         if (!writePrivate(m_paths.configFile(App::Collector), QJsonDocument(config).toJson(),
                           &error))
@@ -60,6 +75,7 @@ public:
 private:
     const AppPaths m_paths;
     const QString m_name;
+    const QJsonObject m_more;
     std::unique_ptr<Collector> m_collector;
     AwayPort m_away;
     quint16 m_port = 0;

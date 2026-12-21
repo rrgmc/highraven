@@ -21,6 +21,7 @@ class CollectorPairerTest : public QObject
 private slots:
     void init();
     void findsAndPairs();
+    void findsASecondary();
     void pairsWithATypedAddress();
     void refusesATextThatIsNoAddress();
     void triesEveryAddressAtOnce();
@@ -60,6 +61,7 @@ void CollectorPairerTest::findsAndPairs()
     QCOMPARE(candidates.size(), 1);
     QCOMPARE(candidates.first().name, u"Home"_s);
     QVERIFY(!candidates.first().isOpen && !candidates.first().isPaired);
+    QVERIFY(candidates.first().secondaryOf.isEmpty());
 
     collector->pairing().open();
     pairer.seek();
@@ -92,6 +94,21 @@ void CollectorPairerTest::findsAndPairs()
     pairer.seek();
     QTRY_COMPARE(found.size(), 3);
     QVERIFY(found.last().first().value<Candidates>().first().isPaired);
+}
+
+// docs/one-app.md, "A secondary for other computers": the list says whose it is.
+void CollectorPairerTest::findsASecondary()
+{
+    RunningCollector collector(folder(u"this"_s), u"Laptop"_s,
+                               RunningCollector::secondaryOf(u"Home"_s));
+    CollectorPairer pairer(*m_paths);
+    QSignalSpy found(&pairer, &CollectorPairer::found);
+    pairer.seek();
+    QTRY_COMPARE(found.size(), 1);
+    const auto candidates = found.first().first().value<Candidates>();
+    QCOMPARE(candidates.size(), 1);
+    QCOMPARE(candidates.first().name, u"Laptop"_s);
+    QCOMPARE(candidates.first().secondaryOf, u"Home"_s);
 }
 
 void CollectorPairerTest::pairsWithATypedAddress()

@@ -91,6 +91,8 @@ private:
             QString state = one.isOpen ? u"open for pairing"_s : u"not open for pairing"_s;
             if (one.isPaired)
                 state += u", paired already"_s;
+            if (!one.secondaryOf.isEmpty())
+                state += u", a secondary of %1"_s.arg(one.secondaryOf);
             printLine(u"%1  %2 at %3 (%4)"_s.arg(QString::number(++number).rightJustified(3),
                                                  one.name, one.places.first().toString(), state));
         }

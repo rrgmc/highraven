@@ -27,6 +27,9 @@ public:
         bool isOpen = false;    // for pairing, when it was asked
         bool isPaired = false;  // with this computer. It can be paired again
         QList<HostPort> places; // it can be reached in more than one way
+        // The name of its primary, for a secondary that takes other computers (docs/one-app.md, "A
+        // secondary for other computers"); empty for a primary. Never copied from.
+        QString secondaryOf{};
 
         bool operator==(const Candidate &) const = default;
     };
