@@ -3,7 +3,7 @@
 # packaging/linux/package.sh the archives (docs/install.md).
 
 set(CPACK_PACKAGE_NAME highraven)
-set(CPACK_PACKAGE_VENDOR "Rangel Reale")
+set(CPACK_PACKAGE_VENDOR ${HIGHRAVEN_VENDOR})
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "A dashboard of AI coding sessions across several computers")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
 set(CPACK_VERBATIM_VARIABLES ON)

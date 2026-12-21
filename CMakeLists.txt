@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(highraven VERSION 0.4.0 LANGUAGES CXX)
+# In the programs' version on Windows and in the packages.
+set(HIGHRAVEN_VENDOR "Rangel Reale")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
