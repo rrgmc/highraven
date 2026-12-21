@@ -5,7 +5,8 @@
 # it.
 FROM debian:13-slim AS unpacked
 ADD highraven-collector-*-linux-x86_64.tar.gz /opt/
-RUN rm /opt/highraven-collector/new/highraven-collector.service
+RUN rm /opt/highraven-collector/new/highraven-collector.service \
+    /opt/highraven-collector/new/highraven-hook
 
 FROM debian:13-slim
 LABEL org.opencontainers.image.source=https://github.com/rrgmc/highraven \
@@ -30,6 +31,6 @@ VOLUME /data
 EXPOSE 47611/tcp 47610/udp
 # Asks /healthz over HTTPS, and checks the certificate by the key in the volume.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --start-interval=2s \
-    CMD ["highraven-collector", "status"]
+    CMD ["highraven-collector", "status", "storing"]
 ENTRYPOINT ["highraven-collector"]
-CMD ["run"]
+CMD ["run", "storing"]

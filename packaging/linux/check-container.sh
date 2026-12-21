@@ -1,6 +1,6 @@
 #!/bin/bash
-# Tries the collector's image: it runs, gets healthy, pairs with Reporter in another container, takes
-# its event, stops cleanly and comes back as the same collector. It makes a network, a volume and
+# Tries the collector's image: it runs, gets healthy, pairs with the collector of another container,
+# takes its event, stops cleanly and comes back as the same collector. It makes a network, a volume and
 # containers of its own and removes only those. Needs Docker and curl.
 #
 #   bash packaging/linux/check-container.sh <image> <folder with the archives>
@@ -15,7 +15,7 @@ failures=0
 
 # shellcheck disable=SC2329 # for the trap
 clean_up() {
-    docker rm -f "$name" "$name-reporter" > /dev/null 2>&1
+    docker rm -f "$name" "$name-other" > /dev/null 2>&1
     docker volume rm "$name" > /dev/null 2>&1
     docker network rm "$name" > /dev/null 2>&1
 }
@@ -43,8 +43,8 @@ until_is() { # <what> <should be> <command>..., for 60 s at most
 health() { docker inspect -f '{{.State.Health.Status}}' "$name"; }
 key() { docker exec "$name" sha256sum /data/.highraven/collector/identity.pem; }
 sessions() { docker exec "$name" highraven-collector status | sed -n 's/ sessions:.*//p'; }
-in_reporter() {
-    docker exec -i --user tester -e HOME=/home/tester -e LANG=C.UTF-8 "$name-reporter" "$@"
+in_other() {
+    docker exec -i --user tester -e HOME=/home/tester -e LANG=C.UTF-8 "$name-other" "$@"
 }
 
 docker network create "$name" > /dev/null && docker volume create "$name" > /dev/null || exit 1
@@ -60,28 +60,29 @@ case $answer in
 esac
 first_key=$(key)
 
-# A server with the headless Reporter. The proxy variables only when they are set here, and only for
+# A server with agents, whose collector only sends. The proxy variables only when they are set here, and only for
 # the packages.
-docker run -d --init --name "$name-reporter" --hostname server --network "$name" \
+docker run -d --init --name "$name-other" --hostname server --network "$name" \
     -v "$archives:/archives:ro" debian:13-slim sleep infinity > /dev/null || exit 1
-docker exec -e http_proxy "$name-reporter" sh -c 'apt-get -qq update &&
+docker exec -e http_proxy "$name-other" sh -c 'apt-get -qq update &&
     apt-get -qq install -y --no-install-recommends libdbus-1-3 libgssapi-krb5-2 libssl3 &&
     useradd -m tester' > /dev/null 2>&1
-is "Reporter's computer is ready" $? 0
-in_reporter sh -c 'tar -xzf /archives/highraven-reporter-[0-9]*-linux-x86_64.tar.gz -C ~ &&
-    sh ~/highraven-reporter/install.sh' > /dev/null
-reporter=/home/tester/highraven-reporter/highraven-reporter
-in_reporter $reporter start > /dev/null
+is "the other computer is ready" $? 0
+in_other sh -c 'tar -xzf /archives/highraven-collector-[0-9]*-linux-x86_64.tar.gz -C ~ &&
+    sh ~/highraven-collector/install.sh' > /dev/null
+collector=/home/tester/highraven-collector/highraven-collector
+in_other $collector role off > /dev/null
+in_other $collector start > /dev/null
 echo y | timeout 60 docker exec -i "$name" highraven-collector pair > /dev/null 2>&1 &
 pairing=$!
 until_is "open for pairing" 1 \
     sh -c "docker exec $name highraven-collector status | grep -c 'open for pairing'"
-echo y | in_reporter $reporter pair "$name" > /dev/null 2>&1
-is "Reporter pairs at its address" $? 0
+echo y | in_other $collector connect "$name" > /dev/null 2>&1
+is "the other one connects at its address" $? 0
 wait $pairing
 is "and the collector says so too" $? 0
 echo '{"hook_event_name":"UserPromptSubmit","session_id":"check","cwd":"/","prompt":"x"}' |
-    in_reporter /home/tester/highraven-reporter/highraven-hook --agent claude
+    in_other /home/tester/highraven-collector/highraven-hook --agent claude
 until_is "an event arrives" 1 sessions
 
 started=$SECONDS
@@ -98,8 +99,8 @@ until_is "healthy again" healthy health
 is "the same collector" "$(key)" "$first_key"
 is "with its sessions" "$(sessions)" 1
 # shellcheck disable=SC2329 # for until_is
-followed() { in_reporter "$reporter" status | grep -c 'reached, followed'; }
-until_is "and Reporter comes back to it" 1 followed
+followed() { in_other "$collector" status | grep -c 'reached, followed'; }
+until_is "and the other one comes back to it" 1 followed
 
 [ $failures = 0 ] && echo "all well"
 exit $((failures > 0))

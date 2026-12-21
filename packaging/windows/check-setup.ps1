@@ -197,9 +197,9 @@ function Start-Upgrade([HiddenDesktop]$Desktop) {
     return $pages
 }
 
-# Reporter's app runs the collector.
-$all = 'highraven highraven-collector highraven-reporter-tray'
-$withoutWindow = 'highraven-collector highraven-reporter-tray'
+# The app runs the headless one, which keeps the sessions.
+$all = 'highraven highraven-collector highraven-collector-tray'
+$withoutWindow = 'highraven-collector highraven-collector-tray'
 $environment = @{
     USERPROFILE = $userHome; HIGHRAVEN_NO_SYSTEM = '1'; QT_QPA_PLATFORM = 'offscreen'
     QT_QPA_PLATFORM_PLUGIN_PATH = (Join-Path $Qt 'plugins\platforms')
@@ -219,13 +219,12 @@ try {
         $kept[$name] = [Environment]::GetEnvironmentVariable($name)
         [Environment]::SetEnvironmentVariable($name, $environment[$name])
     }
-    $reporter = Join-Path $folder 'highraven-reporter.exe'
+    $collector = Join-Path $folder 'highraven-collector.exe'
     $hook = Join-Path $folder 'highraven-hook.exe'
 
     # ---- A first install
     Test-That 'installs' ((Install-Copy) -eq 0)
-    foreach ($name in 'highraven', 'highraven-reporter-tray', 'highraven-reporter',
-        'highraven-collector', 'highraven-hook') {
+    foreach ($name in 'highraven', 'highraven-collector-tray', 'highraven-collector', 'highraven-hook') {
         Test-That "$name starts" ((Invoke-Program (Join-Path $folder "$name.exe") '--version') -eq 0)
     }
     foreach ($file in 'platforms\qwindows.dll', 'styles\qmodernwindowsstyle.dll',
@@ -235,24 +234,22 @@ try {
     }
     Test-That 'is on the list of installed programs' ((Get-ItemProperty $key).InstallLocation -eq $folder)
     Test-That 'is in the start menu' (@(Get-ChildItem $menu -ErrorAction SilentlyContinue).Count -eq 2)
-    Test-That 'has no app of the collector' (-not (Test-Path (Join-Path $folder 'highraven-collector-tray.exe')))
     Test-That 'starts nothing when nobody is asked' (-not (Get-Running))
 
     # ---- In use
-    Test-That 'installs the hooks' ((Invoke-Program $reporter "install --dir `"$claude`"") -eq 0)
-    Test-That 'writes the skill' ((Invoke-Program $reporter "skill --dir `"$claude`"") -eq 0)
+    Test-That 'installs the hooks' ((Invoke-Program $collector "install --dir `"$claude`"") -eq 0)
+    Test-That 'writes the skill' ((Invoke-Program $collector "skill --dir `"$claude`"") -eq 0)
     # A collector that runs when the app starts for the first time becomes this computer's primary
     # (docs/one-app.md, "From the two apps of today"), and the app keeps it running.
-    $collector = Join-Path $folder 'highraven-collector.exe'
-    Start-Process $collector -ArgumentList 'run' -WindowStyle Hidden
-    Test-That 'the collector runs' (Wait-Until { (Invoke-Program $collector 'status') -eq 0 })
-    foreach ($name in 'highraven', 'highraven-reporter-tray') {
+    Start-Process $collector -ArgumentList 'run storing' -WindowStyle Hidden
+    Test-That 'the collector runs' (Wait-Until { (Invoke-Program $collector 'status storing') -eq 0 })
+    foreach ($name in 'highraven', 'highraven-collector-tray') {
         Start-Process (Join-Path $folder "$name.exe") -WindowStyle Hidden
     }
-    Test-That 'everything runs' (Wait-Until { (Invoke-Program $reporter 'status') -eq 0 })
+    Test-That 'everything runs' (Wait-Until { (Invoke-Program $collector 'status watching') -eq 0 })
     $config = Join-Path $data 'collector\config.json'
     Test-That 'the app keeps the collector as the primary' (Wait-Until { (Get-Content $config -Raw) -match '"role": "primary"' })
-    Test-That 'Reporter finds the collector' (Wait-Until { (& $reporter status) -match 'reached, followed' })
+    Test-That 'it finds itself as the collector to send to' (Wait-Until { (& $collector status watching) -match 'reached, followed' })
     'mine' | Set-Content (Join-Path $folder 'mine.txt')
     'old' | Set-Content (Join-Path $folder 'highraven-hook.old')
 
@@ -286,7 +283,7 @@ try {
     Test-That "starts it all again: $(Get-RunningNames)" ((Get-RunningNames) -eq $all)
     Test-That 'as new processes' (-not (Get-Running | Where-Object { $before -contains $_.Id }))
     Test-That "hooks went on: $($counted.Runs) runs, $($counted.Errors) failed $($counted.Reason)" ($counted.Runs -gt 5 -and $counted.Errors -eq 0)
-    # The file "started" is the hook's own note of when it last started Reporter.
+    # The file "started" is the hook's own note of when it last started the collector.
     Test-That 'the spool is emptied' (Wait-Until {
             -not (Get-ChildItem (Join-Path $data 'spool') -File -ErrorAction SilentlyContinue | Where-Object Name -ne 'started')
         })
@@ -297,7 +294,7 @@ try {
     $desktop = New-Object HiddenDesktop
     $box = 'Start High Raven'
     $pages = Start-Upgrade $desktop
-    Test-That 'with pages, Reporter and the collector start at once' (Wait-Until { (Get-RunningNames) -match $withoutWindow })
+    Test-That 'with pages, the collector starts at once' (Wait-Until { (Get-RunningNames) -match $withoutWindow })
     Start-Sleep -Seconds 2 # for a window that should not come
     Test-That "and the window waits for the last page: $(Get-RunningNames)" ((Get-RunningNames) -eq $withoutWindow)
     Test-That 'whose box is ticked' ($desktop.Box($pages, $box) -eq 1)
@@ -318,34 +315,58 @@ try {
     Test-That "gives up when a file stays in use (exit code $code)" ($code -eq 3)
     Test-That 'and starts again what it stopped' (Wait-Until { (Get-RunningNames) -eq $all })
 
+    # ---- From before 0.6.0, with Reporter and its app (docs/one-app.md, "From before 0.6.0"). Copies
+    # of today's programs stand in for the old ones: the setup stops either with the same command.
+    function Stop-Everything {
+        $null = Invoke-Program (Join-Path $folder 'highraven.exe') 'quit'
+        $null = Invoke-Program $collector 'stop'
+        Wait-Until { -not (Get-Running) }
+    }
+    $oldReporter = Join-Path $folder 'highraven-reporter.exe'
+    $oldTray = Join-Path $folder 'highraven-reporter-tray.exe'
+    $newTray = Join-Path $folder 'highraven-collector-tray.exe'
+    $oldLink = Join-Path $menu 'High Raven Reporter.lnk'
+    Test-That 'from 0.5.0: nothing runs' (Stop-Everything)
+    Copy-Item $collector $oldReporter
+    Move-Item $newTray $oldTray
+    'a shortcut' | Set-Content $oldLink
+    Start-Process $oldTray -WindowStyle Hidden
+    Test-That "from 0.5.0: Reporter's app runs" (Wait-Until { (Invoke-Program $oldReporter 'status watching') -eq 0 })
+    Test-That 'from 0.5.0: upgrades' ((Install-Copy) -eq 0)
+    Test-That "from 0.5.0: today's app runs in its place: $(Get-RunningNames)" (Wait-Until { (Get-RunningNames) -eq $withoutWindow })
+    Test-That 'the old programs are gone' (-not (Test-Path $oldReporter) -and -not (Test-Path $oldTray))
+    Test-That 'with their entry in the start menu' (-not (Test-Path $oldLink))
+    Test-That 'and it goes on with what it had' (Wait-Until { (& $collector status watching) -match 'reached, followed' })
+
+    # The folder and the hooks of before, as a version that is not started leaves them.
+    Test-That 'the old folder: nothing runs' (Stop-Everything)
+    Move-Item (Join-Path $data 'watcher') (Join-Path $data 'reporter')
+    $hooksNow = Get-Settings
+    $hooksNow.Replace('highraven-hook', 'elsewhere/highraven-hook') |
+        Set-Content (Join-Path $claude 'settings.json') -Encoding ascii
+    Test-That 'renews' ((Invoke-Program $collector 'renew') -eq 0)
+    Test-That 'the folder is moved' ((Test-Path (Join-Path $data 'watcher\collectors.json')) -and -not (Test-Path (Join-Path $data 'reporter')))
+    Test-That 'the hooks name the program that is there' ((Get-Settings) -notmatch 'elsewhere' -and (Get-Settings) -match 'highraven-hook')
+
     # ---- From 0.4.0, whose collector had an app of its own that ran, while Reporter ran without its
-    # app (docs/one-app.md, "From the two apps of today"). A copy of the headless collector stands in
-    # for that app: the setup stops either with the same command.
-    $null = Invoke-Program (Join-Path $folder 'highraven.exe') 'quit'
-    $null = Invoke-Program $reporter 'stop'
-    $null = Invoke-Program $collector 'stop'
-    Test-That '0.4.0: nothing runs' (Wait-Until { -not (Get-Running) })
+    # app (docs/one-app.md, "From the two apps of today").
     $identity = Join-Path $data 'collector\identity.pem'
     $keyHash = (Get-FileHash $identity).Hash
     '{"listen": "127.0.0.1", "port": 0}' | Set-Content $config -Encoding ascii # no role yet
-    $oldApp = Join-Path $folder 'highraven-collector-tray.exe'
-    $oldLink = Join-Path $menu 'High Raven Collector.lnk'
-    Copy-Item $collector $oldApp
-    'a shortcut' | Set-Content $oldLink
-    Start-Process $oldApp -ArgumentList 'run' -WindowStyle Hidden
-    Test-That "0.4.0: the collector's app runs" (Wait-Until { (Invoke-Program $collector 'status') -eq 0 })
-    Test-That '0.4.0: and Reporter' ((Invoke-Program $reporter 'start') -eq 0)
+    Copy-Item $collector $oldReporter
+    Copy-Item $collector $newTray -Force # stands in for the collector's own app
+    Start-Process $newTray -ArgumentList 'run storing' -WindowStyle Hidden
+    Test-That "0.4.0: the collector's app runs" (Wait-Until { (Invoke-Program $collector 'status storing') -eq 0 })
+    Start-Process $oldReporter -ArgumentList 'run watching' -WindowStyle Hidden
+    Test-That '0.4.0: and Reporter' (Wait-Until { (Invoke-Program $collector 'status watching') -eq 0 })
     Test-That 'from 0.4.0: upgrades' ((Install-Copy) -eq 0)
-    Test-That "from 0.4.0: the collector and Reporter's app run in place of the old app: $(Get-RunningNames)" (Wait-Until { (Get-RunningNames) -eq $withoutWindow })
-    Test-That 'and that app is gone' (-not (Test-Path $oldApp))
-    Test-That 'with its entry in the start menu' (-not (Test-Path $oldLink))
-    Test-That 'the collector is the primary' (Wait-Until { (Get-Content $config -Raw) -match '"role": "primary"' })
+    Test-That "from 0.4.0: today's app runs in place of both: $(Get-RunningNames)" (Wait-Until { (Get-RunningNames) -eq $withoutWindow })
+    Test-That 'this computer is the primary' (Wait-Until { (Get-Content $config -Raw) -match '"role": "primary"' })
     Test-That 'with the same key' ((Get-FileHash $identity).Hash -eq $keyHash)
-    Test-That 'and Reporter finds it' (Wait-Until { (& $reporter status) -match 'reached, followed' })
-    Test-That 'with no headless Reporter beside the app' (Wait-Until { -not (Get-Process highraven-reporter -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $reporter }) })
+    Test-That 'and is found' (Wait-Until { (& $collector status watching) -match 'reached, followed' })
 
     # ---- Removing
-    $null = Wait-Until { (Invoke-Program $reporter 'status') -eq 0 }
+    $null = Wait-Until { (Invoke-Program $collector 'status watching') -eq 0 }
     $null = Invoke-Program (Join-Path $folder 'uninstall.exe') '/S /TEST'
     Test-That 'removes its files' (Wait-Until { -not (Test-Path (Join-Path $folder 'uninstall.exe')) } 60)
     $left = (Get-ChildItem $folder -Recurse -ErrorAction SilentlyContinue | ForEach-Object Name) -join ' '

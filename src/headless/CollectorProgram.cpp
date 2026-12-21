@@ -8,18 +8,23 @@
 #include "headless/CollectorParts.h"
 #include "platform/channel/ProgramChannel.h"
 #include "platform/channel/StopProgram.h"
+#include "platform/core/Autostart.h"
 #include "platform/core/Console.h"
 #include "platform/core/DetachedStart.h"
+#include "platform/core/OldNames.h"
 #include "platform/core/PrivateFiles.h"
+#include "platform/core/Programs.h"
 #include "platform/core/Resident.h"
 #include "platform/core/StartOptions.h"
 #include "tray/CollectorRole.h"
 #include "tray/CollectorStarter.h"
+#include "watcher/AgentSetup.h"
 #include "watcher/Commands.h"
 #include "watcher/Watcher.h"
 
 #include <QCoreApplication>
 #include <QDeadlineTimer>
+#include <QFileInfo>
 #include <QJsonObject>
 #include <QThread>
 
@@ -180,6 +185,24 @@ int status(const QString &program, const AppPaths &paths, QStringList arguments)
     return code;
 }
 
+// For the installers, after an upgrade: what names our programs by their path is put right, also
+// when none of them is started. The caller has moved the folders already.
+int renew(const QString &program, const AppPaths &paths)
+{
+    QStringList errors = renewAgentFolders(paths);
+    const auto old = oldSignIn(paths);
+    const auto now = systemAutostart(paths, App::Watcher);
+    if (QString error;
+        old && now && QFileInfo(trayProgram()).isFile() && !moveSignIn(*old, *now, &error))
+        errors.append(error);
+    for (const QString &error : std::as_const(errors))
+        printErrorLine(program + u": "_s + error);
+    if (!errors.isEmpty())
+        return 1;
+    renewed(paths);
+    return 0;
+}
+
 // Whether this computer stores the board. `run` and the app read it as they start.
 int role(const QString &program, const AppPaths &paths, const QString &wanted)
 {
@@ -220,7 +243,7 @@ QString collectorProgramUsage()
     return u"run|start|stop [watching|storing]|status [watching|storing]|"
            "role [primary|off]|connect [<address>]|move "
            "[<address>]|collectors|pause|resume|autostart on|off|status|"
-           "install|uninstall|skill|summary|link|summarize [options]|"
+           "install|uninstall|renew|skill|summary|link|summarize [options]|"
            "pair|machines [remove|allow-secondary|deny-secondary <number or name>]|"
            "step-down <number or name> [secondary|off|refuse]|"_s +
            QLatin1StringView(kCategoryUsage) + u"|service <command>"_s;
@@ -249,6 +272,8 @@ int runCollectorProgram(const QString &program, const AppPaths &paths, const QSt
         return status(program, paths, arguments);
     if (command == "autostart"_L1)
         return runWatcherCommand(program, paths, arguments);
+    if (command == "renew"_L1)
+        return count == 1 ? renew(program, paths) : wrong(u"\"renew\" takes nothing more"_s);
     if (command == "role"_L1) {
         if (count > 2 ||
             (count == 2 && arguments.at(1) != "primary"_L1 && arguments.at(1) != "off"_L1))

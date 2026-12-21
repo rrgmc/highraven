@@ -1,6 +1,6 @@
 # shellcheck shell=sh
 # shellcheck disable=SC2034 # used by the scripts that read this
-# For the scripts of the installer, which run as root. Reporter, the collector and the window belong
+# For the scripts of the installer, which run as root. The collector and the window belong
 # to the user who is signed in, so what is about them runs as that user. Nothing here may fail the
 # installation: the apps are there without it.
 
@@ -28,9 +28,8 @@ is_running() { # <app without .app> [<beginning of the program's name>]
     pgrep -u "$USER_ID" -f "^$1\\.app/Contents/MacOS/${2:-highraven}" > /dev/null
 }
 
-name_of() { # <reporter | collector | ui>: collector is the collector's own app of 0.4.0
+name_of() { # <collector | ui>
     case $1 in
-    reporter) echo "High Raven Reporter" ;;
     collector) echo "High Raven Collector" ;;
     ui) echo "High Raven" ;;
     esac

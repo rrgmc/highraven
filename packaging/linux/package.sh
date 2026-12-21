@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs inside the container of packaging/linux/Dockerfile, with the repository at /src and a folder
 # for the result at /out: builds and tests High Raven, and makes the archives of the headless
-# Reporter, the headless collector, and the desktop with every program.
+# collector, and of the desktop with every program.
 set -eu
 
 umask 022
@@ -56,7 +56,6 @@ make_archive() { # <component> <folder>, without the version: the hooks and the 
         gzip -9n > "/out/$2-$VERSION-linux-x86_64.tar.gz"
 }
 
-make_archive watcher highraven-reporter
 make_archive collector highraven-collector
 make_archive desktop highraven
 ls -l /out

@@ -7,8 +7,8 @@
 ;   program that is never missing.
 ; - Removing High Raven takes the hooks out of the agents' settings first, as one whose program is
 ;   gone shows an error in every session. The user's data stays.
-; - The collector is always there: Reporter's app starts it, as the page Collector of its settings
-;   says (docs/one-app.md). The firewall's rule for it is not this setup's, as only an administrator
+; - The collector is one app for both of its parts (docs/one-app.md): whether it keeps the sessions
+;   is on the page Role of its settings. The firewall's rule for it is not this setup's, as only an administrator
 ;   can make one: Windows asks when the collector first listens to other computers.
 ;
 ; Options: /S asks nothing, /D=<folder> comes last, and /TEST is for a copy that leaves the
@@ -53,13 +53,14 @@ VIAddVersionKey "LegalCopyright" "@CPACK_PACKAGE_VENDOR@"
 
 Var Title             ; "High Raven", or the name of a test copy
 Var IsUpgrade
-Var ReporterTrayRan   ; what to start again
-Var ReporterRan
-Var CollectorTrayRan  ; the collector's own app, which 0.4.0 had
-Var CollectorAtLogon  ; that app's entry at sign-in is there
+Var IsOld             ; it is of before 0.6.0, when the app was Reporter's
+Var TrayRan           ; what to start again
+Var HeadlessRan
+Var OldCollectorRan   ; the collector's own app, which 0.4.0 had under the name of today's app
+Var OldCollectorAtLogon ; that app's entry at sign-in is there
 Var UiRan
 Var UiAtLogon         ; as it was before, "" when not known
-Var ReporterAtLogon
+Var AtLogon
 
 !define MUI_ICON "@CPACK_HIGHRAVEN_ICON@"
 !define MUI_UNICON "@CPACK_HIGHRAVEN_ICON@"
@@ -68,7 +69,7 @@ Var ReporterAtLogon
 !define MUI_FINISHPAGE_NOAUTOCLOSE
 !define MUI_FINISHPAGE_TITLE "High Raven is installed"
 ; A longer text is cut off, and so is a description of more than two lines further down.
-!define MUI_FINISHPAGE_TEXT "Notifications show while High Raven runs: its icon is beside the clock. On the computer that keeps the sessions of all, choose Primary on the page Collector of Reporter's settings.$\r$\n$\r$\nReporter sees the accounts of Claude Code, Codex and Antigravity that you choose: at the first start, or later in its settings."
+!define MUI_FINISHPAGE_TEXT "Notifications show while High Raven runs: its icon is beside the clock. On the computer that keeps the sessions of all, choose Primary on the page Role of the collector's settings.$\r$\n$\r$\nThe collector sees the accounts of Claude Code, Codex and Antigravity that you choose: at the first start, or later in its settings."
 !define MUI_FINISHPAGE_TEXT_LARGE
 !define MUI_FINISHPAGE_RUN ""
 !define MUI_FINISHPAGE_RUN_TEXT "Start High Raven"
@@ -138,9 +139,17 @@ Function ${un}readOptions
 FunctionEnd
 
 Function ${un}stopAll
-  !insertmacro isRunning "highraven-reporter-tray.exe" $ReporterTrayRan
-  !insertmacro isRunning "highraven-reporter.exe" $ReporterRan
-  !insertmacro isRunning "highraven-collector-tray.exe" $CollectorTrayRan
+  StrCpy $OldCollectorRan 0
+  ${If} ${FileExists} "$INSTDIR\highraven-reporter.exe"
+    StrCpy $IsOld 1
+    !insertmacro isRunning "highraven-reporter-tray.exe" $TrayRan
+    !insertmacro isRunning "highraven-reporter.exe" $HeadlessRan
+    !insertmacro isRunning "highraven-collector-tray.exe" $OldCollectorRan
+  ${Else}
+    StrCpy $IsOld 0
+    !insertmacro isRunning "highraven-collector-tray.exe" $TrayRan
+    !insertmacro isRunning "highraven-collector.exe" $HeadlessRan
+  ${EndIf}
   !insertmacro isRunning "highraven-collector.exe" $R1
   !insertmacro isRunning "highraven.exe" $UiRan
   again:
@@ -148,12 +157,15 @@ Function ${un}stopAll
     DetailPrint "Closing High Raven"
     !insertmacro command '"$INSTDIR\highraven.exe" quit'
   ${EndIf}
-  ${If} $ReporterTrayRan == 1
-  ${OrIf} $ReporterRan == 1
-    DetailPrint "Stopping Reporter"
-    !insertmacro command '"$INSTDIR\highraven-reporter.exe" stop'
+  ${If} $IsOld == 1
+    ${If} $TrayRan == 1
+    ${OrIf} $HeadlessRan == 1
+      DetailPrint "Stopping Reporter"
+      !insertmacro command '"$INSTDIR\highraven-reporter.exe" stop'
+    ${EndIf}
   ${EndIf}
-  ${If} $CollectorTrayRan == 1
+  ${If} $OldCollectorRan == 1
+  ${OrIf} $TrayRan == 1
   ${OrIf} $R1 == 1
     DetailPrint "Stopping the collector"
     !insertmacro command '"$INSTDIR\highraven-collector.exe" stop'
@@ -166,10 +178,14 @@ Function ${un}stopAll
     ${If} $R3 == 0
       Return
     ${EndIf}
-    ; A hook that got no answer from Reporter in time can have started another one.
+    ; A hook that got no answer in time can have started another one.
     ${If} $R2 == 4
     ${OrIf} $R2 == 12
-      !insertmacro command '"$INSTDIR\highraven-reporter.exe" stop'
+      ${If} $IsOld == 1
+        !insertmacro command '"$INSTDIR\highraven-reporter.exe" stop'
+      ${Else}
+        !insertmacro command '"$INSTDIR\highraven-collector.exe" stop'
+      ${EndIf}
     ${EndIf}
     Sleep 500
     IntOp $R2 $R2 + 1
@@ -186,18 +202,28 @@ FunctionEnd
 ; What stopAll stopped.
 Function ${un}startAgain
   SetOutPath "$INSTDIR"
-  ; The collector's own app of 0.4.0 is gone, unless that version stays as an upgrade gave up. The
-  ; headless one takes its place, and answers before Reporter's app starts, whose first start then
-  ; keeps it as this computer's primary.
-  ${If} $CollectorTrayRan == 1
-  ${AndIf} ${FileExists} "$INSTDIR\highraven-collector-tray.exe"
-    Exec '"$INSTDIR\highraven-collector-tray.exe"'
-  ${ElseIf} $CollectorTrayRan == 1
-  ${AndIf} ${FileExists} "$INSTDIR\highraven-collector.exe"
-    ExecShell "" '"$INSTDIR\highraven-collector.exe"' "run" SW_HIDE
+  ; The version of before stays when an upgrade gave up.
+  ${If} ${FileExists} "$INSTDIR\highraven-reporter.exe"
+    ${If} $OldCollectorRan == 1
+      Exec '"$INSTDIR\highraven-collector-tray.exe"'
+    ${EndIf}
+    ${If} $TrayRan == 1
+      Exec '"$INSTDIR\highraven-reporter-tray.exe"'
+    ${ElseIf} $HeadlessRan == 1
+      !insertmacro command '"$INSTDIR\highraven-reporter.exe" start'
+    ${EndIf}
+    ${If} $UiRan == 1
+      Exec '"$INSTDIR\highraven.exe"'
+    ${EndIf}
+    Return
+  ${EndIf}
+  ; In the place of the collector's own app of 0.4.0 the headless one answers before the app starts,
+  ; whose first start then keeps it as this computer's primary.
+  ${If} $OldCollectorRan == 1
+    ExecShell "" '"$INSTDIR\highraven-collector.exe"' "run storing" SW_HIDE
     StrCpy $R2 0
     ${DoWhile} $R2 < 40
-      !insertmacro command '"$INSTDIR\highraven-collector.exe" status'
+      !insertmacro command '"$INSTDIR\highraven-collector.exe" status storing'
       ${If} $R0 == 0
         ${ExitDo}
       ${EndIf}
@@ -205,10 +231,10 @@ Function ${un}startAgain
       IntOp $R2 $R2 + 1
     ${Loop}
   ${EndIf}
-  ${If} $ReporterTrayRan == 1
-    Exec '"$INSTDIR\highraven-reporter-tray.exe"'
-  ${ElseIf} $ReporterRan == 1
-    !insertmacro command '"$INSTDIR\highraven-reporter.exe" start'
+  ${If} $TrayRan == 1
+    Exec '"$INSTDIR\highraven-collector-tray.exe"'
+  ${ElseIf} $HeadlessRan == 1
+    !insertmacro command '"$INSTDIR\highraven-collector.exe" start'
   ${EndIf}
   ${If} $UiRan == 1
     Exec '"$INSTDIR\highraven.exe"'
@@ -220,15 +246,16 @@ FunctionEnd
 
 ; ---- Installing
 
-Section "High Raven, Reporter and the collector" SecMain
+Section "High Raven and its collector" SecMain
   SectionIn RO
   Call stopAll
   SetOutPath "$INSTDIR"
   ${If} $IsUpgrade == 1
     DetailPrint "Removing the old version"
     ExecWait '"$INSTDIR\uninstall.exe" /S /UPGRADE _?=$INSTDIR'
-    ; The collector's own app of 0.4.0, whose uninstaller takes it away already.
-    Delete "$INSTDIR\highraven-collector-tray.exe"
+    ; Those of before 0.6.0, whose uninstaller takes them away already.
+    Delete "$INSTDIR\highraven-reporter-tray.exe"
+    Delete "$INSTDIR\highraven-reporter.exe"
   ${EndIf}
   File /r /x highraven-hook.exe "${FILES}\*.*"
 
@@ -244,8 +271,8 @@ Section "High Raven, Reporter and the collector" SecMain
 
   CreateDirectory "$SMPROGRAMS\$Title"
   CreateShortcut "$SMPROGRAMS\$Title\High Raven.lnk" "$INSTDIR\highraven.exe"
-  CreateShortcut "$SMPROGRAMS\$Title\High Raven Reporter.lnk" "$INSTDIR\highraven-reporter-tray.exe"
-  Delete "$SMPROGRAMS\$Title\High Raven Collector.lnk"
+  CreateShortcut "$SMPROGRAMS\$Title\High Raven Collector.lnk" "$INSTDIR\highraven-collector-tray.exe"
+  Delete "$SMPROGRAMS\$Title\High Raven Reporter.lnk"
 
   WriteUninstaller "$INSTDIR\uninstall.exe"
   StrCpy $R0 '"$INSTDIR\uninstall.exe"'
@@ -268,7 +295,7 @@ SectionEnd
 Section "Start High Raven when I sign in" SecUiStart
 SectionEnd
 
-Section "Start Reporter when I sign in" SecReporterStart
+Section "Start the collector when I sign in" SecCollectorStart
 SectionEnd
 
 ; Only a choice that has changed is carried out, so that what the user did elsewhere stays. The
@@ -290,19 +317,24 @@ SectionEnd
 
 Section "-end"
   !insertmacro applyAtLogon ${SecUiStart} $UiAtLogon "highraven.exe"
-  !insertmacro applyAtLogon ${SecReporterStart} $ReporterAtLogon "highraven-reporter.exe"
+  ; The hooks and the entry at sign-in of before 0.6.0 can name programs that are gone. A test copy
+  ; leaves those of the installed one alone.
+  ${If} $IsOld == 1
+  ${AndIf} $Title == "High Raven"
+    !insertmacro command '"$INSTDIR\highraven-collector.exe" renew'
+  ${EndIf}
+  !insertmacro applyAtLogon ${SecCollectorStart} $AtLogon "highraven-collector.exe"
   Delete "$INSTDIR\highraven-hook.old" ; when it ran until now
-  ; Reporter and the collector at once, as events wait for them. The window only when the last page is
+  ; The collector at once, as events wait for them. The window only when the last page is
   ; closed with its box ticked (startAll), where there is such a page.
   ${IfNot} ${Silent}
     StrCpy $UiRan 0
   ${EndIf}
-  ; Where the collector's own app of 0.4.0 ran or started at sign-in, Reporter's app takes it over now
-  ; rather than at some later start: its first start makes the collector the primary, takes the old
-  ; entry at sign-in away and puts its own there.
-  ${If} $CollectorTrayRan == 1
-  ${OrIf} $CollectorAtLogon == 1
-    StrCpy $ReporterTrayRan 1
+  ; Where the collector's own app of 0.4.0 ran or started at sign-in, the app of today takes it over
+  ; now rather than at some later start: its first start makes this computer the primary.
+  ${If} $OldCollectorRan == 1
+  ${OrIf} $OldCollectorAtLogon == 1
+    StrCpy $TrayRan 1
   ${EndIf}
   Call startAgain
   !insertmacro hasService $R0
@@ -341,33 +373,37 @@ Function .onInit
   Call lookAtFolder
 FunctionEnd
 
-; An installed copy keeps its choices: they are read from what is there now. The collector's entry
-; at sign-in is that of its own app of 0.4.0, which Reporter's app takes away at its first start. A
-; test copy has no say in it, as in the service.
+; An installed copy keeps its choices: they are read from what is there now. Beside Reporter, the
+; collector's entry at sign-in is that of its own app of 0.4.0. A test copy has no say in it, as in
+; the service.
 Function lookAtFolder
   StrCpy $IsUpgrade 0
   StrCpy $UiAtLogon ""
-  StrCpy $ReporterAtLogon ""
-  StrCpy $CollectorAtLogon 0
+  StrCpy $AtLogon ""
+  StrCpy $OldCollectorAtLogon 0
+  StrCpy $IsOld 0
   ${If} ${FileExists} "$INSTDIR\uninstall.exe"
   ${AndIf} ${FileExists} "$INSTDIR\highraven-hook.exe"
     StrCpy $IsUpgrade 1
     !insertmacro readAtLogon "High Raven" $UiAtLogon ${SecUiStart}
-    !insertmacro readAtLogon "High Raven Reporter" $ReporterAtLogon ${SecReporterStart}
-    ${If} $Title == "High Raven"
-      ReadRegStr $R0 HKCU "${RUN}" "High Raven Collector"
-      ${If} $R0 != ""
-        StrCpy $CollectorAtLogon 1
+    ${If} ${FileExists} "$INSTDIR\highraven-reporter.exe"
+      !insertmacro readAtLogon "High Raven Reporter" $AtLogon ${SecCollectorStart}
+      ${If} $Title == "High Raven"
+        ReadRegStr $R0 HKCU "${RUN}" "High Raven Collector"
+        ${If} $R0 != ""
+          StrCpy $OldCollectorAtLogon 1
+        ${EndIf}
+        ClearErrors
       ${EndIf}
-      ClearErrors
+    ${Else}
+      !insertmacro readAtLogon "High Raven Collector" $AtLogon ${SecCollectorStart}
     ${EndIf}
   ${EndIf}
 FunctionEnd
 
-; Reporter's app starts the collector, when its role says so.
 Function startAll
   SetOutPath "$INSTDIR"
-  Exec '"$INSTDIR\highraven-reporter-tray.exe"'
+  Exec '"$INSTDIR\highraven-collector-tray.exe"'
   Exec '"$INSTDIR\highraven.exe"'
 FunctionEnd
 
@@ -379,9 +415,9 @@ Function skipWhenInstalled
 FunctionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "The dashboards with the notifications, Reporter, which tells of the sessions on this computer, and the collector."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "The dashboards with the notifications, and the collector, which watches the sessions on this computer and can keep those of all."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecUiStart} "Notifications show only while it runs. It starts without its window, beside the clock."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecReporterStart} "Its icon then always shows beside the clock."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecCollectorStart} "Its icon then always shows beside the clock."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 ; ---- Removing
@@ -409,17 +445,14 @@ Section "Uninstall"
   withoutService:
   Call un.stopAll
   DetailPrint "Taking the hooks out of the agents' settings"
-  !insertmacro command '"$INSTDIR\highraven-reporter.exe" uninstall'
+  !insertmacro command '"$INSTDIR\highraven-collector.exe" uninstall'
   ${If} $R0 != 0
     MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "The hooks could not be taken out of every config folder (see the details). Sessions show an error for each one that stays, until it is removed by hand. Remove High Raven all the same?" /SD IDOK IDOK goOn
     Call un.startAgain
     Abort
   ${EndIf}
   goOn:
-  !insertmacro command '"$INSTDIR\highraven-reporter.exe" autostart off'
-  ${If} ${FileExists} "$INSTDIR\highraven-collector.exe"
-    !insertmacro command '"$INSTDIR\highraven-collector.exe" autostart off'
-  ${EndIf}
+  !insertmacro command '"$INSTDIR\highraven-collector.exe" autostart off'
   !insertmacro command '"$INSTDIR\highraven.exe" autostart off'
 
   !insertmacro DeleteFiles
