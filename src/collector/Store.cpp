@@ -121,8 +121,8 @@ QList<Store::StoredSession> Store::sessions() const
     QList<StoredSession> all;
     QSqlQuery query =
         run(u"SELECT id, archived, unarchived_at, category_manual, category_id, base, "
-            "archived_mark, archived_at, category_at, marks_changed, marks_unsent "
-            "FROM sessions ORDER BY id"_s);
+            "archived_mark, archived_at, category_at, marks_changed, marks_unsent, "
+            "other_computer FROM sessions ORDER BY id"_s);
     while (query.next()) {
         StoredSession session;
         session.id = query.value(0).toString();
@@ -136,6 +136,7 @@ QList<Store::StoredSession> Store::sessions() const
         session.marks.categoryAt = timeFromText(query.value(8).toString());
         session.marks.changed = query.value(9).toLongLong();
         session.marks.unsent = query.value(10).toInt();
+        session.isOtherComputers = query.value(11).toBool();
         all.append(session);
     }
     QHash<QString, QHash<QString, Time>> told;
@@ -171,6 +172,11 @@ void Store::setMarks(const QString &id, const Marks &marks)
         "marks_changed = ?, marks_unsent = ? WHERE id = ?"_s,
         {marks.archived, timeToText(marks.archivedAt), timeToText(marks.categoryAt), marks.changed,
          marks.unsent, id});
+}
+
+void Store::setOtherComputers(const QString &id)
+{
+    run(u"UPDATE sessions SET other_computer = 1 WHERE id = ?"_s, {id});
 }
 
 qint64 Store::nextMarkNumber()

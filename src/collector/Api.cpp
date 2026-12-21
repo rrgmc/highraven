@@ -382,7 +382,7 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
     const bool isOfANotice = path.startsWith("/notices/"_L1);
 
     if (path == "/events"_L1)
-        return byMethod(request, {{"POST", [&] { return addEvents(request); }}});
+        return byMethod(request, {{"POST", [&] { return addEvents(request, access); }}});
     if (path == "/stream"_L1)
         return byMethod(request, {{"GET", [&] { return openStream(request, access); }}});
     if (path == "/following"_L1)
@@ -443,7 +443,7 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
     return noSuchPath();
 }
 
-HttpResponse Api::addEvents(const HttpRequest &request)
+HttpResponse Api::addEvents(const HttpRequest &request, const Access &access)
 {
     const QJsonValue value = bodyOf(request).value("events"_L1);
     if (!value.isArray())
@@ -470,7 +470,7 @@ HttpResponse Api::addEvents(const HttpRequest &request)
         put(refusal, "id"_L1, sent.at(i)["id"_L1].toString());
         refused.append(refusal);
     }
-    m_board.apply(events);
+    m_board.apply(events, access.isOtherComputer);
     return json({{"refused"_L1, refused}});
 }
 

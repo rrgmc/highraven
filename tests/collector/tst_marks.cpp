@@ -46,6 +46,7 @@ private slots:
     void takesTheLatestFromThePrimary();
     void doesWhatAMarkDidAtItsTime();
     void takesOnlyTheMachinesOwn();
+    void keepsOtherComputersOfTheSameName();
     void answersTheSessionsItDoesNotKnow();
     void skipsACategoryThatIsGone();
     void waitsThirtyDaysAtMost();
@@ -221,6 +222,40 @@ void MarksTest::takesOnlyTheMachinesOwn()
     QVERIFY(!board->session(desk.key()).archived);
     board->takePrimaryMarks({archive(laptop, false, kNoon + 2min)}, 1, u"desk"_s);
     QVERIFY(board->session(laptop.key()).archived);
+}
+
+// docs/one-app.md, "A secondary for other computers": on a secondary that takes other computers,
+// one of them can have the name of the secondary's own. Its sessions came with its token, and their
+// marks are never sent, nor taken.
+void MarksTest::keepsOtherComputersOfTheSameName()
+{
+    Script own(u"s1"_s);
+    Script other(u"s2"_s);
+    TestBoard secondary;
+    secondary->apply({own.turn(kNoon)});
+    secondary->apply({other.turn(kNoon)}, true);
+    // Its own computer cannot take a session back from another one.
+    secondary->apply({other.turn(kNoon + 1s), own.turn(kNoon + 1s)});
+    secondary.setTime(kNoon + 1min);
+    secondary->setArchived(own.key(), true);
+    secondary->setArchived(other.key(), true);
+
+    QCOMPARE(secondary->pendingMarks(kLaptop), QList{archive(own, true, kNoon + 1min)});
+    secondary.reopen();
+    QCOMPARE(secondary->pendingMarks(kLaptop), QList{archive(own, true, kNoon + 1min)});
+    secondary->takePrimaryMarks(
+        {archive(own, false, kNoon + 2min), archive(other, false, kNoon + 2min)}, 1, kLaptop);
+    QVERIFY(!secondary->session(own.key()).archived);
+    QVERIFY(secondary->session(other.key()).archived);
+    QVERIFY(secondary->pendingMarks(kLaptop).isEmpty());
+
+    // An event of another computer for a session that was the own computer's: neither then.
+    secondary.setTime(kNoon + 4min);
+    secondary->apply({own.turn(kNoon + 3min)}, true);
+    secondary->setArchived(own.key(), true);
+    QVERIFY(secondary->pendingMarks(kLaptop).isEmpty());
+    secondary.reopen();
+    QVERIFY(secondary->pendingMarks(kLaptop).isEmpty());
 }
 
 void MarksTest::answersTheSessionsItDoesNotKnow()
