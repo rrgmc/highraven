@@ -2,6 +2,7 @@
 
 #include <QPainter>
 #include <QPainterPath>
+#include <QPen>
 
 namespace highraven
 {
@@ -32,7 +33,7 @@ void clear(QPainter &painter, const QPainterPath &path)
     painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
 }
 
-void paintRaven(QPainter &painter, const QColor &colour)
+QPainterPath ravenHead()
 {
     // The parts overlap and all go round the same way, so together they are one shape.
     QPainterPath shape = disc(7, 6.4, 4.9);
@@ -48,18 +49,35 @@ void paintRaven(QPainter &painter, const QColor &colour)
     neck.quadTo(2.6, 11, 2.1, 6.4);
     neck.closeSubpath();
     shape.addPath(neck);
-    painter.fillPath(shape, colour);
+    return shape;
+}
+
+void paintRaven(QPainter &painter, const QColor &colour)
+{
+    painter.fillPath(ravenHead(), colour);
     clear(painter, disc(8.3, 5.6, 1.15));
 }
 
-void paintStack(QPainter &painter, const QColor &colour)
+// Reporter's raven over a server, as one app is both.
+void paintRavenOnServer(QPainter &painter, const QColor &colour)
 {
-    for (const qreal top : {1.0, 6.0, 11.0}) {
+    // Whole pixels at 16 and 32, so that the gap stays sharp.
+    for (const qreal top : {9.0, 13.0}) {
         QPainterPath bar;
-        bar.addRoundedRect(QRectF(1, top, 14, 4), 1.2, 1.2);
+        bar.addRoundedRect(QRectF(1, top, 14, 3), 1, 1);
         painter.fillPath(bar, colour);
-        clear(painter, disc(3.9, top + 2, 0.9));
+        clear(painter, disc(12.5, top + 1.5, 0.75));
     }
+    painter.save();
+    painter.translate(0.3, -0.9);
+    painter.scale(0.8, 0.8);
+    const QPainterPath raven = ravenHead();
+    clear(painter, raven);
+    painter.setCompositionMode(QPainter::CompositionMode_Clear);
+    painter.strokePath(raven, QPen(Qt::black, 2.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+    paintRaven(painter, colour);
+    painter.restore();
 }
 
 // The small drawing of the app icon (paintSmallUi() in AppPicture.cpp), without its sky.
@@ -128,7 +146,7 @@ void paintTrayPicture(QPainter &painter, qreal size, App app, Health health, boo
         paintRaven(painter, colour);
         break;
     case App::Collector:
-        paintStack(painter, colour);
+        paintRavenOnServer(painter, colour);
         break;
     }
     if (health == Health::Waiting || health == Health::Trouble)

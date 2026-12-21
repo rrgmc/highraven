@@ -122,7 +122,9 @@ void TrayTest::showsTheState()
     const int pictures = m_place.icon->pictures;
     m_view.lines << u"more"_s;
     QTRY_VERIFY(m_place.icon->toolTip.endsWith("more"_L1));
-    QCOMPARE(m_place.icon->pictures, pictures); // only with the health
+    QCOMPARE(m_place.icon->pictures, pictures); // only with what the picture shows
+    m_view.withCollector = true;
+    QTRY_COMPARE(m_place.icon->pictures, pictures + 1);
 }
 
 void TrayTest::waitsForTheTaskbar()

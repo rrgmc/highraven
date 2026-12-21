@@ -4,6 +4,7 @@
 #include "platform/gui/TrayIcon.h"
 #include "tray/TrayView.h"
 
+#include <QIcon>
 #include <QList>
 #include <QMenu>
 #include <QObject>
@@ -72,6 +73,7 @@ signals:
 
 private:
     void tryToShow();
+    QIcon picture() const;
     void look();
     void lookAtSwitches();
     void lookAtCommands();

@@ -363,6 +363,7 @@ TrayView OwnCollector::view() const
     }
     if (m_role.role == CollectorRole::Off)
         return view;
+    view.withCollector = true;
     if (m_starter.isStopping()) {
         view.lines << Tr::tr("This computer's collector: stopping...");
         view.health = Health::Starting;
@@ -402,7 +403,9 @@ TrayView OwnCollector::view() const
 
 TrayView joinedView(const TrayView &first, const TrayView &second)
 {
-    return {.health = std::max(first.health, second.health), .lines = first.lines + second.lines};
+    return {.health = std::max(first.health, second.health),
+            .lines = first.lines + second.lines,
+            .withCollector = first.withCollector || second.withCollector};
 }
 
 } // namespace highraven
