@@ -444,16 +444,15 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
                                    }}});
     }
     if (path == "/hours"_L1) {
-        return byMethod(request, {{"GET", [&] {
-                                       const QString text = parameter(request, u"day"_s);
-                                       const QDate day = QDate::fromString(text, Qt::ISODate);
-                                       if (!text.isEmpty() && !day.isValid())
-                                           refuse(u"\"day\" is not a day such as 2026-12-18"_s);
-                                       return json(
-                                           m_board
-                                               .hours(day, filterOf(request), countOf(request))
-                                               .toJson());
-                                   }}});
+        return byMethod(request,
+                        {{"GET", [&] {
+                              const QString text = parameter(request, u"day"_s);
+                              const QDate day = QDate::fromString(text, Qt::ISODate);
+                              if (!text.isEmpty() && !day.isValid())
+                                  refuse(u"\"day\" is not a day such as 2026-12-18"_s);
+                              return json(
+                                  m_board.hours(day, filterOf(request), countOf(request)).toJson());
+                          }}});
     }
     if (path == "/sessions"_L1) {
         return byMethod(request,

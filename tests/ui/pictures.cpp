@@ -581,8 +581,8 @@ struct Pictures {
         // What the tooltips say, each drawn as a tooltip is.
         QStringList tips;
         const Time now = currentTime();
-        for (const QString &id : {QStringLiteral("claude:notes"),
-                                  QStringLiteral("claude:old"), QStringLiteral("claude:site")}) {
+        for (const QString &id : {QStringLiteral("claude:notes"), QStringLiteral("claude:old"),
+                                  QStringLiteral("claude:site")}) {
             if (const SessionPointer known = panels.data.find(id))
                 tips << SessionParts::statusToolTip(known->session, now);
         }
@@ -590,9 +590,9 @@ struct Pictures {
             auto *delegate = qobject_cast<RowDelegate *>(list->itemDelegate());
             for (int row = 0; row < std::min(list->model()->rowCount(), 3); ++row) {
                 const QModelIndex index = list->model()->index(row, 0);
-                const RowDrawing drawing = delegate->arrange(
-                    index, list->viewport()->width(), list->viewport()->width(),
-                    delegate->styleOf(*list));
+                const RowDrawing drawing =
+                    delegate->arrange(index, list->viewport()->width(), list->viewport()->width(),
+                                      delegate->styleOf(*list));
                 for (const RowPart &part : drawing.parts) {
                     if (!part.toolTip.isEmpty() && part.text.contains(QLatin1String("min")) &&
                         !tips.contains(part.toolTip))

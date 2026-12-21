@@ -62,8 +62,8 @@ public:
 
     QDate day() const { return m_shownDay; } // that is shown
     bool isToday() const { return !m_day.isValid(); }
-    QDate today() const { return m_today; }       // by the collector's clock
-    QDate firstDay() const { return m_firstDay; } // that it still knows something of
+    QDate today() const { return m_today; }             // by the collector's clock
+    QDate firstDay() const { return m_firstDay; }       // that it still knows something of
     qint64 countedSeconds() const { return m_counted; } // of the day, as count() says
     bool isLoaded() const { return m_isLoaded; }
     QString error() const { return m_error; }

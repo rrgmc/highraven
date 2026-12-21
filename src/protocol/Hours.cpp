@@ -49,7 +49,8 @@ HoursCount HoursCount::fromJson(const QJsonObject &json)
     count.background = json.value("background"_L1).toBool(count.background);
     count.longestWait = secondsAt(json, "longest_wait_seconds"_L1, count.longestWait);
     count.least = secondsAt(json, "least_seconds"_L1, count.least);
-    count.list = json.value("list"_L1).toString() == kSummary ? List::SummaryOrWorked : List::Worked;
+    count.list =
+        json.value("list"_L1).toString() == kSummary ? List::SummaryOrWorked : List::Worked;
     return count;
 }
 
@@ -96,8 +97,11 @@ HourSession HourSession::fromJson(const QJsonObject &json)
 {
     const WorkTimes times = WorkTimes::readFrom(json);
     // A collector from before M19 counted working time alone.
-    return {json.value("session"_L1).toString(), json.value("title"_L1).toString(),
-            json.value("project"_L1).toString(), json.value("machine"_L1).toString(), times,
+    return {json.value("session"_L1).toString(),
+            json.value("title"_L1).toString(),
+            json.value("project"_L1).toString(),
+            json.value("machine"_L1).toString(),
+            times,
             json.value("counted_seconds"_L1).toInteger(times.worked)};
 }
 

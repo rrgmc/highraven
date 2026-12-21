@@ -619,8 +619,8 @@ qint64 SessionTimeline::countedIn(Time from, Time to, const HoursCount &count) c
     std::chrono::milliseconds counted{0};
     Time waitBegan{}; // of the wait that goes on, which may have begun before `from`
     for (auto it = m_stretches.begin(); it != m_stretches.end() && it->from < to; ++it) {
-        if (it->spent == Spent::Waiting && (it == m_stretches.begin() ||
-                                            std::prev(it)->spent != Spent::Waiting))
+        if (it->spent == Spent::Waiting &&
+            (it == m_stretches.begin() || std::prev(it)->spent != Spent::Waiting))
             waitBegan = it->from;
         const auto next = it + 1;
         const Time begin = std::max(it->from, from);

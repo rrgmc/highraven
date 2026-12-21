@@ -154,10 +154,12 @@ private slots:
         };
         HoursCount count;
         set(count);
-        QTRY_COMPARE(hourOf(*today, hour), (QStringList{u"hour 70"_s, u"leads 50"_s, u"asks 20"_s}));
+        QTRY_COMPARE(hourOf(*today, hour),
+                     (QStringList{u"hour 70"_s, u"leads 50"_s, u"asks 20"_s}));
         count.background = false;
         set(count);
-        QTRY_COMPARE(hourOf(*today, hour), (QStringList{u"hour 30"_s, u"asks 20"_s, u"leads 10"_s}));
+        QTRY_COMPARE(hourOf(*today, hour),
+                     (QStringList{u"hour 30"_s, u"asks 20"_s, u"leads 10"_s}));
         count = {};
         count.waiting = true;
         set(count);
@@ -165,7 +167,8 @@ private slots:
                      (QStringList{u"hour 100"_s, u"leads 50"_s, u"asks 50"_s}));
         count.longestWait = 10min;
         set(count);
-        QTRY_COMPARE(hourOf(*today, hour), (QStringList{u"hour 80"_s, u"leads 50"_s, u"asks 30"_s}));
+        QTRY_COMPARE(hourOf(*today, hour),
+                     (QStringList{u"hour 80"_s, u"leads 50"_s, u"asks 30"_s}));
         count = {};
         count.least = 30min;
         set(count);

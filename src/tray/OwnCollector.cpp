@@ -48,7 +48,8 @@ void addRunning(TrayView &view, const QJsonObject &status)
                              "This computer's collector: running, %n other computers report to it",
                              nullptr, int(others))
                        : Tr::tr("This computer's collector: running"));
-    // What waits on me, whichever computer it runs on (docs/milestones.md, "Depends on me, or not").
+    // What waits on me, whichever computer it runs on (docs/milestones.md, "Depends on me, or
+    // not").
     if (const qint64 yours = status.value("depend_on_you"_L1).toInteger(); yours > 0)
         view.lines << (yours == 1 ? Tr::tr("1 session depends on you")
                                   : Tr::tr("%1 sessions depend on you").arg(yours));

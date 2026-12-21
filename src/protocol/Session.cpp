@@ -18,8 +18,7 @@ void WorkTimes::writeTo(QJsonObject &json) const
 WorkTimes WorkTimes::readFrom(const QJsonObject &json)
 {
     return {json.value("worked_seconds"_L1).toInteger(),
-            json.value("waiting_seconds"_L1).toInteger(),
-            json.value("idle_seconds"_L1).toInteger(),
+            json.value("waiting_seconds"_L1).toInteger(), json.value("idle_seconds"_L1).toInteger(),
             json.value("background_seconds"_L1).toInteger()};
 }
 

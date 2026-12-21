@@ -468,20 +468,19 @@ void BoardTest::hoursFollowTheTimeZone()
 void BoardTest::countsWhatAnHoursPanelAsks()
 {
     const Time day = kNoon - 12h;
-    Script done(u"done"_s);       // a finished turn, left overnight
-    Script asks(u"asks"_s);       // a question, left overnight
-    Script leads(u"leads"_s);     // mostly coordinates a subagent
-    Script summed(u"summed"_s);   // barely works, and its summary changes
+    Script done(u"done"_s);     // a finished turn, left overnight
+    Script asks(u"asks"_s);     // a question, left overnight
+    Script leads(u"leads"_s);   // mostly coordinates a subagent
+    Script summed(u"summed"_s); // barely works, and its summary changes
     TestBoard board;
-    board->apply({done.turn(day + 9h), done.tool(day + 9h + 10min),
-                  done.turnEnd(day + 9h + 20min), asks.turn(day + 10h),
-                  asks.question(day + 10h + 10min, u"Which one?"_s), leads.turn(day + 13h),
-                  leads.subagent(EventType::SubagentStart, day + 13h + 5min, u"x1"_s),
-                  leads.turnEnd(day + 13h + 10min), leads.tool(day + 13h + 25min, u"x1"_s),
-                  leads.tool(day + 13h + 40min, u"x1"_s),
-                  leads.subagent(EventType::SubagentEnd, day + 13h + 50min, u"x1"_s),
-                  summed.turn(day + 15h), summed.turnEnd(day + 15h + 30s),
-                  summed.summary(day + 15h + 20min, u"Renamed a file"_s)});
+    board->apply(
+        {done.turn(day + 9h), done.tool(day + 9h + 10min), done.turnEnd(day + 9h + 20min),
+         asks.turn(day + 10h), asks.question(day + 10h + 10min, u"Which one?"_s),
+         leads.turn(day + 13h), leads.subagent(EventType::SubagentStart, day + 13h + 5min, u"x1"_s),
+         leads.turnEnd(day + 13h + 10min), leads.tool(day + 13h + 25min, u"x1"_s),
+         leads.tool(day + 13h + 40min, u"x1"_s),
+         leads.subagent(EventType::SubagentEnd, day + 13h + 50min, u"x1"_s), summed.turn(day + 15h),
+         summed.turnEnd(day + 15h + 30s), summed.summary(day + 15h + 20min, u"Renamed a file"_s)});
     board.setTime(day + 23h + 30min);
 
     const auto starts = [&](const HoursDay &hours) {
@@ -491,13 +490,15 @@ void BoardTest::countsWhatAnHoursPanelAsks()
         return found;
     };
     const auto at = [&](const HoursDay &hours, int of) {
-        const auto found = std::ranges::find_if(
-            hours.hours, [&](const Hour &hour) { return hour.start == day + std::chrono::hours(of); });
+        const auto found = std::ranges::find_if(hours.hours, [&](const Hour &hour) {
+            return hour.start == day + std::chrono::hours(of);
+        });
         return found == hours.hours.end() ? Hour() : *found;
     };
     const auto counted = [](const Hour &hour, const QString &id) -> qint64 {
-        const auto found = std::ranges::find_if(
-            hour.sessions, [&](const HourSession &session) { return session.sessionId.endsWith(id); });
+        const auto found = std::ranges::find_if(hour.sessions, [&](const HourSession &session) {
+            return session.sessionId.endsWith(id);
+        });
         return found == hour.sessions.end() ? -1 : found->countedSeconds;
     };
 

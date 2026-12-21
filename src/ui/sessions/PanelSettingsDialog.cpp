@@ -160,8 +160,7 @@ void PanelSettingsDialog::addTime(QWidget *content, QVBoxLayout *column, const H
         return box;
     };
 
-    m_counts = addChoice(u"countedTime"_s,
-                         {tr("Working"), tr("Working and waiting for my answer")},
+    m_counts = addChoice(u"countedTime"_s, {tr("Working"), tr("Working and waiting for my answer")},
                          count.waiting ? 1 : 0);
     m_counts->setToolTip(tr("Waiting for my answer is the time that a session waited on a "
                             "question, a permission prompt or an error. A finished turn is idle "
@@ -176,16 +175,17 @@ void PanelSettingsDialog::addTime(QWidget *content, QVBoxLayout *column, const H
     const auto canWait = [this] { m_longestWait->setEnabled(m_counts->currentIndex() == 1); };
     connect(m_counts, &QComboBox::currentIndexChanged, this, canWait);
     canWait();
-    m_background = addSwitch(form, tr("Count the time while only its subagents or its own tasks "
-                                      "run as working"),
+    m_background = addSwitch(form,
+                             tr("Count the time while only its subagents or its own tasks "
+                                "run as working"),
                              u"countBackground"_s, count.background);
     m_background->setToolTip(tr("Off, a session that mostly hands work to subagents and waits on "
                                 "CI shows much less."));
 
-    m_listed = addChoice(u"listedSessions"_s,
-                         {tr("Those that worked in it"),
-                          tr("Those whose summary changed, and those that worked")},
-                         count.list == HoursCount::List::Worked ? 0 : 1);
+    m_listed = addChoice(
+        u"listedSessions"_s,
+        {tr("Those that worked in it"), tr("Those whose summary changed, and those that worked")},
+        count.list == HoursCount::List::Worked ? 0 : 1);
     form->addRow(tr("An hour lists"), m_listed);
     m_least = addMinutes(int(duration_cast<minutes>(count.least).count()), 60, u"leastTime"_s);
     m_least->setSuffix(tr(" min in the hour"));

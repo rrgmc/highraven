@@ -558,7 +558,7 @@ private slots:
         QCOMPARE(texts::state(session), QStringLiteral("Needs input"));
         session.stateConfidence = Confidence::Inferred;
         QCOMPARE(texts::state(session), QStringLiteral("May need you"));
-        session.state = SessionState::Ready; // only a wait is put otherwise
+        session.state = SessionState::Ready;                     // only a wait is put otherwise
         QCOMPARE(texts::state(session), QStringLiteral("Idle")); // a finished turn asked nothing
         // The status says more than "Idle", but less than a state that waits or works.
         session.status.kind = SessionStatus::Kind::Merged;

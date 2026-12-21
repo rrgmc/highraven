@@ -294,8 +294,7 @@ QString counted(const HoursCount &count)
 {
     QStringList parts{count.waiting ? tr("Working and waiting for my answer") : tr("Working")};
     if (count.waiting && count.longestWait.count() > 0) {
-        parts << tr("a wait for %1 at most")
-                     .arg(duration(count.longestWait.count()));
+        parts << tr("a wait for %1 at most").arg(duration(count.longestWait.count()));
     }
     if (!count.background)
         parts << tr("not while only subagents or its own tasks run");

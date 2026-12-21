@@ -554,9 +554,9 @@ QString SessionParts::idleToolTip(const Session &session, Time now)
                      : tr("Opened %1 ago, no prompt yet").arg(texts::duration(seconds));
     }
     const QString since = texts::moment(session.stateSince, now);
-    QString text = isNew ? tr("Idle since its last reply at %1").arg(since)
-                         : tr("Idle for %1, since its last reply at %2")
-                               .arg(texts::duration(seconds), since);
+    QString text =
+        isNew ? tr("Idle since its last reply at %1").arg(since)
+              : tr("Idle for %1, since its last reply at %2").arg(texts::duration(seconds), since);
     if (session.times.worked > 0)
         text += u' ' + tr("(worked %1)").arg(texts::duration(session.times.worked));
     return text;

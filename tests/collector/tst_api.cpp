@@ -314,9 +314,8 @@ void ApiTest::countsHours()
                          asks.question(kNoon - 2h + 10min, u"Which one?"_s)});
     const auto get = [&server](const QString &count) {
         const QString query =
-            count.isEmpty()
-                ? QString()
-                : u"?count="_s + QString::fromLatin1(QUrl::toPercentEncoding(count));
+            count.isEmpty() ? QString()
+                            : u"?count="_s + QString::fromLatin1(QUrl::toPercentEncoding(count));
         return server.get(u"/hours"_s + query);
     };
     // Without it, as before: both are listed, and working time alone is counted.

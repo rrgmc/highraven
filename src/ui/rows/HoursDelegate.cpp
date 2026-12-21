@@ -33,7 +33,8 @@ QString timesToolTip(const HourRow &row, const HoursCount &count)
                           texts::duration(times.worked - times.background),
                           texts::duration(times.background));
     } else if (times.background > 0) {
-        lines << HoursDelegate::tr("Working: %1, of it %2 while only subagents or its own tasks ran")
+        lines << HoursDelegate::tr(
+                     "Working: %1, of it %2 while only subagents or its own tasks ran")
                      .arg(said(times.worked, true), texts::duration(times.background));
     } else {
         lines << HoursDelegate::tr("Working: %1").arg(said(times.worked, true));
@@ -84,8 +85,8 @@ RowDrawing HoursDelegate::arrange(const QModelIndex &index, int width, int viewW
         RowLine line(drawing, style, kLeft, right, kPadding, style.lineHeight());
         if (RowPart *counted =
                 line.column(texts::duration(row->countedSeconds), Look::Strong, workedWidth))
-            counted->toolTip = texts::counted(m_model.count()) + u' ' +
-                               tr("of the sessions it lists, together");
+            counted->toolTip =
+                texts::counted(m_model.count()) + u' ' + tr("of the sessions it lists, together");
         line.text(u"%1–%2"_s.arg(texts::clock(row->start), texts::clock(row->end)), Look::Strong);
         if (row->isCurrent)
             line.text(tr("now"), Look::SmallDim);
@@ -100,9 +101,9 @@ RowDrawing HoursDelegate::arrange(const QModelIndex &index, int width, int viewW
 
     const int left = kLeft + kIndent;
     RowLine line(drawing, style, left, right, kPadding, style.lineHeight());
-    if (RowPart *counted = line.column(
-            row->countedSeconds > 0 ? texts::duration(row->countedSeconds) : QString(),
-            Look::SmallDim, style.width(u"59 min"_s, Look::SmallDim));
+    if (RowPart *counted =
+            line.column(row->countedSeconds > 0 ? texts::duration(row->countedSeconds) : QString(),
+                        Look::SmallDim, style.width(u"59 min"_s, Look::SmallDim));
         counted && !row->times.isEmpty())
         counted->toolTip = timesToolTip(*row, m_model.count());
     const std::vector<SessionField> fields{{GroupLevel::Project, row->project},

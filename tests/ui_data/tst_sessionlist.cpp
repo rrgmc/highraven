@@ -87,8 +87,8 @@ private slots:
         QCOMPARE(
             linesOf(*model),
             (QStringList{"[Needs input 1]", " needs_input", "[Error 1]", " error", "[Working 1]",
-                         " working", "[Background 1]", " background", "[Idle 2]", " idle",
-                         " ready", "[Ended 1]", " ended", "[Unknown 1]", " unknown"}));
+                         " working", "[Background 1]", " background", "[Idle 2]", " idle", " ready",
+                         "[Ended 1]", " ended", "[Unknown 1]", " unknown"}));
     }
 
     // A finished turn asked nothing: it reads "Idle", as one with no prompt yet (M19).

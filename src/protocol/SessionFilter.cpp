@@ -31,8 +31,9 @@ bool matchesState(const SessionFilter::Field &field, SessionState state)
         return field.matches(toText(state));
     const QStringList both{toText(SessionState::Idle), toText(SessionState::Ready)};
     const auto has = [&both](const QStringList &values) {
-        return std::ranges::any_of(
-            both, [&values](const QString &one) { return values.contains(one, Qt::CaseInsensitive); });
+        return std::ranges::any_of(both, [&values](const QString &one) {
+            return values.contains(one, Qt::CaseInsensitive);
+        });
     };
     return !has(field.exclude) && (field.include.isEmpty() || has(field.include));
 }
