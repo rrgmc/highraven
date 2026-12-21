@@ -64,6 +64,10 @@ bool macLook();
 void zoom(QWidget *window);
 void bringAllToFront();
 
+// Windows: whether the system's own parts, the taskbar and the notifications, are dark. The user
+// chooses that apart from the mode of the apps. Elsewhere false. From any thread.
+bool systemIsDark();
+
 // Whether a program is installed that opens links of `scheme`, such as "claude". Opening one
 // without it would ask the user to look for an app, or do nothing.
 bool hasProgramFor(const QString &scheme);

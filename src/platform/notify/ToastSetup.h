@@ -19,8 +19,9 @@ extern const QString kAppId;
 // the first toast: Windows remembers the name from that one for good.
 bool registerApp(UserRegistry &registry, const QString &uiProgram, QString *error);
 
-// The toast as XML. A click opens the session's address.
-QString xml(const Notice &notice);
+// The toast as XML. A click opens the session's address. `strip`, a picture of the session's
+// status and place, shows below the text; without it the place goes to the small line at the foot.
+QString xml(const Notice &notice, const QString &strip = {});
 
 } // namespace toast
 

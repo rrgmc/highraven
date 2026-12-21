@@ -20,12 +20,14 @@
 #include "ui/data/PairedChoice.h"
 #include "ui/panels/DataPanelTypes.h"
 #include "ui/panels/PanelRegistry.h"
+#include "ui/rows/NoticeStrip.h"
 #include "ui/sessions/SessionWindows.h"
 #include "ui/style/AppStyle.h"
 
 #include <QApplication>
 #include <QDeadlineTimer>
 #include <QMessageBox>
+#include <QScreen>
 #include <QTimer>
 
 #include <optional>
@@ -144,6 +146,16 @@ int main(int argc, char *argv[])
     // and is told at once.
     QString whyNone;
     auto notifier = systemNotifier(paths, &whyNone);
+    if (notifier) {
+        NoticeStrip::Look look;
+        look.font = QApplication::font();
+        look.scale = QApplication::primaryScreen()->devicePixelRatio();
+        notifier->setPicture([folder = paths.cacheFolder(App::Ui) + QStringLiteral("/notices"),
+                              look](const Notice &notice) mutable {
+            look.dark = desktop::systemIsDark();
+            return NoticeStrip::write(folder, notice, look);
+        });
+    }
     Notices notices(paths, *choice.watch(), std::move(notifier), whyNone, Notices::Options());
     CollectorData data(choice);
     SessionWindows sessions(data);
