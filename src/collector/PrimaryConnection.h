@@ -68,6 +68,8 @@ public:
     State state() const { return m_state; }
     // Why it is not open, for the log and the settings window; empty while it is.
     QString error() const { return m_error; }
+    // Away because the primary is a secondary that takes no other computers now.
+    bool isAtASecondary() const;
     // TakenBack because this computer was removed from the primary.
     bool isRemoved() const { return m_isRemoved; }
     // Where the primary answers, or answered last.
