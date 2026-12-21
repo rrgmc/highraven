@@ -201,6 +201,13 @@ For a second home, or a trip with two laptops. **Let other computers report to t
 - **On,** it listens on the address and port of its settings, discovery answers as a primary's does, with `"secondary_of"` and the primary's name ([collector.md](collector.md#discovery)), and the app shows **Pair a Machine…** where it is reached beyond loopback.
 - **Off,** it listens on loopback alone and answers discovery on this computer only. Opening pairing is refused, and so is the token of any computer but its own, with 503 `others_off`, in case something such as a forwarded port still reaches it: not 401 or 403, so the computers stay paired, and their events wait.
 
+*As built* (step 4 of M16), the limits:
+
+- **Their sessions never reach the primary:** a secondary sends its primary nothing of sessions, only its own computer's [marks](#sessions-marks). The others' events reach the primary only from their own Reporter, when they are paired with it too.
+- **Nor do their marks.** Two computers can have the same name, so the name that the secondary's computer was paired with is not enough: each session keeps whether an event of it came with another computer's token, and a secondary never sends the marks of those sessions, nor takes the primary's for them, whatever their name. One such event is enough, also for a session of this computer.
+- **It cannot be copied from:** every request of a secondary's token is answered 409 `read_only`, naming its primary, and it gives no such token: not to a machine that asks, not with its owner's yes, and not when pairing, where the question is not shown ([protocol.md](protocol.md#a-secondarys-token)). A collector with a token from before, when it was a primary, says that the copy failed as this is a secondary itself, as one with its switch off does, and the app greys it.
+- `tst_secondarylimits` goes through them with the three collectors as the real programs: the primary, a secondary that takes other computers, and the collector of another computer with the name of the secondary's own.
+
 ## Security
 
 What changes in [Security and privacy](design.md#security-and-privacy):

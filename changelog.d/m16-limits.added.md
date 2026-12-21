@@ -1,0 +1,1 @@
+- A secondary that takes other computers keeps their sessions and the marks made on them to itself, also of a computer with the same name as its own, and is never copied from: it gives no computer the token of a secondary, and does not ask its owner when one pairs, and a collector that copied it while it was a primary says that the copy failed.
