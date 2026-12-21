@@ -259,6 +259,7 @@ bool Collector::listen(const CollectorConfig &config)
     }
     m_place = config.listen.isEmpty() ? u"port %1 of every address"_s.arg(m_server->port())
                                       : u"%1, port %2"_s.arg(config.listen).arg(m_server->port());
+    m_localOnly = !config.listen.isEmpty() && address.isLoopback();
     return true;
 }
 
@@ -398,6 +399,8 @@ QJsonObject Collector::status() const
                        {"version"_L1, QLatin1StringView(kVersion)},
                        {"pid"_L1, QCoreApplication::applicationPid()},
                        {"place"_L1, m_place},
+                       // no other computer can reach it, nor pair with it
+                       {"local_only"_L1, m_localOnly},
                        {"machines"_L1, machines.size()},
                        // that report to it, besides its own
                        {"other_machines"_L1, qint64(std::count_if(machines.begin(), machines.end(),

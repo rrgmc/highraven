@@ -1,17 +1,22 @@
 #include "tray/ReporterTray.h"
 
 #include "dialogs/ConnectDialog.h"
+#include "dialogs/PairMachineDialog.h"
 #include "paired/CollectorWatch.h"
 #include "platform/core/SystemChanges.h"
 #include "reporter/AgentFolders.h"
 #include "reporter/AgentSetup.h"
 #include "reporter/Reporter.h"
 #include "reporter/TrackingPause.h"
+#include "tray/OwnCollector.h"
 #include "tray/ReporterSettingsDialog.h"
 #include "tray/TrayDialog.h"
 
+#include <QAbstractButton>
 #include <QCoreApplication>
 #include <QDir>
+#include <QMessageBox>
+#include <QPushButton>
 #include <QTimer>
 
 namespace highraven
@@ -84,12 +89,26 @@ Tray::Command connectTo(Reporter &reporter, const AppPaths &paths)
             })};
 }
 
+// docs/design.md, "Pairing a machine". Only where other computers can reach this one's collector.
+Tray::Command pairMachine(const AppPaths &paths, const OwnCollector &collector)
+{
+    return {.text = {},
+            .run = TrayDialog([paths]() -> std::unique_ptr<QDialog> {
+                auto owner = PairMachineDialog::ownerOf(paths);
+                return owner ? std::make_unique<PairMachineDialog>(std::move(owner)) : nullptr;
+            }),
+            .changingText = [&collector] {
+                return collector.canPair() ? Tr::tr("&Pair a Machine...") : QString();
+            }};
+}
+
 // It opens by itself, at the hooks, when nobody has chosen an account yet, as after the first
 // install, and when the hooks have to be put right.
-Tray::Command settings(Reporter &reporter, const AppPaths &paths)
+Tray::Command settings(Reporter &reporter, const AppPaths &paths, OwnCollector *collector)
 {
-    const TrayDialog dialog([&reporter, paths] {
-        return std::make_unique<ReporterSettingsDialog>(reporter, paths, QDir::homePath());
+    const TrayDialog dialog([&reporter, paths, collector] {
+        return std::make_unique<ReporterSettingsDialog>(reporter, paths, QDir::homePath(),
+                                                        collector);
     });
     if (maySetUpSystem(paths)) {
         QTimer::singleShot(0, &reporter, [paths, dialog] {
@@ -103,19 +122,62 @@ Tray::Command settings(Reporter &reporter, const AppPaths &paths)
     return {.text = Tr::tr("&Settings..."), .run = dialog};
 }
 
+// Stopping the app stops both. With computers that report to this one, it asks first.
+std::function<void()> stop(Reporter &reporter, const OwnCollector *collector, const AppPaths &paths)
+{
+    const TrayDialog question([&reporter, collector, paths]() -> std::unique_ptr<QDialog> {
+        const int others = collector ? collector->otherMachines().value_or(0) : 0;
+        if (others <= 0 || collector->role() == CollectorRole::Off) {
+            reporter.quitOnPurpose();
+            return nullptr;
+        }
+        auto box = std::make_unique<QMessageBox>(
+            QMessageBox::Question, paths.titled(Tr::tr("Stop High Raven Reporter")),
+            Tr::tr("%n other computers report to the collector of this computer.", nullptr, others),
+            QMessageBox::Cancel);
+        box->setObjectName(u"confirmStop"_s);
+        box->setTextFormat(Qt::PlainText);
+        box->setInformativeText(
+            Tr::tr("Stopped, it stops the collector too. Their events wait on them until it is "
+                   "back."));
+        QAbstractButton *yes = box->addButton(Tr::tr("Stop"), QMessageBox::DestructiveRole);
+        box->setDefaultButton(QMessageBox::Cancel);
+        QObject::connect(yes, &QAbstractButton::clicked, &reporter,
+                         [&reporter] { reporter.quitOnPurpose(); });
+        return box;
+    });
+    return [question] { question(); };
+}
+
 } // namespace
 
-Tray::Program reporterTray(Reporter &reporter, const AppPaths &paths)
+Tray::Program reporterTray(Reporter &reporter, const AppPaths &paths, OwnCollector *collector)
 {
-    return {
-        .app = App::Reporter,
-        .name = paths.titled(QStringLiteral("High Raven Reporter")),
-        .look = [&reporter] { return reporterView(reporter.status()); },
-        .openUi = [&reporter] { reporter.openUi(); },
-        .commands = {useOffered(reporter), connectTo(reporter, paths), settings(reporter, paths)},
-        .switches = {pause(paths)},
-        .stopText = Tr::tr("S&top Reporter"),
-        .stop = [&reporter] { reporter.quitOnPurpose(); }};
+    QList<Tray::Command> commands{useOffered(reporter), connectTo(reporter, paths)};
+    if (collector)
+        commands.append(pairMachine(paths, *collector));
+    commands.append(settings(reporter, paths, collector));
+    return {.app = App::Reporter,
+            .name = paths.titled(QStringLiteral("High Raven Reporter")),
+            .look =
+                [&reporter, collector] {
+                    const TrayView view = reporterView(reporter.status());
+                    if (!collector)
+                        return view;
+                    collector->refresh(); // for the next time
+                    return joinedView(view, collector->view());
+                },
+            .openUi = [&reporter] { reporter.openUi(); },
+            .commands = commands,
+            .switches = {pause(paths)},
+            .stopText = Tr::tr("S&top Reporter"),
+            .stop = stop(reporter, collector, paths),
+            .changingStopText =
+                [collector] {
+                    return collector && collector->role() != CollectorRole::Off
+                               ? Tr::tr("S&top Reporter and Collector")
+                               : Tr::tr("S&top Reporter");
+                }};
 }
 
 } // namespace highraven

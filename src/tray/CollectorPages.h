@@ -1,0 +1,104 @@
+#pragma once
+
+#include "dialogs/PagedDialog.h"
+#include "platform/core/AppPaths.h"
+#include "protocol/CollectorSettings.h"
+#include "secure/PinnedClient.h"
+
+#include <QList>
+#include <QObject>
+
+#include <functional>
+#include <memory>
+#include <optional>
+
+class QCheckBox;
+class QComboBox;
+class QFormLayout;
+class QLabel;
+class QLineEdit;
+class QSpinBox;
+
+namespace highraven
+{
+
+class DurationField;
+
+// The settings of the collector of this computer, as pages of a settings window: its own settings
+// as rows of a page that the window gives, then the paired machines, the tokens for GitHub and
+// GitLab, the notifications and the time limits. They speak to the collector over its API, as its
+// owner (docs/protocol.md, "Settings"), so it may be in another process. All of it counts at once,
+// but for the name, the address and the port, for which the collector starts again.
+class CollectorPages : public QObject
+{
+    Q_OBJECT
+
+public:
+    // `own` is a form of `window`, which must outlive this. `name` is the collector's, for the
+    // lists. Asks the collector for its settings.
+    CollectorPages(PagedDialog &window, QFormLayout *own, const AppPaths &paths,
+                   const QString &name);
+    ~CollectorPages() override;
+
+    // The collector has told its settings.
+    bool isLoaded() const { return m_shared && m_own; }
+    // Asks again, when it has not told them, as after the collector has started.
+    void load();
+    // Takes what was changed, and calls `done` once, maybe later. restartWanted() comes first when
+    // the collector has to start again.
+    void applyThen(const PagedDialog::Done &done);
+
+signals:
+    void loaded();
+    // The collector has to start again for what was saved.
+    void restartWanted();
+
+private:
+    struct Kind {
+        QCheckBox *box;
+        bool NoticeRules::*value;
+    };
+    struct Limit {
+        DurationField *field;
+        Rules::Duration Rules::*value;
+    };
+    using Then = std::function<void(const PinnedAnswer &answer, const QString &problem)>;
+
+    void addOwn(QFormLayout *form);
+    void addLists(const QString &name);
+    void addNotifications();
+    void addLimits();
+    void ask(const QByteArray &method, const QByteArray &path, const QJsonObject &body,
+             const Then &then);
+    void say(const QString &problem);
+    void showSettings();
+    QJsonObject sharedChanges() const;
+    OwnSettings wantedOwn() const;
+    void saveOwn(const PagedDialog::Done &done);
+    void finish(const PagedDialog::Done &done);
+    void update();
+
+    PagedDialog &m_window;
+    const AppPaths m_paths;
+    QString m_ownPage;
+    std::unique_ptr<PinnedClient> m_owner;
+    std::optional<SharedSettings> m_shared; // as the collector last told them
+    std::optional<OwnSettings> m_own;
+    int m_loading = 0;
+    QString m_said; // the last problem of loading
+
+    QList<QWidget *> m_forms; // off until the collector has told its settings
+    QLineEdit *m_name = nullptr;
+    QComboBox *m_listen = nullptr;
+    QSpinBox *m_port = nullptr;
+    QLabel *m_restart = nullptr;
+    QList<Kind> m_kinds;
+    DurationField *m_after = nullptr;
+    DurationField *m_guessAfter = nullptr;
+    QComboBox *m_computers = nullptr;
+    QLineEdit *m_ntfy = nullptr;
+    QLineEdit *m_ntfyToken = nullptr;
+    QList<Limit> m_limits;
+};
+
+} // namespace highraven

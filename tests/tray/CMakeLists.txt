@@ -16,3 +16,7 @@ highraven_add_test(tst_collectorstarter
 target_compile_definitions(tst_collectorstarter PRIVATE
     HIGHRAVEN_STARTER_APP="$<TARGET_FILE:collector_starter_app>")
 add_dependencies(tst_collectorstarter collector_starter_app)
+# The one app's collector: its role, and the real collector that it starts and stops.
+highraven_add_test(tst_owncollector
+    SOURCES tst_owncollector.cpp
+    LIBRARIES highraven_reporter_tray_core highraven_test_support)

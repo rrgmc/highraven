@@ -31,6 +31,8 @@ namespace
 constexpr auto kAnswerTime = 3s;
 // One that was found and has not answered yet is looked at less often: trying its lock waits.
 constexpr auto kFoundLookEvery = 1s;
+// Between two requests to stop, to one that does not listen yet.
+constexpr auto kAskAgainAfter = 50ms;
 constexpr qsizetype kKeptOutput = 4096;
 constexpr qsizetype kLongestReason = 300;
 
@@ -45,6 +47,23 @@ std::chrono::milliseconds left(const QDeadlineTimer &deadline)
 {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
         deadline.remainingTimeAsDuration());
+}
+
+// Blocks until the collector has said yes to {"do": "stop"}, or the deadline, or `hasEnded`. One
+// that starts has its lock, and its database open, before it listens, so it is asked again until it
+// does: ended the hard way, it would leave its database to be tidied at the next start.
+bool askToStop(const AppPaths &paths, const QDeadlineTimer &deadline,
+               const std::function<bool()> &hasEnded)
+{
+    while (!deadline.hasExpired() && !hasEnded()) {
+        const auto answer =
+            askProgram(paths, App::Collector, {{"do"_L1, "stop"_L1}},
+                       std::min<std::chrono::milliseconds>(kAnswerTime, left(deadline)));
+        if (answer && answer->value("ok"_L1).toBool())
+            return true;
+        QThread::sleep(std::min<std::chrono::milliseconds>(kAskAgainAfter, left(deadline)));
+    }
+    return false;
 }
 
 // The last line that the collector wrote to stderr, without its name in front.
@@ -164,8 +183,7 @@ bool CollectorStarter::stopNow(std::chrono::milliseconds limit)
     bool stopped = endLaunched(limit);
     dropProcess();
     if (wasFound) {
-        askProgram(m_paths, App::Collector, {{"do"_L1, "stop"_L1}},
-                   std::min<std::chrono::milliseconds>(kAnswerTime, left(deadline)));
+        askToStop(m_paths, deadline, [this] { return !isProgramRunning(m_paths, App::Collector); });
         // It ends without a word to this process, and its lock says so first.
         while (!(stopped = !isProgramRunning(m_paths, App::Collector)) && !deadline.hasExpired())
             QThread::msleep(20);
@@ -189,9 +207,12 @@ bool CollectorStarter::endLaunched(std::chrono::milliseconds limit)
     if (m_process->state() == QProcess::NotRunning)
         return true;
     const QDeadlineTimer deadline(limit);
-    askProgram(m_paths, App::Collector, {{"do"_L1, "stop"_L1}},
-               std::min<std::chrono::milliseconds>(kAnswerTime, left(deadline)));
-    if (m_process->waitForFinished(int(left(deadline).count())))
+    // waitForFinished() is false once it has seen the end.
+    const auto hasEnded = [this] {
+        return m_process->state() == QProcess::NotRunning || m_process->waitForFinished(0);
+    };
+    askToStop(m_paths, deadline, hasEnded);
+    if (hasEnded() || m_process->waitForFinished(int(left(deadline).count())))
         return true;
     m_process->kill();
     return m_process->waitForFinished(int(std::chrono::milliseconds(kAnswerTime).count()));

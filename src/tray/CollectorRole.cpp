@@ -1,0 +1,76 @@
+#include "tray/CollectorRole.h"
+
+#include "platform/core/PrivateFiles.h"
+#include "platform/core/PrivateWrite.h"
+
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+
+#include <optional>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+// The whole file, empty when there is none.
+std::optional<QJsonObject> readFile(const AppPaths &paths, QString &error)
+{
+    QFile file(paths.configFile(App::Collector));
+    if (!file.exists())
+        return QJsonObject();
+    if (!file.open(QIODevice::ReadOnly)) {
+        error = u"cannot read the collector's config.json: %1"_s.arg(file.errorString());
+        return std::nullopt;
+    }
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+        error = u"the collector's config.json is not a JSON object, which has to be put right "
+                "there first"_s;
+        return std::nullopt;
+    }
+    return document.object();
+}
+
+} // namespace
+
+CollectorRoleFile readCollectorRole(const AppPaths &paths)
+{
+    CollectorRoleFile read;
+    const auto json = readFile(paths, read.error);
+    if (!json)
+        return read;
+    const QJsonValue role = json->value("role"_L1);
+    read.name = json->value("name"_L1).toString().trimmed();
+    read.role = role.isUndefined() || role == QJsonValue("off"_L1) ? CollectorRole::Off
+                                                                   : CollectorRole::Primary;
+    return read;
+}
+
+bool writeCollectorRole(const AppPaths &paths, CollectorRole role, QString *error)
+{
+    QString problem;
+    const auto json = readFile(paths, problem);
+    if (!json) {
+        if (error)
+            *error = problem;
+        return false;
+    }
+    if (role == CollectorRole::Off && !QFile::exists(paths.configFile(App::Collector)))
+        return true;
+    QJsonObject changed = *json;
+    changed.insert("role"_L1, role == CollectorRole::Off ? "off"_L1 : "primary"_L1);
+    if (changed == *json)
+        return true;
+    // It can hold tokens.
+    return ensurePrivateFolder(paths.dataFolder(App::Collector), error) &&
+           writePrivateFile(paths.configFile(App::Collector), QJsonDocument(changed).toJson(),
+                            error);
+}
+
+} // namespace highraven

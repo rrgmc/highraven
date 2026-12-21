@@ -1,0 +1,196 @@
+#include "tray/OwnCollector.h"
+
+#include <QCoreApplication>
+
+#include <algorithm>
+#include <utility>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+struct Tr {
+    Q_DECLARE_TR_FUNCTIONS(highraven::OwnCollector)
+};
+
+QString inTime(std::chrono::milliseconds pause)
+{
+    const qint64 seconds = std::chrono::duration_cast<std::chrono::seconds>(pause).count();
+    if (seconds < 90)
+        return Tr::tr("%n s", nullptr, int(std::max<qint64>(seconds, 1)));
+    return Tr::tr("%n min", nullptr, int((seconds + 30) / 60));
+}
+
+void worsen(TrayView &view, TrayView::Health health)
+{
+    view.health = std::max(view.health, health);
+}
+
+// One that answers.
+void addRunning(TrayView &view, const QJsonObject &status)
+{
+    using Health = TrayView::Health;
+    const qint64 others = status.value("other_machines"_L1).toInteger();
+    view.lines << (others > 0
+                       ? Tr::tr(
+                             "This computer's collector: running, %n other computers report to it",
+                             nullptr, int(others))
+                       : Tr::tr("This computer's collector: running"));
+    if (status.value("pairing"_L1).toBool())
+        view.lines << Tr::tr("This computer's collector is open for pairing");
+    if (!status.value("ntfy_error"_L1).toString().isEmpty()) {
+        view.lines << Tr::tr("The last notice did not reach ntfy");
+        worsen(view, Health::Waiting);
+    }
+    if (const QString error = status.value("last_error"_L1).toString(); !error.isEmpty()) {
+        view.lines << error;
+        worsen(view, Health::Trouble);
+    }
+}
+
+} // namespace
+
+OwnCollector::OwnCollector(const AppPaths &paths, Options options, QObject *parent)
+    : QObject(parent),
+      m_paths(paths),
+      m_options(std::move(options)),
+      m_role(readCollectorRole(paths)),
+      m_starter(paths, m_options.starter)
+{
+    if (!m_role.error.isEmpty())
+        qWarning("%s", qPrintable(m_role.error));
+    connect(&m_starter, &CollectorStarter::changed, this, &OwnCollector::changed);
+    connect(&m_starter, &CollectorStarter::stopped, this, [this](const QString &error) {
+        if (!error.isEmpty())
+            qWarning("the collector: %s", qPrintable(error));
+        if (std::exchange(m_startAfterStop, false))
+            startIfWanted();
+    });
+    m_afterEnd.setSingleShot(true);
+    m_afterEnd.callOnTimeout(this, &OwnCollector::startIfWanted);
+    startIfWanted();
+}
+
+void OwnCollector::startIfWanted()
+{
+    if (m_role.role != CollectorRole::Off && m_role.error.isEmpty())
+        m_starter.start(); // nothing when it has started already
+}
+
+bool OwnCollector::setRole(CollectorRole role, QString *error)
+{
+    if (!writeCollectorRole(m_paths, role, error))
+        return false;
+    m_role = readCollectorRole(m_paths);
+    if (role == CollectorRole::Off) {
+        m_startAfterStop = false;
+        m_starter.stop();
+    } else if (m_starter.isStopping()) {
+        m_startAfterStop = true;
+    } else {
+        startIfWanted();
+    }
+    emit changed();
+    return true;
+}
+
+void OwnCollector::restart()
+{
+    if (m_role.role == CollectorRole::Off || m_starter.state() == CollectorStarter::State::Service)
+        return;
+    m_startAfterStop = true;
+    m_starter.stop();
+}
+
+void OwnCollector::stopNow()
+{
+    m_afterEnd.stop();
+    m_startAfterStop = false;
+    if (m_starter.state() != CollectorStarter::State::Off &&
+        !m_starter.stopNow(m_options.stopAtEnd))
+        qWarning("the collector has not stopped within %lld ms",
+                 qlonglong(m_options.stopAtEnd.count()));
+}
+
+void OwnCollector::sessionEnds()
+{
+    qInfo("the session ends, and so does this computer's collector");
+    stopNow();
+    m_afterEnd.start(m_options.afterCancelledEnd);
+}
+
+bool OwnCollector::canPair() const
+{
+    using State = CollectorStarter::State;
+    const State state = m_starter.state();
+    const QJsonObject status = m_starter.status();
+    return m_role.role != CollectorRole::Off && !m_starter.isStopping() &&
+           (state == State::Running || state == State::Found) && !status.isEmpty() &&
+           !status.value("local_only"_L1).toBool();
+}
+
+void OwnCollector::refresh()
+{
+    if (m_role.role != CollectorRole::Off)
+        m_starter.refresh();
+}
+
+TrayView OwnCollector::view() const
+{
+    using Health = TrayView::Health;
+    using State = CollectorStarter::State;
+    TrayView view{.health = Health::Good, .lines = {}};
+    if (!m_role.error.isEmpty()) {
+        view.lines << Tr::tr("Cannot read the collector's config.json");
+        view.health = Health::Trouble;
+        return view;
+    }
+    if (m_role.role == CollectorRole::Off)
+        return view;
+    if (m_starter.isStopping()) {
+        view.lines << Tr::tr("This computer's collector: stopping...");
+        view.health = Health::Starting;
+        return view;
+    }
+    switch (m_starter.state()) {
+    case State::Off:
+        view.lines << Tr::tr("This computer's collector: off");
+        view.health = Health::Waiting;
+        break;
+    case State::Starting:
+        view.lines << Tr::tr("This computer's collector: starting...");
+        view.health = Health::Starting;
+        break;
+    case State::Running:
+    case State::Found:
+        if (m_starter.status().isEmpty()) {
+            view.lines << Tr::tr("This computer's collector: running");
+            view.health = Health::Starting;
+        } else {
+            addRunning(view, m_starter.status());
+        }
+        break;
+    case State::Waiting:
+        view.lines << Tr::tr("This computer's collector stopped, and starts again in %1")
+                          .arg(inTime(m_starter.pause()));
+        if (!m_starter.reason().isEmpty())
+            view.lines << m_starter.reason();
+        view.health = Health::Trouble;
+        break;
+    case State::Service:
+        view.lines << Tr::tr("This computer's collector runs as a service");
+        break;
+    }
+    return view;
+}
+
+TrayView joinedView(const TrayView &first, const TrayView &second)
+{
+    return {.health = std::max(first.health, second.health), .lines = first.lines + second.lines};
+}
+
+} // namespace highraven

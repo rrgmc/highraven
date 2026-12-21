@@ -23,6 +23,7 @@
 #include "support/FakeCodex.h"
 #include "tray/AgentsDialog.h"
 #include "tray/CollectorSettingsDialog.h"
+#include "tray/OwnCollector.h"
 #include "tray/ReporterSettingsDialog.h"
 #include "tray/Tray.h"
 #include "tray/TrayPicture.h"
@@ -53,6 +54,7 @@
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QElapsedTimer>
@@ -201,6 +203,31 @@ struct Pictures {
         none.isAvailable = [] { return false; };
         Tray tray(program, none, Tray::Timing());
         take(tray.menu(), "tray-menu");
+
+        // The one app, with the collector of this computer (docs/one-app.md).
+        program.look = [] {
+            return TrayView{
+                .health = TrayView::Health::Good,
+                .lines = {"home: connected",
+                          "This computer's collector: running, 2 other computers report to it"}};
+        };
+        program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
+                            {.text = "&Pair a Machine...", .run = [] {}},
+                            {.text = "&Settings...", .run = [] {}}};
+        program.stopText = "S&top Reporter and Collector";
+        Tray app(program, none, Tray::Timing());
+        take(app.menu(), "tray-menu-app");
+        program.look = [] {
+            return TrayView{
+                .health = TrayView::Health::Trouble,
+                .lines = {"home: not reached, 3 events wait",
+                          "This computer's collector stopped, and starts again in 1 min",
+                          "config.json: \"port\" is not a port"}};
+        };
+        program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
+                            {.text = "&Settings...", .run = [] {}}};
+        Tray waiting(program, none, Tray::Timing());
+        take(waiting.menu(), "tray-menu-app-waiting");
 
         program.app = App::Collector;
         program.name = "High Raven Collector";
@@ -731,6 +758,30 @@ struct Pictures {
         ofCollector.showPage("general");
         take(ofCollector, "settings-collector-restart");
         ofCollector.hide();
+
+        // The one app's window, with the collector that runs above as this computer's primary.
+        if (QString error; !writeCollectorRole(paths, CollectorRole::Primary, &error))
+            qWarning("cannot write the role: %s", qPrintable(error));
+        OwnCollector::Options options;
+        options.starter.hasService = [] { return false; };
+        OwnCollector own(paths, options);
+        wait([&] { return !own.starter().status().isEmpty(); });
+        ReporterSettingsDialog ofApp(reporter, paths, home, &own);
+        wait([&] { return ofApp.isLoaded(); });
+        pages(ofApp, "settings-app-");
+        ofApp.hide();
+
+        // Off, in a folder with no collector.
+        const AppPaths elsewhere(folderOfThem.filePath(QStringLiteral("off")));
+        OwnCollector off(elsewhere, options);
+        ReporterSettingsDialog ofAppOff(reporter, elsewhere, home, &off);
+        ofAppOff.show();
+        ofAppOff.showPage(ReporterSettingsDialog::kCollectorPage);
+        take(ofAppOff, "settings-app-off");
+        auto *role = ofAppOff.findChild<QComboBox *>("role");
+        role->setCurrentIndex(role->findData(int(CollectorRole::Primary)));
+        take(ofAppOff, "settings-app-off-to-primary");
+        ofAppOff.hide();
     }
 
     static DashboardPage *page(const MainWindow &window)

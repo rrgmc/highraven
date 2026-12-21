@@ -2,9 +2,13 @@
 
 #include "dialogs/DialogParts.h"
 #include "reporter/Reporter.h"
+#include "secure/ShownName.h"
 #include "tray/AgentsDialog.h"
+#include "tray/CollectorPages.h"
+#include "tray/OwnCollector.h"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -14,6 +18,9 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QSysInfo>
+
+#include <utility>
 
 namespace highraven
 {
@@ -21,6 +28,7 @@ namespace highraven
 using namespace Qt::StringLiterals;
 
 const QString ReporterSettingsDialog::kAgentsPage = u"agentsDialog"_s;
+const QString ReporterSettingsDialog::kCollectorPage = u"collector"_s;
 
 namespace
 {
@@ -38,11 +46,12 @@ QSpinBox *makeNumber(const QString &name, int value, int most, QWidget *parent)
 } // namespace
 
 ReporterSettingsDialog::ReporterSettingsDialog(Reporter &reporter, const AppPaths &paths,
-                                               const QString &home, QWidget *parent)
-    : PagedDialog(parent), m_reporter(reporter), m_before(reporter.config())
+                                               const QString &home, OwnCollector *collector,
+                                               QWidget *parent)
+    : PagedDialog(parent), m_reporter(reporter), m_before(reporter.config()), m_collector(collector)
 {
     setObjectName(u"reporterSettings"_s);
-    setWindowTitle(paths.titled(tr("Reporter Settings")));
+    setWindowTitle(paths.titled(collector ? tr("High Raven Settings") : tr("Reporter Settings")));
     // It can have been edited by hand since Reporter started.
     QString error;
     if (const auto config = ReporterConfig::load(paths, error))
@@ -50,7 +59,76 @@ ReporterSettingsDialog::ReporterSettingsDialog(Reporter &reporter, const AppPath
     addGeneral();
     addDialog(new AgentsDialog(paths, home, this));
     addSummaries();
+    if (m_collector)
+        addCollector(paths);
     say(error);
+}
+
+bool ReporterSettingsDialog::isLoaded() const
+{
+    return !m_collectorPages || m_collectorPages->isLoaded();
+}
+
+// docs/one-app.md, "The icon and the settings".
+void ReporterSettingsDialog::addCollector(const AppPaths &paths)
+{
+    QFormLayout *form = addForm(
+        kCollectorPage, tr("Collector"),
+        tr("A collector keeps the sessions of the computers that report to it, for the "
+           "dashboards. One computer is enough: the others report to its collector, and need "
+           "none of their own."));
+    QWidget *page = form->parentWidget();
+    m_role = new QComboBox(page);
+    m_role->setObjectName(u"role"_s);
+    m_role->addItem(tr("Primary: the collector of my computers"), int(CollectorRole::Primary));
+    m_role->addItem(tr("Off: this computer reports to another one's"), int(CollectorRole::Off));
+    m_role->setCurrentIndex(m_role->findData(int(m_collector->role())));
+    m_role->setEnabled(m_collector->roleError().isEmpty());
+    form->addRow(tr("This computer's &collector:"), m_role);
+    m_collectorState = dialogs::makeText(page, u"collectorState"_s);
+    form->addRow(m_collectorState);
+    m_roleChange = dialogs::makeText(page, u"roleChange"_s);
+    m_roleChange->hide();
+    form->addRow(m_roleChange);
+    connect(m_role, &QComboBox::currentIndexChanged, this, [this] {
+        const auto wanted = CollectorRole(m_role->currentData().toInt());
+        m_roleChange->setText(
+            wanted == CollectorRole::Off
+                ? tr("OK stops the collector of this computer. Its data stays, and the computers "
+                     "that report to it keep their events until it is back.")
+                : tr("OK starts the collector of this computer. Its settings are here then."));
+        m_roleChange->setVisible(wanted != m_collector->role());
+        dialogs::fit(this);
+    });
+
+    if (m_collector->role() != CollectorRole::Off && m_collector->roleError().isEmpty()) {
+        QString name = m_collector->name();
+        if (!isShownName(name))
+            name = toShownName(QSysInfo::machineHostName().section(u'.', 0, 0));
+        m_collectorPages = new CollectorPages(*this, form, paths, name);
+        connect(m_collectorPages, &CollectorPages::restartWanted, m_collector,
+                &OwnCollector::restart);
+    }
+    connect(m_collector, &OwnCollector::changed, this, &ReporterSettingsDialog::showCollector);
+    showCollector();
+}
+
+void ReporterSettingsDialog::showCollector()
+{
+    if (!m_collector->roleError().isEmpty()) {
+        m_collectorState->setText(m_collector->roleError());
+        m_collectorState->show();
+        return;
+    }
+    const QStringList lines = m_collector->view().lines;
+    m_collectorState->setText(lines.join(u'\n'));
+    m_collectorState->setVisible(!lines.isEmpty());
+    using State = CollectorStarter::State;
+    const State state = m_collector->starter().state();
+    // It answers now.
+    if (m_collectorPages && std::exchange(m_collectorWas, int(state)) != int(state) &&
+        (state == State::Running || state == State::Found))
+        m_collectorPages->load();
 }
 
 void ReporterSettingsDialog::addGeneral()
@@ -159,6 +237,33 @@ QString ReporterSettingsDialog::apply()
         m_startedAtSignIn = m_startAtSignIn->isChecked();
     }
     return {};
+}
+
+void ReporterSettingsDialog::applyThen(const Done &done)
+{
+    if (const QString problem = apply(); !problem.isEmpty() || !m_collector) {
+        done(problem);
+        return;
+    }
+    const auto wanted = CollectorRole(m_role->currentData().toInt());
+    if (m_role->isEnabled() && wanted != m_collector->role()) {
+        QString error;
+        if (!m_collector->setRole(wanted, &error)) {
+            showPage(kCollectorPage);
+            done(error);
+            return;
+        }
+        if (wanted == CollectorRole::Off) {
+            done({});
+            return;
+        }
+    }
+    // Its settings are only for one that answers; the window says when it does not.
+    if (!m_collectorPages || !m_collectorPages->isLoaded()) {
+        done({});
+        return;
+    }
+    m_collectorPages->applyThen(done);
 }
 
 } // namespace highraven

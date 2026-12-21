@@ -55,8 +55,8 @@ void Tray::fillMenu()
     }
     if (!m_switches.isEmpty())
         m_menu.addSeparator();
-    QAction *stop = m_menu.addAction(m_program.stopText);
-    connect(stop, &QAction::triggered, this, [this] { m_program.stop(); });
+    m_stop = m_menu.addAction(m_program.stopText);
+    connect(m_stop, &QAction::triggered, this, [this] { m_program.stop(); });
 }
 
 void Tray::tryToShow()
@@ -121,6 +121,8 @@ void Tray::lookAtCommands()
         m_commands[i]->setText(text);
         m_commands[i]->setVisible(!text.isEmpty());
     }
+    if (m_program.changingStopText)
+        m_stop->setText(m_program.changingStopText());
 }
 
 // Only when the menu opens: asking the system about the logon entry is slow on macOS.
