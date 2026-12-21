@@ -223,25 +223,32 @@ SessionStatuses statusesOf(const Session &session, Time now, std::chrono::millis
 {
     const std::optional<SessionStatus> work = statusOfWork(session);
     // What only I move on. Merged and waiting have a chip of their own.
-    const std::optional<SessionStatus> trouble =
-        work && isTrouble(work->kind) ? work : std::nullopt;
+    const bool hasTrouble = work && isTrouble(work->kind);
+    // Copied from the status only where it is one: gcc 13 at -O3 sees a copy of the whole optional
+    // as maybe uninitialized.
+    const auto withTrouble = [&work, hasTrouble](SessionStatus status) {
+        SessionStatuses statuses{std::move(status), std::nullopt};
+        if (hasTrouble)
+            statuses.afterWork.emplace(*work);
+        return statuses;
+    };
     const SessionStatus idle{
         session.state == SessionState::Ended ? Kind::Ended : Kind::Idle, Reason::None, {}, {}};
     switch (session.state) {
     case SessionState::NeedsInput:
     case SessionState::Error:
         // Both show: what it asks, and what its pull requests need.
-        return {{Kind::NeedsYou, Reason::None, {}, {}}, trouble};
+        return withTrouble({Kind::NeedsYou, Reason::None, {}, {}});
     case SessionState::Working:
-        return {{Kind::Working, Reason::None, {}, {}}, trouble};
+        return withTrouble({Kind::Working, Reason::None, {}, {}});
     case SessionState::Unknown:
         return {};
     case SessionState::Background:
         // A wait on CI alone is nobody's work: the forge's. A trouble waits beside it.
         if (session.subagents > 0 || session.background || session.waitPr.isEmpty())
-            return {{Kind::Working, Reason::None, {}, {}}, trouble};
+            return withTrouble({Kind::Working, Reason::None, {}, {}});
         if (work && work->kind == Kind::PullBlocked)
-            return {{Kind::Waiting, Reason::Checks, work->pull, {}}, work};
+            return withTrouble({Kind::Waiting, Reason::Checks, work->pull, {}});
         return {work.value_or(idle), std::nullopt};
     case SessionState::Ready:
     case SessionState::Idle:
@@ -250,10 +257,10 @@ SessionStatuses statusesOf(const Session &session, Time now, std::chrono::millis
     }
     // The session may go on with it by itself, as it often does: the trouble becomes the status a
     // while after it stopped. One that ended goes on with nothing.
-    const bool isInGrace = trouble && session.state != SessionState::Ended && isSet(now) &&
+    const bool isInGrace = hasTrouble && session.state != SessionState::Ended && isSet(now) &&
                            grace.count() > 0 && now < session.stateSince + grace;
     if (isInGrace)
-        return {idle, trouble};
+        return withTrouble(idle);
     // A finished turn asked nothing, and may never get another prompt.
     return {work.value_or(idle), std::nullopt};
 }
