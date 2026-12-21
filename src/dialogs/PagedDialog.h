@@ -25,20 +25,23 @@ public:
     // Brings the page with that name to the front.
     void showPage(const QString &name);
 
-protected:
+    // These build it, also from parts that several windows share (tray/CollectorPages.h).
     // A page with rows, below a text about them, which may be empty.
     QFormLayout *addForm(const QString &name, const QString &title, const QString &about = {});
     // A dialog as a page. It goes with this, and its Close button goes away.
     void addDialog(QDialog *page);
+    // A problem below the pages; empty for none.
+    void say(const QString &problem);
+    QPushButton *okButton() const;
 
+    using Done = std::function<void(const QString &problem)>;
+
+protected:
     // Takes the settings, and gives what is wrong with them, or an empty text to close.
     virtual QString apply() { return {}; }
     // The same for settings that take a while: calls `done` once, maybe later, and OK is off
     // meanwhile. By default with what apply() gives.
-    using Done = std::function<void(const QString &problem)>;
     virtual void applyThen(const Done &done) { done(apply()); }
-    void say(const QString &problem);
-    QPushButton *okButton() const;
 
     void showEvent(QShowEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
