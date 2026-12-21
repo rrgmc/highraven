@@ -44,6 +44,19 @@ bool isSharedSame(const CollectorConfig &a, const CollectorConfig &b)
     return a.rules == b.rules && a.notices == b.notices && a.ntfy == b.ntfy;
 }
 
+QString nameOf(CollectorConfig::Role role)
+{
+    switch (role) {
+    case CollectorConfig::Role::Primary:
+        break;
+    case CollectorConfig::Role::Secondary:
+        return u"secondary"_s;
+    case CollectorConfig::Role::Off:
+        return u"off"_s;
+    }
+    return u"primary"_s;
+}
+
 // Where a token for ntfy goes.
 bool isSameServer(const NtfyAddress &a, const NtfyAddress &b)
 {
@@ -78,6 +91,13 @@ SharedSettings SettingsDesk::shared() const
 {
     SharedSettings settings;
     settings.revision = m_revision.number;
+    // One started by hand while the app has it Off works as a primary.
+    if (m_running.isSecondary()) {
+        settings.role = nameOf(m_running.role);
+        settings.primary = SharedSettings::Primary{m_running.primary->name,
+                                                   m_running.primary->fingerprint.toString()};
+        settings.copiedAt = m_running.primary->copiedAt;
+    }
     settings.categories = m_board.categories();
     const QHash<QString, QString> &names = m_board.accountNames();
     for (auto it = names.cbegin(); it != names.cend(); ++it)
@@ -147,8 +167,9 @@ OwnSettings SettingsDesk::own() const
     own.name = now.name;
     own.listen = now.listen;
     own.port = now.port.value_or(m_paths.ports().collector);
-    own.restart =
-        now.name != m_running.name || now.listen != m_running.listen || now.port != m_running.port;
+    own.role = nameOf(now.role);
+    own.restart = now.name != m_running.name || now.listen != m_running.listen ||
+                  now.port != m_running.port || now.isSecondary() != m_running.isSecondary();
     return own;
 }
 
@@ -158,10 +179,17 @@ OwnSettings SettingsDesk::changeOwn(const QJsonObject &body)
         if (key != "name"_L1 && key != "listen"_L1 && key != "port"_L1 && key != "role"_L1)
             refuse(u"\"%1\" is not a setting of this collector's own"_s.arg(key));
     }
-    if (const QJsonValue role = body.value("role"_L1);
-        !role.isUndefined() && role != QJsonValue("primary"_L1))
-        refuse(u"this collector can only be a primary"_s);
     const CollectorConfig before = file();
+    // A collector becomes a secondary with its primary's yes, and a secondary the primary with
+    // Make This the Primary (docs/one-app.md, "Becoming a secondary"): neither through this.
+    // It changes nothing: the app writes the role itself, as it has to know it while no collector
+    // runs.
+    if (const QJsonValue role = body.value("role"_L1);
+        !role.isUndefined() && role != QJsonValue(nameOf(before.role)) &&
+        (role != QJsonValue("primary"_L1) || before.isSecondary())) {
+        refuse(before.isSecondary() ? u"this secondary stays one: it is not made the primary here"_s
+                                    : u"this collector can only be a primary"_s);
+    }
     CollectorConfig after = before;
     QString error;
     if (!CollectorConfig::readOwn(body, after, error))

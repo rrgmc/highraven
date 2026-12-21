@@ -4,6 +4,7 @@
 #include "protocol/NoticeRules.h"
 #include "protocol/NtfyAddress.h"
 #include "protocol/Rules.h"
+#include "protocol/Time.h"
 
 #include <QJsonObject>
 #include <QMap>
@@ -18,10 +19,22 @@ namespace highraven
 // secondary copies from its primary. PUT /settings changes `rules`, `notices` and `ntfy`; the rest
 // keeps the requests that it has.
 struct SharedSettings {
-    qint64 revision = 0;                      // grows with each change of what follows
-    QString role = QStringLiteral("primary"); // a config.json without one is a primary's
-    Categories categories;                    // as GET /categories gives them
-    QMap<QString, QString> accountNames;      // by the account's ID
+    // The collector that a secondary copies them from.
+    struct Primary {
+        QString name;
+        QString fingerprint;
+        bool operator==(const Primary &) const = default;
+    };
+
+    qint64 revision = 0; // grows with each change of what follows
+    QString role =
+        QStringLiteral("primary"); // or "secondary"; a config.json without one is primary
+    // For a secondary: the primary, and when its settings were copied last, or never yet. A
+    // secondary refuses every change of them (docs/protocol.md, "Settings").
+    std::optional<Primary> primary;
+    Time copiedAt = kNoTime;
+    Categories categories;               // as GET /categories gives them
+    QMap<QString, QString> accountNames; // by the account's ID
     Rules rules;
     NoticeRules notices; // "notify"
     NtfyAddress ntfy;    // never with its token
@@ -31,14 +44,16 @@ struct SharedSettings {
     // What a newer collector adds is skipped. Gives nothing for what is wrong, and says what in
     // `error`.
     static std::optional<SharedSettings> fromJson(const QJsonObject &json, QString &error);
+
+    bool isSecondary() const { return role == QLatin1StringView("secondary"); }
 };
 
 // What GET /settings/own gives: what is this collector's alone, which only its owner sees.
 struct OwnSettings {
     QString name;
-    QString listen;   // as CollectorConfig has it: empty for every address
-    quint16 port = 0; // the one it is to listen on; 0 for any free one
-    QString role = QStringLiteral("primary");
+    QString listen;                           // as CollectorConfig has it: empty for every address
+    quint16 port = 0;                         // the one it is to listen on; 0 for any free one
+    QString role = QStringLiteral("primary"); // "secondary" or "off" as config.json says it
     bool restart = false; // config.json says another than the collector runs with
 
     QJsonObject toJson() const;

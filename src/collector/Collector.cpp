@@ -51,6 +51,13 @@ constexpr auto kGuessStep = 50ms;
 constexpr auto kGoodbye = 1s;
 constexpr auto kNtfyLimit = 10s;
 
+// Only the primary sends to ntfy (docs/one-app.md, "What is copied"): its server is usually on the
+// home network, and two collectors would both send. A secondary keeps its own address, unused.
+NtfyAddress phoneOf(const CollectorConfig &config)
+{
+    return config.isSecondary() ? NtfyAddress() : config.ntfy;
+}
+
 } // namespace
 
 Collector::Options Collector::systemOptions(const AppPaths &paths)
@@ -191,7 +198,7 @@ void Collector::open(const CollectorConfig &config)
         },
         serverTls(*m_identity), QtHttpServer::Limits());
     connect(m_board.get(), &Board::noticeAdded, this, &Collector::sendToPhone);
-    setPhone(config.ntfy);
+    setPhone(phoneOf(config));
 }
 
 const CollectorConfig &Collector::config() const
@@ -236,26 +243,29 @@ void Collector::takeShared(const CollectorConfig &config)
     m_tick.start(m_board->tickInterval());
     awaitNextGuess();
     if (config.ntfy != this->config().ntfy)
-        setPhone(config.ntfy);
+        setPhone(phoneOf(config));
 }
 
 bool Collector::listen(const CollectorConfig &config)
 {
     const quint16 port = config.port.value_or(m_paths.ports().collector);
+    const QString listen = config.listensOn();
     const QHostAddress address =
-        config.listen.isEmpty() ? QHostAddress(QHostAddress::Any) : QHostAddress(config.listen);
+        listen.isEmpty() ? QHostAddress(QHostAddress::Any) : QHostAddress(listen);
     const QHostAddress here(QHostAddress::LocalHost);
     // The programs of this computer always come over loopback. First, so that a free port is one
     // that both have.
-    const bool isEnough = config.listen.isEmpty() || address == here;
+    const bool isEnough = listen.isEmpty() || address == here;
     if (!m_server->listen(isEnough ? address : here, port) ||
         (!isEnough && !m_server->listen(address, m_server->port()))) {
         m_error = u"cannot listen on port %1: %2"_s.arg(port).arg(m_server->errorString());
         return false;
     }
-    m_place = config.listen.isEmpty() ? u"port %1 of every address"_s.arg(m_server->port())
-                                      : u"%1, port %2"_s.arg(config.listen).arg(m_server->port());
-    m_localOnly = !config.listen.isEmpty() && address.isLoopback();
+    m_place = listen.isEmpty() ? u"port %1 of every address"_s.arg(m_server->port())
+                               : u"%1, port %2"_s.arg(listen).arg(m_server->port());
+    m_localOnly = !listen.isEmpty() && address.isLoopback();
+    if (config.isSecondary() && config.listen != listen)
+        qInfo("a secondary listens on this computer only, whatever \"listen\" says");
     return true;
 }
 
@@ -275,7 +285,7 @@ void Collector::letLocalProgramsPair()
 
 void Collector::answerDiscovery(const CollectorConfig &config)
 {
-    const DiscoveryScope scope(config.listen);
+    const DiscoveryScope scope(config.listensOn());
     if (scope.bindAddress().isNull()) {
         qWarning("%s", qPrintable(scope.note()));
         return;

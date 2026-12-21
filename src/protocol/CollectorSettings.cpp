@@ -30,7 +30,7 @@ QJsonObject SharedSettings::toJson() const
     QJsonArray accounts;
     for (auto it = accountNames.cbegin(); it != accountNames.cend(); ++it)
         accounts.append(QJsonObject{{"id"_L1, it.key()}, {"name"_L1, it.value()}});
-    return {
+    QJsonObject json{
         {"revision"_L1, revision},
         {"role"_L1, role},
         {"categories"_L1, categories.toJson()},
@@ -38,6 +38,13 @@ QJsonObject SharedSettings::toJson() const
         {"rules"_L1, rules.toJson()},
         {"notify"_L1, notices.toJson()},
         {"ntfy"_L1, QJsonObject{{"address"_L1, ntfy.address()}, {"has_token"_L1, hasNtfyToken}}}};
+    if (primary) {
+        json.insert("primary"_L1, QJsonObject{{"name"_L1, primary->name},
+                                              {"fingerprint"_L1, primary->fingerprint}});
+        json.insert("copied_at"_L1,
+                    isSet(copiedAt) ? QJsonValue(timeToText(copiedAt)) : QJsonValue::Null);
+    }
+    return json;
 }
 
 std::optional<SharedSettings> SharedSettings::fromJson(const QJsonObject &json, QString &error)
@@ -45,6 +52,11 @@ std::optional<SharedSettings> SharedSettings::fromJson(const QJsonObject &json, 
     SharedSettings settings;
     settings.revision = json.value("revision"_L1).toInteger();
     settings.role = json.value("role"_L1).toString(settings.role);
+    if (const QJsonValue primary = json.value("primary"_L1); primary.isObject()) {
+        settings.primary =
+            Primary{primary["name"_L1].toString(), primary["fingerprint"_L1].toString()};
+        settings.copiedAt = timeFromText(json.value("copied_at"_L1).toString());
+    }
     settings.categories = Categories::fromJson(json.value("categories"_L1).toObject());
     const QJsonArray accounts = json.value("accounts"_L1).toArray();
     for (const auto &account : accounts) {
