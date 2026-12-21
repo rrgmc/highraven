@@ -81,7 +81,8 @@ public:
     // Where it listens, for the user: "port 47611 of every address".
     QString place() const { return m_place; }
 
-    // Both are there once start() has taken the lock.
+    // They are there once start() has taken the lock.
+    Board &board() const { return *m_board; }
     PairingDesk &pairing() const { return *m_pairing; }
     Machines &machines() const { return *m_machines; }
     StepDown &stepDown() const { return *m_stepDown; }

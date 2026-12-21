@@ -63,7 +63,7 @@ private slots:
         QTRY_VERIFY(data->isLive());
         const QSignalSpy failed(data.get(), &CollectorData::commandFailed);
 
-        data->addCategory("Work", "#4a7bd0", {});
+        server->board->addCategory("Work", "#4a7bd0");
         QTRY_COMPARE(data->categories().categories.size(), 1);
         const qint64 work = data->categories().categories.at(0).id;
         data->setProjectCategory("group/sub/a project?", work);
@@ -78,17 +78,15 @@ private slots:
         data->setProjectCategory("group/sub/a project?", std::nullopt);
         QTRY_COMPARE(categoryOf(odd.key()).source, SessionCategory::Source::None);
 
-        QString error;
-        data->addCategory("work", "", [&error](const auto &answer) { error = answer.error; });
-        QTRY_VERIFY(!error.isEmpty()); // the name is taken
-        data->addCategory("Home", "", {});
+        // The categories themselves are changed elsewhere, and the stream tells.
+        server->board->addCategory("Home", {});
         QTRY_COMPARE(data->categories().categories.size(), 2);
         const qint64 home = data->categories().categories.at(1).id;
-        data->orderCategories({home, work}, {});
+        server->board->orderCategories({home, work});
         QTRY_COMPARE(data->categories().categories.at(0).name, QStringLiteral("Home"));
-        data->updateCategory(home, "House", "#22c55e", {});
+        server->board->updateCategory(home, "House", "#22c55e");
         QTRY_COMPARE(data->categories().categories.at(0).name, QStringLiteral("House"));
-        data->deleteCategory(home, {});
+        server->board->deleteCategory(home);
         QTRY_COMPARE(data->categories().categories.size(), 1);
         QCOMPARE(failed.size(), 0);
 

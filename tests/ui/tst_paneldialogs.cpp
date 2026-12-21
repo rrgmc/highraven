@@ -1,5 +1,4 @@
-// The dialogs that the menu of the session list opens, for the categories and the names of the
-// accounts.
+// The dialogs that the menu of the session list opens, for the names of the accounts.
 #include "SessionPanelFixture.h"
 
 #include <QDialog>
@@ -20,78 +19,6 @@ class PanelDialogsTest : public SessionPanelFixture
     Q_OBJECT
 
 private slots:
-    void managingCategories()
-    {
-        start();
-        bool done = false;
-        inDialog("categoriesDialog", [&](QWidget *dialog) {
-            auto *names = dialog->findChild<QListWidget *>("categories");
-            const auto all = [names] {
-                QStringList texts;
-                for (int i = 0; i < names->count(); ++i)
-                    texts << names->item(i)->text();
-                return texts;
-            };
-            const auto button = [dialog](const char *name) {
-                return dialog->findChild<QPushButton *>(name);
-            };
-            const auto name = [](const QString &text) {
-                return [text](QWidget *form) {
-                    form->findChild<QLineEdit *>()->setText(text);
-                    form->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
-                };
-            };
-            QVERIFY(!button("editCategory")->isEnabled());
-            for (const char *text : {"Work", "Home"}) {
-                inDialog("categoryDialog", name(text));
-                button("newCategory")->click();
-            }
-            QTRY_COMPARE(all(), (QStringList{"Work", "Home"}));
-
-            // A name that is taken: the form stays, and says so.
-            inDialog("categoryDialog", [&](QWidget *form) {
-                name("work")(form);
-                auto *problem = form->findChild<QLabel *>("problem");
-                QTRY_VERIFY(problem->isVisible());
-                QVERIFY(!problem->text().isEmpty());
-                name("Garden")(form);
-            });
-            names->setCurrentRow(1);
-            button("editCategory")->click();
-            QTRY_COMPARE(all(), (QStringList{"Work", "Garden"}));
-
-            QVERIFY(!button("moveDown")->isEnabled());
-            button("moveUp")->click();
-            QTRY_COMPARE(all(), (QStringList{"Garden", "Work"}));
-            QCOMPARE(names->currentItem()->text(), QStringLiteral("Garden"));
-            QVERIFY(!button("moveUp")->isEnabled());
-
-            // Asked first.
-            inDialog("confirmDelete", [](QWidget *question) {
-                qobject_cast<QMessageBox *>(question)->button(QMessageBox::Cancel)->click();
-            });
-            button("deleteCategory")->click();
-            QCOMPARE(all().size(), 2);
-            inDialog("confirmDelete", [](QWidget *question) {
-                for (QAbstractButton *choice : qobject_cast<QMessageBox *>(question)->buttons()) {
-                    if (choice->text() == "Delete")
-                        choice->click();
-                }
-            });
-            button("deleteCategory")->click();
-            QTRY_COMPARE(all(), QStringList{"Work"});
-            done = true;
-            qobject_cast<QDialog *>(dialog)->reject();
-        });
-        QMenu menu;
-        panel->addMenuActions(&menu);
-        menu.findChild<QAction *>("manageCategories")->trigger();
-        // A failed check returns from the function above, with the dialog open.
-        if (QWidget *open = windowNamed("categoriesDialog"))
-            open->close();
-        QVERIFY(done);
-    }
-
     // Only the collector has the names of the accounts.
     void namesAccounts()
     {
@@ -160,26 +87,6 @@ private slots:
         QVERIFY(!live->data().canChangeSettings());
 
         bool done = false;
-        inDialog("categoriesDialog", [&](QWidget *dialog) {
-            QTRY_COMPARE(dialog->findChild<QListWidget *>("categories")->count(), 1);
-            for (const char *name :
-                 {"newCategory", "editCategory", "deleteCategory", "moveUp", "moveDown"}) {
-                QVERIFY2(!dialog->findChild<QPushButton *>(name)->isEnabled(), name);
-            }
-            const auto *copied = dialog->findChild<QLabel *>("copied");
-            QVERIFY(copied->isVisible());
-            QVERIFY2(copied->text().contains("\"Home\""), qPrintable(copied->text()));
-            done = true;
-            qobject_cast<QDialog *>(dialog)->reject();
-        });
-        QMenu menu;
-        panel->addMenuActions(&menu);
-        menu.findChild<QAction *>("manageCategories")->trigger();
-        if (QWidget *open = windowNamed("categoriesDialog"))
-            open->close();
-        QVERIFY(done);
-
-        done = false;
         inDialog("accountsDialog", [&](QWidget *dialog) {
             auto *accounts = dialog->findChild<QTreeWidget *>("accounts");
             QTRY_COMPARE(accounts->topLevelItemCount(), 1);
@@ -190,6 +97,8 @@ private slots:
             done = true;
             qobject_cast<QDialog *>(dialog)->reject();
         });
+        QMenu menu;
+        panel->addMenuActions(&menu);
         menu.findChild<QAction *>("nameAccounts")->trigger();
         if (QWidget *open = windowNamed("accountsDialog"))
             open->close();

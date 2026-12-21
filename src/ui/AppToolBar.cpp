@@ -51,11 +51,6 @@ AppToolBar::AppToolBar(CollectorData &data, QMainWindow *window)
     connect(pause, &QAction::triggered, this, [this] { m_data.setPaused(!m_data.isPaused()); });
     connect(&data, &CollectorData::stateChanged, pause, showPause);
 
-    QAction *categories =
-        command(tr("Categories"), u"toolbarCategories"_s, icons::Icon::Categories);
-    categories->setToolTip(tr("Manage the categories"));
-    connect(categories, &QAction::triggered, this,
-            [this] { SessionCommands::manageCategories(m_data, this->window()); });
     QAction *accounts = command(tr("Accounts"), u"toolbarAccounts"_s, icons::Icon::Account);
     accounts->setToolTip(tr("Name the accounts"));
     connect(accounts, &QAction::triggered, this,

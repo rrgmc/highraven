@@ -61,9 +61,6 @@ highraven_add_library(highraven_ui
     rows/SessionParts.cpp rows/SessionParts.h
     rows/TimelineDelegate.cpp rows/TimelineDelegate.h
     sessions/AccountsDialog.cpp sessions/AccountsDialog.h
-    sessions/CategoriesDialog.cpp sessions/CategoriesDialog.h
-    sessions/CategoryDialog.cpp sessions/CategoryDialog.h
-    sessions/CopyCategoriesDialog.cpp sessions/CopyCategoriesDialog.h
     sessions/FilterForm.cpp sessions/FilterForm.h
     sessions/GroupEditor.cpp sessions/GroupEditor.h
     sessions/OpenPlan.cpp sessions/OpenPlan.h
@@ -74,14 +71,12 @@ highraven_add_library(highraven_ui
     sessions/ValueChip.cpp sessions/ValueChip.h
     style/AppStyle.cpp style/AppStyle.h
     style/Card.cpp style/Card.h
-    style/ColourChooser.cpp style/ColourChooser.h
     style/Colours.h
     style/CommandButton.cpp style/CommandButton.h
     style/FlowLayout.cpp style/FlowLayout.h
     style/Icons.cpp style/Icons.h
     style/MessageView.cpp style/MessageView.h
     style/NoteBar.cpp style/NoteBar.h
-    style/PaintedIconEngine.h
     style/PopupFrame.cpp style/PopupFrame.h
     style/SwitchBox.cpp style/SwitchBox.h)
 target_link_libraries(highraven_ui PUBLIC

@@ -5,7 +5,6 @@
 #include "ui/data/CollectorChoice.h"
 #include "ui/data/Texts.h"
 #include "ui/sessions/AccountsDialog.h"
-#include "ui/sessions/CategoriesDialog.h"
 #include "ui/style/Icons.h"
 
 #include <QAction>
@@ -289,13 +288,7 @@ void SessionCommands::addManage(QMenu *menu, CollectorData &data)
         action->setObjectName(name);
         action->setMenuRole(QAction::NoRole);
     };
-    add(tr("Manage Categories..."), u"manageCategories"_s, &SessionCommands::manageCategories);
     add(tr("Name Accounts..."), u"nameAccounts"_s, &SessionCommands::manageAccounts);
-}
-
-void SessionCommands::manageCategories(CollectorData &data, QWidget *parent)
-{
-    CategoriesDialog(data, parent).exec();
 }
 
 void SessionCommands::manageAccounts(CollectorData &data, QWidget *parent)

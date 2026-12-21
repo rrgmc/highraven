@@ -90,10 +90,6 @@ public:
     // 0 is Uncategorized, and nothing follows the project's default.
     void setCategory(const QString &session, std::optional<qint64> category);
     void setProjectCategory(const QString &project, std::optional<qint64> category);
-    void addCategory(const QString &name, const QString &colour, const Done &done);
-    void updateCategory(qint64 id, const QString &name, const QString &colour, const Done &done);
-    void deleteCategory(qint64 id, const Done &done);
-    void orderCategories(const QList<qint64> &ids, const Done &done);
     // An empty name takes it away.
     void setAccountName(const QString &account, const QString &name, const Done &done);
 

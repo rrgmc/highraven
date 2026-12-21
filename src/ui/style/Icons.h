@@ -1,5 +1,7 @@
 #pragma once
 
+#include "dialogs/ColourDot.h"
+
 #include <QColor>
 #include <QIcon>
 #include <QString>
@@ -33,7 +35,6 @@ enum class Icon {
     Search,
     Pause,
     Resume,
-    Categories,
     Settings,
     Pin, // a group kept at the top
     // Panel types
@@ -63,10 +64,5 @@ QIcon icon(Icon which);
 
 // The same drawing in a colour of the caller's, as part of something that paints itself.
 void paint(QPainter &painter, const QRectF &rect, Icon which, const QColor &colour);
-
-// A filled dot, for a dashboard's tab. An invalid colour gives a null icon. Its Selected mode has a
-// ring in the highlighted text colour, which sets it off from a highlighted background.
-QIcon colourDot(const QColor &colour);
-bool isColourDot(const QIcon &icon);
 
 } // namespace highraven::icons

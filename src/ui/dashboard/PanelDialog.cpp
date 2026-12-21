@@ -1,6 +1,6 @@
 #include "ui/dashboard/PanelDialog.h"
 
-#include "ui/style/ColourChooser.h"
+#include "dialogs/ColourChooser.h"
 
 #include <QDialogButtonBox>
 #include <QFormLayout>

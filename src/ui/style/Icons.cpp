@@ -1,6 +1,6 @@
 #include "ui/style/Icons.h"
 
-#include "ui/style/PaintedIconEngine.h"
+#include "dialogs/PaintedIconEngine.h"
 
 #include <QGuiApplication>
 #include <QHash>
@@ -157,11 +157,6 @@ void draw(QPainter *p, Icon which)
     case Icon::Resume:
         p->drawPolygon(line({{4.6, 3}, {12.8, 8}, {4.6, 13}}));
         break;
-    case Icon::Categories: { // a label
-        p->drawPolygon(line({{2.4, 2.4}, {8.2, 2.4}, {13.8, 8}, {8, 13.8}, {2.4, 8.2}}));
-        dot(p, QPointF(5.4, 5.4), 1.1);
-        break;
-    }
     case Icon::Pin: // a push pin
         p->drawLine(QPointF(5.4, 2.2), QPointF(10.6, 2.2));
         p->drawPolygon(
@@ -298,36 +293,6 @@ private:
     Icon m_which;
 };
 
-const QString dotName = QStringLiteral("highraven-colour-dot");
-
-class DotIcon : public PaintedIconEngine
-{
-public:
-    explicit DotIcon(const QColor &colour) : m_colour(colour) {}
-
-    QString iconName() override { return dotName; }
-
-    void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode,
-               QIcon::State /*state*/) override
-    {
-        const qreal side = std::min(rect.width(), rect.height());
-        const qreal radius = side * 0.3;
-        const QColor ring =
-            QGuiApplication::palette().color(QPalette::Active, QPalette::HighlightedText);
-        painter->save();
-        painter->setRenderHint(QPainter::Antialiasing);
-        painter->setPen(mode == QIcon::Selected ? QPen(ring, side / 11.0) : QPen(Qt::NoPen));
-        painter->setBrush(m_colour);
-        painter->drawEllipse(QRectF(rect).center(), radius, radius);
-        painter->restore();
-    }
-
-    QIconEngine *clone() const override { return new DotIcon(*this); }
-
-private:
-    QColor m_colour;
-};
-
 } // namespace
 
 Icon forAgent(const QString &agent)
@@ -359,16 +324,6 @@ void paint(QPainter &painter, const QRectF &rect, Icon which, const QColor &colo
     painter.setBrush(Qt::NoBrush);
     draw(&painter, which);
     painter.restore();
-}
-
-QIcon colourDot(const QColor &colour)
-{
-    return colour.isValid() ? QIcon(new DotIcon(colour)) : QIcon();
-}
-
-bool isColourDot(const QIcon &icon)
-{
-    return icon.name() == dotName;
 }
 
 } // namespace highraven::icons

@@ -64,6 +64,7 @@ My own labels, such as "client work" or "side projects". Claude never sees them.
 - **The effective one** is the session's own, else its project's default, else Uncategorized. A session can be put in Uncategorized by hand, which wins over the project's default.
 - Deleting a category removes it from projects and sessions; those sessions follow their project's default again.
 - Names are unique whatever their case, of at most 64 characters. They have a colour and an order.
+- **They are managed at the collector:** on the page **Categories** of its settings, in the menu of the app's icon on its computer, and with `highraven-collector categories` where there is no screen. The UI only gives them to sessions and projects, from any computer. On a secondary the page shows the primary's, and changes nothing.
 
 ## Accounts
 
@@ -297,10 +298,11 @@ So that a machine whose address changes is still found. Reporters and the UI sen
   - `rules`, `notify`, `ntfy` and the tokens count at once, as after a restart.
   - `name`, `listen` and `port` need one, so **OK** becomes **Save and Restart**: the app stops the collector and starts it again. Machines stay paired, keep their events meanwhile, and [find it again](#discovery). One with an address set by hand needs the new port there.
   - It first tries that it could listen on the new port, and that the address is one of this computer's. If not, it says so and changes nothing.
-  - A collector that the app does not run, as a service, in a container or on a server, has only the file, which it reads when it starts, and the UI.
+  - A collector that the app does not run, as a service, in a container or on a server, has only the file, which it reads when it starts, its commands, and the UI for the tokens and the names of accounts.
 - A file that others can read is made private at the next start, with a warning when it holds a token. The collector does not start when that fails.
 - `highraven-collector run` serves until it is stopped, `stop` stops the running one, and `status` says whether it runs, where, and which version. Reporter's app starts it, as its role says, so `autostart on` is refused. `autostart off` and `status` remain for the entry at sign-in of the collector's own app of 0.4.0, which the app's first start takes away.
 - `highraven-collector pair` opens it for pairing, shows the number of the machine that asks, and takes a yes or no. Ctrl+C closes it. `machines` lists the paired ones, and `machines remove <number or name>` revokes one. For a machine that asks, the question whether it may work as a secondary comes after the number. `machines allow-secondary <number or name>` lets a paired one work as [a secondary](protocol.md#a-secondarys-token) where there is no screen, and `machines deny-secondary <number or name>` takes that back. `step-down <number or name> [secondary|off|refuse]` answers a secondary that asks this collector to [step down](protocol.md#stepping-down) for it. All of them ask the running collector.
+- `highraven-collector categories` lists [the categories](#categories) in their order. `categories add <name> [<#rrggbb>]`, `rename <name> <new name>`, `colour <name> <#rrggbb>`, `move <name> <place>` and `remove <name>` change them, and list them again.
 - `highraven-collector service <command>` is for [the Windows service](#the-windows-service), which the commands above do not reach.
 
 ## Running as a service

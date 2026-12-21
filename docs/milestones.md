@@ -164,7 +164,7 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 6. Take B off the network and work there for a while. After 10 s B's window says that A does not answer, and offers B's own collector. After a minute a notification says it too. Say yes in the window, and see that notifications come again. Back on the network, A gets what it missed, with nothing doubled, and B returns to it after about a minute. The next time it asks again: use **Use … Until … Is Back** in the menu of Reporter's icon then.
 7. Give A another address, such as with another network, and see that B finds it again within a minute or so.
 8. On A, remove B under **Paired machines…**. B's UI says so at once. Pair it again, and see that A lists it once.
-9. On B, choose **Manage categories…**, then **Copy…**.
+9. On B, in the settings of the app's icon, choose **Categories**, then **Copy…**.
 
 Done when a laptop with its own collector is taken off the network, keeps a live board, and the home collector catches up on return with nothing doubled; and when a new machine is paired without copying or typing a key.
 

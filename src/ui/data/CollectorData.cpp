@@ -328,30 +328,6 @@ void CollectorData::setProjectCategory(const QString &project, std::optional<qin
     send("PUT", u"/projects/%1/category"_s.arg(project), {{"category"_L1, orNull(category)}});
 }
 
-void CollectorData::addCategory(const QString &name, const QString &colour, const Done &done)
-{
-    send("POST", u"/categories"_s, {{"name"_L1, name}, {"colour"_L1, colour}}, done);
-}
-
-void CollectorData::updateCategory(qint64 id, const QString &name, const QString &colour,
-                                   const Done &done)
-{
-    send("PATCH", u"/categories/%1"_s.arg(id), {{"name"_L1, name}, {"colour"_L1, colour}}, done);
-}
-
-void CollectorData::deleteCategory(qint64 id, const Done &done)
-{
-    send("DELETE", u"/categories/%1"_s.arg(id), {}, done);
-}
-
-void CollectorData::orderCategories(const QList<qint64> &ids, const Done &done)
-{
-    QJsonArray array;
-    for (const qint64 id : ids)
-        array.append(id);
-    send("PUT", u"/categories/order"_s, {{"ids"_L1, array}}, done);
-}
-
 void CollectorData::setAccountName(const QString &account, const QString &name, const Done &done)
 {
     send("PUT", u"/accounts/%1/name"_s.arg(account), {{"name"_L1, name}}, done);

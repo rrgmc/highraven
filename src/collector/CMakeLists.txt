@@ -20,6 +20,7 @@ highraven_add_library(highraven_collector_core
     ForgeView.h
     HttpServer.h
     LiveStream.cpp LiveStream.h
+    CategoryCommands.cpp CategoryCommands.h
     MachineCommands.cpp MachineCommands.h
     Machines.cpp Machines.h
     MachinesCopy.cpp MachinesCopy.h

@@ -4,6 +4,7 @@
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
 #include "collector/StepDown.h"
+#include "dialogs/CategoriesDialog.h"
 #include "dialogs/ConnectDialog.h"
 #include "dialogs/DurationField.h"
 #include "dialogs/ForgeTokensDialog.h"
@@ -620,8 +621,8 @@ void ProgramTraysTest::oneAppSettings()
     for (int i = 0; i < pages->count(); ++i)
         titles << pages->tabText(i);
     QCOMPARE(titles, (QStringList{u"General"_s, u"Coding Agents"_s, u"Summaries"_s, u"Collector"_s,
-                                  u"Paired Machines"_s, u"GitHub and GitLab"_s, u"Notifications"_s,
-                                  u"Time Limits"_s}));
+                                  u"Paired Machines"_s, u"Categories"_s, u"GitHub and GitLab"_s,
+                                  u"Notifications"_s, u"Time Limits"_s}));
     auto *role = part<QComboBox>(dialog, "role");
     QCOMPARE(CollectorRole(role->currentData().toInt()), CollectorRole::Primary);
     part<QCheckBox>(dialog, "error")->setChecked(true);
@@ -915,6 +916,11 @@ void ProgramTraysTest::pagesOfASecondary()
     QTRY_VERIFY_WITH_TIMEOUT(!copied->isHidden(), kLongMs);
     QVERIFY(copied->text().contains("Home"_L1));
     QVERIFY(!part<QPushButton>(tokens, "addToken")->isEnabled());
+    auto *categories = dialog->findChild<CategoriesDialog *>();
+    QVERIFY(categories);
+    pages->setCurrentIndex(pages->indexOf(categories));
+    QTRY_VERIFY_WITH_TIMEOUT(!part<QLabel>(categories, "copied")->isHidden(), kLongMs);
+    QVERIFY(!part<QPushButton>(categories, "newCategory")->isEnabled());
 
     part<QLineEdit>(dialog.get(), "ntfy")->setText(u"https://ntfy.example/topic"_s);
     part<QPushButton>(dialog.get(), "ok")->click();

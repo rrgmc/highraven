@@ -1,5 +1,6 @@
 #include "tray/CollectorPages.h"
 
+#include "dialogs/CategoriesDialog.h"
 #include "dialogs/DialogParts.h"
 #include "dialogs/DurationField.h"
 #include "dialogs/ForgeTokensDialog.h"
@@ -142,6 +143,9 @@ void CollectorPages::addLists(const QString &name)
         return new MachinesDialog(
             owner, name, [paths = m_paths] { return PairMachineDialog::ownerOf(paths); },
             &m_window);
+    });
+    add([this, &name](PinnedClient *owner) {
+        return new CategoriesDialog(owner, m_paths, name, &m_window);
     });
     add([this, &name](PinnedClient *owner) {
         return new ForgeTokensDialog(owner, name, &m_window);

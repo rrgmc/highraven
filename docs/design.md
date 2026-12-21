@@ -218,7 +218,7 @@ Reporter keeps **one queue per paired collector** and sends every event to each 
 Each collector has its own categories, project defaults, archive, history and digests, but for what a [secondary](one-app.md#what-is-copied) copies and trades with its primary.
 
 - A session archived on one collector still shows on the other.
-- A new collector has no categories. The UI offers **Copy categories from another collector**, a copy made once, not a sync.
+- A new collector has no categories. **Copy…** on the page [Categories](collector.md#categories) of its settings takes them from another collector that its computer is paired with: a copy made once, not a sync.
 - The laptop's collector knows only what was reported to it: normally the laptop's own sessions.
 
 ### Notifications with two collectors
@@ -244,7 +244,7 @@ Both may decide that the same session needs me.
 
 ### The toolbar
 
-Under the tabs, every window has a second row: **Pause Updates** (or Resume), **Categories**, **Accounts** and, while the tray is used, **Settings**, then the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. On macOS its buttons show only their icons, as the title bar's do; the names are their tooltips.
+Under the tabs, every window has a second row: **Pause Updates** (or Resume), **Accounts** and, while the tray is used, **Settings**, then the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. On macOS its buttons show only their icons, as the title bar's do; the names are their tooltips.
 
 ### Searching
 
@@ -323,7 +323,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 ### Accounts
 
-**Name Accounts…**, beside the categories in the menus, lists the accounts of the collector's sessions, each with its agent and where it is signed in, to give them names. The names are the collector's, so nothing is set on the machines that run the sessions ([how an account is known](reporter.md#accounts)).
+**Name Accounts…** lists the accounts of the collector's sessions, each with its agent and where it is signed in, to give them names. The names are the collector's, so nothing is set on the machines that run the sessions ([how an account is known](reporter.md#accounts)).
 
 ### A session's line
 
