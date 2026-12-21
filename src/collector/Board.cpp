@@ -566,7 +566,11 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
         Store::Transaction transaction(m_store);
         for (auto &[id, change] : changes) {
             const Member &member = m_members.at(id);
-            if (change.marks == member.marks)
+            // A tie taken from the primary can change the category alone.
+            if (change.marks == member.marks && change.archived == member.archived &&
+                change.unarchivedAt == member.unarchivedAt &&
+                change.isCategoryManual == member.isCategoryManual &&
+                change.categoryId == member.categoryId)
                 continue;
             change.marks.changed = m_store.nextMarkNumber();
             m_store.setMarks(id, change.marks);

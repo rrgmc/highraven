@@ -44,6 +44,7 @@ private slots:
     void neverSendsWhatTheClocksArchive();
     void takesTheLatestFromASecondary();
     void takesTheLatestFromThePrimary();
+    void takesATieAfterItWasSent();
     void doesWhatAMarkDidAtItsTime();
     void takesOnlyTheMachinesOwn();
     void answersTheSessionsItDoesNotKnow();
@@ -167,6 +168,27 @@ void MarksTest::takesTheLatestFromThePrimary()
     QCOMPARE(secondary->marksFetched(), 9);
     QVERIFY(!secondary->session(s.key()).archived);
     QVERIFY(secondary->pendingMarks(kLaptop).isEmpty());
+}
+
+// The primary took the secondary's mark, and then gave one of its own at the same time: the
+// secondary takes that one too, though only the category differs from what it has.
+void MarksTest::takesATieAfterItWasSent()
+{
+    Script s(u"s1"_s);
+    TestBoard secondary;
+    secondary->apply({s.turn(kNoon)});
+    const Category work = secondary->addCategory(u"Work"_s, {});
+    const Category home = secondary->addCategory(u"Home"_s, {});
+    secondary.setTime(kNoon + 10min);
+    secondary->setSessionCategory(s.key(), work.id);
+    secondary->acknowledgeMarks(secondary->pendingMarks(kLaptop), {});
+    QVERIFY(secondary->pendingMarks(kLaptop).isEmpty());
+
+    secondary->takePrimaryMarks({category(s, home.id, kNoon + 10min)}, 3, kLaptop);
+    QCOMPARE(secondary->session(s.key()).category.id, home.id);
+    QVERIFY(secondary->pendingMarks(kLaptop).isEmpty());
+    secondary.reopen();
+    QCOMPARE(secondary->session(s.key()).category.id, home.id);
 }
 
 void MarksTest::doesWhatAMarkDidAtItsTime()
