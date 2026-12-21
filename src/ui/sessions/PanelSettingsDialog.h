@@ -10,6 +10,8 @@ class QCheckBox;
 class QComboBox;
 class QPushButton;
 class QScrollArea;
+class QSpinBox;
+class QVBoxLayout;
 
 namespace highraven
 {
@@ -19,15 +21,15 @@ class CollectorData;
 class FilterForm;
 class GroupEditor;
 
-// What a panel over sessions shows: its filter and what its lines say, and for a session list its
-// groups, its order and its switches. It says when that is not what is saved, and offers to save it
-// or to go back.
+// What a panel over sessions shows: its filter and what its lines say, for a session list its
+// groups, its order and its switches, and for the hours what they count as time. It says when that
+// is not what is saved, and offers to save it or to go back.
 class PanelSettingsDialog : public QDialog
 {
     Q_OBJECT
 
 public:
-    // The filter, and which of these columns show.
+    // The filter, and which of these columns show. With a count, the card Time too.
     PanelSettingsDialog(const CollectorData &collector, const FilterSettings &settings,
                         const FilterSettings &saved, const QList<GroupLevel> &columns,
                         QWidget *parent);
@@ -47,6 +49,9 @@ private:
     void showSettings();
     void goBack(); // to what is saved
     QCheckBox *addSwitch(CardForm *form, const QString &text, const QString &name, bool isOn);
+    // The card Time of the hours.
+    void addTime(QWidget *content, QVBoxLayout *column, const HoursCount &count);
+    QSpinBox *addMinutes(int at, int most, const QString &name);
     void updateSaved();
     void fit();
 
@@ -72,6 +77,11 @@ private:
     QCheckBox *m_ended = nullptr;
     QCheckBox *m_archived = nullptr;
     QList<std::pair<GroupLevel, QCheckBox *>> m_columns;
+    QComboBox *m_counts = nullptr;
+    QSpinBox *m_longestWait = nullptr;
+    QCheckBox *m_background = nullptr;
+    QComboBox *m_listed = nullptr;
+    QSpinBox *m_least = nullptr;
 };
 
 } // namespace highraven

@@ -542,10 +542,32 @@ QString SessionParts::noWindow(const Session &session)
                : QString();
 }
 
+QString SessionParts::idleToolTip(const Session &session, Time now)
+{
+    if (!isSet(session.stateSince))
+        return texts::state(session);
+    const qint64 seconds = std::max<qint64>(
+        0, std::chrono::duration_cast<std::chrono::seconds>(now - session.stateSince).count());
+    const bool isNew = seconds < 60;
+    if (session.state == SessionState::Idle) {
+        return isNew ? tr("Opened just now, no prompt yet")
+                     : tr("Opened %1 ago, no prompt yet").arg(texts::duration(seconds));
+    }
+    const QString since = texts::moment(session.stateSince, now);
+    QString text =
+        isNew ? tr("Idle since its last reply at %1").arg(since)
+              : tr("Idle for %1, since its last reply at %2").arg(texts::duration(seconds), since);
+    if (session.times.worked > 0)
+        text += u' ' + tr("(worked %1)").arg(texts::duration(session.times.worked));
+    return text;
+}
+
 QString SessionParts::statusToolTip(const Session &session, Time now)
 {
     QStringList lines{
-        tr("%1 since %2").arg(texts::state(session), texts::fullMoment(session.stateSince))};
+        asSeen(session.state) == SessionState::Idle
+            ? idleToolTip(session, now)
+            : tr("%1 since %2").arg(texts::state(session), texts::fullMoment(session.stateSince))};
     if (session.state == SessionState::Background) {
         if (const QString waits =
                 texts::background(session.subagents, session.waitPr, session.background);

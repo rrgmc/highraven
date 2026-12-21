@@ -75,7 +75,6 @@ void HoursPanel::makeDayRow()
     m_today->setText(tr("Today"));
     m_worked = new QLabel(row);
     m_worked->setObjectName(u"dayWorked"_s);
-    m_worked->setToolTip(tr("Working time of all sessions together"));
     m_worked->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     // The buttons come first when there is little room.
     m_worked->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
@@ -99,9 +98,12 @@ void HoursPanel::showDay()
     m_previous->setEnabled(isKnown && day > m_model->firstDay());
     m_next->setEnabled(isKnown && day < m_model->today());
     m_today->setVisible(isKnown && day != m_model->today());
-    m_worked->setText(m_model->isLoaded()
-                          ? tr("%1 worked").arg(texts::duration(m_model->workedSeconds()))
-                          : QString());
+    const HoursCount &count = m_model->count();
+    const QString total = texts::duration(m_model->countedSeconds());
+    m_worked->setText(!m_model->isLoaded() ? QString()
+                      : count.waiting      ? tr("%1 worked or waiting").arg(total)
+                                           : tr("%1 worked").arg(total));
+    m_worked->setToolTip(texts::counted(count) + u' ' + tr("of all sessions together"));
 }
 
 void HoursPanel::chooseDay()
@@ -127,7 +129,11 @@ void HoursPanel::chooseDay()
 void HoursPanel::setSettings(const QJsonObject &settings)
 {
     m_settings = FilterSettings::fromJson(settings);
+    if (!m_settings.count) // saved before M19
+        m_settings.count.emplace();
     m_model->setFilter(m_settings.filter);
+    m_model->setCount(*m_settings.count);
+    showDay();
     m_delegate->setColumns(m_settings.columns);
     m_view->viewport()->update();
     updateState();

@@ -68,6 +68,7 @@ private slots:
     void pagesHistoryAndActivity();
     void filters();
     void givesHours();
+    void countsHours();
     void archives();
     void editsCategories();
     void namesAccounts();
@@ -303,6 +304,46 @@ void ApiTest::givesHours()
     QCOMPARE(server.get(u"/hours?day=2026-12-18"_s).json, today.json);
     QCOMPARE(server.get(u"/hours?day=2026-12-17"_s).json.value("hours"_L1).toArray().size(), 0);
     QCOMPARE(server.get(u"/hours?day=today"_s).status, 400);
+}
+
+// What an Hours panel counts, and which sessions it lists (M19).
+void ApiTest::countsHours()
+{
+    Script quick(u"s1"_s);
+    Script asks(u"s2"_s);
+    TestServer server;
+    server.board->apply({quick.turn(kNoon - 2h), quick.turnEnd(kNoon - 2h + 30s),
+                         quick.summary(kNoon - 2h + 1min, u"Renamed"_s), asks.turn(kNoon - 2h),
+                         asks.question(kNoon - 2h + 10min, u"Which one?"_s)});
+    const auto get = [&server](const QString &count) {
+        const QString query =
+            count.isEmpty() ? QString()
+                            : u"?count="_s + QString::fromLatin1(QUrl::toPercentEncoding(count));
+        return server.get(u"/hours"_s + query);
+    };
+    // Without it, as before: both are listed, and working time alone is counted.
+    const QJsonObject before = get({}).json.value("hours"_L1).toArray().last().toObject();
+    QCOMPARE(before["sessions"_L1].toArray().size(), 2);
+    QCOMPARE(before["counted_seconds"_L1].toInteger(), 10 * 60 + 30);
+    QCOMPARE(before["worked_seconds"_L1].toInteger(), 10 * 60 + 30);
+
+    const auto hour = [&get](const QString &count) {
+        return get(count).json.value("hours"_L1).toArray().last().toObject();
+    };
+    const QJsonObject waits = hour(
+        uR"({"waiting": true, "background": false, "longest_wait_seconds": 1800, "least_seconds": 60, "list": "worked"})"_s);
+    const QJsonArray listed = waits["sessions"_L1].toArray();
+    QCOMPARE(listed.size(), 1); // the quick one is under the minute
+    QCOMPARE(listed.at(0)["session"_L1].toString(), asks.key());
+    QCOMPARE(listed.at(0)["counted_seconds"_L1].toInteger(), (10 + 30) * 60);
+    QCOMPARE(listed.at(0)["waiting_seconds"_L1].toInteger(), 50 * 60);
+    QCOMPARE(waits["counted_seconds"_L1].toInteger(), (10 + 30) * 60);
+    QCOMPARE(waits["worked_seconds"_L1].toInteger(), 10 * 60);
+    QVERIFY(waits["lines"_L1].toArray().isEmpty());
+    // A field left out has its default, here the list of those that worked.
+    QCOMPARE(hour(uR"({"least_seconds": 0})"_s)["lines"_L1].toArray().size(), 1);
+    QCOMPARE(hour(uR"({"list": "summary"})"_s)["sessions"_L1].toArray().size(), 2);
+    QCOMPARE(get(u"x"_s).status, 400);
 }
 
 void ApiTest::archives()

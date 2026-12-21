@@ -1,6 +1,7 @@
 // The settings of a panel: its filter, groups and order, the dialog that changes them, and what is
 // saved.
 #include "SessionPanelFixture.h"
+#include "ui/data/HoursModel.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/sessions/FilterForm.h"
 #include "ui/sessions/GroupEditor.h"
@@ -15,6 +16,7 @@
 #include <QPushButton>
 #include <QScreen>
 #include <QSignalSpy>
+#include <QSpinBox>
 #include <QToolButton>
 
 using namespace highraven;
@@ -258,6 +260,83 @@ private slots:
         QCOMPARE(FilterSettings::fromJson(kept).columns, QList{GroupLevel::Account});
         lines.findChild<QPushButton *>("revertToSaved")->click();
         QCOMPARE(lines.filterSettings().toJson(), stored.stored);
+    }
+
+    // An Hours panel of a dashboard saved before M19 has no count: it takes the new default, and is
+    // as it was saved, until one of its settings of time changes.
+    void hoursSavedBeforeM19()
+    {
+        QVERIFY(live->connect());
+        const QJsonObject older{{"filter", only("project", "example/shop")},
+                                {"columns", QJsonArray{"machine"}}};
+        panel = live->make("hours", older);
+        show();
+        const auto *model =
+            qobject_cast<HoursModel *>(panel->findChild<RowListView *>("hoursList")->model());
+        QVERIFY(model->count() == HoursCount());
+        auto *button = qobject_cast<QToolButton *>(panel->headerWidget());
+        QVERIFY(!button->toolTip().contains("not saved"));
+        QVERIFY(panel->settings().value("count").isObject());
+
+        bool isWarned = true;
+        inDialog("panelSettingsDialog", [&](QWidget *dialog) {
+            isWarned = dialog->findChild<QWidget *>("notSaved")->isVisible();
+            dialog->findChild<QComboBox *>("countedTime")->setCurrentIndex(1);
+            qobject_cast<QDialog *>(dialog)->accept();
+        });
+        button->click();
+        QVERIFY(!isWarned);
+        QTRY_VERIFY(model->count().waiting);
+        QVERIFY(button->toolTip().contains("not saved"));
+        QCOMPARE(FilterSettings::fromJson(panel->settings()).filter.project.include,
+                 QStringList{"example/shop"});
+        QVERIFY(!panel->saved().contains("count"));
+    }
+
+    // The card Time, which only the hours have.
+    void timeCard()
+    {
+        QVERIFY(live->connect());
+        FilterSettings settings;
+        settings.count.emplace();
+        PanelSettingsDialog dialog(live->data(), settings, settings, {GroupLevel::Machine},
+                                   nullptr);
+        auto *counts = dialog.findChild<QComboBox *>("countedTime");
+        auto *longest = dialog.findChild<QSpinBox *>("longestWait");
+        auto *background = dialog.findChild<QCheckBox *>("countBackground");
+        auto *listed = dialog.findChild<QComboBox *>("listedSessions");
+        auto *least = dialog.findChild<QSpinBox *>("leastTime");
+        QVERIFY(counts && longest && background && listed && least);
+        QCOMPARE(counts->currentText(), QStringLiteral("Working"));
+        QVERIFY(!longest->isEnabled()); // only a wait has a limit
+        QCOMPARE(longest->value(), 30);
+        QVERIFY(background->isChecked());
+        QCOMPARE(listed->currentText(), QStringLiteral("Those that worked in it"));
+        QCOMPARE(least->value(), 1);
+        QVERIFY(dialog.findChild<QWidget *>("notSaved")->isHidden());
+
+        counts->setCurrentIndex(1);
+        QVERIFY(longest->isEnabled());
+        longest->setValue(0);
+        background->click();
+        listed->setCurrentIndex(1);
+        least->setValue(5);
+        QVERIFY(!dialog.findChild<QWidget *>("notSaved")->isHidden());
+        HoursCount chosen;
+        chosen.waiting = true;
+        chosen.longestWait = std::chrono::seconds(0);
+        chosen.background = false;
+        chosen.list = HoursCount::List::SummaryOrWorked;
+        chosen.least = std::chrono::minutes(5);
+        QVERIFY(dialog.filterSettings().count == chosen);
+        QCOMPARE(longest->text(), QStringLiteral("No limit"));
+        QCOMPARE(dialog.filterSettings().toJson().value("count").toObject(), chosen.toJson());
+
+        // The others have none.
+        const PanelSettingsDialog lines(live->data(), FilterSettings(), FilterSettings(),
+                                        {GroupLevel::Machine}, nullptr);
+        QVERIFY(!lines.findChild<QComboBox *>("countedTime"));
+        QVERIFY(!lines.filterSettings().count);
     }
 
     // The order and the case of the values change nothing in what a filter lets in.

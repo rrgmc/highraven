@@ -68,6 +68,7 @@ private slots:
     void knowsWorkWithoutAPull();
     void waitsOnWhatItArmed();
     void isMadeHereForAnOlderCollector();
+    void dependsOnMeOrNot();
     void saysWhy_data();
     void saysWhy();
 };
@@ -95,7 +96,8 @@ void SessionStatusTest::comesFromTheState_data()
     QTest::newRow("error") << SessionState::Error << Kind::NeedsYou;
     QTest::newRow("working") << SessionState::Working << Kind::Working;
     QTest::newRow("background") << SessionState::Background << Kind::Working;
-    QTest::newRow("ready") << SessionState::Ready << Kind::YourTurn;
+    // A finished turn asked nothing (M19).
+    QTest::newRow("ready") << SessionState::Ready << Kind::Idle;
     QTest::newRow("idle") << SessionState::Idle << Kind::Idle;
     QTest::newRow("ended") << SessionState::Ended << Kind::Ended;
     QTest::newRow("unknown") << SessionState::Unknown << Kind::Unknown;
@@ -184,7 +186,7 @@ void SessionStatusTest::needsAllToBeMerged()
 {
     const PullStatus merged = pull(8, u"merged"_s);
     QCOMPARE(statusOf(stopped({merged, pull(6, u"closed"_s)})).kind, Kind::Merged);
-    QCOMPARE(statusOf(stopped({pull(6, u"closed"_s)})).kind, Kind::YourTurn);
+    QCOMPARE(statusOf(stopped({pull(6, u"closed"_s)})).kind, Kind::Idle);
     QCOMPARE(statusOf(stopped({pull(9), merged})).kind, Kind::ReadyToMerge);
 
     // Nobody knows about a linked one that was never asked for, or that cannot be read.
@@ -192,11 +194,11 @@ void SessionStatusTest::needsAllToBeMerged()
     PullLink link;
     link.url = pull(5).url;
     session.pulls = {link};
-    QCOMPARE(statusOf(session).kind, Kind::YourTurn);
+    QCOMPARE(statusOf(session).kind, Kind::Idle);
     PullStatus unread = pull(5, {});
     unread.status = u"no_access"_s;
     session.forge.append({{}, kShop, {}, {unread}, {}});
-    QCOMPARE(statusOf(session).kind, Kind::YourTurn);
+    QCOMPARE(statusOf(session).kind, Kind::Idle);
 
     // More work after the merge.
     session = withoutPull(u"not_pushed"_s);
@@ -211,23 +213,23 @@ void SessionStatusTest::knowsWorkWithoutAPull()
     QCOMPARE(status.reason, Reason::NoPull);
     QCOMPARE(status.branch, u"cart"_s);
     QCOMPARE(statusOf(withoutPull(u"not_pushed"_s)).reason, Reason::NotPushed);
-    QCOMPARE(statusOf(withoutPull(u"no_access"_s)).kind, Kind::YourTurn);
+    QCOMPARE(statusOf(withoutPull(u"no_access"_s)).kind, Kind::Idle);
 
     // Nothing was committed since the branch was made.
     Session session = withoutPull();
     session.repos.first().firstSha = session.repos.first().headSha;
-    QCOMPARE(statusOf(session).kind, Kind::YourTurn);
+    QCOMPARE(statusOf(session).kind, Kind::Idle);
 
     session = withoutPull();
     session.forge.first().commit->isOnDefaultBranch = true;
-    QCOMPARE(statusOf(session).kind, Kind::YourTurn);
+    QCOMPARE(statusOf(session).kind, Kind::Idle);
 
     // A checkout that it only read in, before its last prompt.
     session = withoutPull();
     session.repos.first().isWorktree = false;
     session.repos.first().touchedAt = kPrompt - 1h;
     session.repos.prepend({u"other"_s, kShop, u"main"_s, u"a1"_s, kPrompt, false, {}});
-    QCOMPARE(statusOf(session).kind, Kind::YourTurn);
+    QCOMPARE(statusOf(session).kind, Kind::Idle);
     session.repos.last().touchedAt = kPrompt + 1min;
     QCOMPARE(statusOf(session).kind, Kind::NotLanded);
 }
@@ -255,6 +257,45 @@ void SessionStatusTest::isMadeHereForAnOlderCollector()
     QCOMPARE(Session::fromJson(json).status.kind, Kind::ReadyToMerge);
     json.insert("status"_L1, QJsonObject{{"kind"_L1, "waiting"_L1}});
     QCOMPARE(Session::fromJson(json).status.kind, Kind::Waiting);
+}
+
+// docs/milestones.md, "Depends on me, or not".
+void SessionStatusTest::dependsOnMeOrNot()
+{
+    const auto depends = [](Session session) {
+        session.status = statusOf(session);
+        return dependsOnMe(session);
+    };
+    Session session = stopped();
+    QVERIFY(!depends(session)); // a finished turn
+    for (const SessionState state : {SessionState::NeedsInput, SessionState::Error}) {
+        session.state = state;
+        QVERIFY(depends(session));
+    }
+    for (const SessionState state : {SessionState::Working, SessionState::Background,
+                                     SessionState::Idle, SessionState::Ended}) {
+        session.state = state;
+        QVERIFY(!depends(session));
+    }
+    session.state = SessionState::Working;
+    session.stuck = true; // only I can look
+    QVERIFY(depends(session));
+
+    PullStatus draft = pull(7);
+    draft.draft = true;
+    PullStatus unchecked = pull(7);
+    unchecked.checks.reset();
+    PullStatus blocked = pull(7);
+    blocked.mergeable = u"conflicting"_s;
+    PullStatus reviewed = pull(7);
+    reviewed.review = u"review_required"_s;
+    PullStatus queued = pull(7);
+    queued.mergeQueue = 1;
+    for (const PullStatus &mine : {pull(7), draft, unchecked, blocked})
+        QVERIFY(depends(stopped({mine})));
+    for (const PullStatus &theirs : {reviewed, queued, pull(7, u"merged"_s)})
+        QVERIFY(!depends(stopped({theirs})));
+    QVERIFY(depends(withoutPull()));
 }
 
 void SessionStatusTest::saysWhy_data()

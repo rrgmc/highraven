@@ -18,12 +18,12 @@ struct SessionStatus {
         NeedsYou,     // it asks something, or its turn failed
         PullBlocked,  // it stopped, and its pull request cannot go on
         ReadyToMerge, // a pull request only has to be merged
-        YourTurn,     // the turn ended, and there is nothing more to say of it
+        YourTurn,     // a pull request that only I move on: a draft, or one with no check passed
         NotLanded,    // it stopped, with work on a branch that has no pull request
         Merged,       // every pull request is merged, and nothing is left open
         Waiting,      // on a forge, or on a review
         Working,      // a turn, a subagent or something in the background
-        Idle,         // open, no turn yet
+        Idle,         // a finished turn with nothing more to say, or open with no turn yet
         Ended,        // closed, and there is nothing more to say of it
         Unknown
     };
@@ -61,6 +61,10 @@ SessionStatus::Reason statusReasonFromText(QStringView text);
 
 // From the session's state, repositories and `forge`.
 SessionStatus statusOf(const Session &session);
+
+// Whether it waits on me (docs/milestones.md, "Depends on me, or not"): it asks something, failed,
+// may be stuck, or has a pull request or a branch that only I move on.
+bool dependsOnMe(const Session &session);
 
 // Whether the session works in that one of its repositories: since its last prompt, or else last of
 // all.
