@@ -5,9 +5,12 @@
 namespace highraven
 {
 
+class OwnCollector;
 class Reporter;
 
-// Reporter's icon. `reporter` runs, and outlives it.
-Tray::Program reporterTray(Reporter &reporter, const AppPaths &paths);
+// The app's icon (docs/one-app.md, "The icon and the settings"): Reporter's, and with `collector`
+// that of this computer's collector too, which may be null. `reporter` runs, and both outlive it.
+Tray::Program reporterTray(Reporter &reporter, const AppPaths &paths,
+                           OwnCollector *collector = nullptr);
 
 } // namespace highraven

@@ -106,6 +106,7 @@ private:
     QString m_error;
     QString m_name;
     QString m_place;
+    bool m_localOnly = false;
     QString m_clockError; // what went wrong in the last tick
     QString m_phoneError; // and with the last notice for ntfy
     std::optional<CollectorIdentity> m_identity;

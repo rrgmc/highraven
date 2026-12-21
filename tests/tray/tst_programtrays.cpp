@@ -9,6 +9,7 @@
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
 #include "paired/CollectorWatch.h"
+#include "platform/channel/StopProgram.h"
 #include "platform/core/PrivateFiles.h"
 #include "reporter/Reporter.h"
 #include "reporter/TrackingPause.h"
@@ -20,6 +21,7 @@
 #include "tray/AgentsDialog.h"
 #include "tray/CollectorSettingsDialog.h"
 #include "tray/CollectorTray.h"
+#include "tray/OwnCollector.h"
 #include "tray/ReporterSettingsDialog.h"
 #include "tray/ReporterTray.h"
 
@@ -37,6 +39,8 @@
 #include <QTabWidget>
 #include <QTcpServer>
 #include <QTreeWidget>
+
+#include <algorithm>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -70,7 +74,49 @@ QAction *entry(const QMenu &menu, const QString &part)
     return nullptr;
 }
 
+// Visible, by a part of its text.
+bool hasEntry(const QMenu &menu, const QString &part)
+{
+    const QList<QAction *> actions = menu.actions();
+    return std::any_of(actions.begin(), actions.end(), [&part](const QAction *action) {
+        return action->isVisible() && action->text().remove(u'&').contains(part);
+    });
+}
+
 constexpr std::chrono::seconds kLong(30);
+constexpr int kLongMs = 60000;
+
+// The one app's collector, which runs the real program, on loopback.
+OwnCollector::Options quickCollector()
+{
+    using namespace std::chrono_literals;
+    OwnCollector::Options options;
+    options.starter.program = Program(u"highraven-collector"_s).process().program();
+    options.starter.lookEvery = 20ms;
+    options.starter.hasService = [] { return false; };
+    return options;
+}
+
+bool makePrimary(const AppPaths &paths)
+{
+    const QString folder = paths.dataFolder(App::Collector);
+    if (!ensurePrivateFolder(folder))
+        return false;
+    QFile file(QDir(folder).filePath(u"config.json"_s));
+    const QByteArray config = R"({"role": "primary", "listen": "127.0.0.1", "port": 0})";
+    return file.open(QIODevice::WriteOnly) && file.write(config) == config.size();
+}
+
+// Stops whatever collector is left in the folder, as a failed test can leave one that is nobody's
+// child, and the folder cannot go while it runs on Windows.
+struct LeftOver {
+    AppPaths paths;
+    ~LeftOver()
+    {
+        QString error;
+        stopProgram(paths, App::Collector, &error);
+    }
+};
 
 // A port that was free when the folder was made can be another program's by now.
 bool letTheSystemChooseThePort(const AppPaths &paths)
@@ -124,6 +170,8 @@ private slots:
     void collector();
     void collectorSettings();
     void pairsFromTheMenus();
+    void oneApp();
+    void oneAppSettings();
 
 private:
     std::unique_ptr<TestFolder> m_folder;
@@ -450,6 +498,124 @@ void ProgramTraysTest::pairsFromTheMenus()
     collectorIcon.reset();
     QCOMPARE(shownOf<CollectorSettingsDialog>().size(), 0);
     QCOMPARE(shownOf<PairMachineDialog>().size(), 0);
+}
+
+// docs/one-app.md, "The icon and the settings".
+void ProgramTraysTest::oneApp()
+{
+    using State = CollectorStarter::State;
+    const LeftOver left{*m_paths};
+    QVERIFY(makePrimary(*m_paths));
+    Reporter reporter(*m_paths, Reporter::Options());
+    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    OwnCollector collector(*m_paths, quickCollector());
+    FakeTrayPlace place;
+    Tray::Timing timing;
+    timing.look = std::chrono::milliseconds(20);
+    Tray tray(reporterTray(reporter, *m_paths, &collector), place.place(), timing);
+    // One icon, with the lines of both: the tool tip is too short for them with a test folder.
+    const auto shows = [&tray](const QString &part) {
+        emit tray.menu().aboutToShow();
+        return hasEntry(tray.menu(), part);
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(shows(u"This computer's collector: running"_s), kLongMs);
+    QVERIFY(place.icon->toolTip.contains("High Raven Reporter"_L1));
+    QVERIFY(hasEntry(tray.menu(), u"Stop Reporter and Collector"_s));
+    QVERIFY(hasEntry(tray.menu(), u"Connect to a Collector"_s));
+    QVERIFY(!hasEntry(tray.menu(), u"Pair a Machine"_s)); // only programs of this computer reach it
+
+    // Off: as Reporter alone.
+    QString error;
+    QVERIFY(collector.setRole(CollectorRole::Off, &error));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        collector.starter().state() == State::Off && !collector.starter().isStopping(), kLongMs);
+    QVERIFY(!isProgramRunning(*m_paths, App::Collector));
+    emit tray.menu().aboutToShow();
+    QVERIFY(hasEntry(tray.menu(), u"Stop Reporter"_s));
+    QVERIFY(!hasEntry(tray.menu(), u"Stop Reporter and Collector"_s));
+    QVERIFY(!shows(u"This computer's collector"_s));
+}
+
+void ProgramTraysTest::oneAppSettings()
+{
+    using State = CollectorStarter::State;
+    const LeftOver left{*m_paths};
+    QVERIFY(makePrimary(*m_paths));
+    Reporter reporter(*m_paths, Reporter::Options());
+    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    OwnCollector collector(*m_paths, quickCollector());
+    QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
+    FakeTrayPlace place;
+    Tray tray(reporterTray(reporter, *m_paths, &collector), place.place(), Tray::Timing());
+    const auto open = [&tray] {
+        entry(tray.menu(), u"Settings"_s)->trigger();
+        return shownOf<ReporterSettingsDialog>().value(0);
+    };
+    const auto isClosed = [](const QDialog *dialog) {
+        return waitUntil([dialog] { return !dialog->isVisible(); }, kLong);
+    };
+    const auto file = [this] {
+        QFile in(m_paths->configFile(App::Collector));
+        return in.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(in.readAll()).object()
+                                            : QJsonObject();
+    };
+
+    // Reporter's pages, then the collector's.
+    ReporterSettingsDialog *dialog = open();
+    QVERIFY(dialog);
+    QVERIFY(waitUntil([dialog] { return dialog->isLoaded(); }, kLong));
+    const auto *pages = dialog->findChild<QTabWidget *>();
+    QStringList titles;
+    for (int i = 0; i < pages->count(); ++i)
+        titles << pages->tabText(i);
+    QCOMPARE(titles, (QStringList{u"General"_s, u"Coding Agents"_s, u"Summaries"_s, u"Collector"_s,
+                                  u"Paired Machines"_s, u"GitHub and GitLab"_s, u"Notifications"_s,
+                                  u"Time Limits"_s}));
+    auto *role = part<QComboBox>(dialog, "role");
+    QCOMPARE(CollectorRole(role->currentData().toInt()), CollectorRole::Primary);
+    part<QCheckBox>(dialog, "error")->setChecked(true);
+    part<QLineEdit>(dialog, "name")->setText(u"Attic"_s);
+    const qint64 before = collector.starter().processId();
+    part<QPushButton>(dialog, "ok")->click();
+    QVERIFY(isClosed(dialog));
+    QCOMPARE(file()["name"_L1].toString(), u"Attic"_s);
+    QVERIFY(file()["notify"_L1]["error"_L1].toBool());
+    // A new name needs a start again.
+    QTRY_VERIFY_WITH_TIMEOUT(collector.starter().state() == State::Running &&
+                                 collector.starter().processId() != before,
+                             kLongMs);
+
+    // Off stops it, and keeps its settings.
+    dialog = open();
+    QVERIFY(waitUntil([dialog] { return dialog->isLoaded(); }, kLong));
+    QCOMPARE(part<QLineEdit>(dialog, "name")->text(), u"Attic"_s);
+    role = part<QComboBox>(dialog, "role");
+    const auto *change = part<QLabel>(dialog, "roleChange");
+    QVERIFY(!change->isVisible());
+    role->setCurrentIndex(role->findData(int(CollectorRole::Off)));
+    dialog->showPage(ReporterSettingsDialog::kCollectorPage);
+    QVERIFY(change->isVisible());
+    part<QPushButton>(dialog, "ok")->click();
+    QVERIFY(isClosed(dialog));
+    QCOMPARE(file()["role"_L1].toString(), u"off"_s);
+    QCOMPARE(file()["name"_L1].toString(), u"Attic"_s);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        collector.starter().state() == State::Off && !collector.starter().isStopping(), kLongMs);
+    QVERIFY(!isProgramRunning(*m_paths, App::Collector));
+
+    // While it is Off, only its role shows; choosing Primary starts it.
+    dialog = open();
+    QVERIFY(dialog->isLoaded());
+    QVERIFY(!dialog->findChild<QWidget *>(u"notifications"_s));
+    QVERIFY(!dialog->findChild<QLineEdit *>(u"name"_s));
+    role = part<QComboBox>(dialog, "role");
+    QCOMPARE(CollectorRole(role->currentData().toInt()), CollectorRole::Off);
+    role->setCurrentIndex(role->findData(int(CollectorRole::Primary)));
+    part<QPushButton>(dialog, "ok")->click();
+    QVERIFY(isClosed(dialog));
+    QCOMPARE(file()["role"_L1].toString(), u"primary"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
+    collector.stopNow();
 }
 
 QTEST_MAIN(ProgramTraysTest)

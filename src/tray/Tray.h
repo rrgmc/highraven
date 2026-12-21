@@ -49,6 +49,8 @@ public:
         QList<Switch> switches;
         QString stopText;
         std::function<void()> stop;
+        // In place of stopText, looked at again whenever the menu opens.
+        std::function<QString()> changingStopText = {};
     };
     struct Timing {
         // At sign-in the taskbar may only be starting.
@@ -84,6 +86,7 @@ private:
     QAction *m_afterLines = nullptr;
     QList<QAction *> m_commands;
     QList<QAction *> m_switches;
+    QAction *m_stop = nullptr;
     QString m_problem; // with the last switch
     std::optional<TrayView> m_view;
     std::unique_ptr<TrayIcon> m_icon; // goes before the menu

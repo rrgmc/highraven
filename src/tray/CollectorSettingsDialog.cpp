@@ -20,7 +20,8 @@ CollectorSettingsDialog::CollectorSettingsDialog(const AppPaths &paths, const QS
     setWindowTitle(paths.titled(tr("Collector Settings")));
     QFormLayout *form = addForm(u"general"_s, tr("General"));
     m_startedAtSignIn = m_autostart && m_autostart->state() == Autostart::State::On;
-    m_startAtSignIn = new QCheckBox(tr("Start the collector when I &sign in"), form->parentWidget());
+    m_startAtSignIn =
+        new QCheckBox(tr("Start the collector when I &sign in"), form->parentWidget());
     m_startAtSignIn->setObjectName(u"startAtSignIn"_s);
     m_startAtSignIn->setChecked(m_startedAtSignIn);
     m_startAtSignIn->setEnabled(m_autostart != nullptr);

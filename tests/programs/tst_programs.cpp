@@ -1,6 +1,7 @@
 // The finished programs, each in a process of its own.
 #include "platform/channel/ProgramChannel.h"
 #include "platform/channel/SessionLink.h"
+#include "platform/channel/StopProgram.h"
 #include "platform/channel/UiChannel.h"
 #include "platform/core/AppPaths.h"
 #include "platform/core/InstanceLock.h"
@@ -12,6 +13,7 @@
 
 #include <QDeadlineTimer>
 #include <QDir>
+#include <QFile>
 #include <QJsonDocument>
 #include <QProcessEnvironment>
 #include <QTemporaryDir>
@@ -96,6 +98,7 @@ private slots:
     void stopsWhenAsked();
     void stopsByCommand_data();
     void stopsByCommand();
+    void theAppStartsTheCollector();
     void keepsItsFilesInOneFolder();
     void collectorTellsItsStatus();
     void serviceCommands_data();
@@ -450,6 +453,34 @@ void ProgramsTest::stopsByCommand()
         QCOMPARE(runs.process().exitStatus(), QProcess::NormalExit);
         QCOMPARE(runs.process().exitCode(), 0);
     }
+}
+
+// docs/one-app.md, "The app and the collector": the app starts this computer's collector for its
+// role, and stopping the app stops both.
+void ProgramsTest::theAppStartsTheCollector()
+{
+    const TestFolder folder;
+    const AppPaths paths(folder.path());
+    QVERIFY(ensurePrivateFolder(paths.dataFolder(App::Collector)));
+    QFile config(paths.configFile(App::Collector));
+    QVERIFY(config.open(QIODevice::WriteOnly));
+    config.write(R"({"role": "primary", "listen": "localhost", "port": 0})");
+    config.close();
+
+    Program app(kReporterTray, toRun(kReporterTray, folder.path()));
+    app.start();
+    QVERIFY2(waitUntilRunning(app, kReporterTray, folder.path()), app.errorOutput().constData());
+    QTRY_VERIFY_WITH_TIMEOUT(isProgramRunning(paths, App::Collector), 60000);
+
+    Program stop(kReporter, {QStringLiteral("--data"), folder.path(), QStringLiteral("stop")});
+    QVERIFY(stop.run());
+    QVERIFY2(stop.process().exitCode() == 0, stop.errorOutput().constData());
+    QVERIFY(app.process().state() == QProcess::NotRunning || app.process().waitForFinished());
+    QCOMPARE(app.process().exitCode(), 0);
+    QVERIFY(!isProgramRunning(paths, App::Collector));
+    // It was asked to stop, and closed its database.
+    QVERIFY(!QFile::exists(
+        QDir(paths.dataFolder(App::Collector)).filePath(QStringLiteral("collector.db-wal"))));
 }
 
 void ProgramsTest::keepsItsFilesInOneFolder()
