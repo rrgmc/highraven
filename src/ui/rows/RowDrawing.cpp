@@ -142,10 +142,9 @@ QColor colourOf(SessionState state)
         return rowcolours::busy;
     case SessionState::Background:
         return {0x0d, 0x94, 0x88};
-    case SessionState::Ready:
-        return rowcolours::good;
     case SessionState::Error:
         return rowcolours::bad;
+    case SessionState::Ready: // reads as idle
     case SessionState::Idle:
     case SessionState::Ended:
     case SessionState::Unknown:

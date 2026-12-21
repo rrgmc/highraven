@@ -12,6 +12,7 @@
 using namespace highraven;
 using namespace highraven::testing;
 using namespace std::chrono_literals;
+using namespace Qt::StringLiterals;
 
 namespace
 {
@@ -86,8 +87,47 @@ private slots:
         QCOMPARE(
             linesOf(*model),
             (QStringList{"[Needs input 1]", " needs_input", "[Error 1]", " error", "[Working 1]",
-                         " working", "[Background 1]", " background", "[Ready 1]", " ready",
-                         "[Idle 1]", " idle", "[Ended 1]", " ended", "[Unknown 1]", " unknown"}));
+                         " working", "[Background 1]", " background", "[Idle 2]", " idle",
+                         " ready", "[Ended 1]", " ended", "[Unknown 1]", " unknown"}));
+    }
+
+    // A finished turn asked nothing: it reads "Idle", as one with no prompt yet (M19).
+    void aFinishedTurnIsIdle()
+    {
+        // As the collector gives them.
+        const auto putWithStatus = [this](const char *id, SessionState state) {
+            Session session = madeSession(id, state);
+            session.status = statusOf(session);
+            put(session);
+        };
+        putWithStatus("finished", SessionState::Ready);
+        putWithStatus("opened", SessionState::Idle);
+        putWithStatus("working", SessionState::Working);
+        putWithStatus("asks", SessionState::NeedsInput);
+        const SessionPointer finished = data->find(u"finished"_s);
+        QCOMPARE(finished->session.status.kind, SessionStatus::Kind::Idle);
+        QCOMPARE(texts::status(finished->session), u"Idle"_s);
+        QCOMPARE(texts::state(finished->session), u"Idle"_s);
+
+        SessionListSettings settings = groupedBy({});
+        settings.order = SessionOrder::Title;
+        settings.filter.state.include = {u"idle"_s};
+        show(settings);
+        QCOMPARE(linesOf(*model), (QStringList{"finished", "opened"}));
+        settings.filter.state = {{}, {u"idle"_s}};
+        show(settings);
+        QCOMPARE(linesOf(*model), (QStringList{"asks", "working"}));
+        // A filter saved before, with the state of a finished turn, takes both too.
+        settings.filter.state = {{u"ready"_s}, {}};
+        show(settings);
+        QCOMPARE(linesOf(*model), (QStringList{"finished", "opened"}));
+        settings.filter.state = {};
+        settings.filter.status.include = {u"idle"_s};
+        show(settings);
+        QCOMPARE(linesOf(*model), (QStringList{"finished", "opened"}));
+        settings.filter.status.include = {u"your_turn"_s};
+        show(settings);
+        QCOMPARE(linesOf(*model), QStringList());
     }
 
     void statusGroupsHaveTheirOrder()

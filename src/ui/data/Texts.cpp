@@ -60,13 +60,12 @@ QString state(SessionState state)
 {
     switch (state) {
     case SessionState::Idle:
+    case SessionState::Ready: // a finished turn asked nothing
         return tr("Idle");
     case SessionState::Working:
         return tr("Working");
     case SessionState::NeedsInput:
         return tr("Needs input");
-    case SessionState::Ready:
-        return tr("Ready");
     case SessionState::Background:
         return tr("Background");
     case SessionState::Error:
