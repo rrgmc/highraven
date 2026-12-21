@@ -337,16 +337,17 @@ int stepDown(const AppPaths &paths, const QString &which, const QString &then)
     if (given.status != 200)
         return failed(messageOf(given));
     if (!allows) {
-        printLine(u"Refused: \"%1\" stays a secondary of this collector"_s.arg(machine->name));
+        printLine(u"Refused: \"%1\" stays a secondary of this collector."_s.arg(machine->name));
     } else if (answer == "secondary"_L1) {
         printLine(
-            u"This collector has stepped down for \"%1\", and becomes its secondary. Its "
-            "machines are told to move there. The app that runs it starts it again as a "
-            "secondary; one that runs by itself, stop it and start it again"_s.arg(machine->name));
+            u"This collector has stepped down for the collector of \"%1\", and becomes its "
+            "secondary. Its machines are told to move there. The app that runs it starts "
+            "it again as a secondary; one that runs by itself, stop it and start it again."_s.arg(
+                machine->name));
     } else {
-        printLine(u"This collector has stepped down for \"%1\", and is to be turned off. Its "
-                  "machines are told to move there. The app that runs it stops it; one that runs "
-                  "by itself, stop it"_s.arg(machine->name));
+        printLine(u"This collector has stepped down for the collector of \"%1\", and is to be "
+                  "turned off. Its machines are told to move there. The app that runs it stops "
+                  "it; one that runs by itself, stop it."_s.arg(machine->name));
     }
     return 0;
 }

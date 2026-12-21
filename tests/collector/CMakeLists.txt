@@ -35,6 +35,9 @@ highraven_add_test(tst_api
 highraven_add_test(tst_stepdown
     SOURCES tst_stepdown.cpp TestBoard.h TestServer.h
     LIBRARIES highraven_collector_core highraven_secure_test_support)
+highraven_add_test(tst_replacedprimary
+    SOURCES tst_replacedprimary.cpp TestBoard.h TestServer.h
+    LIBRARIES highraven_collector_core highraven_secure_test_support highraven_test_support)
 highraven_add_test(tst_livestream
     SOURCES tst_livestream.cpp Events.h FakeForges.h TestBoard.h TestServer.h
     LIBRARIES highraven_collector_core highraven_secure_test_support)

@@ -84,6 +84,7 @@ public:
     // Both are there once start() has taken the lock.
     PairingDesk &pairing() const { return *m_pairing; }
     Machines &machines() const { return *m_machines; }
+    StepDown &stepDown() const { return *m_stepDown; }
 
     // What it answers to {"do": "status"}, while it runs.
     QJsonObject status() const;
