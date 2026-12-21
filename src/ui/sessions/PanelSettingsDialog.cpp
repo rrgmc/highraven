@@ -107,6 +107,8 @@ void PanelSettingsDialog::showSettings()
         m_tasks =
             addSwitch(form, tr("Show the step a session works on"), u"tasks"_s, m_settings.tasks);
         m_summaries = addSwitch(form, tr("Show summaries"), u"summaries"_s, m_settings.summaries);
+        m_repositories = addSwitch(form, tr("Show repositories and branches"), u"repositories"_s,
+                                   m_settings.repositories);
         m_ended = addSwitch(form, tr("Show ended sessions"), u"ended"_s, m_settings.ended);
         m_archived =
             addSwitch(form, tr("Show archived sessions"), u"archived"_s, m_settings.archived);
@@ -309,6 +311,7 @@ SessionListSettings PanelSettingsDialog::settings() const
         settings.order = SessionOrder(m_order->currentData().toInt());
         settings.tasks = m_tasks->isChecked();
         settings.summaries = m_summaries->isChecked();
+        settings.repositories = m_repositories->isChecked();
         settings.ended = m_ended->isChecked();
         settings.archived = m_archived->isChecked();
     }

@@ -1,0 +1,1 @@
+- On Windows a notification shows the session's status and its project and computer below its text, as the same coloured badge and pills as in the session list, in the theme of the notifications.

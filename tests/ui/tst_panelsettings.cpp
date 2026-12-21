@@ -224,10 +224,11 @@ private slots:
         QTest::mouseClick(archived, Qt::LeftButton, Qt::NoModifier, QPoint(4, 4));
         QVERIFY(archived->isChecked());
         dialog.findChild<QCheckBox *>("summaries")->click();
+        dialog.findChild<QCheckBox *>("repositories")->click();
         auto *order = dialog.findChild<QComboBox *>("order");
         order->setCurrentIndex(order->findData(int(SessionOrder::Title)));
         const SessionListSettings chosen = dialog.settings();
-        QVERIFY(chosen.archived && chosen.ended && !chosen.summaries);
+        QVERIFY(chosen.archived && chosen.ended && !chosen.summaries && !chosen.repositories);
         QCOMPARE(chosen.order, SessionOrder::Title);
         QCOMPARE(chosen.collapsed, settings.collapsed);
         QCOMPARE(chosen.toJson().value("later").toInt(), 1);
