@@ -673,8 +673,8 @@ void CollectorTest::findsASecondaryOnTheNetwork()
         const auto config = CollectorConfig::load(*m_paths, error);
         QVERIFY2(config, qPrintable(error));
         const DiscoveryScope scope(config->listensOn());
-        const QList<InterfaceAddress> home{{QHostAddress(u"192.168.1.5"_s), 24}};
-        QCOMPARE(scope.allows(QHostAddress(u"192.168.1.20"_s), home), takesOthers);
+        const QList<InterfaceAddress> home{{QHostAddress(u"172.20.1.5"_s), 24}};
+        QCOMPARE(scope.allows(QHostAddress(u"172.20.1.20"_s), home), takesOthers);
         QVERIFY(scope.allows(QHostAddress::LocalHost, home));
     }
 
