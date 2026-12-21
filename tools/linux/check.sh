@@ -30,11 +30,25 @@ echo "$(hostname), started $(date -u '+%H:%M') UTC" > /ccache/run.holder
 # Kept in the volume, so it holds for every branch. The default, 5 GB, is too small for several.
 ccache --max-size=20G > /dev/null
 
+# TRIM_CCACHE, which CI sets: after each build, drop from ccache what this run did not use, so that
+# the cache CI keeps holds one build and not every older one too, and say how well it served.
+if [ -n "${TRIM_CCACHE:-}" ]; then
+    ccache --zero-stats > /dev/null
+fi
+STARTED=$(date +%s)
+CONFIGURE=""
+
 check() { # check <preset> [command to run everything through]
     preset=$1
     shift
-    "$@" cmake --preset "$preset"
+    # shellcheck disable=SC2086 # CONFIGURE holds options without spaces
+    "$@" cmake --preset "$preset" $CONFIGURE
     "$@" cmake --build --preset "$preset" -j "$JOBS"
+    if [ -n "${TRIM_CCACHE:-}" ]; then
+        ccache --evict-older-than "$(($(date +%s) - STARTED + 1))s" > /dev/null \
+            || echo "ccache kept its old files" >&2
+        ccache --show-stats
+    fi
     "$@" ctest --preset "$preset" -j "$JOBS"
 }
 
@@ -50,6 +64,11 @@ for name in "$@"; do
         fi
         setarch -R sh /src/tools/linux/build-qt-tsan.sh
         (
+            # moc and uic of that Qt run with the sanitizer too, six times slower, and AUTOMOC runs
+            # them for every target: half of the build. The ones of the plain Qt of the same
+            # version write the same files.
+            tools=$QT_ROOT/$(sed -n 's/^QT_VERSION=//p' /src/scripts/setup.sh)/gcc_64/libexec
+            CONFIGURE="-DCMAKE_AUTOMOC_EXECUTABLE=$tools/moc -DCMAKE_AUTOUIC_EXECUTABLE=$tools/uic"
             export QT_ROOT=/opt/qt-tsan
             export TSAN_OPTIONS=suppressions=/src/tools/linux/tsan.supp
             check "$name" setarch -R
