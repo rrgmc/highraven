@@ -3,6 +3,8 @@
 #include "platform/core/AppPaths.h"
 
 #include <QDir>
+#include <QDirIterator>
+#include <QStringList>
 #include <QTcpSocket>
 #include <QUdpSocket>
 
@@ -53,6 +55,19 @@ TestFolder::TestFolder(const QString &data)
             return;
     }
     qFatal("no free ports for a test copy");
+}
+
+TestFolder::~TestFolder()
+{
+    if (m_folder->remove())
+        return;
+    QStringList left;
+    QDirIterator files(m_folder->path(), QDir::Files | QDir::Hidden | QDir::System,
+                       QDirIterator::Subdirectories);
+    while (files.hasNext())
+        left << QDir(m_folder->path()).relativeFilePath(files.next());
+    qWarning("TestFolder: cannot remove %s, open still: %s", qPrintable(m_folder->path()),
+             qPrintable(left.join(QStringLiteral(", "))));
 }
 
 } // namespace highraven
