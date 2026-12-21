@@ -6,6 +6,7 @@
 #include "TestServer.h"
 #include "collector/Collector.h"
 #include "paired/PairedList.h"
+#include "protocol/SessionMark.h"
 #include "support/AskCollector.h"
 #include "support/TestFolder.h"
 #include "support/Wait.h"

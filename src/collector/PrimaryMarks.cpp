@@ -8,6 +8,7 @@
 
 #include <QJsonArray>
 #include <QLoggingCategory>
+#include <QStringList>
 
 #include <algorithm>
 #include <utility>
