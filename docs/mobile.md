@@ -1,10 +1,12 @@
 # Phone and tablet apps
 
-Status: design, written 2026-12-19, for [M12](milestones.md#m12-phone-and-tablet-apps). Nothing is built. What it changes in the [protocol](protocol.md) and the [collector](collector.md) goes into those documents when it is built.
+Status: design, written 2026-12-19 and brought up to date on 2026-12-21, for [M12](milestones.md#m12-phone-and-tablet-apps). Nothing is built but the V0 probes. What it changes in the [protocol](protocol.md) and the [collector](collector.md) goes into those documents when it is built.
 
-Two native apps, one for Android and one for iOS, that show a collector's sessions on a phone or a tablet. They are **viewers**: they report nothing, and no session runs on them.
+Two native apps, one for Android and one for iOS, that show the sessions of a primary collector on a phone or a tablet. They are **viewers**: they report nothing, and no session runs on them.
 
-The facts about Android, iOS and ntfy come from their documentation and forums in December 2026, not from running anything. [V0](#steps) checks them first.
+**The words** are those of the rename that is under way: every computer runs a **collector**, which is the **primary**, a **secondary**, or only sends. What this document calls the primary is what a phone pairs with. A secondary that [takes other computers](one-app.md#a-secondary-for-other-computers) can be paired with in the same way.
+
+What was seen on real devices is in [platforms.md](platforms.md#phones-and-tablets). The rest comes from the documentation of Android, iOS and ntfy in December 2026, and [V0](#steps) says what is still to be checked.
 
 ## Decisions
 
@@ -21,11 +23,15 @@ The facts about Android, iOS and ntfy come from their documentation and forums i
 | Installing on iOS | From Xcode, on one's own devices. No TestFlight and no App Store | Decided |
 | When | V0 soon, as it could change the design. The rest after the first version | Decided |
 | Interface toolkits | Jetpack Compose and SwiftUI | Proposed |
-| Pairing | A QR code says where the collector is and which key it has; then the same six digits and two yeses as [any machine](design.md#pairing-a-machine) | Proposed |
+| First APK | Pairing, the sessions with the two first views, the details, and the notifications with their service. The rest of the phone app follows in later ones | Decided |
+| Wide layouts on Android | After iOS, since the real tablet is an iPad. Until then a wide window has the phone's layout | Decided |
+| A [new primary](one-app.md#when-the-primary-is-gone-for-good) | The phone pairs again with it, by its code. It has no events to lose | Decided |
+| Tokens for GitHub and GitLab | Never on a phone, also when paired computers get them | Proposed |
+| Pairing | A QR code says where the primary is and which key it has; then the same six digits and two yeses as [any machine](design.md#pairing-a-machine) | Proposed |
 | Collector shown | Chosen by hand, and kept | Proposed |
 | Oldest systems | Android 10 and iOS 17 | Proposed |
 | Place in the repository | `mobile/android` and `mobile/ios` | Proposed |
-| Order | Android first, then iOS to the settled design | Proposed |
+| Order | Android's phone app, iOS with the wide layouts, then those on Android | Decided |
 
 ## Why no dashboards
 
@@ -45,14 +51,14 @@ A **view** is a name and a panel's type and settings, in the [format of the desk
   "version": 1,
   "views": [
     { "id": "…", "name": "Now", "type": "sessions",
-      "settings": { "filter": { "state": { "exclude": ["ended"] } }, "group": ["state"], "order": "needs_input" } },
+      "settings": { "filter": { "state": { "exclude": ["ended"] } }, "group": ["status"], "order": "needs_input" } },
     { "id": "…", "name": "Client work", "type": "sessions",
       "settings": { "filter": { "category": { "include": ["Client work"] } }, "group": ["project"] } }
   ]
 }
 ```
 
-- **The first start makes two:** "Now", by state and without the ended ones, so that what needs me is on top; and "By project", by project and then machine.
+- **The first start makes two:** "Now", by [status](protocol.md#status) and without the ended ones, so that what depends on me is on top; and "By project", by project and then machine.
 - Views are added, renamed, reordered, duplicated and deleted. The last one cannot be deleted.
 - The filter, grouping and order mean exactly what they do on the [desktop](design.md#panel-settings), with the same form: a tap goes from "any" to "only this" to "not this".
 - Keys and types that a version does not know are kept, as on the desktop.
@@ -93,8 +99,8 @@ Up to three columns side by side, each with one view, Activity or Hours. It is f
 
 What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form:
 
-1. the title and the age;
-2. the question, when the session waits on one, else the summary, at most two lines;
+1. the status, with [the second one](design.md#a-sessions-line) as a ring beside it, the title and the age;
+2. the question, when the session waits on one, else the step that it works on, else the summary, at most two lines;
 3. the project, machine and account that the groups don't name, the category, and the context size;
 4. the most recent repository's pull request and checks, with "+2" for the others.
 
@@ -115,6 +121,8 @@ The menu has **Archive** and **Category**, the two [changes a viewer may make](#
 - With no collector reachable, the last copy stays, and changes are disabled until it answers.
 - A change of network connects again at once, instead of waiting for the old connection to fail.
 - **One copy of the sessions** serves every view and column, as [on the desktop](design.md#data-in-the-ui).
+- **It follows what it shows** ([`PUT /following`](protocol.md#following)) while the app is open, or a secondary would not ask GitHub and GitLab for it. On leaving it says `false`, because the notification service keeps a stream of the same token open.
+- **Answers that are not "off":** `removed` means that the phone has to be paired again. `moved` names the new primary, and the app asks for its code. `others_off` is a secondary that takes no other computers for now: the app says so and goes on trying.
 - **Several collectors** can be paired, and one is shown, chosen by hand. The desktop has [a main one](design.md#the-main-collector) and a stand-in because a laptop has a collector of its own, and a phone does not.
 - **Away from home** the way in is Tailscale or a similar private network, as [everywhere](design.md#the-collector-on-a-server).
 
@@ -122,7 +130,7 @@ The menu has **Archive** and **Category**, the two [changes a viewer may make](#
 
 The desktop finds collectors by [UDP broadcast](collector.md#discovery). On iOS that needs an entitlement that Apple grants on request, so neither app uses it.
 
-1. **Pair a machine…** on the collector also shows a QR code while pairing is open. `highraven-collector pair` draws it in the terminal.
+1. **Pair a machine…** on the primary also shows a QR code while pairing is open. `highraven-collector pair` draws it in the terminal.
 2. The app scans it, and now knows the collector's addresses, port, name and fingerprint. It accepts only that key, from the first connection on.
 3. Both show the same six digits. **Allow** there and **They match** here finish it, with the [messages of today](protocol.md#the-messages).
 
@@ -135,9 +143,11 @@ The desktop finds collectors by [UDP broadcast](collector.md#discovery). On iOS 
 ### What changes in the protocol
 
 - `start` gets `"kind": "viewer"`, and the collector's question says that a viewer asks. Without it, the caller is a machine.
-- `collect` answers a viewer with one `viewer_token` (`hrv_…`), and no token for a Reporter or a UI.
+- `collect` answers a viewer with one `viewer_token` (`hrv_…`), and none of a computer's tokens.
 - An older collector does not know `kind` and gives the two tokens of a machine. The app then removes itself (`DELETE /machines/this`), keeps neither, and says that the collector needs an upgrade.
 - Viewers are listed under **Paired machines…**, marked as such, with the same **Remove**. That is what to do when a phone is lost.
+- **They stay out of the lists for a new primary** ([`GET /successors/machines`](protocol.md#what-the-old-primary-prepares)), and so out of its computers that have not moved yet, as a phone pairs again.
+- `GET /stream?only=notices` gives a viewer the notices alone.
 
 ## What a viewer may do
 
@@ -145,10 +155,14 @@ Decided by its token in `AccessList`, as for the others:
 
 | May | May not |
 |---|---|
-| read sessions, histories, categories, the activity, the hours and the forges' troubles | send events |
+| read sessions, histories, categories, the names of accounts, the activity, the hours and the forges' troubles | send events |
 | follow the live stream, with its notices, or the notices alone | claim notices, so it never counts as [the computer in use](collector.md#the-computer-in-use) |
+| say that it [follows](protocol.md#following) this collector | read or change the settings |
 | archive a session, set a session's category | change the categories themselves, or a project's default |
 | remove itself | see, pair or remove machines |
+| | get a token for GitHub or GitLab, even where a paired computer does |
+
+It is a right of its own in `Access`, never `everything` with exceptions: a new request is then closed to viewers until the table of routes opens it.
 
 **On the device:**
 
@@ -157,7 +171,7 @@ Decided by its token in `AccessList`, as for the others:
 
 ## Notifications
 
-A computer has Reporter, which always runs and keeps a connection to the collector. A phone's system stops an app soon after one leaves it, so each system needs its own answer:
+On a computer High Raven stays in the tray and keeps a connection to the collector. A phone's system stops an app soon after one leaves it, so each system needs its own answer:
 
 | | App open | App closed |
 |---|---|---|
@@ -171,11 +185,11 @@ A computer has Reporter, which always runs and keeps a connection to the collect
 
 ### Android: the background service
 
-A setting in the app, off at first. A foreground service keeps a stream of notices alone, like the one that Reporter's token gets, so no session is sent while nobody looks.
+A setting in the app, off at first. A foreground service keeps [a stream of the notices alone](#what-changes-in-the-protocol), so no session is sent while nobody looks. While it runs, it alone shows the notices, also with the app open.
 
 - Android shows a lasting notification while it runs, such as "Connected to Home". When the collector has not answered for some minutes, it says so there, and makes no sound.
 - It connects again when the network changes, and starts again with the phone.
-- The service's type cannot be `dataSync`, which Android 15 and later stops after 6 hours a day. Which type fits, and whether the app has to be exempt from battery optimisation to keep its connection in a sleeping phone, is for [V0](#steps).
+- The service's type cannot be `dataSync`, which Android 15 and later stops after 6 hours a day. `specialUse` [kept its connection](platforms.md#android) for 6 minutes with the screen off and without the battery exemption. A whole night in deep sleep is still to be checked, in [V0](#steps).
 - Away from home it needs the private network, as the rest of the app does.
 
 ### ntfy
@@ -195,6 +209,8 @@ With `away`, a notice goes to them only when no computer was used in the last **
 - **With no claim within 5 s it sends:** no computer is on, or none follows this collector. It also sends when no computer can tell when it was used. Better twice than never.
 - It looks once. Whoever leaves the desk just after a notice does not get it on the phone.
 - What was held back is marked so, and a viewer that connects later does not get it either.
+- **A viewer's stream stops at the first notice that is not decided,** so that notices keep the order of their IDs and `Last-Event-ID` skips none. A restart of the collector before the decision sends it.
+- A computer whose notifications are off, or that shows every notice whether or not it is in use, sends no claim, so it is not seen either.
 - It needs `"computers": "in_use"`, the default, as there are no claims without it. With `"all"`, the collector refuses `away` at start, and says why.
 - A computer that follows another collector is not seen, so its user counts as away.
 
@@ -230,29 +246,49 @@ Sharing the code itself was considered. A C++ library without Qt, or one in Kotl
 
 Real devices are an Android phone and an iPad. The iPad in split screen also shows the phone's layout. iPhones and Android tablets are only tried in the simulator and the emulator.
 
-**V0 Checks.** Two throwaway apps, on the real devices, against a real collector:
+Each numbered item is a pull request of its own.
 
-- a connection that accepts only the fingerprint, by local address, by name and over Tailscale, and refuses another key before it sends anything;
-- the address of a session with Remote Control on: whether it opens the Claude app or the browser, at that session, and what happens when another account is signed in. And on a computer, whether hooks get the ID in a terminal session, a Desktop session and VS Code;
-- what the local network permission asks, also for a Tailscale address, and what a refusal looks like;
-- the live stream for an hour with the screen on, through a change of network, and after the app was in the background;
-- Android: a background service with a stream of notices through a night with the screen off and the phone unplugged, with each notice's delay, the battery it used, the service type and whether the battery exemption was needed; and again after a restart of the phone;
-- iOS, only if ntfy is wanted: a tap on an ntfy notice with a `highraven:` link, and how late the notice comes;
-- how long opening takes with 600 sessions, at home and over mobile data.
+### V0 Checks
 
-Done when each answer is in [platforms.md](platforms.md), and this document is changed where one calls for it.
+Throwaway apps in `probes/v0`, on the real devices, against a real collector. Most answers are in [platforms.md](platforms.md#phones-and-tablets), with [what is still open](platforms.md#not-tried-yet). One of those comes before the service of V2, as it could change it: **a night with the Android service**, unplugged and with the screen off, for each notice's delay, the battery it used and whether the exemption was needed, then a restart of the phone. The others can wait: Tailscale, mobile data, another Claude account, and ntfy on the iPad.
 
-**V1 Collector.** The viewer kind with its token and rights, the QR code in the dialog and the terminal, notices for viewers, the link in ntfy notices, [only when away](#only-when-away), [Open in Claude](design.md#opening-a-session-in-its-own-app) from the hook to the desktop UI, and the shared cases with the C++ tests that run them. Done when a test client pairs as a viewer, and is refused everything in the right column [above](#what-a-viewer-may-do).
+### V1 Primary
 
-**V2 Android, phone.** Pairing, the connection, views with their form, the three screens, the details, the two changes, and the notifications with their service. Done when it shows what the desktop shows for the same settings, and a day of use needed no restart.
+It touches the tokens, the routes and the pairing dialogs, so it starts **after the rename** and after paired computers get the tokens for GitHub and GitLab.
 
-**V3 Android, tablet.** Browse, board, and moving between the layouts as the window changes.
+1. **The viewer:** `kind` in pairing, `viewer_token`, its right in `Access` and in the table of routes, `?only=notices`, the machine's kind in the database and in **Paired machines…**, and its place outside the lists for a new primary. `tst_api` goes through every request with this token too.
+2. **The QR code** in the pairing dialog and in the terminal of `pair`, with a small library for it (MIT, its license in `licenses/`). It names the addresses that the collector listens on.
+3. **[Only when away](#only-when-away)** for viewers and ntfy, and the link in ntfy's `click`.
+4. **The shared cases** in `tests/cases`, taken from what the C++ does today: reading a session, filter, groups and order, the status and what depends on me, the short texts, which links may be opened, and the pairing number. The C++ tests run them.
 
-**V4 iOS.** The same on the iPad, and on an iPhone in the simulator. Its energy use with the board open for an hour is measured on the iPad.
+Done when a test client pairs as a viewer and is refused everything in the right column [above](#what-a-viewer-may-do); when a notice reaches it only while no computer is in use; and when a wrong case fails the C++ tests.
 
-**V5 Packages.** A signed APK in the releases for Android. For iOS, the steps to build and install it from Xcode: an app signed with a free Apple account runs for 7 days, with a paid one for a year.
+### V2 Android, the first APK
 
-V0 comes first, since a refusal by App Transport Security would change how pairing or the certificate works. V1 can begin beside it, apart from the QR code. V4 can start after V2.
+1. **The project** in `mobile/android`: Compose, the pinned versions of the probe, the version from the repository's tag, `task android`, and a job in CI that runs only for this folder and `tests/cases`, on Linux. It is in `components` of `.github/personal-rules.yml`, so a change here builds no C++.
+2. **The meaning,** in plain Kotlin with no Android: the wire types, filter, groups, order and texts, against the shared cases.
+3. **The connection and pairing:** the client that accepts one key, the live stream, the last copy on disk, the token under a key of the Keystore, the permission for the local network with its explanation, the scanner, the digits, and a typed address. The scanner uses a free library, since Google's own is not free software.
+4. **The sessions and the details:** the two first views as chips, the row, the groups, search, the details with the timeline, the links, and **Open in Claude**.
+5. **The notifications:** the app's own, then the service with its setting, its start with the phone, and a tap that opens the session.
+6. **The release:** a signed APK beside the installers, and the steps in [install.md](install.md). The signing key goes into the environment `release`, by the owner's hand.
+
+Done when the phone shows what the desktop shows for the same two views, a question left alone while no computer is in use notifies the phone within seconds, and a day and a night of use needed no restart.
+
+### V3 Android, the rest of the phone
+
+1. **Archive** and **Category**, in the menu and with a long press.
+2. **Views:** adding, renaming, ordering and deleting them, with the form for filter, groups and order.
+3. **Activity** and **Hours**, with their filters.
+
+Done when every setting of a desktop session panel gives the same list on the phone.
+
+### V4 iOS
+
+The same on the iPad, and on an iPhone in the simulator, with [browse](#tablet-browse) and [board](#tablet-board), which are designed here on a real tablet. Its energy use with the board open for an hour is measured on the iPad. With the steps to build and install it from Xcode: an app signed with a free Apple account runs for 7 days, with a paid one for a year.
+
+### V5 Android, wide
+
+Browse, board, and moving between the layouts as the window changes, as V4 settled them, in the emulator.
 
 ## Not in the first version
 
