@@ -9,14 +9,18 @@
 #include "support/Wait.h"
 
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcessEnvironment>
 
+#include <chrono>
 #include <memory>
 
 using namespace highraven;
 using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
 
 class ReporterCommandsTest : public QObject
 {
@@ -417,8 +421,23 @@ void ReporterCommandsTest::summaryWithReporter()
     QVERIFY2(said.code == 0, qPrintable(said.error));
     QCOMPARE(said.output, u"summary sent"_s);
     // It is in the spool until it is dealt with. Reading the repository and asking git may take
-    // 4.5 s of that (SessionQueues::Options), and a slow computer adds its own.
-    QTRY_COMPARE_WITH_TIMEOUT(spooled().size(), 0, 15'000);
+    // 4.5 s of that (SessionQueues::Options), and a busy computer adds its own: with the tests of
+    // several branches at once it took more than 15 s. Should it stay, what is left and what
+    // Reporter said tell why.
+    const auto whatIsLeft = [this, &reporter] {
+        QByteArray text = reporter.process().state() == QProcess::Running ? "Reporter runs; "
+                                                                          : "Reporter has ended; ";
+        text += "left in the spool:";
+        for (const Spool::File &file : spooled())
+            text += ' ' + QFileInfo(file.path).fileName().toUtf8();
+        QFile log(m_paths->dataFolder(App::Reporter) + u"/reporter.log"_s);
+        return text + "\nreporter.log:\n" +
+               (log.open(QIODevice::ReadOnly) ? log.readAll() : QByteArray("-"));
+    };
+    // Not QTRY_*, which would wait twice as long again to say how long was enough: ctest would end
+    // the test first, and nothing would be said.
+    QVERIFY2(highraven::testing::waitUntil([this] { return spooled().isEmpty(); }, 60s),
+             whatIsLeft().constData());
     QVERIFY(reporter.stop());
 }
 
