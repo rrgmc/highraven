@@ -298,7 +298,7 @@ Looks and behaviour of my own, beyond what M7 shows, on code made to be customiz
 
 ## M12 Phone and tablet apps
 
-Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [mobile.md](mobile.md#steps). V0, the checks on real devices, needs only M4 and comes soon, since its answers could change the pairing. The rest comes after the first version.
+Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [mobile.md](mobile.md#steps). Most of V0, the checks on real devices, is done. V1, the collector's part, starts after the rename of Reporter to collector. V2 is the first Android APK for daily use: the sessions, their details and the notifications.
 
 ## M13 Account usage
 
