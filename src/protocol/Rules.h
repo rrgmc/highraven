@@ -20,6 +20,9 @@ struct Rules {
     // How long a tool may be silent before it counts as waiting for my approval, where the agent
     // announces none.
     Duration silentTool = std::chrono::seconds(20);
+    // How long a trouble of a session's pull requests waits beside its status once the session has
+    // stopped working, before it is the status (docs/protocol.md, "Status").
+    Duration prAfterWork = std::chrono::minutes(1);
     Duration stale = std::chrono::hours(12);
     Duration archiveEnded = std::chrono::hours(1);
     Duration archiveIdle = std::chrono::days(7);

@@ -91,6 +91,8 @@ QJsonObject Session::toJson() const
         json.insert("capabilities"_L1, capabilities->toJson());
     if (status.kind != SessionStatus::Kind::Unknown)
         json.insert("status"_L1, status.toJson());
+    if (statusAfterWork)
+        json.insert("status_after_work"_L1, statusAfterWork->toJson());
     put(json, "stuck"_L1, stuck);
     put(json, "stale"_L1, stale);
     put(json, "archived"_L1, archived);
@@ -161,6 +163,12 @@ Session Session::fromJson(const QJsonObject &json)
     session.status = SessionStatus::fromJson(json.value("status"_L1).toObject());
     if (session.status.kind == SessionStatus::Kind::Unknown)
         session.status = statusOf(session);
+    if (json.value("status_after_work"_L1).isObject()) {
+        const SessionStatus after =
+            SessionStatus::fromJson(json.value("status_after_work"_L1).toObject());
+        if (after.kind != SessionStatus::Kind::Unknown)
+            session.statusAfterWork = after;
+    }
     return session;
 }
 

@@ -28,7 +28,8 @@ struct Activity {
     std::optional<SessionState> from;           // before it, for State
     QString summary;                            // for Summary
     SummarySource summarySource = SummarySource::None;
-    // How it started, why it ended, why a wait on CI ended ("cap", "merged", "closed", "failed"),
+    // How it started, why it ended, why a wait on CI ended ("cap", "merged", "closed", "failed",
+    // "conflict", "changes_requested"), that its work in the background went quiet ("quiet"),
     // or a notice's kind.
     QString detail;
     QString question;     // for Notice: what the session waited on, when it asked something
