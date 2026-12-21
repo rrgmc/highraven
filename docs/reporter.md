@@ -307,7 +307,7 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 
 The window writes only what was changed in it, and leaves the rest of the file as it is, unknown keys too. It writes nothing into a file that is wrong, and says what is wrong with it. The hook has [a file of its own](#pausing).
 
-The paired collectors are in `reporter/collectors.json`, with their tokens, readable by its owner only. Programs change it, not people. Reporter does not start with one that it cannot read, and then the hooks' events wait in the spool.
+The paired collectors are in `reporter/collectors.json`, with their tokens, readable by its owner only. The entry of a primary also holds [a secondary's token](protocol.md#a-secondarys-token) when this computer's collector is its secondary, which that collector reads there. Programs change it, not people. Reporter does not start with one that it cannot read, and then the hooks' events wait in the spool.
 
 What Reporter logs is in `reporter/reporter.log` too, since a program that a hook started has no stderr. Past 1 MB it becomes `reporter.log.1`. It holds no prompts and no replies.
 
@@ -320,7 +320,7 @@ The app, `highraven-reporter-tray`, has one icon for Reporter and for [this comp
 - The menu opens High Raven, pairs (**Connect to a Collector…**, and **Pair a Machine…** while the collector runs and listens beyond this computer), has the switch [**Pause tracking**](#pausing), opens the settings, and stops. Stopping here keeps hooks from starting Reporter again.
 - **Settings…** is one window with pages, and nothing in it counts before **OK**, but for the lists, whose own buttons act at once. Starting at logon is on the first page.
   - Reporter's (`src/tray/ReporterSettingsDialog`): General, Coding Agents, Summaries.
-  - **Collector**: the role, Primary or Off, the collector's state, and its name, address and port. While it is not Off, also [the collector's](collector.md#configuration-and-commands) Paired Machines, GitHub and GitLab, Notifications and Time Limits (`src/tray/CollectorPages`). They go through the collector's API with the owner's token. Changing the role starts or stops the collector at **OK**.
+  - **Collector**: the role, Primary, Secondary or Off, the collector's state, and its name, address and port; on a secondary also the primary it copies from, how the copying goes, the switch for [other computers](one-app.md#a-secondary-for-other-computers) and [**Make This the Primary…**](one-app.md#when-the-primary-is-gone-for-good). While it is not Off, also [the collector's](collector.md#configuration-and-commands) Paired Machines, GitHub and GitLab, Notifications and Time Limits (`src/tray/CollectorPages`). They go through the collector's API with the owner's token. Changing the role starts or stops the collector at **OK**.
 - In a test copy, starting at logon is grey.
 - A click on the icon opens High Raven on Windows and Linux. On macOS it opens the menu.
 - With no place for an icon, it looks again every 2 s for a minute, then goes on without one.
