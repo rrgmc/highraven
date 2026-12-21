@@ -6,6 +6,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QMap>
+#include <QSet>
 
 #include <optional>
 
@@ -51,6 +52,8 @@ public:
         QMap<int, Pull> pulls;
         QMap<QString, QList<Check>> commits; // any other is not pushed
         bool isCommitForbidden = false;
+        QMap<QString, QString> tags; // the commit of each
+        QSet<QString> annotatedTags; // objects of their own, which name the commit
     };
     struct Call {
         QByteArray token;

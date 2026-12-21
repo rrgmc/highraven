@@ -146,6 +146,12 @@ FakeReply FakeGitLab::project(const QString &path, const QStringList &rest, cons
         }
         return missing();
     }
+    if (rest.size() == 3 && rest.first() == "repository"_L1 && rest.at(1) == "tags"_L1) {
+        const auto tag = project.tags.constFind(rest.at(2));
+        if (tag == project.tags.constEnd())
+            return missing();
+        return json({{"name"_L1, rest.at(2)}, {"commit"_L1, QJsonObject{{"id"_L1, *tag}}}});
+    }
     if (rest.size() == 3 && rest.first() == "repository"_L1 && rest.at(1) == "commits"_L1) {
         const bool isPushed =
             project.commits.contains(rest.at(2)) ||
