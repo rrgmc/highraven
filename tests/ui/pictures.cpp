@@ -123,12 +123,12 @@ void drawTrayIcons(const QString &file, bool dark)
     using Health = TrayView::Health;
     constexpr int kCell = 190;
     constexpr int kRow = 144;
-    QImage sheet(4 * kCell, 4 * kRow, QImage::Format_ARGB32_Premultiplied);
+    QImage sheet(4 * kCell, 6 * kRow, QImage::Format_ARGB32_Premultiplied);
     sheet.fill(dark ? QColor(0x20, 0x20, 0x20) : QColor(0xf0, 0xf0, 0xf0));
     QPainter painter(&sheet);
     int row = 0;
     for (const bool oneColour : {false, true}) {
-        for (const App app : {App::Ui, App::Reporter}) {
+        for (const App app : {App::Ui, App::Reporter, App::Collector}) {
             int column = 0;
             for (const Health health :
                  {Health::Good, Health::Starting, Health::Waiting, Health::Trouble}) {

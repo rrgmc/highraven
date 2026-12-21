@@ -49,7 +49,7 @@ Status: written 2026-12-20, and built in December 2026: [M14](milestones.md#m14-
 
 ### The icon and the settings
 
-- One icon, Reporter's. It shows the worse state of the two, and the first lines of the menu tell of each.
+- One icon, Reporter's, with a server under the raven while the collector's role is not Off. It shows the worse state of the two, and the first lines of the menu tell of each.
 - The menu: High Raven, **Connect to a Collector…**, **Pair a Machine…** while the collector runs and listens beyond loopback (its `status` says `local_only`), **Pause tracking**, **Settings…** and **Stop**, which reads **Stop Reporter and Collector** while the role is not Off.
 - One settings window. Reporter's pages come first: General, Coding Agents, Summaries. Then **Collector**, and while it is not Off: Paired Machines, Categories, GitHub and GitLab, Notifications, Time Limits.
 - The page **Collector** has the role, Primary, Secondary or Off, the collector's state, and its name, address and port. On a secondary also the primary it copies from and how the copying goes, the switch [for other computers](#a-secondary-for-other-computers), and [**Make This the Primary…**](#when-the-primary-is-gone-for-good). Changing the role starts or stops the collector at **OK**, and a change that needs a restart restarts it.

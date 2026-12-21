@@ -63,10 +63,7 @@ void Tray::tryToShow()
 {
     if (m_place.isAvailable()) {
         m_retry.stop();
-        m_icon = m_place.show(trayPicture(m_program.app,
-                                          m_view ? m_view->health : TrayView::Health::Starting,
-                                          m_place.oneColour),
-                              &m_menu);
+        m_icon = m_place.show(picture(), &m_menu);
         connect(m_icon.get(), &TrayIcon::triggered, this, [this] { m_program.openUi(); });
         m_view.reset();
         look();
@@ -86,12 +83,20 @@ void Tray::tryToShow()
     }
 }
 
+QIcon Tray::picture() const
+{
+    const TrayView view = m_view.value_or(TrayView());
+    return trayPicture(view.withCollector ? App::Collector : m_program.app, view.health,
+                       m_place.oneColour);
+}
+
 void Tray::look()
 {
     const TrayView view = m_program.look();
     if (m_view == view)
         return;
-    const bool newPicture = !m_view || m_view->health != view.health;
+    const bool newPicture =
+        !m_view || m_view->health != view.health || m_view->withCollector != view.withCollector;
     m_view = view;
     qDeleteAll(m_lines);
     m_lines.clear();
@@ -107,7 +112,7 @@ void Tray::look()
     if (!m_icon)
         return;
     if (newPicture)
-        m_icon->setIcon(trayPicture(m_program.app, view.health, m_place.oneColour));
+        m_icon->setIcon(picture());
     m_icon->setToolTip(trayToolTip(m_program.name, view));
 }
 

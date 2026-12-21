@@ -559,6 +559,9 @@ void RepositoriesTest::asksTheRealGit()
     QVERIFY(run({"commit", "-q", "--allow-empty", "-m", "x"}));
     const QString tree = shop + "/.claude/worktrees/quiet-fox";
     QVERIFY(run({"worktree", "add", "-q", "-b", "cart", tree}));
+    // This checks what git says, not how long Reporter waits for it, which a busy computer can
+    // take more than.
+    const auto askForRemote = [](const QString &folder) { return askForRemoteWithin(folder, 30s); };
 
     QCOMPARE(askForRemote(shop), std::optional(QString()));
     QCOMPARE(projectFromFolder(tree), QStringLiteral("shop"));
