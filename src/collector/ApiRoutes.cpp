@@ -32,6 +32,7 @@ const QList<ApiRoute> &apiRoutes()
         {"PUT", u"/accounts/{id}/name"_s, Everything},
         {"PUT", u"/projects/{project}/category"_s, Everything},
         {"GET", u"/machines"_s, Everything},
+        {"PUT", u"/machines/this/collector"_s, Secondary},
         {"POST", u"/machines/this/secondary"_s, Machine},
         {"DELETE", u"/machines/this/secondary"_s, Machine},
         {"PUT", u"/machines/{id}/secondary"_s, Owner},
@@ -51,6 +52,8 @@ const QList<ApiRoute> &apiRoutes()
         {"PUT", u"/settings/own"_s, Owner},
         {"GET", u"/marks"_s, Secondary},
         {"POST", u"/marks"_s, Secondary},
+        {"GET", u"/successors"_s, SuccessorReader},
+        {"GET", u"/successors/machines"_s, Secondary},
     };
     return routes;
 }
@@ -98,6 +101,8 @@ bool mayCall(ApiCaller caller, const Access &access)
         return access.openPairing;
     case ApiCaller::Secondary:
         return access.copySettings;
+    case ApiCaller::SuccessorReader:
+        return access.readNotices;
     }
     return false;
 }

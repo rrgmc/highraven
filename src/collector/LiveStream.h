@@ -38,7 +38,8 @@ public:
 
     // Starts with a `reset`, after which the client loads everything. `lastNotice` is the newest
     // notice that it has, when it said so: it gets the later ones of the last hour. The collector
-    // of a secondary gets `settings` in its place, and nothing but `settings` after it.
+    // of a secondary gets `settings` in its place, and nothing but `settings` and `successors`
+    // after it.
     void add(HttpStream *stream, const Access &access, std::optional<qint64> lastNotice);
     // The machine was removed: tells each of its streams, and ends them.
     void dismiss(qint64 machine);
@@ -47,6 +48,9 @@ public:
     void revoke(qint64 machine);
     // The shared settings have changed (collector/SettingsDesk.h).
     void tellSettings();
+    // The lists of successors and of machines have a new revision (collector/Machines.h): for the
+    // collectors of secondaries alone, which ask for the machines again.
+    void tellSuccessors();
     // Ends every stream properly and takes no more.
     void end();
     bool hasEnded() const { return m_ended; }
@@ -82,6 +86,7 @@ private:
         bool activity = false;
         bool forges = false;
         bool settings = false;
+        bool successors = false;
         QSet<QString> sessions;
 
         Clock::time_point written;
@@ -89,7 +94,7 @@ private:
 
         bool hasNews() const
         {
-            return reset || notices || categories || activity || forges || settings ||
+            return reset || notices || categories || activity || forges || settings || successors ||
                    !sessions.isEmpty();
         }
     };
