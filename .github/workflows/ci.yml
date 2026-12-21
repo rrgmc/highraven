@@ -110,14 +110,16 @@ jobs:
         libgl-dev libopengl-dev libxkbcommon0 fonts-dejavu-core
 
   # The address and the thread sanitizers, on Linux, on a pull request that changes the group above
-  # or has the label ci:sanitizers (ci:full also turns the group on). Never in the merge queue: they
-  # take about an hour; master runs them daily. Their result counts in CI result.
+  # or has the label ci:sanitizers (ci:full also turns the group on); such a pull request builds no
+  # linux-ci (see build). On a push to master that changes the group too, which keeps their compiler
+  # cache for the pull requests. Never in the merge queue; master also runs them daily. Their result
+  # counts in CI result.
   sanitizers:
     needs: changes
     if: >-
-      github.event_name == 'pull_request'
-      && (contains(fromJSON(needs.changes.outputs.groups), 'sanitizers')
-          || contains(github.event.pull_request.labels.*.name, 'ci:sanitizers'))
+      contains(fromJSON(needs.changes.outputs.groups), 'sanitizers')
+      && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master'))
+      || github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:sanitizers')
     uses: ./.github/workflows/sanitizers.yml
 
   # Fragments in changelog.d/; passes when the repository keeps none.
