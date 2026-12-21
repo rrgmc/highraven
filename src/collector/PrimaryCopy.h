@@ -40,8 +40,8 @@ public:
     QJsonObject status() const;
 
 signals:
-    // The primary answered a request for its settings, which were taken or not. The marks go after
-    // it, so that the categories are the primary's first.
+    // The primary answered a request for its settings, which were taken or not, and knew the token.
+    // The marks go after it, so that the categories are the primary's first.
     void answered();
 
 private:

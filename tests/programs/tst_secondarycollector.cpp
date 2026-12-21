@@ -277,8 +277,9 @@ void SecondaryCollectorTest::copiesFromThePrimary()
     step("marks made while the primary is away");
     QVERIFY(home.start());
     WAIT_UNTIL(isArchived(home, one) && categoryOf(home, two) == work, 120000);
-    WAIT_UNTIL(!laptop.status()["marks"_L1]["synced_at"_L1].toString().isEmpty(), 60000);
-    QCOMPARE(laptop.status()["marks"_L1]["error"_L1].toString(), QString());
+    WAIT_UNTIL(!laptop.status()["marks"_L1]["synced_at"_L1].toString().isEmpty() &&
+                   laptop.status()["marks"_L1]["error"_L1].toString().isEmpty(),
+               60000);
     // Nothing doubled: not the events, the sessions, the categories, nor the marks.
     QCOMPARE(home.events().size(), 3);
     QCOMPARE(sessionCount(home), 3);
