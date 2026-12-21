@@ -21,7 +21,8 @@ namespace highraven
 //   {"name": "Home", "listen": "127.0.0.1", "port": 47611, "rules": {"stuck": "20m"},
 //    "notify": {"error": true}, "ntfy": {"address": "http://ntfy.example/topic", "token": "…"},
 //    "forges": [{"host": "github.com", "kind": "github", "token": "…"}],
-//    "role": "secondary", "primary": {"name": "Home", "fingerprint": "…", "copied_at": "…"}}
+//    "role": "secondary", "primary": {"name": "Home", "fingerprint": "…", "copied_at": "…"},
+//    "other_computers": true}
 // It can hold tokens, so only its owner may read it: reading it sees to that.
 struct CollectorConfig {
     // docs/one-app.md, "Primary and secondary". The one app keeps it, and starts no collector while
@@ -50,10 +51,15 @@ struct CollectorConfig {
     EcAppLogSettings ecapplog; // off by default
     Role role = Role::Primary;
     std::optional<Primary> primary; // always there for a secondary
+    // A secondary's switch "Let other computers report to this one" (docs/one-app.md, "A secondary
+    // for other computers"), off at first. A primary always takes them, and has no such switch.
+    bool otherComputers = false;
 
     bool isSecondary() const { return role == Role::Secondary; }
-    // Where it listens, as `listen` says it: a secondary on this computer alone, whatever `listen`
-    // says (docs/one-app.md, "Security").
+    // Whether other computers may report to it: a primary always, a secondary with its switch.
+    bool takesOthers() const { return !isSecondary() || otherComputers; }
+    // Where it listens, as `listen` says it: a secondary that takes no other computers on this
+    // computer alone, whatever `listen` says (docs/one-app.md, "Security").
     QString listensOn() const;
 
     // Without a file, what it would say by default. Gives nothing for one that cannot be read or

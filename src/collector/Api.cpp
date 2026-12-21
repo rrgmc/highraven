@@ -90,6 +90,24 @@ HttpResponse unauthorized(const Access &access)
     return response;
 }
 
+// Opening pairing at a secondary that takes no other computers.
+[[noreturn]] void refusePairingOthers()
+{
+    throw RequestError(RequestError::Kind::Conflict,
+                       QStringLiteral("this secondary takes no other computers: turn on \"Let "
+                                      "other computers report to this one\" first"));
+}
+
+// Another computer's token, at a secondary that takes no other computers now (docs/one-app.md, "A
+// secondary for other computers"). Not 401 or 403, which would tell the machine that it was
+// removed: its events wait until the switch is on again, as for a collector that is not there.
+HttpResponse othersOff()
+{
+    return failure(503, "others_off"_L1,
+                   u"this collector takes no other computers now: their events wait until it "
+                   "does again"_s);
+}
+
 QByteArray authorizationOf(const QHttpHeaders &headers)
 {
     return headers.value(QHttpHeaders::WellKnownHeader::Authorization).toByteArray();
@@ -243,9 +261,14 @@ Api::Api(Board &board, LiveStream &stream, Machines &machines, PairingDesk &pair
 
 HttpServer::Admission Api::admit(const RequestHead &head, const QHostAddress &from)
 {
-    const bool isKnown =
-        !m_machines.accessOf(authorizationOf(head.headers), from.isLoopback()).isNone();
+    const Access access = m_machines.accessOf(authorizationOf(head.headers), from.isLoopback());
+    const bool isKnown = !access.isNone() && !isRefused(access);
     return {isKnown, isKnown ? kMaxBody : kMaxStrangersBody};
+}
+
+bool Api::isRefused(const Access &access) const
+{
+    return access.isOtherComputer && !m_settings.running().takesOthers();
 }
 
 HttpResponse Api::healthz(const HttpRequest &request)
@@ -256,6 +279,8 @@ HttpResponse Api::healthz(const HttpRequest &request)
         const Access access = m_machines.accessOf(authorization, request.from.isLoopback());
         if (access.isNone())
             return unauthorized(access);
+        if (isRefused(access))
+            return othersOff();
     }
     return byMethod(request, {{"GET", [this] {
                                    return json({{"app"_L1, "highraven-collector"_L1},
@@ -294,6 +319,10 @@ HttpResponse Api::answer(const HttpRequest &request)
         m_machines.accessOf(authorizationOf(request.headers), request.from.isLoopback());
     if (access.isNone())
         return unauthorized(access);
+    // However it came: a secondary listens on loopback alone then, which a forwarded port could
+    // still reach.
+    if (isRefused(access))
+        return othersOff();
     bool isNumber = false;
     const int version = request.headers.value(kProtocolHeader).toInt(&isNumber);
     if (!isNumber || version < 1) {
@@ -701,6 +730,9 @@ HttpResponse Api::pairingRoute(const HttpRequest &request)
         return byMethod(request, {{"GET", state},
                                   {"POST",
                                    [&] {
+                                       // Its own computer pairs by itself, without this.
+                                       if (!m_settings.running().takesOthers())
+                                           refusePairingOthers();
                                        m_pairing.open();
                                        return state();
                                    }},

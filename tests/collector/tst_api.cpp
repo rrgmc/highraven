@@ -18,6 +18,7 @@
 
 #include <limits>
 #include <memory>
+#include <tuple>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -91,6 +92,9 @@ private slots:
     void makesASecondaryWhenItsOwnerSaysSo();
     void givesASecondaryItsTokenWhenPairing();
     void isNeverCopiedFromASecondary();
+    void refusesOtherComputersWhileOff();
+    void pairsOtherComputersWhileOn();
+    void keepsTheSwitchForASecondary();
     void survivesADatabaseError();
 };
 
@@ -916,7 +920,8 @@ void ApiTest::saysThatItIsASecondary()
     TestServer copied(TestServer::secondary(R"(, "rules": {"stuck": "1h"})"));
     QCOMPARE(sharedOf(copied.get(u"/settings"_s).json).rules.stuck, 1h);
     TestServer dated(TestServer::Config{
-        R"({"role": "secondary", "primary": {"name": "Home", "fingerprint": ")" +
+        R"({"role": "secondary", "other_computers": true, "primary": {"name": "Home",
+            "fingerprint": ")" +
         kPrimaryFingerprint.toLatin1() + R"(", "copied_at": "2026-12-20T09:30:00Z"}})"});
     QCOMPARE(dated.get(u"/settings"_s).json["copied_at"_L1].toString(),
              u"2026-12-20T09:30:00.000Z"_s);
@@ -1393,6 +1398,130 @@ void ApiTest::isNeverCopiedFromASecondary()
         QCOMPARE(seen.error, u"read_only"_s);
     }
     QCOMPARE(server.get(u"/settings"_s).status, 200);
+}
+
+// docs/one-app.md, "A secondary for other computers": the switch is off at first. The secondary
+// listens on loopback alone then, so this stands for a way that still reaches it, such as a
+// forwarded port.
+void ApiTest::refusesOtherComputersWhileOff()
+{
+    TestServer server(TestServer::secondary({}, false));
+    QVERIFY(!server.settings.running().takesOthers());
+
+    // Its own computer, as ever.
+    server.machines.add({u"this"_s, TokenHash::of("hrr_this"), TokenHash::of("hru_this"), true});
+    QCOMPARE(ask(server, "GET", u"/sessions"_s, "hru_this", {}).status, 200);
+    QCOMPARE(ask(server, "GET", u"/notices"_s, "hrr_this", {}).status, 200);
+    QCOMPARE(asOwner(server, "GET", u"/sessions"_s).status, 200);
+    QCOMPARE(server.send("GET", QNetworkRequest(server.url(u"/healthz"_s)), {}).status, 200);
+
+    // Another computer finds nobody, and is not told that it was removed: its events wait.
+    Script s(u"s1"_s);
+    const QList<std::tuple<QByteArray, QString, QString, QByteArray>> asked{
+        {"GET", u"/healthz"_s, kToken, {}},
+        {"GET", u"/sessions"_s, kToken, {}},
+        {"GET", u"/stream"_s, kToken, {}},
+        {"GET", u"/notices"_s, kReporterToken, {}},
+        {"POST", u"/events"_s, kReporterToken, QJsonDocument(batch({s.turn(kNoon)})).toJson()}};
+    for (const auto &[method, path, token, body] : asked) {
+        const Seen seen = ask(server, method, path, token.toUtf8(), body);
+        QVERIFY2(seen.status == 503, qPrintable(path));
+        QCOMPARE(seen.error, u"others_off"_s);
+    }
+    QVERIFY(server.board->sessions(true).isEmpty());
+    QCOMPARE(server.machines.list().size(), 2); // the list stays
+
+    // Nobody else pairs.
+    const auto opened = asOwner(server, "POST", u"/pairing"_s);
+    QCOMPARE(opened.status, 409);
+    QVERIFY2(opened.json["message"_L1].toString().contains("other computers"_L1),
+             qPrintable(opened.json["message"_L1].toString()));
+    QVERIFY(!server.pairing.isOpen());
+    MachinePairing desk(u"desk"_s);
+    const auto started = server.send("POST", QNetworkRequest(server.url(u"/pair"_s)),
+                                     QJsonDocument(desk.start()).toJson());
+    QCOMPARE(started.status, 403);
+    QCOMPARE(started.json["error"_L1].toString(), u"pairing_closed"_s);
+
+    // The owner turns it on, which counts after a restart.
+    auto own = asOwner(server, "GET", u"/settings/own"_s);
+    QCOMPARE(own.json["other_computers"_L1], QJsonValue(false));
+    QVERIFY(!own.json["restart"_L1].toBool());
+    QVERIFY(!OwnSettings::fromJson(own.json).otherComputers);
+    QCOMPARE(asOwner(server, "PUT", u"/settings/own"_s, {{"other_computers"_L1, "yes"_L1}}).status,
+             400);
+    QCOMPARE(server.send("PUT", u"/settings/own"_s, {{"other_computers"_L1, true}}).status, 503);
+    own = asOwner(server, "PUT", u"/settings/own"_s, {{"other_computers"_L1, true}});
+    QCOMPARE(own.status, 200);
+    QVERIFY(OwnSettings::fromJson(own.json).otherComputers);
+    QVERIFY(own.json["restart"_L1].toBool());
+    QCOMPARE(fileOf(server)["other_computers"_L1], QJsonValue(true));
+    QCOMPARE(fileOf(server)["role"_L1].toString(), u"secondary"_s);
+    QCOMPARE(server.get(u"/sessions"_s).status, 503); // until then
+}
+
+// docs/one-app.md, "A secondary for other computers": while on, as a primary does.
+void ApiTest::pairsOtherComputersWhileOn()
+{
+    TestServer server(TestServer::secondary());
+    QVERIFY(server.settings.running().takesOthers());
+    QCOMPARE(server.get(u"/sessions"_s).status, 200);
+    QCOMPARE(ask(server, "GET", u"/notices"_s, kReporterToken.toUtf8(), {}).status, 200);
+
+    // With the number, as on a primary.
+    QCOMPARE(asOwner(server, "POST", u"/pairing"_s).status, 200);
+    MachinePairing desk(u"desk"_s);
+    const auto started = server.send("POST", QNetworkRequest(server.url(u"/pair"_s)),
+                                     QJsonDocument(desk.start()).toJson());
+    QCOMPARE(started.status, 200);
+    const auto reveal = desk.reveal(started.json, TestServer::identity().fingerprint());
+    QVERIFY(reveal);
+    QCOMPARE(
+        server
+            .send("POST", QNetworkRequest(server.url(u"/pair"_s)), QJsonDocument(*reveal).toJson())
+            .status,
+        200);
+    const QJsonObject state = asOwner(server, "GET", u"/pairing"_s).json;
+    QVERIFY(!state["request"_L1]["number"_L1].toString().isEmpty());
+    const QString id = state["request"_L1]["id"_L1].toString();
+    QCOMPARE(asOwner(server, "PUT", u"/pairing/"_s + id, {{"allow"_L1, true}}).status, 200);
+    const auto tokens =
+        MachinePairing::tokensIn(server
+                                     .send("POST", QNetworkRequest(server.url(u"/pair"_s)),
+                                           QJsonDocument(desk.collect()).toJson())
+                                     .json);
+    QVERIFY(tokens);
+    QCOMPARE(server.machines.list().last().name, u"desk"_s);
+    QCOMPARE(ask(server, "GET", u"/sessions"_s, tokens->ui, {}).status, 200);
+    // Its settings stay read-only for them too.
+    const Seen refused = ask(server, "POST", u"/categories"_s, tokens->ui,
+                             QJsonDocument(QJsonObject{{"name"_L1, "Garden"_L1}}).toJson());
+    QCOMPARE(refused.status, 409);
+    QCOMPARE(refused.error, u"read_only"_s);
+
+    // Turned off, the list stays.
+    const auto own = asOwner(server, "PUT", u"/settings/own"_s, {{"other_computers"_L1, false}});
+    QCOMPARE(own.status, 200);
+    QVERIFY(own.json["restart"_L1].toBool());
+    QCOMPARE(fileOf(server)["other_computers"_L1], QJsonValue(false));
+    QCOMPARE(server.machines.list().size(), 2);
+}
+
+// A primary takes other computers wherever it listens: the switch is a secondary's alone.
+void ApiTest::keepsTheSwitchForASecondary()
+{
+    TestServer primary;
+    QVERIFY(primary.settings.running().takesOthers());
+    QVERIFY(!asOwner(primary, "GET", u"/settings/own"_s).json.contains("other_computers"_L1));
+    const auto refused =
+        asOwner(primary, "PUT", u"/settings/own"_s, {{"other_computers"_L1, true}});
+    QCOMPARE(refused.status, 409);
+    QVERIFY2(refused.json["message"_L1].toString().contains("secondary"_L1),
+             qPrintable(refused.json["message"_L1].toString()));
+    QVERIFY(!fileOf(primary).contains("other_computers"_L1));
+    QCOMPARE(asOwner(primary, "PUT", u"/settings/own"_s, {{"other_computers"_L1, false}}).status,
+             200);
+    QVERIFY(!fileOf(primary).contains("other_computers"_L1));
 }
 
 QTEST_GUILESS_MAIN(ApiTest)

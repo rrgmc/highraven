@@ -82,11 +82,14 @@ std::optional<SharedSettings> SharedSettings::fromJson(const QJsonObject &json, 
 
 QJsonObject OwnSettings::toJson() const
 {
-    return {{"name"_L1, name},
-            {"listen"_L1, listenToText(listen)},
-            {"port"_L1, port},
-            {"role"_L1, role},
-            {"restart"_L1, restart}};
+    QJsonObject json{{"name"_L1, name},
+                     {"listen"_L1, listenToText(listen)},
+                     {"port"_L1, port},
+                     {"role"_L1, role},
+                     {"restart"_L1, restart}};
+    if (role == "secondary"_L1)
+        json.insert("other_computers"_L1, otherComputers);
+    return json;
 }
 
 QJsonObject OwnSettings::changesFrom(const OwnSettings &before) const
@@ -100,6 +103,8 @@ QJsonObject OwnSettings::changesFrom(const OwnSettings &before) const
         json.insert("port"_L1, port);
     if (role != before.role)
         json.insert("role"_L1, role);
+    if (otherComputers != before.otherComputers)
+        json.insert("other_computers"_L1, otherComputers);
     return json;
 }
 
@@ -110,6 +115,7 @@ OwnSettings OwnSettings::fromJson(const QJsonObject &json)
     own.listen = listenFromText(json.value("listen"_L1).toString(u"*"_s));
     own.port = quint16(json.value("port"_L1).toInt());
     own.role = json.value("role"_L1).toString(own.role);
+    own.otherComputers = json.value("other_computers"_L1).toBool();
     own.restart = json.value("restart"_L1).toBool();
     return own;
 }

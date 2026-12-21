@@ -30,6 +30,8 @@ public:
 
 private:
     HttpResponse healthz(const HttpRequest &request);
+    // Another computer's token at a secondary that takes no other computers now.
+    bool isRefused(const Access &access) const;
     HttpResponse pair(const HttpRequest &request);
     HttpResponse route(const HttpRequest &request, const Access &access);
     HttpResponse addEvents(const HttpRequest &request);

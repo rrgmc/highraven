@@ -62,7 +62,7 @@ bool readPrimary(const QJsonObject &json, CollectorConfig &config, QString &erro
 
 QString CollectorConfig::listensOn() const
 {
-    return isSecondary() ? kOnlyHere : listen;
+    return takesOthers() ? listen : kOnlyHere;
 }
 
 std::optional<QJsonObject> CollectorConfig::read(const AppPaths &paths, QString &error)
@@ -141,6 +141,13 @@ std::optional<CollectorConfig> CollectorConfig::parsed(const QJsonObject &json,
         error = u"a \"secondary\" needs the \"primary\" that it copies from"_s;
         return std::nullopt;
     }
+    if (const QJsonValue others = json.value("other_computers"_L1); !others.isUndefined()) {
+        if (!others.isBool()) {
+            error = u"\"other_computers\" is not true or false"_s;
+            return std::nullopt;
+        }
+        config.otherComputers = others.toBool();
+    }
     const auto rules = Rules::fromJson(json.value("rules"_L1).toObject(), error);
     if (!rules)
         return std::nullopt;
@@ -214,6 +221,8 @@ bool CollectorConfig::change(const AppPaths &paths, const CollectorConfig &befor
         else
             json.remove("port"_L1);
     }
+    if (after.otherComputers != before.otherComputers)
+        json.insert("other_computers"_L1, after.otherComputers);
     const auto changeObject = [&json](QLatin1StringView key, const auto &write) {
         const QJsonObject old = json.value(key).toObject();
         QJsonObject object = old;
