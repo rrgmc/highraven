@@ -133,7 +133,7 @@ void Summaries::cancel()
         jobs.append(run.job);
     }
     for (const Job &job : std::as_const(jobs))
-        job.done({}, u"Reporter is stopping"_s);
+        job.done({}, u"the collector is stopping"_s);
 }
 
 bool Summaries::isRunning(const QString &key) const

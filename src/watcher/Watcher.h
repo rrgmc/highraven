@@ -76,6 +76,8 @@ public:
     // Null for a copy that stays off the logon entries.
     const Autostart *autostart() const { return m_options.autostart.get(); }
     bool setAutostart(bool on, QString *error);
+    // The entry of before 0.6.0, under the old name, becomes the one of today.
+    void takeOldSignIn();
 
     // Shows the UI, and starts it when it does not run.
     void openUi();
@@ -114,7 +116,7 @@ private:
     bool m_running = false;
     bool m_leaving = false;
     bool m_onPurpose = false;
-    bool m_logging = false; // to reporter.log, which this one opened
+    bool m_logging = false; // to watcher.log, which this one opened
 };
 
 } // namespace highraven

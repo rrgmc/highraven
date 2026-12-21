@@ -29,7 +29,7 @@ HookCopy::HookCopy(bool withRecorder) : m_paths(m_folder.filePath(QStringLiteral
     if (withRecorder &&
         !QFile::copy(QCoreApplication::applicationDirPath() + QStringLiteral("/handover_recorder") +
                          kSuffix,
-                     m_folder.filePath(QStringLiteral("highraven-reporter") + kSuffix)))
+                     m_folder.filePath(QStringLiteral("highraven-collector") + kSuffix)))
         qFatal("cannot copy the recorder");
 }
 

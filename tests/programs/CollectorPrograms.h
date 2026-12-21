@@ -80,7 +80,8 @@ public:
     // With its config.json as it is, as another program changed it.
     bool startAsItIs()
     {
-        m_program = std::make_unique<Program>(u"highraven-collector"_s, command({u"run"_s}));
+        m_program =
+            std::make_unique<Program>(u"highraven-collector"_s, command({u"run"_s, u"storing"_s}));
         m_program->start();
         QString error;
         std::optional<LocalPairing> local;
@@ -174,9 +175,13 @@ public:
     QString name() const { return m_name; }
     AppPaths paths() const { return AppPaths(data()); }
     QString data() const { return m_folder.filePath(u"data"_s); }
-    std::unique_ptr<Program> command(const QStringList &arguments) const
+    // "run", "start", "stop" and "status" are of the part that watches: a test runs the other
+    // itself.
+    std::unique_ptr<Program> command(QStringList arguments) const
     {
-        return std::make_unique<Program>(u"highraven-reporter"_s,
+        if (QStringList{u"run"_s, u"start"_s, u"stop"_s, u"status"_s}.contains(arguments.value(0)))
+            arguments.insert(1, u"watching"_s);
+        return std::make_unique<Program>(u"highraven-collector"_s,
                                          QStringList{u"--data"_s, data()} + arguments,
                                          m_folder.filePath(u"home"_s));
     }
@@ -248,7 +253,7 @@ inline QByteArray numberIn(const QByteArray &output)
 // What Watcher says of itself and has logged, for a wait that was in vain.
 inline QByteArray storyOf(const Machine &machine)
 {
-    QFile log(machine.paths().dataFolder(App::Watcher) + u"/reporter.log"_s);
+    QFile log(machine.paths().dataFolder(App::Watcher) + u"/watcher.log"_s);
     QByteArray lines = "no log";
     if (log.open(QIODevice::ReadOnly))
         lines = log.readAll();
@@ -262,7 +267,7 @@ inline void pairWith(const Machine &machine, const CollectorProgram &collector,
     Program there(u"highraven-collector"_s, collector.command({u"pair"_s}));
     there.start();
     QVERIFY2(there.waitForOutput("Open for pairing"), there.errorOutput().constData());
-    const auto here = machine.command(QStringList{u"pair"_s} + arguments);
+    const auto here = machine.command(QStringList{u"connect"_s} + arguments);
     here->start();
     if (!choice.isEmpty()) {
         QVERIFY2(here->waitForOutput("Type its number"), here->output().constData());

@@ -19,7 +19,7 @@ QString desktopFileName(App app)
 {
     switch (app) {
     case App::Watcher:
-        return QStringLiteral("highraven-reporter-tray");
+        return QStringLiteral("highraven-collector-tray");
     case App::Collector: // has no window
     case App::Ui:
         break;

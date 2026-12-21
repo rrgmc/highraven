@@ -122,7 +122,7 @@ private:
     void noteTurn(const AgentEvent &event);
 };
 
-// All sessions that are open on this machine, each with a file of its own in reporter/sessions. An
+// All sessions that are open on this machine, each with a file of its own in watcher/sessions. An
 // entry goes when its session ends, or after a day without an event, or a month while its process
 // is known: then Liveness says when it has ended. Only a session's own events
 // make one: whatever can outlive the session asks find(), which then gives nothing.

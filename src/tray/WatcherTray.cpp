@@ -262,14 +262,13 @@ std::function<void()> stop(Watcher &watcher, const OwnCollector *collector, cons
             return nullptr;
         }
         auto box = std::make_unique<QMessageBox>(
-            QMessageBox::Question, paths.titled(Tr::tr("Stop High Raven Reporter")),
+            QMessageBox::Question, paths.titled(Tr::tr("Stop High Raven Collector")),
             Tr::tr("%n other computers report to the collector of this computer.", nullptr, others),
             QMessageBox::Cancel);
         box->setObjectName(u"confirmStop"_s);
         box->setTextFormat(Qt::PlainText);
-        box->setInformativeText(
-            Tr::tr("Stopped, it stops the collector too. Their events wait on them until it is "
-                   "back."));
+        box->setInformativeText(Tr::tr("Their events wait on them until it is "
+                                       "back."));
         QAbstractButton *yes = box->addButton(Tr::tr("Stop"), QMessageBox::DestructiveRole);
         box->setDefaultButton(QMessageBox::Cancel);
         QObject::connect(yes, &QAbstractButton::clicked, &watcher,
@@ -291,7 +290,7 @@ Tray::Program watcherTray(Watcher &watcher, const AppPaths &paths, OwnCollector 
     }
     commands.append(settings(watcher, paths, collector));
     return {.app = App::Watcher,
-            .name = paths.titled(QStringLiteral("High Raven Reporter")),
+            .name = paths.titled(QStringLiteral("High Raven Collector")),
             .look =
                 [&watcher, collector] {
                     const TrayView view = watcherView(watcher.status());
@@ -303,14 +302,8 @@ Tray::Program watcherTray(Watcher &watcher, const AppPaths &paths, OwnCollector 
             .openUi = [&watcher] { watcher.openUi(); },
             .commands = commands,
             .switches = {pause(paths)},
-            .stopText = Tr::tr("S&top Reporter"),
-            .stop = stop(watcher, collector, paths),
-            .changingStopText =
-                [collector] {
-                    return collector && collector->role() != CollectorRole::Off
-                               ? Tr::tr("S&top Reporter and Collector")
-                               : Tr::tr("S&top Reporter");
-                }};
+            .stopText = Tr::tr("S&top Collector"),
+            .stop = stop(watcher, collector, paths)};
 }
 
 } // namespace highraven

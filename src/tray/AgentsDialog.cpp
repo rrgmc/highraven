@@ -65,7 +65,8 @@ AgentsDialog::AgentsDialog(const AppPaths &paths, const QString &home, QWidget *
     setWindowTitle(tr("Coding Agents"));
     auto *intro = dialogs::makeText(
         this, u"intro"_s,
-        tr("Reporter sees the sessions of the accounts that have its hooks. Each account of an "
+        tr("The collector sees the sessions of the accounts that have its hooks. Each account of "
+           "an "
            "agent has a config folder of its own. A dashboard names them, with Name Accounts... "
            "in the menu of its collector."));
     m_list = dialogs::makeList(this, u"folders"_s, {tr("Agent"), tr("Config folder"), tr("Hooks")});
@@ -334,7 +335,7 @@ void AgentsDialog::clear()
     const AgentAccount *folder = current();
     if (!folder)
         return;
-    change(tr("Removing..."), tr("Removed. Reporter sees no new sessions of this account."),
+    change(tr("Removing..."), tr("Removed. The collector sees no new sessions of this account."),
            [place = folder->folder](const AppPaths &paths, QString *error) {
                return clearAgentFolder(paths, place, error);
            });

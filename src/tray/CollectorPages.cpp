@@ -157,7 +157,7 @@ void CollectorPages::addNotifications()
     QFormLayout *form =
         m_window.addForm(u"notifications"_s, tr("Notifications"),
                          tr("What you are told of. Whether a computer shows it at all is set in "
-                            "its Reporter."));
+                            "its own settings."));
     QWidget *page = form->parentWidget();
     m_copied << dialogs::makeText(page, u"copiedNotifications"_s);
     form->addRow(m_copied.last());

@@ -45,24 +45,35 @@ std::filesystem::path HookPaths::spoolFolder() const
     return m_root / "spool";
 }
 
+// Until a program of this version has moved the folder of before 0.6.0 (platform/core/OldNames.h),
+// that one says whether tracking is paused.
+std::filesystem::path HookPaths::watcherFolder() const
+{
+    const std::filesystem::path folder = m_root / "watcher";
+    const std::filesystem::path old = m_root / "reporter";
+    std::error_code error;
+    return !std::filesystem::exists(folder, error) && std::filesystem::exists(old, error) ? old
+                                                                                          : folder;
+}
+
 std::filesystem::path HookPaths::watcherEndpointFile() const
 {
-    return m_root / "reporter" / "endpoint.json";
+    return watcherFolder() / "endpoint.json";
 }
 
 std::filesystem::path HookPaths::settingsFile() const
 {
-    return m_root / "reporter" / "hook.json";
+    return watcherFolder() / "hook.json";
 }
 
 std::filesystem::path HookPaths::watcherStartFile() const
 {
-    return m_root / "reporter" / "start.json";
+    return watcherFolder() / "start.json";
 }
 
 std::filesystem::path HookPaths::watcherLockFile() const
 {
-    return m_root / "reporter" / "instance.lock";
+    return watcherFolder() / "instance.lock";
 }
 
 } // namespace highraven

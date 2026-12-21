@@ -7,8 +7,8 @@
 namespace highraven
 {
 
-// One of our programs, such as "highraven-reporter", in a process of its own. It is ended when this
-// goes out of scope.
+// One of our programs, such as "highraven-collector", in a process of its own. It is ended when
+// this goes out of scope.
 class Program
 {
 public:

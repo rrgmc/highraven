@@ -1,4 +1,4 @@
 highraven_add_program(highraven-collector
-    DESCRIPTION "High Raven Collector"
+    DESCRIPTION "High Raven Collector, without an icon"
     SOURCES main.cpp
-    LIBRARIES highraven_collector_core)
+    LIBRARIES highraven_headless)

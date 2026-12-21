@@ -62,7 +62,7 @@ QString findClaude(const QString &configured, const QProcessEnvironment &environ
         return found;
     if (error)
         *error = QStringLiteral("claude was not found; name it as \"claude\" in the \"summaries\" "
-                                "of Reporter's config.json");
+                                "of watcher/config.json");
     return {};
 }
 

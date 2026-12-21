@@ -126,7 +126,7 @@ inline std::unique_ptr<Program> runWatcher(const Machine &machine)
     auto watcher = machine.command({u"run"_s});
     watcher->start();
     if (!watcher->waitForOutput("running for"))
-        qWarning("Reporter did not start: %s", watcher->errorOutput().constData());
+        qWarning("Watcher did not start: %s", watcher->errorOutput().constData());
     return watcher;
 }
 

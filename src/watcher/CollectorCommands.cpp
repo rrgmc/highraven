@@ -310,7 +310,7 @@ int moveToACollector(const AppPaths &paths, const QString &address)
         request.insert("address"_L1, address);
     const auto answer = askProgram(paths, App::Watcher, request, 30s);
     if (!answer)
-        return failed(u"Reporter does not run: start it first, with `start`"_s);
+        return failed(u"the collector does not run: start it first, with `start`"_s);
     if (!answer->value("ok"_L1).toBool())
         return failed(answer->value("error"_L1).toString());
     const QJsonObject moves = answer->value("moves"_L1).toObject();
@@ -364,8 +364,8 @@ int moveToACollector(const AppPaths &paths, const QString &address)
         if (moved && moved->value("ok"_L1).toBool()) {
             printLine(u"This computer uses %1 now, in place of %2."_s.arg(to, from));
         } else {
-            code =
-                failed(moved ? moved->value("error"_L1).toString() : u"Reporter did not answer"_s);
+            code = failed(moved ? moved->value("error"_L1).toString()
+                                : u"the collector did not answer"_s);
         }
     }
     return code;

@@ -22,6 +22,11 @@ InstanceLock::InstanceLock(const AppPaths &paths, App app)
 {
 }
 
+InstanceLock::InstanceLock(const QString &folder)
+    : m_folder(folder), m_file(folder + QStringLiteral("/instance.lock"))
+{
+}
+
 InstanceLock::~InstanceLock()
 {
     release();

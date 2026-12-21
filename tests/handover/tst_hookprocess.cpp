@@ -396,7 +396,7 @@ void HookProcessTest::startsWatcher()
 #ifdef _WIN32
     // Its file can be removed once the process is gone, a moment after the lock.
     const QString program =
-        QFileInfo(copy.hook()).path() + QStringLiteral("/highraven-reporter.exe");
+        QFileInfo(copy.hook()).path() + QStringLiteral("/highraven-collector.exe");
     QTRY_VERIFY_WITH_TIMEOUT(!QFile::exists(program) || QFile::remove(program), 60000);
 #endif
 }

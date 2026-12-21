@@ -1,6 +1,7 @@
 #include "platform/channel/TakeOver.h"
 #include "platform/core/Autostart.h"
 #include "platform/core/Console.h"
+#include "platform/core/OldNames.h"
 #include "platform/core/Resident.h"
 #include "platform/core/StartOptions.h"
 #include "platform/gui/GuiApplication.h"
@@ -10,6 +11,7 @@
 #include "watcher/Watcher.h"
 
 #include <QApplication>
+#include <QMessageBox>
 #include <QSessionManager>
 
 #include <utility>
@@ -18,7 +20,7 @@ using namespace highraven;
 
 int main(int argc, char *argv[])
 {
-    const QString program = QStringLiteral("highraven-reporter-tray");
+    const QString program = QStringLiteral("highraven-collector-tray");
     const StartOptions options = StartOptions::parse(programArguments(argc, argv));
     if (const auto code = options.answer(program))
         return *code;
@@ -29,6 +31,11 @@ int main(int argc, char *argv[])
         return 1;
     }
     const AppPaths paths(options.dataFolder);
+    if (QString error; !moveOldFolders(paths, &error)) {
+        printErrorLine(program + QStringLiteral(": ") + error);
+        QMessageBox::critical(nullptr, paths.titled(QStringLiteral("High Raven Collector")), error);
+        return 1;
+    }
     setUpGuiApplication(paths, App::Watcher);
     QApplication::setQuitOnLastWindowClosed(false);
     Watcher watcher(paths, Watcher::systemOptions(paths, true));
@@ -43,10 +50,11 @@ int main(int argc, char *argv[])
         // For a collector that started at sign-in before: the app starts it now.
         own.appToSignIn = [&watcher](QString *error) {
             const Autostart *entry = watcher.autostart();
-            return !entry || entry->state() != Autostart::State::Off ||
-                   watcher.setAutostart(true, error);
+            return !entry || entry->state() == Autostart::State::On ||
+                   entry->state() == Autostart::State::Refused || watcher.setAutostart(true, error);
         };
         collector = std::make_unique<OwnCollector>(paths, std::move(own));
+        watcher.takeOldSignIn(); // after the first start, which looks at the entry too
         tray = std::make_unique<Tray>(watcherTray(watcher, paths, collector.get()), systemTray(),
                                       Tray::Timing());
         // On Windows nothing else tells the collector of a sign-out. On macOS a quit comes this

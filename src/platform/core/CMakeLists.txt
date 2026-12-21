@@ -12,6 +12,7 @@ highraven_add_library(highraven_platform_core
     LaunchAgentAutostart.cpp LaunchAgentAutostart.h
     LineReader.cpp LineReader.h
     LogFile.cpp LogFile.h
+    OldNames.cpp OldNames.h
     PrivateFiles.h
     PrivateWrite.cpp PrivateWrite.h
     ProcessIdentity.cpp ProcessIdentity.h

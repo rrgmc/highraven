@@ -1,4 +1,4 @@
-// Stands in for highraven-reporter in the tests: it takes the events as Watcher does, and writes
+// Stands in for highraven-collector in the tests: it takes the events as Watcher does, and writes
 // their numbers to "recorded" in the data folder. It ends when that folder holds "quit", or by
 // itself after two minutes.
 #include "platform/core/Console.h"

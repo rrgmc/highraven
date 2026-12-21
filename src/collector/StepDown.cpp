@@ -123,8 +123,8 @@ void StepDown::answer(qint64 machine, bool allow, Then then)
     }
     if (then == Then::Secondary && !m_machines.hasLocal()) {
         throw RequestError(RequestError::Kind::Conflict,
-                           u"no Reporter beside this collector reports to it, so it has no "
-                           "computer that could move: it can only be turned off"_s);
+                           u"this computer's own sessions do not come to this collector, so it "
+                           "has no computer that could move: it can only be turned off"_s);
     }
     const Time now = m_clock();
     const CollectorConfig::Replacement by{asked->collector.name, asked->collector.id,

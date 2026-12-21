@@ -18,7 +18,6 @@
 #include "collector/SettingsDesk.h"
 #include "discovery/DiscoveryResponder.h"
 #include "paired/PairedList.h"
-#include "platform/channel/AutostartCommand.h"
 #include "platform/channel/ProgramChannel.h"
 #include "platform/core/PrivateFiles.h"
 #include "secure/LocalPairing.h"
@@ -64,11 +63,6 @@ NtfyAddress phoneOf(const CollectorConfig &config)
 }
 
 } // namespace
-
-Collector::Options Collector::systemOptions(const AppPaths &paths)
-{
-    return {.autostart = systemAutostart(paths, App::Collector)};
-}
 
 Collector::Collector(const AppPaths &paths, Options options, QObject *parent)
     : QObject(parent), m_paths(paths), m_options(std::move(options)), m_lock(paths, App::Collector)
@@ -520,8 +514,6 @@ QJsonObject Collector::answer(const QJsonObject &request)
     }
     // "giveWay", from the collector's own app of 0.4.0 (platform/channel/TakeOver.h), is unknown:
     // so that app ends, and leaves the collector that the one app keeps running.
-    if (action == "autostart"_L1)
-        return answerAutostart(request, m_options.autostart.get());
     return {{"ok"_L1, false}, {"error"_L1, u"unknown"_s}};
 }
 

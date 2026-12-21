@@ -26,7 +26,7 @@ QString folderName(App app)
 {
     switch (app) {
     case App::Watcher:
-        return QStringLiteral("reporter");
+        return QStringLiteral("watcher");
     case App::Collector:
         return QStringLiteral("collector");
     case App::Ui:

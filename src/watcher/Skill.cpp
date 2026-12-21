@@ -17,7 +17,14 @@ namespace
 {
 
 // How a file of ours is known.
-const QString kMark = QStringLiteral("Written by highraven-reporter skill");
+const QString kMark = QStringLiteral("Written by highraven-collector skill");
+// And one that a version before 0.6.0 wrote.
+const QString kOldMark = QStringLiteral("Written by highraven-reporter skill");
+
+bool isOurs(const QString &text)
+{
+    return text.contains(kMark) || text.contains(kOldMark);
+}
 
 const QString kText = QStringLiteral(R"(---
 name: %NAME%
@@ -92,7 +99,7 @@ bool writeSkill(const QString &configFolder, const SkillSetup &setup, bool force
         return false;
     const QString path = skillFile(configFolder);
     QFile old(path);
-    if (old.open(QIODevice::ReadOnly) && !force && !old.readAll().contains(kMark.toUtf8())) {
+    if (old.open(QIODevice::ReadOnly) && !force && !isOurs(QString::fromUtf8(old.readAll()))) {
         if (error)
             *error = u"%1 was written by someone else; --force replaces it"_s.arg(
                 QDir::toNativeSeparators(path));
@@ -115,7 +122,7 @@ bool readSkill(const QString &configFolder, QString *text)
     if (!file.open(QIODevice::ReadOnly))
         return false;
     *text = QString::fromUtf8(file.readAll());
-    return text->contains(kMark);
+    return isOurs(*text);
 }
 
 bool removeSkill(const QString &configFolder, QString *error)

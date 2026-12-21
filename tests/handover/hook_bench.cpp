@@ -138,6 +138,6 @@ int main(int argc, char *argv[])
     const bool done = measure("one at a time, 2 KB", count, 1, 2000, true) &&
                       measure("one at a time, 100 KB", count, 1, 100000, true) &&
                       measure("four at a time, 2 KB", count, 4, 2000, true) &&
-                      measure("no Reporter, 2 KB", count, 1, 2000, false);
+                      measure("no Watcher, 2 KB", count, 1, 2000, false);
     return done ? 0 : 1;
 }

@@ -130,6 +130,8 @@ void ScriptedDayTest::initTestCase()
                                             {"heartbeat_seconds"_L1, 0}}) // so that all are sent
                       .toJson()));
 
+    // Or what a hook starts would store the board too, which the test starts and stops itself.
+    QVERIFY(write(m_paths->configFile(App::Collector), R"({"role": "off"})"));
     // Paired on an earlier day, by itself, as they share a computer: without a collector, events
     // are for nobody.
     QVERIFY(useSystemTls());
@@ -157,9 +159,9 @@ void ScriptedDayTest::cleanupTestCase()
     }
     m_tray.reset();
     m_collector.reset();
-    QVERIFY2(!isWatcherRunning(), "a Reporter was left running");
+    QVERIFY2(!isWatcherRunning(), "a Watcher was left running");
     if (m_failed) {
-        QFile log(m_paths->dataFolder(App::Watcher) + u"/reporter.log"_s);
+        QFile log(m_paths->dataFolder(App::Watcher) + u"/watcher.log"_s);
         if (log.open(QIODevice::ReadOnly))
             qInfo("%s", log.readAll().constData());
     }
@@ -201,7 +203,8 @@ void ScriptedDayTest::hook(const QString &session, const QString &name, const QJ
 std::unique_ptr<Program> ScriptedDayTest::watcherCommand(const QString &command) const
 {
     return std::make_unique<Program>(
-        u"highraven-reporter"_s, QStringList{u"--data"_s, at(u"data"_s), command}, at(u"home"_s));
+        u"highraven-collector"_s, QStringList{u"--data"_s, at(u"data"_s), command, u"watching"_s},
+        at(u"home"_s));
 }
 
 void ScriptedDayTest::tellWatcher(const QString &command) const
@@ -214,7 +217,8 @@ void ScriptedDayTest::tellWatcher(const QString &command) const
 void ScriptedDayTest::startCollector()
 {
     m_collector = std::make_unique<Program>(
-        u"highraven-collector"_s, QStringList{u"--data"_s, at(u"data"_s), u"run"_s}, at(u"home"_s));
+        u"highraven-collector"_s, QStringList{u"--data"_s, at(u"data"_s), u"run"_s, u"storing"_s},
+        at(u"home"_s));
     m_collector->start();
     QVERIFY2(m_collector->waitForOutput("running for"), m_collector->errorOutput().constData());
 }
@@ -387,7 +391,7 @@ void ScriptedDayTest::theTrayTakesOver()
     hook(u"goes-on"_s, u"UserPromptSubmit"_s);
     hook(u"taken-over"_s, u"UserPromptSubmit"_s);
     hook(u"taken-over"_s, u"Stop"_s, reply(u"Done."_s));
-    m_tray = std::make_unique<Program>(u"highraven-reporter-tray"_s,
+    m_tray = std::make_unique<Program>(u"highraven-collector-tray"_s,
                                        QStringList{u"--data"_s, at(u"data"_s)}, at(u"home"_s));
     m_tray->start();
     // Through the whole change, so some find neither of the two.

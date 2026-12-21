@@ -79,8 +79,8 @@ struct FakeLaunchd {
         }
         if (command == "print-disabled"_L1)
             return {true, u"disabled services = {\n\t\"com.example.other\" => disabled\n"
-                          "\t\"com.example.reporter\" => %1\n}"_s.arg(disabled ? u"disabled"_s
-                                                                               : u"enabled"_s)};
+                          "\t\"com.example.watcher\" => %1\n}"_s.arg(disabled ? u"disabled"_s
+                                                                              : u"enabled"_s)};
         commands << arguments.join(u' ');
         if (command == "enable"_L1)
             disabled = false;
@@ -99,7 +99,7 @@ struct FakeLaunchd {
 
 AutostartEntry entry(const QString &program)
 {
-    return {u"com.example.reporter"_s, u"Example Reporter"_s, program};
+    return {u"com.example.watcher"_s, u"Example Watcher"_s, program};
 }
 
 } // namespace
@@ -170,14 +170,14 @@ void AutostartTest::uiEntryPassesHidden()
 void AutostartTest::windows()
 {
     Values values;
-    RunKeyAutostart autostart(entry(u"C:/My Apps/reporter.exe"_s),
+    RunKeyAutostart autostart(entry(u"C:/My Apps/watcher.exe"_s),
                               std::make_unique<FakeRegistry>(values));
-    const QString run = RunKeyAutostart::kRunKey + u"|Example Reporter"_s;
-    const QString approved = RunKeyAutostart::kApprovedKey + u"|Example Reporter"_s;
+    const QString run = RunKeyAutostart::kRunKey + u"|Example Watcher"_s;
+    const QString approved = RunKeyAutostart::kApprovedKey + u"|Example Watcher"_s;
     QCOMPARE(autostart.state(), State::Off);
     QString error;
     QVERIFY(autostart.setOn(true, &error));
-    QCOMPARE(values.texts.value(run), u"\"C:\\My Apps\\reporter.exe\""_s);
+    QCOMPARE(values.texts.value(run), u"\"C:\\My Apps\\watcher.exe\""_s);
     QCOMPARE(autostart.state(), State::On);
 
     // Task Manager turned it off, and on again.
@@ -189,7 +189,7 @@ void AutostartTest::windows()
     QVERIFY(autostart.setOn(true, &error));
     QCOMPARE(autostart.state(), State::On);
 
-    values.texts[run] = u"\"D:\\old\\reporter.exe\""_s;
+    values.texts[run] = u"\"D:\\old\\watcher.exe\""_s;
     QCOMPARE(autostart.state(), State::Other);
     QVERIFY(autostart.setOn(true, &error));
     QCOMPARE(autostart.state(), State::On);
@@ -203,7 +203,7 @@ void AutostartTest::windows()
 void AutostartTest::windowsSaysWhatWentWrong()
 {
     Values values{.texts = {}, .binaries = {}, .refuses = true};
-    RunKeyAutostart autostart(entry(u"C:/reporter.exe"_s), std::make_unique<FakeRegistry>(values));
+    RunKeyAutostart autostart(entry(u"C:/watcher.exe"_s), std::make_unique<FakeRegistry>(values));
     QString error;
     QVERIFY(!autostart.setOn(true, &error));
     QCOMPARE(error, u"refused"_s);
@@ -213,7 +213,7 @@ void AutostartTest::windowsSaysWhatWentWrong()
 void AutostartTest::linuxDesktop()
 {
     const QTemporaryDir folder;
-    XdgAutostart autostart(entry(u"/opt/example/reporter"_s), folder.filePath(u"new/autostart"_s));
+    XdgAutostart autostart(entry(u"/opt/example/watcher"_s), folder.filePath(u"new/autostart"_s));
     QCOMPARE(autostart.state(), State::Off);
     QString error;
     QVERIFY2(autostart.setOn(true, &error), qPrintable(error));
@@ -222,8 +222,8 @@ void AutostartTest::linuxDesktop()
     QVERIFY(file.open(QIODevice::ReadOnly));
     QByteArray text = file.readAll();
     file.close();
-    QVERIFY(text.startsWith("[Desktop Entry]\nType=Application\nName=Example Reporter\n"));
-    QVERIFY(text.contains("\nExec=\"/opt/example/reporter\"\n"));
+    QVERIFY(text.startsWith("[Desktop Entry]\nType=Application\nName=Example Watcher\n"));
+    QVERIFY(text.contains("\nExec=\"/opt/example/watcher\"\n"));
 
     const auto write = [&file](const QByteArray &content) {
         return file.open(QIODevice::WriteOnly) && file.write(content) >= 0 && file.flush() &&
@@ -246,14 +246,14 @@ void AutostartTest::linuxDesktop()
 void AutostartTest::linuxQuotesTheProgram()
 {
     const QTemporaryDir folder;
-    XdgAutostart autostart(entry(uR"(/opt/a "b" $c\d 100%/reporter)"_s), folder.path());
+    XdgAutostart autostart(entry(uR"(/opt/a "b" $c\d 100%/watcher)"_s), folder.path());
     QString error;
     QVERIFY(autostart.setOn(true, &error));
     QCOMPARE(autostart.state(), State::On);
     QFile file(autostart.file());
     QVERIFY(file.open(QIODevice::ReadOnly));
     const QByteArray text = file.readAll();
-    QVERIFY2(text.contains(R"(Exec="/opt/a \\"b\\" \\$c\\\\d 100%%/reporter")"), text);
+    QVERIFY2(text.contains(R"(Exec="/opt/a \\"b\\" \\$c\\\\d 100%%/watcher")"), text);
 }
 
 namespace
@@ -261,7 +261,7 @@ namespace
 
 struct Mac {
     explicit Mac(int patienceMs = 10000)
-        : autostart(entry(u"/Applications/A & B.app/Contents/MacOS/reporter"_s),
+        : autostart(entry(u"/Applications/A & B.app/Contents/MacOS/watcher"_s),
                     {.folder = folder.filePath(u"LaunchAgents"_s),
                      .home = u"/Users/me"_s,
                      .user = 501,
@@ -284,7 +284,7 @@ void AutostartTest::mac()
     QCOMPARE(mac.autostart.state(), State::Off);
     QVERIFY2(mac.autostart.setOn(true, &mac.error), qPrintable(mac.error));
     QCOMPARE(mac.autostart.state(), State::On);
-    QCOMPARE(mac.launchd.commands, (QStringList{u"enable gui/501/com.example.reporter"_s,
+    QCOMPARE(mac.launchd.commands, (QStringList{u"enable gui/501/com.example.watcher"_s,
                                                 u"bootstrap gui/501 "_s + mac.autostart.file()}));
     QVERIFY(mac.launchd.running);
 
@@ -296,14 +296,14 @@ void AutostartTest::mac()
     mac.launchd.running = false;
     mac.launchd.commands.clear();
     QVERIFY(mac.autostart.setOn(false, &mac.error));
-    QCOMPARE(mac.launchd.commands, QStringList{u"bootout gui/501/com.example.reporter"_s});
+    QCOMPARE(mac.launchd.commands, QStringList{u"bootout gui/501/com.example.watcher"_s});
     QCOMPARE(mac.autostart.state(), State::Off);
     QVERIFY(!QFile::exists(mac.autostart.file()));
 
     QVERIFY(QDir().mkpath(mac.folder.filePath(u"LaunchAgents"_s)));
     QFile other(mac.autostart.file());
     QVERIFY(other.open(QIODevice::WriteOnly));
-    other.write("<string>/Applications/Old.app/Contents/MacOS/reporter</string>");
+    other.write("<string>/Applications/Old.app/Contents/MacOS/watcher</string>");
     other.close();
     QCOMPARE(mac.autostart.state(), State::Other);
 }
@@ -318,7 +318,7 @@ void AutostartTest::macLeavesARunningProgramAlone()
     QVERIFY(mac.launchd.commands.isEmpty());
     QCOMPARE(mac.autostart.state(), State::Off); // from the next logon on
     QVERIFY(mac.autostart.setOn(true, &mac.error));
-    QCOMPARE(mac.launchd.commands, QStringList{u"enable gui/501/com.example.reporter"_s});
+    QCOMPARE(mac.launchd.commands, QStringList{u"enable gui/501/com.example.watcher"_s});
     QCOMPARE(mac.autostart.state(), State::On);
 }
 
@@ -352,7 +352,7 @@ void AutostartTest::macWritesAPropertyList()
             texts << xml.text().toString();
     }
     QVERIFY2(!xml.hasError(), qPrintable(xml.errorString()));
-    QVERIFY(texts.contains("/Applications/A & B.app/Contents/MacOS/reporter"_L1));
+    QVERIFY(texts.contains("/Applications/A & B.app/Contents/MacOS/watcher"_L1));
     const qsizetype keepAlive = texts.indexOf("KeepAlive"_L1);
     QCOMPARE(texts.value(keepAlive + 1), u"SuccessfulExit"_s);
     const QString path = texts.value(texts.indexOf("PATH"_L1) + 1);

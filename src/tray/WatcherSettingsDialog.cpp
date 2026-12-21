@@ -57,8 +57,8 @@ WatcherSettingsDialog::WatcherSettingsDialog(Watcher &watcher, const AppPaths &p
       m_collector(collector),
       m_paths(paths)
 {
-    setObjectName(u"reporterSettings"_s);
-    setWindowTitle(paths.titled(collector ? tr("High Raven Settings") : tr("Reporter Settings")));
+    setObjectName(u"collectorSettings"_s);
+    setWindowTitle(paths.titled(tr("Collector Settings")));
     // It can have been edited by hand since Watcher started.
     QString error;
     if (const auto config = WatcherConfig::load(paths, error))
@@ -94,15 +94,15 @@ bool WatcherSettingsDialog::isLoaded() const
 void WatcherSettingsDialog::addCollector(const AppPaths &paths)
 {
     QFormLayout *form = addForm(
-        kCollectorPage, tr("Collector"),
-        tr("A collector keeps the sessions of the computers that report to it, for the "
-           "dashboards. One computer is enough: the others report to its collector, and need "
-           "none of their own."));
+        kCollectorPage, tr("Role"),
+        tr("One of your computers keeps the sessions of all of them, for the dashboards: the "
+           "primary. The others send theirs to it."));
     QWidget *page = form->parentWidget();
     m_role = new QComboBox(page);
     m_role->setObjectName(u"role"_s);
-    m_role->addItem(tr("Primary: the collector of my computers"), int(CollectorRole::Primary));
-    m_role->addItem(tr("Off: this computer reports to another one's"), int(CollectorRole::Off));
+    m_role->addItem(tr("Primary: keeps the sessions of my computers"), int(CollectorRole::Primary));
+    m_role->addItem(tr("Sends only: to the collector of another computer"),
+                    int(CollectorRole::Off));
     // Becoming one comes with the primary's yes, and the primary in its place with Make This the
     // Primary (docs/one-app.md, "Becoming a secondary").
     if (m_collector->role() != CollectorRole::Secondary) {
@@ -211,10 +211,10 @@ void WatcherSettingsDialog::showRoleChange()
     const auto wanted = CollectorRole(m_role->currentData().toInt());
     QString text;
     if (wanted == CollectorRole::Off) {
-        text = tr("OK stops the collector of this computer. Its data stays, and the computers "
+        text = tr("OK stops keeping the sessions here. Its data stays, and the computers "
                   "that report to it keep their events until it is back.");
     } else if (wanted == CollectorRole::Primary) {
-        text = tr("OK starts the collector of this computer. Its settings are here then.");
+        text = tr("OK starts keeping the sessions here. The settings for that are here then.");
     } else if (m_primary->currentIndex() >= 0) {
         // docs/one-app.md, "Becoming a secondary".
         const QString primary = dialogs::shortName(this, m_primary->currentData().toString());
@@ -522,7 +522,7 @@ void WatcherSettingsDialog::addGeneral()
     QWidget *page = form->parentWidget();
     const Autostart *autostart = m_watcher.autostart();
     m_startedAtSignIn = autostart && autostart->state() == Autostart::State::On;
-    m_startAtSignIn = new QCheckBox(tr("Start Reporter when I &sign in"), page);
+    m_startAtSignIn = new QCheckBox(tr("Start the collector when I &sign in"), page);
     m_startAtSignIn->setObjectName(u"startAtSignIn"_s);
     m_startAtSignIn->setChecked(m_startedAtSignIn);
     m_startAtSignIn->setEnabled(autostart != nullptr);

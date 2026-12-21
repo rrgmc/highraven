@@ -133,7 +133,7 @@ void CollectorSenderTest::sends()
     const FakeCollector::Request &post = m_collector->requests[1];
     QCOMPARE(post.method, "POST");
     QCOMPARE(post.path, "/events");
-    QCOMPARE(post.headers.value("authorization"), "Bearer reporter-home");
+    QCOMPARE(post.headers.value("authorization"), "Bearer watcher-home");
     QCOMPARE(post.headers.value("highraven-protocol"), "1");
     QCOMPARE(post.headers.value("content-type"), "application/json");
     send(4, 4); // and nothing is asked again while all is well
@@ -312,7 +312,7 @@ void CollectorSenderTest::eachCollectorOnItsOwn()
     QTRY_COMPARE(second.taken, ids(1, 3));
     QCOMPARE(sender().queue().count(), 3);
     for (const FakeCollector::Request &request : std::as_const(second.requests))
-        QCOMPARE(request.headers.value("authorization"), "Bearer reporter-work");
+        QCOMPARE(request.headers.value("authorization"), "Bearer watcher-work");
     QTRY_VERIFY(!sender().lastError().isEmpty());
     m_collector->isAway = false;
     QTRY_COMPARE(m_collector->taken, ids(1, 3));

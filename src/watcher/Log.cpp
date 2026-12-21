@@ -3,6 +3,6 @@
 namespace highraven
 {
 
-Q_LOGGING_CATEGORY(watcherLog, "highraven.reporter")
+Q_LOGGING_CATEGORY(watcherLog, "highraven.watcher")
 
 } // namespace highraven

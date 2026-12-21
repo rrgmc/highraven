@@ -254,7 +254,7 @@ struct Pictures {
         drawTrayIcons(folder.filePath(theme + "-tray-icons.png"), theme == "dark");
         Tray::Program program;
         program.app = App::Watcher;
-        program.name = "High Raven Reporter";
+        program.name = "High Raven Collector";
         program.look = [] {
             return TrayView{.health = TrayView::Health::Waiting,
                             .lines = {"home: connected", "laptop: not reached, 12 events wait"}};
@@ -263,7 +263,7 @@ struct Pictures {
         program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
                             {.text = "&Settings...", .run = [] {}}};
         program.switches = {{.text = "&Pause tracking", .state = [] { return false; }, .set = {}}};
-        program.stopText = "S&top Reporter";
+        program.stopText = "S&top Collector";
         program.stop = [] {};
         // No place for an icon: only the menu is drawn.
         TrayPlace none;
@@ -276,19 +276,19 @@ struct Pictures {
             return TrayView{
                 .health = TrayView::Health::Good,
                 .lines = {"home: connected",
-                          "This computer's collector: running, 2 other computers report to it"}};
+                          "Sessions kept on this computer: running, 2 other computers report to it"}};
         };
         program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
                             {.text = "&Pair a Machine...", .run = [] {}},
                             {.text = "&Settings...", .run = [] {}}};
-        program.stopText = "S&top Reporter and Collector";
+        program.stopText = "S&top Collector";
         Tray app(program, none, Tray::Timing());
         take(app.menu(), "tray-menu-app");
         program.look = [] {
             return TrayView{
                 .health = TrayView::Health::Trouble,
                 .lines = {"home: not reached, 3 events wait",
-                          "This computer's collector stopped, and starts again in 1 min",
+                          "Keeping the sessions on this computer stopped, and starts again in 1 min",
                           "config.json: \"port\" is not a port"}};
         };
         program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
@@ -1008,9 +1008,9 @@ struct Pictures {
         QDir().mkpath(home + "/.claude/projects");
         Watcher watcher(paths, Watcher::Options());
         if (watcher.start() != InstanceLock::Result::Taken)
-            qWarning("no Reporter: %s", qPrintable(watcher.errorString()));
+            qWarning("no Watcher: %s", qPrintable(watcher.errorString()));
         WatcherSettingsDialog ofWatcher(watcher, paths, home);
-        pages(ofWatcher, "settings-reporter-");
+        pages(ofWatcher, "settings-collector-");
         ofWatcher.hide();
 
         Collector collector(paths, Collector::Options());

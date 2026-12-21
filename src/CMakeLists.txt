@@ -19,5 +19,6 @@ add_subdirectory(watcher)      # Core, Network
 add_subdirectory(forge)         # Core, Network
 add_subdirectory(collector)     # Core, Network, HttpServer, Sql
 add_subdirectory(tray)          # Widgets
+add_subdirectory(headless)      # Core, Network, HttpServer, Sql
 add_subdirectory(ui/data)       # Core, Network
 add_subdirectory(ui)            # Widgets, Network, Svg

@@ -7,6 +7,7 @@
 #include "platform/core/ChildProcess.h"
 #include "platform/core/Console.h"
 #include "platform/core/InstanceLock.h"
+#include "platform/core/OldNames.h"
 #include "platform/core/Programs.h"
 #include "platform/core/StartOptions.h"
 #include "watcher/Agent.h"
@@ -48,10 +49,6 @@ namespace highraven
 
 using namespace std::chrono_literals;
 using namespace Qt::StringLiterals;
-
-const char kWatcherUsage[] = "run|start|stop|status|pause|resume|pair|collectors|move|autostart|"
-                             "install|uninstall|skill|summary|link|"
-                             "summarize [options]";
 
 namespace
 {
@@ -144,13 +141,15 @@ QJsonObject readEndpoint(const AppPaths &paths)
 
 int start(Command &command)
 {
+    command.option(u"only"_s);
     if (!command.parse())
         return command.wrong();
     if (isRunning(command.paths()))
         return Command::done(u"already running"_s);
     QString error;
     // It would say so where nobody looks.
-    if (!WatcherConfig::load(command.paths(), error) || !startWatcher(command.paths(), &error))
+    if (!WatcherConfig::load(command.paths(), error) ||
+        !startWatcher(command.paths(), &error, command.isSet(u"only"_s)))
         return command.failed(error);
     const QDeadlineTimer deadline(kStartTime);
     while (!deadline.hasExpired()) {
@@ -160,7 +159,7 @@ int start(Command &command)
         QThread::msleep(50);
     }
     return command.failed(u"it did not start; its log may say why: %1"_s.arg(
-        native(command.paths().dataFolder(App::Watcher) + u"/reporter.log"_s)));
+        native(command.paths().dataFolder(App::Watcher) + u"/watcher.log"_s)));
 }
 
 int stop(Command &command)
@@ -214,7 +213,7 @@ void printStatus(const QJsonObject &status, const AppPaths &paths)
         QString::number(status.value("in_hand"_L1).toInteger())));
     const QJsonArray collectors = status.value("collectors"_L1).toArray();
     if (collectors.isEmpty())
-        printLine(u"no collector is paired, so nothing is sent anywhere: run `pair`"_s);
+        printLine(u"no collector is paired, so nothing is sent anywhere: run `connect`"_s);
     for (const QJsonValue &collector : collectors) {
         printLine(u"collector \"%1\" at %2: %3%4, %5 events waiting (%6), last sent %7"_s.arg(
             collector["name"_L1].toString(), collector["address"_L1].toString(),
@@ -453,7 +452,7 @@ int skill(Command &command)
     command.option(u"force"_s);
     if (!command.parse())
         return command.wrong();
-    const SkillSetup setup{.program = programFile(u"highraven-reporter"_s),
+    const SkillSetup setup{.program = programFile(u"highraven-collector"_s),
                            .dataOption = command.paths().arguments()};
     QString error;
     const QString folder = command.value(u"dir"_s);
@@ -495,7 +494,7 @@ bool handOver(const AppPaths &paths, const HandOver &event, QString *how, QStrin
     }
     if (!Spool(paths).write(event, error))
         return false;
-    *how = u"kept until Reporter runs"_s;
+    *how = u"kept until the collector runs"_s;
     // Whether it starts or not, the event is safe.
     if (!endpoint.value("stopped"_L1).toBool() && !isRunning(paths))
         startWatcher(paths, nullptr);
@@ -603,7 +602,7 @@ int summarize(Command &command)
                                     {"dry_run"_L1, command.isSet(u"dry-run"_s)}},
                                    kSummaryTime);
     if (!answer)
-        return command.failed(u"Reporter does not run, or did not answer"_s);
+        return command.failed(u"the collector does not run, or did not answer"_s);
     if (!answer->value("ok"_L1).toBool())
         return command.failed(answer->value("error"_L1).toString());
     return Command::done(answer->value("summary"_L1).toString());
@@ -611,10 +610,23 @@ int summarize(Command &command)
 
 } // namespace
 
+bool isWatcherCommand(const QString &command)
+{
+    static const QStringList all{u"start"_s,     u"stop"_s,       u"status"_s,   u"pause"_s,
+                                 u"resume"_s,    u"install"_s,    u"skill"_s,    u"uninstall"_s,
+                                 u"summary"_s,   u"link"_s,       u"connect"_s,  u"move"_s,
+                                 u"summarize"_s, u"collectors"_s, u"autostart"_s};
+    return all.contains(command);
+}
+
 int runWatcherCommand(const QString &program, const AppPaths &paths, const QStringList &arguments)
 {
     if (arguments.value(0) == "autostart"_L1) {
         const auto autostart = systemAutostart(paths, App::Watcher);
+        if (const auto old = oldSignIn(paths); old && autostart) {
+            if (QString error; !moveSignIn(*old, *autostart, &error))
+                printErrorLine(program + u": "_s + error);
+        }
         // The headless package of Linux has no version with an icon.
         if (autostart && arguments.value(1) == "on"_L1 && !QFileInfo(trayProgram()).isFile()) {
             printErrorLine(program +
@@ -649,7 +661,7 @@ int runWatcherCommand(const QString &program, const AppPaths &paths, const QStri
         {"summarize"_L1, summarize},
     };
     // These take more than options.
-    if (arguments.value(0) == "pair"_L1 && arguments.size() <= 2)
+    if (arguments.value(0) == "connect"_L1 && arguments.size() <= 2)
         return pairWithACollector(paths, arguments.value(1));
     if (arguments.value(0) == "move"_L1 && arguments.size() <= 2)
         return moveToACollector(paths, arguments.value(1));
@@ -668,7 +680,7 @@ int runWatcherCommand(const QString &program, const AppPaths &paths, const QStri
     return wrongUsage(program,
                       arguments.isEmpty() ? u"expected a command"_s
                                           : u"unknown command \"%1\""_s.arg(arguments.first()),
-                      QLatin1StringView(kWatcherUsage));
+                      {});
 }
 
 } // namespace highraven

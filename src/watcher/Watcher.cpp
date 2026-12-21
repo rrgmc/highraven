@@ -5,10 +5,12 @@
 #include "platform/channel/AutostartCommand.h"
 #include "platform/channel/ProgramChannel.h"
 #include "platform/core/LogFile.h"
+#include "platform/core/OldNames.h"
 #include "platform/core/ProcessWatch.h"
 #include "platform/core/Programs.h"
 #include "platform/core/SystemChanges.h"
 #include "watcher/AccountIds.h"
+#include "watcher/AgentSetup.h"
 #include "watcher/BrokenTurns.h"
 #include "watcher/Liveness.h"
 #include "watcher/Log.h"
@@ -74,7 +76,7 @@ InstanceLock::Result Watcher::start()
     m_error = m_lock.errorString();
     if (result != InstanceLock::Result::Taken)
         return result;
-    m_logging = logToFile(m_paths.dataFolder(App::Watcher) + u"/reporter.log"_s) || m_logging;
+    m_logging = logToFile(m_paths.dataFolder(App::Watcher) + u"/watcher.log"_s) || m_logging;
     if (startWork())
         return result;
     qCWarning(watcherLog).noquote() << "cannot start:" << m_error;
@@ -99,7 +101,7 @@ bool Watcher::startWork()
     if (!config)
         return false;
     m_config = *config;
-    m_ecAppLog.start(m_config.ecapplog, u"highraven-reporter"_s, u"reporter"_s);
+    m_ecAppLog.start(m_config.ecapplog, u"highraven-collector"_s, u"watcher"_s);
     m_cache = std::make_unique<SessionCache>(m_paths);
     if (!m_cache->load(now, &m_error))
         return false;
@@ -150,6 +152,12 @@ bool Watcher::startWork()
     m_since = now;
     m_running = true;
     noteWhatToStart();
+    if (needsRenewal(m_paths)) {
+        const QStringList errors = renewAgentFolders(m_paths);
+        for (const QString &error : errors)
+            qCWarning(watcherLog).noquote() << "cannot renew the hooks:" << error;
+        renewed(m_paths);
+    }
     qCInfo(watcherLog).noquote() << "started, version" << kVersion << "on port" << m_intake->port()
                                  << "with" << m_collectors->links().size() << "collectors";
     return true;
@@ -208,6 +216,16 @@ bool Watcher::setAutostart(bool on, QString *error)
         return false;
     noteWhatToStart();
     return true;
+}
+
+void Watcher::takeOldSignIn()
+{
+    const auto old = oldSignIn(m_paths);
+    if (!old || !m_options.autostart)
+        return;
+    if (QString error; !moveSignIn(*old, *m_options.autostart, &error))
+        qCWarning(watcherLog).noquote() << "cannot move the entry at sign-in:" << error;
+    noteWhatToStart();
 }
 
 bool Watcher::changeConfig(const WatcherConfig &before, const WatcherConfig &after, QString *error)

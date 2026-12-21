@@ -12,7 +12,7 @@ namespace highraven
 // status and run our `summary` command with it.
 
 struct SkillSetup {
-    QString program;        // highraven-reporter, an absolute path
+    QString program;        // highraven-collector, an absolute path
     QStringList dataOption; // AppPaths::arguments()
 };
 

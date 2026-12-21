@@ -1,13 +1,12 @@
-# The five programs: one main each, over the libraries in src/.
+# The four programs: one main each, over the libraries in src/.
 add_subdirectory(highraven)
-add_subdirectory(highraven-reporter-tray)
-add_subdirectory(highraven-reporter)
+add_subdirectory(highraven-collector-tray)
 add_subdirectory(highraven-collector)
 add_subdirectory(highraven-hook)
 
 # Qt beside the programs, so that they start from the build folder without it on the PATH.
 if(WIN32)
-    set(programs highraven highraven-reporter-tray highraven-reporter highraven-collector)
+    set(programs highraven highraven-collector-tray highraven-collector)
     set(files ${programs})
     list(TRANSFORM files REPLACE "(.+)" "$<TARGET_FILE:\\1>")
     set(stamp ${CMAKE_BINARY_DIR}/qt-runtime-$<CONFIG>.stamp)

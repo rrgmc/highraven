@@ -9,7 +9,7 @@ namespace highraven
 {
 
 // The options that every program except the hook takes, written before anything of its own:
-//   highraven-reporter --data <folder> run
+//   highraven-collector --data <folder> run
 // Reading stops at the first argument that is not one of them, so a command's own arguments, such
 // as the text of a summary, are never taken for one.
 struct StartOptions {

@@ -43,7 +43,7 @@ public:
     };
     struct Program {
         App app;
-        QString name; // "High Raven Reporter", with the folder of a test copy
+        QString name; // "High Raven Collector", with the folder of a test copy
         std::function<TrayView()> look;
         std::function<void()> openUi;
         QList<Command> commands;

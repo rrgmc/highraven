@@ -1,4 +1,5 @@
-// The commands of highraven-reporter, each as a process of its own, on folders of the test.
+// The commands of highraven-collector for this computer's agents, each as a process of its own, on
+// folders of the test.
 #include "platform/core/AppPaths.h"
 #include "platform/core/InstanceLock.h"
 #include "support/FakeCodex.h"
@@ -78,7 +79,7 @@ void WatcherCommandsTest::cleanup()
 {
     if (isWatcherRunning())
         run({u"stop"_s});
-    QVERIFY2(!isWatcherRunning(), "a Reporter was left running");
+    QVERIFY2(!isWatcherRunning(), "a Watcher was left running");
     QCOMPARE(QDir(at(u"home"_s)).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot),
              QStringList()); // everything stays in its data folder
 }
@@ -92,7 +93,12 @@ bool WatcherCommandsTest::isWatcherRunning() const
 WatcherCommandsTest::Said WatcherCommandsTest::run(const QStringList &arguments,
                                                    const QString &session)
 {
-    Program program(u"highraven-reporter"_s, QStringList{u"--data"_s, at(u"data"_s)} + arguments,
+    // Of the part that watches, on a computer that has nothing yet.
+    QStringList command = arguments;
+    if (QStringList{u"run"_s, u"start"_s, u"stop"_s, u"status"_s}.contains(command.value(0)) &&
+        command.size() == 1)
+        command.append(u"watching"_s);
+    Program program(u"highraven-collector"_s, QStringList{u"--data"_s, at(u"data"_s)} + command,
                     at(u"home"_s));
     QProcessEnvironment environment = program.process().processEnvironment();
     environment.remove(u"CLAUDE_CODE_SESSION_ID"_s); // of a session that runs this test
@@ -122,8 +128,8 @@ void WatcherCommandsTest::wrongUse_data()
     QTest::addColumn<QStringList>("arguments");
     QTest::addColumn<QString>("says");
     QTest::newRow("unknown") << QStringList{u"dance"_s} << u"unknown command"_s;
-    QTest::newRow("more than run") << QStringList{u"run"_s, u"fast"_s} << u"unknown command"_s;
-    QTest::newRow("an unknown option") << QStringList{u"stop"_s, u"--now"_s} << u"now"_s;
+    QTest::newRow("more than run") << QStringList{u"run"_s, u"fast"_s} << u"watching"_s;
+    QTest::newRow("an unknown option") << QStringList{u"stop"_s, u"--now"_s} << u"watching"_s;
     QTest::newRow("install without a folder") << QStringList{u"install"_s} << u"--dir"_s;
     QTest::newRow("another agent")
         << QStringList{u"install"_s, u"--agent"_s, u"x"_s, u"--dir"_s, u"."_s} << u"agent"_s;
@@ -160,7 +166,7 @@ void WatcherCommandsTest::startsAndStops()
     QVERIFY2(said.output.startsWith("running: version "_L1), qPrintable(said.output));
     QVERIFY2(said.output.contains("no collector is paired"_L1), qPrintable(said.output));
     QVERIFY2(said.output.contains("automatic summaries: off"_L1), qPrintable(said.output));
-    QVERIFY(QFile::exists(m_paths->dataFolder(App::Watcher) + u"/reporter.log"_s));
+    QVERIFY(QFile::exists(m_paths->dataFolder(App::Watcher) + u"/watcher.log"_s));
 
     said = run({u"stop"_s});
     QVERIFY2(said.code == 0, qPrintable(said.error));
@@ -395,8 +401,8 @@ void WatcherCommandsTest::theSkillsCommandLine_data()
 {
     QTest::addColumn<QStringList>("words");
     QTest::addColumn<QString>("line");
-    QTest::newRow("plain") << QStringList{u"/opt/raven/highraven-reporter"_s, u"--data"_s, u"/d"_s}
-                           << u"/opt/raven/highraven-reporter --data /d"_s;
+    QTest::newRow("plain") << QStringList{u"/opt/raven/highraven-collector"_s, u"--data"_s, u"/d"_s}
+                           << u"/opt/raven/highraven-collector --data /d"_s;
     QTest::newRow("a space") << QStringList{u"C:/Program Files/raven.exe"_s}
                              << u"'C:/Program Files/raven.exe'"_s;
     QTest::newRow("for the shell")
@@ -413,7 +419,8 @@ void WatcherCommandsTest::theSkillsCommandLine()
 
 void WatcherCommandsTest::summaryWithWatcher()
 {
-    Program watcher(u"highraven-reporter"_s, {u"--data"_s, at(u"data"_s), u"run"_s}, at(u"home"_s));
+    Program watcher(u"highraven-collector"_s, {u"--data"_s, at(u"data"_s), u"run"_s, u"watching"_s},
+                    at(u"home"_s));
     watcher.start();
     QVERIFY2(watcher.waitForOutput("running for"), watcher.errorOutput().constData());
     const Said said = run({u"summary"_s, u"--text"_s, u"The cart works."_s}, u"s1"_s);
@@ -424,13 +431,13 @@ void WatcherCommandsTest::summaryWithWatcher()
     // several branches at once it took more than 15 s. Should it stay, what is left and what
     // Watcher said tell why.
     const auto whatIsLeft = [this, &watcher] {
-        QByteArray text = watcher.process().state() == QProcess::Running ? "Reporter runs; "
-                                                                         : "Reporter has ended; ";
+        QByteArray text = watcher.process().state() == QProcess::Running ? "Watcher runs; "
+                                                                         : "Watcher has ended; ";
         text += "left in the spool:";
         for (const Spool::File &file : spooled())
             text += ' ' + QFileInfo(file.path).fileName().toUtf8();
-        QFile log(m_paths->dataFolder(App::Watcher) + u"/reporter.log"_s);
-        return text + "\nreporter.log:\n" +
+        QFile log(m_paths->dataFolder(App::Watcher) + u"/watcher.log"_s);
+        return text + "\nwatcher.log:\n" +
                (log.open(QIODevice::ReadOnly) ? log.readAll() : QByteArray("-"));
     };
     // Not QTRY_*, which would wait twice as long again to say how long was enough: ctest would end
@@ -451,7 +458,7 @@ void WatcherCommandsTest::summaryWithoutWatcher()
                            u"The cart works;\n tests are in /home/someone/shop"_s},
                           u"s1"_s);
     QVERIFY2(said.code == 0, qPrintable(said.error));
-    QCOMPARE(said.output, u"summary kept until Reporter runs"_s);
+    QCOMPARE(said.output, u"summary kept until the collector runs"_s);
     const QList<Spool::File> files = spooled();
     QCOMPARE(files.size(), 1);
     const QByteArray kept = *Spool::read(files.first());
@@ -481,7 +488,7 @@ void WatcherCommandsTest::links()
                            u"https://github.com/example/shop/pull/3"_s, u"--pr"_s,
                            u"https://github.com/example/shop/pull/4"_s});
     QVERIFY2(said.code == 0, qPrintable(said.error));
-    QCOMPARE(said.output, u"links to 2 pull requests kept until Reporter runs"_s);
+    QCOMPARE(said.output, u"links to 2 pull requests kept until the collector runs"_s);
     QCOMPARE(spooled().size(), 1);
 }
 

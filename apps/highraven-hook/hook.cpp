@@ -44,8 +44,8 @@ void startWatcher(const HookPaths &paths, const HookOptions &options)
     if (program.empty()) {
         // Installed, the hook is in the same bundle. In the build folder it is beside it.
         const std::filesystem::path folder = hookProgramFolder();
-        const std::filesystem::path name = "highraven-reporter-tray";
-        for (const auto &place : {folder / name, folder / "highraven-reporter-tray.app" /
+        const std::filesystem::path name = "highraven-collector-tray";
+        for (const auto &place : {folder / name, folder / "highraven-collector-tray.app" /
                                                      "Contents" / "MacOS" / name}) {
             std::error_code error;
             if (std::filesystem::is_regular_file(place, error)) {
@@ -60,14 +60,14 @@ void startWatcher(const HookPaths &paths, const HookOptions &options)
         arguments = {"--data", paths.root()};
     if (program.empty()) {
 #ifdef _WIN32
-        program = hookProgramFolder() / "highraven-reporter.exe";
+        program = hookProgramFolder() / "highraven-collector.exe";
 #else
-        program = hookProgramFolder() / "highraven-reporter";
+        program = hookProgramFolder() / "highraven-collector";
 #endif
         arguments.push_back("run");
     }
     if (!hookStartDetached(program, arguments, paths.root()))
-        complain("cannot start Reporter");
+        complain("cannot start the collector");
 }
 
 void handOverEvent(const HookOptions &options)
@@ -116,7 +116,8 @@ void handOverEvent(const HookOptions &options)
         return;
     }
     if (result == HandOverResult::Refused)
-        std::fprintf(stderr, "highraven-hook: Reporter refused an event (status %d)\n", status);
+        std::fprintf(stderr, "highraven-hook: the collector refused an event (status %d)\n",
+                     status);
 
     if (!spool.written() && !spool.write(body))
         complain("cannot write to the spool");

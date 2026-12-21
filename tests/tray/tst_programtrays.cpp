@@ -348,7 +348,7 @@ void ProgramTraysTest::watcher()
     FakeTrayPlace place;
     Tray tray(watcherTray(watcher, *m_paths), place.place(), Tray::Timing());
     QVERIFY(place.icon->toolTip.contains("No collector is paired"_L1));
-    QVERIFY(tray.menu().actions().first()->text() != "High Raven Reporter"_L1); // a test copy
+    QVERIFY(tray.menu().actions().first()->text() != "High Raven Collector"_L1); // a test copy
 
     QAction *pause = entry(tray.menu(), u"Pause tracking"_s);
     QVERIFY(!pause->isChecked());
@@ -423,7 +423,7 @@ void ProgramTraysTest::watcherSettings()
     QFile file(m_paths->watcherStartFile());
     QVERIFY(file.open(QIODevice::ReadOnly));
     const QString program = QJsonDocument::fromJson(file.readAll())["program"_L1].toString();
-    QVERIFY2(program.contains("highraven-reporter-tray"_L1), qPrintable(program));
+    QVERIFY2(program.contains("highraven-collector-tray"_L1), qPrintable(program));
     file.close();
     dialog = open();
     part<QCheckBox>(dialog, "startAtSignIn")->setChecked(false);
@@ -496,9 +496,9 @@ void ProgramTraysTest::oneApp()
         emit tray.menu().aboutToShow();
         return hasEntry(tray.menu(), part);
     };
-    QTRY_VERIFY_WITH_TIMEOUT(shows(u"This computer's collector: running"_s), kLongMs);
-    QVERIFY(place.icon->toolTip.contains("High Raven Reporter"_L1));
-    QVERIFY(hasEntry(tray.menu(), u"Stop Reporter and Collector"_s));
+    QTRY_VERIFY_WITH_TIMEOUT(shows(u"Sessions kept on this computer: running"_s), kLongMs);
+    QVERIFY(place.icon->toolTip.contains("High Raven Collector"_L1));
+    QVERIFY(hasEntry(tray.menu(), u"Stop Collector"_s));
     QVERIFY(hasEntry(tray.menu(), u"Connect to a Collector"_s));
     QVERIFY(!hasEntry(tray.menu(), u"Pair a Machine"_s)); // only programs of this computer reach it
 
@@ -509,9 +509,8 @@ void ProgramTraysTest::oneApp()
         collector.starter().state() == State::Off && !collector.starter().isStopping(), kLongMs);
     QVERIFY(!isProgramRunning(*m_paths, App::Collector));
     emit tray.menu().aboutToShow();
-    QVERIFY(hasEntry(tray.menu(), u"Stop Reporter"_s));
-    QVERIFY(!hasEntry(tray.menu(), u"Stop Reporter and Collector"_s));
-    QVERIFY(!shows(u"This computer's collector"_s));
+    QVERIFY(hasEntry(tray.menu(), u"Stop Collector"_s));
+    QVERIFY(!shows(u"Sessions kept on this computer"_s));
 }
 
 // The tray counts the sessions that depend on me, and not a finished turn (M19), nor a pull
@@ -545,7 +544,7 @@ void ProgramTraysTest::countsWhatDependsOnMe()
         emit tray.menu().aboutToShow();
         return hasEntry(tray.menu(), part);
     };
-    QTRY_VERIFY_WITH_TIMEOUT(shows(u"This computer's collector: running"_s), kLongMs);
+    QTRY_VERIFY_WITH_TIMEOUT(shows(u"Sessions kept on this computer: running"_s), kLongMs);
     const auto states = [this] {
         QStringList states;
         const QJsonArray sessions = askCollector(*m_paths, "GET", "/sessions")
@@ -620,7 +619,7 @@ void ProgramTraysTest::oneAppSettings()
     QStringList titles;
     for (int i = 0; i < pages->count(); ++i)
         titles << pages->tabText(i);
-    QCOMPARE(titles, (QStringList{u"General"_s, u"Coding Agents"_s, u"Summaries"_s, u"Collector"_s,
+    QCOMPARE(titles, (QStringList{u"General"_s, u"Coding Agents"_s, u"Summaries"_s, u"Role"_s,
                                   u"Paired Machines"_s, u"Categories"_s, u"GitHub and GitLab"_s,
                                   u"Notifications"_s, u"Time Limits"_s}));
     auto *role = part<QComboBox>(dialog, "role");

@@ -83,7 +83,8 @@ void KilledAgentsTest::initTestCase()
     QVERIFY(ensurePrivateFolder(QFileInfo(config).path()));
     QVERIFY(writePrivateFile(config, R"({"machine":"laptop"})"));
     m_collector = std::make_unique<Program>(
-        u"highraven-collector"_s, QStringList{u"--data"_s, at(u"data"_s), u"run"_s}, at(u"home"_s));
+        u"highraven-collector"_s, QStringList{u"--data"_s, at(u"data"_s), u"run"_s, u"storing"_s},
+        at(u"home"_s));
     m_collector->start();
     QVERIFY2(m_collector->waitForOutput("running for"), m_collector->errorOutput().constData());
     // Pairs by itself, as they share a computer.
@@ -109,9 +110,9 @@ void KilledAgentsTest::cleanupTestCase()
     }
     m_watcher.reset();
     m_collector.reset();
-    QVERIFY2(!isWatcherRunning(), "a Reporter was left running");
+    QVERIFY2(!isWatcherRunning(), "a Watcher was left running");
     if (m_failed) {
-        QFile log(m_paths->dataFolder(App::Watcher) + u"/reporter.log"_s);
+        QFile log(m_paths->dataFolder(App::Watcher) + u"/watcher.log"_s);
         if (log.open(QIODevice::ReadOnly))
             qInfo("%s", log.readAll().constData());
     }
@@ -153,7 +154,8 @@ void KilledAgentsTest::kill(QProcess &agent)
 void KilledAgentsTest::startWatcher()
 {
     m_watcher = std::make_unique<Program>(
-        u"highraven-reporter"_s, QStringList{u"--data"_s, at(u"data"_s), u"run"_s}, at(u"home"_s));
+        u"highraven-collector"_s, QStringList{u"--data"_s, at(u"data"_s), u"run"_s, u"watching"_s},
+        at(u"home"_s));
     m_watcher->start();
     QVERIFY2(m_watcher->waitForOutput("running for"), m_watcher->errorOutput().constData());
 }
@@ -202,7 +204,8 @@ void KilledAgentsTest::whileWatcherIsAway()
     tell(*agent, u"shop"_s, u"UserPromptSubmit"_s);
     QTRY_COMPARE_WITH_TIMEOUT(stateOf(u"shop"_s), u"working"_s, kLong);
     // On purpose, or the next hook would start it again.
-    Program stop(u"highraven-reporter"_s, {u"--data"_s, at(u"data"_s), u"stop"_s}, at(u"home"_s));
+    Program stop(u"highraven-collector"_s, {u"--data"_s, at(u"data"_s), u"stop"_s, u"watching"_s},
+                 at(u"home"_s));
     QVERIFY(stop.run());
     QCOMPARE(stop.process().exitCode(), 0);
     QVERIFY(m_watcher->process().waitForFinished(60000));

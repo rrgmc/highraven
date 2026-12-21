@@ -66,8 +66,8 @@ public:
         if (m_code)
             return *m_code;
         printLine(u"Open for pairing for five minutes. On the other machine, choose \"Connect to a "
-                  "collector\" in Reporter's menu or in High Raven, or run: highraven-reporter "
-                  "pair"_s);
+                  "collector\" in the menu of its collector or in High Raven, or run: "
+                  "highraven-collector connect"_s);
         m_poll.start();
         m_loop.exec();
         return *m_code;

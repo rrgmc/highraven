@@ -92,12 +92,12 @@ public:
             !writePrivateFile(m_paths.configFile(App::Watcher),
                               QJsonDocument(QJsonObject{{"machine"_L1, "laptop"_L1}}).toJson(),
                               &error))
-            qFatal("cannot configure the secondary's Reporter: %s", qPrintable(error));
+            qFatal("cannot configure the secondary's Watcher: %s", qPrintable(error));
         putTestIdentity(m_paths.dataFolder(App::Collector), u"secondary"_s);
         KnownCollector known;
         known.id = primary;
         known.name = u"Home"_s;
-        known.watcherToken = "reporter-token";
+        known.watcherToken = "watcher-token";
         known.uiToken = "ui-token";
         known.collectorToken = token;
         known.last = HostPort{u"127.0.0.1"_s, port};
@@ -258,7 +258,7 @@ KnownCollector newPrimary(const TestServer &laptop, const QByteArray &token)
     KnownCollector known;
     known.id = testIdentity(u"new primary"_s).fingerprint();
     known.name = u"Laptop"_s;
-    known.watcherToken = "new-reporter-token";
+    known.watcherToken = "new-watcher-token";
     known.uiToken = "new-ui-token";
     known.collectorToken = token;
     known.last = HostPort{u"127.0.0.1"_s, laptop.server.port()};

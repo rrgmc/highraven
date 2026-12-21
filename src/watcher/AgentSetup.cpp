@@ -23,7 +23,7 @@ namespace
 
 SkillSetup skillFor(const AppPaths &paths)
 {
-    return {.program = programFile(u"highraven-reporter"_s), .dataOption = paths.arguments()};
+    return {.program = programFile(u"highraven-collector"_s), .dataOption = paths.arguments()};
 }
 
 // The same folder can have two names, by a link or by its case.
@@ -133,6 +133,23 @@ bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool wit
         return true;
     return withSkill ? writeSkill(folder.path, skill, false, error)
                      : removeSkill(folder.path, error);
+}
+
+QStringList renewAgentFolders(const AppPaths &paths)
+{
+    QStringList errors;
+    const QList<AgentFolder> folders = agentFolders(paths);
+    for (const AgentFolder &folder : folders) {
+        if (!agentNamed(folder.agent))
+            continue;
+        const AgentAccount found = lookAtAgentFolder(paths, folder);
+        if (found.hooks != AgentHooks::State::Outdated)
+            continue;
+        QString error;
+        if (!setUpAgentFolder(paths, folder, found.hasSkill, std::nullopt, &error))
+            errors.append(QDir::toNativeSeparators(folder.path) + u": "_s + error);
+    }
+    return errors;
 }
 
 bool clearAgentFolder(const AppPaths &paths, const AgentFolder &folder, QString *error,

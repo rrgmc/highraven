@@ -12,8 +12,8 @@ namespace highraven
 
 // What starts when the user signs in.
 struct AutostartEntry {
-    QString id;      // "com.rangelreale.highraven.reporter"
-    QString name;    // "High Raven Reporter"
+    QString id;      // "com.rangelreale.highraven.collector"
+    QString name;    // "High Raven Collector"
     QString program; // its whole path
     QStringList arguments = {};
 };
@@ -40,12 +40,11 @@ public:
 // "on", "off", "other" or "refused", for what one program tells another.
 QString toText(Autostart::State state);
 
-// The program that starts at sign-in: the UI, or the one app, Watcher's with its icon. That of the
-// collector is the entry of its own app of 0.4.0, which is gone: the one app takes the entry away
-// at its first start (tray/OwnCollector.h), and the collector has no other.
+// The program that starts at sign-in: the UI, or the collector with its icon, which is one app for
+// both of its parts. The collector's own app of 0.4.0 had the same entry (tray/OwnCollector.h).
 AutostartEntry autostartEntry(App app);
 
-// The system's own, for High Raven, Watcher or the collector of 0.4.0. Null for a copy that stays
+// The system's own, for High Raven or the collector. Null for a copy that stays
 // off it (see SystemChanges.h).
 std::unique_ptr<Autostart> systemAutostart(const AppPaths &paths, App app);
 

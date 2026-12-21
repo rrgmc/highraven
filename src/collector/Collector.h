@@ -4,7 +4,6 @@
 #include "collector/PrimaryMarks.h"
 #include "collector/ReplacedPrimary.h"
 #include "collector/StepDown.h"
-#include "platform/core/Autostart.h"
 #include "platform/core/EcAppLog.h"
 #include "platform/core/InstanceLock.h"
 #include "secure/CollectorIdentity.h"
@@ -49,9 +48,6 @@ class Collector : public QObject
 public:
     // What it has from the system around it.
     struct Options {
-        // The entry at sign-in of its own app of 0.4.0, for "autostart off" and "status"; null
-        // stays off the logon entries.
-        std::unique_ptr<Autostart> autostart;
         // How often the poller of GitHub and GitLab ticks by itself.
         std::chrono::milliseconds forgeTick = std::chrono::seconds(15);
         // A secondary's, of its connection to the primary.
@@ -63,8 +59,6 @@ public:
         StepDown::Timing stepDown = {};
         ReplacedPrimary::Timing replaced = {};
     };
-    // The real ones, as far as this copy may have them.
-    static Options systemOptions(const AppPaths &paths);
 
     Collector(const AppPaths &paths, Options options, QObject *parent = nullptr);
     // Ends the streams, waits a moment for them, and closes the database.
@@ -89,8 +83,6 @@ public:
 
     // What it answers to {"do": "status"}, while it runs.
     QJsonObject status() const;
-    // Null for a copy that stays off the logon entries.
-    Autostart *autostart() const { return m_options.autostart.get(); }
 
     // What it runs with, the changes of the API included. While it runs.
     const CollectorConfig &config() const;

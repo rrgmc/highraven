@@ -3,6 +3,8 @@
 #include "platform/core/AppPaths.h"
 
 #include <QDir>
+#include <QFileInfo>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace highraven;
@@ -28,6 +30,7 @@ private slots:
     void agrees_data();
     void agrees();
     void agreesOnTheInstalledCopy();
+    void theFolderOfBefore();
     void dataWithoutAFolderGoesNowhere();
     void ignoresWhatItDoesNotKnow();
 };
@@ -91,6 +94,22 @@ void HookPathsTest::ignoresWhatItDoesNotKnow()
     QVERIFY(options.usable());
     QVERIFY(!options.version);
     QCOMPARE(options.dataFolder, std::string("folder"));
+}
+
+// Until a new program has moved it, "paused" there still counts.
+void HookPathsTest::theFolderOfBefore()
+{
+    const QTemporaryDir root;
+    HookOptions options;
+    options.testMode = true;
+    options.dataFolder = root.path().toStdString();
+    const HookPaths hook(options);
+    const auto folder = [&hook] { return QFileInfo(text(hook.settingsFile())).dir().dirName(); };
+    QCOMPARE(folder(), QStringLiteral("watcher"));
+    QVERIFY(QDir(root.path()).mkdir(QStringLiteral("reporter")));
+    QCOMPARE(folder(), QStringLiteral("reporter"));
+    QVERIFY(QDir(root.path()).mkdir(QStringLiteral("watcher")));
+    QCOMPARE(folder(), QStringLiteral("watcher"));
 }
 
 QTEST_GUILESS_MAIN(HookPathsTest)

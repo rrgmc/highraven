@@ -28,6 +28,8 @@ public:
     std::filesystem::path watcherLockFile() const;
 
 private:
+    std::filesystem::path watcherFolder() const;
+
     std::filesystem::path m_root;
 };
 

@@ -19,7 +19,7 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
-const QString kHeadless = u"highraven-reporter"_s;
+const QString kHeadless = u"highraven-collector"_s;
 
 } // namespace
 
@@ -57,13 +57,13 @@ QString watcherToStart(const AppPaths &paths)
     return programFile(kHeadless);
 }
 
-bool startWatcher(const AppPaths &paths, QString *error)
+bool startWatcher(const AppPaths &paths, QString *error, bool only)
 {
     const QString program = watcherToStart(paths);
     QStringList arguments = paths.arguments();
     if (QFileInfo(program).completeBaseName() == kHeadless)
-        arguments.append(u"run"_s);
-    return ensurePrivateFolder(paths.root(), error) &&
+        arguments << (only ? QStringList{u"run"_s, u"watching"_s} : QStringList{u"run"_s});
+    return ensurePrivateFolder(paths.dataFolder(App::Watcher), error) &&
            startDetached(program, arguments, paths.root(), error);
 }
 

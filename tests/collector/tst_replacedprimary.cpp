@@ -64,7 +64,7 @@ public:
         KnownCollector known;
         known.id = TestServer::identity().fingerprint();
         known.name = u"Home"_s;
-        known.watcherToken = "reporter-token";
+        known.watcherToken = "watcher-token";
         known.uiToken = "ui-token";
         known.collectorToken = token;
         known.last = HostPort{u"127.0.0.1"_s, home.server.port()};

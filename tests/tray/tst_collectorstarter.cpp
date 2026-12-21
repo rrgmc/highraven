@@ -266,7 +266,7 @@ void CollectorStarterTest::usesOneThatRuns()
     const TestFolder folder;
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
-    Program collector(kCollector, {u"--data"_s, folder.path(), u"run"_s});
+    Program collector(kCollector, {u"--data"_s, folder.path(), u"run"_s, u"storing"_s});
     collector.start();
     QVERIFY2(collector.waitForOutput("running for"), collector.errorOutput().constData());
 
@@ -295,7 +295,7 @@ void CollectorStarterTest::startsOneWhenTheFoundOneEnds()
     const TestFolder folder;
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
-    Program collector(kCollector, {u"--data"_s, folder.path(), u"run"_s});
+    Program collector(kCollector, {u"--data"_s, folder.path(), u"run"_s, u"storing"_s});
     collector.start();
     QVERIFY2(collector.waitForOutput("running for"), collector.errorOutput().constData());
 
@@ -444,7 +444,7 @@ void CollectorStarterTest::stopsAFoundOneAtASignOut()
     const TestFolder folder;
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
-    Program collector(kCollector, {u"--data"_s, folder.path(), u"run"_s});
+    Program collector(kCollector, {u"--data"_s, folder.path(), u"run"_s, u"storing"_s});
     collector.start();
     QVERIFY2(collector.waitForOutput("running for"), collector.errorOutput().constData());
     CollectorStarter starter(paths, quickOptions());

@@ -47,11 +47,11 @@ void addRunning(TrayView &view, const QJsonObject &status)
 {
     using Health = TrayView::Health;
     const qint64 others = status.value("other_machines"_L1).toInteger();
-    view.lines << (others > 0
-                       ? Tr::tr(
-                             "This computer's collector: running, %n other computers report to it",
-                             nullptr, int(others))
-                       : Tr::tr("This computer's collector: running"));
+    view.lines
+        << (others > 0
+                ? Tr::tr("Sessions kept on this computer: running, %n other computers report to it",
+                         nullptr, int(others))
+                : Tr::tr("Sessions kept on this computer: running"));
     // What waits on me, whichever computer it runs on (docs/milestones.md, "Depends on me, or
     // not").
     if (const qint64 yours = status.value("depend_on_you"_L1).toInteger(); yours > 0)
@@ -156,7 +156,10 @@ void OwnCollector::firstStart()
         m_options.oldSignIn ? m_options.oldSignIn() : systemAutostart(m_paths, App::Collector);
     const Autostart::State atSignIn = entry ? entry->state() : Autostart::State::Off;
     CollectorBefore before;
-    before.startsAtSignIn = atSignIn == Autostart::State::On || atSignIn == Autostart::State::Other;
+    // The app of today has the same entry, so on a new computer it says nothing.
+    const bool wasThere = QFile::exists(m_paths.configFile(App::Collector)) || wasUsed();
+    before.startsAtSignIn =
+        wasThere && (atSignIn == Autostart::State::On || atSignIn == Autostart::State::Other);
     before.service = m_options.starter.hasService ? m_options.starter.hasService()
                                                   : hasCollectorService(m_paths);
     // As one that the collector's own app of 0.4.0 runs still.
@@ -176,8 +179,6 @@ void OwnCollector::firstStart()
         return;
     }
     m_role = readCollectorRole(m_paths);
-    if (atSignIn != Autostart::State::Off && !entry->setOn(false, &error))
-        qWarning("cannot take the collector's own entry at sign-in away: %s", qPrintable(error));
     if (role != CollectorRole::Off && before.startsAtSignIn && m_options.appToSignIn &&
         !m_options.appToSignIn(&error))
         qWarning("cannot start the app at sign-in: %s", qPrintable(error));
@@ -365,37 +366,38 @@ TrayView OwnCollector::view() const
         return view;
     view.withCollector = true;
     if (m_starter.isStopping()) {
-        view.lines << Tr::tr("This computer's collector: stopping...");
+        view.lines << Tr::tr("Sessions kept on this computer: stopping...");
         view.health = Health::Starting;
         return view;
     }
     switch (m_starter.state()) {
     case State::Off:
-        view.lines << Tr::tr("This computer's collector: off");
+        view.lines << Tr::tr("Sessions kept on this computer: off");
         view.health = Health::Waiting;
         break;
     case State::Starting:
-        view.lines << Tr::tr("This computer's collector: starting...");
+        view.lines << Tr::tr("Sessions kept on this computer: starting...");
         view.health = Health::Starting;
         break;
     case State::Running:
     case State::Found:
         if (m_starter.status().isEmpty()) {
-            view.lines << Tr::tr("This computer's collector: running");
+            view.lines << Tr::tr("Sessions kept on this computer: running");
             view.health = Health::Starting;
         } else {
             addRunning(view, m_starter.status());
         }
         break;
     case State::Waiting:
-        view.lines << Tr::tr("This computer's collector stopped, and starts again in %1")
+        view.lines << Tr::tr(
+                          "Keeping the sessions on this computer stopped, and starts again in %1")
                           .arg(inTime(m_starter.pause()));
         if (!m_starter.reason().isEmpty())
             view.lines << m_starter.reason();
         view.health = Health::Trouble;
         break;
     case State::Service:
-        view.lines << Tr::tr("This computer's collector runs as a service");
+        view.lines << Tr::tr("The sessions are kept here by a service");
         break;
     }
     return view;

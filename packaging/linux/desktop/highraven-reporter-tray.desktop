@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=High Raven Reporter
-Comment=Reports the AI coding sessions of this computer
-Exec=highraven-reporter-tray
-Icon=highraven-reporter-tray
-Terminal=false
-Categories=Development;Qt;
-StartupWMClass=highraven-reporter-tray

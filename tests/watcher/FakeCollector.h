@@ -85,7 +85,7 @@ public:
         KnownCollector collector;
         collector.id = testIdentity(m_name).fingerprint();
         collector.name = m_name;
-        collector.watcherToken = "reporter-" + m_name.toUtf8();
+        collector.watcherToken = "watcher-" + m_name.toUtf8();
         collector.uiToken = "ui-" + m_name.toUtf8();
         collector.last = HostPort{QStringLiteral("127.0.0.1"), m_port};
         return collector;

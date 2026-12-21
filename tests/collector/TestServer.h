@@ -31,7 +31,7 @@ namespace highraven::testing
 
 // Of the one machine that is paired with it, and that has the ID 1.
 inline const QString kToken = QStringLiteral("a-token-for-tests"); // the UI's
-inline const QString kWatcherToken = QStringLiteral("a-reporter-token-for-tests");
+inline const QString kWatcherToken = QStringLiteral("a-watcher-token-for-tests");
 // Of the collector's own user, on its own computer.
 inline const QString kOwnerToken = QStringLiteral("an-owner-token-for-tests");
 

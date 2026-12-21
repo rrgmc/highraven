@@ -451,7 +451,7 @@ void ShownNoticesTest::goesOnWhenItIsPairedAgain()
     QCOMPARE(m_collectors[0]->stream.clientCount(), 0);
     QCOMPARE(from(), QString());
     m_known[0].uiToken = "another";
-    machines.add({u"laptop"_s, TokenHash::of("for Reporter"), TokenHash::of("another"), false});
+    machines.add({u"laptop"_s, TokenHash::of("for Watcher"), TokenHash::of("another"), false});
     pair();
     QTRY_COMPARE(from(), u"home"_s);
     m_collectors[0]->board->addNotice(notice(u"one"_s, u"e1"_s));
@@ -547,7 +547,7 @@ void ShownNoticesTest::goesOnAfterWatcher()
     addCollector(u"home"_s);
     pair(); // makes the folder
     const qint64 before =
-        m_collectors[0]->board->addNotice(notice(u"shown by Reporter"_s, u"e0"_s)).id;
+        m_collectors[0]->board->addNotice(notice(u"shown by Watcher"_s, u"e0"_s)).id;
     m_collectors[0]->board->addNotice(notice(u"during the upgrade"_s, u"e1"_s));
     const QString folder = m_paths->dataFolder(App::Watcher);
     const QJsonObject last{{m_known[0].id.toString(), before}};

@@ -124,7 +124,7 @@ public:
         printLine(u"The service %1 runs, and starts with the computer. Its data is in %2"_s.arg(
             m_places.name(), native(m_places.data.root())));
         if (move)
-            finishMove(*move, *from);
+            finishMove(*move);
         if (!m_places.data.isTest())
             tellWhatIsNext(move != nullptr);
         return 0;
@@ -256,7 +256,7 @@ private:
                isSafeForService(root, sid, &m_error);
     }
 
-    void finishMove(CollectorMove &move, const AppPaths &from)
+    void finishMove(CollectorMove &move)
     {
         const QString aside = move.setAside(&m_error);
         if (aside.isEmpty()) {
@@ -268,21 +268,14 @@ private:
                       "stay paired. The old files are in "_s +
                       native(aside));
         }
-        const auto autostart = systemAutostart(from, App::Collector);
-        if (autostart && autostart->state() != Autostart::State::Off) {
-            QString error;
-            if (autostart->setOn(false, &error))
-                printLine(u"The old one no longer starts when you sign in."_s);
-            else
-                printErrorLine(u"The old one still starts when you sign in: "_s + error);
-        }
     }
 
     void tellWhatIsNext(bool hasMoved) const
     {
         if (!hasMoved)
-            printLine(u"Pair each computer with it, this one as well: \"%1 service pair\" here, "
-                      "and \"Connect to a Collector…\" in Reporter's menu there."_s.arg(m_program));
+            printLine(
+                u"Pair each computer with it, this one as well: \"%1 service pair\" here, "
+                "and \"Connect to a Collector…\" in the collector's menu there."_s.arg(m_program));
         printLine(u"Windows does not ask about the network for a service. To let other computers "
                   "reach it, give this command in PowerShell:"_s);
         printLine(
