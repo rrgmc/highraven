@@ -203,7 +203,7 @@ High Raven shows one when a session has waited for you for a minute, on the comp
 
 High Raven and Reporter find the collector of their own computer by themselves. For one on another computer:
 
-1. There, choose **Pair a Machine…** in the menu of the collector's icon.
+1. There, choose **Pair a Machine…** in the menu of Reporter's icon. It shows while the collector runs and listens to other computers. Without a desktop, run `highraven-collector pair`.
 2. Here, choose **Connect to a Collector…** in the menu of Reporter's icon, and pick it.
 3. Both show a number. Confirm on both sides that it is the same.
 
@@ -211,7 +211,7 @@ High Raven and Reporter find the collector of their own computer by themselves. 
 
 To see them beside the sessions, give the collector a token that can only read:
 
-1. Choose **GitHub and GitLab**, under **Settings…** in the menu of the collector's icon or in the collector's menu in High Raven, and then **Add…**.
+1. Choose **GitHub and GitLab**, under **Settings…** in the menu of Reporter's icon on the collector's computer, or in the collector's menu in High Raven, and then **Add…**.
 2. Choose the service. **Create One in the Browser** opens the page that makes a token, and the dialog says which permissions it needs.
 3. Paste the token and save. It counts at once. Leave **Owners** empty for one token for everything, or name the organizations or groups that it is for.
 
