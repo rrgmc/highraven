@@ -47,8 +47,8 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
 ### Starting Reporter
 
 - A hook that found nothing listening starts Reporter, at most once a minute per machine, whatever the number of hooks (a small file with the time, under a lock).
-- When Reporter is set to start at logon, the hook starts the same program as that entry, the tray version. It has no time to ask the system, so `reporter/start.json` names the program: `{"program": "…"}`. Reporter writes it when it starts and when the entry changes, and removes it when there is none. A program that is not there any more counts as none.
-- Without such an entry, on macOS the hook starts the tray version when it is installed, by the program inside the bundle, so that the user sees that it runs.
+- When Reporter is set to start at logon, the hook starts the same program as that entry, the app. It has no time to ask the system, so `reporter/start.json` names the program: `{"program": "…"}`. Reporter writes it when it starts and when the entry changes, and removes it when there is none. A program that is not there any more counts as none.
+- Without such an entry, on macOS the hook starts the app when it is installed, by the program inside the bundle, so that the user sees that it runs.
 - Stopping it from its menu or with `stop` leaves a mark that keeps hooks from starting it. The next start or logon clears it. A crash or a sign-out leaves none.
 - The started process does not inherit the session's variables (`CLAUDE_CONFIG_DIR`, `CLAUDECODE`, the `CLAUDE_CODE_*` ones, `CLAUDE_PROJECT_DIR`, `CLAUDE_ENV_FILE`, the `CODEX_*` and `ANTIGRAVITY_*` ones), since it serves every session.
 
@@ -271,7 +271,7 @@ One line per session, written on its own machine, saying what is being worked on
 | `run` | Reporter in the foreground |
 | `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries, what it [cannot read](#when-a-format-changes) and the last error, and with `--dir <config folder>` or `--agent codex` whether the hooks are in it, and whether Codex runs them |
 | `pause`, `resume` | [whether the hooks do anything](#pausing), on this computer |
-| `autostart on`, `off`, `status` | starting the tray version at logon. The running Reporter does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. Where the tray version is not installed, as with the archive for Linux, `on` says so. `highraven-collector` has the same command |
+| `autostart on`, `off`, `status` | starting the app at logon. The running Reporter does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. Where the app is not installed, as with the archive for Linux, `on` says so. `highraven-collector` has only `off` and `status`, for the entry of its own app of 0.4.0 |
 | `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude\|codex\|antigravity --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. For Codex, `--dir` can be left out: then it is `CODEX_HOME`, or `~/.codex`. For Antigravity too: it is `~/.gemini/config`. `uninstall` without `--dir` takes our hooks and our skill out of every folder that had them, or with `--agent` out of that agent's, as an installer needs: a hook whose program is gone shows an error in every session |
 | `pair [<address>]` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address |
 | `collectors` | list them in their order, with whether each answers. `collectors main <which>` makes one the main one, `collectors use <which>` uses another one until the main one is back, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
@@ -313,17 +313,26 @@ What Reporter logs is in `reporter/reporter.log` too, since a program that a hoo
 
 ## The tray
 
-The same for Reporter and the collector, each with its own icon.
+The app, `highraven-reporter-tray`, has one icon for Reporter and for [this computer's collector](design.md#executables), which it runs as a program of its own while the collector's [role](collector.md#configuration-and-commands) is not Off. Its code is in `src/tray`: `OwnCollector` holds the role, and `CollectorStarter` starts the collector and stops it.
 
-- **The icon shows the state by its shape, not only its colour,** since macOS gives it one colour: plain when all is well, pale while starting, a dot when something waits (a collector that is not reached, or none paired), and an exclamation mark for trouble (events lost, a database that fails).
-- The first lines of the menu say the same in words, and so does the tool tip. One also says what Reporter [cannot read](#when-a-format-changes), which changes no icon.
-- The menu opens High Raven, pairs (**Connect to a Collector…** in Reporter's, **Pair a Machine…** in the collector's), opens the settings, and stops the program. Stopping Reporter here keeps hooks from starting it again. Reporter's also has the switch [**Pause tracking**](#pausing).
-- **Settings…** is a window with pages, and nothing in it counts before **OK**, but for the lists, whose own buttons act at once. Starting at logon is on the first page of both.
+- **The icon shows the state by its shape, not only its colour,** since macOS gives it one colour: plain when all is well, pale while starting, a dot when something waits (a collector that is not reached, or none paired), and an exclamation mark for trouble (events lost, a database that fails, a collector that keeps ending). It shows the worse state of the two.
+- The first lines of the menu say the same in words, Reporter's first and then the collector's: running, starting, stopping, a service, or when it starts again and why it ended. So does the tool tip. One also says what Reporter [cannot read](#when-a-format-changes), which changes no icon.
+- The menu opens High Raven, pairs (**Connect to a Collector…**, and **Pair a Machine…** while the collector runs and listens beyond this computer), has the switch [**Pause tracking**](#pausing), opens the settings, and stops. Stopping here keeps hooks from starting Reporter again.
+- **Settings…** is one window with pages, and nothing in it counts before **OK**, but for the lists, whose own buttons act at once. Starting at logon is on the first page.
   - Reporter's (`src/tray/ReporterSettingsDialog`): General, Coding Agents, Summaries.
-  - [The collector's](collector.md#configuration-and-commands) (`src/tray/CollectorSettingsDialog`): General, Paired Machines, GitHub and GitLab, Notifications, Time Limits.
+  - **Collector**: the role, Primary or Off, the collector's state, and its name, address and port. While it is not Off, also [the collector's](collector.md#configuration-and-commands) Paired Machines, GitHub and GitLab, Notifications and Time Limits (`src/tray/CollectorPages`). They go through the collector's API with the owner's token. Changing the role starts or stops the collector at **OK**.
 - In a test copy, starting at logon is grey.
 - A click on the icon opens High Raven on Windows and Linux. On macOS it opens the menu.
 - With no place for an icon, it looks again every 2 s for a minute, then goes on without one.
+
+### The collector beside it
+
+- **It starts again when it ends by itself,** after 5 s, then 1 min, then every 5 min, as [the Windows service](collector.md#the-windows-service) does. Meanwhile the icon shows trouble, and the menu the collector's last words.
+- **One that runs already is used as it is,** such as one started in a terminal, or by the app before it crashed: the lock says so. One that the app finds running at its first start after the upgrade from 0.4.0 is taken over the same way. When the app crashes, the collector goes on, and the next start finds it.
+- **Stopping the app stops both,** from the menu (**Stop Reporter and Collector**) or with `highraven-reporter stop`. With other computers that report to this one, the menu asks first and says how many.
+- **At the end of the session the app stops the collector** before it ends itself, asking it again until it answers, for 5 s at most, and never with a question. On Windows nothing else tells the collector of a sign-out ([why](platforms.md#ending-with-the-app-and-at-a-sign-out-windows)). On macOS an ordinary quit arrives the same way. Past the limit, one that the app started is ended the hard way, which loses nothing. When the app still runs a minute later, the sign-out was cancelled, and it starts the collector again.
+- **A collector that runs as a Windows service** is shown, and left alone, and the app starts none of its own.
+- **A headless Reporter starts no collector.** When a hook started that one first, the app [takes over](design.md#reporter), and starts the collector then.
 
 ## Stopping and upgrading
 

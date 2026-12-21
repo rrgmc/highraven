@@ -20,7 +20,7 @@ This document holds the decisions and the shape of the whole. The details are in
 | [platforms.md](platforms.md) | how Windows and macOS behave: notifications, detached processes, starting at logon |
 | [other-agents.md](other-agents.md) | Codex, Gemini CLI, Antigravity, Cursor and Grok |
 | [mobile.md](mobile.md) | the phone and tablet apps: views instead of dashboards, pairing, what they may change |
-| [one-app.md](one-app.md) | what comes next: Reporter and the collector as one app, and secondary collectors |
+| [one-app.md](one-app.md) | Reporter and the collector as one app, as built in M14, and what comes next: secondary collectors |
 
 In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a default taken while writing; change it here before building.
 
@@ -32,10 +32,10 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Qt version | 6.10.3, the one my other Qt apps use. All of them move to a newer one together, never this one alone ([what that needs](platforms.md#qt)) | Decided |
 | License | GPLv3 | Decided |
 | Main UI | Qt Widgets | Decided |
-| Apps | Separate: Reporter, collector, UI, and a small hook. From [M14](milestones.md#m14-one-app) on, [one app](one-app.md) for Reporter and the collector, still in two processes | Decided |
-| Tray | Reporter and collector are tray apps on every platform, each also with a headless command-line version. From M14 on, one icon for both | Decided |
+| Apps | Reporter and the collector are [one app](one-app.md), in two processes. The UI and a small hook are apart | Decided |
+| Tray | One icon for Reporter and the collector, Reporter's app's, on every platform. Both also have a headless command-line version | Decided |
 | Linux | The headless collector is tested, in a container. The desktop apps are kept building, but nobody tries them on a Linux desktop in M0 to M11 | Decided |
-| HTTP server | Qt's own, in the tray and the headless collector | Decided |
+| HTTP server | Qt's own, in the headless collector | Decided |
 | Web page | None in the first version; the phone gets ntfy notifications, and the JSON API stays complete | Decided |
 | Several collectors | Each has a fixed ID, and each machine has a main one. Another one is used only after a yes, until the main one is back ([how](#the-main-collector)). From [M15](milestones.md#m15-secondary-collector) on, one is the [primary](one-app.md#primary-and-secondary), and the others can be its secondaries | Decided |
 | Phone and tablet | Two native apps that only view, after the first version ([mobile.md](mobile.md)). They have saved views, not dashboards | Decided |
@@ -77,7 +77,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 |---|---|---|---|
 | **Hook** | for one event | no | hands the event to Reporter, or to a spool folder, and exits |
 | **Reporter** | always, on every machine | yes | turns hook input into events, keeps a queue per collector, writes the summaries |
-| **Collector** | always, on the home machine or server; optionally on a laptop | yes | stores events, keeps the states, serves the API, polls GitHub and GitLab, builds the digest |
+| **Collector** | always, on the home machine or server; optionally on a laptop | Reporter's | stores events, keeps the states, serves the API, polls GitHub and GitLab, builds the digest |
 | **UI** | when opened, and then until Quit | [unless turned off](#hiding-to-the-tray) | dashboards, session details, settings, [notifications](#notifications) |
 
 The per-machine app is called **Reporter**, not "agent": that word already means an AI product here, and a session's helpers are **subagents**.
@@ -87,17 +87,17 @@ The per-machine app is called **Reporter**, not "agent": that word already means
 | Executable | Qt parts | |
 |---|---|---|
 | `highraven` | Widgets | the UI |
-| `highraven-reporter-tray` | Widgets | Reporter with its icon |
+| `highraven-reporter-tray` | Widgets | the app: Reporter with the one icon, the settings of both, and the one that starts the collector |
 | `highraven-reporter` | Core, Network | Reporter headless, and its commands |
-| `highraven-collector-tray` | Widgets, HttpServer, Sql | the collector with its icon |
-| `highraven-collector` | Core, Network, HttpServer, Sql | the collector headless, as a service or in a container, and its commands |
+| `highraven-collector` | Core, Network, HttpServer, Sql | the collector, started by the app, or on a server, as a service or in a container, and its commands |
 | `highraven-hook` | none | the hook |
 
-- **The tray and the headless version share one library.** The tray adds only an icon and a menu. A lock file lets only one of the two run for the same user and data folder.
+- **The app and the headless Reporter share one library.** The app adds the icon, the menu and the settings. A lock file lets only one of the two run for the same user and data folder.
+- **The app runs this computer's collector** as a program of its own, when the collector's role is Primary ([how](one-app.md#the-app-and-the-collector)). A collector that hangs or crashes then never takes Reporter with it. The collector has no icon of its own.
 - **The libraries behind the headless programs never link Qt Gui or Widgets.** A test checks it, since one careless include would bring graphics libraries to the server.
 - **The collector does not host Reporter.** On the collector's machine Reporter is an ordinary client over loopback.
-- **The apps work without a tray.** GNOME shows tray icons only with an extension. With no tray available, after trying for a minute at sign-in, the tray apps keep running, and the UI shows their state.
-- **Each program with a window or a tray has its own app icon, and the three are a family:** the moon in a night sky, and before it a raven on a summit (the UI), a raven's head (Reporter) or a stack (the collector). The last two are what their [tray icons](reporter.md#the-tray) show, which have no background and change with the state. Up to 32 pixels each is a simpler drawing with larger parts. They are drawn in `src/platform/gui/AppPicture.cpp`, and the target `highraven_icons` makes the `.ico` and `.icns` files in `resources/` from them. On macOS the windows set no icon: it would take the place of the bundle's in the Dock, which has the margin that macOS wants.
+- **The apps work without a tray.** GNOME shows tray icons only with an extension. With no tray available, after trying for a minute at sign-in, the app keeps running, and the UI shows the state of Reporter and the collector.
+- **Each program with a window or an icon has its own app icon, and the two are a family:** the moon in a night sky, and before it a raven on a summit (the UI) or a raven's head (Reporter's app). The second is what its [tray icon](reporter.md#the-tray) shows, which has no background and changes with the state. Up to 32 pixels each is a simpler drawing with larger parts. They are drawn in `src/platform/gui/AppPicture.cpp`, and the target `highraven_icons` makes the `.ico` and `.icns` files in `resources/` from them. On macOS the windows set no icon: it would take the place of the bundle's in the Dock, which has the margin that macOS wants.
 - **Every app takes `--data <folder>`**, a test mode that keeps all its state, locks and ports apart from the installed copy ([how](#files-and-the-test-mode)).
 - **Versions.** Machines are upgraded at different times. Every request says which protocol version it speaks, and a newer collector accepts older Reporters. An app that meets a version it cannot speak to says so by name, and never drops data for it.
 
@@ -147,13 +147,13 @@ The spool holds hook input, which includes prompts and replies. It is readable b
 
 One resident process per user per machine sees every event of that machine, in order and with no deadline from Claude Code. It keeps one queue per session so events stay in order, waits for a late question when a turn ends, reads token use from the transcript, runs the summaries (two at once, under the session's own account, or the usual one of Claude for another agent's), finds repositories and pull request links, and keeps a queue per collector. Details in [reporter.md](reporter.md).
 
-It shows no [notifications](#notifications): those are the UI's. On macOS the tray version is the main program of an app bundle marked as a background app (`LSUIElement`), so it has no Dock icon.
+It shows no [notifications](#notifications): those are the UI's. On macOS the app is the main program of an app bundle marked as a background app (`LSUIElement`), so it has no Dock icon. The bundle holds the headless collector too.
 
-**The tray version takes over from a headless one.** A hook can have started that first. The tray version finds the lock taken, asks the other over its [local socket](reporter.md#commands) whether it has an icon, and if not, to give way. It tries the lock again until it has it, for 20 s at most. Meanwhile hooks write to the spool. Two tray versions never take over from each other: the second ends. The collector's two programs do the same.
+**The app takes over from a headless Reporter.** A hook can have started that first. The app finds the lock taken, asks the other over its [local socket](reporter.md#commands) whether it has an icon, and if not, to give way. It tries the lock again until it has it, for 20 s at most. Meanwhile hooks write to the spool. Two apps never take over from each other: the second ends. The collector has one program, which never gives way.
 
 ### The collector on a server
 
-Qt's HTTP server needs no GUI and runs under `QCoreApplication`, so the same server code runs in the tray app, in a container, as a systemd unit and as a Windows service. To plan for:
+Qt's HTTP server needs no GUI and runs under `QCoreApplication`, so the same collector runs beside the app, in a container, as a systemd unit and as a Windows service. To plan for:
 
 - the package or container holds the Qt libraries it needs. OpenSSL, for HTTPS on Linux, is the system's, so that its security updates reach the collector ([platforms.md](platforms.md#linux-packages)); the container has one of its own;
 - Qt does not turn `SIGTERM` into a clean exit by itself, so the collector handles it: stop accepting, finish the request in hand, close the database;
@@ -179,11 +179,11 @@ Without this, the first program that answers discovery would get the token and t
 
 Keys and tokens are the programs' business. Nobody sees one, copies one, or opens a config file to pair.
 
-1. On the collector, **Pair a machine…** in its tray menu opens pairing for five minutes. Outside them a collector refuses every request, so a stranger on the network cannot make it ask.
+1. On the collector's computer, **Pair a machine…** in the menu of the app's icon opens pairing for five minutes. Outside them a collector refuses every request, so a stranger on the network cannot make it ask.
 2. On the other machine, **Connect to a collector…**, in Reporter's tray menu and in the UI, lists by name the collectors that discovery finds open for pairing. The UI offers it by itself when the machine has none.
 3. Picking one shows the same six-digit number on both machines. When they match, **Allow** on the collector and **They match** on the machine finish it, in any order.
 
-- **Pairing is opened at the collector only,** by its tray menu, its `pair` command, or the UI of the same computer. From the UI of another machine it would let whoever sits there bring in a third one, without the collector's user knowing.
+- **Pairing is opened at the collector only,** by the menu of the app's icon there, its `pair` command, or the UI of the same computer. From the UI of another machine it would let whoever sits there bring in a third one, without the collector's user knowing.
 - **The number is compared, never typed.** Both sides compute it from the collector's key, as each of them sees it, from a one-time secret of the machine, and from a random value each, to which they are bound before they see the other's. So a program in between cannot make both machines show the same number. It proves the collector's fingerprint as well, which the machine then keeps. [protocol.md](protocol.md#pairing) has the messages and the reasoning.
 - **Both sides have to say yes.** With Allow alone, a false collector on the network could allow the machine itself, and get its events.
 - **On the collector's own machine there are no steps:** Reporter and the UI pair over loopback, through a file that only their user can read, whichever comes first. It takes the last place in the list, behind the collectors that were picked by hand. One that the user takes off the list is not paired by itself again.

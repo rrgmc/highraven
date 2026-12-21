@@ -354,7 +354,7 @@ Seen on Windows 11 (10.0.26300), 2026-12-20, with the collector of master copied
 - **After Allow, the same request answered 200 in 0.07 s.**
 - **The answer made two inbound Allow rules,** for the Private and the Public profiles. Both are named `highraven-collector.exe`, the file name, so the program carries no description that Windows shows.
 
-So: a new collector program, or one in a new path, is shut out from other computers until somebody at that computer answers. The installer should add the firewall rule for the collector itself (private networks), and the program should carry a description so that a prompt names it properly.
+So: a new collector program, or one in a new path, is shut out from other computers until somebody at that computer answers. As built in M14, the setup still adds no rule: it runs per user, and a rule needs an administrator. Instead the programs carry a description, so the prompt and its rules name the collector "High Raven Collector", and the install steps say to allow it.
 
 ### macOS: the local network (seen)
 
