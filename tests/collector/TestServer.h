@@ -100,6 +100,7 @@ private:
                       TokenHash::of(kToken.toUtf8()), false});
         machines.setOwner(TokenHash::of(kOwnerToken.toUtf8()));
         QObject::connect(&machines, &Machines::removed, &stream, &LiveStream::dismiss);
+        QObject::connect(&machines, &Machines::secondaryRevoked, &stream, &LiveStream::revoke);
         QObject::connect(&settings, &SettingsDesk::changed, &stream, &LiveStream::tellSettings);
         m_network.setProxy(QNetworkProxy::NoProxy);
         if (!server.listen(QHostAddress::LocalHost, port))

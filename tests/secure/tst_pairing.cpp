@@ -743,6 +743,20 @@ void PairingTest::theMachineRefusesMalformedAnswers()
     QVERIFY(tokens(reporter, ui));
     QVERIFY(!tokens(ui, reporter));
     QVERIFY(!tokens(reporter, QString()));
+
+    // A secondary's (docs/protocol.md, "A secondary's token").
+    const auto withCollector = [&](const QString &token) {
+        return MachinePairing::tokensIn({{QStringLiteral("reporter_token"), reporter},
+                                         {QStringLiteral("ui_token"), ui},
+                                         {QStringLiteral("collector_token"), token}});
+    };
+    const QByteArray collector = newToken(TokenKind::Collector);
+    QCOMPARE(withCollector(QString::fromLatin1(collector))->collector, collector);
+    QVERIFY(withCollector(QString())->collector.isEmpty());
+    QVERIFY(!withCollector(ui));
+    QVERIFY(!machine.start().contains(QStringLiteral("secondary")));
+    machine.setAsksSecondary(true);
+    QCOMPARE(machine.start().value(QStringLiteral("secondary")), QJsonValue(true));
 }
 
 QTEST_GUILESS_MAIN(PairingTest)

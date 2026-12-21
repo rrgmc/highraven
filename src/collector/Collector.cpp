@@ -187,6 +187,7 @@ void Collector::open(const CollectorConfig &config)
     m_forgeSettings = std::make_unique<ForgeSettings>(m_paths, *m_forges);
     m_stream = std::make_unique<LiveStream>(*m_board, LiveStream::Timing());
     connect(m_machines.get(), &Machines::removed, m_stream.get(), &LiveStream::dismiss);
+    connect(m_machines.get(), &Machines::secondaryRevoked, m_stream.get(), &LiveStream::revoke);
     connect(m_settings.get(), &SettingsDesk::changed, m_stream.get(), &LiveStream::tellSettings);
     m_claims = std::make_unique<ClaimDesk>(ClaimDesk::Timing());
     m_api = std::make_unique<Api>(*m_board, *m_stream, *m_machines, *m_pairing, *m_claims,

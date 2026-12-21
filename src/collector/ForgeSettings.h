@@ -26,6 +26,9 @@ public:
     ForgeSettings(const AppPaths &paths, ForgePoller &poller);
 
     QList<ForgeToken> tokens() const;
+    // The entries as config.json has them, with their tokens: only for a secondary, which copies
+    // them (docs/protocol.md, "A secondary's token").
+    QJsonArray copies() const;
 
     // `entry` is one as in the file: "host", "kind", "token", and maybe "owners" and "api".
     void add(const QJsonObject &entry);

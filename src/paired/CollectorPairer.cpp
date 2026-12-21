@@ -178,6 +178,7 @@ void CollectorPairer::store(const PairedCollector &collector, const std::optiona
     known.name = collector.name;
     known.reporterToken = collector.tokens.reporter;
     known.uiToken = collector.tokens.ui;
+    known.collectorToken = collector.tokens.collector;
     known.last = HostPort{collector.host, collector.port};
     if (byHand)
         known.byHand = {*byHand};

@@ -49,6 +49,10 @@ public:
     explicit MachinePairer(const QString &machineName, QObject *parent = nullptr);
     ~MachinePairer() override;
 
+    // Before start(): asks for the token of a secondary too, for this machine's collector. The
+    // collector's owner may give it or not.
+    void setAsksSecondary(bool asks) { m_pairing.setAsksSecondary(asks); }
+
     // With `claimed`, the key that discovery heard of, another server is turned away at once.
     // Without, for an address typed by hand, the key is whatever is there. Either way only the
     // number proves it.

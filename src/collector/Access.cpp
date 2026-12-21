@@ -9,16 +9,24 @@ Access AccessList::accessOf(const QByteArray &authorization, bool isFromHere) co
     if (!authorization.startsWith(kScheme))
         return {};
     const QByteArray token = authorization.sliced(kScheme.size());
-    if (isFromHere && m_owner.matches(token))
-        return {true, true, true, true, 0, false};
+    if (isFromHere && m_owner.matches(token)) {
+        return {.sendEvents = true, .readNotices = true, .everything = true, .openPairing = true};
+    }
     for (const Entry &entry : m_machines) {
         const bool isReporter = entry.reporterToken.matches(token);
         const bool isUi = entry.uiToken.matches(token);
-        if (!isReporter && !isUi)
+        const bool isCollector = entry.collectorToken.matches(token);
+        const bool isRevoked = entry.revokedCollectorToken.matches(token);
+        if (!isReporter && !isUi && !isCollector && !isRevoked)
             continue;
         if (entry.wasRemoved)
-            return {false, false, false, false, entry.machine, true};
-        return {true, true, isUi, false, entry.machine, false};
+            return {.machine = entry.machine, .wasRemoved = true};
+        if (isRevoked)
+            return {.machine = entry.machine, .wasRevoked = true};
+        if (isCollector)
+            return {.copySettings = true, .machine = entry.machine};
+        return {
+            .sendEvents = true, .readNotices = true, .everything = isUi, .machine = entry.machine};
     }
     return {};
 }

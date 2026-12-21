@@ -393,7 +393,8 @@ A paired machine whose collector is to be [a secondary](one-app.md#becoming-a-se
 | Request | Reporter's | the UI's | the owner's | a secondary's |
 |---|---|---|---|---|
 | `POST /events` | yes | yes | yes | no |
-| `GET /notices`, `POST /notices/{id}/claim` | yes | yes | yes, but claims nothing | no |
+| `GET /notices` | yes | yes | yes | no |
+| `POST /notices/{id}/claim` | yes | yes | no: it is no machine | no |
 | `GET /stream` | `reset` and `notice` | everything | everything | `settings` alone |
 | `GET /settings` | no | without tokens | without tokens | **with the tokens for GitHub and GitLab** |
 | `GET`, `POST /marks` ([one-app.md](one-app.md#sessions-marks), not built yet) | no | no | no | yes |

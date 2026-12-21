@@ -21,11 +21,14 @@ QJsonObject MachinePairing::start() const
 {
     const QByteArray commitment =
         pairingCommitment(m_values.machineName, m_values.machineKey, m_values.machineRandom);
-    return {{"step"_L1, "start"_L1},
-            {"version"_L1, kPairingVersion},
-            {"name"_L1, m_values.machineName},
-            {"machine_key"_L1, toHex(m_values.machineKey)},
-            {"commitment"_L1, toHex(commitment)}};
+    QJsonObject start{{"step"_L1, "start"_L1},
+                      {"version"_L1, kPairingVersion},
+                      {"name"_L1, m_values.machineName},
+                      {"machine_key"_L1, toHex(m_values.machineKey)},
+                      {"commitment"_L1, toHex(commitment)}};
+    if (m_asksSecondary)
+        start.insert("secondary"_L1, true);
+    return start;
 }
 
 std::optional<QJsonObject> MachinePairing::reveal(const QJsonObject &answer,
@@ -72,9 +75,11 @@ QJsonObject MachinePairing::message(QLatin1StringView step) const
 std::optional<MachineTokens> MachinePairing::tokensIn(const QJsonObject &answer)
 {
     const MachineTokens tokens{answer.value("reporter_token"_L1).toString().toUtf8(),
-                               answer.value("ui_token"_L1).toString().toUtf8()};
+                               answer.value("ui_token"_L1).toString().toUtf8(),
+                               answer.value("collector_token"_L1).toString().toUtf8()};
     if (kindOfToken(tokens.reporter) != TokenKind::Reporter ||
-        kindOfToken(tokens.ui) != TokenKind::Ui)
+        kindOfToken(tokens.ui) != TokenKind::Ui ||
+        (!tokens.collector.isEmpty() && kindOfToken(tokens.collector) != TokenKind::Collector))
         return std::nullopt;
     return tokens;
 }

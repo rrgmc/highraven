@@ -74,15 +74,16 @@ std::optional<CollectorPairing::Request> CollectorPairing::request(Time now)
     if (!m_session || (m_session->phase != Phase::Shown && m_session->phase != Phase::Allowed))
         return std::nullopt;
     return Request{m_session->id, m_session->machine, m_session->number,
-                   m_session->phase == Phase::Allowed};
+                   m_session->phase == Phase::Allowed, m_session->asksSecondary};
 }
 
-bool CollectorPairing::allow(const QString &id, Time now)
+bool CollectorPairing::allow(const QString &id, Time now, bool secondary)
 {
     tick(now);
     if (!m_session || m_session->id != id || m_session->phase != Phase::Shown)
         return false;
     m_session->phase = Phase::Allowed;
+    m_session->isSecondary = secondary && m_session->asksSecondary;
     m_session->allowed = now;
     // One opening pairs one machine.
     closeBecause(WhyClosed::Paired);
@@ -171,6 +172,7 @@ CollectorPairing::Answer CollectorPairing::start(const QJsonObject &message, Tim
     session.machine = machine;
     session.machineKey = *machineKey;
     session.commitment = *commitment;
+    session.asksSecondary = message.value("secondary"_L1).toBool();
     session.collectorRandom = m_random(kPairingRandomSize);
     session.started = now;
     session.lastHeard = now;
@@ -221,17 +223,23 @@ CollectorPairing::Answer CollectorPairing::collect(const QJsonObject &message)
     if (session.phase == Phase::Allowed) {
         session.reporterToken = newToken(TokenKind::Reporter, m_random);
         session.uiToken = newToken(TokenKind::Ui, m_random);
+        if (session.isSecondary)
+            session.collectorToken = newToken(TokenKind::Collector, m_random);
         if (!m_store({session.machine, TokenHash::of(session.reporterToken),
-                      TokenHash::of(session.uiToken), false})) {
+                      TokenHash::of(session.uiToken), false,
+                      session.isSecondary ? TokenHash::of(session.collectorToken) : TokenHash()})) {
             endSession("failed");
             return failure(500, "store"_L1, u"the machine could not be stored"_s);
         }
         session.phase = Phase::Collected;
     }
     // Again for a machine that did not get the first answer, until kCollectWithin is over.
-    return {200,
-            {{"reporter_token"_L1, QString::fromLatin1(session.reporterToken)},
-             {"ui_token"_L1, QString::fromLatin1(session.uiToken)}}};
+    Answer answer{200,
+                  {{"reporter_token"_L1, QString::fromLatin1(session.reporterToken)},
+                   {"ui_token"_L1, QString::fromLatin1(session.uiToken)}}};
+    if (session.isSecondary)
+        answer.body.insert("collector_token"_L1, QString::fromLatin1(session.collectorToken));
+    return answer;
 }
 
 CollectorPairing::Answer CollectorPairing::pairLocally(const QJsonObject &message, bool isFromHere)

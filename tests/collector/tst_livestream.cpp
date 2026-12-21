@@ -143,6 +143,7 @@ private slots:
     void tellsARemovedMachineAndNoOther();
     void tellsWhatTheForgesSay();
     void tellsThatTheSettingsChanged();
+    void tellsASecondaryTheSettingsAlone();
     void limitsUnacknowledgedData();
 };
 
@@ -422,6 +423,38 @@ void LiveStreamTest::tellsThatTheSettingsChanged()
     QTRY_COMPARE(ui.count("settings"), 2);
     QCOMPARE(ui.count("categories"), 1);
     QCOMPARE(reporter.messages().size(), 1); // the reset alone
+}
+
+void LiveStreamTest::tellsASecondaryTheSettingsAlone()
+{
+    Script s(u"s1"_s);
+    TestServer server(kQuick);
+    const QByteArray token = newToken(TokenKind::Collector);
+    server.machines.add({u"desk"_s, TokenHash::of("another"), TokenHash::of("one more"), false,
+                         TokenHash::of(token)});
+    Reader secondary(server, {}, QString::fromLatin1(token));
+    Reader ui(server, {}, u"one more"_s);
+    QTRY_COMPARE(secondary.messages().size(), 1);
+    QCOMPARE(secondary.messages().first().event, QByteArray("settings")); // in place of a reset
+    QTRY_COMPARE(ui.count("reset"), 1);
+    server.board->apply({s.turn(kNoon)});
+    server.board->addNotice(aNotice(kNoon));
+    server.board->tellForgeTroubles();
+    QTRY_VERIFY(ui.count("session") == 1 && ui.count("notice") == 1 && ui.count("forges") == 1);
+    server.board->addCategory(u"Work"_s, {});
+    QTRY_COMPARE(secondary.count("settings"), 2);
+    QTRY_COMPARE(ui.count("categories"), 1);
+    QCOMPARE(secondary.messages().size(), 2);
+
+    // Taken back: that stream ends, and the machine's others go on.
+    QVERIFY(server.machines.allowSecondary(2, false));
+    QTRY_VERIFY(secondary.reply().isFinished());
+    QCOMPARE(secondary.messages().last().event, QByteArray("revoked"));
+    QCOMPARE(secondary.reply().error(), QNetworkReply::NoError);
+    QCOMPARE(server.stream.clientCount(), 1);
+    server.board->addCategory(u"Home"_s, {});
+    QTRY_COMPARE(ui.count("categories"), 2);
+    QCOMPARE(ui.count("revoked"), 0);
 }
 
 // That the system then ends such a connection was seen by hand (docs/platforms.md): it takes a

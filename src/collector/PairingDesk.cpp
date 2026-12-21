@@ -70,9 +70,9 @@ void PairingDesk::close()
     look();
 }
 
-bool PairingDesk::allow(const QString &requestId)
+bool PairingDesk::allow(const QString &requestId, bool secondary)
 {
-    const bool done = m_pairing.allow(requestId, now());
+    const bool done = m_pairing.allow(requestId, now(), secondary);
     look();
     return done;
 }
@@ -99,7 +99,8 @@ void PairingDesk::look()
     state.secondsLeft = static_cast<int>(
         std::chrono::ceil<std::chrono::seconds>(m_pairing.remaining(time)).count());
     if (const auto request = m_pairing.request(time))
-        state.request = {request->id, request->machine, request->number, request->isAllowed};
+        state.request = {request->id, request->machine, request->number, request->isAllowed,
+                         request->asksSecondary};
     if (!state.isOpen)
         state.whyClosed = toText(m_pairing.whyClosed());
     // A machine that was allowed may still collect its tokens after the five minutes.

@@ -22,7 +22,15 @@ constexpr QLatin1StringView kStoredPrefix("sha256:");
 
 QByteArray prefixOf(TokenKind kind)
 {
-    return kind == TokenKind::Reporter ? "hrr_" : "hru_";
+    switch (kind) {
+    case TokenKind::Reporter:
+        return "hrr_";
+    case TokenKind::Ui:
+        return "hru_";
+    case TokenKind::Collector:
+        break;
+    }
+    return "hrc_";
 }
 
 } // namespace
@@ -40,7 +48,7 @@ std::optional<TokenKind> kindOfToken(const QByteArray &token)
     };
     if (token.size() != kPrefixSize + kTextSize || !std::ranges::all_of(token, isLetter))
         return std::nullopt;
-    for (const TokenKind kind : {TokenKind::Reporter, TokenKind::Ui}) {
+    for (const TokenKind kind : {TokenKind::Reporter, TokenKind::Ui, TokenKind::Collector}) {
         if (token.startsWith(prefixOf(kind)))
             return kind;
     }

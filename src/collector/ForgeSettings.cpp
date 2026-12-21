@@ -50,6 +50,25 @@ QList<ForgeToken> ForgeSettings::tokens() const
     return m_poller.tokens();
 }
 
+QJsonArray ForgeSettings::copies() const
+{
+    // What the file says now, as the poller uses it.
+    QString error;
+    const auto file = CollectorConfig::read(m_paths, error);
+    const auto config =
+        file ? ForgeConfig::fromJson(file->value(kForges), error) : std::optional<ForgeConfig>();
+    if (!config) {
+        qWarning("cannot give the tokens: %s", qPrintable(error));
+        throw RequestError(RequestError::Kind::Conflict,
+                           u"the collector's config.json has a mistake in it, which has to be put "
+                           "right there first: the collector's log names it"_s);
+    }
+    QJsonArray entries;
+    for (const ForgeEntry &entry : config->entries())
+        entries.append(entry.toJson());
+    return entries;
+}
+
 void ForgeSettings::add(const QJsonObject &json)
 {
     const ForgeEntry entry = entryOf(json);

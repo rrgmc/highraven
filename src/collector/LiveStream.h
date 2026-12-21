@@ -37,10 +37,14 @@ public:
     LiveStream(Board &board, const Timing &timing, QObject *parent = nullptr);
 
     // Starts with a `reset`, after which the client loads everything. `lastNotice` is the newest
-    // notice that it has, when it said so: it gets the later ones of the last hour.
+    // notice that it has, when it said so: it gets the later ones of the last hour. The collector
+    // of a secondary gets `settings` in its place, and nothing but `settings` after it.
     void add(HttpStream *stream, const Access &access, std::optional<qint64> lastNotice);
     // The machine was removed: tells each of its streams, and ends them.
     void dismiss(qint64 machine);
+    // The token of the machine's collector was taken back: tells each of the streams that it
+    // opened, and ends them. Those of its other tokens go on.
+    void revoke(qint64 machine);
     // The shared settings have changed (collector/SettingsDesk.h).
     void tellSettings();
     // Ends every stream properly and takes no more.
@@ -55,10 +59,13 @@ signals:
 private:
     using Clock = std::chrono::steady_clock;
 
+    // What a client is told.
+    enum class Kind { Everything, Notices, Settings };
+
     struct Client {
         HttpStream *stream = nullptr; // null once it is closed
         qint64 machine = 0;
-        bool onlyNotices = false;
+        Kind kind = Kind::Everything;
         qint64 lastNotice = 0;
         // What it has not been told yet.
         bool reset = true;
@@ -80,9 +87,11 @@ private:
     };
     using Clients = std::vector<std::shared_ptr<Client>>;
 
-    // Notes a change with every client that gets more than notices.
+    // Notes a change with every client that gets everything.
     template <typename Change>
     void note(Change change);
+    // Ends the streams of the machine whose access `matches`, after `event`.
+    void endFor(qint64 machine, const QByteArray &event, bool (*matches)(const Client &client));
     void gather();
     void flush();
     void flushTo(Client &client, QHash<QString, QByteArray> &sessions);

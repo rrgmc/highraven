@@ -90,6 +90,8 @@ void PairedListTest::keepsEverything()
     KnownCollector home = made(u"Home \u00e9\u4e2d"_s);
     home.last = HostPort{u"192.0.2.7"_s, 47611};
     home.byHand = {{u"home.example"_s, 47611}, {u"2001:db8::7"_s, 1234}};
+    home.collectorToken = "hrc_home"; // this computer's collector is a secondary of it
+    QCOMPARE(home.token(TokenKind::Collector), QByteArray("hrc_home"));
     const KnownCollector own = made(u"laptop"_s, true);
     QString error;
     QVERIFY2(PairedList(*m_paths).change(

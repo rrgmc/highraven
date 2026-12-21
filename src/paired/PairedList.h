@@ -21,12 +21,23 @@ struct KnownCollector {
     bool isLocal = false; // it paired as the collector of this computer
     QByteArray reporterToken;
     QByteArray uiToken;
+    // For this computer's collector, when it may be a secondary of that one (docs/protocol.md, "A
+    // secondary's token"). Empty for none.
+    QByteArray collectorToken;
     std::optional<HostPort> last; // where it answered last
     QList<HostPort> byHand;       // told by the user, such as a Tailscale name
 
     const QByteArray &token(TokenKind kind) const
     {
-        return kind == TokenKind::Reporter ? reporterToken : uiToken;
+        switch (kind) {
+        case TokenKind::Reporter:
+            return reporterToken;
+        case TokenKind::Ui:
+            return uiToken;
+        case TokenKind::Collector:
+            break;
+        }
+        return collectorToken;
     }
 
     bool operator==(const KnownCollector &) const = default;

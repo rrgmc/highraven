@@ -16,6 +16,9 @@ struct Machine {
     bool isAsking = false; // the one whose token asked
     Time pairedAt{};
     Time lastHeard{}; // kNoTime when it never was
+    // Whether its collector is a secondary of this one: "asked", "allowed", or empty for neither
+    // (docs/protocol.md, "A secondary's token").
+    QString secondary;
 
     QJsonObject toJson() const;
     static Machine fromJson(const QJsonObject &json);
@@ -35,7 +38,8 @@ struct PairingState {
         QString id; // empty when no machine asks
         QString machine;
         QString number;
-        bool isAllowed = false; // and the machine's own user has not agreed yet
+        bool isAllowed = false;     // and the machine's own user has not agreed yet
+        bool asksSecondary = false; // to work as a secondary too, which takes a tick of its own
 
         bool operator==(const Request &) const = default;
     };

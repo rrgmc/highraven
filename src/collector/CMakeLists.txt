@@ -3,6 +3,7 @@
 highraven_add_library(highraven_collector_core
     Access.cpp Access.h
     Api.cpp Api.h
+    ApiRoutes.cpp ApiRoutes.h
     Board.cpp Board.h
     Collector.cpp Collector.h
     ClaimDesk.cpp ClaimDesk.h

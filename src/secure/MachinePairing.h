@@ -15,6 +15,9 @@ namespace highraven
 struct MachineTokens {
     QByteArray reporter;
     QByteArray ui;
+    // Of this machine's collector, for a secondary that the collector's owner allowed. Empty for
+    // none (docs/protocol.md, "A secondary's token").
+    QByteArray collector;
 };
 
 // The machine's side of one pairing (docs/protocol.md, "Pairing"): what it sends, and what it makes
@@ -24,6 +27,9 @@ class MachinePairing
 {
 public:
     explicit MachinePairing(const QString &machineName, const RandomSource &random = secureRandom);
+
+    // Whether start() asks for the token of a secondary too, which the collector's owner may give.
+    void setAsksSecondary(bool asks) { m_asksSecondary = asks; }
 
     // The messages, in order. All are for POST /pair.
     QJsonObject start() const;
@@ -36,7 +42,7 @@ public:
     // collector, and a false one would allow anything.
     QJsonObject collect() const;
     QJsonObject cancel() const;
-    // Nothing when they are not both there, and each of its kind.
+    // Nothing when they are not both there, and each of its kind, or when the collector's is not.
     static std::optional<MachineTokens> tokensIn(const QJsonObject &answer);
 
     // Empty before reveal().
@@ -50,6 +56,7 @@ private:
     QByteArray m_proof;
     QString m_id;
     QString m_number;
+    bool m_asksSecondary = false;
 };
 
 } // namespace highraven
