@@ -9,7 +9,9 @@
 #include "collector/PairingDesk.h"
 #include "collector/SettingsDesk.h"
 #include "protocol/Json.h"
+#include "protocol/Machine.h"
 #include "protocol/ProtocolVersion.h"
+#include "protocol/SessionMark.h"
 
 #include <highraven/Version.h>
 
@@ -436,6 +438,8 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
         return forgeRoute(request);
     if (path == "/settings"_L1 || path == "/settings/own"_L1)
         return settingsRoute(request, access);
+    if (path == "/marks"_L1)
+        return marksRoute(request, access);
     return noSuchPath();
 }
 
@@ -574,6 +578,44 @@ HttpResponse Api::sessionRoute(const HttpRequest &request)
         return byMethod(request, {{"GET", [&] { return json(m_board.session(*id).toJson()); }}});
     }
     return noSuchPath();
+}
+
+// A secondary's marks of the sessions of its computer (docs/protocol.md, "Marks"). The router let
+// only its token in, and only on a primary.
+HttpResponse Api::marksRoute(const HttpRequest &request, const Access &access)
+{
+    QString machine;
+    for (const Machine &paired : m_machines.list()) {
+        if (paired.id == access.machine)
+            machine = paired.name;
+    }
+    return byMethod(
+        request,
+        {{"GET",
+          [&] {
+              const QString text = parameter(request, u"since"_s);
+              bool isNumber = text.isEmpty();
+              const qint64 since = isNumber ? 0 : text.toLongLong(&isNumber);
+              if (!isNumber || since < 0)
+                  refuse(u"\"since\" is not the number of a change"_s);
+              const Board::MarksPage page = m_board.marksAfter(since, machine);
+              return json({{"marks"_L1, toJsonArray(page.marks)}, {"newest"_L1, page.newest}});
+          }},
+         {"POST", [&] {
+              const QJsonValue value = bodyOf(request).value("marks"_L1);
+              if (!value.isArray())
+                  refuse(u"\"marks\" is not a list"_s);
+              QList<SessionMark> marks;
+              for (const auto &entry : value.toArray()) {
+                  QString error;
+                  const QList<SessionMark> read = SessionMark::fromJson(entry.toObject(), &error);
+                  if (read.isEmpty())
+                      refuse(error);
+                  marks.append(read);
+              }
+              return json({{"unknown"_L1, QJsonArray::fromStringList(
+                                              m_board.takeSecondaryMarks(marks, machine))}});
+          }}});
 }
 
 HttpResponse Api::categoryRoute(const HttpRequest &request)

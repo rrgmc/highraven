@@ -1,6 +1,6 @@
 # One app, and secondary collectors
 
-Status: design, written 2026-12-20. **[M14](milestones.md#m14-one-app) is built** (December 2026): one app, settings through the API, the class that starts the collector, the first start after the upgrade, and the installers. Where the build differs from the plan, this document says so, marked *As built*. Of [M15](milestones.md#m15-secondary-collector) the role is built: `"secondary"` with its primary in `config.json`, the [read-only](#what-is-copied) copied settings (409 `read_only`) and listening on loopback alone; [the third token](#becoming-a-secondary), with the question on the primary; and a poller that is [quiet until followed](#when-it-works-and-when-it-is-quiet); the rest of it is not built. Of [M16](milestones.md#m16-a-secondary-for-other-computers) [the switch](#a-secondary-for-other-computers) is built; [M17](milestones.md#m17-moving-to-a-new-primary) is not. The other documents describe what there is; each milestone corrects them.
+Status: design, written 2026-12-20. **[M14](milestones.md#m14-one-app) is built** (December 2026): one app, settings through the API, the class that starts the collector, the first start after the upgrade, and the installers. Where the build differs from the plan, this document says so, marked *As built*. Of [M15](milestones.md#m15-secondary-collector) the role is built: `"secondary"` with its primary in `config.json`, the [read-only](#what-is-copied) copied settings (409 `read_only`) and listening on loopback alone; [the third token](#becoming-a-secondary), with the question on the primary; a poller that is [quiet until followed](#when-it-works-and-when-it-is-quiet); and [the marks](#sessions-marks) with their times, on the primary's side, and what a secondary keeps of them; the rest of it is not built. Of [M16](milestones.md#m16-a-secondary-for-other-computers) [the switch](#a-secondary-for-other-computers) is built; [M17](milestones.md#m17-moving-to-a-new-primary) is not. The other documents describe what there is; each milestone corrects them.
 
 **Why.** A laptop away from home needs [a collector of its own](design.md#several-collectors). That works today, but it is a second app to install, start and set up, with an icon that is seldom used and settings that differ from those at home. So:
 
@@ -135,6 +135,8 @@ Archiving a session or giving it a category is not a setting, and I want to tidy
 | `GET /marks?since=…` | the marks of the sessions of its computer that changed since then |
 | `POST /marks` | `{"marks": [{"session", "archived", "category", "at"}]}`, answers which sessions it does not know |
 
+*As built* (step 4 of M15): the wire is in [protocol.md](protocol.md#marks). Of each kind of mark the latest counts, and a tie goes to the primary's. "Its own computer" is the sessions whose machine has the name that the computer was paired with. A category given by hand before this version has the time of the session's last event; an archive from before is no mark, as it cannot be told from one of the clocks. The secondary keeps which of its marks the primary has not taken, and the `since` of its next `GET /marks`, but nothing on it speaks to the primary yet: that comes with the copying.
+
 ### Becoming a secondary
 
 1. The computer is [paired](design.md#pairing-a-machine) with the primary. At the end, **Connect to a Collector…** offers **Work without it too**: a secondary here, with a copy of its settings and tokens. Later it is **Secondary** on the page **Collector**.
@@ -159,7 +161,7 @@ A secondary always stores events, keeps the states and decides about notices; th
 
 **Make This the Primary…** on a secondary makes the copy its own, and its settings can be changed. It keeps its key and its history. When several computers have a secondary, I choose one.
 
-**The other computers move to it** without pairing again ([M17](milestones.md#m17-moving-to-a-new-primary)), because the old primary prepared it while it was there:
+**The other computers move to it** without pairing again ([M17](milestones.md#m17-moving-to-a-new-primary), the wire and the threats in [protocol.md](protocol.md#moving-to-a-new-primary)), because the old primary prepared it while it was there:
 
 - **Each computer knows the secondaries,** by name and fingerprint, as the primary tells them to every computer that is paired with it. So a stranger cannot call itself the new primary.
 - **Each secondary knows the computers:** the names, the hashes of their tokens, and which of them may be a secondary are part of the copy. It accepts nobody by them until it is the primary.
@@ -202,6 +204,7 @@ What changes in [Security and privacy](design.md#security-and-privacy):
 
 - A collector gives its tokens for GitHub and GitLab to one kind of caller, a secondary that its owner has allowed, over the connection that is checked by fingerprint. They are then on that computer too, readable by its owner only.
 - From M17 on, a secondary also has the names of the computers that are paired with the primary and the hashes of their tokens. A hash lets it recognise a computer, not act as one.
+- From M17 on, every computer that is paired with the primary has the names and fingerprints of its secondaries, and a secondary names its collector's fingerprint to the primary. A computer that moves shows its old tokens to the new primary alone, over the connection that is checked by fingerprint. [protocol.md](protocol.md#moving-to-a-new-primary) has the wire and [what could go wrong](protocol.md#what-could-go-wrong).
 - A secondary that takes no other computers listens on loopback alone. Today's collector on a laptop listens on every address.
 
 ## To check first

@@ -2,6 +2,7 @@
 
 #include "collector/StateRules.h"
 #include "protocol/Text.h"
+#include "secure/ShownName.h"
 
 #include <QDateTime>
 #include <QRegularExpression>
@@ -131,6 +132,7 @@ void Board::load()
         member.unarchivedAt = session.unarchivedAt;
         member.isCategoryManual = session.isCategoryManual;
         member.categoryId = session.categoryId;
+        member.marks = session.marks;
         member.told = session.told;
         if (!session.base.isEmpty())
             member.timeline = SessionTimeline::fromBase(session.base);
@@ -422,13 +424,20 @@ void Board::setArchived(const QString &id, bool archived)
     const Time unarchivedAt = archived ? found.unarchivedAt : time;
     // Who brings it back by hand has seen what it waits for.
     const QList<Wait> seen = !archived && found.archived ? untoldWaits(found, time) : QList<Wait>();
+    Store::Marks marks = found.marks;
+    marks.archived = archived;
+    marks.archivedAt = time;
+    marks.unsent |= Store::Marks::Archive;
     Store::Transaction transaction(m_store);
+    marks.changed = m_store.nextMarkNumber();
     m_store.setArchived(id, archived, unarchivedAt);
+    m_store.setMarks(id, marks);
     storeTold(id, seen);
     transaction.commit();
     countAsTold(found, seen);
     found.archived = archived;
     found.unarchivedAt = unarchivedAt;
+    found.marks = marks;
     emit sessionsChanged({id});
 }
 
@@ -438,16 +447,230 @@ void Board::setSessionCategory(const QString &id, std::optional<qint64> category
     const qint64 category = categoryId.value_or(0);
     if (category != 0)
         requireCategory(category);
+    Store::Marks marks = found.marks;
+    marks.categoryAt = now();
+    marks.unsent |= Store::Marks::Category;
+    Store::Transaction transaction(m_store);
+    marks.changed = m_store.nextMarkNumber();
     m_store.setSessionCategory(id, categoryId.has_value(), category);
+    m_store.setMarks(id, marks);
+    transaction.commit();
     found.isCategoryManual = categoryId.has_value();
     found.categoryId = category;
+    found.marks = marks;
     emit sessionsChanged({id});
+}
+
+bool Board::isOf(const Member &member, const QString &machine)
+{
+    // A machine is paired under its name as toShownName() makes it, and names itself so in events.
+    return !machine.isEmpty() && toShownName(member.timeline.session().machine) == machine;
+}
+
+// The marks of `kinds` (Store::Marks::Kind) that the session has.
+QList<SessionMark> Board::marksOf(const QString &id, const Member &member, int kinds)
+{
+    QList<SessionMark> marks;
+    const Store::Marks &made = member.marks;
+    if ((kinds & Store::Marks::Archive) != 0 && isSet(made.archivedAt)) {
+        marks.append(
+            {id, SessionMark::Kind::Archived, made.archived, std::nullopt, made.archivedAt});
+    }
+    if ((kinds & Store::Marks::Category) != 0 && isSet(made.categoryAt)) {
+        const std::optional<qint64> category =
+            member.isCategoryManual ? std::optional(member.categoryId) : std::nullopt;
+        marks.append({id, SessionMark::Kind::Category, false, category, made.categoryAt});
+    }
+    return marks;
+}
+
+Board::MarksPage Board::marksAfter(qint64 since, const QString &machine) const
+{
+    MarksPage page;
+    for (const auto &[id, member] : m_members) {
+        if (member.marks.changed > since && isOf(member, machine))
+            page.marks.append(marksOf(id, member, Store::Marks::Archive | Store::Marks::Category));
+    }
+    page.newest = m_store.newestMarkNumber();
+    return page;
+}
+
+QStringList Board::takeSecondaryMarks(const QList<SessionMark> &marks, const QString &machine)
+{
+    return applyMarks(marks, machine, Tie::KeepOwn, std::nullopt);
+}
+
+void Board::takePrimaryMarks(const QList<SessionMark> &marks, qint64 newest, const QString &machine)
+{
+    applyMarks(marks, machine, Tie::TakeTheirs, newest);
+}
+
+// Each mark does what it would have done at its time: an archive leaves a session that has had an
+// event since as it is, and bringing one back starts its clock at that time.
+QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &machine, Tie tie,
+                              std::optional<qint64> fetched)
+{
+    struct Change {
+        Store::Marks marks;
+        bool archived = false;
+        Time unarchivedAt{};
+        bool isCategoryManual = false;
+        qint64 categoryId = 0;
+    };
+    QStringList unknown;
+    std::map<QString, Change> changes;
+    for (const SessionMark &mark : marks) {
+        const auto found = m_members.find(mark.session);
+        if (found == m_members.end()) {
+            if (!unknown.contains(mark.session))
+                unknown.append(mark.session);
+            continue;
+        }
+        const Member &member = found->second;
+        if (!isOf(member, machine))
+            continue;
+        Change &change = changes
+                             .try_emplace(mark.session,
+                                          Change{member.marks, member.archived, member.unarchivedAt,
+                                                 member.isCategoryManual, member.categoryId})
+                             .first->second;
+        const bool isArchive = mark.kind == SessionMark::Kind::Archived;
+        const Time own = isArchive ? change.marks.archivedAt : change.marks.categoryAt;
+        if (isSet(own) && (mark.at < own || (mark.at == own && tie == Tie::KeepOwn)))
+            continue;
+        if (isArchive) {
+            change.marks.archived = mark.archived;
+            change.marks.archivedAt = mark.at;
+            change.marks.unsent &= ~Store::Marks::Archive;
+            if (!mark.archived) {
+                change.archived = false;
+                change.unarchivedAt = std::max(change.unarchivedAt, mark.at);
+            } else if (member.timeline.session().lastEventAt <= mark.at) {
+                change.archived = true;
+            }
+            continue;
+        }
+        // A category that was deleted here meanwhile.
+        if (mark.category.value_or(0) != 0 && !knowsCategory(*mark.category))
+            continue;
+        change.marks.categoryAt = mark.at;
+        change.marks.unsent &= ~Store::Marks::Category;
+        change.isCategoryManual = mark.category.has_value();
+        change.categoryId = mark.category.value_or(0);
+    }
+
+    const Time time = now();
+    QSet<QString> changed;
+    std::map<QString, QList<Wait>> seen;
+    {
+        Store::Transaction transaction(m_store);
+        for (auto &[id, change] : changes) {
+            const Member &member = m_members.at(id);
+            if (change.marks == member.marks)
+                continue;
+            change.marks.changed = m_store.nextMarkNumber();
+            m_store.setMarks(id, change.marks);
+            if (change.archived != member.archived || change.unarchivedAt != member.unarchivedAt)
+                m_store.setArchived(id, change.archived, change.unarchivedAt);
+            if (change.isCategoryManual != member.isCategoryManual ||
+                change.categoryId != member.categoryId)
+                m_store.setSessionCategory(id, change.isCategoryManual, change.categoryId);
+            // As by hand: who brought it back has seen what it waits for.
+            if (member.archived && !change.archived) {
+                seen[id] = untoldWaits(member, time);
+                storeTold(id, seen[id]);
+            }
+            changed.insert(id);
+        }
+        if (fetched)
+            m_store.setMarksFetched(*fetched);
+        transaction.commit();
+    }
+    for (const QString &id : std::as_const(changed)) {
+        Member &member = m_members.at(id);
+        const Change &change = changes.at(id);
+        member.marks = change.marks;
+        member.archived = change.archived;
+        member.unarchivedAt = change.unarchivedAt;
+        member.isCategoryManual = change.isCategoryManual;
+        member.categoryId = change.categoryId;
+        if (const auto waits = seen.find(id); waits != seen.end())
+            countAsTold(member, waits->second);
+    }
+    if (!changed.isEmpty())
+        emit sessionsChanged(changed);
+    return unknown;
+}
+
+QList<SessionMark> Board::pendingMarks(const QString &machine)
+{
+    const Time oldest = now() - kMarkWait;
+    QList<SessionMark> pending;
+    std::map<QString, Store::Marks> expired;
+    for (const auto &[id, member] : m_members) {
+        if (member.marks.unsent == 0)
+            continue;
+        Store::Marks marks = member.marks;
+        if (marks.archivedAt < oldest)
+            marks.unsent &= ~Store::Marks::Archive;
+        if (marks.categoryAt < oldest)
+            marks.unsent &= ~Store::Marks::Category;
+        if (marks.unsent != member.marks.unsent)
+            expired.emplace(id, marks);
+        if (isOf(member, machine))
+            pending.append(marksOf(id, member, marks.unsent));
+    }
+    if (!expired.empty()) {
+        Store::Transaction transaction(m_store);
+        for (const auto &[id, marks] : expired)
+            m_store.setMarks(id, marks);
+        transaction.commit();
+        for (const auto &[id, marks] : expired)
+            m_members.at(id).marks = marks;
+    }
+    return pending;
+}
+
+void Board::acknowledgeMarks(const QList<SessionMark> &sent, const QStringList &unknown)
+{
+    const Time oldest = now() - kMarkWait;
+    std::map<QString, Store::Marks> taken;
+    for (const SessionMark &mark : sent) {
+        const auto found = m_members.find(mark.session);
+        if (found == m_members.end() || (unknown.contains(mark.session) && mark.at >= oldest))
+            continue;
+        const Member &member = found->second;
+        Store::Marks &marks = taken.try_emplace(mark.session, member.marks).first->second;
+        // Only what was sent: one made since goes too.
+        const bool isArchive = mark.kind == SessionMark::Kind::Archived;
+        if (!marksOf(mark.session, member,
+                     isArchive ? Store::Marks::Archive : Store::Marks::Category)
+                 .contains(mark))
+            continue;
+        marks.unsent &= isArchive ? ~Store::Marks::Archive : ~Store::Marks::Category;
+    }
+    std::erase_if(taken, [this](const auto &entry) {
+        return entry.second == m_members.at(entry.first).marks;
+    });
+    if (taken.empty())
+        return;
+    Store::Transaction transaction(m_store);
+    for (const auto &[id, marks] : taken)
+        m_store.setMarks(id, marks);
+    transaction.commit();
+    for (const auto &[id, marks] : taken)
+        m_members.at(id).marks = marks;
+}
+
+bool Board::knowsCategory(qint64 id) const
+{
+    return std::ranges::any_of(m_categories.categories,
+                               [id](const Category &category) { return category.id == id; });
 }
 
 void Board::requireCategory(qint64 id) const
 {
-    if (std::none_of(m_categories.categories.begin(), m_categories.categories.end(),
-                     [id](const Category &category) { return category.id == id; }))
+    if (!knowsCategory(id))
         throw RequestError(RequestError::Kind::Invalid, u"no category %1"_s.arg(id));
 }
 

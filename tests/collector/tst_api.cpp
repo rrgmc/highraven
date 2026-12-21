@@ -95,6 +95,7 @@ private slots:
     void refusesOtherComputersWhileOff();
     void pairsOtherComputersWhileOn();
     void keepsTheSwitchForASecondary();
+    void tradesMarksWithASecondary();
     void survivesADatabaseError();
 };
 
@@ -1123,6 +1124,8 @@ const QMap<QString, int> &whoMayAsk()
         {u"PUT /settings"_s, Ui | Owner},
         {u"GET /settings/own"_s, Owner},
         {u"PUT /settings/own"_s, Owner},
+        {u"GET /marks"_s, Secondary},
+        {u"POST /marks"_s, Secondary},
     };
     return table;
 }
@@ -1392,11 +1395,14 @@ void ApiTest::isNeverCopiedFromASecondary()
     TestServer server(TestServer::secondary());
     server.machines.add({u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false,
                          TokenHash::of(kSecondaryToken)});
-    for (const QString &path : {u"/settings"_s, u"/stream"_s}) {
+    for (const QString &path : {u"/settings"_s, u"/stream"_s, u"/marks"_s}) {
         const Seen seen = ask(server, "GET", path, kSecondaryToken, {});
         QCOMPARE(seen.status, 409);
         QCOMPARE(seen.error, u"read_only"_s);
     }
+    const Seen seen = ask(server, "POST", u"/marks"_s, kSecondaryToken, R"({"marks": []})");
+    QCOMPARE(seen.status, 409);
+    QCOMPARE(seen.error, u"read_only"_s);
     QCOMPARE(server.get(u"/settings"_s).status, 200);
 }
 
@@ -1522,6 +1528,76 @@ void ApiTest::keepsTheSwitchForASecondary()
     QCOMPARE(asOwner(primary, "PUT", u"/settings/own"_s, {{"other_computers"_L1, false}}).status,
              200);
     QVERIFY(!fileOf(primary).contains("other_computers"_L1));
+}
+
+// GET and POST /marks (docs/protocol.md, "Marks"), for the sessions of the secondary's computer.
+void ApiTest::tradesMarksWithASecondary()
+{
+    TestServer server;
+    server.machines.add({u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false,
+                         TokenHash::of(kSecondaryToken)});
+    Script laptop(u"s1"_s);
+    Script desk(u"s2"_s);
+    Event onDesk = desk.turn(kNoon);
+    onDesk.machine = u"desk"_s;
+    server.board->apply({laptop.turn(kNoon), onDesk});
+    server.board.setTime(kNoon + 1min);
+    QCOMPARE(server.send("PUT", u"/sessions/claude:s1/archived"_s, {{"archived"_L1, true}}).status,
+             204);
+    QCOMPARE(server.send("PUT", u"/sessions/claude:s2/category"_s, {{"category"_L1, 0}}).status,
+             204);
+    const auto asSecondary = [&server](const QByteArray &method, const QString &path,
+                                       const QJsonObject &body) {
+        QNetworkRequest request = server.request(path);
+        request.setRawHeader("Authorization", "Bearer " + kSecondaryToken);
+        return server.send(method, request,
+                           body.isEmpty() ? QByteArray() : QJsonDocument(body).toJson());
+    };
+
+    // Only the desk's own.
+    auto answer = asSecondary("GET", u"/marks"_s, {});
+    QCOMPARE(answer.status, 200);
+    const QJsonObject mark{
+        {"session"_L1, "claude:s2"_L1}, {"category"_L1, 0}, {"at"_L1, timeToText(kNoon + 1min)}};
+    QCOMPARE(answer.json, (QJsonObject{{"marks"_L1, QJsonArray{mark}}, {"newest"_L1, 2}}));
+    answer = asSecondary("GET", u"/marks?since=2"_s, {});
+    QCOMPARE(answer.json, (QJsonObject{{"marks"_L1, QJsonArray()}, {"newest"_L1, 2}}));
+    QCOMPARE(asSecondary("GET", u"/marks?since=x"_s, {}).status, 400);
+
+    // A later one counts, in one entry with both kinds; the laptop's are not the desk's to change.
+    const QJsonArray marks{QJsonObject{{"session"_L1, "claude:s2"_L1},
+                                       {"archived"_L1, true},
+                                       {"category"_L1, QJsonValue()},
+                                       {"at"_L1, timeToText(kNoon + 2min)}},
+                           QJsonObject{{"session"_L1, "claude:s1"_L1},
+                                       {"archived"_L1, false},
+                                       {"at"_L1, timeToText(kNoon + 2min)}},
+                           QJsonObject{{"session"_L1, "claude:s9"_L1},
+                                       {"archived"_L1, true},
+                                       {"at"_L1, timeToText(kNoon + 2min)}}};
+    answer = asSecondary("POST", u"/marks"_s, {{"marks"_L1, marks}});
+    QCOMPARE(answer.status, 200);
+    QCOMPARE(answer.json, (QJsonObject{{"unknown"_L1, QJsonArray{"claude:s9"_L1}}}));
+    QVERIFY(server.board->session(desk.key()).archived);
+    QCOMPARE(server.board->session(desk.key()).category.source, SessionCategory::Source::None);
+    QVERIFY(server.board->session(laptop.key()).archived);
+    answer = asSecondary("GET", u"/marks?since=2"_s, {});
+    QCOMPARE(answer.json["newest"_L1].toInteger(), 3);
+    QCOMPARE(answer.json["marks"_L1].toArray().size(), 2);
+
+    // A malformed one changes nothing.
+    for (const QJsonValue &wrong :
+         {QJsonValue(QJsonObject{{"session"_L1, "claude:s2"_L1}, {"archived"_L1, false}}),
+          QJsonValue(QJsonObject{{"session"_L1, "claude:s2"_L1}, {"at"_L1, timeToText(kNoon)}}),
+          QJsonValue(QJsonObject{{"session"_L1, "claude:s2"_L1},
+                                 {"category"_L1, "Work"_L1},
+                                 {"at"_L1, timeToText(kNoon)}}),
+          QJsonValue(QJsonObject{{"archived"_L1, false}, {"at"_L1, timeToText(kNoon)}})}) {
+        answer = asSecondary("POST", u"/marks"_s, {{"marks"_L1, QJsonArray{marks.at(0), wrong}}});
+        QCOMPARE(answer.status, 400);
+    }
+    QCOMPARE(asSecondary("POST", u"/marks"_s, {{"marks"_L1, 1}}).status, 400);
+    QCOMPARE(asSecondary("GET", u"/marks?since=0"_s, {}).json["newest"_L1].toInteger(), 3);
 }
 
 QTEST_GUILESS_MAIN(ApiTest)

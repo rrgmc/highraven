@@ -1,0 +1,1 @@
+- Archiving a session and giving it a category by hand now keep the time when it was done, so that a secondary collector can send them to its primary later, and take the primary's: the latest one counts. A category given by hand before the upgrade gets the time of the session's last event. What the clocks archive stays each collector's own.
