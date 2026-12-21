@@ -4,6 +4,8 @@
 #include "reporter/HandOver.h"
 #include "reporter/Intake.h"
 
+#include <QDeadlineTimer>
+#include <QElapsedTimer>
 #include <QList>
 #include <QProcess>
 #include <QTemporaryDir>
@@ -40,14 +42,19 @@ class HookCrowd
 public:
     HookCrowd(const HookCopy &copy, int first, int count, qsizetype padding = 0);
     ~HookCrowd();
-    bool start();
-    void release();
-    // Keeps the event loop going until all have ended. False when one did not end as it must.
-    bool wait();
+    // False, with the reason in `why`, when one cannot start.
+    bool start(QString *why);
+    // Gives each its input. False, with the reason in `why`, when one has ended before: a hook ends
+    // by itself 30 s after its start, and under load the start of hundreds can take that long.
+    bool release(QString *why);
+    // Keeps the event loop going until all have ended, or until `deadline`. False, with the reason
+    // in `why`, when one did not end as it must.
+    bool wait(QDeadlineTimer deadline, QString *why);
 
 private:
     int m_first;
     qsizetype m_padding;
+    QElapsedTimer m_started; // since the start of the first
     std::vector<std::unique_ptr<QProcess>> m_hooks;
 };
 

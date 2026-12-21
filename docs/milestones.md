@@ -100,7 +100,7 @@ Headless.
 
 **As built, the first part** (what needs neither the neutral events nor a collector):
 
-- The hook, the hand-over, the spool and Reporter's receiving side work together: 1,830 real hooks, 300 at once, with Reporter running, stopped, restarted, absent, slow and busy, and each event arrives exactly once (`tst_nothinglost`). The [times](claude-code.md#forwarding-time) are well under M0's.
+- The hook, the hand-over, the spool and Reporter's receiving side work together: 830 real hooks, 300 at once, with Reporter running, stopped, restarted, absent, slow and busy, and each event arrives exactly once (`tst_nothinglost`). The [times](claude-code.md#forwarding-time) are well under M0's.
 - The receiving side gives each event to a `HandOverSink`, which the session queues are.
 - `ClaudeHooks` installs, removes and checks the hooks in a config folder. It was only tried on scratch folders.
 
