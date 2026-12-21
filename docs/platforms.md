@@ -57,6 +57,8 @@ Toasts through WinRT.
 - `Show` succeeds even when nothing appears. Only `IToastNotifier.Setting` tells that the user turned the app's notifications off, which the UI's tray menu should say.
 - Until an ID's first toast, `Setting` fails with "element not found". That means "not known yet", not "off".
 - With the screen locked, or under Do Not Disturb, notices wait in the notification centre.
+- **A toast cannot style its text**: no colours, fills or rounded labels. What should look like the app is drawn as a picture. An `<image>` with no `placement`, given as a `file:///` path, shows below the text as wide as the toast; drawn as wide as the toast with the parts at its left, the badge and pills of the session rows kept their size (Windows 11 build 26300, dark notifications, seen in December 2026). The large `appLogoOverride` picture beside the text was tried first and judged too big.
+- **Toasts follow the Windows mode, not the app mode**: `SystemUsesLightTheme` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`. Qt's colour scheme follows the apps' one, so a picture for a toast asks the registry.
 
 ### The last input
 
