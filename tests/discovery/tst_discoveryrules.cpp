@@ -18,6 +18,8 @@ class DiscoveryRulesTest : public QObject
 private slots:
     void writesAndReadsAnAnswer();
     void fitsTheLongestAnswer();
+    void saysWhoseSecondaryItIs();
+    void shortensThePrimaryToFit();
     void refusesAnAnswer_data();
     void refusesAnAnswer();
     void knowsTheBroadcastAddress_data();
@@ -81,6 +83,55 @@ void DiscoveryRulesTest::fitsTheLongestAnswer()
     }
 }
 
+// docs/one-app.md, "A secondary for other computers": the list that a new machine picks from can
+// tell a secondary from a primary.
+void DiscoveryRulesTest::saysWhoseSecondaryItIs()
+{
+    QVERIFY(!QJsonDocument::fromJson(*home().toDatagram())
+                 .object()
+                 .contains(QStringLiteral("secondary_of")));
+    DiscoveryAnswer laptop = home();
+    laptop.name = QStringLiteral("laptop");
+    laptop.secondaryOf = QStringLiteral("home");
+    const auto datagram = laptop.toDatagram();
+    QVERIFY(datagram);
+    QCOMPARE(QJsonDocument::fromJson(*datagram).object().value(QStringLiteral("secondary_of")),
+             QJsonValue(QStringLiteral("home")));
+    QCOMPARE(DiscoveryAnswer::parse(*datagram), laptop);
+
+    // What it does not know, an app skips, as one older than the field does with it.
+    QJsonObject later = QJsonDocument::fromJson(*datagram).object();
+    later.insert(QStringLiteral("later"), QStringLiteral("something"));
+    QCOMPARE(DiscoveryAnswer::parse(QJsonDocument(later).toJson(QJsonDocument::Compact)), laptop);
+}
+
+void DiscoveryRulesTest::shortensThePrimaryToFit()
+{
+    int shortened = 0;
+    for (const QString &character :
+         {QStringLiteral("\""), QStringLiteral("\u30e9"), QString::fromUtf8("\xF0\x9F\x90\xA6")}) {
+        DiscoveryAnswer answer = home();
+        answer.port = 65535;
+        answer.name = character.repeated(64 / character.size());
+        answer.version = QString(64, QLatin1Char('9'));
+        answer.secondaryOf = QStringLiteral("x ") + character.repeated(62 / character.size());
+        const auto datagram = answer.toDatagram();
+        QVERIFY(datagram);
+        QVERIFY(datagram->size() <= kLargestDiscoveryAnswer);
+        const auto parsed = DiscoveryAnswer::parse(*datagram);
+        QVERIFY(parsed);
+        QCOMPARE(parsed->name, answer.name); // what it is picked by stays whole
+        const QString &primary = parsed->secondaryOf;
+        if (primary == answer.secondaryOf)
+            continue;
+        ++shortened;
+        QVERIFY2(primary.startsWith(QStringLiteral("x ")), qPrintable(primary));
+        QVERIFY2(primary.endsWith(QChar(0x2026)), qPrintable(primary));
+        QVERIFY(answer.secondaryOf.startsWith(primary.chopped(1)));
+    }
+    QVERIFY(shortened > 0);
+}
+
 void DiscoveryRulesTest::refusesAnAnswer_data()
 {
     QTest::addColumn<QByteArray>("datagram");
@@ -105,6 +156,8 @@ void DiscoveryRulesTest::refusesAnAnswer_data()
     row("a name of two lines", "name", QStringLiteral("home\nnot really"));
     row("a name that turns the text", "name", QStringLiteral("ho\u202eme"));
     row("a long name", "name", QString(65, QLatin1Char('x')));
+    row("a primary that is no text", "secondary_of", true);
+    row("a primary of two lines", "secondary_of", QStringLiteral("home\nnot really"));
     row("too much", "more", QString(600, QLatin1Char('x')));
 }
 
