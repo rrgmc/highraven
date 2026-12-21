@@ -97,7 +97,7 @@ void ForgeDesk::take(const ForgeConfig &config)
             lanes.push_back(std::move(*same)); // it goes on as it was
             m_lanes.erase(same);
         } else {
-            lanes.push_back({.key = ++m_lastKey, .entry = entry});
+            lanes.push_back({.key = ++m_lastKey, .entry = entry, .waiting = {}, .asked = {}});
         }
     }
     const std::vector<Lane> gone = std::exchange(m_lanes, std::move(lanes));
