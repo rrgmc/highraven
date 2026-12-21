@@ -2,6 +2,8 @@
 
 #include <QFileInfo>
 #include <QHttpHeaders>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLoggingCategory>
 
 #include <algorithm>
@@ -10,6 +12,14 @@ namespace highraven
 {
 
 using namespace Qt::StringLiterals;
+
+namespace
+{
+
+// Of an answer to the stream that is not one.
+constexpr qsizetype kMaxRefusal = 64 * 1024;
+
+} // namespace
 
 PrimaryConnection::PrimaryConnection(const AppPaths &paths, const Fingerprint &primary,
                                      const QString &name, const Timing &timing, QObject *parent)
@@ -130,7 +140,7 @@ void PrimaryConnection::take(const KnownCollector &known)
 
 bool PrimaryConnection::isAtASecondary() const
 {
-    return m_state == State::Away && m_link && m_link->isOthersOff();
+    return m_state == State::Away && (m_isReadOnly || (m_link && m_link->isOthersOff()));
 }
 
 void PrimaryConnection::linkChanged()
@@ -185,8 +195,12 @@ void PrimaryConnection::listen()
 
 void PrimaryConnection::read(const QByteArray &data)
 {
-    if (m_status != 200)
+    if (m_status != 200) {
+        // An error is short: what is over that is nothing that it says.
+        if (m_refusal.size() < kMaxRefusal)
+            m_refusal += data;
         return;
+    }
     const QPointer<PinnedReply> reply = m_reply;
     const bool makesSense = m_parser.add(data, [this, &reply](const auto &message) {
         if (m_reply && m_reply == reply) // what it led to may have ended this
@@ -204,6 +218,7 @@ void PrimaryConnection::takeMessage(const EventStreamParser::Message &message)
     }
     if (std::exchange(m_isFirst, false)) {
         m_pause = m_timing.firstPause;
+        m_isReadOnly = false;
         setState(State::Open);
         emit opened();
         return;
@@ -219,6 +234,14 @@ void PrimaryConnection::ended(const PinnedAnswer &answer)
         drop();
         setState(State::Away, u"it refused the token"_s);
         m_link->lookNow();
+        return;
+    }
+    // A secondary itself, which is never copied from. It may become a primary again, so it is
+    // asked again with the same pauses.
+    if (status == 409 &&
+        QJsonDocument::fromJson(m_refusal).object().value("error"_L1) == "read_only"_L1) {
+        m_isReadOnly = true;
+        breakOff(u"it is a secondary itself"_s);
         return;
     }
     breakOff(status == 200 ? u"it ended the stream"_s
@@ -243,6 +266,7 @@ void PrimaryConnection::drop()
     m_firstAnswer.stop();
     m_parser.clear();
     m_status = 0;
+    m_refusal.clear();
     if (PinnedReply *reply = m_reply) {
         m_reply = nullptr;
         reply->disconnect(this);
