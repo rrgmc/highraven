@@ -102,6 +102,9 @@ DataPanel::Message SessionListPanel::emptyMessage() const
     const SessionListSettings &settings = m_model->settings();
     if (collector().sessions().isEmpty())
         return {tr("No sessions yet"), tr("They show here as soon as an agent starts one."), false};
+    if (!collector().search().isEmpty())
+        return {tr("No session has \u201C%1\u201D").arg(collector().search().text()),
+                tr("Searched in the sessions that the filter lets in."), false};
     if (settings.filter.isEmpty())
         return {tr("No sessions"), tr("The ended ones are hidden."), true};
     return {};
@@ -173,6 +176,7 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
             menu->setDefaultAction(details);
             SessionCommands::addOpen(menu, collector(), session);
             SessionCommands::addPulls(menu, session);
+            SessionCommands::addRepositories(menu, session);
             menu->addSeparator();
         }
         SessionCommands::addCategory(menu, collector(), sessions);
@@ -212,6 +216,22 @@ void SessionListPanel::addMenuActions(QMenu *menu)
         action->setCheckable(true);
         action->setChecked(settings.order == choice);
         group->addAction(action);
+    }
+    if (canReverse(settings.order)) {
+        order->addSeparator();
+        auto *directions = new QActionGroup(order);
+        for (const bool reversed : {false, true}) {
+            QAction *action =
+                order->addAction(directionName(settings.order, reversed), this, [this, reversed] {
+                    SessionListSettings changed = m_model->settings();
+                    changed.reversed = reversed;
+                    change(changed.toJson());
+                });
+            action->setObjectName(reversed ? u"orderReversed"_s : u"orderForward"_s);
+            action->setCheckable(true);
+            action->setChecked(settings.reversed == reversed);
+            directions->addAction(action);
+        }
     }
     const auto add = [&](const QString &text, bool SessionListSettings::*member) {
         QAction *action = menu->addAction(text, this, [this, member] {

@@ -1,0 +1,4 @@
+- A toolbar under the tabs, with Pause Updates, Categories, Accounts and Settings, and a search over the sessions. View > Toolbar hides it.
+- The search narrows every session list to the sessions with its words, also in repositories, branches and pull requests. `#123` finds a pull or merge request by its number. Ctrl+F goes to it.
+- A session's menu opens its repository's home page in the browser, or offers a menu of them when it has several.
+- Last activity, start and title can be sorted either way: oldest first, or Z to A.

@@ -4,6 +4,7 @@
 #include "ui/sessions/OpenPlan.h"
 
 #include <QCoreApplication>
+#include <QUrl>
 
 class QMenu;
 class QWidget;
@@ -35,6 +36,16 @@ public:
     static QString openPageText();
     static void openLink(CollectorData &data, const QString &link);
     static void addPulls(QMenu *menu, const Session &session);
+
+    // The home page of a repository that a session works in or linked a pull request of.
+    struct RepositoryPage {
+        QString repo; // "github.com/example/shop"
+        QUrl url;     // "https://github.com/example/shop"
+    };
+    // Those of the session's repositories whose page can be known, the most recently touched first.
+    static QList<RepositoryPage> repositoryPages(const Session &session);
+    // "Open example/shop in the Browser", or a menu of them when there are several.
+    static void addRepositories(QMenu *menu, const Session &session);
     // The windows for the categories and for the names of the accounts.
     static void addManage(QMenu *menu, CollectorData &data);
 

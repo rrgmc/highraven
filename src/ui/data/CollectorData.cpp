@@ -94,6 +94,15 @@ void CollectorData::setPaused(bool paused)
         m_choice.setPaused(true);
 }
 
+void CollectorData::setSearch(const QString &text)
+{
+    SessionSearch search(text);
+    if (search.text() == m_search.text())
+        return;
+    m_search = std::move(search);
+    emit searchChanged();
+}
+
 QString CollectorData::whyCopied() const
 {
     return isCopy()

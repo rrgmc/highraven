@@ -8,6 +8,7 @@
 #include <QPalette>
 
 #include <algorithm>
+#include <utility>
 
 namespace highraven::icons
 {
@@ -144,6 +145,31 @@ void draw(QPainter *p, Icon which)
         break;
     case Icon::Forward:
         p->drawPolyline(line({{6.2, 3.6}, {10.6, 8}, {6.2, 12.4}}));
+        break;
+    case Icon::Search: // a lens
+        p->drawEllipse(QPointF(6.8, 6.8), 4.4, 4.4);
+        p->drawLine(QPointF(10, 10), QPointF(13.8, 13.8));
+        break;
+    case Icon::Pause:
+        p->drawLine(QPointF(5.6, 3.4), QPointF(5.6, 12.6));
+        p->drawLine(QPointF(10.4, 3.4), QPointF(10.4, 12.6));
+        break;
+    case Icon::Resume:
+        p->drawPolygon(line({{4.6, 3}, {12.8, 8}, {4.6, 13}}));
+        break;
+    case Icon::Categories: { // a label
+        p->drawPolygon(line({{2.4, 2.4}, {8.2, 2.4}, {13.8, 8}, {8, 13.8}, {2.4, 8.2}}));
+        dot(p, QPointF(5.4, 5.4), 1.1);
+        break;
+    }
+    case Icon::Settings: // sliders
+        for (const auto &[y, x] : {std::pair{3.6, 10.4}, {8.0, 5.6}, {12.4, 9.2}}) {
+            p->drawLine(QPointF(2.2, y), QPointF(13.8, y));
+            p->save();
+            p->setBrush(p->pen().color());
+            p->drawEllipse(QPointF(x, y), 1.5, 1.5);
+            p->restore();
+        }
         break;
     case Icon::Sessions:
         for (const qreal y : {3.8, 8.0, 12.2}) {

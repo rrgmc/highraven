@@ -1,0 +1,150 @@
+#include "ui/AppToolBar.h"
+
+#include "platform/gui/Desktop.h"
+#include "ui/CollectorCommands.h"
+#include "ui/data/CollectorData.h"
+#include "ui/sessions/SessionCommands.h"
+#include "ui/style/Icons.h"
+
+#include <QAction>
+#include <QHBoxLayout>
+#include <QLineEdit>
+#include <QMainWindow>
+#include <QPointer>
+#include <QSignalBlocker>
+#include <QTimer>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+// A pause in typing, before the lists are filtered: each search goes over every session.
+constexpr int kTypingMs = 150;
+constexpr int kFieldWidth = 280;
+
+} // namespace
+
+AppToolBar::AppToolBar(CollectorData &data, QMainWindow *window)
+    : QToolBar(tr("Toolbar"), window), m_data(data), m_typing(new QTimer(this))
+{
+    setObjectName(u"appToolBar"_s);
+    setMovable(false);
+    setFloatable(false);
+    toggleViewAction()->setVisible(false); // View > Toolbar has it, for every window at once
+    setIconSize(QSize(16, 16));
+    // On macOS the toolbar is the title bar's, where icons go alone (the Qt 6 guide, "macOS
+    // look"). Elsewhere the names say what a new icon does.
+    setToolButtonStyle(desktop::macLook() ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
+
+    QAction *pause = command(CollectorCommands::pauseText(data.isPaused()), u"toolbarPause"_s,
+                             icons::Icon::Pause);
+    const auto showPause = [this, pause] {
+        const bool paused = m_data.isPaused();
+        pause->setText(CollectorCommands::pauseText(paused));
+        pause->setIcon(icons::icon(paused ? icons::Icon::Resume : icons::Icon::Pause));
+    };
+    showPause();
+    connect(pause, &QAction::triggered, this, [this] { m_data.setPaused(!m_data.isPaused()); });
+    connect(&data, &CollectorData::stateChanged, pause, showPause);
+
+    QAction *categories =
+        command(tr("Categories"), u"toolbarCategories"_s, icons::Icon::Categories);
+    categories->setToolTip(tr("Manage the categories"));
+    connect(categories, &QAction::triggered, this,
+            [this] { SessionCommands::manageCategories(m_data, this->window()); });
+    QAction *accounts = command(tr("Accounts"), u"toolbarAccounts"_s, icons::Icon::Account);
+    accounts->setToolTip(tr("Name the accounts"));
+    connect(accounts, &QAction::triggered, this,
+            [this] { SessionCommands::manageAccounts(m_data, this->window()); });
+
+    // The search, at the end of the row.
+    auto *end = new QWidget(this);
+    end->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    m_end = addWidget(end);
+    m_field = new QLineEdit(this);
+    m_field->setObjectName(u"search"_s);
+    m_field->setPlaceholderText(tr("Search sessions, or #123"));
+    m_field->setToolTip(tr("Shows in every session list only the sessions with these words: in "
+                           "the title, project, machine, account, category, status, summary, "
+                           "repository, branch or pull request. #123 finds a pull or merge "
+                           "request by its number."));
+    m_field->setAccessibleName(tr("Search sessions"));
+    m_field->setClearButtonEnabled(true);
+    m_field->addAction(icons::icon(icons::Icon::Search), QLineEdit::LeadingPosition);
+    m_field->setFixedWidth(kFieldWidth);
+    m_field->setText(data.search().text());
+    addWidget(m_field);
+    auto *margin = new QWidget(this); // off the edge of the window
+    margin->setFixedWidth(4);
+    addWidget(margin);
+
+    // Escape empties the field, and a second one gives the keys back to the lists.
+    auto *clear = new QAction(m_field);
+    clear->setShortcut(Qt::Key_Escape);
+    clear->setShortcutContext(Qt::WidgetShortcut);
+    connect(clear, &QAction::triggered, this, [this] {
+        if (m_field->text().isEmpty()) {
+            if (auto *window = qobject_cast<QMainWindow *>(this->window());
+                window && window->centralWidget())
+                window->centralWidget()->setFocus(Qt::ShortcutFocusReason);
+            return;
+        }
+        m_field->clear();
+        search();
+    });
+    m_field->addAction(clear);
+
+    m_typing->setSingleShot(true);
+    m_typing->setInterval(kTypingMs);
+    connect(m_typing, &QTimer::timeout, this, &AppToolBar::search);
+    connect(m_field, &QLineEdit::textEdited, m_typing, qOverload<>(&QTimer::start));
+    connect(m_field, &QLineEdit::returnPressed, this, &AppToolBar::search);
+    // What another window's field asks for.
+    connect(&data, &CollectorData::searchChanged, this, [this] {
+        if (m_field->text().trimmed() == m_data.search().text())
+            return;
+        m_typing->stop();
+        const QSignalBlocker quiet(m_field);
+        m_field->setText(m_data.search().text());
+    });
+
+    m_find = new QAction(tr("Search Sessions"), this);
+    m_find->setObjectName(u"searchSessions"_s);
+    m_find->setShortcut(QKeySequence::Find);
+    connect(m_find, &QAction::triggered, this, &AppToolBar::showSearch);
+    window->addAction(m_find); // its key works with the menus hidden too
+}
+
+void AppToolBar::addCommand(QAction *action)
+{
+    insertAction(m_end, action);
+}
+
+QAction *AppToolBar::command(const QString &text, const QString &name, icons::Icon icon)
+{
+    auto *action = new QAction(icons::icon(icon), text, this);
+    action->setObjectName(name);
+    action->setMenuRole(QAction::NoRole);
+    insertAction(m_end, action); // before the end, once there is one
+    return action;
+}
+
+void AppToolBar::search()
+{
+    m_typing->stop();
+    m_data.setSearch(m_field->text());
+}
+
+void AppToolBar::showSearch()
+{
+    if (isHidden())
+        emit showRequested();
+    m_field->setFocus(Qt::ShortcutFocusReason);
+    m_field->selectAll();
+}
+
+} // namespace highraven

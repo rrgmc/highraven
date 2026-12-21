@@ -4,6 +4,7 @@
 #include "ui/dashboard/DetachedWindow.h"
 
 #include "platform/gui/Desktop.h"
+#include "ui/AppToolBar.h"
 #include "ui/WindowMenu.h"
 #include "ui/dashboard/DashboardActions.h"
 #include "ui/dashboard/ToolRow.h"
@@ -57,6 +58,11 @@ DetachedWindow::DetachedWindow(const DashboardServices &services, DashboardPage 
     tools->row()->addWidget(button);
     tools->row()->addStretch(1);
     tools->row()->addWidget(m_actions->makeButtons(tools));
+    if (services.data) {
+        m_toolBar = new AppToolBar(*services.data, this);
+        addToolBarBreak(Qt::TopToolBarArea);
+        addToolBar(Qt::TopToolBarArea, m_toolBar);
+    }
 
     setCentralWidget(page);
     page->show();
