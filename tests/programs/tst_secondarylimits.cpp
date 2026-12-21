@@ -149,11 +149,13 @@ int mark(const CollectorProgram &collector, const Script &script, const QByteArr
         .status;
 }
 
-bool isReadOnly(const PinnedAnswer &answer)
+// A secondary is never copied from: ask its primary.
+bool isRefused(const PinnedAnswer &answer)
 {
     const QJsonObject json = answer.json().value_or(QJsonObject());
     return answer.status == 409 && json["error"_L1] == "read_only"_L1 &&
-           json["primary"_L1]["name"_L1] == "Home"_L1;
+           json["primary"_L1]["name"_L1] == "Home"_L1 &&
+           json["message"_L1].toString().contains("never copied from"_L1);
 }
 
 Time now()
@@ -252,17 +254,17 @@ void SecondaryLimitsTest::keepsOtherComputersAtTheSecondary()
     QVERIFY(third.stop());
 
     // Nor is a token given again: not to the desk that asks, nor by the secondary's owner.
-    QVERIFY(isReadOnly(askAs(*laptopAtDesk, laptopAtDesk->uiToken, secondary, "POST",
-                             "/machines/this/secondary")));
+    QVERIFY(isRefused(askAs(*laptopAtDesk, laptopAtDesk->uiToken, secondary, "POST",
+                            "/machines/this/secondary")));
     qint64 deskId = 0;
     for (const QJsonValue &machine : secondary.machines()) {
         if (machine["name"_L1] == "laptop"_L1)
             deskId = machine["id"_L1].toInteger();
     }
     QVERIFY(deskId > 0);
-    QVERIFY(isReadOnly(askCollector(secondary.paths(), "PUT",
-                                    "/machines/" + QByteArray::number(deskId) + "/secondary",
-                                    {{"allow"_L1, true}})));
+    QVERIFY(isRefused(askCollector(secondary.paths(), "PUT",
+                                   "/machines/" + QByteArray::number(deskId) + "/secondary",
+                                   {{"allow"_L1, true}})));
     step("the desk's collector is refused");
 
     // A machine that asks when pairing is paired as any other, without the token.
@@ -282,13 +284,15 @@ void SecondaryLimitsTest::keepsOtherComputersAtTheSecondary()
     const QJsonObject request = secondary.ask("GET", "/pairing")["request"_L1].toObject();
     QVERIFY(!request["secondary"_L1].toBool()); // nobody is asked
     const QByteArray allowing = "/pairing/" + request["id"_L1].toString().toUtf8();
-    QVERIFY(isReadOnly(askCollector(secondary.paths(), "PUT", allowing,
-                                    {{"allow"_L1, true}, {"secondary"_L1, true}})));
-    QCOMPARE(askCollector(secondary.paths(), "PUT", allowing, {{"allow"_L1, true}}).status, 200);
+    // A tick all the same gives nothing.
+    QCOMPARE(askCollector(secondary.paths(), "PUT", allowing,
+                          {{"allow"_L1, true}, {"secondary"_L1, true}})
+                 .status,
+             200);
     WAIT_UNTIL(paired || !failure.isEmpty(), 60000);
     QVERIFY2(paired, qPrintable(failure));
     QVERIFY(paired->tokens.collector.isEmpty());
-    step("a machine that asks when pairing is refused");
+    step("a machine that asks when pairing gets no token");
 
     // The sessions: the laptop's own, which its Reporter sends to both collectors; and the
     // desk's, with its token, one of them to the primary too, as if it was paired with both.
@@ -307,10 +311,6 @@ void SecondaryLimitsTest::keepsOtherComputersAtTheSecondary()
     QCOMPARE(sessionsOf(home), (QStringList{both.key(), own.key()}));
     QCOMPARE(home.events().size(), 2);
     QCOMPARE(secondary.events().size(), 3);
-
-    // The marks go over the secondary's connection (M15 step 4).
-    if (!secondary.status().contains("marks"_L1))
-        QSKIP("this secondary does not send its marks yet");
 
     // Made on the secondary: the desk's first, then the laptop's own. The primary has the laptop's,
     // so the desk's would have gone with them, and are not there.
