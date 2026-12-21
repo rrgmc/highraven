@@ -135,8 +135,7 @@ std::optional<CiWait> ciWatchOf(const QString &command)
             if (name == u"gh") {
                 if (group == u"run" && action == u"watch") {
                     watches = true;
-                } else if (group == u"pr" && action == u"checks" &&
-                           isOn(arguments, u"--watch"_s)) {
+                } else if (group == u"pr" && action == u"checks" && isOn(arguments, u"--watch"_s)) {
                     watches = true;
                     if (pullRequest.isEmpty())
                         pullRequest = firstPullRequest(arguments.sliced(2));
@@ -144,15 +143,13 @@ std::optional<CiWait> ciWatchOf(const QString &command)
                 asks = asks || group == u"run" || group == u"pr" || group == u"api";
             } else {
                 if (group == u"ci" &&
-                    (action == u"trace" ||
-                     (action == u"status" &&
-                      (isOn(arguments, u"--live"_s) || arguments.contains(u"-l"_s)))))
+                    (action == u"trace" || (action == u"status" && (isOn(arguments, u"--live"_s) ||
+                                                                    arguments.contains(u"-l"_s)))))
                     watches = true;
                 asks = asks || group == u"ci" || group == u"mr" || group == u"api";
             }
             if (pullRequest.isEmpty() || pullRequest == kUnknownPullRequest) {
-                if (const QString named = firstPullRequest(arguments);
-                    named != kUnknownPullRequest)
+                if (const QString named = firstPullRequest(arguments); named != kUnknownPullRequest)
                     pullRequest = named;
             }
             break;

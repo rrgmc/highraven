@@ -335,8 +335,9 @@ void PullRequestsTest::findsWatches_data()
     const auto row = [](const char *name, const QString &command, const QString &waits) {
         QTest::newRow(name) << command << waits;
     };
-    row("gh run watch", u"gh run watch 50804642539 --exit-status --interval 30 > /dev/null 2>&1; "
-                        u"echo exit=$?; gh run view 50804642539 --json conclusion"_s,
+    row("gh run watch",
+        u"gh run watch 50804642539 --exit-status --interval 30 > /dev/null 2>&1; "
+        u"echo exit=$?; gh run view 50804642539 --json conclusion"_s,
         run);
     row("gh pr checks --watch", u"sleep 20; gh pr checks 21 --watch --required --interval 30"_s,
         ci);

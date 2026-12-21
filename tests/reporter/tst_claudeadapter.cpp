@@ -291,13 +291,12 @@ void ClaudeAdapterTest::theTurnsEnd()
     QVERIFY(!leaves(u"subagent"_s, u"running"_s)); // which has events of its own
 
     // A command that watches CI is a wait on it, and no other work.
-    const QJsonArray watching{
-        QJsonObject{{"type"_L1, "shell"_L1},
-                    {"status"_L1, "running"_L1},
-                    {"command"_L1, "gh run watch 5 --exit-status"_L1}},
-        QJsonObject{{"type"_L1, "shell"_L1},
-                    {"status"_L1, "completed"_L1},
-                    {"command"_L1, "gh pr checks 3 --watch"_L1}}};
+    const QJsonArray watching{QJsonObject{{"type"_L1, "shell"_L1},
+                                          {"status"_L1, "running"_L1},
+                                          {"command"_L1, "gh run watch 5 --exit-status"_L1}},
+                              QJsonObject{{"type"_L1, "shell"_L1},
+                                          {"status"_L1, "completed"_L1},
+                                          {"command"_L1, "gh pr checks 3 --watch"_L1}}};
     auto watches = readAgentEvent(hook(1, u"Stop"_s, {{"background_tasks"_L1, watching}}));
     QVERIFY(!watches->leavesWork);
     QCOMPARE(watches->ciWatches, (QList<CiWait>{{CiWait::Kind::Watch, kRunOnly}}));

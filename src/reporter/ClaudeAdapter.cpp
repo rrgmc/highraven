@@ -319,8 +319,7 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     case EventType::TurnEnd:
         event.stopReason = u"end_turn"_s;
         read.reply = input.value("last_assistant_message"_L1).toString();
-        read.leavesWork =
-            leavesWork(input.value("background_tasks"_L1).toArray(), read.ciWatches);
+        read.leavesWork = leavesWork(input.value("background_tasks"_L1).toArray(), read.ciWatches);
         break;
     case EventType::SubagentStart:
     case EventType::SubagentEnd:
