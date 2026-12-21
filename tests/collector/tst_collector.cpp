@@ -58,6 +58,7 @@ private slots:
     void keepsItsConfigFromOthers();
     void stopsWhileAForgeDoesNotAnswer();
     void asksForgesForASecondaryOnlyWhileFollowed();
+    void asksForgesWhileAnyComputerFollows();
     void letsASecondaryTakeOtherComputers();
     void findsASecondaryOnTheNetwork();
 
@@ -591,6 +592,92 @@ void CollectorTest::asksForgesForASecondaryOnlyWhileFollowed()
     stream->abort();
     QTRY_COMPARE_WITH_TIMEOUT(collector.status()["following"_L1].toInt(), 0, 30'000);
     QVERIFY(!collector.status()["asks_forges"_L1].toBool());
+}
+
+// docs/one-app.md, "A secondary for other computers": it works while any of the computers that
+// report to it follows it, its own or another, and stops when the last one leaves.
+void CollectorTest::asksForgesWhileAnyComputerFollows()
+{
+    int asked = 0;
+    FakeServer forge([&asked](const FakeRequest &) {
+        ++asked;
+        return FakeReply{200, {}, {}, FakeReply::Way::Nothing};
+    });
+    const QJsonObject entry{{"host"_L1, "github.com"_L1},
+                            {"kind"_L1, "github"_L1},
+                            {"api"_L1, forge.address()},
+                            {"token"_L1, "SECRET"_L1}};
+    configure(QJsonDocument(
+                  QJsonObject{{"name"_L1, "Laptop"_L1},
+                              {"port"_L1, 0},
+                              {"listen"_L1, "127.0.0.1"_L1},
+                              {"role"_L1, "secondary"_L1},
+                              {"other_computers"_L1, true},
+                              {"primary"_L1, QJsonObject{{"name"_L1, "Home"_L1},
+                                                         {"fingerprint"_L1, QString(64, u'a')}}},
+                              {"forges"_L1, QJsonArray{entry}}})
+                  .toJson());
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"is plain HTTP"_s));
+    Collector::Options options;
+    options.forgeTick = std::chrono::minutes(10); // so that only following can make it ask
+    Collector collector(*m_paths, std::move(options));
+    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+    QVERIFY(!collector.status()["asks_forges"_L1].toBool());
+    collector.machines().add(
+        {u"this"_s, TokenHash::of("hrr_this"), TokenHash::of("hru_this"), true});
+    collector.machines().add(
+        {u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false});
+
+    // A UI with its stream open, as it follows the collector it shows.
+    QString error;
+    const auto local = LocalPairing::read(m_paths->dataFolder(App::Collector), &error);
+    QVERIFY2(local, qPrintable(error));
+    struct Follower {
+        std::unique_ptr<PinnedClient> client;
+        PinnedReply *stream = nullptr;
+        bool isOpen = false;
+    };
+    const auto open = [&local](const QByteArray &token) {
+        auto follower = std::make_unique<Follower>();
+        follower->client = std::make_unique<PinnedClient>(local->fingerprint);
+        follower->client->setAddress(u"127.0.0.1"_s, local->port);
+        follower->client->setToken(token);
+        follower->client->setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
+        follower->stream = follower->client->follow("/stream");
+        Follower *one = follower.get();
+        QObject::connect(follower->stream, &PinnedReply::received, follower->client.get(),
+                         [one] { one->isOpen = true; });
+        return follower;
+    };
+    const auto setFollowing = [](Follower &follower, bool on) {
+        return waitFor(follower.client->send("PUT", "/following", {{"following"_L1, on}})).status;
+    };
+    const auto following = [&collector] { return collector.status()["following"_L1].toInt(); };
+    const auto asks = [&collector] { return collector.status()["asks_forges"_L1].toBool(); };
+
+    // Another computer first, while its own may follow the primary.
+    const auto desk = open("hru_desk");
+    QTRY_VERIFY_WITH_TIMEOUT(desk->isOpen, 30'000);
+    QCOMPARE(setFollowing(*desk, true), 204);
+    QCOMPARE(following(), 1);
+    QVERIFY(asks());
+    QTRY_VERIFY_WITH_TIMEOUT(asked > 0, 60'000); // at once, not at its next tick
+
+    // Then both, and the one that stays keeps it working.
+    const auto own = open("hru_this");
+    QTRY_VERIFY_WITH_TIMEOUT(own->isOpen, 30'000);
+    QCOMPARE(setFollowing(*own, true), 204);
+    QCOMPARE(following(), 2);
+    QCOMPARE(setFollowing(*desk, false), 204);
+    QCOMPARE(following(), 1);
+    QVERIFY(asks());
+    own->stream->abort();
+    QTRY_COMPARE_WITH_TIMEOUT(following(), 0, 30'000);
+    QVERIFY(!asks());
+
+    // The other computer's stream is still open, but it follows no more.
+    QVERIFY(!asks());
+    desk->stream->abort();
 }
 
 // docs/one-app.md, "A secondary for other computers": the switch says where it listens, and the

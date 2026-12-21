@@ -66,7 +66,8 @@ private:
     QList<CollectorPairer::Candidate> m_candidates;
     KnownCollector m_collector;
     SecondaryOffer m_offer;
-    bool m_asksSecondary = false; // in the pairing that goes on
+    bool m_wantsSecondary = false; // ticked, whatever is picked
+    bool m_asksSecondary = false;  // in the pairing that goes on
     Step m_step = Step::Choosing;
     bool m_hasSought = false;
     QTimer m_again;

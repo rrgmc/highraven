@@ -416,7 +416,7 @@ A paired machine whose collector is to be [a secondary](one-app.md#becoming-a-se
 A request that its token does not open is answered 403 `forbidden`.
 
 - **The tokens for GitHub and GitLab** leave the collector in one answer only: `GET /settings` to this token, as `forges`, each as the config file has it, with `host`, `kind`, `token`, and maybe `owners` and `api`. No other answer to any token holds them, as [before](#the-tokens-for-github-and-gitlab).
-- **A secondary is never copied from:** a collector that is a secondary itself answers every request that this token may make 409 `read_only`, naming its own primary, the stream too. Nor does it give the token: `POST /machines/this/secondary`, `PUT /machines/{id}/secondary` with `"allow": true` and `PUT /pairing/{id}` with `"secondary": true` are answered 409 `read_only` too, and a machine that asks when pairing shows without the question, so the owner allows it as any other. Taking a token back and giving it up still work: one from before it was a secondary.
+- **A secondary is never copied from:** a collector that is a secondary itself answers every request that this token may make 409 `read_only`, naming its own primary, the stream too. Nor does it give the token: `POST /machines/this/secondary`, and the owner's `PUT /machines/{id}/secondary` with `{"allow": true}`, are answered 409 `read_only` too, with a message that says to ask the primary; giving it up and taking it back are answered as ever, for a token from before it was a secondary. A machine that asks with `"secondary": true` when pairing is paired as any other: the state of `/pairing` does not say `secondary`, and a tick in `PUT /pairing/{id}` gives nothing.
 
 How a machine gets it:
 
@@ -458,7 +458,15 @@ A mark is `{"session", "at"}` with `"archived": true` or `false`, or with `"cate
 - **A mark that cannot count is skipped:** for a session of another computer, or for a category that is not there, deleted meanwhile. The rest of the request counts.
 - **A mark for a session that the primary does not know** is in `unknown`. The secondary keeps it and sends it again, until the session's events have arrived, and for 30 days at most after it was made. Sending a mark again changes nothing.
 - **A malformed entry** refuses the whole request with 400, and nothing changes.
+- **A mark that does not count, as the primary's is later or as late, and says something else,** makes the primary give its own again with the next `GET /marks`, so that both end the same: the secondary may have fetched that one already, before it sent its own.
 - **Marks from before this version:** a category given by hand has the time of the session's last event, which is the same on every collector that has it, so two such marks are a tie. An archive from before has no time, as it cannot be told from one of the clocks: it is no mark.
+
+#### How a secondary sends and takes them
+
+- **Over the connection that it copies on** ([above](#how-a-secondary-copies)), with the same token. A round sends the marks that the primary has not taken yet with `POST /marks`, at most 500 in a request, keeps those of the sessions in `unknown`, and then asks `GET /marks?since=` the `newest` of the last answer, and takes what comes.
+- **A round begins** once the settings were asked for at the start of each stream, so that the categories are the primary's first; 2 s after a mark made on the secondary, so that a few clicks go together; and every 5 minutes while the stream is open, as the stream does not tell of the primary's marks. Never before the first copy from that primary: a category's ID would name another one there.
+- **Its sessions** are those whose `machine` is the computer's name as the primary has it, the one that it paired with: Reporter's `machine` in its `config.json`, beside the list of collectors, or else the system's name. Reporter names the sessions' machine so too. Never one that had an event with another computer's token, whatever its name.
+- **Every request has a limit of 30 s.** A round that fails leaves the marks as they were, for the next one: 401 makes it look whether the token was taken back, 404 is a primary too old for marks, and 409 `read_only` one that is a secondary itself. The collector's `status` has `marks`, with `synced_at`, when a round ended well last, and `error`, why the last one did not.
 
 ### Claiming a notice
 

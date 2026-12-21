@@ -94,6 +94,8 @@ private slots:
     void isNeverCopiedFromASecondary();
     void refusesOtherComputersWhileOff();
     void pairsOtherComputersWhileOn();
+    void letsOtherComputersChangeOnlyMarks();
+    void makesNoSecondaryOfASecondary();
     void keepsTheSwitchForASecondary();
     void tradesMarksWithASecondary();
     void preparesItsSuccessors();
@@ -1418,50 +1420,6 @@ void ApiTest::isNeverCopiedFromASecondary()
     QCOMPARE(seen.status, 409);
     QCOMPARE(seen.error, u"read_only"_s);
     QCOMPARE(server.get(u"/settings"_s).status, 200);
-
-    // Nor does it give such a token, to a machine that asks, its owner, or when pairing; it may
-    // still be taken back or given up.
-    const qint64 desk = server.machines.list().last().id;
-    const auto isReadOnly = [](const TestServer::Answer &answer) {
-        return answer.status == 409 && answer.json["error"_L1] == "read_only"_L1 &&
-               answer.json["primary"_L1]["name"_L1] == "Home"_L1;
-    };
-    QVERIFY(isReadOnly(server.send("POST", u"/machines/this/secondary"_s, {})));
-    const QString ofDesk = u"/machines/%1/secondary"_s.arg(desk);
-    QVERIFY(isReadOnly(asOwner(server, "PUT", ofDesk, {{"allow"_L1, true}})));
-    QCOMPARE(server.machines.list().last().secondary, u"allowed"_s);
-    QCOMPARE(asOwner(server, "PUT", ofDesk, {{"allow"_L1, false}}).status, 200);
-    QVERIFY(server.machines.list().last().secondary.isEmpty());
-    QCOMPARE(server.send("DELETE", u"/machines/this/secondary"_s, {}).status, 204);
-
-    MachinePairing laptop(u"laptop"_s);
-    laptop.setAsksSecondary(true);
-    QCOMPARE(asOwner(server, "POST", u"/pairing"_s).status, 200);
-    const auto started = server.send("POST", QNetworkRequest(server.url(u"/pair"_s)),
-                                     QJsonDocument(laptop.start()).toJson());
-    QCOMPARE(started.status, 200);
-    const auto reveal = laptop.reveal(started.json, TestServer::identity().fingerprint());
-    QVERIFY(reveal);
-    QCOMPARE(
-        server
-            .send("POST", QNetworkRequest(server.url(u"/pair"_s)), QJsonDocument(*reveal).toJson())
-            .status,
-        200);
-    const QJsonObject state = asOwner(server, "GET", u"/pairing"_s).json;
-    const QString id = state["request"_L1]["id"_L1].toString();
-    QVERIFY(!id.isEmpty());
-    QVERIFY(!state["request"_L1]["secondary"_L1].toBool()); // nobody is asked
-    QVERIFY(isReadOnly(
-        asOwner(server, "PUT", u"/pairing/"_s + id, {{"allow"_L1, true}, {"secondary"_L1, true}})));
-    QCOMPARE(asOwner(server, "PUT", u"/pairing/"_s + id, {{"allow"_L1, true}}).status, 200);
-    const auto tokens =
-        MachinePairing::tokensIn(server
-                                     .send("POST", QNetworkRequest(server.url(u"/pair"_s)),
-                                           QJsonDocument(laptop.collect()).toJson())
-                                     .json);
-    QVERIFY(tokens);
-    QVERIFY(tokens->collector.isEmpty());
-    QVERIFY(server.machines.list().last().secondary.isEmpty());
 }
 
 // docs/one-app.md, "A secondary for other computers": the switch is off at first. The secondary
@@ -1569,6 +1527,135 @@ void ApiTest::pairsOtherComputersWhileOn()
     QVERIFY(own.json["restart"_L1].toBool());
     QCOMPARE(fileOf(server)["other_computers"_L1], QJsonValue(false));
     QCOMPARE(server.machines.list().size(), 2);
+}
+
+// docs/one-app.md, "A secondary for other computers": another computer sees and marks sessions on
+// a secondary, but changes none of its settings. The copied ones nobody changes there, and its own
+// and ntfy only its owner, as on any collector. This computer's UI is no different.
+void ApiTest::letsOtherComputersChangeOnlyMarks()
+{
+    Script s(u"s1"_s);
+    TestServer server(TestServer::secondary(
+        R"(, "forges": [{"host": "github.com", "kind": "github", "token": "SECRET-0"}])"));
+    server.board->apply({s.turn(kNoon)});
+    const Category work = server.board->addCategory(u"Work"_s, {});
+    QVERIFY(!server.machines.list().first().isLocal); // the test's machine
+    server.machines.add({u"this"_s, TokenHash::of("hrr_this"), TokenHash::of("hru_this"), true});
+    const QJsonObject rules{{"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}}}};
+    const QJsonObject ntfy{
+        {"ntfy"_L1, QJsonObject{{"address"_L1, "https://ntfy.example/topic"_L1}}}};
+    const auto bodyOf = [](const QJsonObject &json) { return QJsonDocument(json).toJson(); };
+
+    for (const auto &caller : {std::pair{u"another computer's UI"_s, kToken.toUtf8()},
+                               std::pair{u"this computer's UI"_s, QByteArray("hru_this")},
+                               std::pair{u"the owner"_s, kOwnerToken.toUtf8()}}) {
+        const QString who = caller.first;
+        const QByteArray token = caller.second;
+        const bool isOwner = token == kOwnerToken.toUtf8();
+        const auto check = [who](const Seen &seen, int status, const QString &error = {}) {
+            const QString what = u"%1: %2 %3"_s.arg(who)
+                                     .arg(seen.status)
+                                     .arg(QString::fromUtf8(seen.body.left(200)));
+            QVERIFY2(seen.status == status, qPrintable(what));
+            if (!error.isEmpty())
+                QVERIFY2(seen.error == error, qPrintable(what));
+        };
+
+        // It reads them, with whose copy they are, and no token for GitHub or GitLab.
+        Seen seen = ask(server, "GET", u"/settings"_s, token, {});
+        check(seen, 200);
+        const QJsonObject settings = QJsonDocument::fromJson(seen.body).object();
+        QCOMPARE(settings["primary"_L1]["name"_L1].toString(), u"Home"_s);
+        QVERIFY(!seen.body.contains("SECRET-0"));
+        QVERIFY(!settings.contains("forges"_L1));
+        check(ask(server, "GET", u"/forges/tokens"_s, token, {}), 200);
+
+        // The copied ones: nobody.
+        check(ask(server, "PUT", u"/settings"_s, token, bodyOf(rules)), 409, u"read_only"_s);
+        check(ask(server, "POST", u"/categories"_s, token,
+                  bodyOf(QJsonObject{{"name"_L1, "Garden"_L1}})),
+              409, u"read_only"_s);
+        check(ask(server, "DELETE", u"/forges/tokens/x"_s, token, {}), 409, u"read_only"_s);
+
+        // ntfy and its own: its owner alone.
+        const int ownerOnly = isOwner ? 200 : 403;
+        check(ask(server, "PUT", u"/settings"_s, token, bodyOf(ntfy)), ownerOnly);
+        check(ask(server, "GET", u"/settings/own"_s, token, {}), ownerOnly);
+        check(ask(server, "PUT", u"/settings/own"_s, token,
+                  bodyOf(QJsonObject{{"other_computers"_L1, true}})),
+              ownerOnly);
+        check(ask(server, "GET", u"/pairing"_s, token, {}), ownerOnly);
+
+        // Marks: everybody.
+        check(ask(server, "PUT", u"/sessions/claude:s1/archived"_s, token,
+                  bodyOf(QJsonObject{{"archived"_L1, !isOwner}})),
+              204);
+        check(ask(server, "PUT", u"/sessions/claude:s1/category"_s, token,
+                  bodyOf(QJsonObject{{"category"_L1, work.id}})),
+              204);
+        QCOMPARE(server.board->session(s.key()).archived, !isOwner);
+    }
+    QCOMPARE(server.board->session(s.key()).category.name, u"Work"_s);
+    QCOMPARE(sharedOf(server.get(u"/settings"_s).json).rules.stuck, Rules().stuck);
+    QCOMPARE(server.board->categories().categories.size(), 1);
+}
+
+// A secondary is never copied from (docs/one-app.md, "Primary and secondary"): none of its
+// machines gets the token of a secondary from it, however it asks.
+void ApiTest::makesNoSecondaryOfASecondary()
+{
+    TestServer server(TestServer::secondary());
+    server.machines.add({u"this"_s, TokenHash::of("hrr_this"), TokenHash::of("hru_this"), true});
+    for (const QByteArray &token : {kToken.toUtf8(), QByteArray("hru_this")}) {
+        const Seen seen = ask(server, "POST", u"/machines/this/secondary"_s, token, {});
+        QCOMPARE(seen.status, 409);
+        QCOMPARE(seen.error, u"read_only"_s);
+        QVERIFY2(seen.body.contains("never copied from"), seen.body.constData());
+        QVERIFY2(seen.body.contains("\"Home\""), seen.body.constData());
+        // Giving it up is harmless.
+        QCOMPARE(ask(server, "DELETE", u"/machines/this/secondary"_s, token, {}).status, 204);
+    }
+    const auto secondaryOf = [&server] { return server.machines.list().first().secondary; };
+    QVERIFY(secondaryOf().isEmpty());
+    const auto refused = asOwner(server, "PUT", u"/machines/1/secondary"_s, {{"allow"_L1, true}});
+    QCOMPARE(refused.status, 409);
+    QCOMPARE(refused.json["error"_L1].toString(), u"read_only"_s);
+    QCOMPARE(refused.json["primary"_L1]["name"_L1].toString(), u"Home"_s);
+    QVERIFY(secondaryOf().isEmpty());
+    QCOMPARE(asOwner(server, "PUT", u"/machines/1/secondary"_s, {{"allow"_L1, false}}).status, 200);
+
+    // A machine that asks when pairing is paired as any other, and its owner sees no tick.
+    QCOMPARE(asOwner(server, "POST", u"/pairing"_s).status, 200);
+    MachinePairing desk(u"desk"_s);
+    desk.setAsksSecondary(true);
+    const auto started = server.send("POST", QNetworkRequest(server.url(u"/pair"_s)),
+                                     QJsonDocument(desk.start()).toJson());
+    QCOMPARE(started.status, 200);
+    const auto reveal = desk.reveal(started.json, TestServer::identity().fingerprint());
+    QVERIFY(reveal);
+    QCOMPARE(
+        server
+            .send("POST", QNetworkRequest(server.url(u"/pair"_s)), QJsonDocument(*reveal).toJson())
+            .status,
+        200);
+    QVERIFY(server.pairing.state().request.asksSecondary); // it did ask
+    const QJsonObject state = asOwner(server, "GET", u"/pairing"_s).json;
+    QVERIFY(!state["request"_L1]["secondary"_L1].toBool());
+    const QString id = state["request"_L1]["id"_L1].toString();
+    QCOMPARE(
+        asOwner(server, "PUT", u"/pairing/"_s + id, {{"allow"_L1, true}, {"secondary"_L1, true}})
+            .status,
+        200);
+    const auto tokens =
+        MachinePairing::tokensIn(server
+                                     .send("POST", QNetworkRequest(server.url(u"/pair"_s)),
+                                           QJsonDocument(desk.collect()).toJson())
+                                     .json);
+    QVERIFY(tokens);
+    QVERIFY(!tokens->ui.isEmpty());
+    QVERIFY(tokens->collector.isEmpty());
+    QCOMPARE(server.machines.list().last().name, u"desk"_s);
+    QVERIFY(server.machines.list().last().secondary.isEmpty());
 }
 
 // A primary takes other computers wherever it listens: the switch is a secondary's alone.

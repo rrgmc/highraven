@@ -455,6 +455,7 @@ void Board::setArchived(const QString &id, bool archived)
     found.unarchivedAt = unarchivedAt;
     found.marks = marks;
     emit sessionsChanged({id});
+    emit markMade();
 }
 
 void Board::setSessionCategory(const QString &id, std::optional<qint64> categoryId)
@@ -475,6 +476,7 @@ void Board::setSessionCategory(const QString &id, std::optional<qint64> category
     found.categoryId = category;
     found.marks = marks;
     emit sessionsChanged({id});
+    emit markMade();
 }
 
 bool Board::isOf(const Member &member, const QString &machine)
@@ -538,6 +540,9 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
         Time unarchivedAt{};
         bool isCategoryManual = false;
         qint64 categoryId = 0;
+        // On a primary, a secondary's mark did not count, and its own differs: it goes to the
+        // secondary again with the next GET /marks, so that both end the same.
+        bool isToTell = false;
     };
     QStringList unknown;
     std::map<QString, Change> changes;
@@ -554,12 +559,21 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
         Change &change = changes
                              .try_emplace(mark.session,
                                           Change{member.marks, member.archived, member.unarchivedAt,
-                                                 member.isCategoryManual, member.categoryId})
+                                                 member.isCategoryManual, member.categoryId, false})
                              .first->second;
         const bool isArchive = mark.kind == SessionMark::Kind::Archived;
         const Time own = isArchive ? change.marks.archivedAt : change.marks.categoryAt;
-        if (isSet(own) && (mark.at < own || (mark.at == own && tie == Tie::KeepOwn)))
+        if (isSet(own) && (mark.at < own || (mark.at == own && tie == Tie::KeepOwn))) {
+            if (tie == Tie::KeepOwn) {
+                // Not by comparing optionals, which gcc 13 at -O3 takes for one read empty.
+                const bool isOtherCategory =
+                    mark.category.has_value() != change.isCategoryManual ||
+                    (change.isCategoryManual && mark.category.value_or(0) != change.categoryId);
+                change.isToTell |=
+                    isArchive ? mark.archived != change.marks.archived : isOtherCategory;
+            }
             continue;
+        }
         if (isArchive) {
             change.marks.archived = mark.archived;
             change.marks.archivedAt = mark.at;
@@ -588,7 +602,11 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
         Store::Transaction transaction(m_store);
         for (auto &[id, change] : changes) {
             const Member &member = m_members.at(id);
-            if (change.marks == member.marks)
+            // A tie taken from the primary can change the category alone.
+            if (!change.isToTell && change.marks == member.marks &&
+                change.archived == member.archived && change.unarchivedAt == member.unarchivedAt &&
+                change.isCategoryManual == member.isCategoryManual &&
+                change.categoryId == member.categoryId)
                 continue;
             change.marks.changed = m_store.nextMarkNumber();
             m_store.setMarks(id, change.marks);

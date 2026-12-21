@@ -44,6 +44,7 @@ private slots:
     void neverSendsWhatTheClocksArchive();
     void takesTheLatestFromASecondary();
     void takesTheLatestFromThePrimary();
+    void takesATieAfterItWasSent();
     void doesWhatAMarkDidAtItsTime();
     void takesOnlyTheMachinesOwn();
     void keepsOtherComputersOfTheSameName();
@@ -111,7 +112,7 @@ void MarksTest::takesTheLatestFromASecondary()
     primary->setArchived(s.key(), true);
     primary->setSessionCategory(s.key(), work.id);
 
-    // Older, and as old: nothing changes.
+    // Older, and as old: nothing changes, and its own go to the secondary again.
     QVERIFY(
         primary
             ->takeSecondaryMarks({archive(s, false, kNoon + 5min), archive(s, false, kNoon + 10min),
@@ -120,7 +121,13 @@ void MarksTest::takesTheLatestFromASecondary()
             .isEmpty());
     QVERIFY(primary->session(s.key()).archived);
     QCOMPARE(primary->session(s.key()).category.id, work.id);
-    QCOMPARE(primary->marksAfter(0, kLaptop).newest, 2);
+    QCOMPARE(primary->marksAfter(2, kLaptop).marks,
+             (QList{archive(s, true, kNoon + 10min), category(s, work.id, kNoon + 10min)}));
+    QCOMPARE(primary->marksAfter(0, kLaptop).newest, 3);
+    // Not again for the same ones as its own.
+    primary->takeSecondaryMarks({archive(s, true, kNoon + 5min), category(s, work.id, kNoon)},
+                                kLaptop);
+    QCOMPARE(primary->marksAfter(0, kLaptop).newest, 3);
 
     // Later, each kind for itself.
     primary->takeSecondaryMarks({archive(s, false, kNoon + 5min), category(s, 0, kNoon + 11min)},
@@ -132,12 +139,12 @@ void MarksTest::takesTheLatestFromASecondary()
     QVERIFY(!primary->session(s.key()).archived);
 
     // What it took goes to the secondary with its own time, and is none of the primary's own.
-    const Board::MarksPage page = primary->marksAfter(2, kLaptop);
-    QCOMPARE(page.newest, 4);
+    const Board::MarksPage page = primary->marksAfter(3, kLaptop);
+    QCOMPARE(page.newest, 5);
     QCOMPARE(page.marks, (QList{archive(s, false, kNoon + 12min), category(s, 0, kNoon + 11min)}));
     QVERIFY(primary->pendingMarks(kLaptop).isEmpty());
     primary.reopen();
-    QCOMPARE(primary->marksAfter(2, kLaptop).marks, page.marks);
+    QCOMPARE(primary->marksAfter(3, kLaptop).marks, page.marks);
     QVERIFY(!primary->session(s.key()).archived);
 }
 
@@ -168,6 +175,27 @@ void MarksTest::takesTheLatestFromThePrimary()
     QCOMPARE(secondary->marksFetched(), 9);
     QVERIFY(!secondary->session(s.key()).archived);
     QVERIFY(secondary->pendingMarks(kLaptop).isEmpty());
+}
+
+// The primary took the secondary's mark, and then gave one of its own at the same time: the
+// secondary takes that one too, though only the category differs from what it has.
+void MarksTest::takesATieAfterItWasSent()
+{
+    Script s(u"s1"_s);
+    TestBoard secondary;
+    secondary->apply({s.turn(kNoon)});
+    const Category work = secondary->addCategory(u"Work"_s, {});
+    const Category home = secondary->addCategory(u"Home"_s, {});
+    secondary.setTime(kNoon + 10min);
+    secondary->setSessionCategory(s.key(), work.id);
+    secondary->acknowledgeMarks(secondary->pendingMarks(kLaptop), {});
+    QVERIFY(secondary->pendingMarks(kLaptop).isEmpty());
+
+    secondary->takePrimaryMarks({category(s, home.id, kNoon + 10min)}, 3, kLaptop);
+    QCOMPARE(secondary->session(s.key()).category.id, home.id);
+    QVERIFY(secondary->pendingMarks(kLaptop).isEmpty());
+    secondary.reopen();
+    QCOMPARE(secondary->session(s.key()).category.id, home.id);
 }
 
 void MarksTest::doesWhatAMarkDidAtItsTime()
