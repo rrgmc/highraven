@@ -142,6 +142,12 @@ public:
     // and undoes all of it when it throws.
     void takeCopy(const Categories &categories, const QHash<QString, QString> &accountNames,
                   const QString &from, const std::function<void()> &inTransaction);
+    // A secondary that was made the primary (docs/one-app.md, "When the primary is gone for good")
+    // forgets what it kept for the one that it copied from: whose category IDs these are, as they
+    // are its own now; the `since` of its next GET /marks; and which of its marks that one has not
+    // taken, as they go to no collector now. Once: one that never copied nor fetched has none of
+    // it. Gives whether it had.
+    bool leaveCopy();
 
     // The accounts of all sessions, the most recently active first.
     QList<Account> accounts() const;

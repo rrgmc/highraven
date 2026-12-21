@@ -201,6 +201,11 @@ void Store::setMarksFetched(qint64 number)
     setSetting(kMarksFetched, QString::number(number));
 }
 
+void Store::forgetUnsentMarks()
+{
+    run(u"UPDATE sessions SET marks_unsent = 0 WHERE marks_unsent != 0"_s);
+}
+
 QJsonObject Store::base(const QString &id) const
 {
     QSqlQuery query = run(u"SELECT base FROM sessions WHERE id = ?"_s, {id});

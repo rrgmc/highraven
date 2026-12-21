@@ -212,13 +212,13 @@ void CollectorPages::addNotifications()
            "is the primary."));
     form->addRow(m_ntfyUnused);
 
-    const auto follow = [this, needs, guess] {
+    m_follow = [this, needs, guess] {
         guess->setEnabled(needs->isChecked());
         m_guessAfter->setEnabled(needs->isChecked() && guess->isChecked());
     };
-    connect(needs, &QCheckBox::toggled, this, follow);
-    connect(guess, &QCheckBox::toggled, this, follow);
-    follow();
+    connect(needs, &QCheckBox::toggled, this, m_follow);
+    connect(guess, &QCheckBox::toggled, this, m_follow);
+    m_follow();
     m_forms.append(page);
 }
 
@@ -288,31 +288,53 @@ void CollectorPages::say(const QString &problem)
     m_window.say(problem);
 }
 
+void CollectorPages::forget()
+{
+    m_shared.reset();
+    m_own.reset();
+    ++m_generation; // what is on its way is of before
+    m_loading = 0;
+    // It may come back on another port, as with "any free one".
+    if (m_owner) {
+        m_owner->stopTelling(this);
+        m_owner.reset();
+    }
+    for (QWidget *form : std::as_const(m_forms))
+        form->setEnabled(false);
+}
+
 void CollectorPages::load()
 {
     if (isLoaded() || m_loading > 0)
         return;
     m_loading = 2;
-    ask("GET", "/settings", {}, [this](const PinnedAnswer &answer, const QString &problem) {
-        --m_loading;
-        QString error = problem;
-        if (error.isEmpty()) {
-            m_shared = SharedSettings::fromJson(answer.json().value_or(QJsonObject()), error);
-            if (!m_shared)
-                error = tr("The collector's settings are not as expected: %1").arg(error);
-        }
-        if (!error.isEmpty())
-            say(error);
-        showSettings();
-    });
-    ask("GET", "/settings/own", {}, [this](const PinnedAnswer &answer, const QString &problem) {
-        --m_loading;
-        if (problem.isEmpty())
-            m_own = OwnSettings::fromJson(answer.json().value_or(QJsonObject()));
-        else
-            say(problem);
-        showSettings();
-    });
+    const int generation = m_generation;
+    ask("GET", "/settings", {},
+        [this, generation](const PinnedAnswer &answer, const QString &problem) {
+            if (generation != m_generation)
+                return;
+            --m_loading;
+            QString error = problem;
+            if (error.isEmpty()) {
+                m_shared = SharedSettings::fromJson(answer.json().value_or(QJsonObject()), error);
+                if (!m_shared)
+                    error = tr("The collector's settings are not as expected: %1").arg(error);
+            }
+            if (!error.isEmpty())
+                say(error);
+            showSettings();
+        });
+    ask("GET", "/settings/own", {},
+        [this, generation](const PinnedAnswer &answer, const QString &problem) {
+            if (generation != m_generation)
+                return;
+            --m_loading;
+            if (problem.isEmpty())
+                m_own = OwnSettings::fromJson(answer.json().value_or(QJsonObject()));
+            else
+                say(problem);
+            showSettings();
+        });
 }
 
 void CollectorPages::showSettings()
@@ -358,15 +380,16 @@ void CollectorPages::showSettings()
 void CollectorPages::showCopied()
 {
     const bool isCopy = m_shared->isSecondary();
-    if (isCopy) {
-        for (const Kind &kind : std::as_const(m_kinds))
-            kind.box->setEnabled(false);
-        const QList<QWidget *> fields{m_after, m_guessAfter, m_computers};
-        for (QWidget *field : fields)
-            field->setEnabled(false);
-        for (const Limit &limit : std::as_const(m_limits))
-            limit.field->setEnabled(false);
-    }
+    // Their own again on one that was made the primary.
+    for (const Kind &kind : std::as_const(m_kinds))
+        kind.box->setEnabled(!isCopy);
+    const QList<QWidget *> fields{m_after, m_guessAfter, m_computers};
+    for (QWidget *field : fields)
+        field->setEnabled(!isCopy);
+    for (const Limit &limit : std::as_const(m_limits))
+        limit.field->setEnabled(!isCopy);
+    if (!isCopy)
+        m_follow(); // what goes by the boxes above
     const QString primary = m_shared->primary ? m_shared->primary->name : QString();
     QString text = tr("Copied from the primary, \"%1\": change these there.").arg(primary);
     text += u' ';
@@ -404,6 +427,13 @@ QString CollectorPages::copyText() const
     QString text;
     if (copy.state == "copied"_L1)
         text = tr("Copies its settings from the primary, \"%1\", which it reaches.").arg(primary);
+    else if (copy.state == "revoked"_L1)
+        // docs/one-app.md, "Becoming a secondary": taken back or removed, it keeps the rest.
+        return tr("%1. It copies no more, and keeps the rest as it was copied last, which cannot "
+                  "be changed while this is a secondary. Turn this computer's collector Off, or "
+                  "Make This the Primary.")
+            .arg(copy.error.isEmpty() ? tr("\"%1\" took this collector back").arg(primary)
+                                      : copy.error.first(1).toUpper() + copy.error.sliced(1));
     else if (copy.state == "waiting"_L1 || copy.state.isEmpty())
         text = tr("Copies its settings from the primary, \"%1\", which it does not reach now: it "
                   "goes on with the last copy until then.")

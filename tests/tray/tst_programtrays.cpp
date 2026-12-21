@@ -12,8 +12,10 @@
 #include "paired/CollectorWatch.h"
 #include "platform/channel/StopProgram.h"
 #include "platform/core/PrivateFiles.h"
+#include "protocol/ProtocolVersion.h"
 #include "reporter/Reporter.h"
 #include "reporter/TrackingPause.h"
+#include "secure/PinnedClient.h"
 #include "secure/Tls.h"
 #include "support/AskCollector.h"
 #include "support/Program.h"
@@ -29,9 +31,11 @@
 #include <QComboBox>
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QSpinBox>
@@ -175,6 +179,37 @@ std::optional<KnownCollector> pairedWith(const AppPaths &paths, const QString &n
     return found == list->collectors.end() ? std::nullopt : std::optional(*found);
 }
 
+// What this computer's app does to let its collector be a secondary of that one, whose owner has
+// said yes already (docs/protocol.md, "A secondary's token"): it asks with the UI's token, and
+// keeps the answer in its list.
+bool takeSecondaryToken(const AppPaths &paths, const QString &name, quint16 port)
+{
+    const auto known = pairedWith(paths, name);
+    if (!known)
+        return false;
+    PinnedClient client(known->id);
+    client.setAddress(u"127.0.0.1"_s, port);
+    client.setToken(known->uiToken);
+    client.setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
+    QByteArray token;
+    bool isDone = false;
+    QObject::connect(
+        client.send("POST", "/machines/this/secondary", {}, kLong), &PinnedReply::finished, &client,
+        [&](const PinnedAnswer &answer) {
+            token =
+                answer.json().value_or(QJsonObject())["collector_token"_L1].toString().toLatin1();
+            isDone = true;
+        });
+    QString error;
+    return waitUntil([&isDone] { return isDone; }, kLong) && !token.isEmpty() &&
+           PairedList(paths).change(
+               [&](PairedList::Content &now) {
+                   if (KnownCollector *found = now.find(known->id))
+                       found->collectorToken = token;
+               },
+               &error);
+}
+
 template <typename Widget>
 Widget *part(const QWidget *dialog, const char *name)
 {
@@ -220,6 +255,7 @@ private slots:
     void pagesOfASecondary();
     void becomesASecondaryWhenPairing();
     void becomesASecondaryOnThePage();
+    void makesThisThePrimary();
 
 private:
     std::unique_ptr<TestFolder> m_folder;
@@ -931,6 +967,138 @@ void ProgramTraysTest::becomesASecondaryOnThePage()
                                      .json()
                                      .value_or(QJsonObject())["copy"_L1]["state"_L1] == "copied"_L1,
                              kLongMs);
+    dialog.reset();
+    collector.stopNow();
+}
+
+// A secondary that its primary removed, and then Make This the Primary (docs/one-app.md, "When the
+// primary is gone for good"): it keeps what it has, and its settings are its own.
+void ProgramTraysTest::makesThisThePrimary()
+{
+    using State = CollectorStarter::State;
+    const LeftOver left{*m_paths};
+    QVERIFY(makePrimary(*m_paths));
+    const TestFolder other;
+    const AppPaths there(other.path());
+    QVERIFY(configure(there, named(u"Home"_s)));
+    Collector home(there, Collector::Options());
+    QVERIFY2(home.start() == InstanceLock::Result::Taken, qPrintable(home.errorString()));
+    QCOMPARE(askCollector(there, "POST", "/categories", {{"name"_L1, "Garden"_L1}}).status, 201);
+    const QJsonObject gitlab{
+        {"host"_L1, "gitlab.example"_L1}, {"kind"_L1, "gitlab"_L1}, {"token"_L1, "SECRET-1"_L1}};
+    QVERIFY(askCollector(there, "POST", "/forges/tokens", gitlab).status < 300);
+
+    Reporter reporter(*m_paths, Reporter::Options());
+    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    OwnCollector collector(*m_paths, quickCollector());
+    QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
+    QVERIFY(pairQuietly(*m_paths, home));
+    QVERIFY(home.machines().allowSecondary(home.machines().list().first().id, true));
+    QVERIFY(takeSecondaryToken(*m_paths, u"Home"_s, home.port()));
+    const auto known = pairedWith(*m_paths, u"Home"_s);
+    QVERIFY(known);
+    QString error;
+    QVERIFY2(collector.becomeSecondary(u"Home"_s, known->id.toString(), &error), qPrintable(error));
+    QJsonObject settings;
+    const auto copyIs = [this, &settings](QLatin1StringView state) {
+        settings = askCollector(*m_paths, "GET", "/settings").json().value_or(QJsonObject());
+        return settings["copy"_L1]["state"_L1] == state;
+    };
+    QVERIFY2(waitUntil([&] { return copyIs("copied"_L1); }, kLong),
+             QJsonDocument(settings).toJson().constData());
+    const auto file = [this] {
+        QFile in(m_paths->configFile(App::Collector));
+        return in.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(in.readAll()).object()
+                                            : QJsonObject();
+    };
+    QCOMPARE(file()["forges"_L1].toArray(), QJsonArray{gitlab});
+
+    // Offered on a secondary.
+    const auto open = [this, &reporter, &collector] {
+        auto dialog = std::make_unique<ReporterSettingsDialog>(reporter, *m_paths, QDir::homePath(),
+                                                               &collector);
+        dialog->show();
+        dialog->showPage(ReporterSettingsDialog::kCollectorPage);
+        return dialog;
+    };
+    auto dialog = open();
+    QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
+    QVERIFY(part<QPushButton>(dialog.get(), "makePrimary")->isVisible());
+    dialog.reset();
+
+    // Removed by its primary: the copied tokens go, the rest stays as it was, and it says what
+    // can be done.
+    QVERIFY(home.machines().remove(home.machines().list().first().id));
+    QVERIFY2(waitUntil([&] { return copyIs("revoked"_L1); }, kLong),
+             QJsonDocument(settings).toJson().constData());
+    QVERIFY(!file().contains("forges"_L1));
+    QCOMPARE(settings["role"_L1].toString(), u"secondary"_s);
+    QCOMPARE(settings["categories"_L1]["categories"_L1].toArray().size(), 1);
+    QCOMPARE(askCollector(*m_paths, "PUT", "/settings",
+                          {{"rules"_L1, QJsonObject{{"stuck"_L1, "2h"_L1}}}})
+                 .json()
+                 .value_or(QJsonObject())["error"_L1]
+                 .toString(),
+             u"read_only"_s);
+    collector.refresh();
+    QTRY_VERIFY_WITH_TIMEOUT(
+        collector.view().lines.join(u'\n').contains("copies from \"Home\" no more"_L1), kLongMs);
+    dialog = open();
+    QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
+    const auto *copyState = part<QLabel>(dialog.get(), "copyState");
+    QVERIFY2(copyState->text().contains("removed from \"Home\""_L1), qPrintable(copyState->text()));
+    QVERIFY2(copyState->text().contains("Make This the Primary"_L1), qPrintable(copyState->text()));
+    QVERIFY(!part<DurationField>(dialog.get(), "stuckLimit")->isEnabled());
+
+    // The question says what happens, and Cancel changes nothing.
+    auto *makePrimary = part<QPushButton>(dialog.get(), "makePrimary");
+    QVERIFY(makePrimary->isVisible());
+    const qint64 first = collector.starter().processId();
+    const auto question = [&dialog] {
+        return dialog->findChild<QMessageBox *>(u"makePrimaryQuestion"_s);
+    };
+    makePrimary->click();
+    QTRY_VERIFY(question() && question()->isVisible());
+    QVERIFY2(question()->text().contains("\"Home\""_L1), qPrintable(question()->text()));
+    QVERIFY(question()->informativeText().contains("not moved"_L1));
+    question()->reject();
+    QTRY_VERIFY(!question());
+    QCOMPARE(collector.role(), CollectorRole::Secondary);
+    makePrimary->click();
+    QTRY_VERIFY(question() && question()->isVisible());
+    part<QPushButton>(question(), "makePrimaryYes")->click();
+
+    // The primary now, which starts again, and whose settings are changed here.
+    QCOMPARE(collector.role(), CollectorRole::Primary);
+    QVERIFY(!makePrimary->isVisible());
+    auto *role = part<QComboBox>(dialog.get(), "role");
+    QCOMPARE(CollectorRole(role->currentData().toInt()), CollectorRole::Primary);
+    const auto *items = qobject_cast<QStandardItemModel *>(role->model());
+    QVERIFY(items && items->item(role->findData(int(CollectorRole::Primary)))->isEnabled());
+    QTRY_VERIFY_WITH_TIMEOUT(collector.starter().state() == State::Running &&
+                                 collector.starter().processId() != first,
+                             kLongMs);
+    QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
+    QVERIFY(part<QLabel>(dialog.get(), "copyState")->isHidden());
+    QVERIFY(part<QLabel>(dialog.get(), "copiedLimits")->isHidden());
+    auto *stuck = part<DurationField>(dialog.get(), "stuckLimit");
+    QVERIFY(stuck->isEnabled());
+    QVERIFY(part<QCheckBox>(dialog.get(), "error")->isEnabled());
+    stuck->setValue(std::chrono::hours(2));
+    part<QPushButton>(dialog.get(), "ok")->click();
+    QVERIFY(waitUntil([&dialog] { return !dialog->isVisible(); }, kLong));
+    settings = askCollector(*m_paths, "GET", "/settings").json().value_or(QJsonObject());
+    QCOMPARE(settings["role"_L1].toString(), u"primary"_s);
+    QVERIFY(!settings.contains("copy"_L1));
+    QCOMPARE(settings["rules"_L1]["stuck"_L1].toString(), u"2h"_s);
+    QCOMPARE(settings["categories"_L1]["categories"_L1].toArray().size(), 1); // kept
+    QVERIFY(file()["replaces"_L1]["fingerprint"_L1].toString() == known->id.toString());
+    // This computer's own dashboard follows it.
+    QString listError;
+    const auto list = PairedList(*m_paths).load(&listError);
+    QVERIFY2(list && !list->collectors.isEmpty(), qPrintable(listError));
+    QVERIFY(list->collectors.first().isLocal);
+    QVERIFY(list->find(known->id)); // the old one stays
     dialog.reset();
     collector.stopNow();
 }

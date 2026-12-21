@@ -46,6 +46,8 @@ public:
     bool isLoaded() const { return m_shared && m_own; }
     // Asks again, when it has not told them, as after the collector has started.
     void load();
+    // Forgets what it told, until load(): as after a secondary was made the primary.
+    void forget();
     // Takes what was changed, and calls `done` once, maybe later. restartWanted() comes first when
     // the collector has to start again.
     void applyThen(const PagedDialog::Done &done);
@@ -91,7 +93,8 @@ private:
     std::optional<SharedSettings> m_shared; // as the collector last told them
     std::optional<OwnSettings> m_own;
     int m_loading = 0;
-    QString m_said; // the last problem of loading
+    int m_generation = 0; // of what was asked; one more at each forget()
+    QString m_said;       // the last problem of loading
 
     QList<QWidget *> m_forms; // off until the collector has told its settings
     QLineEdit *m_name = nullptr;
@@ -110,6 +113,7 @@ private:
     QLabel *m_ntfyUnused = nullptr;
     QLabel *m_listenHere = nullptr;
     QLabel *m_copyState = nullptr;
+    std::function<void()> m_follow; // turns on the times of the notices that are on
 };
 
 } // namespace highraven

@@ -6,6 +6,8 @@
 #include "../notices/FakeNotifier.h"
 #include "RealPanels.h"
 #include "collector/Collector.h"
+#include "collector/Machines.h"
+#include "collector/PairingDesk.h"
 #include "dialogs/CollectorsDialog.h"
 #include "dialogs/ConnectDialog.h"
 #include "dialogs/ForgeTokenDialog.h"
@@ -13,13 +15,20 @@
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
 #include "notices/Notices.h"
+#include "paired/CollectorPairer.h"
 #include "paired/CollectorWatch.h"
+#include "paired/PairedList.h"
+#include "platform/core/PrivateFiles.h"
+#include "platform/core/PrivateWrite.h"
 #include "platform/gui/AppPicture.h"
 #include "platform/gui/GuiApplication.h"
+#include "protocol/ProtocolVersion.h"
 #include "reporter/ClaudeHooks.h"
 #include "reporter/Reporter.h"
 #include "samples/SampleSessions.h"
+#include "secure/PinnedClient.h"
 #include "secure/Tls.h"
+#include "support/AskCollector.h"
 #include "support/FakeCodex.h"
 #include "tray/AgentsDialog.h"
 #include "tray/OwnCollector.h"
@@ -59,10 +68,12 @@
 #include <QDragEnterEvent>
 #include <QElapsedTimer>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
+#include <QMessageBox>
 #include <QMimeData>
 #include <QPainter>
 #include <QStyleHints>
@@ -76,6 +87,7 @@
 #include <algorithm>
 #include <functional>
 #include <memory>
+#include <utility>
 
 using namespace highraven;
 
@@ -844,6 +856,8 @@ struct Pictures {
         take(toSecondary, "settings-app-secondary-waiting");
         toSecondary.reject();
 
+        secondary(reporter, home);
+
         // Off, in a folder with no collector.
         const AppPaths elsewhere(folderOfThem.filePath(QStringLiteral("off")));
         OwnCollector off(elsewhere, options);
@@ -855,6 +869,123 @@ struct Pictures {
         role->setCurrentIndex(role->findData(int(CollectorRole::Primary)));
         take(ofAppOff, "settings-app-off-to-primary");
         ofAppOff.hide();
+    }
+
+    // This computer's collector as a secondary of a primary in this process, which copies, is asked
+    // to become the primary, and is removed there (docs/one-app.md, "When the primary is gone for
+    // good").
+    void secondary(Reporter &reporter, const QString &home) const
+    {
+        const QTemporaryDir folderOfThem;
+        const AppPaths there(folderOfThem.filePath(QStringLiteral("home")));
+        const AppPaths paths(folderOfThem.filePath(QStringLiteral("laptop")));
+        const auto configure = [](const AppPaths &of, const QJsonObject &config) {
+            QString error;
+            if (!ensurePrivateFolder(of.dataFolder(App::Collector), &error) ||
+                !writePrivateFile(of.configFile(App::Collector), QJsonDocument(config).toJson(),
+                                  &error))
+                qWarning("%s", qPrintable(error));
+        };
+        configure(there, {{"name", "Home"}, {"listen", "127.0.0.1"}, {"port", 0}});
+        Collector primary(there, Collector::Options());
+        if (primary.start() != InstanceLock::Result::Taken) {
+            qWarning("no primary: %s", qPrintable(primary.errorString()));
+            return;
+        }
+        for (const char *name : {"Work", "Garden"})
+            testing::askCollector(there, "POST", "/categories", {{"name", name}});
+        testing::askCollector(there, "PUT", "/settings", {{"rules", QJsonObject{{"stuck", "1h"}}}});
+
+        // Paired, as Connect to a Collector does, and allowed as a secondary there.
+        PairingDesk &desk = primary.pairing();
+        desk.open();
+        QObject::connect(&desk, &PairingDesk::changed, &desk, [&desk] {
+            const PairingState::Request request = desk.state().request;
+            if (!request.id.isEmpty() && !request.isAllowed)
+                desk.allow(request.id);
+        });
+        CollectorPairer pairer(paths);
+        QObject::connect(&pairer, &CollectorPairer::numberReady, &pairer,
+                         &CollectorPairer::confirm);
+        bool paired = false;
+        QObject::connect(&pairer, &CollectorPairer::paired, &pairer, [&paired] { paired = true; });
+        pairer.connectTo(QStringLiteral("127.0.0.1:%1").arg(primary.port()));
+        wait([&paired] { return paired; });
+        primary.machines().allowSecondary(primary.machines().list().first().id, true);
+        QString error;
+        const auto list = PairedList(paths).load(&error);
+        if (!list || list->collectors.isEmpty()) {
+            qWarning("not paired: %s", qPrintable(error));
+            return;
+        }
+        const KnownCollector known = list->collectors.first();
+        PinnedClient client(known.id);
+        client.setAddress(QStringLiteral("127.0.0.1"), primary.port());
+        client.setToken(known.uiToken);
+        client.setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
+        QByteArray token;
+        QObject::connect(
+            client.send("POST", "/machines/this/secondary"), &PinnedReply::finished, &client,
+            [&token](const PinnedAnswer &answer) {
+                token =
+                    answer.json().value_or(QJsonObject())["collector_token"].toString().toLatin1();
+            });
+        wait([&token] { return !token.isEmpty(); });
+        PairedList(paths).change(
+            [&](PairedList::Content &now) {
+                if (KnownCollector *found = now.find(known.id))
+                    found->collectorToken = token;
+            },
+            &error);
+
+        configure(paths, {{"name", "Laptop"},
+                          {"listen", "127.0.0.1"},
+                          {"port", 0},
+                          {"role", "secondary"},
+                          {"primary",
+                           QJsonObject{{"name", "Home"}, {"fingerprint", known.id.toString()}}}});
+        Collector::Options options;
+        options.primary.newerToken = std::chrono::milliseconds(100);
+        Collector laptop(paths, std::move(options));
+        if (laptop.start() != InstanceLock::Result::Taken) {
+            qWarning("no secondary: %s", qPrintable(laptop.errorString()));
+            return;
+        }
+        const auto copyIs = [&paths](const char *state) {
+            return testing::askCollector(paths, "GET", "/settings")
+                       .json()
+                       .value_or(QJsonObject())
+                       .value("copy")
+                       .toObject()
+                       .value("state") == QLatin1String(state);
+        };
+        wait([&] { return copyIs("copied"); });
+        OwnCollector::Options ownOptions;
+        ownOptions.starter.hasService = [] { return false; };
+        OwnCollector own(paths, ownOptions);
+        wait([&] { return !own.starter().status().isEmpty(); });
+
+        const auto show = [&](const QString &name) {
+            ReporterSettingsDialog dialog(reporter, paths, home, &own);
+            wait([&] { return dialog.isLoaded(); });
+            dialog.show();
+            dialog.showPage(ReporterSettingsDialog::kCollectorPage);
+            take(dialog, name);
+            if (name == "settings-app-secondary") {
+                dialog.findChild<QAbstractButton *>("makePrimary")->click();
+                auto *question = dialog.findChild<QMessageBox *>("makePrimaryQuestion");
+                wait([&] { return question->isVisible(); });
+                take(*question, "settings-app-make-primary");
+                question->reject();
+            }
+            dialog.hide();
+        };
+        show("settings-app-secondary");
+        primary.machines().remove(primary.machines().list().first().id);
+        wait([&] { return copyIs("revoked"); });
+        own.refresh();
+        wait([&] { return own.view().lines.size() > 1; });
+        show("settings-app-secondary-removed");
     }
 
     static DashboardPage *page(const MainWindow &window)

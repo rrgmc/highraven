@@ -39,3 +39,8 @@ highraven_add_test(tst_killedagents
 target_compile_definitions(tst_killedagents PRIVATE
     HIGHRAVEN_AGENT="$<TARGET_FILE:highraven_agent_for_tests>")
 add_dependencies(tst_killedagents highraven_agent_for_tests)
+highraven_add_test(tst_newprimary
+    SOURCES tst_newprimary.cpp CollectorPrograms.h
+    LIBRARIES highraven_test_support highraven_reporter_core highraven_secure
+        highraven_collector_starter Qt6::Sql)
+set_tests_properties(tst_newprimary PROPERTIES COST 20)

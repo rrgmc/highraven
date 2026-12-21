@@ -23,6 +23,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M16 A secondary for other computers](#m16-a-secondary-for-other-computers) | M15 |
 | [ ] | [M17 Moving to a new primary](#m17-moving-to-a-new-primary) | M15 |
 | [ ] | [M18 Stale task lists](#m18-stale-task-lists) | M6 (M10 is not needed) |
+| [ ] | [M19 Hours settings](#m19-hours-settings) | M6 |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -356,6 +357,8 @@ Done when a laptop that is a secondary is taken off the network, shows the same 
 
 Step 3, [the copying](protocol.md#how-a-secondary-copies), is built: the secondary reads its primary's token in its computer's list of collectors, follows the stream, and takes the whole set in one transaction with the primary's category IDs. `tst_settingscopy` goes through the transaction and sets with a mistake in them, `tst_primarycopy` through a primary in the test's process and fake ones (404, a mistake, no token, a replaced token, taken back), and `tst_secondarycollector` through both as the real programs, the primary away and back among them.
 
+Step 6 is built: [**Make This the Primary…**](one-app.md#when-the-primary-is-gone-for-good) on the page **Collector** of a secondary, with a question that says what happens; it writes the role and `replaces` in `config.json`, keeps the copied settings and tokens, restarts the collector, which forgets what it kept for the old primary as it starts, and makes this computer's collector its main one. A secondary taken back or removed says so on the page and in the menu, with Off and **Make This the Primary…** as what can be done. `tst_owncollector` goes through the file, `tst_programtrays` through the page, the question, a removal and the change against this computer's collector as the real program, and `tst_newprimary` through a secondary made the primary with both collectors as the real programs: its settings changeable, no copy, its marks not sent to the old primary, and the list of the primary's machines of M17 step 1 kept.
+
 Step 7, [the choice in the app](one-app.md#becoming-a-secondary), is built: **Work without it too** in **Connect to a Collector…**, and **Secondary** on the page **Collector**, which asks the primary and waits for its yes. `tst_collectordialogs` goes through the tick and a primary that does not give it, and `tst_programtrays` through both ways against a primary in the test's process and this computer's collector as the real program, until it has copied, with a secondary among the collectors that are greyed.
 
 ## M16 A secondary for other computers
@@ -400,3 +403,30 @@ An agent can stop keeping its [list of tasks](protocol.md#fields-by-type), most 
 5. **The tests:** the timeline (a compaction of the agent and of a subagent, a list after it, a base kept across a restart), the API's answer, the rule, the session's line and the details window offscreen, and `highraven_pictures` with a list that is fresh, old and out of date, in both themes.
 
 Done when a session whose context was compacted while a step was in progress shows its list as possibly out of date, in the panel and in the details window, with how old it is; when it is shown as before once the agent changes the list again; and when a collector that is started again says the same.
+
+## M19 Hours settings
+
+What the Hours panel counts as time, and which sessions it lists in an hour. It follows M18. Today it counts working time alone, `background` included, and lists a session whose summary changed in the hour even when it barely worked, with an empty time. Three settings, each of the panel, saved with the dashboard like its filter, so two Hours panels can differ:
+
+1. **What counts:** **Working** (the default, as today) or **Working and waiting on me**, which adds `needs_input`, `ready` and `error`: closer to the time that a session was in use. A wait counts for 30 minutes at most (a setting beside it), so a session left ready overnight does not add the night.
+2. **Background:** whether `background`, while only subagents or the session's own tasks run, counts as working. On by default, as today. Off, it counts as idle, and a session that mostly coordinates subagents and waits on CI shows much less.
+3. **Which sessions an hour lists:** **Those that worked in it** (the new default), whose counted time in the hour is at least a minimum (1 minute, a setting), or **Those whose summary changed, and those that worked** (today's). A listed session still shows its newest summary of the hour. Panels saved before M19 take the new default, as they have no such setting.
+
+**The collector computes them,** since working time is worked out there from the replay. `GET /hours` takes `count`, JSON like the filter: `{"waiting": true, "background": false, "longest_wait_seconds": 1800, "least_seconds": 60, "list": "worked"}`. Without it the answer is today's, so an older UI sees no change.
+
+- `background_seconds` joins `worked_seconds`, `waiting_seconds` and `idle_seconds`, as the part of `worked_seconds` spent in `background`. The collector's timeline keeps it as a stretch of its own.
+- Each session of an hour, and the hour, gain `counted_seconds`: what the settings count. The hour's total is the sum over its listed sessions, and still passes the hour when sessions work at once, more often with waiting counted.
+- **The day's total** at the top is the sum of its hours' `counted_seconds`, and its tooltip says what it counts ("Working and waiting time of all sessions together").
+- **An hour is shown** when it is the current one, or lists a session. With **Those that worked in it**, an hour whose sessions only changed a summary is left out.
+- The counts of the heading (waiting on me, possibly stuck, ended) cover all sessions that match the filter, whichever are listed.
+- **The tooltip of a session's time** gives working (with background), waiting and idle, and says which of them were counted, whatever the settings, so a setting never hides a number.
+
+The session list, the details window and the digest's lines keep their meaning: these settings are the Hours panel's alone. Nothing new leaves a machine: the times are of the same states.
+
+Steps:
+
+1. **The collector:** the `background` stretch, `background_seconds`, the wait's limit, `count` on `GET /hours` and `counted_seconds`. `tst_board` goes through each setting on one invented day (background off, waiting on with a session left ready overnight, the minimum, and no `count`), and `tst_api` through the parameter.
+2. **The panel:** a card **Time** in its form with the three settings, the request, the totals and the tooltips, and the text of the day's total. `tst_panels` goes through each setting and two Hours panels that differ, `tst_panelsettings` through a dashboard saved before M19.
+3. **The documents:** [collector.md](collector.md#hours-and-the-digest), [protocol.md](protocol.md) and the Hours row of [design.md](design.md#panel-types).
+
+Done when two Hours panels side by side, one with today's settings and one with waiting counted and background off, show the same day with the totals that each says it counts, and a session that only changed its summary is listed only in the first.

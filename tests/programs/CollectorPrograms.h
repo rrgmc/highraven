@@ -75,8 +75,11 @@ public:
             config.insert("role"_L1, "off"_L1);
         for (auto it = extra.begin(); it != extra.end(); ++it)
             config.insert(it.key(), it.value());
-        if (!write(m_paths.configFile(App::Collector), config))
-            return false;
+        return write(m_paths.configFile(App::Collector), config) && startAsItIs();
+    }
+    // With its config.json as it is, as another program changed it.
+    bool startAsItIs()
+    {
         m_program = std::make_unique<Program>(u"highraven-collector"_s, command({u"run"_s}));
         m_program->start();
         QString error;
