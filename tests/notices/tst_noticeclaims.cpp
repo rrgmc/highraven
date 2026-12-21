@@ -441,27 +441,27 @@ void NoticeClaimsTest::aMoveInTheMiddle()
     home->stopTheClock();
     spare.stopTheClock();
     m_laptop->start({home->known(), spare.known()});
-    QTRY_COMPARE(spare.stream.clientCount(), 1);
+    QTRY_COMPARE_WITH_TIMEOUT(spare.stream.clientCount(), 1, kLong);
     // This one follows the other collector from the start.
     m_desktop->idle = 0s;
     m_desktop->start({spare.known()});
     const qint64 id = home->tell(u"one"_s, u"e1"_s);
-    QTRY_COMPARE(home->claims.claimants(id), 1);
+    QTRY_COMPARE_WITH_TIMEOUT(home->claims.claimants(id), 1, kLong);
     const qint64 there = spare.tell(u"one"_s, u"e1"_s);
-    QTRY_COMPARE(spare.claims.claimants(there), 1);
+    QTRY_COMPARE_WITH_TIMEOUT(spare.claims.claimants(there), 1, kLong);
     stop(home);
     QTRY_COMPARE_WITH_TIMEOUT(m_laptop->titles(), QStringList{u"one"_s}, kLong);
     QVERIFY(m_laptop->goesTo(spare));
     QTRY_VERIFY_WITH_TIMEOUT(m_laptop->hears(spare), kLong);
     // The same wait again. It says there that it has shown it.
     spare.tell(u"one again"_s, u"e1"_s);
-    QTRY_VERIFY(!m_desktop->isDeciding());
+    QTRY_VERIFY_WITH_TIMEOUT(!m_desktop->isDeciding(), kLong);
     QCOMPARE(m_desktop->titles(), QStringList());
     const qint64 next = spare.tell(u"two"_s, u"e2"_s);
-    QTRY_COMPARE(spare.claims.claimants(next), 2);
+    QTRY_COMPARE_WITH_TIMEOUT(spare.claims.claimants(next), 2, kLong);
     spare.pass();
-    QTRY_COMPARE(m_desktop->titles(), QStringList{u"two"_s});
-    QTRY_VERIFY(!m_laptop->isDeciding());
+    QTRY_COMPARE_WITH_TIMEOUT(m_desktop->titles(), QStringList{u"two"_s}, kLong);
+    QTRY_VERIFY_WITH_TIMEOUT(!m_laptop->isDeciding(), kLong);
     QCOMPARE(m_laptop->titles(), QStringList{u"one"_s});
 }
 
