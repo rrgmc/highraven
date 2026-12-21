@@ -36,7 +36,7 @@ Session stopped(const QList<PullStatus> &pulls = {})
     session.lastPromptAt = kPrompt;
     session.repos = {{u"."_s, kShop, u"cart"_s, u"b1"_s, kPrompt, true, u"a1"_s}};
     if (!pulls.isEmpty())
-        session.forge = {{u"."_s, kShop, {}, pulls, {}}};
+        session.forge = {{u"."_s, kShop, {}, pulls, {}, {}}};
     return session;
 }
 
@@ -47,7 +47,7 @@ Session withoutPull(const QString &why = {})
     CommitStatus commit;
     commit.sha = u"b1"_s;
     commit.status = why;
-    session.forge = {{u"."_s, kShop, why, {}, commit}};
+    session.forge = {{u"."_s, kShop, why, {}, commit, {}}};
     return session;
 }
 
@@ -197,7 +197,7 @@ void SessionStatusTest::needsAllToBeMerged()
     QCOMPARE(statusOf(session).kind, Kind::Idle);
     PullStatus unread = pull(5, {});
     unread.status = u"no_access"_s;
-    session.forge.append({{}, kShop, {}, {unread}, {}});
+    session.forge.append({{}, kShop, {}, {unread}, {}, {}});
     QCOMPARE(statusOf(session).kind, Kind::Idle);
 
     // More work after the merge.
