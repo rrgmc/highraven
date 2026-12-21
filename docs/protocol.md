@@ -381,7 +381,7 @@ What a collector's settings window changes, through the API as every program bes
 | `role` | `"primary"`, `"secondary"`, or `"off"` for one that the app does not start, as `config.json` says. A `PUT` takes only the one there is, or `"primary"` on a collector that is not a secondary: a collector becomes a secondary with its primary's yes, and a secondary the primary with **Make This the Primary…** ([one-app.md](one-app.md#becoming-a-secondary)), neither through this |
 | `restart` | only in the answer: `true` while `config.json` says another name, address, port, or whether it is a secondary, than the collector runs with |
 
-- **They count after a restart,** which the collector does not make by itself: whoever changed them stops it and starts it again, as the tray version does with **Save and Restart**.
+- **They count after a restart,** which the collector does not make by itself: whoever changed them stops it and starts it again. Reporter's app does so with **Save and Restart** on its page **Collector**, when the answer to its `PUT` says `restart`.
 - **A `PUT` first tries** that the collector could listen there, and answers 409 with the reason if not. Nothing has changed then.
 
 ### Claiming a notice
