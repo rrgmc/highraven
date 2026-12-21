@@ -1,10 +1,11 @@
-# Managed by personal-rules (v0.15.0); /personal-rules:check compares it with the template.
+# Managed by personal-rules (v0.22.0); /personal-rules:check compares it with the template.
 name: CI
 
 # Pull request runs are titled "PR #<number>: <title>"; an empty run-name keeps GitHub's default.
 run-name: >-
   ${{ github.event_name == 'pull_request'
   && format('PR #{0}: {1}', github.event.pull_request.number, github.event.pull_request.title)
+  || (github.event_name == 'schedule' || inputs.refresh) && 'Cache refresh'
   || '' }}
 
 on:
@@ -18,7 +19,17 @@ on:
   merge_group:
   # The release runs this workflow on the tag, with every platform, before it publishes.
   workflow_call:
+  # Once a day: the macOS build that pushes to master leave to the merge queue, which keeps master's
+  # macOS compiler cache fresh for the queue and the pull requests; it builds nothing when no code
+  # reached master in the last 26 hours. By hand: gh workflow run ci.yml --ref master -f refresh=true
+  schedule:
+    - cron: '23 5 * * *'
   workflow_dispatch:
+    inputs:
+      refresh:
+        description: Only refresh the caches of the platforms pushes after the merge queue skip
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,11 +44,13 @@ jobs:
   # docs, version or code, and which parts changed: docs-only and version-only changes skip builds.
   # Tiered CI: a pull request builds only the platforms whose own code changed, usually none, as the
   # merge queue tests what will be merged on every platform. Releases and the label ci:full also run
-  # every platform; pushes to master all but macOS (see the matrix). `ci-mode: full` in
+  # every platform; pushes to master all but macOS, which the queue built (changes.yml,
+  # `skip-after-queue`), and the daily refresh only macOS. `ci-mode: full` in
   # .github/personal-rules.yml runs every platform every time (/personal-rules:ci-mode full).
   changes:
-    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.15.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.22.0
     with:
+      refresh: ${{ github.event_name == 'schedule' || inputs.refresh == true }}
       version-files: CMakeLists.txt
       # What no build or test reads. The installers and the archives are only made and tried by the
       # release. packaging/linux/desktop has a test.
@@ -83,7 +96,7 @@ jobs:
            && github.event_name == 'pull_request'
            && (contains(fromJSON(needs.changes.outputs.groups), 'sanitizers')
                || contains(github.event.pull_request.labels.*.name, 'ci:sanitizers')))
-    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v0.20.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v0.22.0
     with:
       full: ${{ needs.changes.outputs.full }}  # all platforms only when it matters
       platforms: ${{ needs.changes.outputs.platforms }}  # otherwise those whose own code changed
@@ -101,9 +114,9 @@ jobs:
       # A pull request that runs the sanitizers (the condition of the job sanitizers below) leaves
       # Linux out: both of them build everything on Linux and run every test. The merge queue, master
       # and the release still build it.
-      # A push to master leaves macOS out: the merge queue has built and tested the same commit, and a
-      # macOS minute costs ten of Linux. macos-daily.yml builds it on master once a day instead, which
-      # keeps its compiler cache.
+      # A push to master leaves macOS out (changes.yml): the merge queue has built and tested the same
+      # commit, and a macOS minute costs ten of Linux. The daily refresh run builds only macOS on master
+      # with the standard runner, so it saves the cache (macos-26-macos-ci) that the others restore.
       matrix: >-
         [
           ${{ !(github.event_name == 'pull_request'
@@ -115,11 +128,8 @@ jobs:
               || '' }}
           {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request' || github.ref == 'refs/heads/master') && vars.LARGE_WINDOWS_RUNNER == 'on' && 'windows-8core' || 'windows-2025' }}",
            "preset": "windows-ci", "setup": "pwsh -File scripts/setup.ps1 && pwsh -File scripts/ci-ccache.ps1"}
-          ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/master')
-              && format(',{{"os": "{0}", "cache": "macos-26", "preset": "macos-ci", "setup": "sh scripts/setup.sh"}}',
-                        (github.event_name == 'merge_group' || github.event_name == 'pull_request')
-                        && vars.LARGE_MACOS_RUNNER == 'on' && 'macos-26-xlarge' || 'macos-26')
-              || '' }}
+          ,{"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request') && vars.LARGE_MACOS_RUNNER == 'on' && 'macos-26-xlarge' || 'macos-26' }}",
+           "cache": "macos-26", "preset": "macos-ci", "setup": "sh scripts/setup.sh"}
         ]
       quick-matrix: '[]'
       test-jobs: cores  # at least 4, as the standard runners have fewer
@@ -145,7 +155,7 @@ jobs:
   changelog:
     needs: changes
     if: github.event_name == 'pull_request'
-    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v0.15.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v0.22.0
 
   # The only check branch protection requires. Skipped jobs pass, so jobs can be added without
   # touching the protection: list every other job in needs.
