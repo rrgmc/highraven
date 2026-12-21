@@ -1,6 +1,6 @@
 # One app, and secondary collectors
 
-Status: design, written 2026-12-20. **[M14](milestones.md#m14-one-app) is built** (December 2026): one app, settings through the API, the class that starts the collector, the first start after the upgrade, and the installers. Where the build differs from the plan, this document says so, marked *As built*. Of [M15](milestones.md#m15-secondary-collector) the role is built: `"secondary"` with its primary in `config.json`, the [read-only](#what-is-copied) copied settings (409 `read_only`) and listening on loopback alone; [the third token](#becoming-a-secondary), with the question on the primary; and a poller that is [quiet until followed](#when-it-works-and-when-it-is-quiet); the rest of it, [M16](milestones.md#m16-a-secondary-for-other-computers) and [M17](milestones.md#m17-moving-to-a-new-primary) are not built. The other documents describe what there is; each milestone corrects them.
+Status: design, written 2026-12-20. **[M14](milestones.md#m14-one-app) is built** (December 2026): one app, settings through the API, the class that starts the collector, the first start after the upgrade, and the installers. Where the build differs from the plan, this document says so, marked *As built*. Of [M15](milestones.md#m15-secondary-collector) the role is built: `"secondary"` with its primary in `config.json`, the [read-only](#what-is-copied) copied settings (409 `read_only`) and listening on loopback alone; [the third token](#becoming-a-secondary), with the question on the primary; a poller that is [quiet until followed](#when-it-works-and-when-it-is-quiet); and [the marks](#sessions-marks) with their times, on the primary's side, and what a secondary keeps of them; the rest of it, [M16](milestones.md#m16-a-secondary-for-other-computers) and [M17](milestones.md#m17-moving-to-a-new-primary) are not built. The other documents describe what there is; each milestone corrects them.
 
 **Why.** A laptop away from home needs [a collector of its own](design.md#several-collectors). That works today, but it is a second app to install, start and set up, with an icon that is seldom used and settings that differ from those at home. So:
 
@@ -134,6 +134,8 @@ Archiving a session or giving it a category is not a setting, and I want to tidy
 |---|---|
 | `GET /marks?since=…` | the marks of the sessions of its computer that changed since then |
 | `POST /marks` | `{"marks": [{"session", "archived", "category", "at"}]}`, answers which sessions it does not know |
+
+*As built* (step 4 of M15): the wire is in [protocol.md](protocol.md#marks). Of each kind of mark the latest counts, and a tie goes to the primary's. "Its own computer" is the sessions whose machine has the name that the computer was paired with. A category given by hand before this version has the time of the session's last event; an archive from before is no mark, as it cannot be told from one of the clocks. The secondary keeps which of its marks the primary has not taken, and the `since` of its next `GET /marks`, but nothing on it speaks to the primary yet: that comes with the copying.
 
 ### Becoming a secondary
 
