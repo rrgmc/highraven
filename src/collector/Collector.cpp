@@ -186,6 +186,14 @@ void Collector::open(const CollectorConfig &config)
                                                                    settings.clock});
     m_forgeSettings = std::make_unique<ForgeSettings>(m_paths, *m_forges);
     m_stream = std::make_unique<LiveStream>(*m_board, LiveStream::Timing());
+    // A secondary asks GitHub and GitLab only while somebody follows it, or every token would be
+    // used twice (docs/one-app.md, "When it works, and when it is quiet"). Its role stays as it is
+    // until a restart.
+    if (config.isSecondary()) {
+        m_forges->setQuiet(true);
+        connect(m_stream.get(), &LiveStream::followersChanged, m_forges.get(),
+                [this] { m_forges->setQuiet(m_stream->followerCount() == 0); });
+    }
     connect(m_machines.get(), &Machines::removed, m_stream.get(), &LiveStream::dismiss);
     connect(m_settings.get(), &SettingsDesk::changed, m_stream.get(), &LiveStream::tellSettings);
     m_claims = std::make_unique<ClaimDesk>(ClaimDesk::Timing());
@@ -410,6 +418,9 @@ QJsonObject Collector::status() const
                                                                       return !machine.isLocal;
                                                                   }))},
                        {"pairing"_L1, m_pairing->isOpen()},
+                       // the programs that follow it, and whether it asks GitHub and GitLab
+                       {"following"_L1, m_stream->followerCount()},
+                       {"asks_forges"_L1, !m_forges->isQuiet()},
                        {"ntfy_error"_L1, m_phoneError}};
     QString error = m_clockError;
     try {
