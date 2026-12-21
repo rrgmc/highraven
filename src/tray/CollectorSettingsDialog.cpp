@@ -235,7 +235,7 @@ void CollectorSettingsDialog::ask(const QByteArray &method, const QByteArray &pa
         return;
     }
     connect(m_owner->send(method, path, body, 10s), &PinnedReply::finished, this,
-            [this, then](const PinnedAnswer &answer) {
+            [then](const PinnedAnswer &answer) {
                 QString problem;
                 if (answer.result != PinnedAnswer::Result::Answered)
                     problem = tr("The collector does not answer.");
