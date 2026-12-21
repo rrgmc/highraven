@@ -66,8 +66,7 @@ install(FILES packaging/linux/highraven-collector.service DESTINATION . COMPONEN
 
 # Without the plugin for TIFF images: it needs a libtiff that newer systems no longer have.
 highraven_install_archive(desktop
-    PROGRAMS highraven highraven-reporter-tray highraven-reporter
-        highraven-collector-tray highraven-collector
+    PROGRAMS highraven highraven-reporter-tray highraven-reporter highraven-collector
     PLUGINS iconengines/libqsvgicon.so
         imageformats/libqgif.so imageformats/libqico.so imageformats/libqjpeg.so
         imageformats/libqsvg.so imageformats/libqwebp.so

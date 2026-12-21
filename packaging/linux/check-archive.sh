@@ -259,7 +259,8 @@ if [ "$PART" = desktop ]; then
     REPORTER=$PLACE/highraven-reporter
     HOOK=$PLACE/highraven-hook
     COLLECTOR=$PLACE/highraven-collector
-    APPS="highraven-collector-tray highraven-reporter-tray highraven"
+    # The collector is the app's: it starts the headless one.
+    APPS="highraven-collector highraven-reporter-tray highraven"
     SHARE=/home/me/.local/share
     rm -rf "$DATA" "$CLAUDE"
     echo "== The desktop"
@@ -267,11 +268,11 @@ if [ "$PART" = desktop ]; then
     works "installs" sh "$PLACE/install.sh"
     is "no library is missing" "$(missing "$PLACE")" ""
     is "no path of the build" "$(of_the_build "$PLACE")" ""
-    for name in $APPS highraven-reporter highraven-collector highraven-hook; do
+    for name in $APPS highraven-reporter highraven-hook; do
         works "$name --version" "$PLACE/$name" --version
     done
-    is "three programs in the menu" "$(find $SHARE/applications -name 'highraven*' | grep -c .)" 3
-    is "with their icons" "$(find $SHARE/icons -name 'highraven*.png' | grep -c .)" 24
+    is "two programs in the menu" "$(find $SHARE/applications -name 'highraven*' | grep -c .)" 2
+    is "with their icons" "$(find $SHARE/icons -name 'highraven*.png' | grep -c .)" 16
     is "and their place" "$(grep '^Exec=' $SHARE/applications/highraven.desktop)" \
         "Exec=\"$PLACE/highraven\""
     if command -v desktop-file-validate > /dev/null; then
@@ -279,10 +280,13 @@ if [ "$PART" = desktop ]; then
     fi
 
     export QT_QPA_PLATFORM=offscreen
-    "$PLACE/highraven-collector-tray" > /tmp/collector-tray 2>&1 &
-    works "the collector's app runs" until_true is_there
+    # One that runs at the app's first start is this computer's primary from then on.
+    "$PLACE/highraven-collector" run > /tmp/collector 2>&1 &
+    works "the collector runs" until_true is_there
     "$PLACE/highraven-reporter-tray" > /tmp/reporter-tray 2>&1 &
     works "Reporter's app runs and finds it" until_true reached
+    works "and keeps it as the primary" until_true \
+        grep -q '"role": "primary"' "$DATA/collector/config.json"
     "$PLACE/highraven" > /tmp/ui 2>&1 &
     works "High Raven runs" until_true one_runs highraven
     works "the hook" event first
@@ -300,8 +304,7 @@ if [ "$PART" = desktop ]; then
     works "and Reporter finds the collector" until_true reached
     is "High Raven complained of nothing" \
         "$(grep -iE 'cannot|could not|no such|failed' /tmp/ui)" ""
-    is "no headless one beside them" \
-        "$(running highraven-reporter)$(running highraven-collector)" ""
+    is "no headless Reporter beside them" "$(running highraven-reporter)" ""
 
     # On a screen: the window is there, and has the name of its .desktop file.
     if command -v Xvfb > /dev/null; then

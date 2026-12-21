@@ -13,10 +13,9 @@ namespace
 const QString kInside = QStringLiteral(".app/Contents/MacOS");
 
 // The app that has the program when installed, as cmake/HighRavenPackage_mac.cmake puts them.
+// Reporter's has the collector too.
 QString installedApp(const QString &name)
 {
-    if (name.startsWith(QLatin1String("highraven-collector")))
-        return QStringLiteral("High Raven Collector");
     return name == QLatin1String("highraven") ? QStringLiteral("High Raven")
                                               : QStringLiteral("High Raven Reporter");
 }

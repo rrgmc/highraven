@@ -1,7 +1,7 @@
 #!/bin/sh
 # Ends what runs, so that no program goes on with half of another version, and notes what is to start
-# afterwards: what ran, and what was not there before. A new collector starts only when it is to start
-# at sign-in, which start-collector does.
+# afterwards: what ran, and what was not there before. The collector's own app of 0.4.0 goes: when it
+# ran, the headless collector in Reporter's app takes its place (finish).
 
 . "$(dirname "$0")/common.sh"
 
@@ -24,7 +24,7 @@ stop() { # <app without .app> <program> <command>
 }
 
 if has_user; then
-    for what in reporter collector ui; do
+    for what in collector reporter ui; do # the collector first, as the others look for it
         name=$(name_of "$what")
         if is_running "$APPS/$name" || is_running "$APPS/High Raven/$name" ||
             { [ "$what" != collector ] && [ ! -d "$APPS/$name.app" ]; }; then
@@ -39,6 +39,9 @@ if has_user; then
     done
 fi
 
+rm -rf "$APPS/High Raven Collector.app"
+pkgutil --forget com.rangelreale.highraven.collector > /dev/null 2>&1 || true
+pkgutil --forget com.rangelreale.highraven.startcollector > /dev/null 2>&1 || true
 if [ -d "/Applications/High Raven/High Raven Reporter.app" ]; then
     rm -rf "/Applications/High Raven/High Raven.app" \
         "/Applications/High Raven/High Raven Reporter.app" \

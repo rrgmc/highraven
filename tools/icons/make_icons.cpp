@@ -166,7 +166,6 @@ int main(int argc, char *argv[])
     const std::pair<App, QString> programs[] = {
         {App::Ui, QStringLiteral("highraven")},
         {App::Reporter, QStringLiteral("highraven-reporter-tray")},
-        {App::Collector, QStringLiteral("highraven-collector-tray")},
     };
     for (const auto &[app, name] : programs) {
         if (isTheme) {

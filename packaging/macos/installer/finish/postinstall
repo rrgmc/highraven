@@ -5,6 +5,17 @@
 
 if has_user && [ -f "$TO_START" ]; then
     while read -r what; do
+        if [ "$what" = collector ]; then
+            # Before Reporter's app, whose first start then keeps it as the primary.
+            collector="$APPS/High Raven Reporter.app/Contents/MacOS/highraven-collector"
+            [ -x "$collector" ] || continue
+            as_user nohup "$collector" run > /dev/null 2>&1 < /dev/null &
+            for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+                ! as_user "$collector" status > /dev/null 2>&1 < /dev/null || break
+                sleep 0.5
+            done
+            continue
+        fi
         name=$(name_of "$what")
         # The window's program can run hidden by now (start-ui). Opening it again shows its window.
         if [ ! -d "$APPS/$name.app" ] || { [ "$what" != ui ] && is_running "$APPS/$name"; }; then

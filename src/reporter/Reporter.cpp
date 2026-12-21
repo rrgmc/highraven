@@ -192,8 +192,7 @@ void Reporter::noteWhatToStart()
     if (!m_options.autostart)
         return;
     const bool on = m_options.autostart->state() == Autostart::State::On;
-    if (QString error;
-        !setReporterToStart(m_paths, on ? trayProgram(App::Reporter) : QString(), &error))
+    if (QString error; !setReporterToStart(m_paths, on ? trayProgram() : QString(), &error))
         qCWarning(reporterLog).noquote() << "cannot tell the hooks what to start:" << error;
 }
 

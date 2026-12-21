@@ -3,7 +3,7 @@
 # runs as the user, whose settings and sign-in entries they are.
 
 REPORTER="/Applications/High Raven Reporter.app/Contents/MacOS/highraven-reporter"
-COLLECTOR="/Applications/High Raven Collector.app/Contents/MacOS/highraven-collector"
+COLLECTOR="/Applications/High Raven Reporter.app/Contents/MacOS/highraven-collector"
 UI="/Applications/High Raven.app/Contents/MacOS/highraven"
 
 if [ "$(id -u)" = 0 ]; then
@@ -11,7 +11,7 @@ if [ "$(id -u)" = 0 ]; then
     exit 1
 fi
 
-echo "This removes High Raven, High Raven Reporter and High Raven Collector, and takes the hooks"
+echo "This removes High Raven and High Raven Reporter with its collector, and takes the hooks"
 echo "out of the settings of Claude Code, Codex and Antigravity."
 echo "What High Raven has stored stays in ~/.highraven."
 printf "Remove them? [y/N] "
@@ -40,7 +40,7 @@ if [ -x "$REPORTER" ]; then
     "$REPORTER" stop
 fi
 if [ -x "$COLLECTOR" ]; then
-    "$COLLECTOR" autostart off
+    "$COLLECTOR" autostart off # of the collector's own app of 0.4.0, when Reporter's has not yet
     "$COLLECTOR" stop
 fi
 if [ -x "$UI" ]; then

@@ -88,7 +88,8 @@ if [ -d new ]; then
     rm -rf swapping
     mv new swapping
 fi
-# What is to run again, also when this is cut short.
+# What is to run again, also when this is cut short. highraven-collector-tray is the collector's own
+# app of 0.4.0, which is gone.
 [ -e VERSION ] || rm -f was-running
 for program in highraven highraven-collector-tray highraven-collector highraven-reporter-tray; do
     if runs "$program"; then echo "$program" >> was-running; fi
@@ -131,17 +132,21 @@ for what in swapping/*; do
     [ ! -f "$what" ] || mv -f "$what" "${what#swapping/}"
 done
 rm -rf swapping
+rm -f highraven-collector-tray
 say "version $(cat VERSION) is in $HERE"
 
 [ ! -e install-desktop.sh ] || sh install-desktop.sh # the menu
 
-# The collector first, as the others look for it.
+# The collector first, as the others look for it. The headless one takes the place of the app of
+# 0.4.0, and answers before Reporter's app starts, whose first start then keeps it as the primary.
 if ran service; then
     systemctl --user start highraven-collector
-elif ran highraven-collector-tray; then
-    detached highraven-collector-tray
-elif ran highraven-collector; then
+elif ran highraven-collector-tray || ran highraven-collector; then
     detached highraven-collector run
+    for _ in $(seq 40); do
+        ! ./highraven-collector status > /dev/null 2>&1 || break
+        sleep 0.25
+    done
 fi
 
 case $BEFORE in
@@ -150,7 +155,8 @@ none)
     echo "What is left to do (docs/install.md):"
     case $NAME in
     highraven)
-        echo "  start High Raven Reporter from the menu, and High Raven Collector on one computer"
+        echo "  start High Raven Reporter from the menu; on one computer choose Primary on the page"
+        echo "    Collector of its settings"
         echo "  $HERE/highraven-reporter install --dir ~/.claude"
         echo "    # for others: install --agent codex, or install --agent antigravity"
         ;;

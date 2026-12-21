@@ -1,0 +1,2 @@
+- The collector's own app, High Raven Collector, with its icon, its menu and its entry at sign-in. Reporter's app runs this computer's collector instead, as **Primary** on the page **Collector** of its settings says. The collector program for servers, containers and the Windows service stays as it is, and its `autostart on` says where the choice is now.
+- The choice **Start the collector when I sign in** in the installers: the collector starts with Reporter's app.

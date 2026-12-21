@@ -8,7 +8,7 @@ if(WIN32)
 else()
     target_sources(highraven_test_support PRIVATE Program_posix.cpp)
 endif()
-foreach(program highraven highraven-reporter-tray highraven-reporter highraven-collector-tray
+foreach(program highraven highraven-reporter-tray highraven-reporter
         highraven-collector highraven-hook)
     string(APPEND programs "{\"${program}\", \"$<TARGET_FILE:${program}>\"},\n")
     add_dependencies(highraven_test_support ${program})

@@ -19,8 +19,9 @@ namespace highraven
 // their own way in, which answers before it does anything. The UI has a channel of its own
 // (UiChannel.h).
 //
-// Both programs know "status", whose answer has "tray": whether it has an icon, and "giveWay": it
-// ends in order, and is not marked as stopped on purpose.
+// Both programs know "status", whose answer has "tray": whether it has an icon. Reporter knows
+// "giveWay": it ends in order, and is not marked as stopped on purpose. The collector refuses it,
+// which only its own app of 0.4.0 asked for.
 
 // Nothing when no such program answers within `limit`.
 std::optional<QJsonObject> askProgram(const AppPaths &paths, App app, const QJsonObject &request,

@@ -51,7 +51,7 @@ QString reporterToStart(const AppPaths &paths)
             return program;
     }
 #ifdef Q_OS_MACOS
-    if (const QString tray = trayProgram(App::Reporter); QFileInfo::exists(tray))
+    if (const QString tray = trayProgram(); QFileInfo::exists(tray))
         return tray;
 #endif
     return programFile(kHeadless);

@@ -64,7 +64,7 @@ void GuiApplicationTest::eachProgramHasItsDesktopFile()
 {
     const QTemporaryDir folder;
     QStringList names;
-    for (const App app : {App::Ui, App::Reporter, App::Collector}) {
+    for (const App app : {App::Ui, App::Reporter}) { // the collector has no window
         setUpGuiApplication(AppPaths(folder.path()), app);
         const QString name = QGuiApplication::desktopFileName();
         names.append(name);

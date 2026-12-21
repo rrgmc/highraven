@@ -52,7 +52,7 @@ Var Title             ; "High Raven", or the name of a test copy
 Var IsUpgrade
 Var ReporterTrayRan   ; what to start again
 Var ReporterRan
-Var CollectorTrayRan
+Var CollectorTrayRan  ; the collector's own app, which 0.4.0 had
 Var UiRan
 Var UiAtLogon         ; as it was before, "" when not known
 Var ReporterAtLogon
@@ -65,7 +65,7 @@ Var CollectorAtLogon
 !define MUI_FINISHPAGE_NOAUTOCLOSE
 !define MUI_FINISHPAGE_TITLE "High Raven is installed"
 ; A longer text is cut off, and so is a description of more than two lines further down.
-!define MUI_FINISHPAGE_TEXT "Notifications show while High Raven runs: its icon is beside the clock. A collector that does not start when you sign in runs only when you open it.$\r$\n$\r$\nReporter sees the accounts of Claude Code, Codex and Antigravity that you choose: at the first start, or later in its settings."
+!define MUI_FINISHPAGE_TEXT "Notifications show while High Raven runs: its icon is beside the clock. On the computer that keeps the sessions of all, choose Primary on the page Collector of Reporter's settings.$\r$\n$\r$\nReporter sees the accounts of Claude Code, Codex and Antigravity that you choose: at the first start, or later in its settings."
 !define MUI_FINISHPAGE_TEXT_LARGE
 !define MUI_FINISHPAGE_RUN ""
 !define MUI_FINISHPAGE_RUN_TEXT "Start High Raven"
@@ -183,14 +183,25 @@ FunctionEnd
 ; What stopAll stopped.
 Function ${un}startAgain
   SetOutPath "$INSTDIR"
+  ; The collector's own app of 0.4.0 is gone. The headless one takes its place, and answers before
+  ; Reporter's app starts, whose first start then keeps it as this computer's primary.
+  ${If} $CollectorTrayRan == 1
+  ${AndIf} ${FileExists} "$INSTDIR\highraven-collector.exe"
+    ExecShell "" '"$INSTDIR\highraven-collector.exe"' "run" SW_HIDE
+    StrCpy $R2 0
+    ${DoWhile} $R2 < 40
+      !insertmacro command '"$INSTDIR\highraven-collector.exe" status'
+      ${If} $R0 == 0
+        ${ExitDo}
+      ${EndIf}
+      Sleep 250
+      IntOp $R2 $R2 + 1
+    ${Loop}
+  ${EndIf}
   ${If} $ReporterTrayRan == 1
     Exec '"$INSTDIR\highraven-reporter-tray.exe"'
   ${ElseIf} $ReporterRan == 1
     !insertmacro command '"$INSTDIR\highraven-reporter.exe" start'
-  ${EndIf}
-  ${If} $CollectorTrayRan == 1
-  ${AndIf} ${FileExists} "$INSTDIR\highraven-collector-tray.exe"
-    Exec '"$INSTDIR\highraven-collector-tray.exe"'
   ${EndIf}
   ${If} $UiRan == 1
     Exec '"$INSTDIR\highraven.exe"'
@@ -218,7 +229,7 @@ Section "High Raven and Reporter" SecMain
     DetailPrint "Removing the old version"
     ExecWait '"$INSTDIR\uninstall.exe" /S /UPGRADE _?=$INSTDIR'
   ${EndIf}
-  File /r /x highraven-hook.exe /x highraven-collector.exe /x highraven-collector-tray.exe "${FILES}\*.*"
+  File /r /x highraven-hook.exe /x highraven-collector.exe "${FILES}\*.*"
 
   ; One that runs can be renamed, though not replaced. The new one is written whole first: a session
   ; may start it at any moment.
@@ -259,16 +270,10 @@ SectionEnd
 Section "Start Reporter when I sign in" SecReporterStart
 SectionEnd
 
+; Reporter's app starts it, as its settings say (docs/one-app.md).
 Section "Collector" SecCollector
   SetOutPath "$INSTDIR"
   File "${FILES}\highraven-collector.exe"
-  File "${FILES}\highraven-collector-tray.exe"
-  CreateShortcut "$SMPROGRAMS\$Title\High Raven Collector.lnk" "$INSTDIR\highraven-collector-tray.exe"
-SectionEnd
-
-; Off until it is chosen: one computer has the collector that always runs, and others start theirs
-; when they are away from it.
-Section /o "Start the collector when I sign in" SecCollectorStart
 SectionEnd
 
 ; Only a choice that has changed is carried out, so that what the user did elsewhere stays. The
@@ -291,7 +296,6 @@ SectionEnd
 Section "-end"
   !insertmacro applyAtLogon ${SecUiStart} $UiAtLogon "highraven.exe"
   !insertmacro applyAtLogon ${SecReporterStart} $ReporterAtLogon "highraven-reporter.exe"
-  !insertmacro applyAtLogon ${SecCollectorStart} $CollectorAtLogon "highraven-collector.exe"
   Delete "$INSTDIR\highraven-hook.old" ; when it ran until now
   ; Reporter and the collector at once, as events wait for them. The window only when the last page is
   ; closed with its box ticked (startAll), where there is such a page.
@@ -336,7 +340,8 @@ Function .onInit
   Call lookAtFolder
 FunctionEnd
 
-; An installed copy keeps its choices: they are read from what is there now.
+; An installed copy keeps its choices: they are read from what is there now. The collector's entry
+; at sign-in is that of its own app of 0.4.0, which Reporter's app takes away at its first start.
 Function lookAtFolder
   StrCpy $IsUpgrade 0
   StrCpy $UiAtLogon ""
@@ -347,11 +352,13 @@ Function lookAtFolder
     StrCpy $IsUpgrade 1
     !insertmacro readAtLogon "High Raven" $UiAtLogon ${SecUiStart}
     !insertmacro readAtLogon "High Raven Reporter" $ReporterAtLogon ${SecReporterStart}
-    !insertmacro readAtLogon "High Raven Collector" $CollectorAtLogon ${SecCollectorStart}
+    ReadRegStr $R0 HKCU "${RUN}" "High Raven Collector"
+    ${If} $R0 != ""
+      StrCpy $CollectorAtLogon 1
+    ${EndIf}
     ${IfNot} ${FileExists} "$INSTDIR\highraven-collector.exe"
       !insertmacro UnselectSection ${SecCollector}
     ${EndIf}
-    Call .onSelChange
   ${EndIf}
 FunctionEnd
 
@@ -364,15 +371,10 @@ Function wantsCollector
   ${EndIf}
 FunctionEnd
 
-; Here and not above, as it asks about a section. The collector only when it is to start at sign-in:
-; one that ran before the upgrade was started again already.
+; Reporter's app starts the collector, when its role says so.
 Function startAll
   SetOutPath "$INSTDIR"
   Exec '"$INSTDIR\highraven-reporter-tray.exe"'
-  ${If} ${SectionIsSelected} ${SecCollectorStart}
-  ${AndIf} ${FileExists} "$INSTDIR\highraven-collector-tray.exe"
-    Exec '"$INSTDIR\highraven-collector-tray.exe"'
-  ${EndIf}
   Exec '"$INSTDIR\highraven.exe"'
 FunctionEnd
 
@@ -383,21 +385,11 @@ Function skipWhenInstalled
   ${EndIf}
 FunctionEnd
 
-Function .onSelChange
-  ${If} ${SectionIsSelected} ${SecCollector}
-    !insertmacro ClearSectionFlag ${SecCollectorStart} ${SF_RO}
-  ${Else}
-    !insertmacro UnselectSection ${SecCollectorStart}
-    !insertmacro SetSectionFlag ${SecCollectorStart} ${SF_RO}
-  ${EndIf}
-FunctionEnd
-
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "The dashboards with the notifications, and Reporter, which tells of the sessions on this computer."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecUiStart} "Notifications show only while it runs. It starts without its window, beside the clock."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecReporterStart} "Its icon then always shows beside the clock."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecCollector} "Stores the sessions of all your computers. For the one that is always on, and for a laptop away from it."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecCollectorStart} "For the computer that is always on. Without it, the collector runs only when you open it."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecCollector} "Stores the sessions of all your computers. For the one that is always on, and for a laptop away from it. Reporter's settings turn it on."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 ; ---- Removing
