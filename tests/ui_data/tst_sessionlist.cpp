@@ -80,9 +80,15 @@ private slots:
     void stateGroupsHaveTheirOrder()
     {
         using enum SessionState;
+        // In a group the newest goes first, and a tie goes by id. They all have one time, so
+        // that "idle" and "ready", both Idle since M19, do not go by when each was made.
+        const Time at = currentTime() - 5min;
         for (const SessionState state :
-             {Ended, Idle, Unknown, Ready, Background, Working, Error, NeedsInput})
-            put(madeSession(toText(state), state));
+             {Ended, Idle, Unknown, Ready, Background, Working, Error, NeedsInput}) {
+            Session session = madeSession(toText(state), state);
+            session.lastEventAt = session.stateSince = at;
+            put(session);
+        }
         show(groupedBy({GroupLevel::State}));
         QCOMPARE(
             linesOf(*model),
