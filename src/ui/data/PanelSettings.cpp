@@ -99,7 +99,8 @@ bool isSame(const SessionFilter &a, const SessionFilter &b)
 
 bool isSame(const FilterSettings &a, const FilterSettings &b)
 {
-    return isSame(a.filter, b.filter) && a.columns == b.columns;
+    return isSame(a.filter, b.filter) && a.columns == b.columns &&
+           a.count.value_or(HoursCount()) == b.count.value_or(HoursCount());
 }
 
 bool isSame(const SessionListSettings &a, const SessionListSettings &b)
@@ -111,8 +112,11 @@ bool isSame(const SessionListSettings &a, const SessionListSettings &b)
 
 FilterSettings FilterSettings::fromJson(const QJsonObject &json)
 {
+    std::optional<HoursCount> count;
+    if (const QJsonValue value = json.value("count"_L1); value.isObject())
+        count = HoursCount::fromJson(value.toObject());
     return {SessionFilter::fromJson(json.value("filter"_L1).toObject()),
-            levelsAt(json, "columns"_L1), json};
+            levelsAt(json, "columns"_L1), count, json};
 }
 
 QJsonObject FilterSettings::toJson() const
@@ -123,6 +127,8 @@ QJsonObject FilterSettings::toJson() const
         json.remove("columns"_L1);
     else
         json.insert("columns"_L1, highraven::toJson(columns));
+    if (count)
+        json.insert("count"_L1, count->toJson());
     return json;
 }
 

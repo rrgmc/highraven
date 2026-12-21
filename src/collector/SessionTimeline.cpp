@@ -8,6 +8,7 @@
 #include <QRegularExpression>
 
 #include <algorithm>
+#include <iterator>
 
 namespace highraven
 {
@@ -537,13 +538,13 @@ SessionTimeline::Spent SessionTimeline::spent() const
     case SessionState::Ended:
         return Spent::Nowhere;
     case SessionState::NeedsInput:
-    case SessionState::Ready:
     case SessionState::Error:
         return Spent::Waiting;
     case SessionState::Working:
         return m_session.stuck ? Spent::Idle : Spent::Working;
     case SessionState::Background:
-        return m_session.stuck || !worksInBackground() ? Spent::Idle : Spent::Working;
+        return m_session.stuck || !worksInBackground() ? Spent::Idle : Spent::Background;
+    case SessionState::Ready: // a finished turn asked nothing
     case SessionState::Idle:
     case SessionState::Unknown:
         break;
@@ -583,6 +584,7 @@ void SessionTimeline::trim(Time cut)
 WorkTimes SessionTimeline::timesIn(Time from, Time to) const
 {
     std::chrono::milliseconds working{0};
+    std::chrono::milliseconds background{0};
     std::chrono::milliseconds waiting{0};
     std::chrono::milliseconds idle{0};
     for (auto it = m_stretches.begin(); it != m_stretches.end() && it->from < to; ++it) {
@@ -591,14 +593,60 @@ WorkTimes SessionTimeline::timesIn(Time from, Time to) const
         const Time end = next == m_stretches.end() ? to : std::min(next->from, to);
         if (end <= begin)
             continue;
-        if (it->spent == Spent::Working)
+        switch (it->spent) {
+        case Spent::Working:
             working += end - begin;
-        else if (it->spent == Spent::Waiting)
+            break;
+        case Spent::Background:
+            background += end - begin;
+            break;
+        case Spent::Waiting:
             waiting += end - begin;
-        else if (it->spent == Spent::Idle)
+            break;
+        case Spent::Idle:
             idle += end - begin;
+            break;
+        case Spent::Nowhere:
+            break;
+        }
     }
-    return {toSeconds(working), toSeconds(waiting), toSeconds(idle)};
+    return {toSeconds(working + background), toSeconds(waiting), toSeconds(idle),
+            toSeconds(background)};
+}
+
+qint64 SessionTimeline::countedIn(Time from, Time to, const HoursCount &count) const
+{
+    std::chrono::milliseconds counted{0};
+    Time waitBegan{}; // of the wait that goes on, which may have begun before `from`
+    for (auto it = m_stretches.begin(); it != m_stretches.end() && it->from < to; ++it) {
+        if (it->spent == Spent::Waiting &&
+            (it == m_stretches.begin() || std::prev(it)->spent != Spent::Waiting))
+            waitBegan = it->from;
+        const auto next = it + 1;
+        const Time begin = std::max(it->from, from);
+        Time end = next == m_stretches.end() ? to : std::min(next->from, to);
+        switch (it->spent) {
+        case Spent::Working:
+            break;
+        case Spent::Background:
+            if (!count.background)
+                continue;
+            break;
+        case Spent::Waiting:
+            if (!count.waiting)
+                continue;
+            // A question left overnight would add the night.
+            if (count.longestWait.count() > 0)
+                end = std::min(end, waitBegan + count.longestWait);
+            break;
+        case Spent::Idle:
+        case Spent::Nowhere:
+            continue;
+        }
+        if (end > begin)
+            counted += end - begin;
+    }
+    return toSeconds(counted);
 }
 
 std::optional<SessionTimeline::Moment> SessionTimeline::momentBefore(Time time) const

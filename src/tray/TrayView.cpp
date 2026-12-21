@@ -82,9 +82,11 @@ TrayView collectorView(const QJsonObject &status)
     TrayView view{.health = TrayView::Health::Good, .lines = {}};
     view.lines << Tr::tr("Listening at %1").arg(status.value("place"_L1).toString());
     const qint64 sessions = status.value("sessions"_L1).toInteger();
-    const qint64 waiting = status.value("waiting"_L1).toInteger();
+    const qint64 yours = status.value("depend_on_you"_L1).toInteger();
     view.lines << (sessions == 1 ? Tr::tr("1 session") : Tr::tr("%1 sessions").arg(sessions)) +
-                      (waiting > 0 ? Tr::tr(", %1 waiting for you").arg(waiting) : QString());
+                      (yours == 1  ? Tr::tr(", 1 depends on you")
+                       : yours > 1 ? Tr::tr(", %1 depend on you").arg(yours)
+                                   : QString());
     const qint64 machines = status.value("machines"_L1).toInteger();
     view.lines << (machines == 0   ? Tr::tr("No machine is paired")
                    : machines == 1 ? Tr::tr("1 paired machine")

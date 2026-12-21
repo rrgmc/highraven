@@ -178,6 +178,18 @@ SessionFilter filterOf(const HttpRequest &request)
     return SessionFilter::fromJson(document.object());
 }
 
+// What an Hours panel counts: without it, what an older UI was given.
+HoursCount countOf(const HttpRequest &request)
+{
+    const QString text = parameter(request, u"count"_s);
+    if (text.isEmpty())
+        return HoursCount::asBefore();
+    const QJsonDocument document = QJsonDocument::fromJson(text.toUtf8());
+    if (!document.isObject())
+        refuse(u"\"count\" is not a JSON object"_s);
+    return HoursCount::fromJson(document.object());
+}
+
 // Which entries of the feed are asked for; none for all of them.
 std::optional<ActivityKind> kindOf(const HttpRequest &request)
 {
@@ -468,13 +480,15 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
                                    }}});
     }
     if (path == "/hours"_L1) {
-        return byMethod(request, {{"GET", [&] {
-                                       const QString text = parameter(request, u"day"_s);
-                                       const QDate day = QDate::fromString(text, Qt::ISODate);
-                                       if (!text.isEmpty() && !day.isValid())
-                                           refuse(u"\"day\" is not a day such as 2026-12-18"_s);
-                                       return json(m_board.hours(day, filterOf(request)).toJson());
-                                   }}});
+        return byMethod(request,
+                        {{"GET", [&] {
+                              const QString text = parameter(request, u"day"_s);
+                              const QDate day = QDate::fromString(text, Qt::ISODate);
+                              if (!text.isEmpty() && !day.isValid())
+                                  refuse(u"\"day\" is not a day such as 2026-12-18"_s);
+                              return json(
+                                  m_board.hours(day, filterOf(request), countOf(request)).toJson());
+                          }}});
     }
     if (path == "/sessions"_L1) {
         return byMethod(request,

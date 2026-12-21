@@ -268,12 +268,16 @@ void TrayTest::collectorViews()
 {
     QJsonObject status{{"place"_L1, "port 1 of every address"_L1},
                        {"sessions"_L1, 3},
-                       {"waiting"_L1, 1},
+                       {"depend_on_you"_L1, 1},
                        {"machines"_L1, 2}};
     const TrayView view = collectorView(status);
     QCOMPARE(view.health, Health::Good);
     QCOMPARE(view.lines, (QStringList{u"Listening at port 1 of every address"_s,
-                                      u"3 sessions, 1 waiting for you"_s, u"2 paired machines"_s}));
+                                      u"3 sessions, 1 depends on you"_s, u"2 paired machines"_s}));
+    status["depend_on_you"_L1] = 2;
+    QCOMPARE(collectorView(status).lines.at(1), u"3 sessions, 2 depend on you"_s);
+    status["depend_on_you"_L1] = 0;
+    QCOMPARE(collectorView(status).lines.at(1), u"3 sessions"_s);
     status["pairing"_L1] = true;
     status["machines"_L1] = 0;
     QCOMPARE(collectorView(status).lines.mid(2),

@@ -49,27 +49,27 @@ Activity
 
 Sessions
   wave "draw the waves": ready, stale
-    worked 5:40, waiting 1103:20, idle 1:00
-    2026-03-05: worked 0:00, waiting 570:00, idle 0:00
-    2026-03-04: worked 5:40, waiting 533:20, idle 1:00
+    worked 5:40, waiting 4:20, idle 1100:00
+    2026-03-05: worked 0:00, waiting 0:00, idle 570:00
+    2026-03-04: worked 5:40, waiting 4:20, idle 530:00
   docs "rewrite the handbook": ready, stale
-    worked 60:00, waiting 1142:00, idle 3088:00
-    2026-03-05: worked 0:00, waiting 570:00, idle 0:00
-    2026-03-04: worked 26:00, waiting 572:00, idle 842:00
+    worked 60:00, waiting 2:00, idle 4228:00
+    2026-03-05: worked 0:00, waiting 0:00, idle 570:00
+    2026-03-04: worked 26:00, waiting 2:00, idle 1412:00
     2026-03-03: worked 0:00, waiting 0:00, idle 1440:00
     2026-03-02: worked 34:00, waiting 0:00, idle 806:00
   quick "rename a flag": ended, archived
     worked 2:00, waiting 0:00, idle 0:00
     2026-03-04: worked 2:00, waiting 0:00, idle 0:00
   night "migrate the orders": ready, stale
-    worked 59:00, waiting 1955:00, idle 26:00
-    2026-03-05: worked 0:00, waiting 570:00, idle 0:00
-    2026-03-04: worked 30:00, waiting 1385:00, idle 25:00
+    worked 59:00, waiting 0:00, idle 1981:00
+    2026-03-05: worked 0:00, waiting 0:00, idle 570:00
+    2026-03-04: worked 30:00, waiting 0:00, idle 1410:00
     2026-03-03: worked 29:00, waiting 0:00, idle 1:00
   cart "Shop cart": ended, archived
-    worked 34:00, waiting 1466:00, idle 125:00
-    2026-03-03: worked 13:00, waiting 592:00, idle 120:00
-    2026-03-02: worked 21:00, waiting 874:00, idle 5:00
+    worked 34:00, waiting 872:00, idle 719:00
+    2026-03-03: worked 13:00, waiting 510:00, idle 202:00
+    2026-03-02: worked 21:00, waiting 362:00, idle 517:00
   ghost "": unknown, archived
     worked 0:00, waiting 0:00, idle 0:00
 

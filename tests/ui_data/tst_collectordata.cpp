@@ -465,11 +465,11 @@ private slots:
                              .arg(row.workedSeconds / 60);
         }
         QCOMPARE(lines, (QStringList{"claude:s1: Icon fixed, 30 min", "claude:s2: , 10 min"}));
-        QCOMPARE(model.workedSeconds(), 40 * 60);
+        QCOMPARE(model.countedSeconds(), 40 * 60);
 
         model.setDay(QDate(2026, 12, 17));
         QTRY_COMPARE(model.day(), QDate(2026, 12, 17));
-        QCOMPARE(model.workedSeconds(), 10 * 60);
+        QCOMPARE(model.countedSeconds(), 10 * 60);
         QVERIFY(!model.isToday());
     }
 
@@ -558,9 +558,9 @@ private slots:
         QCOMPARE(texts::state(session), QStringLiteral("Needs input"));
         session.stateConfidence = Confidence::Inferred;
         QCOMPARE(texts::state(session), QStringLiteral("May need you"));
-        session.state = SessionState::Ready; // only a wait is put otherwise
-        QCOMPARE(texts::state(session), QStringLiteral("Ready"));
-        // The status says more than "Ready", but less than a state that waits or works.
+        session.state = SessionState::Ready;                     // only a wait is put otherwise
+        QCOMPARE(texts::state(session), QStringLiteral("Idle")); // a finished turn asked nothing
+        // The status says more than "Idle", but less than a state that waits or works.
         session.status.kind = SessionStatus::Kind::Merged;
         QCOMPARE(texts::status(session), QStringLiteral("Merged"));
         session.state = SessionState::NeedsInput;
@@ -603,6 +603,14 @@ private slots:
         filter.maxAge = 24h;
         QCOMPARE(texts::filter(filter),
                  QStringLiteral("working, not ended, Work, uncategorized, last 24 h"));
+
+        HoursCount count;
+        QCOMPARE(texts::counted(count), QStringLiteral("Working,"));
+        count.waiting = true;
+        count.background = false;
+        QCOMPARE(texts::counted(count),
+                 QStringLiteral("Working and waiting for my answer, a wait for 30 min at most, "
+                                "not while only subagents or its own tasks run,"));
     }
 
     // A session that works goes on working after the collector last told of it.
@@ -618,6 +626,14 @@ private slots:
         QCOMPARE(at().idle, 70);
         session.state = SessionState::NeedsInput;
         QCOMPARE(at().waiting, 90);
+        session.state = SessionState::Ready; // a finished turn is idle
+        QCOMPARE(at().waiting, 30);
+        QCOMPARE(at().idle, 70);
+        session.state = SessionState::Background;
+        session.stuck = false;
+        session.subagents = 1;
+        QCOMPARE(at().worked, 120);
+        QCOMPARE(at().background, 60);
         session.state = SessionState::Ended;
         QVERIFY(at() == session.times);
     }
