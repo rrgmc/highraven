@@ -86,6 +86,7 @@ signals:
     void categoriesChanged(const highraven::Categories &categories);
     void activityChanged();
     void forgeTroublesChanged(const QList<highraven::ForgeTrouble> &troubles);
+    void settingsChanged(); // ask for them again
 
 private:
     PinnedReply *ask(const QByteArray &method, const QByteArray &path, const QJsonObject &body,

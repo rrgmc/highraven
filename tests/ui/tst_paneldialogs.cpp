@@ -7,6 +7,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTreeWidget>
@@ -141,6 +142,86 @@ private slots:
         if (QWidget *open = windowNamed("accountsDialog"))
             open->close();
         QVERIFY(done);
+    }
+
+    // A secondary copies them from its primary, which is where they are changed. Its sessions' own
+    // marks stay (docs/one-app.md, "What is copied").
+    void onASecondary()
+    {
+        setUp(TestServer::secondary());
+        live->board().addCategory("Work", "#3b82f6");
+        Event event = one->tool(live->now());
+        event.accountId = "0a1b";
+        event.accountPlace = "~/.claude-work";
+        live->board().apply({event});
+        start();
+        QTRY_VERIFY(live->data().isCopy());
+        QCOMPARE(live->data().copiedFrom(), QStringLiteral("Home"));
+        QVERIFY(!live->data().canChangeSettings());
+
+        bool done = false;
+        inDialog("categoriesDialog", [&](QWidget *dialog) {
+            QTRY_COMPARE(dialog->findChild<QListWidget *>("categories")->count(), 1);
+            for (const char *name :
+                 {"newCategory", "editCategory", "deleteCategory", "moveUp", "moveDown"}) {
+                QVERIFY2(!dialog->findChild<QPushButton *>(name)->isEnabled(), name);
+            }
+            const auto *copied = dialog->findChild<QLabel *>("copied");
+            QVERIFY(copied->isVisible());
+            QVERIFY2(copied->text().contains("\"Home\""), qPrintable(copied->text()));
+            done = true;
+            qobject_cast<QDialog *>(dialog)->reject();
+        });
+        QMenu menu;
+        panel->addMenuActions(&menu);
+        menu.findChild<QAction *>("manageCategories")->trigger();
+        if (QWidget *open = windowNamed("categoriesDialog"))
+            open->close();
+        QVERIFY(done);
+
+        done = false;
+        inDialog("accountsDialog", [&](QWidget *dialog) {
+            auto *accounts = dialog->findChild<QTreeWidget *>("accounts");
+            QTRY_COMPARE(accounts->topLevelItemCount(), 1);
+            accounts->setCurrentItem(accounts->topLevelItem(0));
+            QVERIFY(!dialog->findChild<QLineEdit *>("name")->isEnabled());
+            QVERIFY(!dialog->findChild<QPushButton *>("save")->isEnabled());
+            QVERIFY(dialog->findChild<QLabel *>("copied")->isVisible());
+            done = true;
+            qobject_cast<QDialog *>(dialog)->reject();
+        });
+        menu.findChild<QAction *>("nameAccounts")->trigger();
+        if (QWidget *open = windowNamed("accountsDialog"))
+            open->close();
+        QVERIFY(done);
+
+        // A project's default is copied; a session's category and archive are its own.
+        const auto menuOf = [this](const QString &text) {
+            auto *list = panel->findChild<RowListView *>("sessionList");
+            const QModelIndex index = indexOf(list, text);
+            list->setCurrentIndex(index);
+            auto menu = std::make_unique<QMenu>();
+            qobject_cast<SessionListPanel *>(panel.get())->fillMenu(menu.get(), index);
+            return menu;
+        };
+        {
+            const auto project = menuOf("example/shop");
+            auto *choices = project->findChild<QMenu *>("projectCategoryMenu");
+            QVERIFY(choices);
+            QVERIFY(choices->findChild<QAction *>("copied"));
+            QVERIFY(!actionOf(*choices, "Work")->isEnabled());
+            QVERIFY(!actionOf(*choices, "None")->isEnabled());
+        }
+        const auto session = menuOf("First");
+        QVERIFY(session->findChild<QMenu *>("categoryMenu")->isEnabled());
+        QAction *work = actionOf(*session->findChild<QMenu *>("categoryMenu"), "Work");
+        QVERIFY(work->isEnabled());
+        work->trigger();
+        QTRY_COMPARE(live->data().find(one->key())->session.category.name, QStringLiteral("Work"));
+        QAction *archive = session->findChild<QAction *>("archive");
+        QVERIFY(archive->isEnabled());
+        archive->trigger();
+        QTRY_VERIFY(live->board().session(one->key()).archived);
     }
 };
 

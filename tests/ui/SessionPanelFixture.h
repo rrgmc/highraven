@@ -15,9 +15,21 @@ class SessionPanelFixture : public QObject
 private slots:
     void initTestCase() { QApplication::setStyle(new AppStyle); }
 
-    void init()
+    void init() { setUp({}); }
+
+    void cleanup()
     {
-        live = std::make_unique<LivePanels>();
+        panel.reset();
+        live.reset();
+    }
+
+protected:
+    // Over a collector whose config.json says that, in place of the one there is.
+    void setUp(const TestServer::Config &config)
+    {
+        panel.reset();
+        live.reset();
+        live = std::make_unique<LivePanels>(config);
         const Time now = live->now();
         one = std::make_unique<Script>("one");
         two = std::make_unique<Script>("two");
@@ -40,13 +52,6 @@ private slots:
         live->board().apply(events);
     }
 
-    void cleanup()
-    {
-        panel.reset();
-        live.reset();
-    }
-
-protected:
     void start(const QJsonObject &settings = {})
     {
         QVERIFY(live->connect());

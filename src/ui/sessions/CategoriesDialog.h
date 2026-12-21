@@ -12,7 +12,8 @@ namespace highraven
 {
 
 // All categories: make one, rename or colour it, put them in order, delete one. It follows the
-// collector, so it also shows what another computer changes meanwhile.
+// collector, so it also shows what another computer changes meanwhile. On a secondary it only shows
+// them, and says where they are changed.
 class CategoriesDialog : public QDialog
 {
     Q_OBJECT
@@ -38,6 +39,7 @@ private:
     QPushButton *m_down = nullptr;
     QPushButton *m_copy = nullptr; // from another collector
     QLabel *m_problem = nullptr;
+    QLabel *m_copied = nullptr; // why nothing can be changed
 };
 
 } // namespace highraven
