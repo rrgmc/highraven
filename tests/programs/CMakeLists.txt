@@ -12,11 +12,15 @@ highraven_add_test(tst_scriptedday
     SOURCES tst_scriptedday.cpp
     LIBRARIES highraven_test_support highraven_reporter_core highraven_secure Qt6::Sql)
 highraven_add_test(tst_severalcollectors
-    SOURCES tst_severalcollectors.cpp
+    SOURCES tst_severalcollectors.cpp CollectorPrograms.h
     LIBRARIES highraven_test_support highraven_reporter_core highraven_secure Qt6::Sql)
 # The slowest one, in seconds. A new build folder has no times yet, so ctest would start it among the
 # last ones, and then wait for it alone.
 set_tests_properties(tst_severalcollectors PROPERTIES COST 40)
+highraven_add_test(tst_secondarycollector
+    SOURCES tst_secondarycollector.cpp CollectorPrograms.h
+    LIBRARIES highraven_test_support highraven_reporter_core highraven_secure Qt6::Sql)
+set_tests_properties(tst_secondarycollector PROPERTIES COST 30)
 
 # The stand-in for an agent has its name, which Reporter knows it by, and so a folder of its own.
 qt_add_executable(highraven_agent_for_tests agent.cpp)
