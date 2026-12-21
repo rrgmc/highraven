@@ -1,6 +1,6 @@
 # One app, and secondary collectors
 
-Status: design, written 2026-12-20. **[M14](milestones.md#m14-one-app) is built** (December 2026): one app, settings through the API, the class that starts the collector, the first start after the upgrade, and the installers. Where the build differs from the plan, this document says so, marked *As built*. Of [M15](milestones.md#m15-secondary-collector) the role is built: `"secondary"` with its primary in `config.json`, the [read-only](#what-is-copied) copied settings (409 `read_only`) and listening on loopback alone; [the third token](#becoming-a-secondary), with the question on the primary; a poller that is [quiet until followed](#when-it-works-and-when-it-is-quiet); [the marks](#sessions-marks) with their times, on the primary's side, and what a secondary keeps of them; and [the copying](#copying); the rest of it, [M16](milestones.md#m16-a-secondary-for-other-computers) and [M17](milestones.md#m17-moving-to-a-new-primary) are not built. The other documents describe what there is; each milestone corrects them.
+Status: design, written 2026-12-20. **[M14](milestones.md#m14-one-app) is built** (December 2026): one app, settings through the API, the class that starts the collector, the first start after the upgrade, and the installers. Where the build differs from the plan, this document says so, marked *As built*. Of [M15](milestones.md#m15-secondary-collector) the role is built: `"secondary"` with its primary in `config.json`, the [read-only](#what-is-copied) copied settings (409 `read_only`) and listening on loopback alone; [the third token](#becoming-a-secondary), with the question on the primary; a poller that is [quiet until followed](#when-it-works-and-when-it-is-quiet); [the marks](#sessions-marks) with their times, on the primary's side, and what a secondary keeps of them; and [the copying](#copying); the rest of it is not built. Of [M16](milestones.md#m16-a-secondary-for-other-computers) [the switch](#a-secondary-for-other-computers) is built; [M17](milestones.md#m17-moving-to-a-new-primary) is not. The other documents describe what there is; each milestone corrects them.
 
 **Why.** A laptop away from home needs [a collector of its own](design.md#several-collectors). That works today, but it is a second app to install, start and set up, with an icon that is seldom used and settings that differ from those at home. So:
 
@@ -192,6 +192,12 @@ For a second home, or a trip with two laptops. **Let other computers report to t
 - **They can have a secondary of their own** only from the primary, so only when they are paired with that one.
 - **It works while any of them follows it,** also while its own computer follows the primary.
 - When it leaves, they have no board. So the computer that stays is the better one for it.
+
+*As built* (step 1 of M16):
+
+- **The switch** is `"other_computers": true` in the secondary's `config.json`, which the owner changes through [`/settings/own`](protocol.md#its-own-settings), and the page **Collector** while the role is Secondary. It counts after a restart, which **Save and Restart** makes. A primary has no such switch.
+- **On,** it listens on the address and port of its settings, discovery answers as a primary's does, with `"secondary_of"` and the primary's name ([collector.md](collector.md#discovery)), and the app shows **Pair a Machine…** where it is reached beyond loopback.
+- **Off,** it listens on loopback alone and answers discovery on this computer only. Opening pairing is refused, and so is the token of any computer but its own, with 503 `others_off`, in case something such as a forwarded port still reaches it: not 401 or 403, so the computers stay paired, and their events wait.
 
 ## Security
 

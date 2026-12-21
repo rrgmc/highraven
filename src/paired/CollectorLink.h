@@ -71,6 +71,9 @@ public:
     // While it is Removed or Refused: the code of its answer, such as "revoked" for a secondary's
     // token that was taken back (docs/protocol.md, "Errors").
     QString refusal() const { return m_refusal; }
+    // It answered, but takes no other computers now: a secondary whose switch for them is off
+    // (docs/one-app.md, "A secondary for other computers"). Its machines stay paired.
+    bool isOthersOff() const { return m_isOthersOff; }
 
     // For requests with the token, to place(). Its key is checked, whatever is there.
     PinnedClient &client() { return m_client; }
@@ -111,6 +114,7 @@ private:
     QString m_error;
     QString m_refusal;
     QString m_lookError;
+    bool m_isOthersOff = false;                                         // of the last look
     PinnedAnswer::Result m_lookResult = PinnedAnswer::Result::Answered; // of its last probe
 };
 

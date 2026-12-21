@@ -4,12 +4,14 @@
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
 #include "discovery/CollectorSeeker.h"
+#include "discovery/DiscoveryScope.h"
 #include "forge/FakeServer.h"
 #include "platform/core/PrivateFiles.h"
 #include "protocol/ProtocolVersion.h"
 #include "secure/KeyStores.h"
 #include "secure/LocalPairing.h"
 #include "secure/OwnerClient.h"
+#include "secure/PinnedClient.h"
 #include "secure/TestTls.h"
 #include "support/TestFolder.h"
 #include "support/Wait.h"
@@ -27,6 +29,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -55,8 +58,13 @@ private slots:
     void keepsItsConfigFromOthers();
     void stopsWhileAForgeDoesNotAnswer();
     void asksForgesForASecondaryOnlyWhileFollowed();
+    void letsASecondaryTakeOtherComputers();
+    void findsASecondaryOnTheNetwork();
 
 private:
+    // That of a secondary of "Home", listening on `listen` when it takes other computers.
+    void configureSecondary(const QByteArray &listen, bool takesOthers);
+
     // On a free port, unless the test says another.
     void configure(const QByteArray &json = R"({"name": "Home", "port": 0})");
 
@@ -77,6 +85,69 @@ void CollectorTest::configure(const QByteArray &json)
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write(json);
 }
+
+void CollectorTest::configureSecondary(const QByteArray &listen, bool takesOthers)
+{
+    configure(R"({"name": "Laptop", "port": 0, "role": "secondary", "listen": ")" + listen +
+              R"(", "other_computers": )" + (takesOthers ? "true" : "false") +
+              R"(, "primary": {"name": "Home", "fingerprint": ")" + QByteArray(64, 'a') + R"("}})");
+}
+
+namespace
+{
+
+// Whether a plain connection to that address and port is taken. macOS says a socket to its own
+// address is connected even when it was refused, with no peer: only a connection with one counts.
+bool reaches(const QHostAddress &address, quint16 port)
+{
+    QTcpSocket socket;
+    socket.connectToHost(address, port);
+    const bool isConnected = socket.waitForConnected(5000) && socket.peerPort() == port &&
+                             !socket.peerAddress().isNull();
+    qInfo("%s, port %d: %s", qPrintable(address.toString()), int(port),
+          isConnected ? "connected" : qPrintable(socket.errorString()));
+    return isConnected;
+}
+
+// What the collector in `folder` answers there, to that token.
+PinnedAnswer askAt(const QString &folder, const QHostAddress &address, const QByteArray &token,
+                   const QByteArray &path)
+{
+    QString error;
+    const auto local = LocalPairing::read(folder, &error);
+    if (!local)
+        qFatal("no pairing.json: %s", qPrintable(error));
+    PinnedClient client(local->fingerprint);
+    client.setAddress(address.toString(), local->port);
+    client.setToken(token);
+    client.setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
+    return waitFor(client.send("GET", path));
+}
+
+// A plain IPv4 address of this computer, which other computers could reach it at.
+std::optional<QHostAddress> networkAddress()
+{
+    const QList<QHostAddress> addresses = QNetworkInterface::allAddresses();
+    const auto other = std::ranges::find_if(addresses, [](const QHostAddress &address) {
+        return address.protocol() == QAbstractSocket::IPv4Protocol && !address.isLoopback() &&
+               !address.isLinkLocal();
+    });
+    return other == addresses.end() ? std::nullopt : std::optional(*other);
+}
+
+// What answers discovery on this computer.
+QList<FoundCollector> seekHere(const AppPaths &paths)
+{
+    CollectorSeeker seeker(paths.ports().discovery);
+    seeker.setTargets(QHostAddress::LocalHost, {QHostAddress::LocalHost});
+    seeker.setWait(std::chrono::milliseconds(300));
+    QSignalSpy finished(&seeker, &CollectorSeeker::finished);
+    seeker.start();
+    return finished.wait() ? finished.first().first().value<QList<FoundCollector>>()
+                           : QList<FoundCollector>();
+}
+
+} // namespace
 
 void CollectorTest::oneForEachFolder()
 {
@@ -404,24 +475,9 @@ void CollectorTest::keepsASecondaryToThisComputer()
     QCOMPARE(answer->json().value_or(QJsonObject())["role"_L1].toString(), u"secondary"_s);
 
     // Others find nothing there.
-    const QList<QHostAddress> addresses = QNetworkInterface::allAddresses();
-    const auto other = std::ranges::find_if(addresses, [](const QHostAddress &address) {
-        return address.protocol() == QAbstractSocket::IPv4Protocol && !address.isLoopback() &&
-               !address.isLinkLocal();
-    });
-    if (other == addresses.end())
+    const auto other = networkAddress();
+    if (!other)
         return;
-    // macOS says a socket to its own address is connected even when it was refused, with no
-    // peer: only a connection with one counts.
-    const auto reaches = [&other](quint16 port) {
-        QTcpSocket socket;
-        socket.connectToHost(*other, port);
-        const bool isConnected = socket.waitForConnected(5000) && socket.peerPort() == port &&
-                                 !socket.peerAddress().isNull();
-        qInfo("%s, port %d: %s", qPrintable(other->toString()), int(port),
-              isConnected ? "connected" : qPrintable(socket.errorString()));
-        return isConnected;
-    };
     // What this computer does with a listener of loopback alone, and with a port where nothing
     // listens: a filter of the network on it may take every connection.
     QTcpServer here;
@@ -430,9 +486,9 @@ void CollectorTest::keepsASecondaryToThisComputer()
     QVERIFY(gone.listen(QHostAddress::LocalHost, 0));
     const quint16 free = gone.serverPort();
     gone.close();
-    const bool reachesFree = reaches(free);
-    const bool reachesHere = reaches(here.serverPort());
-    const bool reachesCollector = reaches(collector.port());
+    const bool reachesFree = reaches(*other, free);
+    const bool reachesHere = reaches(*other, here.serverPort());
+    const bool reachesCollector = reaches(*other, collector.port());
     QCOMPARE(reachesCollector, reachesHere);
     if (reachesFree) {
         qWarning("this computer connects to its own address where nothing listens there, so "
@@ -535,6 +591,102 @@ void CollectorTest::asksForgesForASecondaryOnlyWhileFollowed()
     stream->abort();
     QTRY_COMPARE_WITH_TIMEOUT(collector.status()["following"_L1].toInt(), 0, 30'000);
     QVERIFY(!collector.status()["asks_forges"_L1].toBool());
+}
+
+// docs/one-app.md, "A secondary for other computers": the switch says where it listens, and the
+// list of machines stays through off and on. A second address of loopback stands for the network,
+// as listening there makes no firewall ask.
+void CollectorTest::letsASecondaryTakeOtherComputers()
+{
+    const QHostAddress second(u"127.0.0.2"_s);
+    {
+        QTcpServer probe;
+        if (!probe.listen(second, 0))
+            QSKIP("this computer has no 127.0.0.2, as macOS"); // findsASecondaryOnTheNetwork
+    }
+    const QString folder = m_paths->dataFolder(App::Collector);
+    const QByteArray desk = "hru_desk";
+    const auto names = [](const Collector &collector) {
+        QStringList names;
+        for (const Machine &machine : collector.machines().list())
+            names.append(machine.name);
+        return names;
+    };
+
+    // On: where its settings say, as a primary.
+    configureSecondary("127.0.0.2", true);
+    {
+        Collector collector(*m_paths, Collector::Options());
+        QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+        QVERIFY2(collector.place().startsWith("127.0.0.2"_L1), qPrintable(collector.place()));
+        QVERIFY(reaches(second, collector.port()));
+        QVERIFY(reaches(QHostAddress::LocalHost, collector.port())); // the programs beside it
+        collector.machines().add(
+            {u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of(desk), false});
+        QCOMPARE(askAt(folder, second, desk, "/sessions").status, 200);
+        const QList<FoundCollector> found = seekHere(*m_paths);
+        QCOMPARE(found.size(), 1);
+        QCOMPARE(found.first().answer.secondaryOf, u"Home"_s);
+    }
+
+    // Off: this computer alone, and the others are refused however they come.
+    configureSecondary("127.0.0.2", false);
+    {
+        Collector collector(*m_paths, Collector::Options());
+        QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+        QVERIFY(collector.status()["local_only"_L1].toBool());
+        QVERIFY2(collector.place().startsWith("127.0.0.1"_L1), qPrintable(collector.place()));
+        QVERIFY(!reaches(second, collector.port()));
+        QVERIFY(reaches(QHostAddress::LocalHost, collector.port()));
+        QCOMPARE(names(collector), QStringList{u"desk"_s});
+        const PinnedAnswer refused = askAt(folder, QHostAddress::LocalHost, desk, "/sessions");
+        QCOMPARE(refused.status, 503);
+        QCOMPARE(refused.json().value_or(QJsonObject())["error"_L1].toString(), u"others_off"_s);
+        // It still says whose it is, to this computer.
+        const QList<FoundCollector> found = seekHere(*m_paths);
+        QCOMPARE(found.size(), 1);
+        QCOMPARE(found.first().answer.secondaryOf, u"Home"_s);
+    }
+
+    // On again: the same list, and the same tokens.
+    configureSecondary("127.0.0.2", true);
+    Collector collector(*m_paths, Collector::Options());
+    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+    QCOMPARE(names(collector), QStringList{u"desk"_s});
+    QCOMPARE(askAt(folder, second, desk, "/sessions").status, 200);
+}
+
+// The same on the network itself, where a firewall may ask: on Windows, only in CI.
+void CollectorTest::findsASecondaryOnTheNetwork()
+{
+#ifdef Q_OS_WIN
+    if (!qEnvironmentVariableIsSet("CI"))
+        QSKIP("the firewall would ask about a collector on every address");
+#endif
+    const auto other = networkAddress();
+    if (!other)
+        QSKIP("this computer has no address on a network");
+    // Answering discovery on the network, as a primary does.
+    for (const bool takesOthers : {true, false}) {
+        configureSecondary("*", takesOthers);
+        QString error;
+        const auto config = CollectorConfig::load(*m_paths, error);
+        QVERIFY2(config, qPrintable(error));
+        const DiscoveryScope scope(config->listensOn());
+        const QList<InterfaceAddress> home{{QHostAddress(u"172.20.1.5"_s), 24}};
+        QCOMPARE(scope.allows(QHostAddress(u"172.20.1.20"_s), home), takesOthers);
+        QVERIFY(scope.allows(QHostAddress::LocalHost, home));
+    }
+
+    configureSecondary("*", true);
+    Collector collector(*m_paths, Collector::Options());
+    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+    QVERIFY(!collector.status()["local_only"_L1].toBool()); // so the app offers Pair a Machine
+    QVERIFY(reaches(*other, collector.port()));
+    collector.machines().add(
+        {u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false});
+    QCOMPARE(askAt(m_paths->dataFolder(App::Collector), *other, "hru_desk", "/sessions").status,
+             200);
 }
 
 HIGHRAVEN_TLS_TEST_MAIN(CollectorTest)

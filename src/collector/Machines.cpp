@@ -198,7 +198,7 @@ void Machines::renewAccess()
 {
     QList<AccessList::Entry> entries;
     for (const MachineStore::Row &row : std::as_const(m_rows))
-        entries.append({row.id, row.reporterToken, row.uiToken, isSet(row.removedAt),
+        entries.append({row.id, row.reporterToken, row.uiToken, isSet(row.removedAt), row.isLocal,
                         row.collectorToken, row.revokedCollectorToken});
     m_access.setMachines(entries);
     m_access.setOwner(m_owner);

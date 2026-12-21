@@ -62,6 +62,9 @@ struct OwnSettings {
     QString listen;                           // as CollectorConfig has it: empty for every address
     quint16 port = 0;                         // the one it is to listen on; 0 for any free one
     QString role = QStringLiteral("primary"); // "secondary" or "off" as config.json says it
+    // A secondary's switch: other computers may report to it (docs/one-app.md, "A secondary for
+    // other computers"). Only a secondary has it; a primary always takes them.
+    bool otherComputers = false;
     bool restart = false; // config.json says another than the collector runs with
 
     QJsonObject toJson() const;
