@@ -2,6 +2,7 @@
 // (https://github.com/rrgmc/mirante-core), and adapted.
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "FakePanels.h"
+#include "support/Wait.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/LayoutEditor.h"
 #include "ui/layout/CellFactory.h"
@@ -12,7 +13,6 @@
 #include <QPointer>
 #include <QSignalSpy>
 #include <QTemporaryDir>
-#include <QTest>
 
 using namespace highraven;
 using Kind = LayoutNode::Kind;

@@ -6,6 +6,7 @@
 #include "reporter/Skill.h"
 #include "support/FakeCodex.h"
 #include "support/TestFolder.h"
+#include "support/Wait.h"
 #include "tray/AgentsDialog.h"
 
 #include <QCheckBox>
@@ -13,7 +14,6 @@
 #include <QFile>
 #include <QLabel>
 #include <QPushButton>
-#include <QTest>
 #include <QTreeWidget>
 
 using namespace highraven;

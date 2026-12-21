@@ -1,4 +1,5 @@
 #include "platform/core/EcAppLog.h"
+#include "support/Wait.h"
 
 #include <QByteArray>
 #include <QFile>
@@ -10,7 +11,6 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
-#include <QTest>
 #include <QtEndian>
 
 #include <utility>

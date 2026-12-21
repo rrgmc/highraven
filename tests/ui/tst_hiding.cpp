@@ -5,6 +5,7 @@
 #include "notices/Notices.h"
 #include "paired/CollectorWatch.h"
 #include "platform/core/Autostart.h"
+#include "support/Wait.h"
 #include "ui/Banner.h"
 #include "ui/MainWindow.h"
 #include "ui/SettingsDialog.h"
@@ -24,7 +25,6 @@
 #include <QPushButton>
 #include <QScreen>
 #include <QTemporaryDir>
-#include <QTest>
 #include <QTimer>
 
 #include <functional>

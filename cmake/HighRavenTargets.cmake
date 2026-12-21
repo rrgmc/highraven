@@ -167,6 +167,8 @@ function(highraven_add_test test)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "SOURCES;LIBRARIES")
     qt_add_executable(${test} ${arg_SOURCES})
     target_link_libraries(${test} PRIVATE ${arg_LIBRARIES} Qt6::Test)
+    # For support/Wait.h, which every test that waits includes in place of <QTest>.
+    target_include_directories(${test} PRIVATE ${PROJECT_SOURCE_DIR}/tests)
     # Two macros with the folders of each test, which no two tests could share a precompiled header
     # with. Without them QFINDTESTDATA looks beside the test's source file.
     set_target_properties(${test} PROPERTIES QT_SKIP_DEFAULT_TESTCASE_DIRS ON)

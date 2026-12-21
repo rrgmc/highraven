@@ -3,12 +3,12 @@
 #include "handover/HookCopy.h"
 #include "platform/core/InstanceLock.h"
 #include "reporter/Endpoint.h"
+#include "support/Wait.h"
 
 #include <QHostAddress>
 #include <QSet>
 #include <QTcpServer>
 #include <QTcpSocket>
-#include <QTest>
 #include <QTimer>
 
 #include <algorithm>

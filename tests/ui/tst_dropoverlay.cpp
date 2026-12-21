@@ -2,6 +2,7 @@
 // (https://github.com/rrgmc/mirante-core), and adapted: the drag data, and the zones under a drag.
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "FakePanels.h"
+#include "support/Wait.h"
 #include "ui/layout/CellFactory.h"
 #include "ui/layout/DropOverlay.h"
 #include "ui/layout/DropOverlayTarget.h"
@@ -12,7 +13,6 @@
 #include <QSignalSpy>
 #include <QTabBar>
 #include <QTabWidget>
-#include <QTest>
 #include <QUrl>
 
 using namespace highraven;

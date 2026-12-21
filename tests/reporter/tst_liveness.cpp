@@ -5,10 +5,10 @@
 #include "platform/core/ProcessWatch.h"
 #include "reporter/Liveness.h"
 #include "reporter/SessionQueues.h"
+#include "support/Wait.h"
 
 #include <QRegularExpression>
 #include <QSet>
-#include <QTest>
 
 #include <algorithm>
 #include <memory>

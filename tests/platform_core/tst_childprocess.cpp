@@ -1,5 +1,6 @@
 // Runs this same program as the child, with one of the words below.
 #include "platform/core/ChildProcess.h"
+#include "support/Wait.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -7,7 +8,6 @@
 #include <QFile>
 #include <QSignalSpy>
 #include <QTemporaryDir>
-#include <QTest>
 #include <QThread>
 
 #include <cstdio>
