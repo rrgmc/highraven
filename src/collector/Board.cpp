@@ -774,6 +774,79 @@ void Board::setProjectCategory(const QString &project, qint64 categoryId)
     changeCategories([&] { m_store.setProjectCategory(project, categoryId); });
 }
 
+void Board::takeCopy(const Categories &categories, const QHash<QString, QString> &accountNames,
+                     const QString &from, const std::function<void()> &inTransaction)
+{
+    const bool isSamePrimary = m_store.categoriesFrom() == from;
+    const auto copiedId = [&](qint64 ownId) -> qint64 {
+        const auto own = std::ranges::find(m_categories.categories, ownId, &Category::id);
+        for (const Category &copied : categories.categories) {
+            if (isSamePrimary ? copied.id == ownId
+                              : own != m_categories.categories.end() &&
+                                    copied.name.compare(own->name, Qt::CaseInsensitive) == 0)
+                return copied.id;
+        }
+        return 0;
+    };
+    // Those that a session was given by hand, and keeps; 0 for none, then it follows its project.
+    std::map<QString, qint64> kept;
+    for (const auto &[id, member] : m_members) {
+        if (member.isCategoryManual && member.categoryId != 0)
+            kept.emplace(id, copiedId(member.categoryId));
+    }
+    std::map<QString, SessionCategory> before;
+    for (const auto &[id, member] : m_members)
+        before.emplace(id, categoryOf(member));
+    // A mark of a category that is gone cannot count on the primary either: it is not sent. This
+    // changes no mark, and makes none (docs/protocol.md, "Marks").
+    std::map<QString, Store::Marks> unsent;
+    for (const auto &[id, category] : kept) {
+        const Store::Marks &marks = m_members.at(id).marks;
+        if (category == 0 && (marks.unsent & Store::Marks::Category) != 0) {
+            Store::Marks left = marks;
+            left.unsent &= ~Store::Marks::Category;
+            unsent.emplace(id, left);
+        }
+    }
+    {
+        Store::Transaction transaction(m_store);
+        m_store.replaceCopied(categories, accountNames);
+        for (const auto &[id, category] : kept) {
+            if (category != 0)
+                m_store.setSessionCategory(id, true, category);
+        }
+        for (const auto &[id, marks] : unsent)
+            m_store.setMarks(id, marks);
+        m_store.setCategoriesFrom(from);
+        inTransaction();
+        transaction.commit();
+    }
+    for (const auto &[id, category] : kept) {
+        Member &member = m_members.at(id);
+        member.categoryId = category;
+        member.isCategoryManual = category != 0;
+    }
+    for (const auto &[id, marks] : unsent)
+        m_members.at(id).marks = marks;
+    m_categories = m_store.categories();
+    QHash<QString, QString> names = m_store.accountNames();
+    const bool isRenamed = names != m_accountNames;
+    m_accountNames = std::move(names);
+    QSet<QString> changed;
+    for (const auto &[id, member] : m_members) {
+        if (categoryOf(member) != before.at(id) ||
+            (isRenamed && !member.timeline.session().accountId.isEmpty()))
+            changed.insert(id);
+    }
+    emit categoriesChanged();
+    if (isRenamed)
+        emit accountNamesChanged();
+    if (!changed.isEmpty())
+        emit sessionsChanged(changed);
+    if (isRenamed)
+        emit activityChanged(); // its entries name the accounts
+}
+
 QList<Account> Board::accounts() const
 {
     struct Found {

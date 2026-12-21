@@ -26,6 +26,13 @@ struct SharedSettings {
         bool operator==(const Primary &) const = default;
     };
 
+    // How a secondary's copying goes (docs/protocol.md, "Settings").
+    struct Copy {
+        QString state; // "waiting", "copied", "failed", "upgrade", "no_token" or "revoked"
+        QString error; // what went wrong, for people; empty when nothing did
+        bool operator==(const Copy &) const = default;
+    };
+
     qint64 revision = 0; // grows with each change of what follows
     QString role =
         QStringLiteral("primary"); // or "secondary"; a config.json without one is primary
@@ -33,6 +40,7 @@ struct SharedSettings {
     // secondary refuses every change of them (docs/protocol.md, "Settings").
     std::optional<Primary> primary;
     Time copiedAt = kNoTime;
+    std::optional<Copy> copy;            // a secondary's alone
     Categories categories;               // as GET /categories gives them
     QMap<QString, QString> accountNames; // by the account's ID
     Rules rules;

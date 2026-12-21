@@ -630,6 +630,11 @@ void ProgramTraysTest::pagesOfASecondary()
     QVERIFY(items->item(role->findData(int(CollectorRole::Off)))->isEnabled());
     QVERIFY(!part<QComboBox>(dialog.get(), "listen")->isEnabled());
     QVERIFY(!part<QLabel>(dialog.get(), "listenHere")->isHidden());
+    // How the copying goes: this computer has no token of the primary for it.
+    const auto *copyState = part<QLabel>(dialog.get(), "copyState");
+    QVERIFY(!copyState->isHidden());
+    QVERIFY2(copyState->text().contains("no token of \"Home\""_L1), qPrintable(copyState->text()));
+    QVERIFY2(copyState->text().contains("Not copied yet"_L1), qPrintable(copyState->text()));
     QVERIFY(part<QLineEdit>(dialog.get(), "name")->isEnabled()); // its own
 
     // Its switch, off at first, which lets it be reached as its settings say (docs/one-app.md, "A

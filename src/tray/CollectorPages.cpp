@@ -100,6 +100,10 @@ void CollectorPages::addOwn(QFormLayout *form)
            "to it."));
     m_listenHere->hide();
     form->addRow(m_listenHere);
+    // A secondary's copying, with what went wrong (docs/one-app.md, "Copying").
+    m_copyState = dialogs::makeText(page, u"copyState"_s);
+    m_copyState->hide();
+    form->addRow(m_copyState);
 
     m_port = new QSpinBox(page);
     m_port->setObjectName(u"port"_s);
@@ -377,6 +381,8 @@ void CollectorPages::showCopied()
         copied->setVisible(isCopy);
     }
     m_ntfyUnused->setVisible(isCopy);
+    m_copyState->setText(copyText());
+    m_copyState->setVisible(isCopy);
     showReach();
 }
 
@@ -389,6 +395,29 @@ void CollectorPages::showReach()
     m_others->setVisible(isSecondary);
     m_listen->setEnabled(isLoaded() && !isHereOnly);
     m_listenHere->setVisible(isHereOnly);
+}
+
+QString CollectorPages::copyText() const
+{
+    const QString primary = m_shared->primary ? m_shared->primary->name : QString();
+    const SharedSettings::Copy copy = m_shared->copy.value_or(SharedSettings::Copy());
+    QString text;
+    if (copy.state == "copied"_L1)
+        text = tr("Copies its settings from the primary, \"%1\", which it reaches.").arg(primary);
+    else if (copy.state == "waiting"_L1 || copy.state.isEmpty())
+        text = tr("Copies its settings from the primary, \"%1\", which it does not reach now: it "
+                  "goes on with the last copy until then.")
+                   .arg(primary);
+    else
+        text = tr("Copies its settings from the primary, \"%1\", but: %2").arg(primary, copy.error);
+    text += u' ';
+    text += isSet(m_shared->copiedAt)
+                ? tr("Last copied %1.")
+                      .arg(QLocale().toString(
+                          QDateTime::fromStdTimePoint(m_shared->copiedAt).toLocalTime(),
+                          QLocale::ShortFormat))
+                : tr("Not copied yet.");
+    return text;
 }
 
 // Only what differs from what the collector said, so that what others change meanwhile stays.

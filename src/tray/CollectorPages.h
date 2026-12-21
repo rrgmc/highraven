@@ -76,6 +76,8 @@ private:
     void showSettings();
     void showCopied();
     void showReach();
+    // How a secondary's copying goes.
+    QString copyText() const;
     QJsonObject sharedChanges() const;
     OwnSettings wantedOwn() const;
     void saveOwn(const PagedDialog::Done &done);
@@ -107,6 +109,7 @@ private:
     QList<QLabel *> m_copied; // on the pages that a secondary copies, where from
     QLabel *m_ntfyUnused = nullptr;
     QLabel *m_listenHere = nullptr;
+    QLabel *m_copyState = nullptr;
 };
 
 } // namespace highraven

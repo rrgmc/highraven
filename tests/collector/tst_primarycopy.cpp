@@ -1,0 +1,327 @@
+// A secondary collector copies its primary's settings over the primary's stream (docs/one-app.md,
+// "Copying"): a whole collector in this process, with a primary that is the collector's API in this
+// process too, or a fake one for what a real one never does.
+#include "Events.h"
+#include "TestServer.h"
+#include "collector/Collector.h"
+#include "paired/PairedList.h"
+#include "support/AskCollector.h"
+#include "support/TestFolder.h"
+#include "support/Wait.h"
+
+#include <QFile>
+#include <QHttpServerRequest>
+#include <QHttpServerResponder>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+
+#include <memory>
+#include <utility>
+#include <vector>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+
+namespace
+{
+
+constexpr auto kLong = 30s;
+
+const QJsonObject kGitHub{
+    {"host"_L1, "github.com"_L1}, {"kind"_L1, "github"_L1}, {"token"_L1, "SECRET-1"_L1}};
+
+// Short pauses, so that nothing waits for the usual ones.
+PrimaryConnection::Timing quick()
+{
+    PrimaryConnection::Timing timing;
+    timing.link.lookEvery = 2s;
+    timing.link.firstPause = 100ms;
+    timing.link.lastPause = 500ms;
+    timing.link.searchFor = 100ms;
+    timing.link.lookAtFiles = 100ms;
+    timing.firstPause = 100ms;
+    timing.longestPause = 500ms;
+    timing.lookAtList = 100ms;
+    timing.newerToken = 1s;
+    return timing;
+}
+
+// A secondary collector in a folder of its own, whose computer's list of collectors has its
+// primary.
+class Secondary
+{
+public:
+    Secondary(const Fingerprint &primary, quint16 port, const QByteArray &token)
+    {
+        const QJsonObject config{
+            {"name"_L1, "Laptop"_L1},
+            {"port"_L1, 0},
+            {"role"_L1, "secondary"_L1},
+            {"primary"_L1,
+             QJsonObject{{"name"_L1, "Home"_L1}, {"fingerprint"_L1, primary.toString()}}}};
+        QString error;
+        if (!ensurePrivateFolder(m_paths.dataFolder(App::Collector), &error) ||
+            !writePrivateFile(m_paths.configFile(App::Collector), QJsonDocument(config).toJson(),
+                              &error))
+            qFatal("cannot configure the secondary: %s", qPrintable(error));
+        putTestIdentity(m_paths.dataFolder(App::Collector), u"secondary"_s);
+        KnownCollector known;
+        known.id = primary;
+        known.name = u"Home"_s;
+        known.reporterToken = "reporter-token";
+        known.uiToken = "ui-token";
+        known.collectorToken = token;
+        known.last = HostPort{u"127.0.0.1"_s, port};
+        if (!PairedList(m_paths).change([&known](PairedList::Content &list) { list.add(known); },
+                                        &error))
+            qFatal("cannot write the list: %s", qPrintable(error));
+    }
+
+    void start()
+    {
+        Collector::Options options;
+        options.primary = quick();
+        m_collector = std::make_unique<Collector>(m_paths, std::move(options));
+        if (m_collector->start() != InstanceLock::Result::Taken)
+            qFatal("the secondary does not start: %s", qPrintable(m_collector->errorString()));
+    }
+
+    // The machine has a new token for it.
+    bool giveToken(const QByteArray &token) const
+    {
+        QString error;
+        const bool done = PairedList(m_paths).change(
+            [&token](PairedList::Content &list) {
+                for (KnownCollector &known : list.collectors)
+                    known.collectorToken = token;
+            },
+            &error);
+        if (!done)
+            qWarning("%s", qPrintable(error));
+        return done;
+    }
+
+    QJsonObject copy() const { return m_collector->status()["copy"_L1].toObject(); }
+    QString state() const { return copy()["state"_L1].toString(); }
+    QJsonObject ask(const QByteArray &path) const
+    {
+        return askCollector(m_paths, "GET", path).json().value_or(QJsonObject());
+    }
+    QList<Category> categories() const
+    {
+        return Categories::fromJson(ask("/categories")).categories;
+    }
+    QJsonObject file() const
+    {
+        QFile in(m_paths.configFile(App::Collector));
+        return in.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(in.readAll()).object()
+                                            : QJsonObject();
+    }
+
+private:
+    const TestFolder m_folder;
+    const AppPaths m_paths{m_folder.path()};
+    std::unique_ptr<Collector> m_collector;
+};
+
+// A primary that answers as the test says.
+class FakePrimary
+{
+public:
+    FakePrimary()
+        : m_server(testIdentity(u"fake primary"_s),
+                   [this](const QHttpServerRequest &request, QHttpServerResponder &&responder) {
+                       answer(request, std::move(responder));
+                   })
+    {
+    }
+    ~FakePrimary() { m_streams.clear(); } // before their server goes
+    Q_DISABLE_COPY_MOVE(FakePrimary)
+
+    Fingerprint id() const { return testIdentity(u"fake primary"_s).fingerprint(); }
+    quint16 port() const { return m_server.port(); }
+
+    // Says on each stream that the settings have changed.
+    void tell()
+    {
+        for (QHttpServerResponder &stream : m_streams)
+            stream.writeChunk("event: settings\ndata:\n\n");
+    }
+
+    // What GET /settings answers.
+    int status = 200;
+    QJsonObject settings;
+    int asked = 0;
+    // The first message of each stream.
+    QByteArray first = "event: settings\ndata:\n\n";
+
+private:
+    void answer(const QHttpServerRequest &request, QHttpServerResponder &&responder)
+    {
+        const QString path = request.url().path();
+        if (path == "/stream"_L1) {
+            responder.writeBeginChunked("text/event-stream");
+            responder.writeChunk(first);
+            m_streams.push_back(std::move(responder));
+            return;
+        }
+        if (path == "/settings"_L1) {
+            ++asked;
+            responder.write(
+                QJsonDocument(status == 200 ? settings : QJsonObject{{"error"_L1, "not_found"_L1}}),
+                QHttpServerResponder::StatusCode(status));
+            return;
+        }
+        responder.write(QJsonDocument(
+            QJsonObject{{"app"_L1, "highraven-collector"_L1}, {"name"_L1, "Home"_L1}}));
+    }
+
+    std::vector<QHttpServerResponder> m_streams;
+    TlsTestServer m_server;
+};
+
+QJsonObject goodSet()
+{
+    return {{"revision"_L1, 3},
+            {"role"_L1, "primary"_L1},
+            {"categories"_L1,
+             QJsonObject{{"categories"_L1,
+                          QJsonArray{QJsonObject{
+                              {"id"_L1, 4}, {"name"_L1, "Work"_L1}, {"colour"_L1, "#0d6efd"_L1}}}},
+                         {"projects"_L1, QJsonObject()}}},
+            {"accounts"_L1, QJsonArray()},
+            {"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}}},
+            {"notify"_L1, QJsonObject()},
+            {"forges"_L1, QJsonArray()}};
+}
+
+} // namespace
+
+#define WAIT_FOR(condition) QVERIFY2(waitUntil([&] { return condition; }, kLong), #condition)
+
+class PrimaryCopyTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase() { TestServer::identity(); }
+    void copiesFromItsPrimary();
+    void changesNothingWithAMistake();
+    void saysThatAnOlderPrimaryNeedsAnUpgrade();
+    void waitsForAToken();
+};
+
+void PrimaryCopyTest::copiesFromItsPrimary()
+{
+    TestServer primary(TestServer::Config{"{}"}); // with a folder for its config.json
+    const auto send = [&primary](const QByteArray &method, const QString &path,
+                                 const QJsonObject &body = {}) {
+        return primary.send(method, path, body).status;
+    };
+    QCOMPARE(send("POST", u"/categories"_s, {{"name"_L1, "Garden"_L1}}), 201);
+    QCOMPARE(send("POST", u"/categories"_s, {{"name"_L1, "Work"_L1}}), 201);
+    QCOMPARE(send("POST", u"/forges/tokens"_s, kGitHub), 201);
+    QVERIFY(primary.machines.allowSecondary(1, true));
+    const auto allowed = primary.machines.askSecondary(1);
+    QVERIFY(allowed && allowed->isAllowed);
+
+    Secondary laptop(TestServer::identity().fingerprint(), primary.server.port(), allowed->token);
+    laptop.start();
+    WAIT_FOR(laptop.state() == "copied"_L1);
+    // With the primary's IDs.
+    QCOMPARE(laptop.categories(), primary.board->categories().categories);
+    QCOMPARE(laptop.file()["forges"_L1].toArray(), QJsonArray{kGitHub});
+    QVERIFY(!laptop.copy()["copied_at"_L1].toString().isEmpty());
+    const QJsonObject settings = laptop.ask("/settings");
+    QCOMPARE(settings["copy"_L1]["state"_L1].toString(), u"copied"_s);
+    QVERIFY(!settings["copied_at"_L1].isNull());
+
+    // A change on the primary arrives.
+    QCOMPARE(send("PATCH", u"/categories/2"_s, {{"name"_L1, "Job"_L1}}), 200);
+    QCOMPARE(send("PUT", u"/settings"_s, {{"rules"_L1, QJsonObject{{"stuck"_L1, "45m"_L1}}}}), 200);
+    WAIT_FOR(laptop.categories() == primary.board->categories().categories);
+    WAIT_FOR(laptop.ask("/settings")["rules"_L1]["stuck"_L1].toString() == "45m"_L1);
+
+    // The machine asks again, and gets a new token, which ends the streams of the old one. It
+    // writes that to its list a little later: the secondary waits for it, and keeps the tokens.
+    const auto replaced = primary.machines.askSecondary(1);
+    QVERIFY(replaced && replaced->token != allowed->token);
+    QVERIFY(!waitUntil([] { return false; }, 300ms));
+    QVERIFY(laptop.giveToken(replaced->token));
+    QCOMPARE(send("POST", u"/categories"_s, {{"name"_L1, "Attic"_L1}}), 201);
+    WAIT_FOR(laptop.categories().size() == 3);
+    QCOMPARE(laptop.state(), u"copied"_s);
+    QCOMPARE(laptop.file()["forges"_L1].toArray(), QJsonArray{kGitHub});
+
+    // Taken back: the copied tokens go, and the rest stays.
+    QVERIFY(primary.machines.allowSecondary(1, false));
+    WAIT_FOR(laptop.state() == "revoked"_L1);
+    QVERIFY2(laptop.copy()["error"_L1].toString().contains("took this collector's token back"_L1),
+             qPrintable(laptop.copy()["error"_L1].toString()));
+    QVERIFY(!laptop.file().contains("forges"_L1));
+    QCOMPARE(laptop.categories().size(), 3);
+    QCOMPARE(laptop.file()["rules"_L1]["stuck"_L1].toString(), u"45m"_s);
+
+    // Allowed again, it copies again.
+    QVERIFY(primary.machines.allowSecondary(1, true));
+    const auto again = primary.machines.askSecondary(1);
+    QVERIFY(again);
+    QVERIFY(laptop.giveToken(again->token));
+    WAIT_FOR(laptop.state() == "copied"_L1);
+    QCOMPARE(laptop.file()["forges"_L1].toArray(), QJsonArray{kGitHub});
+}
+
+void PrimaryCopyTest::changesNothingWithAMistake()
+{
+    FakePrimary primary;
+    primary.settings = goodSet();
+    primary.settings.insert("rules"_L1, QJsonObject{{"stuck"_L1, "soon"_L1}});
+    Secondary laptop(primary.id(), primary.port(), "hrc_token");
+    laptop.start();
+    WAIT_FOR(laptop.state() == "failed"_L1);
+    const QString error = laptop.copy()["error"_L1].toString();
+    QVERIFY2(error.contains("\"Home\""_L1) && error.contains("stuck"_L1), qPrintable(error));
+    QCOMPARE(laptop.ask("/settings")["copy"_L1]["error"_L1].toString(), error);
+    QVERIFY(laptop.categories().isEmpty());
+    QVERIFY(!laptop.file()["primary"_L1].toObject().contains("copied_at"_L1));
+
+    // The next one is right.
+    primary.settings = goodSet();
+    primary.tell();
+    WAIT_FOR(laptop.state() == "copied"_L1);
+    QCOMPARE(laptop.categories().size(), 1);
+    QCOMPARE(laptop.categories().first().id, qint64(4));
+}
+
+// docs/one-app.md, "Copying": one too old to know /settings answers 404.
+void PrimaryCopyTest::saysThatAnOlderPrimaryNeedsAnUpgrade()
+{
+    FakePrimary primary;
+    primary.status = 404;
+    primary.first = "event: reset\ndata:\n\n";
+    Secondary laptop(primary.id(), primary.port(), "hrc_token");
+    laptop.start();
+    WAIT_FOR(laptop.state() == "upgrade"_L1);
+    QVERIFY2(laptop.copy()["error"_L1].toString().contains("upgrade"_L1),
+             qPrintable(laptop.copy()["error"_L1].toString()));
+    QCOMPARE(primary.asked, 1);
+    QVERIFY(laptop.categories().isEmpty());
+}
+
+void PrimaryCopyTest::waitsForAToken()
+{
+    FakePrimary primary;
+    primary.settings = goodSet();
+    Secondary laptop(primary.id(), primary.port(), {});
+    laptop.start();
+    WAIT_FOR(laptop.state() == "no_token"_L1);
+    QCOMPARE(primary.asked, 0);
+    QVERIFY(laptop.giveToken("hrc_token"));
+    WAIT_FOR(laptop.state() == "copied"_L1);
+}
+
+QTEST_GUILESS_MAIN(PrimaryCopyTest)
+#include "tst_primarycopy.moc"

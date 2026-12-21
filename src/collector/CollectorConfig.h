@@ -75,6 +75,10 @@ struct CollectorConfig {
     // Takes "name", "listen" and "port" from `json` into `config`, where they are there. Gives
     // false for a wrong one, and says which in `error`.
     static bool readOwn(const QJsonObject &json, CollectorConfig &config, QString &error);
+    // What a file with this content would say, as load() reads it. Gives nothing for one with a
+    // mistake in it, and says why in `error`.
+    static std::optional<CollectorConfig> fromJson(const AppPaths &paths, const QJsonObject &json,
+                                                   QString &error);
 
 private:
     static CollectorConfig defaults(const AppPaths &paths);
