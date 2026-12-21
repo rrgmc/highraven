@@ -1,13 +1,13 @@
 #include "QueueFixture.h"
 #include "reporter/SessionCommand.h"
 #include "reporter/SessionQueues.h"
+#include "support/Wait.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QSemaphore>
 #include <QSignalSpy>
-#include <QTest>
 
 #include <memory>
 

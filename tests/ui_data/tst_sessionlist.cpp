@@ -1,5 +1,6 @@
 // The session list without a widget: the filter, the groups, the order, and what changes it.
 #include "Fakes.h"
+#include "support/Wait.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/data/Texts.h"
 
@@ -7,7 +8,6 @@
 #include <QJsonArray>
 #include <QMimeData>
 #include <QSignalSpy>
-#include <QTest>
 
 using namespace highraven;
 using namespace highraven::testing;

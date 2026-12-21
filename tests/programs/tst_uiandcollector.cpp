@@ -6,11 +6,11 @@
 #include "support/AskCollector.h"
 #include "support/Program.h"
 #include "support/TestFolder.h"
+#include "support/Wait.h"
 #include "ui/data/CollectorData.h"
 #include "ui/data/PairedChoice.h"
 
 #include <QJsonArray>
-#include <QTest>
 
 using namespace highraven;
 

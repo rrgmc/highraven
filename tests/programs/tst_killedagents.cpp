@@ -9,13 +9,13 @@
 #include "support/AskCollector.h"
 #include "support/Program.h"
 #include "support/TestFolder.h"
+#include "support/Wait.h"
 
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcessEnvironment>
-#include <QTest>
 
 #include <memory>
 
