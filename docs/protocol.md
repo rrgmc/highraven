@@ -405,7 +405,7 @@ A paired machine whose collector is to be [a secondary](one-app.md#becoming-a-se
 A request that its token does not open is answered 403 `forbidden`.
 
 - **The tokens for GitHub and GitLab** leave the collector in one answer only: `GET /settings` to this token, as `forges`, each as the config file has it, with `host`, `kind`, `token`, and maybe `owners` and `api`. No other answer to any token holds them, as [before](#the-tokens-for-github-and-gitlab).
-- **A secondary is never copied from:** a collector that is a secondary itself answers every request of this token 409 `read_only`, naming its own primary.
+- **A secondary is never copied from:** a collector that is a secondary itself answers every request that this token may make 409 `read_only`, naming its own primary.
 
 How a machine gets it:
 
