@@ -43,6 +43,7 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 - A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the notification delay. For a silent tool there is a timer of its own, so that it shows in time and nothing ticks faster without one.
 - In `config.json` they are `rules`: `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `stale`, `archive_ended`, `archive_idle` and `keep_events`, each a text such as `"20s"`, `"2h"` or `"35d"`.
 - Any event newer than a session's last one brings it back from the archive; a late one does not. Bringing it back by hand restarts its clock, so the next tick does not archive it again.
+- **A session that ended without a prompt counts as archived** at once, and leaves the feed: an agent opened and closed again, such as a new session in the Claude Desktop app that was left before anything was typed. This is worked out, not stored, so a prompt that comes late brings it back. Its history keeps its start and end, and bringing it back by hand shows it, with the clock of an ended session.
 - Sessions are never deleted.
 
 ### Late events
@@ -88,9 +89,9 @@ A session's timeline is the same entries for that session alone.
 
 From a session's first event to its end, or now, each stretch is one of three:
 
-- **Working:** `working`, or `background` while subagents or a task of its own run.
-- **Waiting on me:** `needs_input`, `ready` or `error`. From [M19](milestones.md#idle) on, `ready` is idle: a finished turn asked nothing.
-- **Idle:** the rest: `idle`, a turn that waits only on CI, and a working spell from the moment it became possibly stuck, so a crashed session does not run up hours.
+- **Working:** `working`, or `background` while subagents or a task of its own run. The second is also counted apart, as background time, so that an Hours panel can leave it out.
+- **Waiting on me:** `needs_input` or `error`: a question, a permission prompt or an error.
+- **Idle:** the rest: `idle`, `ready` (a finished turn asked nothing, [M19](milestones.md#idle)), a turn that waits only on CI, and a working spell from the moment it became possibly stuck, so a crashed session does not run up hours.
 
 It comes from the same replay as the feed, so late events correct it, and nothing new is stored. It covers only what the log keeps. Show it per session, per day for a session that spans several, and per hour below.
 
@@ -102,7 +103,11 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 
 - It is put together, not written by a model: free, and always the same for the same input.
 - **It is worked out when asked for, and not stored.** An hour tells what was so at its end. A late event corrects its hour, and there is nothing to catch up on after a restart.
-- **The Hours view** shows a day's digests with each session's working time in that hour, and the hour's total. Sessions that work at once add up, so a total can pass the hour. The current hour is told as of now.
+- **The Hours view** shows a day's digests with each session's counted time in that hour, and the hour's total. Sessions that work at once add up, so a total can pass the hour. The current hour is told as of now.
+- **What it counts is the panel's own** ([M19](milestones.md#hours-settings), the `count` of [`GET /hours`](protocol.md#what-an-hour-counts)), and the collector works it out from the same replay:
+  - **Working** (the default), with the background or without it, or **working and waiting for my answer**, where a wait counts from its start for 30 minutes at most, a setting.
+  - **An hour lists** the sessions that worked in it, at least a minute (a setting), or, as before, also those whose summary changed. A listed session shows its newest summary of the hour.
+  - **The hour's total** adds up the sessions it lists. An hour is shown when it is the current one, or lists a session. The counts of its heading (waiting on me, possibly stuck, ended) are of every session that the filter lets in.
 - A digest is never pushed as a notification.
 
 ## Notifications
@@ -169,6 +174,16 @@ Each session's repositories show their pull request and its checks. Sessions rep
 - With more to ask than fits in one query, the longest waiting comes first. What was asked in vain goes to the back.
 - **Time left:** how long each check took when it last passed, less how long it has run, and the longest of those. Shown only when every running check has one.
 
+### Tags
+
+A tag that a session pushed is a release, or something else that sets off CI without a pull request ([reporter.md](reporter.md#tags)).
+
+- **Looked up once** when it is pushed: its commit, through an annotated tag too. Again when it is pushed again, as one that was moved. A forge that does not have it yet is asked every minute for its first 15 minutes, then every 5.
+- **Its commit's checks** are then polled as a head commit's are, and every minute for its first 15 minutes even with none, since a run can take a while to start. For **6 hours** after the push, then it is left.
+- The table `tag_commits` keeps what was found, by repository and name, and is pruned as the commits are.
+- **A failing check notifies** (`ci_failed`, below), on the default branch too, since a release that fails is the session's.
+- While a check of its tag runs, a repository stays among the session's active ones.
+
 ### Tokens and forges
 
 **GitHub and GitLab**, in the UI's collector menu and in the settings of Reporter's app, lists the tokens with whether each works, and adds, changes and removes them. A change [goes through the collector](protocol.md#the-tokens-for-github-and-gitlab) and counts at once. They are kept in its config file, readable by its owner only, and never on a command line:
@@ -228,7 +243,7 @@ Both forges give the same summary:
 
 ### Notices
 
-- `ci_failed`: once per session and head commit, as soon as one check fails, required or not. Not for a commit on the default branch, which is everybody's.
+- `ci_failed`: once per session and head commit, as soon as one check fails, required or not. Not for a commit on the default branch, which is everybody's, unless it is a [tag](#tags) that the session pushed.
 - `pr_merged`: once per session and pull request. `all_merged` waits for the last of them, and for the session to stop.
 - Neither for an archived or a stale session.
 - Seeing something for the first time never notifies, nor does comparing with a poll over 30 minutes old, so a start makes no burst.

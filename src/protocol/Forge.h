@@ -76,22 +76,38 @@ struct CommitStatus {
     bool operator==(const CommitStatus &) const = default;
 };
 
+// A tag that the session pushed (Session::tags): the checks of the commit that it names, which are
+// those of a release as a rule.
+struct TagStatus {
+    QString name;
+    QString url; // its page on the forge
+    QString sha; // empty until the forge has said
+    std::optional<Checks> checks;
+    QString status; // "not_pushed" or "no_access"
+    Time polledAt{};
+
+    QJsonObject toJson() const;
+    static TagStatus fromJson(const QJsonObject &json);
+    bool operator==(const TagStatus &) const = default;
+};
+
 // One of a session's repositories (Session::repos), found by `dir` and `repo`. One without a `dir`
-// holds the pull requests of a repository that the session does not work in.
+// holds the pull requests and tags of a repository that the session does not work in.
 struct RepoStatus {
     QString dir;
     QString repo;
     QString status;          // "token_failing", "no_access" or "not_pushed"
     QList<PullStatus> pulls; // open ones first, then the newest
     std::optional<CommitStatus> commit;
+    QList<TagStatus> tags; // the newest first
 
     QJsonObject toJson() const;
     static RepoStatus fromJson(const QJsonObject &json);
     bool operator==(const RepoStatus &) const = default;
 };
 
-// Whether a check failed on an open pull request, or on a head commit that is not on the default
-// branch.
+// Whether a check failed on an open pull request, on a head commit that is not on the default
+// branch, or on the commit of a tag that the session pushed.
 bool hasFailingChecks(const QList<RepoStatus> &repos);
 
 } // namespace highraven

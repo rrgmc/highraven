@@ -2,13 +2,13 @@
 #include "QueueFixture.h"
 #include "reporter/AgentEvent.h"
 #include "reporter/AgentFolders.h"
+#include "support/Wait.h"
 
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QSignalSpy>
-#include <QTest>
 
 #include <algorithm>
 #include <memory>

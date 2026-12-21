@@ -116,8 +116,9 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `repos` | any but `session.end` | the repositories the session works in ([reporter.md](reporter.md#repositories)): `[{"dir", "repo", "branch", "head_sha", "touched_at", "worktree"}]`, at most 10. `worktree` is `true` for a git worktree, and left out for a main checkout |
 | `last_seen_at` | `session.end` | when the session was last heard of. It is there only when nobody knows when the session ended: some time between the two |
 | `pr_urls` | `tool.end`, `pr.link` | pull or merge request URLs, at most 5 |
+| `tags` | `tool.end`, `pr.link` | the tags that the session pushed ([reporter.md](reporter.md#tags)): `[{"repo", "name"}]`, at most 5. A session keeps the 5 pushed last, each with `linked_at`, when it was pushed |
 | `background` | `turn.end` | `true` when the agent says that something it began goes on, and that it will go on itself when that is over: a command, or anything else that has no events of its own. Left out otherwise |
-| `wait_pr` | `turn.end` | the CI wait the turn left armed: the pull request's URL, or `ci` when it is not known |
+| `wait_pr` | `turn.end` | the CI wait the turn left armed: the pull request's URL, `ci` when it is not known, or `run` for a run of CI that no pull request is known to hold, such as a pushed tag's |
 | `tokens` | `turn.end`, `subagent.end` | `model`, `context`, `window`, and the totals `input`, `cache_write`, `cache_read`, `output`, subagents included |
 | `tasks` | any of the session's own | the list that the agent keeps of its work, whole: `[{"text", "status", "started_at"}]`, at most 30, each text one line of at most 160 characters. `status` is `pending`, `in_progress`, `completed` or `failed`, and one that is not known counts as `pending`. `started_at` is there for one in progress. It is sent when the list changed, and `[]` says that there is none any more |
 | `unreadable` | any of the session's own | what Reporter [cannot read](reporter.md#when-a-format-changes) of this session, since the agent writes it in another way than it did: below. It is sent when that changed, and `[]` says that all is well again |
@@ -149,7 +150,7 @@ What the agent reports. [The status](#status) is made from it, and says whose mo
 | `idle` | open, no turn yet |
 | `working` | a turn is running |
 | `needs_input` | blocked on me, with a reason, and the question when there is one |
-| `ready` | the turn ended, my move |
+| `ready` | the turn ended, and nothing goes on: it asked nothing. The UI says "Idle" of it, as of `idle`, and its time is idle |
 | `background` | the turn ended, and work goes on: subagents, a task of its own, or a wait on CI |
 | `error` | the turn failed |
 | `ended` | the session closed |
@@ -171,9 +172,11 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 | `waiting` | all that is open is in the merge queue (`queue`), runs checks (`checks`), lacks a review (`review`), or the forge has not worked out yet whether it can be merged (`forge`). Also a turn that ended waiting on CI |
 | `not_landed` | none is open, and a branch that the session works on has a commit that no pull request has: `no_pr`, or `not_pushed` |
 | `merged` | at least one is merged, none is open, and every linked one is known. Also after the session ended |
-| `your_turn`, `idle`, `ended` | nothing of this, by the state |
+| `idle`, `ended` | nothing of this: `ended` for an ended session, else `idle`. A finished turn (`ready`) asked nothing, so it is `idle` too |
 | `unknown` | the state is `unknown` |
 
+- `your_turn` is said only of a pull request. Before M19 it was also the status of a finished turn; an older collector still answers so, and an older UI shows "Idle" of an `idle` status from a newer one.
+- **What depends on me:** `needs_you`, `pr_blocked`, `ready_to_merge`, `your_turn` and `not_landed`, and a session that is possibly stuck and not ended. The rest does not. The tray counts these, as `depend_on_you` in the collector's status (M19).
 - The words in brackets are its `reason`. A session has `"status": {"kind", "reason", "pull", "branch"}`, with the address of the pull request that it is about, or the branch. It is worked out for each answer and never stored, so its rules can change.
 - With several open pull requests, what is mine to do comes first: blocked, ready, then the rest.
 - While the session itself waits on CI, its status is `waiting` unless a pull request is blocked: it has armed the merge already.
@@ -255,14 +258,15 @@ Dropped means that it changes nothing, not even the time of the last activity. I
 - The last `subagent.end` makes a `background` session `ready`, unless it also waits on CI or on a task of its own.
 - A subagent whose end is lost is dropped when the session's next event comes after an hour without one from it (a setting), when the session ends, or when a new process starts (`session.start` with `startup` or `resume`).
 
-Known limits: Codex does not say that a shell command goes on in the background, so a session waiting only on one shows `ready`. Claude Code does, but Reporter sends it only with a question that can wait: a server that was left running would hide for good that the session is ready. A permission that a background subagent asks for after the turn ended leaves the session `working`, not `background`, once approved.
+Known limits: Codex does not say that a shell command goes on in the background, so a session waiting only on one shows `ready`. Claude Code does, but Reporter sends it only with a question that can wait: a server that was left running would hide for good that the session is ready. A command that watches CI is the exception: it ends with CI, so Reporter sends it as a [wait on CI](#waiting-on-ci). A permission that a background subagent asks for after the turn ended leaves the session `working`, not `background`, once approved.
 
 ### Waiting on CI
 
-A turn often ends while GitHub works: the session turned on auto-merge, joined a merge queue, or asked its app to watch the checks. Nothing runs locally, so no event comes when CI ends.
+A turn often ends while GitHub works: the session turned on auto-merge, joined a merge queue, asked its app to watch the checks, or left a command running that watches them. Nothing else runs locally, so no event comes when CI ends.
 
 - A `turn.end` with `wait_pr` makes the session `background`, with CI as the reason. A question wins over the wait, unless it [can wait](#questions-that-can-wait).
 - The wait ends at the next `turn.start`, `turn.error` or `session.end`; when the [poller](collector.md#pull-requests-and-ci) sees the pull request merged, closed, or failing a check in a poll made since the wait began; or after 2 hours (a setting).
+- A wait on `run` holds no pull request, so the poller never ends it: a session that waits on a release's run is not `ready` because its pull request was merged before. An older collector reads it as `ci`.
 - When the poller ends the wait, the collector logs an event of its own, `ci.wait.end`, with the reason, so the feed can say why, and leaves the session's last activity alone. Reporters cannot send that event.
 - The 2 hours need no event: they are read from the clock, like a stuck spell, and the feed gives `cap` as the reason.
 - A session in `background` only for CI is never possibly stuck. With subagents or a task of its own too, it can be.
@@ -288,7 +292,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET /accounts` | the accounts of all sessions, the last active first: `{"accounts": [{"id", "agent", "name", "places": [{"machine", "place"}]}]}` |
 | `PUT /accounts/{id}/name` | [its name](collector.md#accounts), `{"name": "work"}`, at most 64 characters; an empty one takes it away |
 | `GET /activity?before=…&limit=…&filter=…&kind=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector. `kind` asks for one kind of entry only, such as `notice` |
-| `GET /hours?day=…&filter=…` | a day's digests with each hour's working times |
+| `GET /hours?day=…&filter=…&count=…` | a day's digests with each hour's working times, [counted as the panel asks](#what-an-hour-counts) |
 | `GET /notices?since=…` | the notices of the last hour after that ID, oldest first, and the newest ID: `{"notices", "newest"}` |
 | `POST /notices/{id}/claim` | [whether this machine shows the notice](#claiming-a-notice) |
 | `GET /forges` | the forge tokens that do not work now: `{"troubles": [{"host", "kind", "owners", "trouble", "until"}]}`. `trouble` is `rejected` or `rate_limited`, no `owners` means the host's fallback, and `until` is when it is tried again |
@@ -318,7 +322,17 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 - **A secondary changes nothing that it copies** from its primary ([one-app.md](one-app.md#what-is-copied)), whoever asks, the owner too: every request but `GET` to `/categories`, `/projects/…`, `/accounts/…` and `/forges/tokens`, and a `PUT /settings` with `rules` or `notify`, is answered 409 `read_only`, with `primary`, its `name` and `fingerprint`, after the check of the token and before anything else. Nothing of it changes then. A session's archive and category are marks, not settings, and stay changeable, as do `ntfy` and [its own settings](#its-own-settings).
 - **A page goes on** from the `cursor` of its last entry, in `before`. `log_start` says how far back the log reaches, and `start_is_cut` that a session began before it.
 - **The filter** is JSON in the query: `state`, `status`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`. `status` is the one that the session has now, also for an entry of the feed and for the hours.
-- **Times** are UTC with milliseconds, and durations are whole seconds (`worked_seconds`, `waiting_seconds`, `idle_seconds`).
+- **Times** are UTC with milliseconds, and durations are whole seconds (`worked_seconds`, `waiting_seconds`, `idle_seconds`). `worked_seconds` holds `background_seconds`: the time while only subagents, a task of the agent's own or a wait on CI went on.
+
+#### What an hour counts
+
+`count` is JSON in the query, as the filter is: `{"waiting": false, "background": true, "longest_wait_seconds": 1800, "least_seconds": 60, "list": "worked"}`, the defaults of an Hours panel. A field left out takes its default.
+
+- `waiting` adds the time that a session waited for my answer: a question, a permission prompt or an error. A wait is the run of such time from its start, and counts for `longest_wait_seconds` at most; `0` is no limit. A finished turn is idle either way.
+- `background: false` leaves out the time while only subagents or the agent's own tasks ran.
+- `list` is `worked`: an hour lists the sessions whose counted time in it is at least `least_seconds`. With `summary`, also those whose summary changed in it.
+- Each hour and each session in it has `counted_seconds`, by these rules; `worked_seconds` stays the working time. An hour's times add up its listed sessions, and an hour is there when it is the current one or lists a session. The counts of its heading are of every session that the filter lets in.
+- **Without `count`** the answer is the one from before M19: working time, `background` included, every session that worked or changed its summary, with `ready` idle. An older collector ignores `count` and sends no `counted_seconds`: a UI then takes `worked_seconds`.
 
 **A session says how its state is known:** `state_event` (the agent's own name of the event), `state_origin` and `state_confidence`, as in [the event](#how-it-is-known). `state_event_at` is there for a guess: when the event happened after which nothing came. It is also there for an end whose time nobody knows, as its `last_seen_at`. `capabilities` is left out while its agent never said them. An entry of the feed has `"inferred": true` when its state is a guess, and a notice's entry the `question` that its session asked, or the `status` that it tells of.
 
@@ -352,6 +366,7 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 | `status` | why there is nothing more: `token_failing`, `no_access` or `not_pushed` |
 | `pulls` | open ones first, then the newest: `url`, `number`, `title`, `state` (`open`, `merged`, `closed`), `draft`, `review` (`approved`, `changes_requested`, `review_required`), `mergeable` (`mergeable`, `conflicting`, `unknown`), `merge_queue` (its place), `head_branch`, `head_sha`, `checks`, `status`, `polled_at` |
 | `commit` | the head commit, when its branch has no pull request: `sha`, `default` (it is on the default branch), `checks`, `status`, `polled_at` |
+| `tags` | the tags that the session pushed in this repository: `name`, `url` (its release page on GitHub, the tag's page on GitLab), `sha` (its commit, once looked up), `checks`, `status` (`not_pushed` while the forge does not have it, `no_access`), `polled_at`. A tag of a repository that the session does not work in has an entry of its own, without `dir` |
 
 `checks` is `{"state", "total", "passed", "failed", "running", "queued", "skipped", "failing": [{"name", "url"}], "eta_seconds"}`. The time left is the one at `polled_at`, and is left out when it is not known.
 

@@ -1,10 +1,10 @@
 #include "discovery/CollectorSeeker.h"
 #include "discovery/DiscoveryResponder.h"
+#include "support/Wait.h"
 
 #include <QElapsedTimer>
 #include <QNetworkDatagram>
 #include <QSignalSpy>
-#include <QTest>
 
 using namespace highraven;
 using namespace std::chrono_literals;

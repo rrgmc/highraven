@@ -19,6 +19,7 @@ struct TaskChange {
     QList<int> completed{};         // these are done, counted from 1
     int started = 0;                // this one begins, counted from 1; 0 for none
     bool closes = false; // all of it counts as done, until the agent goes on with it after all
+    bool outlivesTurn = false; // closed, but kept for the next turn: it stopped for my answer
 };
 
 // How an agent writes the steps of a whole list, each an object with a text and a status.
@@ -38,7 +39,8 @@ class TaskList
 public:
     // Both say whether the list is another one now.
     bool apply(const TaskChange &change, Time at);
-    // I asked for something new, so a list that is done is over.
+    // I asked for something new, so a list that is done is over. One closed while waiting for my
+    // answer is kept for this turn, in which the agent may go on with it.
     bool beginTurn();
 
     // As it is to be shown.
@@ -52,6 +54,7 @@ public:
 private:
     QList<Task> m_tasks;
     bool m_isClosed = false;
+    bool m_outlivesTurn = false;
 };
 
 } // namespace highraven

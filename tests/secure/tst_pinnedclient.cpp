@@ -1,4 +1,5 @@
 #include "secure/PinnedClient.h"
+#include "support/Wait.h"
 
 #include "secure/KeyStores.h"
 #include "secure/StoredKey.h"
@@ -10,7 +11,6 @@
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTcpServer>
-#include <QTest>
 
 using namespace highraven;
 using namespace std::chrono_literals;

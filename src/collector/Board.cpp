@@ -62,6 +62,15 @@ std::vector<Event> inOrder(std::vector<Event> events)
     return events;
 }
 
+// It ended without ever being asked anything, as an agent that was opened and closed again. Worked
+// out, not stored, so that a prompt that comes late brings it back. Brought back by hand after its
+// last event, it shows.
+bool endedEmpty(const Session &session, Time unarchivedAt)
+{
+    return session.state == SessionState::Ended && !isSet(session.lastPromptAt) &&
+           unarchivedAt < session.lastEventAt;
+}
+
 } // namespace
 
 // Where an entry is in the feed. Two entries of the same time are ordered by session and number, so
@@ -359,10 +368,15 @@ Session Board::labelled(const Member &member) const
     return session;
 }
 
+bool Board::isArchived(const Member &member)
+{
+    return member.archived || endedEmpty(member.timeline.session(), member.unarchivedAt);
+}
+
 Session Board::described(const Member &member, Time now) const
 {
     Session session = labelled(member);
-    session.archived = member.archived;
+    session.archived = isArchived(member);
     session.stale = isStale(session, now);
     // Old news is not a crash to look at now.
     session.stuck = session.stuck && !session.stale;
@@ -416,7 +430,7 @@ QList<Session> Board::sessions(bool withArchived)
     settle(time);
     QList<Session> all;
     for (const auto &[id, member] : m_members) {
-        if (withArchived || !member.archived)
+        if (withArchived || !isArchived(member))
             all.append(described(member, time));
     }
     std::stable_sort(all.begin(), all.end(), [](const Session &a, const Session &b) {
@@ -1038,6 +1052,9 @@ ActivityPage Board::activity(const QString &before, int limit, const SessionFilt
     const Time oldest = filter.maxAge.count() > 0 ? time - filter.maxAge : kNoTime;
     QList<Place> places;
     for (const auto &[id, member] : m_members) {
+        // Its start and end say nothing.
+        if (endedEmpty(member.timeline.session(), member.unarchivedAt))
+            continue;
         const Session session = filterable(member, filter);
         const auto add = [&](const auto &entries) {
             for (const SessionTimeline::Entry &entry : entries) {
@@ -1078,7 +1095,7 @@ SessionHistory Board::history(const QString &sessionId, const QString &before, i
     return history;
 }
 
-HoursDay Board::hours(QDate day, const SessionFilter &filter)
+HoursDay Board::hours(QDate day, const SessionFilter &filter, const HoursCount &count)
 {
     const Time time = now();
     settle(time);
@@ -1099,8 +1116,8 @@ HoursDay Board::hours(QDate day, const SessionFilter &filter)
     for (Time start = hourStart(dayStart(day)); start < end && start <= time; start += 1h) {
         if (start + 1h <= first)
             continue;
-        Hour next = hour(start, start + 1h, time, filter);
-        if (next.isCurrent || !next.lines.isEmpty() || next.workedSeconds > 0)
+        Hour next = hour(start, start + 1h, time, filter, count);
+        if (next.isCurrent || !next.sessions.isEmpty())
             result.hours.prepend(next);
     }
     return result;
@@ -1108,7 +1125,8 @@ HoursDay Board::hours(QDate day, const SessionFilter &filter)
 
 // Everything in it is as of the end of the hour, so an hour is the same whenever it is asked for,
 // and a late event corrects it.
-Hour Board::hour(Time start, Time end, Time now, const SessionFilter &filter) const
+Hour Board::hour(Time start, Time end, Time now, const SessionFilter &filter,
+                 const HoursCount &count) const
 {
     Hour hour;
     hour.start = start;
@@ -1136,30 +1154,36 @@ Hour Board::hour(Time start, Time end, Time now, const SessionFilter &filter) co
                 summary = &entry;
             ended = ended || entry.kind == ActivityKind::End;
         }
-        if (summary) {
-            hour.lines.append({id, session.title, session.project, session.machine,
-                               summary->summary, summary->time, state,
-                               moment && moment->stuck && !isOldNews});
-        }
+        // The heading counts every session of the filter, whichever are listed.
         hour.ended += ended ? 1 : 0;
         if (moment && !isOldNews) {
             hour.needsInput += moment->state == SessionState::NeedsInput ? 1 : 0;
             hour.stuck += moment->stuck ? 1 : 0;
         }
         const WorkTimes times = timeline.timesIn(start, until);
-        if (times.worked > 0) {
-            hour.workedSeconds += times.worked;
-            hour.sessions.append({id, session.title, session.project, session.machine, times});
+        const qint64 counted = timeline.countedIn(start, until, count);
+        const bool worked = counted > 0 && counted >= count.least.count();
+        if (!worked && (!summary || count.list == HoursCount::List::Worked))
+            continue;
+        if (summary) {
+            hour.lines.append({id, session.title, session.project, session.machine,
+                               summary->summary, summary->time, state,
+                               moment && moment->stuck && !isOldNews});
         }
+        hour.workedSeconds += times.worked;
+        hour.countedSeconds += counted;
+        hour.sessions.append({id, session.title, session.project, session.machine, times, counted});
     }
     std::stable_sort(hour.lines.begin(), hour.lines.end(),
                      [](const DigestLine &a, const DigestLine &b) {
                          return std::tie(a.machine, a.project, b.summaryAt) <
                                 std::tie(b.machine, b.project, a.summaryAt);
                      });
-    std::stable_sort(
-        hour.sessions.begin(), hour.sessions.end(),
-        [](const HourSession &a, const HourSession &b) { return a.times.worked > b.times.worked; });
+    std::stable_sort(hour.sessions.begin(), hour.sessions.end(),
+                     [](const HourSession &a, const HourSession &b) {
+                         return std::tie(a.countedSeconds, a.times.worked) >
+                                std::tie(b.countedSeconds, b.times.worked);
+                     });
     return hour;
 }
 

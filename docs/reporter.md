@@ -219,8 +219,18 @@ A session's pull requests come from its own actions, so reading someone else's d
 ### Waits on CI
 
 - **Armed by** the Desktop app's `set_auto_merge` (`enabled`) and `set_monitor` (`auto_fix`), `gh pr merge --auto`, `gh pr merge` whose output mentions a merge queue, and `glab mr merge --auto-merge` or `--when-pipeline-succeeds`. Turning one off ends only that kind of wait on that pull request.
+- **A watch left running.** A command still `running` at the end of the turn is a wait while it runs when it watches CI: `gh run watch`, `gh pr checks --watch`, `glab ci status --live` or `glab ci trace`, or a loop or a `sleep` with `gh run|pr|api` or `glab ci|mr|api` in it. Its pull request is the link it names; `ci` when it names a pull request only by its number; else `run`. It is not other work in the background, and the next turn ends it, since the agent goes on when the command ends.
 - A new prompt clears them, except the summary skill's.
-- Every `turn.end` carries the newest wait that names a pull request, else `ci`.
+- Every `turn.end` carries the newest wait that names a pull request, else `ci` when one does by number or not at all, else `run`.
+
+### Tags
+
+A release is set off by pushing a tag, and it holds no pull request. So the tags that a session pushes are sent too, and the collector follows [their checks](collector.md#tags).
+
+- **Which calls count.** `git push` of `refs/tags/<name>`, of `tag <name>`, or of a name that looks like a version (`v1.7.0`, `2.0`), also after `-C`, `cd` or `pushd`; and `gh release create <tag>` or `glab release create <tag>`, which push it, but not a `--draft`, nor a deletion.
+- **Which repository.** The remote's, from the folder that the push ran in, as for [repositories](#repositories). A remote other than `origin` counts only when the output names its address. A release names it in its output.
+- `[new tag]` lines of the output are read too, so a tag pushed by `--tags`, `--follow-tags` or a name of its own is found, but only one that the remote did not have. A `-q` push has no output, and is found by its command alone.
+- At most 5 per event. The name leaves the machine as a branch's does, and nothing of the output.
 
 ## Tokens
 
@@ -317,7 +327,7 @@ What Reporter logs is in `reporter/reporter.log` too, since a program that a hoo
 The app, `highraven-reporter-tray`, has one icon for Reporter and for [this computer's collector](design.md#executables), which it runs as a program of its own while the collector's [role](collector.md#configuration-and-commands) is not Off. Its code is in `src/tray`: `OwnCollector` holds the role, and `CollectorStarter` starts the collector and stops it.
 
 - **The icon shows the state by its shape, not only its colour,** since macOS gives it one colour: plain when all is well, pale while starting, a dot when something waits (a collector that is not reached, or none paired), and an exclamation mark for trouble (events lost, a database that fails, a collector that keeps ending). It shows the worse state of the two.
-- The first lines of the menu say the same in words, Reporter's first and then the collector's: running, starting, stopping, a service, or when it starts again and why it ended. So does the tool tip. One also says what Reporter [cannot read](#when-a-format-changes), which changes no icon.
+- The first lines of the menu say the same in words, Reporter's first and then the collector's: running, starting, stopping, a service, or when it starts again and why it ended. So does the tool tip. One also says what Reporter [cannot read](#when-a-format-changes), which changes no icon. While this computer's collector runs, a line counts the sessions that [depend on me](milestones.md#depends-on-me-or-not): "2 sessions depend on you".
 - The menu opens High Raven, pairs (**Connect to a Collector…**, and **Pair a Machine…** while the collector runs and listens beyond this computer), has the switch [**Pause tracking**](#pausing), opens the settings, and stops. Stopping here keeps hooks from starting Reporter again.
 - **Settings…** is one window with pages, and nothing in it counts before **OK**, but for the lists, whose own buttons act at once. Starting at logon is on the first page.
   - Reporter's (`src/tray/ReporterSettingsDialog`): General, Coding Agents, Summaries.

@@ -1,5 +1,6 @@
 #include "FakePanels.h"
 #include "RealPanels.h"
+#include "support/Wait.h"
 #include "ui/Banner.h"
 #include "ui/MainWindow.h"
 #include "ui/dashboard/DashboardFiles.h"
@@ -25,7 +26,6 @@
 #include <QSignalSpy>
 #include <QStackedWidget>
 #include <QTemporaryDir>
-#include <QTest>
 #include <QToolButton>
 
 using namespace highraven;

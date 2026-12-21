@@ -202,6 +202,19 @@ const QList<QStringList> &migrations()
         {
             u"ALTER TABLE primary_machines ADD COLUMN moved_at TEXT NOT NULL DEFAULT ''"_s,
         },
+        // 11. The commit of a tag that a session pushed (docs/collector.md, "Tags"), as a forge
+        // last said it: `sha` empty and `status` "not_pushed" or "no_access" while it has none.
+        // Its checks are in commit_checks.
+        {
+            u"CREATE TABLE tag_commits ("
+            "    repo      TEXT NOT NULL,"
+            "    name      TEXT NOT NULL,"
+            "    sha       TEXT NOT NULL,"
+            "    status    TEXT NOT NULL,"
+            "    looked_at TEXT NOT NULL,"
+            "    PRIMARY KEY (repo, name)"
+            ")"_s,
+        },
     };
     return steps;
 }

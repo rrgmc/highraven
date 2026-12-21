@@ -413,7 +413,7 @@ void LiveStreamTest::tellsWhatTheForgesSay()
     QCOMPARE(reader.messages().last().data["troubles"_L1].toArray(),
              QJsonArray{forges.trouble.first().toJson()});
 
-    forges.statuses.insert(s.key(), {RepoStatus{u"."_s, u"github.com/example/shop"_s, {}, {}, {}}});
+    forges.statuses.insert(s.key(), {RepoStatus{u"."_s, u"github.com/example/shop"_s, {}, {}, {}, {}}});
     server.board->tellForgeNews({s.key()});
     QTRY_COMPARE(reader.count("session"), 1);
     QCOMPARE(reader.messages().last().data["forge"_L1].toArray().size(), 1);

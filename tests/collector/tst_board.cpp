@@ -52,6 +52,7 @@ private slots:
     void survivesARestart();
     void tellsWhatChanged();
     void archivesAndBringsBack();
+    void hidesWhatEndedEmpty();
     void aRepeatBringsNothingBack();
     void aSummaryLeavesTheArchiveAlone();
     void aPlaceholderStaysOutOfSight();
@@ -65,6 +66,7 @@ private slots:
     void aLateEventCorrectsItsHour();
     void leavesOldNewsOutOfTheDigest();
     void hoursFollowTheTimeZone();
+    void countsWhatAnHoursPanelAsks();
     void categorizes();
     void refusesOddCategories();
     void namesAccounts();
@@ -225,6 +227,40 @@ void BoardTest::archivesAndBringsBack()
     QVERIFY_THROWS_EXCEPTION(RequestError, board->setArchived(u"claude:none"_s, true));
 }
 
+void BoardTest::hidesWhatEndedEmpty()
+{
+    Script s(u"s1"_s);
+    Script lone(u"s2"_s);
+    Script used(u"s3"_s);
+    TestBoard board;
+    board->apply({s.start(kNoon), used.start(kNoon), used.turn(kNoon + 1s)});
+    QCOMPARE(board->sessions(false).size(), 2); // open, it may yet be asked something
+    board->apply({s.end(kNoon + 20s), lone.end(kNoon), used.end(kNoon + 2min)});
+    QCOMPARE(ids(board->sessions(false)), QStringList{used.key()});
+    QVERIFY(board->session(s.key()).archived);
+    QVERIFY(board->session(lone.key()).archived);
+    QCOMPARE(board->sessions(true).size(), 3);
+    const ActivityPage feed = board->activity({}, 100);
+    QVERIFY(std::all_of(feed.entries.begin(), feed.entries.end(),
+                        [&](const Activity &a) { return a.sessionId == used.key(); }));
+    QCOMPARE(board->history(s.key(), {}, 100).page.entries.size(), 2);
+
+    // After a restart too.
+    board.reopen();
+    QCOMPARE(ids(board->sessions(false)), QStringList{used.key()});
+
+    // A prompt that comes late shows that it was asked something.
+    board->apply({s.turn(kNoon + 10s)});
+    QVERIFY(!board->session(s.key()).archived);
+
+    // Brought back by hand, it stays.
+    board.setTime(kNoon + 5min);
+    board->setArchived(lone.key(), false);
+    QVERIFY(!board->session(lone.key()).archived);
+    board->tick();
+    QVERIFY(!board->session(lone.key()).archived);
+}
+
 void BoardTest::aSummaryLeavesTheArchiveAlone()
 {
     Script s(u"s1"_s);
@@ -356,7 +392,8 @@ void BoardTest::tellsASessionsDays()
     QCOMPARE(history.page.entries.size(), 3);
     QCOMPARE(history.days.size(), 2);
     QCOMPARE(history.days.at(0).day, u"2026-12-19"_s);
-    QVERIFY(history.days.at(0).times == (WorkTimes{5 * 60, 60, 0}));
+    // The minute after the finished turn is idle: it asked nothing.
+    QVERIFY(history.days.at(0).times == (WorkTimes{5 * 60, 0, 60}));
     QCOMPARE(history.days.at(1).day, u"2026-12-18"_s);
     QVERIFY(history.days.at(1).times == (WorkTimes{10 * 60, 0, 0}));
     QVERIFY_THROWS_EXCEPTION(RequestError, board->history(u"claude:none"_s, {}, 10));
@@ -460,6 +497,103 @@ void BoardTest::hoursFollowTheTimeZone()
     const HoursDay yesterday = board->hours(QDate(2026, 12, 18));
     QCOMPARE(yesterday.hours.size(), 1);
     QVERIFY(yesterday.hours.first().end == midnight);
+}
+
+// docs/milestones.md, M19 "Hours settings": one invented day, through each setting.
+void BoardTest::countsWhatAnHoursPanelAsks()
+{
+    const Time day = kNoon - 12h;
+    Script done(u"done"_s);     // a finished turn, left overnight
+    Script asks(u"asks"_s);     // a question, left overnight
+    Script leads(u"leads"_s);   // mostly coordinates a subagent
+    Script summed(u"summed"_s); // barely works, and its summary changes
+    TestBoard board;
+    board->apply(
+        {done.turn(day + 9h), done.tool(day + 9h + 10min), done.turnEnd(day + 9h + 20min),
+         asks.turn(day + 10h), asks.question(day + 10h + 10min, u"Which one?"_s),
+         leads.turn(day + 13h), leads.subagent(EventType::SubagentStart, day + 13h + 5min, u"x1"_s),
+         leads.turnEnd(day + 13h + 10min), leads.tool(day + 13h + 25min, u"x1"_s),
+         leads.tool(day + 13h + 40min, u"x1"_s),
+         leads.subagent(EventType::SubagentEnd, day + 13h + 50min, u"x1"_s), summed.turn(day + 15h),
+         summed.turnEnd(day + 15h + 30s), summed.summary(day + 15h + 20min, u"Renamed a file"_s)});
+    board.setTime(day + 23h + 30min);
+
+    const auto starts = [&](const HoursDay &hours) {
+        QList<int> found;
+        for (const Hour &hour : hours.hours)
+            found.prepend(int((hour.start - day) / 1h));
+        return found;
+    };
+    const auto at = [&](const HoursDay &hours, int of) {
+        const auto found = std::ranges::find_if(hours.hours, [&](const Hour &hour) {
+            return hour.start == day + std::chrono::hours(of);
+        });
+        return found == hours.hours.end() ? Hour() : *found;
+    };
+    const auto counted = [](const Hour &hour, const QString &id) -> qint64 {
+        const auto found = std::ranges::find_if(hour.sessions, [&](const HourSession &session) {
+            return session.sessionId.endsWith(id);
+        });
+        return found == hour.sessions.end() ? -1 : found->countedSeconds;
+    };
+
+    // Without a count, as before: working time, and those whose summary changed too. The finished
+    // turn and the question are not working, so no hour after theirs has them.
+    const HoursDay before = board->hours({});
+    QCOMPARE(starts(before), (QList<int>{9, 10, 13, 15, 23}));
+    QCOMPARE(at(before, 9).countedSeconds, 20 * 60);
+    QCOMPARE(at(before, 10).countedSeconds, 10 * 60);
+    QCOMPARE(at(before, 13).countedSeconds, 50 * 60);
+    QCOMPARE(at(before, 13).sessions.first().times.background, 40 * 60);
+    QCOMPARE(at(before, 15).lines.size(), 1);
+    QCOMPARE(counted(at(before, 15), u"summed"_s), 30);
+
+    // The new default: those that worked a minute at least. The hour of the summary is left out.
+    const HoursDay worked = board->hours({}, {}, HoursCount());
+    QCOMPARE(starts(worked), (QList<int>{9, 10, 13, 23}));
+    QCOMPARE(at(worked, 13).countedSeconds, 50 * 60);
+
+    // Background off: the subagent's time is idle.
+    HoursCount alone;
+    alone.background = false;
+    const Hour lead = at(board->hours({}, {}, alone), 13);
+    QCOMPARE(lead.countedSeconds, 10 * 60);
+    QCOMPARE(lead.workedSeconds, 50 * 60);
+    QCOMPARE(lead.sessions.first().times.background, 40 * 60);
+
+    // Waiting for my answer counts too, for 30 minutes at most: not the night. The finished turn
+    // asked nothing, so it adds nothing.
+    HoursCount waits;
+    waits.waiting = true;
+    const HoursDay waited = board->hours({}, {}, waits);
+    QCOMPARE(starts(waited), (QList<int>{9, 10, 13, 23}));
+    QCOMPARE(at(waited, 9).countedSeconds, 20 * 60);
+    QCOMPARE(at(waited, 10).countedSeconds, (10 + 30) * 60);
+    QCOMPARE(at(waited, 10).workedSeconds, 10 * 60);
+    waits.longestWait = 0s; // no limit
+    const HoursDay night = board->hours({}, {}, waits);
+    QCOMPARE(at(night, 10).countedSeconds, 60 * 60);
+    QCOMPARE(at(night, 22).countedSeconds, 60 * 60);
+    QCOMPARE(counted(at(night, 22), u"done"_s), -1);
+
+    // The minimum.
+    HoursCount any;
+    any.least = 0s;
+    QCOMPARE(starts(board->hours({}, {}, any)), (QList<int>{9, 10, 13, 15, 23}));
+    HoursCount most;
+    most.least = 15min;
+    QCOMPARE(starts(board->hours({}, {}, most)), (QList<int>{9, 13, 23}));
+    // Which sessions are listed changes nothing in what the heading counts.
+    QCOMPARE(at(board->hours({}, {}, most), 13).needsInput, 1);
+
+    // A finished turn is idle in the session's own times too.
+    const QList<Session> sessions = board->sessions(false);
+    const auto finished = std::ranges::find_if(
+        sessions, [&](const Session &session) { return session.id == done.key(); });
+    QVERIFY(finished != sessions.end());
+    QCOMPARE(finished->times.waiting, 0);
+    QCOMPARE(finished->times.worked, 20 * 60);
+    QCOMPARE(finished->status.kind, SessionStatus::Kind::Idle);
 }
 
 void BoardTest::categorizes()

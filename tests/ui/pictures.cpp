@@ -51,6 +51,8 @@
 #include "ui/layout/Presets.h"
 #include "ui/panels/PanelRegistry.h"
 #include "ui/panels/SessionListPanel.h"
+#include "ui/rows/NoticeStrip.h"
+#include "ui/rows/RowDelegate.h"
 #include "ui/rows/RowListView.h"
 #include "ui/rows/SessionParts.h"
 #include "ui/sessions/AccountsDialog.h"
@@ -67,6 +69,7 @@
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QElapsedTimer>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLabel>
@@ -83,6 +86,7 @@
 #include <QTimeZone>
 #include <QToolButton>
 #include <QTreeWidget>
+#include <QVBoxLayout>
 
 #include <algorithm>
 #include <functional>
@@ -175,6 +179,56 @@ void drawAppIcons(const QString &file, bool dark)
         qWarning("cannot write %s", qPrintable(file));
 }
 
+// The strips of the notifications, on toasts of both themes: light, then dark.
+void drawNoticeStrips(const QString &file)
+{
+    const auto notice = [](const char *kind, SessionStatus::Kind status, const char *project) {
+        Notice notice;
+        notice.id = qHash(QByteArray(kind));
+        notice.kind = QLatin1String(kind);
+        notice.status.kind = status;
+        notice.project = QLatin1String(project);
+        notice.machine = QStringLiteral("laptop");
+        return notice;
+    };
+    using Kind = SessionStatus::Kind;
+    const std::vector<Notice> notices{
+        notice("needs_input", Kind::NeedsYou, "example/shop"),
+        notice("may_need_input", Kind::NeedsYou, "example/shop"),
+        notice("ci_failed", Kind::PullBlocked, "example/web"),
+        notice("ready_to_merge", Kind::ReadyToMerge, "example/web"),
+        notice("pr_merged", Kind::Merged, "example/a-project-with-a-long-name"),
+        notice("not_landed", Kind::NotLanded, "example/shop"),
+        notice("main_away", Kind::Unknown, ""),
+    };
+    NoticeStrip::Look look;
+    look.font = QApplication::font();
+    look.scale = 2;
+    const int rowHeight = 40;
+    QImage sheet(2 * (look.width + 24), 12 + int(notices.size()) * rowHeight,
+                 QImage::Format_ARGB32_Premultiplied);
+    QPainter painter(&sheet);
+    for (const bool dark : {false, true}) {
+        look.dark = dark;
+        const int left = dark ? look.width + 24 : 0;
+        painter.fillRect(left, 0, look.width + 24, sheet.height(),
+                         dark ? QColor(0x2c, 0x2c, 0x2c) : QColor(0xf9, 0xf9, 0xf9));
+        int y = 12;
+        for (const Notice &one : notices) {
+            const QImage strip = NoticeStrip::draw(one, look);
+            painter.drawImage(QRect(left + 12, y, look.width, strip.height() / 2), strip);
+            y += rowHeight;
+            // As the UI writes them, to try in a real notification.
+            const QString folder =
+                QFileInfo(file).dir().filePath(dark ? "notices-dark" : "notices-light");
+            NoticeStrip::write(folder, one, look);
+        }
+    }
+    painter.end();
+    if (!sheet.save(file))
+        qWarning("cannot write %s", qPrintable(file));
+}
+
 struct Pictures {
     QDir folder;
     QString theme;
@@ -196,6 +250,8 @@ struct Pictures {
     void trays() const
     {
         drawAppIcons(folder.filePath(theme + "-app-icons.png"), theme == "dark");
+        if (theme == "light")
+            drawNoticeStrips(folder.filePath("notice-strips.png"));
         drawTrayIcons(folder.filePath(theme + "-tray-icons.png"), theme == "dark");
         Tray::Program program;
         program.app = App::Reporter;
@@ -535,6 +591,7 @@ struct Pictures {
         layout.sizes = {1, 3};
         store.setLayout(window.current(), layout);
         take(window, "activity-narrow");
+        twoHours(window, panels, layout);
 
         panels.data.setPaused(true);
         take(window, "paused");
@@ -548,6 +605,80 @@ struct Pictures {
         wait([&] { return !panels.data.isLive(); });
         take(window, "offline");
         window.close();
+    }
+
+    // Two Hours panels of the same day: as they count today, and with the waits and without the
+    // background (M19). Then the tooltips that say what a session's line and its hours count.
+    void twoHours(MainWindow &window, testing::RealPanels &panels, LayoutNode layout) const
+    {
+        DashboardStore &store = window.store();
+        LayoutNode waits = layout.children[1];
+        waits.panel->id = newId();
+        waits.panel->title = QStringLiteral("Hours, also waiting");
+        HoursCount count;
+        count.waiting = true;
+        count.background = false;
+        waits.panel->settings = {{"count", count.toJson()}};
+        const LayoutNode before = layout;
+        layout.children = {layout.children[1], waits};
+        layout.sizes = {1, 1};
+        store.setLayout(window.current(), layout);
+        const auto lists = [&] { return window.findChildren<RowListView *>("hoursList"); };
+        wait([&] {
+            const QList<RowListView *> shown = lists();
+            return shown.size() == 2 && std::ranges::all_of(shown, [](const RowListView *list) {
+                       return list->isVisible() && list->model()->rowCount() > 3;
+                   });
+        });
+        take(window, "hours-two");
+
+        // What the tooltips say, each drawn as a tooltip is.
+        QStringList tips;
+        const Time now = currentTime();
+        for (const QString &id : {QStringLiteral("claude:notes"), QStringLiteral("claude:old"),
+                                  QStringLiteral("claude:site")}) {
+            if (const SessionPointer known = panels.data.find(id))
+                tips << SessionParts::statusToolTip(known->session, now);
+        }
+        for (const RowListView *list : lists()) {
+            auto *delegate = qobject_cast<RowDelegate *>(list->itemDelegate());
+            for (int row = 0; row < std::min(list->model()->rowCount(), 3); ++row) {
+                const QModelIndex index = list->model()->index(row, 0);
+                const RowDrawing drawing =
+                    delegate->arrange(index, list->viewport()->width(), list->viewport()->width(),
+                                      delegate->styleOf(*list));
+                for (const RowPart &part : drawing.parts) {
+                    if (!part.toolTip.isEmpty() && part.text.contains(QLatin1String("min")) &&
+                        !tips.contains(part.toolTip))
+                        tips << part.toolTip;
+                }
+            }
+        }
+        QWidget sheet;
+        auto *column = new QVBoxLayout(&sheet);
+        for (const QString &tip : std::as_const(tips)) {
+            auto *label = new QLabel(tip, &sheet);
+            label->setForegroundRole(QPalette::ToolTipText);
+            label->setBackgroundRole(QPalette::ToolTipBase);
+            label->setAutoFillBackground(true);
+            label->setFrameShape(QFrame::Box);
+            label->setMargin(4);
+            column->addWidget(label, 0, Qt::AlignLeft);
+        }
+        sheet.show();
+        take(sheet, "tooltips-idle-and-hours");
+        sheet.hide();
+
+        FilterSettings settings;
+        settings.count = count;
+        PanelSettingsDialog form(panels.data, settings, FilterSettings(),
+                                 {GroupLevel::Machine, GroupLevel::Account}, &window);
+        form.show();
+        take(form, "filter-form-hours");
+        form.resize(380, 620);
+        take(form, "filter-form-hours-narrow");
+        form.hide();
+        store.setLayout(window.current(), before);
     }
 
     // A list of tasks that is fresh, old, and may be out of date after a compaction, in the details

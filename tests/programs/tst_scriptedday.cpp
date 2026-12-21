@@ -11,6 +11,7 @@
 #include "support/AskCollector.h"
 #include "support/Program.h"
 #include "support/TestFolder.h"
+#include "support/Wait.h"
 
 #include <QDeadlineTimer>
 #include <QDir>
@@ -20,7 +21,6 @@
 #include <QProcessEnvironment>
 #include <QSqlDatabase>
 #include <QSqlQuery>
-#include <QTest>
 #include <QUuid>
 
 #include <algorithm>

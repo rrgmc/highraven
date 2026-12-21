@@ -3,15 +3,23 @@ foreach(test tst_headerpill tst_layoutedits tst_layoutjson tst_layoutview tst_no
     highraven_add_test(${test} SOURCES ${test}.cpp LIBRARIES highraven_ui)
 endforeach()
 
-foreach(test tst_dashboardpage tst_dashboardstore tst_dropoverlay tst_layouteditor tst_panels)
+foreach(test tst_dashboardpage tst_dashboardstore tst_dropoverlay tst_layouteditor)
     highraven_add_test(${test} SOURCES ${test}.cpp FakePanels.h LIBRARIES highraven_ui)
 endforeach()
+
+# The registry, and the real panels of the hours over the real collector library.
+highraven_add_test(tst_panels
+    SOURCES tst_panels.cpp FakePanels.h LivePanels.h RealPanels.h UrlSink.h
+    LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
+        highraven_test_samples)
 
 highraven_add_test(tst_openplan SOURCES tst_openplan.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_appstyle SOURCES tst_appstyle.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_uisettings SOURCES tst_uisettings.cpp LIBRARIES highraven_ui)
+
+highraven_add_test(tst_noticestrip SOURCES tst_noticestrip.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_hiding
     SOURCES tst_hiding.cpp FakePanels.h ../platform_gui/FakeHotkey.h ../tray/FakeTrayPlace.h

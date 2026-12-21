@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/Activity.h"
+#include "protocol/Hours.h"
 #include "protocol/Rules.h"
 #include "protocol/Session.h"
 
@@ -78,13 +79,17 @@ public:
 
     // Within [from, to), where `to` is at most the time of the last advance().
     WorkTimes timesIn(Time from, Time to) const;
+    // Of the same, in seconds, what `count` counts: working time, without the background when it
+    // says so, and each wait for my answer up to its longest, when it says so.
+    qint64 countedIn(Time from, Time to, const HoursCount &count) const;
     // Just before `time`. Nothing when the session had not started, or the log forgot.
     std::optional<Moment> momentBefore(Time time) const;
     // The first moment that is still known; kNoTime when there is none.
     Time firstKnown() const;
 
 private:
-    enum class Spent { Nowhere, Working, Waiting, Idle };
+    // Background is working while only subagents or its own tasks run.
+    enum class Spent { Nowhere, Working, Background, Waiting, Idle };
 
     // A stretch of time in which nothing here changes. It lasts until the next one.
     struct Stretch {

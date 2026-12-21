@@ -2,12 +2,12 @@
 #include "reporter/AgentEvent.h"
 #include "reporter/ClaudeProgram.h"
 #include "reporter/Summaries.h"
+#include "support/Wait.h"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <QTest>
 
 #include <memory>
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "protocol/Hours.h"
 #include "protocol/SessionFilter.h"
 
 #include <QJsonObject>
@@ -27,6 +28,9 @@ struct FilterSettings {
     // What the lines of the activity and the hours say beside the project: {"columns":
     // ["machine"]}.
     QList<GroupLevel> columns;
+    // Of an Hours panel: what it counts as time, and which sessions an hour lists, as GET /hours
+    // takes it: {"count": {...}}. One saved before M19 has none, and takes the default.
+    std::optional<HoursCount> count;
     QJsonObject stored; // as it was read
 
     static FilterSettings fromJson(const QJsonObject &json);
@@ -49,6 +53,7 @@ struct SessionListSettings {
     SessionOrder order = SessionOrder::NeedsInput;
     bool tasks = true; // the step that a session works on
     bool summaries = true;
+    bool repositories = true; // the repositories and branches under a session
     bool ended = true;
     bool archived = false;
     QStringList collapsed; // the paths of groups; the newest last

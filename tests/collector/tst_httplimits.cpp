@@ -1,8 +1,8 @@
 #include "TestServer.h"
+#include "support/Wait.h"
 
 #include <QElapsedTimer>
 #include <QSslSocket>
-#include <QTest>
 
 #include <memory>
 #include <vector>

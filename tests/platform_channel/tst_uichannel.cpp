@@ -1,11 +1,11 @@
 // The channel to the running UI. The caller blocks, as a second start does, so it runs in a thread
 // of its own here.
 #include "platform/channel/UiChannel.h"
+#include "support/Wait.h"
 
 #include <QLocalSocket>
 #include <QSignalSpy>
 #include <QTemporaryDir>
-#include <QTest>
 #include <QThread>
 #include <QTimer>
 

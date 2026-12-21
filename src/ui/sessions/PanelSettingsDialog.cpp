@@ -12,6 +12,7 @@
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
+#include <QSpinBox>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -106,6 +107,8 @@ void PanelSettingsDialog::showSettings()
         m_tasks =
             addSwitch(form, tr("Show the step a session works on"), u"tasks"_s, m_settings.tasks);
         m_summaries = addSwitch(form, tr("Show summaries"), u"summaries"_s, m_settings.summaries);
+        m_repositories = addSwitch(form, tr("Show repositories and branches"), u"repositories"_s,
+                                   m_settings.repositories);
         m_ended = addSwitch(form, tr("Show ended sessions"), u"ended"_s, m_settings.ended);
         m_archived =
             addSwitch(form, tr("Show archived sessions"), u"archived"_s, m_settings.archived);
@@ -121,9 +124,77 @@ void PanelSettingsDialog::showSettings()
         }
     }
     column->addWidget(form);
+    if (!m_isList && m_filterSettings.count)
+        addTime(content, column, *m_filterSettings.count);
     column->addStretch(1);
     m_scroll->setWidget(content); // deletes the one before
     updateSaved();
+}
+
+QSpinBox *PanelSettingsDialog::addMinutes(int at, int most, const QString &name)
+{
+    auto *box = new QSpinBox;
+    box->setObjectName(name);
+    box->setRange(0, most);
+    box->setValue(at);
+    box->setSuffix(tr(" min"));
+    box->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+    box->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    connect(box, &QSpinBox::valueChanged, this, &PanelSettingsDialog::updateSaved);
+    return box;
+}
+
+// What every text here says is what I see, and what I decide: never the name of a state.
+void PanelSettingsDialog::addTime(QWidget *content, QVBoxLayout *column, const HoursCount &count)
+{
+    using namespace std::chrono;
+    column->addSpacing(14);
+    column->addWidget(Card::makeHeading(tr("Time"), content));
+    auto *form = new CardForm(content);
+    const auto addChoice = [&](const QString &name, const QStringList &texts, int at) {
+        auto *box = new QComboBox(content);
+        box->setObjectName(name);
+        box->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+        box->addItems(texts);
+        box->setCurrentIndex(at);
+        box->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        connect(box, &QComboBox::currentIndexChanged, this, &PanelSettingsDialog::updateSaved);
+        return box;
+    };
+
+    m_counts = addChoice(u"countedTime"_s, {tr("Working"), tr("Working and waiting for my answer")},
+                         count.waiting ? 1 : 0);
+    m_counts->setToolTip(tr("Waiting for my answer is the time that a session waited on a "
+                            "question, a permission prompt or an error. A finished turn is idle "
+                            "either way."));
+    form->addRow(tr("Count"), m_counts);
+    m_longestWait = addMinutes(int(duration_cast<minutes>(count.longestWait).count()), 24 * 60,
+                               u"longestWait"_s);
+    m_longestWait->setSpecialValueText(tr("No limit"));
+    m_longestWait->setToolTip(tr("A wait for my answer counts for this long at most, so that a "
+                                 "question left unanswered overnight does not add the night."));
+    form->addRow(tr("Longest wait"), m_longestWait);
+    const auto canWait = [this] { m_longestWait->setEnabled(m_counts->currentIndex() == 1); };
+    connect(m_counts, &QComboBox::currentIndexChanged, this, canWait);
+    canWait();
+    m_background = addSwitch(form,
+                             tr("Count the time while only its subagents or its own tasks "
+                                "run as working"),
+                             u"countBackground"_s, count.background);
+    m_background->setToolTip(tr("Off, a session that mostly hands work to subagents and waits on "
+                                "CI shows much less."));
+
+    m_listed = addChoice(
+        u"listedSessions"_s,
+        {tr("Those that worked in it"), tr("Those whose summary changed, and those that worked")},
+        count.list == HoursCount::List::Worked ? 0 : 1);
+    form->addRow(tr("An hour lists"), m_listed);
+    m_least = addMinutes(int(duration_cast<minutes>(count.least).count()), 60, u"leastTime"_s);
+    m_least->setSuffix(tr(" min in the hour"));
+    m_least->setToolTip(tr("A session that worked counts at least this long in an hour to be "
+                           "listed in it."));
+    form->addRow(tr("Least time"), m_least);
+    column->addWidget(form);
 }
 
 // What is around the form.
@@ -219,6 +290,15 @@ FilterSettings PanelSettingsDialog::filterSettings() const
         if (box->isChecked())
             settings.columns.append(level);
     }
+    if (m_counts) {
+        HoursCount &count = settings.count.emplace();
+        count.waiting = m_counts->currentIndex() == 1;
+        count.longestWait = std::chrono::minutes(m_longestWait->value());
+        count.background = m_background->isChecked();
+        count.list = m_listed->currentIndex() == 0 ? HoursCount::List::Worked
+                                                   : HoursCount::List::SummaryOrWorked;
+        count.least = std::chrono::minutes(m_least->value());
+    }
     return settings;
 }
 
@@ -231,6 +311,7 @@ SessionListSettings PanelSettingsDialog::settings() const
         settings.order = SessionOrder(m_order->currentData().toInt());
         settings.tasks = m_tasks->isChecked();
         settings.summaries = m_summaries->isChecked();
+        settings.repositories = m_repositories->isChecked();
         settings.ended = m_ended->isChecked();
         settings.archived = m_archived->isChecked();
     }

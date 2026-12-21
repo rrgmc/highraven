@@ -50,7 +50,8 @@ private:
     RowDelegate *m_delegate;
     std::function<void(const QUrl &)> m_openLink;
     QUrl m_pressedLink;
-    QString m_middleKey; // of the row that the middle button went down on
+    bool m_middlePressed = false; // the middle button, or Option/Alt and the left one, is down
+    QString m_middleKey;          // of the row that it went down on
 
     // Around a change of rows.
     QString m_topKey; // of the first row in sight; empty when the list is at its start

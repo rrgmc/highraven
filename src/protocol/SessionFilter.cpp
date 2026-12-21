@@ -2,6 +2,8 @@
 
 #include "protocol/Json.h"
 
+#include <algorithm>
+
 namespace highraven
 {
 
@@ -22,6 +24,20 @@ constexpr NamedField kFields[] = {
     {"agent"_L1, &SessionFilter::agent},
 };
 
+// Ready and idle read as one, so a value of either takes both.
+bool matchesState(const SessionFilter::Field &field, SessionState state)
+{
+    if (asSeen(state) != SessionState::Idle)
+        return field.matches(toText(state));
+    const QStringList both{toText(SessionState::Idle), toText(SessionState::Ready)};
+    const auto has = [&both](const QStringList &values) {
+        return std::ranges::any_of(both, [&values](const QString &one) {
+            return values.contains(one, Qt::CaseInsensitive);
+        });
+    };
+    return !has(field.exclude) && (field.include.isEmpty() || has(field.include));
+}
+
 } // namespace
 
 bool SessionFilter::Field::matches(const QString &value) const
@@ -33,7 +49,7 @@ bool SessionFilter::Field::matches(const QString &value) const
 
 bool SessionFilter::matches(const Session &session, SessionState asOf) const
 {
-    return state.matches(toText(asOf)) && status.matches(toText(session.status.kind)) &&
+    return matchesState(state, asOf) && status.matches(toText(session.status.kind)) &&
            project.matches(session.project) && machine.matches(session.machine) &&
            account.matches(session.account) && category.matches(session.category.name) &&
            agent.matches(session.agent);

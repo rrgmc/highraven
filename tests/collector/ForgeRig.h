@@ -121,6 +121,24 @@ public:
         board->apply({event});
     }
 
+    // The session pushes tags, as Reporter tells it.
+    void push(Script &script, const QList<TagLink> &tags)
+    {
+        Event event = script.tool(board.time());
+        event.tags = tags;
+        board->apply({event});
+    }
+    // Whether the last poll asked GitHub about this commit or this tag.
+    bool asked(const QString &what)
+    {
+        const QList<FakeGitHub::Call> calls = github.takeCalls();
+        return std::ranges::any_of(calls, [&what](const FakeGitHub::Call &call) {
+            return std::ranges::any_of(call.variables, [&what](const QJsonValue &value) {
+                return value.toString() == what ||
+                       value.toString() == QStringLiteral("refs/tags/") + what;
+            });
+        });
+    }
     QList<RepoStatus> forge(const Script &script) { return board->session(script.key()).forge; }
     FakeGitHub::Repository &shop() { return github.repositories[QStringLiteral("example/shop")]; }
 

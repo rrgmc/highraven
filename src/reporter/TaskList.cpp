@@ -4,6 +4,7 @@
 #include "reporter/Text.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace highraven
 {
@@ -64,6 +65,7 @@ TaskChange wholeList(const QJsonValue &steps, const TaskFormat &format, FormatCh
 bool TaskList::apply(const TaskChange &change, Time at)
 {
     const QList<Task> before = tasks();
+    m_outlivesTurn = change.closes && change.outlivesTurn;
     if (change.closes) {
         m_isClosed = true;
         return tasks() != before;
@@ -103,6 +105,8 @@ bool TaskList::apply(const TaskChange &change, Time at)
 
 bool TaskList::beginTurn()
 {
+    if (std::exchange(m_outlivesTurn, false))
+        return false;
     if (m_tasks.isEmpty() || !(m_isClosed || isOver(m_tasks)))
         return false;
     *this = {};
@@ -121,6 +125,7 @@ QJsonObject TaskList::toJson() const
 {
     QJsonObject json{{"tasks"_L1, toJsonArray(m_tasks)}};
     put(json, "closed"_L1, m_isClosed);
+    put(json, "outlives_turn"_L1, m_outlivesTurn);
     return json;
 }
 
@@ -129,6 +134,7 @@ TaskList TaskList::fromJson(const QJsonObject &json)
     TaskList list;
     list.m_tasks = tasksFromJson(json.value("tasks"_L1).toArray());
     list.m_isClosed = json.value("closed"_L1).toBool();
+    list.m_outlivesTurn = json.value("outlives_turn"_L1).toBool();
     return list;
 }
 

@@ -23,7 +23,8 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M16 A secondary for other computers](#m16-a-secondary-for-other-computers) | M15 |
 | [ ] | [M17 Moving to a new primary](#m17-moving-to-a-new-primary) | M15 |
 | [x] | [M18 Stale task lists](#m18-stale-task-lists) | M6 (M10 is not needed) |
-| [ ] | [M19 Hours settings and idle](#m19-hours-settings-and-idle) | M6 |
+| [x] | [M19 Hours settings and idle](#m19-hours-settings-and-idle) | M6 |
+| [ ] | [M20 A second status, and work after a turn](#m20-a-second-status-and-work-after-a-turn) | M19 |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -460,3 +461,90 @@ Steps:
 4. **The documents:** [protocol.md](protocol.md#status) (the status table), [collector.md](collector.md#working-time) and [its hours](collector.md#hours-and-the-digest), and in [design.md](design.md) the status of [a session's line](design.md#a-sessions-line), its groups and the Hours row of [the panel types](design.md#panel-types).
 
 Done when a session whose turn finished reads "Idle" with a tooltip that says since when and how long it worked, its waiting time does not grow, and the tray does not count it; and when two Hours panels side by side, one with today's settings and one with waiting counted and background off, show the same day with the totals that each says it counts, and a session that only changed its summary is listed only in the first.
+
+**Built** (December 2026, Windows 11): all four steps.
+
+- **The status:** a finished turn is `idle`, or `ended`; `your_turn` is said only of a pull request. `dependsOnMe()` in `src/protocol/SessionStatus` holds the table, and the collector's status gives `depend_on_you` in place of `waiting`, which the tray's line shows as "1 session depends on you" or "2 sessions depend on you", only while there is one.
+- **The words:** the state `ready` reads "Idle", in a neutral colour, the filter has no "Ready", and the state's groups take both as one; a filter saved with `ready` still lets in a finished turn. The tooltip leaves out "(worked …)" when the session never worked.
+- **The time:** a wait is a run of waiting stretches one after the other, and counts from its start, also across the hours; a wait limit of 0 is no limit. Without `count` the collector answers as before M19 (`least` 0, and the summaries listed), so an older UI sees what it saw.
+- **The card Time:** "Count", "Longest wait" (only with waiting), the switch of the background, "An hour lists" and "Least time". A panel saved before M19 has no `count`, takes the default, and stays as saved until one of these changes. The tooltip of a session's time leaves out a time that is not there.
+- `tst_sessionstatus`, `tst_sessiontimeline`, `tst_board` (`countsWhatAnHoursPanelAsks`), `tst_api` (`countsHours`), `tst_session`, `tst_sessionlist`, `tst_collectordata`, `tst_tray`, `tst_programtrays` (`countsWhatDependsOnMe`, through the real collector), `tst_panels` (`hoursCountAsTheySay`: each setting, and two panels of the same day) and `tst_panelsettings` (`hoursSavedBeforeM19`, `timeCard`). `highraven_pictures` has `hours-two`, `filter-form-hours` and `tooltips-idle-and-hours`, and the "Idle" badges in `sessions`. Not seen yet with real sessions.
+
+## M20 A second status, and work after a turn
+
+One session's line said the wrong thing twice about whose move it was. The session coordinated subagents, and one of its pull requests had a merge conflict, which it was already resolving. Yet its line said "PR blocked", in red, and the tray counted it as depending on me. At another time the same line said "Ready" while its subagents, and waits that it had left running in the background, still ran after its turn. M20 lets a pull request's trouble wait beside the work while the session is at it, and keeps a session at work until what it left running ends. It follows M19, and is built after M17.
+
+**Every text that M20 adds or changes says what I see and decide, never the name of a state,** as in M19.
+
+### What is known of work after a turn
+
+From [claude-code.md](claude-code.md#work-in-the-background) and Claude's adapter, as of Claude Code 2.1.353:
+
+- **A subagent has hooks of its own:** `SubagentStart` and `SubagentStop`, with its `agent_id`, which every hook inside it carries too. The collector keeps those that run, so a turn that ends while one runs is `background` until the last one ends. One whose end is lost is dropped after an hour without a word from it, at the session's end, or when a new process starts.
+- **Other work has no hooks:** a command run in the background, a monitor, a workflow. `Stop` lists it in `background_tasks`, with its `type` and `status`, and the agent goes on by itself when it ends. Seen only with `claude -p` on Windows: a `sleep` was in the first `Stop`, and the list was empty in the second.
+- **Reporter sends that as `background` only with a question that can wait** (`src/reporter/SessionQueues.cpp`), so that a server left running does not keep a session at work for good. So a turn that leaves only a CI watch or a wait running reads as finished: that is why the line read "Ready" while those waits ran.
+- **Not known,** and so step 1: whether the Desktop app sends the same for subagents and commands run in the background; whether `background_tasks` lists subagents too, and with which ID; what the session sends when such work ends and it goes on by itself, and how long after; and whether a subagent in a worktree of its own reports under its parent's session. Why the subagents of that session did not count is one of these, or a subagent dropped after its hour of silence.
+
+### The second status
+
+A session is **at work** while its state is `working`, or `background` with a subagent, with a task of its own within its limit ([below](#work-that-goes-on-after-the-turn)), or with a CI wait that it armed itself.
+
+**A trouble of its pull requests depends on me only when the session is not at work.** While it is, the status says what the session does, and the trouble is a second status beside it, which does not depend on me. When the session stops and leaves the trouble, the trouble becomes the status a minute later, and depends on me.
+
+| What its pull requests or branch say | While at work, and for a minute after | Then |
+|---|---|---|
+| blocked: a failed check, a conflict, changes requested (`pr_blocked`) | the second status | the status |
+| ready to merge (`ready_to_merge`) | the second status | the status |
+| a draft, or open with no check that passed (`your_turn`) | the second status | the status |
+| work on a branch without a pull request (`not_landed`) | the second status | the status |
+| ready to merge, with a merge that the session armed itself | none: the forge merges it, and the session waits for that (`waiting`, as today) | the same |
+| `waiting` or `merged` | none: the repository's chip says it | the status, as today |
+
+- **Beside a question or an error** the second status shows too, so I see both.
+- **The grace** is one minute from the start of the state that ended the work (`pr_after_work` in the [rules](collector.md#clocks), `0` for none). The agent often goes on within it, by itself. A push that mended the trouble also needs a poll to be seen, so **when a session stops, the poller asks about its open pull requests at its next tick**, not after its usual 1 or 5 minutes.
+- A trouble that comes up long after the session stopped is the status at once, as today. An ended session has no grace.
+- **A CI wait also ends at a conflict, or at requested changes,** seen in a poll since the wait began, as it ends at a failed check now: nothing that the session armed will move it then. So a merge that it armed never hides a trouble for the wait's 2 hours.
+- The status is still worked out for each answer, from the session and the clock. The tick that reads stuck spells from the clock also ends the grace, and sends the session on the stream.
+- **On the wire** a session has `status_after_work`, `{"kind", "reason", "pull", "branch"}`, beside `status`, and left out when there is none. An older UI ignores it and shows what the session does. An older collector sends the trouble as the status, as today, and no second one.
+
+**The look:**
+
+- **The second badge** follows the status's badge, with the same words ("PR blocked", "Ready to merge", "Your turn", "Not landed"): smaller, with an outline in their colour and no fill. Its outline is whole, as a broken one is "May need you". In a narrow panel it is a ring in its colour beside the state's dot.
+- **Its tooltip** says what it is and why it waits: "#123 has a conflict. The session is still at work and may fix it. If it is still there a minute after the session stops, it needs you."
+- **Once it is the status,** the tooltip says since when: "#123 has a conflict. The session stopped 3 min ago and left it."
+- **The red edge** of a blocked pull request is drawn only when it is the status. The "checks failing" badge is left out while the second badge says the same.
+- **The filter, the groups, the order and the tray** go by the status, not by the second one, since they say whose move it is. A session at work with a blocked pull request is in the group "Working". `dependsOnMe()` in `src/protocol/SessionStatus` goes by the status and stays as M19 built it, so the collector's `depend_on_you` and the tray's line ("2 sessions depend on you") do not count it.
+- The details window shows both, with the same tooltips.
+
+**Notifications** go by the status, as now, so `pr_blocked`, `ready_to_merge` and `not_landed` wait by themselves while the session is at work and during the grace. Their wait begins when the trouble becomes the status, and they tell after the minute that it held (`after`), as before: about two minutes after the stop, once. Why: a notice asks me to act, and while the session works on the trouble, my acting would cross it. If the session mends it, nothing was worth telling. `all_merged` waits for the session already. `ci_failed` and `pr_merged` stay as they are: they are news that I turned on, not my move.
+
+### Work that goes on after the turn
+
+- **Reporter says, at every turn's end, what the agent says still runs,** not only with a question that can wait:
+  - `background: true` when a task that is not a subagent is `running`, as before.
+  - `running_subagents`: how many subagents are `running`, when the agent gives `background_tasks`. Left out when it does not, and by other agents.
+  - Nothing else of the list leaves the machine: no command, and no description.
+- **A turn that leaves only such tasks** is `background`, and at work, until the session's own next event that says what it does, as today. **After 20 minutes without a word** (`background_stuck`) it is idle from then, not possibly stuck: a server that was left running never ends, and a wait that lasts longer wakes the session by itself. Possibly stuck would say that it needs me, which is not so. The feed says that its work in the background went quiet, as it says that a CI wait reached its cap.
+- **With a subagent,** 20 minutes of silence still make it possibly stuck, as today. So does a question that can wait still become `needs_input` after them.
+- **`running_subagents` corrects the collector's list** at the turn's end, the one moment that the agent says what runs. When the collector knows more than the agent says, those silent longest are dropped: their ends were lost. When it knows fewer, the rest count as subagents whose start was not seen, and keep the session `background`. A `subagent.end` of one that it does not know takes one of them away. The session's next turn, a turn's end that says fewer, its end, or a new process ends them all.
+- **When the work ends and the agent goes on by itself,** its next event makes it `working`. If step 1 shows that this comes as a prompt, Reporter tells it from mine by how it begins: it is no title, and it clears no CI wait.
+- Working time follows: the time in the background, up to the 20 minutes, is background time ([M19](#hours-settings)).
+
+Steps:
+
+1. **The check on real sessions,** on Windows, in the Desktop app and in a terminal, with a small probe in `probes/m20` that logs for each hook only its time, `hook_event_name`, `session_id`, `agent_id`, `agent_type` and `source`, a prompt's first tag (such as `<task-notification>`) and nothing more of it, and the `background_tasks` of a `Stop` without `command` and `description`. It writes to a scratch folder, never to the repository. Look at:
+   1. A turn that starts two subagents in the background and ends while they run: whether both `SubagentStart` come before the `Stop`, whether the `Stop` lists them as `subagent`, and whether their `id` is the `agent_id` of their hooks.
+   2. When each ends: its `SubagentStop`, then what the session sends when it goes on by itself, how long after, how its prompt begins if it has one, and the list in the next `Stop`.
+   3. The same for a command run in the background (`sleep 300`) and for a monitor that ends after the turn.
+   4. A subagent with a worktree of its own: the `session_id` and the folder of its hooks.
+   5. Breaking off the turn while a subagent runs in the background: whether it goes on, and whether its `SubagentStop` comes.
+   6. An hour of real work by a session that coordinates subagents, with today's collector beside the probe: whether it ever shows idle or possibly stuck while one of them runs, and why.
+
+   Write what is seen in [claude-code.md](claude-code.md#work-in-the-background), with the versions of Claude Code and of the app. Change the steps below where it calls for it: the subagents' IDs in place of their count when they match, and how a prompt of the agent's own is told from mine.
+2. **Reporter:** `background` at every turn's end, `running_subagents`, and the agent's own prompt. `tst_claudeadapter` goes through a `Stop` with a command running, a monitor, two subagents, a list that is empty and none at all; `tst_sessionqueues` through `background` without a question; `tst_sessioncache` through a turn that the agent goes on with by itself.
+3. **The collector, work after a turn:** the 20 minutes to idle, the feed's entry, and the correction of the subagents. `tst_staterules` and `tst_sessiontimeline` go through a turn that leaves a command (background, then idle after 20 minutes with no stuck spell), one that goes on by itself after 15 minutes, more and fewer subagents than known, and a `subagent.end` of one that was not known; `tst_scriptedday` through a turn that leaves a subagent and a command running, as the real programs; `tst_replay`'s expected board where it changes.
+4. **The collector, the second status:** at work and `status_after_work` in `src/protocol/SessionStatus`, the grace and its rule, the end of a CI wait at a conflict and at requested changes, and the poll after a stop. `tst_sessionstatus` goes through each row of the table and `dependsOnMe()` for it, beside a question, an ended session, both edges of the grace and an older collector; `tst_forgenews` through the ends of a wait; `tst_forgepoller` through the poll at the next tick after a stop; `tst_statusnews` through a trouble mended while at work (nothing told), one left (told once, a minute after it became the status) and a restart (nothing repeated); `tst_board` through the grace ended by the clock and sent on the stream; `tst_api` through the field; and the collector's settings window through the new rule.
+5. **The UI:** the second badge and its tooltips, the edge, the details window, and the status's tooltip after work. `tst_sessionrows` and `tst_sessionwindows` go through both badges and the tooltips; `tst_sessionlist` through the filter and the groups by the status; `tst_programtrays` (`countsWhatDependsOnMe`) through the tray's line, with no count while the session is at work and one after the grace. `highraven_pictures` has `sessions-second-status`, in both themes and in a narrow panel.
+6. **The documents:** in [protocol.md](protocol.md) the status with at work and `status_after_work`, the event's fields, [Background](protocol.md#background) and [Waiting on CI](protocol.md#waiting-on-ci); in [collector.md](collector.md) the clocks, the notifications and the poller; in [design.md](design.md) [a session's line](design.md#a-sessions-line); in [reporter.md](reporter.md) a turn's end; and what depends on me, in M19's [table](#depends-on-me-or-not) and in protocol.md's status, whose pull requests count only once the session stopped.
+
+Done when a session that coordinates subagents while it resolves a conflict on its pull request reads "Working", with a quiet "PR blocked" beside it, is not counted by the tray, and notifies nothing; when the same session, stopped with the conflict left, reads "PR blocked" a minute later and notifies once; and when a turn that ends with a subagent and a command running in the background reads as at work until both have ended and the session goes on, and one that left only a server running reads "Idle", not possibly stuck, 20 minutes after its last word.

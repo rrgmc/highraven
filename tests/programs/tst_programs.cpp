@@ -8,6 +8,7 @@
 #include "platform/core/PrivateFiles.h"
 #include "support/Program.h"
 #include "support/TestFolder.h"
+#include "support/Wait.h"
 
 #include <highraven/Version.h>
 
@@ -18,7 +19,6 @@
 #include <QJsonObject>
 #include <QProcessEnvironment>
 #include <QTemporaryDir>
-#include <QTest>
 
 using namespace highraven;
 

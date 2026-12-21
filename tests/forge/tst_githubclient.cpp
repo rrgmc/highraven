@@ -57,6 +57,7 @@ private slots:
     void findsThePullOfABranch();
     void leavesOutTheForksBranches();
     void tellsWhatIsNotPushed();
+    void readsATag();
     void tellsWhatTheTokenCannotSee();
     void keepsWhatTheTokenMayRead();
     void asksAgainAfterOtherErrors();
@@ -258,6 +259,42 @@ void GitHubClientTest::tellsWhatIsNotPushed()
     QCOMPARE(result.kind, Kind::Answered);
     QVERIFY(result.commit);
     QCOMPARE(result.commit->status, ForgeCommit::Status::NotPushed);
+}
+
+void GitHubClientTest::readsATag()
+{
+    FakeGitHub::Repository &shop = m_forge->repositories[u"example/shop"_s];
+    shop.tags.insert(u"v1.0.0"_s, kSha);
+    shop.tags.insert(u"v1.1.0"_s, kOther); // no checks yet
+    shop.tags.insert(u"cli/v2.0.0"_s, kSha);
+    shop.annotatedTags.insert(u"cli/v2.0.0"_s);
+    const auto tagItem = [](const QString &name) {
+        ForgeItem item;
+        item.path = u"example/shop"_s;
+        item.tag = name;
+        return item;
+    };
+    const ForgeAnswer answer = ask(
+        {tagItem(u"v1.0.0"_s), tagItem(u"v1.1.0"_s), tagItem(u"cli/v2.0.0"_s), tagItem(u"v9"_s)});
+    QCOMPARE(answer.outcome, Outcome::Answered);
+    for (const ForgeResult &result : answer.results) {
+        QCOMPARE(result.kind, Kind::Answered);
+        QVERIFY(result.tag && !result.commit && !result.pull);
+    }
+    const ForgeCommit &light = *answer.results.at(0).tag;
+    QCOMPARE(light.status, ForgeCommit::Status::Known);
+    QCOMPARE(light.sha, kSha);
+    QCOMPARE(light.checks.size(), 2);
+    QCOMPARE(light.checks.at(1).state, ForgeCheck::State::Failed);
+    QCOMPARE(answer.results.at(1).tag->sha, kOther);
+    QVERIFY(answer.results.at(1).tag->checks.isEmpty());
+    const ForgeCommit &annotated = *answer.results.at(2).tag;
+    QCOMPARE(annotated.sha, kSha);
+    QCOMPARE(annotated.checks.size(), 2);
+    QCOMPARE(answer.results.at(3).tag->status, ForgeCommit::Status::NotPushed);
+    const auto calls = m_forge->takeCalls();
+    QCOMPARE(calls.size(), 1);
+    QCOMPARE(calls.first().variables.value(u"t2"_s).toString(), u"refs/tags/cli/v2.0.0"_s);
 }
 
 void GitHubClientTest::tellsWhatTheTokenCannotSee()

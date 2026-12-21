@@ -1,13 +1,13 @@
 #include "QueueFixture.h"
 #include "reporter/SessionCommand.h"
 #include "reporter/SessionQueues.h"
+#include "support/Wait.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QSemaphore>
 #include <QSignalSpy>
-#include <QTest>
 
 #include <memory>
 
@@ -47,6 +47,8 @@ private slots:
     void holdsATurnsEnd();
     void holdsNoLongerThanNeeded();
     void aQuestionCanWaitForWork();
+    void aWatchWaitsOnCi();
+    void namesPushedTags();
     void theHoldEnds();
     void subagentsToolsHoldNothing();
     void waitsForTheLastReply();
@@ -312,6 +314,63 @@ void SessionQueuesTest::aQuestionCanWaitForWork()
     QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s4"_s);
     QVERIFY(!last().needs);
     QVERIFY(!last().background);
+}
+
+void SessionQueuesTest::namesPushedTags()
+{
+    m_fixture->write(u"shop/.git/HEAD"_s, "ref: refs/heads/main\n");
+    m_options.askForRemote = [](const QString &folder) {
+        return std::optional(u"git@github.com:example/"_s + QFileInfo(folder).fileName() +
+                             u".git"_s);
+    };
+    start(m_options); // whose tool ends are throttled, which a push must pass
+    const QString shop = m_fixture->at(u"shop"_s);
+    const auto bash = [&](int id, const char *command) {
+        take(hook(id, u"PostToolUse"_s,
+                  {{"cwd"_L1, shop},
+                   {"tool_name"_L1, "Bash"_L1},
+                   {"tool_input"_L1, QJsonObject{{"command"_L1, QLatin1StringView(command)}}}},
+                  u"s1"_s, kMorning.addSecs(id)));
+    };
+    take(hook(1, u"UserPromptSubmit"_s, {{"cwd"_L1, shop}}));
+    bash(2, "git status");
+    bash(3, "git status");
+    bash(4, "git tag -a v1.7.0 -m v1.7.0 && git push -q origin v1.7.0");
+    QTRY_VERIFY(isDone() && m_handled.size() == 4);
+    QCOMPARE(m_fixture->sink.types(), u"turn.start tool.end"_s); // only the push
+    const Event &pushed = m_fixture->sink.events.last();
+    QCOMPARE(pushed.type, EventType::ToolEnd);
+    QCOMPARE(pushed.tags, (QList<TagLink>{{u"github.com/example/shop"_s, u"v1.7.0"_s}}));
+    QCOMPARE(Event::fromJson(pushed.toJson())->tags, pushed.tags);
+}
+
+void SessionQueuesTest::aWatchWaitsOnCi()
+{
+    const auto endOf = [&](const QString &session, const QJsonArray &tasks) {
+        take(hook(1, u"UserPromptSubmit"_s, {}, session));
+        take(hook(2, u"Stop"_s,
+                  {{"last_assistant_message"_L1, "Waiting for the run."_L1},
+                   {"background_tasks"_L1, tasks}},
+                  session, kMorning.addSecs(1)));
+    };
+    const auto last = [&] { return m_fixture->sink.events.last(); };
+    const auto task = [](const char *command) {
+        return QJsonObject{{"type"_L1, "shell"_L1},
+                           {"status"_L1, "running"_L1},
+                           {"command"_L1, QLatin1StringView(command)}};
+    };
+    endOf(u"s1"_s, {task("gh run watch 7 --exit-status")});
+    QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s1"_s);
+    QCOMPARE(last().waitPr, u"run"_s);
+    QVERIFY(!last().background);
+
+    endOf(u"s2"_s, {task("gh pr checks 4 --watch"), task("gh run watch 7")});
+    QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s2"_s);
+    QCOMPARE(last().waitPr, u"ci"_s);
+
+    endOf(u"s3"_s, {task("npm run dev")});
+    QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s3"_s);
+    QVERIFY(last().waitPr.isEmpty());
 }
 
 void SessionQueuesTest::holdsNoLongerThanNeeded()
@@ -617,6 +676,18 @@ void SessionQueuesTest::followsTheTasks()
     QCOMPARE(told(), u"nothing"_s);
     QVERIFY(send(u"UserPromptSubmit"_s, {{"prompt"_L1, "And now"_L1}}));
     QCOMPARE(told(), QString()); // an empty list
+
+    // One that stops for my answer is ticked off too, and kept for the turn of the answer.
+    QVERIFY(tool(plan, {{"items"_L1, QJsonArray{step(u"Build"_s, u"in_progress"_s),
+                                                step(u"Ship"_s, u"pending"_s)}}}));
+    QVERIFY(tool(u"mcp__ccd_turn__wrap_up"_s,
+                 {{"ask"_L1, "Ship it?"_L1}, {"recap"_L1, "Built."_L1}, {"blocked"_L1, true}}));
+    QCOMPARE(told(), u"Build completed, Ship completed"_s);
+    QVERIFY(send(u"Stop"_s, {}));
+    QVERIFY(send(u"UserPromptSubmit"_s, {{"prompt"_L1, "Yes"_L1}}));
+    QCOMPARE(told(), u"nothing"_s);
+    QVERIFY(tool(plan, {{"advance"_L1, true}}));
+    QCOMPARE(told(), u"Build completed, Ship in_progress"_s);
 }
 
 // A tool that writes in another way costs what it said, and no event.

@@ -142,6 +142,25 @@ CommitStatus CommitStatus::fromJson(const QJsonObject &json)
             json.value("status"_L1).toString(), timeAt(json, "polled_at"_L1)};
 }
 
+QJsonObject TagStatus::toJson() const
+{
+    QJsonObject json;
+    put(json, "name"_L1, name);
+    put(json, "url"_L1, url);
+    put(json, "sha"_L1, sha);
+    putChecks(json, checks);
+    put(json, "status"_L1, status);
+    put(json, "polled_at"_L1, polledAt);
+    return json;
+}
+
+TagStatus TagStatus::fromJson(const QJsonObject &json)
+{
+    return {json.value("name"_L1).toString(),   json.value("url"_L1).toString(),
+            json.value("sha"_L1).toString(),    checksAt(json),
+            json.value("status"_L1).toString(), timeAt(json, "polled_at"_L1)};
+}
+
 QJsonObject RepoStatus::toJson() const
 {
     QJsonObject json;
@@ -152,6 +171,8 @@ QJsonObject RepoStatus::toJson() const
         json.insert("pulls"_L1, toJsonArray(pulls));
     if (commit)
         json.insert("commit"_L1, commit->toJson());
+    if (!tags.isEmpty())
+        json.insert("tags"_L1, toJsonArray(tags));
     return json;
 }
 
@@ -164,6 +185,7 @@ RepoStatus RepoStatus::fromJson(const QJsonObject &json)
     status.pulls = fromJsonArray<PullStatus>(json.value("pulls"_L1).toArray());
     if (json.value("commit"_L1).isObject())
         status.commit = CommitStatus::fromJson(json.value("commit"_L1).toObject());
+    status.tags = fromJsonArray<TagStatus>(json.value("tags"_L1).toArray());
     return status;
 }
 
@@ -171,9 +193,12 @@ bool hasFailingChecks(const QList<RepoStatus> &repos)
 {
     return std::ranges::any_of(repos, [](const RepoStatus &repo) {
         return (repo.commit && !repo.commit->isOnDefaultBranch && hasFailed(repo.commit->checks)) ||
-               std::ranges::any_of(repo.pulls, [](const PullStatus &pull) {
-                   return pull.isOpen() && hasFailed(pull.checks);
-               });
+               std::ranges::any_of(repo.pulls,
+                                   [](const PullStatus &pull) {
+                                       return pull.isOpen() && hasFailed(pull.checks);
+                                   }) ||
+               std::ranges::any_of(repo.tags,
+                                   [](const TagStatus &tag) { return hasFailed(tag.checks); });
     });
 }
 

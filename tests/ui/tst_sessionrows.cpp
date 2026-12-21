@@ -246,6 +246,76 @@ private slots:
         QVERIFY(pillsAt(1400).empty());
     }
 
+    // A release: the tag, coloured by its checks, which take the place of its commit's.
+    void showsATag()
+    {
+        using Repos = SessionParts::Repos;
+        const Time now = timeFromText(u"2026-03-02T10:00:00Z");
+        Session session;
+        Repo repo;
+        repo.dir = ".";
+        repo.repo = "github.com/example/shop";
+        repo.branch = "main";
+        repo.touchedAt = now;
+        session.repos = {repo};
+        Checks running;
+        running.state = "running";
+        running.total = running.running = 2;
+        CommitStatus commit;
+        commit.sha = QString(40, u'a');
+        commit.isOnDefaultBranch = true;
+        commit.checks = running;
+        TagStatus tag;
+        tag.name = "v1.7.0";
+        tag.url = "https://github.com/example/shop/releases/tag/v1.7.0";
+        tag.sha = commit.sha;
+        tag.checks = running;
+        RepoStatus status;
+        status.dir = ".";
+        status.repo = repo.repo;
+        status.commit = commit;
+        status.tags = {tag};
+        session.forge = {status};
+        const auto draw = [&](Repos which) {
+            RowDrawing drawing;
+            const RowStyle style{QFont(), QPalette()};
+            RowLine line(drawing, style, 0, 600, 0, 20);
+            SessionParts::addRepoLine(line, session, which, 0, now);
+            return drawing.parts;
+        };
+        const auto of = [](const std::vector<RowPart> &parts, RowPart::Kind kind) {
+            std::vector<RowPart> found;
+            std::ranges::copy_if(parts, std::back_inserter(found),
+                                 [kind](const RowPart &part) { return part.kind == kind; });
+            return found;
+        };
+        std::vector<RowPart> parts = draw(Repos::All);
+        QCOMPARE(of(parts, RowPart::Kind::Badge).size(), size_t(1));
+        const RowPart chip = of(parts, RowPart::Kind::Badge).front();
+        QCOMPARE(chip.text, QStringLiteral("v1.7.0"));
+        QCOMPARE(chip.colour, rowcolours::busy);
+        QCOMPARE(chip.link, QUrl(tag.url));
+        QVERIFY(chip.toolTip.contains("checks running"));
+        QCOMPARE(of(parts, RowPart::Kind::Segments).size(), size_t(1)); // not the commit's too
+
+        session.forge[0].tags[0].checks->running = 0;
+        session.forge[0].tags[0].checks->failed = 2;
+        QCOMPARE(of(draw(Repos::All), RowPart::Kind::Badge).front().colour, rowcolours::bad);
+        QVERIFY(hasFailingChecks(session.forge));
+        QCOMPARE(SessionParts::failingToolTip(session), QStringLiteral("A check failed"));
+        session.forge[0].tags[0].url = "javascript:alert(1)";
+        QCOMPARE(of(draw(Repos::All), RowPart::Kind::Badge).front().link, QUrl());
+
+        // Only a release that goes on keeps a repository the session left in the list.
+        session.repos.clear();
+        session.forge[0].dir.clear();
+        session.forge[0].commit.reset();
+        QCOMPARE(SessionParts::repoLines(session, Repos::Active), 0);
+        session.forge[0].tags[0].checks->running = 1;
+        QCOMPARE(SessionParts::repoLines(session, Repos::Active), 1);
+        QCOMPARE(SessionParts::repoLines(session, Repos::All), 1);
+    }
+
     // The list has the repositories that the session works in now, and the details window all.
     void activeRepositories()
     {
@@ -376,6 +446,43 @@ private slots:
         QCOMPARE(panel->settings().value("tasks"), QJsonValue(false));
         shown = texts();
         QVERIFY(!shown.contains("2/3") && shown.contains("Something was done."));
+    }
+
+    // A list can leave out the repositories and branches, so that a session can be one line.
+    void hidingRepositories()
+    {
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.lastPromptAt = live->now() - std::chrono::minutes(5);
+        Repo repo;
+        repo.dir = ".";
+        repo.repo = "github.com/example/shop";
+        repo.branch = "feature-branch";
+        repo.touchedAt = live->now();
+        session.repos = {repo};
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const auto arranged = [&] {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            return delegate->arrange(indexOf(list(), "Second"), 800, 800,
+                                     delegate->styleOf(*list()));
+        };
+        const auto shows = [](const RowDrawing &drawing, const QString &text) {
+            return std::ranges::any_of(
+                drawing.parts, [&](const RowPart &part) { return part.text.contains(text); });
+        };
+        const RowDrawing with = arranged();
+        QVERIFY(shows(with, "feature-branch"));
+
+        QMenu menu;
+        panel->addMenuActions(&menu);
+        actionOf(menu, "Repositories")->trigger();
+        QCOMPARE(panel->settings().value("repositories"), QJsonValue(false));
+        const RowDrawing without = arranged();
+        QVERIFY(!shows(without, "feature-branch"));
+        QVERIFY(without.height < with.height);
+        QCOMPARE(delegate->heightOf(indexOf(list(), "Second"), 800, delegate->styleOf(*list())),
+                 without.height);
     }
 
     // Where the work starts from says nothing while it goes on in a worktree.

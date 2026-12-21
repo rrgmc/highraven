@@ -99,20 +99,24 @@ bool isSame(const SessionFilter &a, const SessionFilter &b)
 
 bool isSame(const FilterSettings &a, const FilterSettings &b)
 {
-    return isSame(a.filter, b.filter) && a.columns == b.columns;
+    return isSame(a.filter, b.filter) && a.columns == b.columns &&
+           a.count.value_or(HoursCount()) == b.count.value_or(HoursCount());
 }
 
 bool isSame(const SessionListSettings &a, const SessionListSettings &b)
 {
     return isSame(a.filter, b.filter) && a.group == b.group && a.order == b.order &&
-           a.tasks == b.tasks && a.summaries == b.summaries && a.ended == b.ended &&
-           a.archived == b.archived;
+           a.tasks == b.tasks && a.summaries == b.summaries && a.repositories == b.repositories &&
+           a.ended == b.ended && a.archived == b.archived;
 }
 
 FilterSettings FilterSettings::fromJson(const QJsonObject &json)
 {
+    std::optional<HoursCount> count;
+    if (const QJsonValue value = json.value("count"_L1); value.isObject())
+        count = HoursCount::fromJson(value.toObject());
     return {SessionFilter::fromJson(json.value("filter"_L1).toObject()),
-            levelsAt(json, "columns"_L1), json};
+            levelsAt(json, "columns"_L1), count, json};
 }
 
 QJsonObject FilterSettings::toJson() const
@@ -123,6 +127,8 @@ QJsonObject FilterSettings::toJson() const
         json.remove("columns"_L1);
     else
         json.insert("columns"_L1, highraven::toJson(columns));
+    if (count)
+        json.insert("count"_L1, count->toJson());
     return json;
 }
 
@@ -222,6 +228,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
         fromText(kSessionOrders, json.value("order"_L1).toString()).value_or(settings.order);
     settings.tasks = json.value("tasks"_L1).toBool(settings.tasks);
     settings.summaries = json.value("summaries"_L1).toBool(settings.summaries);
+    settings.repositories = json.value("repositories"_L1).toBool(settings.repositories);
     settings.ended = json.value("ended"_L1).toBool(settings.ended);
     settings.archived = json.value("archived"_L1).toBool(settings.archived);
     settings.collapsed = textsAt(json, "collapsed"_L1);
@@ -236,6 +243,7 @@ QJsonObject SessionListSettings::toJson() const
     json.insert("order"_L1, toText(order));
     json.insert("tasks"_L1, tasks);
     json.insert("summaries"_L1, summaries);
+    json.insert("repositories"_L1, repositories);
     json.insert("ended"_L1, ended);
     json.insert("archived"_L1, archived);
     if (collapsed.isEmpty())

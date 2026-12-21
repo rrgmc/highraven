@@ -10,7 +10,8 @@ run-name: >-
 on:
   push:
     branches: [master]
-  # labeled/unlabeled: the label ci:full runs every platform; adding or removing it re-runs CI.
+  # labeled/unlabeled: the label ci:full runs every platform, and ci:sanitizers the sanitizers;
+  # adding or removing one re-runs CI.
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
   # The merge queue's runs, when the repository turns the queue on; they run every platform.
@@ -39,10 +40,29 @@ jobs:
     with:
       version-files: CMakeLists.txt
       # What no build or test reads. The installers and the archives are only made and tried by the
-      # release, and sanitizers.yml uses tools/linux. packaging/linux/desktop has a test.
+      # release. packaging/linux/desktop has a test.
       ignore: >-
-        Taskfile.yml .clang-format .dockerignore licenses/ probes/ tools/linux/
+        Taskfile.yml .clang-format .dockerignore licenses/ probes/
         packaging/macos/ packaging/windows/ packaging/linux/*.sh packaging/linux/Dockerfile*
+      # tools/linux is only the sanitizers' container: a component, so that it builds nothing else.
+      components: |
+        sanitizers: tools/linux/
+      # The code where threads and waits live, its tests, and what sets the sanitizers up: changing it
+      # runs the sanitizers on a pull request. The hook, Reporter, the collector and what they share
+      # (paired, platform/core, protocol); forge and notices, which run calls on threads of their own;
+      # platform/channel, the waits between programs; the headless programs' mains; and the tests
+      # that start the programs (handover, programs, support). Not the UI, tray, discovery, secure or
+      # notify, which only sleep or run in one thread. A group takes one line per entry: hence the
+      # repeated name.
+      groups: |
+        sanitizers: src/hook src/reporter src/collector src/paired src/platform/core src/protocol
+        sanitizers: src/forge src/notices src/platform/channel
+        sanitizers: apps/highraven-hook apps/highraven-reporter apps/highraven-collector
+        sanitizers: tests/hook tests/reporter tests/collector tests/paired tests/platform_core
+        sanitizers: tests/protocol tests/forge tests/notices tests/platform_channel tests/handover
+        sanitizers: tests/programs tests/support
+        sanitizers: tools/linux/ scripts/setup.sh CMakePresets.json cmake/HighRavenTargets.cmake
+        sanitizers: .github/workflows/sanitizers.yml
       # Code only some platforms compile: changing it runs them on a pull request, as the computer
       # it was written on may not build it. The _posix files are both Linux's and macOS's.
       platforms: |
@@ -89,6 +109,17 @@ jobs:
         ninja-build libssl-dev libgssapi-krb5-2 libdbus-1-3 libegl-dev libfontconfig1 libfreetype6
         libgl-dev libopengl-dev libxkbcommon0 fonts-dejavu-core
 
+  # The address and the thread sanitizers, on Linux, on a pull request that changes the group above
+  # or has the label ci:sanitizers (ci:full also turns the group on). Never in the merge queue: they
+  # take about an hour; master runs them daily. Their result counts in CI result.
+  sanitizers:
+    needs: changes
+    if: >-
+      github.event_name == 'pull_request'
+      && (contains(fromJSON(needs.changes.outputs.groups), 'sanitizers')
+          || contains(github.event.pull_request.labels.*.name, 'ci:sanitizers'))
+    uses: ./.github/workflows/sanitizers.yml
+
   # Fragments in changelog.d/; passes when the repository keeps none.
   changelog:
     needs: changes
@@ -99,7 +130,7 @@ jobs:
   # touching the protection: list every other job in needs.
   ci-result:
     name: CI result
-    needs: [changes, build, changelog]
+    needs: [changes, build, sanitizers, changelog]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
