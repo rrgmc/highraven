@@ -563,6 +563,15 @@ struct Pictures {
             connecting.showNumber("123456", home);
             take(connecting, name("connect-number"));
             connecting.hide();
+            // "Work without it too", where this computer's collector ran before.
+            ConnectDialog asSecondary(paths);
+            asSecondary.offerSecondary(
+                {.wasUsed = true, .become = [](const KnownCollector &) { return QString(); }});
+            asSecondary.show();
+            asSecondary.showFound({{key('a'), home, "1.0", true, false, {place}}}, {});
+            asSecondary.findChild<QAbstractButton *>("secondary")->click();
+            take(asSecondary, name("connect-secondary"));
+            asSecondary.hide();
             ConnectDialog none(paths);
             none.show();
             none.showFound({}, {});
@@ -621,7 +630,7 @@ struct Pictures {
                 [&](PairedList::Content &content) {
                     const auto known = [&](char of, const QString &called, bool isLocal) {
                         return KnownCollector{
-                            key(of), called, isLocal, "r", "u", HostPort{"127.0.0.1", 1}, {}};
+                            key(of), called, isLocal, "r", "u", {}, HostPort{"127.0.0.1", 1}, {}};
                     };
                     content.collectors = {known('a', home, false), known('b', "Office", false),
                                           known('c', "tower", true)};
@@ -751,6 +760,35 @@ struct Pictures {
         ofApp.showPage(ReporterSettingsDialog::kCollectorPage);
         take(ofApp, "settings-app-restart");
         ofApp.hide();
+
+        // Secondary, of a collector that this computer is paired with, which does not answer.
+        QString error;
+        PairedList(paths).change(
+            [](PairedList::Content &content) {
+                content.add({Fingerprint::ofPublicKey("home"),
+                             "Home",
+                             false,
+                             "r",
+                             "u",
+                             {},
+                             HostPort{"127.0.0.1", 1},
+                             {}});
+            },
+            &error);
+        ReporterSettingsDialog toSecondary(reporter, paths, home, &own);
+        wait([&] { return toSecondary.isLoaded(); });
+        toSecondary.show();
+        toSecondary.showPage(ReporterSettingsDialog::kCollectorPage);
+        auto *roles = toSecondary.findChild<QComboBox *>("role");
+        roles->setCurrentIndex(roles->findData(int(CollectorRole::Secondary)));
+        auto *primary = toSecondary.findChild<QComboBox *>("primary");
+        wait([&] { return !primary->itemData(0, Qt::ToolTipRole).toString().isEmpty(); });
+        take(toSecondary, "settings-app-to-secondary");
+        toSecondary.findChild<QAbstractButton *>("ok")->click();
+        const auto *change = toSecondary.findChild<QLabel *>("roleChange");
+        wait([&] { return change->text().contains("Waiting"); });
+        take(toSecondary, "settings-app-secondary-waiting");
+        toSecondary.reject();
 
         // Off, in a folder with no collector.
         const AppPaths elsewhere(folderOfThem.filePath(QStringLiteral("off")));
