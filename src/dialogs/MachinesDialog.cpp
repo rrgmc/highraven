@@ -74,6 +74,10 @@ MachinesDialog::~MachinesDialog()
 {
     if (m_client) // it may be a child of this
         m_client->stopTelling(this);
+    // And the owner's clients of answers on their way, which end as the children go, when the
+    // parts of this that they would tell are gone.
+    for (PinnedClient *owner : findChildren<PinnedClient *>(Qt::FindDirectChildrenOnly))
+        owner->stopTelling(this);
 }
 
 void MachinesDialog::showEvent(QShowEvent *event)

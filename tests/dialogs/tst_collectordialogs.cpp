@@ -98,6 +98,7 @@ private slots:
     void machines();
     void allowsASecondaryLater();
     void stepsDownForASecondary();
+    void closesWhileTheOwnerIsAsked();
     void tokens();
     void mistakesInAToken();
     void noPairingElsewhere();
@@ -636,6 +637,30 @@ void CollectorDialogsTest::stepsDownForASecondary()
     QCOMPARE(collector->stepDown().status()["then"_L1].toString(), u"secondary"_s);
     // The list says so once the answer is back.
     QTRY_VERIFY(stepDown->isHidden());
+}
+
+// Closed while the answer to the owner's request is on its way: nothing is told of it.
+void CollectorDialogsTest::closesWhileTheOwnerIsAsked()
+{
+    RunningCollector collector(folder(u"this"_s), u"Home"_s);
+    pairWith(collector);
+    const auto client = ownerOf(collector);
+    auto dialog = std::make_unique<MachinesDialog>(client.get(), u"Home"_s,
+                                                   [&] { return ownerOf(collector); });
+    dialog->show();
+    auto *found = dialog->findChild<QTreeWidget *>(u"machines"_s);
+    QTRY_COMPARE(found->topLevelItemCount(), 1);
+    found->setCurrentItem(found->topLevelItem(0));
+    answerNext(u"confirmSecondary"_s, QMessageBox::AcceptRole);
+    button(*dialog, u"secondary"_s)->click();
+    // The request has gone, and nothing has answered it yet.
+    QVERIFY(dialog->findChild<PinnedClient *>(QString(), Qt::FindDirectChildrenOnly));
+    dialog.reset(); // which ends the request too
+    // Another one goes on as before.
+    MachinesDialog again(client.get(), u"Home"_s, [&] { return ownerOf(collector); });
+    again.show();
+    auto *listed = again.findChild<QTreeWidget *>(u"machines"_s);
+    QTRY_COMPARE(listed->topLevelItemCount(), 1);
 }
 
 void CollectorDialogsTest::tokens()
