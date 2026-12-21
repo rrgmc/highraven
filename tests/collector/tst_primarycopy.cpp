@@ -1,6 +1,7 @@
 // A secondary collector copies its primary's settings over the primary's stream (docs/one-app.md,
-// "Copying"): a whole collector in this process, with a primary that is the collector's API in this
-// process too, or a fake one for what a real one never does.
+// "Copying"), and its marks of sessions go both ways over that connection ("Sessions' marks"): a
+// whole collector in this process, with a primary that is the collector's API in this process too,
+// or a fake one for what a real one never does.
 #include "Events.h"
 #include "TestServer.h"
 #include "collector/Collector.h"
@@ -16,6 +17,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 
+#include <algorithm>
+#include <chrono>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -49,6 +52,21 @@ PrimaryConnection::Timing quick()
     return timing;
 }
 
+PrimaryMarks::Timing quickMarks()
+{
+    PrimaryMarks::Timing timing;
+    timing.afterMark = 50ms;
+    timing.every = 300ms;
+    timing.batch = 2; // so that three marks take two requests
+    return timing;
+}
+
+Time now()
+{
+    return std::chrono::time_point_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now());
+}
+
 // A secondary collector in a folder of its own, whose computer's list of collectors has its
 // primary.
 class Secondary
@@ -67,6 +85,12 @@ public:
             !writePrivateFile(m_paths.configFile(App::Collector), QJsonDocument(config).toJson(),
                               &error))
             qFatal("cannot configure the secondary: %s", qPrintable(error));
+        // Its computer's name, as the primary has it, and its Reporter names the sessions' machine.
+        if (!ensurePrivateFolder(m_paths.dataFolder(App::Reporter), &error) ||
+            !writePrivateFile(m_paths.configFile(App::Reporter),
+                              QJsonDocument(QJsonObject{{"machine"_L1, "laptop"_L1}}).toJson(),
+                              &error))
+            qFatal("cannot configure the secondary's Reporter: %s", qPrintable(error));
         putTestIdentity(m_paths.dataFolder(App::Collector), u"secondary"_s);
         KnownCollector known;
         known.id = primary;
@@ -84,6 +108,7 @@ public:
     {
         Collector::Options options;
         options.primary = quick();
+        options.marks = quickMarks();
         m_collector = std::make_unique<Collector>(m_paths, std::move(options));
         if (m_collector->start() != InstanceLock::Result::Taken)
             qFatal("the secondary does not start: %s", qPrintable(m_collector->errorString()));
@@ -105,11 +130,17 @@ public:
     }
 
     QJsonObject copy() const { return m_collector->status()["copy"_L1].toObject(); }
+    QJsonObject marks() const { return m_collector->status()["marks"_L1].toObject(); }
     QString state() const { return copy()["state"_L1].toString(); }
     QJsonObject ask(const QByteArray &path) const
     {
         return askCollector(m_paths, "GET", path).json().value_or(QJsonObject());
     }
+    int send(const QByteArray &method, const QByteArray &path, const QJsonObject &body) const
+    {
+        return askCollector(m_paths, method, path, body).status;
+    }
+    QJsonObject session(const QString &id) const { return ask("/sessions/" + id.toUtf8()); }
     QList<Category> categories() const
     {
         return Categories::fromJson(ask("/categories")).categories;
@@ -212,6 +243,7 @@ private slots:
     void changesNothingWithAMistake();
     void saysThatAnOlderPrimaryNeedsAnUpgrade();
     void waitsForAToken();
+    void sendsAndTakesMarks();
 };
 
 void PrimaryCopyTest::copiesFromItsPrimary()
@@ -321,6 +353,69 @@ void PrimaryCopyTest::waitsForAToken()
     QCOMPARE(primary.asked, 0);
     QVERIFY(laptop.giveToken("hrc_token"));
     WAIT_FOR(laptop.state() == "copied"_L1);
+}
+
+// docs/protocol.md, "Marks": the secondary sends its own, in batches, and takes the primary's.
+void PrimaryCopyTest::sendsAndTakesMarks()
+{
+    TestServer primary(TestServer::Config{"{}"});
+    const auto send = [&primary](const QByteArray &method, const QString &path,
+                                 const QJsonObject &body = {}) {
+        return primary.send(method, path, body);
+    };
+    const qint64 garden =
+        send("POST", u"/categories"_s, {{"name"_L1, "Garden"_L1}}).json["id"_L1].toInteger();
+    const qint64 work =
+        send("POST", u"/categories"_s, {{"name"_L1, "Work"_L1}}).json["id"_L1].toInteger();
+    QVERIFY(garden > 0 && work > 0);
+    QVERIFY(primary.machines.allowSecondary(1, true));
+    const auto allowed = primary.machines.askSecondary(1);
+    QVERIFY(allowed && allowed->isAllowed);
+
+    // The laptop's sessions, on both, but the third one has not reached the primary yet.
+    const Time at = now();
+    primary.board.setTime(at);
+    Script one(u"one"_s), two(u"two"_s), three(u"three"_s);
+    const QList<Event> events{one.start(at), two.start(at), three.start(at)};
+    primary.board->apply(events.first(2));
+    Secondary laptop(TestServer::identity().fingerprint(), primary.server.port(), allowed->token);
+    laptop.start();
+    QJsonArray posted;
+    for (const Event &event : events)
+        posted.append(event.toJson());
+    QCOMPARE(laptop.send("POST", "/events", {{"events"_L1, posted}}), 200);
+    WAIT_FOR(laptop.state() == "copied"_L1);
+
+    // Made on the secondary: they reach the primary, in two requests.
+    QCOMPARE(laptop.send("PUT", "/sessions/claude:one/archived", {{"archived"_L1, true}}), 204);
+    QCOMPARE(laptop.send("PUT", "/sessions/claude:two/category", {{"category"_L1, work}}), 204);
+    QCOMPARE(laptop.send("PUT", "/sessions/claude:three/category", {{"category"_L1, garden}}), 204);
+    WAIT_FOR(primary.board->session(one.key()).archived &&
+             primary.board->session(two.key()).category.id == work);
+    WAIT_FOR(!laptop.marks()["synced_at"_L1].toString().isEmpty());
+    QCOMPARE(laptop.marks()["error"_L1].toString(), QString());
+
+    // The primary did not know the third session: its mark is sent again once it does.
+    primary.board->apply({events.last()});
+    WAIT_FOR(primary.board->session(three.key()).category.id == garden);
+
+    // Made later on the primary: it reaches the secondary.
+    primary.board.setTime(now() + 1min);
+    QCOMPARE(send("PUT", u"/sessions/claude:one/archived"_s, {{"archived"_L1, false}}).status, 204);
+    WAIT_FOR(!laptop.session(one.key())["archived"_L1].toBool());
+
+    // Made on the primary at the time of the secondary's: the primary's counts on both.
+    const QList<SessionMark> marks = primary.board->marksAfter(0, u"laptop"_s).marks;
+    const auto made = std::ranges::find_if(marks, [&two](const SessionMark &mark) {
+        return mark.session == two.key() && mark.kind == SessionMark::Kind::Category;
+    });
+    QVERIFY(made != marks.end() && made->category == work);
+    primary.board.setTime(made->at);
+    QCOMPARE(send("PUT", u"/sessions/claude:two/category"_s, {{"category"_L1, garden}}).status,
+             204);
+    WAIT_FOR(laptop.session(two.key())["category"_L1]["id"_L1].toInteger() == garden);
+    QCOMPARE(primary.board->session(two.key()).category.id, garden);
+    QCOMPARE(primary.board->sessions(true).size(), 3);
 }
 
 QTEST_GUILESS_MAIN(PrimaryCopyTest)

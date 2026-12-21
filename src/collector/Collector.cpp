@@ -11,10 +11,12 @@
 #include "collector/Ntfy.h"
 #include "collector/PairingDesk.h"
 #include "collector/PrimaryCopy.h"
+#include "collector/PrimaryMarks.h"
 #include "collector/QtHttpServer.h"
 #include "collector/SettingsCopy.h"
 #include "collector/SettingsDesk.h"
 #include "discovery/DiscoveryResponder.h"
+#include "paired/PairedList.h"
 #include "platform/channel/AutostartCommand.h"
 #include "platform/channel/ProgramChannel.h"
 #include "platform/core/PrivateFiles.h"
@@ -75,6 +77,7 @@ Collector::Collector(const AppPaths &paths, Options options, QObject *parent)
 Collector::~Collector()
 {
     // Before what it copies into.
+    m_primaryMarks.reset();
     m_primaryCopy.reset();
     m_primary.reset();
     m_settingsCopy.reset();
@@ -110,6 +113,7 @@ InstanceLock::Result Collector::start()
     if (taken != InstanceLock::Result::Taken)
         return taken;
     const auto fail = [this] {
+        m_primaryMarks.reset();
         m_primaryCopy.reset();
         m_primary.reset();
         m_settingsCopy.reset();
@@ -166,9 +170,17 @@ void Collector::copyFromPrimary(const CollectorConfig &config)
                                                     config.primary->name, m_options.primary);
     m_settingsCopy = std::make_unique<SettingsCopy>(m_paths, config.primary->fingerprint, *m_board,
                                                     *m_settings, *m_forges);
-    m_primaryCopy =
-        std::make_unique<PrimaryCopy>(*m_primary, *m_settingsCopy, *m_settings,
-                                      config.primary->name, Board::defaultSettings().clock);
+    const auto clock = Board::defaultSettings().clock;
+    m_primaryCopy = std::make_unique<PrimaryCopy>(*m_primary, *m_settingsCopy, *m_settings,
+                                                  config.primary->name, clock);
+    // The primary knows this computer by the name that it paired with: the one that its Reporter
+    // has in its config.json, beside the list of collectors, or else the system's. Its Reporter
+    // names the sessions' machine so too.
+    m_primaryMarks = std::make_unique<PrimaryMarks>(
+        *m_primary, *m_board, config.primary->fingerprint.toString(), config.primary->name,
+        machineName(m_paths), m_options.marks, clock);
+    connect(m_primaryCopy.get(), &PrimaryCopy::answered, m_primaryMarks.get(),
+            &PrimaryMarks::syncNow);
     m_primary->start();
 }
 
@@ -453,6 +465,9 @@ QJsonObject Collector::status() const
     // A secondary's copy of its primary's settings.
     if (m_primaryCopy)
         status.insert("copy"_L1, m_primaryCopy->status());
+    // And of its marks of sessions.
+    if (m_primaryMarks)
+        status.insert("marks"_L1, m_primaryMarks->status());
     QString error = m_clockError;
     try {
         const QList<Session> sessions = m_board->sessions(false);

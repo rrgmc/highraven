@@ -439,6 +439,7 @@ void Board::setArchived(const QString &id, bool archived)
     found.unarchivedAt = unarchivedAt;
     found.marks = marks;
     emit sessionsChanged({id});
+    emit markMade();
 }
 
 void Board::setSessionCategory(const QString &id, std::optional<qint64> categoryId)
@@ -459,6 +460,7 @@ void Board::setSessionCategory(const QString &id, std::optional<qint64> category
     found.categoryId = category;
     found.marks = marks;
     emit sessionsChanged({id});
+    emit markMade();
 }
 
 bool Board::isOf(const Member &member, const QString &machine)
@@ -543,8 +545,8 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
             if (tie == Tie::KeepOwn) {
                 const std::optional<qint64> category =
                     change.isCategoryManual ? std::optional(change.categoryId) : std::nullopt;
-                change.isToTell |= isArchive ? mark.archived != change.marks.archived
-                                             : mark.category != category;
+                change.isToTell |=
+                    isArchive ? mark.archived != change.marks.archived : mark.category != category;
             }
             continue;
         }
@@ -578,8 +580,7 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
             const Member &member = m_members.at(id);
             // A tie taken from the primary can change the category alone.
             if (!change.isToTell && change.marks == member.marks &&
-                change.archived == member.archived &&
-                change.unarchivedAt == member.unarchivedAt &&
+                change.archived == member.archived && change.unarchivedAt == member.unarchivedAt &&
                 change.isCategoryManual == member.isCategoryManual &&
                 change.categoryId == member.categoryId)
                 continue;

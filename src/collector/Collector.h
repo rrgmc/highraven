@@ -1,6 +1,7 @@
 #pragma once
 
 #include "collector/PrimaryConnection.h"
+#include "collector/PrimaryMarks.h"
 #include "platform/core/Autostart.h"
 #include "platform/core/EcAppLog.h"
 #include "platform/core/InstanceLock.h"
@@ -52,6 +53,8 @@ public:
         std::chrono::milliseconds forgeTick = std::chrono::seconds(15);
         // A secondary's, of its connection to the primary.
         PrimaryConnection::Timing primary = {};
+        // And of the marks of sessions that go over it.
+        PrimaryMarks::Timing marks = {};
     };
     // The real ones, as far as this copy may have them.
     static Options systemOptions(const AppPaths &paths);
@@ -100,7 +103,7 @@ private:
     QString whyNotAt(const CollectorConfig &config) const;
     // The rules, notify and ntfy of `config`, at once.
     void takeShared(const CollectorConfig &config);
-    // A secondary's: the connection to its primary, and what it copies over it.
+    // A secondary's: the connection to its primary, what it copies over it, and the marks.
     void copyFromPrimary(const CollectorConfig &config);
 
     const AppPaths m_paths;
@@ -132,6 +135,7 @@ private:
     std::unique_ptr<PrimaryConnection> m_primary;
     std::unique_ptr<SettingsCopy> m_settingsCopy;
     std::unique_ptr<PrimaryCopy> m_primaryCopy;
+    std::unique_ptr<PrimaryMarks> m_primaryMarks;
     qint64 m_sentToPhone = 0; // the last notice
     QTimer m_tick;
     QTimer m_guess; // for the moment at which a silent tool counts as waiting
