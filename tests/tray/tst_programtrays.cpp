@@ -1239,25 +1239,31 @@ void ProgramTraysTest::followsItsCollectorThatSteppedDown()
     QVERIFY(local);
 
     // Another computer pairs with it, and its collector is a secondary of it.
+    const std::unique_ptr<PinnedClient> owner = PairMachineDialog::ownerOf(*m_paths);
+    QVERIFY(owner);
     const TestFolder other;
     const AppPaths laptop(other.path());
     {
         PairMachineDialog allowing(PairMachineDialog::ownerOf(*m_paths));
         allowing.show();
+        // The window opens pairing as it shows, which takes a request.
+        QVERIFY(waitUntil(
+            [&] {
+                return call(*owner, "GET", "/pairing").json().value_or(QJsonObject())["open"_L1] ==
+                       QJsonValue(true);
+            },
+            kLong));
         CollectorPairer pairer(laptop);
         QObject::connect(&pairer, &CollectorPairer::numberReady, &pairer,
                          &CollectorPairer::confirm);
         bool paired = false;
         QObject::connect(&pairer, &CollectorPairer::paired, &pairer, [&paired] { paired = true; });
-        auto *yes = allowing.findChild<QPushButton *>(u"allow"_s);
-        QTRY_VERIFY_WITH_TIMEOUT(allowing.findChild<QPushButton *>(u"allow"_s), kLongMs);
         QVERIFY(pairer.connectTo(u"127.0.0.1:%1"_s.arg(local->port)));
+        auto *yes = allowing.findChild<QPushButton *>(u"allow"_s);
         QTRY_VERIFY_WITH_TIMEOUT(yes->isVisible() && yes->isEnabled(), kLongMs);
         yes->click();
         QVERIFY(waitUntil([&paired] { return paired; }, kLong));
     }
-    const std::unique_ptr<PinnedClient> owner = PairMachineDialog::ownerOf(*m_paths);
-    QVERIFY(owner);
     const QJsonArray machines =
         call(*owner, "GET", "/machines").json().value_or(QJsonObject())["machines"_L1].toArray();
     qint64 id = 0;
