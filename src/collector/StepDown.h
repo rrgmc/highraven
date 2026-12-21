@@ -57,7 +57,7 @@ public:
     // `running` is what the collector started with: a `replaced_by` there means that it has
     // stepped down already. `machines` must outlive this.
     StepDown(const AppPaths &paths, Machines &machines, const CollectorConfig &running, Clock clock,
-             Timing timing = {}, QObject *parent = nullptr);
+             Timing timing, QObject *parent = nullptr);
 
     // The secondary of `machine` asks, with `since` once it took this one's place. Throws a
     // RequestError when its collector has not named itself.

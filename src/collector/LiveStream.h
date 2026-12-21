@@ -109,7 +109,7 @@ private:
     void note(Change change);
     // Ends the streams of the machine whose access `matches`, after `event`.
     void endFor(qint64 machine, const QByteArray &event, bool (*matches)(const Client &client),
-                const QJsonObject &data = {});
+                const QJsonObject &data = QJsonObject());
     void gather();
     void flush();
     void flushTo(Client &client, QHash<QString, QByteArray> &sessions);
