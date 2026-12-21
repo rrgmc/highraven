@@ -113,7 +113,9 @@ esac
 END
 cat > "$BASE/bin/open" << 'END'
 echo "open $(basename "$1")" >> "$BASE/log"
-pgrep -f "^$1/" > /dev/null || "$BASE/bin/begin" "$1" # one that runs only shows its window
+# One that runs only shows its window. The headless collector in Reporter's app is not the app.
+for program in "$1"/Contents/MacOS/*; do main=$program; done
+pgrep -f "^$main( |\$)" > /dev/null || "$BASE/bin/begin" "$1"
 END
 cat > "$BASE/bin/pkgutil" << 'END'
 if [ "$1" = --pkgs ]; then
@@ -123,6 +125,9 @@ if [ "$1" = --pkgs ]; then
 else
     echo "$*" >> "$BASE/log"
 fi
+END
+cat > "$BASE/bin/dscl" << 'END'
+echo "NFSHomeDirectory: $BASE/home"
 END
 cat > "$BASE/bin/begin" << 'END'
 # An app, under the name that the system gives a started one.
@@ -137,6 +142,7 @@ echo "$(basename "$0") $*" >> "$BASE/log"
 case "$*" in
 stop | quit) [ -f "$BASE/stubborn" ] || pkill -f "^$(dirname "$0")/" ;;
 "autostart on") "$BASE/bin/begin" "${0%/Contents/*}" ;;
+run) exec -a "$0" sleep 600 ;; # the headless collector
 uninstall) [ ! -f "$BASE/keeps-hooks" ] ;;
 esac
 exit
@@ -165,7 +171,8 @@ put_old() { # <folder>: the collector's own app of 0.4.0
 clean() {
     pkill -f "^$BASE/"
     while pgrep -f "^$BASE/" > /dev/null; do sleep 0.1; done
-    (cd "$BASE" && rm -rf Applications Library log has-job refuses stubborn keeps-hooks old-receipts)
+    (cd "$BASE" && rm -rf Applications Library home log has-job refuses stubborn keeps-hooks \
+        old-receipts)
     mkdir -p "$APPS" "$SUPPORT"
     : > "$BASE/log"
     id -un > "$BASE/console"
@@ -175,7 +182,7 @@ script() { # as the installer does, with a folder for temporary files that is no
     (cd / && PATH="$BASE/bin:$PATH" TMPDIR="$BASE/roots" "$BASE/scripts/$1") > /dev/null 2>&1
 }
 running() {
-    pgrep -fl "^$BASE/" | sed 's/.*\/highraven-*//; s/-tray.*//; s/^ .*//; s/^$/ui/' | sort | lines
+    pgrep -fl "^$BASE/" | sed 's/.*\/highraven-*//; s/-tray.*//; s/ .*//; s/^$/ui/' | sort | lines
 }
 to_start() { lines < "$SUPPORT/to-start"; }
 logged() { sort -u "$BASE/log" | lines; }
@@ -205,7 +212,7 @@ for case in "all" "reporter" "nothing"; do
         put_old "$APPS"
         begin "$APPS/High Raven"
         begin "$APPS/High Raven Collector"
-        wanted="reporter ui"
+        wanted="collector reporter ui"
         commands="highraven quit highraven-collector stop highraven-reporter stop"
     fi
     script main/preinstall
@@ -247,6 +254,21 @@ put_old "$APPS/High Raven"
 begin "$APPS/High Raven/High Raven Collector"
 script main/preinstall
 is "from it, where the collector ran: to start" "$(to_start)" "collector reporter ui"
+clean
+put "$APPS"
+put_old "$APPS"
+begin "$APPS/High Raven Collector"
+script main/preinstall
+is "from 0.4.0, where only the collector's app ran: to start" "$(to_start)" "collector reporter"
+script finish/postinstall
+is "and Reporter's app takes it over" "$(running)" "collector reporter"
+clean
+put "$APPS"
+put_old "$APPS"
+mkdir -p "$BASE/home/Library/LaunchAgents"
+touch "$BASE/home/Library/LaunchAgents/$ID.collector.plist"
+script main/preinstall
+is "from 0.4.0, where the collector's app started at sign-in: to start" "$(to_start)" "reporter"
 clean
 put "$APPS"
 put_old "$APPS"

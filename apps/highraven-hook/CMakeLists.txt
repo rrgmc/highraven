@@ -3,6 +3,7 @@ set(CMAKE_AUTOMOC OFF)
 add_executable(highraven-hook)
 target_link_libraries(highraven-hook PRIVATE highraven_hook_core)
 highraven_compile_options(highraven-hook)
+highraven_windows_resources(highraven-hook DESCRIPTION "High Raven hook")
 target_sources(highraven-hook PRIVATE hook.cpp hook.h)
 
 if(WIN32)

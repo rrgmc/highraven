@@ -7,13 +7,13 @@ The installers for Windows and macOS and the archives for Linux are the files of
 Windows 10 (version 1809) or newer, 64 bits.
 
 1. Start `highraven-<version>-windows-x64.exe`. SmartScreen warns about a program that it does not know: choose **More info**, then **Run anyway**.
-2. Keep **Collector** ticked on the computer that is always on, which is also the one when there is only one. On a laptop it is for the time away from that one. Tick **Start the collector when I sign in** on the one that is always on; it is off at first, and the collector then runs only when you open it from the Start menu.
+2. The collector is always installed, and Reporter's app runs it where its settings say so: on the computer that is always on, which is also the one when there is only one, choose **Primary** on the page **Collector** of Reporter's settings.
 3. Leave **Start High Raven when I sign in** ticked: notifications show only while it runs. It starts without its window, beside the clock.
-4. On the last page, leave **Start High Raven** ticked. When the collector starts for the first time, Windows asks whether other computers may reach it. Allow it on private networks, or only this computer's own sessions will show.
+4. On the last page, leave **Start High Raven** ticked. When the collector starts for the first time, Windows asks whether other computers may reach it. Allow it on private networks, or only this computer's own sessions will show: until somebody answers, other computers get no answer at all. The setup cannot allow it for you, as that needs an administrator.
 
 It installs for your user alone, in `%LOCALAPPDATA%\Programs\HighRaven`, and needs no administrator. Start it from Explorer or from a terminal of your own, not from a session of the Claude Desktop app, whose programs [see folders and a registry of their own](platforms.md).
 
-To upgrade, start the setup of the new version. It stops what runs, keeps your choices, and starts Reporter and the collector again. Sessions go on, and their events wait until then. The window opens again when you press **Finish** with **Start High Raven** ticked. Up to version 0.3 Reporter showed the notifications; now High Raven does, so turn on **Start High Raven when I sign in** in its settings after that upgrade.
+To upgrade, start the setup of the new version. It stops what runs, keeps your choices, and starts Reporter and the collector again. Sessions go on, and their events wait until then. The window opens again when you press **Finish** with **Start High Raven** ticked. Up to version 0.3 Reporter showed the notifications; now High Raven does, so turn on **Start High Raven when I sign in** in its settings after that upgrade. Up to version 0.4 the collector had an app of its own: where it ran or started at sign-in, Reporter's app takes it over, and Windows asks once more about other computers, as for a new program.
 
 The collector can also run as a [Windows service](#the-collector-as-a-windows-service), with nobody signed in.
 
@@ -21,9 +21,9 @@ To remove it, use **Settings > Apps**. That takes the hooks out of the settings 
 
 ### The collector as a Windows service
 
-For a computer that is always on, where nobody may be signed in. Install High Raven with **Collector** ticked first, and leave **Start the collector when I sign in** off. Then open a terminal with **Run as administrator**:
+For a computer that is always on, where nobody may be signed in. Install High Raven first, and leave the collector **Off** on the page **Collector** of Reporter's settings. Then open a terminal with **Run as administrator**:
 
-1. With a collector that you use already, stop it from the menu of its icon and move it, so that the computers stay paired:
+1. With a collector that you use already, choose **Off** there, which stops it, and move it, so that the computers stay paired:
 
    ```powershell
    & "$env:LOCALAPPDATA\Programs\HighRaven\highraven-collector.exe" service install --move-data
@@ -39,11 +39,11 @@ After an upgrade of High Raven, give `service install` again, which the setup re
 macOS 13 or newer, Apple silicon or Intel.
 
 1. Open `highraven-<version>-macos.pkg`. It asks for an administrator's password, as it installs in `/Applications`.
-2. Choose whether this computer has a collector. Keep it on the computer that is always on, which is also the one when there is only one, and tick **Start the collector when I sign in** there. On a laptop it is for the time away from that one, and runs only when you open **High Raven Collector**.
+2. The collector is inside High Raven Reporter, which runs it where its settings say so: on the computer that is always on, which is also the one when there is only one, choose **Primary** on the page **Collector** of Reporter's settings.
 3. Leave **Start High Raven when I sign in** ticked: notifications show only while it runs. It starts without its window, in the menu bar.
 4. High Raven starts. Allow its notifications, and the connections to the local network.
 
-To upgrade, open the new one. It stops what runs, keeps your choices, and starts it again. Leaving the collector out then leaves the one that is there. What starts at sign-in is changed in the settings of each app. After an upgrade from version 0.3 or older, turn it on for High Raven, which now shows the notifications in place of Reporter.
+To upgrade, open the new one. It stops what runs, keeps your choices, and starts it again. What starts at sign-in is changed in the settings of each app. Up to version 0.4 the collector had an app of its own, which the upgrade removes: where it ran or started at sign-in, Reporter's app takes it over. After an upgrade from version 0.3 or older, turn it on for High Raven, which now shows the notifications in place of Reporter.
 
 To remove it, open **Uninstall High Raven** in the folder `/Library/Application Support/High Raven`. In the Finder, **Go > Go to Folder…** takes you there. It takes the hooks out of the settings of Claude Code, Codex and Antigravity, and the apps out of the sign-in entries first. Without that, every session shows an error for the missing program, so do not just drag the apps to the Trash.
 
@@ -104,7 +104,7 @@ tar -xzf highraven-<version>-linux-x86_64.tar.gz -C ~
 sh ~/highraven/install.sh
 ```
 
-That also puts **High Raven**, **High Raven Reporter** and **High Raven Collector** into your own menu. Start Reporter, and the collector on the computer that is always on, then High Raven. Whether they start when you sign in is in the settings of each. High Raven shows the notifications, so let it start too. GNOME shows such icons only with an extension. Without one, closing High Raven's window ends it, and `~/highraven/highraven autostart on`, `~/highraven/highraven-reporter autostart on` and `~/highraven/highraven-collector autostart on` do the same. After moving the folder, run `install-desktop.sh` in it, and put the [hooks](#the-hooks) in again.
+That also puts **High Raven** and **High Raven Reporter** into your own menu. Start Reporter, and on the computer that is always on choose **Primary** on the page **Collector** of its settings: Reporter's app then runs the collector. Start High Raven too. Whether they start when you sign in is in the settings of each. High Raven shows the notifications, so let it start too. GNOME shows such icons only with an extension. Without one, closing High Raven's window ends it, and `~/highraven/highraven autostart on` and `~/highraven/highraven-reporter autostart on` do the same. After moving the folder, run `install-desktop.sh` in it, and put the [hooks](#the-hooks) in again.
 
 A desktop nearly always has what the windows need. When one does not open, install these on Debian and Ubuntu:
 
@@ -156,7 +156,7 @@ docker exec -it highraven-collector highraven-collector pair
 
 ### Upgrading and removing
 
-To upgrade, unpack the new version and run its `install.sh`, as the first time. Unpacking changes nothing that is in use. `install.sh` then stops what runs, replaces it and starts it again, also the service of the collector, and a Reporter that you had stopped stays stopped. Sessions go on, and their events wait until then.
+To upgrade, unpack the new version and run its `install.sh`, as the first time. Unpacking changes nothing that is in use. `install.sh` then stops what runs, replaces it and starts it again, also the service of the collector, and a Reporter that you had stopped stays stopped. Up to version 0.4 the desktop's collector had an app of its own: where it ran or started at sign-in, Reporter's app takes it over. Sessions go on, and their events wait until then.
 
 To remove it, run `uninstall.sh` in its folder, such as `sh ~/highraven-reporter/uninstall.sh`. It takes the hooks out of the settings of Claude Code, Codex and Antigravity first, and the programs out of the menu. For the service of the collector, do this before:
 
