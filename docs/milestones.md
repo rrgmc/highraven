@@ -23,7 +23,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M16 A secondary for other computers](#m16-a-secondary-for-other-computers) | M15 |
 | [ ] | [M17 Moving to a new primary](#m17-moving-to-a-new-primary) | M15 |
 | [x] | [M18 Stale task lists](#m18-stale-task-lists) | M6 (M10 is not needed) |
-| [ ] | [M19 Hours settings and idle](#m19-hours-settings-and-idle) | M6 |
+| [x] | [M19 Hours settings and idle](#m19-hours-settings-and-idle) | M6 |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -460,3 +460,11 @@ Steps:
 4. **The documents:** [protocol.md](protocol.md#status) (the status table), [collector.md](collector.md#working-time) and [its hours](collector.md#hours-and-the-digest), and in [design.md](design.md) the status of [a session's line](design.md#a-sessions-line), its groups and the Hours row of [the panel types](design.md#panel-types).
 
 Done when a session whose turn finished reads "Idle" with a tooltip that says since when and how long it worked, its waiting time does not grow, and the tray does not count it; and when two Hours panels side by side, one with today's settings and one with waiting counted and background off, show the same day with the totals that each says it counts, and a session that only changed its summary is listed only in the first.
+
+**Built** (December 2026, Windows 11): all four steps.
+
+- **The status:** a finished turn is `idle`, or `ended`; `your_turn` is said only of a pull request. `dependsOnMe()` in `src/protocol/SessionStatus` holds the table, and the collector's status gives `depend_on_you` in place of `waiting`, which the tray's line shows as "1 session depends on you" or "2 sessions depend on you", only while there is one.
+- **The words:** the state `ready` reads "Idle", in a neutral colour, the filter has no "Ready", and the state's groups take both as one; a filter saved with `ready` still lets in a finished turn. The tooltip leaves out "(worked …)" when the session never worked.
+- **The time:** a wait is a run of waiting stretches one after the other, and counts from its start, also across the hours; a wait limit of 0 is no limit. Without `count` the collector answers as before M19 (`least` 0, and the summaries listed), so an older UI sees what it saw.
+- **The card Time:** "Count", "Longest wait" (only with waiting), the switch of the background, "An hour lists" and "Least time". A panel saved before M19 has no `count`, takes the default, and stays as saved until one of these changes. The tooltip of a session's time leaves out a time that is not there.
+- `tst_sessionstatus`, `tst_sessiontimeline`, `tst_board` (`countsWhatAnHoursPanelAsks`), `tst_api` (`countsHours`), `tst_session`, `tst_sessionlist`, `tst_collectordata`, `tst_tray`, `tst_programtrays` (`countsWhatDependsOnMe`, through the real collector), `tst_panels` (`hoursCountAsTheySay`: each setting, and two panels of the same day) and `tst_panelsettings` (`hoursSavedBeforeM19`, `timeCard`). `highraven_pictures` has `hours-two`, `filter-form-hours` and `tooltips-idle-and-hours`, and the "Idle" badges in `sessions`. Not seen yet with real sessions.

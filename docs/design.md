@@ -296,7 +296,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 | **Session list** | collapsible groups, one line per session with its badges, and an optional summary line | yes | any of category, project, machine, account, status, state (and agent), in any order, or none | needs input first, status, last activity, start, or title |
 | **Activity** | the [activity feed](collector.md#activity): starts, turns, summaries, notices and ends | yes | none | newest first |
 | **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what Reporter says by itself | yes | none | newest first |
-| **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's working time, and a day picker | yes | by hour | newest first |
+| **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's time, and a day picker. Its card **Time** says what it counts and which sessions an hour lists ([M19](milestones.md#hours-settings)) | yes | by hour | newest first |
 
 - The session list also has its own switches for the current steps, summaries, ended and archived sessions, and remembers which groups are collapsed.
 - It changes things too: archive, set a category, drag a session to another category group, set a project's default category.
@@ -310,7 +310,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 ### A session's line
 
 - **Always:** the badge of [its status](protocol.md#status), the title, the category's badge in its colour (italic when it comes from the project's default), the agent, project, machine and account that its groups don't already name, and the age.
-- **The status** is what I look for: "PR blocked", "Ready to merge", "Merged", "Your turn". Its tooltip gives the reason, and the state. From [M19](milestones.md#idle) on, a finished turn reads "Idle", as a session with no prompt yet, and "Your turn" is said only of a pull request. The state that the agent reported follows in a badge of its own where it says something else, or as a dot in a narrow panel. "Needs you" and "Working" are not used there, as the state says more.
+- **The status** is what I look for: "PR blocked", "Ready to merge", "Merged", "Your turn". Its tooltip gives the reason, and the state. A finished turn reads "Idle", as a session with no prompt yet, and "Your turn" is said only of a pull request ([M19](milestones.md#idle)). Its tooltip says for how long and since when: "Idle for 25 min, since its last reply at 14:02 (worked 40 min)", or "Opened 5 min ago, no prompt yet". The state that the agent reported follows in a badge of its own where it says something else, or as a dot in a narrow panel. "Needs you" and "Working" are not used there, as the state says more.
 - **The agent, project, machine and account** are pills: an outline with the field's icon and colour, and its name in the tooltip. They are not filled, because filled badges say how a session is doing, in colours much like these. When room is short the longest are cut first, then the last are left out, and at the least the agent's icon stays.
 - **The agent's pill** has its name, since an icon alone did not tell one agent from another, and its version in the tooltip. The icon is a small drawing of our own, never its maker's logo. An agent that we have no drawing for gets a robot. The icons are in `src/ui/style/Icons.cpp`.
 - **A guessed wait** ([protocol.md](protocol.md#guessed-waits)) reads "May need you", in a broken outline instead of a filled badge, with a paler edge. Filters, groups, counts and the order treat it as one that needs input, except that "needs input first" puts it after the certain ones. The state's tooltip says what the guess is made from.
@@ -326,13 +326,13 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Possibly stuck** and **stale** badges; stale and ended rows are faded.
 - **In a narrow panel** (below 600 pixels) the category, the pills and the numbers go to a line of their own, so that the title keeps its room.
 
-Default grouping: project, then machine. Groups holding a session that needs input come first, then by name; status groups go needs you, PR blocked, ready to merge, your turn, not landed, merged, waiting, working, idle, ended; state groups go needs input, error, working, background, ready, idle, ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
+Default grouping: project, then machine. Groups holding a session that needs input come first, then by name; status groups go needs you, PR blocked, ready to merge, your turn, not landed, merged, waiting, working, idle, ended; state groups go needs input, error, working, background, idle (a finished turn with it), ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
 
 ### A line of Activity, Notifications and Hours
 
 These lists have a line for everything that happened, so each line is quiet: pills and badges on all of them hid what they said.
 
-- **One line for a turn.** "Working" goes away once a later entry says what became of it: "Ready after 2 min", which is how long the session worked, without the time that it was possibly stuck. So "Working" stands only where the work goes on. The [timeline](#session-details) has every entry.
+- **One line for a turn.** "Working" goes away once a later entry says what became of it: "Idle after 2 min", which is how long the session worked, without the time that it was possibly stuck. So "Working" stands only where the work goes on. The [timeline](#session-details) has every entry.
 - **The collector sends every change**, and the UI folds them. An entry ends a spell of work only when it says itself that the session was working, so a filter or a page that leaves some out never joins two turns. The time is missing while the start of the turn is on a page that is not loaded yet.
 - **The state** is a dot in its colour and a dim text at the right. Only what asks for me is in a badge: needs input, an error, possibly stuck, and among the notifications a failed check and a pull request that is blocked or ready to merge.
 - **The project** is a dim text in a column, without its owner. The machine and the account are in the title's tooltip, and have a column when the panel's settings say so (**Show the machine**, **Show the account**; the digest behind Hours has no account).
