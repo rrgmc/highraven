@@ -14,11 +14,12 @@ namespace highraven
 
 // What the collector asks a forge, and the answer, the same for GitHub and GitLab.
 
-// One question about one repository: about a pull request when `number` is set, else any of the
-// three things below it.
+// One question about one repository: about a pull request when `number` is set, about a tag when
+// `tag` is, else any of the three things below them.
 struct ForgeItem {
     QString path; // "example/shop", or "group/subgroup/project" on GitLab
     int number = 0;
+    QString tag; // its commit, and the checks of that
 
     bool wantsDefaultBranch = false;
     bool wantsPull = false;   // the newest open or merged one of `branch`
@@ -56,6 +57,7 @@ struct ForgeCommit {
     enum class Status { Known, NotPushed, NoAccess };
 
     Status status = Status::Known;
+    QString sha; // of a tag: the commit that it names, in lower case
     QList<ForgeCheck> checks;
 };
 
@@ -70,6 +72,7 @@ struct ForgeResult {
     QString defaultBranch;
     std::optional<ForgePull> pull;
     std::optional<ForgeCommit> commit;
+    std::optional<ForgeCommit> tag; // NotPushed when there is no such tag
 };
 
 // How much the forge still lets a token ask.

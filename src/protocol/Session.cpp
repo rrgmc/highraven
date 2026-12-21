@@ -12,13 +12,14 @@ void WorkTimes::writeTo(QJsonObject &json) const
     put(json, "worked_seconds"_L1, worked);
     put(json, "waiting_seconds"_L1, waiting);
     put(json, "idle_seconds"_L1, idle);
+    put(json, "background_seconds"_L1, background);
 }
 
 WorkTimes WorkTimes::readFrom(const QJsonObject &json)
 {
     return {json.value("worked_seconds"_L1).toInteger(),
-            json.value("waiting_seconds"_L1).toInteger(),
-            json.value("idle_seconds"_L1).toInteger()};
+            json.value("waiting_seconds"_L1).toInteger(), json.value("idle_seconds"_L1).toInteger(),
+            json.value("background_seconds"_L1).toInteger()};
 }
 
 QJsonObject PullLink::toJson() const
@@ -72,6 +73,8 @@ QJsonObject Session::toJson() const
         json.insert("repos"_L1, toJsonArray(repos));
     if (!pulls.isEmpty())
         json.insert("pulls"_L1, toJsonArray(pulls));
+    if (!tags.isEmpty())
+        json.insert("tags"_L1, toJsonArray(tags));
     if (!forge.isEmpty())
         json.insert("forge"_L1, toJsonArray(forge));
     if (tokens)
@@ -132,6 +135,11 @@ Session Session::fromJson(const QJsonObject &json)
     session.summarySource = summarySourceFromText(json.value("summary_source"_L1).toString());
     session.repos = fromJsonArray<Repo>(json.value("repos"_L1).toArray());
     session.pulls = fromJsonArray<PullLink>(json.value("pulls"_L1).toArray());
+    const QJsonArray tags = json.value("tags"_L1).toArray();
+    for (const auto &value : tags) {
+        if (const auto tag = TagLink::fromJson(value.toObject()))
+            session.tags.append(*tag);
+    }
     session.forge = fromJsonArray<RepoStatus>(json.value("forge"_L1).toArray());
     if (json.value("tokens"_L1).isObject())
         session.tokens = Tokens::fromJson(json.value("tokens"_L1).toObject());

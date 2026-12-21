@@ -529,11 +529,9 @@ QJsonObject Collector::status() const
     try {
         const QList<Session> sessions = m_board->sessions(false);
         status.insert("sessions"_L1, sessions.size());
-        status.insert(
-            "waiting"_L1,
-            qint64(std::count_if(sessions.begin(), sessions.end(), [](const Session &session) {
-                return session.state == SessionState::NeedsInput;
-            })));
+        // What waits on me, and not only a question: a pull request to merge counts too.
+        status.insert("depend_on_you"_L1,
+                      qint64(std::count_if(sessions.begin(), sessions.end(), dependsOnMe)));
     } catch (const StoreError &problem) {
         error = problem.message();
     }

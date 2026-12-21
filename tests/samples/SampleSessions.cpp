@@ -354,6 +354,14 @@ Session withForge(Session session, Time now)
         PullStatus merged = pull(u"example/site"_s, 18, u"Dark theme"_s);
         merged.state = u"merged"_s;
         add(u"example/site"_s, u"."_s, {merged});
+        // Released after the merge: the tag's runs go on.
+        TagStatus tag;
+        tag.name = u"v2.3.0"_s;
+        tag.url = u"https://github.com/example/site/releases/tag/v2.3.0"_s;
+        tag.sha = QString(40, u'e');
+        tag.checks = checks(4, 0, 2, 3);
+        tag.polledAt = now - 20s;
+        session.forge.last().tags = {tag};
     } else if (id == "search"_L1) {
         add(u"example/shop"_s, u"."_s, {});
         session.forge.last().status = u"not_pushed"_s;

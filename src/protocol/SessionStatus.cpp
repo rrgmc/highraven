@@ -222,12 +222,30 @@ SessionStatus statusOf(const Session &session)
     }
     if (auto status = statusOfWork(session))
         return *status;
-    return {session.state == SessionState::Ended  ? Kind::Ended
-            : session.state == SessionState::Idle ? Kind::Idle
-                                                  : Kind::YourTurn,
-            Reason::None,
-            {},
-            {}};
+    // A finished turn asked nothing, and may never get another prompt.
+    return {session.state == SessionState::Ended ? Kind::Ended : Kind::Idle, Reason::None, {}, {}};
+}
+
+bool dependsOnMe(const Session &session)
+{
+    if (session.stuck && session.state != SessionState::Ended)
+        return true;
+    switch (session.status.kind) {
+    case Kind::NeedsYou:
+    case Kind::PullBlocked:
+    case Kind::ReadyToMerge:
+    case Kind::YourTurn:
+    case Kind::NotLanded:
+        return true;
+    case Kind::Merged:
+    case Kind::Waiting:
+    case Kind::Working:
+    case Kind::Idle:
+    case Kind::Ended:
+    case Kind::Unknown:
+        break;
+    }
+    return false;
 }
 
 bool isWorkedIn(const Session &session, qsizetype repo)

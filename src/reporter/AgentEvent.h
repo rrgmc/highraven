@@ -59,6 +59,9 @@ struct AgentEvent {
     // TurnEnd: the agent says that something other than a subagent goes on, and that it will go on
     // itself after that. Only for an agent whose Event::background does not always say so.
     bool leavesWork = false;
+    // TurnEnd: what of that watches CI, and so ends by itself (ciWatchOf). It is not in
+    // `leavesWork`.
+    QList<CiWait> ciWatches;
 
     QString transcript; // the session's
     // What the hook could not say, and the transcript does: whether the session can be opened

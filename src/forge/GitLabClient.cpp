@@ -130,6 +130,8 @@ private:
     std::optional<int> pullNumber(const QString &project, const QString &branch,
                                   const QString &headSha);
     ForgeCommit commit(const QString &project, const QString &sha);
+    // Nothing when the project cannot be read.
+    std::optional<ForgeCommit> tag(const QString &project, const QString &name);
     QList<ForgeCheck> checks(const QString &project, qint64 pipeline);
     int placeInTrain(const QString &project, const QString &target, int number);
 
@@ -211,6 +213,12 @@ ForgeResult Call::ask(const ForgeItem &item)
     if (item.number > 0) {
         result.pull = pull(*project, item.number);
         if (result.pull)
+            result.kind = ForgeResult::Kind::Answered;
+        return result;
+    }
+    if (!item.tag.isEmpty()) {
+        result.tag = tag(*project, item.tag);
+        if (result.tag)
             result.kind = ForgeResult::Kind::Answered;
         return result;
     }
@@ -319,6 +327,25 @@ ForgeCommit Call::commit(const QString &project, const QString &sha)
     else if (known.kind == Page::Kind::Forbidden)
         commit.status = ForgeCommit::Status::NoAccess;
     return commit;
+}
+
+std::optional<ForgeCommit> Call::tag(const QString &project, const QString &name)
+{
+    const Page page =
+        get(project + "/repository/tags/"_L1 + QString::fromLatin1(QUrl::toPercentEncoding(name)));
+    if (page.kind == Page::Kind::Forbidden)
+        return std::nullopt;
+    if (page.kind == Page::Kind::Missing) {
+        ForgeCommit missing;
+        missing.status = ForgeCommit::Status::NotPushed;
+        return missing;
+    }
+    const QString sha = page.json["commit"_L1]["id"_L1].toString().toLower();
+    if (sha.isEmpty())
+        throw ItemFailed{u"the answer is not a tag"_s};
+    ForgeCommit found = commit(project, sha);
+    found.sha = sha;
+    return found;
 }
 
 // The pipeline's jobs, in the order in which they were made, which is that of the stages.

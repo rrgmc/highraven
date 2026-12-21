@@ -60,13 +60,12 @@ QString state(SessionState state)
 {
     switch (state) {
     case SessionState::Idle:
+    case SessionState::Ready: // a finished turn asked nothing
         return tr("Idle");
     case SessionState::Working:
         return tr("Working");
     case SessionState::NeedsInput:
         return tr("Needs input");
-    case SessionState::Ready:
-        return tr("Ready");
     case SessionState::Background:
         return tr("Background");
     case SessionState::Error:
@@ -291,6 +290,17 @@ QString filter(const SessionFilter &filter)
     return parts.join(", "_L1);
 }
 
+QString counted(const HoursCount &count)
+{
+    QStringList parts{count.waiting ? tr("Working and waiting for my answer") : tr("Working")};
+    if (count.waiting && count.longestWait.count() > 0) {
+        parts << tr("a wait for %1 at most").arg(duration(count.longestWait.count()));
+    }
+    if (!count.background)
+        parts << tr("not while only subagents or its own tasks run");
+    return parts.join(", "_L1) + u',';
+}
+
 QString background(int subagents, const QString &waitPr, bool otherWork)
 {
     QStringList parts;
@@ -298,7 +308,7 @@ QString background(int subagents, const QString &waitPr, bool otherWork)
         parts << (subagents == 1 ? tr("1 subagent") : tr("%1 subagents").arg(subagents));
     if (otherWork)
         parts << tr("a background task");
-    if (waitPr == QLatin1StringView(kWaitOnCi))
+    if (waitPr == QLatin1StringView(kWaitOnCi) || waitPr == QLatin1StringView(kWaitOnRun))
         parts << tr("waits on CI");
     else if (!waitPr.isEmpty())
         parts << tr("waits on CI of %1").arg("#"_L1 + waitPr.section(u'/', -1));
@@ -425,14 +435,18 @@ WorkTimes timesAt(const KnownSession &known, Time now)
         (session.stuck ? times.idle : times.worked) += since;
         break;
     case SessionState::Background:
-        ((session.subagents > 0 || session.background) && !session.stuck ? times.worked
-                                                                         : times.idle) += since;
+        if ((session.subagents > 0 || session.background) && !session.stuck) {
+            times.worked += since;
+            times.background += since;
+        } else {
+            times.idle += since;
+        }
         break;
     case SessionState::NeedsInput:
-    case SessionState::Ready:
     case SessionState::Error:
         times.waiting += since;
         break;
+    case SessionState::Ready: // a finished turn asked nothing
     case SessionState::Idle:
     case SessionState::Unknown:
         times.idle += since;

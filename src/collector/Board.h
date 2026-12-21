@@ -161,8 +161,9 @@ public:
     ActivityPage activity(const QString &before, int limit, const SessionFilter &filter = {},
                           std::optional<ActivityKind> kind = {});
     SessionHistory history(const QString &sessionId, const QString &before, int limit);
-    // An invalid day is today.
-    HoursDay hours(QDate day, const SessionFilter &filter = {});
+    // An invalid day is today. `count` says what counts as time, and which sessions an hour lists.
+    HoursDay hours(QDate day, const SessionFilter &filter = {},
+                   const HoursCount &count = HoursCount::asBefore());
 
     // Tells me something: stores the notice, with an ID, and sends it to whoever listens. The
     // board's own clocks do it for what a session waits for; what else there is to tell, such as
@@ -242,6 +243,8 @@ private:
     static void addToFeed(Member &member, const Notice &notice);
     bool mustClaim() const { return m_settings.notices.computers == NoticeRules::Computers::InUse; }
     Session described(const Member &member, Time now) const;
+    // Archived by hand or by a clock, or it ended empty.
+    static bool isArchived(const Member &member);
     // labelled(), with its status when `filter` asks for that.
     Session filterable(const Member &member, const SessionFilter &filter) const;
     void addStatus(Session &session) const;
@@ -251,7 +254,8 @@ private:
     Session labelled(const Member &member) const;
     bool isStale(const Session &session, Time now) const;
     ActivityPage pageOf(QList<Place> &places, const QString &before, int limit) const;
-    Hour hour(Time start, Time end, Time now, const SessionFilter &filter) const;
+    Hour hour(Time start, Time end, Time now, const SessionFilter &filter,
+              const HoursCount &count) const;
     Time hourStart(Time time) const;
     Time dayStart(QDate day) const;
     QDate dateOf(Time time) const;

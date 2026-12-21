@@ -2,11 +2,15 @@
 
 #include "protocol/PullRequestUrl.h"
 
+#include <QUrl>
+
 #include <algorithm>
 #include <tuple>
 
 namespace highraven
 {
+
+using namespace Qt::StringLiterals;
 
 namespace
 {
@@ -25,6 +29,19 @@ std::optional<ForgeSession::Link> linkOf(const QString &url, const QString &repo
     if (!entry || number <= 0)
         return std::nullopt;
     return ForgeSession::Link{{forgeRepo(repo), number}, repo, url, *entry};
+}
+
+// The tag's page: its release on GitHub, the tag itself on GitLab, which has releases only for
+// some. Over plain http only for a server whose API on the same host is.
+QString tagPage(const ForgeEntry &entry, const TagLink &tag)
+{
+    const QUrl api(entry.api);
+    const bool isPlain =
+        api.scheme() == "http"_L1 && api.authority().compare(entry.host, Qt::CaseInsensitive) == 0;
+    const QString scheme = isPlain ? u"http"_s : u"https"_s;
+    const QString name = QString::fromLatin1(QUrl::toPercentEncoding(tag.name, "/"));
+    const QString path = entry.kind == ForgeKind::GitLab ? u"/-/tags/"_s : u"/releases/tag/"_s;
+    return scheme + u"://"_s + tag.repo + path + name;
 }
 
 } // namespace
@@ -49,6 +66,16 @@ ForgeSession ForgeSession::of(const Session &session, const ForgeConfig &config)
     for (const PullLink &pull : session.pulls) {
         if (const auto link = linkOf(pull.url, pull.repo, pull.number, config))
             known.links.append(*link);
+    }
+    for (const TagLink &tag : session.tags) {
+        const auto entry = config.choose(tag.repo);
+        if (!entry)
+            continue;
+        known.tags.append({{forgeRepo(tag.repo), tag.name},
+                           tag.repo,
+                           tagPage(config.entries().at(*entry), tag),
+                           tag.linkedAt,
+                           *entry});
     }
     known.isWaiting = !session.waitPr.isEmpty();
     known.waitSince = session.waitSince;

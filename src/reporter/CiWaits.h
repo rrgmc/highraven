@@ -4,6 +4,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <optional>
+
 namespace highraven
 {
 
@@ -17,6 +19,7 @@ struct CiWait {
         AutoMerge,  // gh pr merge --auto, glab mr merge --auto-merge, or the agent's own tool
         Monitor,    // the agent's app watches the checks and repairs what fails
         MergeQueue, // gh pr merge into a merge queue
+        Watch,      // a command left running that watches CI, and ends with it
     };
 
     Kind kind = Kind::AutoMerge;
@@ -27,6 +30,9 @@ struct CiWait {
 
 // A wait on a pull request that the call did not name. gh often says owner/repo#12 only.
 inline const QString kUnknownPullRequest = QStringLiteral("ci");
+// A wait on a run of CI that no pull request is known to hold, such as that of a pushed tag. The
+// collector never ends it by what it polls.
+inline const QString kRunOnly = QStringLiteral("run");
 
 // The first pull request that the texts name, or kUnknownPullRequest.
 QString firstPullRequest(const QStringList &texts);
@@ -46,7 +52,13 @@ QList<CiWaitChange> ciWaitChanges(const ToolCall &call);
 QList<CiWait> withChanges(QList<CiWait> waits, const QList<CiWaitChange> &changes);
 
 // What to say that the session waits for: the newest pull request that is known, else
-// kUnknownPullRequest, or empty when it waits for nothing.
+// kUnknownPullRequest, else kRunOnly, or empty when it waits for nothing.
 QString waitedFor(const QList<CiWait> &waits);
+
+// The wait on CI of a command that is left running, when its end is the end of that wait: it
+// watches a run or a pull request's checks (gh run watch, gh pr checks --watch, glab ci status
+// --live, glab ci trace), or asks gh or glab in a loop or after a sleep. A server never ends, so
+// any other command is no wait.
+std::optional<CiWait> ciWatchOf(const QString &command);
 
 } // namespace highraven

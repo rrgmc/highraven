@@ -11,9 +11,12 @@
 #include "dialogs/PairMachineDialog.h"
 #include "paired/CollectorPairer.h"
 #include "paired/CollectorWatch.h"
+#include "paired/PairedList.h"
 #include "platform/channel/StopProgram.h"
 #include "platform/core/PrivateFiles.h"
+#include "protocol/Event.h"
 #include "protocol/ProtocolVersion.h"
+#include "protocol/Time.h"
 #include "reporter/Reporter.h"
 #include "reporter/TrackingPause.h"
 #include "secure/LocalPairing.h"
@@ -90,6 +93,47 @@ bool hasEntry(const QMenu &menu, const QString &part)
 
 constexpr std::chrono::seconds kLong(30);
 constexpr int kLongMs = 60000;
+
+// Sends events of a session to this computer's collector, as Reporter does with what the hooks
+// tell it, with Reporter's token.
+bool report(const AppPaths &paths, const QString &session, const QList<EventType> &types)
+{
+    std::optional<KnownCollector> own;
+    const bool isPaired = waitUntil(
+        [&] {
+            const auto list = PairedList(paths).load(nullptr);
+            if (list && !list->collectors.isEmpty() && list->collectors.first().last)
+                own = list->collectors.first();
+            return own.has_value();
+        },
+        kLong);
+    if (!isPaired)
+        return false;
+    QJsonArray events;
+    Time time = std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now()) -
+                std::chrono::minutes(10);
+    for (const EventType type : types) {
+        Event event;
+        event.id = session + u'-' + QString::number(events.size());
+        event.type = type;
+        event.agent = u"claude"_s;
+        event.nativeEvent = toText(type);
+        event.machine = u"laptop"_s;
+        event.account = u"work"_s;
+        event.sessionId = session;
+        event.time = time += std::chrono::minutes(1);
+        events.append(event.toJson());
+    }
+    PinnedClient client(own->id);
+    client.setAddress(own->last->host, own->last->port);
+    client.setToken(own->reporterToken);
+    client.setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
+    std::optional<int> status;
+    QObject::connect(client.send("POST", "/events", {{"events"_L1, events}}, kLong),
+                     &PinnedReply::finished, &client,
+                     [&status](const PinnedAnswer &answer) { status = answer.status; });
+    return waitUntil([&status] { return status.has_value(); }, kLong) && *status == 200;
+}
 
 // The one app's collector, which runs the real program, on loopback.
 OwnCollector::Options quickCollector()
@@ -268,6 +312,7 @@ private slots:
     void reporterOfATestCopy();
     void pairsFromTheMenus();
     void oneApp();
+    void countsWhatDependsOnMe();
     void oneAppSettings();
     void collectorPages();
     void pagesOfASecondary();
@@ -457,6 +502,48 @@ void ProgramTraysTest::oneApp()
     QVERIFY(hasEntry(tray.menu(), u"Stop Reporter"_s));
     QVERIFY(!hasEntry(tray.menu(), u"Stop Reporter and Collector"_s));
     QVERIFY(!shows(u"This computer's collector"_s));
+}
+
+// The tray counts the sessions that depend on me, and not a finished turn (M19).
+void ProgramTraysTest::countsWhatDependsOnMe()
+{
+    const LeftOver left{*m_paths};
+    QVERIFY(makePrimary(*m_paths));
+    Reporter reporter(*m_paths, Reporter::Options());
+    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    OwnCollector collector(*m_paths, quickCollector());
+    FakeTrayPlace place;
+    Tray::Timing timing;
+    timing.look = std::chrono::milliseconds(20);
+    Tray tray(reporterTray(reporter, *m_paths, &collector), place.place(), timing);
+    const auto shows = [&tray](const QString &part) {
+        emit tray.menu().aboutToShow();
+        return hasEntry(tray.menu(), part);
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(shows(u"This computer's collector: running"_s), kLongMs);
+    const auto states = [this] {
+        QStringList states;
+        const QJsonArray sessions = askCollector(*m_paths, "GET", "/sessions")
+                                        .json()
+                                        .value_or(QJsonObject())
+                                        .value("sessions"_L1)
+                                        .toArray();
+        for (const QJsonValue &session : sessions)
+            states << session["state"_L1].toString();
+        states.sort();
+        return states;
+    };
+
+    // A finished turn asked nothing.
+    QVERIFY(report(*m_paths, u"s1"_s, {EventType::TurnStart, EventType::TurnEnd}));
+    QTRY_COMPARE_WITH_TIMEOUT(states(), QStringList{u"ready"_s}, kLongMs);
+    QTRY_VERIFY_WITH_TIMEOUT(collector.starter().status().contains("depend_on_you"_L1), kLongMs);
+    QVERIFY(!shows(u"depend"_s));
+
+    // A turn that failed waits on me.
+    QVERIFY(report(*m_paths, u"s2"_s, {EventType::TurnStart, EventType::TurnError}));
+    QTRY_COMPARE_WITH_TIMEOUT(states(), (QStringList{u"error"_s, u"ready"_s}), kLongMs);
+    QTRY_VERIFY_WITH_TIMEOUT(shows(u"1 session depends on you"_s), kLongMs);
 }
 
 void ProgramTraysTest::oneAppSettings()

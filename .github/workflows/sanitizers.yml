@@ -1,21 +1,75 @@
 name: Sanitizers
 
-# The tests with the address and the thread sanitizers, once a day on master, in the container of
-# `task linux`. They take too long for every change, so a data race can be on master for a day. To
-# run them on a branch: gh workflow run sanitizers.yml --ref <branch>.
+# The tests with the address and the thread sanitizers, in the container of `task linux`: once a day
+# on master, and from ci.yml on a pull request that changes the code where threads and waits live (its
+# group `sanitizers`) or has the label ci:sanitizers. They take about an hour, so the merge queue does
+# not run them. To run them on a branch: gh workflow run sanitizers.yml --ref <branch>.
+#
+# The thread sanitizer needs a Qt built with it, which takes hours on a standard runner. Only master
+# keeps it in the cache, as other branches cannot read a pull request's copy: the job qt-tsan builds
+# it there when it is missing, on a push that changes how it is made, every day and when run by hand.
+# A pull request only reads it, and fails at once when it is missing, unless it changes how it is made.
 on:
   schedule:
     - cron: '30 6 * * *'
+  push:
+    branches: [master]
+    paths: [scripts/setup.sh, tools/linux/Dockerfile, tools/linux/build-qt-tsan.sh, .github/workflows/sanitizers.yml]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Called from ci.yml, github.ref is the pull request's: a new push cancels the older run.
 concurrency:
   group: sanitizers-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Builds and keeps the Qt with the thread sanitizer when the cache has none, whatever changed. On
+  # the larger runner when LARGE_LINUX_RUNNER is on, as ci.yml does.
+  qt-tsan:
+    if: github.event_name != 'pull_request'
+    runs-on: ${{ vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04' }}
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Look for it
+        id: qt
+        uses: actions/cache/restore@v6
+        with:
+          path: qt-tsan
+          key: qt-tsan-${{ hashFiles('scripts/setup.sh', 'tools/linux/Dockerfile', 'tools/linux/build-qt-tsan.sh') }}
+          lookup-only: true
+
+      # The container's user is another one than the runner's. Qt's tools, built with the
+      # sanitizer, run during the build, so it needs the kernel's random addresses off.
+      - name: Build it
+        if: steps.qt.outputs.cache-hit != 'true'
+        run: |
+          docker build -t highraven-dev -f tools/linux/Dockerfile .
+          mkdir -p qt-tsan
+          sudo chown -R "$(docker run --rm --entrypoint id highraven-dev -u)" qt-tsan
+          df -h .
+          docker run --rm --security-opt seccomp=unconfined -e JOBS="$(nproc)" --entrypoint setarch \
+            -v "$PWD:/src:ro" -v "$PWD/qt-tsan:/opt/qt-tsan" \
+            highraven-dev -R sh /src/tools/linux/build-qt-tsan.sh
+          sudo chown -R "$(id -u)" qt-tsan
+          find qt-tsan -maxdepth 3 -name .complete | grep -q .
+
+      - name: Keep it
+        if: steps.qt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: qt-tsan
+          key: ${{ steps.qt.outputs.cache-primary-key }}
+
   test:
+    needs: qt-tsan
+    # Not on a push: that only makes the Qt. After qt-tsan, or without it on a pull request.
+    if: ${{ !cancelled() && github.event_name != 'push' && needs.qt-tsan.result != 'failure' }}
     strategy:
       fail-fast: false
       matrix:
@@ -25,6 +79,8 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # a pull request compares with its base
 
       - name: Look for changes since yesterday
         id: changes
@@ -36,15 +92,19 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Cache compiling
+      # Pull requests only read it: the daily runs on master keep it, and a pull request's own copy,
+      # which no other branch can read, would only crowd them out of the repository's cache.
+      - name: Restore the compiler cache
         if: steps.changes.outputs.run
-        uses: actions/cache@v6
+        id: ccache
+        uses: actions/cache/restore@v6
         with:
           path: ccache
           key: ${{ matrix.preset }}-${{ github.run_id }}
           restore-keys: ${{ matrix.preset }}-
 
-      # Kept even when a test fails: it takes long to build, and no test changes it.
+      # Kept even when a test fails: it takes long to build, and no test changes it. qt-tsan made it
+      # in this run, except on a pull request that changes how it is made.
       - name: Restore the Qt with the thread sanitizer
         if: steps.changes.outputs.run && matrix.preset == 'linux-tsan'
         id: qt
@@ -52,6 +112,22 @@ jobs:
         with:
           path: qt-tsan
           key: qt-tsan-${{ hashFiles('scripts/setup.sh', 'tools/linux/Dockerfile', 'tools/linux/build-qt-tsan.sh') }}
+
+      # Building it here would take hours, and a pull request's copy serves no other branch.
+      - name: Check that it was there
+        if: >-
+          steps.changes.outputs.run && matrix.preset == 'linux-tsan'
+          && github.event_name == 'pull_request' && steps.qt.outputs.cache-hit != 'true'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git diff --quiet "$BASE" HEAD -- scripts/setup.sh tools/linux/Dockerfile tools/linux/build-qt-tsan.sh; then
+            msg="The Qt with the thread sanitizer is not cached yet. Run the workflow Sanitizers on master (gh workflow run sanitizers.yml --ref master), then re-run this job."
+            echo "::error::$msg"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "::warning::This pull request changes how the Qt with the thread sanitizer is made, so it builds it: hours on a standard runner."
 
       # The container's user is another one than the runner's.
       - name: Build and test
@@ -77,3 +153,10 @@ jobs:
         with:
           path: qt-tsan
           key: ${{ steps.qt.outputs.cache-primary-key }}
+
+      - name: Keep the compiler cache
+        if: ${{ !cancelled() && steps.changes.outputs.run && github.event_name != 'pull_request' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: ${{ steps.ccache.outputs.cache-primary-key }}

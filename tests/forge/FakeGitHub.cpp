@@ -160,6 +160,24 @@ QJsonObject FakeGitHub::data(Call &call, QJsonArray &errors)
                 json.insert("object"_L1, QJsonObject{{"statusCheckRollup"_L1, rollup(*commit)}});
             }
         }
+        if (const QJsonValue ref = variable("t"_L1); !ref.isUndefined()) {
+            const QString name = ref.toString().sliced(QStringLiteral("refs/tags/").size());
+            const auto tag = repository.tags.constFind(name);
+            if (tag == repository.tags.constEnd()) {
+                json.insert("ref"_L1, QJsonValue());
+            } else {
+                const auto checks = repository.commits.constFind(*tag);
+                const QJsonObject commit{
+                    {"oid"_L1, *tag},
+                    {"statusCheckRollup"_L1,
+                     checks == repository.commits.constEnd() ? QJsonValue() : rollup(*checks)}};
+                json.insert("ref"_L1,
+                            QJsonObject{{"target"_L1, repository.annotatedTags.contains(name)
+                                                          ? QJsonObject{{"oid"_L1, "f00d"_L1},
+                                                                        {"target"_L1, commit}}
+                                                          : commit}});
+            }
+        }
         data.insert(alias, json);
     }
     return data;

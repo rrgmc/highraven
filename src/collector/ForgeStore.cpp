@@ -49,6 +49,12 @@ ForgeTables ForgeStore::load() const
             {query.value(0).toString(), query.value(1).toString()},
             {query.value(2).toString(), query.value(3).toInt(), timeOf(query, 4)});
     }
+    query = m_store.run(u"SELECT repo, name, sha, status, looked_at FROM tag_commits"_s);
+    while (query.next()) {
+        tables.tags.insert(
+            {query.value(0).toString(), query.value(1).toString()},
+            {query.value(2).toString(), query.value(3).toString(), timeOf(query, 4)});
+    }
     query = m_store.run(
         u"SELECT repo, default_branch, default_at, no_access, polled_at FROM forge_repos"_s);
     while (query.next()) {
@@ -84,6 +90,12 @@ void ForgeStore::save(const ForgeTables &changed, Time now)
             "VALUES (?, ?, ?, ?, ?)"_s,
             {it.key().first, it.key().second, it->headSha, it->number, timeToText(it->lookedAt)});
     }
+    for (auto it = changed.tags.begin(); it != changed.tags.end(); ++it) {
+        m_store.run(
+            u"INSERT OR REPLACE INTO tag_commits (repo, name, sha, status, looked_at) "
+            "VALUES (?, ?, ?, ?, ?)"_s,
+            {it.key().first, it.key().second, it->sha, it->status, timeToText(it->lookedAt)});
+    }
     for (auto it = changed.repositories.begin(); it != changed.repositories.end(); ++it) {
         m_store.run(u"INSERT OR REPLACE INTO forge_repos "
                     "(repo, default_branch, default_at, no_access, polled_at) "
@@ -116,6 +128,7 @@ void ForgeStore::prune(Time before)
     m_store.run(u"DELETE FROM pulls WHERE polled_at < ?"_s, time);
     m_store.run(u"DELETE FROM commit_checks WHERE polled_at < ?"_s, time);
     m_store.run(u"DELETE FROM branch_pulls WHERE looked_at < ?"_s, time);
+    m_store.run(u"DELETE FROM tag_commits WHERE looked_at < ?"_s, time);
     m_store.run(u"DELETE FROM forge_repos WHERE polled_at < ?"_s, time);
     m_store.run(u"DELETE FROM check_durations WHERE at < ?"_s, time);
     m_store.run(u"DELETE FROM forge_notices WHERE at < ?"_s, time);

@@ -52,6 +52,7 @@
 #include "ui/panels/PanelRegistry.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/NoticeStrip.h"
+#include "ui/rows/RowDelegate.h"
 #include "ui/rows/RowListView.h"
 #include "ui/rows/SessionParts.h"
 #include "ui/sessions/AccountsDialog.h"
@@ -86,6 +87,7 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QTreeWidget>
+#include <QVBoxLayout>
 
 #include <algorithm>
 #include <functional>
@@ -590,6 +592,7 @@ struct Pictures {
         layout.sizes = {1, 3};
         store.setLayout(window.current(), layout);
         take(window, "activity-narrow");
+        twoHours(window, panels, layout);
 
         panels.data.setPaused(true);
         take(window, "paused");
@@ -603,6 +606,80 @@ struct Pictures {
         wait([&] { return !panels.data.isLive(); });
         take(window, "offline");
         window.close();
+    }
+
+    // Two Hours panels of the same day: as they count today, and with the waits and without the
+    // background (M19). Then the tooltips that say what a session's line and its hours count.
+    void twoHours(MainWindow &window, testing::RealPanels &panels, LayoutNode layout) const
+    {
+        DashboardStore &store = window.store();
+        LayoutNode waits = layout.children[1];
+        waits.panel->id = newId();
+        waits.panel->title = QStringLiteral("Hours, also waiting");
+        HoursCount count;
+        count.waiting = true;
+        count.background = false;
+        waits.panel->settings = {{"count", count.toJson()}};
+        const LayoutNode before = layout;
+        layout.children = {layout.children[1], waits};
+        layout.sizes = {1, 1};
+        store.setLayout(window.current(), layout);
+        const auto lists = [&] { return window.findChildren<RowListView *>("hoursList"); };
+        wait([&] {
+            const QList<RowListView *> shown = lists();
+            return shown.size() == 2 && std::ranges::all_of(shown, [](const RowListView *list) {
+                       return list->isVisible() && list->model()->rowCount() > 3;
+                   });
+        });
+        take(window, "hours-two");
+
+        // What the tooltips say, each drawn as a tooltip is.
+        QStringList tips;
+        const Time now = currentTime();
+        for (const QString &id : {QStringLiteral("claude:notes"), QStringLiteral("claude:old"),
+                                  QStringLiteral("claude:site")}) {
+            if (const SessionPointer known = panels.data.find(id))
+                tips << SessionParts::statusToolTip(known->session, now);
+        }
+        for (const RowListView *list : lists()) {
+            auto *delegate = qobject_cast<RowDelegate *>(list->itemDelegate());
+            for (int row = 0; row < std::min(list->model()->rowCount(), 3); ++row) {
+                const QModelIndex index = list->model()->index(row, 0);
+                const RowDrawing drawing =
+                    delegate->arrange(index, list->viewport()->width(), list->viewport()->width(),
+                                      delegate->styleOf(*list));
+                for (const RowPart &part : drawing.parts) {
+                    if (!part.toolTip.isEmpty() && part.text.contains(QLatin1String("min")) &&
+                        !tips.contains(part.toolTip))
+                        tips << part.toolTip;
+                }
+            }
+        }
+        QWidget sheet;
+        auto *column = new QVBoxLayout(&sheet);
+        for (const QString &tip : std::as_const(tips)) {
+            auto *label = new QLabel(tip, &sheet);
+            label->setForegroundRole(QPalette::ToolTipText);
+            label->setBackgroundRole(QPalette::ToolTipBase);
+            label->setAutoFillBackground(true);
+            label->setFrameShape(QFrame::Box);
+            label->setMargin(4);
+            column->addWidget(label, 0, Qt::AlignLeft);
+        }
+        sheet.show();
+        take(sheet, "tooltips-idle-and-hours");
+        sheet.hide();
+
+        FilterSettings settings;
+        settings.count = count;
+        PanelSettingsDialog form(panels.data, settings, FilterSettings(),
+                                 {GroupLevel::Machine, GroupLevel::Account}, &window);
+        form.show();
+        take(form, "filter-form-hours");
+        form.resize(380, 620);
+        take(form, "filter-form-hours-narrow");
+        form.hide();
+        store.setLayout(window.current(), before);
     }
 
     // A list of tasks that is fresh, old, and may be out of date after a compaction, in the details

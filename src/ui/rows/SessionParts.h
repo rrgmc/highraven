@@ -49,6 +49,9 @@ public:
 
     // The status with its reason, and the state that the agent reported.
     static QString statusToolTip(const Session &session, Time now);
+    // Of an idle session: "Idle for 25 min, since its last reply at 14:02 (worked 40 min)", or
+    // "Opened 5 min ago, no prompt yet".
+    static QString idleToolTip(const Session &session, Time now);
     // Of a question that the session goes on without.
     static QString whyItCanWait();
     // Why the state is thought to be so: "Known from Stop", or what a guess is made from.

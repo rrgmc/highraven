@@ -66,6 +66,7 @@ private slots:
     void readsEveryPageOfJobs();
     void escapesPathsAndBranches();
     void tellsWhatIsNotPushed();
+    void readsATag();
     void tellsWhatTheTokenCannotSee();
     void stopsAtItsRequests();
     void saysWhenTheTokenIsRefused();
@@ -321,6 +322,34 @@ void GitLabClientTest::tellsWhatIsNotPushed()
     QVERIFY(pushed.commit);
     QCOMPARE(pushed.commit->status, ForgeCommit::Status::Known);
     QVERIFY(pushed.commit->checks.isEmpty());
+}
+
+void GitLabClientTest::readsATag()
+{
+    FakeGitLab::Project &shop = m_forge->projects[kPath];
+    shop.tags.insert(u"v1.0.0"_s, kSha);
+    shop.tags.insert(u"cli/v2.0.0"_s, kOther);
+    shop.commits.insert(kOther);
+    const auto tagItem = [](const QString &name) {
+        ForgeItem item;
+        item.path = kPath;
+        item.tag = name;
+        return item;
+    };
+    const ForgeResult found = askOne(tagItem(u"v1.0.0"_s));
+    QCOMPARE(found.kind, ForgeResult::Kind::Answered);
+    QVERIFY(found.tag && !found.commit);
+    QCOMPARE(found.tag->sha, kSha);
+    QCOMPARE(found.tag->checks.size(), 2);
+    m_forge->takeRequests();
+    const ForgeResult below = askOne(tagItem(u"cli/v2.0.0"_s));
+    QCOMPARE(below.tag->sha, kOther);
+    QCOMPARE(below.tag->status, ForgeCommit::Status::Known);
+    QVERIFY(below.tag->checks.isEmpty());
+    QVERIFY(m_forge->takeRequests().first().path.contains("/repository/tags/cli%2Fv2.0.0"));
+    QCOMPARE(askOne(tagItem(u"v9"_s)).tag->status, ForgeCommit::Status::NotPushed);
+    m_forge->projects[kPath].isForbidden = true;
+    QCOMPARE(askOne(tagItem(u"v1.0.0"_s)).kind, ForgeResult::Kind::NoAccess);
 }
 
 void GitLabClientTest::tellsWhatTheTokenCannotSee()

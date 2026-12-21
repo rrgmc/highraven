@@ -17,6 +17,7 @@ struct ForgeTables {
     using PullKey = std::pair<QString, int>;       // repository, number
     using BranchKey = std::pair<QString, QString>; // repository, branch
     using CommitKey = std::pair<QString, QString>; // repository, commit
+    using TagKey = std::pair<QString, QString>;    // repository, tag
 
     struct Pull {
         PullStatus status;
@@ -26,6 +27,12 @@ struct ForgeTables {
     struct Branch {
         QString headSha; // the folder's head commit then
         int number = 0;  // 0 for no pull request
+        Time lookedAt{};
+    };
+    // What was found for a tag. Its checks are those of its commit.
+    struct Tag {
+        QString sha;    // empty when the forge has none
+        QString status; // then "not_pushed" or "no_access"
         Time lookedAt{};
     };
     struct Repository {
@@ -38,6 +45,7 @@ struct ForgeTables {
     QHash<PullKey, Pull> pulls;
     QHash<CommitKey, CommitStatus> commits; // without what depends on the session's branch
     QHash<BranchKey, Branch> branches;
+    QHash<TagKey, Tag> tags;
     QHash<QString, Repository> repositories;
     QHash<QString, CheckDurations> durations; // by repository
 
@@ -47,6 +55,7 @@ struct ForgeTables {
         pulls.insert(newer.pulls);
         commits.insert(newer.commits);
         branches.insert(newer.branches);
+        tags.insert(newer.tags);
         repositories.insert(newer.repositories);
         for (auto it = newer.durations.begin(); it != newer.durations.end(); ++it)
             durations[it.key()].insert(it.value());
