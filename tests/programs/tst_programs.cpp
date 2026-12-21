@@ -15,6 +15,7 @@
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QProcessEnvironment>
 #include <QTemporaryDir>
 #include <QTest>
@@ -470,7 +471,14 @@ void ProgramsTest::theAppStartsTheCollector()
     Program app(kReporterTray, toRun(kReporterTray, folder.path()));
     app.start();
     QVERIFY2(waitUntilRunning(app, kReporterTray, folder.path()), app.errorOutput().constData());
-    QTRY_VERIFY_WITH_TIMEOUT(isProgramRunning(paths, App::Collector), 60000);
+    // Until it answers: one that is still starting may take longer than the end of the app waits
+    // for it (CollectorStarter's own tests stop one of those).
+    QTRY_VERIFY_WITH_TIMEOUT(
+        askProgram(paths, App::Collector, {{"do", "status"}}, std::chrono::seconds(1))
+            .value_or(QJsonObject())
+            .value("ok")
+            .toBool(),
+        60000);
 
     Program stop(kReporter, {QStringLiteral("--data"), folder.path(), QStringLiteral("stop")});
     QVERIFY(stop.run());

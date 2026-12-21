@@ -145,6 +145,7 @@ private slots:
     void saysWhenTheProgramIsMissing();
     void stopsOnItsEnd();
     void stopsAtASignOut();
+    void stopsOneThatStillStartsAtASignOut();
     void stopsAFoundOneAtASignOut();
     void endsOneThatTakesTooLongAtASignOut();
 };
@@ -422,6 +423,20 @@ void CollectorStarterTest::stopsAtASignOut()
     QTRY_COMPARE_WITH_TIMEOUT(waiting.state(), State::Waiting, kLimitMs);
     QVERIFY(waiting.stopNow(30s));
     QCOMPARE(waiting.state(), State::Off);
+}
+
+// It has its lock, and opened its database, before it listens: it is asked until it does.
+void CollectorStarterTest::stopsOneThatStillStartsAtASignOut()
+{
+    const TestFolder folder;
+    const AppPaths paths(folder.path());
+    const LeftOver left{paths};
+    CollectorStarter starter(paths, quickOptions());
+    starter.start();
+    QTRY_VERIFY_WITH_TIMEOUT(isProgramRunning(paths, App::Collector), kLimitMs);
+    QVERIFY(starter.stopNow(30s));
+    QVERIFY(!isProgramRunning(paths, App::Collector));
+    QVERIFY(isClosedProperly(paths));
 }
 
 void CollectorStarterTest::stopsAFoundOneAtASignOut()
