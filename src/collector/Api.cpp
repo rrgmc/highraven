@@ -227,12 +227,28 @@ bool changesCopied(const HttpRequest &request)
     return false;
 }
 
-// A change on a secondary of what it copies from `primary`.
-HttpResponse readOnly(const CollectorConfig::Primary &primary)
+// Whether the request would make another collector a secondary of this one: a machine that asks,
+// or the owner's yes. A secondary is never copied from (docs/one-app.md, "Primary and secondary"),
+// so neither counts there. Giving it up and taking it back stay.
+bool makesASecondary(const HttpRequest &request)
 {
+    if (request.path == "/machines/this/secondary"_L1)
+        return request.method == "POST";
+    return request.method == "PUT" && request.path.startsWith("/machines/"_L1) &&
+           request.path.endsWith("/secondary"_L1) &&
+           QJsonDocument::fromJson(request.body).object().value("allow"_L1) == QJsonValue(true);
+}
+
+// A change on a secondary of what it copies from `primary`, or a request to copy from it.
+HttpResponse readOnly(const CollectorConfig::Primary &primary, bool isToCopy = false)
+{
+    const QString message =
+        isToCopy ? u"this collector is a secondary of \"%1\", and a secondary is never copied "
+                   "from: ask \"%1\""_s.arg(primary.name)
+                 : u"this collector is a secondary: these settings are copied from \"%1\", and "
+                   "are changed there"_s.arg(primary.name);
     return json({{"error"_L1, "read_only"_L1},
-                 {"message"_L1, u"this collector is a secondary: these settings are copied from "
-                                "\"%1\", and are changed there"_s.arg(primary.name)},
+                 {"message"_L1, message},
                  {"primary"_L1, QJsonObject{{"name"_L1, primary.name},
                                             {"fingerprint"_L1, primary.fingerprint.toString()}}}},
                 409);
@@ -385,6 +401,8 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
         // from, so there is no chain.
         if (access.copySettings || changesCopied(request))
             return readOnly(*running.primary);
+        if (makesASecondary(request))
+            return readOnly(*running.primary, true);
     }
     const bool isOfANotice = path.startsWith("/notices/"_L1);
 
@@ -815,7 +833,14 @@ HttpResponse Api::secondaryRoute(const HttpRequest &request, const Access &acces
 
 HttpResponse Api::pairingRoute(const HttpRequest &request)
 {
-    const auto state = [this] { return json(m_pairing.state().toJson()); };
+    // A secondary is never copied from: a machine that asks to work as one is paired as any other,
+    // and its owner sees no tick for it.
+    const bool givesSecondaries = !m_settings.running().isSecondary();
+    const auto state = [this, givesSecondaries] {
+        PairingState now = m_pairing.state();
+        now.request.asksSecondary = now.request.asksSecondary && givesSecondaries;
+        return json(now.toJson());
+    };
     if (request.path == "/pairing"_L1) {
         return byMethod(request, {{"GET", state},
                                   {"POST",
@@ -841,7 +866,8 @@ HttpResponse Api::pairingRoute(const HttpRequest &request)
                                    if (!secondary.isUndefined() && !secondary.isBool())
                                        refuse(u"\"secondary\" is not true or false"_s);
                                    const bool done = allow.toBool()
-                                                         ? m_pairing.allow(id, secondary.toBool())
+                                                         ? m_pairing.allow(id, secondary.toBool() &&
+                                                                                   givesSecondaries)
                                                          : m_pairing.refuse(id);
                                    if (!done) {
                                        throw RequestError(RequestError::Kind::NotFound,

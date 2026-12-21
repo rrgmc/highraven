@@ -1,6 +1,7 @@
 #include "dialogs/ConnectDialog.h"
 
 #include "dialogs/DialogParts.h"
+#include "paired/SecondaryRequest.h"
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -104,7 +105,11 @@ ConnectDialog::ConnectDialog(const AppPaths &paths, QWidget *parent)
                              : tr("It was allowed there. Now it needs your answer here."));
     });
     connect(&m_pairer, &CollectorPairer::paired, this, &ConnectDialog::finish);
-    connect(m_secondary, &QCheckBox::toggled, this, &ConnectDialog::showSecondaryNote);
+    // What the user wants, which a collector that cannot be copied from keeps unticked.
+    connect(m_secondary, &QCheckBox::toggled, this, [this](bool isChecked) {
+        m_wantsSecondary = isChecked;
+        showSecondaryNote();
+    });
     connect(&m_pairer, &CollectorPairer::failed, this, [this](const QString &why) {
         setStep(Step::Choosing);
         say(why);
@@ -125,17 +130,37 @@ void ConnectDialog::offerSecondary(SecondaryOffer offer)
     showSecondaryNote();
 }
 
-// docs/one-app.md, "Becoming a secondary": what it means, in a line or two.
+// docs/one-app.md, "Becoming a secondary": what it means, in a line or two. Not for a secondary,
+// which is never copied from ("A secondary for other computers").
 void ConnectDialog::showSecondaryNote()
 {
-    QString note = tr("This computer gets a collector of its own, a secondary, for when that one "
-                      "cannot be reached. It copies that one's settings, with the tokens for "
-                      "GitHub and GitLab, and its owner says yes to that there.");
-    if (m_offer.wasUsed && m_secondary->isChecked())
-        note += u' ' + tr("The settings of this computer's collector are replaced by that one's: "
-                          "sessions keep their category where it has one of the same name.");
+    const CollectorPairer::Candidate *candidate = chosen();
+    const QString primary = candidate ? candidate->secondaryOf : QString();
+    QString note;
+    if (!primary.isEmpty()) {
+        note =
+            tr("Not for \"%1\", a secondary of \"%2\": a secondary is never copied from. "
+               "Connect to \"%2\" for that.")
+                .arg(dialogs::shortName(this, candidate->name), dialogs::shortName(this, primary));
+    } else {
+        note = tr("This computer gets a collector of its own, a secondary, for when that one "
+                  "cannot be reached. It copies that one's settings, with the tokens for "
+                  "GitHub and GitLab, and its owner says yes to that there.");
+        if (m_offer.wasUsed && m_wantsSecondary)
+            note += u' ' + tr("The settings of this computer's collector are replaced by that "
+                              "one's: sessions keep their category where it has one of the same "
+                              "name.");
+    }
+    {
+        const QSignalBlocker quiet(m_secondary);
+        m_secondary->setChecked(m_wantsSecondary && primary.isEmpty());
+    }
+    m_secondary->setEnabled(m_step == Step::Choosing && primary.isEmpty());
+    const bool isShown = bool(m_offer.become);
+    if (note == m_secondaryNote->text() && isShown == !m_secondaryNote->isHidden())
+        return;
     m_secondaryNote->setText(note);
-    m_secondaryNote->setVisible(bool(m_offer.become));
+    m_secondaryNote->setVisible(isShown);
     dialogs::fit(this);
 }
 
@@ -149,11 +174,25 @@ void ConnectDialog::finish(const KnownCollector &collector)
     }
     const QString name = dialogs::shortName(this, collector.name);
     if (collector.collectorToken.isEmpty()) {
+        // Its owner said no, or it is a secondary itself, of which an address that was typed says
+        // nothing before: such a one pairs as any collector, and gives no token. It says which.
         setStep(Step::Done);
-        m_state->setText(tr("Paired with \"%1\", but its owner did not let this computer work "
-                            "as a secondary. To ask again, choose Secondary on the page Collector "
-                            "of the settings.")
-                             .arg(name));
+        m_state->setText(tr("Paired with \"%1\". Asking it about the secondary...").arg(name));
+        auto *ask = new CopiedFromAsk(collector, 10s, this);
+        connect(ask, &CopiedFromAsk::answered, this,
+                [this, ask, name](CopiedFrom what, const QString &why) {
+                    ask->deleteLater();
+                    m_state->setText(
+                        what == CopiedFrom::Secondary
+                            ? tr("Paired with \"%1\" as with any collector. %2 So this computer's "
+                                 "collector stays as it was.")
+                                  .arg(name, why)
+                            : tr("Paired with \"%1\", but its owner did not let this computer "
+                                 "work as a secondary. To ask again, choose Secondary on the page "
+                                 "Collector of the settings.")
+                                  .arg(name));
+                    dialogs::fit(this);
+                });
         return;
     }
     if (const QString problem = m_offer.become(collector); !problem.isEmpty()) {
@@ -207,8 +246,12 @@ void ConnectDialog::showFound(const QList<CollectorPairer::Candidate> &candidate
                 one.isPaired ? one.isOpen ? tr("open, paired before") : tr("paired already")
                 : one.isOpen ? tr("open")
                              : tr("not open");
-            auto *item = new QTreeWidgetItem(m_list, {one.name, state});
-            item->setToolTip(0, one.name);
+            // docs/one-app.md, "A secondary for other computers".
+            const QString name = one.secondaryOf.isEmpty()
+                                     ? one.name
+                                     : tr("%1, secondary of %2").arg(one.name, one.secondaryOf);
+            auto *item = new QTreeWidgetItem(m_list, {name, state});
+            item->setToolTip(0, name);
             QStringList places;
             for (const HostPort &place : one.places)
                 places.append(place.toString());
@@ -279,6 +322,7 @@ void ConnectDialog::setStep(Step step)
 void ConnectDialog::next()
 {
     if (m_step == Step::Choosing) {
+        // Never of a secondary: the tick is off then.
         m_asksSecondary = m_offer.become && m_secondary->isChecked();
         m_pairer.setAsksSecondary(m_asksSecondary);
         if (const CollectorPairer::Candidate *candidate = chosen()) {
@@ -304,7 +348,7 @@ void ConnectDialog::update()
     const bool isChoosing = m_step == Step::Choosing;
     m_list->setEnabled(isChoosing);
     m_address->setEnabled(isChoosing);
-    m_secondary->setEnabled(isChoosing);
+    showSecondaryNote();
     m_next->setEnabled(isChoosing ? chosen() || !m_address->text().trimmed().isEmpty()
                                   : m_step == Step::Comparing);
 }

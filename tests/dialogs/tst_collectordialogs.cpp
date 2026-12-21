@@ -92,6 +92,8 @@ private slots:
     void nothingPairsByEnter();
     void pairsASecondary();
     void offersASecondary();
+    void marksASecondary();
+    void offersNoSecondaryOfASecondary();
     void machines();
     void allowsASecondaryLater();
     void tokens();
@@ -352,15 +354,141 @@ void CollectorDialogsTest::offersASecondary()
     QVERIFY(textOf(refused, u"secondaryNote"_s).contains("replaced"_L1));
     pair(refused, false);
     QVERIFY(refused.isVisible());
-    QVERIFY2(textOf(refused, u"state"_s).contains("did not let"_L1),
-             qPrintable(textOf(refused, u"state"_s)));
     QVERIFY(!became);
     QVERIFY(button(refused, u"next"_s)->isHidden());
+    // It asks the collector why, which says it is a primary.
+    QTRY_VERIFY2(textOf(refused, u"state"_s).contains("did not let"_L1),
+                 qPrintable(textOf(refused, u"state"_s)));
     QCOMPARE(button(refused, u"cancel"_s)->text(), u"Close"_s);
     button(refused, u"cancel"_s)->click();
     QCOMPARE(refused.result(), int(QDialog::Accepted));
     QCOMPARE(list().collectors.size(), 1);
     QVERIFY(list().collectors.first().collectorToken.isEmpty());
+}
+
+// docs/one-app.md, "A secondary for other computers": in the list of collectors to pair with, it is
+// marked as a secondary of its primary, and "Work without it too" is not offered for it, in
+// Reporter's app as in the UI.
+void CollectorDialogsTest::marksASecondary()
+{
+    RunningCollector collector(folder(u"this"_s), u"Laptop"_s,
+                               RunningCollector::secondaryOf(u"Home"_s));
+    collector->pairing().open();
+    const auto offer = ConnectDialog::SecondaryOffer{
+        .wasUsed = false, .become = [](const KnownCollector &) { return QString(); }};
+    ConnectDialog here(*m_paths);
+    here.offerSecondary(offer);
+    auto *secondary = button(here, u"secondary"_s);
+    secondary->click(); // before anything is found
+    QVERIFY(secondary->isChecked());
+    here.show();
+    auto *found = here.findChild<QTreeWidget *>(u"collectors"_s);
+    QTRY_COMPARE(found->topLevelItemCount(), 1);
+    QCOMPARE(found->topLevelItem(0)->text(0), u"Laptop, secondary of Home"_s);
+    QVERIFY(found->topLevelItem(0)->isSelected()); // open, so picked by itself
+    QVERIFY(!secondary->isEnabled());
+    QVERIFY(!secondary->isChecked());
+    QVERIFY2(textOf(here, u"secondaryNote"_s).contains("never copied from"_L1),
+             qPrintable(textOf(here, u"secondaryNote"_s)));
+    QVERIFY(textOf(here, u"secondaryNote"_s).contains("\"Home\""_L1));
+
+    // A primary beside it: the tick is as it was left.
+    const HostPort place{u"192.0.2.7"_s, 47611};
+    const auto key = [](char of) { return Fingerprint::ofPublicKey(QByteArray(1, of)); };
+    here.showFound({{key('a'), u"Home"_s, u"1.0"_s, true, false, {place}, {}},
+                    {key('b'), u"Laptop"_s, u"1.0"_s, true, false, {place}, u"Home"_s}},
+                   {});
+    QCOMPARE(found->topLevelItem(0)->text(0), u"Home"_s);
+    QCOMPARE(found->topLevelItem(1)->text(0), u"Laptop, secondary of Home"_s);
+    found->setCurrentItem(found->topLevelItem(0));
+    QVERIFY(secondary->isEnabled());
+    QVERIFY(secondary->isChecked());
+    QVERIFY(!textOf(here, u"secondaryNote"_s).contains("never copied from"_L1));
+    found->setCurrentItem(found->topLevelItem(1));
+    QVERIFY(!secondary->isEnabled());
+    QVERIFY(!secondary->isChecked());
+    // An address that was typed is no secondary that is known.
+    here.findChild<QLineEdit *>(u"address"_s)->setText(u"192.0.2.8"_s);
+    QVERIFY(secondary->isEnabled());
+    QVERIFY(secondary->isChecked());
+
+    // The UI's, which offers no secondary, marks it too.
+    ConnectDialog ui(*m_paths);
+    QVERIFY(button(ui, u"secondary"_s)->isHidden());
+    ui.show();
+    const auto *listed = ui.findChild<QTreeWidget *>(u"collectors"_s);
+    QTRY_COMPARE(listed->topLevelItemCount(), 1);
+    QCOMPARE(listed->topLevelItem(0)->text(0), u"Laptop, secondary of Home"_s);
+    QVERIFY(ui.findChild<QLabel *>(u"secondaryNote"_s)->isHidden());
+
+    // Picked, it pairs as any collector, without asking to be copied from.
+    collector->pairing().close();
+    allowNext(collector->pairing());
+    std::optional<KnownCollector> became;
+    ConnectDialog picked(*m_paths);
+    picked.offerSecondary({.wasUsed = false, .become = [&became](const KnownCollector &primary) {
+                               became = primary;
+                               return QString();
+                           }});
+    button(picked, u"secondary"_s)->click();
+    picked.show();
+    QTRY_VERIFY(button(picked, u"next"_s)->isEnabled());
+    button(picked, u"next"_s)->click();
+    QTRY_VERIFY(!textOf(picked, u"number"_s).isEmpty());
+    QVERIFY(picked.findChild<QLabel *>(u"asking"_s)->isHidden());
+    QVERIFY(!collector->pairing().state().request.asksSecondary);
+    button(picked, u"next"_s)->click();
+    QTRY_COMPARE(picked.result(), int(QDialog::Accepted));
+    QVERIFY(!became);
+    QCOMPARE(list().collectors.size(), 1);
+    QVERIFY(list().collectors.first().collectorToken.isEmpty());
+}
+
+// An address that was typed says nothing of a secondary before pairing: then it pairs as any
+// collector, its owner sees no tick, and the dialog says why it is not copied from.
+void CollectorDialogsTest::offersNoSecondaryOfASecondary()
+{
+    RunningCollector collector(folder(u"elsewhere"_s), u"Laptop"_s,
+                               RunningCollector::secondaryOf(u"Home"_s));
+    std::optional<KnownCollector> became;
+    ConnectDialog here(*m_paths);
+    here.offerSecondary({.wasUsed = false, .become = [&became](const KnownCollector &primary) {
+                             became = primary;
+                             return QString();
+                         }});
+    here.show();
+    button(here, u"secondary"_s)->click();
+    PairMachineDialog there(ownerOf(collector));
+    there.show();
+    QTRY_VERIFY(collector->pairing().isOpen());
+    here.findChild<QLineEdit *>(u"address"_s)->setText(u"127.0.0.1:%1"_s.arg(collector.port()));
+    button(here, u"next"_s)->click();
+    QTRY_VERIFY(!textOf(here, u"number"_s).isEmpty());
+    QVERIFY(here.findChild<QLabel *>(u"asking"_s)->isVisible()); // it could not know
+    QTRY_VERIFY(button(there, u"allow"_s)->isEnabled());
+    QVERIFY(collector->pairing().state().request.asksSecondary);
+    QVERIFY(!there.findChild<QCheckBox *>(u"secondary"_s)->isVisible());
+    button(there, u"allow"_s)->click();
+    button(here, u"next"_s)->click();
+    QTRY_VERIFY2(textOf(here, u"state"_s).contains("secondary itself"_L1),
+                 qPrintable(textOf(here, u"state"_s)));
+    QVERIFY(textOf(here, u"state"_s).contains("\"Laptop\""_L1));
+    QVERIFY(!became);
+    QCOMPARE(button(here, u"cancel"_s)->text(), u"Close"_s);
+    button(here, u"cancel"_s)->click();
+    QCOMPARE(here.result(), int(QDialog::Accepted));
+    QCOMPARE(list().collectors.size(), 1);
+    QVERIFY(list().collectors.first().collectorToken.isEmpty());
+    QVERIFY(collector->machines().list().first().secondary.isEmpty());
+    there.close();
+
+    // Its owner has no machine to allow as a secondary.
+    const auto client = ownerOf(collector);
+    MachinesDialog machines(client.get(), u"Laptop"_s, [&] { return ownerOf(collector); });
+    machines.show();
+    QTRY_COMPARE(machines.findChild<QTreeWidget *>(u"machines"_s)->topLevelItemCount(), 1);
+    QTRY_VERIFY(button(machines, u"secondary"_s)->isHidden());
+    QVERIFY(button(machines, u"pairMachine"_s)->isVisible());
 }
 
 void CollectorDialogsTest::machines()
