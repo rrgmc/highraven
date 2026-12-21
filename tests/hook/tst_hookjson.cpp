@@ -197,6 +197,17 @@ void HookJsonTest::readsOptions()
     QVERIFY(options.spoolFirst);
     QCOMPARE(options.dataFolder, std::string("folder"));
     QCOMPARE(HookOptions::parse({"--agent", "claude", "--account"}).agent, std::string("claude"));
+
+    // A longer hand-over is for a test copy only, and still ends long before the hook does.
+    constexpr std::int64_t ms = 1000;
+    QCOMPARE(options.handOverTime(), 200 * ms);
+    QCOMPARE(HookOptions::parse({"--hand-over-ms", "5000"}).handOverTime(), 200 * ms);
+    QCOMPARE(HookOptions::parse({"--hand-over-ms", "5000", "--data", "folder"}).handOverTime(),
+             5000 * ms);
+    QCOMPARE(HookOptions::parse({"--data", "folder", "--hand-over-ms", "600000"}).handOverTime(),
+             10000 * ms);
+    QCOMPARE(HookOptions::parse({"--data", "folder", "--hand-over-ms", "x"}).handOverTime(),
+             200 * ms);
 }
 
 QTEST_GUILESS_MAIN(HookJsonTest)

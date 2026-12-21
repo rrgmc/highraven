@@ -20,8 +20,6 @@ namespace
 {
 
 constexpr std::int64_t kSecond = 1000000;
-// The whole hand-over, from the connection to the answer.
-constexpr std::int64_t kHandOverTime = kSecond / 5;
 // At most one start of Reporter a minute, whatever the number of hooks.
 constexpr std::int64_t kStartInterval = 60 * kSecond;
 // The hooks of an event that is spooled first share 1.5 s, so Reporter is started only before this.
@@ -108,9 +106,10 @@ void handOverEvent(const HookOptions &options)
     int status = 0;
     // After a crash endpoint.json still names the old port, which any program can have taken since.
     // So nothing is sent unless Reporter's lock says that it runs.
-    const HandOverResult result = hookLockIsHeld(paths.reporterLockFile())
-                                      ? handOver(endpoint, body, hookNow() + kHandOverTime, &status)
-                                      : HandOverResult::NoAnswer;
+    const HandOverResult result =
+        hookLockIsHeld(paths.reporterLockFile())
+            ? handOver(endpoint, body, hookNow() + options.handOverTime(), &status)
+            : HandOverResult::NoAnswer;
     if (result == HandOverResult::Taken) {
         if (spool.written())
             spool.remove();

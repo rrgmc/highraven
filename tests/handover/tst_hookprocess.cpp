@@ -101,13 +101,19 @@ void HookProcessTest::handsOver()
     InstanceLock lock(copy.paths(), App::Reporter);
     QCOMPARE(lock.take(), InstanceLock::Result::Taken);
     RecordingSink sink;
-    Intake intake(copy.paths(), sink, {});
+    // Reporter reads the spool again only when another event arrives, so a copy that the hook
+    // spooled would stay there.
+    Intake intake(copy.paths(), sink, {.spoolInterval = 1h});
     sink.intake = &intake;
     QString error;
     QVERIFY(intake.start(&error));
     const QDateTime before = QDateTime::currentDateTimeUtc();
-    // The label is of an older installation, and means nothing.
-    ChildCommand hook = command(copy, {QStringLiteral("--account"), QStringLiteral("my work")},
+    // The label is of an older installation, and means nothing. On a busy machine Reporter's thread
+    // can wait more than 200 ms for a processor, and the hook then spools the event as it must
+    // (givesUpAfter200Ms()). Here the hand-over itself is under test, so it has time.
+    ChildCommand hook = command(copy,
+                                {QStringLiteral("--account"), QStringLiteral("my work"),
+                                 QStringLiteral("--hand-over-ms"), QStringLiteral("10000")},
                                 hookInput(1, 200000));
     set(hook, "CLAUDE_CONFIG_DIR", "somewhere");
     const ChildResult result = runChild(hook);
@@ -122,10 +128,13 @@ void HookProcessTest::handsOver()
     QVERIFY(!event.spooled);
     QVERIFY(before.msecsTo(event.at) >= -50);
     QVERIFY(event.at <= event.arrived);
-    // Reporter keeps a copy there while the event is not handled, which here is until the hook's
-    // process has ended. One that the hook itself spooled would show above or below.
-    QTRY_COMPARE(copy.spoolFiles(), QStringList());
+    // A hook that had no 202 would have tried to start Reporter, and complained above that it could
+    // not.
     QVERIFY(!triedToStart(copy));
+    // Reporter keeps a copy in the spool while the event is not handled, which here is until the
+    // hook's process has ended. On a busy machine its thread can take seconds to remove it.
+    QVERIFY2(highraven::testing::waitUntil([&copy] { return copy.spoolFiles().isEmpty(); }, 60s),
+             qPrintable(copy.spoolFiles().join(QStringLiteral(", "))));
 }
 
 void HookProcessTest::spoolsWithNoReporter()
