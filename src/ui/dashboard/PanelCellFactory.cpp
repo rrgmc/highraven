@@ -73,9 +73,10 @@ void PanelCellFactory::updateCell(QWidget *cell, const Panel &panel)
 
 void PanelCellFactory::showTitle(CellFrame *frame, const Panel &panel) const
 {
-    frame->setTitle(panel.title.isEmpty()
-                        ? m_registry.type(panel.type).describe(panel.shownSettings())
-                        : panel.title);
+    if (panel.title.isEmpty())
+        frame->setTitle(m_registry.type(panel.type).describe(panel.shownSettings()));
+    else
+        frame->setTitle(panel.title, true);
 }
 
 // While editing, the list of panel types. While locked, only a way to start editing.
