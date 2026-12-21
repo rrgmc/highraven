@@ -259,6 +259,7 @@ And what follows from them:
 
 - **The icon is there only while one of the three tray options is on.** It shows the raven on its summit. A click opens the window, and the menu has the settings, **Show notifications**, **Start when I sign in**, and Quit.
 - **Without a place for the icon nothing hides:** closing ends the program, and the notifications with it, and the key minimises the window.
+- **The windows come back where they hid,** on the same monitor if it is there. A monitor switched off or taken by a KVM switch leaves Windows, which pushes a window that no longer overlaps any screen onto the ones left. When the monitor returns, Windows moves back the shown windows but not the hidden ones ([more](platforms.md#from-the-qt-6-guide)). With other monitors than at the hiding, the place kept for those monitors counts instead.
 - **A dialog that waits for an answer never hides.** The key and the icon bring it to the front, and Quit in the icon's menu does not end the program under it.
 - **On macOS the app leaves the Dock** while everything is hidden. Opening it again from the Finder shows it.
 

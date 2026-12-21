@@ -1,0 +1,1 @@
+- The windows hidden to the tray come back on their own monitor after it was switched off or taken by a KVM switch, instead of on another one.
