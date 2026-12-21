@@ -26,6 +26,9 @@ private slots:
     void ignoresAForksPullOnTheDefaultBranch();
     void showsWhatIsNotPushed();
     void showsLinkedPulls();
+    void followsAPushedTag();
+    void looksForATagUntilItIsThere();
+    void keepsTheNewestTags();
     void leavesASettledPullAlone();
     void skipsArchivedAndEndedSessions();
     void asksOnceForTwoSessions();
@@ -260,6 +263,100 @@ void ForgePollerTest::showsLinkedPulls()
     QCOMPARE(forge.at(1).dir, QString());
     QCOMPARE(forge.at(1).repo, u"github.com/example/tool"_s);
     QCOMPARE(forge.at(1).pulls.first().number, 5);
+}
+
+void ForgePollerTest::followsAPushedTag()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"main"_s, kMainSha)});
+    m_rig->poll();
+    // A release of the default branch, whose runs have not begun.
+    m_rig->shop().tags.insert(u"v1.7.0"_s, kNextSha);
+    m_rig->shop().annotatedTags.insert(u"v1.7.0"_s);
+    m_rig->push(s, {{kShop, u"v1.7.0"_s}});
+    m_rig->itemsAfter(15s);
+    QList<RepoStatus> forge = m_rig->forge(s);
+    QCOMPARE(forge.size(), 1);
+    QCOMPARE(forge.first().dir, u"."_s);
+    QCOMPARE(forge.first().tags.size(), 1);
+    TagStatus tag = forge.first().tags.first();
+    QCOMPARE(tag.name, u"v1.7.0"_s);
+    QCOMPARE(tag.url, u"https://github.com/example/shop/releases/tag/v1.7.0"_s);
+    QCOMPARE(tag.sha, kNextSha);
+    QVERIFY(!tag.checks);
+
+    // Every minute while they may begin, then while they run.
+    m_rig->shop().commits.insert(kNextSha, {FakeGitHub::running(u"release"_s, kNoon)});
+    m_rig->itemsAfter(1min);
+    QVERIFY(m_rig->forge(s).first().tags.first().checks);
+    QCOMPARE(m_rig->forge(s).first().tags.first().checks->running, 1);
+    m_rig->pass(20min);
+    m_rig->itemsAfter(0s);
+    m_rig->pass(1min);
+    m_rig->poll();
+    QVERIFY(m_rig->asked(kNextSha));
+    m_rig->shop().commits[kNextSha] = {FakeGitHub::passed(u"release"_s)};
+    m_rig->pass(1min);
+    m_rig->poll();
+    QVERIFY(m_rig->asked(kNextSha));
+    QCOMPARE(m_rig->forge(s).first().tags.first().checks->state, u"passed"_s);
+    // Then as any commit, and not at all after some hours.
+    m_rig->pass(1min);
+    m_rig->poll();
+    QVERIFY(!m_rig->asked(kNextSha));
+    m_rig->pass(5min);
+    m_rig->poll();
+    QVERIFY(m_rig->asked(kNextSha));
+    m_rig->pass(6h);
+    m_rig->poll();
+    QVERIFY(!m_rig->asked(kNextSha));
+    QCOMPARE(m_rig->forge(s).first().tags.first().checks->state, u"passed"_s);
+}
+
+void ForgePollerTest::looksForATagUntilItIsThere()
+{
+    Script s(u"s1"_s);
+    m_rig->push(s, {{kShop, u"v2.0.0"_s}, {u"github.com/example/tool"_s, u"v0.1.0"_s}});
+    m_rig->poll();
+    QList<RepoStatus> forge = m_rig->forge(s);
+    QCOMPARE(forge.size(), 2); // of repositories that the session does not work in
+    QCOMPARE(forge.first().repo, kShop);
+    QCOMPARE(forge.first().dir, QString());
+    QCOMPARE(forge.first().tags.first().status, u"not_pushed"_s);
+    QCOMPARE(forge.last().tags.first().status, u"no_access"_s);
+    m_rig->github.takeCalls();
+    m_rig->shop().tags.insert(u"v2.0.0"_s, kMainSha);
+    m_rig->pass(1min);
+    m_rig->poll();
+    QVERIFY(m_rig->asked(u"v2.0.0"_s));
+    forge = m_rig->forge(s);
+    QCOMPARE(forge.first().tags.first().sha, kMainSha);
+    QCOMPARE(forge.first().tags.first().checks->state, u"passed"_s);
+
+    // Pushed again, as somebody does after moving it: looked up again.
+    m_rig->shop().tags[u"v2.0.0"_s] = kFixSha;
+    m_rig->pass(10s);
+    m_rig->push(s, {{kShop, u"v2.0.0"_s}});
+    QCOMPARE(m_rig->forge(s).first().tags.first().sha, QString()); // not looked up since
+    m_rig->poll();
+    QVERIFY(m_rig->asked(u"v2.0.0"_s));
+    QCOMPARE(m_rig->forge(s).first().tags.first().sha, kFixSha);
+}
+
+void ForgePollerTest::keepsTheNewestTags()
+{
+    Script s(u"s1"_s);
+    for (int i = 0; i < 7; ++i) {
+        m_rig->push(s, {{kShop, u"v1.%1.0"_s.arg(i)}});
+        m_rig->pass(1s);
+    }
+    m_rig->push(s, {{kShop, u"v1.2.0"_s}});
+    const QList<TagLink> tags = m_rig->board->session(s.key()).tags;
+    QCOMPARE(tags.size(), 5);
+    QCOMPARE(tags.first().name, u"v1.2.0"_s);
+    QCOMPARE(tags.first().linkedAt, m_rig->board.time());
+    QCOMPARE(tags.at(1).name, u"v1.6.0"_s);
+    QCOMPARE(tags.last().name, u"v1.3.0"_s);
 }
 
 void ForgePollerTest::leavesASettledPullAlone()

@@ -174,6 +174,16 @@ Each session's repositories show their pull request and its checks. Sessions rep
 - With more to ask than fits in one query, the longest waiting comes first. What was asked in vain goes to the back.
 - **Time left:** how long each check took when it last passed, less how long it has run, and the longest of those. Shown only when every running check has one.
 
+### Tags
+
+A tag that a session pushed is a release, or something else that sets off CI without a pull request ([reporter.md](reporter.md#tags)).
+
+- **Looked up once** when it is pushed: its commit, through an annotated tag too. Again when it is pushed again, as one that was moved. A forge that does not have it yet is asked every minute for its first 15 minutes, then every 5.
+- **Its commit's checks** are then polled as a head commit's are, and every minute for its first 15 minutes even with none, since a run can take a while to start. For **6 hours** after the push, then it is left.
+- The table `tag_commits` keeps what was found, by repository and name, and is pruned as the commits are.
+- **A failing check notifies** (`ci_failed`, below), on the default branch too, since a release that fails is the session's.
+- While a check of its tag runs, a repository stays among the session's active ones.
+
 ### Tokens and forges
 
 **GitHub and GitLab**, in the UI's collector menu and in the settings of Reporter's app, lists the tokens with whether each works, and adds, changes and removes them. A change [goes through the collector](protocol.md#the-tokens-for-github-and-gitlab) and counts at once. They are kept in its config file, readable by its owner only, and never on a command line:
@@ -233,7 +243,7 @@ Both forges give the same summary:
 
 ### Notices
 
-- `ci_failed`: once per session and head commit, as soon as one check fails, required or not. Not for a commit on the default branch, which is everybody's.
+- `ci_failed`: once per session and head commit, as soon as one check fails, required or not. Not for a commit on the default branch, which is everybody's, unless it is a [tag](#tags) that the session pushed.
 - `pr_merged`: once per session and pull request. `all_merged` waits for the last of them, and for the session to stop.
 - Neither for an archived or a stale session.
 - Seeing something for the first time never notifies, nor does comparing with a poll over 30 minutes old, so a start makes no burst.

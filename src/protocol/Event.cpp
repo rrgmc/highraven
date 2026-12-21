@@ -28,6 +28,7 @@ constexpr qsizetype kMaxRepoName = 300;
 constexpr qsizetype kMaxSha = 64;
 constexpr qsizetype kMaxRepos = 10;
 constexpr qsizetype kMaxPrUrls = 5;
+constexpr qsizetype kMaxTags = 5;
 constexpr qsizetype kMaxUnreadable = 20;
 constexpr qsizetype kMaxAgentData = 4096; // bytes of JSON
 
@@ -90,7 +91,7 @@ qint64 count(const QJsonObject &json, QLatin1StringView key)
 // A wait on something that is not a pull request's address is still a wait.
 QString cleanWait(const QString &wait)
 {
-    if (wait.isEmpty() || PullRequestUrl::parse(wait))
+    if (wait.isEmpty() || wait == QLatin1StringView(kWaitOnRun) || PullRequestUrl::parse(wait))
         return wait;
     return QString::fromLatin1(kWaitOnCi);
 }
@@ -288,6 +289,8 @@ QJsonObject Event::toJson() const
     if (unreadable)
         json.insert("unreadable"_L1, QJsonArray::fromStringList(*unreadable));
     put(json, "pr_urls"_L1, prUrls);
+    if (!tags.isEmpty())
+        json.insert("tags"_L1, toJsonArray(tags));
     put(json, "wait_pr"_L1, waitPr);
     put(json, "background"_L1, background);
     if (tokens)
@@ -405,6 +408,15 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
             const auto parsed = PullRequestUrl::parse(url.trimmed());
             if (parsed && !event.prUrls.contains(parsed->url) && event.prUrls.size() < kMaxPrUrls)
                 event.prUrls.append(parsed->url);
+        }
+        const QJsonArray tags = json.value("tags"_L1).toArray();
+        for (const auto &value : tags) {
+            auto tag = TagLink::fromJson(value.toObject());
+            if (!tag)
+                continue;
+            tag->linkedAt = kNoTime; // the event's own time says it
+            if (!event.tags.contains(*tag) && event.tags.size() < kMaxTags)
+                event.tags.append(*tag);
         }
     }
     if (is(EventType::Summary)) {

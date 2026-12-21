@@ -116,8 +116,9 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `repos` | any but `session.end` | the repositories the session works in ([reporter.md](reporter.md#repositories)): `[{"dir", "repo", "branch", "head_sha", "touched_at", "worktree"}]`, at most 10. `worktree` is `true` for a git worktree, and left out for a main checkout |
 | `last_seen_at` | `session.end` | when the session was last heard of. It is there only when nobody knows when the session ended: some time between the two |
 | `pr_urls` | `tool.end`, `pr.link` | pull or merge request URLs, at most 5 |
+| `tags` | `tool.end`, `pr.link` | the tags that the session pushed ([reporter.md](reporter.md#tags)): `[{"repo", "name"}]`, at most 5. A session keeps the 5 pushed last, each with `linked_at`, when it was pushed |
 | `background` | `turn.end` | `true` when the agent says that something it began goes on, and that it will go on itself when that is over: a command, or anything else that has no events of its own. Left out otherwise |
-| `wait_pr` | `turn.end` | the CI wait the turn left armed: the pull request's URL, or `ci` when it is not known |
+| `wait_pr` | `turn.end` | the CI wait the turn left armed: the pull request's URL, `ci` when it is not known, or `run` for a run of CI that no pull request is known to hold, such as a pushed tag's |
 | `tokens` | `turn.end`, `subagent.end` | `model`, `context`, `window`, and the totals `input`, `cache_write`, `cache_read`, `output`, subagents included |
 | `tasks` | any of the session's own | the list that the agent keeps of its work, whole: `[{"text", "status", "started_at"}]`, at most 30, each text one line of at most 160 characters. `status` is `pending`, `in_progress`, `completed` or `failed`, and one that is not known counts as `pending`. `started_at` is there for one in progress. It is sent when the list changed, and `[]` says that there is none any more |
 | `unreadable` | any of the session's own | what Reporter [cannot read](reporter.md#when-a-format-changes) of this session, since the agent writes it in another way than it did: below. It is sent when that changed, and `[]` says that all is well again |
@@ -257,14 +258,15 @@ Dropped means that it changes nothing, not even the time of the last activity. I
 - The last `subagent.end` makes a `background` session `ready`, unless it also waits on CI or on a task of its own.
 - A subagent whose end is lost is dropped when the session's next event comes after an hour without one from it (a setting), when the session ends, or when a new process starts (`session.start` with `startup` or `resume`).
 
-Known limits: Codex does not say that a shell command goes on in the background, so a session waiting only on one shows `ready`. Claude Code does, but Reporter sends it only with a question that can wait: a server that was left running would hide for good that the session is ready. A permission that a background subagent asks for after the turn ended leaves the session `working`, not `background`, once approved.
+Known limits: Codex does not say that a shell command goes on in the background, so a session waiting only on one shows `ready`. Claude Code does, but Reporter sends it only with a question that can wait: a server that was left running would hide for good that the session is ready. A command that watches CI is the exception: it ends with CI, so Reporter sends it as a [wait on CI](#waiting-on-ci). A permission that a background subagent asks for after the turn ended leaves the session `working`, not `background`, once approved.
 
 ### Waiting on CI
 
-A turn often ends while GitHub works: the session turned on auto-merge, joined a merge queue, or asked its app to watch the checks. Nothing runs locally, so no event comes when CI ends.
+A turn often ends while GitHub works: the session turned on auto-merge, joined a merge queue, asked its app to watch the checks, or left a command running that watches them. Nothing else runs locally, so no event comes when CI ends.
 
 - A `turn.end` with `wait_pr` makes the session `background`, with CI as the reason. A question wins over the wait, unless it [can wait](#questions-that-can-wait).
 - The wait ends at the next `turn.start`, `turn.error` or `session.end`; when the [poller](collector.md#pull-requests-and-ci) sees the pull request merged, closed, or failing a check in a poll made since the wait began; or after 2 hours (a setting).
+- A wait on `run` holds no pull request, so the poller never ends it: a session that waits on a release's run is not `ready` because its pull request was merged before. An older collector reads it as `ci`.
 - When the poller ends the wait, the collector logs an event of its own, `ci.wait.end`, with the reason, so the feed can say why, and leaves the session's last activity alone. Reporters cannot send that event.
 - The 2 hours need no event: they are read from the clock, like a stuck spell, and the feed gives `cap` as the reason.
 - A session in `background` only for CI is never possibly stuck. With subagents or a task of its own too, it can be.
@@ -364,6 +366,7 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 | `status` | why there is nothing more: `token_failing`, `no_access` or `not_pushed` |
 | `pulls` | open ones first, then the newest: `url`, `number`, `title`, `state` (`open`, `merged`, `closed`), `draft`, `review` (`approved`, `changes_requested`, `review_required`), `mergeable` (`mergeable`, `conflicting`, `unknown`), `merge_queue` (its place), `head_branch`, `head_sha`, `checks`, `status`, `polled_at` |
 | `commit` | the head commit, when its branch has no pull request: `sha`, `default` (it is on the default branch), `checks`, `status`, `polled_at` |
+| `tags` | the tags that the session pushed in this repository: `name`, `url` (its release page on GitHub, the tag's page on GitLab), `sha` (its commit, once looked up), `checks`, `status` (`not_pushed` while the forge does not have it, `no_access`), `polled_at`. A tag of a repository that the session does not work in has an entry of its own, without `dir` |
 
 `checks` is `{"state", "total", "passed", "failed", "running", "queued", "skipped", "failing": [{"name", "url"}], "eta_seconds"}`. The time left is the one at `polled_at`, and is left out when it is not known.
 

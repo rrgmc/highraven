@@ -219,8 +219,18 @@ A session's pull requests come from its own actions, so reading someone else's d
 ### Waits on CI
 
 - **Armed by** the Desktop app's `set_auto_merge` (`enabled`) and `set_monitor` (`auto_fix`), `gh pr merge --auto`, `gh pr merge` whose output mentions a merge queue, and `glab mr merge --auto-merge` or `--when-pipeline-succeeds`. Turning one off ends only that kind of wait on that pull request.
+- **A watch left running.** A command still `running` at the end of the turn is a wait while it runs when it watches CI: `gh run watch`, `gh pr checks --watch`, `glab ci status --live` or `glab ci trace`, or a loop or a `sleep` with `gh run|pr|api` or `glab ci|mr|api` in it. Its pull request is the link it names; `ci` when it names a pull request only by its number; else `run`. It is not other work in the background, and the next turn ends it, since the agent goes on when the command ends.
 - A new prompt clears them, except the summary skill's.
-- Every `turn.end` carries the newest wait that names a pull request, else `ci`.
+- Every `turn.end` carries the newest wait that names a pull request, else `ci` when one does by number or not at all, else `run`.
+
+### Tags
+
+A release is set off by pushing a tag, and it holds no pull request. So the tags that a session pushes are sent too, and the collector follows [their checks](collector.md#tags).
+
+- **Which calls count.** `git push` of `refs/tags/<name>`, of `tag <name>`, or of a name that looks like a version (`v1.7.0`, `2.0`), also after `-C`, `cd` or `pushd`; and `gh release create <tag>` or `glab release create <tag>`, which push it, but not a `--draft`, nor a deletion.
+- **Which repository.** The remote's, from the folder that the push ran in, as for [repositories](#repositories). A remote other than `origin` counts only when the output names its address. A release names it in its output.
+- `[new tag]` lines of the output are read too, so a tag pushed by `--tags`, `--follow-tags` or a name of its own is found, but only one that the remote did not have. A `-q` push has no output, and is found by its command alone.
+- At most 5 per event. The name leaves the machine as a branch's does, and nothing of the output.
 
 ## Tokens
 

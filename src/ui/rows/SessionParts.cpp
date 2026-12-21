@@ -49,12 +49,22 @@ bool isActive(const Session &session, qsizetype index)
     return isWorkedIn(session, index) && !isStartingPoint(session, index);
 }
 
-// Not merged or closed. One that no forge told of can be open.
+bool isRunning(const std::optional<Checks> &checks)
+{
+    return checks && checks->running + checks->queued > 0;
+}
+
+// Not merged or closed. One that no forge told of can be open. A tag whose checks run is a release
+// that goes on.
 bool hasLivePull(const RepoLine &line)
 {
-    return std::ranges::any_of(line.pulls, [](const PullStatus &pull) {
-        return pull.state != "merged"_L1 && pull.state != "closed"_L1;
-    });
+    return std::ranges::any_of(line.pulls,
+                               [](const PullStatus &pull) {
+                                   return pull.state != "merged"_L1 && pull.state != "closed"_L1;
+                               }) ||
+           (line.status && std::ranges::any_of(line.status->tags, [](const TagStatus &tag) {
+                return isRunning(tag.checks);
+            }));
 }
 
 QString shortName(const QString &repo)
@@ -181,6 +191,51 @@ QUrl linkTo(const QString &url)
     return PullRequestUrl::parse(url) ? QUrl(url, QUrl::StrictMode) : QUrl();
 }
 
+// A tag's page, which the collector makes from the repository's name: a web page, and nothing else.
+QUrl tagLinkTo(const QString &url)
+{
+    const QUrl link(url, QUrl::StrictMode);
+    const bool isWeb = link.isValid() &&
+                       (link.scheme() == "https"_L1 || link.scheme() == "http"_L1) &&
+                       !link.host().isEmpty() && link.userInfo().isEmpty() && !link.hasQuery() &&
+                       !link.hasFragment();
+    return isWeb ? link : QUrl();
+}
+
+QColor colourOf(const TagStatus &tag)
+{
+    if (!tag.checks || !tag.status.isEmpty())
+        return rowcolours::neutral;
+    if (tag.checks->failed > 0)
+        return rowcolours::bad;
+    return isRunning(tag.checks) ? rowcolours::busy : rowcolours::good;
+}
+
+bool hasTags(const RepoLine &line)
+{
+    return line.status && !line.status->tags.isEmpty();
+}
+
+QString toolTipOf(const TagStatus &tag)
+{
+    QStringList parts{SessionParts::tr("Tag %1").arg(tag.name)};
+    if (tag.status == "not_pushed"_L1)
+        parts << SessionParts::tr("not on the forge yet");
+    else if (tag.status == "no_access"_L1)
+        parts << SessionParts::tr("no access");
+    else if (tag.sha.isEmpty())
+        parts << SessionParts::tr("not looked up yet");
+    else if (!tag.checks)
+        parts << SessionParts::tr("no checks yet");
+    else if (tag.checks->failed > 0)
+        parts << SessionParts::tr("checks failing");
+    else if (isRunning(tag.checks))
+        parts << SessionParts::tr("checks running");
+    else
+        parts << SessionParts::tr("checks passed");
+    return parts.join(u" · "_s) + "\n"_L1 + tag.url;
+}
+
 constexpr int kBarWidth = 56;
 constexpr int kBarHeight = 5;
 
@@ -240,7 +295,7 @@ void SessionParts::addRepoLine(RowLine &line, const Session &session, Repos whic
     const int nameRoom = std::max(80, line.room() * 2 / 5);
     if (RowPart *name =
             line.text(repo.branch.isEmpty() ? repo.name : repo.name + u" · "_s + repo.branch,
-                      Look::SmallDim, repo.pulls.isEmpty() ? -1 : nameRoom))
+                      Look::SmallDim, repo.pulls.isEmpty() && !hasTags(repo) ? -1 : nameRoom))
         name->toolTip = repo.branch.isEmpty() ? repo.toolTip : repo.toolTip + "\n"_L1 + repo.branch;
 
     for (qsizetype i = 0; i < repo.pulls.size(); ++i) {
@@ -275,7 +330,21 @@ void SessionParts::addRepoLine(RowLine &line, const Session &session, Repos whic
     }
     if (!repo.status)
         return;
-    if (repo.status->commit)
+    // A release's tag, with the checks that it set off.
+    for (const TagStatus &tag : repo.status->tags) {
+        if (line.room() < line.badgeWidth(tag.name))
+            break;
+        if (RowPart *chip = line.badge(tag.name, colourOf(tag))) {
+            chip->toolTip = toolTipOf(tag);
+            chip->link = tagLinkTo(tag.url);
+        }
+        addChecks(line, tag.checks, tag.polledAt, now);
+    }
+    const bool isTagged =
+        repo.status->commit && std::ranges::any_of(repo.status->tags, [&](const TagStatus &tag) {
+            return tag.sha == repo.status->commit->sha;
+        });
+    if (repo.status->commit && !isTagged)
         addChecks(line, repo.status->commit->checks, repo.status->commit->polledAt, now);
     const QString &status = repo.status->status;
     if (status == "not_pushed"_L1)
@@ -665,6 +734,8 @@ QString SessionParts::failingToolTip(const Session &session)
             if (pull.isOpen())
                 add(pull.checks);
         }
+        for (const TagStatus &tag : repo.tags)
+            add(tag.checks);
     }
     return names.isEmpty() ? tr("A check failed") : tr("Failed: %1").arg(names.join(", "_L1));
 }

@@ -42,6 +42,7 @@ highraven_add_library(highraven_reporter_core
     Outbox.cpp Outbox.h
     Projects.cpp Projects.h
     PullRequests.cpp PullRequests.h
+    PushedTags.cpp PushedTags.h
     Questions.cpp Questions.h
     Reporter.cpp Reporter.h
     ReporterConfig.cpp ReporterConfig.h

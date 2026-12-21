@@ -9,6 +9,8 @@
 using namespace highraven;
 using Kind = CiWait::Kind;
 
+using namespace Qt::StringLiterals;
+
 namespace
 {
 
@@ -49,6 +51,8 @@ private slots:
     void makesChanges_data();
     void makesChanges();
     void keepsTheNewestWaits();
+    void findsWatches_data();
+    void findsWatches();
 };
 
 void PullRequestsTest::findsLinks_data()
@@ -293,6 +297,12 @@ void PullRequestsTest::makesChanges_data()
         << Waits{} << Changes{{true, autoA}, {true, monitorB}, {true, queue}}
         << Waits{autoA, monitorB, queue} << b;
     QTest::newRow("none is known") << Waits{} << Changes{{true, queue}} << Waits{queue} << ci;
+    const CiWait run{Kind::Watch, kRunOnly};
+    QTest::newRow("a run only") << Waits{run} << Changes{} << Waits{run} << kRunOnly;
+    QTest::newRow("an unknown pull request wins over a run")
+        << Waits{queue, run} << Changes{} << Waits{queue, run} << ci;
+    QTest::newRow("a known one wins over both")
+        << Waits{autoA, queue, run} << Changes{} << Waits{autoA, queue, run} << a;
 }
 
 void PullRequestsTest::makesChanges()
@@ -314,6 +324,51 @@ void PullRequestsTest::keepsTheNewestWaits()
     const QList<CiWait> waits = withChanges({}, changes);
     QCOMPARE(waits.size(), 5);
     QCOMPARE(waits.first().pullRequest, QStringLiteral("3"));
+}
+
+void PullRequestsTest::findsWatches_data()
+{
+    QTest::addColumn<QString>("command");
+    QTest::addColumn<QString>("waits"); // empty: none
+    const QString run = kRunOnly;
+    const QString ci = kUnknownPullRequest;
+    const auto row = [](const char *name, const QString &command, const QString &waits) {
+        QTest::newRow(name) << command << waits;
+    };
+    row("gh run watch",
+        u"gh run watch 50804642539 --exit-status --interval 30 > /dev/null 2>&1; "
+        u"echo exit=$?; gh run view 50804642539 --json conclusion"_s,
+        run);
+    row("gh pr checks --watch", u"sleep 20; gh pr checks 21 --watch --required --interval 30"_s,
+        ci);
+    row("gh pr checks --watch with a link", u"gh pr checks --watch "_s + kPull, kPull);
+    row("gh pr checks once", u"gh pr checks 21"_s, {});
+    row("glab ci status --live", u"glab ci status --live"_s, run);
+    row("glab ci status -l", u"glab ci status -l --branch main"_s, run);
+    row("glab ci trace", u"glab ci trace 77"_s, run);
+    row("a loop", u"until gh run view 5 --json status | grep -q completed; do sleep 30; done"_s,
+        run);
+    row("a loop on a pull request",
+        u"while :; do gh pr view "_s + kPull + u" --json state; sleep 30; done"_s, kPull);
+    row("PowerShell", u"while ($true) { gh.exe api repos/x/y/actions/runs; Start-Sleep 30 }"_s,
+        run);
+    row("a server", u"npm run dev"_s, {});
+    row("a sleep alone", u"sleep 600"_s, {});
+    row("gh alone", u"gh run list --limit 1"_s, {});
+    row("a loop of something else", u"while true; do curl localhost; sleep 5; done"_s, {});
+    row("nothing", QString(), {});
+}
+
+void PullRequestsTest::findsWatches()
+{
+    QFETCH(QString, command);
+    QFETCH(QString, waits);
+    const auto watch = ciWatchOf(command);
+    QCOMPARE(watch.has_value(), !waits.isEmpty());
+    if (watch) {
+        QCOMPARE(watch->kind, Kind::Watch);
+        QCOMPARE(watch->pullRequest, waits);
+    }
 }
 
 QTEST_GUILESS_MAIN(PullRequestsTest)

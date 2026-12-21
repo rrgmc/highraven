@@ -42,10 +42,11 @@ public:
         int id = 0;
         QString defaultBranch = QStringLiteral("main");
         QMap<int, MergeRequest> mergeRequests;
-        QList<Pipeline> pipelines; // the newest last
-        QSet<QString> commits;     // pushed, besides those with a pipeline
-        bool hasTrains = false;    // without, it is a server that has none
-        QList<int> train;          // of every branch
+        QList<Pipeline> pipelines;   // the newest last
+        QSet<QString> commits;       // pushed, besides those with a pipeline
+        QMap<QString, QString> tags; // the commit of each
+        bool hasTrains = false;      // without, it is a server that has none
+        QList<int> train;            // of every branch
         bool isForbidden = false;
     };
     struct Request {

@@ -143,7 +143,7 @@ The app's box wins when both are there.
 
 `Stop` lists what still runs, and the agent goes on by itself when that ends. Seen with `claude -p` 2.1.353 on Windows, with a `sleep` in the background: one entry in the first `Stop`, and `[]` in the second.
 
-- **`background_tasks`:** `[{"id", "type", "status", "description", "command"}]`. The `type` was `shell` and the `status` `running`. The [documentation](https://code.claude.com/docs/en/hooks) also names the types `subagent`, `monitor`, `workflow`, `teammate`, `cloud session` and `MCP task`, and lists no other status. Reporter takes only whether anything but a subagent is `running`, and nothing of it leaves the machine.
+- **`background_tasks`:** `[{"id", "type", "status", "description", "command"}]`. The `type` was `shell` and the `status` `running`. The [documentation](https://code.claude.com/docs/en/hooks) also names the types `subagent`, `monitor`, `workflow`, `teammate`, `cloud session` and `MCP task`, and lists no other status. Reporter takes only whether anything but a subagent is `running`, and whether a `command` of one watches CI ([reporter.md](reporter.md#waits-on-ci)); nothing of it leaves the machine. The `command` is the command line as the agent wrote it, `> /dev/null 2>&1` and all (2.1.353).
 - **`session_crons`:** what is scheduled, also as a wakeup. Not used: it can be hours away.
 - A server that was left running is a `shell` like any other, so an entry does not say that it will ever end.
 

@@ -19,6 +19,25 @@ void sortPulls(QList<PullStatus> &pulls)
     });
 }
 
+TagStatus tagStatusOf(const ForgeSession::Tag &tag, const ForgeTables &tables)
+{
+    TagStatus status;
+    status.name = tag.tag.second;
+    status.url = tag.url;
+    const auto known = tables.tags.constFind(tag.tag);
+    if (known == tables.tags.constEnd() || known->lookedAt < tag.linkedAt)
+        return status; // not looked up since it was pushed
+    status.sha = known->sha;
+    status.status = known->status;
+    status.polledAt = known->lookedAt;
+    const auto commit = tables.commits.constFind({tag.tag.first, known->sha});
+    if (!known->sha.isEmpty() && commit != tables.commits.constEnd()) {
+        status.checks = commit->checks;
+        status.polledAt = commit->polledAt;
+    }
+    return status;
+}
+
 } // namespace
 
 QList<RepoStatus> repoStatuses(const ForgeSession &session, const ForgeTables &tables,
@@ -61,7 +80,16 @@ QList<RepoStatus> repoStatuses(const ForgeSession &session, const ForgeTables &t
             if (status.status.isEmpty())
                 status.status = commit->status;
         }
-        if (!status.status.isEmpty() || !status.pulls.isEmpty() || status.commit)
+        for (const ForgeSession::Tag &tag : session.tags) {
+            const bool isHere =
+                tag.tag.first == line.repo &&
+                std::ranges::none_of(session.lines.first(i),
+                                     [&tag](const auto &one) { return one.repo == tag.tag.first; });
+            if (isHere)
+                status.tags.append(tagStatusOf(tag, tables));
+        }
+        if (!status.status.isEmpty() || !status.pulls.isEmpty() || status.commit ||
+            !status.tags.isEmpty())
             all.append(status);
     }
 
@@ -82,6 +110,22 @@ QList<RepoStatus> repoStatuses(const ForgeSession &session, const ForgeTables &t
             place = others.end() - 1;
         }
         place->pulls.append(statusOf(link.pull));
+    }
+    for (const ForgeSession::Tag &tag : session.tags) {
+        if (std::ranges::any_of(session.lines,
+                                [&tag](const auto &line) { return line.repo == tag.tag.first; }))
+            continue;
+        auto place = std::ranges::find_if(others, [&tag](const RepoStatus &status) {
+            return forgeRepo(status.repo) == tag.tag.first;
+        });
+        if (place == others.end()) {
+            RepoStatus status;
+            status.repo = tag.name;
+            status.status = troubleOf(tag.tag.first, tag.entry);
+            others.append(status);
+            place = others.end() - 1;
+        }
+        place->tags.append(tagStatusOf(tag, tables));
     }
     for (RepoStatus &other : others)
         sortPulls(other.pulls);

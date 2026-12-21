@@ -25,6 +25,13 @@ struct ForgeSession {
         QString url;
         int entry = 0;
     };
+    struct Tag { // one of Session::tags
+        ForgeTables::TagKey tag;
+        QString name; // of its repository, as the session has it
+        QString url;  // its page on the forge
+        Time linkedAt{};
+        int entry = 0;
+    };
     // A pull request that shows in the session, at one of its lines, or at none (-1).
     struct Shown {
         ForgeTables::PullKey pull;
@@ -45,6 +52,7 @@ struct ForgeSession {
     QString id;
     QList<Line> lines;
     QList<Link> links;
+    QList<Tag> tags; // the newest first
     std::optional<Link> namedWait;
     bool isWaiting = false; // on CI
     Time waitSince{};

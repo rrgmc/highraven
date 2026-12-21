@@ -95,6 +95,14 @@ private:
                           variable("b"_L1, "String"_L1, item.branch));
             m_usesPull = m_usesRollup = true;
         }
+        if (!item.tag.isEmpty()) {
+            // An annotated tag is an object of its own, which names the commit.
+            m_body += u" ref(qualifiedName: %1) { target { oid "
+                      "... on Commit { statusCheckRollup { ...Rollup } } "
+                      "... on Tag { target { oid ... on Commit { statusCheckRollup { ...Rollup } } "
+                      "} } } }"_s.arg(variable("t"_L1, "String"_L1, "refs/tags/"_L1 + item.tag));
+            m_usesRollup = true;
+        }
         if (item.wantsCommit) {
             m_body +=
                 u" object(oid: %1) { ... on Commit { statusCheckRollup { ...Rollup } } }"_s.arg(
@@ -214,10 +222,28 @@ std::optional<ForgePull> branchPull(const QJsonArray &nodes, const QString &head
     return best;
 }
 
+// The commit of a tag, from `ref { target }`. The target of an annotated tag is the tag's own
+// object, whose target is the commit.
+ForgeCommit tagOf(const QJsonValue &ref, bool isForbidden)
+{
+    ForgeCommit tag;
+    QJsonObject target = ref["target"_L1].toObject();
+    if (target.value("target"_L1).isObject())
+        target = target.value("target"_L1).toObject();
+    tag.sha = target.value("oid"_L1).toString().toLower();
+    if (tag.sha.isEmpty()) {
+        tag.status = isForbidden ? ForgeCommit::Status::NoAccess : ForgeCommit::Status::NotPushed;
+        return tag;
+    }
+    tag.checks = checksOf(target.value("statusCheckRollup"_L1).toObject());
+    return tag;
+}
+
 // What GitHub says went wrong under one alias.
 struct AliasErrors {
     bool isLasting = true; // only NOT_FOUND and FORBIDDEN, which asking again does not change
     bool isCommitForbidden = false;
+    bool isTagForbidden = false;
     QStringList forbidden; // below the repository
 };
 
@@ -247,6 +273,8 @@ ForgeResult resultOf(const ForgeItem &item, const QJsonObject &repository,
         result.pull =
             branchPull(repository.value("pullRequests"_L1)["nodes"_L1].toArray(), item.headSha);
     }
+    if (!item.tag.isEmpty())
+        result.tag = tagOf(repository.value("ref"_L1), errors.isTagForbidden);
     if (item.wantsCommit) {
         ForgeCommit commit;
         const QJsonValue object = repository.value("object"_L1);
@@ -329,6 +357,7 @@ ForgeAnswer askGitHub(const ForgeEntry &entry, const QList<ForgeItem> &items, Fo
         } else if (type == "FORBIDDEN"_L1 && path.size() > 1) {
             own.isCommitForbidden =
                 own.isCommitForbidden || (path.size() == 2 && path.at(1) == "object"_L1);
+            own.isTagForbidden = own.isTagForbidden || path.at(1) == "ref"_L1;
             QStringList names;
             for (qsizetype i = 1; i < path.size(); ++i) {
                 if (path.at(i).isString())

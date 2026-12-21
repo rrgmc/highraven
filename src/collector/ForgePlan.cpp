@@ -14,6 +14,10 @@ namespace
 constexpr auto kActive = 1min; // something goes on there
 constexpr auto kQuiet = 5min;
 constexpr auto kDefaultBranch = 24h;
+// A tag is polled for so long after it was pushed, and as often as an active one while it is
+// young, since its runs can take a while to start.
+constexpr auto kTagFor = 6h;
+constexpr auto kYoungTag = 15min;
 // The ticks are never exactly on time.
 constexpr auto kSlack = 1s;
 
@@ -59,6 +63,9 @@ private:
     };
 
     void addLine(const ForgeSession::Line &line, const std::optional<ForgeTables::PullKey> &own);
+    void addTag(const ForgeSession::Tag &tag);
+    void addCommit(const QString &repo, const QString &name, const QString &sha, int entry,
+                   Time since);
     // `waitSince` is set when a session waits on it.
     void addPull(const ForgeTables::PullKey &key, const QString &name, int entry, Time waitSince);
     std::chrono::milliseconds interval(int entry, bool isActive) const
@@ -89,6 +96,59 @@ void Planner::add(const ForgeSession &session)
         addPull(link.pull, link.name, link.entry, waitSince(link.pull));
     if (const auto &named = session.namedWait)
         addPull(named->pull, named->name, named->entry, session.waitSince);
+    for (const ForgeSession::Tag &tag : session.tags)
+        addTag(tag);
+}
+
+void Planner::addTag(const ForgeSession::Tag &tag)
+{
+    if (m_now - tag.linkedAt > kTagFor)
+        return; // what it set off is long over
+    const bool isYoung = m_now - tag.linkedAt < kYoungTag;
+    const auto &[repo, name] = tag.tag;
+    const auto known = m_tables.tags.constFind(tag.tag);
+    const bool isLooked = known != m_tables.tags.constEnd() && !(known->lookedAt < tag.linkedAt);
+    if (!isLooked || known->sha.isEmpty()) {
+        // Not looked up since it was pushed, or the forge had none then.
+        if (isLooked && !isDue(known->lookedAt, interval(tag.entry, isYoung), m_now))
+            return;
+        Place place;
+        place.entry = tag.entry;
+        place.work = {
+            u"%1 tag %2"_s.arg(repo, name), repo, {}, isLooked ? known->lookedAt : kNoTime};
+        place.work.item.path = pathOf(tag.name);
+        place.work.item.tag = name;
+        m_places.try_emplace(place.work.key, place);
+        return;
+    }
+    const auto commit = m_tables.commits.constFind({repo, known->sha});
+    if (commit != m_tables.commits.constEnd()) {
+        const bool isStarting = isYoung && (!commit->checks || commit->checks->total == 0);
+        if (!isDue(commit->polledAt, interval(tag.entry, isStarting || isActive(commit->checks)),
+                   m_now))
+            return;
+    }
+    addCommit(repo, tag.name, known->sha, tag.entry,
+              commit != m_tables.commits.constEnd() ? commit->polledAt : kNoTime);
+}
+
+// The checks of a commit that no line asks for already.
+void Planner::addCommit(const QString &repo, const QString &name, const QString &sha, int entry,
+                        Time since)
+{
+    const bool isAsked = std::ranges::any_of(m_places, [&](const auto &place) {
+        const ForgeWork &work = place.second.work;
+        return work.repo == repo && work.item.wantsCommit && work.item.headSha == sha;
+    });
+    if (isAsked)
+        return;
+    Place place;
+    place.entry = entry;
+    place.work = {u"%1@%2"_s.arg(repo, sha), repo, {}, since};
+    place.work.item.path = pathOf(name);
+    place.work.item.wantsCommit = true;
+    place.work.item.headSha = sha;
+    m_places.try_emplace(place.work.key, place);
 }
 
 void Planner::addPull(const ForgeTables::PullKey &key, const QString &name, int entry,

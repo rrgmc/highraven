@@ -70,6 +70,11 @@ QSet<QString> newsIn(const ForgeTables &changed, const ForgeTables &before)
         if (before.branches.value(it.key()).number != it->number)
             repos.insert(it.key().first);
     }
+    for (auto it = changed.tags.begin(); it != changed.tags.end(); ++it) {
+        const ForgeTables::Tag old = before.tags.value(it.key());
+        if (old.sha != it->sha || old.status != it->status)
+            repos.insert(it.key().first);
+    }
     for (auto it = changed.repositories.begin(); it != changed.repositories.end(); ++it) {
         const ForgeTables::Repository old = before.repositories.value(it.key());
         if (old.hasNoAccess != it->hasNoAccess || old.defaultBranch != it->defaultBranch)
@@ -83,7 +88,9 @@ bool usesAny(const ForgeSession &session, const QSet<QString> &repos)
     return std::ranges::any_of(session.lines,
                                [&](const auto &line) { return repos.contains(line.repo); }) ||
            std::ranges::any_of(session.links,
-                               [&](const auto &link) { return repos.contains(link.pull.first); });
+                               [&](const auto &link) { return repos.contains(link.pull.first); }) ||
+           std::ranges::any_of(session.tags,
+                               [&](const auto &tag) { return repos.contains(tag.tag.first); });
 }
 
 bool usesEntry(const ForgeSession &session, int entry)
@@ -91,7 +98,9 @@ bool usesEntry(const ForgeSession &session, int entry)
     return std::ranges::any_of(session.lines,
                                [entry](const auto &line) { return line.entry == entry; }) ||
            std::ranges::any_of(session.links,
-                               [entry](const auto &link) { return link.entry == entry; });
+                               [entry](const auto &link) { return link.entry == entry; }) ||
+           std::ranges::any_of(session.tags,
+                               [entry](const auto &tag) { return tag.entry == entry; });
 }
 
 } // namespace
@@ -154,7 +163,7 @@ QSet<QString> ForgePoller::concernedSessions() const
     const QList<Session> all = m_board.sessions(true);
     for (const Session &session : all) {
         const ForgeSession known = ForgeSession::of(session, m_settings.config);
-        if (!known.lines.isEmpty() || !known.links.isEmpty())
+        if (!known.lines.isEmpty() || !known.links.isEmpty() || !known.tags.isEmpty())
             ids.insert(session.id);
     }
     return ids;
@@ -396,6 +405,10 @@ void ForgePoller::noteResult(const ForgeWork &work, const ForgeResult &result, T
         changed.pulls.insert(key, {status, false});
         return;
     }
+    if (!item.tag.isEmpty()) {
+        noteTag(work, result, at, changed);
+        return;
+    }
 
     ForgeTables::Repository repository =
         changed.repositories.value(work.repo, m_tables.repositories.value(work.repo));
@@ -427,6 +440,28 @@ void ForgePoller::noteResult(const ForgeWork &work, const ForgeResult &result, T
             commit.checks = summary(work.repo, result.commit->checks, at, changed);
         changed.commits.insert({work.repo, item.headSha}, commit);
     }
+}
+
+void ForgePoller::noteTag(const ForgeWork &work, const ForgeResult &result, Time at,
+                          ForgeTables &changed) const
+{
+    ForgeTables::Tag tag;
+    tag.lookedAt = at;
+    const std::optional<ForgeCommit> &found = result.tag;
+    if (result.kind != ForgeResult::Kind::Answered || !found ||
+        found->status == ForgeCommit::Status::NoAccess) {
+        tag.status = u"no_access"_s;
+    } else if (found->status == ForgeCommit::Status::NotPushed || found->sha.isEmpty()) {
+        tag.status = u"not_pushed"_s;
+    } else {
+        tag.sha = found->sha;
+        CommitStatus commit;
+        commit.sha = tag.sha;
+        commit.polledAt = at;
+        commit.checks = summary(work.repo, found->checks, at, changed);
+        changed.commits.insert({work.repo, tag.sha}, commit);
+    }
+    changed.tags.insert({work.repo, work.item.tag}, tag);
 }
 
 void ForgePoller::notePull(const QString &repo, const ForgePull &pull, Time at,
