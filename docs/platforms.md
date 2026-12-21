@@ -293,7 +293,7 @@ On the iPad, measured in the same way: **0.7 to 0.9 s** in five cold starts of a
 
 ## One app (M14)
 
-The [checks](one-app.md#to-check-first) for an app that starts the headless collector, made with `probes/m14` (its README says how to build and run it). **Seen** on Windows 11 (10.0.26300) with the programs of 0.4.0, and on macOS 27.3 (Apple silicon) with master 3238a15, both on 2026-12-20, in a scratch folder. The rest is not checked yet: each item says how.
+The [checks](one-app.md#to-check-first) for an app that starts the headless collector, made with `probes/m14` (its README says how to build and run it). **Seen** on Windows 11 (10.0.26300) with the programs of 0.4.0, and on macOS 27.3 (Apple silicon) with master 3238a15, both on 2026-12-20, in a scratch folder. The rest was not checked, won't do as a check (2026-12-21): the user tests in daily use instead; each item says how it would be checked.
 
 ### Time and memory (Windows, seen)
 
@@ -339,7 +339,7 @@ Seen:
 - **The launcher stops it at its own end:** closed, it ran `highraven-collector stop` in `aboutToQuit`, and the collector had ended 0.4 s later, with its database closed.
 - **It outlives the app:** with the launcher killed (`--leave`, `taskkill /f`), the collector went on, and `status` and `stop` found it.
 
-Not checked yet, for a person on Windows: **a real sign-out.**
+**A real sign-out** on Windows was not checked, won't do as a check (2026-12-21): the user tests in daily use instead. The steps were:
 
 1. Start `m14-launcher --data <folder>` with a folder from `m14.py fill`, so that the database has something to write.
 2. Sign out, sign in again, and run `m14.py after <folder>`.
@@ -352,7 +352,7 @@ Seen on Windows 11 (10.0.26300), 2026-12-20, with the collector of master copied
 1. Start `m14-launcher --data <new folder>`.
 2. Try from another computer of the network: `curl -k https://<this computer>:<port>/healthz`, before and after answering.
 
-- **Windows asked as soon as the collector started listening.** The wording of the prompt and the boxes it offered were not noted.
+- **Windows asked as soon as the collector started listening.** The wording of the prompt and the boxes it offered were not noted, and are not checked, won't do as a check (2026-12-21): the user tests in daily use instead.
 - **Until it was answered, the other computer got no answer at all:** `curl` from a Mac timed out after 8 s. There was no refusal: the packets are dropped.
 - **After Allow, the same request answered 200 in 0.07 s.**
 - **The answer made two inbound Allow rules,** for the Private and the Public profiles. Both are named `highraven-collector.exe`, the file name, so the program carries no description that Windows shows.
@@ -371,9 +371,9 @@ Seen on macOS 27.3, 2026-12-20, with the launcher built with the collector insid
 - **Listening on every address and accepting HTTPS from another computer needed no permission.** There was no prompt, `GET /healthz` from Windows answered 200, and no Local Network entry appeared.
 - **The first discovery answer set off the prompt:** the UDP reply going out to the other computer. It named the app that started the collector, "m14-launcher", not the collector, and that is the entry in the Local Network list. The first answer still arrived before the prompt was answered. Allowed.
 - **After an upgrade** (version 2: the same Developer ID and bundle id, another path, `CFBundleVersion` 2) nothing was asked again, discovery and HTTPS still answered, and there was still one entry.
-- **Not checked:** ad hoc signing (the release is signed with a Developer ID), and what Don't Allow does to discovery.
+- **Not checked:** ad hoc signing (the release is signed with a Developer ID), and what Don't Allow does to discovery; won't do as a check (2026-12-21).
 
-So: in the one app the permission is the app's, under its name, asked at the first discovery answer, and kept over upgrades. A secondary (M15) also connects out to its primary, which is the case the permission is mainly for: check it then.
+So: in the one app the permission is the app's, under its name, asked at the first discovery answer, and kept over upgrades. A secondary (M15) also connects out to its primary, which is the case the permission is mainly for: that was not checked, won't do as a check (2026-12-21): the user tests in daily use instead.
 
 ### macOS: quitting
 
@@ -381,7 +381,7 @@ So: in the one app the permission is the app's, under its name, asked at the fir
 
 ### macOS: the old collector's entry at sign-in
 
-Not checked yet: the Mac used had no collector entry at sign-in, only Reporter's. On a Mac with 0.4.0 installed and the collector set to start at sign-in, so that `~/Library/LaunchAgents/com.rangelreale.highraven.collector.plist` is there:
+Not checked, and won't do as a check (2026-12-21): the Mac used had no collector entry at sign-in, only Reporter's, and the user tests in daily use instead. On a Mac with 0.4.0 installed and the collector set to start at sign-in, so that `~/Library/LaunchAgents/com.rangelreale.highraven.collector.plist` is there:
 
 1. Start the launcher and click **Remove the old collector's sign-in entry**: it does what the new app would do, `launchctl bootout` and deleting the file.
 2. Its log says whether each step worked. Then look at System Settings > General > Login Items & Extensions, and `sfltool dumpbtm`: is the entry gone, or is High Raven Collector still listed?
