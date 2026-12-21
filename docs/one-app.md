@@ -161,7 +161,7 @@ A secondary always stores events, keeps the states and decides about notices; th
 
 **Make This the Primary…** on a secondary makes the copy its own, and its settings can be changed. It keeps its key and its history. When several computers have a secondary, I choose one.
 
-**The other computers move to it** without pairing again ([M17](milestones.md#m17-moving-to-a-new-primary)), because the old primary prepared it while it was there:
+**The other computers move to it** without pairing again ([M17](milestones.md#m17-moving-to-a-new-primary), the wire and the threats in [protocol.md](protocol.md#moving-to-a-new-primary)), because the old primary prepared it while it was there:
 
 - **Each computer knows the secondaries,** by name and fingerprint, as the primary tells them to every computer that is paired with it. So a stranger cannot call itself the new primary.
 - **Each secondary knows the computers:** the names, the hashes of their tokens, and which of them may be a secondary are part of the copy. It accepts nobody by them until it is the primary.
@@ -198,6 +198,7 @@ What changes in [Security and privacy](design.md#security-and-privacy):
 
 - A collector gives its tokens for GitHub and GitLab to one kind of caller, a secondary that its owner has allowed, over the connection that is checked by fingerprint. They are then on that computer too, readable by its owner only.
 - From M17 on, a secondary also has the names of the computers that are paired with the primary and the hashes of their tokens. A hash lets it recognise a computer, not act as one.
+- From M17 on, every computer that is paired with the primary has the names and fingerprints of its secondaries, and a secondary names its collector's fingerprint to the primary. A computer that moves shows its old tokens to the new primary alone, over the connection that is checked by fingerprint. [protocol.md](protocol.md#moving-to-a-new-primary) has the wire and [what could go wrong](protocol.md#what-could-go-wrong).
 - A secondary that takes no other computers listens on loopback alone. Today's collector on a laptop listens on every address.
 
 ## To check first
