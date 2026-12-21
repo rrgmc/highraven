@@ -79,6 +79,9 @@ ForgeSession ForgeSession::of(const Session &session, const ForgeConfig &config)
     }
     known.isWaiting = !session.waitPr.isEmpty();
     known.waitSince = session.waitSince;
+    if (!isAtWork(session) && session.state != SessionState::Ended &&
+        session.state != SessionState::Unknown)
+        known.stoppedAt = session.stateSince;
     if (const auto named = PullRequestUrl::parse(session.waitPr))
         known.namedWait = linkOf(named->url, named->repo, named->number, config);
     // One that names a pull request without a token for it is not any other.

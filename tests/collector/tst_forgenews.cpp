@@ -293,17 +293,27 @@ void ForgeNewsTest::endsAWait_data()
 {
     QTest::addColumn<QString>("state");
     QTest::addColumn<bool>("fails");
+    QTest::addColumn<QString>("mergeable");
+    QTest::addColumn<QString>("review");
     QTest::addColumn<QString>("reason");
-    QTest::newRow("merged") << u"MERGED"_s << false << u"merged"_s;
-    QTest::newRow("closed") << u"CLOSED"_s << false << u"closed"_s;
-    QTest::newRow("a failed check") << u"OPEN"_s << true << u"failed"_s;
-    QTest::newRow("still going") << u"OPEN"_s << false << QString();
+    const QString can = u"MERGEABLE"_s;
+    QTest::newRow("merged") << u"MERGED"_s << false << can << QString() << u"merged"_s;
+    QTest::newRow("closed") << u"CLOSED"_s << false << can << QString() << u"closed"_s;
+    QTest::newRow("a failed check") << u"OPEN"_s << true << can << QString() << u"failed"_s;
+    // M20: nothing that the session armed moves it then.
+    QTest::newRow("a conflict") << u"OPEN"_s << false << u"CONFLICTING"_s << QString()
+                                << u"conflict"_s;
+    QTest::newRow("changes requested")
+        << u"OPEN"_s << false << can << u"CHANGES_REQUESTED"_s << u"changes_requested"_s;
+    QTest::newRow("still going") << u"OPEN"_s << false << can << QString() << QString();
 }
 
 void ForgeNewsTest::endsAWait()
 {
     QFETCH(const QString, state);
     QFETCH(const bool, fails);
+    QFETCH(const QString, mergeable);
+    QFETCH(const QString, review);
     QFETCH(const QString, reason);
     Script s(u"s1"_s);
     m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
@@ -315,6 +325,8 @@ void ForgeNewsTest::endsAWait()
     m_rig->shop().pulls[12].state = state;
     if (fails)
         m_rig->shop().commits[kFixSha] = {FakeGitHub::failed(u"test"_s)};
+    m_rig->shop().pulls[12].mergeable = mergeable;
+    m_rig->shop().pulls[12].review = review;
     m_rig->itemsAfter(1min);
     const Session session = m_rig->board->session(s.key());
     QCOMPARE(session.state, reason.isEmpty() ? SessionState::Background : SessionState::Ready);

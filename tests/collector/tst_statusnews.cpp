@@ -17,6 +17,8 @@ private slots:
     void waitsForAllOfThem();
     void holdsForAMinute();
     void tellsOfAConflict();
+    void tellsNothingOfATroubleMendedAtWork();
+    void tellsOfATroubleLeftOnce();
     void tellsOfAFailureOnlyOnce();
     void tellsThatItIsReady();
     void tellsOfWorkWithoutAPull();
@@ -189,6 +191,57 @@ void StatusNewsTest::tellsOfAConflict()
     m_rig->shop().pulls[12].headSha = kNextSha;
     pass(8min);
     QCOMPARE(kinds().size(), 2);
+}
+
+// M20: while the session works on its conflict, my acting would cross it.
+void StatusNewsTest::tellsNothingOfATroubleMendedAtWork()
+{
+    Script s(u"s1"_s);
+    makeAPull(s);
+    m_rig->board->apply({s.turn(m_rig->board.time())});
+    m_rig->shop().pulls[12].mergeable = u"CONFLICTING"_s;
+    pass(5min);
+    Session session = m_rig->board->session(s.key());
+    QCOMPARE(session.status.kind, SessionStatus::Kind::Working);
+    QCOMPARE(session.statusAfterWork->kind, SessionStatus::Kind::PullBlocked);
+    QCOMPARE(kinds(), QStringList());
+    // It mends it, pushes, and stops while the checks run.
+    m_rig->shop().pulls[12].mergeable = u"MERGEABLE"_s;
+    m_rig->shop().pulls[12].headSha = kNextSha;
+    m_rig->shop().commits[kNextSha] = {FakeGitHub::running(u"test"_s)};
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kNextSha)});
+    end(s);
+    pass(5min);
+    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Waiting);
+    QCOMPARE(kinds(), QStringList());
+}
+
+// Told once, a minute after it became the status, and not again after a restart.
+void StatusNewsTest::tellsOfATroubleLeftOnce()
+{
+    Script s(u"s1"_s);
+    makeAPull(s);
+    m_rig->board->apply({s.turn(m_rig->board.time())});
+    m_rig->shop().pulls[12].mergeable = u"CONFLICTING"_s;
+    pass(2min);
+    QCOMPARE(kinds(), QStringList());
+    end(s);
+    const Time stopped = m_rig->board.time();
+    const auto at = [&](std::chrono::milliseconds after) {
+        m_rig->board.setTime(stopped + after);
+        m_rig->board->tick();
+        return m_rig->board->session(s.key()).status.kind;
+    };
+    QCOMPARE(at(59s), SessionStatus::Kind::Idle);
+    QCOMPARE(at(60s), SessionStatus::Kind::PullBlocked);
+    QCOMPARE(at(119s), SessionStatus::Kind::PullBlocked);
+    QCOMPARE(kinds(), QStringList());
+    at(120s);
+    QCOMPARE(kinds(), QStringList{u"pr_blocked"_s});
+    QCOMPARE(m_rig->board->noticesAfter(0).first().status.reason, SessionStatus::Reason::Conflict);
+    m_rig->reopen();
+    pass(5min);
+    QCOMPARE(kinds(), QStringList{u"pr_blocked"_s});
 }
 
 void StatusNewsTest::tellsOfAFailureOnlyOnce()
