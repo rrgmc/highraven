@@ -1,4 +1,5 @@
 #include "ForgeRig.h"
+#include "support/Wait.h"
 
 #include <QElapsedTimer>
 #include <QRegularExpression>
@@ -52,6 +53,8 @@ private slots:
     void forgetsARemovedToken();
     void dropsTheAnswerOfAReplacedToken();
     void testsTokensWithoutSessions();
+    void asksNothingWhileQuiet();
+    void asksAtOnceWhenFollowed();
 
 private:
     std::unique_ptr<ForgeRig> m_rig;
@@ -755,6 +758,49 @@ void ForgePollerTest::dropsTheAnswerOfAReplacedToken()
     QTRY_VERIFY(!m_rig->poller->isAsking());
     QCOMPARE(m_rig->poller->tokens().first().state, u"new"_s);
     QVERIFY(m_rig->poller->troubles().isEmpty());
+}
+
+// A secondary that nobody follows (docs/one-app.md, "When it works, and when it is quiet").
+void ForgePollerTest::asksNothingWhileQuiet()
+{
+    Script s(u"s1"_s);
+    ForgePoller &poller = *m_rig->poller;
+    poller.setQuiet(true);
+    QVERIFY(poller.isQuiet());
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    QCOMPARE(m_rig->itemsAfter(0s), 0);
+    QCOMPARE(m_rig->itemsAfter(10min), 0);
+    QVERIFY(m_rig->github.takeCalls().isEmpty()); // not even to test the tokens
+    QCOMPARE(poller.tokens().first().state, u"new"_s);
+    QVERIFY(m_rig->forge(s).isEmpty());
+
+    poller.setQuiet(false);
+    QCOMPARE(m_rig->itemsAfter(0s), 1);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().number, 12);
+    QCOMPARE(poller.tokens().first().state, u"works"_s);
+    // What it knows still shows while it is quiet again.
+    poller.setQuiet(true);
+    QCOMPARE(m_rig->itemsAfter(5min), 0);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().number, 12);
+}
+
+void ForgePollerTest::asksAtOnceWhenFollowed()
+{
+    Script s(u"s1"_s);
+    ForgePoller &poller = *m_rig->poller;
+    poller.setQuiet(true);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    poller.start();
+    QTest::qWait(2500); // past its first tick, to see that nothing happens
+    QVERIFY(!poller.isAsking());
+    QVERIFY(m_rig->github.takeCalls().isEmpty());
+
+    QElapsedTimer taken;
+    taken.start();
+    poller.setQuiet(false);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        !m_rig->forge(s).isEmpty() && !m_rig->forge(s).first().pulls.isEmpty(), 30'000);
+    QVERIFY2(taken.elapsed() < 15'000, "it waited for its next tick");
 }
 
 void ForgePollerTest::testsTokensWithoutSessions()

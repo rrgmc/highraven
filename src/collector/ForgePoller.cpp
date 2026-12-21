@@ -7,6 +7,7 @@
 #include <QLoggingCategory>
 
 #include <algorithm>
+#include <utility>
 
 namespace highraven
 {
@@ -201,6 +202,22 @@ void ForgePoller::start()
     });
 }
 
+void ForgePoller::setQuiet(bool quiet)
+{
+    if (std::exchange(m_quiet, quiet) == quiet)
+        return;
+    qInfo("%s", quiet ? "nobody follows this collector: it asks GitHub and GitLab nothing meanwhile"
+                      : "followed: it asks GitHub and GitLab again");
+    if (quiet || !m_tick.isActive())
+        return;
+    // The next one a whole tick after this.
+    m_tick.start(kTick);
+    QTimer::singleShot(0, &m_tick, [this] {
+        if (m_tick.isActive())
+            tick();
+    });
+}
+
 void ForgePoller::stop()
 {
     m_tick.stop();
@@ -240,6 +257,8 @@ void ForgePoller::poll()
     const QList<ForgeSession> polled = sessions();
     // A session can have begun to wait on what is known already.
     endWaits(polled);
+    if (m_quiet)
+        return;
 
     QSet<int> low;
     for (std::size_t i = 0; i < m_tokens.size(); ++i) {
