@@ -8,6 +8,7 @@
 #include "protocol/ProtocolVersion.h"
 #include "secure/PinnedClient.h"
 #include "secure/Tls.h"
+#include "support/Wait.h"
 #include "tray/CollectorRole.h"
 
 #include <QDateTime>
@@ -17,7 +18,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QTest>
 
 #include <algorithm>
 #include <chrono>
@@ -114,14 +114,10 @@ QStringList namesIn(const QJsonArray &machines)
 
 } // namespace
 
-// Once the limit is over it says why.
+// Waits with support/Wait.h's QTRY_*, and once the limit is over says why, with what the desk's
+// Reporter says of itself and has logged.
 #define WAIT_UNTIL(condition, limit)                                                               \
-    do {                                                                                           \
-        if (!QTest::qWaitFor([&] { return condition; }, limit)) {                                  \
-            step(("in vain: " #condition "\n" + storyOf(desk)).constData());                       \
-            QFAIL("waited in vain for " #condition);                                               \
-        }                                                                                          \
-    } while (false)
+    QTRY_VERIFY2_WITH_TIMEOUT(condition, ("in vain\n" + storyOf(desk)).constData(), limit)
 
 class MoveComputerTest : public QObject
 {
