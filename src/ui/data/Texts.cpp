@@ -425,14 +425,18 @@ WorkTimes timesAt(const KnownSession &known, Time now)
         (session.stuck ? times.idle : times.worked) += since;
         break;
     case SessionState::Background:
-        ((session.subagents > 0 || session.background) && !session.stuck ? times.worked
-                                                                         : times.idle) += since;
+        if ((session.subagents > 0 || session.background) && !session.stuck) {
+            times.worked += since;
+            times.background += since;
+        } else {
+            times.idle += since;
+        }
         break;
     case SessionState::NeedsInput:
-    case SessionState::Ready:
     case SessionState::Error:
         times.waiting += since;
         break;
+    case SessionState::Ready: // a finished turn asked nothing
     case SessionState::Idle:
     case SessionState::Unknown:
         times.idle += since;

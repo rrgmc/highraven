@@ -12,13 +12,15 @@ void WorkTimes::writeTo(QJsonObject &json) const
     put(json, "worked_seconds"_L1, worked);
     put(json, "waiting_seconds"_L1, waiting);
     put(json, "idle_seconds"_L1, idle);
+    put(json, "background_seconds"_L1, background);
 }
 
 WorkTimes WorkTimes::readFrom(const QJsonObject &json)
 {
     return {json.value("worked_seconds"_L1).toInteger(),
             json.value("waiting_seconds"_L1).toInteger(),
-            json.value("idle_seconds"_L1).toInteger()};
+            json.value("idle_seconds"_L1).toInteger(),
+            json.value("background_seconds"_L1).toInteger()};
 }
 
 QJsonObject PullLink::toJson() const
