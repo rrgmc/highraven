@@ -173,6 +173,7 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
             menu->setDefaultAction(details);
             SessionCommands::addOpen(menu, collector(), session);
             SessionCommands::addPulls(menu, session);
+            SessionCommands::addRepositories(menu, session);
             menu->addSeparator();
         }
         SessionCommands::addCategory(menu, collector(), sessions);
