@@ -18,7 +18,9 @@ if has_user && [ -f "$TO_START" ]; then
         fi
         name=$(name_of "$what")
         # The window's program can run hidden by now (start-ui). Opening it again shows its window.
-        if [ ! -d "$APPS/$name.app" ] || { [ "$what" != ui ] && is_running "$APPS/$name"; }; then
+        # The collector in Reporter's app, started above, is not Reporter.
+        if [ ! -d "$APPS/$name.app" ] ||
+            { [ "$what" != ui ] && is_running "$APPS/$name" highraven-reporter; }; then
             continue
         fi
         # By launchd when it is to start it at sign-in, as it then also looks after it.

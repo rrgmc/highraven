@@ -318,6 +318,32 @@ try {
     Test-That "gives up when a file stays in use (exit code $code)" ($code -eq 3)
     Test-That 'and starts again what it stopped' (Wait-Until { (Get-RunningNames) -eq $all })
 
+    # ---- From 0.4.0, whose collector had an app of its own that ran, while Reporter ran without its
+    # app (docs/one-app.md, "From the two apps of today"). A copy of the headless collector stands in
+    # for that app: the setup stops either with the same command.
+    $null = Invoke-Program (Join-Path $folder 'highraven.exe') 'quit'
+    $null = Invoke-Program $reporter 'stop'
+    $null = Invoke-Program $collector 'stop'
+    Test-That '0.4.0: nothing runs' (Wait-Until { -not (Get-Running) })
+    $identity = Join-Path $data 'collector\identity.pem'
+    $keyHash = (Get-FileHash $identity).Hash
+    '{"listen": "127.0.0.1", "port": 0}' | Set-Content $config -Encoding ascii # no role yet
+    $oldApp = Join-Path $folder 'highraven-collector-tray.exe'
+    $oldLink = Join-Path $menu 'High Raven Collector.lnk'
+    Copy-Item $collector $oldApp
+    'a shortcut' | Set-Content $oldLink
+    Start-Process $oldApp -ArgumentList 'run' -WindowStyle Hidden
+    Test-That "0.4.0: the collector's app runs" (Wait-Until { (Invoke-Program $collector 'status') -eq 0 })
+    Test-That '0.4.0: and Reporter' ((Invoke-Program $reporter 'start') -eq 0)
+    Test-That 'from 0.4.0: upgrades' ((Install-Copy) -eq 0)
+    Test-That "from 0.4.0: the collector and Reporter's app run in place of the old app: $(Get-RunningNames)" (Wait-Until { (Get-RunningNames) -eq $withoutWindow })
+    Test-That 'and that app is gone' (-not (Test-Path $oldApp))
+    Test-That 'with its entry in the start menu' (-not (Test-Path $oldLink))
+    Test-That 'the collector is the primary' (Wait-Until { (Get-Content $config -Raw) -match '"role": "primary"' })
+    Test-That 'with the same key' ((Get-FileHash $identity).Hash -eq $keyHash)
+    Test-That 'and Reporter finds it' (Wait-Until { (& $reporter status) -match 'reached, followed' })
+    Test-That 'with no headless Reporter beside the app' (Wait-Until { -not (Get-Process highraven-reporter -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $reporter }) })
+
     # ---- Removing
     $null = Wait-Until { (Invoke-Program $reporter 'status') -eq 0 }
     $null = Invoke-Program (Join-Path $folder 'uninstall.exe') '/S /TEST'

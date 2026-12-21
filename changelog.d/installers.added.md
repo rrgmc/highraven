@@ -1,0 +1,1 @@
+- On Windows every program carries its name and version, so the firewall's question, the Task Manager and the file's properties say "High Raven Collector" and not `highraven-collector.exe`.

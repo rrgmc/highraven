@@ -41,11 +41,62 @@ function(highraven_add_library target)
     highraven_compile_options(${target})
 endfunction()
 
-# highraven_add_program(<target> [GUI | BACKGROUND] SOURCES <sources>... LIBRARIES <libraries>...)
+# highraven_windows_resources(<target> [ICON <file>] [DESCRIPTION <text>])
+# On Windows, the program's icon and its version, whose description Windows shows in place of the
+# file name: in the firewall's prompt and rules, the task manager and the file's properties.
+function(highraven_windows_resources target)
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "ICON;DESCRIPTION" "")
+    if(NOT WIN32 OR (NOT arg_ICON AND NOT arg_DESCRIPTION))
+        return()
+    endif()
+    set(script ${CMAKE_CURRENT_BINARY_DIR}/${target}.rc)
+    set(text "")
+    if(arg_ICON)
+        string(APPEND text "IDI_ICON1 ICON \"${arg_ICON}\"\n")
+        set_source_files_properties(${script} PROPERTIES OBJECT_DEPENDS ${arg_ICON})
+    endif()
+    if(arg_DESCRIPTION)
+        string(REPLACE "." "," numbers "${PROJECT_VERSION}.0")
+        string(APPEND text "#include <winver.h>
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION ${numbers}
+PRODUCTVERSION ${numbers}
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK \"StringFileInfo\"
+    BEGIN
+        BLOCK \"040904b0\"
+        BEGIN
+            VALUE \"CompanyName\", \"${HIGHRAVEN_VENDOR}\"
+            VALUE \"FileDescription\", \"${arg_DESCRIPTION}\"
+            VALUE \"FileVersion\", \"${PROJECT_VERSION}\"
+            VALUE \"InternalName\", \"${target}\"
+            VALUE \"LegalCopyright\", \"${HIGHRAVEN_VENDOR}\"
+            VALUE \"OriginalFilename\", \"${target}.exe\"
+            VALUE \"ProductName\", \"High Raven\"
+            VALUE \"ProductVersion\", \"${PROJECT_VERSION}\"
+        END
+    END
+    BLOCK \"VarFileInfo\"
+    BEGIN
+        VALUE \"Translation\", 0x409, 1200
+    END
+END
+")
+    endif()
+    file(CONFIGURE OUTPUT ${script} CONTENT "${text}" @ONLY)
+    target_sources(${target} PRIVATE ${script})
+endfunction()
+
+# highraven_add_program(<target> [GUI | BACKGROUND] [DESCRIPTION <text>] SOURCES <sources>...
+#                       LIBRARIES <libraries>...)
 # One of the Qt programs. GUI ones have no console on Windows and are a bundle on macOS; BACKGROUND
-# ones are GUI ones without a Dock icon (the tray programs).
+# ones are GUI ones without a Dock icon (the tray programs). The programs that are installed have a
+# DESCRIPTION (highraven_windows_resources).
 function(highraven_add_program target)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "GUI;BACKGROUND" "" "SOURCES;LIBRARIES")
+    cmake_parse_arguments(PARSE_ARGV 1 arg "GUI;BACKGROUND" "DESCRIPTION" "SOURCES;LIBRARIES")
+    set(icon "")
     qt_add_executable(${target} ${arg_SOURCES})
     target_link_libraries(${target} PRIVATE ${arg_LIBRARIES})
     highraven_compile_options(${target})
@@ -69,10 +120,6 @@ function(highraven_add_program target)
         # The icon has the name of the program. The target `highraven_icons` makes it (tools/icons).
         if(WIN32)
             set(icon ${PROJECT_SOURCE_DIR}/resources/${target}.ico)
-            set(script ${CMAKE_CURRENT_BINARY_DIR}/${target}.rc)
-            file(CONFIGURE OUTPUT ${script} CONTENT "IDI_ICON1 ICON \"${icon}\"\n" @ONLY)
-            target_sources(${target} PRIVATE ${script})
-            set_source_files_properties(${script} PROPERTIES OBJECT_DEPENDS ${icon})
         elseif(APPLE)
             set(icon ${PROJECT_SOURCE_DIR}/resources/${target}.icns)
             target_sources(${target} PRIVATE ${icon})
@@ -86,6 +133,7 @@ function(highraven_add_program target)
                 VERBATIM)
         endif()
     endif()
+    highraven_windows_resources(${target} ICON "${icon}" DESCRIPTION "${arg_DESCRIPTION}")
 endfunction()
 
 # highraven_test_environment(<test>)

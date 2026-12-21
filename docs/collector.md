@@ -169,7 +169,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 
 ### Tokens and forges
 
-**GitHub and GitLab**, in the UI's collector menu and in the collector's settings, lists the tokens with whether each works, and adds, changes and removes them. A change [goes through the collector](protocol.md#the-tokens-for-github-and-gitlab) and counts at once. They are kept in its config file, readable by its owner only, and never on a command line:
+**GitHub and GitLab**, in the UI's collector menu and in the settings of Reporter's app, lists the tokens with whether each works, and adds, changes and removes them. A change [goes through the collector](protocol.md#the-tokens-for-github-and-gitlab) and counts at once. They are kept in its config file, readable by its owner only, and never on a command line:
 
 ```json
 {"forges": [
@@ -249,6 +249,8 @@ So that a machine whose address changes is still found. Reporters and the UI sen
 - Broadcasts do not cross subnets or Tailscale. For those, the address is set by hand.
 - Not mDNS: Windows has a responder of its own on that port, and a second one is fragile.
 - The collector's machine needs an inbound rule for its UDP and TCP ports, on private networks only. The others need none.
+- **On Windows the setup makes no rule,** as it needs no administrator. Windows asks the first time the collector listens on the network, under the name "High Raven Collector", and until somebody answers, other computers get no answer at all ([seen](platforms.md#the-windows-firewall-seen)).
+- **On macOS the permission for the local network is the app's,** under its name, since the collector runs inside its bundle. macOS asks at the first answer to discovery, and keeps it over upgrades ([seen](platforms.md#macos-the-local-network-seen)).
 
 ## Configuration and commands
 
@@ -262,20 +264,21 @@ So that a machine whose address changes is still found. Reporters and the UI sen
 ```
 
 - No file is needed. `name` is what people see in lists, and is the computer's name by default.
+- `role` is `"primary"`, `"secondary"` or `"off"`. Reporter's app reads and writes it itself, so it knows the role while no collector runs, and starts the collector when it is not `"off"`; one started all the same works as a primary. Its first start [writes it](one-app.md#from-the-two-apps-of-today). The collector itself takes a file without a role for a primary's, which keeps servers and containers as they are.
+- A secondary needs `"primary": {"name": "Home", "fingerprint": "…"}`, the collector that it copies its settings from ([one-app.md](one-app.md#primary-and-secondary)), where the copying adds `"copied_at"`. It refuses every change of what it copies, as [the API](protocol.md#api) says, and sends nothing to ntfy. A secondary is set up by hand in the file for now.
 - `listen` is `"*"` for every address, which is the default, `"localhost"` for a collector that only serves its own computer, or one address. It always listens on loopback as well, for the programs beside it. A test copy (`--data`) keeps to loopback unless the file says otherwise. A secondary listens on loopback alone whatever it says, and discovery answers only its own computer.
-- `role` is `"primary"`, which a file without one means, `"secondary"`, or `"off"`, which the app writes for a collector that it does not start; one started all the same works as a primary. A secondary needs `"primary": {"name": "Home", "fingerprint": "…"}`, the collector that it copies its settings from ([one-app.md](one-app.md#primary-and-secondary)), where the copying adds `"copied_at"`. It refuses every change of what it copies, as [the API](protocol.md#api) says, and sends nothing to ntfy. The app writes the role; a secondary is set up by hand in the file for now.
 - Its key is in `identity.pem`, readable by its owner only. Losing it makes it another collector, and every machine has to be paired again. `pairing.json` is for [the programs beside it](protocol.md#the-collectors-own-machine).
 - `notify` and `ntfy` are described under [Notifications](#notifications).
 - `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `ci_wait`, `stale`, `archive_ended`, `archive_idle`, `keep_events`. An unknown name or a wrong value stops the start with a message.
 - `forges` has the [tokens](#tokens-and-forges) for GitHub and GitLab, which the UI can change.
 - `ecapplog` sends the collector's logs to an [ECAppLog](https://github.com/RangelReale/ecapplog) viewer. Off by default (`false`). Accepts `true` (`127.0.0.1:13991`), `"host"` or `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven-collector"}`.
-- **Settings…** in the menu of its icon changes all of it but `ecapplog`, so only that has to be written into the file by hand. It goes through [the API](protocol.md#settings) as the collector's owner, so it works as well with a collector in another process. The collector writes only what was changed and leaves the rest as it is, unknown keys too, and writes nothing into a file that is wrong.
+- **Settings…** in the menu of Reporter's app, on the page **Collector** and the pages after it, changes all of it but `ecapplog`, so only that has to be written into the file by hand. It goes through [the API](protocol.md#settings) as the collector's owner, so it works as well with a collector in another process. The collector writes only what was changed and leaves the rest as it is, unknown keys too, and writes nothing into a file that is wrong.
   - `rules`, `notify`, `ntfy` and the tokens count at once, as after a restart.
-  - `name`, `listen` and `port` need one, so **OK** becomes **Save and Restart**: the program ends and starts itself again. Machines stay paired, keep their events meanwhile, and [find it again](#discovery). One with an address set by hand needs the new port there.
+  - `name`, `listen` and `port` need one, so **OK** becomes **Save and Restart**: the app stops the collector and starts it again. Machines stay paired, keep their events meanwhile, and [find it again](#discovery). One with an address set by hand needs the new port there.
   - It first tries that it could listen on the new port, and that the address is one of this computer's. If not, it says so and changes nothing.
-  - A collector without an icon, as a service, in a container or on a server, has only the file, which it reads when it starts.
+  - A collector that the app does not run, as a service, in a container or on a server, has only the file, which it reads when it starts, and the UI.
 - A file that others can read is made private at the next start, with a warning when it holds a token. The collector does not start when that fails.
-- `highraven-collector run` serves until it is stopped, `stop` stops the running one, and `status` says whether it runs, where, and which version. `autostart on`, `off` and `status` are about starting the tray version at logon.
+- `highraven-collector run` serves until it is stopped, `stop` stops the running one, and `status` says whether it runs, where, and which version. Reporter's app starts it, as its role says, so `autostart on` is refused. `autostart off` and `status` remain for the entry at sign-in of the collector's own app of 0.4.0, which the app's first start takes away.
 - `highraven-collector pair` opens it for pairing, shows the number of the machine that asks, and takes a yes or no. Ctrl+C closes it. `machines` lists the paired ones, and `machines remove <number or name>` revokes one. All of them ask the running collector.
 - `highraven-collector service <command>` is for [the Windows service](#the-windows-service), which the commands above do not reach.
 
@@ -320,9 +323,9 @@ Without an administrator's rights a command says that it needs them, and changes
 
 **This computer's own programs** cannot read the service's `pairing.json`, and that stays so: whoever can read it may do everything. They pair as any other computer does, once, with `service pair` and **Connect to a Collector…**. The UI then has no **Pair a Machine…** for it; that is `service pair` too.
 
-**A collector that was there** goes on in the service with `--move-data`: its key, its database and its settings move, so every computer stays paired, this one as well. It has to be stopped first. The old files are put aside in `collector\moved` and not deleted, and the collector no longer starts at sign-in. When the service does not start, nothing is moved. Without the option, the service is a new collector, and `install` refuses while yours runs.
+**A collector that was there** goes on in the service with `--move-data`: its key, its database and its settings move, so every computer stays paired, this one as well. It has to be stopped first: choose **Off** on the page **Collector**, or the app starts it again. The old files are put aside in `collector\moved` and not deleted, and the collector no longer starts at sign-in. When the service does not start, nothing is moved. Without the option, the service is a new collector, and `install` refuses while yours runs.
 
-**The tray version beside it** has other files, so its lock does not stop it, but the port does: it says that the service runs, and ends. Only one of the two can be the collector of a computer with the default ports.
+**Reporter's app beside it** shows that the service is there, leaves it alone, and starts no collector of its own. A collector started by hand has other files, so its lock does not stop it, but the port does: it says that the service runs, and ends. Only one of the two can be the collector of a computer with the default ports.
 
 **Other computers** reach it once the firewall lets them. Windows does not ask for a service, so `install` prints the command that makes the rule, for private networks only, and leaves it to you.
 

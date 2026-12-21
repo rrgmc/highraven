@@ -154,7 +154,7 @@ Done when a day of normal work on Windows and macOS shows the right states, with
 **To try it between two computers** (nothing here was done on a real network):
 
 1. On the collector's computer (A), start `highraven-collector run`. Windows asks whether it may use the network: allow **private** networks only. Without the question, add an inbound rule for the program, for UDP 47610 and TCP 47611, on private networks only. On macOS, allow incoming connections if it asks. The other computer needs no rule, and the network must be set as private in Windows.
-2. On A, run `highraven-collector pair`, or choose **Pair a machine…** in the UI or in the menu of the collector's icon.
+2. On A, run `highraven-collector pair`, or choose **Pair a machine…** in the UI or in the menu of Reporter's icon there.
 3. On the other computer (B), choose **Connect to a collector…** in the UI or in the menu of Reporter's icon. A must be in the list as open: that is the real broadcast, which has never been tried. If it is not, type A's address, which tells a blocked broadcast from a blocked port.
 4. Compare the numbers, and say yes on both. A lists B, and B's UI shows A's sessions.
 5. Give B a collector of its own (`highraven-collector run`). It pairs by itself, and takes the second place under **Collectors…**.
@@ -226,20 +226,20 @@ Done when a question left unanswered for a minute shows one notification on the 
 
 **What you must try.** Notifications and starting at logon are off in a test copy, so this needs programs run without `--data`. They keep their files in `~/.highraven` (on Windows `%USERPROFILE%\.highraven`). Steps 3 and 8 write to the registry, or to `~/Library/LaunchAgents`; step 14 takes that out again.
 
-1. Start `highraven-collector run` in a terminal and `highraven-collector-tray` after it. The terminal one ends, and one icon shows. Do the same with `highraven-reporter run` and `highraven-reporter-tray`. On macOS the tray versions are bundles, started with `open <folder>/highraven-reporter-tray.app`.
-2. Look at both icons in a light and a dark taskbar or menu bar, and open both menus. Stop the collector: Reporter's icon gets a dot within some seconds, and its menu says why.
+1. Start `highraven-reporter run` in a terminal and `highraven-reporter-tray` after it. The terminal one ends, and one icon shows. Choose **Primary** on the page **Collector** of its settings, if it is not: the app starts the collector (since [M14](#m14-one-app), which took the collector's own icon away). On macOS the app is a bundle, started with `open <folder>/highraven-reporter-tray.app`.
+2. Look at the icon in a light and a dark taskbar or menu bar, and open its menu. Choose **Off** on the page **Collector**: the icon gets a dot within some seconds, and its menu says why. Then **Primary** again.
 3. Start High Raven, on macOS allow its notifications, and close its window: its icon stays. With the hooks installed, let a session ask something and leave it for a minute. One notification shows, named "High Raven".
 4. Click it with the window closed, then one with the window open, one with it minimised, and one with it on another virtual desktop or Space. The session's window comes to the front where you are.
 5. Let three wait, and click the middle one: it opens its own session.
 6. Answer a question within a minute: nothing shows.
 7. Turn the app's notifications off in the system's settings: the menu of High Raven's icon says so. Quit High Raven, and let a session ask: nothing shows. Click an old notification: it starts High Raven at that session.
-8. Tick **Start when I sign in** in the settings of all three, and sign out and in: the icons come, High Raven's without its window, also when a session started before them. On Windows look for them under Startup apps in Task Manager, turn one off there, and see that its settings have no tick. On macOS do that under Login Items in the System Settings.
+8. Tick **Start when I sign in** in the settings of both, and sign out and in: the icons come, High Raven's without its window, also when a session started before them. On Windows look for them under Startup apps in Task Manager, turn one off there, and see that its settings have no tick. On macOS do that under Login Items in the System Settings.
 9. End Reporter's tray version by force, then use a session: the hook starts the tray version again. On macOS use Activity Monitor, as an app without a Dock icon is not in the Force Quit window; launchd starts it again by itself, if it had started it at sign-in.
 10. macOS: with no logon entry, end Reporter's tray version by force and use a session, so that a hook starts it. Check that its icon shows and that the session is on the dashboard.
 11. Set an `ntfy` address of your own server, and see the notice on the phone, without the question.
 12. With two computers that follow the same collector, and High Raven on both: let a session ask something, use one computer, and leave the other alone for a minute. The notification shows on the one in use only, about two seconds after it is due. Then use the other one, and let a session ask again: now it shows there.
 13. Set `"notify": {"computers": "all"}` in the collector's `config.json` and start it again. The next notification shows on both. Take it out again afterwards.
-14. Untick all three, and stop the programs from their menus. On Windows the keys `AppUserModelId\RangelReale.HighRaven` and `highraven` stay under `HKEY_CURRENT_USER\Software\Classes`; delete them to leave nothing.
+14. Untick both, and stop the programs from their menus. On Windows the keys `AppUserModelId\RangelReale.HighRaven` and `highraven` stay under `HKEY_CURRENT_USER\Software\Classes`; delete them to leave nothing.
 
 ## M8 GitHub and GitLab
 
@@ -256,7 +256,7 @@ The [poller](collector.md#pull-requests-and-ci), the pull request chips and chec
 To try it with real tokens:
 
 1. Make the tokens. GitHub: a fine-grained one, read-only, with Actions, Commit statuses, Contents, Pull requests and Metadata, for the repositories to watch. GitLab: one with `read_api`.
-2. Add them under **GitHub and GitLab…** in the UI or in the settings of the collector's icon. The list says when one works or is rejected, once a session has a repository that it is for.
+2. Add them under **GitHub and GitLab…** in the UI or in the settings of Reporter's icon on the collector's computer. The list says when one works or is rejected, once a session has a repository that it is for.
 3. In a session with an open pull request, see its number, title and checks in the panels within a minute, for a public and a private GitHub repository and for GitLab. Compare the counts and the review with the web page, once for a pull request with over 100 checks.
 4. Open a session in a repository that the token cannot see ("no access"), and in one with a commit that is not pushed ("not pushed").
 5. Put a wrong token in: the log names its host, the sessions say that the token fails, the main window names the host at its top, and the collector goes on.
@@ -327,6 +327,12 @@ Reporter and the collector in [one app with one icon](one-app.md#one-app), still
 7. **The documents:** the design, [collector.md](collector.md), [reporter.md](reporter.md) and [install.md](install.md) say what there is now.
 
 Done when a computer with both apps of 0.4.0 is upgraded on Windows and on macOS, shows one icon, and its paired computers go on without pairing again; and when killing the collector loses no event and delays no hook.
+
+**Built so far:** all seven steps (December 2026): the checks, [settings through the API](protocol.md#settings), the class that starts the collector, one icon, menu and settings window, the first start that gives the collector its [role](one-app.md#from-the-two-apps-of-today) and takes the old app's entry at sign-in away, the installers, and these documents. [one-app.md](one-app.md) says where the build differs from the plan. `check-setup.ps1` and `check-linux-package` upgrade a stand-in for 0.4.0, and a real 0.4.0 setup was upgraded as a test copy on Windows. On macOS 27.3, `check-package.sh` passed with an unsigned package (63 checks, the upgrades from 0.4.0 among them), and `ctest --preset macos` 136 of 136. Killing the collector was checked by `m14.py kill` (2,047 events accepted, all in the database afterwards, started again in 0.08 s) and by `tst_collectorstarter` (a killed collector is started again; a killed app leaves it running). The hook speaks only to Reporter, a process of its own, but no hook was timed while the collector was killed. Left for a person:
+
+- A real upgrade of a computer with both apps of 0.4.0, on Windows and on macOS: one icon, and the paired computers go on without pairing again.
+- A real sign-out on Windows with the app running, as `probes/m14` does it ([steps](platforms.md#ending-with-the-app-and-at-a-sign-out-windows)).
+- On a Mac whose collector started at sign-in with 0.4.0: that the first start takes the old entry away ([steps](platforms.md#macos-the-old-collectors-entry-at-sign-in)).
 
 ## M15 Secondary collector
 

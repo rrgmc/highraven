@@ -1,0 +1,1 @@
+- The installers always install the collector, and Reporter's settings choose whether it runs: the Windows setup no longer has the choice **Collector**. An upgrade from 0.4.0 where the collector's own app ran, or started at sign-in, starts Reporter's app, which takes the collector over at once.

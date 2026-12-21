@@ -1,6 +1,6 @@
 # One app, and secondary collectors
 
-Status: design, written 2026-12-20. Nothing of it is built. The work is in [milestones.md](milestones.md): [M14](milestones.md#m14-one-app), [M15](milestones.md#m15-secondary-collector), [M16](milestones.md#m16-a-secondary-for-other-computers) and [M17](milestones.md#m17-moving-to-a-new-primary). Until then the other documents describe what there is; each milestone corrects them.
+Status: design, written 2026-12-20. **[M14](milestones.md#m14-one-app) is built** (December 2026): one app, settings through the API, the class that starts the collector, the first start after the upgrade, and the installers. Where the build differs from the plan, this document says so, marked *As built*. Of [M15](milestones.md#m15-secondary-collector) the role is built: `"secondary"` with its primary in `config.json`, the [read-only](#what-is-copied) copied settings (409 `read_only`) and listening on loopback alone; the rest of it, [M16](milestones.md#m16-a-secondary-for-other-computers) and [M17](milestones.md#m17-moving-to-a-new-primary) are not built. The other documents describe what there is; each milestone corrects them.
 
 **Why.** A laptop away from home needs [a collector of its own](design.md#several-collectors). That works today, but it is a second app to install, start and set up, with an icon that is seldom used and settings that differ from those at home. So:
 
@@ -40,17 +40,21 @@ Status: design, written 2026-12-20. Nothing of it is built. The work is in [mile
 
 - **The app starts the collector when its role is not Off,** and starts it again when it ends by itself: after 5 s, then 1 min, then every 5 min, as [the Windows service](collector.md#the-windows-service) does. The icon then shows trouble, and the menu the reason.
 - **One that runs already is used as it is,** such as one started in a terminal: the lock says so. When the app crashes, the collector goes on, and the next start finds it.
+- *As built:* one that the app finds running in its own folder at its first start, as when the 0.4.0 app still ran, is taken over too, and stopped when the app stops.
 - **The app speaks to it as any program beside it does:** over the local socket for its state, and over HTTPS with [the owner's token](protocol.md#the-collectors-own-machine) for the rest. It links nothing of the collector.
 - **A headless Reporter starts no collector.** When the hook started that one first, the app [takes over](design.md#reporter), and starts the collector then.
 - **Stopping the app stops both.** With computers that report to this one, it asks first and says how many.
 - **At a sign-out the app stops the collector** before it ends itself. On Windows nothing else tells the collector: it has no window, and is [ended without a word](platforms.md#ending-with-the-app-and-at-a-sign-out-windows). Ended so it loses nothing, but leaves its database to be tidied at the next start.
+- *As built:* at the end of the session (`commitDataRequest`), and at any end of the app, it asks the collector to stop again and again until it answers, as one that is still starting does not listen yet, for 5 s at most, and never with a question. Past that, one that the app started is ended the hard way. On macOS an ordinary quit arrives as `commitDataRequest` too ([seen](platforms.md#macos-quitting)), so the app cannot tell the two apart, and does the same for both. When the app still runs a minute later, the sign-out was cancelled, and it starts the collector again.
 - **A collector that runs as a service** belongs to administrators. The app shows that it is there, leaves it alone, and starts none of its own.
 
 ### The icon and the settings
 
 - One icon, Reporter's. It shows the worse state of the two, and the first lines of the menu tell of each.
 - The menu: High Raven, **Connect to a Collector…**, **Pair a Machine…** where others can pair, **Pause tracking**, **Settings…** and **Stop**.
+  - *As built:* **Pair a Machine…** shows while the collector runs and listens beyond loopback, which its `status` now says (`local_only`). **Stop** reads **Stop Reporter and Collector** while the role is not Off.
 - One settings window. Reporter's pages come first: General, Coding Agents, Summaries. Then **Collector**, with the role and this computer's own settings of it, and while it is not Off: Paired Machines, GitHub and GitLab, Notifications, Time Limits.
+  - *As built:* the page **Collector** has the role, Primary or Off, and Secondary only for a collector that is one already (until M15 step 7), the collector's state, and its name, address and port. Changing the role starts or stops the collector at **OK**, and a change that needs a restart restarts it.
 - On a secondary the copied pages are shown in grey, with the name of the primary and when they were last copied.
 
 ### Settings through the API
@@ -60,23 +64,29 @@ The collector's settings window changes the collector in its own process today. 
 | Request | What |
 |---|---|
 | `GET /settings` | the [shared settings](#what-is-copied), with a `revision` that grows with each change; `role`, and for a secondary `primary` (its name and fingerprint) and `copied_at`. Tokens are left out, except [for a secondary](#becoming-a-secondary) |
-| `PUT /settings` | changes `rules`, `notify` or `ntfy`. Counts at once |
+| `PUT /settings` | changes `rules`, `notify` or `ntfy`. Counts at once. *As built:* `ntfy` only with the owner's token, as where it sends is what leaves the network |
 | `GET`, `PUT /settings/own` | this collector's own: name, address, port, role. Only for the owner, as `/pairing`. Answers whether it has to start again |
 
 The categories, the names of accounts and the tokens keep [the requests they have](protocol.md#api). The stream gets an event `settings`, empty: they have changed.
 
+*As built:* `PUT /settings/own` takes only the role there is, or `primary` on a collector that is not a secondary: becoming a secondary or the primary is not done through it. The app does not send the role through it: an Off collector is not running to answer. The role is kept as `role` in the collector's own `config.json`, which the app reads and writes itself, so it knows the role while no collector runs. It changes only that key, and leaves the rest of the file as it is.
+
 ### From the two apps of today
 
-At the first start after the upgrade:
+At the first start after the upgrade, while the collector's `config.json` has no `role`. *As built,* with two rows more than planned:
 
 | Before | Then |
 |---|---|
-| the collector starts at sign-in, or runs | Primary. Its entry at sign-in goes, as the app has one |
-| it is installed but does not start by itself | Off. Its data stays, and the settings say that it can be a secondary |
+| the old app's entry at sign-in is on | Primary. Its entry goes, and the app is put at sign-in, unless its own entry is there or was turned off in the system's settings |
+| the collector runs, as when the 0.4.0 app still runs | Primary. The one that runs is taken over |
+| the entry was turned off in the system's settings | Off. The entry goes |
+| it is installed but does not start by itself | Off. Its data stays, and the page **Collector** says that it is there |
 | there is a Windows service | Off here, and the service goes on |
 | no collector | Off |
 
-Its folder, its key and its port stay, so every paired computer stays paired. A `config.json` without a role means a primary, which keeps servers and containers as they are.
+The role is then written, and the file made when there is none. When it cannot be written, the role counts for this run only and the entry stays, so the next start tries again. Its folder, its key and its port stay, so every paired computer stays paired. The headless collector takes a `config.json` without a role for a primary's, which keeps servers and containers as they are.
+
+*As built,* the headless collector refuses the 0.4.0 app's request to give way, so that app ends during an upgrade instead of taking the collector over. `highraven-collector autostart on` is refused, and `off` and `status` stay, for the old entry. The installers start Reporter's app where the old collector app ran or started at sign-in, so the first start happens at once.
 
 ## Primary and secondary
 
@@ -187,8 +197,13 @@ What changes in [Security and privacy](design.md#security-and-privacy):
 
 ## To check first
 
-On real machines, before M14 is built, as each could change it. What was seen, and the steps of those still open, are in [platforms.md](platforms.md#one-app-m14): the time and memory, on Windows and macOS, and what ending does to the collector on Windows, are checked; a real sign-out, the firewall and both checks on macOS are not yet.
+On real machines, before M14 is built, as each could change it. What was seen, and the steps of those still open, are in [platforms.md](platforms.md#one-app-m14): the time and memory on Windows and macOS, what ending does to the collector on Windows, the Windows firewall and the local network on macOS are checked; a real sign-out on Windows and the old entry at sign-in on macOS are not yet.
 
 - **macOS:** whether the question about the local network is asked for a collector that another app started, under which name, and whether it counts after an upgrade. Whether the old collector's entry at sign-in can be taken away by the new app, or only by the old one.
 - **Windows:** the firewall asks by program, so the headless collector is a new one for it, and other computers may be shut out until somebody answers. Whether the collector closes its database properly at a sign-out when it has no window and the app ends at the same moment.
 - **Both** (checked): the time and memory of a collector beside every Reporter, on a secondary with 35 days of one computer's events.
+
+*As built:*
+
+- **The Windows firewall.** The setup is per user and adds no rule, as that needs an administrator. Windows asks the first time the collector listens on the network, now under the name "High Raven Collector", as the programs carry a description. Until somebody answers, other computers get no answer at all. An upgrade from 0.4.0 asks once more, as its rules are for a program that is gone.
+- **The local network on macOS.** The permission is the app's, under its name, as the collector runs inside its bundle. It is asked at the first answer to discovery, and kept over upgrades.
