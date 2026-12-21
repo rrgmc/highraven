@@ -111,12 +111,12 @@ public:
         // Later, so that no answer comes from inside the constructor.
         QTimer::singleShot(0, this, [this, name] { m_socket.connectToServer(name); });
     }
-    // Deleted with its parent before an answer, it answers nothing: the socket, aborted as it goes,
-    // says "disconnected" after the timer has gone, and the parent is going.
+    // Deleted with its parent before the answer: the socket, closed as it goes, says so after the
+    // timer has gone, and the parent is going too. Nothing is told then.
     ~Request() override
     {
-        m_answer = nullptr;
         m_socket.disconnect(this);
+        m_answer = nullptr;
     }
 
 private:
