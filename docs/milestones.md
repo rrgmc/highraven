@@ -371,6 +371,8 @@ Done when a second computer is paired with a secondary only, shows its sessions 
 
 **Built so far:** step 1, [the switch](one-app.md#a-secondary-for-other-computers): `other_computers` in `config.json` and `/settings/own`, on the page **Collector**; where it listens, `secondary_of` in the answer to discovery, pairing only while it is on, and 503 `others_off` for the tokens of other computers while it is off, with the list kept.
 
+Steps 2 and 3 are built: the list of collectors to pair with names a secondary of its primary, and greys **Work without it too** for it, with the reason; a typed address that turns out to be a secondary pairs as any collector, and the dialog says why it is not copied from. The secondary gives no secondary's token, however it is asked. `tst_api` goes through what another computer's UI, the computer's own UI and the owner may change on a secondary, `tst_collector` through a poller that works while either UI follows, and `tst_collectordialogs` through both dialogs with a secondary that the network finds and one at a typed address.
+
 ## M17 Moving to a new primary
 
 When the [primary is gone for good](one-app.md#when-the-primary-is-gone-for-good), or the collector moves to another computer, every computer goes over without pairing again. It helps only with a primary that had this version before it was lost, so it comes soon after M15, and can come before M16.
