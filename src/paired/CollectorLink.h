@@ -68,6 +68,9 @@ public:
     std::optional<HostPort> place() const { return m_collector.last; }
     // What went wrong, for a log and `status`; empty while it answers.
     QString error() const { return m_error; }
+    // While it is Removed or Refused: the code of its answer, such as "revoked" for a secondary's
+    // token that was taken back (docs/protocol.md, "Errors").
+    QString refusal() const { return m_refusal; }
 
     // For requests with the token, to place(). Its key is checked, whatever is there.
     PinnedClient &client() { return m_client; }
@@ -106,6 +109,7 @@ private:
     std::chrono::milliseconds m_pause;
     State m_state = State::Looking;
     QString m_error;
+    QString m_refusal;
     QString m_lookError;
     PinnedAnswer::Result m_lookResult = PinnedAnswer::Result::Answered; // of its last probe
 };

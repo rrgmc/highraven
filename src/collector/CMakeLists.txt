@@ -27,6 +27,8 @@ highraven_add_library(highraven_collector_core
     Ntfy.cpp Ntfy.h
     OwnerConnection.cpp OwnerConnection.h
     PairingDesk.cpp PairingDesk.h
+    PrimaryConnection.cpp PrimaryConnection.h
+    PrimaryCopy.cpp PrimaryCopy.h
     QtHttpServer.cpp QtHttpServer.h
     RequestGuard.cpp RequestGuard.h
     ServiceCommand.h
@@ -42,8 +44,9 @@ highraven_add_library(highraven_collector_core
     StoreError.h
     Waits.cpp Waits.h)
 target_link_libraries(highraven_collector_core PUBLIC
-    highraven_discovery highraven_forge highraven_platform_channel highraven_platform_core
-    highraven_protocol highraven_secure Qt6::Core Qt6::HttpServer Qt6::Network Qt6::Sql)
+    highraven_discovery highraven_forge highraven_paired highraven_platform_channel
+    highraven_platform_core highraven_protocol highraven_secure Qt6::Core Qt6::HttpServer
+    Qt6::Network Qt6::Sql)
 
 if(WIN32)
     target_sources(highraven_collector_core PRIVATE

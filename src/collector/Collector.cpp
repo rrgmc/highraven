@@ -10,7 +10,9 @@
 #include "collector/Machines.h"
 #include "collector/Ntfy.h"
 #include "collector/PairingDesk.h"
+#include "collector/PrimaryCopy.h"
 #include "collector/QtHttpServer.h"
+#include "collector/SettingsCopy.h"
 #include "collector/SettingsDesk.h"
 #include "discovery/DiscoveryResponder.h"
 #include "platform/channel/AutostartCommand.h"
@@ -72,6 +74,10 @@ Collector::Collector(const AppPaths &paths, Options options, QObject *parent)
 
 Collector::~Collector()
 {
+    // Before what it copies into.
+    m_primaryCopy.reset();
+    m_primary.reset();
+    m_settingsCopy.reset();
     m_tick.stop();
     m_guess.stop();
     m_prune.stop();
@@ -104,6 +110,9 @@ InstanceLock::Result Collector::start()
     if (taken != InstanceLock::Result::Taken)
         return taken;
     const auto fail = [this] {
+        m_primaryCopy.reset();
+        m_primary.reset();
+        m_settingsCopy.reset();
         m_channel.reset();
         m_ntfy.reset();
         m_server.reset();
@@ -144,7 +153,23 @@ InstanceLock::Result Collector::start()
     letLocalProgramsPair();
     answerDiscovery(*config);
     startClocks();
+    if (config->isSecondary())
+        copyFromPrimary(*config);
     return taken;
+}
+
+void Collector::copyFromPrimary(const CollectorConfig &config)
+{
+    // The primary's token for this collector is in this computer's list of collectors, which
+    // Reporter's app keeps, beside its addresses (collector/PrimaryConnection.h).
+    m_primary = std::make_unique<PrimaryConnection>(m_paths, config.primary->fingerprint,
+                                                    config.primary->name, m_options.primary);
+    m_settingsCopy = std::make_unique<SettingsCopy>(m_paths, config.primary->fingerprint, *m_board,
+                                                    *m_settings, *m_forges);
+    m_primaryCopy =
+        std::make_unique<PrimaryCopy>(*m_primary, *m_settingsCopy, *m_settings,
+                                      config.primary->name, Board::defaultSettings().clock);
+    m_primary->start();
 }
 
 void Collector::open(const CollectorConfig &config)
@@ -425,6 +450,9 @@ QJsonObject Collector::status() const
                        {"following"_L1, m_stream->followerCount()},
                        {"asks_forges"_L1, !m_forges->isQuiet()},
                        {"ntfy_error"_L1, m_phoneError}};
+    // A secondary's copy of its primary's settings.
+    if (m_primaryCopy)
+        status.insert("copy"_L1, m_primaryCopy->status());
     QString error = m_clockError;
     try {
         const QList<Session> sessions = m_board->sessions(false);
