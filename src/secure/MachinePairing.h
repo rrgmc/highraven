@@ -17,7 +17,7 @@ struct MachineTokens {
     QByteArray ui;
     // Of this machine's collector, for a secondary that the collector's owner allowed. Empty for
     // none (docs/protocol.md, "A secondary's token").
-    QByteArray collector;
+    QByteArray collector{};
 };
 
 // The machine's side of one pairing (docs/protocol.md, "Pairing"): what it sends, and what it makes

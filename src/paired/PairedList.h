@@ -23,7 +23,7 @@ struct KnownCollector {
     QByteArray uiToken;
     // For this computer's collector, when it may be a secondary of that one (docs/protocol.md, "A
     // secondary's token"). Empty for none.
-    QByteArray collectorToken;
+    QByteArray collectorToken{};
     std::optional<HostPort> last; // where it answered last
     QList<HostPort> byHand;       // told by the user, such as a Tailscale name
 

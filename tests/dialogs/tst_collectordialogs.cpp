@@ -24,6 +24,8 @@
 #include <QSignalSpy>
 #include <QTreeWidget>
 
+#include <optional>
+
 using namespace highraven;
 using namespace highraven::testing;
 using namespace Qt::StringLiterals;

@@ -25,9 +25,9 @@ public:
         Time removedAt{}; // kNoTime while it is paired
         // Whether its collector is a secondary of this one (docs/protocol.md, "A secondary's
         // token"): "asked", "allowed", or empty for neither.
-        QString secondary;
-        TokenHash collectorToken;        // null but for one that is allowed and has collected it
-        TokenHash revokedCollectorToken; // the last one that was taken back
+        QString secondary{};
+        TokenHash collectorToken{};        // null but for one that is allowed and has collected it
+        TokenHash revokedCollectorToken{}; // the last one that was taken back
     };
 
     explicit MachineStore(Store &store) : m_store(store) {}

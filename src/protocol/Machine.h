@@ -18,7 +18,7 @@ struct Machine {
     Time lastHeard{}; // kNoTime when it never was
     // Whether its collector is a secondary of this one: "asked", "allowed", or empty for neither
     // (docs/protocol.md, "A secondary's token").
-    QString secondary;
+    QString secondary{};
 
     QJsonObject toJson() const;
     static Machine fromJson(const QJsonObject &json);

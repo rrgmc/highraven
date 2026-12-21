@@ -14,8 +14,10 @@
 #include <QSet>
 #include <QSignalSpy>
 #include <QTest>
+#include <QTimer>
 
 #include <limits>
+#include <memory>
 
 using namespace highraven;
 using namespace highraven::testing;

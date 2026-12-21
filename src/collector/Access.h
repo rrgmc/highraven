@@ -46,8 +46,8 @@ public:
         TokenHash uiToken;
         bool wasRemoved = false;
         // Of its collector while it may be a secondary, and null otherwise.
-        TokenHash collectorToken;
-        TokenHash revokedCollectorToken; // the last one that was taken back
+        TokenHash collectorToken{};
+        TokenHash revokedCollectorToken{}; // the last one that was taken back
     };
 
     void setMachines(const QList<Entry> &machines) { m_machines = machines; }

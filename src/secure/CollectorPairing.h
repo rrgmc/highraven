@@ -22,7 +22,7 @@ struct PairedMachine {
     bool isLocal = false; // the collector's own machine
     // Of its collector, when the owner let it work as a secondary (docs/protocol.md, "A secondary's
     // token"). Null for none.
-    TokenHash collectorToken;
+    TokenHash collectorToken{};
 };
 
 // The collector's side of pairing (docs/protocol.md, "Pairing"): the answers to POST /pair, and
