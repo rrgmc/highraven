@@ -35,7 +35,8 @@ signals:
 
 private:
     void fillEmptyCell(CellFrame *frame);
-    void showTitle(CellFrame *frame, const Panel &panel) const;
+    // The title and the colour.
+    void showHeader(CellFrame *frame, const Panel &panel) const;
 
     DashboardStore &m_store;
     const PanelRegistry &m_registry;

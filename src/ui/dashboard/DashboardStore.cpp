@@ -210,9 +210,11 @@ void DashboardStore::setPanel(const QString &dashboard, const Panel &panel)
     layout::forEachPanel(target->layout, [&](Panel &stored) {
         if (stored.id != panel.id)
             return;
-        toWrite |= stored.title != panel.title || stored.settings != panel.settings;
+        toWrite |= stored.title != panel.title || stored.colour != panel.colour ||
+                   stored.settings != panel.settings;
         toShow |= stored.unsaved != panel.unsaved;
         stored.title = panel.title;
+        stored.colour = panel.colour;
         stored.settings = panel.settings;
         stored.unsaved = panel.unsaved;
     });

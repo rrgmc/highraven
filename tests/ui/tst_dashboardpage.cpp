@@ -9,6 +9,7 @@
 #include "ui/layout/LayoutView.h"
 #include "ui/layout/LockState.h"
 
+#include <QColor>
 #include <QLabel>
 #include <QPointer>
 #include <QPushButton>
@@ -69,8 +70,11 @@ private slots:
         QCOMPARE(frame({0})->title(), QStringLiteral("idle"));
 
         // A title of its own hides the filter.
-        editor->renamePanel(id, "a", "Mine");
+        QVERIFY(!frame({0})->colour().isValid());
+        editor->setPanelDetails(id, "a", "Mine", "#ec4899");
         QCOMPARE(frame({0})->title(), QStringLiteral("Mine"));
+        QCOMPARE(frame({0})->colour(), QColor("#ec4899"));
+        QCOMPARE(FakePanel::made, 0); // the same panel, with a new header
 
         // An edit of the layout moves the panels, and makes only the new one.
         editor->cellCommand(id, {0}, LayoutEditor::CellCommand::Duplicate);
@@ -165,7 +169,7 @@ private slots:
         show(cell);
         QCOMPARE(frame({})->title(), QStringLiteral("Later"));
         QCOMPARE(tree().panel->settings, cell.panel->settings);
-        editor->renamePanel(id, "u", "Still here");
+        editor->setPanelDetails(id, "u", "Still here", {});
         QCOMPARE(tree().panel->settings, cell.panel->settings);
     }
 

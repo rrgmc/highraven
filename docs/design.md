@@ -281,7 +281,7 @@ A dashboard's layout is a tree of three kinds of node, nested in any combination
 
 - **Locked by default.** The lock button or `F2` turns editing on for the current dashboard. Splits can be resized while locked.
 - **Dragging.** A cell is dragged by its header, a tab by its tab, a tab group by the empty part of its bar. Five zones show on the cell under the cursor: an edge splits it on that side, and the centre makes a tab, or fills an empty cell. Holding `Ctrl` replaces the cell's content. Dropping on a tab bar inserts a tab there, and holding over a tab opens it; holding over a dashboard's tab opens that dashboard, so a panel can move there.
-- **Menus.** Split right, split down, wrap in tabs, add tab, duplicate panel, clear cell and remove cell; on a tab, rename, move, delete and ungroup. The menu of a panel also renames and maximises it, and has the panel's own commands, locked or not.
+- **Menus.** Split right, split down, wrap in tabs, add tab, duplicate panel, clear cell and remove cell; on a tab, rename, move, delete and ungroup. The menu of a panel also gives it a title and a colour (**Title and Colour...**) and maximises it, and has the panel's own commands, locked or not.
 - **Maximise** shows one cell over the whole dashboard, and back.
 - **Starting layouts:** full, two side by side, two stacked, grid of four, one large with two small, tabs.
 
@@ -295,6 +295,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 ### Panel settings
 
 - **Title:** optional. Without one, the header shows the type and a short form of the filter.
+- **Colour:** optional, to make a panel stand out: its border is drawn wider in it and its header is tinted with it, in light and dark. Focus and edit mode still draw their own border over it.
 - **Filter:** a form. State, project, machine, account, category and age, plus the agent kind once there is more than one. Each field can include or exclude values. Values of one field are alternatives, fields narrow each other, and an exclusion always wins.
 - **Categories are matched by name,** because each collector has its own. When the current collector has no category of that name, the panel says so instead of looking empty.
 - **A value that no longer exists,** such as a project with no sessions left, stays in the filter and is marked in the form.
@@ -431,7 +432,7 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
     "type": "split", "dir": "h", "sizes": [2, 1],
     "children": [
       { "type": "cell", "panel": {
-          "id": "…", "type": "sessions", "title": "",
+          "id": "…", "type": "sessions", "title": "", "colour": "#ec4899",
           "settings": {
             "filter": { "state": { "exclude": ["ended"] }, "category": { "include": ["Work"] } },
             "group": ["project", "machine"], "order": "needs_input", "summaries": true } } },
@@ -450,10 +451,10 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 | Mirante | Here |
 |---|---|
-| `src/core/LayoutTree.*`, `LayoutTreeJson.cpp`, `LayoutNormalise.cpp` | copied; `CellRef` becomes the panel (ID, type, title, settings) |
+| `src/core/LayoutTree.*`, `LayoutTreeJson.cpp`, `LayoutNormalise.cpp` | copied; `CellRef` becomes the panel (ID, type, title, colour, settings) |
 | `src/layout/LayoutView.*`, `DropOverlay.*`, `LockState.*`, `Presets.*` | copied |
 | `src/layout/LayoutEditor.*`, `DragMime.*` | adapted: they edit through Mirante's model and item types |
-| `src/layout/CellFrame.*`, `HeaderPill.*` | adapted: the header shows the panel type, the title, counts and the menu |
+| `src/layout/CellFrame.*`, `HeaderPill.*` | adapted: the header shows the panel type, the title, counts and the menu, and the panel's colour tints the header and the border |
 | `src/layout/CellFactory.h` | copied; the app's factory makes panels from the registry |
 | `src/ui/AppStyle.*`, `RootTabBar.*`, `RootDashboardsDialog.*`, `DetachedWindow.*`, `ColourChooser.*` | adapted, for the same look and the same tab row |
 | their tests in `tests/core/` and `tests/layout/` | copied with them, and passing before the first panel is written |

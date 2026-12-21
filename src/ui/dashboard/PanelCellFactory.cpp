@@ -39,7 +39,7 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
     frame->setHeaderWidget(widget->headerWidget());
     frame->setCounts(widget->counts());
     frame->setMaximiseButtonVisible(true);
-    showTitle(frame, *panel);
+    showHeader(frame, *panel);
 
     connect(widget, &PanelWidget::settingsChanged, this, [this, widget, id = panel->id] {
         const LayoutNode *tree = m_store.layout(m_dashboard);
@@ -68,11 +68,12 @@ void PanelCellFactory::updateCell(QWidget *cell, const Panel &panel)
         widget->setSaved(panel.settings);
     if (widget->settings() != panel.shownSettings())
         widget->setSettings(panel.shownSettings());
-    showTitle(frame, panel);
+    showHeader(frame, panel);
 }
 
-void PanelCellFactory::showTitle(CellFrame *frame, const Panel &panel) const
+void PanelCellFactory::showHeader(CellFrame *frame, const Panel &panel) const
 {
+    frame->setColour(QColor(panel.colour));
     if (panel.title.isEmpty())
         frame->setTitle(m_registry.type(panel.type).describe(panel.shownSettings()));
     else

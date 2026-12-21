@@ -42,6 +42,12 @@ public:
     void setCellFocused(bool focused);
     bool isCellFocused() const;
 
+    // A colour the user gave the panel, to make it stand out: its border is drawn wider in it, and
+    // its header is tinted with it. An invalid colour gives the usual ones back. The focus and edit
+    // mode still draw their own border over it.
+    void setColour(const QColor &colour);
+    QColor colour() const;
+
     // The widget under the header. The frame takes ownership, and deletes the one before.
     void setBody(QWidget *body);
     QWidget *body() const;

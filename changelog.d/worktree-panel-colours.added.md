@@ -1,0 +1,1 @@
+- A panel can have a colour of its own, to make it stand out: its border and header are drawn in it. Set it with **Title and Colour...** in the panel's menu, which replaces **Rename Panel...**.
