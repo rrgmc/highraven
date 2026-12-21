@@ -157,9 +157,13 @@ void DataPanel::updateState()
     const CollectorData &known = m_services.data;
     const auto state = known.client().state();
     Message message;
-    if (known.isLoaded() && isLoaded())
+    if (known.isLoaded() && isLoaded()) {
         message = emptyMessage();
-    else if (state == CollectorClient::State::Connecting ||
+        if (message.title.isEmpty()) {
+            m_stack->setCurrentWidget(m_list);
+            return;
+        }
+    } else if (state == CollectorClient::State::Connecting ||
              state == CollectorClient::State::Connected)
         message.title = tr("Loading...");
     else if (state == CollectorClient::State::Paused)
