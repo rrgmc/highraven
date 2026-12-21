@@ -306,7 +306,12 @@ QWidget *SessionDetails::makeInfo()
     auto *tasks = new Card(info);
     m_tasks = new PartsWidget(tasks);
     m_tasks->setObjectName(u"tasks"_s);
-    inside(tasks)->addWidget(m_tasks);
+    QVBoxLayout *tasksColumn = inside(tasks);
+    tasksColumn->addWidget(m_tasks);
+    m_tasksNote = caption({}, tasks);
+    m_tasksNote->setObjectName(u"tasksNote"_s);
+    m_tasksNote->setWordWrap(true);
+    tasksColumn->addWidget(m_tasksNote);
     m_tasksSection = addSection(column, tr("Tasks"), tasks);
 
     auto *summary = new Card(info);
@@ -662,47 +667,63 @@ void SessionDetails::showTasks()
         return;
     m_tasksSection.heading->setText(
         tr("Tasks: %1 of %2 done").arg(completedTasks(tasks)).arg(tasks.size()));
-    const bool isWorking = m_known->session.state == SessionState::Working;
-    m_tasks->setArrange([tasks, isWorking, now = m_data.asOf()](int width, const RowStyle &style) {
-        constexpr int mark = 14;
-        constexpr int dot = 8;
-        RowDrawing drawing;
-        for (const Task &task : tasks) {
-            const int height = style.lineHeight() + 2;
-            RowLine line(drawing, style, 0, width, drawing.height, height);
-            drawing.height += height;
-            const bool isCurrent = task.status == Task::Status::InProgress;
-            const bool isDone = task.status == Task::Status::Completed;
-            if (isDone) {
-                if (RowPart *tick = line.shape(RowPart::Kind::Done, mark, mark))
-                    tick->colour = rowcolours::good;
-            } else if (task.status == Task::Status::Failed) {
-                if (RowPart *cross = line.shape(RowPart::Kind::Failed, mark, mark))
-                    cross->colour = rowcolours::bad;
-            } else {
-                line.skip((mark - dot) / 2);
-                if (RowPart *ring = line.shape(RowPart::Kind::Dot, dot, dot)) {
-                    ring->colour = isCurrent && isWorking ? rowcolours::busy : rowcolours::neutral;
-                    ring->isGuess = !isCurrent;
+    const Session &session = m_known->session;
+    const Time asOf = m_data.asOf();
+    const bool isWorking = session.state == SessionState::Working;
+    // Greyed, ticks and dots too: the agent may have lost it with its context.
+    const bool mayBeOver = session.tasksMayBeOutOfDate();
+    m_tasks->setArrange(
+        [tasks, isWorking, mayBeOver, now = asOf](int width, const RowStyle &style) {
+            constexpr int mark = 14;
+            constexpr int dot = 8;
+            RowDrawing drawing;
+            for (const Task &task : tasks) {
+                const int height = style.lineHeight() + 2;
+                RowLine line(drawing, style, 0, width, drawing.height, height);
+                drawing.height += height;
+                const bool isCurrent = task.status == Task::Status::InProgress;
+                const bool isDone = task.status == Task::Status::Completed;
+                if (isDone) {
+                    if (RowPart *tick = line.shape(RowPart::Kind::Done, mark, mark))
+                        tick->colour = mayBeOver ? rowcolours::neutral : rowcolours::good;
+                } else if (task.status == Task::Status::Failed) {
+                    if (RowPart *cross = line.shape(RowPart::Kind::Failed, mark, mark))
+                        cross->colour = mayBeOver ? rowcolours::neutral : rowcolours::bad;
+                } else {
+                    line.skip((mark - dot) / 2);
+                    if (RowPart *ring = line.shape(RowPart::Kind::Dot, dot, dot)) {
+                        ring->colour = isCurrent && isWorking && !mayBeOver ? rowcolours::busy
+                                                                            : rowcolours::neutral;
+                        ring->isGuess = !isCurrent;
+                    }
+                    line.skip((mark - dot) / 2);
                 }
-                line.skip((mark - dot) / 2);
+                const QString lasts = isCurrent && isWorking && isSet(task.startedAt)
+                                          ? texts::age(task.startedAt, now)
+                                          : QString();
+                const int beside =
+                    lasts.isEmpty() ? 0 : line.textWidth(lasts, Look::SmallDim) + RowLine::kGap;
+                const Look look = mayBeOver   ? Look::Dim
+                                  : isCurrent ? Look::Strong
+                                  : isDone    ? Look::Dim
+                                              : Look::Plain;
+                if (RowPart *text = line.text(task.text, look, line.room() - beside))
+                    text->toolTip = task.text;
+                if (RowPart *text = line.text(lasts, mayBeOver ? Look::SmallFaint : Look::SmallDim))
+                    text->toolTip = tr("Began at %1").arg(texts::fullMoment(task.startedAt));
             }
-            const QString lasts = isCurrent && isWorking && isSet(task.startedAt)
-                                      ? texts::age(task.startedAt, now)
-                                      : QString();
-            const int beside =
-                lasts.isEmpty() ? 0 : line.textWidth(lasts, Look::SmallDim) + RowLine::kGap;
-            if (RowPart *text = line.text(task.text,
-                                          isCurrent ? Look::Strong
-                                          : isDone  ? Look::Dim
-                                                    : Look::Plain,
-                                          line.room() - beside))
-                text->toolTip = task.text;
-            if (RowPart *text = line.text(lasts, Look::SmallDim))
-                text->toolTip = tr("Began at %1").arg(texts::fullMoment(task.startedAt));
-        }
-        return drawing;
-    });
+            return drawing;
+        });
+    QStringList notes;
+    if (const QString outOfDate = SessionParts::tasksOutOfDate(session, asOf); !outOfDate.isEmpty())
+        notes << outOfDate;
+    if (const QString age = SessionParts::tasksAge(session, asOf); !age.isEmpty())
+        notes << age + u'.';
+    m_tasksNote->setText(notes.join(u' '));
+    m_tasksNote->setVisible(!notes.isEmpty());
+    m_tasksNote->setToolTip(isSet(session.tasksAt)
+                                ? tr("Last changed at %1").arg(texts::fullMoment(session.tasksAt))
+                                : QString());
     QStringList said;
     for (const Task &task : tasks) {
         said << (task.status == Task::Status::Completed    ? tr("%1: done")

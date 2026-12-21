@@ -8,6 +8,7 @@
 #include <QLocale>
 
 #include <algorithm>
+#include <chrono>
 
 namespace highraven
 {
@@ -444,7 +445,8 @@ const Task *SessionParts::currentStep(const Session &session)
 namespace
 {
 
-QString tasksToolTip(const Session &session)
+// The whole list, then how old it is, and whether it may be out of date.
+QString tasksToolTip(const Session &session, Time now)
 {
     QStringList lines;
     for (const Task &task : session.tasks) {
@@ -454,6 +456,13 @@ QString tasksToolTip(const Session &session)
                                                                      : QChar(0x2013);
         lines << mark + u' ' + task.text;
     }
+    QStringList about;
+    if (const QString outOfDate = SessionParts::tasksOutOfDate(session, now); !outOfDate.isEmpty())
+        about << outOfDate;
+    if (const QString age = SessionParts::tasksAge(session, now); !age.isEmpty())
+        about << age + u'.';
+    if (!about.isEmpty())
+        lines << QString() << about.join(u' ');
     return lines.join(u'\n');
 }
 
@@ -464,23 +473,50 @@ QString progressOf(const Session &session)
 
 } // namespace
 
+QString SessionParts::tasksAge(const Session &session, Time now)
+{
+    if (session.tasks.isEmpty() || !isSet(session.tasksAt))
+        return {};
+    // Within a minute, or a little in the future by another computer's clock.
+    if (now - session.tasksAt < std::chrono::minutes(1))
+        return tr("Updated just now");
+    return tr("Updated %1 ago").arg(texts::age(session.tasksAt, now));
+}
+
+QString SessionParts::tasksOutOfDate(const Session &session, Time now)
+{
+    if (!session.tasksMayBeOutOfDate())
+        return {};
+    return tr("Out of date? It was not updated after the context was compacted at %1.")
+        .arg(texts::moment(session.compactedAt, now));
+}
+
 void SessionParts::addStep(RowLine &line, const Session &session, Time now)
 {
     const Task *step = currentStep(session);
     if (!step)
         return;
-    const QString toolTip = tasksToolTip(session);
-    if (RowPart *progress = line.text(progressOf(session), Look::SmallDim))
+    const QString toolTip = tasksToolTip(session, now);
+    // The step and its time may be long over: the agent may have lost its list.
+    const bool mayBeOver = session.tasksMayBeOutOfDate();
+    if (RowPart *progress =
+            line.text(progressOf(session), mayBeOver ? Look::SmallFaint : Look::SmallDim))
         progress->toolTip = toolTip;
-    const QString lasts = isSet(step->startedAt) ? texts::age(step->startedAt, now) : QString();
+    const QString lasts = mayBeOver                ? tr("out of date?")
+                          : isSet(step->startedAt) ? texts::age(step->startedAt, now)
+                                                   : QString();
     const int beside = line.textWidth(lasts, Look::SmallFaint) + RowLine::kGap;
-    if (RowPart *text = line.text(step->text, Look::Small, line.room() - beside))
+    if (RowPart *text =
+            line.text(step->text, mayBeOver ? Look::SmallFaint : Look::Small, line.room() - beside))
         text->toolTip = toolTip;
-    if (RowPart *text = line.text(lasts, Look::SmallFaint))
-        text->toolTip = tr("This step began at %1").arg(texts::fullMoment(step->startedAt));
+    if (RowPart *text = line.text(lasts, Look::SmallFaint)) {
+        text->toolTip = mayBeOver
+                            ? toolTip
+                            : tr("This step began at %1").arg(texts::fullMoment(step->startedAt));
+    }
 }
 
-std::optional<SessionParts::Tag> SessionParts::unfinishedTag(const Session &session)
+std::optional<SessionParts::Tag> SessionParts::unfinishedTag(const Session &session, Time now)
 {
     if (session.state == SessionState::Working || session.state == SessionState::Ended ||
         completedTasks(session.tasks) == session.tasks.size())
@@ -489,7 +525,7 @@ std::optional<SessionParts::Tag> SessionParts::unfinishedTag(const Session &sess
                .colour = rowcolours::neutral,
                .toolTip = (isOver(session.tasks) ? tr("Not all of its list worked out:")
                                                  : tr("It stopped before its list was done:")) +
-                          u'\n' + tasksToolTip(session)};
+                          u'\n' + tasksToolTip(session, now)};
 }
 
 QString SessionParts::noTokens(const Session &session)

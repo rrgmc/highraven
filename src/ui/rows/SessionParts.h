@@ -60,10 +60,15 @@ public:
 
     // What it works on now: the step in progress of its agent's list, or null.
     static const Task *currentStep(const Session &session);
-    // "7/8", that step, and for how long.
+    // "7/8", that step, and for how long; greyed, with "out of date?", when the list may be.
     static void addStep(RowLine &line, const Session &session, Time now);
     // Of one that stopped before its list was done: how far it came.
-    static std::optional<Tag> unfinishedTag(const Session &session);
+    static std::optional<Tag> unfinishedTag(const Session &session, Time now);
+    // "Updated 3 h ago": when the agent last changed its list. Empty when that is not known.
+    static QString tasksAge(const Session &session, Time now);
+    // Why the list may be out of date, or empty when it is not (docs/protocol.md, "How old a list
+    // of tasks is").
+    static QString tasksOutOfDate(const Session &session, Time now);
     // "No context window from Antigravity", in place of a number that never comes. Empty when the
     // agent reports it, or did not say.
     static QString noTokens(const Session &session);
