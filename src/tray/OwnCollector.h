@@ -107,6 +107,8 @@ private:
     void startIfWanted();
     // The collector stepped down, and wrote another role: that role, after a while.
     void followStepDown();
+    // And this computer moves to the one in its place.
+    void moveAfterSteppingDown();
 
     const AppPaths m_paths;
     const Options m_options;

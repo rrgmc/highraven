@@ -118,6 +118,7 @@ OwnCollector::OwnCollector(const AppPaths &paths, Options options, QObject *pare
     m_afterEnd.callOnTimeout(this, &OwnCollector::startIfWanted);
     m_afterStepDown.setSingleShot(true);
     m_afterStepDown.callOnTimeout(this, [this] {
+        moveAfterSteppingDown();
         m_role = readCollectorRole(m_paths);
         qInfo("this computer's collector stepped down, and is %s now",
               m_role.role == CollectorRole::Off ? "off" : "a secondary");
@@ -256,6 +257,32 @@ void OwnCollector::followStepDown()
     if (file.error.isEmpty() && file.role != m_role.role &&
         m_starter.state() != CollectorStarter::State::Service)
         m_afterStepDown.start(m_options.afterSteppingDown);
+}
+
+// The yes on the old primary was its owner's, so this computer moves to the new one at once, as
+// Make This the Primary gives it on the new one (docs/protocol.md, "Stepping down"): Reporter
+// makes the move as soon as it finds the new one, which the old one names in `moved`.
+void OwnCollector::moveAfterSteppingDown()
+{
+    const QJsonObject by = m_starter.status().value("step_down"_L1)["replaced_by"_L1].toObject();
+    const auto to = Fingerprint::fromString(by.value("fingerprint"_L1).toString());
+    QString problem;
+    const auto local = LocalPairing::read(m_paths.dataFolder(App::Collector), &problem);
+    if (!to || !local)
+        return;
+    const PairedList list(m_paths);
+    const auto content = list.load(&problem);
+    if (!content || !content->find(local->fingerprint))
+        return; // this computer does not report to it
+    const bool done = list.change(
+        [&local, &to](PairedList::Content &now) {
+            now.moving.removeIf(
+                [&local](const auto &one) { return one.from == local->fingerprint; });
+            now.moving.append({local->fingerprint, *to, secureRandom(32).toHex()});
+        },
+        &problem);
+    if (!done)
+        qWarning("cannot note the move of this computer: %s", qPrintable(problem));
 }
 
 QString OwnCollector::stepDownQuestion() const
