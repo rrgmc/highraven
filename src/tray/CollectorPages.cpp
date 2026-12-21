@@ -75,6 +75,15 @@ void CollectorPages::addOwn(QFormLayout *form)
     m_name->setToolTip(tr("What people see for this collector when they pair a machine."));
     form->addRow(tr("&Name:"), m_name);
 
+    // A secondary's switch (docs/one-app.md, "A secondary for other computers").
+    m_others = new QCheckBox(tr("Let &other computers report to this one"), page);
+    m_others->setObjectName(u"otherComputers"_s);
+    m_others->setToolTip(
+        tr("They pair with this collector as with any, with the number, and are not those of the "
+           "primary. Turned off, they stay paired, and their events wait until it is on again."));
+    m_others->hide();
+    form->addRow(m_others);
+
     m_listen = new QComboBox(page);
     m_listen->setObjectName(u"listen"_s);
     m_listen->addItem(tr("every network of this computer"), QString());
@@ -87,7 +96,8 @@ void CollectorPages::addOwn(QFormLayout *form)
     form->addRow(tr("&Reached from:"), m_listen);
     m_listenHere = dialogs::makeText(
         page, u"listenHere"_s,
-        tr("A secondary is reached from this computer only, whatever this says."));
+        tr("A secondary is reached from this computer only, until other computers may report "
+           "to it."));
     m_listenHere->hide();
     form->addRow(m_listenHere);
 
@@ -106,7 +116,11 @@ void CollectorPages::addOwn(QFormLayout *form)
     connect(m_name, &QLineEdit::textChanged, this, &CollectorPages::update);
     connect(m_listen, &QComboBox::currentIndexChanged, this, &CollectorPages::update);
     connect(m_port, &QSpinBox::valueChanged, this, &CollectorPages::update);
-    m_forms << m_name << m_listen << m_port;
+    connect(m_others, &QCheckBox::toggled, this, [this] {
+        showReach();
+        update();
+    });
+    m_forms << m_name << m_others << m_listen << m_port;
 }
 
 // These speak to the collector by themselves, with a token of its owner each.
@@ -308,6 +322,7 @@ void CollectorPages::showSettings()
         m_listen->addItem(tr("only %1").arg(m_own->listen), m_own->listen);
     m_listen->setCurrentIndex(m_listen->findData(m_own->listen));
     m_port->setValue(m_own->port);
+    m_others->setChecked(m_own->otherComputers);
 
     const NoticeRules &notices = m_shared->notices;
     for (const Kind &kind : std::as_const(m_kinds))
@@ -342,7 +357,7 @@ void CollectorPages::showCopied()
     if (isCopy) {
         for (const Kind &kind : std::as_const(m_kinds))
             kind.box->setEnabled(false);
-        const QList<QWidget *> fields{m_after, m_guessAfter, m_computers, m_listen};
+        const QList<QWidget *> fields{m_after, m_guessAfter, m_computers};
         for (QWidget *field : fields)
             field->setEnabled(false);
         for (const Limit &limit : std::as_const(m_limits))
@@ -362,7 +377,18 @@ void CollectorPages::showCopied()
         copied->setVisible(isCopy);
     }
     m_ntfyUnused->setVisible(isCopy);
-    m_listenHere->setVisible(isCopy);
+    showReach();
+}
+
+// Where a secondary is reached from goes by its switch. The role is the one that config.json says,
+// as the switch is kept for a secondary alone.
+void CollectorPages::showReach()
+{
+    const bool isSecondary = m_own && m_own->role == "secondary"_L1;
+    const bool isHereOnly = isSecondary && !m_others->isChecked();
+    m_others->setVisible(isSecondary);
+    m_listen->setEnabled(isLoaded() && !isHereOnly);
+    m_listenHere->setVisible(isHereOnly);
 }
 
 // Only what differs from what the collector said, so that what others change meanwhile stays.
@@ -415,6 +441,7 @@ OwnSettings CollectorPages::wantedOwn() const
     own.name = m_name->text().simplified();
     own.listen = m_listen->currentData().toString();
     own.port = quint16(m_port->value());
+    own.otherComputers = own.role == "secondary"_L1 && m_others->isChecked();
     return own;
 }
 
