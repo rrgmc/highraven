@@ -103,6 +103,7 @@ private:
     bool m_running = false;
     bool m_leaving = false;
     bool m_onPurpose = false;
+    bool m_logging = false; // to reporter.log, which this one opened
 };
 
 } // namespace highraven
