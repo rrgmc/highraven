@@ -26,13 +26,13 @@ concurrency:
 
 jobs:
   check:
-    uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v0.15.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v0.22.0
     with:
       version-files: CMakeLists.txt
 
   windows:
     needs: check
-    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-release.yml@v0.15.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-release.yml@v0.22.0
     with:
       version: ${{ needs.check.outputs.version }}
       # windows-2022 has NSIS, which makes the setup; the larger runner gets it from ci-nsis.ps1.
@@ -222,7 +222,7 @@ jobs:
     needs: [check, windows, linux, macos-sign]
     permissions:
       contents: write
-    uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v0.15.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v0.22.0
     with:
       tag: ${{ needs.check.outputs.tag }}
       version: ${{ needs.check.outputs.version }}

@@ -715,7 +715,7 @@ Reporter and the UI pair with the collector beside them without any step. Each t
 
 ## Moving to a new primary
 
-When [the primary is gone for good](one-app.md#when-the-primary-is-gone-for-good), or the collector moves to another computer, a secondary becomes the primary, and every computer moves to it after a yes, without pairing again ([M17](milestones.md#m17-moving-to-a-new-primary)). Built in steps 1, 3, 4 and 5 of M17, as far as [the secondaries moving](#the-secondaries-move) and [stepping down](#stepping-down): those requests are in [the API](#api) and [the table of tokens](#a-secondarys-token).
+When [the primary is gone for good](one-app.md#when-the-primary-is-gone-for-good), or the collector moves to another computer, a secondary becomes the primary, and every computer moves to it after a yes, without pairing again ([M17](milestones.md#m17-moving-to-a-new-primary)). Built in December 2026, with the *As built* notes below; the requests are in [the API](#api) and [the table of tokens](#a-secondarys-token), and the user's steps in [install.md](install.md#a-new-primary).
 
 **One rule holds it together: a computer trusts a new primary only on the old primary's word,** given over the connection that is checked by the old one's fingerprint, with the computer's own token. The old primary says it while it is there, as the list of its secondaries, or when it steps down, as `moved`. Nothing that arrives later from anyone else adds a collector to that word.
 

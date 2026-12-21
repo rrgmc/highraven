@@ -222,7 +222,7 @@ A laptop that leaves the network of the collector can have a collector of its ow
 
 **To take it back**, choose the laptop in **Paired Machines…** on the primary's computer and **Take Back Secondary…**, or give `machines deny-secondary <number or name>`. The laptop's collector deletes the copied tokens for GitHub and GitLab, and keeps the rest. A laptop that is lost or away keeps them until it hears of it, so revoke those tokens at GitHub and GitLab too. On the laptop, choose **Off** on the page **Collector** to stop its collector.
 
-**When the primary is gone for good,** choose **Make This the Primary…** on the page **Collector** of the secondary that is to take its place, on one computer only. It keeps its sessions, settings and tokens, and its settings can then be changed. The other computers do not move to it yet: pair each of them with it, as with any new collector, and take its secondary back on the old primary if that one still runs.
+**When the primary is gone for good,** or the collector is to live on the laptop from now on, the laptop's secondary can take its place, and the other computers move to it without pairing again: see [A new primary](#a-new-primary).
 
 ## A second home
 
@@ -240,6 +240,65 @@ What the others get:
 - **They cannot make their own collector a secondary of it:** a secondary is never copied from. For that, pair them with the primary.
 - **Turned off,** the switch keeps them paired: their events wait, 30 days at most, until it is on again.
 - **When that computer leaves,** they have no board. So choose the one that stays.
+
+## A new primary
+
+A secondary can become the primary, and every other computer then moves to it after one yes on it, without pairing again, with the events that waited meanwhile. That serves two cases: the collector moves to another computer while the old one still runs, and the primary is lost for good, a broken disk or a stolen computer. [How it works](one-app.md#when-the-primary-is-gone-for-good), and [the details](protocol.md#moving-to-a-new-primary).
+
+It works only with what the old primary told the others while it ran: it names its secondaries to every computer paired with it, and gives each secondary the list of its computers. So a computer that has not reached the primary since the secondary first copied, or one paired after the secondary's last copy, cannot move: it pairs with the new primary as with any new collector. The old primary must have run this version before it was lost.
+
+Make the new primary on **one computer only**. Two secondaries that both became the primary would each take some of the computers.
+
+### Moving while the old primary still runs
+
+The names below: **Home** is the primary of today, **Laptop** the computer whose secondary becomes the primary, **Desk** any other computer.
+
+1. **On Laptop,** whose collector is a secondary of Home ([as for a laptop](#a-laptop-away-from-home)): on the page **Collector** of Reporter's settings, choose **Make This the Primary…**. The question says what follows. Choose **Make It the Primary**. The page says "Waiting for the yes of "Home"".
+2. **On Home,** Reporter's icon says that "Laptop" asks to become the primary in place of this computer's collector, and its menu has **Answer Laptop About the Primary…**, which opens **Paired Machines…** at it. Pick the line "Laptop, asks to become the primary", and **Step Down…**. The question is "Laptop asks to become the primary in place of this one. This one then becomes its secondary. Step down?", with three answers:
+   - **Step Down:** Home's collector becomes a secondary of Laptop, with its sessions, and copies Laptop's settings from then on.
+   - **Turn It Off:** Home's collector stops, and keeps its folder.
+   - **Refuse:** nothing changes, and Laptop's page says "The owner of "Home" said no: this computer's collector stays its secondary."
+
+   Without a desktop, `highraven-collector machines` lists the question as "asks to become the primary in place of this one (step-down)", and `highraven-collector step-down <number or name> [secondary|off|refuse]` answers it, `secondary` when nothing is given, or `off` on a collector with no Reporter beside it. Keep Laptop's settings window open until the answer: closed, it stops asking, and the question on Home goes half a minute later. Ask again on Laptop then.
+3. **Laptop** says ""Home" has stepped down. Taking its last list of machines…", and then "This computer's collector is the primary now". Its settings can be changed there from then on. It is now reached from the network as its settings say: Windows asks whether other computers may reach "High Raven Collector", and macOS whether it may use the local network, as for [a second home](#a-second-home). Allow both, or the others cannot find it.
+4. **Home** takes no change of its settings any more, and tells every computer that reports to it that it moved to Laptop. Its own computer moves at once, with no question, as the yes there was yours. Half a minute later its app starts its collector again as Laptop's secondary, or stops it, and the icon says "This computer's collector has stepped down for "Laptop"". A Home with no Reporter beside it, as on a server or in a container, can only be turned off: answer with `step-down`, as above, and then stop that collector yourself.
+5. **On Desk and every other computer,** Reporter's icon asks "Laptop is the new primary, in place of Home. Use it from now on?", with **Use Laptop** and **Not Now**. With the yes it gets new tokens from Laptop, sends Laptop the events that waited for Home, and uses Laptop from then on; a collector on it that was Home's secondary copies from Laptop. Without a desktop, `highraven-reporter move` asks the same with `(y/n)`, and says "This computer uses Laptop now, in place of Home."
+
+When Home does not answer at the first try, Laptop becomes the primary at once, as when Home is lost (below), and Home is told when it is back. When Home answered and then went silent, the page offers **Make It the Primary Anyway**.
+
+### When the primary is lost for good
+
+1. **On the secondary that is to take its place:** **Make This the Primary…**, then **Make It the Primary**, as in step 1 above. Home does not answer, so nobody is asked: the page says "This computer's collector is the primary now", and its own computer uses it at once. It keeps the sessions, settings, categories and tokens for GitHub and GitLab that it copied, and its settings can be changed from then on. Allow other computers to reach it, as in step 3 above.
+2. **On every other computer,** once Home has been silent for a while, Reporter's icon asks "Laptop is the new primary, in place of Home. Use it from now on?", as in step 5 above. **Use Laptop** moves it, with the events that waited for Home since it was lost, none of them twice. **Not Now** keeps Home, and the question comes again at Reporter's next start, or a day later while Home is still silent; meanwhile the menu keeps **Use Laptop in Place of Home…**, and `highraven-reporter status` names it.
+3. **A computer on another network** than the new primary does not find it by itself, as discovery reaches only its own network. Give the address there: `highraven-reporter move <address>`, with the running Reporter. Typing it in **Connect to a Collector…** would pair it anew instead.
+4. **On the new primary,** **Paired Machines…** lists the computers that have not moved yet as "Desk, from Home, has not moved yet". They wait with no time limit. **Remove…** one that will never come: it can then only pair again.
+
+What is lost with Home: the history of the other computers from before it went, as a secondary has only the sessions of its own computer. A backup of Home's collector folder brings everything back, with its key, and then nobody has to move.
+
+**The old tokens** for Home are kept aside on each computer for 30 days after its move, and used for nothing but deciding between [two new primaries](protocol.md#two-secondaries-that-both-became-the-primary): if a second secondary also became the primary meanwhile, the computers take the one that took Home's place first, and name the other, which you then turn off.
+
+### A computer that was off
+
+- **Off while the others moved:** when it is back, it finds Home silent, or told that Home moved, and asks the same question then. Its events have waited for Home, 30 days at most, and go to the new primary. One that was off for longer loses those events, as with any collector, and still moves.
+- **Home off when Laptop became the primary,** but not lost: for 30 days the new primary looks for it once a minute, and tells it when it is back. Home's icon then says ""Laptop" took the place of this computer's collector on …", and its menu's **Answer Laptop About the Primary…** asks "Laptop took the place of this one on …. Make this a secondary of "Laptop", or turn it off?", with **Make It a Secondary** and **Turn It Off**, and no third answer. Until you answer it takes no change of its settings, and still takes the events of the computers that have not moved. Then it tells them, as in step 4 above.
+- **Home back after those 30 days,** or where the new primary cannot reach it, is not told, and the computers that never moved still use it. Choose **Off** on its page **Collector**.
+
+### What cannot be undone
+
+- **Before the yes,** everything can be: **Cancel** on Laptop, **Refuse** on Home, **Not Now** on each other computer.
+- **A step down cannot be undone.** The old primary takes no change of its settings any more, and only becomes a secondary of the new one or Off: never a primary again by itself. Its computers have been told to move.
+- **A computer that moved** uses the new primary, and its tokens for the old one go after 30 days.
+- **A new primary** stays the primary. It can be turned **Off** on its page **Collector**; it does not become a secondary again by itself.
+
+### Keeping a secondary as a backup
+
+For a primary that may be lost, keep a secondary on another computer that is on often, before it happens:
+
+1. Make that computer's collector a secondary of the primary, [as for a laptop](#a-laptop-away-from-home). It need not take other computers, and its computer still uses the primary while that one answers.
+2. Leave it running. At each copy it gets the primary's list of computers, and the primary names it to every computer paired with it, so a computer paired later is covered after the next copy. **Paired Machines…** on the primary shows it as "Laptop, a secondary".
+3. When the primary is lost, follow [the steps above](#when-the-primary-is-lost-for-good) on that computer.
+
+Taking it back on the primary (**Take Back Secondary…**) also takes it out of what the computers are told, at their next look, and it deletes the list of computers that it had. A backup of the primary's collector folder, with its key, is the other way: restored, nobody has to move, and nothing is lost.
 
 ## Pull requests and checks
 
