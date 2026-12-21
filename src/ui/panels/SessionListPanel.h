@@ -36,7 +36,8 @@ protected:
 
 private:
     void collapse(const QString &path, bool isCollapsed);
-    void saveCollapsed();
+    void pin(const QString &path, bool isPinned);
+    void saveAtOnce(const QString &key);
     void toggle(const QModelIndex &index);
     void open(const QModelIndex &index);
     QList<SessionPointer> selected() const;

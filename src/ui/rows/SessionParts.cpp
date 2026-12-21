@@ -530,6 +530,8 @@ QString tasksToolTip(const Session &session, Time now)
         about << outOfDate;
     if (const QString age = SessionParts::tasksAge(session, now); !age.isEmpty())
         about << age + u'.';
+    if (const QString left = SessionParts::tasksLeft(session, now); !left.isEmpty())
+        about << left + u'.';
     if (!about.isEmpty())
         lines << QString() << about.join(u' ');
     return lines.join(u'\n');
@@ -550,6 +552,17 @@ QString SessionParts::tasksAge(const Session &session, Time now)
     if (now - session.tasksAt < std::chrono::minutes(1))
         return tr("Updated just now");
     return tr("Updated %1 ago").arg(texts::age(session.tasksAt, now));
+}
+
+QString SessionParts::tasksLeft(const Session &session, Time now)
+{
+    const auto left = session.timeLeft(now);
+    if (!left)
+        return {};
+    if (*left < std::chrono::minutes(1))
+        return tr("Its steps may end any moment");
+    return tr("Its steps may end in about %1, at the pace so far")
+        .arg(texts::duration(std::chrono::duration_cast<std::chrono::seconds>(*left).count()));
 }
 
 QString SessionParts::tasksOutOfDate(const Session &session, Time now)

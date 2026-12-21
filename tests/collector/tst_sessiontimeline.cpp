@@ -73,6 +73,7 @@ private slots:
     void keepsTheRightTitle();
     void keepsTheNewestOfEverythingElse();
     void aCompactionMayLeaveTheTasksOutOfDate();
+    void knowsWhenAListOfTasksBegan();
     void collectsPullRequests();
     void asksOnlyForWhatIsOpen();
     void remembersWhichEventSetTheState();
@@ -499,6 +500,35 @@ void SessionTimelineTest::aCompactionMayLeaveTheTasksOutOfDate()
                              {u"Test"_s, Task::Status::Failed, {}}};
     events[nextAt] = over;
     QVERIFY(!after(events).session().tasksMayBeOutOfDate());
+}
+
+void SessionTimelineTest::knowsWhenAListOfTasksBegan()
+{
+    Script s(u"s1"_s);
+    const auto listing = [&](Time time, QList<Task> tasks) {
+        Event event = s.tool(time);
+        event.tasks = std::move(tasks);
+        return event;
+    };
+    QList<Event> events{s.turn(kNoon - 1min),
+                        listing(kNoon, {{u"Build"_s, Task::Status::InProgress, kNoon},
+                                        {u"Test"_s, Task::Status::Pending, {}}})};
+    QCOMPARE(after(events).session().tasksSince, kNoon);
+    // Going on with it keeps when it began.
+    events << listing(kNoon + 10min, {{u"Build"_s, Task::Status::Completed, {}},
+                                      {u"Test"_s, Task::Status::InProgress, kNoon + 10min}});
+    SessionTimeline timeline = after(events);
+    QCOMPARE(timeline.session().tasksSince, kNoon);
+    QCOMPARE(timeline.session().timeLeft(kNoon + 12min), std::chrono::milliseconds(8min));
+    QCOMPARE(SessionTimeline::fromBase(timeline.toBase()).session().tasksSince, kNoon);
+    // Once it is over, the next list begins anew.
+    events << listing(kNoon + 20min, {{u"Build"_s, Task::Status::Completed, {}},
+                                      {u"Test"_s, Task::Status::Completed, {}}})
+           << listing(kNoon + 30min, {{u"Ship"_s, Task::Status::InProgress, kNoon + 30min}});
+    QCOMPARE(after(events).session().tasksSince, kNoon + 30min);
+    // No list, no beginning.
+    events << listing(kNoon + 40min, {});
+    QVERIFY(!isSet(after(events).session().tasksSince));
 }
 
 void SessionTimelineTest::collectsPullRequests()

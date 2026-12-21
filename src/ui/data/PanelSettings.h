@@ -39,10 +39,11 @@ struct FilterSettings {
 // Whether both show the same.
 bool isSame(const FilterSettings &a, const FilterSettings &b);
 
-enum class SessionOrder { NeedsInput, Status, LastActivity, Start, Title };
-inline constexpr SessionOrder kSessionOrders[] = {SessionOrder::NeedsInput, SessionOrder::Status,
-                                                  SessionOrder::LastActivity, SessionOrder::Start,
-                                                  SessionOrder::Title};
+// Finish: what may end soonest, by Session::timeLeft(), and then those that it cannot tell of.
+enum class SessionOrder { NeedsInput, Status, Finish, LastActivity, Start, Title };
+inline constexpr SessionOrder kSessionOrders[] = {
+    SessionOrder::NeedsInput,   SessionOrder::Status, SessionOrder::Finish,
+    SessionOrder::LastActivity, SessionOrder::Start,  SessionOrder::Title};
 QString toText(SessionOrder order);
 QString nameOf(SessionOrder order);
 // Whether the order can go the other way: those of a time or of the title. Needs input first and
@@ -65,15 +66,18 @@ struct SessionListSettings {
     bool ended = true;
     bool archived = false;
     QStringList collapsed; // the paths of groups; the newest last
+    QStringList pinned;    // the paths of groups that go before the others at their level
     QJsonObject stored;
 
     void setCollapsed(const QString &path, bool isCollapsed);
+    void setPinned(const QString &path, bool isPinned);
     bool isReversed() const { return reversed && canReverse(order); }
 
     static SessionListSettings fromJson(const QJsonObject &json);
     QJsonObject toJson() const;
 };
-// Whether both show the same. Which groups are collapsed does not count.
+// Whether both show the same. Which groups are collapsed or pinned does not count: both are
+// saved as soon as they change.
 bool isSame(const SessionListSettings &a, const SessionListSettings &b);
 
 } // namespace highraven

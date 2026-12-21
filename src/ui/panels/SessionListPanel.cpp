@@ -113,18 +113,24 @@ DataPanel::Message SessionListPanel::emptyMessage() const
 void SessionListPanel::collapse(const QString &path, bool isCollapsed)
 {
     m_model->setCollapsed(path, isCollapsed);
-    saveCollapsed();
+    saveAtOnce(u"collapsed"_s);
 }
 
-// At once, and nothing else with it: which groups are open is no choice to think about.
-void SessionListPanel::saveCollapsed()
+void SessionListPanel::pin(const QString &path, bool isPinned)
 {
-    const QString key = u"collapsed"_s;
+    m_model->setPinned(path, isPinned);
+    saveAtOnce(u"pinned"_s);
+}
+
+// At once, and nothing else with it: which groups are open, or pinned, is no choice to think about
+// twice.
+void SessionListPanel::saveAtOnce(const QString &key)
+{
     QJsonObject kept = saved();
-    if (const QJsonValue collapsed = settings().value(key); collapsed.isUndefined())
+    if (const QJsonValue value = settings().value(key); value.isUndefined())
         kept.remove(key);
     else
-        kept.insert(key, collapsed);
+        kept.insert(key, value);
     setSaved(kept);
     emit settingsChanged();
 }
@@ -164,6 +170,12 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
                         [this, path = row->path, isCollapsed = row->isCollapsed] {
                             collapse(path, !isCollapsed);
                         });
+        QAction *pinned = menu->addAction(
+            tr("Pin to Top"), this,
+            [this, path = row->path, isPinned = row->isPinned] { pin(path, !isPinned); });
+        pinned->setObjectName(u"pinGroup"_s);
+        pinned->setCheckable(true);
+        pinned->setChecked(row->isPinned);
         if (row->level == GroupLevel::Project)
             SessionCommands::addProjectCategory(menu, collector(), row->value);
         menu->addSeparator();
@@ -190,7 +202,7 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
         const auto all = [&](const QString &text, bool areCollapsed) {
             menu->addAction(text, this, [this, areCollapsed] {
                 m_model->setAllCollapsed(areCollapsed);
-                saveCollapsed();
+                saveAtOnce(u"collapsed"_s);
             });
         };
         all(tr("Expand All Groups"), false);

@@ -69,6 +69,8 @@ public:
     static std::optional<Tag> unfinishedTag(const Session &session, Time now);
     // "Updated 3 h ago": when the agent last changed its list. Empty when that is not known.
     static QString tasksAge(const Session &session, Time now);
+    // "Its steps may end in about 20 min": Session::timeLeft(). Empty when it cannot tell.
+    static QString tasksLeft(const Session &session, Time now);
     // Why the list may be out of date, or empty when it is not (docs/protocol.md, "How old a list
     // of tasks is").
     static QString tasksOutOfDate(const Session &session, Time now);
