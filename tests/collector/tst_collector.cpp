@@ -410,10 +410,13 @@ void CollectorTest::keepsASecondaryToThisComputer()
     });
     if (other == addresses.end())
         return;
+    // macOS says a socket to its own address is connected even when it was refused, with no
+    // peer: only a connection with one counts.
     const auto reaches = [&other](quint16 port) {
         QTcpSocket socket;
         socket.connectToHost(*other, port);
-        const bool isConnected = socket.waitForConnected(5000);
+        const bool isConnected = socket.waitForConnected(5000) && socket.peerPort() == port &&
+                                 !socket.peerAddress().isNull();
         qInfo("%s, port %d: %s", qPrintable(other->toString()), int(port),
               isConnected ? "connected" : qPrintable(socket.errorString()));
         return isConnected;
@@ -430,11 +433,13 @@ void CollectorTest::keepsASecondaryToThisComputer()
     const bool reachesHere = reaches(here.serverPort());
     const bool reachesCollector = reaches(collector.port());
     QCOMPARE(reachesCollector, reachesHere);
-    if (reachesFree || reachesHere)
+    if (reachesFree) {
         qWarning("this computer connects to its own address where nothing listens there, so "
                  "this cannot tell");
-    else
+    } else {
+        QVERIFY(!reachesHere);
         QVERIFY(!reachesCollector);
+    }
 }
 
 void CollectorTest::keepsItsConfigFromOthers()
