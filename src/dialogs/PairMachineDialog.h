@@ -10,6 +10,7 @@
 
 #include <memory>
 
+class QCheckBox;
 class QLabel;
 class QPushButton;
 
@@ -56,6 +57,8 @@ private:
     QLabel *m_text = nullptr;
     QLabel *m_number = nullptr;
     QLabel *m_note = nullptr;
+    // For a machine that asks to work as a secondary too.
+    QCheckBox *m_secondary = nullptr;
     QPushButton *m_yes = nullptr;
     QPushButton *m_no = nullptr;
     QPushButton *m_again = nullptr;
