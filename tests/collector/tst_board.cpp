@@ -52,6 +52,7 @@ private slots:
     void survivesARestart();
     void tellsWhatChanged();
     void archivesAndBringsBack();
+    void hidesWhatEndedEmpty();
     void aRepeatBringsNothingBack();
     void aSummaryLeavesTheArchiveAlone();
     void aPlaceholderStaysOutOfSight();
@@ -224,6 +225,40 @@ void BoardTest::archivesAndBringsBack()
     board->tick();
     QVERIFY(board->session(idle.key()).archived);
     QVERIFY_THROWS_EXCEPTION(RequestError, board->setArchived(u"claude:none"_s, true));
+}
+
+void BoardTest::hidesWhatEndedEmpty()
+{
+    Script s(u"s1"_s);
+    Script lone(u"s2"_s);
+    Script used(u"s3"_s);
+    TestBoard board;
+    board->apply({s.start(kNoon), used.start(kNoon), used.turn(kNoon + 1s)});
+    QCOMPARE(board->sessions(false).size(), 2); // open, it may yet be asked something
+    board->apply({s.end(kNoon + 20s), lone.end(kNoon), used.end(kNoon + 2min)});
+    QCOMPARE(ids(board->sessions(false)), QStringList{used.key()});
+    QVERIFY(board->session(s.key()).archived);
+    QVERIFY(board->session(lone.key()).archived);
+    QCOMPARE(board->sessions(true).size(), 3);
+    const ActivityPage feed = board->activity({}, 100);
+    QVERIFY(std::all_of(feed.entries.begin(), feed.entries.end(),
+                        [&](const Activity &a) { return a.sessionId == used.key(); }));
+    QCOMPARE(board->history(s.key(), {}, 100).page.entries.size(), 2);
+
+    // After a restart too.
+    board.reopen();
+    QCOMPARE(ids(board->sessions(false)), QStringList{used.key()});
+
+    // A prompt that comes late shows that it was asked something.
+    board->apply({s.turn(kNoon + 10s)});
+    QVERIFY(!board->session(s.key()).archived);
+
+    // Brought back by hand, it stays.
+    board.setTime(kNoon + 5min);
+    board->setArchived(lone.key(), false);
+    QVERIFY(!board->session(lone.key()).archived);
+    board->tick();
+    QVERIFY(!board->session(lone.key()).archived);
 }
 
 void BoardTest::aSummaryLeavesTheArchiveAlone()

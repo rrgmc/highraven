@@ -243,6 +243,8 @@ private:
     static void addToFeed(Member &member, const Notice &notice);
     bool mustClaim() const { return m_settings.notices.computers == NoticeRules::Computers::InUse; }
     Session described(const Member &member, Time now) const;
+    // Archived by hand or by a clock, or it ended empty.
+    static bool isArchived(const Member &member);
     // labelled(), with its status when `filter` asks for that.
     Session filterable(const Member &member, const SessionFilter &filter) const;
     void addStatus(Session &session) const;
