@@ -1,1 +1,1 @@
-- On Windows a notification shows a coloured picture of what it is about beside its text: a question, a failed check, a merge. Where the session runs (project and computer) moves to the small line at its foot.
+- On Windows a notification shows the session's status and its project and computer below its text, as the same coloured badge and pills as in the session list, in the theme of the notifications.

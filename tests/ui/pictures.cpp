@@ -22,7 +22,6 @@
 #include "platform/core/PrivateWrite.h"
 #include "platform/gui/AppPicture.h"
 #include "platform/gui/GuiApplication.h"
-#include "platform/gui/NoticePicture.h"
 #include "protocol/ProtocolVersion.h"
 #include "reporter/ClaudeHooks.h"
 #include "reporter/Reporter.h"
@@ -52,6 +51,7 @@
 #include "ui/layout/Presets.h"
 #include "ui/panels/PanelRegistry.h"
 #include "ui/panels/SessionListPanel.h"
+#include "ui/rows/NoticeStrip.h"
 #include "ui/rows/RowListView.h"
 #include "ui/rows/SessionParts.h"
 #include "ui/sessions/AccountsDialog.h"
@@ -177,25 +177,50 @@ void drawAppIcons(const QString &file, bool dark)
         qWarning("cannot write %s", qPrintable(file));
 }
 
-// The pictures beside the notifications, at the sizes Windows shows them, on a toast of this theme.
-void drawNoticePictures(const QString &file, bool dark)
+// The strips of the notifications, on toasts of both themes: light, then dark.
+void drawNoticeStrips(const QString &file)
 {
-    const QStringList kinds{"needs_input",    "may_need_input", "error",     "stuck",
-                            "ci_failed",      "pr_blocked",     "pr_merged", "all_merged",
-                            "ready_to_merge", "not_landed",     "main_away", "unknown"};
-    QImage sheet(12 + kinds.size() * 108, 12 + 96 + 12 + 48 + 12,
+    const auto notice = [](const char *kind, SessionStatus::Kind status, const char *project) {
+        Notice notice;
+        notice.id = qHash(QByteArray(kind));
+        notice.kind = QLatin1String(kind);
+        notice.status.kind = status;
+        notice.project = QLatin1String(project);
+        notice.machine = QStringLiteral("laptop");
+        return notice;
+    };
+    using Kind = SessionStatus::Kind;
+    const std::vector<Notice> notices{
+        notice("needs_input", Kind::NeedsYou, "example/shop"),
+        notice("may_need_input", Kind::NeedsYou, "example/shop"),
+        notice("ci_failed", Kind::PullBlocked, "example/web"),
+        notice("ready_to_merge", Kind::ReadyToMerge, "example/web"),
+        notice("pr_merged", Kind::Merged, "example/a-project-with-a-long-name"),
+        notice("not_landed", Kind::NotLanded, "example/shop"),
+        notice("main_away", Kind::Unknown, ""),
+    };
+    NoticeStrip::Look look;
+    look.font = QApplication::font();
+    look.scale = 2;
+    const int rowHeight = 40;
+    QImage sheet(2 * (look.width + 24), 12 + int(notices.size()) * rowHeight,
                  QImage::Format_ARGB32_Premultiplied);
-    sheet.fill(dark ? QColor(0x2b, 0x2b, 0x2b) : QColor(0xf9, 0xf9, 0xf9));
     QPainter painter(&sheet);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform);
-    int x = 12;
-    for (const QString &kind : kinds) {
-        // As the UI writes them, to try in a real notification.
-        writeNoticePicture(QFileInfo(file).dir().filePath("notices"), kind);
-        const QImage picture = noticePicture(kind, 96);
-        painter.drawImage(x, 12, picture);
-        painter.drawImage(QRect(x + 24, 120, 48, 48), picture);
-        x += 108;
+    for (const bool dark : {false, true}) {
+        look.dark = dark;
+        const int left = dark ? look.width + 24 : 0;
+        painter.fillRect(left, 0, look.width + 24, sheet.height(),
+                         dark ? QColor(0x2c, 0x2c, 0x2c) : QColor(0xf9, 0xf9, 0xf9));
+        int y = 12;
+        for (const Notice &one : notices) {
+            const QImage strip = NoticeStrip::draw(one, look);
+            painter.drawImage(QRect(left + 12, y, look.width, strip.height() / 2), strip);
+            y += rowHeight;
+            // As the UI writes them, to try in a real notification.
+            const QString folder =
+                QFileInfo(file).dir().filePath(dark ? "notices-dark" : "notices-light");
+            NoticeStrip::write(folder, one, look);
+        }
     }
     painter.end();
     if (!sheet.save(file))
@@ -223,7 +248,8 @@ struct Pictures {
     void trays() const
     {
         drawAppIcons(folder.filePath(theme + "-app-icons.png"), theme == "dark");
-        drawNoticePictures(folder.filePath(theme + "-notice-pictures.png"), theme == "dark");
+        if (theme == "light")
+            drawNoticeStrips(folder.filePath("notice-strips.png"));
         drawTrayIcons(folder.filePath(theme + "-tray-icons.png"), theme == "dark");
         Tray::Program program;
         program.app = App::Reporter;

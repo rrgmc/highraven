@@ -25,16 +25,18 @@ bool registerApp(UserRegistry &registry, const QString &uiProgram, QString *erro
                             u"\"%1\" \"%2\""_s.arg(program, u"%1"_s), error);
 }
 
-QString xml(const Notice &notice, const QString &picture)
+QString xml(const Notice &notice, const QString &strip)
 {
     QString parts = u"<text>%1</text>"_s.arg(noticeTitle(notice).toHtmlEscaped());
     if (const QString about = noticeAbout(notice); !about.isEmpty())
         parts += u"<text>%1</text>"_s.arg(about.toHtmlEscaped());
-    if (const QString place = noticePlace(notice); !place.isEmpty())
+    if (!strip.isEmpty()) {
+        // Below the text, as wide as the toast. Its pills name the place.
+        parts += u"<image src=\"%1\"/>"_s.arg(
+            QUrl::fromLocalFile(strip).toString(QUrl::FullyEncoded).toHtmlEscaped());
+    } else if (const QString place = noticePlace(notice); !place.isEmpty()) {
         parts += u"<text placement=\"attribution\">%1</text>"_s.arg(place.toHtmlEscaped());
-    if (!picture.isEmpty())
-        parts += u"<image placement=\"appLogoOverride\" src=\"%1\"/>"_s.arg(
-            QUrl::fromLocalFile(picture).toString(QUrl::FullyEncoded).toHtmlEscaped());
+    }
     return u"<toast activationType=\"protocol\" launch=\"%1\"><visual>"
            "<binding template=\"ToastGeneric\">%2</binding></visual></toast>"_s.arg(
                sessionLink(notice.sessionId).toHtmlEscaped(), parts);

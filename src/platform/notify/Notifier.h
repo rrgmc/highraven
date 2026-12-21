@@ -25,7 +25,7 @@ public:
         Off
     };
     using Clicked = std::function<void(const QString &sessionId)>;
-    // The file of a picture to show beside a notice, or nothing. Called in the thread of show().
+    // The file of a picture to show with a notice, or nothing. Called in the thread of show().
     using Picture = std::function<QString(const Notice &notice)>;
 
     virtual ~Notifier() = default;
