@@ -10,12 +10,12 @@ SQLite, in the collector's data folder. Times are stored so that they sort as te
 |---|---|
 | `machines` | name, the hashes of its [two tokens](protocol.md#tokens), whether it is the collector's own, when paired, last heard from and removed. A removed one keeps its row, so that it can be told so. Also whether its collector asks to be, or may be, [a secondary](protocol.md#a-secondarys-token), with the hash of that token and of the last one taken back |
 | `events` | the log: each event as it came, with its ID, session and time |
-| `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it |
+| `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it. Also [the marks](protocol.md#marks) made by hand, each with its time: the archive by hand apart from `archived`, which the clocks change too, and when the category was given; the number of their last change, for `GET /marks`; and, on a secondary, which of them the primary has not taken yet |
 | `categories`, `project_categories` | my labels, and the projects' defaults |
 | `account_names` | my name for each account, by its ID |
 | `notices` | what was notified; IDs never used again |
 | `told_waits` | the waits of a session that were notified, or count as such, with the time each began |
-| `settings` | where the log starts, and which kinds of notice were on at the last start |
+| `settings` | where the log starts, which kinds of notice were on at the last start, the number of the last change of marks, and on a secondary the `since` of its next `GET /marks` |
 | `pulls`, `commit_checks`, `branch_pulls`, `check_durations`, `forge_repos`, `forge_notices` (M8) | what GitHub and GitLab said |
 
 **A session is worked out, not stored.** Its state, title, times, subagents, feed entries and working time are one function of its base, its events in the order of their time, and the clock. An event in order takes one step; a late one builds its session again from the log. So the board cannot depend on the order of arrival, and no row can disagree with the log.

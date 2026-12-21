@@ -13,12 +13,14 @@
 #include "protocol/NoticeRules.h"
 #include "protocol/Rules.h"
 #include "protocol/SessionFilter.h"
+#include "protocol/SessionMark.h"
 
 #include <QDate>
 #include <QObject>
 #include <QSet>
 #include <QTimeZone>
 
+#include <chrono>
 #include <functional>
 #include <map>
 #include <stdexcept>
@@ -80,9 +82,40 @@ public:
     // The most recently active first.
     QList<Session> sessions(bool withArchived);
     Session session(const QString &id);
+    // By hand: each is a mark, with the time it was made (docs/one-app.md, "Sessions' marks").
     void setArchived(const QString &id, bool archived);
     // Nothing clears it, so that the project's default counts again; 0 is Uncategorized.
     void setSessionCategory(const QString &id, std::optional<qint64> categoryId);
+
+    // The marks made by hand, between a primary and its secondary (docs/protocol.md, "Marks"). Only
+    // those of the sessions of one computer, by its `machine` name, as it was paired: what the
+    // clocks archive and what new events bring back are no marks, and never go anywhere. Of each
+    // kind of mark of a session the latest counts, and a tie goes to the primary's.
+
+    // How long a secondary's mark waits for its session to reach the primary.
+    static constexpr std::chrono::days kMarkWait{30};
+    struct MarksPage {
+        QList<SessionMark> marks;
+        qint64 newest = 0; // the number of the last change here: `since` for the next page
+    };
+    // On a primary, for GET /marks: the marks of `machine`'s sessions that changed here after the
+    // change numbered `since`.
+    MarksPage marksAfter(qint64 since, const QString &machine) const;
+    // On a primary, for POST /marks: takes a secondary's marks that are later than those here.
+    // Gives the sessions that are not here, whose marks the secondary keeps and sends again.
+    QStringList takeSecondaryMarks(const QList<SessionMark> &marks, const QString &machine);
+
+    // On a secondary, whose computer is `machine`: its marks made by hand that the primary has not
+    // taken yet, none older than kMarkWait. For POST /marks.
+    QList<SessionMark> pendingMarks(const QString &machine);
+    // The primary took what was sent, but for the sessions that it does not know yet: those are
+    // sent again until they are older than kMarkWait. A mark made meanwhile is sent too.
+    void acknowledgeMarks(const QList<SessionMark> &sent, const QStringList &unknown);
+    // The `since` of the next GET /marks.
+    qint64 marksFetched() const { return m_store.marksFetched(); }
+    // Takes the answer of GET /marks: the primary's marks where they are as late as those here or
+    // later, and `newest` as the next `since`.
+    void takePrimaryMarks(const QList<SessionMark> &marks, qint64 newest, const QString &machine);
 
     const Categories &categories() const { return m_categories; }
     // An empty colour takes one that no category has.
@@ -159,6 +192,7 @@ private:
         Time unarchivedAt{};
         bool isCategoryManual = false;
         qint64 categoryId = 0;
+        Store::Marks marks;
         bool stale = false;                          // as it was last told
         QHash<QString, Time> told;                   // by kind, when the last wait told of began
         std::vector<SessionTimeline::Entry> notices; // for the feed
@@ -198,6 +232,13 @@ private:
     Time hourStart(Time time) const;
     Time dayStart(QDate day) const;
     QDate dateOf(Time time) const;
+    // Who wins when a mark from elsewhere has the time of the one here.
+    enum class Tie { KeepOwn, TakeTheirs };
+    QStringList applyMarks(const QList<SessionMark> &marks, const QString &machine, Tie tie,
+                           std::optional<qint64> fetched);
+    static bool isOf(const Member &member, const QString &machine);
+    static QList<SessionMark> marksOf(const QString &id, const Member &member, int kinds);
+    bool knowsCategory(qint64 id) const;
     void requireCategory(qint64 id) const;
     QString cleanCategoryName(const QString &name, qint64 ownId) const;
     template <typename Change>

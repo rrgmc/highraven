@@ -24,6 +24,7 @@ highraven_add_library(highraven_protocol
     Rules.cpp Rules.h
     Session.cpp Session.h
     SessionFilter.cpp SessionFilter.h
+    SessionMark.cpp SessionMark.h
     SessionState.cpp SessionState.h
     SessionStatus.cpp SessionStatus.h
     Task.cpp Task.h
