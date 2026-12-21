@@ -66,6 +66,7 @@ private slots:
     void readsAgainWhatItCouldNotRead();
     void tellsWhoIsFollowed();
     void asksNobodyWhilePaused();
+    void keepsTheSecondariesOfEachCollector();
 
 private:
     QString folder(const QString &name) const { return m_folder->filePath(name); }
@@ -432,6 +433,47 @@ void CollectorWatchTest::tellsWhoIsFollowed()
     QTRY_COMPARE_WITH_TIMEOUT(watch.links().size(), 1, 10000);
     QCOMPARE(watch.current()->name(), u"Home"_s);
     QCOMPARE(moved.size(), 2);
+}
+
+// docs/protocol.md, "Moving to a new primary": Reporter asks for them when /healthz says a greater
+// revision, and keeps them in the list. The UI only reads them there.
+void CollectorWatchTest::keepsTheSecondariesOfEachCollector()
+{
+    constexpr int kLong = 30000;
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    const KnownCollector known = pairedWith(home, u"Home"_s);
+    QVERIFY(store({known}));
+    const auto kept = [this, &known] {
+        QString error;
+        const auto content = PairedList(*m_paths).load(&error);
+        const KnownCollector *one = content ? content->find(known.id) : nullptr;
+        return one ? one->successors : Successors();
+    };
+    Machines &machines = home->machines();
+    QVERIFY(machines.allowSecondary(1, true));
+    QVERIFY(machines.askSecondary(1)->isAllowed);
+    const Successor laptop{u"Laptop"_s, Fingerprint::ofPublicKey("laptop")};
+    QVERIFY(machines.nameCollector(1, laptop));
+
+    // The UI's watch asks for nothing.
+    CollectorWatch ui(*m_paths, TokenKind::Ui, quick());
+    QVERIFY(ui.start());
+    QTRY_VERIFY_WITH_TIMEOUT(ui.current() && ui.current()->isAnswering(), kLong);
+    QCOMPARE(ui.current()->announcedSuccessors(), machines.successorsRevision());
+    QVERIFY(!waitUntil([&kept] { return kept().revision > 0; }, 300ms));
+
+    CollectorWatch reporter(*m_paths, TokenKind::Reporter, quick());
+    QVERIFY(reporter.start());
+    QTRY_COMPARE_WITH_TIMEOUT(kept().revision, machines.successorsRevision(), kLong);
+    QCOMPARE(kept().successors, QList{laptop});
+    // Which the UI reads.
+    QTRY_COMPARE_WITH_TIMEOUT(ui.current()->collector().successors.successors, QList{laptop},
+                              kLong);
+
+    // Taken back, it leaves the list at the next look.
+    QVERIFY(machines.allowSecondary(1, false));
+    QTRY_COMPARE_WITH_TIMEOUT(kept().revision, machines.successorsRevision(), kLong);
+    QVERIFY(kept().successors.isEmpty());
 }
 
 HIGHRAVEN_TLS_TEST_MAIN(CollectorWatchTest)

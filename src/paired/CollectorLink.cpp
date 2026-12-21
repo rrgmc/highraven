@@ -48,6 +48,7 @@ CollectorLink::CollectorLink(const KnownCollector &collector, TokenKind kind,
 
 CollectorLink::~CollectorLink()
 {
+    m_client.stopTelling(this);
     for (const Probe &probe : m_probes)
         probe.client->stopTelling(this);
 }
@@ -216,6 +217,9 @@ void CollectorLink::found(const HostPort &place, const PinnedAnswer &answer)
     if (answer.status == 200) {
         m_next.start(m_timing.lookEvery);
         setState(State::Answering);
+        // An older collector, or a token that may not ask, says nothing of them.
+        m_announced = body.value("successors"_L1).toInteger(0);
+        askSuccessors();
         return;
     }
     // Its user has to do something first.
@@ -224,6 +228,25 @@ void CollectorLink::found(const HostPort &place, const PinnedAnswer &answer)
         setState(State::Removed, u"this computer was removed from the collector: pair again"_s);
     else
         setState(State::Refused, u"it does not know this computer's token: pair again"_s);
+}
+
+// Only Reporter keeps them in the file, so that the programs of this computer do not all ask.
+void CollectorLink::askSuccessors()
+{
+    if (m_kind != TokenKind::Reporter || m_isAskingSuccessors ||
+        m_announced <= m_collector.successors.revision)
+        return;
+    m_isAskingSuccessors = true;
+    connect(m_client.send("GET", "/successors", {}, m_timing.answerLimit), &PinnedReply::finished,
+            this, [this](const PinnedAnswer &answer) {
+                m_isAskingSuccessors = false;
+                const auto successors = answer.status == 200 && answer.json()
+                                            ? Successors::fromJson(*answer.json())
+                                            : std::nullopt;
+                // Else at the next look.
+                if (successors && successors->revision > m_collector.successors.revision)
+                    emit learnedSuccessors(id(), *successors);
+            });
 }
 
 void CollectorLink::notFound()
