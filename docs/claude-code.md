@@ -153,9 +153,9 @@ The Desktop app shows a list of steps under the last reply, which the session ke
 - **A whole list:** `{"items": [{"content": "…", "status": "pending"}]}`, with `pending`, `in_progress` or `completed`. It takes the place of the one before.
 - **The next step:** `{"advance": true}`. What is in progress is completed, and the first pending step begins.
 - **By number, from 1:** `{"done": [2, 3], "start": 4}`.
-- **`mcp__ccd_turn__wrap_up` ticks the whole list off,** but only on the screen: the tool itself keeps it, and a later `advance` goes on from where it was. With `"blocked": true` the session goes on with its list after my answer.
+- **`mcp__ccd_turn__wrap_up` ticks the whole list off,** but only on the screen: the tool itself keeps it, and a later `advance` goes on from where it was. With `"blocked": true` too: the session may go on with its list after my answer, or answer with no word of it: one did, in December 2026, with a step still in progress whose work was done.
 
-So Reporter has to keep the list itself. A list that it never saw whole stays unknown, and numbers outside of it are ignored. A new prompt takes away a list that is done, and leaves one that is not.
+So Reporter has to keep the list itself. A list that it never saw whole stays unknown, and numbers outside of it are ignored. A new prompt takes away a list that is done, and leaves one that is not. One that `wrap_up` ticked off while it stopped for my answer is kept for the turn of the answer, and goes at the prompt after it unless that turn went on with it.
 
 **After a compaction a session may stop keeping its list** (Desktop app, December 2026): it went on with its work, and the list stood for hours with a step in progress that was long done. Nothing says that the session forgot it, so the collector [marks such a list](protocol.md#how-old-a-list-of-tasks-is) as possibly out of date until it changes again.
 

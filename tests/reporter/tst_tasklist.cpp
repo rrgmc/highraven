@@ -58,10 +58,11 @@ TaskChange numbered(const QList<int> &completed, int started)
     return change;
 }
 
-TaskChange end()
+TaskChange end(bool outlivesTurn = false)
 {
     TaskChange change;
     change.closes = true;
+    change.outlivesTurn = outlivesTurn;
     return change;
 }
 
@@ -120,6 +121,30 @@ private slots:
         QVERIFY(list.beginTurn());
     }
 
+    // The app ticks it off when it stops for my answer too, and the agent may go on with it in the
+    // turn of the answer. One that it leaves is over at the turn after.
+    void waitsForMyAnswer()
+    {
+        TaskList list;
+        list.apply(whole(u"xo."_s), kStart);
+        QVERIFY(list.apply(end(true), kStart + 1min));
+        QCOMPARE(marks(list), u"xxx"_s);
+        QVERIFY(!list.beginTurn());
+        QCOMPARE(marks(list), u"xxx"_s);
+        QVERIFY(list.apply(next(), kStart + 2min));
+        QCOMPARE(marks(list), u"xxo"_s);
+
+        list.apply(end(true), kStart + 3min);
+        QVERIFY(!list.beginTurn()); // the agent answers without it
+        QVERIFY(list.beginTurn());
+        QVERIFY(list.isEmpty());
+
+        list.apply(whole(u"o."_s), kStart + 4min);
+        list.apply(end(true), kStart + 5min);
+        list.apply(end(), kStart + 6min); // the turn of my answer ends without it
+        QVERIFY(list.beginTurn());
+    }
+
     void survivesARestart()
     {
         TaskList list;
@@ -129,6 +154,11 @@ private slots:
         QCOMPARE(marks(again), u"xxx"_s);
         again.apply(next(), kStart + 1min);
         QCOMPARE(marks(again), u"xxo"_s);
+
+        list.apply(end(true), kStart);
+        again = TaskList::fromJson(list.toJson());
+        QVERIFY(!again.beginTurn());
+        QVERIFY(again.beginTurn());
     }
 
     // An agent's own words for the text and for what is done.
