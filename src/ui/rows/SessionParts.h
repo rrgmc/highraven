@@ -45,10 +45,24 @@ public:
     // that the agent reported, when that says something else: a badge, or only a dot.
     enum class AgentState { Badge, Dot };
     static void addStatus(RowLine &line, const Session &session, Time now, AgentState state);
+    // The trouble of its pull requests that waits beside the status while it is at work
+    // (Session::statusAfterWork): a badge in an outline of its colour, or a ring.
+    static void addAfterWork(RowLine &line, const Session &session, Time now, AgentState state);
     static QColor statusColour(const Session &session);
+    // Whether the red edge of a blocked pull request is drawn: only when that is the status.
+    static bool isBlocked(const Session &session);
 
     // The status with its reason, and the state that the agent reported.
     static QString statusToolTip(const Session &session, Time now);
+    // What the trouble is and why it waits: "#123 has a conflict. The session is still at work and
+    // may fix it. …"
+    static QString afterWorkToolTip(const Session &session, Time now);
+    // "#123 has a conflict.": what a pull request or a branch waits for. Empty for any other
+    // status.
+    static QString troubleText(const SessionStatus &status);
+    // Of a trouble that is the status: "#123 has a conflict. The session stopped 3 min ago and
+    // left it." Empty otherwise.
+    static QString leftToolTip(const Session &session, Time now);
     // Of an idle session: "Idle for 25 min, since its last reply at 14:02 (worked 40 min)", or
     // "Opened 5 min ago, no prompt yet".
     static QString idleToolTip(const Session &session, Time now);
