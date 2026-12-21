@@ -137,7 +137,7 @@ DataPanel::Message HoursPanel::emptyMessage() const
 {
     if (m_settings.filter.isEmpty())
         return {tr("Nothing happened on this day"), {}, false};
-    return {tr("Nothing matches the filter"), texts::filter(m_settings.filter), true};
+    return {};
 }
 
 } // namespace highraven

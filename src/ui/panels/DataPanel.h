@@ -64,7 +64,8 @@ protected:
     // While hidden, a panel does no work.
     virtual void setActive(bool active) = 0;
 
-    // What to say in place of an empty list.
+    // What to say in place of an empty list. With no title, the empty list itself shows: a filter
+    // that matches nothing is normal, and the header already names it.
     struct Message {
         QString title;
         QString text;
