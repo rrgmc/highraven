@@ -38,6 +38,11 @@ public:
     void seek();
     bool isSeeking() const { return m_seeker.isRunning(); }
 
+    // For the tries from now on: asks for the token of a secondary too, for this computer's
+    // collector, which the collector's owner may give or not (docs/protocol.md, "A secondary's
+    // token"). paired() then has it, or not.
+    void setAsksSecondary(bool asks) { m_asksSecondary = asks; }
+
     // One try. With a candidate, only the collector with its key is taken.
     void connectTo(const Candidate &candidate);
     // To what the user typed. False when that is no address.
@@ -74,6 +79,7 @@ private:
     int m_waiting = 0;                                   // probes without an answer
     std::optional<HostPort> m_byHand;
     bool m_isPairing = false;
+    bool m_asksSecondary = false;
 };
 
 } // namespace highraven

@@ -54,11 +54,19 @@ public:
     QString name() const { return m_role.name; }
     // The name of the primary that a secondary copies from, where its config.json has one.
     QString primary() const { return m_role.primary; }
+    // Its fingerprint, as config.json has it.
+    QString primaryId() const { return m_role.primaryId; }
     // Why the role could not be read, as with a config.json that is not JSON.
     QString roleError() const { return m_role.error; }
     // Keeps the role, and starts or stops the collector for it. On failure gives false, says why
     // in `error`, and has changed nothing.
     bool setRole(CollectorRole role, QString *error);
+    // Makes it a secondary of that primary, whose token for it is in the list of collectors
+    // already (docs/one-app.md, "Becoming a secondary"), and starts it, or starts it again. On
+    // failure gives false, says why in `error`, and has changed nothing.
+    bool becomeSecondary(const QString &primaryName, const QString &primaryId, QString *error);
+    // Whether it has kept sessions or settings of its own: it has run before, here.
+    bool wasUsed() const;
     // For settings that count only after it starts again.
     void restart();
     // As the app ends, where events may not be handled any more: stops it, the stop limit at most.

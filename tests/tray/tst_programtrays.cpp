@@ -1,12 +1,14 @@
 // The menus of the app, over the real Reporter and the real collector.
 #include "FakeTrayPlace.h"
 #include "collector/Collector.h"
+#include "collector/Machines.h"
 #include "collector/PairingDesk.h"
 #include "dialogs/ConnectDialog.h"
 #include "dialogs/DurationField.h"
 #include "dialogs/ForgeTokensDialog.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
+#include "paired/CollectorPairer.h"
 #include "paired/CollectorWatch.h"
 #include "platform/channel/StopProgram.h"
 #include "platform/core/PrivateFiles.h"
@@ -126,6 +128,53 @@ bool letTheSystemChooseThePort(const AppPaths &paths)
     return file.open(QIODevice::WriteOnly) && file.write(config) == config.size();
 }
 
+// A collector of another computer, in this process, which tests start and stop.
+bool configure(const AppPaths &paths, const QJsonObject &config)
+{
+    const QString folder = paths.dataFolder(App::Collector);
+    if (!ensurePrivateFolder(folder))
+        return false;
+    QFile file(QDir(folder).filePath(u"config.json"_s));
+    const QByteArray json = QJsonDocument(config).toJson();
+    return file.open(QIODevice::WriteOnly) && file.write(json) == json.size();
+}
+
+QJsonObject named(const QString &name, quint16 port = 0)
+{
+    return {{"name"_L1, name}, {"listen"_L1, "127.0.0.1"_L1}, {"port"_L1, port}};
+}
+
+// Pairs this computer with it, as Connect to a Collector does, with the yes there.
+bool pairQuietly(const AppPaths &paths, Collector &collector)
+{
+    PairingDesk &desk = collector.pairing();
+    desk.open();
+    const auto allowing = QObject::connect(&desk, &PairingDesk::changed, &desk, [&desk] {
+        const PairingState::Request request = desk.state().request;
+        if (!request.id.isEmpty() && !request.isAllowed)
+            desk.allow(request.id);
+    });
+    CollectorPairer pairer(paths);
+    QObject::connect(&pairer, &CollectorPairer::numberReady, &pairer, &CollectorPairer::confirm);
+    bool paired = false;
+    QObject::connect(&pairer, &CollectorPairer::paired, &pairer, [&paired] { paired = true; });
+    const bool started = pairer.connectTo(u"127.0.0.1:%1"_s.arg(collector.port()));
+    const bool done = started && waitUntil([&paired] { return paired; }, kLong);
+    QObject::disconnect(allowing);
+    return done;
+}
+
+// The one that this computer is paired with by that name.
+std::optional<KnownCollector> pairedWith(const AppPaths &paths, const QString &name)
+{
+    QString error;
+    const auto list = PairedList(paths).load(&error);
+    if (!list)
+        return std::nullopt;
+    const auto found = std::ranges::find(list->collectors, name, &KnownCollector::name);
+    return found == list->collectors.end() ? std::nullopt : std::optional(*found);
+}
+
 template <typename Widget>
 Widget *part(const QWidget *dialog, const char *name)
 {
@@ -169,6 +218,8 @@ private slots:
     void oneAppSettings();
     void collectorPages();
     void pagesOfASecondary();
+    void becomesASecondaryWhenPairing();
+    void becomesASecondaryOnThePage();
 
 private:
     std::unique_ptr<TestFolder> m_folder;
@@ -707,6 +758,179 @@ void ProgramTraysTest::pagesOfASecondary()
     QVERIFY(part<QCheckBox>(dialog.get(), "otherComputers")->isChecked());
     QVERIFY(part<QComboBox>(dialog.get(), "listen")->isEnabled());
     QVERIFY(part<QLabel>(dialog.get(), "restart")->isHidden());
+    dialog.reset();
+    collector.stopNow();
+}
+
+// "Work without it too" at the end of Connect to a Collector (docs/one-app.md, "Becoming a
+// secondary"): the primary's owner ticks it beside Allow, and this computer's collector copies from
+// it then.
+void ProgramTraysTest::becomesASecondaryWhenPairing()
+{
+    using State = CollectorStarter::State;
+    const LeftOver left{*m_paths};
+    QVERIFY(makePrimary(*m_paths));
+    const TestFolder other;
+    const AppPaths there(other.path());
+    QVERIFY(configure(there, named(u"Home"_s)));
+    Collector home(there, Collector::Options());
+    QVERIFY2(home.start() == InstanceLock::Result::Taken, qPrintable(home.errorString()));
+    Reporter reporter(*m_paths, Reporter::Options());
+    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    OwnCollector collector(*m_paths, quickCollector());
+    QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
+    QTRY_VERIFY_WITH_TIMEOUT(collector.wasUsed(), kLongMs);
+    const qint64 first = collector.starter().processId();
+    FakeTrayPlace place;
+    Tray tray(reporterTray(reporter, *m_paths, &collector), place.place(), Tray::Timing());
+
+    PairMachineDialog allowing(PairMachineDialog::ownerOf(there));
+    allowing.show();
+    QTRY_VERIFY(home.pairing().isOpen());
+    entry(tray.menu(), u"Connect to a Collector"_s)->trigger();
+    ConnectDialog *connecting = shownOf<ConnectDialog>().value(0);
+    QVERIFY(connecting);
+    auto *secondary = part<QCheckBox>(connecting, "secondary");
+    QVERIFY(secondary->isVisible());
+    QVERIFY(!secondary->isChecked()); // only on purpose
+    const auto *note = part<QLabel>(connecting, "secondaryNote");
+    QVERIFY(note->isVisible());
+    QVERIFY(!note->text().contains("replaced"_L1));
+    secondary->setChecked(true);
+    // This computer's collector has settings of its own, which go.
+    QVERIFY2(note->text().contains("replaced"_L1), qPrintable(note->text()));
+    part<QLineEdit>(connecting, "address")->setText(u"127.0.0.1:%1"_s.arg(home.port()));
+    part<QPushButton>(connecting, "next")->click();
+    auto *tick = part<QCheckBox>(&allowing, "secondary");
+    QTRY_VERIFY(tick->isVisible());
+    QVERIFY(part<QLabel>(connecting, "asking")->isVisible());
+    tick->setChecked(true);
+    auto *yes = part<QPushButton>(&allowing, "allow");
+    QTRY_VERIFY(yes->isEnabled());
+    yes->click();
+    part<QPushButton>(connecting, "next")->click();
+    QTRY_COMPARE(shownOf<ConnectDialog>().size(), 0);
+    QCOMPARE(home.machines().list().first().secondary, u"allowed"_s);
+
+    // Its token is where its collector finds it, which copies from it now.
+    const auto primary = pairedWith(*m_paths, u"Home"_s);
+    QVERIFY(primary);
+    QCOMPARE(kindOfToken(primary->collectorToken), TokenKind::Collector);
+    QCOMPARE(collector.role(), CollectorRole::Secondary);
+    QCOMPARE(collector.primary(), u"Home"_s);
+    QJsonObject written;
+    {
+        // Not open while the collector writes it: Windows would refuse to replace it.
+        QFile file(m_paths->configFile(App::Collector));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        written = QJsonDocument::fromJson(file.readAll()).object();
+    }
+    QCOMPARE(written["role"_L1].toString(), u"secondary"_s);
+    QCOMPARE(written["primary"_L1]["name"_L1].toString(), u"Home"_s);
+    QCOMPARE(written["primary"_L1]["fingerprint"_L1].toString(), primary->id.toString());
+    QTRY_VERIFY_WITH_TIMEOUT(collector.starter().state() == State::Running &&
+                                 collector.starter().processId() != first,
+                             kLongMs);
+    QJsonObject settings;
+    const auto copied = [this, &settings] {
+        settings = askCollector(*m_paths, "GET", "/settings").json().value_or(QJsonObject());
+        return settings["role"_L1] == "secondary"_L1 &&
+               settings["copy"_L1]["state"_L1] == "copied"_L1;
+    };
+    QVERIFY2(waitUntil(copied, kLong), QJsonDocument(settings).toJson().constData());
+    allowing.close();
+    collector.stopNow();
+}
+
+// Secondary on the page Collector, for a computer that is paired already: it asks the primary,
+// and waits for its owner's yes.
+void ProgramTraysTest::becomesASecondaryOnThePage()
+{
+    using State = CollectorStarter::State;
+    const LeftOver left{*m_paths};
+    QVERIFY(makePrimary(*m_paths));
+    const TestFolder other;
+    const AppPaths there(other.path());
+    QVERIFY(configure(there, named(u"Home"_s)));
+    Collector home(there, Collector::Options());
+    QVERIFY2(home.start() == InstanceLock::Result::Taken, qPrintable(home.errorString()));
+    // A secondary, which is never copied from.
+    const TestFolder third;
+    const AppPaths elsewhere(third.path());
+    QVERIFY(configure(elsewhere, named(u"Office"_s)));
+    auto office = std::make_unique<Collector>(elsewhere, Collector::Options());
+    QVERIFY2(office->start() == InstanceLock::Result::Taken, qPrintable(office->errorString()));
+    QVERIFY(pairQuietly(*m_paths, home));
+    QVERIFY(pairQuietly(*m_paths, *office));
+    const quint16 port = office->port();
+    office.reset();
+    QJsonObject ofASecondary = named(u"Office"_s, port);
+    ofASecondary.insert("role"_L1, "secondary"_L1);
+    ofASecondary.insert("primary"_L1,
+                        QJsonObject{{"name"_L1, "Away"_L1}, {"fingerprint"_L1, QString(64, u'a')}});
+    QVERIFY(configure(elsewhere, ofASecondary));
+    office = std::make_unique<Collector>(elsewhere, Collector::Options());
+    QVERIFY2(office->start() == InstanceLock::Result::Taken, qPrintable(office->errorString()));
+
+    Reporter reporter(*m_paths, Reporter::Options());
+    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    OwnCollector collector(*m_paths, quickCollector());
+    QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
+    QTRY_VERIFY_WITH_TIMEOUT(collector.wasUsed(), kLongMs);
+    const qint64 first = collector.starter().processId();
+    auto dialog =
+        std::make_unique<ReporterSettingsDialog>(reporter, *m_paths, QDir::homePath(), &collector);
+    SecondaryRequest::Options often;
+    often.askEvery = std::chrono::milliseconds(50);
+    dialog->setSecondaryOptions(often);
+    dialog->show();
+    dialog->showPage(ReporterSettingsDialog::kCollectorPage);
+    QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
+
+    auto *role = part<QComboBox>(dialog.get(), "role");
+    auto *primary = part<QComboBox>(dialog.get(), "primary");
+    QVERIFY(!primary->isVisible());
+    role->setCurrentIndex(role->findData(int(CollectorRole::Secondary)));
+    QVERIFY(primary->isVisible());
+    QCOMPARE(primary->count(), 2); // not this computer's own
+    const auto *items = qobject_cast<QStandardItemModel *>(primary->model());
+    QVERIFY(items);
+    const int ofOffice = primary->findText(u"Office"_s);
+    QVERIFY(ofOffice >= 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!items->item(ofOffice)->isEnabled(), kLongMs);
+    QVERIFY2(items->item(ofOffice)->toolTip().contains("secondary"_L1),
+             qPrintable(items->item(ofOffice)->toolTip()));
+    QVERIFY(items->item(primary->findText(u"Home"_s))->isEnabled());
+    primary->setCurrentIndex(primary->findText(u"Home"_s));
+    const auto *change = part<QLabel>(dialog.get(), "roleChange");
+    QVERIFY(change->isVisible());
+    QVERIFY2(change->text().contains("\"Home\""_L1), qPrintable(change->text()));
+    QVERIFY2(change->text().contains("replaced"_L1), qPrintable(change->text()));
+
+    // It waits for the yes there, with the window open.
+    part<QPushButton>(dialog.get(), "ok")->click();
+    QTRY_VERIFY_WITH_TIMEOUT(change->text().contains("Waiting for the yes of \"Home\""_L1),
+                             kLongMs);
+    QTRY_COMPARE_WITH_TIMEOUT(home.machines().list().first().secondary, u"asked"_s, kLongMs);
+    QVERIFY(dialog->isVisible());
+    QVERIFY(!role->isEnabled());
+    QCOMPARE(collector.role(), CollectorRole::Primary);
+    QVERIFY(home.machines().allowSecondary(home.machines().list().first().id, true));
+    QVERIFY(waitUntil([&dialog] { return !dialog->isVisible(); }, kLong));
+
+    const auto known = pairedWith(*m_paths, u"Home"_s);
+    QVERIFY(known);
+    QCOMPARE(kindOfToken(known->collectorToken), TokenKind::Collector);
+    QCOMPARE(collector.role(), CollectorRole::Secondary);
+    QCOMPARE(collector.primary(), u"Home"_s);
+    QCOMPARE(collector.primaryId(), known->id.toString());
+    QTRY_VERIFY_WITH_TIMEOUT(collector.starter().state() == State::Running &&
+                                 collector.starter().processId() != first,
+                             kLongMs);
+    QTRY_VERIFY_WITH_TIMEOUT(askCollector(*m_paths, "GET", "/settings")
+                                     .json()
+                                     .value_or(QJsonObject())["copy"_L1]["state"_L1] == "copied"_L1,
+                             kLongMs);
     dialog.reset();
     collector.stopNow();
 }

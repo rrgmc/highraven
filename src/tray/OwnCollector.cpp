@@ -4,6 +4,8 @@
 #include "tray/CollectorProcess.h"
 
 #include <QCoreApplication>
+#include <QDir>
+#include <QFile>
 
 #include <algorithm>
 #include <utility>
@@ -135,6 +137,29 @@ bool OwnCollector::setRole(CollectorRole role, QString *error)
     }
     emit changed();
     return true;
+}
+
+bool OwnCollector::becomeSecondary(const QString &primaryName, const QString &primaryId,
+                                   QString *error)
+{
+    const bool wasOff = m_role.role == CollectorRole::Off;
+    if (!writeSecondaryRole(m_paths, primaryName, primaryId, error))
+        return false;
+    m_role = readCollectorRole(m_paths);
+    // A collector that runs reads its role only as it starts.
+    if (!wasOff)
+        restart();
+    else if (m_starter.isStopping())
+        m_startAfterStop = true;
+    else
+        startIfWanted();
+    emit changed();
+    return true;
+}
+
+bool OwnCollector::wasUsed() const
+{
+    return QFile::exists(QDir(m_paths.dataFolder(App::Collector)).filePath(u"collector.db"_s));
 }
 
 void OwnCollector::restart()

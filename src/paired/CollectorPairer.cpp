@@ -137,6 +137,7 @@ bool CollectorPairer::connectTo(const QString &address)
 void CollectorPairer::begin(const HostPort &place, const std::optional<Fingerprint> &claimed)
 {
     m_pairer = std::make_unique<MachinePairer>(machineName(m_paths));
+    m_pairer->setAsksSecondary(m_asksSecondary);
     connect(m_pairer.get(), &MachinePairer::numberReady, this, &CollectorPairer::numberReady);
     connect(m_pairer.get(), &MachinePairer::allowed, this, &CollectorPairer::allowed);
     connect(m_pairer.get(), &MachinePairer::paired, this,
