@@ -195,8 +195,13 @@ void CellFrame::setType(const QString &typeId, const QString &name, const QIcon 
     d->row->refresh();
 }
 
-void CellFrame::setTitle(const QString &text)
+void CellFrame::setTitle(const QString &text, bool named)
 {
+    // Only the weight is set, so the rest of the font still follows the header's.
+    QFont font;
+    if (named)
+        font.setBold(true);
+    d->title->setFont(font);
     d->title->setText(text);
     d->title->setToolTip(text);
     d->row->refresh();
