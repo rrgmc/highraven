@@ -7,13 +7,13 @@ The installers for Windows and macOS and the archives for Linux are the files of
 Windows 10 (version 1809) or newer, 64 bits.
 
 1. Start `highraven-<version>-windows-x64.exe`. SmartScreen warns about a program that it does not know: choose **More info**, then **Run anyway**.
-2. Keep **Collector** ticked on the computer that is always on, which is also the one when there is only one. On a laptop it is for the time away from that one. Tick **Start the collector when I sign in** on the one that is always on; it is off at first, and the collector then runs only when you open it from the Start menu.
+2. The collector is always installed, and Reporter's app runs it where its settings say so: on the computer that is always on, which is also the one when there is only one, choose **Primary** on the page **Collector** of Reporter's settings.
 3. Leave **Start High Raven when I sign in** ticked: notifications show only while it runs. It starts without its window, beside the clock.
-4. On the last page, leave **Start High Raven** ticked. When the collector starts for the first time, Windows asks whether other computers may reach it. Allow it on private networks, or only this computer's own sessions will show.
+4. On the last page, leave **Start High Raven** ticked. When the collector starts for the first time, Windows asks whether other computers may reach it. Allow it on private networks, or only this computer's own sessions will show: until somebody answers, other computers get no answer at all. The setup cannot allow it for you, as that needs an administrator.
 
 It installs for your user alone, in `%LOCALAPPDATA%\Programs\HighRaven`, and needs no administrator. Start it from Explorer or from a terminal of your own, not from a session of the Claude Desktop app, whose programs [see folders and a registry of their own](platforms.md).
 
-To upgrade, start the setup of the new version. It stops what runs, keeps your choices, and starts Reporter and the collector again. Sessions go on, and their events wait until then. The window opens again when you press **Finish** with **Start High Raven** ticked. Up to version 0.3 Reporter showed the notifications; now High Raven does, so turn on **Start High Raven when I sign in** in its settings after that upgrade.
+To upgrade, start the setup of the new version. It stops what runs, keeps your choices, and starts Reporter and the collector again. Sessions go on, and their events wait until then. The window opens again when you press **Finish** with **Start High Raven** ticked. Up to version 0.3 Reporter showed the notifications; now High Raven does, so turn on **Start High Raven when I sign in** in its settings after that upgrade. Up to version 0.4 the collector had an app of its own: where it ran or started at sign-in, Reporter's app takes it over, and Windows asks once more about other computers, as for a new program.
 
 The collector can also run as a [Windows service](#the-collector-as-a-windows-service), with nobody signed in.
 
@@ -21,9 +21,9 @@ To remove it, use **Settings > Apps**. That takes the hooks out of the settings 
 
 ### The collector as a Windows service
 
-For a computer that is always on, where nobody may be signed in. Install High Raven with **Collector** ticked first, and leave **Start the collector when I sign in** off. Then open a terminal with **Run as administrator**:
+For a computer that is always on, where nobody may be signed in. Install High Raven first, and leave the collector **Off** on the page **Collector** of Reporter's settings. Then open a terminal with **Run as administrator**:
 
-1. With a collector that you use already, stop it from the menu of its icon and move it, so that the computers stay paired:
+1. With a collector that you use already, choose **Off** there, which stops it, and move it, so that the computers stay paired:
 
    ```powershell
    & "$env:LOCALAPPDATA\Programs\HighRaven\highraven-collector.exe" service install --move-data

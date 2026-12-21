@@ -7,6 +7,9 @@
 ;   program that is never missing.
 ; - Removing High Raven takes the hooks out of the agents' settings first, as one whose program is
 ;   gone shows an error in every session. The user's data stays.
+; - The collector is always there: Reporter's app starts it, as the page Collector of its settings
+;   says (docs/one-app.md). The firewall's rule for it is not this setup's, as only an administrator
+;   can make one: Windows asks when the collector first listens to other computers.
 ;
 ; Options: /S asks nothing, /D=<folder> comes last, and /TEST is for a copy that leaves the
 ; installed one alone: it has a name of its own wherever Windows keeps one.
@@ -53,10 +56,10 @@ Var IsUpgrade
 Var ReporterTrayRan   ; what to start again
 Var ReporterRan
 Var CollectorTrayRan  ; the collector's own app, which 0.4.0 had
+Var CollectorAtLogon  ; that app's entry at sign-in is there
 Var UiRan
 Var UiAtLogon         ; as it was before, "" when not known
 Var ReporterAtLogon
-Var CollectorAtLogon
 
 !define MUI_ICON "@CPACK_HIGHRAVEN_ICON@"
 !define MUI_UNICON "@CPACK_HIGHRAVEN_ICON@"
@@ -183,9 +186,13 @@ FunctionEnd
 ; What stopAll stopped.
 Function ${un}startAgain
   SetOutPath "$INSTDIR"
-  ; The collector's own app of 0.4.0 is gone. The headless one takes its place, and answers before
-  ; Reporter's app starts, whose first start then keeps it as this computer's primary.
+  ; The collector's own app of 0.4.0 is gone, unless that version stays as an upgrade gave up. The
+  ; headless one takes its place, and answers before Reporter's app starts, whose first start then
+  ; keeps it as this computer's primary.
   ${If} $CollectorTrayRan == 1
+  ${AndIf} ${FileExists} "$INSTDIR\highraven-collector-tray.exe"
+    Exec '"$INSTDIR\highraven-collector-tray.exe"'
+  ${ElseIf} $CollectorTrayRan == 1
   ${AndIf} ${FileExists} "$INSTDIR\highraven-collector.exe"
     ExecShell "" '"$INSTDIR\highraven-collector.exe"' "run" SW_HIDE
     StrCpy $R2 0
@@ -213,23 +220,17 @@ FunctionEnd
 
 ; ---- Installing
 
-Section "High Raven and Reporter" SecMain
+Section "High Raven, Reporter and the collector" SecMain
   SectionIn RO
   Call stopAll
   SetOutPath "$INSTDIR"
   ${If} $IsUpgrade == 1
-    ; While its program is there to do it.
-    Call wantsCollector
-    Pop $R0
-    ${If} $R0 == 0
-    ${AndIf} ${FileExists} "$INSTDIR\highraven-collector.exe"
-    ${AndIf} $CollectorAtLogon == 1
-      !insertmacro command '"$INSTDIR\highraven-collector.exe" autostart off'
-    ${EndIf}
     DetailPrint "Removing the old version"
     ExecWait '"$INSTDIR\uninstall.exe" /S /UPGRADE _?=$INSTDIR'
+    ; The collector's own app of 0.4.0, whose uninstaller takes it away already.
+    Delete "$INSTDIR\highraven-collector-tray.exe"
   ${EndIf}
-  File /r /x highraven-hook.exe /x highraven-collector.exe "${FILES}\*.*"
+  File /r /x highraven-hook.exe "${FILES}\*.*"
 
   ; One that runs can be renamed, though not replaced. The new one is written whole first: a session
   ; may start it at any moment.
@@ -270,12 +271,6 @@ SectionEnd
 Section "Start Reporter when I sign in" SecReporterStart
 SectionEnd
 
-; Reporter's app starts it, as its settings say (docs/one-app.md).
-Section "Collector" SecCollector
-  SetOutPath "$INSTDIR"
-  File "${FILES}\highraven-collector.exe"
-SectionEnd
-
 ; Only a choice that has changed is carried out, so that what the user did elsewhere stays. The
 ; programs do it, which know the rest of it.
 !macro applyAtLogon section before program
@@ -302,10 +297,16 @@ Section "-end"
   ${IfNot} ${Silent}
     StrCpy $UiRan 0
   ${EndIf}
+  ; Where the collector's own app of 0.4.0 ran or started at sign-in, Reporter's app takes it over now
+  ; rather than at some later start: its first start makes the collector the primary, takes the old
+  ; entry at sign-in away and puts its own there.
+  ${If} $CollectorTrayRan == 1
+  ${OrIf} $CollectorAtLogon == 1
+    StrCpy $ReporterTrayRan 1
+  ${EndIf}
   Call startAgain
   !insertmacro hasService $R0
   ${If} $R0 == 1
-  ${AndIf} ${FileExists} "$INSTDIR\highraven-collector.exe"
     DetailPrint 'The service of the collector keeps its version until this is run as administrator: "$INSTDIR\highraven-collector.exe" service install'
     MessageBox MB_OK|MB_ICONINFORMATION "The collector runs here as a Windows service, which this setup cannot change. It goes on with the version it has.$\r$\n$\r$\nTo bring it to this version, give this command in a PowerShell that runs as administrator (Ctrl+C copies this message):$\r$\n$\r$\n& '$INSTDIR\highraven-collector.exe' service install" /SD IDOK
   ${EndIf}
@@ -341,33 +342,25 @@ Function .onInit
 FunctionEnd
 
 ; An installed copy keeps its choices: they are read from what is there now. The collector's entry
-; at sign-in is that of its own app of 0.4.0, which Reporter's app takes away at its first start.
+; at sign-in is that of its own app of 0.4.0, which Reporter's app takes away at its first start. A
+; test copy has no say in it, as in the service.
 Function lookAtFolder
   StrCpy $IsUpgrade 0
   StrCpy $UiAtLogon ""
   StrCpy $ReporterAtLogon ""
-  StrCpy $CollectorAtLogon ""
+  StrCpy $CollectorAtLogon 0
   ${If} ${FileExists} "$INSTDIR\uninstall.exe"
   ${AndIf} ${FileExists} "$INSTDIR\highraven-hook.exe"
     StrCpy $IsUpgrade 1
     !insertmacro readAtLogon "High Raven" $UiAtLogon ${SecUiStart}
     !insertmacro readAtLogon "High Raven Reporter" $ReporterAtLogon ${SecReporterStart}
-    ReadRegStr $R0 HKCU "${RUN}" "High Raven Collector"
-    ${If} $R0 != ""
-      StrCpy $CollectorAtLogon 1
+    ${If} $Title == "High Raven"
+      ReadRegStr $R0 HKCU "${RUN}" "High Raven Collector"
+      ${If} $R0 != ""
+        StrCpy $CollectorAtLogon 1
+      ${EndIf}
+      ClearErrors
     ${EndIf}
-    ${IfNot} ${FileExists} "$INSTDIR\highraven-collector.exe"
-      !insertmacro UnselectSection ${SecCollector}
-    ${EndIf}
-  ${EndIf}
-FunctionEnd
-
-; For the section above, which comes before the one it asks about.
-Function wantsCollector
-  ${If} ${SectionIsSelected} ${SecCollector}
-    Push 1
-  ${Else}
-    Push 0
   ${EndIf}
 FunctionEnd
 
@@ -386,10 +379,9 @@ Function skipWhenInstalled
 FunctionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "The dashboards with the notifications, and Reporter, which tells of the sessions on this computer."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "The dashboards with the notifications, Reporter, which tells of the sessions on this computer, and the collector."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecUiStart} "Notifications show only while it runs. It starts without its window, beside the clock."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecReporterStart} "Its icon then always shows beside the clock."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecCollector} "Stores the sessions of all your computers. For the one that is always on, and for a laptop away from it. Reporter's settings turn it on."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 ; ---- Removing
