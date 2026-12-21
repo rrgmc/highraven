@@ -77,6 +77,7 @@ private slots:
     void refusesOddClaims();
     void asksNobodyWhenAllShowThem();
     void givesWhatTheForgesSay();
+    void givesTheStatusAfterWork();
     void changesTheTokens();
     void refusesWrongTokens();
     void keepsTheRestOfTheConfig();
@@ -559,6 +560,36 @@ void ApiTest::givesWhatTheForgesSay()
     QNetworkRequest asReporter = server.request(u"/forges"_s);
     asReporter.setRawHeader("Authorization", "Bearer " + kReporterToken.toUtf8());
     QCOMPARE(server.send("GET", asReporter, {}).status, 403);
+    server.board->setForges(nullptr);
+}
+
+// M20: the trouble that waits beside the work, as `status_after_work`.
+void ApiTest::givesTheStatusAfterWork()
+{
+    FakeForges forges;
+    TestServer server;
+    Script s(u"s1"_s);
+    PullStatus pull;
+    pull.number = 8;
+    pull.url = u"https://github.com/example/shop/pull/8"_s;
+    pull.state = u"open"_s;
+    pull.mergeable = u"conflicting"_s;
+    RepoStatus repo;
+    repo.dir = u"."_s;
+    repo.repo = u"github.com/example/shop"_s;
+    repo.pulls = {pull};
+    forges.statuses.insert(s.key(), {repo});
+    server.board->setForges(&forges);
+    server.board->apply({s.turn(kNoon)});
+    const QJsonObject session = server.get(u"/sessions/claude:s1"_s).json;
+    QCOMPARE(session["status"_L1]["kind"_L1].toString(), u"working"_s);
+    QCOMPARE(session["status_after_work"_L1].toObject(), (QJsonObject{{"kind"_L1, "pr_blocked"_L1},
+                                                                      {"reason"_L1, "conflict"_L1},
+                                                                      {"pull"_L1, pull.url}}));
+    QCOMPARE(server.get(u"/sessions"_s).json["sessions"_L1][0]["status_after_work"_L1]["kind"_L1],
+             u"pr_blocked"_s);
+    forges.statuses.clear();
+    QVERIFY(!server.get(u"/sessions/claude:s1"_s).json.contains("status_after_work"_L1));
     server.board->setForges(nullptr);
 }
 

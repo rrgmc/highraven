@@ -1,8 +1,11 @@
 #pragma once
 
+#include "protocol/Time.h"
+
 #include <QJsonObject>
 #include <QString>
 
+#include <chrono>
 #include <optional>
 
 namespace highraven
@@ -59,11 +62,27 @@ QString toText(SessionStatus::Reason reason);
 // None for one that only a newer version knows.
 SessionStatus::Reason statusReasonFromText(QStringView text);
 
-// From the session's state, repositories and `forge`.
+// What a session's status says, and the trouble of its pull requests or branch that waits beside it
+// while the session is at work, and for a while after (docs/protocol.md, "Status").
+struct SessionStatuses {
+    SessionStatus status;
+    std::optional<SessionStatus> afterWork;
+};
+
+// Whether the session works on by itself: a turn runs, or a subagent, a task of its own, or a wait
+// on CI that it armed itself goes on after it.
+bool isAtWork(const Session &session);
+
+// From the session's state, repositories and `forge`, at `now`: a trouble that its pull requests
+// have is the status only once the session has stopped for `grace`. A session that stopped before
+// `now - grace` has its trouble as the status.
+SessionStatuses statusesOf(const Session &session, Time now, std::chrono::milliseconds grace);
+// The same with no grace: as long after the session stopped as it takes.
 SessionStatus statusOf(const Session &session);
 
 // Whether it waits on me (docs/milestones.md, "Depends on me, or not"): it asks something, failed,
-// may be stuck, or has a pull request or a branch that only I move on.
+// may be stuck, or has a pull request or a branch that only I move on. By the status alone: a
+// trouble that waits beside the work does not count.
 bool dependsOnMe(const Session &session);
 
 // Whether the session works in that one of its repositories: since its last prompt, or else last of

@@ -117,7 +117,8 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `last_seen_at` | `session.end` | when the session was last heard of. It is there only when nobody knows when the session ended: some time between the two |
 | `pr_urls` | `tool.end`, `pr.link` | pull or merge request URLs, at most 5 |
 | `tags` | `tool.end`, `pr.link` | the tags that the session pushed ([reporter.md](reporter.md#tags)): `[{"repo", "name"}]`, at most 5. A session keeps the 5 pushed last, each with `linked_at`, when it was pushed |
-| `background` | `turn.end` | `true` when the agent says that something it began goes on, and that it will go on itself when that is over: a command, or anything else that has no events of its own. Left out otherwise |
+| `background` | `turn.end` | `true` when the agent says that something it began goes on, and that it will go on itself when that is over: a command, or anything else that has no events of its own. Reporter sends it at every turn's end, with a question or without (M20). Left out otherwise |
+| `running_subagents` | `turn.end` | how many subagents the agent says still run, `0` to `100`, when it says so: Claude Code's `Stop` lists them. Left out by an agent that does not say, and by a Reporter from before M20 ([Background](#background)) |
 | `wait_pr` | `turn.end` | the CI wait the turn left armed: the pull request's URL, `ci` when it is not known, or `run` for a run of CI that no pull request is known to hold, such as a pushed tag's |
 | `tokens` | `turn.end`, `subagent.end` | `model`, `context`, `window`, and the totals `input`, `cache_write`, `cache_read`, `output`, subagents included |
 | `tasks` | any of the session's own | the list that the agent keeps of its work, whole: `[{"text", "status", "started_at"}]`, at most 30, each text one line of at most 160 characters. `status` is `pending`, `in_progress`, `completed` or `failed`, and one that is not known counts as `pending`. `started_at` is there for one in progress. It is sent when the list changed, and `[]` says that there is none any more |
@@ -165,7 +166,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 | Status | When |
 |---|---|
 | `needs_you` | the state is `needs_input` or `error` |
-| `working` | the state is `working`, or `background` with a subagent or a task of the agent's own |
+| `working` | the session is [at work](#at-work-and-a-second-status): the state is `working`, or `background` with a subagent or a task of the agent's own |
 | `pr_blocked` | an open pull request has a failed check (`checks_failed`), a conflict (`conflict`) or requested changes (`changes_requested`) |
 | `ready_to_merge` | the checks of an open one passed, it can be merged, and no review is missing |
 | `your_turn` | an open one is a draft (`draft`) or has no check that passed (`open`) |
@@ -176,7 +177,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 | `unknown` | the state is `unknown` |
 
 - `your_turn` is said only of a pull request. Before M19 it was also the status of a finished turn; an older collector still answers so, and an older UI shows "Idle" of an `idle` status from a newer one.
-- **What depends on me:** `needs_you`, `pr_blocked`, `ready_to_merge`, `your_turn` and `not_landed`, and a session that is possibly stuck and not ended. The rest does not. The tray counts these, as `depend_on_you` in the collector's status (M19).
+- **What depends on me:** `needs_you`, `pr_blocked`, `ready_to_merge`, `your_turn` and `not_landed`, and a session that is possibly stuck and not ended. The rest does not. The tray counts these, as `depend_on_you` in the collector's status (M19). A pull request's trouble is the status, and so counts, only once the session stopped and left it ([below](#at-work-and-a-second-status)).
 - The words in brackets are its `reason`. A session has `"status": {"kind", "reason", "pull", "branch"}`, with the address of the pull request that it is about, or the branch. It is worked out for each answer and never stored, so its rules can change.
 - With several open pull requests, what is mine to do comes first: blocked, ready, then the rest.
 - While the session itself waits on CI, its status is `waiting` unless a pull request is blocked: it has armed the merge already.
@@ -184,6 +185,18 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 - **A branch counts as work** only with a commit of the session's own. The collector notes where its head was when the session was first there (`first_sha` of a repository), so a worktree made for a question is not `not_landed`. Files that are not committed are not known. Nor does a checkout count that is no worktree and was not worked in since the last prompt, or a commit on the default branch.
 - `merged` says that nothing is left open, not that the session is done: some go on to another pull request.
 - A collector from before this sends none, and the UI works it out by the same rules.
+
+#### At work, and a second status
+
+A session is **at work** while its state is `working`, or `background` with a subagent, with a task of its own within its limit ([Background](#background)), or with a CI wait that it armed itself. Its pull requests can be in trouble meanwhile, which the session is often busy mending: a conflict, a failed check.
+
+- **While it is at work, a trouble of its pull requests is a second status,** `status_after_work`, beside the status, which says what the session does. A trouble is `pr_blocked`, `ready_to_merge`, `your_turn` or `not_landed`. The second one does not depend on me.
+- **Beside `needs_you`** the second status is there too, so both show.
+- **When the session stops and leaves the trouble, it is the status a minute later** (`pr_after_work` in the [rules](collector.md#clocks), `0` for none), from the start of the state that ended the work. Until then the status is `idle`, with the trouble beside it. The agent often goes on within the minute by itself.
+- A trouble that comes up long after the session stopped is the status at once. An ended session has no grace.
+- With only a CI wait that it armed, a blocked pull request makes the status `waiting` (`checks`) with the trouble beside it, until the poll that [ends the wait](#waiting-on-ci). A merge that it armed shows no trouble: the forge merges it, and the session waits for that.
+- **On the wire:** `"status_after_work": {"kind", "reason", "pull", "branch"}` beside `status`, left out when there is none. An older UI ignores it and shows what the session does. An older collector sends the trouble as the status, as before, and no second one.
+- The filter, the groups, the order, notifications and the tray go by the status alone, since they say whose move it is.
 
 ### From event to state
 
@@ -257,17 +270,20 @@ Dropped means that it changes nothing, not even the time of the last activity. I
 - A subagent can start again after its end, when the session sends it more work. It is open again until its next end.
 - The last `subagent.end` makes a `background` session `ready`, unless it also waits on CI or on a task of its own.
 - A subagent whose end is lost is dropped when the session's next event comes after an hour without one from it (a setting), when the session ends, or when a new process starts (`session.start` with `startup` or `resume`).
+- **`running_subagents` corrects the list** at a turn's end, the one moment that the agent says what runs (M20). When the collector knows more than the agent says, those silent longest are dropped: their ends were lost. When it knows fewer, the rest count as subagents whose start was not seen, and keep the session `background`. An event of a subagent that it does not know takes one of them over, and its `subagent.end` ends one. The session's next turn, a turn's end that says fewer, its end, or a new process ends them all. A turn's end that says nothing leaves the list alone.
+- **Only tasks of its own, and 20 minutes without a word** (`background_stuck` in the [rules](collector.md#clocks)): the session is `ready` from then, not possibly stuck, and the feed says that its work in the background went quiet (`quiet`). A server that was left running never ends, and a wait that lasts longer wakes the session by itself. With a subagent, 20 minutes of silence still make it possibly stuck, and a question that can wait still becomes `needs_input`.
+- **When the work ends, the agent goes on by itself.** Its next event makes it `working`. Claude Code wakes it with a prompt of its own that begins with `<task-notification>`: Reporter sends it as a `turn.start` as any other, but takes no title from it and keeps its own CI waits ([reporter.md](reporter.md#a-turns-end)).
 
-Known limits: Codex does not say that a shell command goes on in the background, so a session waiting only on one shows `ready`. Claude Code does, but Reporter sends it only with a question that can wait: a server that was left running would hide for good that the session is ready. A command that watches CI is the exception: it ends with CI, so Reporter sends it as a [wait on CI](#waiting-on-ci). A permission that a background subagent asks for after the turn ended leaves the session `working`, not `background`, once approved.
+Known limits: Codex does not say that a shell command goes on in the background, so a session waiting only on one shows `ready`. Claude Code does, and from M20 Reporter says so at every turn's end; a server left running is idle after the 20 minutes. A command that watches CI is the exception: it ends with CI, so Reporter sends it as a [wait on CI](#waiting-on-ci). A permission that a background subagent asks for after the turn ended leaves the session `working`, not `background`, once approved.
 
 ### Waiting on CI
 
 A turn often ends while GitHub works: the session turned on auto-merge, joined a merge queue, asked its app to watch the checks, or left a command running that watches them. Nothing else runs locally, so no event comes when CI ends.
 
 - A `turn.end` with `wait_pr` makes the session `background`, with CI as the reason. A question wins over the wait, unless it [can wait](#questions-that-can-wait).
-- The wait ends at the next `turn.start`, `turn.error` or `session.end`; when the [poller](collector.md#pull-requests-and-ci) sees the pull request merged, closed, or failing a check in a poll made since the wait began; or after 2 hours (a setting).
+- The wait ends at the next `turn.start`, `turn.error` or `session.end`; when the [poller](collector.md#pull-requests-and-ci) sees the pull request merged, closed, failing a check, with a conflict, or with changes requested, in a poll made since the wait began (M20: nothing that the session armed moves it on then); or after 2 hours (a setting). In a merge queue only a failed check ends it.
 - A wait on `run` holds no pull request, so the poller never ends it: a session that waits on a release's run is not `ready` because its pull request was merged before. An older collector reads it as `ci`.
-- When the poller ends the wait, the collector logs an event of its own, `ci.wait.end`, with the reason, so the feed can say why, and leaves the session's last activity alone. Reporters cannot send that event.
+- When the poller ends the wait, the collector logs an event of its own, `ci.wait.end`, with the reason (`merged`, `closed`, `failed`, `conflict` or `changes_requested`), so the feed can say why, and leaves the session's last activity alone. Reporters cannot send that event.
 - The 2 hours need no event: they are read from the clock, like a stuck spell, and the feed gives `cap` as the reason.
 - A session in `background` only for CI is never possibly stuck. With subagents or a task of its own too, it can be.
 - Only waits that the session armed itself are seen.

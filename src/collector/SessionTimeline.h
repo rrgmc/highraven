@@ -125,10 +125,19 @@ private:
     void describe(const Event &event);
     void link(const Event &event);
     void follow(const Event &event, const Rules &rules); // the subagents
-    void watch(const Event &event, const Rules &rules);  // the silent tools
+    void count(int running, Time time);
+    void watch(const Event &event, const Rules &rules); // the silent tools
     void rememberTurn(const Event &event);
     void guessAWait(Time time);
     void dueQuestion(Time time); // the open question has waited for long enough
+    // Only tasks of its own go on, and were silent for long enough: such as a server, which never
+    // ends.
+    bool isOnlyOwnTasks() const
+    {
+        return m_session.state == SessionState::Background && m_session.background &&
+               m_session.subagents == 0 && !m_session.asksMeanwhile();
+    }
+    void quietTasks(Time time);
     void act(const Event &event, const Rules &rules);
     void endCiWait(Time time, const QString &reason);
 
@@ -136,6 +145,9 @@ private:
     bool m_asked = false;
     QString m_stateEventId;
     QHash<QString, Subagent> m_subagents; // the running ones
+    // Running ones that the agent counts at a turn's end, and whose start was not seen here.
+    int m_unseenSubagents = 0;
+    Time m_unseenAt{}; // when it counted them
     // By subagent, with an empty ID for the session's own agent: one tool each, the last.
     QMap<QString, Call> m_calls;
     std::optional<SessionState> m_guessedFrom; // the state that a guessed wait took the place of

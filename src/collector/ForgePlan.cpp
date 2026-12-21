@@ -66,8 +66,9 @@ private:
     void addTag(const ForgeSession::Tag &tag);
     void addCommit(const QString &repo, const QString &name, const QString &sha, int entry,
                    Time since);
-    // `waitSince` is set when a session waits on it.
-    void addPull(const ForgeTables::PullKey &key, const QString &name, int entry, Time waitSince);
+    // `waitSince` is set when a session waits on it, `stoppedAt` when the session has stopped.
+    void addPull(const ForgeTables::PullKey &key, const QString &name, int entry, Time waitSince,
+                 Time stoppedAt);
     std::chrono::milliseconds interval(int entry, bool isActive) const
     {
         return isActive && !m_low.contains(entry) ? std::chrono::milliseconds(kActive)
@@ -86,16 +87,17 @@ void Planner::add(const ForgeSession &session)
     const auto waitSince = [&](const ForgeTables::PullKey &key) {
         return waited == key ? session.waitSince : kNoTime;
     };
+    const Time stoppedAt = session.stoppedAt;
     for (const ForgeSession::Line &line : session.lines) {
         const auto own = session.pullOf(line, m_tables);
         addLine(line, own);
         if (own)
-            addPull(*own, line.name, line.entry, waitSince(*own));
+            addPull(*own, line.name, line.entry, waitSince(*own), stoppedAt);
     }
     for (const ForgeSession::Link &link : session.links)
-        addPull(link.pull, link.name, link.entry, waitSince(link.pull));
+        addPull(link.pull, link.name, link.entry, waitSince(link.pull), stoppedAt);
     if (const auto &named = session.namedWait)
-        addPull(named->pull, named->name, named->entry, session.waitSince);
+        addPull(named->pull, named->name, named->entry, session.waitSince, stoppedAt);
     for (const ForgeSession::Tag &tag : session.tags)
         addTag(tag);
 }
@@ -152,7 +154,7 @@ void Planner::addCommit(const QString &repo, const QString &name, const QString 
 }
 
 void Planner::addPull(const ForgeTables::PullKey &key, const QString &name, int entry,
-                      Time waitSince)
+                      Time waitSince, Time stoppedAt)
 {
     Time since{};
     if (const auto pull = m_tables.pulls.constFind(key); pull != m_tables.pulls.constEnd()) {
@@ -161,9 +163,12 @@ void Planner::addPull(const ForgeTables::PullKey &key, const QString &name, int 
         // One that was merged or closed is left alone, unless a session waits on it since: it can
         // have been opened again.
         const bool isWaitedFor = isSet(waitSince) && status.isOpen();
+        // The session that stopped may have mended it with its last push.
+        const bool isAfterStop = isSet(stoppedAt) && status.isOpen() && since < stoppedAt;
         if (pull->isSettled
                 ? !(isSet(waitSince) && since < waitSince)
-                : !isDue(since, interval(entry, isWaitedFor || isMoving(status)), m_now))
+                : !isAfterStop &&
+                      !isDue(since, interval(entry, isWaitedFor || isMoving(status)), m_now))
             return;
     }
     const QString id = u"%1#%2"_s.arg(key.first).arg(key.second);

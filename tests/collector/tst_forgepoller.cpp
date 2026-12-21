@@ -19,6 +19,7 @@ private slots:
     void findsThePullOfABranch();
     void pollsActiveOnesOften();
     void pollsAQueuedOneOften();
+    void pollsAtTheNextTickAfterAStop();
     void looksUpANewHeadCommitAtOnce();
     void looksUpABranchWithoutAPull();
     void findsThePullAfterTheLastOne();
@@ -122,6 +123,29 @@ void ForgePollerTest::pollsAQueuedOneOften()
     m_rig->shop().pulls[12].state = u"MERGED"_s;
     QCOMPARE(m_rig->itemsAfter(1min), 1);
     QCOMPARE(m_rig->forge(s).first().pulls.first().state, u"merged"_s);
+}
+
+// M20: a push that mended a trouble needs a poll to be seen, within the minute of grace.
+void ForgePollerTest::pollsAtTheNextTickAfterAStop()
+{
+    Script s(u"s1"_s);
+    m_rig->shop().commits[kFixSha] = {FakeGitHub::passed(u"test"_s)};
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    QCOMPARE(m_rig->itemsAfter(1min), 0); // nothing runs: every 5 minutes
+    m_rig->board->apply({s.turnEnd(m_rig->board.time())});
+    QCOMPARE(m_rig->itemsAfter(1s), 1);
+    QCOMPARE(m_rig->itemsAfter(1min), 0); // once
+    // At work again, and stopped again.
+    m_rig->board->apply({s.turn(m_rig->board.time())});
+    QCOMPARE(m_rig->itemsAfter(30s), 0);
+    m_rig->board->apply({s.turnEnd(m_rig->board.time())});
+    QCOMPARE(m_rig->itemsAfter(1s), 1);
+    // A question stops it too.
+    m_rig->board->apply({s.turn(m_rig->board.time())});
+    QCOMPARE(m_rig->itemsAfter(30s), 0);
+    m_rig->board->apply({s.ask(m_rig->board.time(), u"Which one?"_s)});
+    QCOMPARE(m_rig->itemsAfter(1s), 1);
 }
 
 void ForgePollerTest::looksUpANewHeadCommitAtOnce()

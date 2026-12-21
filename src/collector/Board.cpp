@@ -177,6 +177,7 @@ void Board::load()
     }
     watchKinds(time);
     m_currentHour = hourStart(time);
+    m_settledAt = time;
 }
 
 // A kind that was not on before starts with what begins from now on: what waits already was seen,
@@ -389,7 +390,27 @@ void Board::addStatus(Session &session) const
 {
     if (m_forges)
         session.forge = m_forges->statusOf(session);
-    session.status = statusOf(session);
+    SessionStatuses statuses = statusesOf(session, now(), m_settings.rules.prAfterWork);
+    session.status = statuses.status;
+    session.statusAfterWork = std::move(statuses.afterWork);
+}
+
+// A trouble of its pull requests, which waited beside the session's status since it stopped, is the
+// status from then on. Nothing is logged for it: it is read from the clock, as a stuck spell is.
+bool Board::isGraceOver(const Session &session, Time from, Time to) const
+{
+    const auto grace = m_settings.rules.prAfterWork;
+    if (grace <= 0ms || !isSet(from) ||
+        (session.state != SessionState::Ready && session.state != SessionState::Idle))
+        return false;
+    const Time end = session.stateSince + grace;
+    if (!(from < end && end <= to))
+        return false;
+    // Only one that left a trouble waits for its end.
+    Session withForge = session;
+    if (m_forges)
+        withForge.forge = m_forges->statusOf(withForge);
+    return statusesOf(withForge, end - 1ms, grace).afterWork.has_value();
 }
 
 Session Board::filterable(const Member &member, const SessionFilter &filter) const
@@ -405,10 +426,11 @@ void Board::settle(Time now)
 {
     QSet<QString> changed;
     bool hasNewEntries = false;
+    const Time before = std::exchange(m_settledAt, now);
     for (auto &[id, member] : m_members) {
         const bool moved = member.timeline.advance(now, m_settings.rules);
         const bool stale = isStale(member.timeline.session(), now);
-        if (moved || stale != member.stale)
+        if (moved || stale != member.stale || isGraceOver(member.timeline.session(), before, now))
             changed.insert(id);
         member.stale = stale;
         hasNewEntries = hasNewEntries || moved;
@@ -1266,8 +1288,10 @@ void Board::tick()
 std::chrono::milliseconds Board::tickInterval() const
 {
     const NoticeRules &notices = m_settings.notices;
-    const std::chrono::milliseconds quarter =
-        std::min(notices.after, notices.mayNeedInputAfter) / 4;
+    std::chrono::milliseconds quarter = std::min(notices.after, notices.mayNeedInputAfter) / 4;
+    // The end of the grace after work shows in time too.
+    if (const auto grace = m_settings.rules.prAfterWork; grace > 0ms)
+        quarter = std::min<std::chrono::milliseconds>(quarter, grace / 4);
     return std::max<std::chrono::milliseconds>(std::min(m_settings.rules.tickInterval(), quarter),
                                                1s);
 }

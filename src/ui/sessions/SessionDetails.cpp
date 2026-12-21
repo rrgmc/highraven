@@ -236,6 +236,7 @@ QWidget *SessionDetails::makeHeader()
     m_title->setFont(font);
     column->addWidget(m_title);
     m_tags = new PartsWidget(header);
+    m_tags->setObjectName(u"sessionTags"_s);
     column->addWidget(m_tags);
     m_fields = new PartsWidget(header);
     column->addWidget(m_fields);

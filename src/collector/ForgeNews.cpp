@@ -111,7 +111,16 @@ QString waitEnd(const ForgeSession &session, const ForgeTables &tables)
         return {};
     if (status.state == "closed"_L1)
         return u"closed"_s;
-    return hasFailed(status.checks) ? u"failed"_s : QString();
+    // Nothing that the session armed moves it on then: it waits on me, or on the session.
+    if (hasFailed(status.checks))
+        return u"failed"_s;
+    if (status.mergeQueue > 0)
+        return {}; // a queue takes only what can be merged
+    if (status.mergeable == "conflicting"_L1)
+        return u"conflict"_s;
+    if (status.review == "changes_requested"_L1)
+        return u"changes_requested"_s;
+    return {};
 }
 
 } // namespace highraven

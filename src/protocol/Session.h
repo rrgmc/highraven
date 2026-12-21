@@ -101,8 +101,11 @@ struct Session {
     std::optional<Capabilities> capabilities; // nothing when its agent never said
 
     // Worked out by the collector when it answers.
-    SessionStatus status; // statusOf() it
-    bool stuck = false;   // possibly
+    SessionStatus status; // statusesOf() it
+    // What its pull requests or branch wait for, beside the status while it is at work, and for a
+    // minute after. Only from a collector that knows it.
+    std::optional<SessionStatus> statusAfterWork;
+    bool stuck = false; // possibly
     bool stale = false;
     bool archived = false;
     SessionCategory category;

@@ -242,7 +242,14 @@ void CollectorPages::addLimits()
     const QString never = tr("never");
     add(u"stuckLimit"_s, tr("A &working session is possibly stuck after:"), never, &Rules::stuck);
     add(u"backgroundStuck"_s, tr("One that works in the &background, after:"), never,
-        &Rules::backgroundStuck);
+        &Rules::backgroundStuck,
+        tr("With subagents. One that has only left a command or a server running counts as "
+           "idle after it."));
+    add(u"prAfterWork"_s, tr("A pull request &needs you, after its session stops:"), tr("at once"),
+        &Rules::prAfterWork,
+        tr("While a session works, a pull request of it that is blocked or ready to merge shows "
+           "beside it, as the session may still see to it. It needs you this long after the "
+           "session stops."));
     add(u"silentTool"_s, tr("A silent &tool may wait for you after:"), never, &Rules::silentTool,
         tr("For agents that do not say when they wait."));
     add(u"subagentQuiet"_s, tr("A silent s&ubagent has ended after:"), never,

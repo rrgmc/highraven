@@ -457,7 +457,9 @@ void NoticesTest::showsInTheFeed()
 
 void NoticesTest::ticksOftenEnough()
 {
-    TestBoard board;
+    Rules withoutGrace;
+    withoutGrace.prAfterWork = 0ms;
+    TestBoard board(withoutGrace);
     QVERIFY(board->tickInterval() == 15s);
     NoticeRules rules;
     rules.after = 10min;
@@ -466,6 +468,11 @@ void NoticesTest::ticksOftenEnough()
     rules.after = 0ms;
     board.reopen(rules);
     QVERIFY(board->tickInterval() == 1s);
+    // The end of the grace after work (M20) shows in time too.
+    TestBoard graced;
+    rules.after = 10min;
+    graced.reopen(rules);
+    QVERIFY(graced->tickInterval() == 15s);
 }
 
 // By the setting of now, not by the one that the notice was made with.

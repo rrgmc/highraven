@@ -435,9 +435,9 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
     if (event.type == EventType::TurnEnd) {
         addTurnEnd(event, *session, read.ciWatches);
         addReplyQuestion(event, *session, read.reply);
-        // Said only with a question, which then waits: a server that was left running would keep
-        // any other session at work for good.
-        if (read.leavesWork && event.needs && event.needs->canWait)
+        // Whatever the turn ends with. The collector does not keep a session at work for good on
+        // it: a server that was left running never ends (docs/protocol.md, "Background").
+        if (read.leavesWork)
             event.background = true;
     }
     if (read.remoteInTranscript)

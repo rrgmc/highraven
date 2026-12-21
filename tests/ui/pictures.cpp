@@ -508,6 +508,7 @@ struct Pictures {
             details->close();
         }
         tasks(window, panels);
+        secondStatus(window, panels);
 
         SessionListSettings settings;
         settings.filter.state.exclude = {"ended"};
@@ -712,6 +713,59 @@ struct Pictures {
         show(session, "out-of-date-ended");
         details->close();
         panels.data.put(original);
+    }
+
+    // M20: a trouble of a pull request beside the work: while at work, beside a question, in the
+    // minute after a stop, and as the status after it.
+    void secondStatus(MainWindow &window, testing::RealPanels &panels) const
+    {
+        using Kind = SessionStatus::Kind;
+        using Reason = SessionStatus::Reason;
+        const Time now = currentTime();
+        QList<Session> originals;
+        const auto change = [&](const QString &id, auto how) {
+            Session session = panels.data.find(id)->session;
+            originals.append(session);
+            how(session);
+            panels.data.put(session);
+        };
+        // "prices" works on its conflict, as withForge() worked out. "checkout" asks something
+        // beside a failed check.
+        change("claude:checkout", [](Session &session) {
+            session.statusAfterWork = SessionStatus{Kind::PullBlocked,
+                                                    Reason::ChecksFailed,
+                                                    "https://github.com/example/shop/pull/123",
+                                                    {}};
+        });
+        change("claude:feeds", [&](Session &session) {
+            session.state = SessionState::Ready;
+            session.stateSince = now - std::chrono::seconds(20);
+            session.subagents = 0;
+            session.status = {Kind::Idle, Reason::None, {}, {}};
+            session.statusAfterWork = SessionStatus{
+                Kind::ReadyToMerge, Reason::None, "https://github.com/example/site/pull/21", {}};
+        });
+        change("claude:notes", [&](Session &session) {
+            session.state = SessionState::Ready;
+            session.stateSince = now - std::chrono::minutes(3);
+            session.status = {
+                Kind::PullBlocked, Reason::Conflict, "https://github.com/example/tools/pull/9", {}};
+            session.statusAfterWork.reset();
+        });
+        auto *panel = window.findChild<SessionListPanel *>();
+        panel->setSettings({{"group", QJsonArray()}, {"summaries", false}});
+        take(window, "sessions-second-status");
+        window.resize(560, 800);
+        take(window, "sessions-second-status-narrow");
+        window.resize(1200, 760);
+        SessionDetails *details = panels.windows.open("claude:prices");
+        wait(
+            [&] { return details->findChild<RowListView *>("timeline")->model()->rowCount() > 1; });
+        take(*details, "details-second-status");
+        details->close();
+        panel->setSettings({});
+        for (const Session &session : std::as_const(originals))
+            panels.data.put(session);
     }
 
     // Connecting to collectors and pairing machines, with short names and with the longest.

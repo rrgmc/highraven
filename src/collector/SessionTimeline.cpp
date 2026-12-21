@@ -57,6 +57,8 @@ QString saying(const Event &event)
     put(said, "stop_reason"_L1, event.stopReason);
     put(said, "wait_pr"_L1, event.waitPr);
     put(said, "background"_L1, event.background);
+    if (event.runningSubagents)
+        said.insert("running_subagents"_L1, *event.runningSubagents);
     if (event.needs)
         said.insert("needs"_L1, event.needs->toJson());
     return QString::fromUtf8(QJsonDocument(said).toJson(QJsonDocument::Compact));
@@ -89,6 +91,10 @@ QJsonObject SessionTimeline::toBase() const
                                      {"type"_L1, it->type},
                                      {"started_at"_L1, timeToText(it->startedAt)},
                                      {"last_at"_L1, timeToText(it->lastAt)}});
+    }
+    if (m_unseenSubagents > 0) {
+        subagents.append(
+            QJsonObject{{"unseen"_L1, m_unseenSubagents}, {"last_at"_L1, timeToText(m_unseenAt)}});
     }
     QJsonObject base{{"session"_L1, m_session.toJson()},
                      {"subagents"_L1, subagents},
@@ -125,7 +131,9 @@ SessionTimeline SessionTimeline::fromBase(const QJsonObject &base)
 {
     SessionTimeline timeline;
     timeline.m_session = Session::fromJson(base.value("session"_L1).toObject());
-    timeline.m_session.status = {}; // worked out when it is asked for, and never kept
+    // Worked out when it is asked for, and never kept.
+    timeline.m_session.status = {};
+    timeline.m_session.statusAfterWork.reset();
     timeline.m_asked = base.value("asked"_L1).toBool();
     timeline.m_stateEventId = base.value("state_event_id"_L1).toString();
     timeline.m_last.id = base.value("last_id"_L1).toString();
@@ -136,6 +144,12 @@ SessionTimeline SessionTimeline::fromBase(const QJsonObject &base)
     const QJsonArray subagents = base.value("subagents"_L1).toArray();
     for (const auto &value : subagents) {
         const QJsonObject json = value.toObject();
+        // Those whose start was not seen have no ID, and are counted together.
+        if (const int unseen = json.value("unseen"_L1).toInt(); unseen > 0) {
+            timeline.m_unseenSubagents = unseen;
+            timeline.m_unseenAt = timeAt(json, "last_at"_L1);
+            continue;
+        }
         timeline.m_subagents.insert(json.value("id"_L1).toString(),
                                     {json.value("type"_L1).toString(),
                                      timeAt(json, "started_at"_L1), timeAt(json, "last_at"_L1)});
@@ -354,19 +368,48 @@ void SessionTimeline::follow(const Event &event, const Rules &rules)
     if (rules.subagentQuiet > 0ms) {
         m_subagents.removeIf(
             [&](const auto &it) { return event.time - it.value().lastAt > rules.subagentQuiet; });
+        if (event.time - m_unseenAt > rules.subagentQuiet)
+            m_unseenSubagents = 0;
     }
     if (event.type == EventType::SessionEnd || isNewProcess(event)) {
         m_subagents.clear();
+        m_unseenSubagents = 0;
     } else if (!event.subagentId.isEmpty()) {
         const auto it = m_subagents.find(event.subagentId);
-        if (event.type == EventType::SubagentEnd)
-            m_subagents.remove(event.subagentId);
-        else if (it != m_subagents.end())
-            it->lastAt = event.time;
-        else if (event.type == EventType::SubagentStart)
+        if (it != m_subagents.end()) {
+            if (event.type == EventType::SubagentEnd)
+                m_subagents.erase(it);
+            else
+                it->lastAt = event.time;
+        } else if (event.type == EventType::SubagentStart) {
             m_subagents.insert(event.subagentId, {event.subagentType, event.time, event.time});
+        } else if (m_unseenSubagents > 0) {
+            // One of those whose start was not seen: it ends, or now it is known.
+            --m_unseenSubagents;
+            if (event.type != EventType::SubagentEnd)
+                m_subagents.insert(event.subagentId, {event.subagentType, event.time, event.time});
+        }
+    } else if (event.type == EventType::TurnStart) {
+        m_unseenSubagents = 0; // a new turn: what the agent says at its end counts
+    } else if (event.type == EventType::TurnEnd && event.runningSubagents) {
+        count(*event.runningSubagents, event.time);
     }
-    m_session.subagents = static_cast<int>(m_subagents.size());
+    m_session.subagents = static_cast<int>(m_subagents.size()) + m_unseenSubagents;
+}
+
+// The agent says at the end of its turn how many subagents run: what is known here is corrected.
+void SessionTimeline::count(int running, Time time)
+{
+    // Their ends were lost: those that were silent the longest go first.
+    while (m_subagents.size() > running) {
+        const auto silent = std::min_element(
+            m_subagents.begin(), m_subagents.end(),
+            [](const Subagent &a, const Subagent &b) { return a.lastAt < b.lastAt; });
+        m_subagents.erase(silent);
+    }
+    // Those whose start was not seen.
+    m_unseenSubagents = running - static_cast<int>(m_subagents.size());
+    m_unseenAt = time;
 }
 
 // Which tools may be waiting for my approval: only where the agent says that it cannot announce
@@ -477,6 +520,8 @@ bool SessionTimeline::advance(Time now, const Rules &rules)
             guessAWait(guessAt);
         } else if (m_session.asksMeanwhile()) {
             dueQuestion(stuckAt); // nobody knows whether the work will ever end
+        } else if (isOnlyOwnTasks()) {
+            quietTasks(stuckAt); // nor whether it waits on me: it wakes up by itself
         } else {
             m_session.stuck = true;
             add(stuckAt, ActivityKind::Stuck);
@@ -491,6 +536,23 @@ void SessionTimeline::dueQuestion(Time time)
     m_session.stateSince = time;
     mark(time);
     addStateEntry(time, SessionState::Background);
+}
+
+void SessionTimeline::quietTasks(Time time)
+{
+    m_session.background = false;
+    // A wait on CI goes on with its own limit.
+    if (m_session.waitPr.isEmpty()) {
+        m_session.state = SessionState::Ready;
+        m_session.stateSince = time;
+        m_session.stateEvent.clear();
+        m_session.stateOrigin = EventOrigin::NotSaid;
+        m_session.stateConfidence = Confidence::NotSaid;
+        m_stateEventId.clear();
+    }
+    mark(time);
+    addStateEntry(time, SessionState::Background);
+    m_entries.back().detail = u"quiet"_s;
 }
 
 void SessionTimeline::endCiWait(Time time, const QString &reason)

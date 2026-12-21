@@ -30,6 +30,8 @@ constexpr qsizetype kMaxRepos = 10;
 constexpr qsizetype kMaxPrUrls = 5;
 constexpr qsizetype kMaxTags = 5;
 constexpr qsizetype kMaxUnreadable = 20;
+// More than any agent runs at once: so that a wrong count cannot hold a session for long.
+constexpr int kMaxRunningSubagents = 100;
 constexpr qsizetype kMaxAgentData = 4096; // bytes of JSON
 
 // In the order of a session's life, which happenedBefore() uses.
@@ -293,6 +295,8 @@ QJsonObject Event::toJson() const
         json.insert("tags"_L1, toJsonArray(tags));
     put(json, "wait_pr"_L1, waitPr);
     put(json, "background"_L1, background);
+    if (runningSubagents)
+        json.insert("running_subagents"_L1, *runningSubagents);
     if (tokens)
         json.insert("tokens"_L1, tokens->toJson());
     put(json, "summary"_L1, summary);
@@ -373,6 +377,8 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
     if (is(EventType::TurnEnd)) {
         event.stopReason = text(json, "stop_reason"_L1, kMaxWord);
         event.background = json.value("background"_L1).toBool();
+        if (const QJsonValue running = json.value("running_subagents"_L1); running.isDouble())
+            event.runningSubagents = std::clamp(running.toInt(), 0, kMaxRunningSubagents);
     }
     if (is(EventType::TurnEnd, EventType::CiWaitEnd))
         event.waitPr = cleanWait(json.value("wait_pr"_L1).toString().trimmed());

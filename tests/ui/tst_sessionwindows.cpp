@@ -13,6 +13,7 @@
 #include "ui/data/HoursModel.h"
 #include "ui/data/Texts.h"
 #include "ui/panels/SessionListPanel.h"
+#include "ui/rows/PartsWidget.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/sessions/CopyCategoriesDialog.h"
 #include "ui/sessions/SessionDetails.h"
@@ -33,6 +34,8 @@
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QToolButton>
+
+#include <algorithm>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -541,6 +544,50 @@ private slots:
             QVERIFY(width < 900 || states > 2);
         }
         details->close();
+    }
+
+    // M20: the details show the second status as the row does, with the same tooltips.
+    void detailsOfASecondStatus()
+    {
+        PullStatus pull;
+        pull.number = 41;
+        pull.url = "https://github.com/example/shop/pull/41";
+        pull.state = "open";
+        pull.mergeable = "conflicting";
+        Script s("conflicted");
+        FakeForges forges;
+        forges.statuses.insert(s.key(), {{".", "github.com/example/shop", {}, {pull}, {}, {}}});
+        live->board().setForges(&forges);
+        live->board().apply({s.turn(live->now() - 5min)});
+        QVERIFY(live->connect());
+        SessionDetails *details = live->panels.windows.open(s.key());
+        QVERIFY(QTest::qWaitForWindowExposed(details));
+        const auto *tags = details->findChild<PartsWidget *>("sessionTags");
+        const auto badges = [&] {
+            std::vector<RowPart> found;
+            for (const RowPart &part : tags->shown().parts) {
+                if (part.kind == RowPart::Kind::Badge)
+                    found.push_back(part);
+            }
+            return found;
+        };
+        QTRY_VERIFY(badges().size() >= 2);
+        QCOMPARE(badges().at(0).text, QStringLiteral("Working"));
+        QCOMPARE(badges().at(1).text, QStringLiteral("PR blocked"));
+        QVERIFY(badges().at(1).isOutline);
+        QVERIFY(badges().at(1).toolTip.startsWith(
+            "#41 has a conflict. The session is still at work and may fix it."));
+
+        // It stopped long enough ago, and left it.
+        live->board().apply({s.turnEnd(live->now() - 3min)});
+        QTRY_COMPARE(badges().at(0).text, QStringLiteral("PR blocked"));
+        QVERIFY(!badges().at(0).isOutline);
+        QVERIFY2(badges().at(0).toolTip.contains("#41 has a conflict. The session stopped "),
+                 qPrintable(badges().at(0).toolTip));
+        QVERIFY(badges().at(0).toolTip.contains(" ago and left it."));
+        QVERIFY(std::ranges::none_of(badges(), [](const RowPart &part) { return part.isOutline; }));
+        details->close();
+        live->board().setForges(nullptr);
     }
 
     // A guess says what it is made from, and what is never reported is named.
