@@ -1,6 +1,7 @@
 #pragma once
 
 #include "paired/HostPort.h"
+#include "paired/Successors.h"
 #include "platform/core/AppPaths.h"
 #include "secure/Fingerprint.h"
 #include "secure/Tokens.h"
@@ -26,6 +27,10 @@ struct KnownCollector {
     QByteArray collectorToken{};
     std::optional<HostPort> last; // where it answered last
     QList<HostPort> byHand;       // told by the user, such as a Tailscale name
+    // Its secondaries, as it said last, which may take its place (docs/protocol.md, "Moving to a
+    // new primary"). Reporter asks for them when /healthz says a greater revision; the rest only
+    // read them.
+    Successors successors{};
 
     const QByteArray &token(TokenKind kind) const
     {
