@@ -84,6 +84,12 @@ void MoveSecondaryTest::movesWithItsComputer()
 
     // The desk's Reporter, which pairs with its own collector, and hears of the successors.
     const auto reporter = runReporter(desk);
+    // Before the first event: one that came before it paired with its own collector goes to Home
+    // alone.
+    WAIT_UNTIL(!desk.collector(u"Desk"_s).isEmpty() &&
+                   desk.collector(u"Desk"_s)["reached"_L1].toBool() &&
+                   desk.collector(u"Home"_s)["reached"_L1].toBool(),
+               60000);
     desk.work(u"one"_s);
     WAIT_UNTIL(home.events() == QStringList{u"one"_s}, 60000);
     WAIT_UNTIL(secondary.events() == QStringList{u"one"_s}, 60000);
