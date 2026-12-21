@@ -156,6 +156,7 @@ private:
         row.showsCategory = !m_groupsCategory;
         row.showsTasks = m_settings.tasks;
         row.showsSummary = m_settings.summaries;
+        row.showsRepositories = m_settings.repositories;
         row.category = category;
         return row;
     }

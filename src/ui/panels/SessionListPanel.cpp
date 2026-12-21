@@ -224,6 +224,7 @@ void SessionListPanel::addMenuActions(QMenu *menu)
     };
     add(tr("Current Steps"), &SessionListSettings::tasks);
     add(tr("Summaries"), &SessionListSettings::summaries);
+    add(tr("Repositories"), &SessionListSettings::repositories);
     add(tr("Ended Sessions"), &SessionListSettings::ended);
     add(tr("Archived Sessions"), &SessionListSettings::archived);
     addSaveActions(menu);

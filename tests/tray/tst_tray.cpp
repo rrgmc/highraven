@@ -1,3 +1,4 @@
+#include "support/Wait.h"
 #include "tray/Tray.h"
 
 #include "FakeTrayPlace.h"
@@ -5,7 +6,6 @@
 
 #include <QJsonArray>
 #include <QSignalSpy>
-#include <QTest>
 
 #include <algorithm>
 

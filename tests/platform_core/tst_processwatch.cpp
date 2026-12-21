@@ -1,11 +1,11 @@
 // Noticing the end of processes, with real ones: copies of this test that wait for nothing.
 #include "platform/core/ProcessWatch.h"
+#include "support/Wait.h"
 
 #include <QCoreApplication>
 #include <QOperatingSystemVersion>
 #include <QProcess>
 #include <QSignalSpy>
-#include <QTest>
 
 #include <cstdio>
 #include <memory>

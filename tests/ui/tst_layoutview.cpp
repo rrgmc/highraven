@@ -2,6 +2,7 @@
 // (https://github.com/rrgmc/mirante-core), and adapted. Copyright (c) 2026 Rangel Reale, MIT
 // license: licenses/mirante-core.txt LayoutView on hand-made trees with a fake CellFactory:
 // building, the cell pool on updates, size and tab reports, detaching; and the CellFrame.
+#include "support/Wait.h"
 #include "ui/layout/CellFactory.h"
 #include "ui/layout/CellFrame.h"
 #include "ui/layout/LayoutView.h"
@@ -15,7 +16,6 @@
 #include <QSplitter>
 #include <QTabBar>
 #include <QTabWidget>
-#include <QTest>
 #include <QToolButton>
 
 #include <memory>

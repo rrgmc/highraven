@@ -6,6 +6,7 @@
 #include "reporter/HandledIds.h"
 #include "reporter/Intake.h"
 #include "reporter/Spool.h"
+#include "support/Wait.h"
 
 #include <QDir>
 #include <QHostAddress>
@@ -13,7 +14,6 @@
 #include <QRegularExpression>
 #include <QTcpSocket>
 #include <QTemporaryDir>
-#include <QTest>
 
 using namespace highraven;
 using namespace std::chrono_literals;

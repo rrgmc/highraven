@@ -1,0 +1,1 @@
+- On Windows, Reporter finds git, claude and the other programs it runs when they were installed after it started, without a restart.

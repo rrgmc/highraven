@@ -184,11 +184,11 @@ void whenReopened(std::function<void()> show)
     static HighravenReopenHandler *handler = nil;
     handler = [[HighravenReopenHandler alloc] initWithCallback:std::move(show)];
     const auto take = [] {
-        [NSAppleEventManager.sharedAppleEventManager
-            setEventHandler:handler
-                andSelector:@selector(handleReopen:withReplyEvent:)
-              forEventClass:kCoreEventClass
-                 andEventID:kAEReopenApplication];
+        [NSAppleEventManager.sharedAppleEventManager setEventHandler:handler
+                                                         andSelector:@selector(handleReopen:
+                                                                             withReplyEvent:)
+                                                       forEventClass:kCoreEventClass
+                                                          andEventID:kAEReopenApplication];
     };
     // AppKit sets a handler of its own while the app starts, so this one comes after it. Anything
     // that looked at the events before, such as a message box, has ended that start already.
@@ -229,6 +229,11 @@ void zoom(QWidget *window)
 void bringAllToFront()
 {
     [NSApp arrangeInFront:nil];
+}
+
+bool systemIsDark()
+{
+    return false;
 }
 
 bool hasProgramFor(const QString &scheme)

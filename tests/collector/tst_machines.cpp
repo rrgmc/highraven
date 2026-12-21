@@ -1,9 +1,9 @@
 #include "TestServer.h"
 #include "protocol/Json.h"
 #include "secure/MachinePairer.h"
+#include "support/Wait.h"
 
 #include <QSignalSpy>
-#include <QTest>
 
 using namespace highraven;
 using namespace highraven::testing;

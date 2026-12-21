@@ -1,13 +1,13 @@
 #include "QueueFixture.h"
 #include "reporter/SessionCommand.h"
 #include "reporter/SessionQueues.h"
+#include "support/Wait.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QSemaphore>
 #include <QSignalSpy>
-#include <QTest>
 
 #include <memory>
 
@@ -617,6 +617,18 @@ void SessionQueuesTest::followsTheTasks()
     QCOMPARE(told(), u"nothing"_s);
     QVERIFY(send(u"UserPromptSubmit"_s, {{"prompt"_L1, "And now"_L1}}));
     QCOMPARE(told(), QString()); // an empty list
+
+    // One that stops for my answer is ticked off too, and kept for the turn of the answer.
+    QVERIFY(tool(plan, {{"items"_L1, QJsonArray{step(u"Build"_s, u"in_progress"_s),
+                                                step(u"Ship"_s, u"pending"_s)}}}));
+    QVERIFY(tool(u"mcp__ccd_turn__wrap_up"_s,
+                 {{"ask"_L1, "Ship it?"_L1}, {"recap"_L1, "Built."_L1}, {"blocked"_L1, true}}));
+    QCOMPARE(told(), u"Build completed, Ship completed"_s);
+    QVERIFY(send(u"Stop"_s, {}));
+    QVERIFY(send(u"UserPromptSubmit"_s, {{"prompt"_L1, "Yes"_L1}}));
+    QCOMPARE(told(), u"nothing"_s);
+    QVERIFY(tool(plan, {{"advance"_L1, true}}));
+    QCOMPARE(told(), u"Build completed, Ship in_progress"_s);
 }
 
 // A tool that writes in another way costs what it said, and no event.

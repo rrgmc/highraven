@@ -49,6 +49,7 @@ struct SessionListSettings {
     SessionOrder order = SessionOrder::NeedsInput;
     bool tasks = true; // the step that a session works on
     bool summaries = true;
+    bool repositories = true; // the repositories and branches under a session
     bool ended = true;
     bool archived = false;
     QStringList collapsed; // the paths of groups; the newest last

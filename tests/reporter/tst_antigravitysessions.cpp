@@ -3,10 +3,10 @@
 #include "collector/SessionTimeline.h"
 #include "reporter/BrokenTurns.h"
 #include "reporter/SessionQueues.h"
+#include "support/Wait.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <QTest>
 
 #include <memory>
 

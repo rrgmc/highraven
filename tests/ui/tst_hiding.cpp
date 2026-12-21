@@ -5,6 +5,7 @@
 #include "notices/Notices.h"
 #include "paired/CollectorWatch.h"
 #include "platform/core/Autostart.h"
+#include "support/Wait.h"
 #include "ui/Banner.h"
 #include "ui/MainWindow.h"
 #include "ui/SettingsDialog.h"
@@ -22,8 +23,8 @@
 #include <QMenu>
 #include <QPointer>
 #include <QPushButton>
+#include <QScreen>
 #include <QTemporaryDir>
-#include <QTest>
 #include <QTimer>
 
 #include <functional>
@@ -158,6 +159,42 @@ private slots:
         emit place.icon->triggered();
         QVERIFY(window->isVisible());
         QVERIFY(other->isVisible());
+    }
+
+    // A monitor that leaves while the app is hidden makes the system push the hidden windows
+    // onto the screens left, and when it returns the system moves back only the shown ones.
+    void comingBackWhereTheyHid()
+    {
+        start({.closeToTray = true, .minimiseToTray = true, .globalKey = key});
+        window->detach(window->current());
+        QPointer<DetachedWindow> other = detached();
+        QVERIFY(QTest::qWaitForWindowExposed(other));
+        const QRect available = window->screen()->availableGeometry();
+        const QRect mainPlace(available.topLeft() + QPoint(120, 90), QSize(700, 500));
+        const QRect otherPlace(available.topLeft() + QPoint(300, 200), QSize(400, 300));
+        window->setGeometry(mainPlace);
+        other->setGeometry(otherPlace);
+        QTRY_COMPARE(window->geometry(), mainPlace);
+        QTRY_COMPARE(other->geometry(), otherPlace);
+
+        window->hideApp();
+        QVERIFY(!window->isVisible() && !other->isVisible());
+        // Where the system pushes them.
+        window->setGeometry(mainPlace.translated(-100, -80));
+        other->setGeometry(otherPlace.translated(-250, -150));
+        keys.press();
+        QVERIFY(window->isVisible() && other->isVisible());
+        QTRY_COMPARE(window->geometry(), mainPlace);
+        QTRY_COMPARE(other->geometry(), otherPlace);
+
+        // Minimised to the tray, alone.
+        window->showMinimized();
+        QTRY_VERIFY(!window->isVisible());
+        QVERIFY(other->isVisible());
+        window->setGeometry(mainPlace.translated(-100, -80));
+        emit place.icon->triggered();
+        QVERIFY(window->isVisible() && !window->isMinimized());
+        QTRY_COMPARE(window->geometry(), mainPlace);
     }
 
     // The icon is there for something else, so closing still ends the program.

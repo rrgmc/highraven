@@ -33,6 +33,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QMenu>
 #include <QMenuBar>
@@ -87,6 +88,38 @@ Dashboard standardDashboard(const PanelRegistry &registry, const LayoutEditor &e
     return dashboard;
 }
 
+// Where a window was when it hid to the tray, and the screens there were then.
+struct HiddenPlace {
+    QRect geometry; // normalGeometry()
+    Qt::WindowStates state;
+    QString setup;
+};
+
+HiddenPlace placeOf(const QWidget *window)
+{
+    return {window->normalGeometry(),
+            window->windowState() & (Qt::WindowMaximized | Qt::WindowFullScreen),
+            placement::currentSetup()};
+}
+
+// Puts a window that hid to the tray back where it hid, before it shows again. A monitor switched
+// off or taken by a KVM switch leaves Windows, which pushes a window that no longer overlaps any
+// screen onto the ones left. When the monitor returns, Windows moves back the shown windows but
+// not the hidden ones. Qt follows the system's moves of a hidden window, so this is a real move.
+// Not restoreGeometry(): it finds the screen by its index in QGuiApplication::screens(), which
+// changes when a monitor leaves and returns. With other screens than at the hiding, the window
+// keeper places the window for them instead.
+void returnToPlace(QWidget *window, const HiddenPlace &place)
+{
+    if (!place.geometry.isValid() || place.setup != placement::currentSetup() ||
+        !QGuiApplication::screenAt(place.geometry.center()))
+        return;
+    window->setGeometry(place.geometry);
+    // setGeometry() ends the maximised state.
+    window->setWindowState((window->windowState() & ~(Qt::WindowMaximized | Qt::WindowFullScreen)) |
+                           place.state);
+}
+
 } // namespace
 
 struct MainWindow::Private {
@@ -113,10 +146,15 @@ struct MainWindow::Private {
     std::unique_ptr<Autostart> autostart;
     Notices *notices = nullptr;
     std::unique_ptr<AppTray> tray;
-    QList<QPointer<QWidget>> hidden; // the other windows that hid with this one
-    bool pendingStart = false;       // started hidden, and not shown yet
-    bool detachedPending = false;    // state.detached has not been opened yet
-    bool ending = false;             // closing a detached window does not put it back any more
+    struct Hidden {
+        QPointer<QWidget> window;
+        HiddenPlace place;
+    };
+    QList<Hidden> hidden;                // the other windows that hid with this one
+    std::optional<HiddenPlace> hidPlace; // where this one hid to the tray
+    bool pendingStart = false;           // started hidden, and not shown yet
+    bool detachedPending = false;        // state.detached has not been opened yet
+    bool ending = false;                 // closing a detached window does not put it back any more
 
     DashboardActions *actions = nullptr;
     DashboardTabBar *tabs = nullptr;
@@ -444,6 +482,7 @@ bool MainWindow::Private::hideThis()
     if (!q->isVisible() || !canHide())
         return false;
     keeper->save();
+    hidPlace = placeOf(q);
     q->hide();
     const QWidgetList all = QApplication::topLevelWidgets();
     if (std::ranges::none_of(all, [](const QWidget *window) { return window->isVisible(); }))
@@ -581,8 +620,11 @@ void MainWindow::start(bool hidden)
 void MainWindow::showInFront()
 {
     d->pendingStart = false;
-    if (!isVisible())
+    if (!isVisible()) {
         d->keeper->restore();
+        if (const std::optional<HiddenPlace> place = std::exchange(d->hidPlace, std::nullopt))
+            returnToPlace(this, *place);
+    }
     desktop::setInDock(true);
     if (std::exchange(d->detachedPending, false)) {
         const QStringList detachedBefore = d->state.detached;
@@ -593,12 +635,13 @@ void MainWindow::showInFront()
         if (!detached.window->isVisible())
             detached.keeper->restore();
     }
-    const QList<QPointer<QWidget>> others = std::exchange(d->hidden, {});
-    for (const QPointer<QWidget> &window : others) {
-        if (!window || window->isVisible())
+    const QList<Private::Hidden> others = std::exchange(d->hidden, {});
+    for (const Private::Hidden &other : others) {
+        if (!other.window || other.window->isVisible())
             continue;
-        window->show();
-        desktop::bringToCurrentDesktop(window);
+        returnToPlace(other.window, other.place);
+        other.window->show();
+        desktop::bringToCurrentDesktop(other.window);
     }
     desktop::showInFront(this);
     if (QWidget *dialog = QApplication::activeModalWidget())
@@ -617,9 +660,10 @@ void MainWindow::hideApp()
         const Qt::WindowType type = window->windowType();
         if (window == this || !window->isVisible() || (type != Qt::Window && type != Qt::Dialog))
             continue;
-        d->hidden << window;
+        d->hidden << Private::Hidden{window, placeOf(window)};
         window->hide();
     }
+    d->hidPlace = placeOf(this);
     hide();
     desktop::setInDock(false);
 }
