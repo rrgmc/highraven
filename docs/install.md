@@ -207,6 +207,40 @@ High Raven and Reporter find the collector of their own computer by themselves. 
 2. Here, choose **Connect to a Collector…** in the menu of Reporter's icon, and pick it.
 3. Both show a number. Confirm on both sides that it is the same.
 
+## A laptop away from home
+
+A laptop that leaves the network of the collector can have a collector of its own, a **secondary**. It copies the settings of the one at home, the **primary**, with the tokens for GitHub and GitLab, and shows the laptop's sessions while the primary cannot be reached. Archiving a session or giving it a category there reaches the primary when the laptop is back. [How it works](one-app.md#primary-and-secondary).
+
+1. On the laptop, choose **Connect to a Collector…**, tick **Work without it too**, and pick the primary. A laptop that is paired already chooses **Secondary** on the page **Collector** of Reporter's settings instead, picks the primary under **Copies from:**, and presses **OK**: the window waits for the yes.
+2. On the primary's computer, tick **Let "Laptop" work as a secondary** beside **Allow** while pairing, or later choose the laptop in **Paired Machines…** and **Allow as Secondary…**. Without a desktop, `highraven-collector machines allow-secondary <number or name>`.
+3. The laptop's collector starts as a secondary. Its page **Collector** says when it last copied, and the copied pages are grey: change them on the primary.
+
+- **Going over** to the laptop's collector needs a yes, and coming back happens by itself, as for [any other collector](design.md#the-main-collector).
+- **Its pull requests and checks** are asked of GitHub and GitLab only while High Raven shows that collector, so the tokens are not used twice at home.
+- **Notifications to ntfy** come from the primary alone.
+- **A collector that ran before** on the laptop loses its own settings to the primary's. Its sessions keep their category where the primary has one of the same name.
+
+**To take it back**, choose the laptop in **Paired Machines…** on the primary's computer and **Take Back Secondary…**, or give `machines deny-secondary <number or name>`. The laptop's collector deletes the copied tokens for GitHub and GitLab, and keeps the rest. A laptop that is lost or away keeps them until it hears of it, so revoke those tokens at GitHub and GitLab too. On the laptop, choose **Off** on the page **Collector** to stop its collector.
+
+**When the primary is gone for good,** choose **Make This the Primary…** on the page **Collector** of the secondary that is to take its place, on one computer only. It keeps its sessions, settings and tokens, and its settings can then be changed. The other computers do not move to it yet: pair each of them with it, as with any new collector, and take its secondary back on the old primary if that one still runs.
+
+## A second home
+
+When two homes share no private network, a computer that stays in the second home can be a secondary that the other computers there report to. Their sessions show there, with the categories of the primary. [How it works](one-app.md#a-secondary-for-other-computers).
+
+1. Make that computer a secondary of the primary, as [for a laptop](#a-laptop-away-from-home).
+2. On its page **Collector**, tick **Let other computers report to this one**, and press **Save and Restart**, as **OK** now reads. Its collector now listens on the address and port shown there. Windows asks whether other computers may reach "High Raven Collector": allow it on private networks. macOS asks for the local network the first time another computer looks for it: allow it. Until then the others find nothing ([what was seen](platforms.md#one-app-m14)).
+3. Pair each other computer in that home with it, as under [More computers](#more-computers): **Pair a Machine…** in the menu of the secondary's icon, then **Connect to a Collector…** on the other computer, where the list names it "Den, secondary of Home", and the number on both.
+
+What the others get:
+
+- **Its settings are read-only for them,** as they are on the secondary itself: they change on the primary. They can archive sessions and give them a category.
+- **Its pull requests and checks** are asked while any computer's High Raven shows it.
+- **Their sessions and marks stay on the secondary,** and never reach the primary. A computer that should show at both homes is paired with both.
+- **They cannot make their own collector a secondary of it:** a secondary is never copied from. For that, pair them with the primary.
+- **Turned off,** the switch keeps them paired: their events wait, 30 days at most, until it is on again.
+- **When that computer leaves,** they have no board. So choose the one that stays.
+
 ## Pull requests and checks
 
 To see them beside the sessions, give the collector a token that can only read:

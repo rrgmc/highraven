@@ -20,7 +20,7 @@ This document holds the decisions and the shape of the whole. The details are in
 | [platforms.md](platforms.md) | how Windows and macOS behave: notifications, detached processes, starting at logon |
 | [other-agents.md](other-agents.md) | Codex, Gemini CLI, Antigravity, Cursor and Grok |
 | [mobile.md](mobile.md) | the phone and tablet apps: views instead of dashboards, pairing, what they may change |
-| [one-app.md](one-app.md) | Reporter and the collector as one app, as built in M14, and what comes next: secondary collectors |
+| [one-app.md](one-app.md) | Reporter and the collector as one app, secondary collectors, and a secondary that other computers report to |
 
 In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a default taken while writing; change it here before building.
 
@@ -37,9 +37,9 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Linux | The headless collector is tested, in a container. The desktop apps are kept building, but nobody tries them on a Linux desktop in M0 to M11 | Decided |
 | HTTP server | Qt's own, in the headless collector | Decided |
 | Web page | None in the first version; the phone gets ntfy notifications, and the JSON API stays complete | Decided |
-| Several collectors | Each has a fixed ID, and each machine has a main one. Another one is used only after a yes, until the main one is back ([how](#the-main-collector)). From [M15](milestones.md#m15-secondary-collector) on, one is the [primary](one-app.md#primary-and-secondary), and the others can be its secondaries | Decided |
+| Several collectors | Each has a fixed ID, and each machine has a main one. Another one is used only after a yes, until the main one is back ([how](#the-main-collector)). One is the [primary](one-app.md#primary-and-secondary), and the others can be its secondaries | Decided |
 | Phone and tablet | Two native apps that only view, after the first version ([mobile.md](mobile.md)). They have saved views, not dashboards | Decided |
-| Categories and archive | Separate on each collector, never synced. From M15 on, a secondary [copies its settings](one-app.md#what-is-copied) from the primary | Decided |
+| Categories and archive | A secondary [copies the settings](one-app.md#what-is-copied), the categories among them, from its primary, and the two trade [the marks](one-app.md#sessions-marks) of its own computer's sessions: archived, and the category given by hand. Other collectors are separate, never synced | Decided |
 | Dashboards | Several, as tabs along the top; panels laid out as in Mirante | Decided |
 | Dashboard storage | On each computer, with export and import | Decided |
 | Collector shown | One for the whole UI | Decided |
@@ -93,7 +93,7 @@ The per-machine app is called **Reporter**, not "agent": that word already means
 | `highraven-hook` | none | the hook |
 
 - **The app and the headless Reporter share one library.** The app adds the icon, the menu and the settings. A lock file lets only one of the two run for the same user and data folder.
-- **The app runs this computer's collector** as a program of its own, when the collector's role is Primary ([how](one-app.md#the-app-and-the-collector)). A collector that hangs or crashes then never takes Reporter with it. The collector has no icon of its own.
+- **The app runs this computer's collector** as a program of its own, when the collector's role is Primary or Secondary ([how](one-app.md#the-app-and-the-collector)). A collector that hangs or crashes then never takes Reporter with it. The collector has no icon of its own.
 - **The libraries behind the headless programs never link Qt Gui or Widgets.** A test checks it, since one careless include would bring graphics libraries to the server.
 - **The collector does not host Reporter.** On the collector's machine Reporter is an ordinary client over loopback.
 - **The apps work without a tray.** GNOME shows tray icons only with an extension. With no tray available, after trying for a minute at sign-in, the app keeps running, and the UI shows the state of Reporter and the collector.
@@ -165,7 +165,7 @@ The server sits behind a small interface of our own, so it can be replaced witho
 
 **Why.** At home every machine reports to one collector. A laptop away from home cannot reach it, so it can run a collector of its own and still have a live board.
 
-**What comes next.** Such a collector will be a [secondary](one-app.md), with the settings of the one at home. This section describes what there is until then.
+Such a collector is best a [secondary](one-app.md#primary-and-secondary) of the one at home: it copies that one's settings, and trades the marks of its own computer's sessions with it. This section describes what holds for every collector.
 
 ### Identity and pairing
 
@@ -215,7 +215,7 @@ Reporter keeps **one queue per paired collector** and sends every event to each 
 
 ### What "separate" means in use
 
-Each collector has its own categories, project defaults, archive, history and digests.
+Each collector has its own categories, project defaults, archive, history and digests, but for what a [secondary](one-app.md#what-is-copied) copies and trades with its primary.
 
 - A session archived on one collector still shows on the other.
 - A new collector has no categories. The UI offers **Copy categories from another collector**, a copy made once, not a sync.
@@ -230,7 +230,7 @@ Both may decide that the same session needs me.
 - That collector decides [which computer shows it](collector.md#the-computer-in-use): the one in use. After a move, a computer that has shown a wait says so to the next collector, and the others stay quiet.
 - Computers that follow different collectors each show a notice. One collector cannot know what another decides.
 - Late events update the board and the history, and never notify about a wait that is already over.
-- ntfy is sent by the collector itself, so the UI cannot filter it. It is off unless turned on, and belongs on the home collector only.
+- ntfy is sent by the collector itself, so the UI cannot filter it. It is off unless turned on, and only a primary sends it: a [secondary](one-app.md#what-is-copied) keeps its own address unused.
 
 ## The UI
 
@@ -461,9 +461,11 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 ## Security and privacy
 
 - **What leaves a machine:** titles, states, project and machine names, [an ID for the account](reporter.md#accounts) that is a hash of its email address and not the address, with the name of its config folder, the session's folder, repository names, branches, commits and pull request links, one-line summaries, the question a session asks, the steps of the task list that an agent keeps, token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
+- **What goes between a primary and its secondaries** ([one-app.md](one-app.md#primary-and-secondary)), over the connection that is checked by fingerprint, with the token of a secondary that the primary's owner allowed. A secondary gets the primary's settings: the categories with their order and colours, the projects' defaults, the names of accounts, the time limits and which notifications there are, and the tokens for GitHub and GitLab (below). The two trade the marks of the secondary's own computer's sessions: the session's ID, whether it is archived, the category given by hand, and when. A secondary names its collector's name and fingerprint to the primary. For [moving to a new primary](protocol.md#what-the-old-primary-prepares), the primary tells every computer paired with it the names and fingerprints of its secondaries, and gives each secondary the names of the computers, the hashes of their tokens, which may be secondaries, and the names and fingerprints of their collectors. Sessions and events never go between collectors, and nothing of prompts, replies, transcripts or tool output does: those never leave the computer at all.
 - **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on. A question never goes to ntfy.
 - **Tokens:** a forge's token is read-only and stays in the collector's config file. The UI of a paired machine can add, replace and remove one, but the collector never gives it back, with one exception: the collector of [a secondary](one-app.md#becoming-a-secondary) that the collector's owner has allowed gets a copy, over the connection that is checked by fingerprint, in `GET /settings` alone. A lost or offline secondary keeps that copy when it is taken back, so the forges' tokens are then revoked there too. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events, and reads and claims notices, the UI's does everything, and a secondary's, the third, reads only what a secondary copies ([the table](protocol.md#a-secondarys-token)). The collector keeps only their hashes.
-- **Moving to a new primary** ([M17](protocol.md#moving-to-a-new-primary)): a primary tells every computer paired with it the names and fingerprints of its secondaries, and gives a secondary that its owner allowed the names of the computers, the hashes of their tokens, and which may be secondaries. A hash lets the secondary recognise a computer, not act as one. A computer that moves shows its old tokens to the new primary alone, once, over the connection that is checked by fingerprint, and gets new ones.
+- **Moving to a new primary** ([M17](protocol.md#moving-to-a-new-primary)): a hash of a computer's token lets a secondary recognise that computer, not act as one. A computer that moves will show its old tokens to the new primary alone, once, over the connection that is checked by fingerprint, and get new ones.
+- **A secondary listens on loopback alone** until it is let [take other computers](one-app.md#a-secondary-for-other-computers), and refuses their tokens while that is off.
 - **Reporter listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.
 - **Files that hold prompts, replies or tokens** are readable by their owner only: mode 600, or a protected access list on Windows.
 
@@ -481,7 +483,7 @@ This was a search for the name, not legal advice.
 
 - A web page.
 - The [phone and tablet apps](mobile.md), which come after it.
-- Syncing categories, archives or dashboards. [Secondary collectors](one-app.md) bring the first two later.
+- Syncing dashboards, or anything between collectors that are not a primary and its secondary.
 - Importing data from another tool: a collector starts empty.
 - Panels from different collectors side by side.
 - Controlling sessions: the apps only watch.
