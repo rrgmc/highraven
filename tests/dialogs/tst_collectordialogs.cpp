@@ -7,6 +7,7 @@
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
 #include "protocol/ProtocolVersion.h"
+#include "secure/MachinePairer.h"
 #include "secure/OwnerClient.h"
 #include "secure/Tls.h"
 #include "support/TestFolder.h"
@@ -14,6 +15,7 @@
 
 #include <QAbstractButton>
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QLabel>
 #include <QLineEdit>
@@ -86,7 +88,9 @@ private slots:
     void anAddress();
     void refusedThere();
     void nothingPairsByEnter();
+    void pairsASecondary();
     void machines();
+    void allowsASecondaryLater();
     void tokens();
     void mistakesInAToken();
     void noPairingElsewhere();
@@ -247,6 +251,42 @@ void CollectorDialogsTest::nothingPairsByEnter()
     QVERIFY(!there.findChild<QPushButton *>(u"allow"_s)->autoDefault());
 }
 
+void CollectorDialogsTest::pairsASecondary()
+{
+    RunningCollector collector(folder(u"this"_s), u"Home"_s);
+    PairMachineDialog there(ownerOf(collector));
+    there.show();
+    QTRY_VERIFY(collector->pairing().isOpen());
+    MachinePairer machine(u"laptop"_s);
+    machine.setAsksSecondary(true);
+    connect(&machine, &MachinePairer::numberReady, &machine, &MachinePairer::confirm);
+    std::optional<PairedCollector> paired;
+    connect(&machine, &MachinePairer::paired, &machine,
+            [&paired](const PairedCollector &collector) { paired = collector; });
+    machine.start(u"127.0.0.1"_s, collector.port(), std::nullopt);
+    auto *tick = there.findChild<QCheckBox *>(u"secondary"_s);
+    QTRY_VERIFY(tick->isVisible());
+    QVERIFY(!tick->isChecked()); // the yes is given on purpose
+    QVERIFY(tick->text().contains("GitHub"_L1));
+    tick->setChecked(true);
+    button(there, u"allow"_s)->click();
+    QTRY_VERIFY(paired);
+    QCOMPARE(kindOfToken(paired->tokens.collector), TokenKind::Collector);
+    QCOMPARE(collector->machines().list().first().secondary, u"allowed"_s);
+
+    // Without the tick, as any other machine.
+    PairingState asking;
+    asking.isOpen = true;
+    asking.request = {u"r1"_s, u"desk"_s, u"123456"_s, false, false};
+    there.showState(asking);
+    QVERIFY(!tick->isVisible());
+    asking.request = {u"r2"_s, u"desk"_s, u"123456"_s, false, true};
+    tick->setChecked(true);
+    there.showState(asking);
+    QVERIFY(tick->isVisible() && !tick->isChecked()); // off again for another request
+    there.close();
+}
+
 void CollectorDialogsTest::machines()
 {
     RunningCollector collector(folder(u"this"_s), u"Home"_s);
@@ -273,6 +313,42 @@ void CollectorDialogsTest::machines()
 
     collector.stop();
     QTRY_VERIFY_WITH_TIMEOUT(textOf(dialog, u"problem"_s).contains("does not answer"_L1), 30000);
+}
+
+void CollectorDialogsTest::allowsASecondaryLater()
+{
+    RunningCollector collector(folder(u"this"_s), u"Home"_s);
+    pairWith(collector);
+    const auto client = ownerOf(collector);
+    MachinesDialog dialog(client.get(), u"Home"_s, [&] { return ownerOf(collector); });
+    dialog.setPause(200ms);
+    dialog.show();
+    auto *found = dialog.findChild<QTreeWidget *>(u"machines"_s);
+    QTRY_COMPARE(found->topLevelItemCount(), 1);
+    QVERIFY(collector->machines().askSecondary(1));
+    QTRY_VERIFY(found->topLevelItem(0)->text(0).contains("asks to work as a secondary"_L1));
+    auto *secondary = button(dialog, u"secondary"_s);
+    QVERIFY(!secondary->isEnabled());
+    found->setCurrentItem(found->topLevelItem(0));
+    QVERIFY(secondary->isEnabled());
+
+    answerNext(u"confirmSecondary"_s, QMessageBox::RejectRole);
+    secondary->click();
+    QCOMPARE(collector->machines().list().first().secondary, u"asked"_s);
+    answerNext(u"confirmSecondary"_s, QMessageBox::AcceptRole);
+    secondary->click();
+    QTRY_COMPARE(collector->machines().list().first().secondary, u"allowed"_s);
+    QTRY_VERIFY(found->topLevelItem(0)->text(0).contains("a secondary"_L1));
+    QTRY_COMPARE(secondary->text(), u"Take Back Secondary..."_s);
+
+    answerNext(u"confirmSecondary"_s, QMessageBox::DestructiveRole);
+    secondary->click();
+    QTRY_VERIFY(collector->machines().list().first().secondary.isEmpty());
+    QTRY_COMPARE(secondary->text(), u"Allow as Secondary..."_s);
+
+    // Without the owner, there is no such button.
+    MachinesDialog elsewhere(client.get(), u"Home"_s, {});
+    QVERIFY(!elsewhere.findChild<QPushButton *>(u"secondary"_s));
 }
 
 void CollectorDialogsTest::tokens()
