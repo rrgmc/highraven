@@ -15,6 +15,8 @@
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 namespace highraven
 {
 
@@ -44,6 +46,11 @@ MachinesDialog::MachinesDialog(PinnedClient *client, const QString &collector,
         m_secondary->setObjectName(u"secondary"_s);
         m_secondary->setAutoDefault(false);
         connect(m_secondary, &QPushButton::clicked, this, &MachinesDialog::changeSecondary);
+        m_stepDown = buttons->addButton(tr("Step Down..."), QDialogButtonBox::ActionRole);
+        m_stepDown->setObjectName(u"stepDown"_s);
+        m_stepDown->setAutoDefault(false);
+        m_stepDown->hide(); // only while one asks
+        connect(m_stepDown, &QPushButton::clicked, this, &MachinesDialog::stepDown);
     }
     m_remove = buttons->addButton(tr("Remove..."), QDialogButtonBox::ActionRole);
     m_remove->setObjectName(u"removeMachine"_s);
@@ -126,7 +133,7 @@ void MachinesDialog::showMachines(const QList<Machine> &machines)
 {
     if (machines == m_machines)
         return;
-    const qint64 chosen = current() ? current()->id : 0;
+    qint64 chosen = current() ? current()->id : 0;
     m_machines = machines;
     m_list->clear();
     for (const Machine &machine : machines) {
@@ -137,6 +144,10 @@ void MachinesDialog::showMachines(const QList<Machine> &machines)
             name = tr("%1, a secondary").arg(name);
         else if (machine.secondary == "asked"_L1)
             name = tr("%1, asks to work as a secondary").arg(name);
+        if (machine.stepDown == "asked"_L1)
+            name = tr("%1, asks to become the primary").arg(name);
+        else if (machine.stepDown == "took_place"_L1)
+            name = tr("%1, took the place of this collector").arg(name);
         const QString heard =
             isSet(machine.lastHeard)
                 ? QLocale().toString(QDateTime::fromStdTimePoint(machine.lastHeard).toLocalTime(),
@@ -144,8 +155,11 @@ void MachinesDialog::showMachines(const QList<Machine> &machines)
                 : tr("never");
         auto *item = new QTreeWidgetItem(m_list, {name, heard});
         item->setToolTip(0, name);
-        if (machine.id == chosen)
+        // The one that asks, when nothing is chosen: the window may have opened for it.
+        if (machine.id == chosen || (chosen == 0 && !machine.stepDown.isEmpty() && m_stepDown)) {
             item->setSelected(true);
+            chosen = machine.id;
+        }
     }
     update();
 }
@@ -161,6 +175,10 @@ void MachinesDialog::update()
     m_secondary->setText(machine && machine->secondary == "allowed"_L1
                              ? tr("Take Back Secondary...")
                              : tr("Allow as Secondary..."));
+    const bool asks =
+        std::ranges::any_of(m_machines, [](const Machine &one) { return !one.stepDown.isEmpty(); });
+    m_stepDown->setVisible(asks);
+    m_stepDown->setEnabled(machine && !machine->stepDown.isEmpty());
 }
 
 void MachinesDialog::say(const QString &problem)
@@ -222,6 +240,85 @@ void MachinesDialog::changeSecondary()
     question.exec();
     if (question.clickedButton() != yes)
         return;
+    sendAsOwner("PUT", "/machines/" + QByteArray::number(machine.id) + "/secondary",
+                {{"allow"_L1, allow}});
+}
+
+// docs/protocol.md, "Stepping down". While it is asked, the other one is still a secondary: a no
+// leaves it so. Once it took this one's place, there is no no: two primaries would each have some
+// of the computers.
+void MachinesDialog::stepDown()
+{
+    const Machine *found = current();
+    if (!found || found->stepDown.isEmpty())
+        return;
+    const Machine machine = *found; // the list can change while the question is open
+    const QString name = dialogs::shortName(this, machine.name);
+    // Without a Reporter beside it, it has no computer that could move: it can only be turned off.
+    const bool hasOwnComputer = std::ranges::any_of(m_machines, &Machine::isLocal);
+    const bool tookPlace = machine.stepDown == "took_place"_L1;
+    QMessageBox question(QMessageBox::Question, tr("Step Down"), QString(), QMessageBox::Cancel,
+                         this);
+    question.setObjectName(u"confirmStepDown"_s);
+    question.setTextFormat(Qt::PlainText);
+    if (tookPlace) {
+        const QString date = QLocale().toString(
+            QDateTime::fromStdTimePoint(machine.tookPlaceAt).toLocalTime().date(),
+            QLocale::LongFormat);
+        question.setText(hasOwnComputer
+                             ? tr("\"%1\" took the place of this one on %2. Make this a secondary "
+                                  "of \"%1\", or turn it off?")
+                                   .arg(name, date)
+                             : tr("\"%1\" took the place of this one on %2. Turn this one off?")
+                                   .arg(name, date));
+    } else {
+        question.setText(hasOwnComputer
+                             ? tr("\"%1\" asks to become the primary in place of this one. This "
+                                  "one then becomes its secondary. Step down?")
+                                   .arg(name)
+                             : tr("\"%1\" asks to become the primary in place of this one. This "
+                                  "one is then turned off. Step down?")
+                                   .arg(name));
+    }
+    question.setInformativeText(
+        tr("The computers that report here are told to move to \"%1\", each after a yes on it, "
+           "with no pairing. The settings here cannot be changed any more. This cannot be undone "
+           "here.")
+            .arg(name));
+    QPushButton *secondary = nullptr;
+    if (hasOwnComputer) {
+        secondary = question.addButton(tookPlace ? tr("Make It a Secondary") : tr("Step Down"),
+                                       QMessageBox::AcceptRole);
+        secondary->setObjectName(u"stepDownSecondary"_s);
+    }
+    QPushButton *off =
+        question.addButton(hasOwnComputer ? tr("Turn It Off") : tr("Step Down and Turn Off"),
+                           hasOwnComputer ? QMessageBox::ActionRole : QMessageBox::AcceptRole);
+    off->setObjectName(u"stepDownOff"_s);
+    QPushButton *no = nullptr;
+    if (!tookPlace) {
+        no = question.addButton(tr("Refuse"), QMessageBox::RejectRole);
+        no->setObjectName(u"stepDownRefuse"_s);
+    }
+    question.setDefaultButton(QMessageBox::Cancel);
+    question.setEscapeButton(QMessageBox::Cancel);
+    question.exec();
+    const QAbstractButton *clicked = question.clickedButton();
+    QJsonObject body;
+    if (clicked && clicked == secondary)
+        body = {{"allow"_L1, true}, {"then"_L1, "secondary"_L1}};
+    else if (clicked == off)
+        body = {{"allow"_L1, true}, {"then"_L1, "off"_L1}};
+    else if (clicked && clicked == no)
+        body = {{"allow"_L1, false}};
+    else
+        return;
+    sendAsOwner("PUT", "/machines/" + QByteArray::number(machine.id) + "/primary", body);
+}
+
+void MachinesDialog::sendAsOwner(const QByteArray &method, const QByteArray &path,
+                                 const QJsonObject &body)
+{
     std::unique_ptr<PinnedClient> owner = m_owner();
     if (!owner) {
         say(tr("The collector of this computer does not run."));
@@ -229,9 +326,8 @@ void MachinesDialog::changeSecondary()
     }
     PinnedClient *client = owner.release();
     client->setParent(this);
-    connect(client->send("PUT", "/machines/" + QByteArray::number(machine.id) + "/secondary",
-                         {{"allow"_L1, allow}}, 10s),
-            &PinnedReply::finished, this, [this, client](const PinnedAnswer &answer) {
+    connect(client->send(method, path, body, 10s), &PinnedReply::finished, this,
+            [this, client](const PinnedAnswer &answer) {
                 client->deleteLater();
                 if (answer.result != PinnedAnswer::Result::Answered)
                     say(tr("The collector does not answer."));

@@ -79,6 +79,7 @@
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QThread>
+#include <QTimer>
 #include <QTimeZone>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -631,6 +632,35 @@ struct Pictures {
                                    {3, "server", false, false, now, kNoTime}});
             machines.show();
             take(machines, name("machines"));
+            // docs/protocol.md, "Stepping down": a secondary that asks, and the question.
+            Machine asking{2, laptop, false, false, now, now};
+            asking.secondary = "allowed";
+            asking.stepDown = "asked";
+            machines.showMachines({{1, "tower", true, true, now, now},
+                                   asking,
+                                   {3, "server", false, false, now, kNoTime}});
+            take(machines, name("machines-step-down"));
+            const auto takeQuestion = [&](const QString &picture) {
+                auto *look = new QTimer(&machines);
+                QObject::connect(look, &QTimer::timeout, look, [&, look, picture] {
+                    for (QWidget *widget : QApplication::topLevelWidgets()) {
+                        auto *box = qobject_cast<QMessageBox *>(widget);
+                        if (box && box->isVisible() && box->objectName() == "confirmStepDown") {
+                            look->stop();
+                            take(*box, picture);
+                            box->reject();
+                            look->deleteLater();
+                        }
+                    }
+                });
+                look->start(20);
+                machines.findChild<QAbstractButton *>("stepDown")->click();
+            };
+            takeQuestion(name("machines-step-down-question"));
+            asking.stepDown = "took_place";
+            asking.tookPlaceAt = now - std::chrono::days(3);
+            machines.showMachines({{1, "tower", true, true, now, now}, asking});
+            takeQuestion(name("machines-took-place-question"));
             machines.hide();
 
             const QList<ForgeToken> known{

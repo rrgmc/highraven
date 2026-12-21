@@ -1,6 +1,7 @@
 #include "tray/ReporterTray.h"
 
 #include "dialogs/ConnectDialog.h"
+#include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
 #include "paired/CollectorWatch.h"
 #include "platform/core/SystemChanges.h"
@@ -112,6 +113,30 @@ Tray::Command pairMachine(const AppPaths &paths, const OwnCollector &collector)
             }};
 }
 
+// docs/protocol.md, "Stepping down": a secondary asks to take the place of this computer's
+// collector, and its user answers in the list of machines, as its owner.
+Tray::Command stepDownQuestion(const AppPaths &paths, const OwnCollector &collector)
+{
+    return {.text = {},
+            .run = TrayDialog([paths, &collector]() -> std::unique_ptr<QDialog> {
+                std::unique_ptr<PinnedClient> owner = PairMachineDialog::ownerOf(paths);
+                if (!owner)
+                    return nullptr;
+                auto dialog =
+                    std::make_unique<MachinesDialog>(owner.get(), collector.name(), [paths] {
+                        return PairMachineDialog::ownerOf(paths);
+                    });
+                owner.release()->setParent(dialog.get());
+                return dialog;
+            }),
+            .changingText = [&collector] {
+                const QString name = collector.stepDownQuestion();
+                return name.isEmpty()
+                           ? QString()
+                           : Tr::tr("&Answer %1 About the Primary...").arg(shortened(name));
+            }};
+}
+
 // It opens by itself, at the hooks, when nobody has chosen an account yet, as after the first
 // install, and when the hooks have to be put right.
 Tray::Command settings(Reporter &reporter, const AppPaths &paths, OwnCollector *collector)
@@ -164,8 +189,10 @@ std::function<void()> stop(Reporter &reporter, const OwnCollector *collector, co
 Tray::Program reporterTray(Reporter &reporter, const AppPaths &paths, OwnCollector *collector)
 {
     QList<Tray::Command> commands{useOffered(reporter), connectTo(reporter, paths, collector)};
-    if (collector)
+    if (collector) {
+        commands.append(stepDownQuestion(paths, *collector));
         commands.append(pairMachine(paths, *collector));
+    }
     commands.append(settings(reporter, paths, collector));
     return {.app = App::Reporter,
             .name = paths.titled(QStringLiteral("High Raven Reporter")),

@@ -2,11 +2,15 @@
 
 #include "dialogs/PagedDialog.h"
 #include "paired/PairedList.h"
+#include "paired/PrimaryRequest.h"
 #include "paired/SecondaryRequest.h"
 #include "platform/core/AppPaths.h"
 #include "reporter/ReporterConfig.h"
 
 #include <QList>
+#include <QTimer>
+
+#include <chrono>
 
 #include <memory>
 #include <vector>
@@ -53,6 +57,15 @@ public:
     {
         m_secondaryOptions = options;
     }
+    // How Make This the Primary asks the old primary to step down (docs/protocol.md, "Stepping
+    // down"), and waits for its last list of machines.
+    struct StepDownOptions {
+        PrimaryRequest::Options ask;
+        // How long it waits for this computer's collector to have that list, looking this often.
+        std::chrono::milliseconds lastList = std::chrono::seconds(30);
+        std::chrono::milliseconds lookEvery = std::chrono::milliseconds(500);
+    };
+    void setStepDownOptions(const StepDownOptions &options) { m_stepDownOptions = options; }
 
 protected:
     QString apply() override;
@@ -68,9 +81,13 @@ private:
     // The paired collectors that it can copy from, as they answer.
     void listPrimaries();
     void becomeSecondary(const Done &done);
-    // Make This the Primary, after a question.
+    // Make This the Primary, after a question: asks the old primary first, while it answers.
     void askToMakePrimary();
     void makePrimary();
+    void stopAsking();
+    // Once the old primary stepped down: its last list of machines, then the primary.
+    void awaitLastList(qint64 revision);
+    void becomePrimary();
     void chooseClaude();
     ReporterConfig wanted() const;
 
@@ -98,6 +115,12 @@ private:
     std::unique_ptr<SecondaryRequest> m_secondary; // while it waits for the yes
     QFormLayout *m_collectorForm = nullptr;
     QPushButton *m_makePrimary = nullptr; // on a secondary
+    QPushButton *m_anyway = nullptr;      // while the old primary does not answer
+    StepDownOptions m_stepDownOptions;
+    std::unique_ptr<PrimaryRequest> m_stepDown; // while it waits for the old primary's answer
+    QTimer m_lastList;                          // while it waits for its list of machines
+    qint64 m_lastRevision = 0;
+    std::chrono::steady_clock::time_point m_lastListUntil;
     QLabel *m_roleChange = nullptr;
     QLabel *m_collectorState = nullptr;
     CollectorPages *m_collectorPages = nullptr; // while it is not Off

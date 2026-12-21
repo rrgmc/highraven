@@ -2,6 +2,7 @@
 
 #include "dialogs/DialogParts.h"
 #include "reporter/Reporter.h"
+#include "secure/LocalPairing.h"
 #include "secure/ShownName.h"
 #include "tray/AgentsDialog.h"
 #include "tray/CollectorPages.h"
@@ -74,6 +75,9 @@ void ReporterSettingsDialog::done(int result)
 {
     // Closed while it waits for the yes: it asks no more. The primary still has the question.
     m_secondary.reset();
+    // Nor whether the old primary steps down, whose question goes after a while.
+    m_stepDown.reset();
+    m_lastList.stop();
     if (m_role) {
         m_role->setEnabled(m_collector->roleError().isEmpty());
         m_primary->setEnabled(true);
@@ -128,9 +132,33 @@ void ReporterSettingsDialog::addCollector(const AppPaths &paths)
     m_makePrimary->setToolTip(tr("For when the primary is gone for good: this collector keeps what "
                                  "it has, and its settings are its own."));
     connect(m_makePrimary, &QPushButton::clicked, this, &ReporterSettingsDialog::askToMakePrimary);
+    m_anyway = new QPushButton(tr("Make It the Primary &Anyway"), makePrimaryRow);
+    m_anyway->setObjectName(u"makePrimaryAnyway"_s);
+    m_anyway->setAutoDefault(false);
+    m_anyway->hide();
+    connect(m_anyway, &QPushButton::clicked, this, [this] {
+        stopAsking();
+        becomePrimary();
+    });
+    m_lastList.callOnTimeout(this, [this] {
+        // As its stream to the old primary said "successors" (collector/MachinesCopy.h).
+        const QJsonValue kept =
+            m_collector->starter().status().value("copy"_L1)["machines"_L1]["revision"_L1];
+        const bool hasIt = kept.toInteger(0) >= m_lastRevision;
+        if (!hasIt && std::chrono::steady_clock::now() < m_lastListUntil) {
+            m_collector->refresh();
+            return;
+        }
+        if (!hasIt)
+            qWarning("this computer's collector has not got the last list of machines of its old "
+                     "primary, and is made the primary all the same");
+        m_lastList.stop();
+        becomePrimary();
+    });
     auto *row = new QHBoxLayout(makePrimaryRow);
     row->setContentsMargins(0, 0, 0, 0);
     row->addWidget(m_makePrimary);
+    row->addWidget(m_anyway);
     row->addStretch(1);
     form->addRow(static_cast<QWidget *>(nullptr), makePrimaryRow); // under the role
     m_primary = new QComboBox(page);
@@ -353,10 +381,10 @@ void ReporterSettingsDialog::askToMakePrimary()
            "settings are its own from then "
            "on, and are changed here. It starts again for this, reached from the network as its "
            "settings say, and this computer's dashboard uses it as the main collector.\n\n"
-           "The other computers are not moved: each one pairs with this collector as with any new "
-           "one. %1 is not told: if it still runs, take this computer's secondary back there, in "
-           "Paired Machines, or turn it off.\n\nDo this on one computer only, or each primary "
-           "would have some of the computers.")
+           "While %1 answers, it is asked first, and its owner says yes there: it then becomes a "
+           "secondary of this one, or is turned off, and tells the computers that report to it "
+           "to move here. One that does not answer is told when it is back.\n\nDo this on one "
+           "computer only, or each primary would have some of the computers.")
             .arg(primary));
     auto *yes = question->addButton(tr("Make It the Primary"), QMessageBox::AcceptRole);
     yes->setObjectName(u"makePrimaryYes"_s);
@@ -365,7 +393,97 @@ void ReporterSettingsDialog::askToMakePrimary()
     question->open();
 }
 
+// docs/protocol.md, "Stepping down": the old primary's owner says yes while it answers, so that a
+// secondary on a stolen laptop cannot push the computers away from a primary that works.
 void ReporterSettingsDialog::makePrimary()
+{
+    QString error;
+    const auto id = Fingerprint::fromString(m_collector->primaryId());
+    const auto list = id ? PairedList(m_paths).load(&error) : std::nullopt;
+    const KnownCollector *old = list ? list->find(*id) : nullptr;
+    const auto own = LocalPairing::read(m_paths.dataFolder(App::Collector), &error);
+    // One that took this computer's token back, or removed it, cannot be asked either.
+    const bool isTakenBack =
+        m_collector->starter().status().value("copy"_L1)["state"_L1] == "revoked"_L1;
+    if (!old || old->collectorToken.isEmpty() || !own || isTakenBack) {
+        // It cannot be asked, as when it is gone: it is told when it is back.
+        becomePrimary();
+        return;
+    }
+    const QString name = dialogs::shortName(this, old->name);
+    const auto tell = [this](const QString &text) {
+        m_roleChange->setText(text);
+        m_roleChange->show();
+        dialogs::fit(this);
+    };
+    m_makePrimary->setEnabled(false);
+    m_role->setEnabled(false);
+    m_stepDown = std::make_unique<PrimaryRequest>(*old, own->fingerprint, m_stepDownOptions.ask);
+    connect(m_stepDown.get(), &PrimaryRequest::waiting, this, [this, tell, name] {
+        m_anyway->hide();
+        tell(tr("Waiting for the yes of \"%1\". Its owner answers there, in Paired Machines, "
+                "whether it steps down for this one.")
+                 .arg(name));
+    });
+    connect(m_stepDown.get(), &PrimaryRequest::silent, this, [this, tell, name](bool hasAnswered) {
+        if (!hasAnswered) {
+            // Gone, as far as anybody can tell here: as before, and it is told later.
+            stopAsking();
+            becomePrimary();
+            return;
+        }
+        m_anyway->show();
+        tell(tr("\"%1\" does not answer now. This computer's collector can be made the "
+                "primary anyway: \"%1\" is told when it is back.")
+                 .arg(name));
+    });
+    connect(m_stepDown.get(), &PrimaryRequest::refused, this, [this, tell, name] {
+        stopAsking();
+        tell(tr("The owner of \"%1\" said no: this computer's collector stays its secondary.")
+                 .arg(name));
+    });
+    connect(m_stepDown.get(), &PrimaryRequest::steppedDownForAnother, this,
+            [this, tell, name](const Successor &other) {
+                stopAsking();
+                tell(tr("\"%1\" has stepped down for \"%2\" already: this computer's collector "
+                        "stays a secondary. Its computers move to \"%2\".")
+                         .arg(name, dialogs::shortName(this, other.name)));
+            });
+    connect(m_stepDown.get(), &PrimaryRequest::failed, this, [this, tell](const QString &why) {
+        stopAsking();
+        m_makePrimary->setEnabled(false);
+        m_anyway->show();
+        tell(why + u' ' + tr("This computer's collector can be made the primary anyway."));
+    });
+    connect(m_stepDown.get(), &PrimaryRequest::steppedDown, this,
+            [this, tell, name](qint64 revision) {
+                stopAsking();
+                m_makePrimary->setEnabled(false);
+                tell(tr("\"%1\" has stepped down. Taking its last list of machines...").arg(name));
+                awaitLastList(revision);
+            });
+    tell(tr("Asking \"%1\" to step down...").arg(name));
+    m_stepDown->start();
+}
+
+void ReporterSettingsDialog::stopAsking()
+{
+    if (m_stepDown)
+        m_stepDown.release()->deleteLater(); // it may be the one that speaks
+    m_anyway->hide();
+    m_makePrimary->setEnabled(true);
+    m_role->setEnabled(m_collector->roleError().isEmpty());
+}
+
+void ReporterSettingsDialog::awaitLastList(qint64 revision)
+{
+    m_lastRevision = revision;
+    m_lastListUntil = std::chrono::steady_clock::now() + m_stepDownOptions.lastList;
+    m_collector->refresh();
+    m_lastList.start(m_stepDownOptions.lookEvery);
+}
+
+void ReporterSettingsDialog::becomePrimary()
 {
     const qint64 before = m_collector->starter().processId();
     QString error;

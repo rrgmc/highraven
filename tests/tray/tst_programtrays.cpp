@@ -3,6 +3,7 @@
 #include "collector/Collector.h"
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
+#include "collector/StepDown.h"
 #include "dialogs/ConnectDialog.h"
 #include "dialogs/DurationField.h"
 #include "dialogs/ForgeTokensDialog.h"
@@ -15,6 +16,7 @@
 #include "protocol/ProtocolVersion.h"
 #include "reporter/Reporter.h"
 #include "reporter/TrackingPause.h"
+#include "secure/LocalPairing.h"
 #include "secure/PinnedClient.h"
 #include "secure/Tls.h"
 #include "support/AskCollector.h"
@@ -210,6 +212,22 @@ bool takeSecondaryToken(const AppPaths &paths, const QString &name, quint16 port
                &error);
 }
 
+// One request with that client, waited for.
+PinnedAnswer call(PinnedClient &client, const QByteArray &method, const QByteArray &path,
+                  const QJsonObject &body = {})
+{
+    PinnedAnswer answer;
+    bool isDone = false;
+    QObject::connect(client.send(method, path, body, kLong), &PinnedReply::finished, &client,
+                     [&](const PinnedAnswer &given) {
+                         answer = given;
+                         isDone = true;
+                     });
+    if (!waitUntil([&isDone] { return isDone; }, kLong))
+        qWarning("no answer to %s %s", method.constData(), path.constData());
+    return answer;
+}
+
 template <typename Widget>
 Widget *part(const QWidget *dialog, const char *name)
 {
@@ -256,6 +274,8 @@ private slots:
     void becomesASecondaryWhenPairing();
     void becomesASecondaryOnThePage();
     void makesThisThePrimary();
+    void asksTheOldPrimaryFirst();
+    void followsItsCollectorThatSteppedDown();
 
 private:
     std::unique_ptr<TestFolder> m_folder;
@@ -1060,7 +1080,7 @@ void ProgramTraysTest::makesThisThePrimary()
     makePrimary->click();
     QTRY_VERIFY(question() && question()->isVisible());
     QVERIFY2(question()->text().contains("\"Home\""_L1), qPrintable(question()->text()));
-    QVERIFY(question()->informativeText().contains("not moved"_L1));
+    QVERIFY(question()->informativeText().contains("asked first"_L1));
     question()->reject();
     QTRY_VERIFY(!question());
     QCOMPARE(collector.role(), CollectorRole::Secondary);
@@ -1101,6 +1121,196 @@ void ProgramTraysTest::makesThisThePrimary()
     QVERIFY(list->find(known->id)); // the old one stays
     dialog.reset();
     collector.stopNow();
+}
+
+// docs/protocol.md, "Stepping down": while the old primary answers, Make This the Primary asks
+// it first, and its owner says yes there.
+void ProgramTraysTest::asksTheOldPrimaryFirst()
+{
+    using State = CollectorStarter::State;
+    const LeftOver left{*m_paths};
+    QVERIFY(makePrimary(*m_paths));
+    const TestFolder other;
+    const AppPaths there(other.path());
+    QVERIFY(configure(there, named(u"Home"_s)));
+    auto home = std::make_unique<Collector>(there, Collector::Options());
+    QVERIFY2(home->start() == InstanceLock::Result::Taken, qPrintable(home->errorString()));
+    const quint16 port = home->port();
+
+    Reporter reporter(*m_paths, Reporter::Options());
+    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    OwnCollector collector(*m_paths, quickCollector());
+    QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
+    QVERIFY(pairQuietly(*m_paths, *home));
+    const qint64 laptop = home->machines().list().first().id;
+    QVERIFY(home->machines().allowSecondary(laptop, true));
+    QVERIFY(takeSecondaryToken(*m_paths, u"Home"_s, port));
+    const auto known = pairedWith(*m_paths, u"Home"_s);
+    QVERIFY(known);
+    QString error;
+    QVERIFY2(collector.becomeSecondary(u"Home"_s, known->id.toString(), &error), qPrintable(error));
+    // Its collector has named itself to the primary, which it does as it copies.
+    QVERIFY(waitUntil([&] { return home->machines().collectorOf(laptop).has_value(); }, kLong));
+
+    auto dialog =
+        std::make_unique<ReporterSettingsDialog>(reporter, *m_paths, QDir::homePath(), &collector);
+    dialog->setStepDownOptions({.ask = {.askEvery = std::chrono::milliseconds(200),
+                                        .answerLimit = std::chrono::seconds(5)}});
+    dialog->show();
+    dialog->showPage(ReporterSettingsDialog::kCollectorPage);
+    QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
+    auto *makePrimary = part<QPushButton>(dialog.get(), "makePrimary");
+    auto *anyway = part<QPushButton>(dialog.get(), "makePrimaryAnyway");
+    const auto *said = part<QLabel>(dialog.get(), "roleChange");
+    const auto ask = [&dialog, makePrimary] {
+        makePrimary->click();
+        QMessageBox *question = nullptr;
+        QTRY_VERIFY((question = dialog->findChild<QMessageBox *>(u"makePrimaryQuestion"_s)) &&
+                    question->isVisible());
+        part<QPushButton>(question, "makePrimaryYes")->click();
+    };
+    const auto questions = [&home] {
+        return home->stepDown().status().value("questions"_L1).toArray().size();
+    };
+
+    // Its owner says no: it stays a secondary.
+    ask();
+    QTRY_VERIFY2(said->text().contains("Waiting for the yes of \"Home\""_L1),
+                 qPrintable(said->text()));
+    QVERIFY(!makePrimary->isEnabled());
+    QVERIFY(anyway->isHidden());
+    QVERIFY(waitUntil([&] { return questions() == 1; }, kLong));
+    home->stepDown().answer(laptop, false, StepDown::Then::Off);
+    QTRY_VERIFY_WITH_TIMEOUT(said->text().contains("said no"_L1), kLongMs);
+    QCOMPARE(collector.role(), CollectorRole::Secondary);
+    QVERIFY(makePrimary->isEnabled());
+
+    // Asked again, it stops answering: it may be made the primary anyway. Back, it is asked again.
+    ask();
+    QVERIFY(waitUntil([&] { return questions() == 1; }, kLong));
+    home.reset();
+    QTRY_VERIFY_WITH_TIMEOUT(anyway->isVisible(), kLongMs);
+    QVERIFY2(said->text().contains("does not answer"_L1), qPrintable(said->text()));
+    QCOMPARE(collector.role(), CollectorRole::Secondary);
+    QVERIFY(configure(there, named(u"Home"_s, port)));
+    home = std::make_unique<Collector>(there, Collector::Options());
+    QVERIFY2(home->start() == InstanceLock::Result::Taken, qPrintable(home->errorString()));
+    QTRY_VERIFY_WITH_TIMEOUT(anyway->isHidden(), kLongMs);
+    QVERIFY(waitUntil([&] { return questions() == 1; }, kLong));
+
+    // Its owner says yes, and as it has no computer of its own it is turned off. This one takes
+    // its last list of machines, and becomes the primary.
+    const qint64 first = collector.starter().processId();
+    home->stepDown().answer(laptop, true, StepDown::Then::Off);
+    QTRY_COMPARE_WITH_TIMEOUT(collector.role(), CollectorRole::Primary, kLongMs);
+    QTRY_VERIFY_WITH_TIMEOUT(collector.starter().state() == State::Running &&
+                                 collector.starter().processId() != first,
+                             kLongMs);
+    QString configError;
+    const auto config = CollectorConfig::load(there, configError);
+    QVERIFY2(config, qPrintable(configError));
+    QCOMPARE(config->role, CollectorConfig::Role::Off);
+    QVERIFY(config->replacedBy);
+    const auto own = LocalPairing::read(m_paths->dataFolder(App::Collector), &configError);
+    QVERIFY2(own, qPrintable(configError));
+    QCOMPARE(config->replacedBy->fingerprint, own->fingerprint);
+    dialog.reset();
+    collector.stopNow();
+}
+
+// docs/protocol.md, "Stepping down": the collector of this computer is the old primary, whose user
+// answers here; then it is what that answer made it.
+void ProgramTraysTest::followsItsCollectorThatSteppedDown()
+{
+    using State = CollectorStarter::State;
+    const LeftOver left{*m_paths};
+    QVERIFY(makePrimary(*m_paths));
+    Reporter reporter(*m_paths, Reporter::Options());
+    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    OwnCollector::Options options = quickCollector();
+    options.afterSteppingDown = std::chrono::milliseconds(100);
+    OwnCollector collector(*m_paths, options);
+    FakeTrayPlace place;
+    Tray::Timing timing;
+    timing.look = std::chrono::milliseconds(20);
+    Tray tray(reporterTray(reporter, *m_paths, &collector), place.place(), timing);
+    QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
+    const auto local = LocalPairing::read(m_paths->dataFolder(App::Collector), nullptr);
+    QVERIFY(local);
+
+    // Another computer pairs with it, and its collector is a secondary of it.
+    const TestFolder other;
+    const AppPaths laptop(other.path());
+    {
+        PairMachineDialog allowing(PairMachineDialog::ownerOf(*m_paths));
+        allowing.show();
+        CollectorPairer pairer(laptop);
+        QObject::connect(&pairer, &CollectorPairer::numberReady, &pairer,
+                         &CollectorPairer::confirm);
+        bool paired = false;
+        QObject::connect(&pairer, &CollectorPairer::paired, &pairer, [&paired] { paired = true; });
+        auto *yes = allowing.findChild<QPushButton *>(u"allow"_s);
+        QTRY_VERIFY_WITH_TIMEOUT(allowing.findChild<QPushButton *>(u"allow"_s), kLongMs);
+        QVERIFY(pairer.connectTo(u"127.0.0.1:%1"_s.arg(local->port)));
+        QTRY_VERIFY_WITH_TIMEOUT(yes->isVisible() && yes->isEnabled(), kLongMs);
+        yes->click();
+        QVERIFY(waitUntil([&paired] { return paired; }, kLong));
+    }
+    const std::unique_ptr<PinnedClient> owner = PairMachineDialog::ownerOf(*m_paths);
+    QVERIFY(owner);
+    const QJsonArray machines =
+        call(*owner, "GET", "/machines").json().value_or(QJsonObject())["machines"_L1].toArray();
+    qint64 id = 0;
+    for (const QJsonValue &one : machines) {
+        if (!one["local"_L1].toBool())
+            id = one["id"_L1].toInteger();
+    }
+    QVERIFY(id > 0);
+    const QByteArray path = "/machines/" + QByteArray::number(id);
+    QCOMPARE(call(*owner, "PUT", path + "/secondary", {{"allow"_L1, true}}).status, 200);
+    QString error;
+    const auto list = PairedList(laptop).load(&error);
+    QVERIFY2(list && list->collectors.size() == 1, qPrintable(error));
+    const KnownCollector known = list->collectors.first();
+    PinnedClient asking(known.id);
+    asking.setAddress(u"127.0.0.1"_s, local->port);
+    asking.setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
+    asking.setToken(known.uiToken);
+    const QByteArray token = call(asking, "POST", "/machines/this/secondary")
+                                 .json()
+                                 .value_or(QJsonObject())["collector_token"_L1]
+                                 .toString()
+                                 .toLatin1();
+    QVERIFY(!token.isEmpty());
+    asking.setToken(token);
+    const Fingerprint laptopKey = Fingerprint::ofPublicKey("laptop's collector");
+    QCOMPARE(call(asking, "PUT", "/machines/this/collector",
+                  {{"name"_L1, "Laptop"_L1}, {"fingerprint"_L1, laptopKey.toString()}})
+                 .status,
+             204);
+
+    // It asks to take the place of this one: the icon says so, and offers the answer.
+    QCOMPARE(call(asking, "POST", "/machines/this/primary", {{"since"_L1, QJsonValue::Null}})
+                 .json()
+                 .value_or(QJsonObject())["state"_L1]
+                 .toString(),
+             u"asked"_s);
+    collector.refresh();
+    QTRY_COMPARE_WITH_TIMEOUT(collector.stepDownQuestion(), u"Laptop"_s, kLongMs);
+    QVERIFY(
+        collector.view().lines.join(u'\n').contains("\"Laptop\" asks to become the primary"_L1));
+    emit tray.menu().aboutToShow();
+    QVERIFY(hasEntry(tray.menu(), u"Answer Laptop About the Primary"_s));
+
+    // The yes, and it is turned off, as this computer's own machine never paired with it.
+    QCOMPARE(
+        call(*owner, "PUT", path + "/primary", {{"allow"_L1, true}, {"then"_L1, "off"_L1}}).status,
+        200);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        collector.starter().state() == State::Off && !collector.starter().isStopping(), kLongMs);
+    QCOMPARE(collector.role(), CollectorRole::Off);
+    QVERIFY(!isProgramRunning(*m_paths, App::Collector));
+    QVERIFY(collector.stepDownQuestion().isEmpty());
 }
 
 QTEST_MAIN(ProgramTraysTest)

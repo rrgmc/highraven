@@ -2,6 +2,7 @@
 
 #include "paired/PairedList.h"
 #include "platform/channel/StopProgram.h"
+#include "protocol/Time.h"
 #include "secure/LocalPairing.h"
 #include "tray/CollectorProcess.h"
 
@@ -9,6 +10,8 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
+#include <QLocale>
 
 #include <algorithm>
 #include <utility>
@@ -57,6 +60,31 @@ void addRunning(TrayView &view, const QJsonObject &status)
                           .arg(copy.value("primary"_L1).toString());
         worsen(view, Health::Waiting);
     }
+    // docs/protocol.md, "Stepping down".
+    const QJsonObject stepDown = status.value("step_down"_L1).toObject();
+    if (const QJsonObject by = stepDown.value("replaced_by"_L1).toObject(); !by.isEmpty()) {
+        view.lines << (stepDown.value("then"_L1) == "secondary"_L1
+                           ? Tr::tr("This computer's collector has stepped down for \"%1\", and "
+                                    "becomes its secondary")
+                           : Tr::tr("This computer's collector has stepped down for \"%1\", and "
+                                    "is turned off"))
+                          .arg(by.value("name"_L1).toString());
+        worsen(view, Health::Waiting);
+    }
+    for (const QJsonValue question : stepDown.value("questions"_L1).toArray()) {
+        const QString name = question["name"_L1].toString();
+        const Time since = timeFromText(question["since"_L1].toString());
+        view.lines << (isSet(since)
+                           ? Tr::tr("\"%1\" took the place of this computer's collector on %2")
+                                 .arg(name,
+                                      QLocale().toString(
+                                          QDateTime::fromStdTimePoint(since).toLocalTime().date(),
+                                          QLocale::ShortFormat))
+                           : Tr::tr("\"%1\" asks to become the primary in place of this "
+                                    "computer's collector")
+                                 .arg(name));
+        worsen(view, Health::Waiting);
+    }
     if (!status.value("ntfy_error"_L1).toString().isEmpty()) {
         view.lines << Tr::tr("The last notice did not reach ntfy");
         worsen(view, Health::Waiting);
@@ -87,6 +115,20 @@ OwnCollector::OwnCollector(const AppPaths &paths, Options options, QObject *pare
     });
     m_afterEnd.setSingleShot(true);
     m_afterEnd.callOnTimeout(this, &OwnCollector::startIfWanted);
+    m_afterStepDown.setSingleShot(true);
+    m_afterStepDown.callOnTimeout(this, [this] {
+        m_role = readCollectorRole(m_paths);
+        qInfo("this computer's collector stepped down, and is %s now",
+              m_role.role == CollectorRole::Off ? "off" : "a secondary");
+        if (m_role.role == CollectorRole::Off) {
+            m_startAfterStop = false;
+            m_starter.stop();
+        } else {
+            restart();
+        }
+        emit changed();
+    });
+    connect(&m_starter, &CollectorStarter::changed, this, &OwnCollector::followStepDown);
     if (!m_role.stated && m_role.error.isEmpty())
         firstStart();
     startIfWanted();
@@ -192,6 +234,24 @@ bool OwnCollector::becomePrimary(QString *error)
     restart();
     emit changed();
     return true;
+}
+
+void OwnCollector::followStepDown()
+{
+    const QJsonObject stepDown = m_starter.status().value("step_down"_L1).toObject();
+    if (!stepDown.contains("replaced_by"_L1) || m_afterStepDown.isActive())
+        return;
+    // Once: then the role is the one that the collector wrote.
+    const CollectorRoleFile file = readCollectorRole(m_paths);
+    if (file.error.isEmpty() && file.role != m_role.role &&
+        m_starter.state() != CollectorStarter::State::Service)
+        m_afterStepDown.start(m_options.afterSteppingDown);
+}
+
+QString OwnCollector::stepDownQuestion() const
+{
+    const QJsonArray questions = m_starter.status().value("step_down"_L1)["questions"_L1].toArray();
+    return questions.isEmpty() ? QString() : questions.first()["name"_L1].toString();
 }
 
 bool OwnCollector::wasUsed() const
