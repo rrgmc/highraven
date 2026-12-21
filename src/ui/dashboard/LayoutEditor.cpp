@@ -4,6 +4,7 @@
 #include "ui/dashboard/LayoutEditor.h"
 
 #include "ui/dashboard/DashboardStore.h"
+#include "ui/dashboard/PanelDialog.h"
 #include "ui/layout/CellFrame.h"
 #include "ui/layout/LayoutView.h"
 #include "ui/panels/PanelRegistry.h"
@@ -301,16 +302,13 @@ void LayoutEditor::Private::showCellMenu(LayoutView *view, const NodePath &path,
             }
         }
         const QPointer<LayoutView> guard(view);
-        menu.add(
-            LayoutEditor::tr("Rename Panel..."), [this, guard, dashboard, panel = *node->panel] {
-                bool ok = false;
-                const QString title =
-                    QInputDialog::getText(guard, LayoutEditor::tr("Rename panel"),
-                                          LayoutEditor::tr("Title, or nothing to show the filter:"),
-                                          QLineEdit::Normal, panel.title, &ok);
-                if (ok)
-                    q->renamePanel(dashboard, panel.id, title.trimmed());
-            });
+        menu.add(LayoutEditor::tr("Title and Colour..."), [this, guard, dashboard,
+                                                           panel = *node->panel] {
+            PanelDialog dialog(panel.title, panel.colour,
+                               registry.type(panel.type).describe(panel.shownSettings()), guard);
+            if (dialog.exec() == QDialog::Accepted)
+                q->setPanelDetails(dashboard, panel.id, dialog.title(), dialog.colour());
+        });
         if (maximiser.toggle) {
             menu.add(maximiser.isMaximised(cell) ? LayoutEditor::tr("Restore")
                                                  : LayoutEditor::tr("Maximise"),
@@ -607,15 +605,17 @@ void LayoutEditor::renameTab(const QString &dashboard, const NodePath &tabsPath,
         d->store.setLayout(dashboard, layout::renameTab(*tree, tabsPath, index, title));
 }
 
-void LayoutEditor::renamePanel(const QString &dashboard, const QString &panel, const QString &title)
+void LayoutEditor::setPanelDetails(const QString &dashboard, const QString &panel,
+                                   const QString &title, const QString &colour)
 {
     const LayoutNode *tree = d->store.layout(dashboard);
     const Panel *found = tree ? layout::findPanel(*tree, panel) : nullptr;
     if (!found)
         return;
-    Panel renamed = *found;
-    renamed.title = title;
-    d->store.setPanel(dashboard, renamed);
+    Panel changed = *found;
+    changed.title = title;
+    changed.colour = colour;
+    d->store.setPanel(dashboard, changed);
 }
 
 bool LayoutEditor::drop(const QString &dashboard, const DropTarget &target,

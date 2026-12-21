@@ -22,6 +22,7 @@ struct Panel {
     QString type;         // of a PanelType; a type this version does not know is kept as it is
     QString title;        // the user's own, or empty
     QJsonObject settings; // the saved ones; only the panel's type understands them
+    QString colour;       // "#4a7bd0" for the border and the header, or empty for the usual ones
 
     // Keys this version does not know, written back unchanged.
     QJsonObject extra;

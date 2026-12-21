@@ -60,6 +60,17 @@ private slots:
         QCOMPARE(panelToJson(panelFromJson(parse(R"({ "id": 4, "type": "x", "title": null })"))),
                  parse(R"({ "id": "", "type": "x", "settings": {} })"));
 
+        // A colour is kept in lower case; one that does not parse is none, and is not written.
+        const QJsonObject plain{{"id", "c"}, {"type", "x"}, {"settings", QJsonObject()}};
+        QJsonObject withColour = plain;
+        withColour.insert("colour", QStringLiteral("#3B82F6"));
+        const Panel coloured = panelFromJson(withColour);
+        QCOMPARE(coloured.colour, QStringLiteral("#3b82f6"));
+        withColour.insert("colour", coloured.colour);
+        QCOMPARE(panelToJson(coloured), withColour);
+        withColour.insert("colour", QStringLiteral("blurple"));
+        QCOMPARE(panelToJson(panelFromJson(withColour)), plain);
+
         // A later version's keys are written back.
         const QJsonObject later =
             parse(R"({ "id": "p", "type": "x", "settings": {}, "pinned": true })");
