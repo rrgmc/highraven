@@ -787,6 +787,8 @@ void ForgePollerTest::asksNothingWhileQuiet()
 void ForgePollerTest::asksAtOnceWhenFollowed()
 {
     Script s(u"s1"_s);
+    m_rig->tick = 10min; // so that only setQuiet() can make it ask
+    m_rig->reopen();
     ForgePoller &poller = *m_rig->poller;
     poller.setQuiet(true);
     m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
@@ -795,12 +797,9 @@ void ForgePollerTest::asksAtOnceWhenFollowed()
     QVERIFY(!poller.isAsking());
     QVERIFY(m_rig->github.takeCalls().isEmpty());
 
-    QElapsedTimer taken;
-    taken.start();
     poller.setQuiet(false);
     QTRY_VERIFY_WITH_TIMEOUT(!m_rig->forge(s).isEmpty() && !m_rig->forge(s).first().pulls.isEmpty(),
-                             30'000);
-    QVERIFY2(taken.elapsed() < 15'000, "it waited for its next tick");
+                             60'000);
 }
 
 void ForgePollerTest::testsTokensWithoutSessions()

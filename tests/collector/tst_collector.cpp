@@ -503,7 +503,9 @@ void CollectorTest::asksForgesForASecondaryOnlyWhileFollowed()
                               {"forges"_L1, QJsonArray{entry}}})
                   .toJson());
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"is plain HTTP"_s));
-    Collector collector(*m_paths, Collector::Options());
+    Collector::Options options;
+    options.forgeTick = std::chrono::minutes(10); // so that only following can make it ask
+    Collector collector(*m_paths, std::move(options));
     QCOMPARE(collector.start(), InstanceLock::Result::Taken);
     QCOMPARE(collector.status()["following"_L1].toInt(), 0);
     QVERIFY(!collector.status()["asks_forges"_L1].toBool());
@@ -521,8 +523,8 @@ void CollectorTest::asksForgesForASecondaryOnlyWhileFollowed()
     QCOMPARE(waitFor(client->send("PUT", "/following", {{"following"_L1, true}})).status, 204);
     QCOMPARE(collector.status()["following"_L1].toInt(), 1);
     QVERIFY(collector.status()["asks_forges"_L1].toBool());
-    // At once, not at its next tick 15 s later: the token is tested.
-    QTRY_VERIFY_WITH_TIMEOUT(asked > 0, 10'000);
+    // At once, not at its next tick: the token is tested.
+    QTRY_VERIFY_WITH_TIMEOUT(asked > 0, 60'000);
 
     // Its stream takes the following with it.
     stream->abort();

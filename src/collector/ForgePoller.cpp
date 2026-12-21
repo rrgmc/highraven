@@ -18,8 +18,6 @@ using namespace std::chrono_literals;
 namespace
 {
 
-constexpr auto kTick = 15s;
-constexpr auto kFirstTick = 1s;
 constexpr auto kEndedFor = 1h;    // a session that ended is polled this long
 constexpr auto kRejectedFor = 1h; // a token that was refused is left alone this long
 // Out of quota, or low on it, when the forge does not say until when.
@@ -195,8 +193,8 @@ void ForgePoller::start()
 {
     warnOfPlainHttp();
     // Also without a token: what is old has to go.
-    m_tick.start(kTick);
-    QTimer::singleShot(kFirstTick, &m_tick, [this] {
+    m_tick.start(m_settings.tick);
+    QTimer::singleShot(m_settings.firstTick, &m_tick, [this] {
         if (m_tick.isActive())
             tick();
     });
@@ -211,7 +209,7 @@ void ForgePoller::setQuiet(bool quiet)
     if (quiet || !m_tick.isActive())
         return;
     // The next one a whole tick after this.
-    m_tick.start(kTick);
+    m_tick.start(m_settings.tick);
     QTimer::singleShot(0, &m_tick, [this] {
         if (m_tick.isActive())
             tick();

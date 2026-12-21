@@ -51,6 +51,7 @@ public:
         settings.keep = keep;
         settings.clock = [this] { return board.time(); };
         settings.limits = limits;
+        settings.tick = tick;
         poller = std::make_unique<ForgePoller>(*board, board.store(), settings);
     }
 
@@ -128,6 +129,7 @@ public:
     NoticeRules notices;
     std::chrono::milliseconds keep = std::chrono::days(35);
     ForgeLimits limits;
+    std::chrono::milliseconds tick = std::chrono::seconds(15); // once started
     TestBoard board;
     std::unique_ptr<ForgePoller> poller;
 };

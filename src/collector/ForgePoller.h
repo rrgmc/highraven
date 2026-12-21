@@ -11,6 +11,7 @@
 #include <QSet>
 #include <QTimer>
 
+#include <chrono>
 #include <functional>
 #include <map>
 #include <vector>
@@ -35,6 +36,9 @@ public:
                                           // never
         std::function<Time()> clock;      // the board's
         ForgeLimits limits = {};
+        // How often it ticks by itself, and when it first does after start().
+        std::chrono::milliseconds tick = std::chrono::seconds(15);
+        std::chrono::milliseconds firstTick = std::chrono::seconds(1);
     };
 
     // Reads what is stored, and shows it in the board's sessions until it is destroyed. Throws a

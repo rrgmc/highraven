@@ -181,9 +181,11 @@ void Collector::open(const CollectorConfig &config)
 
     m_pairing = std::make_unique<PairingDesk>(m_identity->fingerprint(), config.name, *m_machines);
     m_forges = std::make_unique<ForgePoller>(*m_board, *m_store,
-                                             ForgePoller::Settings{config.forges, config.notices,
-                                                                   config.rules.keepEvents,
-                                                                   settings.clock});
+                                             ForgePoller::Settings{.config = config.forges,
+                                                                   .notices = config.notices,
+                                                                   .keep = config.rules.keepEvents,
+                                                                   .clock = settings.clock,
+                                                                   .tick = m_options.forgeTick});
     m_forgeSettings = std::make_unique<ForgeSettings>(m_paths, *m_forges);
     m_stream = std::make_unique<LiveStream>(*m_board, LiveStream::Timing());
     // A secondary asks GitHub and GitLab only while somebody follows it, or every token would be
