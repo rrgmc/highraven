@@ -102,6 +102,9 @@ DataPanel::Message SessionListPanel::emptyMessage() const
     const SessionListSettings &settings = m_model->settings();
     if (collector().sessions().isEmpty())
         return {tr("No sessions yet"), tr("They show here as soon as an agent starts one."), false};
+    if (!collector().search().isEmpty())
+        return {tr("No session has \u201C%1\u201D").arg(collector().search().text()),
+                tr("Searched in the sessions that the filter lets in."), false};
     if (settings.filter.isEmpty())
         return {tr("No sessions"), tr("The ended ones are hidden."), true};
     return {};

@@ -304,6 +304,7 @@ SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
     connect(&data, &CollectorData::sessionsChanged, this, &SessionListModel::refresh);
     // Their order, and the names that the filter asks for.
     connect(&data, &CollectorData::categoriesChanged, this, &SessionListModel::refresh);
+    connect(&data, &CollectorData::searchChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::clockTicked, this, [this] {
         if (m_settings.filter.maxAge.count() > 0)
             refresh();
@@ -362,11 +363,12 @@ std::vector<SessionRow> SessionListModel::build()
     std::vector<SessionPointer> shown;
     shown.reserve(size_t(m_data.sessions().size()));
     m_needsInputCount = 0;
+    const SessionSearch &search = m_data.search();
     for (const SessionPointer &known : m_data.sessions()) {
         const Session &session = known->session;
         if ((session.archived && !m_settings.archived) ||
             (session.state == SessionState::Ended && !m_settings.ended) ||
-            !m_settings.filter.matches(session, now))
+            !m_settings.filter.matches(session, now) || !search.matches(session))
             continue;
         shown.push_back(known);
         m_needsInputCount += session.state == SessionState::NeedsInput ? 1 : 0;

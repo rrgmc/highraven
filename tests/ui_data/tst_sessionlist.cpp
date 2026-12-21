@@ -242,6 +242,50 @@ private slots:
         QVERIFY(isSame(settings, other));
     }
 
+    void searchNarrowsEveryList()
+    {
+        Session shop = madeSession("shop", SessionState::Working, "shop");
+        shop.title = u"Fix the login"_s;
+        shop.pulls = {PullLink{
+            u"https://github.com/example/shop/pull/123"_s, u"github.com/example/shop"_s, 123, {}}};
+        put(shop);
+        Session site = madeSession("site", SessionState::Ready, "site");
+        site.title = u"Write the docs"_s;
+        Repo repo;
+        repo.repo = u"gitlab.com/example/site"_s;
+        repo.branch = u"docs-1234"_s;
+        site.repos = {repo};
+        RepoStatus forge;
+        forge.repo = repo.repo;
+        PullStatus merge;
+        merge.number = 45;
+        merge.title = u"Pages for the API"_s;
+        forge.pulls = {merge};
+        site.forge = {forge};
+        put(site);
+        put(madeSession("other", SessionState::Idle, "other"));
+        show(groupedBy({}));
+        QCOMPARE(model->sessionCount(), 3);
+
+        const auto found = [this](const QString &text) {
+            data->setSearch(text);
+            QStringList lines = linesOf(*model);
+            lines.sort();
+            return lines;
+        };
+        QCOMPARE(found(u"LOGIN"_s), QStringList{"shop"});
+        QCOMPARE(found(u"#123"_s), QStringList{"shop"});
+        QCOMPARE(found(u"!45"_s), QStringList{"site"});
+        QCOMPARE(found(u"api"_s), QStringList{"site"});           // a pull request's title
+        QCOMPARE(found(u"#12"_s), QStringList{});                 // the number, not a part of it
+        QCOMPARE(found(u"123"_s), (QStringList{"shop", "site"})); // also in a branch's name
+        QCOMPARE(found(u"example docs"_s), QStringList{"site"});  // every word
+        QCOMPARE(found(u"nothing like it"_s), QStringList{});
+        QCOMPARE(model->sessionCount(), 0);
+        QCOMPARE(found(u"  "_s), (QStringList{"other", "shop", "site"}));
+        QVERIFY(data->search().isEmpty());
+    }
+
     // What the groups name is not said again in each line.
     void saysWhereItRuns()
     {
