@@ -26,6 +26,7 @@ public:
     QStringList open;     // as tabs of the main window
     QStringList detached; // in windows of their own
     QString current;      // of the tabs
+    bool toolbar = true;  // the row of the search and the commands, in every window
 
     // Where a window was with this monitor setup, or else with the last one it was saved for.
     std::optional<WindowPlace> place(const QString &window, const QString &setup) const;

@@ -29,6 +29,12 @@ enum class Icon {
     FilterOn,
     Back,
     Forward,
+    // The commands of the toolbar
+    Search,
+    Pause,
+    Resume,
+    Categories,
+    Settings,
     // Panel types
     Sessions,
     Activity,

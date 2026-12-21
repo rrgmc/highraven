@@ -9,6 +9,7 @@
 namespace highraven
 {
 
+class AppToolBar;
 class DashboardActions;
 
 // A dashboard in a window of its own. Closing it, or "Put Back", puts the dashboard back in the
@@ -23,7 +24,8 @@ public:
                    QAction *about);
 
     QString dashboard() const { return m_dashboard; }
-    DashboardPage *takePage(); // before the window goes
+    DashboardPage *takePage();                        // before the window goes
+    AppToolBar *toolBar() const { return m_toolBar; } // null without a collector
 
 signals:
     // The user closed the window. Its owner takes the page and deletes the window.
@@ -35,6 +37,7 @@ protected:
 private:
     QString m_dashboard;
     DashboardActions *m_actions = nullptr;
+    AppToolBar *m_toolBar = nullptr;
     QPointer<DashboardPage> m_page;
 };
 
