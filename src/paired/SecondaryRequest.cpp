@@ -31,6 +31,23 @@ QString errorCodeOf(const PinnedAnswer &answer)
     return answer.json().value_or(QJsonObject()).value("error"_L1).toString();
 }
 
+// A secondary says so whatever is asked, with its switch for other computers off too
+// (docs/protocol.md, "Errors").
+bool isOfASecondary(const PinnedAnswer &answer)
+{
+    const QString code = errorCodeOf(answer);
+    return (answer.status == 409 && code == "read_only"_L1) ||
+           (answer.status == 503 && code == "others_off"_L1) ||
+           (answer.status < 300 &&
+            answer.json().value_or(QJsonObject()).value("role"_L1) == "secondary"_L1);
+}
+
+QString secondaryWords(const KnownCollector &collector)
+{
+    return CopiedFromAsk::tr("\"%1\" is a secondary itself, which is never copied from.")
+        .arg(collector.name);
+}
+
 QString messageOf(const PinnedAnswer &answer)
 {
     return answer.json().value_or(QJsonObject()).value("message"_L1).toString();
@@ -71,17 +88,14 @@ CopiedFromAsk::CopiedFromAsk(const KnownCollector &collector, std::chrono::milli
                 if (answer.result != PinnedAnswer::Result::Answered) {
                     emit answered(CopiedFrom::Silent,
                                   tr("\"%1\" does not answer now.").arg(collector.name));
+                } else if (isOfASecondary(answer)) {
+                    emit answered(CopiedFrom::Secondary, secondaryWords(collector));
                 } else if (answer.status == 404) {
                     emit answered(CopiedFrom::TooOld,
                                   tr("\"%1\" is too old to be copied from. Update it first.")
                                       .arg(collector.name));
                 } else if (answer.status >= 300) {
                     emit answered(CopiedFrom::Refused, refusalOf(collector, answer));
-                } else if (answer.json().value_or(QJsonObject()).value("role"_L1) ==
-                           "secondary"_L1) {
-                    emit answered(CopiedFrom::Secondary,
-                                  tr("\"%1\" is a secondary itself, which is never copied from.")
-                                      .arg(collector.name));
                 } else {
                     emit answered(CopiedFrom::Primary, {});
                 }
@@ -146,6 +160,10 @@ void SecondaryRequest::ask()
             &PinnedReply::finished, this, [this](const PinnedAnswer &answer) {
                 if (answer.result != PinnedAnswer::Result::Answered) {
                     again(tr("\"%1\" does not answer now.").arg(m_primary.name));
+                    return;
+                }
+                if (isOfASecondary(answer)) {
+                    emit failed(secondaryWords(m_primary));
                     return;
                 }
                 if (answer.status >= 300) {
