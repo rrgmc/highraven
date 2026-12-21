@@ -61,3 +61,8 @@ highraven_add_test(tst_movesecondary
     LIBRARIES highraven_test_support highraven_reporter_core highraven_secure
         highraven_collector_starter Qt6::Sql)
 set_tests_properties(tst_movesecondary PROPERTIES COST 50)
+highraven_add_test(tst_steppingdown
+    SOURCES tst_steppingdown.cpp CollectorPrograms.h
+    LIBRARIES highraven_test_support highraven_reporter_core highraven_secure highraven_paired
+        highraven_collector_starter Qt6::Sql)
+set_tests_properties(tst_steppingdown PROPERTIES COST 20)

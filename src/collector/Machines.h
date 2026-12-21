@@ -61,6 +61,15 @@ public:
     SuccessorMachines successorMachines(const Successor &primary) const;
     // The secondary's collector of that machine names itself. False when there is no such machine.
     bool nameCollector(qint64 id, const Successor &collector);
+    // The collector that the machine named, while it may be a secondary and holds a token for it.
+    std::optional<Successor> collectorOf(qint64 id) const;
+    // When it was paired; kNoTime for no such machine.
+    Time pairedAt(qint64 id) const;
+    // Whether the collector's own computer is paired with it: it has a Reporter beside it.
+    bool hasLocal() const;
+    // Grows the revision with no change of either list, as a primary that steps down does one last
+    // time (docs/protocol.md, "Stepping down"), so that its successor asks for the list again.
+    void growRevision();
 
     // Of a secondary: its primary's machines, as it gave them last. It accepts nobody by them while
     // it is a secondary.

@@ -37,6 +37,9 @@ const QList<ApiRoute> &apiRoutes()
         {"POST", u"/machines/this/secondary"_s, Machine},
         {"DELETE", u"/machines/this/secondary"_s, Machine},
         {"PUT", u"/machines/{id}/secondary"_s, Owner},
+        // Stepping down (docs/protocol.md, "Stepping down"): before the next, which would take it.
+        {"POST", u"/machines/this/primary"_s, Secondary},
+        {"PUT", u"/machines/{id}/primary"_s, Owner},
         {"DELETE", u"/machines/waiting/{id}"_s, Everything},
         {"DELETE", u"/machines/{id}"_s, Everything},
         {"GET", u"/pairing"_s, Owner},

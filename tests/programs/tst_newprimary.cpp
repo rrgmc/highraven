@@ -1,7 +1,8 @@
 // A secondary collector made the primary, as the app's Make This the Primary does it, with both
 // collectors as the real programs, on loopback and in folders of the test (docs/one-app.md, "When
 // the primary is gone for good"): it keeps what it copied, its settings are its own, and nothing of
-// it goes to the old primary any more, which is not told.
+// it goes to the old primary any more. That one is told later, once a minute, which
+// tst_replacedprimary covers.
 #include "CollectorPrograms.h"
 #include "collector/Events.h"
 #include "paired/PairedList.h"
@@ -251,8 +252,8 @@ void NewPrimaryTest::becomesThePrimary()
     QCOMPARE(settings["rules"_L1]["stuck"_L1].toString(), u"2h"_s);
     QVERIFY(laptop.ask("GET", "/forges/tokens").contains("tokens"_L1));
 
-    // The old primary is not told, and gets no mark: it is no primary of the laptop's collector
-    // any more. Far longer than a mark took above.
+    // The old primary gets no mark: it is no primary of the laptop's collector any more. Far longer
+    // than a mark took above.
     QCOMPARE(home.machines().first()["secondary"_L1].toString(), u"allowed"_s);
     QTest::qWait(int(std::max<qint64>(5000, 3 * markTook))); // to see that nothing arrives
     QVERIFY(!isArchived(home, one));

@@ -15,6 +15,8 @@ QJsonObject Machine::toJson() const
     put(json, "paired_at"_L1, pairedAt);
     put(json, "last_heard"_L1, lastHeard);
     put(json, "secondary"_L1, secondary);
+    put(json, "step_down"_L1, stepDown);
+    put(json, "took_place_at"_L1, tookPlaceAt);
     put(json, "from"_L1, from);
     return json;
 }
@@ -29,6 +31,8 @@ Machine Machine::fromJson(const QJsonObject &json)
     machine.pairedAt = timeAt(json, "paired_at"_L1);
     machine.lastHeard = timeAt(json, "last_heard"_L1);
     machine.secondary = json.value("secondary"_L1).toString();
+    machine.stepDown = json.value("step_down"_L1).toString();
+    machine.tookPlaceAt = timeAt(json, "took_place_at"_L1);
     machine.from = json.value("from"_L1).toString();
     return machine;
 }

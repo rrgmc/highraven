@@ -8,6 +8,7 @@
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
 #include "collector/SettingsDesk.h"
+#include "collector/StepDown.h"
 #include "collector/StoreError.h"
 #include "protocol/Json.h"
 #include "protocol/Machine.h"
@@ -89,6 +90,20 @@ HttpResponse unauthorized(const Access &access)
                       u"the collector's owner took back this secondary's token: delete what was "
                       "copied"_s)
             : failure(401, "unauthorized"_L1, u"the token is missing or wrong"_s);
+    response.headers.append(QHttpHeaders::WellKnownHeader::WWWAuthenticate, "Bearer");
+    return response;
+}
+
+// A token of a machine of a collector that stepped down (docs/protocol.md, "Stepping down"): the
+// machine moves to the one in its place after its user's yes, and stays paired here meanwhile.
+HttpResponse moved(const QJsonObject &movedTo)
+{
+    QJsonObject body{{"error"_L1, "moved"_L1},
+                     {"message"_L1, u"this collector has stepped down: \"%1\" took its place"_s.arg(
+                                        movedTo["primary"_L1]["name"_L1].toString())}};
+    for (auto it = movedTo.begin(); it != movedTo.end(); ++it)
+        body.insert(it.key(), it.value());
+    HttpResponse response = json(body, 401);
     response.headers.append(QHttpHeaders::WellKnownHeader::WWWAuthenticate, "Bearer");
     return response;
 }
@@ -252,6 +267,13 @@ bool makesASecondary(const HttpRequest &request)
            QJsonDocument::fromJson(request.body).object().value("allow"_L1) == QJsonValue(true);
 }
 
+HttpResponse readOnly(const Successor &primary, const QString &message)
+{
+    return json(
+        {{"error"_L1, "read_only"_L1}, {"message"_L1, message}, {"primary"_L1, primary.toJson()}},
+        409);
+}
+
 // A change on a secondary of what it copies from `primary`, or a request to copy from it.
 HttpResponse readOnly(const CollectorConfig::Primary &primary, bool isToCopy = false)
 {
@@ -260,11 +282,18 @@ HttpResponse readOnly(const CollectorConfig::Primary &primary, bool isToCopy = f
                    "from: ask \"%1\""_s.arg(primary.name)
                  : u"this collector is a secondary: these settings are copied from \"%1\", and "
                    "are changed there"_s.arg(primary.name);
-    return json({{"error"_L1, "read_only"_L1},
-                 {"message"_L1, message},
-                 {"primary"_L1, QJsonObject{{"name"_L1, primary.name},
-                                            {"fingerprint"_L1, primary.fingerprint.toString()}}}},
-                409);
+    return readOnly(Successor{primary.name, primary.fingerprint}, message);
+}
+
+// What a secondary's token still opens at a collector that stepped down: what its successor needs
+// to fetch the last list of machines, and to learn the answer.
+bool opensAfterSteppingDown(const HttpRequest &request)
+{
+    const QString &path = request.path;
+    return (request.method == "GET" &&
+            (path == "/stream"_L1 || path == "/successors/machines"_L1)) ||
+           (request.method == "PUT" && path == "/machines/this/collector"_L1) ||
+           (request.method == "POST" && path == "/machines/this/primary"_L1);
 }
 
 // The middle of "/sessions/<middle>/history". Session IDs and projects can hold slashes.
@@ -278,7 +307,8 @@ std::optional<QString> between(const QString &path, QLatin1StringView start, QLa
 } // namespace
 
 Api::Api(Board &board, LiveStream &stream, Machines &machines, PairingDesk &pairing,
-         ClaimDesk &claims, ForgeSettings &forges, SettingsDesk &settings, const QString &name)
+         ClaimDesk &claims, ForgeSettings &forges, SettingsDesk &settings, StepDown &stepDown,
+         const QString &name)
     : m_board(board),
       m_stream(stream),
       m_machines(machines),
@@ -286,6 +316,7 @@ Api::Api(Board &board, LiveStream &stream, Machines &machines, PairingDesk &pair
       m_claims(claims),
       m_forges(forges),
       m_settings(settings),
+      m_stepDown(stepDown),
       m_name(name),
       m_moves(machines)
 {
@@ -300,6 +331,9 @@ HttpServer::Admission Api::admit(const RequestHead &head, const QHostAddress &fr
 
 bool Api::isRefused(const Access &access) const
 {
+    // The one that took this collector's place learns the answer, and fetches the last list.
+    if (m_stepDown.isSteppedDown() && access.copySettings)
+        return false;
     return access.isOtherComputer && !m_settings.running().takesOthers();
 }
 
@@ -312,6 +346,8 @@ HttpResponse Api::healthz(const HttpRequest &request)
         const Access access = m_machines.accessOf(authorization, request.from.isLoopback());
         if (access.isNone())
             return unauthorized(access);
+        if (m_stepDown.hasMovedFor(access))
+            return moved(m_stepDown.movedTo());
         if (isRefused(access))
             return othersOff();
         mayAskSuccessors = mayCall(ApiCaller::SuccessorReader, access);
@@ -392,6 +428,10 @@ HttpResponse Api::answer(const HttpRequest &request)
         m_machines.accessOf(authorizationOf(request.headers), request.from.isLoopback());
     if (access.isNone())
         return unauthorized(access);
+    // Before anything else, also before a secondary that takes no other computers: so they learn
+    // where to go.
+    if (m_stepDown.hasMovedFor(access))
+        return moved(m_stepDown.movedTo());
     // However it came: a secondary listens on loopback alone then, which a forwarded port could
     // still reach.
     if (isRefused(access))
@@ -444,7 +484,12 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
     }
     if (!mayCall(meant->caller, access))
         return failure(403, "forbidden"_L1, u"this token does not allow that"_s);
-    if (const CollectorConfig &running = m_settings.running(); running.isSecondary()) {
+    if (auto refused = refusedForNewPrimary(request, access))
+        return std::move(*refused);
+    const bool isForSuccessor =
+        m_stepDown.isSteppedDown() && access.copySettings && opensAfterSteppingDown(request);
+    if (const CollectorConfig &running = m_settings.running();
+        running.isSecondary() && !isForSuccessor) {
         // Whoever asks: the app, the UI, or another computer. And a secondary is never copied
         // from, so there is no chain.
         if (access.copySettings || changesCopied(request))
@@ -518,6 +563,32 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
     if (path == "/successors"_L1 || path == "/successors/machines"_L1)
         return successorRoute(request);
     return noSuchPath();
+}
+
+std::optional<HttpResponse> Api::refusedForNewPrimary(const HttpRequest &request,
+                                                      const Access &access) const
+{
+    const auto newPrimary = m_stepDown.takesItsPlace();
+    if (!newPrimary)
+        return std::nullopt;
+    if (m_stepDown.isSteppedDown() && access.copySettings && !opensAfterSteppingDown(request)) {
+        return readOnly(*newPrimary,
+                        u"this collector has stepped down for \"%1\", and is not copied from any "
+                        "more: ask \"%1\""_s.arg(newPrimary->name));
+    }
+    // Its settings, whoever asks, and a secondary that it would make.
+    const bool changesSettings = changesCopied(request) ||
+                                 (request.path == "/settings"_L1 && request.method == "PUT") ||
+                                 makesASecondary(request);
+    if (!changesSettings)
+        return std::nullopt;
+    return readOnly(
+        *newPrimary,
+        m_stepDown.isSteppedDown()
+            ? u"this collector has stepped down for \"%1\": its settings are "
+              "changed there"_s.arg(newPrimary->name)
+            : u"\"%1\" took the place of this collector: answer on this computer "
+              "whether this one becomes its secondary, or is turned off"_s.arg(newPrimary->name));
 }
 
 // What this collector prepares for its secondaries to take its place (docs/protocol.md, "Moving to
@@ -798,17 +869,18 @@ HttpResponse Api::projectRoute(const HttpRequest &request)
 HttpResponse Api::machineRoute(const HttpRequest &request, const Access &access)
 {
     if (request.path == "/machines"_L1) {
-        return byMethod(request,
-                        {{"GET", [&] {
-                              QJsonObject list{
-                                  {"machines"_L1, toJsonArray(m_machines.list(access.machine))}};
-                              // Those of the primary that this one took the place of, which have
-                              // not moved here yet (docs/protocol.md, "A computer moving").
-                              if (const QList<Machine> waiting = m_machines.waiting();
-                                  !waiting.isEmpty() && replaces())
-                                  list.insert("waiting"_L1, toJsonArray(waiting));
-                              return json(list);
-                          }}});
+        return byMethod(request, {{"GET", [&] {
+                                       QList<Machine> machines = m_machines.list(access.machine);
+                                       m_stepDown.mark(machines);
+                                       QJsonObject list{{"machines"_L1, toJsonArray(machines)}};
+                                       // Those of the primary that this one took the place of,
+                                       // which have not moved here yet (docs/protocol.md, "A
+                                       // computer moving").
+                                       if (const QList<Machine> waiting = m_machines.waiting();
+                                           !waiting.isEmpty() && replaces())
+                                           list.insert("waiting"_L1, toJsonArray(waiting));
+                                       return json(list);
+                                   }}});
     }
     if (const auto position = between(request.path, "/machines/waiting/"_L1, ""_L1)) {
         bool isNumber = false;
@@ -832,6 +904,9 @@ HttpResponse Api::machineRoute(const HttpRequest &request, const Access &access)
                                        if (!collector) {
                                            refuse(u"no \"name\" and \"fingerprint\""_s);
                                        }
+                                       // The revision grew one last time.
+                                       if (m_stepDown.isSteppedDown())
+                                           return nothing();
                                        if (!m_machines.nameCollector(access.machine, *collector)) {
                                            throw RequestError(RequestError::Kind::NotFound,
                                                               u"there is no such machine"_s);
@@ -841,6 +916,8 @@ HttpResponse Api::machineRoute(const HttpRequest &request, const Access &access)
     }
     if (const auto which = between(request.path, "/machines/"_L1, "/secondary"_L1))
         return secondaryRoute(request, access, *which);
+    if (const auto which = between(request.path, "/machines/"_L1, "/primary"_L1))
+        return primaryRoute(request, access, *which);
     const QString name = request.path.sliced("/machines/"_L1.size());
     bool isNumber = false;
     // A machine does not know its own ID, and says "this" to leave.
@@ -898,6 +975,53 @@ HttpResponse Api::secondaryRoute(const HttpRequest &request, const Access &acces
                                        throw noSuchMachine();
                                    return json(machine->toJson());
                                }}});
+}
+
+// Stepping down (docs/protocol.md, "Stepping down"): a secondary asks for this collector's place,
+// and its owner answers.
+HttpResponse Api::primaryRoute(const HttpRequest &request, const Access &access,
+                               const QString &which)
+{
+    if (which == "this"_L1) {
+        return byMethod(request, {{"POST", [&] {
+                                       const QJsonObject body = bodyOf(request);
+                                       const QJsonValue value = body.value("since"_L1);
+                                       std::optional<Time> since;
+                                       if (value.isString())
+                                           since = timeFromText(value.toString());
+                                       if ((!value.isNull() && !value.isString()) ||
+                                           (since && !isSet(*since))) {
+                                           refuse(u"\"since\" is not null or a time"_s);
+                                       }
+                                       return json(m_stepDown.ask(access.machine, since).toJson());
+                                   }}});
+    }
+    bool isNumber = false;
+    const qint64 id = which.toLongLong(&isNumber);
+    if (!isNumber || id <= 0)
+        return noSuchPath();
+    return byMethod(
+        request,
+        {{"PUT", [&] {
+              const QJsonObject body = bodyOf(request);
+              const QJsonValue allow = body.value("allow"_L1);
+              const QJsonValue then = body.value("then"_L1);
+              if (!allow.isBool())
+                  refuse(u"\"allow\" is not true or false"_s);
+              if (allow.toBool() && then != QJsonValue("secondary"_L1) &&
+                  then != QJsonValue("off"_L1))
+                  refuse(u"\"then\" is not \"secondary\" or \"off\""_s);
+              QList<Machine> machines = m_machines.list();
+              const auto machine = std::ranges::find(machines, id, &Machine::id);
+              if (machine == machines.end()) {
+                  throw RequestError(RequestError::Kind::NotFound, u"there is no such machine"_s);
+              }
+              m_stepDown.answer(id, allow.toBool(),
+                                then == QJsonValue("secondary"_L1) ? StepDown::Then::Secondary
+                                                                   : StepDown::Then::Off);
+              m_stepDown.mark(machines);
+              return json(machine->toJson());
+          }}});
 }
 
 HttpResponse Api::pairingRoute(const HttpRequest &request)

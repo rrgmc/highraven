@@ -113,7 +113,11 @@ public:
     }
     // Deleted with its parent before the answer: the socket, closed as it goes, says so after the
     // timer has gone, and the parent is going too. Nothing is told then.
-    ~Request() override { m_socket.disconnect(this); }
+    ~Request() override
+    {
+        m_socket.disconnect(this);
+        m_answer = nullptr;
+    }
 
 private:
     void read()

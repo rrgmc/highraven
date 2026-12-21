@@ -44,6 +44,10 @@ public:
         // system's settings: for a collector that started at sign-in. Empty for none. On failure
         // gives false and says why in `error`.
         std::function<bool(QString *error)> appToSignIn;
+        // After the collector stepped down for another one (docs/protocol.md, "Stepping down"), it
+        // goes on for this long, so that the new primary learns the answer, and then starts again
+        // as that one's secondary, or stops for Off.
+        std::chrono::milliseconds afterSteppingDown = std::chrono::seconds(30);
     };
 
     // Starts the collector when its role is not Off, after the first start where it is one.
@@ -87,6 +91,9 @@ public:
     bool canPair() const;
     // The computers that report to it, besides this one, once it has said.
     std::optional<int> otherMachines() const { return m_starter.otherMachines(); }
+    // The secondary whose question to step down for it waits for this computer's user, as the
+    // collector said last (docs/protocol.md, "Stepping down"). Empty for none.
+    QString stepDownQuestion() const;
     // Its lines of the icon's menu; none when it is Off.
     TrayView view() const;
     // Asks the collector for its status again, for the next view; changed() follows.
@@ -98,6 +105,10 @@ signals:
 private:
     void firstStart();
     void startIfWanted();
+    // The collector stepped down, and wrote another role: that role, after a while.
+    void followStepDown();
+    // And this computer moves to the one in its place.
+    void moveAfterSteppingDown();
 
     const AppPaths m_paths;
     const Options m_options;
@@ -105,6 +116,7 @@ private:
     CollectorStarter m_starter;
     bool m_startAfterStop = false; // restarting
     QTimer m_afterEnd;
+    QTimer m_afterStepDown;
 };
 
 // The worse of the two views, with the lines of both.

@@ -33,6 +33,7 @@ highraven_add_library(highraven_collector_core
     PrimaryCopy.cpp PrimaryCopy.h
     PrimaryMarks.cpp PrimaryMarks.h
     QtHttpServer.cpp QtHttpServer.h
+    ReplacedPrimary.cpp ReplacedPrimary.h
     RequestGuard.cpp RequestGuard.h
     ServiceCommand.h
     ServiceInstall.cpp ServiceInstall.h
@@ -43,6 +44,7 @@ highraven_add_library(highraven_collector_core
     StateRules.cpp StateRules.h
     StatusCommand.cpp StatusCommand.h
     StatusNews.cpp StatusNews.h
+    StepDown.cpp StepDown.h
     Store.cpp Store.h
     StoreError.h
     Waits.cpp Waits.h)

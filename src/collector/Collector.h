@@ -2,6 +2,8 @@
 
 #include "collector/PrimaryConnection.h"
 #include "collector/PrimaryMarks.h"
+#include "collector/ReplacedPrimary.h"
+#include "collector/StepDown.h"
 #include "platform/core/Autostart.h"
 #include "platform/core/EcAppLog.h"
 #include "platform/core/InstanceLock.h"
@@ -56,6 +58,10 @@ public:
         PrimaryConnection::Timing primary = {};
         // And of the marks of sessions that go over it.
         PrimaryMarks::Timing marks = {};
+        // Of a primary that steps down, and of one that took another's place
+        // (docs/protocol.md, "Stepping down").
+        StepDown::Timing stepDown = {};
+        ReplacedPrimary::Timing replaced = {};
     };
     // The real ones, as far as this copy may have them.
     static Options systemOptions(const AppPaths &paths);
@@ -78,6 +84,7 @@ public:
     // Both are there once start() has taken the lock.
     PairingDesk &pairing() const { return *m_pairing; }
     Machines &machines() const { return *m_machines; }
+    StepDown &stepDown() const { return *m_stepDown; }
 
     // What it answers to {"do": "status"}, while it runs.
     QJsonObject status() const;
@@ -106,6 +113,8 @@ private:
     void takeShared(const CollectorConfig &config);
     // A secondary's: the connection to its primary, what it copies over it, and the marks.
     void copyFromPrimary(const CollectorConfig &config);
+    // A primary that took another's place: tells that one when it is back.
+    void tellReplaced(const CollectorConfig &config);
     void stopCopying();
     // This computer moved from the primary to `to`, which took its place: the collector copies
     // from that one now (docs/protocol.md, "The secondaries move").
@@ -127,6 +136,7 @@ private:
     std::unique_ptr<Board> m_board;
     std::unique_ptr<Machines> m_machines;
     std::unique_ptr<SettingsDesk> m_settings;
+    std::unique_ptr<StepDown> m_stepDown;
     std::unique_ptr<PairingDesk> m_pairing;
     std::unique_ptr<ForgePoller> m_forges;
     std::unique_ptr<ForgeSettings> m_forgeSettings;
@@ -142,7 +152,8 @@ private:
     std::unique_ptr<PrimaryCopy> m_primaryCopy;
     std::unique_ptr<PrimaryMarks> m_primaryMarks;
     std::unique_ptr<MachinesCopy> m_machinesCopy;
-    qint64 m_sentToPhone = 0; // the last notice
+    std::unique_ptr<ReplacedPrimary> m_replaced; // a primary that took another's place
+    qint64 m_sentToPhone = 0;                    // the last notice
     QTimer m_tick;
     QTimer m_guess; // for the moment at which a silent tool counts as waiting
     QTimer m_prune;

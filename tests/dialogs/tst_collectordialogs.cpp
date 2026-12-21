@@ -1,5 +1,6 @@
 #include "../paired/RunningCollector.h"
 #include "collector/CollectorConfig.h"
+#include "collector/StepDown.h"
 #include "dialogs/CollectorsDialog.h"
 #include "dialogs/ConnectDialog.h"
 #include "dialogs/ForgeTokenDialog.h"
@@ -96,6 +97,8 @@ private slots:
     void offersNoSecondaryOfASecondary();
     void machines();
     void allowsASecondaryLater();
+    void stepsDownForASecondary();
+    void closesWhileTheOwnerIsAsked();
     void tokens();
     void mistakesInAToken();
     void noPairingElsewhere();
@@ -554,6 +557,111 @@ void CollectorDialogsTest::allowsASecondaryLater()
     // Without the owner, there is no such button.
     MachinesDialog elsewhere(client.get(), u"Home"_s, {});
     QVERIFY(!elsewhere.findChild<QPushButton *>(u"secondary"_s));
+}
+
+// docs/protocol.md, "Stepping down": the owner's answer to a secondary that asks to take the
+// place of this collector.
+void CollectorDialogsTest::stepsDownForASecondary()
+{
+    RunningCollector collector(folder(u"this"_s), u"Home"_s);
+    pairWith(collector);
+    Machines &machines = collector->machines();
+    QVERIFY(machines.allowSecondary(1, true));
+    QVERIFY(machines.askSecondary(1));
+    const Successor laptop{u"Laptop"_s, Fingerprint::ofPublicKey("laptop's collector")};
+    QVERIFY(machines.nameCollector(1, laptop));
+    const auto client = ownerOf(collector);
+    MachinesDialog dialog(client.get(), u"Home"_s, [&] { return ownerOf(collector); });
+    dialog.setPause(200ms);
+    dialog.show();
+    auto *found = dialog.findChild<QTreeWidget *>(u"machines"_s);
+    QTRY_COMPARE(found->topLevelItemCount(), 1);
+    auto *stepDown = button(dialog, u"stepDown"_s);
+    QVERIFY(stepDown->isHidden()); // while nobody asks
+
+    QCOMPARE(collector->stepDown().ask(1, std::nullopt).kind, StepDown::State::Kind::Asked);
+    QTRY_VERIFY(found->topLevelItem(0)->text(0).contains("asks to become the primary"_L1));
+    QTRY_VERIFY(stepDown->isVisible());
+    QVERIFY(found->topLevelItem(0)->isSelected()); // the one that asks, as nothing was chosen
+    QVERIFY(stepDown->isEnabled());
+
+    // Without a computer of its own, it can only be turned off; Cancel changes nothing.
+    QString asked;
+    QStringList answers;
+    const auto look = [&](const QString &name, QMessageBox::ButtonRole role) {
+        auto *timer = new QTimer(qApp);
+        QObject::connect(timer, &QTimer::timeout, qApp, [=, &asked, &answers, tries = 0]() mutable {
+            for (QWidget *widget : QApplication::topLevelWidgets()) {
+                auto *box = qobject_cast<QMessageBox *>(widget);
+                if (!box || !box->isVisible() || box->objectName() != name)
+                    continue;
+                asked = box->text();
+                answers.clear();
+                QAbstractButton *chosen = nullptr;
+                for (QAbstractButton *one : box->buttons()) {
+                    answers << one->objectName();
+                    if (box->buttonRole(one) == role)
+                        chosen = one;
+                }
+                if (chosen)
+                    chosen->click();
+                tries = 1000;
+            }
+            if (++tries > 500)
+                timer->deleteLater();
+        });
+        timer->start(10);
+    };
+    look(u"confirmStepDown"_s, QMessageBox::RejectRole);
+    stepDown->click();
+    QVERIFY2(asked.contains("asks to become the primary in place of this one"_L1),
+             qPrintable(asked));
+    QVERIFY2(asked.contains("turned off"_L1), qPrintable(asked));
+    QVERIFY(!answers.contains(u"stepDownSecondary"_s));
+    QVERIFY(answers.contains(u"stepDownOff"_s));
+    QVERIFY(answers.contains(u"stepDownRefuse"_s));
+    // The Refuse button: the secondary is told no, and the question goes.
+    QTRY_VERIFY(!collector->stepDown().isSteppedDown());
+    QTRY_VERIFY(!found->topLevelItem(0)->text(0).contains("asks to become"_L1));
+    QTRY_VERIFY(stepDown->isHidden());
+
+    // Its own computer reports to it too: so it may become the secondary.
+    machines.add({u"home"_s, TokenHash::of("hrr_home"), TokenHash::of("hru_home"), true});
+    QCOMPARE(collector->stepDown().ask(1, std::nullopt).kind, StepDown::State::Kind::Refused);
+    QCOMPARE(collector->stepDown().ask(1, std::nullopt).kind, StepDown::State::Kind::Asked);
+    QTRY_VERIFY(stepDown->isVisible() && stepDown->isEnabled());
+    look(u"confirmStepDown"_s, QMessageBox::AcceptRole);
+    stepDown->click();
+    QVERIFY2(asked.contains("This one then becomes its secondary"_L1), qPrintable(asked));
+    QVERIFY(answers.contains(u"stepDownSecondary"_s));
+    QTRY_VERIFY(collector->stepDown().isSteppedDown());
+    QCOMPARE(collector->stepDown().status()["then"_L1].toString(), u"secondary"_s);
+    // The list says so once the answer is back.
+    QTRY_VERIFY(stepDown->isHidden());
+}
+
+// Closed while the answer to the owner's request is on its way: nothing is told of it.
+void CollectorDialogsTest::closesWhileTheOwnerIsAsked()
+{
+    RunningCollector collector(folder(u"this"_s), u"Home"_s);
+    pairWith(collector);
+    const auto client = ownerOf(collector);
+    auto dialog = std::make_unique<MachinesDialog>(client.get(), u"Home"_s,
+                                                   [&] { return ownerOf(collector); });
+    dialog->show();
+    auto *found = dialog->findChild<QTreeWidget *>(u"machines"_s);
+    QTRY_COMPARE(found->topLevelItemCount(), 1);
+    found->setCurrentItem(found->topLevelItem(0));
+    answerNext(u"confirmSecondary"_s, QMessageBox::AcceptRole);
+    button(*dialog, u"secondary"_s)->click();
+    // The request has gone, and nothing has answered it yet.
+    QVERIFY(dialog->findChild<PinnedClient *>(QString(), Qt::FindDirectChildrenOnly));
+    dialog.reset(); // which ends the request too
+    // Another one goes on as before.
+    MachinesDialog again(client.get(), u"Home"_s, [&] { return ownerOf(collector); });
+    again.show();
+    auto *listed = again.findChild<QTreeWidget *>(u"machines"_s);
+    QTRY_COMPARE(listed->topLevelItemCount(), 1);
 }
 
 void CollectorDialogsTest::tokens()

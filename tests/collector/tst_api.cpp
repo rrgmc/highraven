@@ -1169,6 +1169,8 @@ const QMap<QString, int> &whoMayAsk()
         {u"POST /machines/this/secondary"_s, Ui},
         {u"DELETE /machines/this/secondary"_s, Ui},
         {u"PUT /machines/{id}/secondary"_s, Owner},
+        {u"POST /machines/this/primary"_s, Secondary},
+        {u"PUT /machines/{id}/primary"_s, Owner},
         {u"DELETE /machines/waiting/{id}"_s, Ui | Owner},
         {u"DELETE /machines/{id}"_s, Ui | Owner},
         {u"GET /pairing"_s, Owner},

@@ -77,6 +77,7 @@ Collector::Collector(const AppPaths &paths, Options options, QObject *parent)
 
 Collector::~Collector()
 {
+    m_replaced.reset();
     stopCopying(); // before what it copies into
     m_tick.stop();
     m_guess.stop();
@@ -110,6 +111,7 @@ InstanceLock::Result Collector::start()
     if (taken != InstanceLock::Result::Taken)
         return taken;
     const auto fail = [this] {
+        m_replaced.reset();
         stopCopying();
         m_channel.reset();
         m_ntfy.reset();
@@ -118,6 +120,7 @@ InstanceLock::Result Collector::start()
         m_claims.reset();
         m_stream.reset();
         m_pairing.reset();
+        m_stepDown.reset();
         m_settings.reset();
         m_machines.reset();
         m_forgeSettings.reset();
@@ -153,6 +156,9 @@ InstanceLock::Result Collector::start()
     startClocks();
     if (config->isSecondary())
         copyFromPrimary(*config);
+    else if (config->role == CollectorConfig::Role::Primary && config->replaces &&
+             !config->replacedBy)
+        tellReplaced(*config);
     return taken;
 }
 
@@ -185,6 +191,20 @@ void Collector::copyFromPrimary(const CollectorConfig &config)
         QTimer::singleShot(0, this, [this, to] { followPrimary(to); });
     });
     m_primary->start();
+}
+
+// docs/protocol.md, "Stepping down": the old primary, when it is back, is told.
+void Collector::tellReplaced(const CollectorConfig &config)
+{
+    m_replaced =
+        std::make_unique<ReplacedPrimary>(m_paths, *config.replaces, m_identity->fingerprint(),
+                                          Board::defaultSettings().clock, m_options.replaced);
+    connect(m_replaced.get(), &ReplacedPrimary::stateChanged, this, [this] {
+        qInfo("telling \"%s\" that this collector took its place: %s",
+              qPrintable(m_replaced->status().value("name"_L1).toString()),
+              qPrintable(m_replaced->status().value("state"_L1).toString()));
+    });
+    m_replaced->start();
 }
 
 void Collector::stopCopying()
@@ -286,8 +306,12 @@ void Collector::open(const CollectorConfig &config)
             &LiveStream::tellSuccessors);
     connect(m_settings.get(), &SettingsDesk::changed, m_stream.get(), &LiveStream::tellSettings);
     m_claims = std::make_unique<ClaimDesk>(ClaimDesk::Timing());
+    m_stepDown = std::make_unique<StepDown>(m_paths, *m_machines, config, settings.clock,
+                                            m_options.stepDown);
+    connect(m_stepDown.get(), &StepDown::steppedDown, m_stream.get(),
+            [this] { m_stream->moveAway(m_stepDown->movedTo()); });
     m_api = std::make_unique<Api>(*m_board, *m_stream, *m_machines, *m_pairing, *m_claims,
-                                  *m_forgeSettings, *m_settings, config.name);
+                                  *m_forgeSettings, *m_settings, *m_stepDown, config.name);
     m_server = std::make_unique<QtHttpServer>(
         [this](const HttpRequest &request) { return m_api->answer(request); },
         [this](const RequestHead &head, const QHostAddress &from) {
@@ -531,6 +555,12 @@ QJsonObject Collector::status() const
     // And of its marks of sessions.
     if (m_primaryMarks)
         status.insert("marks"_L1, m_primaryMarks->status());
+    // A secondary that asks this one to step down, or the one that it stepped down for
+    // (docs/protocol.md, "Stepping down").
+    if (const QJsonObject stepDown = m_stepDown->status(); !stepDown.isEmpty())
+        status.insert("step_down"_L1, stepDown);
+    if (m_replaced)
+        status.insert("replaces"_L1, m_replaced->status());
     QString error = m_clockError;
     try {
         const QList<Session> sessions = m_board->sessions(false);

@@ -58,35 +58,45 @@ bool readPrimary(const QJsonObject &json, CollectorConfig &config, QString &erro
     return true;
 }
 
-// "replaces": {"name", "fingerprint", "since"}, which Make This the Primary writes.
-bool readReplaces(const QJsonObject &json, CollectorConfig &config, QString &error)
+// "replaces" or "replaced_by": {"name", "fingerprint", "since"}, and "at" for the second.
+bool readReplacement(const QJsonObject &json, QLatin1StringView key,
+                     std::optional<CollectorConfig::Replacement> &into, QString &error)
 {
-    const QJsonValue value = json.value("replaces"_L1);
+    const QJsonValue value = json.value(key);
     if (value.isUndefined() || value.isNull()) {
-        config.replaces.reset();
+        into.reset();
         return true;
     }
     const QJsonObject object = value.toObject();
-    const QString name = object.value("name"_L1).toString().trimmed();
+    CollectorConfig::Replacement replacement;
+    replacement.name = object.value("name"_L1).toString().trimmed();
     const auto fingerprint = Fingerprint::fromString(object.value("fingerprint"_L1).toString());
-    const Time since = timeFromText(object.value("since"_L1).toString());
-    if (!value.isObject() || !isShownName(name) || name.isEmpty() || !fingerprint ||
-        !isSet(since)) {
-        error = u"\"replaces\" is not the collector that this one took the place of, with its "
-                "\"name\", its \"fingerprint\" and \"since\""_s;
+    replacement.since = timeFromText(object.value("since"_L1).toString());
+    const QJsonValue at = object.value("at"_L1);
+    if (!at.isUndefined())
+        replacement.at = timeFromText(at.toString());
+    if (!value.isObject() || !isShownName(replacement.name) || replacement.name.isEmpty() ||
+        !fingerprint || !isSet(replacement.since) ||
+        (!at.isUndefined() && !isSet(replacement.at))) {
+        error = u"\"%1\" is not a collector with its \"name\", its \"fingerprint\" and "
+                "\"since\""_s.arg(key);
         return false;
     }
-    config.replaces = CollectorConfig::Replaces{name, *fingerprint, since};
+    replacement.fingerprint = *fingerprint;
+    into = replacement;
     return true;
 }
 
 } // namespace
 
-QJsonObject CollectorConfig::Replaces::toJson() const
+QJsonObject CollectorConfig::Replacement::toJson() const
 {
-    return {{"name"_L1, name},
-            {"fingerprint"_L1, fingerprint.toString()},
-            {"since"_L1, timeToText(since)}};
+    QJsonObject json{{"name"_L1, name},
+                     {"fingerprint"_L1, fingerprint.toString()},
+                     {"since"_L1, timeToText(since)}};
+    if (isSet(at))
+        json.insert("at"_L1, timeToText(at));
+    return json;
 }
 
 QString CollectorConfig::listensOn() const
@@ -166,7 +176,8 @@ std::optional<CollectorConfig> CollectorConfig::parsed(const QJsonObject &json,
     config.role = *role;
     if (!readPrimary(json, config, error))
         return std::nullopt;
-    if (!readReplaces(json, config, error))
+    if (!readReplacement(json, "replaces"_L1, config.replaces, error) ||
+        !readReplacement(json, "replaced_by"_L1, config.replacedBy, error))
         return std::nullopt;
     if (config.isSecondary() && !config.primary) {
         error = u"a \"secondary\" needs the \"primary\" that it copies from"_s;
@@ -282,6 +293,29 @@ bool CollectorConfig::change(const AppPaths &paths, const CollectorConfig &befor
     });
     if (json == *file)
         return true;
+    return parsed(json, defaults(paths), error) &&
+           ensurePrivateFolder(paths.dataFolder(App::Collector), &error) &&
+           writePrivateFile(paths.configFile(App::Collector), QJsonDocument(json).toJson(), &error);
+}
+
+bool CollectorConfig::stepDown(const AppPaths &paths, const Replacement &by, bool toSecondary,
+                               QString &error)
+{
+    if (!load(paths, error))
+        return false;
+    const auto file = read(paths, error);
+    if (!file)
+        return false;
+    QJsonObject json = *file;
+    json.insert("replaced_by"_L1, by.toJson());
+    json.insert("role"_L1, toSecondary ? "secondary"_L1 : "off"_L1);
+    if (toSecondary) {
+        json.insert("primary"_L1, QJsonObject{{"name"_L1, by.name},
+                                              {"fingerprint"_L1, by.fingerprint.toString()}});
+    }
+    // As a secondary takes only its own computer at first (docs/one-app.md, "A secondary for other
+    // computers").
+    json.remove("other_computers"_L1);
     return parsed(json, defaults(paths), error) &&
            ensurePrivateFolder(paths.dataFolder(App::Collector), &error) &&
            writePrivateFile(paths.configFile(App::Collector), QJsonDocument(json).toJson(), &error);

@@ -191,6 +191,26 @@ std::optional<QList<Machine>> machinesOf(OwnerConnection &collector)
         answer.json().value_or(QJsonObject()).value("machines"_L1).toArray());
 }
 
+// The one that `which` names, by its number or its name, or else why not.
+std::optional<Machine> machineNamed(const QList<Machine> &machines, const QString &which,
+                                    QString &why)
+{
+    QList<Machine> meant;
+    std::copy_if(machines.begin(), machines.end(), std::back_inserter(meant),
+                 [&which](const Machine &machine) {
+                     return machine.name == which || QString::number(machine.id) == which;
+                 });
+    if (meant.isEmpty()) {
+        why = u"no paired machine is called \"%1\""_s.arg(which);
+        return std::nullopt;
+    }
+    if (meant.size() > 1) {
+        why = u"more than one machine is called \"%1\": give its number"_s.arg(which);
+        return std::nullopt;
+    }
+    return meant.first();
+}
+
 } // namespace
 
 int pairAMachine(const AppPaths &paths)
@@ -213,11 +233,17 @@ int printMachines(const AppPaths &paths)
                                                   .toLocalTime()
                                                   .toString(u"yyyy-MM-dd hh:mm"_s))
                 : u"never heard from"_s;
-        const QString secondary =
-            machine.secondary == "allowed"_L1 ? u", a secondary"_s
-            : machine.secondary == "asked"_L1
-                ? u", asks to work as a secondary (machines allow-secondary)"_s
-                : QString();
+        QString secondary = machine.secondary == "allowed"_L1 ? u", a secondary"_s
+                            : machine.secondary == "asked"_L1
+                                ? u", asks to work as a secondary (machines allow-secondary)"_s
+                                : QString();
+        if (machine.stepDown == "asked"_L1)
+            secondary += u", asks to become the primary in place of this one (step-down)"_s;
+        else if (machine.stepDown == "took_place"_L1)
+            secondary += u", took the place of this one on %1 (step-down)"_s.arg(
+                QDateTime::fromStdTimePoint(machine.tookPlaceAt)
+                    .toLocalTime()
+                    .toString(u"yyyy-MM-dd"_s));
         printLine(u"%1  %2%3, %4%5"_s.arg(machine.id, 3)
                       .arg(machine.name, machine.isLocal ? u" (this computer)"_s : QString(), heard,
                            secondary));
@@ -242,16 +268,11 @@ int changeMachine(const AppPaths &paths, MachineChange change, const QString &wh
     const auto machines = machinesOf(collector);
     if (!machines)
         return notAnswered(collector);
-    QList<Machine> meant;
-    std::copy_if(machines->begin(), machines->end(), std::back_inserter(meant),
-                 [&which](const Machine &machine) {
-                     return machine.name == which || QString::number(machine.id) == which;
-                 });
-    if (meant.isEmpty())
-        return failed(u"no paired machine is called \"%1\""_s.arg(which));
-    if (meant.size() > 1)
-        return failed(u"more than one machine is called \"%1\": give its number"_s.arg(which));
-    const Machine &machine = meant.first();
+    QString why;
+    const auto named = machineNamed(*machines, which, why);
+    if (!named)
+        return failed(why);
+    const Machine &machine = *named;
     const QByteArray path = "/machines/" + QByteArray::number(machine.id);
     const bool removes = change == MachineChange::Remove;
     const PinnedAnswer answer =
@@ -279,6 +300,54 @@ int changeMachine(const AppPaths &paths, MachineChange change, const QString &wh
                       "GitLab: revoke them there too"_s);
         }
         break;
+    }
+    return 0;
+}
+
+bool isStepDownAnswer(const QString &word)
+{
+    return word == "secondary"_L1 || word == "off"_L1 || word == "refuse"_L1;
+}
+
+int stepDown(const AppPaths &paths, const QString &which, const QString &then)
+{
+    OwnerConnection collector(paths);
+    const auto machines = machinesOf(collector);
+    if (!machines)
+        return notAnswered(collector);
+    QString why;
+    const auto machine = machineNamed(*machines, which, why);
+    if (!machine)
+        return failed(why);
+    if (machine->stepDown.isEmpty()) {
+        return failed(u"\"%1\" does not ask this collector to step down"_s.arg(machine->name));
+    }
+    // A collector with no Reporter beside it has no computer that could move, so it can only be
+    // turned off.
+    const bool hasOwnComputer = std::ranges::any_of(*machines, &Machine::isLocal);
+    const QString answer = !then.isEmpty() ? then : hasOwnComputer ? u"secondary"_s : u"off"_s;
+    const bool allows = answer != "refuse"_L1;
+    QJsonObject body{{"allow"_L1, allows}};
+    if (allows)
+        body.insert("then"_L1, answer);
+    const PinnedAnswer given =
+        collector.ask("PUT", "/machines/" + QByteArray::number(machine->id) + "/primary", body);
+    if (given.status == 0)
+        return notAnswered(collector);
+    if (given.status != 200)
+        return failed(messageOf(given));
+    if (!allows) {
+        printLine(u"Refused: \"%1\" stays a secondary of this collector."_s.arg(machine->name));
+    } else if (answer == "secondary"_L1) {
+        printLine(
+            u"This collector has stepped down for the collector of \"%1\", and becomes its "
+            "secondary. Its machines are told to move there. The app that runs it starts "
+            "it again as a secondary; one that runs by itself, stop it and start it again."_s.arg(
+                machine->name));
+    } else {
+        printLine(u"This collector has stepped down for the collector of \"%1\", and is to be "
+                  "turned off. Its machines are told to move there. The app that runs it stops "
+                  "it; one that runs by itself, stop it."_s.arg(machine->name));
     }
     return 0;
 }

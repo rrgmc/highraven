@@ -23,6 +23,11 @@ struct Machine {
     // yet: that primary's name (docs/protocol.md, "A computer moving"). Its ID is then its place in
     // the list of those, which GET /machines gives as `waiting`.
     QString from{};
+    // Whether its collector asks this one to step down for it (docs/protocol.md, "Stepping down"):
+    // "asked" while it is still to be made the primary, "took_place" once it was made one, or empty
+    // for neither.
+    QString stepDown{};
+    Time tookPlaceAt{}; // of "took_place": since when
 
     QJsonObject toJson() const;
     static Machine fromJson(const QJsonObject &json);
