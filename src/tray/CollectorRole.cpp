@@ -49,7 +49,10 @@ CollectorRoleFile readCollectorRole(const AppPaths &paths)
     read.stated = !role.isUndefined();
     read.name = json->value("name"_L1).toString().trimmed();
     read.role = role.isUndefined() || role == QJsonValue("off"_L1) ? CollectorRole::Off
+                : role == QJsonValue("secondary"_L1)               ? CollectorRole::Secondary
                                                                    : CollectorRole::Primary;
+    if (read.role == CollectorRole::Secondary)
+        read.primary = json->value("primary"_L1)["name"_L1].toString().trimmed();
     return read;
 }
 
@@ -66,7 +69,9 @@ bool writeCollectorRole(const AppPaths &paths, CollectorRole role, QString *erro
         !QFile::exists(paths.configFile(App::Collector)))
         return true;
     QJsonObject changed = *json;
-    changed.insert("role"_L1, role == CollectorRole::Off ? "off"_L1 : "primary"_L1);
+    changed.insert("role"_L1, role == CollectorRole::Off         ? "off"_L1
+                              : role == CollectorRole::Secondary ? "secondary"_L1
+                                                                 : "primary"_L1);
     if (changed == *json)
         return true;
     // It can hold tokens.

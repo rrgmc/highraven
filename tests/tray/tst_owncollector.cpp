@@ -118,8 +118,11 @@ void OwnCollectorTest::roleFromTheFile_data()
                          << true << false;
     QTest::newRow("primary") << QByteArray(R"({"role": "primary", "name": " Home "})")
                              << CollectorRole::Primary << u"Home"_s << true << false;
+    QTest::newRow("secondary")
+        << QByteArray(R"({"role": "secondary", "primary": {"name": "Home", "fingerprint": "x"}})")
+        << CollectorRole::Secondary << QString() << true << false;
     // Of a newer app: it runs.
-    QTest::newRow("unknown") << QByteArray(R"({"role": "secondary"})") << CollectorRole::Primary
+    QTest::newRow("unknown") << QByteArray(R"({"role": "tertiary"})") << CollectorRole::Primary
                              << QString() << true << false;
     QTest::newRow("not JSON") << QByteArray("{") << CollectorRole::Off << QString() << false
                               << true;
@@ -143,6 +146,7 @@ void OwnCollectorTest::roleFromTheFile()
     QCOMPARE(read.name, name);
     QCOMPARE(read.stated, stated);
     QCOMPARE(!read.error.isEmpty(), wrong);
+    QCOMPARE(read.primary, role == CollectorRole::Secondary ? u"Home"_s : QString());
 }
 
 void OwnCollectorTest::writesTheRole()

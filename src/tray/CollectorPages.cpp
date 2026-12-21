@@ -9,11 +9,13 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDateTime>
 #include <QFormLayout>
 #include <QHostAddress>
 #include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QNetworkInterface>
 #include <QPushButton>
 #include <QSpinBox>
@@ -52,6 +54,9 @@ CollectorPages::CollectorPages(PagedDialog &window, QFormLayout *own, const AppP
     addLimits();
     for (QWidget *form : std::as_const(m_forms))
         form->setEnabled(false);
+    for (QLabel *copied : std::as_const(m_copied))
+        copied->hide();
+    m_ntfyUnused->hide();
     load();
 }
 
@@ -80,6 +85,11 @@ void CollectorPages::addOwn(QFormLayout *form)
             m_listen->addItem(tr("only %1").arg(address.toString()), address.toString());
     }
     form->addRow(tr("&Reached from:"), m_listen);
+    m_listenHere = dialogs::makeText(
+        page, u"listenHere"_s,
+        tr("A secondary is reached from this computer only, whatever this says."));
+    m_listenHere->hide();
+    form->addRow(m_listenHere);
 
     m_port = new QSpinBox(page);
     m_port->setObjectName(u"port"_s);
@@ -127,6 +137,8 @@ void CollectorPages::addNotifications()
                          tr("What you are told of. Whether a computer shows it at all is set in "
                             "its Reporter."));
     QWidget *page = form->parentWidget();
+    m_copied << dialogs::makeText(page, u"copiedNotifications"_s);
+    form->addRow(m_copied.last());
     const auto addKind = [&](const QString &name, const QString &text, bool NoticeRules::*value) {
         auto *box = new QCheckBox(text, page);
         box->setObjectName(name);
@@ -176,6 +188,11 @@ void CollectorPages::addNotifications()
     m_ntfyToken->setObjectName(u"ntfyToken"_s);
     m_ntfyToken->setEchoMode(QLineEdit::Password);
     form->addRow(tr("Token f&or ntfy:"), m_ntfyToken);
+    m_ntfyUnused = dialogs::makeText(
+        page, u"ntfyUnused"_s,
+        tr("Only the primary sends to ntfy, or both would. This one keeps its address, for when it "
+           "is the primary."));
+    form->addRow(m_ntfyUnused);
 
     const auto follow = [this, needs, guess] {
         guess->setEnabled(needs->isChecked());
@@ -194,6 +211,8 @@ void CollectorPages::addLimits()
         tr("Sessions are never deleted. Their events are, for good, after the time in the last "
            "line."));
     QWidget *page = form->parentWidget();
+    m_copied << dialogs::makeText(page, u"copiedLimits"_s);
+    form->addRow(m_copied.last());
     const auto add = [&](const QString &name, const QString &text, const QString &whenNone,
                          Rules::Duration Rules::*value, const QString &more = {}) {
         auto *field = new DurationField(whenNone, page);
@@ -311,20 +330,53 @@ void CollectorPages::showSettings()
 
     for (QWidget *form : std::as_const(m_forms))
         form->setEnabled(true);
+    showCopied();
     update();
     emit loaded();
+}
+
+// docs/one-app.md, "What is copied": the secondary refuses every change of it, and ntfy is its own.
+void CollectorPages::showCopied()
+{
+    const bool isCopy = m_shared->isSecondary();
+    if (isCopy) {
+        for (const Kind &kind : std::as_const(m_kinds))
+            kind.box->setEnabled(false);
+        const QList<QWidget *> fields{m_after, m_guessAfter, m_computers, m_listen};
+        for (QWidget *field : fields)
+            field->setEnabled(false);
+        for (const Limit &limit : std::as_const(m_limits))
+            limit.field->setEnabled(false);
+    }
+    const QString primary = m_shared->primary ? m_shared->primary->name : QString();
+    QString text = tr("Copied from the primary, \"%1\": change these there.").arg(primary);
+    text += u' ';
+    text += isSet(m_shared->copiedAt)
+                ? tr("Last copied %1.")
+                      .arg(QLocale().toString(
+                          QDateTime::fromStdTimePoint(m_shared->copiedAt).toLocalTime(),
+                          QLocale::ShortFormat))
+                : tr("Not copied yet.");
+    for (QLabel *copied : std::as_const(m_copied)) {
+        copied->setText(text);
+        copied->setVisible(isCopy);
+    }
+    m_ntfyUnused->setVisible(isCopy);
+    m_listenHere->setVisible(isCopy);
 }
 
 // Only what differs from what the collector said, so that what others change meanwhile stays.
 QJsonObject CollectorPages::sharedChanges() const
 {
     QJsonObject changes;
+    // A secondary refuses them, whatever they are.
+    const bool isCopy = m_shared->isSecondary();
     Rules rules = m_shared->rules;
     for (const Limit &limit : m_limits)
         rules.*(limit.value) = limit.field->value();
     QJsonObject rulesChanged;
     rules.writeChanges(m_shared->rules, rulesChanged);
-    if (!rulesChanged.isEmpty())
+    if (!rulesChanged.isEmpty() && !isCopy)
         changes.insert("rules"_L1, rulesChanged);
 
     NoticeRules notices = m_shared->notices;
@@ -336,7 +388,7 @@ QJsonObject CollectorPages::sharedChanges() const
                                                          : NoticeRules::Computers::InUse;
     QJsonObject noticesChanged;
     notices.writeChanges(m_shared->notices, noticesChanged);
-    if (!noticesChanged.isEmpty())
+    if (!noticesChanged.isEmpty() && !isCopy)
         changes.insert("notify"_L1, noticesChanged);
 
     QJsonObject ntfy;
