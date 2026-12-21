@@ -42,6 +42,7 @@ struct SessionRow {
     bool showsCategory = true;
     bool showsTasks = true;
     bool showsSummary = true;
+    bool showsRepositories = true;
 
     // The category of the group that it is in, or is: what a session dropped here gets.
     std::optional<qint64> category;

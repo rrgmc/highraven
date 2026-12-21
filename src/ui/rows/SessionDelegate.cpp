@@ -40,6 +40,14 @@ bool hasSummary(const SessionRow &row)
     return row.showsSummary && !row.session->session.summary.isEmpty() && !hasStep(row);
 }
 
+// The lines of its repositories and branches, unless the list hides them.
+int repoLines(const SessionRow &row)
+{
+    return row.showsRepositories
+               ? SessionParts::repoLines(row.session->session, SessionParts::Repos::Active)
+               : 0;
+}
+
 // Under the title, so that the titles and what belongs to them are one block.
 int textLeft(const SessionRow &row)
 {
@@ -63,8 +71,7 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
         return style.lineHeight() + 2 * kPadding;
     const Session &session = row->session->session;
     const int small = (viewWidth < kNarrow ? 1 : 0) + (hasQuestion(session) ? 1 : 0) +
-                      (hasStep(*row) || hasSummary(*row) ? 1 : 0) +
-                      SessionParts::repoLines(session, SessionParts::Repos::Active);
+                      (hasStep(*row) || hasSummary(*row) ? 1 : 0) + repoLines(*row);
     return 2 * kPadding + style.lineHeight() + small * style.smallLineHeight();
 }
 
@@ -263,7 +270,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
                 badge->toolTip = tr("This summary was asked for");
         }
     }
-    const int repos = SessionParts::repoLines(session, SessionParts::Repos::Active);
+    const int repos = repoLines(row);
     for (int i = 0; i < repos; ++i) {
         RowLine repo = nextLine();
         SessionParts::addRepoLine(repo, session, SessionParts::Repos::Active, i, now);
