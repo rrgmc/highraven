@@ -391,7 +391,7 @@ Done when, with a primary, a secondary and a third computer as the real programs
 
 ## M19 Hours settings and idle
 
-The main aim of the tool is to see at a glance which sessions depend on me and which do not. Today a finished turn reads "Your turn", though it asked nothing and may never get another prompt, and the Hours panel counts it as waiting on me. M19 makes a finished turn idle, in its words and in its time, then gives the Hours panel settings for what it counts as time and which sessions it lists in an hour.
+The main aim of the tool is to see at a glance which sessions depend on me and which do not. Today a finished turn reads "Your turn", though it asked nothing and may never get another prompt, and the Hours panel counts it as waiting on me. M19 makes a finished turn idle, in its words and in its time, then gives the Hours panel settings for what it counts as time and which sessions it lists in an hour. It follows M18.
 
 **Every text that M19 adds or changes says what I see and decide, never the name of a state.** That holds for the tooltips below and for the labels and tooltips of the Hours settings.
 
