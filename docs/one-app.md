@@ -1,6 +1,6 @@
 # One app, and secondary collectors
 
-Status: design, written 2026-12-20. **[M14](milestones.md#m14-one-app) is built** (December 2026): one app, settings through the API, the class that starts the collector, the first start after the upgrade, and the installers. Where the build differs from the plan, this document says so, marked *As built*. [M15](milestones.md#m15-secondary-collector), [M16](milestones.md#m16-a-secondary-for-other-computers) and [M17](milestones.md#m17-moving-to-a-new-primary) are not built. The other documents describe what there is; each milestone corrects them.
+Status: design, written 2026-12-20. **[M14](milestones.md#m14-one-app) is built** (December 2026): one app, settings through the API, the class that starts the collector, the first start after the upgrade, and the installers. Where the build differs from the plan, this document says so, marked *As built*. Of [M15](milestones.md#m15-secondary-collector) the role is built: `"secondary"` with its primary in `config.json`, the [read-only](#what-is-copied) copied settings (409 `read_only`) and listening on loopback alone; the rest of it, [M16](milestones.md#m16-a-secondary-for-other-computers) and [M17](milestones.md#m17-moving-to-a-new-primary) are not built. The other documents describe what there is; each milestone corrects them.
 
 **Why.** A laptop away from home needs [a collector of its own](design.md#several-collectors). That works today, but it is a second app to install, start and set up, with an icon that is seldom used and settings that differ from those at home. So:
 
@@ -54,7 +54,7 @@ Status: design, written 2026-12-20. **[M14](milestones.md#m14-one-app) is built*
 - The menu: High Raven, **Connect to a Collector…**, **Pair a Machine…** where others can pair, **Pause tracking**, **Settings…** and **Stop**.
   - *As built:* **Pair a Machine…** shows while the collector runs and listens beyond loopback, which its `status` now says (`local_only`). **Stop** reads **Stop Reporter and Collector** while the role is not Off.
 - One settings window. Reporter's pages come first: General, Coding Agents, Summaries. Then **Collector**, with the role and this computer's own settings of it, and while it is not Off: Paired Machines, GitHub and GitLab, Notifications, Time Limits.
-  - *As built:* the page **Collector** has the role, Primary or Off until M15, the collector's state, and its name, address and port. Changing the role starts or stops the collector at **OK**, and a change that needs a restart restarts it.
+  - *As built:* the page **Collector** has the role, Primary or Off, and Secondary only for a collector that is one already (until M15 step 7), the collector's state, and its name, address and port. Changing the role starts or stops the collector at **OK**, and a change that needs a restart restarts it.
 - On a secondary the copied pages are shown in grey, with the name of the primary and when they were last copied.
 
 ### Settings through the API
@@ -69,7 +69,7 @@ The collector's settings window changes the collector in its own process today. 
 
 The categories, the names of accounts and the tokens keep [the requests they have](protocol.md#api). The stream gets an event `settings`, empty: they have changed.
 
-*As built:* `PUT /settings/own` takes only `primary` as the role until M15. The app does not send the role through it: an Off collector is not running to answer. The role is kept as `role` in the collector's own `config.json`, which the app reads and writes itself, so it knows the role while no collector runs. It changes only that key, and leaves the rest of the file as it is.
+*As built:* `PUT /settings/own` takes only the role there is, or `primary` on a collector that is not a secondary: becoming a secondary or the primary is not done through it. The app does not send the role through it: an Off collector is not running to answer. The role is kept as `role` in the collector's own `config.json`, which the app reads and writes itself, so it knows the role while no collector runs. It changes only that key, and leaves the rest of the file as it is.
 
 ### From the two apps of today
 

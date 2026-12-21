@@ -193,6 +193,8 @@ void CollectorClient::take(const EventStreamParser::Message &message)
     } else if (message.event == "forges") {
         emit forgeTroublesChanged(
             fromJsonArray<ForgeTrouble>(data.value(QLatin1StringView("troubles")).toArray()));
+    } else if (message.event == "settings") {
+        emit settingsChanged();
     } else if (message.event == "removed") {
         closeStream();
         m_wait = m_timing.lastRetry;

@@ -17,7 +17,8 @@ namespace highraven
 {
 
 // The accounts that the collector's sessions run under, with where each is signed in, to give them
-// names. It follows the collector, also in what another computer changes meanwhile.
+// names. It follows the collector, also in what another computer changes meanwhile. On a secondary
+// it only shows them, and says where they are named.
 class AccountsDialog : public QDialog
 {
     Q_OBJECT
@@ -46,6 +47,7 @@ private:
     QLineEdit *m_name = nullptr;
     QPushButton *m_save = nullptr;
     QLabel *m_problem = nullptr;
+    QLabel *m_copied = nullptr; // why no name can be changed
 };
 
 } // namespace highraven

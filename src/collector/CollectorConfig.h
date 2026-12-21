@@ -6,6 +6,8 @@
 #include "protocol/NoticeRules.h"
 #include "protocol/NtfyAddress.h"
 #include "protocol/Rules.h"
+#include "protocol/Time.h"
+#include "secure/Fingerprint.h"
 
 #include <QJsonObject>
 
@@ -18,9 +20,24 @@ namespace highraven
 // (collector/SettingsDesk.h):
 //   {"name": "Home", "listen": "127.0.0.1", "port": 47611, "rules": {"stuck": "20m"},
 //    "notify": {"error": true}, "ntfy": {"address": "http://ntfy.example/topic", "token": "…"},
-//    "forges": [{"host": "github.com", "kind": "github", "token": "…"}]}
+//    "forges": [{"host": "github.com", "kind": "github", "token": "…"}],
+//    "role": "secondary", "primary": {"name": "Home", "fingerprint": "…", "copied_at": "…"}}
 // It can hold tokens, so only its owner may read it: reading it sees to that.
 struct CollectorConfig {
+    // docs/one-app.md, "Primary and secondary". The one app keeps it, and starts no collector while
+    // it is Off; one that is started all the same works as a primary.
+    enum class Role {
+        Primary, // also for a file without a role, so that servers and containers stay as they are
+        Secondary,
+        Off,
+    };
+    // The collector that a secondary copies its settings from, and from no other.
+    struct Primary {
+        Fingerprint fingerprint;
+        QString name;
+        Time copiedAt = kNoTime; // when its settings were copied last; never yet
+    };
+
     QString name; // what machines show for it; the computer's name by default
     // The one address to listen on, besides this computer's own. Empty for every address. A test
     // copy listens on this computer only, unless the file says another.
@@ -31,6 +48,13 @@ struct CollectorConfig {
     NtfyAddress ntfy; // empty sends nothing there
     ForgeConfig forges;
     EcAppLogSettings ecapplog; // off by default
+    Role role = Role::Primary;
+    std::optional<Primary> primary; // always there for a secondary
+
+    bool isSecondary() const { return role == Role::Secondary; }
+    // Where it listens, as `listen` says it: a secondary on this computer alone, whatever `listen`
+    // says (docs/one-app.md, "Security").
+    QString listensOn() const;
 
     // Without a file, what it would say by default. Gives nothing for one that cannot be read or
     // holds something wrong, and says why in `error`: a mistake must show, not half work.

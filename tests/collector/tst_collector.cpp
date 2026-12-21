@@ -19,10 +19,13 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QNetworkInterface>
 #include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTcpServer>
+#include <QTcpSocket>
 
+#include <algorithm>
 #include <memory>
 
 using namespace highraven;
@@ -48,6 +51,7 @@ private slots:
     void doesNotStartWithoutTheKeyThatMachinesKnow();
     void leavesNoKeyInTheKeyStore();
     void answersDiscoveryOnLoopback();
+    void keepsASecondaryToThisComputer();
     void keepsItsConfigFromOthers();
     void stopsWhileAForgeDoesNotAnswer();
 
@@ -145,6 +149,16 @@ void CollectorTest::refusesAWrongConfig_data()
         << u"entries 1 and 2"_s;
     QTest::newRow("a rule") << QByteArray(R"({"rules": {"stuck": 20}})") << u"\"stuck\""_s;
     QTest::newRow("ecapplog") << QByteArray(R"({"ecapplog": 42})") << u"\"ecapplog\""_s;
+    QTest::newRow("a role") << QByteArray(R"({"role": "tertiary"})") << u"\"role\""_s;
+    QTest::newRow("a secondary of nobody")
+        << QByteArray(R"({"role": "secondary"})") << u"\"primary\""_s;
+    QTest::newRow("a primary without a key")
+        << QByteArray(R"({"role": "secondary", "primary": {"name": "Home", "fingerprint": "x"}})")
+        << u"\"primary\""_s;
+    QTest::newRow("a primary without a name")
+        << QByteArray(R"({"role": "secondary", "primary": {"fingerprint": ")" +
+                      QByteArray(64, 'a') + R"("}})")
+        << u"\"primary\""_s;
 }
 
 void CollectorTest::refusesAWrongConfig()
@@ -186,6 +200,23 @@ void CollectorTest::readsItsConfig()
     QCOMPARE(second->forges.choose(u"github.com/example/shop"_s), 0);
     QVERIFY(second->ecapplog.enabled);
     QCOMPARE(second->ecapplog.port, quint16(14100));
+    QCOMPARE(second->role, CollectorConfig::Role::Primary); // with no role
+    QVERIFY(!second->primary);
+
+    const QByteArray key(64, 'a');
+    configure(R"({"role": "secondary", "listen": "*",
+                  "primary": {"name": "Home", "fingerprint": ")" +
+              key + R"(", "copied_at": "2026-12-20T09:30:00Z"}})");
+    const auto secondary = CollectorConfig::load(*m_paths, error);
+    QVERIFY2(secondary, qPrintable(error));
+    QVERIFY(secondary->isSecondary());
+    QCOMPARE(secondary->primary->name, u"Home"_s);
+    QCOMPARE(secondary->primary->fingerprint.toString(), QString::fromLatin1(key));
+    QCOMPARE(secondary->primary->copiedAt, timeFromText(u"2026-12-20T09:30:00Z"));
+    QVERIFY(secondary->listen.isEmpty());
+    QCOMPARE(secondary->listensOn(), u"127.0.0.1"_s);
+    configure(R"({"role": "off"})");
+    QCOMPARE(CollectorConfig::load(*m_paths, error)->role, CollectorConfig::Role::Off);
 }
 
 void CollectorTest::changesOnlyWhatDiffers()
@@ -346,6 +377,64 @@ void CollectorTest::answersDiscoveryOnLoopback()
     found = seek(); // from another port, so the limit of one answer a second is another's
     QCOMPARE(found.size(), 1);
     QVERIFY(found.first().answer.isOpenForPairing);
+}
+
+// docs/one-app.md, "Security": whatever "listen" says, until it takes other computers (M16).
+void CollectorTest::keepsASecondaryToThisComputer()
+{
+    configure(R"({"name": "Laptop", "port": 0, "listen": "*", "role": "secondary",
+                  "primary": {"name": "Home", "fingerprint": ")" +
+              QByteArray(64, 'a') + R"("}})");
+    Collector collector(*m_paths, Collector::Options());
+    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+    QVERIFY(collector.status()["local_only"_L1].toBool());
+    QVERIFY2(collector.place().startsWith("127.0.0.1"_L1), qPrintable(collector.place()));
+
+    // Reporter and the UI beside it come over loopback, as ever.
+    QString error;
+    const auto client = ownerClient(m_paths->dataFolder(App::Collector), &error);
+    QVERIFY2(client, qPrintable(error));
+    client->setHeader(kProtocolHeader, "1");
+    std::optional<PinnedAnswer> answer;
+    connect(client->send("GET", "/settings"), &PinnedReply::finished, this,
+            [&answer](const PinnedAnswer &got) { answer = got; });
+    QTRY_VERIFY_WITH_TIMEOUT(answer, 30000);
+    QCOMPARE(answer->status, 200);
+    QCOMPARE(answer->json().value_or(QJsonObject())["role"_L1].toString(), u"secondary"_s);
+
+    // Others find nothing there.
+    const QList<QHostAddress> addresses = QNetworkInterface::allAddresses();
+    const auto other = std::ranges::find_if(addresses, [](const QHostAddress &address) {
+        return address.protocol() == QAbstractSocket::IPv4Protocol && !address.isLoopback() &&
+               !address.isLinkLocal();
+    });
+    if (other == addresses.end())
+        return;
+    const auto reaches = [&other](quint16 port) {
+        QTcpSocket socket;
+        socket.connectToHost(*other, port);
+        const bool isConnected = socket.waitForConnected(5000);
+        qInfo("%s, port %d: %s", qPrintable(other->toString()), int(port),
+              isConnected ? "connected" : qPrintable(socket.errorString()));
+        return isConnected;
+    };
+    // What this computer does with a listener of loopback alone, and with a port where nothing
+    // listens: a filter of the network on it may take every connection.
+    QTcpServer here;
+    QVERIFY(here.listen(QHostAddress::LocalHost, 0));
+    QTcpServer gone;
+    QVERIFY(gone.listen(QHostAddress::LocalHost, 0));
+    const quint16 free = gone.serverPort();
+    gone.close();
+    const bool reachesFree = reaches(free);
+    const bool reachesHere = reaches(here.serverPort());
+    const bool reachesCollector = reaches(collector.port());
+    QCOMPARE(reachesCollector, reachesHere);
+    if (reachesFree || reachesHere)
+        qWarning("this computer connects to its own address where nothing listens there, so "
+                 "this cannot tell");
+    else
+        QVERIFY(!reachesCollector);
 }
 
 void CollectorTest::keepsItsConfigFromOthers()

@@ -52,6 +52,8 @@ public:
     CollectorRole role() const { return m_role.role; }
     // The collector's name, where its config.json has one.
     QString name() const { return m_role.name; }
+    // The name of the primary that a secondary copies from, where its config.json has one.
+    QString primary() const { return m_role.primary; }
     // Why the role could not be read, as with a config.json that is not JSON.
     QString roleError() const { return m_role.error; }
     // Keeps the role, and starts or stops the collector for it. On failure gives false, says why

@@ -19,6 +19,7 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QStandardItemModel>
 #include <QSysInfo>
 
 #include <utility>
@@ -83,6 +84,20 @@ void ReporterSettingsDialog::addCollector(const AppPaths &paths)
     m_role->setObjectName(u"role"_s);
     m_role->addItem(tr("Primary: the collector of my computers"), int(CollectorRole::Primary));
     m_role->addItem(tr("Off: this computer reports to another one's"), int(CollectorRole::Off));
+    // Becoming one, and the primary in its place, come with the primary's yes and with Make This
+    // the Primary (docs/one-app.md, "Becoming a secondary").
+    if (m_collector->role() == CollectorRole::Secondary) {
+        const QString primary = m_collector->primary();
+        m_role->addItem(primary.isEmpty()
+                            ? tr("Secondary: copies the settings of the primary")
+                            : tr("Secondary: copies the settings of \"%1\"").arg(primary),
+                        int(CollectorRole::Secondary));
+        if (auto *items = qobject_cast<QStandardItemModel *>(m_role->model())) {
+            QStandardItem *toPrimary = items->item(m_role->findData(int(CollectorRole::Primary)));
+            toPrimary->setEnabled(false);
+            toPrimary->setToolTip(tr("A secondary is not made the primary here."));
+        }
+    }
     m_role->setCurrentIndex(m_role->findData(int(m_collector->role())));
     m_role->setEnabled(m_collector->roleError().isEmpty());
     form->addRow(tr("This computer's &collector:"), m_role);

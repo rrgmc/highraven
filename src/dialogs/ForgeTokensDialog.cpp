@@ -76,6 +76,8 @@ ForgeTokensDialog::ForgeTokensDialog(PinnedClient *client, const QString &collec
     m_list = dialogs::makeList(this, u"tokens"_s, {tr("Token for"), tr("State")});
     m_problem = dialogs::makeText(this, u"problem"_s);
     m_problem->hide();
+    m_copied = dialogs::makeText(this, u"copied"_s);
+    m_copied->hide();
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     const auto add = [&](const QString &text, const QString &name) {
@@ -88,7 +90,7 @@ ForgeTokensDialog::ForgeTokensDialog(PinnedClient *client, const QString &collec
     m_edit = add(tr("Edit..."), u"editToken"_s);
     m_remove = add(tr("Remove..."), u"removeToken"_s);
     const auto editCurrent = [this] {
-        if (const ForgeToken *token = current())
+        if (const ForgeToken *token = current(); token && !m_isCopy)
             edit(*token);
     };
     connect(m_add, &QPushButton::clicked, this, [this] { edit({}); });
@@ -100,6 +102,7 @@ ForgeTokensDialog::ForgeTokensDialog(PinnedClient *client, const QString &collec
 
     auto *layout = new QVBoxLayout(this);
     layout->addWidget(intro);
+    layout->addWidget(m_copied);
     layout->addWidget(m_list, 1);
     layout->addWidget(m_problem);
     layout->addWidget(buttons);
@@ -119,8 +122,36 @@ void ForgeTokensDialog::showEvent(QShowEvent *event)
 {
     QDialog::showEvent(event);
     dialogs::fit(this);
-    if (!event->spontaneous())
+    if (!event->spontaneous()) {
         m_refresh.start(0ms);
+        askRole();
+    }
+}
+
+void ForgeTokensDialog::askRole()
+{
+    if (!m_client)
+        return;
+    connect(m_client->send("GET", "/settings", {}, 10s), &PinnedReply::finished, this,
+            [this](const PinnedAnswer &answer) {
+                // One too old to know it is no secondary.
+                if (answer.result != PinnedAnswer::Result::Answered || answer.status != 200)
+                    return;
+                const QJsonObject json = answer.json().value_or(QJsonObject());
+                if (json.value("role"_L1) == "secondary"_L1)
+                    showCopiedFrom(json.value("primary"_L1)["name"_L1].toString());
+            });
+}
+
+void ForgeTokensDialog::showCopiedFrom(const QString &primary)
+{
+    m_isCopy = true;
+    m_copied->setText(tr("This collector is a secondary: it copies these from the primary, "
+                         "\"%1\", where they are changed.")
+                          .arg(dialogs::shortName(this, primary)));
+    m_copied->show();
+    update();
+    dialogs::fit(this);
 }
 
 void ForgeTokensDialog::ask(const QByteArray &method, const QByteArray &path)
@@ -180,9 +211,9 @@ void ForgeTokensDialog::showTokens(const QList<ForgeToken> &tokens)
 
 void ForgeTokensDialog::update()
 {
-    m_add->setEnabled(m_isKnown);
-    m_edit->setEnabled(current() != nullptr);
-    m_remove->setEnabled(current() != nullptr);
+    m_add->setEnabled(m_isKnown && !m_isCopy);
+    m_edit->setEnabled(current() != nullptr && !m_isCopy);
+    m_remove->setEnabled(current() != nullptr && !m_isCopy);
 }
 
 void ForgeTokensDialog::say(const QString &problem)

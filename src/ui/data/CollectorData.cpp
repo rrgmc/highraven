@@ -61,6 +61,7 @@ CollectorData::CollectorData(CollectorChoice &choice, const CollectorClient::Tim
                 CollectorClient::cancel(std::exchange(m_forgesReply, nullptr)); // this is newer
                 setForgeTroubles(troubles);
             });
+    connect(&m_client, &CollectorClient::settingsChanged, this, &CollectorData::loadRole);
     connect(&m_client, &CollectorClient::stateChanged, this, [this] {
         if (m_client.state() != CollectorClient::State::Connected) {
             stopLoading();
@@ -91,6 +92,13 @@ void CollectorData::setPaused(bool paused)
     m_client.setPaused(paused);
     if (paused)
         m_choice.setPaused(true);
+}
+
+QString CollectorData::whyCopied() const
+{
+    return isCopy()
+               ? tr("Copied from \"%1\", the primary collector: change it there.").arg(m_copiedFrom)
+               : QString();
 }
 
 QStringList CollectorData::missingCategories(const SessionFilter &filter) const
@@ -156,6 +164,29 @@ void CollectorData::load()
             loaded();
         });
     loadForgeTroubles();
+    loadRole();
+}
+
+void CollectorData::loadRole()
+{
+    CollectorClient::cancel(std::exchange(m_roleReply, nullptr)); // this is newer
+    m_roleReply = m_client.get(u"/settings"_s, {}, this, [this](const auto &answer) {
+        m_roleReply = nullptr;
+        if (answer.ok())
+            setCopiedFrom(answer.json.value("role"_L1) == "secondary"_L1
+                              ? answer.json.value("primary"_L1)["name"_L1].toString()
+                              : QString());
+        else if (answer.isNotFound()) // older than secondaries
+            setCopiedFrom({});
+        else
+            qWarning("cannot load the collector's role: %s", qPrintable(answer.error));
+    });
+}
+
+void CollectorData::setCopiedFrom(const QString &primary)
+{
+    if (std::exchange(m_copiedFrom, primary) != primary)
+        emit copiedFromChanged();
 }
 
 void CollectorData::loadForgeTroubles()
@@ -182,6 +213,7 @@ void CollectorData::stopLoading()
     CollectorClient::cancel(std::exchange(m_sessionsReply, nullptr));
     CollectorClient::cancel(std::exchange(m_categoriesReply, nullptr));
     CollectorClient::cancel(std::exchange(m_forgesReply, nullptr));
+    CollectorClient::cancel(std::exchange(m_roleReply, nullptr));
     m_loadedSessions.reset();
     m_loadedCategories.reset();
     m_meanwhile.clear();
@@ -256,6 +288,7 @@ void CollectorData::forget()
     m_live = false;
     m_loadedAt = m_lostAt = kNoTime;
     setForgeTroubles({});
+    setCopiedFrom({});
     emit reloaded();
     emit stateChanged();
 }

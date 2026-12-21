@@ -76,6 +76,10 @@ private slots:
     void letsOnlyTheOwnerChangeNtfy();
     void countsEveryChangeOfTheSettings();
     void givesItsOwnSettingsToItsOwnerAlone();
+    void saysThatItIsASecondary();
+    void refusesChangesOfACopy_data();
+    void refusesChangesOfACopy();
+    void letsASecondaryMarkSessions();
     void knowsItsPathsAndMethods();
     void survivesADatabaseError();
 };
@@ -869,6 +873,160 @@ void ApiTest::givesItsOwnSettingsToItsOwnerAlone()
     QCOMPARE(fileOf(server), file);
     QCOMPARE(server.send("PUT", path, {{"name"_L1, "Attic"_L1}}).status, 403);
     QCOMPARE(fileOf(server), file);
+}
+
+// docs/one-app.md, "Primary and secondary".
+void ApiTest::saysThatItIsASecondary()
+{
+    TestServer server(TestServer::secondary());
+    QVERIFY(server.settings.running().isSecondary());
+    auto answer = server.get(u"/settings"_s);
+    QCOMPARE(answer.status, 200);
+    QCOMPARE(answer.json["role"_L1].toString(), u"secondary"_s);
+    QCOMPARE(answer.json["primary"_L1].toObject(),
+             (QJsonObject{{"name"_L1, "Home"_L1}, {"fingerprint"_L1, kPrimaryFingerprint}}));
+    QVERIFY(answer.json["copied_at"_L1].isNull()); // not yet
+    const SharedSettings settings = sharedOf(answer.json);
+    QVERIFY(settings.isSecondary());
+    QCOMPARE(settings.primary, (SharedSettings::Primary{u"Home"_s, kPrimaryFingerprint}));
+    QVERIFY(!isSet(settings.copiedAt));
+    QCOMPARE(settings.toJson(), answer.json);
+
+    answer = asOwner(server, "GET", u"/settings/own"_s);
+    QCOMPARE(answer.json["role"_L1].toString(), u"secondary"_s);
+    QVERIFY(!answer.json["restart"_L1].toBool());
+    // It stays one: becoming the primary is no setting.
+    QCOMPARE(asOwner(server, "PUT", u"/settings/own"_s, {{"role"_L1, "primary"_L1}}).status, 400);
+    QCOMPARE(asOwner(server, "PUT", u"/settings/own"_s, {{"role"_L1, "secondary"_L1}}).status, 200);
+    QCOMPARE(asOwner(server, "PUT", u"/settings/own"_s, {{"name"_L1, "Laptop"_L1}}).status, 200);
+    QCOMPARE(fileOf(server)["role"_L1].toString(), u"secondary"_s);
+    QCOMPARE(fileOf(server)["name"_L1].toString(), u"Laptop"_s);
+
+    // Once copied.
+    TestServer copied(TestServer::secondary(R"(, "rules": {"stuck": "1h"})"));
+    QCOMPARE(sharedOf(copied.get(u"/settings"_s).json).rules.stuck, 1h);
+    TestServer dated(TestServer::Config{
+        R"({"role": "secondary", "primary": {"name": "Home", "fingerprint": ")" +
+        kPrimaryFingerprint.toLatin1() + R"(", "copied_at": "2026-12-20T09:30:00Z"}})"});
+    QCOMPARE(dated.get(u"/settings"_s).json["copied_at"_L1].toString(),
+             u"2026-12-20T09:30:00.000Z"_s);
+
+    // A primary says nothing of it.
+    TestServer primary;
+    answer = primary.get(u"/settings"_s);
+    QCOMPARE(answer.json["role"_L1].toString(), u"primary"_s);
+    QVERIFY(!answer.json.contains("primary"_L1));
+    QVERIFY(!answer.json.contains("copied_at"_L1));
+}
+
+void ApiTest::refusesChangesOfACopy_data()
+{
+    QTest::addColumn<QByteArray>("method");
+    QTest::addColumn<QString>("path");
+    QTest::addColumn<QJsonObject>("body");
+    QTest::newRow("a new category")
+        << QByteArray("POST") << u"/categories"_s << QJsonObject{{"name"_L1, "Garden"_L1}};
+    QTest::newRow("a category's name")
+        << QByteArray("PATCH") << u"/categories/1"_s << QJsonObject{{"name"_L1, "Job"_L1}};
+    QTest::newRow("a category's colour")
+        << QByteArray("PATCH") << u"/categories/1"_s << QJsonObject{{"colour"_L1, "#123456"_L1}};
+    QTest::newRow("deleting a category")
+        << QByteArray("DELETE") << u"/categories/1"_s << QJsonObject();
+    QTest::newRow("their order") << QByteArray("PUT") << u"/categories/order"_s
+                                 << QJsonObject{{"ids"_L1, QJsonArray{1}}};
+    QTest::newRow("a project's default")
+        << QByteArray("PUT") << u"/projects/example/shop/category"_s
+        << QJsonObject{{"category"_L1, QJsonValue::Null}};
+    QTest::newRow("an account's name")
+        << QByteArray("PUT") << u"/accounts/0a1b/name"_s << QJsonObject{{"name"_L1, "home"_L1}};
+    QTest::newRow("a new token") << QByteArray("POST") << u"/forges/tokens"_s << kGitHub;
+    QTest::newRow("a token") << QByteArray("PUT") << u"/forges/tokens/x"_s << kGitHub;
+    QTest::newRow("removing a token")
+        << QByteArray("DELETE") << u"/forges/tokens/x"_s << QJsonObject();
+    QTest::newRow("rules") << QByteArray("PUT") << u"/settings"_s
+                           << QJsonObject{{"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}}}};
+    QTest::newRow("notify") << QByteArray("PUT") << u"/settings"_s
+                            << QJsonObject{{"notify"_L1, QJsonObject{{"error"_L1, true}}}};
+    // ntfy is its own, but not when it comes with what is not.
+    QTest::newRow("rules and ntfy")
+        << QByteArray("PUT") << u"/settings"_s
+        << QJsonObject{{"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}}},
+                       {"ntfy"_L1, QJsonObject{{"address"_L1, "https://ntfy.example/t"_L1}}}};
+}
+
+// docs/one-app.md, "What is copied": whoever asks.
+void ApiTest::refusesChangesOfACopy()
+{
+    QFETCH(const QByteArray, method);
+    QFETCH(const QString, path);
+    QFETCH(const QJsonObject, body);
+    Script s(u"s1"_s);
+    Event event = s.turn(kNoon);
+    event.account.clear();
+    event.accountId = u"0a1b"_s;
+    TestServer server(TestServer::secondary(
+        R"(, "forges": [{"host": "github.com", "kind": "github", "token": "SECRET-0"}])"));
+    server.board->apply({event});
+    const Category work = server.board->addCategory(u"Work"_s, {});
+    QCOMPARE(work.id, qint64(1));
+    server.board->setProjectCategory(u"example/shop"_s, work.id);
+    server.board->setAccountName(u"0a1b"_s, u"work"_s);
+    const QJsonObject before = server.get(u"/settings"_s).json;
+    const QJsonObject tokens = server.get(u"/forges/tokens"_s).json;
+    const QJsonObject file = fileOf(server);
+
+    QNetworkRequest asReporter = server.request(path);
+    asReporter.setRawHeader("Authorization", "Bearer " + kReporterToken.toUtf8());
+    const QByteArray sent = body.isEmpty() ? QByteArray() : QJsonDocument(body).toJson();
+    const QList<std::pair<QString, TestServer::Answer>> answers{
+        {u"the UI"_s, server.send(method, path, body)},
+        {u"the owner"_s, asOwner(server, method, path, body)}};
+    for (const auto &[who, answer] : answers) {
+        QVERIFY2(answer.status == 409, qPrintable(who));
+        QCOMPARE(answer.json["error"_L1].toString(), u"read_only"_s);
+        QVERIFY2(answer.json["message"_L1].toString().contains("\"Home\""_L1),
+                 qPrintable(answer.json["message"_L1].toString()));
+        QCOMPARE(answer.json["primary"_L1]["name"_L1].toString(), u"Home"_s);
+        QCOMPARE(answer.json["primary"_L1]["fingerprint"_L1].toString(), kPrimaryFingerprint);
+    }
+    // Which may not even ask.
+    QCOMPARE(server.send(method, asReporter, sent).status, 403);
+
+    QCOMPARE(server.get(u"/settings"_s).json, before); // the revision too
+    QCOMPARE(server.get(u"/forges/tokens"_s).json, tokens);
+    QCOMPARE(fileOf(server), file);
+    QCOMPARE(server.board->session(s.key()).category.name, u"Work"_s);
+    QCOMPARE(server.board->session(s.key()).account, u"work"_s);
+}
+
+// Marks are no settings (docs/one-app.md, "Sessions' marks"), nor is what is its own.
+void ApiTest::letsASecondaryMarkSessions()
+{
+    Script s(u"s1"_s);
+    TestServer server(TestServer::secondary());
+    server.board->apply({s.turn(kNoon)});
+    const Category work = server.board->addCategory(u"Work"_s, {});
+    QCOMPARE(server.send("PUT", u"/sessions/claude:s1/archived"_s, {{"archived"_L1, true}}).status,
+             204);
+    QVERIFY(server.board->session(s.key()).archived);
+    QCOMPARE(
+        server.send("PUT", u"/sessions/claude:s1/category"_s, {{"category"_L1, work.id}}).status,
+        204);
+    QCOMPARE(server.board->session(s.key()).category.name, u"Work"_s);
+    for (const QString &path :
+         {u"/categories"_s, u"/accounts"_s, u"/forges/tokens"_s, u"/forges"_s, u"/settings"_s}) {
+        QCOMPARE(server.get(path).status, 200);
+    }
+
+    // ntfy stays its own, and is kept unused: only the primary sends there.
+    const auto answer =
+        asOwner(server, "PUT", u"/settings"_s,
+                {{"ntfy"_L1, QJsonObject{{"address"_L1, "https://ntfy.example/topic"_L1}}}});
+    QCOMPARE(answer.status, 200);
+    QCOMPARE(answer.json["ntfy"_L1]["address"_L1].toString(), u"https://ntfy.example/topic"_s);
+    QCOMPARE(server.settings.running().ntfy.topic, u"topic"_s);
+    // A body that is not JSON is refused as ever.
+    QCOMPARE(server.send("PUT", u"/sessions/claude:s1/archived"_s, {}).status, 400);
 }
 
 void ApiTest::knowsItsPathsAndMethods()

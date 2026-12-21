@@ -108,6 +108,14 @@ void SessionCommands::addProjectCategory(QMenu *menu, CollectorData &data, const
     QMenu *choices = menu->addMenu(tr("Default Category of %1").arg(asItem(project)));
     choices->setObjectName(u"projectCategoryMenu"_s);
     choices->setEnabled(data.isLive());
+    // A secondary shows the default that it copied, and where it is changed.
+    const bool isCopy = data.isCopy();
+    if (isCopy) {
+        QAction *why = choices->addAction(asItem(data.whyCopied()));
+        why->setObjectName(u"copied"_s);
+        why->setEnabled(false);
+        choices->addSeparator();
+    }
     auto *group = new QActionGroup(choices);
     const qint64 chosen = data.categories().projects.value(project, 0);
     for (const Category &category : data.categories().categories) {
@@ -122,6 +130,7 @@ void SessionCommands::addProjectCategory(QMenu *menu, CollectorData &data, const
     QAction *none = addChoice(choices, group, tr("None"), chosen == 0);
     QObject::connect(none, &QAction::triggered, &data,
                      [&data, project] { data.setProjectCategory(project, std::nullopt); });
+    group->setEnabled(!isCopy);
 }
 
 OpenPlan SessionCommands::openPlan(CollectorData &data, const Session &session)

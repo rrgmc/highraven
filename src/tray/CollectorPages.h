@@ -28,7 +28,9 @@ class DurationField;
 // as rows of a page that the window gives, then the paired machines, the tokens for GitHub and
 // GitLab, the notifications and the time limits. They speak to the collector over its API, as its
 // owner (docs/protocol.md, "Settings"), so it may be in another process. All of it counts at once,
-// but for the name, the address and the port, for which the collector starts again.
+// but for the name, the address and the port, for which the collector starts again. On a secondary
+// what it copies from its primary is turned off, and the pages say so (docs/one-app.md, "The icon
+// and the settings").
 class CollectorPages : public QObject
 {
     Q_OBJECT
@@ -72,6 +74,7 @@ private:
              const Then &then);
     void say(const QString &problem);
     void showSettings();
+    void showCopied();
     QJsonObject sharedChanges() const;
     OwnSettings wantedOwn() const;
     void saveOwn(const PagedDialog::Done &done);
@@ -99,6 +102,9 @@ private:
     QLineEdit *m_ntfy = nullptr;
     QLineEdit *m_ntfyToken = nullptr;
     QList<Limit> m_limits;
+    QList<QLabel *> m_copied; // on the pages that a secondary copies, where from
+    QLabel *m_ntfyUnused = nullptr;
+    QLabel *m_listenHere = nullptr;
 };
 
 } // namespace highraven

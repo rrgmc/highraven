@@ -20,7 +20,50 @@ namespace
 
 const QString kOnlyHere = u"127.0.0.1"_s;
 
+std::optional<CollectorConfig::Role> roleOf(const QJsonValue &value)
+{
+    using Role = CollectorConfig::Role;
+    if (value.isUndefined() || value == QJsonValue("primary"_L1))
+        return Role::Primary;
+    if (value == QJsonValue("secondary"_L1))
+        return Role::Secondary;
+    if (value == QJsonValue("off"_L1))
+        return Role::Off;
+    return std::nullopt;
+}
+
+// "primary": {"name", "fingerprint", "copied_at"}.
+bool readPrimary(const QJsonObject &json, CollectorConfig &config, QString &error)
+{
+    const QJsonValue value = json.value("primary"_L1);
+    if (value.isUndefined() || value.isNull()) {
+        config.primary.reset();
+        return true;
+    }
+    const QJsonObject object = value.toObject();
+    CollectorConfig::Primary primary;
+    primary.name = object.value("name"_L1).toString().trimmed();
+    const auto fingerprint = Fingerprint::fromString(object.value("fingerprint"_L1).toString());
+    const QJsonValue copied = object.value("copied_at"_L1);
+    if (!copied.isUndefined() && !copied.isNull())
+        primary.copiedAt = timeFromText(copied.toString());
+    if (!value.isObject() || !isShownName(primary.name) || !fingerprint ||
+        (!copied.isUndefined() && !copied.isNull() && !isSet(primary.copiedAt))) {
+        error = u"\"primary\" is not the collector that this one copies from, with its \"name\", "
+                "its \"fingerprint\" and maybe \"copied_at\""_s;
+        return false;
+    }
+    primary.fingerprint = *fingerprint;
+    config.primary = primary;
+    return true;
+}
+
 } // namespace
+
+QString CollectorConfig::listensOn() const
+{
+    return isSecondary() ? kOnlyHere : listen;
+}
 
 std::optional<QJsonObject> CollectorConfig::read(const AppPaths &paths, QString &error)
 {
@@ -86,6 +129,18 @@ std::optional<CollectorConfig> CollectorConfig::parsed(const QJsonObject &json,
 {
     if (!readOwn(json, config, error))
         return std::nullopt;
+    const auto role = roleOf(json.value("role"_L1));
+    if (!role) {
+        error = u"\"role\" is not \"primary\", \"secondary\" or \"off\""_s;
+        return std::nullopt;
+    }
+    config.role = *role;
+    if (!readPrimary(json, config, error))
+        return std::nullopt;
+    if (config.isSecondary() && !config.primary) {
+        error = u"a \"secondary\" needs the \"primary\" that it copies from"_s;
+        return std::nullopt;
+    }
     const auto rules = Rules::fromJson(json.value("rules"_L1).toObject(), error);
     if (!rules)
         return std::nullopt;

@@ -56,6 +56,15 @@ public:
     QStringList missingCategories(const SessionFilter &filter) const;
     // The tokens for GitHub and GitLab that the collector cannot use now.
     const QList<ForgeTrouble> &forgeTroubles() const { return m_forgeTroubles; }
+    // The collector is a secondary, which copies its settings from the primary of this name: the
+    // categories with the projects' defaults, and the names of the accounts are changed there, and
+    // only marks of sessions here (docs/one-app.md, "What is copied"). Empty for a primary.
+    QString copiedFrom() const { return m_copiedFrom; }
+    bool isCopy() const { return !m_copiedFrom.isEmpty(); }
+    // Why they cannot be changed here, for a sentence; empty when they can.
+    QString whyCopied() const;
+    // They can be changed now: it follows the collector, which is no secondary.
+    bool canChangeSettings() const { return isLive() && !isCopy(); }
 
     // Whether there is anything to show, now or from before.
     bool isLoaded() const { return isSet(m_loadedAt); }
@@ -92,6 +101,7 @@ signals:
     void categoriesChanged();
     void activityChanged();
     void forgeTroublesChanged();
+    void copiedFromChanged();
     void stateChanged(); // isLive(), isLoaded(), or why not
     void clockTicked();  // twice a minute: the ages have changed
     void commandFailed(const QString &message);
@@ -100,6 +110,8 @@ private:
     void load();
     void loadForgeTroubles();
     void setForgeTroubles(const QList<ForgeTrouble> &troubles);
+    void loadRole();
+    void setCopiedFrom(const QString &primary);
     void stopLoading();
     void loaded();
     void setLive(bool live);
@@ -123,6 +135,8 @@ private:
     QPointer<PinnedReply> m_sessionsReply;
     QPointer<PinnedReply> m_categoriesReply;
     QPointer<PinnedReply> m_forgesReply; // on its own: the sessions do not wait for it
+    QPointer<PinnedReply> m_roleReply;   // so is this
+    QString m_copiedFrom;
     std::optional<QList<Session>> m_loadedSessions;
     std::optional<Categories> m_loadedCategories;
     QHash<QString, Session> m_meanwhile;

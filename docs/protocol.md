@@ -305,6 +305,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 - **A refused event is dropped by Reporter,** not queued again, so the collector refuses only what is malformed. Anything else is a failure to retry. An event older than the log is not refused either: it is taken and changes nothing.
 - **A newer protocol is never dropped:** a batch with one event of a higher `v` is answered 426 as a whole, and waits in the queue until the collector is upgraded.
 - **What a caller may do** comes from [its token](#tokens) alone, in one place: send events, read and claim notices, or everything. `/pairing`, `/settings/own` and a change of `ntfy` in `PUT /settings` take only [the owner's token](#the-collectors-own-machine).
+- **A secondary changes nothing that it copies** from its primary ([one-app.md](one-app.md#what-is-copied)), whoever asks, the owner too: every request but `GET` to `/categories`, `/projects/…`, `/accounts/…` and `/forges/tokens`, and a `PUT /settings` with `rules` or `notify`, is answered 409 `read_only`, with `primary`, its `name` and `fingerprint`, after the check of the token and before anything else. Nothing of it changes then. A session's archive and category are marks, not settings, and stay changeable, as do `ntfy` and [its own settings](#its-own-settings).
 - **A page goes on** from the `cursor` of its last entry, in `before`. `log_start` says how far back the log reaches, and `start_is_cut` that a session began before it.
 - **The filter** is JSON in the query: `state`, `status`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`. `status` is the one that the session has now, also for an entry of the feed and for the hours.
 - **Times** are UTC with milliseconds, and durations are whole seconds (`worked_seconds`, `waiting_seconds`, `idle_seconds`).
@@ -343,7 +344,9 @@ What a collector's settings window changes, through the API as every program bes
 ```jsonc
 {
   "revision": 12,                  // grows with each change of what follows
-  "role": "primary",               // for now always: a config.json without a role means a primary
+  "role": "secondary",             // or "primary": a config.json without a role means a primary
+  "primary": {"name": "Home", "fingerprint": "…"}, // a secondary's alone, the one it copies from
+  "copied_at": null,               // a secondary's alone: when it copied them last, or null
   "categories": { … },             // as GET /categories gives them, with the projects' defaults
   "accounts": [{"id": "0a1b", "name": "work"}], // the names given to accounts
   "rules": {"stuck": "20m", …},    // every one, as config.json names them
@@ -355,7 +358,7 @@ What a collector's settings window changes, through the API as every program bes
 - **No token is in it,** neither ntfy's nor those for GitHub and GitLab, which have [requests of their own](#the-tokens-for-github-and-gitlab).
 - **The revision** grows with each change, whatever request made it: of the categories, the projects' defaults, the names of accounts, the tokens for GitHub and GitLab, and of `PUT /settings`. A `config.json` changed by hand counts at the next start. A session's own category or archive is no setting.
 - **The stream** says `settings` at each change, so that a client asks again.
-- A secondary ([M15](milestones.md#m15-secondary-collector)) will add `primary`, its name and fingerprint, and `copied_at`. A client skips keys and rules that it does not know.
+- **`primary` and `copied_at`** are there for a secondary only. Its settings are [read-only](#api), and the UI and the settings window turn their commands off and say where they are changed. A client skips keys and rules that it does not know, and takes an older collector that answers 404 for a primary.
 
 `PUT /settings` changes `rules`, `notify` and `ntfy`, which count at once, and answers as `GET` does:
 
@@ -363,7 +366,8 @@ What a collector's settings window changes, through the API as every program bes
 - **Anything else is refused** with 400, the categories and the names of accounts too, which keep their own requests. So is a wrong name or value, and then nothing has changed.
 - **`ntfy` takes only [the owner's token](#the-collectors-own-machine).** Where it sends is what leaves the network, so the UI's token of a paired machine gets 403 for a request that holds it, and nothing of that request changes.
 - **ntfy's `token` stays when it is left out,** except for an address on another server: then it has to come again, or `""` for none.
-- 409 stands for a `config.json` with a mistake in it, which is left as it is.
+- 409 stands for a `config.json` with a mistake in it, which is left as it is, and `read_only` for `rules` or `notify` on a secondary, with or without `ntfy`.
+- **ntfy is a secondary's own,** as it is never copied: the owner can change it, and it is kept unused, as only the primary sends to ntfy.
 
 #### Its own settings
 
@@ -374,10 +378,10 @@ What a collector's settings window changes, through the API as every program bes
 | `name` | what people see for it |
 | `listen` | `"*"` for every address, `"localhost"` for this computer only, or one address, as in [config.json](collector.md#configuration-and-commands) |
 | `port` | the one it is to listen on: the usual one unless `config.json` says another; `0` takes any free one |
-| `role` | `"primary"`, the only one until [M15](milestones.md#m15-secondary-collector) |
-| `restart` | only in the answer: `true` while `config.json` says another name, address or port than the collector runs with |
+| `role` | `"primary"`, `"secondary"`, or `"off"` for one that the app does not start, as `config.json` says. A `PUT` takes only the one there is, or `"primary"` on a collector that is not a secondary: a collector becomes a secondary with its primary's yes, and a secondary the primary with **Make This the Primary…** ([one-app.md](one-app.md#becoming-a-secondary)), neither through this |
+| `restart` | only in the answer: `true` while `config.json` says another name, address, port, or whether it is a secondary, than the collector runs with |
 
-- **They count after a restart,** which the collector does not make by itself: whoever changed them stops it and starts it again, as the tray version does with **Save and Restart**.
+- **They count after a restart,** which the collector does not make by itself: whoever changed them stops it and starts it again. Reporter's app does so with **Save and Restart** on its page **Collector**, when the answer to its `PUT` says `restart`.
 - **A `PUT` first tries** that the collector could listen there, and answers 409 with the reason if not. Nothing has changed then.
 
 ### Claiming a notice
@@ -413,6 +417,7 @@ Its rules:
 | 403 | `forbidden` | the token does not open this |
 | 404, 405 | `not_found`, `method_not_allowed` | no such route or thing; `Allow` says what the route takes |
 | 409 | `conflict` | a category's name is taken, a token does not go with the others, a `config.json` with a mistake in it, or a port that is taken |
+| 409 | `read_only` | a change on a secondary of what it copies from its primary; `primary` has its `name` and `fingerprint` |
 | 413 | `too_large` | a body over 16 MB, or over 4 KB without a valid token |
 | 431 | | a head over 32 KB. The connection is closed |
 | 426 | `protocol_version` | another protocol; `version` is the collector's |

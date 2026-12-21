@@ -63,6 +63,8 @@ AccountsDialog::AccountsDialog(CollectorData &collector, QWidget *parent)
     m_save->setAutoDefault(false);
     m_problem = dialogs::makeText(this, u"problem"_s);
     m_problem->hide();
+    m_copied = dialogs::makeText(this, u"copied"_s);
+    m_copied->hide();
 
     auto *label = new QLabel(tr("&Name:"), this);
     label->setBuddy(m_name);
@@ -77,6 +79,7 @@ AccountsDialog::AccountsDialog(CollectorData &collector, QWidget *parent)
     layout->addWidget(m_list, 1);
     layout->addWidget(m_hint);
     layout->addLayout(row);
+    layout->addWidget(m_copied);
     layout->addWidget(m_problem);
     layout->addWidget(buttons);
 
@@ -98,6 +101,7 @@ AccountsDialog::AccountsDialog(CollectorData &collector, QWidget *parent)
     connect(&collector, &CollectorData::sessionsChanged, this, refreshSoon);
     connect(&collector, &CollectorData::reloaded, this, refreshSoon);
     connect(&collector, &CollectorData::stateChanged, this, &AccountsDialog::update);
+    connect(&collector, &CollectorData::copiedFromChanged, this, &AccountsDialog::update);
     showCurrent();
     load();
     resize(560, 340);
@@ -180,9 +184,14 @@ void AccountsDialog::showCurrent()
 void AccountsDialog::update()
 {
     const Account *account = current();
-    const bool canChange = account && m_data.isLive();
+    const bool canChange = account && m_data.canChangeSettings();
     m_name->setEnabled(canChange);
     m_save->setEnabled(canChange && m_name->text().trimmed() != account->name);
+    if (m_copied->text() != m_data.whyCopied() || m_copied->isVisible() != m_data.isCopy()) {
+        m_copied->setText(m_data.whyCopied());
+        m_copied->setVisible(m_data.isCopy());
+        dialogs::fit(this);
+    }
 }
 
 void AccountsDialog::save()

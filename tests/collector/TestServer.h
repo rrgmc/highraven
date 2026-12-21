@@ -10,6 +10,8 @@
 #include "collector/PairingDesk.h"
 #include "collector/QtHttpServer.h"
 #include "collector/SettingsDesk.h"
+#include "platform/core/PrivateFiles.h"
+#include "platform/core/PrivateWrite.h"
 #include "secure/TestServer.h"
 #include "secure/Tls.h"
 
@@ -32,14 +34,40 @@ inline const QString kReporterToken = QStringLiteral("a-reporter-token-for-tests
 // Of the collector's own user, on its own computer.
 inline const QString kOwnerToken = QStringLiteral("an-owner-token-for-tests");
 
+// The fingerprint of the primary that a secondary of the tests copies from.
+inline const QString kPrimaryFingerprint = QString(64, QLatin1Char('a'));
+
 // The whole collector but its start, over HTTPS on a free port, or on the one given.
 class TestServer
 {
 public:
+    // What its config.json says as it starts.
+    struct Config {
+        QByteArray json;
+    };
+    // That of a secondary of "Home".
+    static Config secondary(const QByteArray &more = {})
+    {
+        return {R"({"role": "secondary", "primary": {"name": "Home", "fingerprint": ")" +
+                kPrimaryFingerprint.toLatin1() + R"("})" + more + "}"};
+    }
+
     explicit TestServer(const LiveStream::Timing &timing = {},
                         const QTimeZone &timeZone = QTimeZone::UTC,
                         const QtHttpServer::Limits &limits = {}, quint16 port = 0,
                         const CollectorIdentity &key = identity(), const NoticeRules &notices = {})
+        : TestServer(Config(), timing, timeZone, limits, port, key, notices)
+    {
+    }
+    explicit TestServer(const Config &config)
+        : TestServer(config, {}, QTimeZone::UTC, {}, 0, identity(), {})
+    {
+    }
+
+private:
+    TestServer(const Config &config, const LiveStream::Timing &timing, const QTimeZone &timeZone,
+               const QtHttpServer::Limits &limits, quint16 port, const CollectorIdentity &key,
+               const NoticeRules &notices)
         : board({}, timeZone, notices),
           stream(*board, timing),
           machines(board.store(), [this] { return board.time(); }),
@@ -48,6 +76,7 @@ public:
                                    .collect = std::chrono::milliseconds(50),
                                    .askAgain = std::chrono::milliseconds(10)},
                  [this] { return claimTime ? *claimTime : std::chrono::steady_clock::now(); }),
+          m_hasConfig(write(paths, config)),
           forges(*board, board.store(),
                  ForgePoller::Settings{
                      .config = {}, .notices = notices, .clock = [this] { return board.time(); }}),
@@ -77,6 +106,7 @@ public:
             qFatal("cannot listen: %s", qPrintable(server.errorString()));
     }
 
+public:
     // What a collector would start with in that folder.
     static CollectorConfig runningConfig(const AppPaths &paths)
     {
@@ -148,6 +178,21 @@ public:
     // For config.json.
     const QTemporaryDir folder;
     const AppPaths paths{folder.path()};
+
+private:
+    static bool write(const AppPaths &paths, const Config &config)
+    {
+        QString error;
+        if (!config.json.isEmpty() &&
+            (!ensurePrivateFolder(paths.dataFolder(App::Collector), &error) ||
+             !writePrivateFile(paths.configFile(App::Collector), config.json, &error)))
+            qFatal("cannot write the config: %s", qPrintable(error));
+        return !config.json.isEmpty();
+    }
+
+    [[maybe_unused]] const bool m_hasConfig; // written before the settings read it
+
+public:
     ForgePoller forges; // which never ticks by itself
 
 private:

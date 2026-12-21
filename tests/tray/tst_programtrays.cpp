@@ -33,6 +33,7 @@
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QSpinBox>
+#include <QStandardItemModel>
 #include <QTabWidget>
 #include <QTcpServer>
 
@@ -167,6 +168,7 @@ private slots:
     void oneApp();
     void oneAppSettings();
     void collectorPages();
+    void pagesOfASecondary();
 
 private:
     std::unique_ptr<TestFolder> m_folder;
@@ -578,6 +580,87 @@ void ProgramTraysTest::collectorPages()
     QVERIFY(tokens);
     pages->setCurrentIndex(pages->indexOf(tokens));
     QTRY_VERIFY_WITH_TIMEOUT(part<QPushButton>(tokens, "addToken")->isEnabled(), kLongMs);
+    dialog.reset();
+    collector.stopNow();
+}
+
+// What a secondary copies is shown, and changed on the primary alone (docs/one-app.md, "The icon
+// and the settings").
+void ProgramTraysTest::pagesOfASecondary()
+{
+    using State = CollectorStarter::State;
+    const LeftOver left{*m_paths};
+    const QString folder = m_paths->dataFolder(App::Collector);
+    QVERIFY(ensurePrivateFolder(folder));
+    {
+        QFile config(QDir(folder).filePath(u"config.json"_s));
+        const QByteArray json = R"({"role": "secondary", "listen": "127.0.0.1", "port": 0,
+            "primary": {"name": "Home", "fingerprint": ")" +
+                                QByteArray(64, 'a') + R"("}})";
+        QVERIFY(config.open(QIODevice::WriteOnly) && config.write(json) == json.size());
+    }
+    Reporter reporter(*m_paths, Reporter::Options());
+    QCOMPARE(reporter.start(), InstanceLock::Result::Taken);
+    OwnCollector collector(*m_paths, quickCollector());
+    QCOMPARE(collector.role(), CollectorRole::Secondary);
+    QCOMPARE(collector.primary(), u"Home"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
+    const auto file = [this] {
+        QFile in(m_paths->configFile(App::Collector));
+        return in.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(in.readAll()).object()
+                                            : QJsonObject();
+    };
+    const QJsonObject before = file();
+
+    auto dialog =
+        std::make_unique<ReporterSettingsDialog>(reporter, *m_paths, QDir::homePath(), &collector);
+    dialog->show();
+    dialog->showPage(ReporterSettingsDialog::kCollectorPage);
+    QVERIFY(waitUntil([&dialog] { return dialog->isLoaded(); }, kLong));
+
+    // It stays a secondary here.
+    auto *role = part<QComboBox>(dialog.get(), "role");
+    QCOMPARE(CollectorRole(role->currentData().toInt()), CollectorRole::Secondary);
+    QVERIFY(role->currentText().contains("Home"_L1));
+    const auto *items = qobject_cast<QStandardItemModel *>(role->model());
+    QVERIFY(items);
+    QVERIFY(!items->item(role->findData(int(CollectorRole::Primary)))->isEnabled());
+    QVERIFY(items->item(role->findData(int(CollectorRole::Off)))->isEnabled());
+    QVERIFY(!part<QComboBox>(dialog.get(), "listen")->isEnabled());
+    QVERIFY(!part<QLabel>(dialog.get(), "listenHere")->isHidden());
+    QVERIFY(part<QLineEdit>(dialog.get(), "name")->isEnabled()); // its own
+
+    // The copied pages are off, and say where they are changed.
+    for (const char *name : {"needsInput", "error", "ciFailed"})
+        QVERIFY2(!part<QCheckBox>(dialog.get(), name)->isEnabled(), name);
+    for (const char *name : {"after", "guessAfter", "stuckLimit", "keepEvents"})
+        QVERIFY2(!part<DurationField>(dialog.get(), name)->isEnabled(), name);
+    QVERIFY(!part<QComboBox>(dialog.get(), "computers")->isEnabled());
+    for (const char *name : {"copiedNotifications", "copiedLimits"}) {
+        const auto *copied = part<QLabel>(dialog.get(), name);
+        QVERIFY2(!copied->isHidden(), name);
+        QVERIFY2(copied->text().contains("\"Home\""_L1), qPrintable(copied->text()));
+        QVERIFY2(copied->text().contains("Not copied yet"_L1), qPrintable(copied->text()));
+    }
+    // ntfy is its own, and unused while it is a secondary.
+    QVERIFY(part<QLineEdit>(dialog.get(), "ntfy")->isEnabled());
+    QVERIFY(!part<QLabel>(dialog.get(), "ntfyUnused")->isHidden());
+
+    auto *pages = dialog->findChild<QTabWidget *>();
+    auto *tokens = dialog->findChild<ForgeTokensDialog *>();
+    QVERIFY(tokens);
+    pages->setCurrentIndex(pages->indexOf(tokens));
+    const auto *copied = part<QLabel>(tokens, "copied");
+    QTRY_VERIFY_WITH_TIMEOUT(!copied->isHidden(), kLongMs);
+    QVERIFY(copied->text().contains("Home"_L1));
+    QVERIFY(!part<QPushButton>(tokens, "addToken")->isEnabled());
+
+    part<QLineEdit>(dialog.get(), "ntfy")->setText(u"https://ntfy.example/topic"_s);
+    part<QPushButton>(dialog.get(), "ok")->click();
+    QVERIFY(waitUntil([&dialog] { return !dialog->isVisible(); }, kLong));
+    QJsonObject wanted = before;
+    wanted.insert("ntfy"_L1, QJsonObject{{"address"_L1, "https://ntfy.example/topic"_L1}});
+    QCOMPARE(file(), wanted);
     dialog.reset();
     collector.stopNow();
 }

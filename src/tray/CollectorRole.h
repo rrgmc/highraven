@@ -7,21 +7,24 @@
 namespace highraven
 {
 
-// What the collector of this computer is (docs/one-app.md, "One app"). Secondary comes in M15.
+// What the collector of this computer is (docs/one-app.md, "One app").
 enum class CollectorRole {
-    Off,     // the app starts none
-    Primary, // the app starts it, and keeps it running
+    Off,       // the app starts none
+    Primary,   // the app starts it, and keeps it running
+    Secondary, // the same, and it copies its settings from the primary
 };
 
 // The role, as `role` in the collector's own config.json, which the app reads without the
 // collector, as it must know it while none runs. "off" is Off, and any other role starts it. A file
 // without a role, or no file, is Off until the app's first start writes one (roleFromBefore()); the
 // collector itself takes a file without a role for a primary's, so that servers and containers stay
-// as they are. A file that cannot be read gives Off, and says why in `error`.
+// as they are. A role of a newer app is a primary's, which runs. A file that cannot be read gives
+// Off, and says why in `error`.
 struct CollectorRoleFile {
     CollectorRole role = CollectorRole::Off;
     bool stated = false; // the file has a role
     QString name;        // the collector's, where the file has one
+    QString primary;     // the name of the one that a secondary copies from
     QString error;
 };
 CollectorRoleFile readCollectorRole(const AppPaths &paths);
@@ -30,8 +33,8 @@ enum class RoleWrite {
     Wanted, // Off with no file writes none
     Always, // makes the file, so that the role is stated
 };
-// Writes the role into the collector's config.json, and leaves the rest of the file as it is. On
-// failure gives false, says why in `error`, and has changed nothing.
+// Writes the role into the collector's config.json, and leaves the rest of the file as it is, the
+// primary of a secondary too. On failure gives false, says why in `error`, and has changed nothing.
 bool writeCollectorRole(const AppPaths &paths, CollectorRole role, QString *error,
                         RoleWrite how = RoleWrite::Wanted);
 

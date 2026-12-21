@@ -177,6 +177,37 @@ qint64 idIn(const QJsonValue &value)
     return id;
 }
 
+// Whether the request changes what a secondary copies from its primary (docs/one-app.md, "What is
+// copied"): the categories with their order and colours, the projects' defaults, the names of the
+// accounts, the tokens for GitHub and GitLab, `rules` and `notify`. Not ntfy, which is no copy, and
+// not the marks of a session, its archive and category. Only reading is left of them.
+bool changesCopied(const HttpRequest &request)
+{
+    if (request.method == "GET")
+        return false;
+    const QString &path = request.path;
+    if (path == "/categories"_L1 || path.startsWith("/categories/"_L1) ||
+        path.startsWith("/projects/"_L1) || path.startsWith("/accounts/"_L1) ||
+        path == "/forges/tokens"_L1 || path.startsWith("/forges/tokens/"_L1))
+        return true;
+    if (path == "/settings"_L1 && request.method == "PUT") {
+        const QJsonObject body = QJsonDocument::fromJson(request.body).object();
+        return body.contains("rules"_L1) || body.contains("notify"_L1);
+    }
+    return false;
+}
+
+// A change on a secondary of what it copies from `primary`.
+HttpResponse readOnly(const CollectorConfig::Primary &primary)
+{
+    return json({{"error"_L1, "read_only"_L1},
+                 {"message"_L1, u"this collector is a secondary: these settings are copied from "
+                                "\"%1\", and are changed there"_s.arg(primary.name)},
+                 {"primary"_L1, QJsonObject{{"name"_L1, primary.name},
+                                            {"fingerprint"_L1, primary.fingerprint.toString()}}}},
+                409);
+}
+
 // The middle of "/sessions/<middle>/history". Session IDs and projects can hold slashes.
 std::optional<QString> between(const QString &path, QLatin1StringView start, QLatin1StringView end)
 {
@@ -299,6 +330,10 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
                                                                          : access.everything;
     if (!allowed)
         return failure(403, "forbidden"_L1, u"this token does not allow that"_s);
+    // Whoever asks: the app, the UI, or another computer.
+    if (const CollectorConfig &running = m_settings.running();
+        running.isSecondary() && changesCopied(request))
+        return readOnly(*running.primary);
 
     if (path == "/events"_L1)
         return byMethod(request, {{"POST", [&] { return addEvents(request); }}});

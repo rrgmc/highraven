@@ -34,6 +34,11 @@ CategoriesDialog::CategoriesDialog(CollectorData &collector, QWidget *parent)
     m_problem->setTextFormat(Qt::PlainText);
     m_problem->setWordWrap(true);
     m_problem->hide();
+    m_copied = new QLabel(this);
+    m_copied->setObjectName(u"copied"_s);
+    m_copied->setTextFormat(Qt::PlainText);
+    m_copied->setWordWrap(true);
+    m_copied->hide();
 
     auto *side = new QVBoxLayout;
     const auto add = [&](const QString &text, const QString &name, auto command) {
@@ -62,6 +67,7 @@ CategoriesDialog::CategoriesDialog(CollectorData &collector, QWidget *parent)
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     auto *layout = new QVBoxLayout(this);
+    layout->addWidget(m_copied);
     layout->addLayout(row, 1);
     layout->addWidget(m_problem);
     layout->addWidget(buttons);
@@ -71,6 +77,7 @@ CategoriesDialog::CategoriesDialog(CollectorData &collector, QWidget *parent)
     connect(&collector, &CollectorData::categoriesChanged, this, &CategoriesDialog::refresh);
     connect(&collector, &CollectorData::reloaded, this, &CategoriesDialog::refresh);
     connect(&collector, &CollectorData::stateChanged, this, &CategoriesDialog::update);
+    connect(&collector, &CollectorData::copiedFromChanged, this, &CategoriesDialog::update);
     refresh();
     resize(420, 320);
 }
@@ -99,14 +106,16 @@ void CategoriesDialog::refresh()
 void CategoriesDialog::update()
 {
     const int row = m_list->currentRow();
-    const bool live = m_data.isLive();
-    m_new->setEnabled(live);
+    const bool can = m_data.canChangeSettings();
+    m_new->setEnabled(can);
     m_copy->setVisible(m_data.choice().collectors().size() > 1);
-    m_copy->setEnabled(CopyCategoriesDialog::isPossible(m_data));
-    m_edit->setEnabled(live && row >= 0);
-    m_delete->setEnabled(live && row >= 0);
-    m_up->setEnabled(live && row > 0);
-    m_down->setEnabled(live && row >= 0 && row + 1 < m_list->count());
+    m_copy->setEnabled(can && CopyCategoriesDialog::isPossible(m_data));
+    m_edit->setEnabled(can && row >= 0);
+    m_delete->setEnabled(can && row >= 0);
+    m_up->setEnabled(can && row > 0);
+    m_down->setEnabled(can && row >= 0 && row + 1 < m_list->count());
+    m_copied->setText(m_data.whyCopied());
+    m_copied->setVisible(m_data.isCopy());
 }
 
 const Category *CategoriesDialog::current() const
@@ -133,7 +142,7 @@ CollectorData::Done CategoriesDialog::answered()
 
 void CategoriesDialog::edit()
 {
-    if (const Category *category = current(); category && m_data.isLive())
+    if (const Category *category = current(); category && m_data.canChangeSettings())
         CategoryDialog(m_data, *category, this).exec();
 }
 
