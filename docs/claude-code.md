@@ -33,6 +33,7 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 - **No hook fires on an interrupted turn.** `Interrupt` is not a hook event, and Claude Code warns about it. The session keeps looking busy until its next event.
 - **`session_title` is there only for custom titles** (`--name`, `/rename`). Titles the app makes itself never reach hooks, so the first prompt is the fallback.
 - Prompts can start with Claude Code's own tags. For a title, take out `<pasted_content …>` and `<command-name>` but keep the text they wrap, and skip whole blocks of `<system-reminder>` and `<local-command-caveat>`.
+- **A clear in the Desktop app ends one session and starts another** (app 19.39161.4, Claude Code 2.1.353, Windows 11, seen once): `SessionEnd` with `reason` `other`, not `clear`, then 6 s later a new session ID whose `SessionStart` has `source` `startup`. The app's own ID and link stay the same, and so does its custom title: the first prompt after the clear came without `session_title`, and every later one had the old title. So nothing tells the clear apart from closing a session and starting another, and the new session shows under the old title.
 - **`cwd` follows `cd`.** From the `cd` call on, every hook reports the shell's current folder. So the project of a session changes when its shell moves to another repository. That is wanted.
 
 ## Writing the hook into the settings
