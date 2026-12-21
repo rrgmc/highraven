@@ -61,7 +61,7 @@ void PrimaryConnection::start()
 
 void PrimaryConnection::lookNow()
 {
-    if (m_link && !m_takenBack)
+    if (m_link && !m_takenBack && !m_hasMoved)
         m_link->lookNow();
 }
 
@@ -72,6 +72,8 @@ std::optional<HostPort> PrimaryConnection::place() const
 
 void PrimaryConnection::readList(bool always)
 {
+    if (m_hasMoved)
+        return;
     const QFileInfo info(m_list.path());
     const std::pair<QDateTime, qint64> seen{info.lastModified(), info.size()};
     if (!always && seen == m_seen)
@@ -87,6 +89,32 @@ void PrimaryConnection::readList(bool always)
     const KnownCollector *known = content->find(m_primary);
     if (known && !known->collectorToken.isEmpty()) {
         take(*known);
+        return;
+    }
+    // This computer moved to the one that took the primary's place, after its user's yes, which is
+    // for its collector too (docs/protocol.md, "The secondaries move").
+    const KnownCollector *next = content->movedTo(m_primary);
+    if (next && !next->collectorToken.isEmpty()) {
+        m_hasMoved = true;
+        m_lookAtList.stop();
+        m_retry.stop();
+        m_newer.stop();
+        drop();
+        if (m_link)
+            m_link->setPaused(true);
+        setState(State::Away, u"this computer moved to \"%1\""_s.arg(next->name));
+        emit moved(*next);
+        return;
+    }
+    if (next && !m_takenBack) {
+        drop();
+        m_retry.stop();
+        m_link.reset();
+        m_token.clear();
+        setState(
+            State::NoToken,
+            u"this computer moved from \"%1\" to \"%2\", which has no token for its collector: "
+            "let it work as a secondary there"_s.arg(m_name, next->name));
         return;
     }
     if (m_takenBack) {
@@ -145,7 +173,7 @@ bool PrimaryConnection::isAtASecondary() const
 
 void PrimaryConnection::linkChanged()
 {
-    if (!m_link || m_takenBack)
+    if (!m_link || m_takenBack || m_hasMoved)
         return;
     switch (m_link->state()) {
     case CollectorLink::State::Answering:

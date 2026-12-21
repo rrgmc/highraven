@@ -873,6 +873,9 @@ void Board::takeCopy(const Categories &categories, const QHash<QString, QString>
         }
         for (const auto &[id, marks] : unsent)
             m_store.setMarks(id, marks);
+        // The numbers of GET /marks are another primary's.
+        if (!isSamePrimary)
+            m_store.setMarksFetched(0);
         m_store.setCategoriesFrom(from);
         inTransaction();
         transaction.commit();
@@ -901,6 +904,15 @@ void Board::takeCopy(const Categories &categories, const QHash<QString, QString>
         emit sessionsChanged(changed);
     if (isRenamed)
         emit activityChanged(); // its entries name the accounts
+}
+
+void Board::followCopy(const QString &from, const QString &to)
+{
+    Store::Transaction transaction(m_store);
+    if (m_store.categoriesFrom() == from)
+        m_store.setCategoriesFrom(to);
+    m_store.setMarksFetched(0);
+    transaction.commit();
 }
 
 bool Board::leaveCopy()

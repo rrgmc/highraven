@@ -59,6 +59,11 @@ public:
     // A secondary has copied what config.json says now from its primary (collector/SettingsCopy.h):
     // its rules and notify count at once, and when it was copied shows.
     void takeCopy(const CollectorConfig &copied);
+    // A secondary copies from the collector `id`, called `name`, from now on, as its computer moved
+    // there (docs/protocol.md, "The secondaries move"): `primary` in config.json names it, and
+    // keeps when the settings in use were copied. It counts at once, also when config.json cannot
+    // be written: then the next start finds the move again. False, with the reason, for that.
+    bool followPrimary(const Fingerprint &id, const QString &name, QString &error);
     // How the copying goes, for GET /settings. Only on a secondary.
     void setCopy(const SharedSettings::Copy &copy);
 

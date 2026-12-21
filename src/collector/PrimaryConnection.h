@@ -84,6 +84,10 @@ signals:
     // Each message on it after the first, such as "settings".
     void received(const QByteArray &event);
     void stateChanged();
+    // This computer moved from the primary to the collector that took its place, and has a token
+    // of that one for this collector (docs/protocol.md, "The secondaries move"). This connection
+    // stops, and the collector copies from that one now.
+    void moved(const KnownCollector &to);
 
 private:
     void readList(bool always);
@@ -122,6 +126,7 @@ private:
     // The token that was taken back, while a newer one is waited for, or given up.
     std::optional<QByteArray> m_takenBack;
     bool m_isRemoved = false;
+    bool m_hasMoved = false; // moved() was told, and this does nothing more
     State m_state = State::Away;
     QString m_error;
 };

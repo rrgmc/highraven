@@ -138,10 +138,18 @@ public:
     // must be right: CopiedSettings checks them. A session keeps the category of its own that it
     // was given by hand where the primary has the same one: by its ID when these are from that
     // primary already, else by its name. Any other goes, as when it is deleted, and the session
-    // follows its project's default again. `inTransaction` runs before the end of the transaction,
-    // and undoes all of it when it throws.
+    // follows its project's default again. From another primary, the `since` of GET /marks starts
+    // again. `inTransaction` runs before the end of the transaction, and undoes all of it when it
+    // throws.
     void takeCopy(const Categories &categories, const QHash<QString, QString> &accountNames,
                   const QString &from, const std::function<void()> &inTransaction);
+    // A secondary whose computer moved from the primary `from` to `to`, which took that one's place
+    // (docs/protocol.md, "The secondaries move"), copies from `to` now. `to` took the categories of
+    // `from` with their IDs, so those that are of `from` here count as those of `to`: its first
+    // copy keeps a session's category by its ID, and the marks may go there before it. The `since`
+    // of the next GET /marks is of `from`, and goes. The marks that `from` had not taken go to
+    // `to`, as they are of the same sessions.
+    void followCopy(const QString &from, const QString &to);
     // A secondary that was made the primary (docs/one-app.md, "When the primary is gone for good")
     // forgets what it kept for the one that it copied from: whose category IDs these are, as they
     // are its own now; the `since` of its next GET /marks; and which of its marks that one has not

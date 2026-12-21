@@ -149,6 +149,10 @@ void PairedListTest::movesToANewPrimary()
     QVERIFY(content.moving.first().from == office.id);
     QCOMPARE(content.moving.first().key, QByteArray(64, 'b'));
     QVERIFY(!content.standIn); // it stood in for Home
+    // What a secondary of Home on this computer copies from now.
+    QVERIFY(content.movedTo(home.id) && content.movedTo(home.id)->id == laptop.id);
+    QVERIFY(!content.movedTo(office.id)); // on the list
+    QVERIFY(!content.movedTo(made(u"Away"_s).id));
 
     // One that is on the list already keeps its own tokens, and its place goes.
     KnownCollector told = laptop;
@@ -163,6 +167,15 @@ void PairedListTest::movesToANewPrimary()
     QCOMPARE(content.collectors.first().last, told.last);
     QCOMPARE(content.moved.size(), 2);
     QVERIFY(content.moving.isEmpty());
+
+    // Through each move, to the one on the list; never round a circle.
+    const KnownCollector desk = made(u"Desk"_s);
+    QVERIFY(content.moveTo(laptop.id, desk, at.addDays(2)));
+    QVERIFY(content.movedTo(home.id) && content.movedTo(home.id)->id == desk.id);
+    QVERIFY(content.movedTo(laptop.id) && content.movedTo(laptop.id)->id == desk.id);
+    content.collectors.clear();
+    content.moved.append({desk, home.id, at});
+    QVERIFY(!content.movedTo(home.id));
 }
 
 void PairedListTest::isReadableByItsOwnerOnly()

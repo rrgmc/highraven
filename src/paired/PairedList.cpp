@@ -220,6 +220,24 @@ bool PairedList::Content::moveTo(const Fingerprint &from, const KnownCollector &
     return true;
 }
 
+const KnownCollector *PairedList::Content::movedTo(const Fingerprint &from) const
+{
+    if (find(from))
+        return nullptr;
+    Fingerprint at = from;
+    // Each move once at most, so that a circle in a file changed by hand ends.
+    for (qsizetype step = 0; step < moved.size(); ++step) {
+        const auto move =
+            std::ranges::find_if(moved, [&at](const Moved &one) { return one.collector.id == at; });
+        if (move == moved.end())
+            return nullptr;
+        if (const KnownCollector *there = find(move->to))
+            return there;
+        at = move->to;
+    }
+    return nullptr;
+}
+
 bool PairedList::Content::useInstead(const Fingerprint &id)
 {
     if (!find(id) || collectors.first().id == id)
