@@ -32,6 +32,7 @@ highraven_add_library(highraven_collector_core
     ServiceCommand.h
     ServiceInstall.cpp ServiceInstall.h
     SessionTimeline.cpp SessionTimeline.h
+    SettingsCopy.cpp SettingsCopy.h
     SettingsDesk.cpp SettingsDesk.h
     SocketOptions.h
     StateRules.cpp StateRules.h

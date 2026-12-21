@@ -79,6 +79,16 @@ public:
     // 0 removes the project's default.
     void setProjectCategory(const QString &project, qint64 categoryId);
 
+    // A secondary's copy of its primary's (docs/one-app.md, "Copying"), in place of every category,
+    // project's default and account's name there is: the categories with their IDs and in their
+    // order. A session's category of its own that is not among them is taken away, as when it is
+    // deleted. Within a Transaction, with setSessionCategory() for those that keep theirs.
+    void replaceCopied(const Categories &categories, const QHash<QString, QString> &accountNames);
+    // The fingerprint of the primary whose categories these are; empty while they are this
+    // collector's own.
+    QString categoriesFrom() const;
+    void setCategoriesFrom(const QString &fingerprint);
+
     // By the account's ID.
     QHash<QString, QString> accountNames() const;
     // An empty name removes it.

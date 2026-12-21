@@ -53,3 +53,6 @@ highraven_add_test(tst_forgenews
 highraven_add_test(tst_statusnews
     SOURCES tst_statusnews.cpp Events.h ForgeRig.h TestBoard.h
     LIBRARIES highraven_collector_core highraven_fake_forges)
+highraven_add_test(tst_settingscopy
+    SOURCES tst_settingscopy.cpp Events.h FakeForges.h TestBoard.h TestServer.h
+    LIBRARIES highraven_collector_core highraven_secure_test_support)

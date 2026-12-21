@@ -96,6 +96,16 @@ public:
     // 0 removes the default.
     void setProjectCategory(const QString &project, qint64 categoryId);
 
+    // A secondary takes its primary's categories, projects' defaults and names of accounts in place
+    // of all of its own, in one transaction, with their IDs (docs/one-app.md, "Copying"). They
+    // must be right: CopiedSettings checks them. A session keeps the category of its own that it
+    // was given by hand where the primary has the same one: by its ID when these are from that
+    // primary already, else by its name. Any other goes, as when it is deleted, and the session
+    // follows its project's default again. `inTransaction` runs before the end of the transaction,
+    // and undoes all of it when it throws.
+    void takeCopy(const Categories &categories, const QHash<QString, QString> &accountNames,
+                  const QString &from, const std::function<void()> &inTransaction);
+
     // The accounts of all sessions, the most recently active first.
     QList<Account> accounts() const;
     // An empty name takes it away. Several accounts may have the same one.
