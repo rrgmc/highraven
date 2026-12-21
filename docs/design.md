@@ -2,7 +2,7 @@
 
 Status: design, written 2026-12-18. What is built, and the order of work, is in [milestones.md](milestones.md).
 
-High Raven shows every AI coding session running across several computers: which ones are working, which are waiting for me, which are done, and what each is about. It is a set of native C++ apps:
+High Raven shows every AI coding session running across several computers: which ones are working, which are waiting for me, which are done, and what each is about. Its main aim is that I see at a glance which sessions depend on me and which do not ([what each is](milestones.md#depends-on-me-or-not)). It is a set of native C++ apps:
 
 - the main UI is a Qt 6 desktop app, with dashboards made of panels;
 - every machine runs a small resident app that reports its sessions;
@@ -310,7 +310,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 ### A session's line
 
 - **Always:** the badge of [its status](protocol.md#status), the title, the category's badge in its colour (italic when it comes from the project's default), the agent, project, machine and account that its groups don't already name, and the age.
-- **The status** is what I look for: "PR blocked", "Ready to merge", "Merged", "Your turn". Its tooltip gives the reason, and the state. The state that the agent reported follows in a badge of its own where it says something else, or as a dot in a narrow panel. "Needs you" and "Working" are not used there, as the state says more.
+- **The status** is what I look for: "PR blocked", "Ready to merge", "Merged", "Your turn". Its tooltip gives the reason, and the state. From [M19](milestones.md#idle) on, a finished turn reads "Idle", as a session with no prompt yet, and "Your turn" is said only of a pull request. The state that the agent reported follows in a badge of its own where it says something else, or as a dot in a narrow panel. "Needs you" and "Working" are not used there, as the state says more.
 - **The agent, project, machine and account** are pills: an outline with the field's icon and colour, and its name in the tooltip. They are not filled, because filled badges say how a session is doing, in colours much like these. When room is short the longest are cut first, then the last are left out, and at the least the agent's icon stays.
 - **The agent's pill** has its name, since an icon alone did not tell one agent from another, and its version in the tooltip. The icon is a small drawing of our own, never its maker's logo. An agent that we have no drawing for gets a robot. The icons are in `src/ui/style/Icons.cpp`.
 - **A guessed wait** ([protocol.md](protocol.md#guessed-waits)) reads "May need you", in a broken outline instead of a filled badge, with a paler edge. Filters, groups, counts and the order treat it as one that needs input, except that "needs input first" puts it after the certain ones. The state's tooltip says what the guess is made from.
