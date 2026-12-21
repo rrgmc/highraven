@@ -117,9 +117,12 @@ void ReporterSettingsDialog::showCollector()
 {
     if (!m_collector->roleError().isEmpty()) {
         m_collectorState->setText(m_collector->roleError());
+        m_collectorState->show();
         return;
     }
-    m_collectorState->setText(m_collector->view().lines.join(u'\n'));
+    const QStringList lines = m_collector->view().lines;
+    m_collectorState->setText(lines.join(u'\n'));
+    m_collectorState->setVisible(!lines.isEmpty());
     using State = CollectorStarter::State;
     const State state = m_collector->starter().state();
     // It answers now.

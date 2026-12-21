@@ -8,6 +8,8 @@
 #include <QLabel>
 #include <QPointer>
 #include <QPushButton>
+#include <QStyle>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QVBoxLayout>
 
@@ -107,6 +109,12 @@ void PagedDialog::say(const QString &problem)
 void PagedDialog::showEvent(QShowEvent *event)
 {
     QDialog::showEvent(event);
+    // Every tab in sight, rather than behind arrows.
+    const QMargins margins = layout()->contentsMargins();
+    const int tabs = m_tabs->tabBar()->sizeHint().width() + margins.left() + margins.right() +
+                     2 * style()->pixelMetric(QStyle::PM_DefaultFrameWidth, nullptr, this);
+    if (width() < tabs)
+        resize(tabs, height());
     dialogs::fit(this);
 }
 
