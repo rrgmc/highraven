@@ -5,6 +5,9 @@ option(HIGHRAVEN_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
 # them, and a build without them finds a file that forgets an include. Not tried on macOS.
 option(HIGHRAVEN_PRECOMPILE "Compile with precompiled Qt and standard headers" ${WIN32})
 set(HIGHRAVEN_SANITIZE "" CACHE STRING "Sanitizers for gcc and clang: address,undefined or thread")
+set(HIGHRAVEN_TEST_TIME_SCALE "" CACHE STRING
+    "A whole number that multiplies the time each test may take and its waits; empty: 5 with the \
+thread sanitizer, else 1")
 
 function(highraven_compile_options target)
     if(MSVC)
@@ -152,13 +155,22 @@ function(highraven_test_environment test)
         set_property(TEST ${test} APPEND PROPERTY
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${HIGHRAVEN_QT_DIR}/bin")
     endif()
-    # With the thread sanitizer every Qt program takes 2 s to start on macOS, and some tests start
-    # dozens.
-    set(limit 120)
-    if(HIGHRAVEN_SANITIZE MATCHES "thread")
-        set(limit 600)
+    # ctest's limit for the whole test, which the test is told so that its waits end before it
+    # (tests/support/TestLimits.h), and the scale of the limits of those waits.
+    set(scale ${HIGHRAVEN_TEST_TIME_SCALE})
+    if(NOT scale)
+        # With the thread sanitizer every Qt program takes 2 s to start on macOS, and some tests
+        # start dozens.
+        if(HIGHRAVEN_SANITIZE MATCHES "thread")
+            set(scale 5)
+        else()
+            set(scale 1)
+        endif()
     endif()
+    math(EXPR limit "120 * ${scale}")
     set_tests_properties(${test} PROPERTIES TIMEOUT ${limit})
+    set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT
+        "HIGHRAVEN_TEST_LIMIT=${limit}" "HIGHRAVEN_TEST_TIME_SCALE=${scale}")
 endfunction()
 
 # highraven_add_test(<test> SOURCES <sources>... LIBRARIES <libraries>...)
@@ -166,8 +178,9 @@ endfunction()
 function(highraven_add_test test)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "SOURCES;LIBRARIES")
     qt_add_executable(${test} ${arg_SOURCES})
-    target_link_libraries(${test} PRIVATE ${arg_LIBRARIES} Qt6::Test)
-    # For support/Wait.h, which every test that waits includes in place of <QTest>.
+    target_link_libraries(${test} PRIVATE ${arg_LIBRARIES} highraven_test_limits Qt6::Test)
+    # For support/Wait.h, which every test that waits includes in place of <QTest>, and the limits
+    # of its waits.
     target_include_directories(${test} PRIVATE ${PROJECT_SOURCE_DIR}/tests)
     # Two macros with the folders of each test, which no two tests could share a precompiled header
     # with. Without them QFINDTESTDATA looks beside the test's source file.

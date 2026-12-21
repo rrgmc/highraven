@@ -1,16 +1,17 @@
 #include "support/Program.h"
+#include "support/TestLimits.h"
 
 #include <QDeadlineTimer>
 #include <QHash>
 #include <QProcessEnvironment>
+
+#include <algorithm>
 
 namespace highraven
 {
 
 namespace
 {
-
-constexpr int kLimitMs = 30000;
 
 QString programFile(const QString &name)
 {
@@ -25,6 +26,12 @@ QString programFile(const QString &name)
 Program::Program(const QString &name, const QStringList &arguments, const QString &home)
 {
     m_process.setProgram(programFile(name));
+    // Ended also when the test runs out of time, which leaves no time for this one's destructor.
+    QObject::connect(&m_process, &QProcess::started, &m_process, [this] {
+        testing::forgetProgram(m_id);
+        m_id = m_process.processId();
+        testing::endWithTheTest(m_id);
+    });
     m_process.setArguments(arguments);
     if (!home.isEmpty()) {
         QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
@@ -39,6 +46,7 @@ Program::~Program()
 {
     if (m_process.state() != QProcess::NotRunning)
         kill();
+    testing::forgetProgram(m_id);
 }
 
 void Program::start()
@@ -51,12 +59,13 @@ bool Program::run(const QByteArray &input)
     start();
     m_process.write(input);
     m_process.closeWriteChannel();
-    return m_process.waitForFinished(kLimitMs) && m_process.exitStatus() == QProcess::NormalExit;
+    return m_process.waitForFinished(testing::waitLimitMs()) &&
+           m_process.exitStatus() == QProcess::NormalExit;
 }
 
 bool Program::waitForOutput(const QByteArray &text)
 {
-    const QDeadlineTimer deadline(kLimitMs);
+    const QDeadlineTimer deadline(testing::waitLimit());
     while (!output().contains(text)) {
         if (!m_process.waitForReadyRead(static_cast<int>(deadline.remainingTime())))
             return output().contains(text);
@@ -64,15 +73,16 @@ bool Program::waitForOutput(const QByteArray &text)
     return true;
 }
 
+// These two have time also past the deadline, when a test that failed ends what it started.
 bool Program::stop()
 {
-    return askToStop() && m_process.waitForFinished(kLimitMs);
+    return askToStop() && m_process.waitForFinished(std::max(testing::waitLimitMs(), 10000));
 }
 
 bool Program::kill()
 {
     m_process.kill();
-    return m_process.waitForFinished(kLimitMs);
+    return m_process.waitForFinished(std::max(testing::waitLimitMs(), 10000));
 }
 
 QByteArray Program::output()
