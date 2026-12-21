@@ -1,5 +1,6 @@
 // One dashboard on screen: its panels live as long as they are shown, whatever is edited.
 #include "FakePanels.h"
+#include "support/Wait.h"
 #include "ui/dashboard/DashboardPage.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/LayoutEditor.h"
@@ -14,7 +15,6 @@
 #include <QSignalSpy>
 #include <QStackedWidget>
 #include <QTemporaryDir>
-#include <QTest>
 #include <QToolButton>
 
 using namespace highraven;

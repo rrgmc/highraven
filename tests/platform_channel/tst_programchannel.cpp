@@ -6,10 +6,10 @@
 #include "platform/channel/TakeOver.h"
 #include "platform/channel/UiChannel.h"
 #include "platform/channel/UiOpener.h"
+#include "support/Wait.h"
 
 #include <QSignalSpy>
 #include <QTemporaryDir>
-#include <QTest>
 
 #include <atomic>
 #include <future>

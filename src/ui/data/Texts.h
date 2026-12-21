@@ -2,6 +2,7 @@
 
 #include "protocol/Activity.h"
 #include "protocol/ForgeTrouble.h"
+#include "protocol/Hours.h"
 #include "protocol/SessionFilter.h"
 #include "ui/data/CollectorData.h"
 
@@ -42,6 +43,10 @@ QString fullMoment(Time time);       // for a tooltip
 // "working, shop, not ended": the short form of a filter, for a panel's header.
 QString filter(const SessionFilter &filter);
 QString maxAge(std::chrono::seconds age); // "last 24 h"
+
+// What an Hours panel counts as time: "Working and waiting for my answer (30 min a wait at most),",
+// ready to go on with the sessions that it is of.
+QString counted(const HoursCount &count);
 
 // "waits on CI", "2 subagents", for a session in the background. Empty otherwise.
 QString background(int subagents, const QString &waitPr, bool otherWork);

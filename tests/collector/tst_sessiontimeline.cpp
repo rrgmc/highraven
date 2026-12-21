@@ -865,7 +865,7 @@ void SessionTimelineTest::countsTime()
     Script s(u"s1"_s);
     const SessionTimeline timeline =
         after({s.start(kNoon), s.turn(kNoon + 5min), s.turnEnd(kNoon + 15min), // idle 5, worked 10
-               s.turn(kNoon + 25min),                                          // waiting 10
+               s.turn(kNoon + 25min), // idle 10: a finished turn asked nothing
                s.tool(kNoon + 75min), // worked 20, then stuck for 30
                s.subagent(EventType::SubagentStart, kNoon + 76min, u"a1"_s),
                s.turnEnd(kNoon + 80min, kPull),                            // worked 5
@@ -874,8 +874,9 @@ void SessionTimelineTest::countsTime()
                s.end(kNoon + 101min)});                                    // worked 1
     const WorkTimes all = timeline.timesIn(kNoTime, kNoon + 24h);
     QCOMPARE(all.worked, (10 + 20 + 5 + 5 + 1) * 60);
-    QCOMPARE(all.waiting, 10 * 60);
-    QCOMPARE(all.idle, (5 + 30 + 15) * 60);
+    QCOMPARE(all.background, 5 * 60); // the subagent after the turn
+    QCOMPARE(all.waiting, 0);
+    QCOMPARE(all.idle, (5 + 10 + 30 + 15) * 60);
     // Parts add up to the whole.
     WorkTimes sum;
     for (Time from = kNoon; from < kNoon + 3h; from += 7min) {
@@ -883,8 +884,24 @@ void SessionTimelineTest::countsTime()
         sum.worked += part.worked;
         sum.waiting += part.waiting;
         sum.idle += part.idle;
+        sum.background += part.background;
     }
     QVERIFY(sum == all);
+    HoursCount count;
+    QCOMPARE(timeline.countedIn(kNoTime, kNoon + 24h, count), all.worked);
+    count.background = false;
+    QCOMPARE(timeline.countedIn(kNoTime, kNoon + 24h, count), all.worked - all.background);
+
+    // A wait for my answer counts up to its longest, also when it goes on past an hour.
+    const SessionTimeline asks =
+        after({s.turn(kNoon + 2h), s.tool(kNoon + 2h + 15min), s.tool(kNoon + 2h + 30min),
+               s.tool(kNoon + 2h + 45min), s.question(kNoon + 2h + 50min, u"Which one?"_s)},
+              kNoon + 6h);
+    count.waiting = true;
+    count.longestWait = 30min;
+    QCOMPARE(asks.countedIn(kNoon + 2h, kNoon + 3h, count), 60 * 60);
+    QCOMPARE(asks.countedIn(kNoon + 3h, kNoon + 4h, count), 20 * 60);
+    QCOMPARE(asks.countedIn(kNoon + 4h, kNoon + 5h, count), 0);
 }
 
 void SessionTimelineTest::knowsItsPast()
@@ -956,7 +973,7 @@ void SessionTimelineTest::trims()
     timeline.trim(kNoon + 15min);
     QCOMPARE(told(timeline), u"state ready<working"_s);
     QVERIFY(timeline.firstKnown() == kNoon + 15min);
-    QVERIFY(timeline.timesIn(kNoTime, kNoon + 30min) == (WorkTimes{5 * 60, 10 * 60, 0}));
+    QVERIFY(timeline.timesIn(kNoTime, kNoon + 30min) == (WorkTimes{5 * 60, 0, 10 * 60}));
 }
 
 QTEST_GUILESS_MAIN(SessionTimelineTest)

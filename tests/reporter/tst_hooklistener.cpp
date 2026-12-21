@@ -1,10 +1,10 @@
 #include "reporter/HandOver.h"
 #include "reporter/HookListener.h"
+#include "support/Wait.h"
 
 #include <QHostAddress>
 #include <QSignalSpy>
 #include <QTcpSocket>
-#include <QTest>
 
 using namespace highraven;
 

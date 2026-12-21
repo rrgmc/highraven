@@ -1,6 +1,7 @@
 // The dashboards and their files: reading, writing, order, undo, and what a file may hold.
 #include "FakePanels.h"
 #include "platform/core/PrivateFiles.h"
+#include "support/Wait.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/UiState.h"
 
@@ -9,7 +10,6 @@
 #include <QJsonDocument>
 #include <QSignalSpy>
 #include <QTemporaryDir>
-#include <QTest>
 
 using namespace highraven;
 

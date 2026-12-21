@@ -22,11 +22,13 @@ namespace highraven
 // How a stretch of a session's life was spent, in seconds (docs/collector.md, "Working time").
 struct WorkTimes {
     qint64 worked = 0;
-    qint64 waiting = 0; // on me
+    qint64 waiting = 0; // for my answer: a question, a permission prompt or an error
     qint64 idle = 0;
+    qint64 background = 0; // the part of `worked` while only subagents or its own tasks ran
 
     bool isEmpty() const { return worked == 0 && waiting == 0 && idle == 0; }
-    void writeTo(QJsonObject &json) const; // worked_seconds, waiting_seconds, idle_seconds
+    // worked_seconds, waiting_seconds, idle_seconds, background_seconds
+    void writeTo(QJsonObject &json) const;
     static WorkTimes readFrom(const QJsonObject &json);
     bool operator==(const WorkTimes &) const = default;
 };

@@ -1,11 +1,11 @@
 #include "collector/Ntfy.h"
+#include "support/Wait.h"
 
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
-#include <QTest>
 
 using namespace highraven;
 using namespace Qt::StringLiterals;

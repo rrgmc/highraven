@@ -6,6 +6,7 @@
 #include "reporter/Endpoint.h"
 #include "reporter/HandOver.h"
 #include "reporter/TrackingPause.h"
+#include "support/Wait.h"
 
 #include <QElapsedTimer>
 #include <QFile>
@@ -13,7 +14,6 @@
 #include <QProcessEnvironment>
 #include <QTcpServer>
 #include <QTcpSocket>
-#include <QTest>
 
 #include <optional>
 

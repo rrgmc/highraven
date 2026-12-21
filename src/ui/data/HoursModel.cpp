@@ -46,6 +46,14 @@ void HoursModel::setFilter(const SessionFilter &filter)
     askAgain();
 }
 
+void HoursModel::setCount(const HoursCount &count)
+{
+    if (count == m_count)
+        return;
+    m_count = count;
+    askAgain();
+}
+
 void HoursModel::setDay(QDate day)
 {
     if (day == m_day)
@@ -69,11 +77,13 @@ void HoursModel::refresh()
     QUrlQuery query;
     if (m_day.isValid())
         query.addQueryItem(u"day"_s, m_day.toString(Qt::ISODate));
-    if (!m_filter.isEmpty()) {
-        query.addQueryItem(u"filter"_s,
-                           QString::fromLatin1(QUrl::toPercentEncoding(QString::fromUtf8(
-                               QJsonDocument(m_filter.toJson()).toJson(QJsonDocument::Compact)))));
-    }
+    const auto add = [&query](const QString &name, const QJsonObject &json) {
+        query.addQueryItem(name, QString::fromLatin1(QUrl::toPercentEncoding(QString::fromUtf8(
+                                     QJsonDocument(json).toJson(QJsonDocument::Compact)))));
+    };
+    if (!m_filter.isEmpty())
+        add(u"filter"_s, m_filter.toJson());
+    add(u"count"_s, m_count.toJson());
     m_reply = m_data.client().get(u"/hours"_s, query, this, [this](const auto &answer) {
         m_reply = nullptr;
         m_error = answer.error;
@@ -91,10 +101,10 @@ void HoursModel::show(const HoursDay &day)
     m_shownDay = QDate::fromString(day.day, Qt::ISODate);
     m_today = QDate::fromString(day.today, Qt::ISODate);
     m_firstDay = QDate::fromString(day.firstDay, Qt::ISODate);
-    m_worked = 0;
+    m_counted = 0;
     std::vector<HourRow> rows;
     for (const Hour &hour : day.hours) {
-        m_worked += hour.workedSeconds;
+        m_counted += hour.countedSeconds;
         HourRow heading;
         heading.key = timeToText(hour.start);
         heading.isHeading = true;
@@ -105,6 +115,7 @@ void HoursModel::show(const HoursDay &day)
         heading.stuck = hour.stuck;
         heading.ended = hour.ended;
         heading.workedSeconds = hour.workedSeconds;
+        heading.countedSeconds = hour.countedSeconds;
         rows.push_back(heading);
 
         // One line for each session: those of the digest in its order, then the others.
@@ -130,6 +141,8 @@ void HoursModel::show(const HoursDay &day)
                 [&session](const HourRow &row) { return row.sessionId == session.sessionId; });
             HourRow &row = known != rows.end() ? *known : add(session);
             row.workedSeconds = session.times.worked;
+            row.countedSeconds = session.countedSeconds;
+            row.times = session.times;
         }
     }
     setRows(std::move(rows));
@@ -140,10 +153,10 @@ QVariant HoursModel::data(const QModelIndex &index, int role) const
     const HourRow *row = at(index);
     if (!row || (role != Qt::DisplayRole && role != Qt::AccessibleTextRole))
         return {};
-    const QString worked = tr("%1 worked").arg(texts::duration(row->workedSeconds));
+    const QString counted = texts::duration(row->countedSeconds);
     if (row->isHeading)
-        return u"%1–%2, %3"_s.arg(texts::clock(row->start), texts::clock(row->end), worked);
-    return u"%1, %2"_s.arg(row->title, worked);
+        return u"%1–%2, %3"_s.arg(texts::clock(row->start), texts::clock(row->end), counted);
+    return u"%1, %2"_s.arg(row->title, counted);
 }
 
 } // namespace highraven

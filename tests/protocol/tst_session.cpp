@@ -139,13 +139,34 @@ void SessionTest::hoursGoBothWays()
         "day":"2026-12-18","today":"2026-12-18","first_day":"2026-12-01",
         "hours":[{"start":"2026-12-18T10:00:00.000Z","end":"2026-12-18T11:00:00.000Z",
                   "current":true,"needs_input":1,"stuck":2,"ended":3,"worked_seconds":600,
+                  "counted_seconds":360,
                   "lines":[{"session":"claude:s1","title":"Add a cart","project":"example/shop",
                             "machine":"laptop","summary":"Adding a cart","state":"working",
                             "summary_at":"2026-12-18T10:25:00.000Z","stuck":true}],
                   "sessions":[{"session":"claude:s1","title":"Add a cart",
                                "project":"example/shop","machine":"laptop","worked_seconds":600,
-                               "waiting_seconds":60}]}]})");
+                               "background_seconds":240,"waiting_seconds":60,
+                               "counted_seconds":360}]}]})");
     QCOMPARE(HoursDay::fromJson(json).toJson(), json);
+
+    // A collector from before M19 counted working time alone.
+    const Hour older = Hour::fromJson(parse(R"({"worked_seconds":600,
+        "sessions":[{"session":"claude:s1","worked_seconds":600}]})"));
+    QCOMPARE(older.countedSeconds, 600);
+    QCOMPARE(older.sessions.first().countedSeconds, 600);
+
+    // What an Hours panel asks to count: each field has its default.
+    HoursCount count;
+    count.waiting = true;
+    count.background = false;
+    count.longestWait = std::chrono::minutes(10);
+    count.least = std::chrono::seconds(0);
+    count.list = HoursCount::List::SummaryOrWorked;
+    QCOMPARE(HoursCount::fromJson(count.toJson()), count);
+    QCOMPARE(count.toJson(), parse(R"({"waiting":true,"background":false,
+        "longest_wait_seconds":600,"least_seconds":0,"list":"summary"})"));
+    QCOMPARE(HoursCount::fromJson({}), HoursCount());
+    QCOMPARE(HoursCount::fromJson(parse(R"({"least_seconds":-5,"list":"x"})")).least.count(), 0);
 }
 
 void SessionTest::noticesGoBothWays()

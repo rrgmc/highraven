@@ -2,9 +2,9 @@
 #include "QueueFixture.h"
 #include "collector/SessionTimeline.h"
 #include "reporter/SessionQueues.h"
+#include "support/Wait.h"
 
 #include <QJsonArray>
-#include <QTest>
 
 #include <memory>
 

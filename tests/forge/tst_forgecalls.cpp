@@ -1,13 +1,13 @@
 #include "FakeGitHub.h"
 #include "FakeGitLab.h"
 #include "forge/ForgeCalls.h"
+#include "support/Wait.h"
 
 #include <QElapsedTimer>
 #include <QNetworkProxyFactory>
 #include <QSemaphore>
 #include <QSignalSpy>
 #include <QTcpServer>
-#include <QTest>
 
 using namespace highraven;
 using namespace highraven::testing;

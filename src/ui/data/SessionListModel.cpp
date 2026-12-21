@@ -212,7 +212,7 @@ private:
         case GroupLevel::Status:
             return toText(session.status.kind);
         case GroupLevel::State:
-            return toText(session.state);
+            return toText(asSeen(session.state));
         case GroupLevel::Agent:
             break;
         }
@@ -243,8 +243,8 @@ private:
             group.rank = rankOf(session.status);
             break;
         case GroupLevel::State:
-            header.label = texts::state(session.state);
-            group.rank = rankOf(session.state);
+            header.label = texts::state(asSeen(session.state));
+            group.rank = rankOf(asSeen(session.state));
             break;
         case GroupLevel::Agent:
             header.label = texts::agent(value);

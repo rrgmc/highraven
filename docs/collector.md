@@ -88,9 +88,9 @@ A session's timeline is the same entries for that session alone.
 
 From a session's first event to its end, or now, each stretch is one of three:
 
-- **Working:** `working`, or `background` while subagents or a task of its own run.
-- **Waiting on me:** `needs_input`, `ready` or `error`. From [M19](milestones.md#idle) on, `ready` is idle: a finished turn asked nothing.
-- **Idle:** the rest: `idle`, a turn that waits only on CI, and a working spell from the moment it became possibly stuck, so a crashed session does not run up hours.
+- **Working:** `working`, or `background` while subagents or a task of its own run. The second is also counted apart, as background time, so that an Hours panel can leave it out.
+- **Waiting on me:** `needs_input` or `error`: a question, a permission prompt or an error.
+- **Idle:** the rest: `idle`, `ready` (a finished turn asked nothing, [M19](milestones.md#idle)), a turn that waits only on CI, and a working spell from the moment it became possibly stuck, so a crashed session does not run up hours.
 
 It comes from the same replay as the feed, so late events correct it, and nothing new is stored. It covers only what the log keeps. Show it per session, per day for a session that spans several, and per hour below.
 
@@ -102,7 +102,11 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 
 - It is put together, not written by a model: free, and always the same for the same input.
 - **It is worked out when asked for, and not stored.** An hour tells what was so at its end. A late event corrects its hour, and there is nothing to catch up on after a restart.
-- **The Hours view** shows a day's digests with each session's working time in that hour, and the hour's total. Sessions that work at once add up, so a total can pass the hour. The current hour is told as of now.
+- **The Hours view** shows a day's digests with each session's counted time in that hour, and the hour's total. Sessions that work at once add up, so a total can pass the hour. The current hour is told as of now.
+- **What it counts is the panel's own** ([M19](milestones.md#hours-settings), the `count` of [`GET /hours`](protocol.md#what-an-hour-counts)), and the collector works it out from the same replay:
+  - **Working** (the default), with the background or without it, or **working and waiting for my answer**, where a wait counts from its start for 30 minutes at most, a setting.
+  - **An hour lists** the sessions that worked in it, at least a minute (a setting), or, as before, also those whose summary changed. A listed session shows its newest summary of the hour.
+  - **The hour's total** adds up the sessions it lists. An hour is shown when it is the current one, or lists a session. The counts of its heading (waiting on me, possibly stuck, ended) are of every session that the filter lets in.
 - A digest is never pushed as a notification.
 
 ## Notifications
