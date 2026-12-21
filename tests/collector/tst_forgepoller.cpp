@@ -798,8 +798,8 @@ void ForgePollerTest::asksAtOnceWhenFollowed()
     QElapsedTimer taken;
     taken.start();
     poller.setQuiet(false);
-    QTRY_VERIFY_WITH_TIMEOUT(
-        !m_rig->forge(s).isEmpty() && !m_rig->forge(s).first().pulls.isEmpty(), 30'000);
+    QTRY_VERIFY_WITH_TIMEOUT(!m_rig->forge(s).isEmpty() && !m_rig->forge(s).first().pulls.isEmpty(),
+                             30'000);
     QVERIFY2(taken.elapsed() < 15'000, "it waited for its next tick");
 }
 
