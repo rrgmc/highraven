@@ -1082,6 +1082,7 @@ const QMap<QString, int> &whoMayAsk()
         {u"POST /pair"_s, kEveryone},
         {u"POST /events"_s, Reporter | Ui | Owner},
         {u"GET /stream"_s, Reporter | Ui | Owner | Secondary},
+        {u"PUT /following"_s, Ui | Owner},
         {u"GET /notices"_s, Reporter | Ui | Owner},
         {u"POST /notices/{id}/claim"_s, Reporter | Ui},
         {u"GET /activity"_s, Ui | Owner},

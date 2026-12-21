@@ -135,6 +135,27 @@ void LiveStream::tellSettings()
     gather();
 }
 
+bool LiveStream::follow(const Access &access, bool following)
+{
+    if (following && (!access.everything || !hasStream(access.machine)))
+        return false;
+    const bool changed = following != m_followers.contains(access.machine);
+    if (following)
+        m_followers.insert(access.machine);
+    else
+        m_followers.remove(access.machine);
+    if (changed)
+        emit followersChanged();
+    return true;
+}
+
+bool LiveStream::hasStream(qint64 machine) const
+{
+    return std::ranges::any_of(m_clients, [machine](const auto &client) {
+        return client->stream && client->kind == Kind::Everything && client->machine == machine;
+    });
+}
+
 void LiveStream::end()
 {
     m_ended = true;
@@ -152,11 +173,16 @@ void LiveStream::remove(const Client *client)
                                  [client](const auto &known) { return known.get() == client; });
     if (it == m_clients.end())
         return;
+    const qint64 machine = (*it)->machine;
     (*it)->stream = nullptr;
     m_clients.erase(it);
     if (m_clients.empty())
         m_look.stop();
+    // Its last stream took its following with it.
+    const bool hasLeft = !hasStream(machine) && m_followers.remove(machine);
     emit clientLeft();
+    if (hasLeft)
+        emit followersChanged();
 }
 
 template <typename Change>

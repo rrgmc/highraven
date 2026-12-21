@@ -11,6 +11,7 @@
 #include <QSet>
 #include <QTimer>
 
+#include <chrono>
 #include <functional>
 #include <map>
 #include <vector>
@@ -35,6 +36,9 @@ public:
                                           // never
         std::function<Time()> clock;      // the board's
         ForgeLimits limits = {};
+        // How often it ticks by itself, and when it first does after start().
+        std::chrono::milliseconds tick = std::chrono::seconds(15);
+        std::chrono::milliseconds firstTick = std::chrono::seconds(1);
     };
 
     // Reads what is stored, and shows it in the board's sessions until it is destroyed. Throws a
@@ -49,6 +53,12 @@ public:
     // Drops the calls under way. Takes half a second at most.
     void stop();
     bool isAsking() const { return !m_asked.empty(); }
+
+    // While quiet it asks the forges nothing, and only shows what it knows (docs/one-app.md, "When
+    // it works, and when it is quiet"): a secondary that nobody follows. When that ends, it asks at
+    // once. Calls under way go on.
+    void setQuiet(bool quiet);
+    bool isQuiet() const { return m_quiet; }
 
     // Goes on with these tokens, and asks with a new one at once. One that stays the same goes on
     // as it was, but for the one with the ID `tryNow`.
@@ -110,6 +120,7 @@ private:
     QSet<QString> m_warned;       // so that each shows in the log once
     QList<ForgeTrouble> m_told;   // the troubles that the board knows of
     Time m_prunedAt{};
+    bool m_quiet = false;
     QTimer m_tick;
     ForgeCalls m_calls;
 };

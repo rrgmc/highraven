@@ -13,6 +13,7 @@ const QList<ApiRoute> &apiRoutes()
         {"POST", u"/pair"_s, Anyone},
         {"POST", u"/events"_s, EventSender},
         {"GET", u"/stream"_s, StreamReader},
+        {"PUT", u"/following"_s, Everything},
         {"GET", u"/notices"_s, NoticeReader},
         {"POST", u"/notices/{id}/claim"_s, NoticeClaimer},
         {"GET", u"/activity"_s, Everything},

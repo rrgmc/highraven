@@ -1,6 +1,6 @@
 # One app, and secondary collectors
 
-Status: design, written 2026-12-20. **[M14](milestones.md#m14-one-app) is built** (December 2026): one app, settings through the API, the class that starts the collector, the first start after the upgrade, and the installers. Where the build differs from the plan, this document says so, marked *As built*. Of [M15](milestones.md#m15-secondary-collector) the role is built: `"secondary"` with its primary in `config.json`, the [read-only](#what-is-copied) copied settings (409 `read_only`) and listening on loopback alone; and [the third token](#becoming-a-secondary), with the question on the primary; the rest of it, [M16](milestones.md#m16-a-secondary-for-other-computers) and [M17](milestones.md#m17-moving-to-a-new-primary) are not built. The other documents describe what there is; each milestone corrects them.
+Status: design, written 2026-12-20. **[M14](milestones.md#m14-one-app) is built** (December 2026): one app, settings through the API, the class that starts the collector, the first start after the upgrade, and the installers. Where the build differs from the plan, this document says so, marked *As built*. Of [M15](milestones.md#m15-secondary-collector) the role is built: `"secondary"` with its primary in `config.json`, the [read-only](#what-is-copied) copied settings (409 `read_only`) and listening on loopback alone; [the third token](#becoming-a-secondary), with the question on the primary; and a poller that is [quiet until followed](#when-it-works-and-when-it-is-quiet); the rest of it, [M16](milestones.md#m16-a-secondary-for-other-computers) and [M17](milestones.md#m17-moving-to-a-new-primary) are not built. The other documents describe what there is; each milestone corrects them.
 
 **Why.** A laptop away from home needs [a collector of its own](design.md#several-collectors). That works today, but it is a second app to install, start and set up, with an icon that is seldom used and settings that differ from those at home. So:
 
@@ -153,6 +153,7 @@ A secondary always stores events, keeps the states and decides about notices; th
 
 - A program that follows a collector says so: `PUT /following` with `{"following": true}`, which counts for as long as its stream is open. The primary needs no such word.
 - When the first one follows, the poller asks at once. What it sees for the first time [never notifies](collector.md#notices).
+- *As built:* a follower is a token, which counts while a stream of it is open ([protocol.md](protocol.md#following)). The UI sends it for the collector that it shows, after each `reset`, and `false` to the last one when it moves or is paused. Reporter's app shows no board, so it does not follow. While quiet the poller asks nothing at all, not even whether a token works, so the tokens show as new until somebody follows. What changed meanwhile [follows the rules](collector.md#notices) of a collector that was off.
 
 ### When the primary is gone for good
 

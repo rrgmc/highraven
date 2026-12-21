@@ -54,6 +54,7 @@ private slots:
     void keepsASecondaryToThisComputer();
     void keepsItsConfigFromOthers();
     void stopsWhileAForgeDoesNotAnswer();
+    void asksForgesForASecondaryOnlyWhileFollowed();
 
 private:
     // On a free port, unless the test says another.
@@ -410,10 +411,13 @@ void CollectorTest::keepsASecondaryToThisComputer()
     });
     if (other == addresses.end())
         return;
+    // macOS says a socket to its own address is connected even when it was refused, with no
+    // peer: only a connection with one counts.
     const auto reaches = [&other](quint16 port) {
         QTcpSocket socket;
         socket.connectToHost(*other, port);
-        const bool isConnected = socket.waitForConnected(5000);
+        const bool isConnected = socket.waitForConnected(5000) && socket.peerPort() == port &&
+                                 !socket.peerAddress().isNull();
         qInfo("%s, port %d: %s", qPrintable(other->toString()), int(port),
               isConnected ? "connected" : qPrintable(socket.errorString()));
         return isConnected;
@@ -430,11 +434,13 @@ void CollectorTest::keepsASecondaryToThisComputer()
     const bool reachesHere = reaches(here.serverPort());
     const bool reachesCollector = reaches(collector.port());
     QCOMPARE(reachesCollector, reachesHere);
-    if (reachesFree || reachesHere)
+    if (reachesFree) {
         qWarning("this computer connects to its own address where nothing listens there, so "
                  "this cannot tell");
-    else
+    } else {
+        QVERIFY(!reachesHere);
         QVERIFY(!reachesCollector);
+    }
 }
 
 void CollectorTest::keepsItsConfigFromOthers()
@@ -480,6 +486,55 @@ void CollectorTest::stopsWhileAForgeDoesNotAnswer()
     taken.start();
     collector.reset();
     QVERIFY2(taken.elapsed() < 5000, "stopping waited for the forge");
+}
+
+// docs/one-app.md, "When it works, and when it is quiet".
+void CollectorTest::asksForgesForASecondaryOnlyWhileFollowed()
+{
+    int asked = 0;
+    FakeServer forge([&asked](const FakeRequest &) {
+        ++asked;
+        return FakeReply{200, {}, {}, FakeReply::Way::Nothing};
+    });
+    const QJsonObject entry{{"host"_L1, "github.com"_L1},
+                            {"kind"_L1, "github"_L1},
+                            {"api"_L1, forge.address()},
+                            {"token"_L1, "SECRET"_L1}};
+    configure(QJsonDocument(
+                  QJsonObject{{"port"_L1, 0},
+                              {"role"_L1, "secondary"_L1},
+                              {"primary"_L1, QJsonObject{{"name"_L1, "Home"_L1},
+                                                         {"fingerprint"_L1, QString(64, u'a')}}},
+                              {"forges"_L1, QJsonArray{entry}}})
+                  .toJson());
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"is plain HTTP"_s));
+    Collector::Options options;
+    options.forgeTick = std::chrono::minutes(10); // so that only following can make it ask
+    Collector collector(*m_paths, std::move(options));
+    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+    QCOMPARE(collector.status()["following"_L1].toInt(), 0);
+    QVERIFY(!collector.status()["asks_forges"_L1].toBool());
+    QTest::qWait(2500); // past the poller's first tick, to see that nothing happens
+    QCOMPARE(asked, 0);
+
+    QString error;
+    const auto client = ownerClient(m_paths->dataFolder(App::Collector), &error);
+    QVERIFY2(client, qPrintable(error));
+    client->setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
+    PinnedReply *stream = client->follow("/stream");
+    bool isOpen = false;
+    connect(stream, &PinnedReply::received, this, [&isOpen] { isOpen = true; });
+    QTRY_VERIFY_WITH_TIMEOUT(isOpen, 30'000);
+    QCOMPARE(waitFor(client->send("PUT", "/following", {{"following"_L1, true}})).status, 204);
+    QCOMPARE(collector.status()["following"_L1].toInt(), 1);
+    QVERIFY(collector.status()["asks_forges"_L1].toBool());
+    // At once, not at its next tick: the token is tested.
+    QTRY_VERIFY_WITH_TIMEOUT(asked > 0, 60'000);
+
+    // Its stream takes the following with it.
+    stream->abort();
+    QTRY_COMPARE_WITH_TIMEOUT(collector.status()["following"_L1].toInt(), 0, 30'000);
+    QVERIFY(!collector.status()["asks_forges"_L1].toBool());
 }
 
 HIGHRAVEN_TLS_TEST_MAIN(CollectorTest)

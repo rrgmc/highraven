@@ -112,6 +112,16 @@ std::unique_ptr<QSslSocket> stalled(const TestServer &server)
 
 const LiveStream::Timing kQuick{20ms, 25s, 10s};
 
+// PUT /following, with this token.
+int follow(TestServer &server, bool following, const QString &token = kToken)
+{
+    QNetworkRequest request = server.request(u"/following"_s);
+    request.setRawHeader("Authorization", "Bearer " + token.toUtf8());
+    return server
+        .send("PUT", request, QJsonDocument(QJsonObject{{u"following"_s, following}}).toJson())
+        .status;
+}
+
 Notice aNotice(Time time)
 {
     Notice notice;
@@ -145,6 +155,9 @@ private slots:
     void tellsThatTheSettingsChanged();
     void tellsASecondaryTheSettingsAlone();
     void limitsUnacknowledgedData();
+    void countsWhoFollows();
+    void forgetsAFollowerWithItsStreams();
+    void letsOnlyTheUiAndTheOwnerFollow();
 };
 
 void LiveStreamTest::startsWithAReset()
@@ -483,6 +496,71 @@ void LiveStreamTest::limitsUnacknowledgedData()
     QVERIFY(socket.waitForConnected());
     QVERIFY(setUnacknowledgedLimit(socket.socketDescriptor(), 30s));
     QVERIFY(!setUnacknowledgedLimit(-1, 30s));
+}
+
+void LiveStreamTest::countsWhoFollows()
+{
+    TestServer server(kQuick);
+    const QSignalSpy changed(&server.stream, &LiveStream::followersChanged);
+    // Without a stream there is nothing to follow with.
+    QCOMPARE(follow(server, true), 409);
+    QCOMPARE(server.stream.followerCount(), 0);
+
+    Reader ui(server);
+    Reader owner(server, {}, kOwnerToken);
+    QTRY_COMPARE(server.stream.clientCount(), 2);
+    QCOMPARE(follow(server, true), 204);
+    QCOMPARE(follow(server, true), 204); // the same one
+    QCOMPARE(server.stream.followerCount(), 1);
+    QCOMPARE(follow(server, true, kOwnerToken), 204);
+    QCOMPARE(server.stream.followerCount(), 2);
+    QCOMPARE(changed.size(), 2);
+
+    QCOMPARE(follow(server, false), 204);
+    QCOMPARE(server.stream.followerCount(), 1);
+    QCOMPARE(follow(server, false), 204); // also when it did not follow
+    QCOMPARE(changed.size(), 3);
+    owner.reply().abort();
+    QTRY_COMPARE(server.stream.followerCount(), 0);
+    QCOMPARE(changed.size(), 4);
+}
+
+void LiveStreamTest::forgetsAFollowerWithItsStreams()
+{
+    TestServer server(kQuick);
+    auto first = std::make_unique<Reader>(server);
+    auto second = std::make_unique<Reader>(server);
+    QTRY_COMPARE(server.stream.clientCount(), 2);
+    QCOMPARE(follow(server, true), 204);
+    // It counts while any stream of its token is open.
+    first->reply().abort();
+    QTRY_COMPARE(server.stream.clientCount(), 1);
+    QCOMPARE(server.stream.followerCount(), 1);
+    second->reply().abort();
+    QTRY_COMPARE(server.stream.followerCount(), 0);
+    // A new stream does not follow until it says so.
+    Reader third(server);
+    QTRY_COMPARE(server.stream.clientCount(), 1);
+    QCOMPARE(server.stream.followerCount(), 0);
+    QCOMPARE(follow(server, true), 204);
+    QCOMPARE(server.stream.followerCount(), 1);
+    // A machine that is removed follows no more.
+    QVERIFY(server.machines.remove(1));
+    QCOMPARE(server.stream.followerCount(), 0);
+}
+
+void LiveStreamTest::letsOnlyTheUiAndTheOwnerFollow()
+{
+    TestServer server(kQuick);
+    Reader ui(server);
+    Reader reporter(server, {}, kReporterToken);
+    QTRY_COMPARE(server.stream.clientCount(), 2);
+    QCOMPARE(follow(server, true, kReporterToken), 403);
+    QCOMPARE(server.stream.followerCount(), 0);
+    QCOMPARE(server.send("PUT", u"/following"_s, {{u"following"_s, 1}}).status, 400);
+    QCOMPARE(server.send("PUT", u"/following"_s, {{u"other"_s, true}}).status, 400);
+    QCOMPARE(server.get(u"/following"_s).status, 405);
+    QCOMPARE(server.stream.followerCount(), 0);
 }
 
 QTEST_GUILESS_MAIN(LiveStreamTest)

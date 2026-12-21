@@ -85,6 +85,8 @@ CollectorClient::CollectorClient(CollectorChoice &choice, const Timing &timing, 
     connect(&choice, &CollectorChoice::currentChanged, this, [this] {
         if (!m_started || m_paused)
             return;
+        const auto now = m_choice.current();
+        stopFollowing(now ? now->id : QString());
         closeStream();
         setState(m_choice.current() ? State::Connecting : State::NoCollector, m_choice.problem());
         reconnect();
@@ -112,6 +114,7 @@ void CollectorClient::setPaused(bool paused)
         return;
     if (paused) {
         m_retry.stop();
+        stopFollowing();
         closeStream();
         setState(State::Paused);
     } else {
@@ -182,6 +185,11 @@ void CollectorClient::take(const EventStreamParser::Message &message)
     const QJsonObject data = QJsonDocument::fromJson(message.data).object();
     if (message.event == "reset") {
         m_wait = m_timing.firstRetry;
+        // With each stream, as it counts for as long as that is open.
+        if (const auto now = m_choice.current()) {
+            tellFollowing(now->id, true);
+            m_followed = now->id;
+        }
         setState(State::Connected);
         emit reset();
     } else if (message.event == "session") {
@@ -225,6 +233,23 @@ void CollectorClient::streamEnded(const PinnedAnswer &answer)
     setState(isRefusal ? State::Refused : State::Offline, problem);
     m_choice.failed();
     retryLater();
+}
+
+void CollectorClient::tellFollowing(const QString &id, bool following)
+{
+    PinnedClient *client = m_choice.client(id);
+    if (!client)
+        return;
+    // An older collector answers 404, and one that has lost the stream meanwhile 409: then the
+    // next stream says it again. The reply deletes itself.
+    client->send("PUT", "/following", {{"following"_L1, following}}, m_timing.request);
+}
+
+void CollectorClient::stopFollowing(const QString &except)
+{
+    const QString followed = std::exchange(m_followed, {});
+    if (!followed.isEmpty() && followed != except)
+        tellFollowing(followed, false);
 }
 
 void CollectorClient::retryLater()

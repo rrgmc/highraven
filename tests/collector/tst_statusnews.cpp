@@ -23,6 +23,8 @@ private slots:
     void isSilentAtAFirstSight();
     void isSilentAfterAnUpgrade();
     void repeatsNothingAfterARestart();
+    void tellsWhatChangedInAShortQuietSpell();
+    void isSilentAfterALongQuietSpell();
     void isSilentForArchivedSessions();
     void isInTheFeed();
     void filtersByStatus();
@@ -267,6 +269,34 @@ void StatusNewsTest::repeatsNothingAfterARestart()
     m_rig->reopen();
     pass(5min);
     QCOMPARE(kinds().size(), 1);
+}
+
+// Of a secondary that nobody followed for a while: the rules are those of a collector that was off.
+void StatusNewsTest::tellsWhatChangedInAShortQuietSpell()
+{
+    Script s(u"s1"_s);
+    makeAPull(s);
+    m_rig->poller->setQuiet(true);
+    merge();
+    pass(10min);
+    QCOMPARE(kinds(), QStringList());
+    m_rig->poller->setQuiet(false);
+    pass(3min);
+    QCOMPARE(kinds(), QStringList{u"all_merged"_s});
+}
+
+void StatusNewsTest::isSilentAfterALongQuietSpell()
+{
+    Script s(u"s1"_s);
+    makeAPull(s);
+    m_rig->poller->setQuiet(true);
+    merge();
+    m_rig->pass(2h);
+    pass(1min);
+    m_rig->poller->setQuiet(false);
+    pass(5min);
+    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Merged);
+    QCOMPARE(kinds(), QStringList());
 }
 
 void StatusNewsTest::isSilentForArchivedSessions()

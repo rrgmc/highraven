@@ -9,6 +9,7 @@
 #include <QObject>
 #include <QTimer>
 
+#include <chrono>
 #include <memory>
 #include <optional>
 
@@ -44,6 +45,8 @@ public:
         // The entry at sign-in of its own app of 0.4.0, for "autostart off" and "status"; null
         // stays off the logon entries.
         std::unique_ptr<Autostart> autostart;
+        // How often the poller of GitHub and GitLab ticks by itself.
+        std::chrono::milliseconds forgeTick = std::chrono::seconds(15);
     };
     // The real ones, as far as this copy may have them.
     static Options systemOptions(const AppPaths &paths);
