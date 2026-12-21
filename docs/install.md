@@ -104,7 +104,7 @@ tar -xzf highraven-<version>-linux-x86_64.tar.gz -C ~
 sh ~/highraven/install.sh
 ```
 
-That also puts **High Raven**, **High Raven Reporter** and **High Raven Collector** into your own menu. Start Reporter, and the collector on the computer that is always on, then High Raven. Whether they start when you sign in is in the settings of each. High Raven shows the notifications, so let it start too. GNOME shows such icons only with an extension. Without one, closing High Raven's window ends it, and `~/highraven/highraven autostart on`, `~/highraven/highraven-reporter autostart on` and `~/highraven/highraven-collector autostart on` do the same. After moving the folder, run `install-desktop.sh` in it, and put the [hooks](#the-hooks) in again.
+That also puts **High Raven** and **High Raven Reporter** into your own menu. Start Reporter, and on the computer that is always on choose **Primary** on the page **Collector** of its settings: Reporter's app then runs the collector. Start High Raven too. Whether they start when you sign in is in the settings of each. High Raven shows the notifications, so let it start too. GNOME shows such icons only with an extension. Without one, closing High Raven's window ends it, and `~/highraven/highraven autostart on` and `~/highraven/highraven-reporter autostart on` do the same. After moving the folder, run `install-desktop.sh` in it, and put the [hooks](#the-hooks) in again.
 
 A desktop nearly always has what the windows need. When one does not open, install these on Debian and Ubuntu:
 
@@ -156,7 +156,7 @@ docker exec -it highraven-collector highraven-collector pair
 
 ### Upgrading and removing
 
-To upgrade, unpack the new version and run its `install.sh`, as the first time. Unpacking changes nothing that is in use. `install.sh` then stops what runs, replaces it and starts it again, also the service of the collector, and a Reporter that you had stopped stays stopped. Sessions go on, and their events wait until then.
+To upgrade, unpack the new version and run its `install.sh`, as the first time. Unpacking changes nothing that is in use. `install.sh` then stops what runs, replaces it and starts it again, also the service of the collector, and a Reporter that you had stopped stays stopped. Up to version 0.4 the desktop's collector had an app of its own: where it ran or started at sign-in, Reporter's app takes it over. Sessions go on, and their events wait until then.
 
 To remove it, run `uninstall.sh` in its folder, such as `sh ~/highraven-reporter/uninstall.sh`. It takes the hooks out of the settings of Claude Code, Codex and Antigravity first, and the programs out of the menu. For the service of the collector, do this before:
 

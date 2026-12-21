@@ -345,6 +345,48 @@ if [ "$PART" = desktop ]; then
         works "$name has ended" until_true none_runs "$name"
     done
     works "what they stored stays" test -f "$DATA/reporter/collectors.json"
+
+    # The collector had an app of its own, which ran and started at sign-in, while Reporter ran
+    # without its app (docs/one-app.md, "From the two apps of today"). A copy of the headless
+    # collector stands in for that app: install.sh stops either with the same command.
+    echo "== From 0.4.0"
+    AUTOSTART=/home/me/.config/autostart
+    OLD=highraven-collector-tray
+    rm -rf "$DATA" $AUTOSTART
+    unpack highraven
+    works "installs" sh "$PLACE/install.sh"
+    cp "$COLLECTOR" "$PLACE/$OLD"
+    mkdir -p $AUTOSTART
+    entry=$AUTOSTART/com.rangelreale.highraven.collector.desktop
+    printf '[Desktop Entry]\nType=Application\nName=High Raven Collector\nExec=%s\n' "$PLACE/$OLD" |
+        tee $SHARE/applications/$OLD.desktop > "$entry"
+    for icon in "$SHARE"/icons/hicolor/*/apps/highraven.png; do
+        cp "$icon" "${icon%/*}/$OLD.png"
+    done
+    "$PLACE/$OLD" run > /tmp/old-collector 2>&1 &
+    works "its collector's app runs" until_true is_there
+    works "and Reporter" "$REPORTER" start
+    works "which finds it" until_true reached
+    key=$(sha256sum "$DATA/collector/identity.pem")
+    unpack highraven
+    works "upgrades" sh "$PLACE/install.sh"
+    works "the collector runs in place of the old app" until_true one_runs highraven-collector
+    works "and Reporter's app" until_true one_runs highraven-reporter-tray
+    is "the old app has ended" "$(running $OLD)" ""
+    is "and is gone, from the menu too" \
+        "$(ls "$PLACE/$OLD" 2> /dev/null; find $SHARE -name "$OLD*")" ""
+    works "the collector is the primary" until_true \
+        grep -q '"role": "primary"' "$DATA/collector/config.json"
+    is "with the same key" "$(sha256sum "$DATA/collector/identity.pem")" "$key"
+    works "Reporter finds it" until_true reached
+    works "with no headless Reporter beside the app" until_true none_runs highraven-reporter
+    works "the old entry at sign-in is gone" until_true test ! -e "$entry"
+    works "and Reporter's app starts at sign-in in its place" \
+        test -f $AUTOSTART/com.rangelreale.highraven.reporter.desktop
+    works "removes" sh "$PLACE/uninstall.sh"
+    for name in $APPS highraven-reporter; do
+        works "$name has ended" until_true none_runs "$name"
+    done
     finish
 fi
 

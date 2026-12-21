@@ -95,6 +95,18 @@ for program in highraven highraven-collector-tray highraven-collector highraven-
     if runs "$program"; then echo "$program" >> was-running; fi
 done
 ran() { grep -qx "$1" was-running 2> /dev/null; }
+# Where the collector's own app of 0.4.0 ran or started at sign-in, Reporter's app takes it over now
+# rather than at some later start: its first start makes the collector the primary, takes the old
+# entry at sign-in away and makes its own.
+takes_over() {
+    settings=${XDG_CONFIG_HOME:-}
+    case "$settings" in
+    /*) ;;
+    *) settings=${HOME-}/.config ;; # the specification ignores a relative one
+    esac
+    [ -x highraven-reporter-tray ] && { ran highraven-collector-tray ||
+        [ -f "$settings/autostart/com.rangelreale.highraven.collector.desktop" ]; }
+}
 # The collector as a service of systemd, which has to start it again itself.
 if runs highraven-collector &&
     systemctl --user is-active --quiet highraven-collector 2> /dev/null; then
@@ -180,7 +192,7 @@ none)
     if [ -x highraven-reporter ]; then
         # A hook that got no answer in time can have started the old one again just before the stop.
         ./highraven-reporter stop > /dev/null
-        if ran highraven-reporter-tray; then
+        if ran highraven-reporter-tray || takes_over; then
             detached highraven-reporter-tray
         else
             ./highraven-reporter start
