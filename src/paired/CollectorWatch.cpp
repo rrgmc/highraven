@@ -206,6 +206,10 @@ void CollectorWatch::apply(const PairedList::Content &content)
             if (!done)
                 qWarning("cannot note where a collector is: %s", qPrintable(error));
         });
+        connect(link.get(), &CollectorLink::learnedSuccessors, this,
+                [this](const Fingerprint &id, const Successors &successors) {
+                    keepSuccessors(id, successors);
+                });
         link->setPaused(m_isPaused);
         link->start();
         links.push_back(std::move(link));
@@ -230,6 +234,23 @@ void CollectorWatch::apply(const PairedList::Content &content)
     decide();
     if (hasNewToken)
         emit currentChanged();
+}
+
+void CollectorWatch::keepSuccessors(const Fingerprint &id, const Successors &successors)
+{
+    QString error;
+    const bool done = change(
+        [&id, &successors](PairedList::Content &all) {
+            // Only a greater revision, of the same collector: an answer that was delayed never
+            // puts back a secondary that was taken back since (docs/protocol.md, "Moving to a new
+            // primary").
+            KnownCollector *one = all.find(id);
+            if (one && successors.revision > one->successors.revision)
+                one->successors = successors;
+        },
+        &error);
+    if (!done)
+        qWarning("cannot keep the secondaries of a collector: %s", qPrintable(error));
 }
 
 void CollectorWatch::note(const CollectorLink &link)

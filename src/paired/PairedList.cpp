@@ -69,6 +69,8 @@ QJsonObject toJson(const KnownCollector &collector)
             places.append(place.toString());
         json.insert("addresses_by_hand"_L1, places);
     }
+    if (collector.successors.revision > 0)
+        json.insert("successors"_L1, collector.successors.toJson());
     return json;
 }
 
@@ -90,6 +92,9 @@ std::optional<KnownCollector> collectorFrom(const QJsonObject &json)
         if (const auto place = placeFrom(value))
             collector.byHand.append(*place);
     }
+    // One that is damaged is asked for again.
+    collector.successors =
+        Successors::fromJson(json.value("successors"_L1).toObject()).value_or(Successors());
     return collector;
 }
 

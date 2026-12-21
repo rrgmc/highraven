@@ -47,6 +47,8 @@ private slots:
     void letsOnlyTheOwnerOpenPairing();
     void pairsThroughTheApi();
     void answersHealthzByTheToken();
+    void keepsTheRevisionOfItsSuccessors();
+    void keepsItsPrimarysMachines();
 
 private:
     static Time noon() { return kNoon; }
@@ -292,6 +294,87 @@ void MachinesTest::answersHealthzByTheToken()
     QCOMPARE(server.send("GET", request, {}).json.value("error"_L1).toString(), u"unauthorized"_s);
     server.machines.remove(1);
     QCOMPARE(server.get(u"/healthz"_s).json.value("error"_L1).toString(), u"removed"_s);
+}
+
+// docs/protocol.md, "Moving to a new primary": the clock in milliseconds, or one more than the
+// last, which a restart keeps.
+void MachinesTest::keepsTheRevisionOfItsSuccessors()
+{
+    TestBoard board;
+    Time now = kNoon;
+    const auto clock = [&now] { return now; };
+    const Successor laptop{u"Laptop"_s, Fingerprint::ofPublicKey("laptop")};
+    qint64 revision = 0;
+    {
+        Machines machines(board.store(), clock);
+        QCOMPARE(machines.successorsRevision(), 0);
+        QSignalSpy changes(&machines, &Machines::successorsChanged);
+        PairedMachine desk = paired(u"desk"_s);
+        desk.collectorToken = TokenHash::of("c-desk");
+        machines.add(desk);
+        QCOMPARE(machines.successorsRevision(), kNoon.time_since_epoch().count());
+        QCOMPARE(changes.size(), 1);
+        QVERIFY(machines.nameCollector(1, laptop));
+        QCOMPARE(machines.successorsRevision(), kNoon.time_since_epoch().count() + 1);
+        QCOMPARE(machines.successors().successors, QList{laptop});
+        QVERIFY(machines.nameCollector(1, laptop)); // the same again
+        QVERIFY(!machines.nameCollector(9, laptop));
+        QCOMPARE(changes.size(), 2);
+        // Asking to be one changes neither list.
+        machines.add(paired(u"tablet"_s));
+        revision = machines.successorsRevision();
+        QVERIFY(machines.askSecondary(2));
+        QCOMPARE(machines.successorsRevision(), revision);
+        now = kNoon + 1h;
+        QVERIFY(machines.allowSecondary(2, true));
+        revision = machines.successorsRevision();
+        QCOMPARE(revision, (kNoon + 1h).time_since_epoch().count());
+    }
+    // A clock that went back still makes it grow.
+    now = kNoon;
+    Machines again(board.store(), clock);
+    QCOMPARE(again.successorsRevision(), revision);
+    QCOMPARE(again.successors().successors, QList{laptop});
+    QVERIFY(again.remove(1));
+    QCOMPARE(again.successorsRevision(), revision + 1);
+    QVERIFY(again.successors().successors.isEmpty());
+}
+
+// A secondary's copy of the list: only a greater revision of the same primary replaces it.
+void MachinesTest::keepsItsPrimarysMachines()
+{
+    TestBoard board;
+    const Successor home{u"Home"_s, Fingerprint::ofPublicKey("home")};
+    const SuccessorMachines::Machine desk{u"desk"_s,
+                                          TokenHash::of("r-desk"),
+                                          TokenHash::of("u-desk"),
+                                          false,
+                                          true,
+                                          Successor{u"Desk"_s, Fingerprint::ofPublicKey("desk")}};
+    const SuccessorMachines::Machine own{
+        u"home"_s, TokenHash::of("r-home"), TokenHash::of("u-home"), true, false, std::nullopt};
+    const SuccessorMachines first{10, home, {desk, own}};
+    {
+        Machines machines(board.store(), noon);
+        QVERIFY(!machines.primaryMachines());
+        QVERIFY(machines.keepPrimaryMachines(first));
+        QCOMPARE(machines.primaryMachines(), first);
+        // An older one, or the same again.
+        QVERIFY(!machines.keepPrimaryMachines({9, home, {own}}));
+        QVERIFY(!machines.keepPrimaryMachines({10, home, {own}}));
+        QCOMPARE(machines.primaryMachines(), first);
+    }
+    Machines again(board.store(), noon);
+    QCOMPARE(again.primaryMachines(), first);
+    QVERIFY(again.keepPrimaryMachines({11, home, {own}}));
+    QCOMPARE(again.primaryMachines()->machines, QList{own});
+    // Another primary's, whatever its revision.
+    const SuccessorMachines other{2, {u"Away"_s, Fingerprint::ofPublicKey("away")}, {desk}};
+    QVERIFY(again.keepPrimaryMachines(other));
+    QCOMPARE(again.primaryMachines(), other);
+    again.dropPrimaryMachines();
+    QVERIFY(!again.primaryMachines());
+    QVERIFY(!Machines(board.store(), noon).primaryMachines());
 }
 
 QTEST_GUILESS_MAIN(MachinesTest)

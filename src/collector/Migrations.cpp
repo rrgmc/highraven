@@ -169,6 +169,26 @@ const QList<QStringList> &migrations()
             u"INSERT INTO settings (name, value) SELECT 'marks_changed', '1' "
             "WHERE EXISTS (SELECT 1 FROM sessions WHERE marks_changed = 1)"_s,
         },
+        // 8 (M17). Moving to a new primary (docs/protocol.md, "Moving to a new primary"). On a
+        // primary, the name and fingerprint that a secondary's collector named; empty until it
+        // does. On a secondary, the primary's machines as it gave them last, with the hashes of
+        // their tokens: `secondary` is whether one may be a secondary, and `collector_name` and
+        // `collector_fingerprint` its collector, once named. Their revision and the primary are
+        // in `settings`, as is the primary's own revision of both lists.
+        {
+            u"ALTER TABLE machines ADD COLUMN collector_name TEXT NOT NULL DEFAULT ''"_s,
+            u"ALTER TABLE machines ADD COLUMN collector_fingerprint TEXT NOT NULL DEFAULT ''"_s,
+            u"CREATE TABLE primary_machines ("
+            "    position              INTEGER PRIMARY KEY,"
+            "    name                  TEXT NOT NULL,"
+            "    reporter_token        TEXT NOT NULL,"
+            "    ui_token              TEXT NOT NULL,"
+            "    local                 INTEGER NOT NULL,"
+            "    secondary             INTEGER NOT NULL,"
+            "    collector_name        TEXT NOT NULL,"
+            "    collector_fingerprint TEXT NOT NULL"
+            ")"_s,
+        },
     };
     return steps;
 }

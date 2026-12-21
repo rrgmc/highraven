@@ -98,6 +98,8 @@ private slots:
     void makesNoSecondaryOfASecondary();
     void keepsTheSwitchForASecondary();
     void tradesMarksWithASecondary();
+    void preparesItsSuccessors();
+    void hasNoSuccessorsAsASecondary();
     void survivesADatabaseError();
 };
 
@@ -1109,6 +1111,7 @@ const QMap<QString, int> &whoMayAsk()
         {u"PUT /accounts/{id}/name"_s, Ui | Owner},
         {u"PUT /projects/{project}/category"_s, Ui | Owner},
         {u"GET /machines"_s, Ui | Owner},
+        {u"PUT /machines/this/collector"_s, Secondary},
         {u"POST /machines/this/secondary"_s, Ui},
         {u"DELETE /machines/this/secondary"_s, Ui},
         {u"PUT /machines/{id}/secondary"_s, Owner},
@@ -1128,6 +1131,8 @@ const QMap<QString, int> &whoMayAsk()
         {u"PUT /settings/own"_s, Owner},
         {u"GET /marks"_s, Secondary},
         {u"POST /marks"_s, Secondary},
+        {u"GET /successors"_s, Reporter | Ui | Owner},
+        {u"GET /successors/machines"_s, Secondary},
     };
     return table;
 }
@@ -1216,6 +1221,7 @@ void ApiTest::letsEachTokenDoItsPart()
                                                        {Owner, kOwnerToken.toUtf8()},
                                                        {Secondary, kSecondaryToken}};
     int forgeTokensSeen = 0;
+    int tokenHashesSeen = 0;
     for (const ApiRoute &route : apiRoutes()) {
         const QString name = QString::fromLatin1(route.method) + u' ' + route.path;
         const QString path = samplePath(route.path);
@@ -1243,9 +1249,16 @@ void ApiTest::letsEachTokenDoItsPart()
             const bool mayHave = name == "GET /settings"_L1 && caller == Secondary;
             QVERIFY2(hasForgeToken == mayHave, qPrintable(what));
             forgeTokensSeen += hasForgeToken ? 1 : 0;
+            // The hashes of the machines' tokens, in one answer alone (docs/protocol.md, "Moving
+            // to a new primary").
+            const bool hasTokenHash = seen.body.contains("sha256:");
+            const bool mayHaveHash = name == "GET /successors/machines"_L1 && caller == Secondary;
+            QVERIFY2(hasTokenHash == mayHaveHash, qPrintable(what));
+            tokenHashesSeen += hasTokenHash ? 1 : 0;
         }
     }
     QCOMPARE(forgeTokensSeen, 1);
+    QCOMPARE(tokenHashesSeen, 1);
 }
 
 void ApiTest::makesASecondaryWhenItsOwnerSaysSo()
@@ -1397,7 +1410,8 @@ void ApiTest::isNeverCopiedFromASecondary()
     TestServer server(TestServer::secondary());
     server.machines.add({u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false,
                          TokenHash::of(kSecondaryToken)});
-    for (const QString &path : {u"/settings"_s, u"/stream"_s, u"/marks"_s}) {
+    for (const QString &path :
+         {u"/settings"_s, u"/stream"_s, u"/marks"_s, u"/successors/machines"_s}) {
         const Seen seen = ask(server, "GET", path, kSecondaryToken, {});
         QCOMPARE(seen.status, 409);
         QCOMPARE(seen.error, u"read_only"_s);
@@ -1729,6 +1743,149 @@ void ApiTest::tradesMarksWithASecondary()
     }
     QCOMPARE(asSecondary("POST", u"/marks"_s, {{"marks"_L1, 1}}).status, 400);
     QCOMPARE(asSecondary("GET", u"/marks?since=0"_s, {}).json["newest"_L1].toInteger(), 3);
+}
+
+namespace
+{
+
+TestServer::Answer withToken(TestServer &server, const QByteArray &token, const QByteArray &method,
+                             const QString &path, const QJsonObject &body = {})
+{
+    QNetworkRequest request = server.request(path);
+    request.setRawHeader("Authorization", "Bearer " + token);
+    return server.send(method, request,
+                       body.isEmpty() ? QByteArray() : QJsonDocument(body).toJson());
+}
+
+const Fingerprint kLaptopKey = Fingerprint::ofPublicKey("laptop's collector");
+
+QJsonObject laptopCollector()
+{
+    return {{"name"_L1, "Laptop"_L1}, {"fingerprint"_L1, kLaptopKey.toString()}};
+}
+
+} // namespace
+
+// docs/protocol.md, "Moving to a new primary": the secondaries for every computer, the machines for
+// the secondaries, and one revision of both that grows with each change.
+void ApiTest::preparesItsSuccessors()
+{
+    TestServer server;
+    const auto revision = [&server] {
+        return server.get(u"/successors"_s).json["revision"_L1].toInteger();
+    };
+    const auto health = [&server](const QByteArray &token) {
+        return withToken(server, token, "GET", u"/healthz"_s).json;
+    };
+    const auto successors = [&server] {
+        return Successors::fromJson(server.get(u"/successors"_s).json).value_or(Successors());
+    };
+    // The machine of the tests was paired.
+    const qint64 first = revision();
+    QVERIFY(first > 0);
+    QVERIFY(successors().successors.isEmpty());
+    QCOMPARE(health(kToken.toUtf8())["successors"_L1].toInteger(), first);
+    QCOMPARE(health(kReporterToken.toUtf8())["successors"_L1].toInteger(), first);
+    QVERIFY(!server.send("GET", QNetworkRequest(server.url(u"/healthz"_s)), {})
+                 .json.contains("successors"_L1));
+
+    // It may be a secondary: the machines say so, the successors not yet.
+    QVERIFY(server.machines.allowSecondary(1, true));
+    const QByteArray token = server.machines.askSecondary(1)->token;
+    const qint64 allowed = revision();
+    QVERIFY(allowed > first);
+    QVERIFY(successors().successors.isEmpty());
+    QVERIFY(!health(token).contains("successors"_L1)); // its token asks nothing of them
+
+    // Its collector names itself: now it is one.
+    QCOMPARE(
+        withToken(server, token, "PUT", u"/machines/this/collector"_s, laptopCollector()).status,
+        204);
+    const qint64 named = revision();
+    QVERIFY(named > allowed);
+    QCOMPARE(successors().successors, (QList<Successor>{{u"Laptop"_s, kLaptopKey}}));
+    QCOMPARE(health(kReporterToken.toUtf8())["successors"_L1].toInteger(), named);
+    // Again the same changes nothing.
+    QCOMPARE(
+        withToken(server, token, "PUT", u"/machines/this/collector"_s, laptopCollector()).status,
+        204);
+    QCOMPARE(revision(), named);
+    for (const QJsonObject &wrong :
+         {QJsonObject{{"name"_L1, "Laptop"_L1}},
+          QJsonObject{{"name"_L1, "Lap\ntop"_L1}, {"fingerprint"_L1, kLaptopKey.toString()}},
+          QJsonObject{{"name"_L1, "Laptop"_L1}, {"fingerprint"_L1, "AB"_L1}}}) {
+        QCOMPARE(withToken(server, token, "PUT", u"/machines/this/collector"_s, wrong).status, 400);
+    }
+    QCOMPARE(revision(), named);
+
+    // The machines, with the hashes of their tokens, but not of a secondary's own.
+    auto answer = withToken(server, token, "GET", u"/successors/machines"_s);
+    QCOMPARE(answer.status, 200);
+    auto machines = SuccessorMachines::fromJson(answer.json);
+    QVERIFY(machines);
+    QCOMPARE(machines->revision, named);
+    QCOMPARE(machines->primary, (Successor{u"Home"_s, TestServer::identity().fingerprint()}));
+    QCOMPARE(machines->machines, (QList<SuccessorMachines::Machine>{
+                                     {u"laptop"_s, TokenHash::of(kReporterToken.toUtf8()),
+                                      TokenHash::of(kToken.toUtf8()), false, true,
+                                      Successor{u"Laptop"_s, kLaptopKey}}}));
+    QVERIFY(
+        !QJsonDocument(answer.json).toJson().contains(TokenHash::of(token).toString().toLatin1()));
+
+    // A new token in place of its own changes neither list.
+    const QByteArray newer = server.machines.askSecondary(1)->token;
+    QCOMPARE(revision(), named);
+    QCOMPARE(successors().successors.size(), 1);
+
+    // Another machine paired.
+    server.machines.add({u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false});
+    const qint64 paired = revision();
+    QVERIFY(paired > named);
+    answer = withToken(server, newer, "GET", u"/successors/machines"_s);
+    QCOMPARE(answer.json["machines"_L1].toArray().size(), 2);
+    QCOMPARE(answer.json["machines"_L1][1]["name"_L1].toString(), u"desk"_s);
+    QVERIFY(!answer.json["machines"_L1][1].toObject().contains("collector"_L1));
+
+    // A last-heard time changes nothing.
+    QCOMPARE(withToken(server, "hrr_desk", "GET", u"/notices"_s).status, 200);
+    QCOMPARE(revision(), paired);
+
+    // Taken back: it leaves the successors at once, and its collector is forgotten.
+    QVERIFY(server.machines.allowSecondary(1, false));
+    const qint64 takenBack = revision();
+    QVERIFY(takenBack > paired);
+    QVERIFY(successors().successors.isEmpty());
+    QCOMPARE(withToken(server, newer, "GET", u"/successors/machines"_s).json["error"_L1].toString(),
+             u"revoked"_s);
+    QVERIFY(server.machines.allowSecondary(1, true));
+    const QByteArray again = server.machines.askSecondary(1)->token;
+    answer = withToken(server, again, "GET", u"/successors/machines"_s);
+    QVERIFY(!answer.json["machines"_L1][0].toObject().contains("collector"_L1));
+    QVERIFY(successors().successors.isEmpty());
+
+    // A removed machine leaves the list.
+    QVERIFY(server.machines.remove(2));
+    QVERIFY(revision() > takenBack);
+    answer = withToken(server, again, "GET", u"/successors/machines"_s);
+    QCOMPARE(answer.json["machines"_L1].toArray().size(), 1);
+}
+
+// Only a primary has successors (docs/protocol.md, "Moving to a new primary").
+void ApiTest::hasNoSuccessorsAsASecondary()
+{
+    TestServer server(TestServer::secondary());
+    server.machines.add({u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false,
+                         TokenHash::of(kSecondaryToken)});
+    QVERIFY(server.machines.nameCollector(2, {u"Desk"_s, kLaptopKey}));
+    QCOMPARE(server.machines.successors().successors.size(), 1);
+    const auto answer = server.get(u"/successors"_s);
+    QCOMPARE(answer.status, 200);
+    QCOMPARE(answer.json["revision"_L1].toInteger(), server.machines.successorsRevision());
+    QCOMPARE(answer.json["successors"_L1].toArray(), QJsonArray());
+    const Seen seen = ask(server, "PUT", u"/machines/this/collector"_s, kSecondaryToken,
+                          QJsonDocument(laptopCollector()).toJson());
+    QCOMPARE(seen.status, 409);
+    QCOMPARE(seen.error, u"read_only"_s);
 }
 
 QTEST_GUILESS_MAIN(ApiTest)

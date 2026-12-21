@@ -78,10 +78,18 @@ public:
     // For requests with the token, to place(). Its key is checked, whatever is there.
     PinnedClient &client() { return m_client; }
 
+    // The revision of its secondaries that /healthz said last; 0 for none (docs/protocol.md,
+    // "Moving to a new primary"). With Reporter's token, a greater one than the file has is asked
+    // for, and learnedSuccessors() tells it.
+    qint64 announcedSuccessors() const { return m_announced; }
+
 signals:
     void stateChanged();
     // It answers at another place, or has another name, than the file says.
     void learned(const highraven::KnownCollector &collector);
+    // Its secondaries, of a greater revision than the file has.
+    void learnedSuccessors(const highraven::Fingerprint &id,
+                           const highraven::Successors &successors);
 
 private:
     struct Probe {
@@ -95,6 +103,7 @@ private:
     void takeFound(const QList<HostPort> &places);
     void found(const HostPort &place, const PinnedAnswer &answer);
     void notFound();
+    void askSuccessors();
     void dropProbes();
     void setState(State state, const QString &error = {});
 
@@ -114,6 +123,8 @@ private:
     QString m_error;
     QString m_refusal;
     QString m_lookError;
+    qint64 m_announced = 0;
+    bool m_isAskingSuccessors = false;
     bool m_isOthersOff = false;                                         // of the last look
     PinnedAnswer::Result m_lookResult = PinnedAnswer::Result::Answered; // of its last probe
 };

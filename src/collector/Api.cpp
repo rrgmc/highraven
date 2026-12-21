@@ -293,18 +293,25 @@ HttpResponse Api::healthz(const HttpRequest &request)
 {
     // It needs no token, and says so when there is one that does not work (any more).
     const QByteArray authorization = authorizationOf(request.headers);
+    bool mayAskSuccessors = false;
     if (!authorization.isEmpty()) {
         const Access access = m_machines.accessOf(authorization, request.from.isLoopback());
         if (access.isNone())
             return unauthorized(access);
         if (isRefused(access))
             return othersOff();
+        mayAskSuccessors = mayCall(ApiCaller::SuccessorReader, access);
     }
-    return byMethod(request, {{"GET", [this] {
-                                   return json({{"app"_L1, "highraven-collector"_L1},
-                                                {"version"_L1, QLatin1String(kVersion)},
-                                                {"protocol"_L1, protocolVersion()},
-                                                {"name"_L1, m_name}});
+    return byMethod(request, {{"GET", [this, mayAskSuccessors] {
+                                   QJsonObject health{{"app"_L1, "highraven-collector"_L1},
+                                                      {"version"_L1, QLatin1String(kVersion)},
+                                                      {"protocol"_L1, protocolVersion()},
+                                                      {"name"_L1, m_name}};
+                                   // Which a machine asks for when it grows (docs/protocol.md,
+                                   // "Moving to a new primary").
+                                   if (mayAskSuccessors)
+                                       health.insert("successors"_L1, successors().revision);
+                                   return json(health);
                                }}});
 }
 
@@ -458,7 +465,32 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
         return settingsRoute(request, access);
     if (path == "/marks"_L1)
         return marksRoute(request, access);
+    if (path == "/successors"_L1 || path == "/successors/machines"_L1)
+        return successorRoute(request);
     return noSuchPath();
+}
+
+// What this collector prepares for its secondaries to take its place (docs/protocol.md, "Moving to
+// a new primary"). The router let only a secondary's token ask for the machines, and only on a
+// primary.
+HttpResponse Api::successorRoute(const HttpRequest &request)
+{
+    if (request.path == "/successors"_L1)
+        return byMethod(request, {{"GET", [this] { return json(successors().toJson()); }}});
+    return byMethod(
+        request,
+        {{"GET", [this] {
+              return json(m_machines.successorMachines({m_name, m_pairing.fingerprint()}).toJson());
+          }}});
+}
+
+// Only a primary has successors.
+Successors Api::successors() const
+{
+    Successors successors = m_machines.successors();
+    if (m_settings.running().isSecondary())
+        successors.successors.clear();
+    return successors;
 }
 
 HttpResponse Api::addEvents(const HttpRequest &request)
@@ -721,6 +753,22 @@ HttpResponse Api::machineRoute(const HttpRequest &request, const Access &access)
                               return json(
                                   {{"machines"_L1, toJsonArray(m_machines.list(access.machine))}});
                           }}});
+    }
+    if (request.path == "/machines/this/collector"_L1) {
+        // A secondary names its collector's key as it opens each copy (docs/protocol.md, "Moving
+        // to a new primary"). Nothing proves that it holds the key, and nothing needs to: every
+        // computer checks the key before it sends anything there.
+        return byMethod(request, {{"PUT", [&] {
+                                       const auto collector = Successor::fromJson(bodyOf(request));
+                                       if (!collector) {
+                                           refuse(u"no \"name\" and \"fingerprint\""_s);
+                                       }
+                                       if (!m_machines.nameCollector(access.machine, *collector)) {
+                                           throw RequestError(RequestError::Kind::NotFound,
+                                                              u"there is no such machine"_s);
+                                       }
+                                       return nothing();
+                                   }}});
     }
     if (const auto which = between(request.path, "/machines/"_L1, "/secondary"_L1))
         return secondaryRoute(request, access, *which);
