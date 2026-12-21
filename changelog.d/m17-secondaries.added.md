@@ -1,0 +1,1 @@
+- A collector that was a secondary of the old primary moves with its computer: after the computer's yes it copies from the new primary, keeps the sessions' categories, and sends it the archives and categories given while the old one was gone. A computer that has not moved keeps its last copy, read-only, as when the primary is offline.
