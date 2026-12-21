@@ -516,6 +516,8 @@ void OwnCollectorTest::joinsTheWorseView()
     QCOMPARE(joinedView(reporter, trouble).lines,
              (QStringList{u"Home: not reached"_s, u"stopped"_s}));
     QCOMPARE(joinedView(reporter, {.health = Health::Good, .lines = {}}), reporter);
+    const TrayView with{.health = Health::Good, .lines = {}, .withCollector = true};
+    QVERIFY(joinedView(reporter, with).withCollector);
 }
 
 QTEST_MAIN(OwnCollectorTest)

@@ -16,6 +16,7 @@ struct TrayView {
     };
     Health health = Health::Starting;
     QStringList lines;
+    bool withCollector = false; // this computer has a collector, which the picture shows too
 
     bool operator==(const TrayView &) const = default;
 };
