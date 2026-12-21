@@ -378,6 +378,43 @@ private slots:
         QVERIFY(!shown.contains("2/3") && shown.contains("Something was done."));
     }
 
+    // A list can leave out the repositories and branches, so that a session can be one line.
+    void hidingRepositories()
+    {
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.lastPromptAt = live->now() - std::chrono::minutes(5);
+        Repo repo;
+        repo.dir = ".";
+        repo.repo = "github.com/example/shop";
+        repo.branch = "feature-branch";
+        repo.touchedAt = live->now();
+        session.repos = {repo};
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const auto arranged = [&] {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            return delegate->arrange(indexOf(list(), "Second"), 800, 800,
+                                     delegate->styleOf(*list()));
+        };
+        const auto shows = [](const RowDrawing &drawing, const QString &text) {
+            return std::ranges::any_of(
+                drawing.parts, [&](const RowPart &part) { return part.text.contains(text); });
+        };
+        const RowDrawing with = arranged();
+        QVERIFY(shows(with, "feature-branch"));
+
+        QMenu menu;
+        panel->addMenuActions(&menu);
+        actionOf(menu, "Repositories")->trigger();
+        QCOMPARE(panel->settings().value("repositories"), QJsonValue(false));
+        const RowDrawing without = arranged();
+        QVERIFY(!shows(without, "feature-branch"));
+        QVERIFY(without.height < with.height);
+        QCOMPARE(delegate->heightOf(indexOf(list(), "Second"), 800, delegate->styleOf(*list())),
+                 without.height);
+    }
+
     // Where the work starts from says nothing while it goes on in a worktree.
     void leavesOutTheMainCheckout()
     {

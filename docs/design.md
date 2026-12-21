@@ -299,7 +299,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 | **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what Reporter says by itself | yes | none | newest first |
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's working time, and a day picker | yes | by hour | newest first |
 
-- The session list also has its own switches for the current steps, summaries, ended and archived sessions, and remembers which groups are collapsed.
+- The session list also has its own switches for the current steps, summaries, repositories and branches, ended and archived sessions, and remembers which groups are collapsed.
 - It changes things too: archive, set a category, drag a session to another category group, set a project's default category.
 - **Panel types are classes behind one interface** (create the widget, read and write settings, describe the filter), listed in a registry, so a new type touches no layout code. Session details, and pull requests with CI, are the likely next ones.
 - **A panel of an unknown type,** from a dashboard made by a newer version, shows as unknown and keeps its settings.

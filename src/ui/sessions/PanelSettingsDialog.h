@@ -68,6 +68,7 @@ private:
     QComboBox *m_order = nullptr;
     QCheckBox *m_tasks = nullptr;
     QCheckBox *m_summaries = nullptr;
+    QCheckBox *m_repositories = nullptr;
     QCheckBox *m_ended = nullptr;
     QCheckBox *m_archived = nullptr;
     QList<std::pair<GroupLevel, QCheckBox *>> m_columns;
