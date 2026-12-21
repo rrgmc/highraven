@@ -9,7 +9,9 @@ void Program::prepare() {}
 
 bool Program::askToStop()
 {
-    return ::kill(static_cast<pid_t>(m_process.processId()), SIGTERM) == 0;
+    // 0 once it has ended, which would be this whole process group.
+    const auto id = static_cast<pid_t>(m_process.processId());
+    return id > 0 && ::kill(id, SIGTERM) == 0;
 }
 
 bool killProcess(qint64 id)
