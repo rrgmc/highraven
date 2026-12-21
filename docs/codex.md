@@ -69,14 +69,14 @@ Every hook has `session_id`, `transcript_path`, `cwd` and `model`, and all but `
 
 The tool is `update_plan`. Its `PostToolUse` has the whole list in `tool_input` every time (0.179.0, stand-in): `{"explanation": "…", "plan": [{"step": "…", "status": "pending"}]}`, with `pending`, `in_progress` or `completed`, and `explanation` only sometimes.
 
-**It is off by default since 0.152.0** (changelog), so most sessions have no list. **Coding Agents** in Reporter's settings turns it on, and `install --agent codex --task-list`. It is this in `config.toml`, and does not count in plan mode, where Codex refuses the tool:
+**It is off by default since 0.152.0** (changelog), so most sessions have no list. **Coding Agents** in the collector's settings turns it on, and `install --agent codex --task-list`. It is this in `config.toml`, and does not count in plan mode, where Codex refuses the tool:
 
 ```toml
 [tools.update_plan]
 enabled = true
 ```
 
-Reporter leaves the file to Codex, over `codex app-server` (0.179.0, Windows, `src/watcher/CodexServer`):
+The watcher leaves the file to Codex, over `codex app-server` (0.179.0, Windows, `src/watcher/CodexServer`):
 
 - `config/value/write` with the `keyPath` `tools.update_plan.enabled` changes only that. Comments and all else stay, except that an inline `tools = {…}` becomes a section. A file that is not valid TOML is refused and left alone.
 - `config/read` leaves the setting out of its merged `config`. With `includeLayers` it is in `layers`, the strongest first.
@@ -88,7 +88,7 @@ Reporter leaves the file to Codex, over `codex app-server` (0.179.0, Windows, `s
 - **A session in the terminal runs in a shared background process,** `codex app-server --managed-daemon`. It stays after the terminal closes. So the process above the hook says nothing about the terminal's session.
 - That process is a `codex.exe` in `packages/app-server-daemon/releases/<version>` of `CODEX_HOME`. Beside it runs `codex app-server daemon pid-update-loop`. **The first terminal's `codex` starts both,** so it is above the hooks of every terminal's session until it ends (0.179.0, Windows, stand-in).
 - **When the terminal's `codex` is killed, the turn goes on** in the shared process, and no hook says anything in the 12 s after it. When the shared process is killed, nothing does either (stand-in). Such a session stays `working`, until it looks stuck.
-- **`codex --no-daemon`, and `codex exec`, run in a `codex.exe` of their own,** right below what started them. So does a terminal session with `--dangerously-bypass-hook-trust` (stand-in). Their end is the session's: killed ones ended in Reporter with `process_exit`, at the moment of the kill, and those killed while Reporter was stopped ended when it started again.
+- **`codex --no-daemon`, and `codex exec`, run in a `codex.exe` of their own,** right below what started them. So does a terminal session with `--dangerously-bypass-hook-trust` (stand-in). Their end is the session's: killed ones ended in the watcher with `process_exit`, at the moment of the kill, and those killed while the watcher was stopped ended when it started again.
 - Above each hook is the `powershell.exe` that Codex starts for it, and then that `codex.exe`.
 - To try the shared process, `CODEX_HOME` must be short: its socket is in there, and at about 108 characters the process does not start.
 

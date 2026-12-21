@@ -1,4 +1,4 @@
-# The hook and Reporter
+# The hook and the watcher
 
 What runs on every machine. The decisions are in [design.md](design.md#the-apps), the events in [protocol.md](protocol.md), and the facts about the agents in [claude-code.md](claude-code.md), [codex.md](codex.md) and [antigravity.md](antigravity.md).
 
@@ -6,7 +6,7 @@ The rule above all others: **a session is never slowed down, broken or changed b
 
 ## The hand-over
 
-The hook posts this to Reporter on `127.0.0.1`, with the local token:
+The hook posts this to the watcher on `127.0.0.1`, with the local token:
 
 ```jsonc
 {
@@ -27,41 +27,41 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
 }
 ```
 
-- Reporter answers `202` with no body **before doing any work**.
-- The whole hand-over has 200 ms, with no proxy. Anything but a `202` means the spool. A refused token or a malformed request also writes one line to stderr; no Reporter running is normal, and says nothing.
-- A test copy (`--data`) takes `--hand-over-ms`, up to 10 s, for a test of the hand-over itself on a machine so busy that Reporter's thread can wait longer than 200 ms for a processor. An installed hook ignores it.
-- The port and the token are in `reporter/endpoint.json`, which Reporter writes when it starts, readable by its owner only: `{"port", "token", "stopped", "version"}`. The token is kept across restarts. The port is 0 while Reporter does not run, and `stopped` is true only when it was stopped on purpose.
-- **The hook sends only while Reporter holds its lock** (`reporter/instance.lock`). After a crash the file still names the old port, and a program that took it would get prompts. The system gives the lock back with the process, however it ends, so the hook tries it first: free means that Reporter does not run. That costs under a millisecond. Reporter tries its own lock for 50 ms, since a hook can hold it for some microseconds.
-- Reporter's listener has a thread of its own, so an answer never waits for the work on another event. An event that was answered but not yet handled is spooled when Reporter stops.
-- **What takes longer than 20 ms is in the spool meanwhile,** and its file goes when it is handled. A turn's end is held, and waits for its transcript, so without this a Reporter that is killed then would lose the one event that says the turn is over. What was answered in the last 20 ms before such an end is lost: writing every event first would cost every tool call a write to disk.
+- The watcher answers `202` with no body **before doing any work**.
+- The whole hand-over has 200 ms, with no proxy. Anything but a `202` means the spool. A refused token or a malformed request also writes one line to stderr; no watcher running is normal, and says nothing.
+- A test copy (`--data`) takes `--hand-over-ms`, up to 10 s, for a test of the hand-over itself on a machine so busy that the watcher's thread can wait longer than 200 ms for a processor. An installed hook ignores it.
+- The port and the token are in `watcher/endpoint.json`, which the watcher writes when it starts, readable by its owner only: `{"port", "token", "stopped", "version"}`. The token is kept across restarts. The port is 0 while the watcher does not run, and `stopped` is true only when it was stopped on purpose.
+- **The hook sends only while the watcher holds its lock** (`watcher/instance.lock`). After a crash the file still names the old port, and a program that took it would get prompts. The system gives the lock back with the process, however it ends, so the hook tries it first: free means that the watcher does not run. That costs under a millisecond. The watcher tries its own lock for 50 ms, since a hook can hold it for some microseconds.
+- The watcher's listener has a thread of its own, so an answer never waits for the work on another event. An event that was answered but not yet handled is spooled when the watcher stops.
+- **What takes longer than 20 ms is in the spool meanwhile,** and its file goes when it is handled. A turn's end is held, and waits for its transcript, so without this a watcher that is killed then would lose the one event that says the turn is over. What was answered in the last 20 ms before such an end is lost: writing every event first would cost every tool call a write to disk.
 - An agent can be started by another one, whose variables its hooks then have too. So the hook sends only those of the agent on its command line.
-- A hook and a Reporter of different versions still work together. Reporter logs the difference once.
+- A hook and a watcher of different versions still work together. The watcher logs the difference once.
 
 ### The spool
 
-- One file per event, with the same content as the request, named `<microseconds>-<id>.json`, so that a plain sort gives the order of arrival. It is written as `.tmp`, then renamed. A `.tmp` that is a minute old was left by a hook that was killed: Reporter takes it when it is whole.
-- Reporter takes the files in order when it starts, when an event of a session with spooled files arrives, and on a look every 30 s.
+- One file per event, with the same content as the request, named `<microseconds>-<id>.json`, so that a plain sort gives the order of arrival. It is written as `.tmp`, then renamed. A `.tmp` that is a minute old was left by a hook that was killed: the watcher takes it when it is whole.
+- The watcher takes the files in order when it starts, when an event of a session with spooled files arrives, and on a look every 30 s.
 - Past its size limit, 256 MB, the hook deletes the oldest files first.
-- A file is deleted only when its event was handled. Reporter keeps the last 20,000 IDs that it handled in `reporter/handled-ids`, so an event that came both ways counts once, also across a restart.
-- A `SessionEnd` hook has 1.5 s for everything, and Codex's 1 s: it spools first, and starts Reporter only with time left.
+- A file is deleted only when its event was handled. The watcher keeps the last 20,000 IDs that it handled in `watcher/handled-ids`, so an event that came both ways counts once, also across a restart.
+- A `SessionEnd` hook has 1.5 s for everything, and Codex's 1 s: it spools first, and starts the watcher only with time left.
 
-### Starting Reporter
+### Starting the watcher
 
-- A hook that found nothing listening starts Reporter, at most once a minute per machine, whatever the number of hooks (a small file with the time, under a lock).
-- When Reporter is set to start at logon, the hook starts the same program as that entry, the app. It has no time to ask the system, so `reporter/start.json` names the program: `{"program": "…"}`. Reporter writes it when it starts and when the entry changes, and removes it when there is none. A program that is not there any more counts as none.
+- A hook that found nothing listening starts the watcher, at most once a minute per machine, whatever the number of hooks (a small file with the time, under a lock).
+- When the watcher is set to start at logon, the hook starts the same program as that entry, the app. It has no time to ask the system, so `watcher/start.json` names the program: `{"program": "…"}`. The watcher writes it when it starts and when the entry changes, and removes it when there is none. A program that is not there any more counts as none.
 - Without such an entry, on macOS the hook starts the app when it is installed, by the program inside the bundle, so that the user sees that it runs.
 - Stopping it from its menu or with `stop` leaves a mark that keeps hooks from starting it. The next start or logon clears it. A crash or a sign-out leaves none.
 - The started process does not inherit the session's variables (`CLAUDE_CONFIG_DIR`, `CLAUDECODE`, the `CLAUDE_CODE_*` ones, `CLAUDE_PROJECT_DIR`, `CLAUDE_ENV_FILE`, the `CODEX_*` and `ANTIGRAVITY_*` ones), since it serves every session.
 
 ### Pausing
 
-**Pause tracking**, in the menu of Reporter's icon, or `highraven-reporter pause`, makes the hooks of this computer do nothing: none sends, spools or starts Reporter. What happens meanwhile is lost, never sent later. `resume`, or the same entry, ends it.
+**Pause tracking**, in the menu of the collector's icon, or `highraven-collector pause`, makes the hooks of this computer do nothing: none sends, spools or starts the watcher. What happens meanwhile is lost, never sent later. `resume`, or the same entry, ends it.
 
-- It is in `reporter/hook.json`, `{"disabled": true}`, which the hook reads at every event. So it counts at once, for sessions that already run too, whether Reporter runs or not, and it stays across restarts.
-- A file of its own, since the hook reads it for every event, and `config.json` belongs to Reporter, which does not start with a wrong one. With a damaged `hook.json` the hook goes on as if there were none, and says so on stderr: events that are lost without a word would be worse.
+- It is in `watcher/hook.json`, `{"disabled": true}`, which the hook reads at every event. So it counts at once, for sessions that already run too, whether the watcher runs or not, and it stays across restarts.
+- A file of its own, since the hook reads it for every event, and `config.json` belongs to the watcher, which does not start with a wrong one. With a damaged `hook.json` the hook goes on as if there were none, and says so on stderr: events that are lost without a word would be worse.
 - The hook still takes its input to the end, so the agent never writes into a closed pipe.
 - `summary` and `link` refuse while it is paused, and say why.
-- What Reporter already had still goes out, and the [notifications](design.md#notifications) still come: they are about the sessions of every computer. The icon has a dot, and its menu and `status` say that tracking is paused.
+- What the watcher already had still goes out, and the [notifications](design.md#notifications) still come: they are about the sessions of every computer. The icon has a dot, and its menu and `status` say that tracking is paused.
 - A session that worked when the pause began stays so on the dashboards until it counts as [possibly stuck](collector.md#clocks), or until its next event.
 
 ## Handling an event
@@ -78,7 +78,7 @@ The hook posts this to Reporter on `127.0.0.1`, with the local token:
 
 One `Agent` (`src/watcher/Agent.h`) for each, found by the name that the hook brings. It says:
 
-- what a hook's input means, as a neutral event, with what the rest of Reporter needs: the prompt, the reply, the question, and the tool call as a command line, the paths in it, a pull request it makes the session's, and waits on CI;
+- what a hook's input means, as a neutral event, with what the rest of the watcher needs: the prompt, the reply, the question, and the tool call as a command line, the paths in it, a pull request it makes the session's, and waits on CI;
 - what it can report at all ([capabilities](protocol.md#capabilities)), when that is not everything: it goes out with the first event of each session, and again when it changes;
 - how its transcripts are read: which lines count, and what a line adds;
 - the project of a worktree that it made itself;
@@ -87,11 +87,11 @@ One `Agent` (`src/watcher/Agent.h`) for each, found by the name that the hook br
 - which config folders there are, and which one is meant when none is named;
 - what the user still has to do after installing, and whether the agent runs the hooks.
 
-What a hook cannot say, the event marks as being in the transcript. Reporter reads it and then drops the event or sends it: whether a model answers an approval, and whether a failed request ended the turn. Antigravity's reply is only there too.
+What a hook cannot say, the event marks as being in the transcript. The watcher reads it and then drops the event or sends it: whether a model answers an approval, and whether a failed request ended the turn. Antigravity's reply is only there too.
 
 ### When a format changes
 
-Much of what Reporter reads is not documented by the agent: its own tools, its transcript, the IDs of its app. Any update can change it. So every reader checks that what it looks for is as it is known to be (`FormatCheck`), and what is not counts as not said:
+Much of what the watcher reads is not documented by the agent: its own tools, its transcript, the IDs of its app. Any update can change it. So every reader checks that what it looks for is as it is known to be (`FormatCheck`), and what is not counts as not said:
 
 - **Nothing is guessed and nothing is held up.** The event goes out without it. A list of tasks that cannot be followed any more is taken away, and token counts stay as they were.
 - **A field that may be missing is no change.** Only what is always there, or is there in another form, counts.
@@ -102,9 +102,9 @@ A whole transcript with no reply in it, after a turn that ended, counts as one w
 
 ### What still waits
 
-[Codex asks without stopping](codex.md#what-happens-and-what-the-hooks-say), and a tool's end tells the collector that nothing is asked any more. So while such a question is open, Reporter keeps the session's own tool ends back. The answer, another prompt, or breaking the turn off ends it. A turn that ends meanwhile ends with the question.
+[Codex asks without stopping](codex.md#what-happens-and-what-the-hooks-say), and a tool's end tells the collector that nothing is asked any more. So while such a question is open, the watcher keeps the session's own tool ends back. The answer, another prompt, or breaking the turn off ends it. A turn that ends meanwhile ends with the question.
 
-Codex also runs several tool calls at once, and one can wait for an approval while another ends. Reporter remembers which calls wait, by tool and command, and keeps the end of any other one back. A declined call has no end of its own: it is over once the transcript shows another reply of the model. Of a subagent, any end of its own tools counts.
+Codex also runs several tool calls at once, and one can wait for an approval while another ends. The watcher remembers which calls wait, by tool and command, and keeps the end of any other one back. A declined call has no end of its own: it is over once the transcript shows another reply of the model. Of a subagent, any end of its own tools counts.
 
 A tool's end that is kept back and has a pull request link goes out as `pr.link`.
 
@@ -123,7 +123,7 @@ Only [an agent that cannot announce an approval](protocol.md#guessed-waits) has 
 
 ### Turns that end without a word
 
-Antigravity says nothing when I cancel a turn, or decline an approval over ACP. Its transcript does, so Reporter looks there (`src/watcher/BrokenTurns`):
+Antigravity says nothing when I cancel a turn, or decline an approval over ACP. Its transcript does, so the watcher looks there (`src/watcher/BrokenTurns`):
 
 - **Only while a turn is open and silent.** The first look is 3 s after the session's last event, and the next ones each after a tenth of the silence so far, between 3 s and 5 min. A wait of an hour is some 60 looks.
 - **Only at the last line,** and only when the file has changed since the last look. A look has 2 s.
@@ -136,9 +136,9 @@ All of this runs in one thread, driven by its event loop. Finding repositories (
 
 ### When the process ends
 
-An agent that is killed or crashes says nothing, and some never do. So Reporter watches the process of every session, and when it is gone sends `session.end` with the reason `process_exit` and the origin `liveness`. A wrong end is worse than none: where it is not sure which process it is, there is no such end.
+An agent that is killed or crashes says nothing, and some never do. So the watcher watches the process of every session, and when it is gone sends `session.end` with the reason `process_exit` and the origin `liveness`. A wrong end is worse than none: where it is not sure which process it is, there is no such end.
 
-**The hook names the processes above it,** without knowing any agent, and Reporter's adapter picks one. Reporter cannot look for itself: when it gets an event, the hook, the shell between and the agent can be gone, and a spooled event comes hours later. Asking each process for its parent takes 0.3 ms for seven of them on Windows, of the 17 ms that a hook lives there, and 0.02 ms for four on Linux (`task bench-hook`), so nothing has to list them all.
+**The hook names the processes above it,** without knowing any agent, and the watcher's adapter picks one. The watcher cannot look for itself: when it gets an event, the hook, the shell between and the agent can be gone, and a spooled event comes hours later. Asking each process for its parent takes 0.3 ms for seven of them on Windows, of the 17 ms that a hook lives there, and 0.02 ms for four on Linux (`task bench-hook`), so nothing has to list them all.
 
 | Agent | Its process |
 |---|---|
@@ -149,8 +149,8 @@ An agent that is killed or crashes says nothing, and some never do. So Reporter 
 - **Only shells may be between** the hook and the agent. Any other program means that it is not known, since it can itself run inside another session. So Claude Code run by `node`, as an npm package, has no end by its process.
 - **A process is its ID and its start,** since IDs are used again, on Linux with the boot too. One that cannot be looked at, as another user's or in another container, is not gone: nothing is known of it.
 - **The newest event says which process it is,** by its time and not its arrival. A session that was resumed in another process does not end with the old one. An event of an older hook, or of one that had lost its parent, changes nothing.
-- **Reporter waits 3 s** after the end, for the agent's own `SessionEnd` and for a process that takes the session over. Then it takes all that is in the spool and lets the session's queue run empty, and looks again. When its own `SessionEnd` still comes later, it is dropped.
-- **What ended while Reporter was not running** is noticed when it starts, also after a restart of the computer. Nobody knows when that was, so the event has the time when it was noticed, and `last_seen_at`, the time of the session's last event.
+- **The watcher waits 3 s** after the end, for the agent's own `SessionEnd` and for a process that takes the session over. Then it takes all that is in the spool and lets the session's queue run empty, and looks again. When its own `SessionEnd` still comes later, it is dropped.
+- **What ended while the watcher was not running** is noticed when it starts, also after a restart of the computer. Nobody knows when that was, so the event has the time when it was noticed, and `last_seen_at`, the time of the session's last event.
 - The same end has the same event ID, so sending it again after a crash changes nothing. The session is forgotten only when its end is safe in the queue. Until then it is tried every minute.
 
 ### The heartbeat throttle
@@ -179,10 +179,10 @@ An entry goes when the session ends, or after 24 hours without an event. With a 
 
 ## Accounts
 
-Reporter says which account a session runs under, and the collector has [its name](collector.md#accounts). An event carries an ID and a place to recognise it by, such as `~/.claude-work` (`src/watcher/AccountIds`):
+The watcher says which account a session runs under, and the collector has [its name](collector.md#accounts). An event carries an ID and a place to recognise it by, such as `~/.claude-work` (`src/watcher/AccountIds`):
 
 - **The ID is a hash** (SHA-256, cut to 32 digits) of the agent, the email address and the organization's ID that the config folder is signed in to. So it is the same on every machine, whatever the folder is called. The address itself stays on the machine, also out of the log. Who knows an address and its organization's ID can check whether an ID is theirs, so it is no secret, only not readable.
-- **Claude Code is asked,** with [`claude auth status --json`](claude-code.md#accounts): for each folder with our hooks when Reporter starts, at a session's start when the last answer is over a minute old, and else once an hour. The program is the one that [writes the summaries](#automatic).
+- **Claude Code is asked,** with [`claude auth status --json`](claude-code.md#accounts): for each folder with our hooks when the watcher starts, at a session's start when the last answer is over a minute old, and else once an hour. The program is the one that [writes the summaries](#automatic).
 - **No event waits for it.** One that comes before the answer goes without an ID, and the session's next one has it. When Claude Code cannot say, the session keeps the one it had. An answer that [cannot be read](#when-a-format-changes) is told: without the address it would pass for a key, and without the organization for another account.
 - **Only for folders that are noted,** or the usual one: what a hook names is no reason to run a program on it.
 - **Without an address,** as with a key, or for Codex and Antigravity, the folder stands for the account: a hash of the agent, the machine and the folder. It differs on each machine, and the collector can give several IDs one name.
@@ -196,7 +196,7 @@ Older versions put a label into the hooks and the skill (`--account work`). It i
 - A project is the last two segments of the git remote (`example/shop`), so one repository is one project on every machine. Without a remote it is the main repository's folder name, then the folder's own.
 - Inside `<repo>/.claude/worktrees/<name>`, it is `<repo>`'s.
 - The full name is kept beside it (`github.com/example/shop`, `gitlab.example/group/sub/shop`), since GitLab groups nest: the remote without scheme, user and `.git`, with an http port kept and an ssh port dropped.
-- Both are remembered per folder, in `reporter/projects.json`, and asked again after a day, or after 10 minutes where there was no remote. `git` gets 2 s. When it times out, the event says no project, and the collector keeps the one it has.
+- Both are remembered per folder, in `watcher/projects.json`, and asked again after a day, or after 10 minutes where there was no remote. `git` gets 2 s. When it times out, the event says no project, and the collector keeps the one it has.
 
 ## Repositories
 
@@ -216,7 +216,7 @@ A session's pull requests come from its own actions, so reading someone else's d
 
 - **Which calls count.** Shell commands with `gh pr create|view|checks|merge`, `glab mr create|view` or `git push`; MCP tools ending in `create_pull_request`, `create_merge_request` or `pull_request_read`; and the Desktop app's `bind_pr`.
 - **What is taken.** `https://<host>/<owner>/<repo>/pull/<n>` and `https://<host>/<path>/-/merge_requests/<n>`, rebuilt from their parts, with anything after the number dropped. Not `…/pull/new/<branch>`, which `git push` prints before there is one. At most 5 per event, and never the output itself.
-- **By hand:** `highraven-reporter link --pr <url>`, run in the session, for what the hooks did not see.
+- **By hand:** `highraven-collector link --pr <url>`, run in the session, for what the hooks did not see.
 
 ### Waits on CI
 
@@ -252,13 +252,13 @@ One line per session, written on its own machine, saying what is being worked on
 - The input is the cached prompts and the last reply; the call is in [claude-code.md](claude-code.md#running-claude--p-for-a-summary), run with the session's `CLAUDE_CONFIG_DIR`, so its own account pays.
 - Two at once; the rest wait, one per session. 60 s each.
 - The instruction asks for one line of plain text of at most 300 characters, with no preamble and no secrets, file contents or local folder paths. The first non-empty line of the output is the summary.
-- It goes out after its `Stop`. The end of the session ends its call, so a lone `claude -p` gets no summary. A run cancelled when Reporter stops counts as a try.
+- It goes out after its `Stop`. The end of the session ends its call, so a lone `claude -p` gets no summary. A run cancelled when the watcher stops counts as a try.
 - **A session of another agent** is summarized by Claude Code too, under its usual account, and the instruction names the agent.
 - Off by default, set per machine: it uses the account's allowance, though little of it (about 2,200 tokens of Haiku each).
 
 ### On demand
 
-- A skill, `/highraven-summary`, has the session's own Claude write its status and run `highraven-reporter summary --text '…'`. It knows the whole conversation, and costs no extra call.
+- A skill, `/highraven-summary`, has the session's own Claude write its status and run `highraven-collector summary --text '…'`. It knows the whole conversation, and costs no extra call.
 - The command finds the session in `CLAUDE_CODE_SESSION_ID`, Codex's `CODEX_SESSION_ID`, or Antigravity's `ANTIGRAVITY_CONVERSATION_ID`. The skill itself is for Claude Code only.
 - **When the command could not run,** such as in plan mode, the skill still ends its reply with exactly those lines. A prompt that starts with the skill's name marks the session, and on the turn's `Stop` the reply goes out as the summary. The command clears the mark, so a turn never sends two.
 - That turn is not cached and starts no automatic summary.
@@ -267,73 +267,76 @@ One line per session, written on its own machine, saying what is being worked on
 
 - One queue per paired collector, on disk, oldest first. Events go out in batches, each kept until the collector has answered for it.
 - Each collector has its own connection (`CollectorLink` in `src/paired`, the same for the UI), which looks for it at its last address, at those set by hand, and where [discovery](collector.md#discovery) finds its fingerprint, all at the same time. It is asked for `/healthz` every 5 s, doubling to 30 s, with 5 s to answer, and holds up nothing else. Its queue goes out when it is back.
-- **Which one is followed** is decided by `CollectorRanking`, with no clock or network in it: [the main one, or the one that the user agreed to while that is away](design.md#the-main-collector), and back after a steady minute. At the start, the main one has 3 s to answer before its stand-in is taken. The yes is `stand_in` in `reporter/collectors.json`, with the main one that it is for, so another main one ends it too.
+- **Which one is followed** is decided by `CollectorRanking`, with no clock or network in it: [the main one, or the one that the user agreed to while that is away](design.md#the-main-collector), and back after a steady minute. At the start, the main one has 3 s to answer before its stand-in is taken. The yes is `stand_in` in `watcher/collectors.json`, with the main one that it is for, so another main one ends it too.
 - A newer event never overtakes the queue.
 - A refused event is dropped and logged. A batch refused as a whole (`400`, `413`) is sent again one event at a time, and only the wrong one is dropped. Everything else is tried again, a refused token too.
 - Nothing is sent, not even the token, before the connection has shown the paired fingerprint. No redirect is followed.
 - **A collector that has removed this machine** gets nothing more, and is not paired with again by itself. Its queue waits within its limits, for when the user pairs it again.
 - **Limits: 30 days and 256 MB per collector,** the oldest first. Real events are about 560 bytes each, 2,400 at most, and a busy day had some 4,200 of them, so 30 such days fill under a third of it.
-- The queue is files of JSON lines, 4 MB each, in `reporter/queues/<the first 16 digits of its fingerprint>`, with the place of the last event sent in a file beside them. After a crash some events can go twice, which the collector does not count twice.
+- The queue is files of JSON lines, 4 MB each, in `watcher/queues/<the first 16 digits of its fingerprint>`, with the place of the last event sent in a file beside them. After a crash some events can go twice, which the collector does not count twice.
 - With no collector paired, events are dropped, and `status` says so. A queue goes when its collector is taken off the list.
 
 ## Commands
 
-| Command of `highraven-reporter` | What |
+These are those about the watcher. `highraven-collector` has [the storing part's](collector.md#commands) too.
+
+| Command of `highraven-collector` | What |
 |---|---|
-| `run` | Reporter in the foreground |
-| `start`, `stop`, `status` | the running one; `status` shows the collectors, their queues, summaries, what it [cannot read](#when-a-format-changes) and the last error, and with `--dir <config folder>` or `--agent codex` whether the hooks are in it, and whether Codex runs them |
+| `run [watching]` | the watcher in the foreground. Without the word also the storing part, or that alone, [as the computer needs](one-app.md#the-two-parts) |
+| `start`, `stop`, `status` `[watching]` | the running one; `status` shows the collectors, their queues, summaries, what it [cannot read](#when-a-format-changes) and the last error, and with `--dir <config folder>` or `--agent codex` whether the hooks are in it, and whether Codex runs them |
 | `pause`, `resume` | [whether the hooks do anything](#pausing), on this computer |
-| `autostart on`, `off`, `status` | starting the app at logon. The running Reporter does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. Where the app is not installed, as with the archive for Linux, `on` says so. `highraven-collector` has only `off` and `status`, for the entry of its own app of 0.4.0 |
+| `autostart on`, `off`, `status` | starting the app at logon. The running watcher does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. Where the app is not installed, as with the archive for Linux, `on` says so. |
 | `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude\|codex\|antigravity --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. For Codex, `--dir` can be left out: then it is `CODEX_HOME`, or `~/.codex`. For Antigravity too: it is `~/.gemini/config`. `uninstall` without `--dir` takes our hooks and our skill out of every folder that had them, or with `--agent` out of that agent's, as an installer needs: a hook whose program is gone shows an error in every session |
-| `pair [<address>]` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address |
-| `move [<address>]` | [move](protocol.md#a-computer-moving) to the collector that took the place of a silent one, after a yes for each, without pairing again. The address is where to look for it, as discovery finds it only on the same network. It needs the running Reporter |
+| `connect [<address>]` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address |
+| `move [<address>]` | [move](protocol.md#a-computer-moving) to the collector that took the place of a silent one, after a yes for each, without pairing again. The address is where to look for it, as discovery finds it only on the same network. It needs the running watcher |
 | `collectors` | list them in their order, with whether each answers. `collectors main <which>` makes one the main one, `collectors use <which>` uses another one until the main one is back, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
 | `summary`, `link` | run by a session |
 | `summarize --session <id> [--dry-run]` | the automatic summary, once, by hand |
+| `renew` | for the installers: the hooks, the skill and the entry at sign-in name the programs that are there |
 | `skill` | write the skill into a config folder (`--dir`), or print it; a file someone else wrote is kept, unless `--force` |
 
-The exit code is 0 when the command did its work, 1 when it could not, and 2 when the command line is wrong. `stop`, `status`, `summarize` and `autostart` reach the running Reporter by a local socket that only its user can open. `summary` and `link` go the hooks' way, spool included.
+The exit code is 0 when the command did its work, 1 when it could not, and 2 when the command line is wrong. `stop`, `status`, `summarize` and `autostart` reach the running watcher by a local socket that only its user can open. `summary` and `link` go the hooks' way, spool included.
 
 ### Installing the hooks
 
 - Only `settings.json` of the folder given is changed, or the `hooks.json` of Codex or Antigravity, and in it only our own entries: those that run a program named `highraven-hook` with the same `--data`. So a hook whose program has moved is put right, and an installed copy and a test copy leave each other's alone.
 - Every other byte stays, with its order, spaces and line ends. `uninstall` takes out what `install` put in.
-- The folders that have our hooks or skill are noted in `reporter/agent-folders.json`, each with its agent.
+- The folders that have our hooks or skill are noted in `watcher/agent-folders.json`, each with its agent.
 - A file that is not valid JSON, has the same key twice, or has another shape than the agent's is refused and left alone.
 - The old file is kept beside it as `settings.json.<time>.highraven-backup`, readable by its owner only, whenever something changes. Claude Code writes this file too, so it is read once more right before it is replaced.
 - **Antigravity's file has named groups,** and ours is `highraven`. Every other group stays as it is. What somebody else wrote into ours, such as `"enabled": false`, stays until `uninstall` takes the group out, and `status` says when the group is turned off.
 - **Codex runs a hook only after the user has trusted it.** `install` says so. `status` asks `codex app-server`, for 10 s at most, and says how many are skipped or turned off. Without an answer it says that it does not know.
 - **Codex's [list of tasks](codex.md#the-list-of-tasks) is off by default,** so the window offers to turn it on and `install` and `status` say how. Codex writes the setting itself. It changes only when the user asks: a ticked box and the button, or `--task-list`. Taking the hooks out leaves it.
 - The hook is then started once with `--version`: the first start of a new program is slow on macOS, and an agent could end the hook before it runs.
-- **Coding Agents**, a page of Reporter's settings, does the same in a window (`src/tray/AgentsDialog`, over `src/watcher/AgentSetup`, which the commands use too). It lists `.claude` and the folders beside it, or in `.config`, that Claude Code has used, `.codex` and the folders beside it that Codex has used, `.gemini/config` where Antigravity has been used, with those noted. It does not ask Codex about trust, only says what is left to do, but asks for its list of tasks where the hooks are in. It opens by itself once, when no folder was ever noted, and at each start while the hooks of a noted one are out of date. A test copy opens it only from the menu. What it installs or removes counts at once, also when the window is then cancelled.
+- **Coding Agents**, a page of the collector's settings, does the same in a window (`src/tray/AgentsDialog`, over `src/watcher/AgentSetup`, which the commands use too). It lists `.claude` and the folders beside it, or in `.config`, that Claude Code has used, `.codex` and the folders beside it that Codex has used, `.gemini/config` where Antigravity has been used, with those noted. It does not ask Codex about trust, only says what is left to do, but asks for its list of tasks where the hooks are in. It opens by itself once, when no folder was ever noted, and at each start while the hooks of a noted one are out of date. A test copy opens it only from the menu. What it installs or removes counts at once, also when the window is then cancelled.
 
 ## Configuration and log
 
-`reporter/config.json` in the data folder, readable by its owner only. Reporter reads it when it starts, and does not start with one that is wrong. **Settings…** in the menu of its icon changes what is marked in the last column, without a restart:
+`watcher/config.json` in the data folder, readable by its owner only. The watcher reads it when it starts, and does not start with one that is wrong. **Settings…** in the menu of its icon changes what is marked in the last column, without a restart:
 
 | Key | What | Default | In the window |
 |---|---|---|---|
 | `machine` | this machine's name, which a collector learns when they pair | the system's | no |
 | `heartbeat_seconds` | the throttle; 0 sends every tool's end | 30 | yes |
 | `summaries` | `automatic`, `interval_minutes`, `model`, `claude` (the program), `prompts` (how many are kept) | off, 15, `haiku`, found, 5 | yes |
-| `ecapplog` | send logs to [ECAppLog](https://github.com/RangelReale/ecapplog): `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven-reporter"}` | off (`false`) | no |
+| `ecapplog` | send logs to [ECAppLog](https://github.com/RangelReale/ecapplog): `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven-collector"}` | off (`false`) | no |
 
 The window writes only what was changed in it, and leaves the rest of the file as it is, unknown keys too. It writes nothing into a file that is wrong, and says what is wrong with it. The hook has [a file of its own](#pausing).
 
-The paired collectors are in `reporter/collectors.json`, with their tokens, readable by its owner only. The entry of a primary also holds [a secondary's token](protocol.md#a-secondarys-token) when this computer's collector is its secondary, which that collector reads there. Programs change it, not people. It also holds the yes to [move](protocol.md#a-computer-moving) to a new primary until the move is made (`moving`), and a collector moved away from for 30 days after (`moved`); what waited for that one goes to the one that took its place. Reporter does not start with one that it cannot read, and then the hooks' events wait in the spool.
+The paired collectors are in `watcher/collectors.json`, with their tokens, readable by its owner only. The entry of a primary also holds [a secondary's token](protocol.md#a-secondarys-token) when this computer's collector is its secondary, which that collector reads there. Programs change it, not people. It also holds the yes to [move](protocol.md#a-computer-moving) to a new primary until the move is made (`moving`), and a collector moved away from for 30 days after (`moved`); what waited for that one goes to the one that took its place. The watcher does not start with one that it cannot read, and then the hooks' events wait in the spool.
 
-What Reporter logs is in `reporter/reporter.log` too, since a program that a hook started has no stderr. Past 1 MB it becomes `reporter.log.1`. It holds no prompts and no replies.
+What the watcher logs is in `watcher/watcher.log` too, since a program that a hook started has no stderr. Past 1 MB it becomes `watcher.log.1`. It holds no prompts and no replies.
 
 ## The tray
 
-The app, `highraven-reporter-tray`, has one icon for Reporter and for [this computer's collector](design.md#executables), which it runs as a program of its own while the collector's [role](collector.md#configuration-and-commands) is not Off. Its code is in `src/tray`: `OwnCollector` holds the role, and `CollectorStarter` starts the collector and stops it.
+The app, `highraven-collector-tray`, has one icon for the watcher and for [this computer's collector](design.md#executables), which it runs as a program of its own while the collector's [role](collector.md#configuration-and-commands) is not Off. Its code is in `src/tray`: `OwnCollector` holds the role, and `CollectorStarter` starts the collector and stops it.
 
 - **The icon shows the state by its shape, not only its colour,** since macOS gives it one colour: plain when all is well, pale while starting, a dot when something waits (a collector that is not reached, or none paired), and an exclamation mark for trouble (events lost, a database that fails, a collector that keeps ending). It shows the worse state of the two.
 - **Where this computer has a collector, the raven sits over a server.** With the role Off it is the raven alone.
-- The first lines of the menu say the same in words, Reporter's first and then the collector's: running, starting, stopping, a service, or when it starts again and why it ended. So does the tool tip. One also says what Reporter [cannot read](#when-a-format-changes), which changes no icon. While this computer's collector runs, a line counts the sessions that [depend on me](milestones.md#depends-on-me-or-not): "2 sessions depend on you".
-- The menu opens High Raven, pairs (**Connect to a Collector…**, and **Pair a Machine…** while the collector runs and listens beyond this computer), has the switch [**Pause tracking**](#pausing), opens the settings, and stops. Stopping here keeps hooks from starting Reporter again. While a [new primary](install.md#a-new-primary) waits for this computer's yes, it has **Use Laptop in Place of Home…**, and while a secondary asks this computer's collector to [step down](protocol.md#stepping-down), **Answer Laptop About the Primary…**.
+- The first lines of the menu say the same in words, the watcher's first and then the collector's: running, starting, stopping, a service, or when it starts again and why it ended. So does the tool tip. One also says what the watcher [cannot read](#when-a-format-changes), which changes no icon. While this computer's collector runs, a line counts the sessions that [depend on me](milestones.md#depends-on-me-or-not): "2 sessions depend on you".
+- The menu opens High Raven, pairs (**Connect to a Collector…**, and **Pair a Machine…** while the collector runs and listens beyond this computer), has the switch [**Pause tracking**](#pausing), opens the settings, and stops. Stopping here keeps hooks from starting the watcher again. While a [new primary](install.md#a-new-primary) waits for this computer's yes, it has **Use Laptop in Place of Home…**, and while a secondary asks this computer's collector to [step down](protocol.md#stepping-down), **Answer Laptop About the Primary…**.
 - **Settings…** is one window with pages, and nothing in it counts before **OK**, but for the lists, whose own buttons act at once. Starting at logon is on the first page.
-  - Reporter's (`src/tray/ReporterSettingsDialog`): General, Coding Agents, Summaries.
+  - The watcher's (`src/tray/WatcherSettingsDialog`): General, Coding Agents, Summaries.
   - **Collector**: the role, Primary, Secondary or Off, the collector's state, and its name, address and port; on a secondary also the primary it copies from, how the copying goes, the switch for [other computers](one-app.md#a-secondary-for-other-computers) and [**Make This the Primary…**](one-app.md#when-the-primary-is-gone-for-good). While it is not Off, also [the collector's](collector.md#configuration-and-commands) Paired Machines, Categories, GitHub and GitLab, Notifications and Time Limits (`src/tray/CollectorPages`). They go through the collector's API with the owner's token. Changing the role starts or stops the collector at **OK**.
 - In a test copy, starting at logon is grey.
 - A click on the icon opens High Raven on Windows and Linux. On macOS it opens the menu.
@@ -343,15 +346,15 @@ The app, `highraven-reporter-tray`, has one icon for Reporter and for [this comp
 
 - **It starts again when it ends by itself,** after 5 s, then 1 min, then every 5 min, as [the Windows service](collector.md#the-windows-service) does. Meanwhile the icon shows trouble, and the menu the collector's last words.
 - **One that runs already is used as it is,** such as one started in a terminal, or by the app before it crashed: the lock says so. One that the app finds running at its first start after the upgrade from 0.4.0 is taken over the same way. When the app crashes, the collector goes on, and the next start finds it.
-- **Stopping the app stops both,** from the menu (**Stop Reporter and Collector**) or with `highraven-reporter stop`. With other computers that report to this one, the menu asks first and says how many.
+- **Stopping the app stops both,** from the menu (**Stop Collector**) or with `highraven-collector stop`. With other computers that report to this one, the menu asks first and says how many.
 - **At the end of the session the app stops the collector** before it ends itself, asking it again until it answers, for 5 s at most, and never with a question. On Windows nothing else tells the collector of a sign-out ([why](platforms.md#ending-with-the-app-and-at-a-sign-out-windows)). On macOS an ordinary quit arrives the same way. Past the limit, one that the app started is ended the hard way, which loses nothing. When the app still runs a minute later, the sign-out was cancelled, and it starts the collector again.
 - **A collector that runs as a Windows service** is shown, and left alone, and the app starts none of its own.
-- **A headless Reporter starts no collector.** When a hook started that one first, the app [takes over](design.md#reporter), and starts the collector then.
+- **A headless watcher starts the storing part too,** when [both are wanted](one-app.md#the-two-parts). When a hook started it first, the app [takes over](design.md#the-watcher), and starts the collector then.
 
 ## Stopping and upgrading
 
 - Stopping takes no new events, gives those in hand 3 s, and spools the rest. Windows gives a program 5 s at a sign-out.
-- On Windows a running program cannot be replaced, so an upgrade stops Reporter, replaces the files and starts it. Hooks spool meanwhile, and nothing is lost.
+- On Windows a running program cannot be replaced, so an upgrade stops the watcher, replaces the files and starts it. Hooks spool meanwhile, and nothing is lost.
 - The hook can be running at any moment too. So the Windows setup writes the new one beside it and swaps the names: a running program can be renamed, though not replaced.
-- On Linux the archive unpacks into a folder of its own, `new`, beside what is in use. `install.sh` first sees that the new version starts, then stops Reporter, swaps the files and starts it again. The hook is replaced by a rename, so it is never missing.
-- An installer stops everything with `highraven-reporter stop`, `highraven-collector stop` and `highraven quit`, which keeps its windows for the next start. A hook that got no answer in time can start Reporter once more just then, so the setup asks again while it waits.
+- On Linux the archive unpacks into a folder of its own, `new`, beside what is in use. `install.sh` first sees that the new version starts, then stops the watcher, swaps the files and starts it again. The hook is replaced by a rename, so it is never missing.
+- An installer stops everything with `highraven-collector stop` and `highraven quit`, which keeps its windows for the next start. A hook that got no answer in time can start the watcher once more just then, so the setup asks again while it waits.

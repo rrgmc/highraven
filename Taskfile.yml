@@ -53,7 +53,7 @@ tasks:
       - ctest --preset {{.PRESET}} -j {{.HOST_JOBS}}
 
   bench-hook:
-    desc: 'Measure the hand-over from the hook to Reporter, on a quiet machine (task bench-hook -- 500 for more calls)'
+    desc: 'Measure the hand-over from the hook to the watcher, on a quiet machine (task bench-hook -- 500 for more calls)'
     deps: [build]
     cmds:
       - '"{{.BIN_DIR}}/hook_bench" {{.CLI_ARGS}}'
@@ -78,7 +78,7 @@ tasks:
         platforms: [darwin]
 
   run:
-    desc: 'Build and start a test copy of a program, its files in the build folder (task run -- highraven-reporter run)'
+    desc: 'Build and start a test copy of a program, its files in the build folder (task run -- highraven-collector run)'
     deps: [build]
     vars:
       NAME: '{{.CLI_ARGS | default "highraven" | splitList " " | first}}'

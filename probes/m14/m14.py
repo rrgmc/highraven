@@ -2,7 +2,7 @@
 """The M14 checks that a script can make. See README.md.
 
   m14.py fill <folder> --bin <programs>      a scratch collector with 35 days of one computer
-  m14.py measure <folder> --bin <programs>   its start time, memory and idle CPU, and Reporter's
+  m14.py measure <folder> --bin <programs>   its start time, memory and idle CPU, and the watcher's
   m14.py kill <folder> --bin <programs>      events, then the collector killed: is anything lost?
   m14.py windows <folder> --bin <programs>   Windows: the windows of a collector without a console
   m14.py after <folder>                      after a sign-out: did the collector close its database?
@@ -335,11 +335,11 @@ def measure(arguments):
     print(f"median of {len(rows)}: listening after {statistics.median(r[0] for r in rows):.2f} s, "
           f"memory {statistics.median(r[3][0] for r in rows):.0f} MB, "
           f"stopped in {statistics.median(r[4] for r in rows):.2f} s")
-    if arguments.reporter:
-        reporter_data = data / "reporter-only"
-        reporter_data.mkdir(exist_ok=True)
+    if arguments.watcher:
+        watcher_data = data / "watcher-only"
+        watcher_data.mkdir(exist_ok=True)
         group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS else {"start_new_session": True}
-        process = subprocess.Popen([program(arguments.bin, "highraven-reporter"), "--data", str(reporter_data), "run"],
+        process = subprocess.Popen([program(arguments.bin, "highraven-collector"), "--data", str(watcher_data), "run", "watching"],
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **group)
         try:
             time.sleep(3)
@@ -348,7 +348,7 @@ def measure(arguments):
             idle = numbers(process.pid)
         finally:
             stop(process)
-        print(f"Reporter beside it, with no collector: memory {idle[0]:.0f} MB"
+        print(f"the watcher beside it, with no collector: memory {idle[0]:.0f} MB"
               + (f", peak {idle[1]:.0f}, private {idle[2]:.0f}" if idle[1] else "")
               + f"; CPU {idle[3] - first[3]:.2f} s in {arguments.idle} s idle")
 
@@ -455,7 +455,7 @@ def main():
         one = commands.add_parser(name)
         one.add_argument("folder")
         if programs:
-            one.add_argument("--bin", required=True, help="where highraven-collector and highraven-reporter are")
+            one.add_argument("--bin", required=True, help="where highraven-collector and highraven-collector are")
         one.set_defaults(do=do)
         return one
 
@@ -466,7 +466,7 @@ def main():
     one = command("measure", measure)
     one.add_argument("--runs", type=int, default=5)
     one.add_argument("--idle", type=float, default=30, help="seconds to wait before reading the memory")
-    one.add_argument("--reporter", action="store_true", help="also Reporter alone, for comparison")
+    one.add_argument("--watcher", action="store_true", help="also the watcher alone, for comparison")
     one = command("kill", kill)
     one.add_argument("--events", type=int, default=2000)
     command("windows", windows)

@@ -1,6 +1,6 @@
 # High Raven
 
-A dashboard of AI coding sessions across several computers, as native C++20 / Qt 6 apps: a hook, Reporter (one per machine), the collector, and the UI. M1 to M8 are built.
+A dashboard of AI coding sessions across several computers, as native C++20 / Qt 6 apps: a hook, the collector (one app with two parts: the watcher follows this machine's agents, the collector proper stores the board), and the UI. Users see only the name "collector"; never write "Reporter", its old name. M1 to M8 are built.
 
 Read `docs/design.md` first, then the current milestone in `docs/milestones.md`. `docs/README.md` says which document covers what.
 
@@ -18,16 +18,16 @@ Qt 6.10.3 comes from `scripts/setup.ps1` or `setup.sh`, into `$QT_ROOT` or `.qt/
 - On Windows the Qt headers are precompiled (`cmake/HighRavenPrecompiled.cmake`), so a file that forgets an include still compiles there: the Linux and macOS jobs of CI find it. Files named `*_windows.cpp` do without the precompiled headers, as only Windows compiles them; `-DHIGHRAVEN_PRECOMPILE=OFF` checks an `#ifdef` for Windows in a shared file. `windows-ninja`, the preset of the release, has only Release.
 - `master` takes only pull requests, through the merge queue, which needs the check `CI result` (`.github/workflows/ci.yml`). When you add a folder or a file for one system, update its path rules. The repository variables `LARGE_LINUX_RUNNER`, `LARGE_WINDOWS_RUNNER` and `LARGE_MACOS_RUNNER` give the queue and pull requests larger, dearer runners when `on`; anything else is the standard runner. Warnings are errors. `task format` runs clang-format.
 - `task package` makes the installer. After a change to `cmake/HighRavenPackage*` or `packaging/`, run `packaging/windows/check-setup.ps1` on the Windows one, `packaging/macos/check-package.sh` on the macOS one, and `task linux-package check-linux-package linux-container` for the Linux archives and the container, which works on any system with Docker. After one to the Windows service, ask the user to run `packaging/windows/check-service.ps1`, which needs an administrator. A tag `vX.Y.Z` makes the release (`.github/workflows/release.yml`), on the larger runners unless `RELEASE_LARGE_LINUX_RUNNER`, `RELEASE_LARGE_WINDOWS_RUNNER` or `RELEASE_LARGE_MACOS_RUNNER` is `off`.
-- `task run -- highraven-reporter run` starts a test copy with `--data`.
+- `task run -- highraven-collector run` starts a test copy with `--data`.
 
 ## Layout
 
 - `src/<library>` with its tests in `tests/<library>`, each with its own `CMakeLists.txt`; `apps/<program>` holds only a `main`. The functions that make them are in `cmake/HighRavenTargets.cmake`.
-- `hook` has no Qt. `protocol`, `platform/core`, `reporter` and `collector` never see Qt Gui; `platform/gui`, `tray` and `ui` do. `tests/links` checks it in the built programs.
+- `hook` has no Qt. `protocol`, `platform/core`, `watcher` and `collector` never see Qt Gui; `platform/gui`, `tray` and `ui` do. `tests/links` checks it in the built programs.
 - Code for one system is in `<Thing>_windows.cpp`, `_posix.cpp`, `_mac.mm` or `_linux.cpp`, behind one header.
 - The UI is in `src/ui`: `layout` (copied from Mirante), `panels` (the interface of every panel, in `PanelType.h`), `dashboard` and `style`. To look at it without showing a window, build the target `highraven_pictures` and run it with a folder.
 - The app icons are drawn in `src/platform/gui/AppPicture.cpp`. After changing them, build the target `highraven_icons` and commit what it writes to `resources/`.
-- `src/tray` has the icons, menus and settings windows of Reporter and the collector. Only the UI shows notifications: `src/notices` follows the collector's notices, `src/platform/notify` shows them. Every test runs with `HIGHRAVEN_NO_SYSTEM` set: code that changes the system (notifications, logon entries, the registry) must ask `maySetUpSystem()` first.
+- `src/headless` is the program `highraven-collector`: its commands, and which of the two parts run (`CollectorParts`). `src/tray` has the icon, menu and settings windows of the app. Only the UI shows notifications: `src/notices` follows the collector's notices, `src/platform/notify` shows them. Every test runs with `HIGHRAVEN_NO_SYSTEM` set: code that changes the system (notifications, logon entries, the registry) must ask `maySetUpSystem()` first.
 - Paths, ports, lock and socket names come only from `AppPaths`.
 - A test that waits includes `support/Wait.h` in place of `<QTest>`: its `QTRY_*` handle each event as it comes. Wait for a condition with a long limit, never for a fixed time, except to see that nothing happens. Give a class's timers as options, so that a test need not sit through them.
 
@@ -35,7 +35,7 @@ Qt 6.10.3 comes from `scripts/setup.ps1` or `setup.sh`, into `$QT_ROOT` or `.qt/
 
 - The hook (`highraven-hook`) links no Qt, never writes to stdout and always exits 0: its stdout lands in the agent's context.
 - The headless programs never link Qt Gui or Widgets, so they run on a server with no display.
-- Reporter turns each agent's events into neutral ones. The collector and the UI never name an agent's own events.
+- The watcher turns each agent's events into neutral ones. The collector and the UI never name an agent's own events.
 - A session is never slowed down or broken by being watched: every wait has a limit, and a failure costs an event, not a turn.
 - Prompts, replies, transcripts and tool output never leave the machine. `docs/design.md`, "Security and privacy", lists what may.
 - Before writing or changing Qt code (tray, windows, dialogs, layouts, icons, tests, installers), read the [Qt 6 guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-guides/qt6.md): its lessons were each learned by fixing an app afterwards. `docs/platforms.md`, "From the Qt 6 guide", says which ones shape this design. Add a new lesson to the guide, not here.

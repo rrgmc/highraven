@@ -10,11 +10,11 @@ Findings about Windows and macOS that the apps depend on, seen on Windows 11 and
 - A job that kills its members when closed is also the right tool for our own children: `claude` and everything it starts end together on a timeout.
 - Start `git` and `claude` with `CREATE_NO_WINDOW`. A program without a console of its own otherwise opens a console window for each.
 
-**macOS and Linux.** A process in a session of its own (`setsid`) gets neither the `SIGTERM` nor the `SIGKILL` that `claude -p` sends its hooks' process group. `QProcess::startDetached` makes one. On macOS Reporter, started by a hook or by `highraven-reporter start`, went on after its terminal and that terminal's process group were gone (M3). Give our own children a process group, and end the group on a timeout. A program among them that starts a session of its own leaves the group and is not ended; on Windows the job has no such way out.
+**macOS and Linux.** A process in a session of its own (`setsid`) gets neither the `SIGTERM` nor the `SIGKILL` that `claude -p` sends its hooks' process group. `QProcess::startDetached` makes one. On macOS the watcher, started by a hook or by `highraven-collector start`, went on after its terminal and that terminal's process group were gone (M3). Give our own children a process group, and end the group on a timeout. A program among them that starts a session of its own leaves the group and is not ended; on Windows the job has no such way out.
 
 ## The end of another program's process
 
-How the hook and Reporter know the process of an agent, and notice its end (`src/hook/HookAncestors*`, `src/platform/core/ProcessWatch*`). An ID alone is not enough: the systems use it again.
+How the hook and the watcher know the process of an agent, and notice its end (`src/hook/HookAncestors*`, `src/platform/core/ProcessWatch*`). An ID alone is not enough: the systems use it again.
 
 | | Windows | Linux | macOS |
 |---|---|---|---|
@@ -24,8 +24,8 @@ How the hook and Reporter know the process of an agent, and notice its end (`src
 
 - **On Windows a parent's ID can belong to another process** by now: the system keeps the number and not the process. One that started after its child is not its parent. On macOS and Linux a process whose parent ends gets another, `init` or the like.
 - **A process that has ended can still be there:** on Windows while a program holds its handle, on Linux and macOS until its parent asks how it ended. Its exit code or state says so.
-- **Where nothing tells of the end,** as on Linux where a container forbids `pidfd_open`, Reporter looks every 5 s.
-- **In a container the IDs are others.** The hook sends the machine's ID and the PID namespace, and a Reporter elsewhere takes the process for one that it cannot see.
+- **Where nothing tells of the end,** as on Linux where a container forbids `pidfd_open`, the watcher looks every 5 s.
+- **In a container the IDs are others.** The hook sends the machine's ID and the PID namespace, and a watcher elsewhere takes the process for one that it cannot see.
 
 ## The Desktop app's private folders
 
@@ -38,10 +38,10 @@ On Windows the Claude Desktop app is a packaged (MSIX) app, and every program th
 | a folder in the home folder (`%USERPROFILE%`) | yes |
 | a new key under `HKCU\Software` | **no** |
 
-- So what the hook and Reporter share is in the home folder, never in `%LOCALAPPDATA%` or `%APPDATA%`, or the spool of a Desktop session would be where Reporter cannot see it.
-- The registry entries (starting at logon, the notifications' app ID, the `highraven:` address) are written by the installer, or by a Reporter or a UI that runs outside. `highraven-reporter install` or `autostart on`, run by a session of the app, must hand that to the running Reporter.
+- So what the hook and the watcher share is in the home folder, never in `%LOCALAPPDATA%` or `%APPDATA%`, or the spool of a Desktop session would be where the watcher cannot see it.
+- The registry entries (starting at logon, the notifications' app ID, the `highraven:` address) are written by the installer, or by a watcher or a UI that runs outside. `highraven-collector install` or `autostart on`, run by a session of the app, must hand that to the running watcher.
 - `GetCurrentPackageFullName` does not give it away: such a program has no package of its own.
-- A program started with Explorer as its parent is outside, so a Reporter that the hook starts is too.
+- A program started with Explorer as its parent is outside, so a watcher that the hook starts is too.
 
 ## Notifications
 
@@ -82,7 +82,7 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 - **A headless program inside the bundle** (`QCoreApplication`, no icon) shows notifications too, under the bundle's name, and gets the click. It was the same started from a terminal and from a LaunchAgent. The permission had been given to the bundle before; asking for it headless was not tried.
 - **But each click on a headless program's notification also shows an error,** "The application … is not open anymore", although the click arrives. Marking the bundle as a background app (`LSUIElement`) did not help, and neither did creating an `NSApplication` with no icon while Qt kept its own event loop. Running `NSApplication`'s own loop was not tried. So on macOS they have to come from a program with a window or an icon: the UI.
 - **Set `LSUIElement` in the bundle.** The tray version then has its icon, menu, notifications and clicks as before, its window still comes to the front, and no Dock icon shows. Without it macOS lists even a headless program as an ordinary foreground app, and a Dock icon was seen once during the headless checks.
-- **A click can open another app.** From the tray version with `LSUIElement`, a click that opened a file in TextEdit through `NSWorkspace` (Qt's `QDesktopServices::openUrl`) brought TextEdit to the front each time: not running before, behind other windows, from Notification Center, and clicked from another Space. So Reporter opens the UI this way. All of this was seen with the tray version of Reporter, which showed the notifications up to 0.3; the app High Raven, which shows them now, has the same code and was not tried yet.
+- **A click can open another app.** From the tray version with `LSUIElement`, a click that opened a file in TextEdit through `NSWorkspace` (Qt's `QDesktopServices::openUrl`) brought TextEdit to the front each time: not running before, behind other windows, from Notification Center, and clicked from another Space. So the watcher opens the UI this way. All of this was seen with the tray version of the watcher, which showed the notifications up to 0.3; the app High Raven, which shows them now, has the same code and was not tried yet.
 - A headless program needs `QT_EVENT_DISPATCHER_CORE_FOUNDATION=1`, set before `QCoreApplication`, because the framework's callbacks use the system's run loop.
 - **Callbacks run later and on another thread.** An Objective-C block keeps a C++ reference as a reference, so copy a `const QString &` into a local before the block uses it. The probe crashed on this.
 - **`osascript`** shows a notification under Script Editor's name, and a click opens Script Editor. It is only a last resort.
@@ -96,7 +96,7 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 ### Windows
 
 - A value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` needs no elevation. It starts a program at sign-in and never restarts it.
-- It can take minutes: 3.5 minutes after a boot was seen. Hooks run before that, so they may start Reporter first. The tray app must then take over from a headless Reporter: ask it to stop, wait for its lock, and go on.
+- It can take minutes: 3.5 minutes after a boot was seen. Hooks run before that, so they may start the watcher first. The tray app must then take over from a headless watcher: ask it to stop, wait for its lock, and go on.
 - A console program started this way shows a window. Build the tray apps without a console, and start a headless one with none.
 
 ### macOS
@@ -167,7 +167,7 @@ From the documentation:
 - **Qt's network client still gives reports** with that Qt, in correct programs: `QNetworkAccessManager` has a thread of its own, which races with the main one when a reply is deleted and when the thread starts (M2). `tools/linux/tsan.supp` names the functions of Qt, one by one, and nothing wider. On the Mac the tests of M2 gave no report without that file.
 - It also needs the kernel's random addresses off (`setarch -R`), which Docker's default seccomp profile forbids.
 - **That Qt's `moc` and `uic` are built with it too**, and run six times slower (0.3 s against 2.1 s for one header, Qt 6.10.3). AUTOMOC runs them for every target, which took half of a build in CI. They write the same files as those of the prebuilt Qt of the same version, so `tools/linux/check.sh` gives CMake those (`CMAKE_AUTOMOC_EXECUTABLE`, `CMAKE_AUTOUIC_EXECUTABLE`).
-- On the Mac the prebuilt Qt is used, so expect such reports there, and believe the container. The programs of M1 gave none, as they have no threads of their own yet. A correct test program with a signal queued to another thread did give one, which pointed at its own code and not at Qt. So the tests over `Intake`, `Aside`, `ForgeCalls`, `NoticePresenter` and `UiOpener` fail there with it, and those that run Reporter itself (M3). Each report is about data that Qt's queued calls carry between two threads of those. The container gives none.
+- On the Mac the prebuilt Qt is used, so expect such reports there, and believe the container. The programs of M1 gave none, as they have no threads of their own yet. A correct test program with a signal queued to another thread did give one, which pointed at its own code and not at Qt. So the tests over `Intake`, `Aside`, `ForgeCalls`, `NoticePresenter` and `UiOpener` fail there with it, and those that run the watcher itself (M3). Each report is about data that Qt's queued calls carry between two threads of those. The container gives none.
 - On the Mac every Qt program takes 2 s to start with this sanitizer, so `tst_programs`, which starts many, takes a minute.
 - **A `QProcess` whose program does not exist hangs** under it on Linux (M3, Qt 6.10.3). The child is gone, but Qt waits in a blocking `read` for its `SIGCHLD` handler, which the sanitizer seems to hold back meanwhile. Builds without it, and with the address sanitizer, are fine, so only that test is skipped there.
 
@@ -307,7 +307,7 @@ A scratch collector with 35 days of one computer, made by `m14.py fill`: 50 sess
 | CPU while idle for 30 s | 0 | at most 0.03 s | at most 0.03 s |
 | stopping | 0.01 s | 0.02 s | 0.02 s |
 
-Reporter alone, beside it, had 18 MB (3 MB private) and no CPU while idle. So a collector beside every Reporter costs about twice Reporter's memory and a second at the start, and nothing while nobody asks it. It changes nothing in the design.
+The watcher alone, beside it, had 18 MB (3 MB private) and no CPU while idle. So a collector beside every watcher costs about twice the watcher's memory and a second at the start, and nothing while nobody asks it. It changes nothing in the design.
 
 ### Time and memory (macOS, seen)
 
@@ -322,13 +322,13 @@ The same check on macOS 27.3 (26C62), Apple silicon, with a Release universal bu
 | CPU while idle for 30 s | 0.00 s | 0.01 s |
 | stopping | 0.01 s | 0.02 s |
 
-Reporter alone had 15 MB (RSS) and no CPU while idle.
+The watcher alone had 15 MB (RSS) and no CPU while idle.
 
 - **RSS only.** On macOS `m14.py` reports RSS, not the peak or private memory, so these figures are not comparable with the private ones from Windows.
 - **The first start in an empty folder is slow** because the collector makes its identity (key) then. Later starts are not.
 - **The first start of the filled collector archived the old ended sessions once,** as expected.
 
-So on macOS too a collector beside every Reporter costs memory and under a second at the start, and nothing while nobody asks it. It changes nothing in the design.
+So on macOS too a collector beside every watcher costs memory and under a second at the start, and nothing while nobody asks it. It changes nothing in the design.
 
 ### Ending with the app and at a sign-out (Windows)
 
@@ -381,7 +381,7 @@ So: in the one app the permission is the app's, under its name, asked at the fir
 
 ### macOS: the old collector's entry at sign-in
 
-Not checked, and won't do as a check (2026-12-21): the Mac used had no collector entry at sign-in, only Reporter's, and the user tests in daily use instead. On a Mac with 0.4.0 installed and the collector set to start at sign-in, so that `~/Library/LaunchAgents/com.rangelreale.highraven.collector.plist` is there:
+Not checked, and won't do as a check (2026-12-21): the Mac used had no collector entry at sign-in, only the watcher's, and the user tests in daily use instead. On a Mac with 0.4.0 installed and the collector set to start at sign-in, so that `~/Library/LaunchAgents/com.rangelreale.highraven.collector.plist` is there:
 
 1. Start the launcher and click **Remove the old collector's sign-in entry**: it does what the new app would do, `launchctl bootout` and deleting the file.
 2. Its log says whether each step worked. Then look at System Settings > General > Login Items & Extensions, and `sfltool dumpbtm`: is the entry gone, or is High Raven Collector still listed?
@@ -405,7 +405,7 @@ The [guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-gu
 
 - **The tray may not be there yet at sign-in.** Windows says there is none while the taskbar starts. Try again every 2 s for a minute before going on without an icon.
 - **A test mode from the start.** `--data <folder>` moves the settings, the data, the cache and the spool into that folder, adds it to the names of the single-instance locks and sockets, and takes its own ports. Without it the installed copy swallows every trial run. A test copy shows its folder in its title and tray, and stays off the logon entry and the notifications' registration.
-- **Windows started at sign-in have a stale environment.** The programs that Reporter and the tray apps start (`claude`, `git`, the UI, the collector) get the `PATH` of a new sign-in (`CreateEnvironmentBlock`, the user's token, not inheriting) behind their own, and `git` is looked up on it (`withSignInPath()`). Their own folders stay first, so nothing that is found now changes, and the tests' `PATH` still holds. The other variables stay those of the program, without a session's.
+- **Windows started at sign-in have a stale environment.** The programs that the watcher and the tray apps start (`claude`, `git`, the UI, the collector) get the `PATH` of a new sign-in (`CreateEnvironmentBlock`, the user's token, not inheriting) behind their own, and `git` is looked up on it (`withSignInPath()`). Their own folders stay first, so nothing that is found now changes, and the tests' `PATH` still holds. The other variables stay those of the program, without a session's.
 - **Bringing a window to the front** takes more than raising it: restore it when minimised, then move it to the current virtual desktop (`IVirtualDesktopManager`) or Space (`NSWindowCollectionBehaviorMoveToActiveSpace`). A click on a notification depends on it. In M0 macOS switched to the window's Space by itself; on Windows it was tried on one desktop only.
 - **A window that hides when minimised must hide before, not after** (Windows). Hidden right after `WindowStateChange`, while the system still drew it shrinking, High Raven's window most likely left that picture on the screen, above all windows: no window was there any more, and neither ending the program nor resetting the graphics driver removed it (Windows 11 26H2, build 26300.10253; seen once, not reproduced). `WM_SYSCOMMAND` with `SC_MINIMIZE` comes first, from the title bar, the taskbar and the window's menu. Take it in `QWidget::nativeEvent()`: an application-wide `QAbstractNativeEventFilter` did not get it (Qt 6.10.3).
 - **Window positions are kept per monitor setup,** not with `saveGeometry()` alone, which opens windows on the wrong screen after a monitor was away. Save on hiding to the tray too, and not when the setup changed while hidden. Detached dashboards and details windows need it as much as the main one.
