@@ -91,8 +91,9 @@ private:
                                       [this](const CollectorConfig &now) {
                                           board->setRules(now.rules, now.notices);
                                       }}),
-          stepDown(paths, machines, settings.running(), [this] { return board.time(); },
-                   StepDown::Timing()),
+          stepDown(
+              paths, machines, settings.running(), [this] { return board.time(); },
+              StepDown::Timing()),
           m_api(*board, stream, machines, pairing, claims, m_forgeSettings, settings, stepDown,
                 QStringLiteral("Home")),
           server([this](const HttpRequest &request) { return m_api.answer(request); },

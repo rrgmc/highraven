@@ -80,8 +80,8 @@
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QThread>
-#include <QTimer>
 #include <QTimeZone>
+#include <QTimer>
 #include <QToolButton>
 #include <QTreeWidget>
 
