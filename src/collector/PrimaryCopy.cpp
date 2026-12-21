@@ -173,6 +173,8 @@ void PrimaryCopy::heard(const PinnedAnswer &answer)
                  u"\"%1\" did not give its settings: %2"_s.arg(
                      m_name, message.isEmpty() ? u"status %1"_s.arg(answer.status) : message));
     }
+    if (answer.result == PinnedAnswer::Result::Answered && answer.status != 401)
+        emit answered();
     if (m_askAgain)
         ask();
 }

@@ -30,6 +30,7 @@ highraven_add_library(highraven_collector_core
     PairingDesk.cpp PairingDesk.h
     PrimaryConnection.cpp PrimaryConnection.h
     PrimaryCopy.cpp PrimaryCopy.h
+    PrimaryMarks.cpp PrimaryMarks.h
     QtHttpServer.cpp QtHttpServer.h
     RequestGuard.cpp RequestGuard.h
     ServiceCommand.h
