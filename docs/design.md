@@ -242,6 +242,18 @@ Both may decide that the same session needs me.
 - **The bell,** at the end of the row beside the collector's button, opens the last notifications in a list under it: the [Notifications panel](#panel-types) with no filter, for a look without giving it a place. One click on a line opens the session and closes the list. It asks the collector for nothing while it is closed.
 - The first start makes one dashboard: sessions on the left, and Activity, Notifications and Hours as tabs on the right. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
 
+### The toolbar
+
+Under the tabs, every window has a second row: **Pause Updates** (or Resume), **Categories**, **Accounts** and, while the tray is used, **Settings**, then the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. On macOS its buttons show only their icons, as the title bar's do; the names are their tooltips.
+
+### Searching
+
+- **The search narrows every session list,** in every window, to the sessions that have each of its words, in any case: in the title, project, machine, account, agent, category, status, summary, question, folder, a repository or branch, or a pull request's address, title or branch. It is for the program, as there is one copy of the sessions: what is typed in one window shows in the others.
+- **`#123` finds a pull or merge request by its number** (GitLab's `!123` too), and only that. A bare `123` finds the number or any text with it.
+- It applies after a panel's filter, and is never saved: it ends with the program. A list that it empties says so, with the words.
+- `Ctrl+F` (`Cmd+F`) puts the cursor in it, showing the row first when it is hidden. Escape empties it.
+- Activity, Notifications and Hours are left alone: their filter is the collector's, and a search there would need its API.
+
 ### One UI
 
 One UI runs per user and data folder. A second start asks the first one to show its window, over a local socket that only the user can open, and ends. A message is one line of JSON, such as `{"do":"show"}`. `{"do":"openSession","id":"..."}` opens a session's [details window](#session-details), also while the UI is still connecting: a clicked notification sends it. On Windows the click starts the UI with the session's address, `highraven:session/<id>`, which it hands to the one that runs. The UI speaks first and gives its process ID, because on Windows the caller must let that process take the keyboard before it asks.
@@ -269,7 +281,7 @@ A dashboard's layout is a tree of three kinds of node, nested in any combination
 
 - **Locked by default.** The lock button or `F2` turns editing on for the current dashboard. Splits can be resized while locked.
 - **Dragging.** A cell is dragged by its header, a tab by its tab, a tab group by the empty part of its bar. Five zones show on the cell under the cursor: an edge splits it on that side, and the centre makes a tab, or fills an empty cell. Holding `Ctrl` replaces the cell's content. Dropping on a tab bar inserts a tab there, and holding over a tab opens it; holding over a dashboard's tab opens that dashboard, so a panel can move there.
-- **Menus.** Split right, split down, wrap in tabs, add tab, duplicate panel, clear cell and remove cell; on a tab, rename, move, delete and ungroup. The menu of a panel also renames and maximises it, and has the panel's own commands, locked or not.
+- **Menus.** Split right, split down, wrap in tabs, add tab, duplicate panel, clear cell and remove cell; on a tab, rename, move, delete and ungroup. The menu of a panel also gives it a title and a colour (**Title and Colour...**) and maximises it, and has the panel's own commands, locked or not.
 - **Maximise** shows one cell over the whole dashboard, and back.
 - **Starting layouts:** full, two side by side, two stacked, grid of four, one large with two small, tabs.
 
@@ -283,6 +295,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 ### Panel settings
 
 - **Title:** optional. Without one, the header shows the type and a short form of the filter.
+- **Colour:** optional, to make a panel stand out: its border is drawn wider in it and its header is tinted with it, in light and dark. Focus and edit mode still draw their own border over it.
 - **Filter:** a form. State, project, machine, account, category and age, plus the agent kind once there is more than one. Each field can include or exclude values. Values of one field are alternatives, fields narrow each other, and an exclusion always wins.
 - **Categories are matched by name,** because each collector has its own. When the current collector has no category of that name, the panel says so instead of looking empty.
 - **A value that no longer exists,** such as a project with no sessions left, stays in the filter and is marked in the form.
@@ -294,13 +307,15 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 | Panel | Shows | Filter | Grouping | Order |
 |---|---|---|---|---|
-| **Session list** | collapsible groups, one line per session with its badges, and an optional summary line | yes | any of category, project, machine, account, status, state (and agent), in any order, or none | needs input first, status, last activity, start, or title |
+| **Session list** | collapsible groups, one line per session with its badges, and an optional summary line | yes | any of category, project, machine, account, status, state (and agent), in any order, or none | needs input first, status, last activity, start, or title; the last three either way (newest or oldest first, A to Z or Z to A) |
 | **Activity** | the [activity feed](collector.md#activity): starts, turns, summaries, notices and ends | yes | none | newest first |
 | **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what Reporter says by itself | yes | none | newest first |
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's time, and a day picker. Its card **Time** says what it counts and which sessions an hour lists ([M19](milestones.md#hours-settings)) | yes | by hour | newest first |
 
 - The session list also has its own switches for the current steps, summaries, repositories and branches, ended and archived sessions, and remembers which groups are collapsed.
 - It changes things too: archive, set a category, drag a session to another category group, set a project's default category.
+- **A row's menu opens a repository's home page** in the browser: "Open example/shop in the Browser", or a menu of them when the session has several, from the repositories it works in and those of its pull requests. Only a host with plain names after it is opened (`OpenLinks.cpp` is as strict with the agents' links), over `https` unless the repository's pull requests are on plain `http`.
+- **Needs input first and status go one way only:** turned round, they would put what is mine to do last. A direction chosen for another order is kept, and counts again with it.
 - **Panel types are classes behind one interface** (create the widget, read and write settings, describe the filter), listed in a registry, so a new type touches no layout code. Session details, and pull requests with CI, are the likely next ones.
 - **A panel of an unknown type,** from a dashboard made by a newer version, shows as unknown and keeps its settings.
 
@@ -417,7 +432,7 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
     "type": "split", "dir": "h", "sizes": [2, 1],
     "children": [
       { "type": "cell", "panel": {
-          "id": "…", "type": "sessions", "title": "",
+          "id": "…", "type": "sessions", "title": "", "colour": "#ec4899",
           "settings": {
             "filter": { "state": { "exclude": ["ended"] }, "category": { "include": ["Work"] } },
             "group": ["project", "machine"], "order": "needs_input", "summaries": true } } },
@@ -436,10 +451,10 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 | Mirante | Here |
 |---|---|
-| `src/core/LayoutTree.*`, `LayoutTreeJson.cpp`, `LayoutNormalise.cpp` | copied; `CellRef` becomes the panel (ID, type, title, settings) |
+| `src/core/LayoutTree.*`, `LayoutTreeJson.cpp`, `LayoutNormalise.cpp` | copied; `CellRef` becomes the panel (ID, type, title, colour, settings) |
 | `src/layout/LayoutView.*`, `DropOverlay.*`, `LockState.*`, `Presets.*` | copied |
 | `src/layout/LayoutEditor.*`, `DragMime.*` | adapted: they edit through Mirante's model and item types |
-| `src/layout/CellFrame.*`, `HeaderPill.*` | adapted: the header shows the panel type, the title, counts and the menu |
+| `src/layout/CellFrame.*`, `HeaderPill.*` | adapted: the header shows the panel type, the title, counts and the menu, and the panel's colour tints the header and the border |
 | `src/layout/CellFactory.h` | copied; the app's factory makes panels from the registry |
 | `src/ui/AppStyle.*`, `RootTabBar.*`, `RootDashboardsDialog.*`, `DetachedWindow.*`, `ColourChooser.*` | adapted, for the same look and the same tab row |
 | their tests in `tests/core/` and `tests/layout/` | copied with them, and passing before the first panel is written |

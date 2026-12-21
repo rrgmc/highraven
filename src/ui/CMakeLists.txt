@@ -1,5 +1,6 @@
 # The dashboards, the panels and the windows (docs/design.md, "The UI").
 highraven_add_library(highraven_ui
+    AppToolBar.cpp AppToolBar.h
     AppTray.cpp AppTray.h
     Banner.cpp Banner.h
     CollectorButton.cpp CollectorButton.h
@@ -22,6 +23,7 @@ highraven_add_library(highraven_ui
     dashboard/DetachedWindow.cpp dashboard/DetachedWindow.h
     dashboard/LayoutEditor.cpp dashboard/LayoutEditor.h
     dashboard/PanelCellFactory.cpp dashboard/PanelCellFactory.h
+    dashboard/PanelDialog.cpp dashboard/PanelDialog.h
     dashboard/PanelTypeList.cpp dashboard/PanelTypeList.h
     dashboard/ToolRow.cpp dashboard/ToolRow.h
     dashboard/UiState.cpp dashboard/UiState.h

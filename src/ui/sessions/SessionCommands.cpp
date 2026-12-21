@@ -13,6 +13,8 @@
 #include <QDesktopServices>
 #include <QMenu>
 #include <QPointer>
+#include <QRegularExpression>
+#include <QSet>
 #include <QUrl>
 
 #include <algorithm>
@@ -38,6 +40,21 @@ QAction *addChoice(QMenu *menu, QActionGroup *group, const QString &text, bool i
     action->setChecked(isChosen);
     group->addAction(action);
     return action;
+}
+
+// "github.com/example/shop", or a GitLab project in its groups: a host, with a port maybe, and at
+// least two plain names. What comes from another computer is opened only in this form.
+bool isRepository(const QString &repo)
+{
+    static const QRegularExpression form(
+        uR"(^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?(/[A-Za-z0-9_][A-Za-z0-9._-]*){2,}$)"_s);
+    return form.match(repo).hasMatch() && !repo.contains(u".."_s);
+}
+
+// "example/shop": the repository without its host, which the menu needs no more.
+QString shortName(const QString &repo)
+{
+    return repo.mid(repo.indexOf(u'/') + 1);
 }
 
 } // namespace
@@ -205,6 +222,59 @@ void SessionCommands::addPulls(QMenu *menu, const Session &session)
         const QUrl url(pull.url, QUrl::StrictMode);
         menu->addAction(tr("Open #%1 in the Browser").arg(pull.number), menu,
                         [url] { QDesktopServices::openUrl(url); });
+    }
+}
+
+QList<SessionCommands::RepositoryPage> SessionCommands::repositoryPages(const Session &session)
+{
+    QStringList repos;
+    for (const Repo &repo : session.repos)
+        repos << repo.repo;
+    for (const PullLink &pull : session.pulls)
+        repos << pull.repo;
+    for (const RepoStatus &status : session.forge)
+        repos << status.repo;
+
+    QList<RepositoryPage> pages;
+    QSet<QString> seen;
+    for (const QString &repo : std::as_const(repos)) {
+        if (seen.contains(repo) || !isRepository(repo))
+            continue;
+        seen.insert(repo);
+        // Over plain http only when its pull requests are: a server of one's own.
+        QString scheme = u"https"_s;
+        for (const PullLink &pull : session.pulls) {
+            if (pull.repo == repo && pull.url.startsWith(u"http://"_s))
+                scheme = u"http"_s;
+        }
+        const QUrl url(scheme + u"://"_s + repo, QUrl::StrictMode);
+        if (url.isValid())
+            pages << RepositoryPage{repo, url};
+    }
+    return pages;
+}
+
+void SessionCommands::addRepositories(QMenu *menu, const Session &session)
+{
+    const QList<RepositoryPage> pages = repositoryPages(session);
+    if (pages.isEmpty())
+        return;
+    const auto open = [](const QUrl &url) { return [url] { QDesktopServices::openUrl(url); }; };
+    if (pages.size() == 1) {
+        menu->addAction(tr("Open %1 in the Browser").arg(asItem(shortName(pages.first().repo))),
+                        menu, open(pages.first().url))
+            ->setObjectName(u"openRepository"_s);
+        return;
+    }
+    // The host only where two of them have the same name elsewhere.
+    QStringList names;
+    for (const RepositoryPage &page : pages)
+        names << shortName(page.repo);
+    QMenu *choices = menu->addMenu(tr("Open Repository in the Browser"));
+    choices->setObjectName(u"openRepositories"_s);
+    for (qsizetype i = 0; i < pages.size(); ++i) {
+        const QString name = names.count(names.at(i)) > 1 ? pages.at(i).repo : names.at(i);
+        choices->addAction(asItem(name), menu, open(pages.at(i).url));
     }
 }
 

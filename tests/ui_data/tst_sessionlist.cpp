@@ -163,21 +163,36 @@ private slots:
     void orders_data()
     {
         QTest::addColumn<int>("order");
+        QTest::addColumn<bool>("reversed");
         QTest::addColumn<QStringList>("lines");
         QTest::newRow("needs input")
-            << int(SessionOrder::NeedsInput)
+            << int(SessionOrder::NeedsInput) << false
+            << QStringList{"asks", "guess", "meanwhile", "new", "old", "ended"};
+        // It cannot go the other way: what needs me would go last.
+        QTest::newRow("needs input, reversed")
+            << int(SessionOrder::NeedsInput) << true
             << QStringList{"asks", "guess", "meanwhile", "new", "old", "ended"};
         QTest::newRow("last activity")
-            << int(SessionOrder::LastActivity)
+            << int(SessionOrder::LastActivity) << false
             << QStringList{"ended", "new", "asks", "guess", "old", "meanwhile"};
-        QTest::newRow("start") << int(SessionOrder::Start)
+        QTest::newRow("last activity, oldest first")
+            << int(SessionOrder::LastActivity) << true
+            << QStringList{"meanwhile", "old", "guess", "asks", "new", "ended"};
+        QTest::newRow("start") << int(SessionOrder::Start) << false
                                << QStringList{"guess", "old", "asks", "new", "ended", "meanwhile"};
-        QTest::newRow("title") << int(SessionOrder::Title)
+        QTest::newRow("start, oldest first")
+            << int(SessionOrder::Start) << true
+            << QStringList{"meanwhile", "ended", "new", "asks", "old", "guess"};
+        QTest::newRow("title") << int(SessionOrder::Title) << false
                                << QStringList{"old", "ended", "new", "asks", "guess", "meanwhile"};
+        QTest::newRow("title, Z to A")
+            << int(SessionOrder::Title) << true
+            << QStringList{"meanwhile", "guess", "asks", "new", "ended", "old"};
     }
     void orders()
     {
         QFETCH(int, order);
+        QFETCH(bool, reversed);
         QFETCH(QStringList, lines);
         const Time now = currentTime();
         const auto add = [&](const char *id, SessionState state, const char *title,
@@ -204,8 +219,71 @@ private slots:
         add("ended", SessionState::Ended, "bravo", 40min, 1min);
         SessionListSettings settings = groupedBy({});
         settings.order = SessionOrder(order);
+        settings.reversed = reversed;
         show(settings);
         QCOMPARE(linesOf(*model), lines);
+    }
+
+    // Only when it is the other way, so that the settings of before stay as they were.
+    void reversedIsSavedOnlyWhenSet()
+    {
+        SessionListSettings settings;
+        settings.order = SessionOrder::Title;
+        QVERIFY(!settings.toJson().contains("reversed"));
+        settings.reversed = true;
+        const QJsonObject json = settings.toJson();
+        QCOMPARE(json.value("reversed"), QJsonValue(true));
+        QVERIFY(SessionListSettings::fromJson(json).reversed);
+        // With an order that has no other way it changes nothing.
+        SessionListSettings other = settings;
+        other.reversed = false;
+        QVERIFY(!isSame(settings, other));
+        settings.order = other.order = SessionOrder::Status;
+        QVERIFY(isSame(settings, other));
+    }
+
+    void searchNarrowsEveryList()
+    {
+        Session shop = madeSession("shop", SessionState::Working, "shop");
+        shop.title = u"Fix the login"_s;
+        shop.pulls = {PullLink{
+            u"https://github.com/example/shop/pull/123"_s, u"github.com/example/shop"_s, 123, {}}};
+        put(shop);
+        Session site = madeSession("site", SessionState::Ready, "site");
+        site.title = u"Write the docs"_s;
+        Repo repo;
+        repo.repo = u"gitlab.com/example/site"_s;
+        repo.branch = u"docs-1234"_s;
+        site.repos = {repo};
+        RepoStatus forge;
+        forge.repo = repo.repo;
+        PullStatus merge;
+        merge.number = 45;
+        merge.title = u"Pages for the API"_s;
+        forge.pulls = {merge};
+        site.forge = {forge};
+        put(site);
+        put(madeSession("other", SessionState::Idle, "other"));
+        show(groupedBy({}));
+        QCOMPARE(model->sessionCount(), 3);
+
+        const auto found = [this](const QString &text) {
+            data->setSearch(text);
+            QStringList lines = linesOf(*model);
+            lines.sort();
+            return lines;
+        };
+        QCOMPARE(found(u"LOGIN"_s), QStringList{"shop"});
+        QCOMPARE(found(u"#123"_s), QStringList{"shop"});
+        QCOMPARE(found(u"!45"_s), QStringList{"site"});
+        QCOMPARE(found(u"api"_s), QStringList{"site"});           // a pull request's title
+        QCOMPARE(found(u"#12"_s), QStringList{});                 // the number, not a part of it
+        QCOMPARE(found(u"123"_s), (QStringList{"shop", "site"})); // also in a branch's name
+        QCOMPARE(found(u"example docs"_s), QStringList{"site"});  // every word
+        QCOMPARE(found(u"nothing like it"_s), QStringList{});
+        QCOMPARE(model->sessionCount(), 0);
+        QCOMPARE(found(u"  "_s), (QStringList{"other", "shop", "site"}));
+        QVERIFY(data->search().isEmpty());
     }
 
     // What the groups name is not said again in each line.

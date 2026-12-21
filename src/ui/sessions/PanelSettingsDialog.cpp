@@ -8,6 +8,7 @@
 
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
 #include <QScreen>
@@ -102,8 +103,37 @@ void PanelSettingsDialog::showSettings()
                 m_order->setCurrentIndex(m_order->count() - 1);
         }
         m_order->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-        connect(m_order, &QComboBox::currentIndexChanged, this, &PanelSettingsDialog::updateSaved);
-        form->addRow(tr("Sort by"), m_order);
+        m_direction = new QComboBox(content);
+        m_direction->setObjectName(u"direction"_s);
+        m_direction->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+        m_direction->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        // Its names follow the order: the newest first, or A to Z.
+        const auto showDirection = [this] {
+            const auto order = SessionOrder(m_order->currentData().toInt());
+            const bool reversed = m_direction->count() > 0 ? m_direction->currentData().toBool()
+                                                           : m_settings.reversed;
+            const QSignalBlocker quiet(m_direction);
+            m_direction->clear();
+            for (const bool way : {false, true})
+                m_direction->addItem(directionName(order, way), way);
+            m_direction->setCurrentIndex(reversed ? 1 : 0);
+            m_direction->setVisible(canReverse(order));
+        };
+        showDirection();
+        connect(m_order, &QComboBox::currentIndexChanged, this, [this, showDirection] {
+            showDirection();
+            updateSaved();
+        });
+        connect(m_direction, &QComboBox::currentIndexChanged, this,
+                &PanelSettingsDialog::updateSaved);
+        auto *sorting = new QWidget(content);
+        auto *sortRow = new QHBoxLayout(sorting);
+        sortRow->setContentsMargins(0, 0, 0, 0);
+        sortRow->addWidget(m_order);
+        sortRow->addWidget(m_direction);
+        sortRow->addStretch(1);
+        sorting->setFocusProxy(m_order);
+        form->addRow(tr("Sort by"), sorting);
         m_tasks =
             addSwitch(form, tr("Show the step a session works on"), u"tasks"_s, m_settings.tasks);
         m_summaries = addSwitch(form, tr("Show summaries"), u"summaries"_s, m_settings.summaries);
@@ -309,6 +339,7 @@ SessionListSettings PanelSettingsDialog::settings() const
     if (m_group) {
         settings.group = m_group->group();
         settings.order = SessionOrder(m_order->currentData().toInt());
+        settings.reversed = m_direction->currentData().toBool();
         settings.tasks = m_tasks->isChecked();
         settings.summaries = m_summaries->isChecked();
         settings.repositories = m_repositories->isChecked();

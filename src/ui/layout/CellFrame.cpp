@@ -28,6 +28,7 @@ namespace
 constexpr int borderWidth = 2; // the widest one, so nothing moves when it changes
 constexpr qreal radius = 6;
 constexpr qreal headerStrength = 0.12; // how much highlight colour is in the header
+constexpr qreal colourStrength = 0.3;  // how much of the panel's own colour is in its header
 
 QRectF outline(const QWidget *frame)
 {
@@ -102,6 +103,7 @@ QToolButton *headerButton(const QString &name, QWidget *parent)
 struct CellFrame::Private {
     bool editMode = false;
     bool focused = false;
+    QColor colour; // invalid for none
 
     QVBoxLayout *layout = nullptr;
     CellHeader *header = nullptr;
@@ -254,6 +256,19 @@ bool CellFrame::isCellFocused() const
     return d->focused;
 }
 
+void CellFrame::setColour(const QColor &colour)
+{
+    if (d->colour == colour)
+        return;
+    d->colour = colour;
+    update();
+}
+
+QColor CellFrame::colour() const
+{
+    return d->colour;
+}
+
 void CellFrame::setBody(QWidget *body)
 {
     if (!body || body == d->body)
@@ -324,15 +339,23 @@ void CellFrame::paintEvent(QPaintEvent * /*event*/)
     painter.save();
     painter.setClipPath(path);
     painter.fillRect(QRect(0, 0, width(), d->header->geometry().bottom() + 1),
-                     colours::mix(window, highlight, headerStrength));
+                     d->colour.isValid() ? colours::mix(window, d->colour, colourStrength)
+                                         : colours::mix(window, highlight, headerStrength));
     painter.restore();
 
     QPen pen(colours::mix(window, p.color(QPalette::WindowText), 0.15), 1);
+    if (d->colour.isValid())
+        pen = QPen(d->colour, borderWidth);
     if (d->focused || d->editMode)
         pen = QPen(highlight, d->focused && d->editMode ? 2 : 1,
                    d->editMode && !d->focused ? Qt::DashLine : Qt::SolidLine);
+    // A wide border is drawn further in, so that none of it is cut at the edge.
+    const qreal inset = pen.widthF() / 2;
+    QPainterPath border;
+    border.addRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset),
+                          radius - inset + 0.5, radius - inset + 0.5);
     painter.setPen(pen);
-    painter.drawPath(path);
+    painter.drawPath(border);
 }
 
 } // namespace highraven

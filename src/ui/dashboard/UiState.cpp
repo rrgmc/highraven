@@ -20,6 +20,7 @@ const QString VersionKey = QStringLiteral("version");
 const QString OpenKey = QStringLiteral("open");
 const QString DetachedKey = QStringLiteral("detached");
 const QString CurrentKey = QStringLiteral("current");
+const QString ToolbarKey = QStringLiteral("toolbar");
 const QString WindowsKey = QStringLiteral("windows");
 const QString LastKey = QStringLiteral("last"); // the setup a window was saved for last
 const QString SetupsKey = QStringLiteral("setups");
@@ -53,6 +54,7 @@ bool UiState::load()
     open = strings(json.take(OpenKey));
     detached = strings(json.take(DetachedKey));
     current = json.take(CurrentKey).toString();
+    toolbar = json.take(ToolbarKey).toBool(true);
     m_windows = json.take(WindowsKey).toObject();
     json.remove(VersionKey);
     m_extra = json;
@@ -68,6 +70,7 @@ bool UiState::save(QString *error) const
     json.insert(OpenKey, QJsonArray::fromStringList(open));
     json.insert(DetachedKey, QJsonArray::fromStringList(detached));
     json.insert(CurrentKey, current);
+    json.insert(ToolbarKey, toolbar);
     json.insert(WindowsKey, m_windows);
     const QByteArray data = QJsonDocument(json).toJson();
     QSaveFile file(m_file);

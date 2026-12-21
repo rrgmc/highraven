@@ -5,10 +5,12 @@
 #include "support/Wait.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/LayoutEditor.h"
+#include "ui/dashboard/PanelDialog.h"
 #include "ui/layout/CellFactory.h"
 #include "ui/layout/LayoutView.h"
 
 #include <QJsonDocument>
+#include <QLineEdit>
 #include <QMenu>
 #include <QPointer>
 #include <QSignalSpy>
@@ -157,6 +159,7 @@ private slots:
         Panel a = *node({0}).panel;
         a.settings = {{"filter", "x"}};
         a.title = "Mine";
+        a.colour = "#14b8a6";
         store->setPanel(work, a);
         editor->cellCommand(work, {0}, Cell::Duplicate);
         QCOMPARE(tree().children.size(), std::size_t(3));
@@ -164,6 +167,7 @@ private slots:
         QVERIFY(copy.id != "a" && !copy.id.isEmpty());
         QCOMPARE(copy.settings, a.settings);
         QCOMPARE(copy.title, a.title);
+        QCOMPARE(copy.colour, a.colour);
 
         // One in a tab gets the next tab.
         editor->cellCommand(work, {2, 0}, Cell::Duplicate);
@@ -211,11 +215,32 @@ private slots:
         QCOMPARE(panel({1}), QStringLiteral("b"));
     }
 
-    void renamePanel()
+    void setPanelDetails()
     {
-        editor->renamePanel(work, "a", "Mine");
+        editor->setPanelDetails(work, "a", "Mine", "#3b82f6");
         QCOMPARE(node({0}).panel->title, QStringLiteral("Mine"));
+        QCOMPARE(node({0}).panel->colour, QStringLiteral("#3b82f6"));
         QVERIFY(!store->canUndo(work)); // not an edit of the layout
+
+        editor->setPanelDetails(work, "a", {}, {});
+        QVERIFY(node({0}).panel->title.isEmpty());
+        QVERIFY(node({0}).panel->colour.isEmpty());
+    }
+
+    void panelDialog()
+    {
+        PanelDialog dialog("Mine", "#EC4899", "running");
+        auto *title = dialog.findChild<QLineEdit *>("panelTitle");
+        QVERIFY(title);
+        QCOMPARE(dialog.title(), QStringLiteral("Mine"));
+        QCOMPARE(dialog.colour(), QStringLiteral("#ec4899"));
+        QVERIFY(title->placeholderText().contains("running"));
+        title->setText("  Spaced  ");
+        QCOMPARE(dialog.title(), QStringLiteral("Spaced"));
+
+        PanelDialog plain({}, {}, {});
+        QVERIFY(plain.title().isEmpty());
+        QVERIFY(plain.colour().isEmpty());
     }
 
     // Drops
@@ -321,10 +346,10 @@ private slots:
                         [&](QWidget * /*cell*/) { return maximised; }});
 
         // Locked: what leaves the layout alone.
-        QCOMPARE(cellMenuTexts(view, {0}), (QStringList{"Rename Panel...", "Maximise"}));
+        QCOMPARE(cellMenuTexts(view, {0}), (QStringList{"Title and Colour...", "Maximise"}));
         choose(view, "Maximise");
         QTRY_VERIFY(maximised);
-        QCOMPARE(cellMenuTexts(view, {0}), (QStringList{"Rename Panel...", "Restore"}));
+        QCOMPARE(cellMenuTexts(view, {0}), (QStringList{"Title and Colour...", "Restore"}));
         // An empty cell has nothing then.
         QCOMPARE(cellMenuTexts(view, {1, 1, 1}), QStringList());
 

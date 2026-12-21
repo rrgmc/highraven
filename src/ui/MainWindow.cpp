@@ -4,6 +4,7 @@
 #include "platform/gui/Desktop.h"
 #include "platform/gui/GlobalHotkey.h"
 #include "platform/gui/WindowPlacement.h"
+#include "ui/AppToolBar.h"
 #include "ui/AppTray.h"
 #include "ui/Banner.h"
 #include "ui/CollectorCommands.h"
@@ -161,6 +162,8 @@ struct MainWindow::Private {
     QStackedWidget *stack = nullptr;
     QWidget *nothingOpen = nullptr;
     Banner *banner = nullptr;
+    AppToolBar *appBar = nullptr;     // with a collector
+    QAction *toolbarAction = nullptr; // View > Toolbar
     DashboardsDialog *list = nullptr; // while it is open
     QAction *closeTabAction = nullptr;
     QAction *detachAction = nullptr;
@@ -194,6 +197,8 @@ struct MainWindow::Private {
     QString freeName(const QString &name) const;
     QString detachedTitle(const Dashboard &dashboard) const;
     void saveState();
+    // The toolbar of every window.
+    void showToolbar(bool shown);
     QString settingsFile() const
     {
         return paths.dataFolder(App::Ui) + QStringLiteral("/config.json");
@@ -218,6 +223,10 @@ void MainWindow::Private::load()
         for (const Dashboard &dashboard : store.dashboards())
             state.open << dashboard.id;
     }
+    if (appBar) {
+        appBar->setVisible(state.toolbar);
+        toolbarAction->setChecked(state.toolbar);
+    }
     const QStringList open = state.open;
     const QString current = state.current;
     for (const QString &id : open)
@@ -232,6 +241,12 @@ void MainWindow::Private::buildWindow()
     actions = new DashboardActions(services, q);
 
     auto *tools = new ToolRow(q);
+    if (services.data) {
+        appBar = new AppToolBar(*services.data, q);
+        q->addToolBarBreak(Qt::TopToolBarArea);
+        q->addToolBar(Qt::TopToolBarArea, appBar);
+        connect(appBar, &AppToolBar::showRequested, q, [this] { showToolbar(true); });
+    }
     tabs = new DashboardTabBar(tools);
     tools->row()->addWidget(tabs);
     const auto button = [tools](QAction *action, const QString &name, icons::Icon icon) {
@@ -250,6 +265,11 @@ void MainWindow::Private::buildWindow()
            QStringLiteral("newDashboardButton"), icons::Icon::Plus);
     tools->row()->addStretch(1);
     tools->row()->addWidget(actions->makeButtons(tools));
+    if (appBar) {
+        settingsAction->setIcon(icons::icon(icons::Icon::Settings));
+        settingsAction->setIconVisibleInMenu(false);
+        appBar->addCommand(settingsAction); // shown with the tray, as in the menu
+    }
     button(q->findChild<QAction *>(QStringLiteral("allDashboards")),
            QStringLiteral("dashboardsButton"), icons::Icon::Dashboards);
 
@@ -372,6 +392,16 @@ void MainWindow::Private::buildMenus()
         view->addAction(pause);
         view->addSeparator();
     }
+    if (appBar) {
+        toolbarAction = action(MainWindow::tr("Toolbar"), {},
+                               [this] { showToolbar(toolbarAction->isChecked()); });
+        toolbarAction->setObjectName(QStringLiteral("showToolbar"));
+        toolbarAction->setCheckable(true);
+        toolbarAction->setChecked(true);
+        view->addAction(toolbarAction);
+        view->addAction(appBar->searchAction());
+        view->addSeparator();
+    }
     view->addAction(action(MainWindow::tr("Full Screen"), QKeySequence::FullScreen,
                            [this] { q->setWindowState(q->windowState() ^ Qt::WindowFullScreen); }));
     addMacWindowMenu(q);
@@ -407,6 +437,20 @@ int MainWindow::Private::addTab(const QString &id)
         ++index;
     }
     return tabs->insertDashboard(index, *dashboard);
+}
+
+void MainWindow::Private::showToolbar(bool shown)
+{
+    if (!appBar)
+        return;
+    state.toolbar = shown;
+    toolbarAction->setChecked(shown);
+    appBar->setVisible(shown);
+    for (const auto &[id, detached] : windows) {
+        if (AppToolBar *bar = detached.window->toolBar())
+            bar->setVisible(shown);
+    }
+    saveSoon.start();
 }
 
 // Makes the page of a tab when it is first shown.
@@ -761,6 +805,10 @@ void MainWindow::detach(const QString &id)
     }
     auto *window = new DetachedWindow(d->services, page, d->quitAction, d->aboutAction);
     window->setWindowTitle(d->detachedTitle(*dashboard));
+    if (AppToolBar *bar = window->toolBar()) {
+        bar->setVisible(d->state.toolbar);
+        connect(bar, &AppToolBar::showRequested, this, [this] { d->showToolbar(true); });
+    }
     Private::Detached &detached = d->windows[id];
     detached = {window, d->keep(window, windowOf(id))};
     connect(window, &DetachedWindow::closed, this, [this](const QString &closed) {

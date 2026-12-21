@@ -5,6 +5,7 @@
 #include "protocol/Session.h"
 #include "protocol/SessionFilter.h"
 #include "ui/data/CollectorClient.h"
+#include "ui/data/SessionSearch.h"
 
 #include <QHash>
 #include <QObject>
@@ -48,6 +49,11 @@ public:
     // ends. No notification shows either (Notices). Reporter is another program, and does not stop.
     void setPaused(bool paused);
     bool isPaused() const { return m_client.isPaused(); }
+
+    // What the search field of the windows asks for, which every session list applies to its
+    // copy. For the whole program, as there is one copy.
+    void setSearch(const QString &text);
+    const SessionSearch &search() const { return m_search; }
 
     const QHash<QString, SessionPointer> &sessions() const { return m_sessions; }
     SessionPointer find(const QString &id) const { return m_sessions.value(id); }
@@ -104,6 +110,7 @@ signals:
     void copiedFromChanged();
     void stateChanged(); // isLive(), isLoaded(), or why not
     void clockTicked();  // twice a minute: the ages have changed
+    void searchChanged();
     void commandFailed(const QString &message);
 
 private:
@@ -125,6 +132,7 @@ private:
     QString m_collector; // the ID of the one that the copy is from
 
     QHash<QString, SessionPointer> m_sessions;
+    SessionSearch m_search;
     Categories m_categories;
     QList<ForgeTrouble> m_forgeTroubles;
     Time m_loadedAt{};

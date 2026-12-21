@@ -11,6 +11,7 @@ highraven_add_library(highraven_ui_data
     Refresher.cpp Refresher.h
     RowModel.h
     SessionListModel.cpp SessionListModel.h
+    SessionSearch.cpp SessionSearch.h
     Texts.cpp Texts.h)
 target_link_libraries(highraven_ui_data PUBLIC
     highraven_paired highraven_platform_core highraven_protocol highraven_secure Qt6::Core Qt6::Network)

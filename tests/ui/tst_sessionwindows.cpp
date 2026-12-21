@@ -4,6 +4,7 @@
 #include "UrlSink.h"
 #include "platform/gui/Desktop.h"
 #include "samples/SampleSessions.h"
+#include "ui/AppToolBar.h"
 #include "ui/Banner.h"
 #include "ui/CollectorButton.h"
 #include "ui/MainWindow.h"
@@ -15,11 +16,13 @@
 #include "ui/rows/RowDelegate.h"
 #include "ui/sessions/CopyCategoriesDialog.h"
 #include "ui/sessions/SessionDetails.h"
+#include "ui/style/MessageView.h"
 
 #include <QCalendarWidget>
 #include <QHash>
 #include <QJsonArray>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -783,6 +786,65 @@ private slots:
         QTRY_VERIFY(live->data().isLive());
         QVERIFY(!note->isVisible());
         QCOMPARE(pause->text(), QStringLiteral("Pause Updates"));
+        window.close();
+    }
+
+    // The toolbar's search narrows every session list, in every window, and comes back with its
+    // key when the row is hidden.
+    void toolbarSearch()
+    {
+        Script quetzal("quetzal");
+        Event start = quetzal.start(live->now() - 3min);
+        start.title = "Feed the quetzal";
+        start.titleSource = TitleSource::Custom;
+        live->board().apply({start});
+        const QTemporaryDir folder;
+        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
+        live->data().start();
+        window.start();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        auto *bar = window.findChild<AppToolBar *>("appToolBar");
+        QVERIFY(bar && bar->isVisible());
+        QVERIFY(window.findChild<QAction *>("toolbarPause"));
+        auto *sessions = window.findChild<SessionListPanel *>();
+        auto *list = window.findChild<RowListView *>("sessionList");
+        QTRY_VERIFY(list->model()->rowCount() > 10);
+
+        QLineEdit *field = bar->searchField();
+        QTest::keyClicks(field, "QUETZAL");
+        QTRY_COMPARE(live->data().search().text(), QStringLiteral("QUETZAL"));
+        QTRY_COMPARE(sessions->counts(), QStringLiteral("1"));
+        QTest::keyClicks(field, " nowhere");
+        QTRY_COMPARE(sessions->counts(), QString());
+        auto *empty = sessions->findChild<MessageView *>();
+        QVERIFY(empty && empty->isVisible());
+
+        // A detached dashboard has the same search.
+        const QString dashboard = window.current();
+        window.detach(dashboard);
+        auto *detached = windowNamed("detachedWindow");
+        QVERIFY(detached);
+        auto *other = detached->findChild<AppToolBar *>("appToolBar");
+        QCOMPARE(other->searchField()->text(), QStringLiteral("QUETZAL nowhere"));
+        other->searchField()->setText("quetzal");
+        emit other->searchField()->returnPressed();
+        QCOMPARE(field->text(), QStringLiteral("quetzal"));
+        QTRY_COMPARE(sessions->counts(), QStringLiteral("1"));
+
+        // View > Toolbar hides it in every window. The key for finding shows it again.
+        auto *shown = window.findChild<QAction *>("showToolbar");
+        shown->trigger();
+        QVERIFY(!shown->isChecked() && !bar->isVisible() && !other->isVisible());
+        window.findChild<QAction *>("searchSessions")->trigger();
+        QVERIFY(shown->isChecked() && bar->isVisible() && other->isVisible());
+        QTRY_VERIFY(field->hasFocus());
+
+        // Escape empties it.
+        QTest::keyClick(field, Qt::Key_Escape);
+        QVERIFY(field->text().isEmpty());
+        QVERIFY(live->data().search().isEmpty());
+        QTRY_VERIFY(list->model()->rowCount() > 10);
+        window.putBack(dashboard);
         window.close();
     }
 

@@ -106,8 +106,8 @@ bool isSame(const FilterSettings &a, const FilterSettings &b)
 bool isSame(const SessionListSettings &a, const SessionListSettings &b)
 {
     return isSame(a.filter, b.filter) && a.group == b.group && a.order == b.order &&
-           a.tasks == b.tasks && a.summaries == b.summaries && a.repositories == b.repositories &&
-           a.ended == b.ended && a.archived == b.archived;
+           a.isReversed() == b.isReversed() && a.tasks == b.tasks && a.summaries == b.summaries &&
+           a.repositories == b.repositories && a.ended == b.ended && a.archived == b.archived;
 }
 
 FilterSettings FilterSettings::fromJson(const QJsonObject &json)
@@ -208,6 +208,19 @@ QString nameOf(SessionOrder order)
     return tr("Title");
 }
 
+bool canReverse(SessionOrder order)
+{
+    return order == SessionOrder::LastActivity || order == SessionOrder::Start ||
+           order == SessionOrder::Title;
+}
+
+QString directionName(SessionOrder order, bool reversed)
+{
+    if (order == SessionOrder::Title)
+        return reversed ? tr("Z to A") : tr("A to Z");
+    return reversed ? tr("Oldest first") : tr("Newest first");
+}
+
 void SessionListSettings::setCollapsed(const QString &path, bool isCollapsed)
 {
     collapsed.removeAll(path);
@@ -226,6 +239,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
         settings.group = levelsAt(json, "group"_L1);
     settings.order =
         fromText(kSessionOrders, json.value("order"_L1).toString()).value_or(settings.order);
+    settings.reversed = json.value("reversed"_L1).toBool(settings.reversed);
     settings.tasks = json.value("tasks"_L1).toBool(settings.tasks);
     settings.summaries = json.value("summaries"_L1).toBool(settings.summaries);
     settings.repositories = json.value("repositories"_L1).toBool(settings.repositories);
@@ -241,6 +255,10 @@ QJsonObject SessionListSettings::toJson() const
     putFilter(json, filter);
     json.insert("group"_L1, highraven::toJson(group));
     json.insert("order"_L1, toText(order));
+    if (reversed) // not written otherwise, so that the settings of older versions stay as they were
+        json.insert("reversed"_L1, true);
+    else
+        json.remove("reversed"_L1);
     json.insert("tasks"_L1, tasks);
     json.insert("summaries"_L1, summaries);
     json.insert("repositories"_L1, repositories);
