@@ -83,10 +83,24 @@ QUrl RowListView::linkAt(const QPoint &position) const
     return part ? part->link : QUrl();
 }
 
+namespace
+{
+
+// A middle click, or Option-click (Alt+click elsewhere), for a touchpad that has no middle button.
+// Not Ctrl/Command-click, which adds a row to the selection.
+bool isMiddleClick(Qt::MouseButton button, Qt::KeyboardModifiers modifiers)
+{
+    return button == Qt::MiddleButton ||
+           (button == Qt::LeftButton && modifiers.testFlag(Qt::AltModifier));
+}
+
+} // namespace
+
 // The middle button never gets to the base class, which would select the row, or begin to drag it.
 void RowListView::mousePressEvent(QMouseEvent *event)
 {
-    if (event->button() == Qt::MiddleButton) {
+    if (isMiddleClick(event->button(), event->modifiers())) {
+        m_middlePressed = true;
         m_middleKey = m_model->keyAt(indexAt(event->position().toPoint()).row());
         return;
     }
@@ -97,12 +111,12 @@ void RowListView::mousePressEvent(QMouseEvent *event)
 
 void RowListView::mouseReleaseEvent(QMouseEvent *event)
 {
-    if (event->button() == Qt::MiddleButton) {
+    if (std::exchange(m_middlePressed, false)) {
         // By the key: the rows can move in between.
         const QString key = std::exchange(m_middleKey, {});
         const QModelIndex index = indexAt(event->position().toPoint());
         if (!key.isEmpty() && index.isValid() && m_model->keyAt(index.row()) == key)
-            emit middleClicked(index, event->modifiers());
+            emit middleClicked(index, event->modifiers() & ~Qt::AltModifier);
         return;
     }
     QListView::mouseReleaseEvent(event);
@@ -114,7 +128,7 @@ void RowListView::mouseReleaseEvent(QMouseEvent *event)
 
 void RowListView::mouseMoveEvent(QMouseEvent *event)
 {
-    if (event->buttons() == Qt::MiddleButton)
+    if (m_middlePressed)
         return;
     QListView::mouseMoveEvent(event);
     if (event->buttons() == Qt::NoButton) {
@@ -126,7 +140,7 @@ void RowListView::mouseMoveEvent(QMouseEvent *event)
 
 void RowListView::mouseDoubleClickEvent(QMouseEvent *event)
 {
-    if (event->button() == Qt::MiddleButton)
+    if (isMiddleClick(event->button(), event->modifiers()))
         return; // the first click has done it
     QListView::mouseDoubleClickEvent(event);
     const QPoint position = event->position().toPoint();

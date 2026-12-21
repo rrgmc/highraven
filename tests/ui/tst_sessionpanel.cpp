@@ -172,6 +172,20 @@ private slots:
         QCOMPARE(sink.opened, QUrl(onlyPage.open->web));
         middle("First", Qt::ShiftModifier);
         QCOMPARE(sink.opened, QUrl(open.open->web));
+        // Option-click (Alt+click elsewhere) does the same, for a touchpad without a middle button.
+        const auto optionClick = [this](const QString &text,
+                                        Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+            QTest::mouseClick(list()->viewport(), Qt::LeftButton, Qt::AltModifier | modifiers,
+                              middleOf(list(), text));
+        };
+        sink.opened.clear();
+        optionClick("First");
+        QCOMPARE(sink.opened, desktop::hasProgramFor("claude") ? QUrl(open.open->app) : QUrl());
+        sink.opened.clear();
+        optionClick("Third");
+        QVERIFY(sink.opened.isEmpty());
+        optionClick("Third", Qt::ShiftModifier);
+        QCOMPARE(sink.opened, QUrl(onlyPage.open->web));
         QCOMPARE(list()->selectionModel()->selectedIndexes(),
                  QModelIndexList{indexOf(list(), "Third")});
         QVERIFY(!windowNamed("sessionDetails"));
