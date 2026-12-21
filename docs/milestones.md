@@ -22,6 +22,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M15 Secondary collector](#m15-secondary-collector) | M8, M14 |
 | [ ] | [M16 A secondary for other computers](#m16-a-secondary-for-other-computers) | M15 |
 | [ ] | [M17 Moving to a new primary](#m17-moving-to-a-new-primary) | M15 |
+| [ ] | [M19 Hours settings](#m19-hours-settings) | M6 |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -389,3 +390,30 @@ When the [primary is gone for good](one-app.md#when-the-primary-is-gone-for-good
 Done when, with a primary, a secondary and a third computer as the real programs, the primary is stopped for good, the secondary becomes the primary, and the third one goes over after one yes, with the events of the time between, nothing doubled, and no pairing; and when the old primary comes back and does not stay a second root.
 
 **Built so far:** step 1, [preparing](protocol.md#what-the-old-primary-prepares): a secondary names its collector with `PUT /machines/this/collector` as each stream to its primary opens; the primary gives `GET /successors` to the tokens of its computers, with the revision in `/healthz`, and `GET /successors/machines` to a secondary's token alone, which `tst_api` goes through with each kind of token; both lists have one revision, kept with migration 8, and the stream says `successors` to a secondary at each. Reporter keeps the successors of each collector in `reporter/collectors.json`, and a secondary its primary's machines in its database, each of a greater revision only. Nothing uses them yet: that is steps 3 to 5.
+
+## M19 Hours settings
+
+What the Hours panel counts as time, and which sessions it lists in an hour. It follows M18. Today it counts working time alone, `background` included, and lists a session whose summary changed in the hour even when it barely worked, with an empty time. Three settings, each of the panel, saved with the dashboard like its filter, so two Hours panels can differ:
+
+1. **What counts:** **Working** (the default, as today) or **Working and waiting on me**, which adds `needs_input`, `ready` and `error`: closer to the time that a session was in use. A wait counts for 30 minutes at most (a setting beside it), so a session left ready overnight does not add the night.
+2. **Background:** whether `background`, while only subagents or the session's own tasks run, counts as working. On by default, as today. Off, it counts as idle, and a session that mostly coordinates subagents and waits on CI shows much less.
+3. **Which sessions an hour lists:** **Those that worked in it** (the new default), whose counted time in the hour is at least a minimum (1 minute, a setting), or **Those whose summary changed, and those that worked** (today's). A listed session still shows its newest summary of the hour. Panels saved before M19 take the new default, as they have no such setting.
+
+**The collector computes them,** since working time is worked out there from the replay. `GET /hours` takes `count`, JSON like the filter: `{"waiting": true, "background": false, "longest_wait_seconds": 1800, "least_seconds": 60, "list": "worked"}`. Without it the answer is today's, so an older UI sees no change.
+
+- `background_seconds` joins `worked_seconds`, `waiting_seconds` and `idle_seconds`, as the part of `worked_seconds` spent in `background`. The collector's timeline keeps it as a stretch of its own.
+- Each session of an hour, and the hour, gain `counted_seconds`: what the settings count. The hour's total is the sum over its listed sessions, and still passes the hour when sessions work at once, more often with waiting counted.
+- **The day's total** at the top is the sum of its hours' `counted_seconds`, and its tooltip says what it counts ("Working and waiting time of all sessions together").
+- **An hour is shown** when it is the current one, or lists a session. With **Those that worked in it**, an hour whose sessions only changed a summary is left out.
+- The counts of the heading (waiting on me, possibly stuck, ended) cover all sessions that match the filter, whichever are listed.
+- **The tooltip of a session's time** gives working (with background), waiting and idle, and says which of them were counted, whatever the settings, so a setting never hides a number.
+
+The session list, the details window and the digest's lines keep their meaning: these settings are the Hours panel's alone. Nothing new leaves a machine: the times are of the same states.
+
+Steps:
+
+1. **The collector:** the `background` stretch, `background_seconds`, the wait's limit, `count` on `GET /hours` and `counted_seconds`. `tst_board` goes through each setting on one invented day (background off, waiting on with a session left ready overnight, the minimum, and no `count`), and `tst_api` through the parameter.
+2. **The panel:** a card **Time** in its form with the three settings, the request, the totals and the tooltips, and the text of the day's total. `tst_panels` goes through each setting and two Hours panels that differ, `tst_panelsettings` through a dashboard saved before M19.
+3. **The documents:** [collector.md](collector.md#hours-and-the-digest), [protocol.md](protocol.md) and the Hours row of [design.md](design.md#panel-types).
+
+Done when two Hours panels side by side, one with today's settings and one with waiting counted and background off, show the same day with the totals that each says it counts, and a session that only changed its summary is listed only in the first.
