@@ -144,6 +144,31 @@ const QList<QStringList> &migrations()
             u"ALTER TABLE machines ADD COLUMN collector_token TEXT NOT NULL DEFAULT ''"_s,
             u"ALTER TABLE machines ADD COLUMN revoked_collector_token TEXT NOT NULL DEFAULT ''"_s,
         },
+        // 7 (M15). The marks made by hand have their time, so that the latest counts between a
+        // primary and a secondary (docs/one-app.md, "Sessions' marks"). `archived` is also what
+        // the clocks and new events do, so the archive by hand is a column of its own; the category
+        // by hand is category_manual and category_id. An empty time is no mark. marks_changed is
+        // the number of the last change of a session's marks, for GET /marks, and marks_unsent says
+        // which were made here and are not yet taken by the primary: 1 the archive, 2 the category.
+        //
+        // An archive of before cannot be told from one of the clocks, so it is no mark. A category
+        // of before gets the time of the session's last event, which is the same on every collector
+        // that has the session, so that two old marks are a tie; or of the migration, when the log
+        // has none and neither does the base.
+        {
+            u"ALTER TABLE sessions ADD COLUMN archived_mark INTEGER NOT NULL DEFAULT 0"_s,
+            u"ALTER TABLE sessions ADD COLUMN archived_at TEXT NOT NULL DEFAULT ''"_s,
+            u"ALTER TABLE sessions ADD COLUMN category_at TEXT NOT NULL DEFAULT ''"_s,
+            u"ALTER TABLE sessions ADD COLUMN marks_changed INTEGER NOT NULL DEFAULT 0"_s,
+            u"ALTER TABLE sessions ADD COLUMN marks_unsent INTEGER NOT NULL DEFAULT 0"_s,
+            u"UPDATE sessions SET marks_changed = 1, category_at = coalesce("
+            "    (SELECT max(time) FROM events WHERE events.session_id = sessions.id),"
+            "    CASE WHEN json_valid(base) THEN nullif(json_extract(base, '$.last_time'), '') END,"
+            "    strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) "
+            "WHERE category_manual = 1"_s,
+            u"INSERT INTO settings (name, value) SELECT 'marks_changed', '1' "
+            "WHERE EXISTS (SELECT 1 FROM sessions WHERE marks_changed = 1)"_s,
+        },
     };
     return steps;
 }
