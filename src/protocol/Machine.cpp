@@ -14,6 +14,7 @@ QJsonObject Machine::toJson() const
     put(json, "you"_L1, isAsking);
     put(json, "paired_at"_L1, pairedAt);
     put(json, "last_heard"_L1, lastHeard);
+    put(json, "secondary"_L1, secondary);
     return json;
 }
 
@@ -26,6 +27,7 @@ Machine Machine::fromJson(const QJsonObject &json)
     machine.isAsking = json.value("you"_L1).toBool();
     machine.pairedAt = timeAt(json, "paired_at"_L1);
     machine.lastHeard = timeAt(json, "last_heard"_L1);
+    machine.secondary = json.value("secondary"_L1).toString();
     return machine;
 }
 
@@ -36,10 +38,12 @@ QJsonObject PairingState::toJson() const
         json.insert("seconds_left"_L1, secondsLeft);
     put(json, "why_closed"_L1, whyClosed);
     if (!request.id.isEmpty()) {
-        json.insert("request"_L1, QJsonObject{{"id"_L1, request.id},
-                                              {"machine"_L1, request.machine},
-                                              {"number"_L1, request.number},
-                                              {"allowed"_L1, request.isAllowed}});
+        QJsonObject asking{{"id"_L1, request.id},
+                           {"machine"_L1, request.machine},
+                           {"number"_L1, request.number},
+                           {"allowed"_L1, request.isAllowed}};
+        put(asking, "secondary"_L1, request.asksSecondary);
+        json.insert("request"_L1, asking);
     }
     return json;
 }
@@ -52,7 +56,8 @@ PairingState PairingState::fromJson(const QJsonObject &json)
     state.whyClosed = json.value("why_closed"_L1).toString();
     const QJsonValue request = json.value("request"_L1);
     state.request = {request["id"_L1].toString(), request["machine"_L1].toString(),
-                     request["number"_L1].toString(), request["allowed"_L1].toBool()};
+                     request["number"_L1].toString(), request["allowed"_L1].toBool(),
+                     request["secondary"_L1].toBool()};
     return state;
 }
 

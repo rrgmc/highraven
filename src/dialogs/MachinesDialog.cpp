@@ -6,6 +6,7 @@
 
 #include <QDateTime>
 #include <QDialogButtonBox>
+#include <QJsonObject>
 #include <QLabel>
 #include <QLocale>
 #include <QMessageBox>
@@ -39,6 +40,10 @@ MachinesDialog::MachinesDialog(PinnedClient *client, const QString &collector,
         pairing->setObjectName(u"pairMachine"_s);
         pairing->setAutoDefault(false);
         connect(pairing, &QPushButton::clicked, this, &MachinesDialog::pair);
+        m_secondary = buttons->addButton(tr("Allow as Secondary..."), QDialogButtonBox::ActionRole);
+        m_secondary->setObjectName(u"secondary"_s);
+        m_secondary->setAutoDefault(false);
+        connect(m_secondary, &QPushButton::clicked, this, &MachinesDialog::changeSecondary);
     }
     m_remove = buttons->addButton(tr("Remove..."), QDialogButtonBox::ActionRole);
     m_remove->setObjectName(u"removeMachine"_s);
@@ -109,9 +114,13 @@ void MachinesDialog::showMachines(const QList<Machine> &machines)
     m_machines = machines;
     m_list->clear();
     for (const Machine &machine : machines) {
-        const QString name = machine.isAsking  ? tr("%1 (this computer)").arg(machine.name)
-                             : machine.isLocal ? tr("%1 (the collector's own)").arg(machine.name)
-                                               : machine.name;
+        QString name = machine.isAsking  ? tr("%1 (this computer)").arg(machine.name)
+                       : machine.isLocal ? tr("%1 (the collector's own)").arg(machine.name)
+                                         : machine.name;
+        if (machine.secondary == "allowed"_L1)
+            name = tr("%1, a secondary").arg(name);
+        else if (machine.secondary == "asked"_L1)
+            name = tr("%1, asks to work as a secondary").arg(name);
         const QString heard =
             isSet(machine.lastHeard)
                 ? QLocale().toString(QDateTime::fromStdTimePoint(machine.lastHeard).toLocalTime(),
@@ -127,7 +136,15 @@ void MachinesDialog::showMachines(const QList<Machine> &machines)
 
 void MachinesDialog::update()
 {
-    m_remove->setEnabled(current() != nullptr);
+    const Machine *machine = current();
+    m_remove->setEnabled(machine != nullptr);
+    if (!m_secondary)
+        return;
+    // The collector's own machine has no collector of its own to copy.
+    m_secondary->setEnabled(machine && !machine->isLocal);
+    m_secondary->setText(machine && machine->secondary == "allowed"_L1
+                             ? tr("Take Back Secondary...")
+                             : tr("Allow as Secondary..."));
 }
 
 void MachinesDialog::say(const QString &problem)
@@ -161,6 +178,53 @@ void MachinesDialog::remove()
     question.exec();
     if (question.clickedButton() == yes)
         ask("DELETE", "/machines/" + QByteArray::number(machine.id));
+}
+
+void MachinesDialog::changeSecondary()
+{
+    const Machine *found = current();
+    if (!found)
+        return;
+    const Machine machine = *found; // the list can change while the question is open
+    const QString name = dialogs::shortName(this, machine.name);
+    const bool allow = machine.secondary != "allowed"_L1;
+    QMessageBox question(QMessageBox::Question, tr("Secondary"),
+                         allow ? tr("Let \"%1\" work as a secondary?").arg(name)
+                               : tr("Take back that \"%1\" works as a secondary?").arg(name),
+                         QMessageBox::Cancel, this);
+    question.setObjectName(u"confirmSecondary"_s);
+    question.setTextFormat(Qt::PlainText);
+    question.setInformativeText(
+        allow ? tr("Its collector gets a copy of the settings, with the tokens for GitHub and "
+                   "GitLab. If that machine is lost, revoke them there.")
+              : tr("The token of its collector stops working at once, and it deletes its copy of "
+                   "the tokens for GitHub and GitLab when it hears of it. One that is lost or "
+                   "offline keeps them, so revoke them at GitHub and GitLab too."));
+    auto *yes = question.addButton(allow ? tr("Allow") : tr("Take Back"),
+                                   allow ? QMessageBox::AcceptRole : QMessageBox::DestructiveRole);
+    question.setDefaultButton(QMessageBox::Cancel);
+    question.exec();
+    if (question.clickedButton() != yes)
+        return;
+    std::unique_ptr<PinnedClient> owner = m_owner();
+    if (!owner) {
+        say(tr("The collector of this computer does not run."));
+        return;
+    }
+    PinnedClient *client = owner.release();
+    client->setParent(this);
+    connect(client->send("PUT", "/machines/" + QByteArray::number(machine.id) + "/secondary",
+                         {{"allow"_L1, allow}}, 10s),
+            &PinnedReply::finished, this, [this, client](const PinnedAnswer &answer) {
+                client->deleteLater();
+                if (answer.result != PinnedAnswer::Result::Answered)
+                    say(tr("The collector does not answer."));
+                else if (answer.status >= 300)
+                    say(answer.json().value_or(QJsonObject()).value("message"_L1).toString());
+                else
+                    say({});
+                m_refresh.start(0ms);
+            });
 }
 
 void MachinesDialog::pair()

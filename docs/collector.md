@@ -8,7 +8,7 @@ SQLite, in the collector's data folder. Times are stored so that they sort as te
 
 | Table | What |
 |---|---|
-| `machines` | name, the hashes of its [two tokens](protocol.md#tokens), whether it is the collector's own, when paired, last heard from and removed. A removed one keeps its row, so that it can be told so |
+| `machines` | name, the hashes of its [two tokens](protocol.md#tokens), whether it is the collector's own, when paired, last heard from and removed. A removed one keeps its row, so that it can be told so. Also whether its collector asks to be, or may be, [a secondary](protocol.md#a-secondarys-token), with the hash of that token and of the last one taken back |
 | `events` | the log: each event as it came, with its ID, session and time |
 | `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it |
 | `categories`, `project_categories` | my labels, and the projects' defaults |
@@ -281,7 +281,7 @@ So that a machine whose address changes is still found. Reporters and the UI sen
   - A collector that the app does not run, as a service, in a container or on a server, has only the file, which it reads when it starts, and the UI.
 - A file that others can read is made private at the next start, with a warning when it holds a token. The collector does not start when that fails.
 - `highraven-collector run` serves until it is stopped, `stop` stops the running one, and `status` says whether it runs, where, and which version. Reporter's app starts it, as its role says, so `autostart on` is refused. `autostart off` and `status` remain for the entry at sign-in of the collector's own app of 0.4.0, which the app's first start takes away.
-- `highraven-collector pair` opens it for pairing, shows the number of the machine that asks, and takes a yes or no. Ctrl+C closes it. `machines` lists the paired ones, and `machines remove <number or name>` revokes one. All of them ask the running collector.
+- `highraven-collector pair` opens it for pairing, shows the number of the machine that asks, and takes a yes or no. Ctrl+C closes it. `machines` lists the paired ones, and `machines remove <number or name>` revokes one. For a machine that asks, the question whether it may work as a secondary comes after the number. `machines allow-secondary <number or name>` lets a paired one work as [a secondary](protocol.md#a-secondarys-token) where there is no screen, and `machines deny-secondary <number or name>` takes that back. All of them ask the running collector.
 - `highraven-collector service <command>` is for [the Windows service](#the-windows-service), which the commands above do not reach.
 
 ## Running as a service
@@ -301,7 +301,7 @@ For a computer whose collector has to run with nobody signed in. The setup does 
 | `uninstall` | stops and removes it. Its data stays |
 | `start`, `stop` | from the next start of the computer it runs again in any case |
 | `status` | also in an ordinary terminal, where it says less |
-| `pair`, `machines`, `machines remove …` | as without `service`, for the collector in it |
+| `pair`, `machines`, `machines remove …`, `machines allow-secondary …`, `machines deny-secondary …` | as without `service`, for the collector in it |
 | `run` | only Windows gives this one |
 
 Without an administrator's rights a command says that it needs them, and changes nothing. It never asks Windows for them by itself.

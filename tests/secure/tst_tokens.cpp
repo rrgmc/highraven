@@ -26,7 +26,7 @@ void TokensTest::makesOneOfEachKind()
 {
     QSet<QByteArray> seen;
     for (int i = 0; i < 100; ++i) {
-        for (const TokenKind kind : {TokenKind::Reporter, TokenKind::Ui}) {
+        for (const TokenKind kind : {TokenKind::Reporter, TokenKind::Ui, TokenKind::Collector}) {
             const QByteArray token = newToken(kind);
             QCOMPARE(kindOfToken(token), kind);
             QVERIFY(!seen.contains(token));
@@ -37,6 +37,7 @@ void TokensTest::makesOneOfEachKind()
     const QByteArray known =
         newToken(TokenKind::Ui, [](qsizetype count) { return QByteArray(count, '\xff'); });
     QCOMPARE(known, "hru_" + QByteArray(42, '_') + '8');
+    QVERIFY(newToken(TokenKind::Collector).startsWith("hrc_"));
 }
 
 void TokensTest::knowsTheForm_data()

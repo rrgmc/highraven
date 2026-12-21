@@ -30,8 +30,9 @@ public:
     // Whether a machine may start now. Discovery tells it.
     bool isOpen() const { return m_state.isOpen; }
     const PairingState &state() const { return m_state; }
-    // The user's answer to the request that was on the screen. False when it is gone.
-    bool allow(const QString &requestId);
+    // The user's answer to the request that was on the screen. False when it is gone. With
+    // `secondary`, a machine that asked to work as a secondary gets its token too.
+    bool allow(const QString &requestId, bool secondary = false);
     bool refuse(const QString &requestId);
 
     // POST /pair, from a machine.

@@ -351,6 +351,8 @@ A test like `tst_severalcollectors` runs two collectors and a Reporter as the re
 
 Done when a laptop that is a secondary is taken off the network, shows the same categories and the checks of its pull requests with the copied tokens, and after its return the primary has what was archived meanwhile, with no setting made twice by hand.
 
+**Built so far:** step 1, the role, and step 2, [the third token](protocol.md#a-secondarys-token): its table of who may ask what, which the router goes by and `tst_api` goes through with each kind of token; the tick when pairing, **Allow as Secondary…** in the list of machines, `machines allow-secondary` and `deny-secondary`; and 401 `revoked` with the end of the stream when it is taken back. Nothing on a machine asks for it yet but the API: that is step 7.
+
 ## M16 A secondary for other computers
 
 The [switch](one-app.md#a-secondary-for-other-computers) that lets other computers report to a secondary.

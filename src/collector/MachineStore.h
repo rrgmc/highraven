@@ -23,6 +23,11 @@ public:
         Time pairedAt{};
         Time lastHeard{};
         Time removedAt{}; // kNoTime while it is paired
+        // Whether its collector is a secondary of this one (docs/protocol.md, "A secondary's
+        // token"): "asked", "allowed", or empty for neither.
+        QString secondary{};
+        TokenHash collectorToken{};        // null but for one that is allowed and has collected it
+        TokenHash revokedCollectorToken{}; // the last one that was taken back
     };
 
     explicit MachineStore(Store &store) : m_store(store) {}
@@ -34,6 +39,8 @@ public:
     // Keeps the row, so that the machine can be told, and its ID is never used again.
     void remove(qint64 id, Time now);
     void setLastHeard(qint64 id, Time time);
+    // Its `secondary` and the hashes of its collector's token.
+    void setSecondary(const Row &row);
 
 private:
     Store &m_store;

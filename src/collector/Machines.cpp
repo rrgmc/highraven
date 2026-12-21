@@ -5,6 +5,7 @@
 #include <QLoggingCategory>
 
 #include <algorithm>
+#include <utility>
 
 namespace highraven
 {
@@ -16,6 +17,10 @@ namespace
 
 // How far the stored time may lag behind: it is only shown after a restart.
 constexpr auto kStoreHeardEvery = 5min;
+
+// The values of `secondary`.
+const QString kAsked = QStringLiteral("asked");
+const QString kAllowed = QStringLiteral("allowed");
 
 } // namespace
 
@@ -38,8 +43,8 @@ QList<Machine> Machines::list(qint64 asking) const
     QList<Machine> machines;
     for (const MachineStore::Row &row : m_rows) {
         if (!isSet(row.removedAt)) {
-            machines.append(
-                {row.id, row.name, row.isLocal, row.id == asking, row.pairedAt, row.lastHeard});
+            machines.append({row.id, row.name, row.isLocal, row.id == asking, row.pairedAt,
+                             row.lastHeard, row.secondary});
         }
     }
     return machines;
@@ -48,9 +53,17 @@ QList<Machine> Machines::list(qint64 asking) const
 void Machines::add(const PairedMachine &machine)
 {
     const Time now = m_clock();
-    MachineStore::Row row{
-        0,       machine.name, machine.reporterToken, machine.uiToken, machine.isLocal, now,
-        kNoTime, kNoTime};
+    MachineStore::Row row{0,
+                          machine.name,
+                          machine.reporterToken,
+                          machine.uiToken,
+                          machine.isLocal,
+                          now,
+                          kNoTime,
+                          kNoTime,
+                          machine.collectorToken.isNull() ? QString() : kAllowed,
+                          machine.collectorToken,
+                          {}};
     QList<qint64> replaced;
     Store::Transaction transaction(m_database);
     if (machine.isLocal) {
@@ -75,12 +88,18 @@ void Machines::add(const PairedMachine &machine)
         emit removed(id);
 }
 
-bool Machines::remove(qint64 id)
+MachineStore::Row *Machines::find(qint64 id)
 {
     const auto row = std::find_if(m_rows.begin(), m_rows.end(), [id](const auto &known) {
         return known.id == id && !isSet(known.removedAt);
     });
-    if (row == m_rows.end())
+    return row == m_rows.end() ? nullptr : &*row;
+}
+
+bool Machines::remove(qint64 id)
+{
+    MachineStore::Row *row = find(id);
+    if (!row)
         return false;
     const Time now = m_clock();
     m_store.remove(id, now);
@@ -89,6 +108,61 @@ bool Machines::remove(qint64 id)
     emit changed();
     emit removed(id);
     return true;
+}
+
+std::optional<Machines::Secondary> Machines::askSecondary(qint64 id)
+{
+    MachineStore::Row *old = find(id);
+    if (!old)
+        return std::nullopt;
+    MachineStore::Row row = *old;
+    Secondary answer;
+    const bool replaces = row.secondary == kAllowed && !row.collectorToken.isNull();
+    if (row.secondary == kAllowed) {
+        answer = {true, newToken(TokenKind::Collector)};
+        row.collectorToken = TokenHash::of(answer.token);
+    } else {
+        row.secondary = kAsked;
+    }
+    changeSecondary(*old, row);
+    // The streams that are open now are the old token's: it has no channel left.
+    if (replaces)
+        emit secondaryRevoked(id);
+    return answer;
+}
+
+std::optional<Machine> Machines::allowSecondary(qint64 id, bool allow)
+{
+    MachineStore::Row *old = find(id);
+    if (!old)
+        return std::nullopt;
+    MachineStore::Row row = *old;
+    const bool hadToken = !row.collectorToken.isNull();
+    if (allow) {
+        row.secondary = kAllowed;
+    } else {
+        row.secondary.clear();
+        if (hadToken)
+            row.revokedCollectorToken = std::exchange(row.collectorToken, TokenHash());
+    }
+    changeSecondary(*old, row);
+    if (!allow && hadToken)
+        emit secondaryRevoked(id);
+    return Machine{row.id,       row.name,      row.isLocal,  false,
+                   row.pairedAt, row.lastHeard, row.secondary};
+}
+
+void Machines::changeSecondary(MachineStore::Row &old, const MachineStore::Row &row)
+{
+    const bool isSame = old.secondary == row.secondary &&
+                        old.collectorToken == row.collectorToken &&
+                        old.revokedCollectorToken == row.revokedCollectorToken;
+    if (isSame)
+        return;
+    m_store.setSecondary(row); // first, as it may throw
+    old = row;
+    renewAccess();
+    emit changed();
 }
 
 void Machines::setOwner(const TokenHash &token)
@@ -124,7 +198,8 @@ void Machines::renewAccess()
 {
     QList<AccessList::Entry> entries;
     for (const MachineStore::Row &row : std::as_const(m_rows))
-        entries.append({row.id, row.reporterToken, row.uiToken, isSet(row.removedAt)});
+        entries.append({row.id, row.reporterToken, row.uiToken, isSet(row.removedAt),
+                        row.collectorToken, row.revokedCollectorToken});
     m_access.setMachines(entries);
     m_access.setOwner(m_owner);
 }

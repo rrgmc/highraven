@@ -57,8 +57,10 @@ LiveStream::LiveStream(Board &board, const Timing &timing, QObject *parent)
     connect(&board, &Board::forgeTroublesChanged, this,
             [this] { note([](Client &client) { client.forges = true; }); });
     connect(&board, &Board::noticeAdded, this, [this] {
-        for (const auto &client : m_clients)
-            client->notices = true;
+        for (const auto &client : m_clients) {
+            if (client->kind != Kind::Settings)
+                client->notices = true;
+        }
         gather();
     });
 }
@@ -68,7 +70,14 @@ void LiveStream::add(HttpStream *stream, const Access &access, std::optional<qin
     const auto client = std::make_shared<Client>();
     client->stream = stream;
     client->machine = access.machine;
-    client->onlyNotices = !access.everything;
+    client->kind = access.everything     ? Kind::Everything
+                   : access.copySettings ? Kind::Settings
+                                         : Kind::Notices;
+    if (client->kind == Kind::Settings) {
+        // It asks for the settings at each of these, and wants nothing else.
+        client->reset = client->notices = false;
+        client->settings = true;
+    }
     // An ID from the future is another database's.
     const qint64 newest = m_board.newestNoticeId();
     client->lastNotice = std::min(lastNotice.value_or(newest), newest);
@@ -90,8 +99,19 @@ void LiveStream::add(HttpStream *stream, const Access &access, std::optional<qin
 
 void LiveStream::dismiss(qint64 machine)
 {
+    endFor(machine, "removed", [](const Client &) { return true; });
+}
+
+void LiveStream::revoke(qint64 machine)
+{
+    endFor(machine, "revoked", [](const Client &client) { return client.kind == Kind::Settings; });
+}
+
+void LiveStream::endFor(qint64 machine, const QByteArray &event,
+                        bool (*matches)(const Client &client))
+{
     for (const auto &client : Clients(m_clients)) {
-        if (!client->stream || client->machine != machine)
+        if (!client->stream || client->machine != machine || !matches(*client))
             continue;
         HttpStream *stream = client->stream;
         remove(client.get()); // it gets no change any more, also if it does not read this
@@ -101,14 +121,18 @@ void LiveStream::dismiss(qint64 machine)
             stream->abort();
             continue;
         }
-        stream->write(message("removed", {}));
+        stream->write(message(event, {}));
         stream->end();
     }
 }
 
 void LiveStream::tellSettings()
 {
-    note([](Client &client) { client.settings = true; });
+    for (const auto &client : m_clients) {
+        if (client->kind != Kind::Notices)
+            client->settings = true;
+    }
+    gather();
 }
 
 bool LiveStream::follow(const Access &access, bool following)
@@ -128,7 +152,7 @@ bool LiveStream::follow(const Access &access, bool following)
 bool LiveStream::hasStream(qint64 machine) const
 {
     return std::ranges::any_of(m_clients, [machine](const auto &client) {
-        return client->stream && !client->onlyNotices && client->machine == machine;
+        return client->stream && client->kind == Kind::Everything && client->machine == machine;
     });
 }
 
@@ -165,7 +189,7 @@ template <typename Change>
 void LiveStream::note(Change change)
 {
     for (const auto &client : m_clients) {
-        if (!client->onlyNotices)
+        if (client->kind == Kind::Everything)
             change(*client);
     }
     gather();
@@ -231,7 +255,10 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
     } catch (const StoreError &error) {
         qWarning("cannot read what changed: %s", qPrintable(error.message()));
         // Nothing is lost: it loads everything again once this works. look() tries again.
-        client.reset = client.notices = true;
+        if (client.kind == Kind::Settings)
+            client.settings = true;
+        else
+            client.reset = client.notices = true;
         return;
     }
     if (text.isEmpty())

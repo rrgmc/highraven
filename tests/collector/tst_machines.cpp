@@ -39,6 +39,7 @@ private slots:
     void givesEachTokenItsRights();
     void takesTheOwnerFromHereOnly();
     void refusesARemovedOne();
+    void keepsWhatMayBeASecondary();
     void keepsOneEntryForItsOwnMachine();
     void notesWhenTheyWereHeardFrom();
     void listsAndRemovesThemOverTheApi();
@@ -118,6 +119,46 @@ void MachinesTest::refusesARemovedOne()
     QVERIFY(!machines.accessOf("Bearer u-desktop", false).isNone());
     QVERIFY(!machines.remove(1));
     QVERIFY(!machines.remove(99));
+}
+
+void MachinesTest::keepsWhatMayBeASecondary()
+{
+    TestBoard board;
+    QByteArray token;
+    {
+        Machines machines(board.store(), noon);
+        machines.add(paired(u"laptop"_s));
+        PairedMachine desk = paired(u"desk"_s);
+        desk.collectorToken = TokenHash::of("c-desk");
+        machines.add(desk);
+        QVERIFY(machines.askSecondary(1));
+        QVERIFY(!machines.askSecondary(1)->isAllowed);
+        QVERIFY(!machines.askSecondary(99));
+        QVERIFY(!machines.allowSecondary(99, true));
+        QCOMPARE(machines.list().first().secondary, u"asked"_s);
+        QCOMPARE(machines.list().last().secondary, u"allowed"_s);
+        const Access desks = machines.accessOf("Bearer c-desk", false);
+        QVERIFY(desks.copySettings && !desks.readNotices && !desks.everything && !desks.sendEvents);
+        QCOMPARE(desks.machine, 2);
+        QVERIFY(!desks.isNone());
+
+        QSignalSpy revoked(&machines, &Machines::secondaryRevoked);
+        QVERIFY(machines.allowSecondary(1, true));
+        QCOMPARE(revoked.size(), 0);
+        token = machines.askSecondary(1)->token;
+        QVERIFY(machines.accessOf("Bearer " + token, false).copySettings);
+        QVERIFY(machines.allowSecondary(2, false));
+        QCOMPARE(revoked.size(), 1);
+        QCOMPARE(revoked.first().first().toLongLong(), 2);
+    }
+    Machines again(board.store(), noon);
+    QCOMPARE(again.list().first().secondary, u"allowed"_s);
+    QVERIFY(again.list().last().secondary.isEmpty());
+    QVERIFY(again.accessOf("Bearer " + token, false).copySettings);
+    const Access revoked = again.accessOf("Bearer c-desk", false);
+    QVERIFY(revoked.isNone() && revoked.wasRevoked && !revoked.wasRemoved);
+    QVERIFY(again.remove(1));
+    QVERIFY(again.accessOf("Bearer " + token, false).wasRemoved);
 }
 
 void MachinesTest::keepsOneEntryForItsOwnMachine()

@@ -20,6 +20,9 @@ struct PairedMachine {
     TokenHash reporterToken;
     TokenHash uiToken;
     bool isLocal = false; // the collector's own machine
+    // Of its collector, when the owner let it work as a secondary (docs/protocol.md, "A secondary's
+    // token"). Null for none.
+    TokenHash collectorToken{};
 };
 
 // The collector's side of pairing (docs/protocol.md, "Pairing"): the answers to POST /pair, and
@@ -68,12 +71,14 @@ public:
         QString id;
         QString machine;
         QString number;
-        bool isAllowed = false; // and now waits for the machine to collect its tokens
+        bool isAllowed = false;     // and now waits for the machine to collect its tokens
+        bool asksSecondary = false; // to work as a secondary, which the user may allow too
     };
     std::optional<Request> request(Time now);
     // The user's answer to the request with that ID: the one that was on the screen, which may be
-    // gone and replaced by another at the moment of the click. False when it is gone.
-    bool allow(const QString &id, Time now);
+    // gone and replaced by another at the moment of the click. False when it is gone. With
+    // `secondary`, a machine that asked for it gets the token of a secondary too.
+    bool allow(const QString &id, Time now, bool secondary = false);
     bool refuse(const QString &id, Time now);
 
     // Applies what only depends on the time.
@@ -100,8 +105,11 @@ private:
         Time started;
         Time lastHeard;
         Time allowed;
+        bool asksSecondary = false;
+        bool isSecondary = false; // allowed as one
         QByteArray reporterToken;
         QByteArray uiToken;
+        QByteArray collectorToken;
     };
 
     Answer start(const QJsonObject &message, Time now);

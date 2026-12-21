@@ -4,6 +4,7 @@
 #include "protocol/ProtocolVersion.h"
 #include "secure/OwnerClient.h"
 
+#include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QLabel>
 #include <QPushButton>
@@ -24,6 +25,11 @@ PairMachineDialog::PairMachineDialog(std::unique_ptr<PinnedClient> owner, QWidge
     m_text = dialogs::makeText(this, u"text"_s, tr("Opening the collector for pairing..."));
     m_number = dialogs::makeNumber(this);
     m_note = dialogs::makeText(this, u"note"_s);
+    m_secondary = new QCheckBox(this);
+    m_secondary->setObjectName(u"secondary"_s);
+    m_secondary->setToolTip(
+        tr("Its collector then has the tokens for GitHub and GitLab too. If that "
+           "machine is lost, revoke them there."));
     auto *buttons = new QDialogButtonBox(this);
     const auto add = [&](const QString &text, const QString &name, auto command) {
         QPushButton *button = buttons->addButton(text, QDialogButtonBox::ActionRole);
@@ -44,12 +50,14 @@ PairMachineDialog::PairMachineDialog(std::unique_ptr<PinnedClient> owner, QWidge
     layout->addWidget(m_number);
     layout->addStretch(1);
     layout->addWidget(m_note);
+    layout->addWidget(m_secondary);
     layout->addWidget(buttons);
 
     m_poll.setSingleShot(true);
     m_poll.setInterval(500ms);
     connect(&m_poll, &QTimer::timeout, this, [this] { ask("GET", "/pairing"); });
-    for (QWidget *widget : std::initializer_list<QWidget *>{m_number, m_yes, m_no, m_again})
+    for (QWidget *widget :
+         std::initializer_list<QWidget *>{m_number, m_secondary, m_yes, m_no, m_again})
         widget->hide();
     resize(440, 250);
 }
@@ -125,7 +133,11 @@ void PairMachineDialog::answer(bool allow)
 {
     m_yes->setEnabled(false);
     m_no->setEnabled(false);
-    ask("PUT", "/pairing/" + m_state.request.id.toUtf8(), {{"allow"_L1, allow}});
+    m_secondary->setEnabled(false);
+    QJsonObject body{{"allow"_L1, allow}};
+    if (allow && m_state.request.asksSecondary)
+        body.insert("secondary"_L1, m_secondary->isChecked());
+    ask("PUT", "/pairing/" + m_state.request.id.toUtf8(), body);
 }
 
 void PairMachineDialog::showState(const PairingState &state)
@@ -146,6 +158,14 @@ void PairMachineDialog::showState(const PairingState &state)
     m_no->setVisible(isAsking);
     m_yes->setEnabled(isAsking && !request.isAllowed);
     m_no->setEnabled(isAsking);
+    // Off for each new request: the yes is to be given on purpose (docs/one-app.md).
+    if (isOther)
+        m_secondary->setChecked(false);
+    m_secondary->setVisible(isAsking && request.asksSecondary);
+    m_secondary->setEnabled(isAsking && !request.isAllowed);
+    m_secondary->setText(tr("Let \"%1\" work as a secondary. It gets a copy of the settings, with "
+                            "the tokens for GitHub and GitLab.")
+                             .arg(machine));
     m_again->setVisible(isOver);
     m_again->setText(state.whyClosed == "paired"_L1 ? tr("Pair Another") : tr("Open Again"));
     if (isAsking) {

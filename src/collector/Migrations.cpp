@@ -136,6 +136,14 @@ const QList<QStringList> &migrations()
         {
             u"CREATE TABLE account_names (id TEXT PRIMARY KEY, name TEXT NOT NULL)"_s,
         },
+        // 6 (M15). Whether a machine's collector is a secondary of this one ("asked", "allowed", or
+        // empty), and the hashes of its token: the one that works, and the last one that was taken
+        // back, which is told so.
+        {
+            u"ALTER TABLE machines ADD COLUMN secondary TEXT NOT NULL DEFAULT ''"_s,
+            u"ALTER TABLE machines ADD COLUMN collector_token TEXT NOT NULL DEFAULT ''"_s,
+            u"ALTER TABLE machines ADD COLUMN revoked_collector_token TEXT NOT NULL DEFAULT ''"_s,
+        },
     };
     return steps;
 }

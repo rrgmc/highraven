@@ -12,10 +12,12 @@ namespace highraven
 
 // A paired machine has two tokens for its collector. Reporter's sends events and reads notices,
 // which includes asking whether to show one, and the UI's reads and edits everything
-// (docs/protocol.md, "Tokens").
-enum class TokenKind { Reporter, Ui };
+// (docs/protocol.md, "Tokens"). A machine whose collector is a secondary of that one has a third,
+// for its collector, which reads only what a secondary copies (docs/protocol.md, "A secondary's
+// token").
+enum class TokenKind { Reporter, Ui, Collector };
 
-// 32 secure random bytes as base64url text, after "hrr_" or "hru_" for the kind.
+// 32 secure random bytes as base64url text, after "hrr_", "hru_" or "hrc_" for the kind.
 QByteArray newToken(TokenKind kind, const RandomSource &random = secureRandom);
 
 // What a text says it is. Nothing when it does not have a token's form. Proves nothing: only the

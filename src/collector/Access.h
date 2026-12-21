@@ -9,7 +9,8 @@ namespace highraven
 {
 
 // What the caller of a request may do (docs/design.md, "Pairing a machine"). Reporter's token has
-// the first two, and the UI's the first three.
+// the first two, and the UI's the first three. The token of a secondary's collector has only
+// `copySettings`.
 struct Access {
     bool sendEvents = false;
     // GET /notices, a stream of nothing else, and, for a machine, asking whether to show one.
@@ -18,13 +19,21 @@ struct Access {
     // Open pairing and allow a machine: only for this computer's own user, who is at the screen
     // that shows the number.
     bool openPairing = false;
+    // What a secondary copies (docs/protocol.md, "A secondary's token"): GET /settings with the
+    // tokens for GitHub and GitLab, the marks, and a stream of nothing but `settings`.
+    bool copySettings = false;
 
     qint64 machine = 0; // whose token it is; 0 for none of the machines'
     // The token was right once. Its machine was removed, and is told so.
     bool wasRemoved = false;
+    // The token of a secondary that was taken back. Its machine is still paired.
+    bool wasRevoked = false;
 
     bool claimNotices() const { return readNotices && machine != 0; }
-    bool isNone() const { return !sendEvents && !readNotices && !everything && !openPairing; }
+    bool isNone() const
+    {
+        return !sendEvents && !readNotices && !everything && !openPairing && !copySettings;
+    }
 };
 
 // Knows the tokens, by their hashes, and is the one place that says what each may do.
@@ -36,6 +45,9 @@ public:
         TokenHash reporterToken;
         TokenHash uiToken;
         bool wasRemoved = false;
+        // Of its collector while it may be a secondary, and null otherwise.
+        TokenHash collectorToken{};
+        TokenHash revokedCollectorToken{}; // the last one that was taken back
     };
 
     void setMachines(const QList<Entry> &machines) { m_machines = machines; }

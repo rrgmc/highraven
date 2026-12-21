@@ -1,5 +1,6 @@
 #include "collector/Api.h"
 
+#include "collector/ApiRoutes.h"
 #include "collector/Board.h"
 #include "collector/ClaimDesk.h"
 #include "collector/ForgeSettings.h"
@@ -80,6 +81,10 @@ HttpResponse unauthorized(const Access &access)
     HttpResponse response =
         access.wasRemoved
             ? failure(401, "removed"_L1, u"this machine was removed from the collector"_s)
+        : access.wasRevoked
+            ? failure(401, "revoked"_L1,
+                      u"the collector's owner took back this secondary's token: delete what was "
+                      "copied"_s)
             : failure(401, "unauthorized"_L1, u"the token is missing or wrong"_s);
     response.headers.append(QHttpHeaders::WellKnownHeader::WWWAuthenticate, "Bearer");
     return response;
@@ -88,6 +93,14 @@ HttpResponse unauthorized(const Access &access)
 QByteArray authorizationOf(const QHttpHeaders &headers)
 {
     return headers.value(QHttpHeaders::WellKnownHeader::Authorization).toByteArray();
+}
+
+HttpResponse wrongMethod(const QByteArrayList &known)
+{
+    HttpResponse response =
+        failure(405, "method_not_allowed"_L1, u"this path does not have that method"_s);
+    response.headers.append(QHttpHeaders::WellKnownHeader::Allow, known.join(", "));
+    return response;
 }
 
 using Methods = std::vector<std::pair<QByteArray, std::function<HttpResponse()>>>;
@@ -100,10 +113,7 @@ HttpResponse byMethod(const HttpRequest &request, const Methods &methods)
             return answer();
         known.append(method);
     }
-    HttpResponse response =
-        failure(405, "method_not_allowed"_L1, u"this path does not have that method"_s);
-    response.headers.append(QHttpHeaders::WellKnownHeader::Allow, known.join(", "));
-    return response;
+    return wrongMethod(known);
 }
 
 [[noreturn]] void refuse(const QString &message)
@@ -319,21 +329,26 @@ HttpResponse Api::answer(const HttpRequest &request)
 HttpResponse Api::route(const HttpRequest &request, const Access &access)
 {
     const QString &path = request.path;
-    // What only the collector's own user may see and change.
-    const bool isOfOwner =
-        path == "/pairing"_L1 || path.startsWith("/pairing/"_L1) || path == "/settings/own"_L1;
-    const bool isOfANotice = path.startsWith("/notices/"_L1);
-    const bool allowed = path == "/events"_L1                            ? access.sendEvents
-                         : path == "/notices"_L1 || path == "/stream"_L1 ? access.readNotices
-                         : isOfANotice                                   ? access.claimNotices()
-                         : isOfOwner                                     ? access.openPairing
-                                                                         : access.everything;
-    if (!allowed)
+    // Who may ask what is in one table (collector/ApiRoutes.h), which a test goes through.
+    const QList<ApiRoute> routes = apiRoutesOf(path);
+    if (routes.isEmpty())
+        return noSuchPath();
+    const auto meant = std::ranges::find(routes, request.method, &ApiRoute::method);
+    if (meant == routes.end()) {
+        QByteArrayList known;
+        for (const ApiRoute &route : routes)
+            known.append(route.method);
+        return wrongMethod(known);
+    }
+    if (!mayCall(meant->caller, access))
         return failure(403, "forbidden"_L1, u"this token does not allow that"_s);
-    // Whoever asks: the app, the UI, or another computer.
-    if (const CollectorConfig &running = m_settings.running();
-        running.isSecondary() && changesCopied(request))
-        return readOnly(*running.primary);
+    if (const CollectorConfig &running = m_settings.running(); running.isSecondary()) {
+        // Whoever asks: the app, the UI, or another computer. And a secondary is never copied
+        // from, so there is no chain.
+        if (access.copySettings || changesCopied(request))
+            return readOnly(*running.primary);
+    }
+    const bool isOfANotice = path.startsWith("/notices/"_L1);
 
     if (path == "/events"_L1)
         return byMethod(request, {{"POST", [&] { return addEvents(request); }}});
@@ -618,6 +633,8 @@ HttpResponse Api::machineRoute(const HttpRequest &request, const Access &access)
                                   {{"machines"_L1, toJsonArray(m_machines.list(access.machine))}});
                           }}});
     }
+    if (const auto which = between(request.path, "/machines/"_L1, "/secondary"_L1))
+        return secondaryRoute(request, access, *which);
     const QString name = request.path.sliced("/machines/"_L1.size());
     bool isNumber = false;
     // A machine does not know its own ID, and says "this" to leave.
@@ -630,6 +647,50 @@ HttpResponse Api::machineRoute(const HttpRequest &request, const Access &access)
                                                           u"there is no such machine"_s);
                                    }
                                    return nothing();
+                               }}});
+}
+
+// A secondary's token (docs/protocol.md, "A secondary's token"): the machine asks for it or gives
+// it up, and the owner says yes or takes it back.
+HttpResponse Api::secondaryRoute(const HttpRequest &request, const Access &access,
+                                 const QString &which)
+{
+    const auto noSuchMachine = [] {
+        return RequestError(RequestError::Kind::NotFound, u"there is no such machine"_s);
+    };
+    if (which == "this"_L1) {
+        return byMethod(
+            request,
+            {{"POST",
+              [&] {
+                  const auto answer = m_machines.askSecondary(access.machine);
+                  if (!answer)
+                      throw noSuchMachine();
+                  QJsonObject state{{"state"_L1, answer->isAllowed ? "allowed"_L1 : "asked"_L1}};
+                  if (answer->isAllowed) {
+                      state.insert("collector_token"_L1, QString::fromLatin1(answer->token));
+                  }
+                  return json(state);
+              }},
+             {"DELETE", [&] {
+                  if (!m_machines.allowSecondary(access.machine, false))
+                      throw noSuchMachine();
+                  return nothing();
+              }}});
+    }
+    bool isNumber = false;
+    const qint64 id = which.toLongLong(&isNumber);
+    if (!isNumber || id <= 0)
+        return noSuchPath();
+    return byMethod(request, {{"PUT", [&] {
+                                   const QJsonValue allow = bodyOf(request).value("allow"_L1);
+                                   if (!allow.isBool())
+                                       refuse(u"\"allow\" is not true or false"_s);
+                                   const auto machine =
+                                       m_machines.allowSecondary(id, allow.toBool());
+                                   if (!machine)
+                                       throw noSuchMachine();
+                                   return json(machine->toJson());
                                }}});
 }
 
@@ -649,17 +710,23 @@ HttpResponse Api::pairingRoute(const HttpRequest &request)
                                    }}});
     }
     const QString id = request.path.sliced("/pairing/"_L1.size());
-    return byMethod(request,
-                    {{"PUT", [&] {
-                          const QJsonValue allow = bodyOf(request).value("allow"_L1);
-                          if (!allow.isBool())
-                              refuse(u"\"allow\" is not true or false"_s);
-                          if (!(allow.toBool() ? m_pairing.allow(id) : m_pairing.refuse(id))) {
-                              throw RequestError(RequestError::Kind::NotFound,
-                                                 u"that request is over"_s);
-                          }
-                          return state();
-                      }}});
+    return byMethod(request, {{"PUT", [&] {
+                                   const QJsonObject body = bodyOf(request);
+                                   const QJsonValue allow = body.value("allow"_L1);
+                                   const QJsonValue secondary = body.value("secondary"_L1);
+                                   if (!allow.isBool())
+                                       refuse(u"\"allow\" is not true or false"_s);
+                                   if (!secondary.isUndefined() && !secondary.isBool())
+                                       refuse(u"\"secondary\" is not true or false"_s);
+                                   const bool done = allow.toBool()
+                                                         ? m_pairing.allow(id, secondary.toBool())
+                                                         : m_pairing.refuse(id);
+                                   if (!done) {
+                                       throw RequestError(RequestError::Kind::NotFound,
+                                                          u"that request is over"_s);
+                                   }
+                                   return state();
+                               }}});
 }
 
 // The tokens are only ever taken, never given.
@@ -701,7 +768,15 @@ HttpResponse Api::forgeRoute(const HttpRequest &request)
 HttpResponse Api::settingsRoute(const HttpRequest &request, const Access &access)
 {
     if (request.path == "/settings"_L1) {
-        return byMethod(request, {{"GET", [&] { return json(m_settings.shared().toJson()); }},
+        return byMethod(request, {{"GET",
+                                   [&] {
+                                       QJsonObject settings = m_settings.shared().toJson();
+                                       // Only to a secondary, and only here (docs/protocol.md,
+                                       // "A secondary's token").
+                                       if (access.copySettings)
+                                           settings.insert("forges"_L1, m_forges.copies());
+                                       return json(settings);
+                                   }},
                                   {"PUT", [&] {
                                        const QJsonObject body = bodyOf(request);
                                        // Where ntfy sends is what leaves the network: only the

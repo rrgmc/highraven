@@ -153,6 +153,7 @@ private slots:
     void tellsARemovedMachineAndNoOther();
     void tellsWhatTheForgesSay();
     void tellsThatTheSettingsChanged();
+    void tellsASecondaryTheSettingsAlone();
     void limitsUnacknowledgedData();
     void countsWhoFollows();
     void forgetsAFollowerWithItsStreams();
@@ -435,6 +436,53 @@ void LiveStreamTest::tellsThatTheSettingsChanged()
     QTRY_COMPARE(ui.count("settings"), 2);
     QCOMPARE(ui.count("categories"), 1);
     QCOMPARE(reporter.messages().size(), 1); // the reset alone
+}
+
+void LiveStreamTest::tellsASecondaryTheSettingsAlone()
+{
+    Script s(u"s1"_s);
+    TestServer server(kQuick);
+    const QByteArray token = newToken(TokenKind::Collector);
+    server.machines.add({u"desk"_s, TokenHash::of("another"), TokenHash::of("one more"), false,
+                         TokenHash::of(token)});
+    Reader secondary(server, {}, QString::fromLatin1(token));
+    Reader ui(server, {}, u"one more"_s);
+    QTRY_COMPARE(secondary.messages().size(), 1);
+    QCOMPARE(secondary.messages().first().event, QByteArray("settings")); // in place of a reset
+    QTRY_COMPARE(ui.count("reset"), 1);
+    server.board->apply({s.turn(kNoon)});
+    server.board->addNotice(aNotice(kNoon));
+    server.board->tellForgeTroubles();
+    QTRY_VERIFY(ui.count("session") == 1 && ui.count("notice") == 1 && ui.count("forges") == 1);
+    server.board->addCategory(u"Work"_s, {});
+    QTRY_COMPARE(secondary.count("settings"), 2);
+    QTRY_COMPARE(ui.count("categories"), 1);
+    QCOMPARE(secondary.messages().size(), 2);
+
+    // A new token in its place: the old one has no channel left.
+    const QByteArray replaced = token;
+    const QByteArray newer = server.machines.askSecondary(2)->token;
+    QVERIFY(newer != replaced);
+    QTRY_VERIFY(secondary.reply().isFinished());
+    QCOMPARE(secondary.messages().last().event, QByteArray("revoked"));
+    QCOMPARE(server.stream.clientCount(), 1);
+    QCOMPARE(server.get(u"/healthz"_s).status, 200);
+    Reader again(server, {}, QString::fromLatin1(replaced));
+    QTRY_VERIFY(again.reply().isFinished());
+    QCOMPARE(again.reply().attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), 401);
+    Reader fresh(server, {}, QString::fromLatin1(newer));
+    QTRY_COMPARE(fresh.count("settings"), 1);
+    QCOMPARE(ui.count("revoked"), 0);
+
+    // Taken back: that stream ends, and the machine's others go on.
+    QVERIFY(server.machines.allowSecondary(2, false));
+    QTRY_VERIFY(fresh.reply().isFinished());
+    QCOMPARE(fresh.messages().last().event, QByteArray("revoked"));
+    QCOMPARE(fresh.reply().error(), QNetworkReply::NoError);
+    QCOMPARE(server.stream.clientCount(), 1);
+    server.board->addCategory(u"Home"_s, {});
+    QTRY_COMPARE(ui.count("categories"), 2);
+    QCOMPARE(ui.count("revoked"), 0);
 }
 
 // That the system then ends such a connection was seen by hand (docs/platforms.md): it takes a

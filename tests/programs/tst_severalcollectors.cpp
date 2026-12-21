@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <memory>
+#include <utility>
 
 using namespace highraven;
 using namespace std::chrono_literals;
@@ -373,6 +374,21 @@ void SeveralCollectorsTest::pairsAndFollows()
     QVERIFY(office.start());
     WAIT_UNTIL(office.events() == all + QStringList{u"four"_s}, 60000);
     step("the other has what it missed");
+
+    // Where there is no screen, its owner lets it work as a secondary, and takes that back.
+    for (const auto &[word, state] : {std::pair{u"allow-secondary"_s, u"allowed"_s},
+                                      std::pair{u"deny-secondary"_s, QString()}}) {
+        Program secondary(u"highraven-collector"_s,
+                          office.command({u"machines"_s, word, u"laptop"_s}));
+        QVERIFY(secondary.run());
+        QVERIFY2(secondary.process().exitCode() == 0, secondary.errorOutput().constData());
+        QCOMPARE(office.machines().first()["secondary"_L1].toString(), state);
+    }
+    Program nobody(u"highraven-collector"_s,
+                   office.command({u"machines"_s, u"allow-secondary"_s, u"nobody"_s}));
+    QVERIFY(nobody.run());
+    QCOMPARE(nobody.process().exitCode(), 1);
+    step("a secondary allowed and taken back");
 
     // Removed at the collector: refused at once, and told so. The other one goes on.
     Program remove(u"highraven-collector"_s,

@@ -41,6 +41,8 @@ private:
     HttpResponse accountRoute(const HttpRequest &request);
     HttpResponse projectRoute(const HttpRequest &request);
     HttpResponse machineRoute(const HttpRequest &request, const Access &access);
+    HttpResponse secondaryRoute(const HttpRequest &request, const Access &access,
+                                const QString &which);
     HttpResponse pairingRoute(const HttpRequest &request);
     HttpResponse forgeRoute(const HttpRequest &request);
     HttpResponse settingsRoute(const HttpRequest &request, const Access &access);

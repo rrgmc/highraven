@@ -1,0 +1,103 @@
+#include "collector/ApiRoutes.h"
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+const QList<ApiRoute> &apiRoutes()
+{
+    using enum ApiCaller;
+    static const QList<ApiRoute> routes{
+        {"GET", u"/healthz"_s, Anyone},
+        {"POST", u"/pair"_s, Anyone},
+        {"POST", u"/events"_s, EventSender},
+        {"GET", u"/stream"_s, StreamReader},
+        {"PUT", u"/following"_s, Everything},
+        {"GET", u"/notices"_s, NoticeReader},
+        {"POST", u"/notices/{id}/claim"_s, NoticeClaimer},
+        {"GET", u"/activity"_s, Everything},
+        {"GET", u"/hours"_s, Everything},
+        {"GET", u"/sessions"_s, Everything},
+        {"GET", u"/sessions/{id}/history"_s, Everything},
+        {"PUT", u"/sessions/{id}/archived"_s, Everything},
+        {"PUT", u"/sessions/{id}/category"_s, Everything},
+        {"GET", u"/sessions/{id}"_s, Everything},
+        {"GET", u"/categories"_s, Everything},
+        {"POST", u"/categories"_s, Everything},
+        {"PUT", u"/categories/order"_s, Everything},
+        {"PATCH", u"/categories/{id}"_s, Everything},
+        {"DELETE", u"/categories/{id}"_s, Everything},
+        {"GET", u"/accounts"_s, Everything},
+        {"PUT", u"/accounts/{id}/name"_s, Everything},
+        {"PUT", u"/projects/{project}/category"_s, Everything},
+        {"GET", u"/machines"_s, Everything},
+        {"POST", u"/machines/this/secondary"_s, Machine},
+        {"DELETE", u"/machines/this/secondary"_s, Machine},
+        {"PUT", u"/machines/{id}/secondary"_s, Owner},
+        {"DELETE", u"/machines/{id}"_s, Everything},
+        {"GET", u"/pairing"_s, Owner},
+        {"POST", u"/pairing"_s, Owner},
+        {"DELETE", u"/pairing"_s, Owner},
+        {"PUT", u"/pairing/{id}"_s, Owner},
+        {"GET", u"/forges"_s, Everything},
+        {"GET", u"/forges/tokens"_s, Everything},
+        {"POST", u"/forges/tokens"_s, Everything},
+        {"PUT", u"/forges/tokens/{id}"_s, Everything},
+        {"DELETE", u"/forges/tokens/{id}"_s, Everything},
+        {"GET", u"/settings"_s, SettingsReader},
+        {"PUT", u"/settings"_s, Everything},
+        {"GET", u"/settings/own"_s, Owner},
+        {"PUT", u"/settings/own"_s, Owner},
+    };
+    return routes;
+}
+
+bool fitsPath(const QString &pattern, const QString &path)
+{
+    const qsizetype open = pattern.indexOf(u'{');
+    if (open < 0)
+        return path == pattern;
+    const QStringView start = QStringView(pattern).first(open);
+    const QStringView end = QStringView(pattern).sliced(pattern.indexOf(u'}', open) + 1);
+    return path.size() > start.size() + end.size() && path.startsWith(start) && path.endsWith(end);
+}
+
+QList<ApiRoute> apiRoutesOf(const QString &path)
+{
+    QList<ApiRoute> fitting;
+    for (const ApiRoute &route : apiRoutes()) {
+        if (fitting.isEmpty() ? fitsPath(route.path, path) : route.path == fitting.first().path)
+            fitting.append(route);
+    }
+    return fitting;
+}
+
+bool mayCall(ApiCaller caller, const Access &access)
+{
+    switch (caller) {
+    case ApiCaller::Anyone:
+        return true;
+    case ApiCaller::EventSender:
+        return access.sendEvents;
+    case ApiCaller::NoticeReader:
+        return access.readNotices;
+    case ApiCaller::NoticeClaimer:
+        return access.claimNotices();
+    case ApiCaller::StreamReader:
+        return access.readNotices || access.copySettings;
+    case ApiCaller::SettingsReader:
+        return access.everything || access.copySettings;
+    case ApiCaller::Everything:
+        return access.everything;
+    case ApiCaller::Machine:
+        return access.everything && access.machine != 0;
+    case ApiCaller::Owner:
+        return access.openPairing;
+    case ApiCaller::Secondary:
+        return access.copySettings;
+    }
+    return false;
+}
+
+} // namespace highraven

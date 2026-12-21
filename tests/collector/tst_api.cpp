@@ -1,17 +1,23 @@
 #include "FakeForges.h"
 #include "TestServer.h"
+#include "collector/ApiRoutes.h"
 #include "platform/core/PrivateFiles.h"
 #include "protocol/CollectorSettings.h"
 #include "protocol/Json.h"
+#include "secure/MachinePairing.h"
 #include "secure/PrivateStore.h"
 
 #include <QFile>
 #include <QJsonArray>
+#include <QMap>
 #include <QRegularExpression>
+#include <QSet>
 #include <QSignalSpy>
 #include <QTest>
+#include <QTimer>
 
 #include <limits>
+#include <memory>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -81,6 +87,10 @@ private slots:
     void refusesChangesOfACopy();
     void letsASecondaryMarkSessions();
     void knowsItsPathsAndMethods();
+    void letsEachTokenDoItsPart();
+    void makesASecondaryWhenItsOwnerSaysSo();
+    void givesASecondaryItsTokenWhenPairing();
+    void isNeverCopiedFromASecondary();
     void survivesADatabaseError();
 };
 
@@ -1032,10 +1042,11 @@ void ApiTest::letsASecondaryMarkSessions()
 void ApiTest::knowsItsPathsAndMethods()
 {
     TestServer server;
-    for (const QString &path : {u"/"_s, u"/nowhere"_s, u"/sessions/"_s, u"/categories/x"_s,
-                                u"/projects/category"_s, u"/machines/"_s, u"/pairs"_s}) {
+    for (const QString &path : {u"/"_s, u"/nowhere"_s, u"/sessions/"_s, u"/projects/category"_s,
+                                u"/machines/"_s, u"/pairs"_s}) {
         QCOMPARE(server.get(path).status, 404);
     }
+    QCOMPARE(server.send("PATCH", u"/categories/x"_s, {{"name"_L1, "Job"_L1}}).status, 404);
     const auto answer = server.send("DELETE", u"/categories"_s);
     QCOMPARE(answer.status, 405);
     QCOMPARE(answer.reply->rawHeader("Allow"), QByteArray("GET, POST"));
@@ -1053,6 +1064,335 @@ void ApiTest::survivesADatabaseError()
     QVERIFY(server.board->sessions(true).isEmpty());
     Script other(u"s2"_s);
     QCOMPARE(server.send("POST", u"/events"_s, batch({other.turn(kNoon)})).status, 200);
+}
+
+namespace
+{
+
+// Who asks, in the table of letsEachTokenDoItsPart().
+enum Caller { Nobody = 1, Reporter = 2, Ui = 4, Owner = 8, Secondary = 16 };
+constexpr int kEveryone = Nobody | Reporter | Ui | Owner | Secondary;
+
+// What each token may ask (docs/protocol.md, "A secondary's token"). Every request of the router
+// must be here: a new one fails the test until somebody has said who may make it.
+const QMap<QString, int> &whoMayAsk()
+{
+    static const QMap<QString, int> table{
+        {u"GET /healthz"_s, kEveryone},
+        {u"POST /pair"_s, kEveryone},
+        {u"POST /events"_s, Reporter | Ui | Owner},
+        {u"GET /stream"_s, Reporter | Ui | Owner | Secondary},
+        {u"PUT /following"_s, Ui | Owner},
+        {u"GET /notices"_s, Reporter | Ui | Owner},
+        {u"POST /notices/{id}/claim"_s, Reporter | Ui},
+        {u"GET /activity"_s, Ui | Owner},
+        {u"GET /hours"_s, Ui | Owner},
+        {u"GET /sessions"_s, Ui | Owner},
+        {u"GET /sessions/{id}/history"_s, Ui | Owner},
+        {u"PUT /sessions/{id}/archived"_s, Ui | Owner},
+        {u"PUT /sessions/{id}/category"_s, Ui | Owner},
+        {u"GET /sessions/{id}"_s, Ui | Owner},
+        {u"GET /categories"_s, Ui | Owner},
+        {u"POST /categories"_s, Ui | Owner},
+        {u"PUT /categories/order"_s, Ui | Owner},
+        {u"PATCH /categories/{id}"_s, Ui | Owner},
+        {u"DELETE /categories/{id}"_s, Ui | Owner},
+        {u"GET /accounts"_s, Ui | Owner},
+        {u"PUT /accounts/{id}/name"_s, Ui | Owner},
+        {u"PUT /projects/{project}/category"_s, Ui | Owner},
+        {u"GET /machines"_s, Ui | Owner},
+        {u"POST /machines/this/secondary"_s, Ui},
+        {u"DELETE /machines/this/secondary"_s, Ui},
+        {u"PUT /machines/{id}/secondary"_s, Owner},
+        {u"DELETE /machines/{id}"_s, Ui | Owner},
+        {u"GET /pairing"_s, Owner},
+        {u"POST /pairing"_s, Owner},
+        {u"DELETE /pairing"_s, Owner},
+        {u"PUT /pairing/{id}"_s, Owner},
+        {u"GET /forges"_s, Ui | Owner},
+        {u"GET /forges/tokens"_s, Ui | Owner},
+        {u"POST /forges/tokens"_s, Ui | Owner},
+        {u"PUT /forges/tokens/{id}"_s, Ui | Owner},
+        {u"DELETE /forges/tokens/{id}"_s, Ui | Owner},
+        {u"GET /settings"_s, Ui | Owner | Secondary},
+        {u"PUT /settings"_s, Ui | Owner},
+        {u"GET /settings/own"_s, Owner},
+        {u"PUT /settings/own"_s, Owner},
+    };
+    return table;
+}
+
+// A path of the route that changes nothing that the others need: an ID that there is not.
+QString samplePath(const QString &pattern)
+{
+    const qsizetype open = pattern.indexOf(u'{');
+    if (open < 0)
+        return pattern;
+    const qsizetype close = pattern.indexOf(u'}', open);
+    return pattern.first(open) + u"999/x"_s.first(pattern.sliced(open) == u"{id}"_s ? 3 : 5) +
+           pattern.sliced(close + 1);
+}
+
+// Of the machine "desk", whose collector is a secondary of the test's collector.
+const QByteArray kSecondaryToken = newToken(TokenKind::Collector);
+
+// The answer, and for a stream what it said before it was closed.
+struct Seen {
+    int status = 0;
+    QByteArray body;
+    QString error; // the code
+};
+
+Seen ask(TestServer &server, const QByteArray &method, const QString &path, const QByteArray &token,
+         const QByteArray &body)
+{
+    QNetworkRequest request = server.request(path);
+    if (token.isEmpty())
+        request.setRawHeader("Authorization", {});
+    else
+        request.setRawHeader("Authorization", "Bearer " + token);
+    if (path != "/stream"_L1) {
+        const TestServer::Answer answer = server.send(method, request, body);
+        return {answer.status, QJsonDocument(answer.json).toJson(),
+                answer.json.value("error"_L1).toString()};
+    }
+    // It never ends by itself: what counts is how it began.
+    QNetworkAccessManager network;
+    network.setProxy(QNetworkProxy::NoProxy);
+    std::unique_ptr<QNetworkReply> reply(network.get(request));
+    reply->ignoreSslErrors();
+    QEventLoop loop;
+    QByteArray read;
+    QObject::connect(reply.get(), &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    QObject::connect(reply.get(), &QIODevice::readyRead, &loop, [&] {
+        read += reply->readAll();
+        if (read.contains("\n\n"))
+            loop.quit();
+    });
+    QTimer::singleShot(30s, &loop, &QEventLoop::quit);
+    loop.exec();
+    read += reply->readAll();
+    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    reply->abort();
+    return {status, read, QJsonDocument::fromJson(read).object().value("error"_L1).toString()};
+}
+
+} // namespace
+
+// Through every request of the router, with each kind of token (docs/protocol.md, "A secondary's
+// token").
+void ApiTest::letsEachTokenDoItsPart()
+{
+    TestServer server;
+    write(server, "{}");
+    QCOMPARE(server.send("POST", u"/forges/tokens"_s, kGitHub).status, 201);
+    server.machines.add({u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false,
+                         TokenHash::of(kSecondaryToken)});
+
+    // The table here and the router's are the same.
+    QSet<QString> routes;
+    for (const ApiRoute &route : apiRoutes()) {
+        const QString name = QString::fromLatin1(route.method) + u' ' + route.path;
+        routes.insert(name);
+        QVERIFY2(whoMayAsk().contains(name),
+                 qPrintable(u"say in whoMayAsk() who may ask \"%1\""_s.arg(name)));
+    }
+    for (const QString &name : whoMayAsk().keys())
+        QVERIFY2(routes.contains(name), qPrintable(u"the router has no \"%1\""_s.arg(name)));
+
+    const QList<std::pair<Caller, QByteArray>> callers{{Nobody, {}},
+                                                       {Reporter, kReporterToken.toUtf8()},
+                                                       {Ui, kToken.toUtf8()},
+                                                       {Owner, kOwnerToken.toUtf8()},
+                                                       {Secondary, kSecondaryToken}};
+    int forgeTokensSeen = 0;
+    for (const ApiRoute &route : apiRoutes()) {
+        const QString name = QString::fromLatin1(route.method) + u' ' + route.path;
+        const QString path = samplePath(route.path);
+        const QByteArray body = route.path == "/events"_L1 ? QByteArray(R"({"events": []})")
+                                : route.method == "GET" || route.method == "DELETE"
+                                    ? QByteArray()
+                                    : QByteArray("{}");
+        for (const auto &[caller, token] : callers) {
+            const Seen seen = ask(server, route.method, path, token, body);
+            const QString what = u"%1 with the token of %2: %3 %4"_s.arg(name)
+                                     .arg(caller)
+                                     .arg(seen.status)
+                                     .arg(QString::fromUtf8(seen.body.left(200)));
+            if (whoMayAsk().value(name) & caller) {
+                QVERIFY2(seen.status != 401 && seen.status != 403 && seen.status != 405 &&
+                             seen.status != 0,
+                         qPrintable(what));
+            } else if (caller == Nobody) {
+                QVERIFY2(seen.status == 401 && seen.error == "unauthorized"_L1, qPrintable(what));
+            } else {
+                QVERIFY2(seen.status == 403 && seen.error == "forbidden"_L1, qPrintable(what));
+            }
+            // The tokens for GitHub and GitLab, in one answer alone.
+            const bool hasForgeToken = seen.body.contains("SECRET-1");
+            const bool mayHave = name == "GET /settings"_L1 && caller == Secondary;
+            QVERIFY2(hasForgeToken == mayHave, qPrintable(what));
+            forgeTokensSeen += hasForgeToken ? 1 : 0;
+        }
+    }
+    QCOMPARE(forgeTokensSeen, 1);
+}
+
+void ApiTest::makesASecondaryWhenItsOwnerSaysSo()
+{
+    TestServer server;
+    write(server, "{}");
+    QCOMPARE(server.send("POST", u"/forges/tokens"_s, kGitHub).status, 201);
+    const auto asSecondary = [&server](const QByteArray &token, const QString &path) {
+        QNetworkRequest request = server.request(path);
+        request.setRawHeader("Authorization", "Bearer " + token);
+        return server.send("GET", request, {});
+    };
+    const auto secondaryOf = [&server] {
+        return server.get(u"/machines"_s).json["machines"_L1][0]["secondary"_L1].toString();
+    };
+
+    // The machine asks, and asking again changes nothing.
+    auto answer = server.send("POST", u"/machines/this/secondary"_s);
+    QCOMPARE(answer.status, 200);
+    QCOMPARE(answer.json, (QJsonObject{{"state"_L1, "asked"_L1}}));
+    QCOMPARE(server.send("POST", u"/machines/this/secondary"_s).json, answer.json);
+    QCOMPARE(secondaryOf(), u"asked"_s);
+    // Nobody but the owner says yes.
+    QCOMPARE(server.send("PUT", u"/machines/1/secondary"_s, {{"allow"_L1, true}}).status, 403);
+    QCOMPARE(asOwner(server, "PUT", u"/machines/1/secondary"_s, {{"allow"_L1, 1}}).status, 400);
+    QCOMPARE(asOwner(server, "PUT", u"/machines/9/secondary"_s, {{"allow"_L1, true}}).status, 404);
+    answer = asOwner(server, "PUT", u"/machines/1/secondary"_s, {{"allow"_L1, true}});
+    QCOMPARE(answer.status, 200);
+    QCOMPARE(answer.json["name"_L1].toString(), u"laptop"_s);
+    QCOMPARE(answer.json["secondary"_L1].toString(), u"allowed"_s);
+    QCOMPARE(secondaryOf(), u"allowed"_s);
+
+    // Its token, which reads the settings with the tokens for GitHub and GitLab.
+    answer = server.send("POST", u"/machines/this/secondary"_s);
+    QCOMPARE(answer.json["state"_L1].toString(), u"allowed"_s);
+    const QByteArray first = answer.json["collector_token"_L1].toString().toLatin1();
+    QCOMPARE(kindOfToken(first), TokenKind::Collector);
+    answer = asSecondary(first, u"/settings"_s);
+    QCOMPARE(answer.status, 200);
+    QCOMPARE(answer.json["forges"_L1].toArray(), QJsonArray{kGitHub});
+    QCOMPARE(answer.json["revision"_L1], server.get(u"/settings"_s).json["revision"_L1]);
+    QVERIFY(!server.get(u"/settings"_s).json.contains("forges"_L1));
+    QCOMPARE(asSecondary(first, u"/sessions"_s).status, 403);
+    QCOMPARE(asSecondary(first, u"/healthz"_s).status, 200);
+
+    // A new one in its place.
+    const QByteArray second = server.send("POST", u"/machines/this/secondary"_s)
+                                  .json["collector_token"_L1]
+                                  .toString()
+                                  .toLatin1();
+    QVERIFY(second != first);
+    QCOMPARE(asSecondary(first, u"/settings"_s).json["error"_L1].toString(), u"unauthorized"_s);
+    QCOMPARE(asSecondary(second, u"/settings"_s).status, 200);
+
+    // Taken back: it is told, and the machine's other tokens go on.
+    answer = asOwner(server, "PUT", u"/machines/1/secondary"_s, {{"allow"_L1, false}});
+    QCOMPARE(answer.status, 200);
+    QVERIFY(!answer.json.contains("secondary"_L1));
+    answer = asSecondary(second, u"/settings"_s);
+    QCOMPARE(answer.status, 401);
+    QCOMPARE(answer.json["error"_L1].toString(), u"revoked"_s);
+    QCOMPARE(asSecondary(second, u"/healthz"_s).status, 401);
+    QCOMPARE(server.get(u"/sessions"_s).status, 200);
+    // A yes later does not make it work again.
+    QCOMPARE(asOwner(server, "PUT", u"/machines/1/secondary"_s, {{"allow"_L1, true}}).status, 200);
+    QCOMPARE(asSecondary(second, u"/settings"_s).json["error"_L1].toString(), u"revoked"_s);
+
+    // Given up by the machine.
+    const QByteArray third = server.send("POST", u"/machines/this/secondary"_s)
+                                 .json["collector_token"_L1]
+                                 .toString()
+                                 .toLatin1();
+    QCOMPARE(asSecondary(third, u"/settings"_s).status, 200);
+    QCOMPARE(server.send("DELETE", u"/machines/this/secondary"_s).status, 204);
+    QCOMPARE(asSecondary(third, u"/settings"_s).json["error"_L1].toString(), u"revoked"_s);
+    QVERIFY(secondaryOf().isEmpty());
+    QCOMPARE(server.send("POST", u"/machines/this/secondary"_s).json["state"_L1].toString(),
+             u"asked"_s);
+
+    // Removing the machine ends it too.
+    QCOMPARE(asOwner(server, "PUT", u"/machines/1/secondary"_s, {{"allow"_L1, true}}).status, 200);
+    const QByteArray fourth = server.send("POST", u"/machines/this/secondary"_s)
+                                  .json["collector_token"_L1]
+                                  .toString()
+                                  .toLatin1();
+    QVERIFY(server.machines.remove(1));
+    answer = asSecondary(fourth, u"/settings"_s);
+    QCOMPARE(answer.status, 401);
+    QCOMPARE(answer.json["error"_L1].toString(), u"removed"_s);
+    QCOMPARE(asSecondary(third, u"/settings"_s).json["error"_L1].toString(), u"removed"_s);
+}
+
+void ApiTest::givesASecondaryItsTokenWhenPairing()
+{
+    TestServer server;
+    MachinePairing laptop(u"laptop"_s);
+    laptop.setAsksSecondary(true);
+    MachinePairing desk(u"desk"_s);
+    const auto pair = [&server](MachinePairing &machine, bool secondary) {
+        QCOMPARE(asOwner(server, "POST", u"/pairing"_s).status, 200);
+        const auto started = server.send("POST", QNetworkRequest(server.url(u"/pair"_s)),
+                                         QJsonDocument(machine.start()).toJson());
+        QCOMPARE(started.status, 200);
+        const auto reveal = machine.reveal(started.json, TestServer::identity().fingerprint());
+        QVERIFY(reveal);
+        QCOMPARE(server
+                     .send("POST", QNetworkRequest(server.url(u"/pair"_s)),
+                           QJsonDocument(*reveal).toJson())
+                     .status,
+                 200);
+        const QJsonObject state = asOwner(server, "GET", u"/pairing"_s).json;
+        const QString id = state["request"_L1]["id"_L1].toString();
+        QCOMPARE(state["request"_L1]["secondary"_L1].toBool(), secondary);
+        QCOMPARE(asOwner(server, "PUT", u"/pairing/"_s + id,
+                         {{"allow"_L1, true}, {"secondary"_L1, "yes"_L1}})
+                     .status,
+                 400);
+        QCOMPARE(asOwner(server, "PUT", u"/pairing/"_s + id,
+                         {{"allow"_L1, true}, {"secondary"_L1, true}})
+                     .status,
+                 200);
+    };
+    const auto collect = [&server](const MachinePairing &machine) {
+        return server
+            .send("POST", QNetworkRequest(server.url(u"/pair"_s)),
+                  QJsonDocument(machine.collect()).toJson())
+            .json;
+    };
+
+    pair(laptop, true);
+    const auto tokens = MachinePairing::tokensIn(collect(laptop));
+    QVERIFY(tokens);
+    QCOMPARE(kindOfToken(tokens->collector), TokenKind::Collector);
+    QNetworkRequest request = server.request(u"/settings"_s);
+    request.setRawHeader("Authorization", "Bearer " + tokens->collector);
+    QCOMPARE(server.send("GET", request, {}).status, 200);
+    QCOMPARE(server.machines.list().last().secondary, u"allowed"_s);
+
+    // A tick for one that did not ask gives nothing.
+    pair(desk, false);
+    const auto other = MachinePairing::tokensIn(collect(desk));
+    QVERIFY(other);
+    QVERIFY(other->collector.isEmpty());
+    QVERIFY(server.machines.list().last().secondary.isEmpty());
+}
+
+void ApiTest::isNeverCopiedFromASecondary()
+{
+    TestServer server(TestServer::secondary());
+    server.machines.add({u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false,
+                         TokenHash::of(kSecondaryToken)});
+    for (const QString &path : {u"/settings"_s, u"/stream"_s}) {
+        const Seen seen = ask(server, "GET", path, kSecondaryToken, {});
+        QCOMPARE(seen.status, 409);
+        QCOMPARE(seen.error, u"read_only"_s);
+    }
+    QCOMPARE(server.get(u"/settings"_s).status, 200);
 }
 
 QTEST_GUILESS_MAIN(ApiTest)

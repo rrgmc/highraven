@@ -97,6 +97,7 @@ private:
             if (!m_shown.id.isEmpty() && request.id.isEmpty() && state.isOpen)
                 printLine(u"\"%1\" has left."_s.arg(m_shown.machine));
             m_shown = request;
+            m_numbersMatch = false;
             if (!request.id.isEmpty()) {
                 m_machine = request.machine;
                 printLine(u"\"%1\" wants to connect. Its number must be: %2"_s.arg(request.machine,
@@ -126,6 +127,18 @@ private:
             m_input.ask();
             return;
         }
+        // A second question, for a machine that asks to work as a secondary too.
+        if (isYes && m_shown.asksSecondary && !m_numbersMatch) {
+            m_numbersMatch = true;
+            printLine(u"Let \"%1\" work as a secondary? It gets a copy of the settings, with the "
+                      "tokens for GitHub and GitLab. If it is lost, revoke them there. (y/n)"_s.arg(
+                          m_shown.machine));
+            m_input.ask();
+            return;
+        }
+        // To the second question, a no is still a yes to the numbers.
+        const bool allows = isYes || m_numbersMatch;
+        const bool secondary = m_numbersMatch && isYes;
         // Between two looks: each waits for its answer.
         if (m_isAsking) {
             QTimer::singleShot(50ms, this, [this, line] { takeLine(line); });
@@ -133,13 +146,16 @@ private:
         }
         m_isAsking = true;
         const PinnedAnswer given =
-            m_collector.ask("PUT", "/pairing/" + m_shown.id.toUtf8(), {{"allow"_L1, isYes}});
+            m_collector.ask("PUT", "/pairing/" + m_shown.id.toUtf8(),
+                            {{"allow"_L1, allows}, {"secondary"_L1, secondary}});
         m_isAsking = false;
         if (given.status == 0) {
             end(notAnswered(m_collector));
         } else if (given.status != 200) {
             printLine(u"That request is over."_s);
-        } else if (isYes) {
+        } else if (secondary) {
+            printLine(u"Allowed, as a secondary too. Now say there too that the numbers match."_s);
+        } else if (allows) {
             printLine(u"Allowed. Now say there too that the numbers match."_s);
         } else {
             printLine(u"Refused."_s);
@@ -160,6 +176,7 @@ private:
     QEventLoop m_loop;
     std::optional<int> m_code;
     PairingState::Request m_shown;
+    bool m_numbersMatch = false; // and now it asks whether it may be a secondary
     QString m_machine;
     bool m_isAsking = false;
 };
@@ -196,14 +213,30 @@ int printMachines(const AppPaths &paths)
                                                   .toLocalTime()
                                                   .toString(u"yyyy-MM-dd hh:mm"_s))
                 : u"never heard from"_s;
-        printLine(
-            u"%1  %2%3, %4"_s.arg(machine.id, 3)
-                .arg(machine.name, machine.isLocal ? u" (this computer)"_s : QString(), heard));
+        const QString secondary =
+            machine.secondary == "allowed"_L1 ? u", a secondary"_s
+            : machine.secondary == "asked"_L1
+                ? u", asks to work as a secondary (machines allow-secondary)"_s
+                : QString();
+        printLine(u"%1  %2%3, %4%5"_s.arg(machine.id, 3)
+                      .arg(machine.name, machine.isLocal ? u" (this computer)"_s : QString(), heard,
+                           secondary));
     }
     return 0;
 }
 
-int removeMachine(const AppPaths &paths, const QString &which)
+std::optional<MachineChange> machineChangeOf(const QString &word)
+{
+    if (word == "remove"_L1)
+        return MachineChange::Remove;
+    if (word == "allow-secondary"_L1)
+        return MachineChange::AllowSecondary;
+    if (word == "deny-secondary"_L1)
+        return MachineChange::DenySecondary;
+    return std::nullopt;
+}
+
+int changeMachine(const AppPaths &paths, MachineChange change, const QString &which)
 {
     OwnerConnection collector(paths);
     const auto machines = machinesOf(collector);
@@ -218,13 +251,35 @@ int removeMachine(const AppPaths &paths, const QString &which)
         return failed(u"no paired machine is called \"%1\""_s.arg(which));
     if (meant.size() > 1)
         return failed(u"more than one machine is called \"%1\": give its number"_s.arg(which));
+    const Machine &machine = meant.first();
+    const QByteArray path = "/machines/" + QByteArray::number(machine.id);
+    const bool removes = change == MachineChange::Remove;
     const PinnedAnswer answer =
-        collector.ask("DELETE", "/machines/" + QByteArray::number(meant.first().id));
+        removes ? collector.ask("DELETE", path)
+                : collector.ask("PUT", path + "/secondary",
+                                {{"allow"_L1, change == MachineChange::AllowSecondary}});
     if (answer.status == 0)
         return notAnswered(collector);
-    if (answer.status != 204)
+    if (answer.status != (removes ? 204 : 200))
         return failed(messageOf(answer));
-    printLine(u"\"%1\" is removed, and its tokens do not work any more"_s.arg(meant.first().name));
+    switch (change) {
+    case MachineChange::Remove:
+        printLine(u"\"%1\" is removed, and its tokens do not work any more"_s.arg(machine.name));
+        break;
+    case MachineChange::AllowSecondary:
+        printLine(
+            u"\"%1\" may work as a secondary: its collector gets a copy of the settings, with "
+            "the tokens for GitHub and GitLab"_s.arg(machine.name));
+        break;
+    case MachineChange::DenySecondary:
+        printLine(u"\"%1\" may not work as a secondary: the token of its collector does not work "
+                  "any more"_s.arg(machine.name));
+        if (machine.secondary == "allowed"_L1) {
+            printLine(u"If it is lost or offline, it keeps its copy of the tokens for GitHub and "
+                      "GitLab: revoke them there too"_s);
+        }
+        break;
+    }
     return 0;
 }
 

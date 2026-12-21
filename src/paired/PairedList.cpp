@@ -59,6 +59,8 @@ QJsonObject toJson(const KnownCollector &collector)
                      {"ui_token"_L1, QString::fromLatin1(collector.uiToken)}};
     if (collector.isLocal)
         json.insert("local"_L1, true);
+    if (!collector.collectorToken.isEmpty())
+        json.insert("collector_token"_L1, QString::fromLatin1(collector.collectorToken));
     if (collector.last)
         json.insert("address"_L1, collector.last->toString());
     if (!collector.byHand.isEmpty()) {
@@ -76,6 +78,7 @@ std::optional<KnownCollector> collectorFrom(const QJsonObject &json)
     const auto id = Fingerprint::fromString(json.value("fingerprint"_L1).toString());
     collector.reporterToken = json.value("reporter_token"_L1).toString().toLatin1();
     collector.uiToken = json.value("ui_token"_L1).toString().toLatin1();
+    collector.collectorToken = json.value("collector_token"_L1).toString().toLatin1();
     if (!id || collector.reporterToken.isEmpty() || collector.uiToken.isEmpty())
         return std::nullopt;
     collector.id = *id;
