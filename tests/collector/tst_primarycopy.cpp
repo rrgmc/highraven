@@ -258,6 +258,7 @@ private slots:
     void waitsForAToken();
     void sendsAndTakesMarks();
     void saysThatItsPrimaryIsASecondary();
+    void saysThatItsPrimaryIsASecondaryThatTakesOthers();
 };
 
 void PrimaryCopyTest::copiesFromItsPrimary()
@@ -466,6 +467,25 @@ void PrimaryCopyTest::saysThatItsPrimaryIsASecondary()
     const QString error = laptop.copy()["error"_L1].toString();
     QVERIFY2(error.contains("is a secondary itself"_L1), qPrintable(error));
     QVERIFY2(laptop.copy()["connection_error"_L1].toString().contains("no other computers"_L1),
+             qPrintable(laptop.copy()["connection_error"_L1].toString()));
+    QVERIFY(laptop.categories().isEmpty());
+}
+
+// One that takes other computers answers this computer's token, and its secondary's token 409
+// read_only, on the stream too (docs/protocol.md, "A secondary's token"). The token is from when
+// it was a primary.
+void PrimaryCopyTest::saysThatItsPrimaryIsASecondaryThatTakesOthers()
+{
+    TestServer primary(TestServer::secondary());
+    QVERIFY(primary.machines.allowSecondary(1, true));
+    const auto allowed = primary.machines.askSecondary(1);
+    QVERIFY(allowed && allowed->isAllowed);
+    Secondary laptop(TestServer::identity().fingerprint(), primary.server.port(), allowed->token);
+    laptop.start();
+    WAIT_FOR(laptop.state() == "failed"_L1);
+    const QString error = laptop.copy()["error"_L1].toString();
+    QVERIFY2(error.contains("is a secondary itself"_L1), qPrintable(error));
+    QVERIFY2(laptop.copy()["connection_error"_L1].toString().contains("secondary itself"_L1),
              qPrintable(laptop.copy()["connection_error"_L1].toString()));
     QVERIFY(laptop.categories().isEmpty());
 }

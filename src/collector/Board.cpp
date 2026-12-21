@@ -9,6 +9,7 @@
 #include <QUuid>
 
 #include <algorithm>
+#include <iterator>
 #include <tuple>
 #include <vector>
 
@@ -133,6 +134,7 @@ void Board::load()
         member.isCategoryManual = session.isCategoryManual;
         member.categoryId = session.categoryId;
         member.marks = session.marks;
+        member.isOtherComputers = session.isOtherComputers;
         member.told = session.told;
         if (!session.base.isEmpty())
             member.timeline = SessionTimeline::fromBase(session.base);
@@ -214,10 +216,11 @@ SessionTimeline Board::rebuilt(const QString &id) const
     return timeline;
 }
 
-void Board::apply(const QList<Event> &events)
+void Board::apply(const QList<Event> &events, bool isFromOtherComputer)
 {
     std::map<QString, std::vector<Event>> added;
     QSet<QString> unarchived;
+    QSet<QString> ofOthers; // that were not so before
     {
         Store::Transaction transaction(m_store);
         QSet<QString> known;
@@ -231,6 +234,13 @@ void Board::apply(const QList<Event> &events)
                 // Known only from a summary: kept out of sight until it does something itself.
                 m_store.addSession(id, true);
                 known.insert(id);
+            }
+            // Whether the event is new or not: an event of the session's own computer comes only
+            // from there.
+            if (isFromOtherComputer && !ofOthers.contains(id) &&
+                (member == m_members.end() || !member->second.isOtherComputers)) {
+                m_store.setOtherComputers(id);
+                ofOthers.insert(id);
             }
             if (!m_store.addEvent(event))
                 continue;
@@ -248,6 +258,10 @@ void Board::apply(const QList<Event> &events)
         }
         transaction.commit();
     }
+    for (const QString &id : std::as_const(ofOthers)) {
+        if (const auto member = m_members.find(id); member != m_members.end())
+            member->second.isOtherComputers = true;
+    }
     if (added.empty())
         return;
 
@@ -258,6 +272,8 @@ void Board::apply(const QList<Event> &events)
         Member &member = m_members[id];
         if (isNew)
             member.archived = true;
+        if (ofOthers.contains(id))
+            member.isOtherComputers = true;
         if (unarchived.contains(id))
             member.archived = false;
         sessionEvents = inOrder(std::move(sessionEvents));
@@ -504,7 +520,13 @@ QStringList Board::takeSecondaryMarks(const QList<SessionMark> &marks, const QSt
 
 void Board::takePrimaryMarks(const QList<SessionMark> &marks, qint64 newest, const QString &machine)
 {
-    applyMarks(marks, machine, Tie::TakeTheirs, newest);
+    // Those of another computer of the same name stay as they are here, as they are never sent.
+    QList<SessionMark> own;
+    std::ranges::copy_if(marks, std::back_inserter(own), [this](const SessionMark &mark) {
+        const auto found = m_members.find(mark.session);
+        return found == m_members.end() || !found->second.isOtherComputers;
+    });
+    applyMarks(own, machine, Tie::TakeTheirs, newest);
 }
 
 // Each mark does what it would have done at its time: an archive leaves a session that has had an
@@ -635,7 +657,9 @@ QList<SessionMark> Board::pendingMarks(const QString &machine)
             marks.unsent &= ~Store::Marks::Category;
         if (marks.unsent != member.marks.unsent)
             expired.emplace(id, marks);
-        if (isOf(member, machine))
+        // Never those of another computer, whatever its name (docs/one-app.md, "A secondary for
+        // other computers").
+        if (isOf(member, machine) && !member.isOtherComputers)
             pending.append(marksOf(id, member, marks.unsent));
     }
     if (!expired.empty()) {

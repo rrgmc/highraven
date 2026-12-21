@@ -217,6 +217,13 @@ For a second home, or a trip with two laptops. **Let other computers report to t
 - **What the others may change** is what the computer's own UI may: the copied settings nobody (409 `read_only`), ntfy, its own settings and pairing only its owner, on its own computer, and the marks of any session everybody. The UI shows the copied settings in grey with the name of the primary, as it reads `GET /settings` with whatever token it has. On a secondary, **Paired Machines…** has no **Allow as Secondary…**, and the collector refuses to make a secondary of a secondary however it is asked.
 - **Its poller** goes by [`/following`](protocol.md#following), which counts each computer's UI as one follower, its own or another's: it asks while any follows, and stops when the last one leaves or sends `false`. `tst_collector` goes through it with two of them.
 
+*As built* (step 4 of M16), the limits:
+
+- **Their sessions never reach the primary:** a secondary sends its primary nothing of sessions, only its own computer's [marks](#sessions-marks). The others' events reach the primary only from their own Reporter, when they are paired with it too.
+- **Nor do their marks.** Two computers can have the same name, so the name that the secondary's computer was paired with is not enough: each session keeps whether an event of it came with another computer's token, and a secondary never sends the marks of those sessions, nor takes the primary's for them, whatever their name. One such event is enough, also for a session of this computer.
+- **It cannot be copied from:** every request of a secondary's token is answered 409 `read_only`, naming its primary, the stream too, and it gives no such token (above). A collector with a token from before, when it was a primary, says that the copy failed as this is a secondary itself, as one with its switch off does, and the app greys it.
+- `tst_secondarylimits` goes through them with the three collectors as the real programs: the primary, a secondary that takes other computers, and the collector of another computer with the name of the secondary's own.
+
 ## Security
 
 What changes in [Security and privacy](design.md#security-and-privacy):
