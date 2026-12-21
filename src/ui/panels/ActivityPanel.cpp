@@ -1,6 +1,5 @@
 #include "ui/panels/ActivityPanel.h"
 
-#include "ui/data/Texts.h"
 #include "ui/rows/ActivityDelegate.h"
 #include "ui/rows/RowListView.h"
 #include "ui/sessions/SessionCommands.h"
@@ -79,7 +78,7 @@ DataPanel::Message ActivityPanel::emptyMessage() const
 {
     if (m_settings.filter.isEmpty())
         return {tr("Nothing happened yet"), {}, false};
-    return {tr("Nothing matches the filter"), texts::filter(m_settings.filter), true};
+    return {};
 }
 
 } // namespace highraven

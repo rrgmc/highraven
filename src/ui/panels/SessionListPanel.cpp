@@ -104,7 +104,7 @@ DataPanel::Message SessionListPanel::emptyMessage() const
         return {tr("No sessions yet"), tr("They show here as soon as an agent starts one."), false};
     if (settings.filter.isEmpty())
         return {tr("No sessions"), tr("The ended ones are hidden."), true};
-    return {tr("No session matches the filter"), texts::filter(settings.filter), true};
+    return {};
 }
 
 void SessionListPanel::collapse(const QString &path, bool isCollapsed)

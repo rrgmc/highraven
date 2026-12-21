@@ -1,0 +1,1 @@
+- A panel whose filter matches nothing now shows its empty list, not a "matches the filter" message: a filter such as "needs you" is often empty, and the header already names it.
