@@ -170,9 +170,9 @@ void PanelSettingsDialog::addTime(QWidget *content, QVBoxLayout *column, const H
     m_longestWait = addMinutes(int(duration_cast<minutes>(count.longestWait).count()), 24 * 60,
                                u"longestWait"_s);
     m_longestWait->setSpecialValueText(tr("No limit"));
-    m_longestWait->setToolTip(
-        tr("So that a question left unanswered overnight does not add the night."));
-    form->addRow(tr("A wait counts for at most"), m_longestWait);
+    m_longestWait->setToolTip(tr("A wait for my answer counts for this long at most, so that a "
+                                 "question left unanswered overnight does not add the night."));
+    form->addRow(tr("Longest wait"), m_longestWait);
     const auto canWait = [this] { m_longestWait->setEnabled(m_counts->currentIndex() == 1); };
     connect(m_counts, &QComboBox::currentIndexChanged, this, canWait);
     canWait();
@@ -188,8 +188,10 @@ void PanelSettingsDialog::addTime(QWidget *content, QVBoxLayout *column, const H
                          count.list == HoursCount::List::Worked ? 0 : 1);
     form->addRow(tr("An hour lists"), m_listed);
     m_least = addMinutes(int(duration_cast<minutes>(count.least).count()), 60, u"leastTime"_s);
-    m_least->setSuffix(tr(" min counted in the hour"));
-    form->addRow(tr("A session that worked has"), m_least);
+    m_least->setSuffix(tr(" min in the hour"));
+    m_least->setToolTip(tr("A session that worked counts at least this long in an hour to be "
+                           "listed in it."));
+    form->addRow(tr("Least time"), m_least);
     column->addWidget(form);
 }
 

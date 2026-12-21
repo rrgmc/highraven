@@ -38,12 +38,17 @@ QString timesToolTip(const HourRow &row, const HoursCount &count)
     } else {
         lines << HoursDelegate::tr("Working: %1").arg(said(times.worked, true));
     }
-    QString waiting =
-        HoursDelegate::tr("Waiting for my answer: %1").arg(said(times.waiting, count.waiting));
-    if (count.waiting && count.longestWait.count() > 0 && times.waiting > 0)
-        waiting += HoursDelegate::tr(", a wait for %1 at most")
-                       .arg(texts::duration(count.longestWait.count()));
-    lines << waiting << HoursDelegate::tr("Idle: %1").arg(said(times.idle, false));
+    // A time that is not there says nothing.
+    if (times.waiting > 0) {
+        QString waiting =
+            HoursDelegate::tr("Waiting for my answer: %1").arg(said(times.waiting, count.waiting));
+        if (count.waiting && count.longestWait.count() > 0)
+            waiting += HoursDelegate::tr(", a wait for %1 at most")
+                           .arg(texts::duration(count.longestWait.count()));
+        lines << waiting;
+    }
+    if (times.idle > 0)
+        lines << HoursDelegate::tr("Idle: %1").arg(said(times.idle, false));
     return lines.join(u'\n');
 }
 
@@ -80,7 +85,7 @@ RowDrawing HoursDelegate::arrange(const QModelIndex &index, int width, int viewW
         if (RowPart *counted =
                 line.column(texts::duration(row->countedSeconds), Look::Strong, workedWidth))
             counted->toolTip = texts::counted(m_model.count()) + u' ' +
-                               tr("of the sessions that it lists, together");
+                               tr("of the sessions it lists, together");
         line.text(u"%1–%2"_s.arg(texts::clock(row->start), texts::clock(row->end)), Look::Strong);
         if (row->isCurrent)
             line.text(tr("now"), Look::SmallDim);
