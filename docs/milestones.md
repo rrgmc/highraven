@@ -22,7 +22,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M15 Secondary collector](#m15-secondary-collector) | M8, M14 |
 | [ ] | [M16 A secondary for other computers](#m16-a-secondary-for-other-computers) | M15 |
 | [ ] | [M17 Moving to a new primary](#m17-moving-to-a-new-primary) | M15 |
-| [ ] | [M18 Stale task lists](#m18-stale-task-lists) | M6 (M10 is not needed) |
+| [x] | [M18 Stale task lists](#m18-stale-task-lists) | M6 (M10 is not needed) |
 | [ ] | [M19 Hours settings](#m19-hours-settings) | M6 |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
@@ -403,6 +403,8 @@ An agent can stop keeping its [list of tasks](protocol.md#fields-by-type), most 
 5. **The tests:** the timeline (a compaction of the agent and of a subagent, a list after it, a base kept across a restart), the API's answer, the rule, the session's line and the details window offscreen, and `highraven_pictures` with a list that is fresh, old and out of date, in both themes.
 
 Done when a session whose context was compacted while a step was in progress shows its list as possibly out of date, in the panel and in the details window, with how old it is; when it is shown as before once the agent changes the list again; and when a collector that is started again says the same.
+
+**Built** (December 2026, Windows 11): all five steps. The ages are drawn again at the UI's tick, twice a minute, with no timer of their own. `tst_sessiontimeline` goes through a compaction of the agent and of a subagent, a list after it, a list that is over, an ended session and the base, `tst_board` through a restart, `tst_api` through the answer, `tst_session` through the rule, `tst_sessionrows` through the session's line and its tooltips, and `tst_sessionwindows` through the details window, from a compaction to the next list. `highraven_pictures` has `details-tasks-fresh`, `-old`, `-out-of-date` and `-out-of-date-ended`, and `sessions-tasks-out-of-date`. Not seen yet with a real session whose context was compacted.
 
 ## M19 Hours settings
 
