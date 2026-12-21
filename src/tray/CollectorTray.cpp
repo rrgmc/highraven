@@ -30,8 +30,12 @@ Tray::Command pairMachine(const AppPaths &paths)
 Tray::Command settings(Collector &collector, const AppPaths &paths)
 {
     return {.text = Tr::tr("&Settings..."),
-            .run = TrayDialog([&collector, paths] {
-                return std::make_unique<CollectorSettingsDialog>(collector, paths);
+            .run = TrayDialog([&collector, paths]() -> std::unique_ptr<QDialog> {
+                auto dialog = std::make_unique<CollectorSettingsDialog>(paths, collector.name(),
+                                                                        collector.autostart());
+                QObject::connect(dialog.get(), &CollectorSettingsDialog::restartWanted, &collector,
+                                 &Collector::restart);
+                return dialog;
             })};
 }
 

@@ -724,7 +724,8 @@ struct Pictures {
         Collector collector(paths, Collector::Options());
         if (collector.start() != InstanceLock::Result::Taken)
             qWarning("no collector: %s", qPrintable(collector.errorString()));
-        CollectorSettingsDialog ofCollector(collector, paths);
+        CollectorSettingsDialog ofCollector(paths, collector.name(), collector.autostart());
+        wait([&] { return ofCollector.isLoaded(); });
         pages(ofCollector, "settings-collector-");
         ofCollector.findChild<QLineEdit *>("name")->setText("Attic");
         ofCollector.showPage("general");

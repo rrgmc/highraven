@@ -142,6 +142,7 @@ private slots:
     void tellsAReporterOnlyNotices();
     void tellsARemovedMachineAndNoOther();
     void tellsWhatTheForgesSay();
+    void tellsThatTheSettingsChanged();
     void limitsUnacknowledgedData();
 };
 
@@ -403,6 +404,24 @@ void LiveStreamTest::tellsWhatTheForgesSay()
     QTRY_COMPARE(reader.count("session"), 1);
     QCOMPARE(reader.messages().last().data["forge"_L1].toArray().size(), 1);
     server.board->setForges(nullptr);
+}
+
+void LiveStreamTest::tellsThatTheSettingsChanged()
+{
+    TestServer server(kQuick);
+    const Reader ui(server);
+    const Reader reporter(server, {}, kReporterToken);
+    QTRY_VERIFY(ui.count("reset") == 1 && reporter.count("reset") == 1);
+    server.board->addCategory(u"Work"_s, {});
+    QTRY_COMPARE(ui.count("settings"), 1);
+    QCOMPARE(ui.count("categories"), 1);
+    QCOMPARE(ui.messages().last().data, QJsonObject());
+    const auto changed =
+        server.send("PUT", u"/settings"_s, {{"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}}}});
+    QCOMPARE(changed.status, 200);
+    QTRY_COMPARE(ui.count("settings"), 2);
+    QCOMPARE(ui.count("categories"), 1);
+    QCOMPARE(reporter.messages().size(), 1); // the reset alone
 }
 
 // That the system then ends such a connection was seen by hand (docs/platforms.md): it takes a

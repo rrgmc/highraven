@@ -11,6 +11,7 @@
 #include "collector/Ntfy.h"
 #include "collector/PairingDesk.h"
 #include "collector/QtHttpServer.h"
+#include "collector/SettingsDesk.h"
 #include "discovery/DiscoveryResponder.h"
 #include "platform/channel/AutostartCommand.h"
 #include "platform/channel/ProgramChannel.h"
@@ -104,6 +105,7 @@ InstanceLock::Result Collector::start()
         m_claims.reset();
         m_stream.reset();
         m_pairing.reset();
+        m_settings.reset();
         m_machines.reset();
         m_forgeSettings.reset();
         m_forges.reset();
@@ -160,6 +162,11 @@ void Collector::open(const CollectorConfig &config)
     settings.notices = config.notices;
     m_board = std::make_unique<Board>(*m_store, settings);
     m_machines = std::make_unique<Machines>(*m_store, settings.clock);
+    m_settings = std::make_unique<SettingsDesk>(
+        m_paths, *m_board, *m_store, config,
+        SettingsDesk::Hooks{
+            .whyNotAt = [this](const CollectorConfig &wanted) { return whyNotAt(wanted); },
+            .apply = [this](const CollectorConfig &now) { takeShared(now); }});
 
     // A lost key would make this another collector, so with machines that know it nothing starts.
     const auto whenMissing = m_machines->isEmpty() ? CollectorIdentity::WhenMissing::Create
@@ -177,9 +184,10 @@ void Collector::open(const CollectorConfig &config)
     m_forgeSettings = std::make_unique<ForgeSettings>(m_paths, *m_forges);
     m_stream = std::make_unique<LiveStream>(*m_board, LiveStream::Timing());
     connect(m_machines.get(), &Machines::removed, m_stream.get(), &LiveStream::dismiss);
+    connect(m_settings.get(), &SettingsDesk::changed, m_stream.get(), &LiveStream::tellSettings);
     m_claims = std::make_unique<ClaimDesk>(ClaimDesk::Timing());
     m_api = std::make_unique<Api>(*m_board, *m_stream, *m_machines, *m_pairing, *m_claims,
-                                  *m_forgeSettings, config.name);
+                                  *m_forgeSettings, *m_settings, config.name);
     m_server = std::make_unique<QtHttpServer>(
         [this](const HttpRequest &request) { return m_api->answer(request); },
         [this](const RequestHead &head, const QHostAddress &from) {
@@ -188,7 +196,11 @@ void Collector::open(const CollectorConfig &config)
         serverTls(*m_identity), QtHttpServer::Limits());
     connect(m_board.get(), &Board::noticeAdded, this, &Collector::sendToPhone);
     setPhone(config.ntfy);
-    m_config = std::make_unique<CollectorConfig>(config);
+}
+
+const CollectorConfig &Collector::config() const
+{
+    return m_settings->running();
 }
 
 void Collector::setPhone(const NtfyAddress &address)
@@ -206,13 +218,14 @@ void Collector::setPhone(const NtfyAddress &address)
 
 QString Collector::whyNotAt(const CollectorConfig &config) const
 {
+    const CollectorConfig &now = this->config();
     const QHostAddress address =
         config.listen.isEmpty() ? QHostAddress(QHostAddress::Any) : QHostAddress(config.listen);
-    if (config.listen != m_config->listen && !config.listen.isEmpty() && !address.isLoopback() &&
+    if (config.listen != now.listen && !config.listen.isEmpty() && !address.isLoopback() &&
         !QNetworkInterface::allAddresses().contains(address))
         return u"this computer has no address %1"_s.arg(config.listen);
     const quint16 wanted = config.port.value_or(m_paths.ports().collector);
-    if (config.port == m_config->port || wanted == 0 || wanted == port())
+    if (config.port == now.port || wanted == 0 || wanted == port())
         return {};
     QTcpServer probe;
     return probe.listen(address, wanted)
@@ -220,37 +233,14 @@ QString Collector::whyNotAt(const CollectorConfig &config) const
                : u"cannot listen on port %1: %2"_s.arg(wanted).arg(probe.errorString());
 }
 
-bool Collector::needsRestart(const CollectorConfig &config) const
+void Collector::takeShared(const CollectorConfig &config)
 {
-    return config.name != m_config->name || config.listen != m_config->listen ||
-           config.port != m_config->port;
-}
-
-bool Collector::changeConfig(const CollectorConfig &before, const CollectorConfig &after,
-                             QString *error)
-{
-    QString why = whyNotAt(after);
-    const bool isWritten = why.isEmpty() && CollectorConfig::change(m_paths, before, after, why);
-    const auto now = isWritten ? CollectorConfig::load(m_paths, why) : std::nullopt;
-    if (now) {
-        try {
-            m_board->setRules(now->rules, now->notices);
-            m_forges->setRules(now->notices, now->rules.keepEvents);
-            m_config->rules = now->rules;
-            m_config->notices = now->notices;
-            m_tick.start(m_board->tickInterval());
-            awaitNextGuess();
-            if (now->ntfy != m_config->ntfy)
-                setPhone(now->ntfy);
-            m_config->ntfy = now->ntfy;
-            return true;
-        } catch (const StoreError &problem) {
-            why = problem.message();
-        }
-    }
-    if (error)
-        *error = why;
-    return false;
+    m_board->setRules(config.rules, config.notices);
+    m_forges->setRules(config.notices, config.rules.keepEvents);
+    m_tick.start(m_board->tickInterval());
+    awaitNextGuess();
+    if (config.ntfy != this->config().ntfy)
+        setPhone(config.ntfy);
 }
 
 bool Collector::listen(const CollectorConfig &config)

@@ -1,6 +1,6 @@
-#include "collector/NoticeRules.h"
+#include "protocol/NoticeRules.h"
 
-#include "collector/Rules.h"
+#include "protocol/Rules.h"
 
 #include <QJsonObject>
 
@@ -58,7 +58,8 @@ std::chrono::milliseconds NoticeRules::afterFor(QStringView kind) const
     return kind == kGuess ? mayNeedInputAfter : after;
 }
 
-std::optional<NoticeRules> NoticeRules::fromJson(const QJsonValue &json, QString &error)
+std::optional<NoticeRules> NoticeRules::fromJson(const QJsonValue &json, QString &error,
+                                                 Rules::Unknown unknown)
 {
     NoticeRules rules;
     if (json.isUndefined())
@@ -90,6 +91,8 @@ std::optional<NoticeRules> NoticeRules::fromJson(const QJsonValue &json, QString
             continue;
         }
         const NamedKind *kind = kindOf(it.key());
+        if (!kind && unknown == Rules::Unknown::Skip)
+            continue;
         if (!kind) {
             error = u"unknown notice \"%1\" in \"notify\""_s.arg(it.key());
             return std::nullopt;
@@ -101,6 +104,17 @@ std::optional<NoticeRules> NoticeRules::fromJson(const QJsonValue &json, QString
         rules.*(kind->value) = it.value().toBool();
     }
     return rules;
+}
+
+QJsonObject NoticeRules::toJson() const
+{
+    QJsonObject json;
+    for (const NamedKind &kind : kKinds)
+        json.insert(kind.name, this->*(kind.value));
+    json.insert("after"_L1, durationToText(after));
+    json.insert("may_need_input_after"_L1, durationToText(mayNeedInputAfter));
+    json.insert("computers"_L1, computers == Computers::All ? "all"_L1 : "in_use"_L1);
+    return json;
 }
 
 void NoticeRules::writeChanges(const NoticeRules &before, QJsonObject &json) const
@@ -115,22 +129,6 @@ void NoticeRules::writeChanges(const NoticeRules &before, QJsonObject &json) con
         json.insert("may_need_input_after"_L1, durationToText(mayNeedInputAfter));
     if (computers != before.computers)
         json.insert("computers"_L1, computers == Computers::All ? "all"_L1 : "in_use"_L1);
-}
-
-QList<Wait> openWaits(const Session &session, const QString &stateEventId)
-{
-    QList<Wait> waits;
-    const auto since = [&session](Time time) { return session.id + u'@' + timeToText(time); };
-    if (session.state == SessionState::NeedsInput || session.state == SessionState::Error) {
-        waits.append({session.state == SessionState::Error ? u"error"_s
-                      : session.mayNeedInput()             ? QString(kGuess)
-                                                           : u"needs_input"_s,
-                      stateEventId.isEmpty() ? since(session.stateSince) : stateEventId,
-                      session.stateSince});
-    }
-    if (session.stuck)
-        waits.append({u"stuck"_s, u"stuck:"_s + since(session.lastEventAt), session.lastEventAt});
-    return waits;
 }
 
 } // namespace highraven

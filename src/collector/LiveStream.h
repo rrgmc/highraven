@@ -41,6 +41,8 @@ public:
     void add(HttpStream *stream, const Access &access, std::optional<qint64> lastNotice);
     // The machine was removed: tells each of its streams, and ends them.
     void dismiss(qint64 machine);
+    // The shared settings have changed (collector/SettingsDesk.h).
+    void tellSettings();
     // Ends every stream properly and takes no more.
     void end();
     bool hasEnded() const { return m_ended; }
@@ -64,6 +66,7 @@ private:
         bool categories = false;
         bool activity = false;
         bool forges = false;
+        bool settings = false;
         QSet<QString> sessions;
 
         Clock::time_point written;
@@ -71,7 +74,8 @@ private:
 
         bool hasNews() const
         {
-            return reset || notices || categories || activity || forges || !sessions.isEmpty();
+            return reset || notices || categories || activity || forges || settings ||
+                   !sessions.isEmpty();
         }
     };
     using Clients = std::vector<std::shared_ptr<Client>>;

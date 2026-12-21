@@ -4,6 +4,7 @@ highraven_add_library(highraven_protocol
     Activity.cpp Activity.h
     Capabilities.cpp Capabilities.h
     Category.cpp Category.h
+    CollectorSettings.cpp CollectorSettings.h
     Event.cpp Event.h
     EventStreamParser.cpp EventStreamParser.h
     Forge.cpp Forge.h
@@ -14,10 +15,13 @@ highraven_add_library(highraven_protocol
     Machine.cpp Machine.h
     Names.h
     Notice.cpp Notice.h
+    NoticeRules.cpp NoticeRules.h
     NoticeText.cpp NoticeText.h
+    NtfyAddress.cpp NtfyAddress.h
     OpenLinks.cpp OpenLinks.h
     ProtocolVersion.cpp ProtocolVersion.h
     PullRequestUrl.cpp PullRequestUrl.h
+    Rules.cpp Rules.h
     Session.cpp Session.h
     SessionFilter.cpp SessionFilter.h
     SessionState.cpp SessionState.h

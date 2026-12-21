@@ -1,10 +1,9 @@
 #pragma once
 
-#include "protocol/Session.h"
+#include "protocol/Rules.h"
 
 #include <QJsonObject>
 #include <QJsonValue>
-#include <QList>
 #include <QString>
 
 #include <chrono>
@@ -13,8 +12,9 @@
 namespace highraven
 {
 
-// "notify" in the collector's config.json: which kinds of notices are on, how long a wait is left
-// alone first, and which computers show them (docs/collector.md, "Notifications").
+// "notify" in the collector's config.json and in its settings (docs/protocol.md, "Settings"): which
+// kinds of notices are on, how long a wait is left alone first, and which computers show them
+// (docs/collector.md, "Notifications").
 struct NoticeRules {
     enum class Computers {
         InUse, // the one with the latest keyboard or mouse input
@@ -43,24 +43,14 @@ struct NoticeRules {
 
     // Reads {"error": true, "after": "2m"}. What is not there keeps its default. Gives nothing for
     // a wrong name or value, and says which in `error`.
-    static std::optional<NoticeRules> fromJson(const QJsonValue &json, QString &error);
+    static std::optional<NoticeRules> fromJson(const QJsonValue &json, QString &error,
+                                               Rules::Unknown unknown = Rules::Unknown::Refuse);
+    // All of it, as fromJson() reads it.
+    QJsonObject toJson() const;
     // Puts what differs from `before` into `json`, so that fromJson() gives it back.
     void writeChanges(const NoticeRules &before, QJsonObject &json) const;
 
     bool operator==(const NoticeRules &) const = default;
 };
-
-// Something that a session waits for, as long as it does.
-struct Wait {
-    QString kind; // Notice::kind
-    QString id;   // the same on every collector that has the same events
-    Time since{}; // by the clock of the session's machine
-
-    bool operator==(const Wait &) const = default;
-};
-
-// What the session waits for now, whichever kinds are on. `stateEventId` is the event that put it
-// in its state. Possibly stuck is a wait from the last sign of life, so each spell is one.
-QList<Wait> openWaits(const Session &session, const QString &stateEventId);
 
 } // namespace highraven

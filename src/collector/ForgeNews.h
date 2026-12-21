@@ -1,7 +1,7 @@
 #pragma once
 
 #include "collector/ForgeSession.h"
-#include "collector/NoticeRules.h"
+#include "protocol/NoticeRules.h"
 
 namespace highraven
 {

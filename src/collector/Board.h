@@ -2,15 +2,16 @@
 
 #include "collector/ForgeStore.h"
 #include "collector/ForgeView.h"
-#include "collector/NoticeRules.h"
-#include "collector/Rules.h"
 #include "collector/SessionTimeline.h"
 #include "collector/StatusNews.h"
 #include "collector/Store.h"
+#include "collector/Waits.h"
 #include "protocol/Account.h"
 #include "protocol/Activity.h"
 #include "protocol/Hours.h"
 #include "protocol/Notice.h"
+#include "protocol/NoticeRules.h"
+#include "protocol/Rules.h"
 #include "protocol/SessionFilter.h"
 
 #include <QDate>
@@ -99,6 +100,8 @@ public:
     QList<Account> accounts() const;
     // An empty name takes it away. Several accounts may have the same one.
     void setAccountName(const QString &id, const QString &name);
+    // By the account's ID, also of those that no session has any more.
+    const QHash<QString, QString> &accountNames() const { return m_accountNames; }
 
     // The entries older than the one that the cursor `before` names; empty starts at the newest.
     // Of one kind, or of all.
@@ -136,7 +139,8 @@ public:
 
 signals:
     void sessionsChanged(const QSet<QString> &ids);
-    void categoriesChanged();
+    void categoriesChanged(); // or the projects' defaults
+    void accountNamesChanged();
     void activityChanged();
     void noticeAdded();
     void forgeTroublesChanged();

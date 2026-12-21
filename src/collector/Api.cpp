@@ -6,6 +6,7 @@
 #include "collector/LiveStream.h"
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
+#include "collector/SettingsDesk.h"
 #include "protocol/Json.h"
 #include "protocol/ProtocolVersion.h"
 
@@ -187,13 +188,14 @@ std::optional<QString> between(const QString &path, QLatin1StringView start, QLa
 } // namespace
 
 Api::Api(Board &board, LiveStream &stream, Machines &machines, PairingDesk &pairing,
-         ClaimDesk &claims, ForgeSettings &forges, const QString &name)
+         ClaimDesk &claims, ForgeSettings &forges, SettingsDesk &settings, const QString &name)
     : m_board(board),
       m_stream(stream),
       m_machines(machines),
       m_pairing(pairing),
       m_claims(claims),
       m_forges(forges),
+      m_settings(settings),
       m_name(name)
 {
 }
@@ -286,12 +288,14 @@ HttpResponse Api::answer(const HttpRequest &request)
 HttpResponse Api::route(const HttpRequest &request, const Access &access)
 {
     const QString &path = request.path;
-    const bool isOfPairing = path == "/pairing"_L1 || path.startsWith("/pairing/"_L1);
+    // What only the collector's own user may see and change.
+    const bool isOfOwner =
+        path == "/pairing"_L1 || path.startsWith("/pairing/"_L1) || path == "/settings/own"_L1;
     const bool isOfANotice = path.startsWith("/notices/"_L1);
     const bool allowed = path == "/events"_L1                            ? access.sendEvents
                          : path == "/notices"_L1 || path == "/stream"_L1 ? access.readNotices
                          : isOfANotice                                   ? access.claimNotices()
-                         : isOfPairing                                   ? access.openPairing
+                         : isOfOwner                                     ? access.openPairing
                                                                          : access.everything;
     if (!allowed)
         return failure(403, "forbidden"_L1, u"this token does not allow that"_s);
@@ -345,10 +349,12 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
         return projectRoute(request);
     if (path == "/machines"_L1 || path.startsWith("/machines/"_L1))
         return machineRoute(request, access);
-    if (isOfPairing)
+    if (path == "/pairing"_L1 || path.startsWith("/pairing/"_L1))
         return pairingRoute(request);
     if (path == "/forges"_L1 || path.startsWith("/forges/"_L1))
         return forgeRoute(request);
+    if (path == "/settings"_L1 || path == "/settings/own"_L1)
+        return settingsRoute(request, access);
     return noSuchPath();
 }
 
@@ -624,6 +630,7 @@ HttpResponse Api::forgeRoute(const HttpRequest &request)
         return byMethod(request,
                         {{"GET", [&] { return tokens(); }}, {"POST", [&] {
                                                                  m_forges.add(bodyOf(request));
+                                                                 m_settings.noteChange();
                                                                  return tokens(201);
                                                              }}});
     }
@@ -633,12 +640,34 @@ HttpResponse Api::forgeRoute(const HttpRequest &request)
     return byMethod(request, {{"PUT",
                                [&] {
                                    m_forges.change(*id, bodyOf(request));
+                                   m_settings.noteChange();
                                    return tokens();
                                }},
                               {"DELETE", [&] {
                                    m_forges.remove(*id);
+                                   m_settings.noteChange();
                                    return tokens();
                                }}});
+}
+
+HttpResponse Api::settingsRoute(const HttpRequest &request, const Access &access)
+{
+    if (request.path == "/settings"_L1) {
+        return byMethod(request, {{"GET", [&] { return json(m_settings.shared().toJson()); }},
+                                  {"PUT", [&] {
+                                       const QJsonObject body = bodyOf(request);
+                                       // Where ntfy sends is what leaves the network: only the
+                                       // collector's own user says it.
+                                       if (body.contains("ntfy"_L1) && !access.openPairing) {
+                                           return failure(403, "forbidden"_L1,
+                                                          u"only its owner changes \"ntfy\""_s);
+                                       }
+                                       return json(m_settings.changeShared(body).toJson());
+                                   }}});
+    }
+    return byMethod(
+        request, {{"GET", [&] { return json(m_settings.own().toJson()); }},
+                  {"PUT", [&] { return json(m_settings.changeOwn(bodyOf(request)).toJson()); }}});
 }
 
 } // namespace highraven

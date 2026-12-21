@@ -2,6 +2,8 @@
 
 #include <QDialog>
 
+#include <functional>
+
 class QDialogButtonBox;
 class QFormLayout;
 class QLabel;
@@ -30,7 +32,11 @@ protected:
     void addDialog(QDialog *page);
 
     // Takes the settings, and gives what is wrong with them, or an empty text to close.
-    virtual QString apply() = 0;
+    virtual QString apply() { return {}; }
+    // The same for settings that take a while: calls `done` once, maybe later, and OK is off
+    // meanwhile. By default with what apply() gives.
+    using Done = std::function<void(const QString &problem)>;
+    virtual void applyThen(const Done &done) { done(apply()); }
     void say(const QString &problem);
     QPushButton *okButton() const;
 

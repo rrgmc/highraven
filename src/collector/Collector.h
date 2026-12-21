@@ -28,6 +28,7 @@ class Machines;
 class Ntfy;
 class PairingDesk;
 class ProgramChannel;
+class SettingsDesk;
 class Store;
 struct CollectorConfig;
 struct NtfyAddress;
@@ -72,15 +73,8 @@ public:
     Autostart *autostart() const { return m_options.autostart.get(); }
     void openUi();
 
-    // What it runs with. While it runs.
-    const CollectorConfig &config() const { return *m_config; }
-    // Why it could not listen as `config` says, or an empty text. Only for what differs from now.
-    QString whyNotAt(const CollectorConfig &config) const;
-    // Whether what `config` says counts only after a restart: the name, the address and the port.
-    bool needsRestart(const CollectorConfig &config) const;
-    // Writes what differs between the two to config.json. All but the above counts at once. On
-    // failure gives false and says why in `error`.
-    bool changeConfig(const CollectorConfig &before, const CollectorConfig &after, QString *error);
+    // What it runs with, the changes of the API included. While it runs.
+    const CollectorConfig &config() const;
     void restart() { emit restartWanted(); }
 
 signals:
@@ -100,6 +94,10 @@ private:
     void prune();
     void sendToPhone();
     void setPhone(const NtfyAddress &address);
+    // Why it could not listen as `config` says, or an empty text. Only for what differs from now.
+    QString whyNotAt(const CollectorConfig &config) const;
+    // The rules, notify and ntfy of `config`, at once.
+    void takeShared(const CollectorConfig &config);
 
     const AppPaths m_paths;
     const Options m_options;
@@ -110,12 +108,12 @@ private:
     QString m_place;
     QString m_clockError; // what went wrong in the last tick
     QString m_phoneError; // and with the last notice for ntfy
-    std::unique_ptr<CollectorConfig> m_config;
     std::optional<CollectorIdentity> m_identity;
     // Each uses those above it.
     std::unique_ptr<Store> m_store;
     std::unique_ptr<Board> m_board;
     std::unique_ptr<Machines> m_machines;
+    std::unique_ptr<SettingsDesk> m_settings;
     std::unique_ptr<PairingDesk> m_pairing;
     std::unique_ptr<ForgePoller> m_forges;
     std::unique_ptr<ForgeSettings> m_forgeSettings;

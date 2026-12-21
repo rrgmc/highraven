@@ -97,6 +97,15 @@ public:
     QStringList watchedKinds() const;
     void setWatchedKinds(const QStringList &kinds);
 
+    // Of the settings that GET /settings gives (collector/SettingsDesk.h).
+    struct SettingsRevision {
+        qint64 number = 0; // 0 before the first
+        // What config.json said of them at that revision, to see a change made by hand.
+        QString configDigest;
+    };
+    SettingsRevision settingsRevision() const;
+    void setSettingsRevision(const SettingsRevision &revision);
+
     // Everything before this was deleted from the log; kNoTime when nothing was.
     Time logStart() const;
     void setLogStart(Time time);

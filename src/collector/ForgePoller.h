@@ -3,9 +3,9 @@
 #include "collector/ForgePlan.h"
 #include "collector/ForgeStore.h"
 #include "collector/ForgeView.h"
-#include "collector/NoticeRules.h"
 #include "forge/ForgeCalls.h"
 #include "protocol/ForgeToken.h"
+#include "protocol/NoticeRules.h"
 
 #include <QObject>
 #include <QSet>

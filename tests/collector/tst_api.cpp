@@ -1,12 +1,14 @@
 #include "FakeForges.h"
 #include "TestServer.h"
 #include "platform/core/PrivateFiles.h"
+#include "protocol/CollectorSettings.h"
 #include "protocol/Json.h"
 #include "secure/PrivateStore.h"
 
 #include <QFile>
 #include <QJsonArray>
 #include <QRegularExpression>
+#include <QSignalSpy>
 #include <QTest>
 
 #include <limits>
@@ -69,6 +71,11 @@ private slots:
     void changesTheTokens();
     void refusesWrongTokens();
     void keepsTheRestOfTheConfig();
+    void givesAndChangesTheSettings();
+    void refusesWrongSettings();
+    void letsOnlyTheOwnerChangeNtfy();
+    void countsEveryChangeOfTheSettings();
+    void givesItsOwnSettingsToItsOwnerAlone();
     void knowsItsPathsAndMethods();
     void survivesADatabaseError();
 };
@@ -598,6 +605,270 @@ void ApiTest::keepsTheRestOfTheConfig()
     QFile broken(server.paths.configFile(App::Collector));
     QVERIFY(broken.open(QIODevice::ReadOnly));
     QCOMPARE(broken.readAll(), QByteArray("{\"name\": "));
+}
+
+namespace
+{
+
+SharedSettings sharedOf(const QJsonObject &json)
+{
+    QString error;
+    const auto settings = SharedSettings::fromJson(json, error);
+    if (!settings)
+        qFatal("wrong settings: %s", qPrintable(error));
+    return *settings;
+}
+
+TestServer::Answer asOwner(TestServer &server, const QByteArray &method, const QString &path,
+                           const QJsonObject &body = {})
+{
+    QNetworkRequest request = server.request(path);
+    request.setRawHeader("Authorization", "Bearer " + kOwnerToken.toUtf8());
+    return server.send(method, request,
+                       body.isEmpty() ? QByteArray() : QJsonDocument(body).toJson());
+}
+
+} // namespace
+
+void ApiTest::givesAndChangesTheSettings()
+{
+    TestServer server;
+    auto answer = server.get(u"/settings"_s);
+    QCOMPARE(answer.status, 200);
+    SharedSettings settings = sharedOf(answer.json);
+    QCOMPARE(settings.role, u"primary"_s);
+    QCOMPARE(settings.rules, Rules());
+    QCOMPARE(settings.notices, NoticeRules());
+    QVERIFY(!settings.ntfy.isSet());
+    QVERIFY(!settings.hasNtfyToken);
+    QCOMPARE(answer.json["rules"_L1]["keep_events"_L1].toString(), u"35d"_s); // every one
+    QCOMPARE(answer.json["notify"_L1]["computers"_L1].toString(), u"in_use"_s);
+    const qint64 first = settings.revision;
+    QVERIFY(first > 0);
+
+    // What was written by hand since the start counts with it.
+    write(
+        server,
+        R"({"name": "Attic", "ntfy": {"address": "https://ntfy.example/topic", "token": "tk_secret"}})");
+    answer = server.send("PUT", u"/settings"_s,
+                         {{"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}}},
+                          {"notify"_L1, QJsonObject{{"error"_L1, true}}}});
+    QCOMPARE(answer.status, 200);
+    settings = sharedOf(answer.json);
+    QCOMPARE(settings.revision, first + 1);
+    QCOMPARE(settings.rules.stuck, 1h);
+    QCOMPARE(settings.rules.ciWait, Rules().ciWait);
+    QVERIFY(settings.notices.error);
+    QCOMPARE(settings.ntfy.address(), u"https://ntfy.example/topic"_s);
+    QVERIFY(settings.hasNtfyToken);
+    QVERIFY(!QJsonDocument(answer.json).toJson().contains("tk_secret"));
+    QCOMPARE(server.settings.running().rules.stuck, 1h);
+    QCOMPARE(server.settings.running().ntfy.token, u"tk_secret"_s);
+    QCOMPARE(fileOf(server),
+             (QJsonObject{{"name"_L1, "Attic"_L1},
+                          {"ntfy"_L1, QJsonObject{{"address"_L1, "https://ntfy.example/topic"_L1},
+                                                  {"token"_L1, "tk_secret"_L1}}},
+                          {"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}}},
+                          {"notify"_L1, QJsonObject{{"error"_L1, true}}}}));
+    QCOMPARE(server.get(u"/settings"_s).json, answer.json);
+
+    // The same again changes nothing.
+    answer =
+        server.send("PUT", u"/settings"_s, {{"rules"_L1, QJsonObject{{"stuck"_L1, "60m"_L1}}}});
+    QCOMPARE(answer.json["revision"_L1].toInteger(), first + 1);
+
+    // The token stays on the same server.
+    answer = asOwner(server, "PUT", u"/settings"_s,
+                     {{"ntfy"_L1, QJsonObject{{"address"_L1, "https://ntfy.example/other"_L1}}}});
+    QCOMPARE(answer.status, 200);
+    QCOMPARE(fileOf(server)["ntfy"_L1]["token"_L1].toString(), u"tk_secret"_s);
+    QCOMPARE(server.settings.running().ntfy.topic, u"other"_s);
+    // Off, with the token kept for later.
+    answer =
+        asOwner(server, "PUT", u"/settings"_s, {{"ntfy"_L1, QJsonObject{{"address"_L1, ""_L1}}}});
+    QCOMPARE(answer.status, 200);
+    QVERIFY(!sharedOf(answer.json).ntfy.isSet());
+    QVERIFY(sharedOf(answer.json).hasNtfyToken);
+    answer = asOwner(server, "PUT", u"/settings"_s,
+                     {{"ntfy"_L1, QJsonObject{{"address"_L1, "https://ntfy.example/topic"_L1},
+                                              {"token"_L1, ""_L1}}}});
+    QCOMPARE(answer.status, 200);
+    QVERIFY(!sharedOf(answer.json).hasNtfyToken);
+    QCOMPARE(answer.json["revision"_L1].toInteger(), first + 4);
+}
+
+void ApiTest::refusesWrongSettings()
+{
+    TestServer server;
+    write(server, R"({"ntfy": {"address": "https://ntfy.example/topic", "token": "tk_secret"}})");
+    const QByteArray before = QJsonDocument(fileOf(server)).toJson();
+    const auto refused = [&server](const QJsonObject &body, QLatin1StringView says) {
+        const auto answer = asOwner(server, "PUT", u"/settings"_s, body);
+        if (answer.status != 400 || !answer.json["message"_L1].toString().contains(says))
+            qWarning() << answer.status << answer.json;
+        return answer.status == 400 && answer.json["message"_L1].toString().contains(says);
+    };
+    QVERIFY(refused({{"categories"_L1, QJsonObject()}}, "categories"_L1));
+    QVERIFY(refused({{"rules"_L1, 5}}, "rules"_L1));
+    QVERIFY(refused({{"rules"_L1, QJsonObject{{"stuck"_L1, "soon"_L1}}}}, "stuck"_L1));
+    QVERIFY(refused({{"rules"_L1, QJsonObject{{"nothing"_L1, "1h"_L1}}}}, "nothing"_L1));
+    QVERIFY(refused({{"notify"_L1, QJsonObject{{"error"_L1, "yes"_L1}}}}, "error"_L1));
+    QVERIFY(refused({{"ntfy"_L1, QJsonObject{{"address"_L1, "no address"_L1}}}}, "ntfy"_L1));
+    // Whoever does not know the token must not have it sent somewhere else.
+    QVERIFY(
+        refused({{"ntfy"_L1, QJsonObject{{"address"_L1, "https://elsewhere.example/topic"_L1}}}},
+                "token"_L1));
+    // All or nothing.
+    QVERIFY(refused({{"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}}},
+                     {"notify"_L1, QJsonObject{{"error"_L1, 1}}}},
+                    "error"_L1));
+    QCOMPARE(QJsonDocument(fileOf(server)).toJson(), before);
+    QCOMPARE(server.settings.running().rules, Rules());
+
+    QNetworkRequest asReporter = server.request(u"/settings"_s);
+    asReporter.setRawHeader("Authorization", "Bearer " + kReporterToken.toUtf8());
+    QCOMPARE(server.send("GET", asReporter, {}).status, 403);
+    QCOMPARE(server.send("DELETE", u"/settings"_s).status, 405);
+
+    // One with a mistake is left for its author.
+    write(server, "{\"rules\": ");
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot change the settings"_s));
+    const auto broken = server.send("PUT", u"/settings"_s, {{"rules"_L1, QJsonObject()}});
+    QCOMPARE(broken.status, 409);
+    QVERIFY(!broken.json["message"_L1].toString().contains(server.folder.path()));
+}
+
+// Where ntfy sends is what leaves the network.
+void ApiTest::letsOnlyTheOwnerChangeNtfy()
+{
+    TestServer server;
+    write(server, R"({"ntfy": {"address": "https://ntfy.example/topic", "token": "tk_secret"}})");
+    const QJsonObject before = fileOf(server);
+    const qint64 revision = server.get(u"/settings"_s).json["revision"_L1].toInteger();
+    for (const QJsonObject &ntfy :
+         {QJsonObject{{"address"_L1, "https://ntfy.example/other"_L1}},
+          QJsonObject{{"address"_L1, "https://elsewhere.example/topic"_L1},
+                      {"token"_L1, "tk_other"_L1}},
+          QJsonObject{{"token"_L1, "tk_other"_L1}}, QJsonObject{{"address"_L1, ""_L1}},
+          QJsonObject()}) {
+        // The whole request, so that it changes nothing else either.
+        const auto answer =
+            server.send("PUT", u"/settings"_s,
+                        {{"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}}}, {"ntfy"_L1, ntfy}});
+        QCOMPARE(answer.status, 403);
+        QCOMPARE(answer.json["error"_L1].toString(), u"forbidden"_s);
+    }
+    QCOMPARE(fileOf(server), before);
+    QCOMPARE(server.settings.running().rules, Rules());
+    QCOMPARE(server.get(u"/settings"_s).json["revision"_L1].toInteger(), revision);
+    // The rest is for every machine's UI.
+    QCOMPARE(server.send("PUT", u"/settings"_s, {{"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}}}})
+                 .status,
+             200);
+    const auto answer =
+        asOwner(server, "PUT", u"/settings"_s,
+                {{"ntfy"_L1, QJsonObject{{"address"_L1, "https://ntfy.example/other"_L1}}}});
+    QCOMPARE(answer.status, 200);
+    QCOMPARE(server.settings.running().ntfy.topic, u"other"_s);
+}
+
+void ApiTest::countsEveryChangeOfTheSettings()
+{
+    Script s(u"s1"_s);
+    Event event = s.turn(kNoon);
+    event.accountId = u"0a1b"_s;
+    TestServer server;
+    server.board->apply({event});
+    QSignalSpy told(&server.settings, &SettingsDesk::changed);
+    const auto revision = [&server] {
+        return server.get(u"/settings"_s).json["revision"_L1].toInteger();
+    };
+    const qint64 first = revision();
+    const qint64 id =
+        server.send("POST", u"/categories"_s, {{"name"_L1, "Work"_L1}}).json["id"_L1].toInteger();
+    QCOMPARE(revision(), first + 1);
+    QCOMPARE(server.send("PUT", u"/projects/example/shop/category"_s, {{"category"_L1, id}}).status,
+             204);
+    QCOMPARE(revision(), first + 2);
+    QCOMPARE(server.send("PUT", u"/accounts/0a1b/name"_s, {{"name"_L1, "work"_L1}}).status, 204);
+    const SharedSettings settings = sharedOf(server.get(u"/settings"_s).json);
+    QCOMPARE(settings.revision, first + 3);
+    QCOMPARE(settings.accountNames, (QMap<QString, QString>{{u"0a1b"_s, u"work"_s}}));
+    QCOMPARE(settings.categories, server.board->categories());
+    write(server, "{}");
+    QCOMPARE(server.send("POST", u"/forges/tokens"_s, kGitHub).status, 201);
+    QCOMPARE(revision(), first + 4);
+    QVERIFY(!QJsonDocument(server.get(u"/settings"_s).json).toJson().contains("SECRET"));
+    QCOMPARE(told.count(), 4);
+    // A session's own marks are no setting.
+    QCOMPARE(server.send("PUT", u"/sessions/claude:s1/archived"_s, {{"archived"_L1, true}}).status,
+             204);
+    QCOMPARE(revision(), first + 4);
+
+    // And what was written by hand, at the next start.
+    const auto start = [&server] {
+        return std::make_unique<SettingsDesk>(server.paths, *server.board, server.board.store(),
+                                              TestServer::runningConfig(server.paths),
+                                              SettingsDesk::Hooks());
+    };
+    QCOMPARE(start()->revision(), first + 4);
+    QCOMPARE(start()->revision(), first + 4);
+    QJsonObject file = fileOf(server);
+    file.insert("name"_L1, "Attic"_L1); // not shared
+    write(server, QJsonDocument(file).toJson());
+    QCOMPARE(start()->revision(), first + 4);
+    file.insert("rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}});
+    write(server, QJsonDocument(file).toJson());
+    const auto again = start();
+    QCOMPARE(again->revision(), first + 5);
+    QCOMPARE(again->shared().rules.stuck, 1h);
+}
+
+void ApiTest::givesItsOwnSettingsToItsOwnerAlone()
+{
+    TestServer server;
+    const QString path = u"/settings/own"_s;
+    QCOMPARE(server.get(path).status, 403); // the UI's token of a machine
+    auto answer = asOwner(server, "GET", path);
+    QCOMPARE(answer.status, 200);
+    const quint16 port = server.paths.ports().collector;
+    QCOMPARE(answer.json, (QJsonObject{{"name"_L1, server.settings.running().name},
+                                       {"listen"_L1, "localhost"_L1}, // a test copy's
+                                       {"port"_L1, port},
+                                       {"role"_L1, "primary"_L1},
+                                       {"restart"_L1, false}}));
+    QCOMPARE(OwnSettings::fromJson(answer.json).listen, u"127.0.0.1"_s);
+    QCOMPARE(asOwner(server, "GET", u"/settings"_s).status, 200);
+
+    answer = asOwner(server, "PUT", path, {{"name"_L1, "Attic"_L1}, {"port"_L1, port}});
+    QCOMPARE(answer.status, 200);
+    QCOMPARE(answer.json["name"_L1].toString(), u"Attic"_s);
+    QVERIFY(answer.json["restart"_L1].toBool());
+    QCOMPARE(fileOf(server), (QJsonObject{{"name"_L1, "Attic"_L1}})); // the port as it was
+    answer = asOwner(server, "PUT", path, {{"listen"_L1, "*"_L1}, {"port"_L1, 0}});
+    QCOMPARE(answer.status, 200);
+    QCOMPARE(fileOf(server),
+             (QJsonObject{{"name"_L1, "Attic"_L1}, {"listen"_L1, "*"_L1}, {"port"_L1, 0}}));
+    QCOMPARE(OwnSettings::fromJson(answer.json).listen, QString());
+    QCOMPARE(asOwner(server, "GET", path).json, answer.json);
+    // Back as it runs.
+    answer = asOwner(server, "PUT", path,
+                     {{"name"_L1, server.settings.running().name},
+                      {"listen"_L1, "localhost"_L1},
+                      {"port"_L1, port}});
+    QCOMPARE(answer.status, 200);
+    QVERIFY(answer.json["restart"_L1].toBool()); // the port is in the file now
+
+    const QJsonObject file = fileOf(server);
+    for (const QJsonObject &wrong :
+         {QJsonObject{{"role"_L1, "secondary"_L1}}, QJsonObject{{"name"_L1, ""_L1}},
+          QJsonObject{{"listen"_L1, "nowhere"_L1}}, QJsonObject{{"port"_L1, 70000}},
+          QJsonObject{{"rules"_L1, QJsonObject()}}}) {
+        QCOMPARE(asOwner(server, "PUT", path, wrong).status, 400);
+    }
+    QCOMPARE(fileOf(server), file);
+    QCOMPARE(server.send("PUT", path, {{"name"_L1, "Attic"_L1}}).status, 403);
+    QCOMPARE(fileOf(server), file);
 }
 
 void ApiTest::knowsItsPathsAndMethods()
