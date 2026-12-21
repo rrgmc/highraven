@@ -178,7 +178,7 @@ A secondary always stores events, keeps the states and decides about notices; th
 - **The history of the other computers before that is lost** with the old primary: a secondary has only the sessions of the computers that report to it. A backup of the old collector's folder brings back everything, with its key, and then nobody has to move.
 - A computer that was never told of the secondaries pairs as with any new collector.
 
-*As built* (step 3 of M17): Reporter asks, on its icon and with `highraven-reporter move`, while the old primary is silent; the UI follows the list that Reporter changes. A computer whose collector was a secondary of the old primary gets a token for it at the new one, and the collector, which sees the move in `reporter/collectors.json`, copies from the new one from then on, at once or at its next start: the categories by their IDs, and the marks that waited for the old one go to the new one (step 4). One whose computer has not moved keeps its last copy, read-only. [protocol.md](protocol.md#a-computer-moving) says what is built how.
+*As built* (step 3 of M17): Reporter asks, on its icon and with `highraven-reporter move`, while the old primary is silent; the UI follows the list that Reporter changes. A computer whose collector was a secondary of the old primary gets a token for it at the new one, and the collector, which sees the move in `reporter/collectors.json`, copies from the new one from then on, at once or at its next start: the categories by their IDs, and the marks that waited for the old one go to the new one (step 4). One whose computer has not moved keeps its last copy, read-only. [protocol.md](protocol.md#a-computer-moving) says what is built how, and [install.md](install.md#a-new-primary) the user's steps.
 
 *As built* (step 6 of M15):
 
@@ -229,7 +229,7 @@ What leaves a machine for secondaries is listed in [Security and privacy](design
 
 - A collector gives its tokens for GitHub and GitLab to one kind of caller, a secondary that its owner has allowed, over the connection that is checked by fingerprint. They are then on that computer too, readable by its owner only.
 - A secondary has the names of the computers that are paired with the primary and the hashes of their tokens. A hash lets it recognise a computer, not act as one.
-- A computer that moves ([M17](milestones.md#m17-moving-to-a-new-primary), not built yet) will show its old tokens to the new primary alone, over the connection that is checked by fingerprint. [protocol.md](protocol.md#moving-to-a-new-primary) has the wire and [what could go wrong](protocol.md#what-could-go-wrong).
+- A computer that moves ([M17](milestones.md#m17-moving-to-a-new-primary)) shows its old tokens to the new primary alone, over the connection that is checked by fingerprint. [protocol.md](protocol.md#moving-to-a-new-primary) has the wire and [what could go wrong](protocol.md#what-could-go-wrong).
 - A secondary that takes no other computers listens on loopback alone. A collector that is not a secondary listens on every address, unless its `listen` says otherwise.
 
 ## To check first
