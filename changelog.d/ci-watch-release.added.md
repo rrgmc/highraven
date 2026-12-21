@@ -1,1 +1,0 @@
-A session that pushes a tag, such as a release, shows the tag on its repository's line with the checks it set off, and a failure of them notifies. GitHub and GitLab are asked about it for six hours after the push.

@@ -1,2 +1,0 @@
-- **Make This the Primary…** on the page **Collector** of a secondary: for when the primary is gone for good, this computer's collector stops copying, keeps its sessions, settings, categories and tokens for GitHub and GitLab, and becomes the primary, with settings that can be changed again. The other computers pair with it as with any new collector.
-- A secondary that its primary took back or removed says so on the page **Collector** and in the menu, with what can be done: turn it Off, or make it the primary.

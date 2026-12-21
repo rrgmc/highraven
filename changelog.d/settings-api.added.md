@@ -1,1 +1,0 @@
-- The collector's settings can be read and changed through its API, `/settings` and `/settings/own`, and its live stream says when they change. Its settings window uses them, so it works with a collector in another process too.

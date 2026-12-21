@@ -1,1 +1,0 @@
-- An Hours panel chooses what it counts, in its card Time: working, or working and waiting for my answer (a wait for 30 minutes at most), with or without the time while only subagents run, and which sessions an hour lists. Two Hours panels can count differently.
