@@ -68,7 +68,8 @@ public:
     State state() const { return m_state; }
     // Why it is not open, for the log and the settings window; empty while it is.
     QString error() const { return m_error; }
-    // Away because the primary is a secondary that takes no other computers now.
+    // Away because the primary is a secondary itself: one that takes no other computers now, or
+    // one that answers its stream 409 read_only (docs/protocol.md, "A secondary's token").
     bool isAtASecondary() const;
     // TakenBack because this computer was removed from the primary.
     bool isRemoved() const { return m_isRemoved; }
@@ -107,8 +108,10 @@ private:
     std::unique_ptr<CollectorLink> m_link;
     QByteArray m_token; // that the link uses
     QPointer<PinnedReply> m_reply;
-    int m_status = 0;      // of the reply, once it has one
-    bool m_isFirst = true; // no message has come on it yet
+    int m_status = 0;          // of the reply, once it has one
+    bool m_isFirst = true;     // no message has come on it yet
+    QByteArray m_refusal;      // what a reply that is no stream says, such as its error
+    bool m_isReadOnly = false; // the last one said read_only
     EventStreamParser m_parser;
     QTimer m_firstAnswer;
     QTimer m_retry;

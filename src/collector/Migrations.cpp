@@ -189,6 +189,13 @@ const QList<QStringList> &migrations()
             "    collector_fingerprint TEXT NOT NULL"
             ")"_s,
         },
+        // 9 (M16). Whether a session had an event from another computer's token, which a
+        // secondary never sends or takes the marks of (docs/one-app.md, "A secondary for other
+        // computers"): a name says less, as two computers can have the same one. Sessions of
+        // before have none; a secondary did not take other computers before this version.
+        {
+            u"ALTER TABLE sessions ADD COLUMN other_computer INTEGER NOT NULL DEFAULT 0"_s,
+        },
     };
     return steps;
 }

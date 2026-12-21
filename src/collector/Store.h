@@ -46,6 +46,7 @@ public:
         QJsonObject base;          // SessionTimeline::toBase(), or empty
         QHash<QString, Time> told; // see setTold()
         Marks marks;
+        bool isOtherComputers = false; // see setOtherComputers()
     };
 
     // Several changes that are made together or not at all. Without commit() they are undone.
@@ -73,6 +74,9 @@ public:
     void setArchived(const QString &id, bool archived, Time unarchivedAt);
     void setSessionCategory(const QString &id, bool isManual, qint64 categoryId);
     void setMarks(const QString &id, const Marks &marks);
+    // The session had an event from another computer's token, not from the collector's own
+    // computer. It stays so.
+    void setOtherComputers(const QString &id);
     // The number of a change of marks, one more than the last one given.
     qint64 nextMarkNumber();
     // The last one given; 0 before the first.

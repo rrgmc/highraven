@@ -35,7 +35,7 @@ private:
     bool isRefused(const Access &access) const;
     HttpResponse pair(const HttpRequest &request);
     HttpResponse route(const HttpRequest &request, const Access &access);
-    HttpResponse addEvents(const HttpRequest &request);
+    HttpResponse addEvents(const HttpRequest &request, const Access &access);
     HttpResponse noticeRoute(const HttpRequest &request, const Access &access);
     HttpResponse openStream(const HttpRequest &request, const Access &access);
     HttpResponse follow(const HttpRequest &request, const Access &access);
