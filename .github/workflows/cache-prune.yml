@@ -3,11 +3,11 @@ name: Cache prune
 # Deletes master's compiler caches that a newer one replaced. Each run on master saves one under a
 # new key (ccache-<name>-<time or run>), and the newest is the only one that a run looks for. The
 # Windows one alone is about 450 MB: kept, they filled the repository's 10 GB and pushed the
-# sanitizers' caches out. macOS's is saved by macos-daily.yml, as a push to master builds no macOS:
-# its newest is kept like the others. To see them: gh cache list --ref refs/heads/master --key ccache-
+# sanitizers' caches out. macOS's is saved by CI's daily refresh run, as a push to master builds no
+# macOS: its newest is kept like the others. To see them: gh cache list --ref refs/heads/master --key ccache-
 on:
   workflow_run:
-    workflows: [CI, Sanitizers, macOS daily]
+    workflows: [CI, Sanitizers]
     types: [completed]
     branches: [master]
   workflow_dispatch:
