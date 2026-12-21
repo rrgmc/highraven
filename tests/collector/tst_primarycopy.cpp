@@ -11,6 +11,7 @@
 #include "support/TestFolder.h"
 #include "support/Wait.h"
 
+#include <QDateTime>
 #include <QFile>
 #include <QHttpServerRequest>
 #include <QHttpServerResponder>
@@ -130,6 +131,30 @@ public:
         return done;
     }
 
+    // This computer moves from its primary to `to`, as Reporter does after its user's yes
+    // (docs/protocol.md, "A computer moving").
+    bool move(const Fingerprint &from, const KnownCollector &to) const
+    {
+        QString error;
+        bool isThere = false;
+        const bool done = PairedList(m_paths).change(
+            [&](PairedList::Content &list) {
+                isThere = list.moveTo(from, to, QDateTime::currentDateTimeUtc());
+            },
+            &error);
+        if (!done)
+            qWarning("%s", qPrintable(error));
+        return done && isThere;
+    }
+    // Also with a token for this collector, from another primary.
+    bool pairWith(const KnownCollector &other) const
+    {
+        QString error;
+        return PairedList(m_paths).change([&other](PairedList::Content &list) { list.add(other); },
+                                          &error);
+    }
+
+    const AppPaths &paths() const { return m_paths; }
     QJsonObject copy() const { return m_collector->status()["copy"_L1].toObject(); }
     QJsonObject marks() const { return m_collector->status()["marks"_L1].toObject(); }
     // Its primary's machines, as it keeps them.
@@ -227,6 +252,27 @@ private:
     TlsTestServer m_server;
 };
 
+// The new primary as this computer knows it, with a token for its collector there.
+KnownCollector newPrimary(const TestServer &laptop, const QByteArray &token)
+{
+    KnownCollector known;
+    known.id = testIdentity(u"new primary"_s).fingerprint();
+    known.name = u"Laptop"_s;
+    known.reporterToken = "new-reporter-token";
+    known.uiToken = "new-ui-token";
+    known.collectorToken = token;
+    known.last = HostPort{u"127.0.0.1"_s, laptop.server.port()};
+    return known;
+}
+
+// The new primary: a collector in this process with a key of its own.
+std::unique_ptr<TestServer> startNewPrimary()
+{
+    return std::make_unique<TestServer>(LiveStream::Timing(), QTimeZone::UTC,
+                                        QtHttpServer::Limits(), quint16(0),
+                                        testIdentity(u"new primary"_s));
+}
+
 QJsonObject goodSet()
 {
     return {{"revision"_L1, 3},
@@ -259,6 +305,9 @@ private slots:
     void sendsAndTakesMarks();
     void saysThatItsPrimaryIsASecondary();
     void saysThatItsPrimaryIsASecondaryThatTakesOthers();
+    void followsItsComputerToANewPrimary();
+    void keepsItsCopyWhileItsComputerHasNotMoved();
+    void followsAtItsNextStart();
 };
 
 void PrimaryCopyTest::copiesFromItsPrimary()
@@ -488,6 +537,194 @@ void PrimaryCopyTest::saysThatItsPrimaryIsASecondaryThatTakesOthers()
     QVERIFY2(laptop.copy()["connection_error"_L1].toString().contains("secondary itself"_L1),
              qPrintable(laptop.copy()["connection_error"_L1].toString()));
     QVERIFY(laptop.categories().isEmpty());
+}
+
+// docs/protocol.md, "The secondaries move": this computer moves from Home to the one that took its
+// place, and its collector, a secondary of Home, copies from that one from then on. Categories by
+// their IDs, marks that waited for Home, and the new one's marks and list of machines.
+void PrimaryCopyTest::followsItsComputerToANewPrimary()
+{
+    auto home = std::make_unique<TestServer>(TestServer::Config{"{}"});
+    const Fingerprint homeId = TestServer::identity().fingerprint();
+    const qint64 garden =
+        home->send("POST", u"/categories"_s, {{"name"_L1, "Garden"_L1}}).json["id"_L1].toInteger();
+    const qint64 work =
+        home->send("POST", u"/categories"_s, {{"name"_L1, "Work"_L1}}).json["id"_L1].toInteger();
+    QVERIFY(garden > 0 && work > 0);
+    QVERIFY(home->machines.allowSecondary(1, true));
+    const auto allowed = home->machines.askSecondary(1);
+    QVERIFY(allowed && allowed->isAllowed);
+
+    const Time at = now();
+    home->board.setTime(at);
+    Script one(u"one"_s), two(u"two"_s), three(u"three"_s);
+    const QList<Event> events{one.start(at), two.start(at), three.start(at)};
+    home->board->apply(events);
+    QJsonArray posted;
+    for (const Event &event : events)
+        posted.append(event.toJson());
+    Secondary desk(homeId, home->server.port(), allowed->token);
+    desk.start();
+    QCOMPARE(desk.send("POST", "/events", {{"events"_L1, posted}}), 200);
+    WAIT_FOR(desk.state() == "copied"_L1);
+    // Marks made on Home, so that the numbers of its GET /marks are past those of the new one.
+    for (const qint64 category : {work, garden, work}) {
+        QCOMPARE(home->send("PUT", u"/sessions/claude:two/category"_s, {{"category"_L1, category}})
+                     .status,
+                 204);
+    }
+    WAIT_FOR(desk.session(two.key())["category"_L1]["id"_L1].toInteger() == work &&
+             !desk.marks()["synced_at"_L1].toString().isEmpty());
+    const QString copiedAt = desk.file()["primary"_L1]["copied_at"_L1].toString();
+    QVERIFY(!copiedAt.isEmpty());
+
+    // Home is lost. A mark made on the desk meanwhile waits for it.
+    home.reset();
+    WAIT_FOR(desk.state() == "waiting"_L1);
+    QCOMPARE(desk.send("PUT", "/sessions/claude:one/archived", {{"archived"_L1, true}}), 204);
+
+    // The laptop's collector was made the primary: it has Home's categories with their IDs, and
+    // one was renamed there since. The desk's sessions have reached it.
+    const auto laptop = startNewPrimary();
+    QCOMPARE(laptop->send("POST", u"/categories"_s, {{"name"_L1, "Garden"_L1}})
+                 .json["id"_L1]
+                 .toInteger(),
+             garden);
+    QCOMPARE(
+        laptop->send("POST", u"/categories"_s, {{"name"_L1, "Work"_L1}}).json["id"_L1].toInteger(),
+        work);
+    QCOMPARE(laptop->send("PATCH", u"/categories/%1"_s.arg(work), {{"name"_L1, "Job"_L1}}).status,
+             200);
+    laptop->board.setTime(at);
+    laptop->board->apply(events);
+    QVERIFY(laptop->machines.allowSecondary(1, true));
+    const auto given = laptop->machines.askSecondary(1);
+    QVERIFY(given && given->isAllowed);
+    // A mark made there before the desk's collector follows, numbered below Home's last one.
+    laptop->board.setTime(now() + 1min);
+    QCOMPARE(
+        laptop->send("PUT", u"/sessions/claude:three/category"_s, {{"category"_L1, garden}}).status,
+        204);
+
+    // The desk moves, with a token for its collector.
+    const KnownCollector moved = newPrimary(*laptop, given->token);
+    QVERIFY(desk.move(homeId, moved));
+    WAIT_FOR(desk.copy()["primary"_L1] == "Laptop"_L1 && desk.state() == "copied"_L1);
+    const QJsonObject primary = desk.file()["primary"_L1].toObject();
+    QCOMPARE(primary["name"_L1].toString(), u"Laptop"_s);
+    QCOMPARE(primary["fingerprint"_L1].toString(), moved.id.toString());
+    QVERIFY(primary["copied_at"_L1].toString() >= copiedAt);
+    QCOMPARE(desk.ask("/settings")["primary"_L1]["name"_L1].toString(), u"Laptop"_s);
+    // By their IDs: the session keeps its category, renamed.
+    QCOMPARE(desk.categories(), laptop->board->categories().categories);
+    QCOMPARE(desk.session(two.key())["category"_L1]["id"_L1].toInteger(), work);
+    QCOMPARE(desk.session(two.key())["category"_L1]["name"_L1].toString(), u"Job"_s);
+
+    // The mark that waited for Home reaches the laptop, once.
+    WAIT_FOR(laptop->board->session(one.key()).archived);
+    WAIT_FOR(!desk.marks()["synced_at"_L1].toString().isEmpty() &&
+             desk.marks()["error"_L1].toString().isEmpty());
+    const QList<SessionMark> taken = laptop->board->marksAfter(0, u"laptop"_s).marks;
+    QCOMPARE(std::ranges::count_if(taken,
+                                   [&one](const SessionMark &mark) {
+                                       return mark.session == one.key() &&
+                                              mark.kind == SessionMark::Kind::Archived;
+                                   }),
+             1);
+    // The laptop's own marks are numbered anew: all of them reach the desk.
+    QCOMPARE(laptop->board->marksAfter(0, u"laptop"_s).newest, 2);
+    WAIT_FOR(desk.session(three.key())["category"_L1]["id"_L1].toInteger() == garden);
+    QCOMPARE(desk.session(two.key())["category"_L1]["id"_L1].toInteger(), work);
+
+    // Its list of machines, in place of Home's, and it is named there.
+    WAIT_FOR(desk.primaryMachines() && desk.primaryMachines()->primary.id == moved.id);
+    const QList<Successor> named{{u"Laptop"_s, Secondary::key()}};
+    WAIT_FOR(laptop->machines.successors().successors == named);
+
+    // A change on the laptop arrives, and one on the desk is refused.
+    QCOMPARE(
+        laptop->send("PUT", u"/settings"_s, {{"rules"_L1, QJsonObject{{"stuck"_L1, "45m"_L1}}}})
+            .status,
+        200);
+    WAIT_FOR(desk.ask("/settings")["rules"_L1]["stuck"_L1].toString() == "45m"_L1);
+    QCOMPARE(desk.send("POST", "/categories", {{"name"_L1, "Mine"_L1}}), 409);
+}
+
+// docs/protocol.md, "The secondaries move": while this computer has not moved, its collector goes
+// on with its last copy from Home, read-only, as when Home is offline; also when it is paired with
+// the new primary. Moved with no token for its collector, it says so. With one, it follows.
+void PrimaryCopyTest::keepsItsCopyWhileItsComputerHasNotMoved()
+{
+    auto home = std::make_unique<TestServer>(TestServer::Config{"{}"});
+    const Fingerprint homeId = TestServer::identity().fingerprint();
+    QCOMPARE(home->send("POST", u"/categories"_s, {{"name"_L1, "Work"_L1}}).status, 201);
+    QCOMPARE(home->send("POST", u"/forges/tokens"_s, kGitHub).status, 201);
+    QVERIFY(home->machines.allowSecondary(1, true));
+    const auto allowed = home->machines.askSecondary(1);
+    QVERIFY(allowed && allowed->isAllowed);
+    Secondary desk(homeId, home->server.port(), allowed->token);
+    desk.start();
+    WAIT_FOR(desk.state() == "copied"_L1);
+    const QList<Category> categories = desk.categories();
+
+    home.reset();
+    const auto laptop = startNewPrimary();
+    QVERIFY(laptop->machines.allowSecondary(1, true));
+    const auto given = laptop->machines.askSecondary(1);
+    QVERIFY(given && given->isAllowed);
+    const KnownCollector other = newPrimary(*laptop, given->token);
+    QVERIFY(desk.pairWith(other));
+    WAIT_FOR(desk.state() == "waiting"_L1);
+    // Only to see that nothing happens.
+    QVERIFY(!waitUntil([&desk] { return desk.copy()["primary"_L1] != "Home"_L1; }, 1s));
+    QCOMPARE(desk.state(), u"waiting"_s);
+    QCOMPARE(desk.categories(), categories);
+    QCOMPARE(desk.file()["forges"_L1].toArray(), QJsonArray{kGitHub});
+    QCOMPARE(desk.file()["primary"_L1]["fingerprint"_L1].toString(), homeId.toString());
+    QCOMPARE(desk.send("POST", "/categories", {{"name"_L1, "Mine"_L1}}), 409);
+    QVERIFY(laptop->machines.successors().successors.isEmpty());
+
+    // Moved, but with no token for its collector: it says so, and keeps its copy.
+    KnownCollector withoutToken = other;
+    withoutToken.collectorToken.clear();
+    {
+        QString error;
+        QVERIFY(PairedList(desk.paths())
+                    .change(
+                        [&](PairedList::Content &list) {
+                            list.remove(other.id);
+                            list.add(withoutToken);
+                        },
+                        &error));
+    }
+    QVERIFY(desk.move(homeId, withoutToken));
+    WAIT_FOR(desk.state() == "no_token"_L1);
+    QVERIFY2(desk.copy()["error"_L1].toString().contains("moved from \"Home\" to \"Laptop\""_L1),
+             qPrintable(desk.copy()["error"_L1].toString()));
+    QCOMPARE(desk.categories(), categories);
+    QCOMPARE(desk.file()["forges"_L1].toArray(), QJsonArray{kGitHub});
+
+    // The token arrives, as after a yes on the laptop: it follows.
+    QVERIFY(desk.giveToken(given->token));
+    WAIT_FOR(desk.copy()["primary"_L1] == "Laptop"_L1 && desk.state() == "copied"_L1);
+    QCOMPARE(desk.file()["primary"_L1]["fingerprint"_L1].toString(), other.id.toString());
+}
+
+// A computer that moved while its collector was off: the collector follows as it starts.
+void PrimaryCopyTest::followsAtItsNextStart()
+{
+    const auto laptop = startNewPrimary();
+    QCOMPARE(laptop->send("POST", u"/categories"_s, {{"name"_L1, "Work"_L1}}).status, 201);
+    QVERIFY(laptop->machines.allowSecondary(1, true));
+    const auto given = laptop->machines.askSecondary(1);
+    QVERIFY(given && given->isAllowed);
+    const Fingerprint homeId = TestServer::identity().fingerprint();
+    Secondary desk(homeId, 1, "hrc_home");
+    QVERIFY(desk.move(homeId, newPrimary(*laptop, given->token)));
+    desk.start();
+    WAIT_FOR(desk.copy()["primary"_L1] == "Laptop"_L1 && desk.state() == "copied"_L1);
+    QCOMPARE(desk.categories(), laptop->board->categories().categories);
+    QCOMPARE(desk.file()["primary"_L1]["name"_L1].toString(), u"Laptop"_s);
 }
 
 QTEST_GUILESS_MAIN(PrimaryCopyTest)

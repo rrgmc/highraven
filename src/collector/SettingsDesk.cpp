@@ -1,6 +1,8 @@
 #include "collector/SettingsDesk.h"
 
 #include "collector/Board.h"
+#include "platform/core/PrivateFiles.h"
+#include "platform/core/PrivateWrite.h"
 
 #include <QCryptographicHash>
 #include <QJsonDocument>
@@ -245,6 +247,29 @@ void SettingsDesk::takeCopy(const CollectorConfig &copied)
     m_running.forges = copied.forges;
     m_running.primary = copied.primary;
     noteChange();
+}
+
+bool SettingsDesk::followPrimary(const Fingerprint &id, const QString &name, QString &error)
+{
+    if (!m_running.isSecondary() || !m_running.primary)
+        return true;
+    m_running.primary->fingerprint = id;
+    m_running.primary->name = name;
+    const auto file = CollectorConfig::read(m_paths, error);
+    bool isWritten = false;
+    if (file) {
+        QJsonObject next = *file;
+        QJsonObject primary = next.value("primary"_L1).toObject();
+        primary.insert("name"_L1, name);
+        primary.insert("fingerprint"_L1, id.toString());
+        next.insert("primary"_L1, primary);
+        isWritten = CollectorConfig::fromJson(m_paths, next, error) &&
+                    ensurePrivateFolder(m_paths.dataFolder(App::Collector), &error) &&
+                    writePrivateFile(m_paths.configFile(App::Collector),
+                                     QJsonDocument(next).toJson(), &error);
+    }
+    noteChange();
+    return isWritten;
 }
 
 void SettingsDesk::setCopy(const SharedSettings::Copy &copy)
