@@ -593,3 +593,235 @@ Reporter and the UI pair with the collector beside them without any step. Each t
 - `hrr_` (Reporter's), `hru_` (the UI's) or `hrc_` (the collector's of [a secondary](#a-secondarys-token)), and 32 secure random bytes as 43 characters of base64url. Reporter's sends events, and reads and claims notices; the UI's reads and changes everything; the third reads what a secondary copies. What a token may do comes from the collector's list, never from its first letters. Removing a machine revokes all of them.
 - The collector keeps `sha256:` and the hash in hexadecimal, never the token. A token is too long to guess, so it needs no salt and no slow hash. Hashes are compared in constant time.
 - On the machine, tokens are in files that only the user can read. They are never in a log or on a command line.
+
+## Moving to a new primary
+
+When [the primary is gone for good](one-app.md#when-the-primary-is-gone-for-good), or the collector moves to another computer, a secondary becomes the primary, and every computer moves to it after a yes, without pairing again ([M17](milestones.md#m17-moving-to-a-new-primary)). Design, not built yet: the requests below join [the API](#api) and [the table of tokens](#a-secondarys-token) as they are built.
+
+**One rule holds it together: a computer trusts a new primary only on the old primary's word,** given over the connection that is checked by the old one's fingerprint, with the computer's own token. The old primary says it while it is there, as the list of its secondaries, or when it steps down, as `moved`. Nothing that arrives later from anyone else adds a collector to that word.
+
+The names below: **Home** is the old primary, **Laptop** a secondary of it that becomes the primary, **Desk** another computer paired with Home.
+
+### What the old primary prepares
+
+**A secondary names its collector.** The primary knows a machine, not the key of the collector on it. So a secondary's collector sends `PUT /machines/this/collector` with its token, `{"name": "Laptop", "fingerprint": "…"}`, as it opens each copy, before anything else. The answer is 204.
+
+- Nothing proves that the sender holds that key, and nothing needs to: only the secondary's token can name it, which the owner gave, and every computer checks the key over HTTPS before it sends anything there. *Why no proof of the key:* a token holder that names a key of somebody else gains nothing that its own key would not give it.
+- **Only a secondary that has named its collector is announced.** It named it as it opened its first copy, when it also got the list of machines below, so no computer knows a successor that cannot take it in.
+
+**To each computer, the secondaries.** `GET /successors`, with Reporter's or the UI's token:
+
+```jsonc
+{
+  "revision": 1766311200000,   // the revision of both lists, below
+  "successors": [{"name": "Laptop", "fingerprint": "…"}]
+}
+```
+
+- **Who is in it:** every machine that may be a secondary now (`allowed`), holds a token for it, and has named its collector. One taken back or removed leaves it at once.
+- **How a computer hears of a change:** `GET /healthz` with a valid token of a machine also answers `"successors": <revision>`. Reporter asks it every 5 to 30 s anyway, and asks `GET /successors` when the revision is greater than the one it keeps.
+- **Where it is kept:** in `reporter/collectors.json`, with that collector's entry and its revision, so Reporter, the UI and the commands share it. Reporter fetches it; the UI only reads it.
+- *Why no address:* an address that a laptop had once is seldom right later. Discovery finds it at home, and elsewhere the address is typed in **Connect to a Collector…**, as for pairing.
+
+**To each secondary, the machines.** `GET /successors/machines`, with a secondary's token alone:
+
+```jsonc
+{
+  "revision": 1766311200000,
+  "primary": {"name": "Home", "fingerprint": "…"},
+  "machines": [{
+    "name": "Desk",
+    "reporter_token": "sha256:…", "ui_token": "sha256:…", // the hashes the primary keeps
+    "local": false,              // the primary's own computer
+    "secondary": true,           // it may be a secondary now
+    "collector": {"name": "Desk", "fingerprint": "…"} // a secondary's, once named
+  }]
+}
+```
+
+- **Every machine that is paired now,** the primary's own and the secondary's own too. Removed ones are left out. The hashes of a secondary's own token are not in it: a computer proves itself with the other two.
+- **The secondary asks it** at the start of each copy, and again at each `successors` event on its stream, which comes whenever the revision grows. It keeps it in its database, readable by its owner only, and **accepts nobody by it** while it is a secondary.
+- **Taken back or removed,** it deletes the list with the copied tokens for GitHub and GitLab.
+
+**The revision** grows with every change of either list: a machine paired or removed, a secondary allowed or taken back, or a collector that names itself anew. It is the primary's clock in milliseconds at the change, or one more than the last revision when that is greater, and it is kept in the primary's database.
+
+- **A list replaces another only with a greater revision from the same fingerprint.** So an answer that was delayed, or a collector brought back from a backup, never puts back a secondary that was taken back. *Why the clock:* a backup restores an old counter, but the next change after it still gets a revision greater than any it gave before.
+- A last-heard time, a name of an account or a setting changes neither list, and no revision.
+
+| Request | Reporter's | the UI's | the owner's | a secondary's | no token |
+|---|---|---|---|---|---|
+| `GET /successors` | yes | yes | yes | no | no |
+| `GET /successors/machines` | no | no | no | yes | no |
+| `PUT /machines/this/collector` | no | no | no | yes | no |
+| `POST /machines/this/primary` ([stepping down](#stepping-down)) | no | no | no | yes | no |
+| `PUT /machines/{id}/primary` | no | no | yes | no | no |
+| `POST /move`, on a collector that took another's place | | | | | yes |
+
+A collector that is a secondary answers `GET /successors` with an empty list: only a primary has successors.
+
+### A computer moving
+
+**Make This the Primary…** on Laptop writes `"replaces": {"name": "Home", "fingerprint": "…", "since": "…"}` in its `config.json` with the role `primary`, and starts it again on the network. From then on its `GET /healthz`, which needs no token, answers `"replaces"` too. Its own computer moves at once, as the click was its yes. When Home still answers, it is [asked to step down](#stepping-down) first.
+
+**Finding it.** While Home does not answer Desk, Desk already looks for it by [discovery](collector.md#discovery) once a minute. It now also looks at answers with a fingerprint from Home's list of successors, or the one that Home named in `moved`. For one, it connects over HTTPS to that fingerprint, sends no token, and asks `GET /healthz`. It goes on only when `replaces` names Home's fingerprint. An address typed in **Connect to a Collector…** whose fingerprint is a successor of a collector in the list leads to the same, not to pairing.
+
+**The question,** in Reporter's app and in the UI, or `highraven-reporter move` without a screen: "Laptop is the new primary, in place of Home. Use it from now on?" The names are those of Desk's list, never those the other side sends.
+
+- **Only while Home is silent,** as [the main collector](design.md#the-main-collector) counts silence, or when Home says `moved`. While Home answers as before, a claim is never shown.
+- **Not now** keeps Home, and asks again at the next start, or after a day while Home stays silent.
+- **One move for each old primary.** Once Desk has moved, other claims in place of Home are ignored, unless the one it moved to steps down and names another with `moved`.
+
+**The exchange.** One `POST /move` to Laptop, over HTTPS checked by Laptop's fingerprint, with no token. It is under the 4 KB that a request without a token may have.
+
+| From the computer | What |
+|---|---|
+| `version` | 1 |
+| `replaces` | Home's fingerprint |
+| `name` | the computer's name |
+| `reporter_token`, `ui_token` | its tokens for Home, both: the proof |
+| `key` | 32 random bytes, new for this move: asking again with it after a lost answer gets the same tokens |
+| `secondary` | `true` when its collector is a secondary of Home, to get a token for that too |
+| `others` | other collectors that said they replace Home, `[{"name", "fingerprint", "since"}]`, for [two new primaries](#two-secondaries-that-both-became-the-primary) |
+
+Laptop checks, in this order:
+
+1. it replaces that fingerprint, or 404 `not_replacing`;
+2. both hashes are of the same machine in its list from Home, which has not moved, or 403 `not_known`;
+3. that machine has not moved before, or 409 `moved_already`. The same `key` within two minutes is no second move: it gets the same answer, kept in memory, as `collect` does in pairing.
+
+Then, in one transaction, it adds the machine to its own list with new tokens, keeps its name, lets it be a secondary when the list says so or when it is Home's own computer (`local`), and marks the entry as moved. *Why Home's own:* it held every setting already, and becomes a secondary when it [steps down](#stepping-down). The answer is `{"reporter_token", "ui_token"}`, with `collector_token` when it asked for one and may have it.
+
+- **A computer that is paired with Laptop already,** as Laptop's own one, or one that [reports to it](one-app.md#a-secondary-for-other-computers), sends its UI token for Laptop as well. Laptop marks the entry as moved, keeps the machine it has, and answers `{"paired_already": true}`, with `collector_token` when it may have one.
+- *Why new tokens:* the old ones were shown to Laptop, and may still work at Home.
+- *Why no window to move in, as pairing has:* nothing can be tried without two tokens of 32 bytes, so there is nothing to guess, and the guard's limits for requests without a token stand.
+
+**Afterwards, on the computer,** in one change of `reporter/collectors.json`:
+
+- Laptop takes Home's place in the list, the main one when Home was, with the new tokens and the address it answered on.
+- Home leaves the list, but its tokens and its list of successors are kept aside for 30 days, for [two new primaries](#two-secondaries-that-both-became-the-primary), and used for nothing else.
+- **What waited for Home goes to Laptop:** Home's queue is sent to Laptop after Laptop's own, and then deleted. Events that Laptop has already are ignored by their IDs.
+- When its collector was a secondary of Home, it now [copies from Laptop](#the-secondaries-move).
+
+**On the new primary,** **Paired Machines…** shows the entries of the list that have not moved, as "from Home, has not moved yet", with **Remove**. They wait with no time limit. *Why:* a computer that is seldom on should not have to pair again, and the user sees which never came.
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `bad_request` | malformed |
+| 403 | `not_known` | the tokens are not both of one machine of the old primary that waits to move |
+| 404 | `not_replacing` | this collector did not take that one's place |
+| 409 | `moved_already` | that machine has moved already. The computer says so, and offers to pair again |
+| 426 | `protocol_version` | another version of moving; `version` is the collector's |
+| 500 | `store` | it could not be stored, and the computer is no further: try again |
+
+### The secondaries move
+
+A secondary of Home on Desk moves with Desk: Desk's yes is for its collector too.
+
+- When Desk's list has Laptop in Home's place with a token for its collector, Desk's collector takes Laptop for its `primary` in `config.json`, and copies from it from then on. The first copy from Laptop is taken whole, whatever its revision.
+- It asks Laptop for `GET /successors/machines` as from any primary, and deletes the list it had from Home.
+- Laptop took Home's category IDs when it copied, so a session's category means the same.
+- A secondary whose computer has not moved goes on with its last copy from Home, as when Home is offline.
+
+### Stepping down
+
+**While Home still answers,** Laptop asks it first. **Make This the Primary…** sends `POST /machines/this/primary` with Laptop's token at Home, `{"since": null}`, and waits.
+
+- Home asks its owner: "Laptop asks to become the primary in place of this one. This one then becomes its secondary. Step down?" Without a screen, `highraven-collector step-down <number or name>`. The answer is `PUT /machines/{id}/primary` with `{"allow": true, "then": "secondary"}`, or `"off"`, or `{"allow": false}`.
+- *Why the old one's yes:* a secondary on a stolen laptop must not be able to push every computer away from a primary that works.
+- Laptop asks again to learn the answer: `{"state": "asked"}`, `"refused"`, or `{"state": "stepped_down", "primary": {"name", "fingerprint"}}`. A no leaves Laptop a secondary, and says so. When Home stops answering meanwhile, Laptop offers to become the primary anyway, as below.
+- **The first yes counts.** A second secondary that asks later is answered `stepped_down` with the first one's name, and stays a secondary.
+
+With the yes, Home:
+
+1. grows the revision one last time, and Laptop fetches that list before it becomes the primary;
+2. writes `"replaced_by": {"name", "fingerprint", "since"}` in its `config.json`;
+3. answers 409 `read_only`, naming Laptop as `primary`, to every change of a setting;
+4. answers every token of a machine but a secondary's, on every request and on `GET /healthz`, with 401 `moved` and `primary`, and ends their streams with `moved`. Laptop's token still opens `GET /successors/machines`, for that last list;
+5. moves its own computer at once, as the yes was its owner's, and becomes a secondary of Laptop, or Off.
+
+A collector with no Reporter beside it, as on a server, has no computer that could move, so it can only be turned off.
+
+**When Home comes back later,** Laptop, which looks for Home's last addresses and its fingerprint in discovery once a minute for 30 days, sends it `POST /machines/this/primary` with its token at Home and `{"since": "…"}`: it took its place then.
+
+- Home at once takes no changes of its settings, as in 3 above, and asks on its own computer: "Laptop took the place of this one on 21 December. Make this a secondary of Laptop, or turn it off?" There is no third answer: a no would make two roots.
+- After the answer it does 4 and 5 above. Until then its computers that have not moved still send it events, which it takes and keeps.
+- **Two that say so** ([below](#two-secondaries-that-both-became-the-primary)): Home names the one that is first by the rule there, and answers the other `stepped_down` with that one's name.
+
+| Status | Code | When |
+|---|---|---|
+| 401 | `moved` | this collector stepped down; `primary` has the `name` and `fingerprint` of the one that took its place. The machine moves there after its user's yes, and stays paired here meanwhile |
+
+The stream gets `moved` too, with `primary`, and ends: the client must not try again with this token.
+
+### What could go wrong
+
+#### A secondary that was taken back
+
+Taken back, or its machine removed, a secondary that still holds the list of machines could make itself the primary and ask every computer to move to it.
+
+- **Home's word changes first.** The revision grows at once: computers leave it out of their list of successors at their next look, within 30 s while they reach Home, and do not even connect to it. Its token gets 401 `revoked` or `removed`, its stream ends, and an honest one deletes the list with the copied tokens.
+- **A computer only moves while Home is silent.** While Home answers, a claim is not shown at all.
+- **Its word does not reach Home:** a revoked token cannot ask Home to step down, nor tell it that it was replaced.
+- **What remains:** a computer that missed the change, offline from before it until Home was lost, still has the old list. It shows the question, and only a yes moves it. A removed secondary that kept its list also recognises the machines that it had. The user sees it as a question naming a collector that was taken back, and as a machine with an old date in **Paired Machines…** there.
+
+#### Two secondaries that both became the primary
+
+Laptop and a secondary on Desk are both made the primary while Home is gone, before either knows of the other. Each takes some of the computers: two roots.
+
+- **Prevented where it can be.** **Make This the Primary…** names the other secondaries from the list, and says to do it on one alone. While Home answers, it steps down to one only.
+- **How a computer decides.** It moves once for each old primary. When it has seen both claims, the question offers the first by this rule, and names the other: the earlier `since`, and for the same `since` the smaller fingerprint. *Why:* both sides decide alone, from the same two values, and agree with no exchange that could fail; and the earlier one has had longer to gather computers.
+- **How the loser learns.** Each new primary has the other's fingerprint in its list of machines, and looks for it as for Home, once a minute for 30 days. When they reach each other, `GET /healthz` gives each the other's `since`. A computer that saw both names the other in `others` when it moves, which the winner shows. And Home, back, names the winner to both.
+- **What the loser does:** as an old primary that is told ([above](#stepping-down)): it takes no changes, asks on its computer whether to be a secondary of the winner or Off, and then answers `moved` naming the winner. Its computers move to the winner with `replaces` naming Home, and Home's tokens that they kept aside, and the loser leaves their list. The winner still has those machines as "has not moved yet".
+- **What remains:** the sessions that the loser took in between stay there, and the winner never gets them. Two that never reach each other, and with no computer that saw both, stay two roots: each shows in **Paired Machines…** the computers of Home that never came, and the user turns one off.
+
+#### An old token used again
+
+- **The proof again.** It goes only over HTTPS checked by the new primary's fingerprint, so nobody on the network sees it. Laptop takes it once: a second move with the same tokens is 409 `moved_already`, unless it comes with the same `key` within two minutes, which only the computer knows.
+- **A token captured before,** as from a computer's disk, works as well as it does today at Home: the thief can move in that computer's place first. The real computer then gets `moved_already`, and the user sees it, pairs again, and removes the other machine.
+- **A token of a removed machine.** Its hashes leave the list at the next revision, so a secondary that has copied since refuses it with `not_known`. A computer that Home removed also does not ask: it moves only from a collector that has not removed it. What remains is a secondary that was offline from before the removal until it became the primary.
+- **The tokens shown to Laptop.** Laptop learns the old tokens, which still work at Home until it is told. Laptop is a secondary that the owner allowed, which has the tokens for GitHub and GitLab already, and Home is told as soon as Laptop reaches it. After that Home answers them only with `moved`.
+- **Laptop's own token at Home** opens only what a secondary copies, stepping down and naming its collector. Once Home has stepped down, it opens nothing but the last list.
+
+#### A stranger that names itself the new primary
+
+- **Only fingerprints that Home announced count:** those in its list of successors, and the one in its `moved`, both said with the computer's own token over Home's checked connection. A stranger is in neither: getting in needs the owner's yes for a secondary on Home.
+- **Discovery carries no trust.** A stranger can answer with a successor's name and fingerprint, but HTTPS fails without its key, and nothing has been sent. That costs one failed connection, as today. What a discovery answer says about primaries is not used at all: only `GET /healthz` over the checked connection.
+- **The names shown are Desk's own,** from Home's list, never what the claimant sends.
+- **`POST /move` is answered only by a collector that took another's place,** and a stranger who sends one learns nothing: it has no tokens to prove with.
+- **What remains:** a stranger can delay a move, as it can delay any connection ([above](#what-a-stranger-can-make-it-hold)).
+
+#### And besides
+
+- **A computer offline during the move** finds Home silent when it is back, and Laptop as above. Its events have waited for Home, 30 days at most, and go to Laptop. One offline for longer than its queue loses those events, as it does today, and still moves.
+- **A computer that was never told,** too old, or paired after the last list it got, pairs as with any new collector.
+- **Home brought back from a backup** is Home, with its key: nobody has to move. When Laptop was made the primary meanwhile, Home is told as when it comes back.
+- **Home back after the 30 days,** or where Laptop cannot reach it, is not told, and is a second root for the computers that never moved. Its own computer shows it as before. The user turns it off, or makes it a secondary.
+
+### What leaves a machine
+
+Nothing more of the sessions: moving carries no events, no history and no settings beyond [what a secondary copies](one-app.md#what-is-copied). What is new:
+
+| What | From | To |
+|---|---|---|
+| the names and fingerprints of the secondaries | the primary | every computer paired with it |
+| the name and fingerprint of a secondary's collector | the secondary | its primary |
+| the names of the computers, the hashes of their tokens, and which may be secondaries | the primary | the secondaries it allowed |
+| a computer's tokens for the old primary | the computer | the new primary alone, once, over the checked connection |
+| that a collector took another's place, with both names and fingerprints, and since when | the new primary | whoever asks `GET /healthz`: none of it is secret |
+
+Prompts, replies, transcripts and tool output never leave the machine, as [before](design.md#security-and-privacy).
+
+### Where the design left a choice
+
+| Choice | Why |
+|---|---|
+| The secondary names its key with its token, with no proof | only the owner's yes gives the token, and every computer checks the key before it sends anything |
+| No address in the list of successors | it would seldom be right; discovery or a typed address finds the new primary |
+| The revision is a clock in milliseconds that only grows | a backup brought back cannot put a stale list in place of a newer one |
+| Both old tokens as the proof, sent and not hashed | a hash would be a key that every secondary holds; the token is known only to the computer and the one it moves to |
+| A `key` for the lost answer | the same answer only to the computer that moved, never to another who has its tokens |
+| New tokens at the new primary | the old ones may still work at the old primary |
+| The old primary's yes to step down | a stolen secondary cannot push the computers away from a primary that works |
+| The earlier `since` wins between two new primaries | both decide alike with no exchange; the earlier one had longer to gather computers |
+| Machines that have not moved wait with no limit, in sight | a computer that is seldom on need not pair again |
+| A computer keeps the old primary's tokens aside for 30 days | for the loser of two new primaries, as long as the winner looks for it |

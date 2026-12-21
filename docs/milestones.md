@@ -370,7 +370,7 @@ Done when a second computer is paired with a secondary only, shows its sessions 
 When the [primary is gone for good](one-app.md#when-the-primary-is-gone-for-good), or the collector moves to another computer, every computer goes over without pairing again. It helps only with a primary that had this version before it was lost, so it comes soon after M15, and can come before M16.
 
 1. **Preparing:** the primary tells its computers which secondaries there are, and gives the secondaries the list of computers with the hashes of their tokens. Both are renewed with every change.
-2. **The threats, written down** in [protocol.md](protocol.md) before the code: a secondary that was taken back, two secondaries that both became the primary, an old token used again, and a stranger that names itself the new primary.
+2. **The threats, written down** in [protocol.md](protocol.md) before the code: a secondary that was taken back, two secondaries that both became the primary, an old token used again, and a stranger that names itself the new primary. Written in [Moving to a new primary](protocol.md#moving-to-a-new-primary), with the requests for steps 1, 3, 4 and 5.
 3. **Moving a computer:** the question, the new tokens, its place in the list, and the events that waited for the old primary.
 4. **Moving the secondaries** to copy from the new primary.
 5. **Stepping down:** an old primary that still answers, and one that comes back later.
