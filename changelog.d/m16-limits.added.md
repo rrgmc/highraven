@@ -1,1 +1,0 @@
-- A secondary that takes other computers keeps their sessions and the marks made on them to itself, also of a computer with the same name as its own. A collector that copied it while it was a primary says that the copy failed, as it is a secondary itself.

@@ -1,1 +1,0 @@
-- Reporter's app no longer can crash as it closes while it waits for an answer from the collector that it keeps.

@@ -1,1 +1,0 @@
-- A session's list of tasks says how long ago its agent last changed it, and is greyed as possibly out of date when the agent's context was compacted after that, until the agent changes the list again: in the session's line, "out of date?" takes the place of how long the step goes on, and the details window says when the context was compacted.

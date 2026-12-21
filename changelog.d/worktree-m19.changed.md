@@ -1,1 +1,0 @@
-- A finished turn reads "Idle", not "Your turn": it asked nothing. Its tooltip says for how long and since when, and its time counts as idle, not as waiting for me. "Your turn" is said only of a pull request. The tray's line counts the sessions that depend on me.

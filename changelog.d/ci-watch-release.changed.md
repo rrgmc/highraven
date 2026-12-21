@@ -1,1 +1,0 @@
-- A session that leaves a command running to watch CI, such as `gh run watch` or `gh pr checks --watch`, now shows as waiting on CI instead of ready, and a release's run is not taken to be over because the session's pull request was merged.

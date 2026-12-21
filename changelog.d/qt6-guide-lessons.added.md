@@ -1,1 +1,0 @@
-- Option-click on a row (Alt+click on Windows and Linux) opens the session in its app, as a middle click does, for a touchpad with no middle button.
