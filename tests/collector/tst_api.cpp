@@ -1404,6 +1404,50 @@ void ApiTest::isNeverCopiedFromASecondary()
     QCOMPARE(seen.status, 409);
     QCOMPARE(seen.error, u"read_only"_s);
     QCOMPARE(server.get(u"/settings"_s).status, 200);
+
+    // Nor does it give such a token, to a machine that asks, its owner, or when pairing; it may
+    // still be taken back or given up.
+    const qint64 desk = server.machines.list().last().id;
+    const auto isReadOnly = [](const TestServer::Answer &answer) {
+        return answer.status == 409 && answer.json["error"_L1] == "read_only"_L1 &&
+               answer.json["primary"_L1]["name"_L1] == "Home"_L1;
+    };
+    QVERIFY(isReadOnly(server.send("POST", u"/machines/this/secondary"_s, {})));
+    const QString ofDesk = u"/machines/%1/secondary"_s.arg(desk);
+    QVERIFY(isReadOnly(asOwner(server, "PUT", ofDesk, {{"allow"_L1, true}})));
+    QCOMPARE(server.machines.list().last().secondary, u"allowed"_s);
+    QCOMPARE(asOwner(server, "PUT", ofDesk, {{"allow"_L1, false}}).status, 200);
+    QVERIFY(server.machines.list().last().secondary.isEmpty());
+    QCOMPARE(server.send("DELETE", u"/machines/this/secondary"_s, {}).status, 204);
+
+    MachinePairing laptop(u"laptop"_s);
+    laptop.setAsksSecondary(true);
+    QCOMPARE(asOwner(server, "POST", u"/pairing"_s).status, 200);
+    const auto started = server.send("POST", QNetworkRequest(server.url(u"/pair"_s)),
+                                     QJsonDocument(laptop.start()).toJson());
+    QCOMPARE(started.status, 200);
+    const auto reveal = laptop.reveal(started.json, TestServer::identity().fingerprint());
+    QVERIFY(reveal);
+    QCOMPARE(
+        server
+            .send("POST", QNetworkRequest(server.url(u"/pair"_s)), QJsonDocument(*reveal).toJson())
+            .status,
+        200);
+    const QJsonObject state = asOwner(server, "GET", u"/pairing"_s).json;
+    const QString id = state["request"_L1]["id"_L1].toString();
+    QVERIFY(!id.isEmpty());
+    QVERIFY(!state["request"_L1]["secondary"_L1].toBool()); // nobody is asked
+    QVERIFY(isReadOnly(
+        asOwner(server, "PUT", u"/pairing/"_s + id, {{"allow"_L1, true}, {"secondary"_L1, true}})));
+    QCOMPARE(asOwner(server, "PUT", u"/pairing/"_s + id, {{"allow"_L1, true}}).status, 200);
+    const auto tokens =
+        MachinePairing::tokensIn(server
+                                     .send("POST", QNetworkRequest(server.url(u"/pair"_s)),
+                                           QJsonDocument(laptop.collect()).toJson())
+                                     .json);
+    QVERIFY(tokens);
+    QVERIFY(tokens->collector.isEmpty());
+    QVERIFY(server.machines.list().last().secondary.isEmpty());
 }
 
 // docs/one-app.md, "A secondary for other computers": the switch is off at first. The secondary

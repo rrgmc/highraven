@@ -227,6 +227,23 @@ bool changesCopied(const HttpRequest &request)
     return false;
 }
 
+// Whether the request would let a machine's collector copy this one (docs/protocol.md, "A
+// secondary's token"): a machine asks for the token, the owner gives it, or allows it when
+// pairing. Taking it back and giving it up are not.
+bool givesSecondary(const HttpRequest &request)
+{
+    const QString &path = request.path;
+    if (path == "/machines/this/secondary"_L1)
+        return request.method == "POST";
+    const QJsonObject body = QJsonDocument::fromJson(request.body).object();
+    if (path.startsWith("/machines/"_L1) && path.endsWith("/secondary"_L1))
+        return request.method == "PUT" && body.value("allow"_L1).toBool();
+    if (path.startsWith("/pairing/"_L1))
+        return request.method == "PUT" && body.value("allow"_L1).toBool() &&
+               body.value("secondary"_L1).toBool();
+    return false;
+}
+
 // A change on a secondary of what it copies from `primary`.
 HttpResponse readOnly(const CollectorConfig::Primary &primary)
 {
@@ -375,8 +392,8 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
         return failure(403, "forbidden"_L1, u"this token does not allow that"_s);
     if (const CollectorConfig &running = m_settings.running(); running.isSecondary()) {
         // Whoever asks: the app, the UI, or another computer. And a secondary is never copied
-        // from, so there is no chain.
-        if (access.copySettings || changesCopied(request))
+        // from, so there is no chain: it gives no token for that either.
+        if (access.copySettings || changesCopied(request) || givesSecondary(request))
             return readOnly(*running.primary);
     }
     const bool isOfANotice = path.startsWith("/notices/"_L1);
@@ -767,7 +784,13 @@ HttpResponse Api::secondaryRoute(const HttpRequest &request, const Access &acces
 
 HttpResponse Api::pairingRoute(const HttpRequest &request)
 {
-    const auto state = [this] { return json(m_pairing.state().toJson()); };
+    const auto state = [this] {
+        PairingState shown = m_pairing.state();
+        // A secondary is never copied from, so nobody is asked to let a machine do it.
+        if (m_settings.running().isSecondary())
+            shown.request.asksSecondary = false;
+        return json(shown.toJson());
+    };
     if (request.path == "/pairing"_L1) {
         return byMethod(request, {{"GET", state},
                                   {"POST",
