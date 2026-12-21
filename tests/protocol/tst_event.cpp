@@ -43,6 +43,9 @@ private slots:
     void dropsWhatTheTypeDoesNotHave();
     void cleansTexts();
     void keepsOnlyPullRequests();
+    void keepsOnlyTags();
+    void namesTags_data();
+    void namesTags();
     void cleansTheWaitOnCi_data();
     void cleansTheWaitOnCi();
     void tellsNoRepositoriesFromNotSaid();
@@ -105,6 +108,7 @@ void EventTest::keepsEveryField()
             "last_seen_at":"2026-12-18T09:12:00.000Z","time":"2026-12-18T10:30:00.000Z"})",
         R"({"v":1,"id":"e5","type":"tool.end","agent":"claude","machine":"laptop",
             "session_id":"s1","tool":"Bash","pr_urls":["https://github.com/example/shop/pull/4"],
+            "tags":[{"repo":"github.com/example/shop","name":"v1.2.0"}],
             "time":"2026-12-18T10:30:00.000Z"})",
         R"({"v":1,"id":"e6","type":"summary","agent":"claude","machine":"laptop",
             "session_id":"s1","summary":"Adding a cart","summary_source":"manual",
@@ -214,6 +218,51 @@ void EventTest::keepsOnlyPullRequests()
     QCOMPARE(event->prUrls.size(), 5);
     QCOMPARE(event->prUrls.first(), u"https://github.com/example/shop/pull/1"_s);
     QCOMPARE(event->prUrls.last(), u"https://github.com/example/shop/pull/5"_s);
+}
+
+void EventTest::keepsOnlyTags()
+{
+    const auto tag = [](const char *repo, const char *name) {
+        return QJsonObject{{"repo"_L1, QLatin1StringView(repo)},
+                           {"name"_L1, QLatin1StringView(name)}};
+    };
+    QJsonArray tags{tag("github.com/example/shop", "v1.0.0"),
+                    tag("github.com/example/shop", "v1.0.0"), tag("github.com/example/shop", "-rf"),
+                    tag("github.com", "v1.0.0"), 5};
+    for (int i = 1; i < 10; ++i)
+        tags.append(tag("gitlab.example/team/shop", qPrintable(u"v1.0.%1"_s.arg(i))));
+    auto event = Event::fromJson(with(minimal(u"tool.end"_s), "tags"_L1, tags));
+    QVERIFY(event);
+    QCOMPARE(event->tags.size(), 5);
+    QCOMPARE(event->tags.first(), (TagLink{u"github.com/example/shop"_s, u"v1.0.0"_s}));
+    QCOMPARE(event->tags.last().name, u"v1.0.4"_s);
+    event = Event::fromJson(with(minimal(u"turn.end"_s), "tags"_L1, tags));
+    QVERIFY(event && event->tags.isEmpty());
+}
+
+void EventTest::namesTags_data()
+{
+    QTest::addColumn<QString>("name");
+    QTest::addColumn<bool>("is");
+    QTest::newRow("a version") << u"v1.7.0"_s << true;
+    QTest::newRow("a candidate") << u"v2.0.0-rc.1"_s << true;
+    QTest::newRow("with a folder") << u"cli/v0.3.1"_s << true;
+    QTest::newRow("build data") << u"1.2.3+build.7"_s << true;
+    QTest::newRow("empty") << QString() << false;
+    QTest::newRow("an option") << u"-v1"_s << false;
+    QTest::newRow("dots") << u"v1..2"_s << false;
+    QTest::newRow("a space") << u"v1 2"_s << false;
+    QTest::newRow("a query") << u"v1?x=1"_s << false;
+    QTest::newRow("a lock") << u"v1.lock"_s << false;
+    QTest::newRow("a hidden part") << u"cli/.v1"_s << false;
+    QTest::newRow("too long") << QString(101, u'a') << false;
+}
+
+void EventTest::namesTags()
+{
+    QFETCH(QString, name);
+    QFETCH(bool, is);
+    QCOMPARE(isTagName(name), is);
 }
 
 void EventTest::cleansTheWaitOnCi_data()

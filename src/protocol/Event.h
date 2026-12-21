@@ -2,6 +2,7 @@
 
 #include "protocol/Capabilities.h"
 #include "protocol/OpenLinks.h"
+#include "protocol/TagLink.h"
 #include "protocol/Task.h"
 #include "protocol/Time.h"
 
@@ -175,6 +176,7 @@ struct Event {
     // again.
     std::optional<QStringList> unreadable;
     QStringList prUrls;
+    QList<TagLink> tags; // ToolEnd and PullRequestLink: those that it pushed, without linkedAt
     QString waitPr; // TurnEnd: the wait on CI it left armed: an address, kWaitOnCi or kWaitOnRun
     // TurnEnd: something that it started, and that is neither a subagent nor a wait on CI, goes on.
     // The agent goes on by itself once that is over.

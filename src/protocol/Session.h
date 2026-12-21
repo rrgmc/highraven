@@ -85,6 +85,7 @@ struct Session {
 
     QList<Repo> repos;     // most recently touched first
     QList<PullLink> pulls; // most recently linked first
+    QList<TagLink> tags;   // most recently pushed first
     std::optional<Tokens> tokens;
     OpenLinks open;
     QList<Task> tasks;       // the list that the agent keeps of its work
