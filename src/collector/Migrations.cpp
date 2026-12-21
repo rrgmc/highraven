@@ -169,7 +169,27 @@ const QList<QStringList> &migrations()
             u"INSERT INTO settings (name, value) SELECT 'marks_changed', '1' "
             "WHERE EXISTS (SELECT 1 FROM sessions WHERE marks_changed = 1)"_s,
         },
-        // 8 (M16). Whether a session had an event from another computer's token, which a
+        // 8 (M17). Moving to a new primary (docs/protocol.md, "Moving to a new primary"). On a
+        // primary, the name and fingerprint that a secondary's collector named; empty until it
+        // does. On a secondary, the primary's machines as it gave them last, with the hashes of
+        // their tokens: `secondary` is whether one may be a secondary, and `collector_name` and
+        // `collector_fingerprint` its collector, once named. Their revision and the primary are
+        // in `settings`, as is the primary's own revision of both lists.
+        {
+            u"ALTER TABLE machines ADD COLUMN collector_name TEXT NOT NULL DEFAULT ''"_s,
+            u"ALTER TABLE machines ADD COLUMN collector_fingerprint TEXT NOT NULL DEFAULT ''"_s,
+            u"CREATE TABLE primary_machines ("
+            "    position              INTEGER PRIMARY KEY,"
+            "    name                  TEXT NOT NULL,"
+            "    reporter_token        TEXT NOT NULL,"
+            "    ui_token              TEXT NOT NULL,"
+            "    local                 INTEGER NOT NULL,"
+            "    secondary             INTEGER NOT NULL,"
+            "    collector_name        TEXT NOT NULL,"
+            "    collector_fingerprint TEXT NOT NULL"
+            ")"_s,
+        },
+        // 9 (M16). Whether a session had an event from another computer's token, which a
         // secondary never sends or takes the marks of (docs/one-app.md, "A secondary for other
         // computers"): a name says less, as two computers can have the same one. Sessions of
         // before have none; a secondary did not take other computers before this version.

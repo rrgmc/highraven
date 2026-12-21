@@ -10,7 +10,8 @@ highraven_add_library(highraven_paired
     HostPort.cpp HostPort.h
     OwnPairer.cpp OwnPairer.h
     PairedList.cpp PairedList.h
-    SecondaryRequest.cpp SecondaryRequest.h)
+    SecondaryRequest.cpp SecondaryRequest.h
+    Successors.cpp Successors.h)
 target_link_libraries(highraven_paired PUBLIC
     highraven_discovery highraven_platform_core highraven_protocol highraven_secure
     Qt6::Core Qt6::Network)

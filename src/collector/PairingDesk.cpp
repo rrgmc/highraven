@@ -40,7 +40,7 @@ CollectorPairing::Time now()
 
 PairingDesk::PairingDesk(const Fingerprint &own, const QString &name, Machines &machines,
                          QObject *parent)
-    : QObject(parent), m_pairing(own, name, [&machines](const PairedMachine &machine) {
+    : QObject(parent), m_own(own), m_pairing(own, name, [&machines](const PairedMachine &machine) {
           try {
               machines.add(machine);
               return true;

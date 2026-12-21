@@ -23,6 +23,8 @@ public:
                 QObject *parent = nullptr);
 
     void setLocalSecret(const QByteArray &secret) { m_pairing.setLocalSecret(secret); }
+    // The collector's own key.
+    const Fingerprint &fingerprint() const { return m_own; }
 
     // "Pair a machine…": for five minutes, or until one has paired.
     void open();
@@ -44,6 +46,7 @@ signals:
 private:
     void look();
 
+    const Fingerprint m_own;
     CollectorPairing m_pairing;
     PairingState m_state;
     QTimer m_tick;

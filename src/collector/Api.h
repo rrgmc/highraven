@@ -2,6 +2,7 @@
 
 #include "collector/Access.h"
 #include "collector/HttpServer.h"
+#include "paired/Successors.h"
 
 #include <QJsonObject>
 
@@ -43,6 +44,8 @@ private:
     HttpResponse accountRoute(const HttpRequest &request);
     HttpResponse projectRoute(const HttpRequest &request);
     HttpResponse machineRoute(const HttpRequest &request, const Access &access);
+    HttpResponse successorRoute(const HttpRequest &request);
+    Successors successors() const;
     HttpResponse secondaryRoute(const HttpRequest &request, const Access &access,
                                 const QString &which);
     HttpResponse pairingRoute(const HttpRequest &request);

@@ -630,7 +630,8 @@ struct Pictures {
                 [&](PairedList::Content &content) {
                     const auto known = [&](char of, const QString &called, bool isLocal) {
                         return KnownCollector{
-                            key(of), called, isLocal, "r", "u", {}, HostPort{"127.0.0.1", 1}, {}};
+                            key(of), called, isLocal, "r", "u", {}, HostPort{"127.0.0.1", 1},
+                            {},      {}};
                     };
                     content.collectors = {known('a', home, false), known('b', "Office", false),
                                           known('c', "tower", true)};
@@ -772,6 +773,7 @@ struct Pictures {
                              "u",
                              {},
                              HostPort{"127.0.0.1", 1},
+                             {},
                              {}});
             },
             &error);

@@ -1,0 +1,1 @@
+- A primary now tells each paired computer which of its secondaries could take its place, and gives each secondary that it allowed the names of its computers with the hashes of their tokens, so that the computers can later move to a new primary without pairing again.

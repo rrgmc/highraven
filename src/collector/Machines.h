@@ -50,12 +50,35 @@ public:
     // Also notes that the machine was heard from.
     Access accessOf(const QByteArray &authorization, bool isFromHere);
 
+    // What a primary prepares for its secondaries to take its place (docs/protocol.md, "Moving to a
+    // new primary"). Both lists have one revision, which grows with every change of either: a
+    // machine paired or removed, one that may be a secondary or no more, or a collector that names
+    // itself anew. It is the clock in milliseconds at the change, or one more than the last.
+    qint64 successorsRevision() const { return m_revision; }
+    // Each machine that may be a secondary now, holds a token for it, and has named its collector.
+    Successors successors() const;
+    // Each machine that is paired now, for the secondaries; `primary` is this collector.
+    SuccessorMachines successorMachines(const Successor &primary) const;
+    // The secondary's collector of that machine names itself. False when there is no such machine.
+    bool nameCollector(qint64 id, const Successor &collector);
+
+    // Of a secondary: its primary's machines, as it gave them last. It accepts nobody by them while
+    // it is a secondary.
+    std::optional<SuccessorMachines> primaryMachines() const { return m_primaryMachines; }
+    // In place of those, when the list is of a greater revision, or of another primary. False when
+    // it is not kept.
+    bool keepPrimaryMachines(const SuccessorMachines &machines);
+    // Taken back or removed, it keeps none.
+    void dropPrimaryMachines();
+
 signals:
     void changed(); // the list, but not only when one was last heard from
     void removed(qint64 id);
     // The token of its collector was taken back, or another took its place: the streams that it
     // opened end.
     void secondaryRevoked(qint64 id);
+    // successorsRevision() has grown.
+    void successorsChanged();
 
 private:
     // The one that is paired with that ID, or null.
@@ -63,6 +86,9 @@ private:
     // Stores `row` in place of the one with its ID, which find() gave.
     void changeSecondary(MachineStore::Row &old, const MachineStore::Row &row);
     void renewAccess();
+    // The revision of a change now, which is stored with it.
+    qint64 nextRevision() const;
+    void setRevision(qint64 revision);
 
     MachineStore m_store;
     Store &m_database;
@@ -71,6 +97,8 @@ private:
     QHash<qint64, Time> m_stored; // the times of `lastHeard` that the database has
     AccessList m_access;
     TokenHash m_owner;
+    qint64 m_revision = 0;
+    std::optional<SuccessorMachines> m_primaryMachines;
 };
 
 } // namespace highraven
