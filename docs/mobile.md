@@ -15,6 +15,7 @@ What was seen on real devices is in [platforms.md](platforms.md#phones-and-table
 | Apps | Two native ones: Kotlin on Android, Swift on iOS | Decided |
 | Devices | Phones and tablets, with the same app | Decided |
 | Dashboards | None. [Saved views](#views) take their place | Decided |
+| Main screen | Two places: [Now](#now), what depends on me, and [Views](#views), tabs of my own with one panel each | Decided |
 | Where views are kept | On each device, with no sync | Decided |
 | What a viewer may change | Archive a session and set its category, nothing else | Decided |
 | Notifications | The apps show them by themselves: on Android also when closed, with a background service; on iOS only while open, with ntfy as an option for the rest | Decided |
@@ -23,7 +24,7 @@ What was seen on real devices is in [platforms.md](platforms.md#phones-and-table
 | Installing on iOS | From Xcode, on one's own devices. No TestFlight and no App Store | Decided |
 | When | V0 soon, as it could change the design. The rest after the first version | Decided |
 | Interface toolkits | Jetpack Compose and SwiftUI | Proposed |
-| First APK | Pairing, the sessions with the two first views, the details, and the notifications with their service. The rest of the phone app follows in later ones | Decided |
+| First APK | Pairing, Now, a first view of the sessions, the details, and the notifications with their service. The rest of the phone app follows in later ones | Decided |
 | Wide layouts on Android | After iOS, since the real tablet is an iPad. Until then a wide window has the phone's layout | Decided |
 | A [new primary](one-app.md#when-the-primary-is-gone-for-good) | The phone pairs again with it, by its code. It has no events to lose | Decided |
 | Tokens for GitHub and GitLab | Never on a phone, also when paired computers get them | Proposed |
@@ -44,25 +45,26 @@ So the apps take the settings and leave the layout on the desktop.
 
 ## Views
 
-A **view** is a name and a panel's type and settings, in the [format of the desktop's dashboards](design.md#storage):
+A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types) (sessions, activity, notifications or hours) and that panel's own settings, in the [format of the desktop's dashboards](design.md#storage):
 
 ```jsonc
 {
   "version": 1,
   "views": [
-    { "id": "…", "name": "Now", "type": "sessions",
-      "settings": { "filter": { "state": { "exclude": ["ended"] } }, "group": ["status"], "order": "needs_input" } },
-    { "id": "…", "name": "Client work", "type": "sessions",
-      "settings": { "filter": { "category": { "include": ["Client work"] } }, "group": ["project"] } }
+    { "id": "…", "name": "By project", "type": "sessions",
+      "settings": { "filter": { "state": { "exclude": ["ended"] } }, "group": ["project"], "order": "needs_input" } },
+    { "id": "…", "name": "Client work", "type": "activity",
+      "settings": { "filter": { "category": { "include": ["Client work"] } } } }
   ]
 }
 ```
 
-- **The first start makes two:** "Now", by [status](protocol.md#status) and without the ended ones, so that what depends on me is on top; and "By project", by project and then machine.
+- **The first start makes one,** "By project", without the ended sessions, and "Activity" once that type is built.
 - Views are added, renamed, reordered, duplicated and deleted. The last one cannot be deleted.
 - The filter, grouping and order mean exactly what they do on the [desktop](design.md#panel-settings), with the same form: a tap goes from "any" to "only this" to "not this".
 - Keys and types that a version does not know are kept, as on the desktop.
-- Activity and Hours are not views. Each is one screen with a filter of its own.
+- **Each type has the settings that it has on the desktop:** sessions have a filter, groups and an order, activity and notifications a filter, and hours a filter and what counts as time.
+- A type that this version does not know shows as unknown, and keeps its settings.
 
 ## Screens
 
@@ -77,18 +79,32 @@ Turning the device or resizing the window keeps the view, the selected session a
 
 ### Phone
 
-- **At the bottom:** Sessions, Activity and Hours.
-- **Sessions** shows one view. The others are chips along the top, and a swipe goes to the next.
-- A tap on a session opens its [details](#a-session) over the whole screen.
-- The top bar names the collector, and says when the data is old.
+- **At the bottom:** Now and Views. The app opens on Now, or where it was when one comes back within some minutes.
+- **The top bar** has the search and the settings, names the collector when several are paired, and says when the data is old.
+- **Views** has a tab for each view along the top, which scroll when they do not fit. A swipe goes to the next. The filter's button opens the settings of the tab that shows; a long press on a tab renames, moves, duplicates or deletes it, and `+` at the end adds one, by its type first.
+- Each tab keeps its place in its list, and one that does not show does no work.
+- A tap on a session, in any of them, opens its [details](#a-session) over the whole screen.
+
+### Now
+
+The answer to one question: does anything wait for me? It has no settings, and holds every session that is not archived.
+
+1. **What depends on me** ([the table](milestones.md#depends-on-me-or-not)), as cards, with their number in the title: the status and since when, the title, the question or the reason in full up to four lines, the project and the machine. **Open in Claude** is on the card of a question that has an address, and the pull request on that of a pull request's status.
+2. **Working,** a short row each: the title, and the step with its count, else how long. A [second status](protocol.md#at-work-and-a-second-status) is a ring in its colour. What waits for a merge queue, checks or a review is here too, with that as its text.
+3. **Idle,** folded to a line with its number. Merged and ended ones are only in Views.
+
+- **The order of the cards:** questions and errors, possibly stuck, guessed waits, blocked pull requests, ready to merge, then the rest. Within each the longest wait is first.
+- **With nothing that depends on me** it says so, in place of the cards, and Working follows at once. When the data is old it says that instead, since "nothing" would then be a guess.
+- **A card does not move under the finger:** while the list is touched, changes wait.
+- A tap on a notification opens the session's details, and Back leads here.
 
 ### Tablet: browse
 
-Three columns: the views with Activity and Hours below them, the list, and the details of the selected session. Where three do not fit, the first one folds away.
+Three columns: Now and the views, the list, and the details of the selected session. Where three do not fit, the first one folds away.
 
 ### Tablet: board
 
-Up to three columns side by side, each with one view, Activity or Hours. It is for a tablet that stands beside the desk.
+Up to three columns side by side, each with Now or one view. It is for a tablet that stands beside the desk.
 
 - There are as many columns as fit at about 300 dp each. The others are reached by swiping.
 - Each column's header chooses what it shows. That is the whole configuration: no splits, tabs or sizes.
@@ -268,19 +284,19 @@ Done when a test client pairs as a viewer and is refused everything in the right
 1. **The project** in `mobile/android`: Compose, the pinned versions of the probe, the version from the repository's tag, `task android`, and a job in CI that runs only for this folder and `tests/cases`, on Linux. It is in `components` of `.github/personal-rules.yml`, so a change here builds no C++.
 2. **The meaning,** in plain Kotlin with no Android: the wire types, filter, groups, order and texts, against the shared cases.
 3. **The connection and pairing:** the client that accepts one key, the live stream, the last copy on disk, the token under a key of the Keystore, the permission for the local network with its explanation, the scanner, the digits, and a typed address. The scanner uses a free library, since Google's own is not free software.
-4. **The sessions and the details:** the two first views as chips, the row, the groups, search, the details with the timeline, the links, and **Open in Claude**.
+4. **Now, the first view and the details:** the cards, the short rows, "By project" with its rows and groups, search, the timeline, the links, and **Open in Claude**. What depends on me and the order of the cards are shared cases too.
 5. **The notifications:** the app's own, then the service with its setting, its start with the phone, and a tap that opens the session.
 6. **The release:** a signed APK beside the installers, and the steps in [install.md](install.md). The signing key goes into the environment `release`, by the owner's hand.
 
-Done when the phone shows what the desktop shows for the same two views, a question left alone while no computer is in use notifies the phone within seconds, and a day and a night of use needed no restart.
+Done when Now has exactly the sessions that the tray counts as depending on me, "By project" shows what the desktop shows for the same settings, a question left alone while no computer is in use notifies the phone within seconds, and a day and a night of use needed no restart.
 
 ### V3 Android, the rest of the phone
 
 1. **Archive** and **Category**, in the menu and with a long press.
-2. **Views:** adding, renaming, ordering and deleting them, with the form for filter, groups and order.
-3. **Activity** and **Hours**, with their filters.
+2. **Views of one's own:** adding, renaming, moving, duplicating and deleting tabs, with the form for the sessions' filter, groups and order.
+3. **The other types:** activity, notifications and hours, each with its settings.
 
-Done when every setting of a desktop session panel gives the same list on the phone.
+Done when every setting of a desktop panel, of each type, gives the same list on the phone.
 
 ### V4 iOS
 
