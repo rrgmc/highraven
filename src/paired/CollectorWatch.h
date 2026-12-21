@@ -75,6 +75,16 @@ public:
     // Takes a collector off the list, and tells it so that its list is right too: then forgotten().
     bool forget(const Fingerprint &id, QString *error);
 
+    // It has been silent as long as the main one must be before another is offered
+    // (docs/design.md, "The main collector"). Not one that answers, or refuses this computer.
+    bool isSilent(const Fingerprint &id) const { return m_ranking.isSilent(id, m_clock()); }
+    // Discovery, for whoever looks for other collectors too.
+    CollectorSearch &search() { return m_search; }
+    // The collectors that this computer moved away from, and the user's yes to moves that are not
+    // done yet (docs/protocol.md, "A computer moving"), as the file says.
+    const QList<PairedList::Moved> &moved() const { return m_moved; }
+    const QList<PairedList::Moving> &moving() const { return m_moving; }
+
     // Why the list is not what the file says. Empty while all is well.
     QString error() const { return m_error; }
 
@@ -83,6 +93,8 @@ signals:
     void stateChanged(); // of one of them, or offered()
     // After forget(). When it was not told, its list still has this computer.
     void forgotten(const QString &name, bool wasTold);
+    // moved() or moving().
+    void movesChanged();
     // Another collector is followed now, or none: current(). Also when one is paired again, as its
     // token is another one.
     void currentChanged();
@@ -110,6 +122,8 @@ private:
     QTimer m_look;
     std::pair<QDateTime, qint64> m_seen; // the file's time and size
     std::unique_ptr<OwnPairer> m_ownPairer;
+    QList<PairedList::Moved> m_moved;
+    QList<PairedList::Moving> m_moving;
     QString m_error;
     bool m_started = false;
     bool m_isPaused = false;

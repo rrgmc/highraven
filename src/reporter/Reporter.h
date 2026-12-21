@@ -18,6 +18,7 @@ namespace highraven
 {
 
 class AccountIds;
+class CollectorMover;
 class CollectorWatch;
 class BrokenTurns;
 class Liveness;
@@ -59,6 +60,9 @@ public:
 
     // The paired collectors, and which of them to follow. Only while it runs.
     CollectorWatch &collectors() const { return *m_collectors; }
+    // Moves this computer to a collector that took the place of one it is paired with
+    // (docs/protocol.md, "A computer moving"). Only while it runs.
+    CollectorMover &mover() const { return *m_mover; }
 
     // As it was read at the start, or after the last change.
     const ReporterConfig &config() const { return m_config; }
@@ -78,6 +82,12 @@ public:
 
 private:
     void answer(const QJsonObject &request, const std::function<void(const QJsonObject &)> &done);
+    // The `move` command: what may be moved to, after a look at the address it typed, if any.
+    void answerMoves(const QJsonObject &request,
+                     const std::function<void(const QJsonObject &)> &done);
+    // Its yes for one of them, answered once the move is made or refused.
+    void answerMove(const QJsonObject &request,
+                    const std::function<void(const QJsonObject &)> &done);
     bool startWork();
     void leave(bool onPurpose);
     void noteWhatToStart();
@@ -91,6 +101,7 @@ private:
     ReporterConfig m_config;
     std::unique_ptr<SessionCache> m_cache;
     std::unique_ptr<CollectorWatch> m_collectors;
+    std::unique_ptr<CollectorMover> m_mover;
     std::unique_ptr<Outbox> m_outbox;
     std::unique_ptr<Summaries> m_summaries;
     std::unique_ptr<AccountIds> m_accounts;

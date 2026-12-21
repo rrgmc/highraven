@@ -11,7 +11,7 @@ namespace highraven
 
 // Whose token a request takes (docs/protocol.md, "A secondary's token").
 enum class ApiCaller {
-    Anyone,         // no token at all: /healthz and /pair
+    Anyone,         // no token at all: /healthz, /pair and /move
     EventSender,    // Reporter's, the UI's and the owner's
     NoticeReader,   // the same
     NoticeClaimer,  // Reporter's and the UI's of a machine, which the collector must know

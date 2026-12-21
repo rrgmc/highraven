@@ -214,6 +214,8 @@ void CollectorLink::found(const HostPort &place, const PinnedAnswer &answer)
     if (isNews)
         emit learned(known);
     m_refusal = answer.status == 200 ? QString() : body.value("error"_L1).toString();
+    m_movedTo =
+        m_refusal == "moved"_L1 ? Successor::fromJson(body.value("primary"_L1)) : std::nullopt;
     if (answer.status == 200) {
         m_next.start(m_timing.lookEvery);
         setState(State::Answering);
@@ -226,6 +228,9 @@ void CollectorLink::found(const HostPort &place, const PinnedAnswer &answer)
     m_next.start(m_timing.lastPause);
     if (body.value("error"_L1) == "removed"_L1)
         setState(State::Removed, u"this computer was removed from the collector: pair again"_s);
+    else if (m_movedTo)
+        setState(State::Refused, u"%1 took its place: this computer moves there after a yes"_s.arg(
+                                     m_movedTo->name));
     else
         setState(State::Refused, u"it does not know this computer's token: pair again"_s);
 }

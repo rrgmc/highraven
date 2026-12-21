@@ -196,6 +196,12 @@ const QList<QStringList> &migrations()
         {
             u"ALTER TABLE sessions ADD COLUMN other_computer INTEGER NOT NULL DEFAULT 0"_s,
         },
+        // 10 (M17). A computer of the old primary that has moved here, once this collector took
+        // that one's place (docs/protocol.md, "A computer moving"): when it moved, empty while it
+        // has not. One that has not moved waits, and its owner can remove it.
+        {
+            u"ALTER TABLE primary_machines ADD COLUMN moved_at TEXT NOT NULL DEFAULT ''"_s,
+        },
     };
     return steps;
 }

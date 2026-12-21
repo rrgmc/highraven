@@ -1,5 +1,6 @@
 #include "reporter/Reporter.h"
 
+#include "paired/CollectorMover.h"
 #include "paired/CollectorWatch.h"
 #include "platform/channel/AutostartCommand.h"
 #include "platform/channel/ProgramChannel.h"
@@ -84,6 +85,7 @@ InstanceLock::Result Reporter::start()
     m_queues.reset();
     m_accounts.reset();
     m_outbox.reset();
+    m_mover.reset();
     m_collectors.reset();
     m_ecAppLog.reset();
     m_lock.release();
@@ -109,6 +111,8 @@ bool Reporter::startWork()
     m_outbox = std::make_unique<Outbox>(m_paths, *m_collectors, CollectorSender::Options());
     if (!m_outbox->start(&m_error))
         return false;
+    m_mover = std::make_unique<CollectorMover>(*m_collectors, machineName(m_paths));
+    m_mover->start();
     m_summaries =
         std::make_unique<Summaries>(m_paths, m_config, *m_cache, *m_outbox, Summaries::Options());
     AccountIds::Options accounts;
@@ -248,6 +252,10 @@ void Reporter::answer(const QJsonObject &request,
     } else if (action == "autostart"_L1) {
         done(answerAutostart(request, m_options.autostart.get()));
         noteWhatToStart();
+    } else if (action == "moves"_L1) {
+        answerMoves(request, done);
+    } else if (action == "move"_L1) {
+        answerMove(request, done);
     } else if (action == "summarize"_L1) {
         m_summaries->write(
             request.value("session"_L1).toString(), request.value("dry_run"_L1).toBool(),
@@ -258,6 +266,91 @@ void Reporter::answer(const QJsonObject &request,
     } else {
         done({{"ok"_L1, false}, {"error"_L1, u"unknown"_s}});
     }
+}
+
+namespace
+{
+
+// Answers once: at the first of the signals that it is given, or at the limit. Deletes itself then.
+class OneAnswer : public QObject
+{
+public:
+    OneAnswer(QObject *parent, std::function<void(const QJsonObject &)> done,
+              std::chrono::milliseconds limit, std::function<QJsonObject()> atLimit)
+        : QObject(parent), m_done(std::move(done))
+    {
+        QTimer::singleShot(limit, this, [this, atLimit] { give(atLimit()); });
+    }
+    void give(const QJsonObject &answer)
+    {
+        if (std::exchange(m_given, true))
+            return;
+        m_done(answer);
+        deleteLater();
+    }
+
+private:
+    std::function<void(const QJsonObject &)> m_done;
+    bool m_given = false;
+};
+
+} // namespace
+
+void Reporter::answerMoves(const QJsonObject &request,
+                           const std::function<void(const QJsonObject &)> &done)
+{
+    const auto moves = [this] {
+        return QJsonObject{{"ok"_L1, true}, {"moves"_L1, m_mover->status()}};
+    };
+    // Once the look has ended, or after a while all the same: a collector that is off takes the
+    // limit of a request to answer.
+    auto *answer = new OneAnswer(this, done, 20s, moves);
+    connect(m_mover.get(), &CollectorMover::looked, answer, [this, answer, moves] {
+        if (!m_mover->isLooking())
+            answer->give(moves());
+    });
+    const QString typed = request.value("address"_L1).toString();
+    if (typed.isEmpty()) {
+        m_mover->lookNow();
+    } else if (const auto place = HostPort::parse(typed, m_paths.ports().collector)) {
+        m_mover->lookAt(*place);
+    } else {
+        answer->give({{"ok"_L1, false}, {"error"_L1, u"\"%1\" is no address"_s.arg(typed)}});
+        return;
+    }
+    if (!m_mover->isLooking()) // none is silent: there is nothing to look for
+        answer->give(moves());
+}
+
+void Reporter::answerMove(const QJsonObject &request,
+                          const std::function<void(const QJsonObject &)> &done)
+{
+    const auto from = Fingerprint::fromString(request.value("from"_L1).toString());
+    const auto to = Fingerprint::fromString(request.value("to"_L1).toString());
+    const CollectorLink *old = from ? m_collectors->link(*from) : nullptr;
+    if (!old || !to) {
+        done({{"ok"_L1, false}, {"error"_L1, u"no such collector"_s}});
+        return;
+    }
+    const QString name = old->name();
+    auto *answer = new OneAnswer(this, done, 60s, [this] {
+        QString why = m_mover->lastError();
+        if (why.isEmpty())
+            why = u"the new collector does not answer yet: this computer moves once it does"_s;
+        return QJsonObject{{"ok"_L1, false}, {"error"_L1, why}};
+    });
+    connect(m_mover.get(), &CollectorMover::moved, answer,
+            [answer, name](const QString &before, const QString &now) {
+                if (before == name)
+                    answer->give({{"ok"_L1, true}, {"to"_L1, now}});
+            });
+    connect(m_mover.get(), &CollectorMover::failed, answer,
+            [answer, name](const QString &before, const QString &why) {
+                if (before == name)
+                    answer->give({{"ok"_L1, false}, {"error"_L1, why}});
+            });
+    if (QString error; !m_mover->accept(*from, *to, &error))
+        answer->give({{"ok"_L1, false}, {"error"_L1, error}});
 }
 
 QJsonObject Reporter::status() const
@@ -291,6 +384,7 @@ QJsonObject Reporter::status() const
             {"paused"_L1, isTrackingPaused(m_paths)},
             {"collectors"_L1, collectors},
             {"offered"_L1, offered ? offered->name() : QString()},
+            {"moves"_L1, m_mover->status()},
             {"unreadable"_L1, m_queues->formats().toJson()},
             {"summaries"_L1, QJsonObject{{"automatic"_L1, m_config.summaries.automatic},
                                          {"running"_L1, m_summaries->running()},

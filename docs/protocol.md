@@ -298,8 +298,10 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET /stream` | the live stream |
 | `PUT /following` | [that the caller follows this collector](#following), `{"following": true}`, or no more with `false`. Answers 204 |
 | `POST /pair` | [pairing](#pairing), from the machine. It needs no token, and is refused unless pairing is open |
-| `GET /machines` | the paired machines: `{"machines": [{"id", "name", "local", "you", "paired_at", "last_heard", "secondary"}]}`, where `you` marks the one that asks, and `secondary` is `asked` or `allowed` for [a secondary](#a-secondarys-token) |
+| `POST /move` | [a computer moving](#a-computer-moving) here from the collector that this one took the place of. It needs no token: the old ones are the proof |
+| `GET /machines` | the paired machines: `{"machines": [{"id", "name", "local", "you", "paired_at", "last_heard", "secondary"}]}`, where `you` marks the one that asks, and `secondary` is `asked` or `allowed` for [a secondary](#a-secondarys-token). On a collector that [took another's place](#a-computer-moving), also `"waiting": [{"id", "name", "from"}]`: that one's machines that have not moved here yet |
 | `DELETE /machines/{id}` | revoke one. With `this` in place of the ID, the one that asks: what a machine sends when its user takes the collector off the list |
+| `DELETE /machines/waiting/{id}` | forget one that has not moved here, so that it cannot any more |
 | `GET`, `POST`, `DELETE /pairing`, `PUT /pairing/{id}` | pairing, from the collector's own user: look, open, close, and `{"allow": true}` for the request with that ID, with `"secondary": true` for the tick of [a secondary](#a-secondarys-token). Each answers with the state: whether it is open, for how long, why not, and the machine that asks with its number, and `secondary` when it asks to work as one |
 | `POST`, `DELETE /machines/this/secondary` | [a secondary](#a-secondarys-token), from the machine: ask for its collector's token, or give it up |
 | `PUT /machines/this/collector` | [a secondary's collector names itself](#what-the-old-primary-prepares), with its token: `{"name", "fingerprint"}` |
@@ -662,7 +664,7 @@ Reporter and the UI pair with the collector beside them without any step. Each t
 
 ## Moving to a new primary
 
-When [the primary is gone for good](one-app.md#when-the-primary-is-gone-for-good), or the collector moves to another computer, a secondary becomes the primary, and every computer moves to it after a yes, without pairing again ([M17](milestones.md#m17-moving-to-a-new-primary)). Design, built as far as [what the old primary prepares](#what-the-old-primary-prepares): those requests are in [the API](#api) and [the table of tokens](#a-secondarys-token), and the others join them as they are built.
+When [the primary is gone for good](one-app.md#when-the-primary-is-gone-for-good), or the collector moves to another computer, a secondary becomes the primary, and every computer moves to it after a yes, without pairing again ([M17](milestones.md#m17-moving-to-a-new-primary)). Built as far as [a computer moving](#a-computer-moving) (steps 1 and 3 of M17): those requests are in [the API](#api) and [the table of tokens](#a-secondarys-token). [The secondaries move](#the-secondaries-move) and [stepping down](#stepping-down) are design still, and join them as they are built.
 
 **One rule holds it together: a computer trusts a new primary only on the old primary's word,** given over the connection that is checked by the old one's fingerprint, with the computer's own token. The old primary says it while it is there, as the list of its secondaries, or when it steps down, as `moved`. Nothing that arrives later from anyone else adds a collector to that word.
 
@@ -728,15 +730,21 @@ A collector that is a secondary answers `GET /successors` with an empty list: on
 
 ### A computer moving
 
-**Make This the Primary…** on Laptop writes `"replaces": {"name": "Home", "fingerprint": "…", "since": "…"}` in its `config.json` with the role `primary`, and starts it again on the network. *As built* (step 6 of M15), it writes that already, and nothing reads `replaces` yet: neither `GET /healthz` nor a computer moves, and Home is not asked to step down. From then on its `GET /healthz`, which needs no token, answers `"replaces"` too. Its own computer moves at once, as the click was its yes. When Home still answers, it is [asked to step down](#stepping-down) first.
+**Make This the Primary…** on Laptop writes `"replaces": {"name": "Home", "fingerprint": "…", "since": "…"}` in its `config.json` with the role `primary`, and starts it again on the network. From then on its `GET /healthz`, which needs no token, answers `"replaces"` too, as long as it is no secondary. Its own computer moves at once, as the click was its yes. When Home still answers, it is [asked to step down](#stepping-down) first.
+
+- *As built:* the click notes the yes in `reporter/collectors.json` (`moving`, below), and Reporter makes the move with `paired_already` as soon as its own collector answers as the primary, whether Home answers or not. Home is not asked to step down yet: that is step 5.
 
 **Finding it.** While Home does not answer Desk, Desk already looks for it by [discovery](collector.md#discovery) once a minute. It now also looks at answers with a fingerprint from Home's list of successors, or the one that Home named in `moved`. For one, it connects over HTTPS to that fingerprint, sends no token, and asks `GET /healthz`. It goes on only when `replaces` names Home's fingerprint. An address typed in **Connect to a Collector…** whose fingerprint is a successor of a collector in the list leads to the same, not to pairing.
+
+- *As built:* Reporter alone looks, at once when Home has been silent long enough, and once a minute after that. It tries each candidate at its own addresses when it is in the list, at those that discovery found for its fingerprint, at Home's last address and Home's addresses typed by hand, and at addresses typed for the move. An address is typed with `highraven-reporter move <address>`, not yet in **Connect to a Collector…**, which still pairs. Each try is pinned to the candidate's fingerprint, so a stranger at one of these addresses costs a failed connection.
+- A claim counts when `replaces` names Home, or a collector that this computer moved away from to Home, kept aside: Home stepped down in its turn.
 
 **The question,** in Reporter's app and in the UI, or `highraven-reporter move` without a screen: "Laptop is the new primary, in place of Home. Use it from now on?" The names are those of Desk's list, never those the other side sends.
 
 - **Only while Home is silent,** as [the main collector](design.md#the-main-collector) counts silence, or when Home says `moved`. While Home answers as before, a claim is never shown.
 - **Not now** keeps Home, and asks again at the next start, or after a day while Home stays silent.
 - **One move for each old primary.** Once Desk has moved, other claims in place of Home are ignored, unless the one it moved to steps down and names another with `moved`.
+- *As built:* Reporter's icon asks, with **Use Laptop** and **Not Now**, and keeps **Use Laptop in Place of Home…** in its menu while the question stands; `highraven-reporter status` names it too. The UI does not ask: it follows the list that Reporter changes. The yes is noted in `reporter/collectors.json` as `"moving": [{"from", "to", "key"}]`, so that any program of the computer can give it, and Reporter tries the move until it is made or refused, with the same `key`. Refused, the yes is dropped, and `status` says why.
 
 **The exchange.** One `POST /move` to Laptop, over HTTPS checked by Laptop's fingerprint, with no token. It is under the 4 KB that a request without a token may have.
 
@@ -749,6 +757,7 @@ A collector that is a secondary answers `GET /successors` with an empty list: on
 | `key` | 32 random bytes, new for this move: asking again with it after a lost answer gets the same tokens |
 | `secondary` | `true` when its collector is a secondary of Home, to get a token for that too |
 | `others` | other collectors that said they replace Home, `[{"name", "fingerprint", "since"}]`, for [two new primaries](#two-secondaries-that-both-became-the-primary) |
+| `paired_ui_token` | its UI token for Laptop, when it is [paired with Laptop already](#a-computer-moving) |
 
 Laptop checks, in this order:
 
@@ -758,7 +767,8 @@ Laptop checks, in this order:
 
 Then, in one transaction, it adds the machine to its own list with new tokens, keeps its name, lets it be a secondary when the list says so or when it is Home's own computer (`local`), and marks the entry as moved. *Why Home's own:* it held every setting already, and becomes a secondary when it [steps down](#stepping-down). The answer is `{"reporter_token", "ui_token"}`, with `collector_token` when it asked for one and may have it.
 
-- **A computer that is paired with Laptop already,** as Laptop's own one, or one that [reports to it](one-app.md#a-secondary-for-other-computers), sends its UI token for Laptop as well. Laptop marks the entry as moved, keeps the machine it has, and answers `{"paired_already": true}`, with `collector_token` when it may have one.
+- **A computer that is paired with Laptop already,** as Laptop's own one, or one that [reports to it](one-app.md#a-secondary-for-other-computers), sends its UI token for Laptop as well, as `paired_ui_token`. Laptop marks the entry as moved, keeps the machine it has, and answers `{"paired_already": true}`, with `collector_token` when it may have one. A token that is not of a machine paired with Laptop is 403 `not_known`.
+- *As built:* Laptop writes the names in `others` to its log; **Paired Machines…** does not show them yet.
 - *Why new tokens:* the old ones were shown to Laptop, and may still work at Home.
 - *Why no window to move in, as pairing has:* nothing can be tried without two tokens of 32 bytes, so there is nothing to guess, and the guard's limits for requests without a token stand.
 
@@ -768,8 +778,11 @@ Then, in one transaction, it adds the machine to its own list with new tokens, k
 - Home leaves the list, but its tokens and its list of successors are kept aside for 30 days, for [two new primaries](#two-secondaries-that-both-became-the-primary), and used for nothing else.
 - **What waited for Home goes to Laptop:** Home's queue is sent to Laptop after Laptop's own, and then deleted. Events that Laptop has already are ignored by their IDs.
 - When its collector was a secondary of Home, it now [copies from Laptop](#the-secondaries-move).
+- *As built:* in that file, `moved` keeps Home aside as its entry was, with `moved_to` and `moved_at`; Reporter forgets it after 30 days. The token for its collector that Laptop gave is in Laptop's entry; the collector does not take Laptop for its primary yet, which is step 4.
 
 **On the new primary,** **Paired Machines…** shows the entries of the list that have not moved, as "from Home, has not moved yet", with **Remove**. They wait with no time limit. *Why:* a computer that is seldom on should not have to pair again, and the user sees which never came.
+
+- *As built:* they are `waiting` in `GET /machines`, with their place in the list from Home as the ID, and **Remove** sends `DELETE /machines/waiting/{id}`. The list from Home keeps when each one moved (migration 10).
 
 | Status | Code | When |
 |---|---|---|
@@ -816,7 +829,7 @@ A collector with no Reporter beside it, as on a server, has no computer that cou
 
 | Status | Code | When |
 |---|---|---|
-| 401 | `moved` | this collector stepped down; `primary` has the `name` and `fingerprint` of the one that took its place. The machine moves there after its user's yes, and stays paired here meanwhile |
+| 401 | `moved` | this collector stepped down; `primary` has the `name` and `fingerprint` of the one that took its place. The machine moves there after its user's yes, and stays paired here meanwhile. *As built,* the computer's side: Reporter takes that one alone as the candidate, and asks without waiting for silence |
 
 The stream gets `moved` too, with `primary`, and ends: the client must not try again with this token.
 

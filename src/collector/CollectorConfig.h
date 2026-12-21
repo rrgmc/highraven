@@ -22,7 +22,7 @@ namespace highraven
 //    "notify": {"error": true}, "ntfy": {"address": "http://ntfy.example/topic", "token": "…"},
 //    "forges": [{"host": "github.com", "kind": "github", "token": "…"}],
 //    "role": "secondary", "primary": {"name": "Home", "fingerprint": "…", "copied_at": "…"},
-//    "other_computers": true}
+//    "other_computers": true, "replaces": {"name": "Home", "fingerprint": "…", "since": "…"}}
 // It can hold tokens, so only its owner may read it: reading it sees to that.
 struct CollectorConfig {
     // docs/one-app.md, "Primary and secondary". The one app keeps it, and starts no collector while
@@ -37,6 +37,16 @@ struct CollectorConfig {
         Fingerprint fingerprint;
         QString name;
         Time copiedAt = kNoTime; // when its settings were copied last; never yet
+    };
+    // The primary that this one took the place of, with Make This the Primary (docs/protocol.md,
+    // "A computer moving"): its computers move here.
+    struct Replaces {
+        QString name;
+        Fingerprint fingerprint;
+        Time since = kNoTime; // when this one took its place
+
+        QJsonObject toJson() const;
+        bool operator==(const Replaces &) const = default;
     };
 
     QString name; // what machines show for it; the computer's name by default
@@ -54,6 +64,8 @@ struct CollectorConfig {
     // A secondary's switch "Let other computers report to this one" (docs/one-app.md, "A secondary
     // for other computers"), off at first. A primary always takes them, and has no such switch.
     bool otherComputers = false;
+    // Only a primary takes the computers of the one it replaces.
+    std::optional<Replaces> replaces;
 
     bool isSecondary() const { return role == Role::Secondary; }
     // Whether other computers may report to it: a primary always, a secondary with its switch.
