@@ -15,18 +15,35 @@ enum class CollectorRole {
 
 // The role, as `role` in the collector's own config.json, which the app reads without the
 // collector, as it must know it while none runs. "off" is Off, and any other role starts it. A file
-// without a role, or no file, is Off for the app until its first start of M14 writes one: so a
-// computer that has a collector today keeps it as it is (the collector itself still takes a file
-// without a role for a primary's). A file that cannot be read gives Off, and says why in `error`.
+// without a role, or no file, is Off until the app's first start writes one (roleFromBefore()); the
+// collector itself takes a file without a role for a primary's, so that servers and containers stay
+// as they are. A file that cannot be read gives Off, and says why in `error`.
 struct CollectorRoleFile {
     CollectorRole role = CollectorRole::Off;
-    QString name; // the collector's, where the file has one
+    bool stated = false; // the file has a role
+    QString name;        // the collector's, where the file has one
     QString error;
 };
 CollectorRoleFile readCollectorRole(const AppPaths &paths);
 
-// Writes the role into the collector's config.json, and leaves the rest of the file as it is. Off
-// with no file writes none. On failure gives false, says why in `error`, and has changed nothing.
-bool writeCollectorRole(const AppPaths &paths, CollectorRole role, QString *error);
+enum class RoleWrite {
+    Wanted, // Off with no file writes none
+    Always, // makes the file, so that the role is stated
+};
+// Writes the role into the collector's config.json, and leaves the rest of the file as it is. On
+// failure gives false, says why in `error`, and has changed nothing.
+bool writeCollectorRole(const AppPaths &paths, CollectorRole role, QString *error,
+                        RoleWrite how = RoleWrite::Wanted);
+
+// What this computer's collector was before the one app, as the two apps of 0.4.0 left it.
+struct CollectorBefore {
+    bool startsAtSignIn = false; // its own app's entry at sign-in is there, and not turned off
+    bool runs = false;
+    bool service = false; // it is a Windows service
+};
+// The role that the app's first start gives it (docs/one-app.md, "From the two apps of today"):
+// Primary when it started at sign-in or runs, and Off when it is a service, as the service goes on
+// by itself, or when it did not start by itself.
+CollectorRole roleFromBefore(const CollectorBefore &before);
 
 } // namespace highraven

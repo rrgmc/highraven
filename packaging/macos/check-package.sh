@@ -36,15 +36,17 @@ pkgutil --expand-full "$PACKAGE" "$BASE/full"
 pkgutil --expand "$PACKAGE" "$BASE/parts" # with its payloads packed, for making it again
 cd "$BASE/full" || exit 1
 is "components" "$(ls -d ./*.pkg | lines)" \
-    "./collector.pkg ./finish.pkg ./main.pkg ./start-collector.pkg ./start-reporter.pkg ./start-ui.pkg"
-for app in main.pkg/"High Raven" main.pkg/"High Raven Reporter" collector.pkg/"High Raven Collector"; do
+    "./finish.pkg ./main.pkg ./start-reporter.pkg ./start-ui.pkg"
+for app in main.pkg/"High Raven" main.pkg/"High Raven Reporter"; do
     bundle="${app%%/*}/Payload/Applications/${app#*/}.app"
     works "${app#*/}: signature" codesign --verify --deep --strict "$bundle"
     for program in "$bundle"/Contents/MacOS/*; do
         is "$(basename "$program"): architectures" "$(lipo -archs "$program" | xargs)" "x86_64 arm64"
     done
 done
-for part in main collector; do
+works "Reporter's app has the collector" \
+    test -x "main.pkg/Payload/Applications/High Raven Reporter.app/Contents/MacOS/highraven-collector"
+for part in main; do
     is "$part: stays in Applications" "$(sed -n '/<relocate>/,/<\/relocate>/p' $part.pkg/PackageInfo)" ""
     is "$part: owner" "$(lsbom -p UG "$BASE/parts/$part.pkg/Bom" | sort -u | tr '\t' ':')" "root:wheel"
     # Root owns it, so the user needs the permissions of the others: to read, and to run what root can.
@@ -73,24 +75,17 @@ offers() { # <folder with the apps that are there> <choice>
         at=$((at + 1))
     done
 }
-mkdir -p "$BASE/new" "$BASE/both/High Raven Reporter.app" "$BASE/both/High Raven Collector.app" \
-    "$BASE/one/High Raven Reporter.app"
+mkdir -p "$BASE/new" "$BASE/both/High Raven Reporter.app" "$BASE/both/High Raven Collector.app"
 while read -r where choice wanted; do
     is "$where: $choice" "$(offers "$BASE/$where" "$choice")" "$wanted"
 done << 'END'
 new main 1 true false
 new startui 1 true true
 new startreporter 1 true true
-new collector 1 true true
-new startcollector 0 true true
 new finish 1 false true
 both startui 0 false true
 both startreporter 0 false true
-both collector 1 true true
-both startcollector 0 false true
 both finish 1 false true
-one collector 0 true true
-one startcollector 0 false false
 END
 
 # The scripts and the uninstaller, with folders of ours, and commands of ours before the system's.
@@ -123,6 +118,8 @@ END
 cat > "$BASE/bin/pkgutil" << 'END'
 if [ "$1" = --pkgs ]; then
     printf '%s\n' com.example.other com.rangelreale.highraven.main
+    [ ! -f "$BASE/old-receipts" ] ||
+        printf '%s\n' com.rangelreale.highraven.collector com.rangelreale.highraven.startcollector
 else
     echo "$*" >> "$BASE/log"
 fi
@@ -149,23 +146,26 @@ for file in "$BASE/bin"/*; do
 done
 chmod -R 755 "$BASE/bin" "$BASE/scripts" "$BASE/program"
 
-NAMES=("High Raven" "High Raven Reporter" "High Raven Collector")
-put() { # <folder>: the three apps
+NAMES=("High Raven" "High Raven Reporter")
+put() { # <folder>: the two apps, Reporter's with the collector
     local app
     for app in "${NAMES[@]}"; do mkdir -p "$1/$app.app/Contents/MacOS"; done
     cp "$BASE/program" "$1/High Raven.app/Contents/MacOS/highraven"
-    for app in Reporter Collector; do
-        for program in "" -tray; do
-            cp "$BASE/program" \
-                "$1/High Raven $app.app/Contents/MacOS/highraven-$(echo $app | tr RC rc)$program"
-        done
+    for program in highraven-collector highraven-reporter highraven-reporter-tray; do
+        cp "$BASE/program" "$1/High Raven Reporter.app/Contents/MacOS/$program"
+    done
+}
+put_old() { # <folder>: the collector's own app of 0.4.0
+    mkdir -p "$1/High Raven Collector.app/Contents/MacOS"
+    for program in highraven-collector highraven-collector-tray; do
+        cp "$BASE/program" "$1/High Raven Collector.app/Contents/MacOS/$program"
     done
 }
 # Begins a case: nothing runs, and nothing is there.
 clean() {
     pkill -f "^$BASE/"
     while pgrep -f "^$BASE/" > /dev/null; do sleep 0.1; done
-    (cd "$BASE" && rm -rf Applications Library log has-job refuses stubborn keeps-hooks)
+    (cd "$BASE" && rm -rf Applications Library log has-job refuses stubborn keeps-hooks old-receipts)
     mkdir -p "$APPS" "$SUPPORT"
     : > "$BASE/log"
     id -un > "$BASE/console"
@@ -188,15 +188,9 @@ put "$APPS"
 script start-ui/postinstall
 script start-reporter/postinstall
 script finish/postinstall
-is "runs, without the collector" "$(running)" "reporter ui"
+is "runs" "$(running)" "reporter ui"
 is "by" "$(logged)" "highraven autostart on highraven-reporter autostart on open High Raven.app"
 works "the list is gone" test ! -e "$SUPPORT/to-start"
-clean
-script main/preinstall
-put "$APPS"
-script start-collector/postinstall
-script finish/postinstall
-is "the collector, when it is to start at sign-in" "$(running)" "collector reporter ui"
 
 echo "== An upgrade"
 for case in "all" "reporter" "nothing"; do
@@ -208,16 +202,23 @@ for case in "all" "reporter" "nothing"; do
         wanted=reporter commands="highraven-reporter stop"
     fi
     if [ "$case" = all ]; then
+        put_old "$APPS"
         begin "$APPS/High Raven"
         begin "$APPS/High Raven Collector"
-        wanted="collector reporter ui"
+        wanted="reporter ui"
         commands="highraven quit highraven-collector stop highraven-reporter stop"
     fi
     script main/preinstall
     is "$case ran: stopped" "$(running)" ""
     is "$case ran: asked to" "$(logged)" "$commands"
+    works "$case ran: the collector's own app is gone" test ! -e "$APPS/High Raven Collector.app"
+    : > "$BASE/log"
     script finish/postinstall
     is "$case ran: runs again" "$(running)" "$wanted"
+    if [ "$case" = all ]; then
+        has_run() { grep -qx "highraven-collector run" "$BASE/log"; }
+        works "$case ran: and the headless collector in its place" has_run
+    fi
 done
 clean
 put "$APPS"
@@ -242,9 +243,18 @@ is "from it: what stays" "$(ls "$APPS/High Raven")" notes
 is "from it: to start" "$(to_start)" "reporter ui"
 clean
 put "$APPS/High Raven"
+put_old "$APPS/High Raven"
 begin "$APPS/High Raven/High Raven Collector"
 script main/preinstall
-is "from it, where the collector ran: to start" "$(to_start)" "reporter collector ui"
+is "from it, where the collector ran: to start" "$(to_start)" "collector reporter ui"
+clean
+put "$APPS"
+put_old "$APPS"
+touch "$BASE/old-receipts"
+script main/preinstall
+is "from 0.4.0 with the collector: its receipts are forgotten" "$(logged)" \
+    "--forget com.rangelreale.highraven.collector --forget com.rangelreale.highraven.startcollector"
+works "and its app is gone" test ! -e "$APPS/High Raven Collector.app"
 clean
 put "$APPS"
 echo root > "$BASE/console"
@@ -258,7 +268,7 @@ echo "== The uninstaller"
 uninstall() { # <answer>
     (cd / && printf '%s' "$1" | PATH="$BASE/bin:$PATH" "$BASE/scripts/uninstall") > /dev/null 2>&1
 }
-all_there() { [ "$(ls "$APPS" | wc -l)" -eq 3 ] && [ "$(running)" = "collector reporter ui" ]; }
+all_there() { [ "$(ls "$APPS" | wc -l)" -eq 2 ] && [ "$(running)" = "reporter ui" ]; }
 for case in "no answer" "n" "no password" "hooks stay" "yes"; do
     clean
     put "$APPS"

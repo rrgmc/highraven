@@ -22,7 +22,6 @@
 #include "secure/Tls.h"
 #include "support/FakeCodex.h"
 #include "tray/AgentsDialog.h"
-#include "tray/CollectorSettingsDialog.h"
 #include "tray/OwnCollector.h"
 #include "tray/ReporterSettingsDialog.h"
 #include "tray/Tray.h"
@@ -108,12 +107,12 @@ void drawTrayIcons(const QString &file, bool dark)
     using Health = TrayView::Health;
     constexpr int kCell = 190;
     constexpr int kRow = 144;
-    QImage sheet(4 * kCell, 6 * kRow, QImage::Format_ARGB32_Premultiplied);
+    QImage sheet(4 * kCell, 4 * kRow, QImage::Format_ARGB32_Premultiplied);
     sheet.fill(dark ? QColor(0x20, 0x20, 0x20) : QColor(0xf0, 0xf0, 0xf0));
     QPainter painter(&sheet);
     int row = 0;
     for (const bool oneColour : {false, true}) {
-        for (const App app : {App::Ui, App::Reporter, App::Collector}) {
+        for (const App app : {App::Ui, App::Reporter}) {
             int column = 0;
             for (const Health health :
                  {Health::Good, Health::Starting, Health::Waiting, Health::Trouble}) {
@@ -146,11 +145,11 @@ void drawTrayIcons(const QString &file, bool dark)
 // The app icons at the sizes of their files, on a taskbar of this theme.
 void drawAppIcons(const QString &file, bool dark)
 {
-    QImage sheet(720, 3 * 280, QImage::Format_ARGB32_Premultiplied);
+    QImage sheet(720, 2 * 280, QImage::Format_ARGB32_Premultiplied);
     sheet.fill(dark ? QColor(0x20, 0x20, 0x20) : QColor(0xf0, 0xf0, 0xf0));
     QPainter painter(&sheet);
     int y = 12;
-    for (const App app : {App::Ui, App::Reporter, App::Collector}) {
+    for (const App app : {App::Ui, App::Reporter}) {
         int x = 12;
         for (const int size : {16, 20, 24, 32, 40, 48, 64, 128, 256}) {
             painter.drawImage(x, y, appPicture(app, size));
@@ -228,20 +227,6 @@ struct Pictures {
                             {.text = "&Settings...", .run = [] {}}};
         Tray waiting(program, none, Tray::Timing());
         take(waiting.menu(), "tray-menu-app-waiting");
-
-        program.app = App::Collector;
-        program.name = "High Raven Collector";
-        program.look = [] {
-            return TrayView{
-                .health = TrayView::Health::Good,
-                .lines = {"Listening at 192.0.2.7, port 47611", "4 sessions, 1 waiting for you"}};
-        };
-        program.commands = {{.text = "&Pair a Machine...", .run = [] {}},
-                            {.text = "&Settings...", .run = [] {}}};
-        program.switches = {};
-        program.stopText = "S&top the collector";
-        Tray collector(program, none, Tray::Timing());
-        take(collector.menu(), "tray-menu-collector");
     }
 
     void all() const
@@ -726,7 +711,7 @@ struct Pictures {
         qputenv("PATH", path);
     }
 
-    // Every page of the two settings windows, over programs that run in folders of their own.
+    // Every page of the settings window, over programs that run in folders of their own.
     void settings() const
     {
         const auto pages = [this](QDialog &dialog, const QString &name) {
@@ -751,13 +736,6 @@ struct Pictures {
         Collector collector(paths, Collector::Options());
         if (collector.start() != InstanceLock::Result::Taken)
             qWarning("no collector: %s", qPrintable(collector.errorString()));
-        CollectorSettingsDialog ofCollector(paths, collector.name(), collector.autostart());
-        wait([&] { return ofCollector.isLoaded(); });
-        pages(ofCollector, "settings-collector-");
-        ofCollector.findChild<QLineEdit *>("name")->setText("Attic");
-        ofCollector.showPage("general");
-        take(ofCollector, "settings-collector-restart");
-        ofCollector.hide();
 
         // The one app's window, with the collector that runs above as this computer's primary.
         if (QString error; !writeCollectorRole(paths, CollectorRole::Primary, &error))
@@ -769,6 +747,9 @@ struct Pictures {
         ReporterSettingsDialog ofApp(reporter, paths, home, &own);
         wait([&] { return ofApp.isLoaded(); });
         pages(ofApp, "settings-app-");
+        ofApp.findChild<QLineEdit *>("name")->setText("Attic");
+        ofApp.showPage(ReporterSettingsDialog::kCollectorPage);
+        take(ofApp, "settings-app-restart");
         ofApp.hide();
 
         // Off, in a folder with no collector.

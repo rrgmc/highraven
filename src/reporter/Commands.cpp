@@ -605,8 +605,7 @@ int runReporterCommand(const QString &program, const AppPaths &paths, const QStr
     if (arguments.value(0) == "autostart"_L1) {
         const auto autostart = systemAutostart(paths, App::Reporter);
         // The headless package of Linux has no version with an icon.
-        if (autostart && arguments.value(1) == "on"_L1 &&
-            !QFileInfo(trayProgram(App::Reporter)).isFile()) {
+        if (autostart && arguments.value(1) == "on"_L1 && !QFileInfo(trayProgram()).isFile()) {
             printErrorLine(program +
                            u": what starts when you sign in is the version with an icon, which is "
                            "not installed here. This one starts with the first session"_s);
@@ -617,8 +616,7 @@ int runReporterCommand(const QString &program, const AppPaths &paths, const QStr
         // A Reporter that runs does this itself. Here it counts when none does.
         if (code == kDone && autostart)
             setReporterToStart(
-                paths,
-                autostart->state() == Autostart::State::On ? trayProgram(App::Reporter) : QString(),
+                paths, autostart->state() == Autostart::State::On ? trayProgram() : QString(),
                 nullptr);
         return code;
     }

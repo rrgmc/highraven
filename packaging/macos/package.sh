@@ -55,20 +55,16 @@ only_scripts() { # <component>
         --identifier "$IDENTIFIER.$(echo "$1" | tr -d -)" "$WORK/packages/$1.pkg"
 }
 
-mkdir -p "$WORK/roots/main/Applications" "$WORK/roots/collector/Applications" \
-    "$WORK/roots/main/Library/Application Support/High Raven"
+mkdir -p "$WORK/roots/main/Applications" "$WORK/roots/main/Library/Application Support/High Raven"
 cp -R "$FOLDER/High Raven.app" "$FOLDER/High Raven Reporter.app" "$WORK/roots/main/Applications/"
-cp -R "$FOLDER/High Raven Collector.app" "$WORK/roots/collector/Applications/"
 uninstall="$WORK/roots/main/Library/Application Support/High Raven/Uninstall High Raven.command"
 cp "$SOURCE/uninstall.command" "$uninstall"
 chmod 755 "$uninstall"
 
 scripts main
 files main --scripts "$WORK/scripts/main"
-files collector
 only_scripts start-ui
 only_scripts start-reporter
-only_scripts start-collector
 only_scripts finish
 
 sed -e "s/@VERSION@/$VERSION/" -e "s/@SYSTEM@/$SYSTEM/" -e "s/@ARCHITECTURES@/$ARCHITECTURES/" \

@@ -12,7 +12,7 @@ namespace highraven
 // they belong to. Needs a QCoreApplication. The file may not be there.
 QString programFile(const QString &name);
 
-// The version of Reporter or of the collector with an icon.
-QString trayProgram(App app);
+// The one app: Reporter with its icon, which also starts the collector.
+QString trayProgram();
 
 } // namespace highraven

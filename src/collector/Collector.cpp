@@ -53,9 +53,9 @@ constexpr auto kNtfyLimit = 10s;
 
 } // namespace
 
-Collector::Options Collector::systemOptions(const AppPaths &paths, bool tray)
+Collector::Options Collector::systemOptions(const AppPaths &paths)
 {
-    return {.tray = tray, .autostart = systemAutostart(paths, App::Collector), .startUi = {}};
+    return {.autostart = systemAutostart(paths, App::Collector)};
 }
 
 Collector::Collector(const AppPaths &paths, Options options, QObject *parent)
@@ -98,7 +98,6 @@ InstanceLock::Result Collector::start()
         return taken;
     const auto fail = [this] {
         m_channel.reset();
-        m_ui.reset();
         m_ntfy.reset();
         m_server.reset();
         m_api.reset();
@@ -126,9 +125,6 @@ InstanceLock::Result Collector::start()
         m_error = error.message();
         return fail();
     }
-    m_ui = std::make_unique<UiOpener>(m_paths, m_options.startUi);
-    connect(m_ui.get(), &UiOpener::failed, this,
-            [](const QString &why) { qWarning("cannot open the UI: %s", qPrintable(why)); });
     m_channel = std::make_unique<ProgramChannel>(
         m_paths, App::Collector,
         [this](const QJsonObject &request, const ProgramChannel::Answer &done) {
@@ -375,17 +371,13 @@ QJsonObject Collector::answer(const QJsonObject &request)
     const QString action = request.value("do"_L1).toString();
     if (action == "status"_L1)
         return status();
-    if (action == "stop"_L1 || action == "giveWay"_L1) {
-        // The latter to the version with an icon, which waits for the lock. Once the answer is on
-        // its way.
+    if (action == "stop"_L1) {
+        // Once the answer is on its way.
         QTimer::singleShot(50ms, this, [] { QCoreApplication::quit(); });
         return {{"ok"_L1, true}};
     }
-    // Only the version with an icon starts itself again (apps/highraven-collector-tray).
-    if (action == "restart"_L1 && m_options.tray) {
-        QTimer::singleShot(50ms, this, &Collector::restart);
-        return {{"ok"_L1, true}};
-    }
+    // "giveWay", from the collector's own app of 0.4.0 (platform/channel/TakeOver.h), is unknown:
+    // so that app ends, and leaves the collector that the one app keeps running.
     if (action == "autostart"_L1)
         return answerAutostart(request, m_options.autostart.get());
     return {{"ok"_L1, false}, {"error"_L1, u"unknown"_s}};
@@ -395,7 +387,7 @@ QJsonObject Collector::status() const
 {
     const QList<Machine> machines = m_machines->list();
     QJsonObject status{{"ok"_L1, true},
-                       {"tray"_L1, m_options.tray},
+                       {"tray"_L1, false}, // it has no icon
                        {"version"_L1, QLatin1StringView(kVersion)},
                        {"pid"_L1, QCoreApplication::applicationPid()},
                        {"place"_L1, m_place},
@@ -423,12 +415,6 @@ QJsonObject Collector::status() const
     }
     status.insert("last_error"_L1, error);
     return status;
-}
-
-void Collector::openUi()
-{
-    if (m_ui)
-        m_ui->open();
 }
 
 quint16 Collector::port() const

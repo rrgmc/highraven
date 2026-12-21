@@ -1,6 +1,7 @@
 #pragma once
 
 #include "platform/core/AppPaths.h"
+#include "platform/core/Autostart.h"
 #include "tray/CollectorRole.h"
 #include "tray/CollectorStarter.h"
 #include "tray/TrayView.h"
@@ -9,6 +10,8 @@
 #include <QTimer>
 
 #include <chrono>
+#include <functional>
+#include <memory>
 #include <optional>
 
 namespace highraven
@@ -17,6 +20,11 @@ namespace highraven
 // This computer's collector, as the one app has it (docs/one-app.md, "The app and the collector"):
 // its role, and while that is not Off, the headless collector that the app keeps running. A
 // collector that runs as a service is shown, and left alone.
+//
+// Its first start, while config.json has no role, gives the collector of 0.4.0 its role
+// (roleFromBefore()) and writes it, so that this happens once. The entry at sign-in of the
+// collector's own app goes, as the app starts it now. Its folder, key and port stay, so every
+// paired computer stays paired.
 class OwnCollector : public QObject
 {
     Q_OBJECT
@@ -29,9 +37,16 @@ public:
         // After the system said that the session ends, it starts again if the app still runs then:
         // the sign-out was cancelled.
         std::chrono::milliseconds afterCancelledEnd = std::chrono::minutes(1);
+        // The entry at sign-in of the collector's own app of 0.4.0, for the first start. Empty for
+        // the system's, which is none for a copy that stays off the system (SystemChanges.h).
+        std::function<std::unique_ptr<Autostart>()> oldSignIn;
+        // Puts the app itself at sign-in, unless it is there already or was turned off in the
+        // system's settings: for a collector that started at sign-in. Empty for none. On failure
+        // gives false and says why in `error`.
+        std::function<bool(QString *error)> appToSignIn;
     };
 
-    // Starts the collector when its role is not Off.
+    // Starts the collector when its role is not Off, after the first start where it is one.
     OwnCollector(const AppPaths &paths, Options options, QObject *parent = nullptr);
 
     CollectorRole role() const { return m_role.role; }
@@ -65,6 +80,7 @@ signals:
     void changed();
 
 private:
+    void firstStart();
     void startIfWanted();
 
     const AppPaths m_paths;

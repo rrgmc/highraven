@@ -3,10 +3,9 @@
 namespace highraven
 {
 
-QString trayProgram(App app)
+QString trayProgram()
 {
-    return programFile(app == App::Collector ? QStringLiteral("highraven-collector-tray")
-                                             : QStringLiteral("highraven-reporter-tray"));
+    return programFile(QStringLiteral("highraven-reporter-tray"));
 }
 
 } // namespace highraven

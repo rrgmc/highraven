@@ -33,7 +33,8 @@ if [ -x highraven-reporter ]; then
     ./highraven-reporter stop > /dev/null || not_stopped Reporter
 fi
 if [ -x highraven-collector ]; then
-    [ ! -x highraven-collector-tray ] || ./highraven-collector autostart off > /dev/null || true
+    # The entry of the collector's own app of 0.4.0, when Reporter's app has not taken it away yet.
+    [ ! -x highraven-reporter-tray ] || ./highraven-collector autostart off > /dev/null || true
     if runs highraven-collector || runs highraven-collector-tray; then
         ./highraven-collector stop > /dev/null || not_stopped "The collector"
     fi

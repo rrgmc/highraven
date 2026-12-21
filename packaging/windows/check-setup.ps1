@@ -197,8 +197,9 @@ function Start-Upgrade([HiddenDesktop]$Desktop) {
     return $pages
 }
 
-$all = 'highraven highraven-collector-tray highraven-reporter-tray'
-$withoutWindow = 'highraven-collector-tray highraven-reporter-tray'
+# Reporter's app runs the collector.
+$all = 'highraven highraven-collector highraven-reporter-tray'
+$withoutWindow = 'highraven-collector highraven-reporter-tray'
 $environment = @{
     USERPROFILE = $userHome; HIGHRAVEN_NO_SYSTEM = '1'; QT_QPA_PLATFORM = 'offscreen'
     QT_QPA_PLATFORM_PLUGIN_PATH = (Join-Path $Qt 'plugins\platforms')
@@ -224,7 +225,7 @@ try {
     # ---- A first install
     Test-That 'installs' ((Install-Copy) -eq 0)
     foreach ($name in 'highraven', 'highraven-reporter-tray', 'highraven-reporter',
-        'highraven-collector-tray', 'highraven-collector', 'highraven-hook') {
+        'highraven-collector', 'highraven-hook') {
         Test-That "$name starts" ((Invoke-Program (Join-Path $folder "$name.exe") '--version') -eq 0)
     }
     foreach ($file in 'platforms\qwindows.dll', 'styles\qmodernwindowsstyle.dll',
@@ -233,16 +234,24 @@ try {
         Test-That "has $file" (Test-Path (Join-Path $folder $file))
     }
     Test-That 'is on the list of installed programs' ((Get-ItemProperty $key).InstallLocation -eq $folder)
-    Test-That 'is in the start menu' (@(Get-ChildItem $menu -ErrorAction SilentlyContinue).Count -eq 3)
+    Test-That 'is in the start menu' (@(Get-ChildItem $menu -ErrorAction SilentlyContinue).Count -eq 2)
+    Test-That 'has no app of the collector' (-not (Test-Path (Join-Path $folder 'highraven-collector-tray.exe')))
     Test-That 'starts nothing when nobody is asked' (-not (Get-Running))
 
     # ---- In use
     Test-That 'installs the hooks' ((Invoke-Program $reporter "install --dir `"$claude`"") -eq 0)
     Test-That 'writes the skill' ((Invoke-Program $reporter "skill --dir `"$claude`"") -eq 0)
-    foreach ($name in $all -split ' ') {
+    # A collector that runs when the app starts for the first time becomes this computer's primary
+    # (docs/one-app.md, "From the two apps of today"), and the app keeps it running.
+    $collector = Join-Path $folder 'highraven-collector.exe'
+    Start-Process $collector -ArgumentList 'run' -WindowStyle Hidden
+    Test-That 'the collector runs' (Wait-Until { (Invoke-Program $collector 'status') -eq 0 })
+    foreach ($name in 'highraven', 'highraven-reporter-tray') {
         Start-Process (Join-Path $folder "$name.exe") -WindowStyle Hidden
     }
     Test-That 'everything runs' (Wait-Until { (Invoke-Program $reporter 'status') -eq 0 })
+    $config = Join-Path $data 'collector\config.json'
+    Test-That 'the app keeps the collector as the primary' (Wait-Until { (Get-Content $config -Raw) -match '"role": "primary"' })
     Test-That 'Reporter finds the collector' (Wait-Until { (& $reporter status) -match 'reached, followed' })
     'mine' | Set-Content (Join-Path $folder 'mine.txt')
     'old' | Set-Content (Join-Path $folder 'highraven-hook.old')

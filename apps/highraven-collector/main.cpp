@@ -19,7 +19,7 @@ namespace
 
 int run(const QString &program, const AppPaths &paths)
 {
-    Collector collector(paths, Collector::systemOptions(paths, false));
+    Collector collector(paths, Collector::systemOptions(paths));
     const InstanceLock::Result started = collector.start();
     if (started == InstanceLock::Result::Taken)
         printLine(u"%1: listening at %2"_s.arg(program, collector.place()));
@@ -73,6 +73,13 @@ int main(int argc, char *argv[])
         return 1;
     }
     const AppPaths paths(options.dataFolder);
+    // Only the app of 0.4.0 had an entry, which "off" takes away: the one app starts the collector
+    // now, as its role says (docs/one-app.md).
+    if (autostart && options.rest.value(1) == "on"_L1) {
+        printErrorLine(program + u": the collector starts with High Raven Reporter: choose Primary "
+                                 "on the page Collector of its settings"_s);
+        return 1;
+    }
     if (autostart)
         return runAutostartCommand(program, paths, App::Collector, options.rest,
                                    systemAutostart(paths, App::Collector).get());

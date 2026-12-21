@@ -1,6 +1,6 @@
-# Three apps side by side, each with a Qt of its own, so that any of them can be left out. The hook
-# and the commands are inside the app that they belong to, where src/platform/core/Programs_mac.cpp
-# and the hook look for them. packaging/macos/package.sh makes the installer of the installed apps:
+# Two apps side by side, each with a Qt of its own: the UI, and Reporter's, which also has the
+# collector that it starts (docs/one-app.md). The hook and the commands are inside the app that they
+# belong to, where src/platform/core/Programs_mac.cpp and the hook look for them. packaging/macos/package.sh makes the installer of the installed apps:
 # cpack cannot say what an upgrade is to leave out.
 
 set(HIGHRAVEN_CODESIGN_IDENTITY "-" CACHE STRING "Identity that signs the installed apps; - is ad hoc")
@@ -42,5 +42,4 @@ endfunction()
 
 highraven_install_app("High Raven" highraven)
 highraven_install_app("High Raven Reporter" highraven-reporter-tray
-    highraven-reporter highraven-hook)
-highraven_install_app("High Raven Collector" highraven-collector-tray highraven-collector)
+    highraven-reporter highraven-hook highraven-collector)

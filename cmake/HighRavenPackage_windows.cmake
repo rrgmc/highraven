@@ -1,8 +1,8 @@
 # Every program in one folder, with Qt and the compiler's runtime beside them, and the setup, made
 # with NSIS from packaging/windows/setup.nsi.in.
 
-set(programs highraven highraven-reporter-tray highraven-reporter
-    highraven-collector-tray highraven-collector highraven-hook)
+set(programs highraven highraven-reporter-tray highraven-reporter highraven-collector
+    highraven-hook)
 install(TARGETS ${programs} RUNTIME DESTINATION .)
 install(FILES LICENSE DESTINATION .)
 install(DIRECTORY licenses DESTINATION .)

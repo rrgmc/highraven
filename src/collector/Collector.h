@@ -1,6 +1,5 @@
 #pragma once
 
-#include "platform/channel/UiOpener.h"
 #include "platform/core/Autostart.h"
 #include "platform/core/EcAppLog.h"
 #include "platform/core/InstanceLock.h"
@@ -33,7 +32,8 @@ class Store;
 struct CollectorConfig;
 struct NtfyAddress;
 
-// Stores what the machines report and serves it, with or without an icon.
+// Stores what the machines report and serves it. The program is headless: the app starts it, or it
+// runs on a server, in a container or as a service.
 class Collector : public QObject
 {
     Q_OBJECT
@@ -41,12 +41,12 @@ class Collector : public QObject
 public:
     // What it has from the system around it.
     struct Options {
-        bool tray = false;                    // it has an icon
-        std::unique_ptr<Autostart> autostart; // null stays off the logon entries
-        UiOpener::Start startUi;              // empty for the real one
+        // The entry at sign-in of its own app of 0.4.0, for "autostart off" and "status"; null
+        // stays off the logon entries.
+        std::unique_ptr<Autostart> autostart;
     };
     // The real ones, as far as this copy may have them.
-    static Options systemOptions(const AppPaths &paths, bool tray);
+    static Options systemOptions(const AppPaths &paths);
 
     Collector(const AppPaths &paths, Options options, QObject *parent = nullptr);
     // Ends the streams, waits a moment for them, and closes the database.
@@ -63,23 +63,17 @@ public:
     // Where it listens, for the user: "port 47611 of every address".
     QString place() const { return m_place; }
 
-    // For the tray menu. Both are there once start() has taken the lock.
+    // Both are there once start() has taken the lock.
     PairingDesk &pairing() const { return *m_pairing; }
     Machines &machines() const { return *m_machines; }
 
-    // For the icon's menu, while it runs.
+    // What it answers to {"do": "status"}, while it runs.
     QJsonObject status() const;
     // Null for a copy that stays off the logon entries.
     Autostart *autostart() const { return m_options.autostart.get(); }
-    void openUi();
 
     // What it runs with, the changes of the API included. While it runs.
     const CollectorConfig &config() const;
-    void restart() { emit restartWanted(); }
-
-signals:
-    // Its program is to end and to start again.
-    void restartWanted();
 
 private:
     QJsonObject answer(const QJsonObject &request);
@@ -124,7 +118,6 @@ private:
     std::unique_ptr<HttpServer> m_server;
     std::unique_ptr<DiscoveryResponder> m_discovery;
     std::unique_ptr<Ntfy> m_ntfy;
-    std::unique_ptr<UiOpener> m_ui;
     std::unique_ptr<ProgramChannel> m_channel;
     qint64 m_sentToPhone = 0; // the last notice
     QTimer m_tick;

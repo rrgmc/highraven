@@ -40,11 +40,13 @@ public:
 // "on", "off", "other" or "refused", for what one program tells another.
 QString toText(Autostart::State state);
 
-// The program that starts at sign-in: the UI, or the tray version of Reporter or the collector.
+// The program that starts at sign-in: the UI, or the one app, Reporter's with its icon. That of the
+// collector is the entry of its own app of 0.4.0, which is gone: the one app takes the entry away
+// at its first start (tray/OwnCollector.h), and the collector has no other.
 AutostartEntry autostartEntry(App app);
 
-// The system's own, for High Raven, Reporter or the collector. Null for a copy that stays off it
-// (see SystemChanges.h).
+// The system's own, for High Raven, Reporter or the collector of 0.4.0. Null for a copy that stays
+// off it (see SystemChanges.h).
 std::unique_ptr<Autostart> systemAutostart(const AppPaths &paths, App app);
 
 // One per system; systemAutostart() calls it.

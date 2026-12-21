@@ -16,6 +16,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QProcessEnvironment>
 #include <QRegularExpression>
 #include <QSqlDatabase>
@@ -64,8 +65,13 @@ public:
     // program can take one that was only seen to be free.
     bool start()
     {
-        if (!write(m_paths.configFile(App::Collector),
-                   {{"name"_L1, m_name}, {"listen"_L1, "127.0.0.1"_L1}, {"port"_L1, m_port}}))
+        QJsonObject config{{"name"_L1, m_name}, {"listen"_L1, "127.0.0.1"_L1}, {"port"_L1, m_port}};
+        // In a machine's folder, Reporter's app would take it for its own: on macOS "start" starts
+        // the app, whose first start keeps a collector that runs as the primary, and stops it as it
+        // ends. "off" leaves it to the test; the collector runs whatever its role.
+        if (m_data != m_folder.path())
+            config.insert("role"_L1, "off"_L1);
+        if (!write(m_paths.configFile(App::Collector), config))
             return false;
         m_program = std::make_unique<Program>(u"highraven-collector"_s, command({u"run"_s}));
         m_program->start();

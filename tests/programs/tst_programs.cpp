@@ -29,7 +29,6 @@ const QString kUi = QStringLiteral("highraven");
 const QString kReporter = QStringLiteral("highraven-reporter");
 const QString kReporterTray = QStringLiteral("highraven-reporter-tray");
 const QString kCollector = QStringLiteral("highraven-collector");
-const QString kCollectorTray = QStringLiteral("highraven-collector-tray");
 const QString kHook = QStringLiteral("highraven-hook");
 
 bool isTray(const QString &program)
@@ -92,7 +91,7 @@ private slots:
     void oneOfEachApp();
     void theTrayTakesOver_data();
     void theTrayTakesOver();
-    void theCollectorStartsAgain();
+    void theOldCollectorAppCannotTakeOver();
     void hooksStartTheLogonEntry();
     void testCopiesDoNotStartAtLogon();
     void stopsWhenAsked_data();
@@ -109,7 +108,7 @@ private slots:
 void ProgramsTest::version_data()
 {
     QTest::addColumn<QString>("name");
-    for (const QString &name : {kUi, kReporter, kReporterTray, kCollector, kCollectorTray, kHook})
+    for (const QString &name : {kUi, kReporter, kReporterTray, kCollector, kHook})
         QTest::newRow(qPrintable(name)) << name;
 }
 
@@ -133,7 +132,7 @@ void ProgramsTest::wrongArguments_data()
 {
     QTest::addColumn<QString>("name");
     QTest::addColumn<QStringList>("arguments");
-    for (const QString &name : {kUi, kReporter, kReporterTray, kCollector, kCollectorTray}) {
+    for (const QString &name : {kUi, kReporter, kReporterTray, kCollector}) {
         QTest::addRow("%s, unknown", qPrintable(name)) << name << QStringList{"--unknown"};
         QTest::addRow("%s, no folder", qPrintable(name)) << name << QStringList{"--data"};
     }
@@ -255,12 +254,9 @@ void ProgramsTest::oneOfEachApp_data()
 {
     QTest::addColumn<QString>("first");
     QTest::addColumn<QString>("second");
-    for (const auto &[headless, tray] :
-         {std::pair{kReporter, kReporterTray}, std::pair{kCollector, kCollectorTray}}) {
-        QTest::addRow("%s, then headless", qPrintable(tray)) << tray << headless;
-        QTest::addRow("%s twice", qPrintable(headless)) << headless << headless;
-        QTest::addRow("%s twice", qPrintable(tray)) << tray << tray;
-    }
+    QTest::addRow("%s, then headless", qPrintable(kReporterTray)) << kReporterTray << kReporter;
+    for (const QString &name : {kReporter, kReporterTray, kCollector})
+        QTest::addRow("%s twice", qPrintable(name)) << name << name;
 }
 
 void ProgramsTest::oneOfEachApp()
@@ -300,33 +296,27 @@ void ProgramsTest::theTrayTakesOver_data()
     QTest::addColumn<QString>("tray");
     QTest::addColumn<App>("app");
     QTest::newRow("reporter") << kReporter << kReporterTray << App::Reporter;
-    QTest::newRow("collector") << kCollector << kCollectorTray << App::Collector;
 }
 
-// As its settings window has it done for a new port: a new process, in the same folder.
-void ProgramsTest::theCollectorStartsAgain()
+// The collector's own app of 0.4.0 asked the headless one to give way, and took its place. Now that
+// the one app runs that one, it stays (docs/one-app.md, "From the two apps of today").
+void ProgramsTest::theOldCollectorAppCannotTakeOver()
 {
     const TestFolder folder;
     const AppPaths paths(folder.path());
-    Program first(kCollectorTray, toRun(kCollectorTray, folder.path()));
-    first.start();
-    QVERIFY2(first.waitForOutput("running for"), first.errorOutput().constData());
+    Program collector(kCollector, toRun(kCollector, folder.path()));
+    collector.start();
+    QVERIFY2(collector.waitForOutput("running for"), collector.errorOutput().constData());
     const auto answer =
-        askProgram(paths, App::Collector, {{"do", "restart"}}, std::chrono::seconds(30));
-    QVERIFY(answer && answer->value(QLatin1String("ok")).toBool());
-    QVERIFY(first.process().state() == QProcess::NotRunning || first.process().waitForFinished());
-    QCOMPARE(first.process().exitCode(), 0);
-    std::optional<QJsonObject> status;
-    QTRY_VERIFY_WITH_TIMEOUT(
-        (status = askProgram(paths, App::Collector, {{"do", "status"}}, std::chrono::seconds(1))),
-        60000);
-    const bool isTheTray = status->value(QLatin1String("tray")).toBool();
-    // It is nobody's child, so it has to be ended here.
-    askProgram(paths, App::Collector, {{"do", "stop"}}, std::chrono::seconds(30));
-    InstanceLock lock(paths, App::Collector);
-    bool ended = false;
-    QTRY_VERIFY_WITH_TIMEOUT(ended = ended || lock.take() == InstanceLock::Result::Taken, 60000);
-    QVERIFY(isTheTray);
+        askProgram(paths, App::Collector, {{"do", "giveWay"}}, std::chrono::seconds(30));
+    QVERIFY(answer);
+    QCOMPARE(answer->value(QLatin1String("ok")), QJsonValue(false));
+    const auto status =
+        askProgram(paths, App::Collector, {{"do", "status"}}, std::chrono::seconds(30));
+    QVERIFY(status);
+    QCOMPARE(status->value(QLatin1String("pid")).toInteger(), collector.process().processId());
+    QCOMPARE(status->value(QLatin1String("tray")), QJsonValue(false));
+    QVERIFY(collector.stop());
 }
 
 void ProgramsTest::theTrayTakesOver()
@@ -390,7 +380,9 @@ void ProgramsTest::testCopiesDoNotStartAtLogon()
 {
     const QTemporaryDir folder;
     for (const QString &name : {kReporter, kCollector}) {
-        Program program(name, {"--data", folder.path(), "autostart", "on"});
+        // The collector's only "off" takes an entry of before away (docs/one-app.md).
+        const char *wish = name == kCollector ? "off" : "on";
+        Program program(name, {"--data", folder.path(), "autostart", wish});
         QVERIFY(program.run());
         QCOMPARE(program.process().exitCode(), 1);
         QVERIFY2(program.errorOutput().contains("test copy"), program.errorOutput());
@@ -398,6 +390,12 @@ void ProgramsTest::testCopiesDoNotStartAtLogon()
         QVERIFY(wrong.run());
         QCOMPARE(wrong.process().exitCode(), 2);
     }
+    // The app starts the collector, as its role says.
+    Program collector(kCollector, {"--data", folder.path(), "autostart", "on"});
+    QVERIFY(collector.run());
+    QCOMPARE(collector.process().exitCode(), 1);
+    QVERIFY2(collector.errorOutput().contains("starts with High Raven Reporter"),
+             collector.errorOutput());
 }
 
 void ProgramsTest::stopsWhenAsked_data()
@@ -407,7 +405,6 @@ void ProgramsTest::stopsWhenAsked_data()
     QTest::newRow("collector") << kCollector;
 #ifndef Q_OS_WIN // where the tray programs have no console to be asked through
     QTest::newRow("reporter tray") << kReporterTray;
-    QTest::newRow("collector tray") << kCollectorTray;
     QTest::newRow("ui") << kUi;
 #endif
 }
@@ -432,8 +429,6 @@ void ProgramsTest::stopsByCommand_data()
     QTest::addColumn<QString>("command");
     QTest::newRow("reporter") << kReporterTray << kReporter << QStringLiteral("stop");
     QTest::newRow("collector") << kCollector << kCollector << QStringLiteral("stop");
-    QTest::newRow("collector with its icon")
-        << kCollectorTray << kCollector << QStringLiteral("stop");
     QTest::newRow("ui") << kUi << kUi << QStringLiteral("quit");
 }
 

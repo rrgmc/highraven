@@ -1,4 +1,5 @@
 #include "platform/channel/TakeOver.h"
+#include "platform/core/Autostart.h"
 #include "platform/core/Console.h"
 #include "platform/core/Resident.h"
 #include "platform/core/StartOptions.h"
@@ -10,6 +11,8 @@
 
 #include <QApplication>
 #include <QSessionManager>
+
+#include <utility>
 
 using namespace highraven;
 
@@ -36,7 +39,14 @@ int main(int argc, char *argv[])
     std::unique_ptr<OwnCollector> collector;
     std::unique_ptr<Tray> tray;
     if (started == InstanceLock::Result::Taken) {
-        collector = std::make_unique<OwnCollector>(paths, OwnCollector::Options());
+        OwnCollector::Options own;
+        // For a collector that started at sign-in before: the app starts it now.
+        own.appToSignIn = [&reporter](QString *error) {
+            const Autostart *entry = reporter.autostart();
+            return !entry || entry->state() != Autostart::State::Off ||
+                   reporter.setAutostart(true, error);
+        };
+        collector = std::make_unique<OwnCollector>(paths, std::move(own));
         tray = std::make_unique<Tray>(reporterTray(reporter, paths, collector.get()), systemTray(),
                                       Tray::Timing());
         // On Windows nothing else tells the collector of a sign-out. On macOS a quit comes this

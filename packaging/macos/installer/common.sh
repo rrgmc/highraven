@@ -22,7 +22,7 @@ is_running() { # <app without .app>
     pgrep -u "$USER_ID" -f "^$1\\.app/Contents/MacOS/highraven" > /dev/null
 }
 
-name_of() { # <reporter | collector | ui>
+name_of() { # <reporter | collector | ui>: collector is the collector's own app of 0.4.0
     case $1 in
     reporter) echo "High Raven Reporter" ;;
     collector) echo "High Raven Collector" ;;
