@@ -219,10 +219,10 @@ void MachinesDialog::remove()
                                       .arg(machine.from)
         : machine.isAsking
             ? tr("This computer then sends it nothing more and cannot see its sessions, until it "
-                 "is "
-                 "paired again. What it has sent stays.")
+                 "is paired again. What it has sent stays.")
             : tr("It then sends nothing more and cannot see the sessions, until it is paired "
-                 "again. What it has sent stays."));
+                 "again. What it has sent stays. It had the tokens for GitHub and GitLab: if it is "
+                 "lost, revoke them there."));
     auto *yes = question.addButton(tr("Remove"), QMessageBox::DestructiveRole);
     question.setDefaultButton(QMessageBox::Cancel);
     question.exec();

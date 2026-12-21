@@ -63,7 +63,7 @@ private:
     std::optional<HttpResponse> refusedForNewPrimary(const HttpRequest &request,
                                                      const Access &access) const;
     HttpResponse pairingRoute(const HttpRequest &request);
-    HttpResponse forgeRoute(const HttpRequest &request);
+    HttpResponse forgeRoute(const HttpRequest &request, const Access &access);
     HttpResponse settingsRoute(const HttpRequest &request, const Access &access);
     HttpResponse marksRoute(const HttpRequest &request, const Access &access);
 

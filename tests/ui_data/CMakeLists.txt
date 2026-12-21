@@ -6,3 +6,8 @@ foreach(test tst_sessionlist tst_collectordata tst_pairedchoice)
         LIBRARIES highraven_ui_data highraven_collector_core highraven_secure_test_support
             highraven_test_support)
 endforeach()
+# What the UI asks GitHub and GitLab itself.
+highraven_add_test(tst_forgedesk
+    SOURCES tst_forgedesk.cpp Fakes.h
+    LIBRARIES highraven_ui_data highraven_collector_core highraven_fake_forges
+        highraven_secure_test_support highraven_test_support)

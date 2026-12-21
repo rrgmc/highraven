@@ -555,7 +555,7 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
     if (path == "/pairing"_L1 || path.startsWith("/pairing/"_L1))
         return pairingRoute(request);
     if (path == "/forges"_L1 || path.startsWith("/forges/"_L1))
-        return forgeRoute(request);
+        return forgeRoute(request, access);
     if (path == "/settings"_L1 || path == "/settings/own"_L1)
         return settingsRoute(request, access);
     if (path == "/marks"_L1)
@@ -1070,13 +1070,25 @@ HttpResponse Api::pairingRoute(const HttpRequest &request)
                                }}});
 }
 
-// The tokens are only ever taken, never given.
-HttpResponse Api::forgeRoute(const HttpRequest &request)
+// Only /forges/access gives the tokens themselves (docs/protocol.md, "The tokens for a paired
+// computer").
+HttpResponse Api::forgeRoute(const HttpRequest &request, const Access &access)
 {
     if (request.path == "/forges"_L1) {
         return byMethod(request,
                         {{"GET", [&] {
                               return json({{"troubles"_L1, toJsonArray(m_board.forgeTroubles())}});
+                          }}});
+    }
+    if (request.path == "/forges/access"_L1) {
+        return byMethod(request,
+                        {{"GET", [&] {
+                              // Its primary's owner did not pair those computers.
+                              if (m_settings.running().isSecondary() && access.isOtherComputer) {
+                                  return failure(403, "forbidden"_L1,
+                                                 u"a secondary gives no tokens"_s);
+                              }
+                              return json({{"forges"_L1, m_forges.copies()}});
                           }}});
     }
     const auto tokens = [this](int status = 200) {

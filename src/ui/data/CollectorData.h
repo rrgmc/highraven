@@ -5,6 +5,7 @@
 #include "protocol/Session.h"
 #include "protocol/SessionFilter.h"
 #include "ui/data/CollectorClient.h"
+#include "ui/data/ForgeDesk.h"
 #include "ui/data/SessionSearch.h"
 
 #include <QHash>
@@ -41,6 +42,8 @@ public:
     CollectorChoice &choice() { return m_choice; }
     CollectorClient &client() { return m_client; }
     const CollectorClient &client() const { return m_client; }
+    // For questions to GitHub and GitLab from this computer.
+    ForgeDesk &forges() { return m_forges; }
     // Of the collector, for a sentence.
     QString collectorName() const;
 
@@ -125,6 +128,7 @@ private:
 
     CollectorChoice &m_choice;
     CollectorClient m_client;
+    ForgeDesk m_forges;
     QString m_collector; // the ID of the one that the copy is from
 
     QHash<QString, SessionPointer> m_sessions;

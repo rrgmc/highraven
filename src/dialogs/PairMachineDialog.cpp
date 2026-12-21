@@ -174,7 +174,8 @@ void PairMachineDialog::showState(const PairingState &state)
         m_note->setText(request.isAllowed
                             ? tr("Allowed. Now it needs the same answer on that machine.")
                             : tr("Refuse it when the numbers differ, or when nobody is at that "
-                                 "machine."));
+                                 "machine. Once paired, it sees every session and gets the tokens "
+                                 "for GitHub and GitLab."));
         if (isOther)
             m_close->setFocus(); // Enter must not be a yes to a number that nobody read
     } else if (state.isOpen) {

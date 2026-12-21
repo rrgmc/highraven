@@ -645,6 +645,14 @@ void ApiTest::changesTheTokens()
     QCOMPARE(fileOf(server)["forges"_L1][0]["token"_L1].toString(), u"SECRET-1"_s);
     QCOMPARE(fileOf(server)["forges"_L1][0]["owners"_L1].toArray(), QJsonArray{"example-org"_L1});
 
+    // A paired computer gets the token itself in one place, and Reporter's token does not open it.
+    const QString access = u"/forges/access"_s;
+    QCOMPARE(server.get(access).json["forges"_L1].toArray(), fileOf(server)["forges"_L1].toArray());
+    QVERIFY(!QJsonDocument(server.get(path).json).toJson().contains("SECRET"));
+    QNetworkRequest asReporter = server.request(access);
+    asReporter.setRawHeader("Authorization", "Bearer " + kReporterToken.toUtf8());
+    QCOMPARE(server.send("GET", asReporter, QByteArray()).status, 403);
+
     // The one that somebody else still sees is gone.
     QCOMPARE(server.send("DELETE", path + u'/' + first).status, 404);
     QCOMPARE(server.send("DELETE", path + u'/' + second).json,
@@ -1209,6 +1217,7 @@ const QMap<QString, int> &whoMayAsk()
         {u"DELETE /pairing"_s, Owner},
         {u"PUT /pairing/{id}"_s, Owner},
         {u"GET /forges"_s, Ui | Owner},
+        {u"GET /forges/access"_s, Ui | Owner},
         {u"GET /forges/tokens"_s, Ui | Owner},
         {u"POST /forges/tokens"_s, Ui | Owner},
         {u"PUT /forges/tokens/{id}"_s, Ui | Owner},
@@ -1332,9 +1341,10 @@ void ApiTest::letsEachTokenDoItsPart()
             } else {
                 QVERIFY2(seen.status == 403 && seen.error == "forbidden"_L1, qPrintable(what));
             }
-            // The tokens for GitHub and GitLab, in one answer alone.
+            // The tokens for GitHub and GitLab, in two answers alone.
             const bool hasForgeToken = seen.body.contains("SECRET-1");
-            const bool mayHave = name == "GET /settings"_L1 && caller == Secondary;
+            const bool mayHave = (name == "GET /settings"_L1 && caller == Secondary) ||
+                                 (name == "GET /forges/access"_L1 && (caller & (Ui | Owner)));
             QVERIFY2(hasForgeToken == mayHave, qPrintable(what));
             forgeTokensSeen += hasForgeToken ? 1 : 0;
             // The hashes of the machines' tokens, in one answer alone (docs/protocol.md, "Moving
@@ -1345,7 +1355,7 @@ void ApiTest::letsEachTokenDoItsPart()
             tokenHashesSeen += hasTokenHash ? 1 : 0;
         }
     }
-    QCOMPARE(forgeTokensSeen, 1);
+    QCOMPARE(forgeTokensSeen, 3);
     QCOMPARE(tokenHashesSeen, 1);
 }
 

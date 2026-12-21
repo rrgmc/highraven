@@ -5,6 +5,7 @@ highraven_add_library(highraven_ui_data
     CollectorChoice.h
     CollectorClient.cpp CollectorClient.h
     CollectorData.cpp CollectorData.h
+    ForgeDesk.cpp ForgeDesk.h
     HoursModel.cpp HoursModel.h
     PairedChoice.cpp PairedChoice.h
     PanelSettings.cpp PanelSettings.h
@@ -14,4 +15,5 @@ highraven_add_library(highraven_ui_data
     SessionSearch.cpp SessionSearch.h
     Texts.cpp Texts.h)
 target_link_libraries(highraven_ui_data PUBLIC
-    highraven_paired highraven_platform_core highraven_protocol highraven_secure Qt6::Core Qt6::Network)
+    highraven_forge highraven_paired highraven_platform_core highraven_protocol highraven_secure
+    Qt6::Core Qt6::Network)

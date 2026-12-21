@@ -71,7 +71,7 @@ ForgeTokensDialog::ForgeTokensDialog(PinnedClient *client, const QString &collec
     auto *intro = dialogs::makeText(
         this, u"intro"_s,
         tr("With these tokens the collector \"%1\" looks up the pull requests and checks of your "
-           "sessions. They stay on its computer.")
+           "sessions. Its paired computers get them too, to ask by themselves.")
             .arg(dialogs::shortName(this, collector)));
     m_list = dialogs::makeList(this, u"tokens"_s, {tr("Token for"), tr("State")});
     m_problem = dialogs::makeText(this, u"problem"_s);

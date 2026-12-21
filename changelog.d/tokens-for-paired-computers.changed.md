@@ -1,0 +1,1 @@
+- A paired computer now gets the collector's tokens for GitHub and GitLab, so that High Raven can ask them directly. It keeps them in memory alone. This holds for computers that are paired already, too: remove one that should not have them, and if it is lost, revoke the tokens at GitHub and GitLab.
