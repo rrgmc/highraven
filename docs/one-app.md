@@ -136,7 +136,7 @@ Archiving a session or giving it a category is not a setting, and I want to tidy
 | `GET /marks?since=…` | the marks of the sessions of its computer that changed since then |
 | `POST /marks` | `{"marks": [{"session", "archived", "category", "at"}]}`, answers which sessions it does not know |
 
-*As built* (step 4 of M15): the wire is in [protocol.md](protocol.md#marks). Of each kind of mark the latest counts, and a tie goes to the primary's. "Its own computer" is the sessions whose machine has the name that the computer was paired with. A category given by hand before this version has the time of the session's last event; an archive from before is no mark, as it cannot be told from one of the clocks. The secondary keeps which of its marks the primary has not taken, and the `since` of its next `GET /marks`, but nothing on it speaks to the primary yet: that comes with the copying.
+*As built* (step 4 of M15): the wire is in [protocol.md](protocol.md#marks). Of each kind of mark the latest counts, and a tie goes to the primary's. "Its own computer" is the sessions whose machine has the name that the computer was paired with. A category given by hand before this version has the time of the session's last event; an archive from before is no mark, as it cannot be told from one of the clocks. The secondary keeps which of its marks the primary has not taken, and the `since` of its next `GET /marks`, and [sends and takes them](protocol.md#how-a-secondary-sends-and-takes-them) over the connection that it copies on: when the stream opens, after the settings, 2 s after a mark made on it, and every 5 minutes. A primary whose mark wins over one that a secondary sent gives its own again, so that both end the same.
 
 ### Becoming a secondary
 
