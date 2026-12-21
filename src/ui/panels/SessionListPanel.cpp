@@ -214,6 +214,22 @@ void SessionListPanel::addMenuActions(QMenu *menu)
         action->setChecked(settings.order == choice);
         group->addAction(action);
     }
+    if (canReverse(settings.order)) {
+        order->addSeparator();
+        auto *directions = new QActionGroup(order);
+        for (const bool reversed : {false, true}) {
+            QAction *action =
+                order->addAction(directionName(settings.order, reversed), this, [this, reversed] {
+                    SessionListSettings changed = m_model->settings();
+                    changed.reversed = reversed;
+                    change(changed.toJson());
+                });
+            action->setObjectName(reversed ? u"orderReversed"_s : u"orderForward"_s);
+            action->setCheckable(true);
+            action->setChecked(settings.reversed == reversed);
+            directions->addAction(action);
+        }
+    }
     const auto add = [&](const QString &text, bool SessionListSettings::*member) {
         QAction *action = menu->addAction(text, this, [this, member] {
             SessionListSettings changed = m_model->settings();

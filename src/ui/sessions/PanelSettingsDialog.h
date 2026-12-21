@@ -71,6 +71,7 @@ private:
     FilterForm *m_filter = nullptr;
     GroupEditor *m_group = nullptr;
     QComboBox *m_order = nullptr;
+    QComboBox *m_direction = nullptr; // of an order that can go both ways
     QCheckBox *m_tasks = nullptr;
     QCheckBox *m_summaries = nullptr;
     QCheckBox *m_repositories = nullptr;

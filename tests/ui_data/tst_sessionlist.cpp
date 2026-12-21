@@ -163,21 +163,36 @@ private slots:
     void orders_data()
     {
         QTest::addColumn<int>("order");
+        QTest::addColumn<bool>("reversed");
         QTest::addColumn<QStringList>("lines");
         QTest::newRow("needs input")
-            << int(SessionOrder::NeedsInput)
+            << int(SessionOrder::NeedsInput) << false
+            << QStringList{"asks", "guess", "meanwhile", "new", "old", "ended"};
+        // It cannot go the other way: what needs me would go last.
+        QTest::newRow("needs input, reversed")
+            << int(SessionOrder::NeedsInput) << true
             << QStringList{"asks", "guess", "meanwhile", "new", "old", "ended"};
         QTest::newRow("last activity")
-            << int(SessionOrder::LastActivity)
+            << int(SessionOrder::LastActivity) << false
             << QStringList{"ended", "new", "asks", "guess", "old", "meanwhile"};
-        QTest::newRow("start") << int(SessionOrder::Start)
+        QTest::newRow("last activity, oldest first")
+            << int(SessionOrder::LastActivity) << true
+            << QStringList{"meanwhile", "old", "guess", "asks", "new", "ended"};
+        QTest::newRow("start") << int(SessionOrder::Start) << false
                                << QStringList{"guess", "old", "asks", "new", "ended", "meanwhile"};
-        QTest::newRow("title") << int(SessionOrder::Title)
+        QTest::newRow("start, oldest first")
+            << int(SessionOrder::Start) << true
+            << QStringList{"meanwhile", "ended", "new", "asks", "old", "guess"};
+        QTest::newRow("title") << int(SessionOrder::Title) << false
                                << QStringList{"old", "ended", "new", "asks", "guess", "meanwhile"};
+        QTest::newRow("title, Z to A")
+            << int(SessionOrder::Title) << true
+            << QStringList{"meanwhile", "guess", "asks", "new", "ended", "old"};
     }
     void orders()
     {
         QFETCH(int, order);
+        QFETCH(bool, reversed);
         QFETCH(QStringList, lines);
         const Time now = currentTime();
         const auto add = [&](const char *id, SessionState state, const char *title,
@@ -204,8 +219,27 @@ private slots:
         add("ended", SessionState::Ended, "bravo", 40min, 1min);
         SessionListSettings settings = groupedBy({});
         settings.order = SessionOrder(order);
+        settings.reversed = reversed;
         show(settings);
         QCOMPARE(linesOf(*model), lines);
+    }
+
+    // Only when it is the other way, so that the settings of before stay as they were.
+    void reversedIsSavedOnlyWhenSet()
+    {
+        SessionListSettings settings;
+        settings.order = SessionOrder::Title;
+        QVERIFY(!settings.toJson().contains("reversed"));
+        settings.reversed = true;
+        const QJsonObject json = settings.toJson();
+        QCOMPARE(json.value("reversed"), QJsonValue(true));
+        QVERIFY(SessionListSettings::fromJson(json).reversed);
+        // With an order that has no other way it changes nothing.
+        SessionListSettings other = settings;
+        other.reversed = false;
+        QVERIFY(!isSame(settings, other));
+        settings.order = other.order = SessionOrder::Status;
+        QVERIFY(isSame(settings, other));
     }
 
     // What the groups name is not said again in each line.

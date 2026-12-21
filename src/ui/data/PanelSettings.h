@@ -45,12 +45,20 @@ inline constexpr SessionOrder kSessionOrders[] = {SessionOrder::NeedsInput, Sess
                                                   SessionOrder::Title};
 QString toText(SessionOrder order);
 QString nameOf(SessionOrder order);
+// Whether the order can go the other way: those of a time or of the title. Needs input first and
+// the status put what is mine to do first, and the other way round would only bury it.
+bool canReverse(SessionOrder order);
+// "Newest first" and "Oldest first", or "A to Z" and "Z to A".
+QString directionName(SessionOrder order, bool reversed);
 
 // The settings of a session list (docs/design.md, "Panel types").
 struct SessionListSettings {
     SessionFilter filter;
     QList<GroupLevel> group{GroupLevel::Project, GroupLevel::Machine}; // outermost first
     SessionOrder order = SessionOrder::NeedsInput;
+    // The other way than the order's own: the oldest first, or Z to A. Kept when the order cannot
+    // go the other way, and only counts with one that can.
+    bool reversed = false;
     bool tasks = true; // the step that a session works on
     bool summaries = true;
     bool repositories = true; // the repositories and branches under a session
@@ -60,6 +68,7 @@ struct SessionListSettings {
     QJsonObject stored;
 
     void setCollapsed(const QString &path, bool isCollapsed);
+    bool isReversed() const { return reversed && canReverse(order); }
 
     static SessionListSettings fromJson(const QJsonObject &json);
     QJsonObject toJson() const;

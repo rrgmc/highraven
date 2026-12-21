@@ -54,6 +54,7 @@ int rankOf(const SessionStatus &status)
 
 struct Order {
     SessionOrder order;
+    bool reversed = false; // only of the orders that canReverse()
 
     bool operator()(const SessionPointer &left, const SessionPointer &right) const
     {
@@ -79,14 +80,16 @@ struct Order {
                 return b.mayNeedInput(); // after what is certain
             break;
         case SessionOrder::LastActivity:
+            if (reversed && a.lastEventAt != b.lastEventAt)
+                return a.lastEventAt < b.lastEventAt;
             break;
         case SessionOrder::Start:
             if (a.startedAt != b.startedAt)
-                return a.startedAt > b.startedAt;
+                return reversed ? a.startedAt < b.startedAt : a.startedAt > b.startedAt;
             break;
         case SessionOrder::Title:
             if (const int compared = a.title.compare(b.title, Qt::CaseInsensitive))
-                return compared < 0;
+                return reversed ? compared > 0 : compared < 0;
             break;
         }
         if (a.lastEventAt != b.lastEventAt)
@@ -369,7 +372,7 @@ std::vector<SessionRow> SessionListModel::build()
         m_needsInputCount += session.state == SessionState::NeedsInput ? 1 : 0;
     }
     m_sessionCount = int(shown.size());
-    std::ranges::sort(shown, Order{m_settings.order});
+    std::ranges::sort(shown, Order{m_settings.order, m_settings.isReversed()});
     Builder builder(m_settings, m_data.categories());
     builder.add(shown, 0, {}, std::nullopt);
     return std::move(builder.rows);
