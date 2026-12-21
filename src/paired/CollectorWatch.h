@@ -92,6 +92,7 @@ private:
     void readWhenChanged();
     void apply(const PairedList::Content &content);
     void note(const CollectorLink &link);
+    void keepSuccessors(const Fingerprint &id, const Successors &successors);
     void endStandIn();
 
     const AppPaths m_paths;

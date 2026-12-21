@@ -21,6 +21,9 @@ enum class ApiCaller {
     Machine,        // the UI's of a machine, about the machine itself
     Owner,          // the collector's own user
     Secondary,      // the collector of a secondary alone: its marks (docs/one-app.md)
+    // Reporter's, the UI's and the owner's: the secondaries that may take this one's place
+    // (docs/protocol.md, "Moving to a new primary")
+    SuccessorReader,
 };
 
 // One request of the API.

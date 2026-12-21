@@ -26,6 +26,7 @@ class ForgeSettings;
 class HttpServer;
 class LiveStream;
 class Machines;
+class MachinesCopy;
 class Ntfy;
 class PairingDesk;
 class PrimaryCopy;
@@ -132,6 +133,7 @@ private:
     std::unique_ptr<PrimaryConnection> m_primary;
     std::unique_ptr<SettingsCopy> m_settingsCopy;
     std::unique_ptr<PrimaryCopy> m_primaryCopy;
+    std::unique_ptr<MachinesCopy> m_machinesCopy;
     qint64 m_sentToPhone = 0; // the last notice
     QTimer m_tick;
     QTimer m_guess; // for the moment at which a silent tool counts as waiting
