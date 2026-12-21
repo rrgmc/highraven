@@ -174,6 +174,11 @@ void CollectorWatch::apply(const PairedList::Content &content)
     QList<std::pair<Fingerprint, QString>> before;
     for (const auto &link : m_links)
         before.append({link->id(), link->name()});
+    // First, as the Outbox looks at them when the list changes: what waited for one that this
+    // computer moved away from goes to the one it moved to.
+    const bool movesChanged = m_moved != content.moved || m_moving != content.moving;
+    m_moved = content.moved;
+    m_moving = content.moving;
 
     std::vector<std::unique_ptr<CollectorLink>> links;
     bool hasNewToken = false;
@@ -234,6 +239,8 @@ void CollectorWatch::apply(const PairedList::Content &content)
     decide();
     if (hasNewToken)
         emit currentChanged();
+    if (movesChanged)
+        emit this->movesChanged();
 }
 
 void CollectorWatch::keepSuccessors(const Fingerprint &id, const Successors &successors)

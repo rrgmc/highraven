@@ -1147,7 +1147,7 @@ void ProgramTraysTest::makesThisThePrimary()
     makePrimary->click();
     QTRY_VERIFY(question() && question()->isVisible());
     QVERIFY2(question()->text().contains("\"Home\""_L1), qPrintable(question()->text()));
-    QVERIFY(question()->informativeText().contains("not moved"_L1));
+    QVERIFY(question()->informativeText().contains("This computer moves to it"_L1));
     question()->reject();
     QTRY_VERIFY(!question());
     QCOMPARE(collector.role(), CollectorRole::Secondary);
@@ -1185,7 +1185,11 @@ void ProgramTraysTest::makesThisThePrimary()
     const auto list = PairedList(*m_paths).load(&listError);
     QVERIFY2(list && !list->collectors.isEmpty(), qPrintable(listError));
     QVERIFY(list->collectors.first().isLocal);
-    QVERIFY(list->find(known->id)); // the old one stays
+    QVERIFY(list->find(known->id)); // the old one stays, until the move is made
+    // The click was this computer's yes to the move.
+    QCOMPARE(list->moving.size(), 1);
+    QVERIFY(list->moving.first().from == known->id);
+    QVERIFY(list->moving.first().to == list->collectors.first().id);
     dialog.reset();
     collector.stopNow();
 }

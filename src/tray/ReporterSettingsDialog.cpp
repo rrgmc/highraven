@@ -353,10 +353,11 @@ void ReporterSettingsDialog::askToMakePrimary()
            "settings are its own from then "
            "on, and are changed here. It starts again for this, reached from the network as its "
            "settings say, and this computer's dashboard uses it as the main collector.\n\n"
-           "The other computers are not moved: each one pairs with this collector as with any new "
-           "one. %1 is not told: if it still runs, take this computer's secondary back there, in "
-           "Paired Machines, or turn it off.\n\nDo this on one computer only, or each primary "
-           "would have some of the computers.")
+           "This computer moves to it from %1 at once. Each of the other computers that %1 told "
+           "of this secondary asks its user once, while %1 does not answer, whether to use it, and "
+           "then moves without pairing again. %1 is not told: if it still runs, take this "
+           "computer's secondary back there, in Paired Machines, or turn it off.\n\nDo this on "
+           "one computer only, or each primary would have some of the computers.")
             .arg(primary));
     auto *yes = question->addButton(tr("Make It the Primary"), QMessageBox::AcceptRole);
     yes->setObjectName(u"makePrimaryYes"_s);

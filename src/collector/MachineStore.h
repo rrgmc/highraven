@@ -34,6 +34,14 @@ public:
         std::optional<Successor> collector{};
     };
 
+    // Of a new primary: a machine of the primary that it took the place of, from the list that one
+    // gave it last (docs/protocol.md, "A computer moving").
+    struct OldMachine {
+        qint64 position = 0; // its ID in the list, for its owner to remove it
+        SuccessorMachines::Machine machine;
+        Time movedAt{}; // kNoTime while it has not moved here
+    };
+
     explicit MachineStore(Store &store) : m_store(store) {}
 
     // With the removed ones, oldest first.
@@ -56,6 +64,10 @@ public:
     // In place of those there are, in one transaction.
     void setPrimaryMachines(const SuccessorMachines &machines);
     void dropPrimaryMachines();
+    // Its primary's machines with their places and whether each has moved, oldest first.
+    QList<OldMachine> oldMachines() const;
+    void setMoved(qint64 position, Time at);
+    void forgetOldMachine(qint64 position);
 
 private:
     Store &m_store;

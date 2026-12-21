@@ -152,6 +152,33 @@ void MachineStore::setPrimaryMachines(const SuccessorMachines &machines)
     transaction.commit();
 }
 
+QList<MachineStore::OldMachine> MachineStore::oldMachines() const
+{
+    QList<OldMachine> machines;
+    QSqlQuery query =
+        m_store.run(u"SELECT position, name, reporter_token, ui_token, local, secondary,"
+                    " collector_name, collector_fingerprint, moved_at FROM primary_machines"
+                    " ORDER BY position"_s);
+    while (query.next()) {
+        machines.append({query.value(0).toLongLong(),
+                         {query.value(1).toString(), hashAt(query, 2), hashAt(query, 3),
+                          query.value(4).toBool(), query.value(5).toBool(), collectorAt(query, 6)},
+                         timeOf(query, 8)});
+    }
+    return machines;
+}
+
+void MachineStore::setMoved(qint64 position, Time at)
+{
+    m_store.run(u"UPDATE primary_machines SET moved_at = ? WHERE position = ?"_s,
+                {timeToText(at), position});
+}
+
+void MachineStore::forgetOldMachine(qint64 position)
+{
+    m_store.run(u"DELETE FROM primary_machines WHERE position = ?"_s, {position});
+}
+
 void MachineStore::dropPrimaryMachines()
 {
     Store::Transaction transaction(m_store);

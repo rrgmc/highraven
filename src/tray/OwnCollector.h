@@ -67,8 +67,9 @@ public:
     bool becomeSecondary(const QString &primaryName, const QString &primaryId, QString *error);
     // Make This the Primary (docs/one-app.md, "When the primary is gone for good"): a secondary
     // stops copying, keeps what it has and becomes the primary, and starts again for it. This
-    // computer then uses it as its main collector. The other computers are not moved, and the old
-    // primary is not told. On failure gives false, says why in `error`, and has changed nothing.
+    // computer then uses it as its main collector, and moves to it from the old primary once it
+    // answers (docs/protocol.md, "A computer moving"); the other computers move after their
+    // user's yes. On failure gives false, says why in `error`, and has changed nothing.
     bool becomePrimary(QString *error);
     // Whether it has kept sessions or settings of its own: it has run before, here.
     bool wasUsed() const;

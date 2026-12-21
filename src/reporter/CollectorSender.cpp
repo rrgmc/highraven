@@ -4,6 +4,7 @@
 #include "reporter/Log.h"
 #include "reporter/Text.h"
 
+#include <QDir>
 #include <QJsonArray>
 
 #include <algorithm>
@@ -68,6 +69,36 @@ void CollectorSender::stop()
         m_reply->abort();
         m_reply = nullptr;
     }
+}
+
+bool CollectorSender::adopt(const QString &folder, QString *error)
+{
+    qint64 taken = 0;
+    {
+        SendQueue other(folder, m_options.limits);
+        if (!other.open(error))
+            return false;
+        while (true) {
+            const SendQueue::Batch batch = other.next(m_options.batchEvents, m_options.batchBytes);
+            if (batch.lines == 0)
+                break;
+            for (const QJsonObject &event : batch.events) {
+                if (!m_queue.append(event, error))
+                    return false;
+            }
+            other.remove(batch);
+            taken += batch.events.size();
+        }
+    } // closes its files
+    if (!QDir(folder).removeRecursively()) {
+        if (error)
+            *error = u"cannot delete %1"_s.arg(folder);
+        return false;
+    }
+    qCInfo(reporterLog) << "took" << taken << "events that waited for another collector";
+    if (!m_retry.isActive())
+        sendNext();
+    return true;
 }
 
 QString CollectorSender::lastError() const

@@ -74,6 +74,9 @@ public:
     // It answered, but takes no other computers now: a secondary whose switch for them is off
     // (docs/one-app.md, "A secondary for other computers"). Its machines stay paired.
     bool isOthersOff() const { return m_isOthersOff; }
+    // It stepped down, and says which collector took its place (docs/protocol.md, "Stepping
+    // down"): 401 "moved", while it is Refused. This computer moves there after its user's yes.
+    const std::optional<Successor> &movedTo() const { return m_movedTo; }
 
     // For requests with the token, to place(). Its key is checked, whatever is there.
     PinnedClient &client() { return m_client; }
@@ -122,6 +125,7 @@ private:
     State m_state = State::Looking;
     QString m_error;
     QString m_refusal;
+    std::optional<Successor> m_movedTo;
     QString m_lookError;
     qint64 m_announced = 0;
     bool m_isAskingSuccessors = false;

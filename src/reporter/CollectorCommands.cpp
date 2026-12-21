@@ -2,11 +2,13 @@
 
 #include "paired/CollectorPairer.h"
 #include "paired/CollectorWatch.h"
+#include "platform/channel/ProgramChannel.h"
 #include "platform/core/AppPaths.h"
 #include "platform/core/Console.h"
 #include "platform/core/LineReader.h"
 
 #include <QEventLoop>
+#include <QJsonArray>
 
 #include <algorithm>
 
@@ -299,6 +301,74 @@ int forget(const AppPaths &paths, const KnownCollector &collector)
 int pairWithACollector(const AppPaths &paths, const QString &address)
 {
     return ConnectTalk(paths).run(address);
+}
+
+int moveToACollector(const AppPaths &paths, const QString &address)
+{
+    QJsonObject request{{"do"_L1, "moves"_L1}};
+    if (!address.isEmpty())
+        request.insert("address"_L1, address);
+    const auto answer = askProgram(paths, App::Reporter, request, 30s);
+    if (!answer)
+        return failed(u"Reporter does not run: start it first, with `start`"_s);
+    if (!answer->value("ok"_L1).toBool())
+        return failed(answer->value("error"_L1).toString());
+    const QJsonObject moves = answer->value("moves"_L1).toObject();
+    const QJsonArray offers = moves.value("offers"_L1).toArray();
+    if (offers.isEmpty()) {
+        const QString error = moves.value("error"_L1).toString();
+        printLine(error.isEmpty() ? u"No collector has taken the place of one that this computer "
+                                    "is paired with, as far as can be seen now."_s
+                                  : error);
+        return 0;
+    }
+    LineReader input;
+    int code = 0;
+    for (const QJsonValue &offer : offers) {
+        const QString from = offer["from"_L1].toString();
+        const QString to = offer["to"_L1].toString();
+        printLine(
+            u"%1 is the new primary, in place of %2. Use it from now on? (y/n)"_s.arg(to, from));
+        const QJsonArray others = offer["others"_L1].toArray();
+        for (const QJsonValue &other : others) {
+            printLine(u"  %1 says so too, but took its place later: this one is the first"_s.arg(
+                other["to"_L1].toString()));
+        }
+        QString line;
+        bool hasEnded = false;
+        while (true) {
+            QEventLoop loop;
+            QObject::connect(&input, &LineReader::line, &loop, [&](const QString &text) {
+                line = text.toLower();
+                loop.quit();
+            });
+            QObject::connect(&input, &LineReader::ended, &loop, [&] {
+                hasEnded = true;
+                loop.quit();
+            });
+            input.ask();
+            loop.exec();
+            if (hasEnded || line == "y"_L1 || line == "yes"_L1 || line == "n"_L1 || line == "no"_L1)
+                break;
+            printLine(u"Please answer y or n."_s);
+        }
+        if (hasEnded || line.startsWith(u'n')) {
+            printLine(u"This computer stays with %1 for now."_s.arg(from));
+            continue;
+        }
+        const auto moved = askProgram(paths, App::Reporter,
+                                      {{"do"_L1, "move"_L1},
+                                       {"from"_L1, offer["from_fingerprint"_L1]},
+                                       {"to"_L1, offer["to_fingerprint"_L1]}},
+                                      70s);
+        if (moved && moved->value("ok"_L1).toBool()) {
+            printLine(u"This computer uses %1 now, in place of %2."_s.arg(to, from));
+        } else {
+            code =
+                failed(moved ? moved->value("error"_L1).toString() : u"Reporter did not answer"_s);
+        }
+    }
+    return code;
 }
 
 std::optional<int> runCollectorsCommand(const AppPaths &paths, const QStringList &arguments)

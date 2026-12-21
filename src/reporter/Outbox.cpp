@@ -72,6 +72,24 @@ bool Outbox::follow(QString *error)
             isWhole = false; // tried again with the next change, or start
     }
     before.clear(); // closes their files
+    // What waited for a collector that this computer moved away from goes to the one that took its
+    // place, after that one's own (docs/protocol.md, "A computer moving").
+    for (const PairedList::Moved &moved : m_collectors.moved()) {
+        const QString folder = m_folder + folderOf(moved.collector.id);
+        const auto to = std::ranges::find_if(
+            m_senders, [&moved](const auto &sender) { return sender->link().id() == moved.to; });
+        if (to == m_senders.end() || !QDir(folder).exists())
+            continue;
+        QString why;
+        if (!(*to)->adopt(folder, &why)) {
+            qCWarning(reporterLog).noquote()
+                << "cannot send what waited for" << moved.collector.name << "to"
+                << (*to)->link().name() << ":" << why;
+            if (error)
+                *error = why;
+            isWhole = false; // tried again with the next change, or start
+        }
+    }
     if (isWhole)
         removeOldQueues();
     return isWhole;

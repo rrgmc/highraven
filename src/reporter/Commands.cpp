@@ -49,7 +49,7 @@ namespace highraven
 using namespace std::chrono_literals;
 using namespace Qt::StringLiterals;
 
-const char kReporterUsage[] = "run|start|stop|status|pause|resume|pair|collectors|autostart|"
+const char kReporterUsage[] = "run|start|stop|status|pause|resume|pair|collectors|move|autostart|"
                               "install|uninstall|skill|summary|link|"
                               "summarize [options]";
 
@@ -230,6 +230,17 @@ void printStatus(const QJsonObject &status, const AppPaths &paths)
         if (const QString error = collector["last_error"_L1].toString(); !error.isEmpty())
             printLine(u"  last error: "_s + error);
     }
+    const QJsonObject moves = status.value("moves"_L1).toObject();
+    const QJsonArray offers = moves.value("offers"_L1).toArray();
+    for (const QJsonValue &offer : offers) {
+        printLine(u"%1 is the new primary, in place of %2: answer with `move`"_s.arg(
+            offer["to"_L1].toString(), offer["from"_L1].toString()));
+    }
+    const QJsonArray moving = moves.value("moving"_L1).toArray();
+    for (const QJsonValue &one : moving)
+        printLine(u"moves from %1 once the new primary answers"_s.arg(one["from"_L1].toString()));
+    if (const QString error = moves.value("error"_L1).toString(); !error.isEmpty())
+        printLine(u"  last move: "_s + error);
     const QJsonArray unreadable = status.value("unreadable"_L1).toArray();
     for (const QJsonValue &problem : unreadable) {
         printLine(u"cannot read %1 of %2 since %3: %4"_s.arg(
@@ -640,6 +651,8 @@ int runReporterCommand(const QString &program, const AppPaths &paths, const QStr
     // These take more than options.
     if (arguments.value(0) == "pair"_L1 && arguments.size() <= 2)
         return pairWithACollector(paths, arguments.value(1));
+    if (arguments.value(0) == "move"_L1 && arguments.size() <= 2)
+        return moveToACollector(paths, arguments.value(1));
     if (arguments.value(0) == "collectors"_L1) {
         if (const auto code = runCollectorsCommand(paths, arguments.sliced(1)))
             return *code;

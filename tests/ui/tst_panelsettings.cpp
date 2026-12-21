@@ -29,10 +29,12 @@ class PanelSettingsTest : public SessionPanelFixture
 private slots:
     void emptyAndFiltered()
     {
+        // A filter that matches nothing is normal: the empty list shows, with no message.
         start({{"filter", only("project", "nothing")}});
-        QVERIFY(list()->isHidden());
-        QWidget *message = panel->findChild<QWidget *>("emptyPanel");
-        QVERIFY(message && message->isVisible());
+        QVERIFY(list()->isVisible());
+        QCOMPARE(list()->model()->rowCount(), 0);
+        const QWidget *message = panel->findChild<QWidget *>("emptyPanel");
+        QVERIFY(!message || !message->isVisible());
         QCOMPARE(panel->counts(), QString());
 
         inDialog("panelSettingsDialog", [](QWidget *dialog) {
@@ -40,7 +42,7 @@ private slots:
             qobject_cast<QDialog *>(dialog)->accept();
         });
         QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
-        message->findChild<QPushButton *>()->click();
+        panel->findChild<QToolButton *>("filterButton")->click();
         QTRY_COMPARE(saved.size(), 1);
         QVERIFY(list()->isVisible());
         QVERIFY(!panel->settings().contains("filter") ||
