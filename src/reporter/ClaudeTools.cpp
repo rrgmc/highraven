@@ -72,10 +72,11 @@ ToolCall claudeCall(const QString &tool, const QJsonObject &input, const QJsonVa
     if (tool == u"mcp__ccd_turn__update_plan")
         call.tasks = taskChange(input, call.check);
     const bool wrapsUp = tool == u"mcp__ccd_turn__wrap_up";
-    // The app ticks the list off, also when the last steps were never said to be done. One that
-    // stops for my answer goes on with it.
+    // The app ticks the list off, also when the last steps were never said to be done, and also
+    // when it stops for my answer: then the agent may go on with it in the next turn.
     if (wrapsUp)
-        call.tasks = TaskChange{.all = {}, .closes = !input[u"blocked"].toBool()};
+        call.tasks =
+            TaskChange{.all = {}, .closes = true, .outlivesTurn = input[u"blocked"].toBool()};
     if (wrapsUp || tool == u"AskUserQuestion")
         checkQuestion(call);
     if (tool == u"mcp__ccd_pr__bind_pr") { // its answer names it in words only
