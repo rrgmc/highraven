@@ -2,6 +2,7 @@
 
 #include "dialogs/DialogParts.h"
 
+#include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLabel>
@@ -11,6 +12,8 @@
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QTreeWidget>
+
+#include <utility>
 
 namespace highraven
 {
@@ -33,6 +36,11 @@ ConnectDialog::ConnectDialog(const AppPaths &paths, QWidget *parent)
     auto *form = new QFormLayout;
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     form->addRow(tr("Or its &address:"), m_address);
+    m_secondary = new QCheckBox(tr("&Work without it too"), choosing);
+    m_secondary->setObjectName(u"secondary"_s);
+    m_secondary->hide();
+    m_secondaryNote = dialogs::makeText(choosing, u"secondaryNote"_s);
+    m_secondaryNote->hide();
     auto *first = new QVBoxLayout(choosing);
     first->setContentsMargins(0, 0, 0, 0);
     first->addWidget(dialogs::makeText(
@@ -41,14 +49,19 @@ ConnectDialog::ConnectDialog(const AppPaths &paths, QWidget *parent)
     first->addWidget(m_list, 1);
     first->addWidget(m_hint);
     first->addLayout(form);
+    first->addWidget(m_secondary);
+    first->addWidget(m_secondaryNote);
 
     auto *comparing = new QWidget(this);
     m_question = dialogs::makeText(comparing, u"question"_s);
     m_number = dialogs::makeNumber(comparing);
     m_state = dialogs::makeText(comparing, u"state"_s);
+    m_asking = dialogs::makeText(comparing, u"asking"_s);
+    m_asking->hide();
     auto *second = new QVBoxLayout(comparing);
     second->setContentsMargins(0, 0, 0, 0);
     second->addWidget(m_question);
+    second->addWidget(m_asking);
     second->addStretch(1);
     second->addWidget(m_number);
     second->addStretch(1);
@@ -90,10 +103,8 @@ ConnectDialog::ConnectDialog(const AppPaths &paths, QWidget *parent)
                              ? tr("Allowed. Finishing...")
                              : tr("It was allowed there. Now it needs your answer here."));
     });
-    connect(&m_pairer, &CollectorPairer::paired, this, [this](const KnownCollector &collector) {
-        m_collector = collector;
-        accept();
-    });
+    connect(&m_pairer, &CollectorPairer::paired, this, &ConnectDialog::finish);
+    connect(m_secondary, &QCheckBox::toggled, this, &ConnectDialog::showSecondaryNote);
     connect(&m_pairer, &CollectorPairer::failed, this, [this](const QString &why) {
         setStep(Step::Choosing);
         say(why);
@@ -105,6 +116,54 @@ ConnectDialog::ConnectDialog(const AppPaths &paths, QWidget *parent)
 
     setStep(Step::Choosing);
     resize(460, 360);
+}
+
+void ConnectDialog::offerSecondary(SecondaryOffer offer)
+{
+    m_offer = std::move(offer);
+    m_secondary->setVisible(bool(m_offer.become));
+    showSecondaryNote();
+}
+
+// docs/one-app.md, "Becoming a secondary": what it means, in a line or two.
+void ConnectDialog::showSecondaryNote()
+{
+    QString note = tr("This computer gets a collector of its own, a secondary, for when that one "
+                      "cannot be reached. It copies that one's settings, with the tokens for "
+                      "GitHub and GitLab, and its owner says yes to that there.");
+    if (m_offer.wasUsed && m_secondary->isChecked())
+        note += u' ' + tr("The settings of this computer's collector are replaced by that one's: "
+                          "sessions keep their category where it has one of the same name.");
+    m_secondaryNote->setText(note);
+    m_secondaryNote->setVisible(bool(m_offer.become));
+    dialogs::fit(this);
+}
+
+// After the pairing, its tokens stored: a secondary too, when that was asked for.
+void ConnectDialog::finish(const KnownCollector &collector)
+{
+    m_collector = collector;
+    if (!m_asksSecondary || collector.isLocal || !m_offer.become) {
+        accept();
+        return;
+    }
+    const QString name = dialogs::shortName(this, collector.name);
+    if (collector.collectorToken.isEmpty()) {
+        setStep(Step::Done);
+        m_state->setText(tr("Paired with \"%1\", but its owner did not let this computer work "
+                            "as a secondary. To ask again, choose Secondary on the page Collector "
+                            "of the settings.")
+                             .arg(name));
+        return;
+    }
+    if (const QString problem = m_offer.become(collector); !problem.isEmpty()) {
+        setStep(Step::Done);
+        m_state->setText(tr("Paired with \"%1\", which lets this computer work as a secondary, "
+                            "but it is not one: %2")
+                             .arg(name, problem));
+        return;
+    }
+    accept();
 }
 
 void ConnectDialog::showEvent(QShowEvent *event)
@@ -120,7 +179,9 @@ void ConnectDialog::showEvent(QShowEvent *event)
 void ConnectDialog::done(int result)
 {
     m_again.stop();
-    if (result != Accepted)
+    if (m_step == Step::Done)
+        result = Accepted; // it is paired, whatever closes it
+    else if (result != Accepted)
         m_pairer.cancel();
     QDialog::done(result);
 }
@@ -181,6 +242,9 @@ void ConnectDialog::showNumber(const QString &number, const QString &collectorNa
                             .arg(dialogs::shortName(this, collectorName)));
     m_number->setText(number);
     m_state->clear();
+    m_asking->setText(tr("It is asked to let this computer work as its secondary too: its owner "
+                         "ticks that beside Allow."));
+    m_asking->setVisible(m_asksSecondary);
     setStep(Step::Comparing);
 }
 
@@ -190,7 +254,10 @@ void ConnectDialog::setStep(Step step)
     const bool isChoosing = step == Step::Choosing || step == Step::Connecting;
     m_pages->setCurrentIndex(isChoosing ? 0 : 1);
     m_next->setText(isChoosing ? tr("Connect") : tr("The Numbers Match"));
-    m_cancel->setText(step == Step::Comparing ? tr("They Differ") : tr("Cancel"));
+    m_next->setVisible(step != Step::Done);
+    m_cancel->setText(step == Step::Comparing ? tr("They Differ")
+                      : step == Step::Done    ? tr("Close")
+                                              : tr("Cancel"));
     if (step == Step::Choosing && m_hasSought)
         m_again.start();
     else
@@ -201,8 +268,10 @@ void ConnectDialog::setStep(Step step)
         m_hint->setText(tr("Looking for collectors..."));
     // Enter must not be a yes to a number that nobody read.
     m_next->setDefault(isChoosing);
-    if (step == Step::Comparing)
+    if (step == Step::Comparing || step == Step::Done)
         m_cancel->setFocus();
+    if (step == Step::Done)
+        m_cancel->setDefault(true);
     say({});
     update();
 }
@@ -210,6 +279,8 @@ void ConnectDialog::setStep(Step step)
 void ConnectDialog::next()
 {
     if (m_step == Step::Choosing) {
+        m_asksSecondary = m_offer.become && m_secondary->isChecked();
+        m_pairer.setAsksSecondary(m_asksSecondary);
         if (const CollectorPairer::Candidate *candidate = chosen()) {
             const CollectorPairer::Candidate picked = *candidate;
             setStep(Step::Connecting);
@@ -233,6 +304,7 @@ void ConnectDialog::update()
     const bool isChoosing = m_step == Step::Choosing;
     m_list->setEnabled(isChoosing);
     m_address->setEnabled(isChoosing);
+    m_secondary->setEnabled(isChoosing);
     m_next->setEnabled(isChoosing ? chosen() || !m_address->text().trimmed().isEmpty()
                                   : m_step == Step::Comparing);
 }

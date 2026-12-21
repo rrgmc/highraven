@@ -91,6 +91,7 @@ private slots:
     void refusedThere();
     void nothingPairsByEnter();
     void pairsASecondary();
+    void offersASecondary();
     void machines();
     void allowsASecondaryLater();
     void tokens();
@@ -287,6 +288,79 @@ void CollectorDialogsTest::pairsASecondary()
     there.showState(asking);
     QVERIFY(tick->isVisible() && !tick->isChecked()); // off again for another request
     there.close();
+}
+
+// "Work without it too" (docs/one-app.md, "Becoming a secondary"), where this computer's collector
+// can be a secondary.
+void CollectorDialogsTest::offersASecondary()
+{
+    RunningCollector collector(folder(u"elsewhere"_s), u"Home"_s);
+    ConnectDialog plain(*m_paths);
+    QVERIFY(button(plain, u"secondary"_s)->isHidden());
+
+    std::optional<KnownCollector> became;
+    const auto offer = [&became](bool wasUsed) {
+        return ConnectDialog::SecondaryOffer{.wasUsed = wasUsed,
+                                             .become = [&became](const KnownCollector &primary) {
+                                                 became = primary;
+                                                 return QString();
+                                             }};
+    };
+    // Asks with the first message, and the owner there ticks it.
+    const auto pair = [&collector](ConnectDialog &here, bool tick) {
+        PairMachineDialog there(ownerOf(collector));
+        there.show();
+        QTRY_VERIFY(collector->pairing().isOpen());
+        here.findChild<QLineEdit *>(u"address"_s)->setText(u"127.0.0.1:%1"_s.arg(collector.port()));
+        button(here, u"next"_s)->click();
+        QTRY_VERIFY(!textOf(here, u"number"_s).isEmpty());
+        QVERIFY(here.findChild<QLabel *>(u"asking"_s)->isVisible());
+        auto *secondary = there.findChild<QCheckBox *>(u"secondary"_s);
+        QTRY_VERIFY(secondary->isVisible());
+        secondary->setChecked(tick);
+        QTRY_VERIFY(button(there, u"allow"_s)->isEnabled());
+        button(there, u"allow"_s)->click();
+        button(here, u"next"_s)->click();
+        QTRY_VERIFY(here.result() == QDialog::Accepted ||
+                    textOf(here, u"state"_s).startsWith("Paired"_L1));
+        there.close();
+    };
+
+    ConnectDialog here(*m_paths);
+    here.offerSecondary(offer(false));
+    here.show();
+    auto *secondary = button(here, u"secondary"_s);
+    QVERIFY(secondary->isVisible());
+    QVERIFY(!secondary->isChecked());
+    QVERIFY(here.findChild<QLabel *>(u"secondaryNote"_s)->isVisible());
+    secondary->click();
+    QVERIFY(!textOf(here, u"secondaryNote"_s).contains("replaced"_L1));
+    pair(here, true);
+    QCOMPARE(here.result(), int(QDialog::Accepted));
+    QVERIFY(became);
+    QCOMPARE(kindOfToken(became->collectorToken), TokenKind::Collector);
+    QCOMPARE(list().collectors.first().collectorToken, became->collectorToken);
+    QCOMPARE(collector->machines().list().first().secondary, u"allowed"_s);
+
+    // Without the tick there it is paired all the same, and says so.
+    became.reset();
+    ConnectDialog refused(*m_paths);
+    refused.offerSecondary(offer(true));
+    refused.show();
+    button(refused, u"secondary"_s)->click();
+    // The collector of this computer has settings of its own, which go.
+    QVERIFY(textOf(refused, u"secondaryNote"_s).contains("replaced"_L1));
+    pair(refused, false);
+    QVERIFY(refused.isVisible());
+    QVERIFY2(textOf(refused, u"state"_s).contains("did not let"_L1),
+             qPrintable(textOf(refused, u"state"_s)));
+    QVERIFY(!became);
+    QVERIFY(button(refused, u"next"_s)->isHidden());
+    QCOMPARE(button(refused, u"cancel"_s)->text(), u"Close"_s);
+    button(refused, u"cancel"_s)->click();
+    QCOMPARE(refused.result(), int(QDialog::Accepted));
+    QCOMPARE(list().collectors.size(), 1);
+    QVERIFY(list().collectors.first().collectorToken.isEmpty());
 }
 
 void CollectorDialogsTest::machines()

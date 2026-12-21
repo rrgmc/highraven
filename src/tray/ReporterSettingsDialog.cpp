@@ -10,7 +10,6 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
-#include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
@@ -50,7 +49,11 @@ QSpinBox *makeNumber(const QString &name, int value, int most, QWidget *parent)
 ReporterSettingsDialog::ReporterSettingsDialog(Reporter &reporter, const AppPaths &paths,
                                                const QString &home, OwnCollector *collector,
                                                QWidget *parent)
-    : PagedDialog(parent), m_reporter(reporter), m_before(reporter.config()), m_collector(collector)
+    : PagedDialog(parent),
+      m_reporter(reporter),
+      m_before(reporter.config()),
+      m_collector(collector),
+      m_paths(paths)
 {
     setObjectName(u"reporterSettings"_s);
     setWindowTitle(paths.titled(collector ? tr("High Raven Settings") : tr("Reporter Settings")));
@@ -64,6 +67,17 @@ ReporterSettingsDialog::ReporterSettingsDialog(Reporter &reporter, const AppPath
     if (m_collector)
         addCollector(paths);
     say(error);
+}
+
+void ReporterSettingsDialog::done(int result)
+{
+    // Closed while it waits for the yes: it asks no more. The primary still has the question.
+    m_secondary.reset();
+    if (m_role) {
+        m_role->setEnabled(m_collector->roleError().isEmpty());
+        m_primary->setEnabled(true);
+    }
+    PagedDialog::done(result);
 }
 
 bool ReporterSettingsDialog::isLoaded() const
@@ -84,9 +98,12 @@ void ReporterSettingsDialog::addCollector(const AppPaths &paths)
     m_role->setObjectName(u"role"_s);
     m_role->addItem(tr("Primary: the collector of my computers"), int(CollectorRole::Primary));
     m_role->addItem(tr("Off: this computer reports to another one's"), int(CollectorRole::Off));
-    // Becoming one, and the primary in its place, come with the primary's yes and with Make This
-    // the Primary (docs/one-app.md, "Becoming a secondary").
-    if (m_collector->role() == CollectorRole::Secondary) {
+    // Becoming one comes with the primary's yes, and the primary in its place with Make This the
+    // Primary (docs/one-app.md, "Becoming a secondary").
+    if (m_collector->role() != CollectorRole::Secondary) {
+        m_role->addItem(tr("Secondary: copies the settings of another collector"),
+                        int(CollectorRole::Secondary));
+    } else {
         const QString primary = m_collector->primary();
         m_role->addItem(primary.isEmpty()
                             ? tr("Secondary: copies the settings of the primary")
@@ -101,6 +118,14 @@ void ReporterSettingsDialog::addCollector(const AppPaths &paths)
     m_role->setCurrentIndex(m_role->findData(int(m_collector->role())));
     m_role->setEnabled(m_collector->roleError().isEmpty());
     form->addRow(tr("This computer's &collector:"), m_role);
+    m_primary = new QComboBox(page);
+    m_primary->setObjectName(u"primary"_s);
+    m_primary->setToolTip(tr("Only a primary is copied from, never a secondary."));
+    form->addRow(tr("Copies &from:"), m_primary);
+    m_primaryNote = dialogs::makeText(page, u"primaryNote"_s);
+    form->addRow(m_primaryNote);
+    form->setRowVisible(m_primary, false);
+    form->setRowVisible(m_primaryNote, false);
     m_collectorState = dialogs::makeText(page, u"collectorState"_s);
     form->addRow(m_collectorState);
     m_roleChange = dialogs::makeText(page, u"roleChange"_s);
@@ -108,22 +133,23 @@ void ReporterSettingsDialog::addCollector(const AppPaths &paths)
     form->addRow(m_roleChange);
     // As the first start leaves a collector that did not start by itself (docs/one-app.md, "From
     // the two apps of today").
-    if (m_collector->role() == CollectorRole::Off &&
-        QFile::exists(QDir(paths.dataFolder(App::Collector)).filePath(u"collector.db"_s)))
+    if (m_collector->role() == CollectorRole::Off && m_collector->wasUsed())
         form->addRow(dialogs::makeText(
             page, u"collectorData"_s,
             tr("A collector ran on this computer before. Its sessions and settings stay here, "
                "and so do the computers paired with it, for when it is Primary again.")));
-    connect(m_role, &QComboBox::currentIndexChanged, this, [this] {
-        const auto wanted = CollectorRole(m_role->currentData().toInt());
-        m_roleChange->setText(
-            wanted == CollectorRole::Off
-                ? tr("OK stops the collector of this computer. Its data stays, and the computers "
-                     "that report to it keep their events until it is back.")
-                : tr("OK starts the collector of this computer. Its settings are here then."));
-        m_roleChange->setVisible(wanted != m_collector->role());
-        dialogs::fit(this);
+    connect(m_role, &QComboBox::currentIndexChanged, this, [this, form] {
+        const bool toSecondary =
+            CollectorRole(m_role->currentData().toInt()) == CollectorRole::Secondary &&
+            m_collector->role() != CollectorRole::Secondary;
+        if (toSecondary)
+            listPrimaries();
+        form->setRowVisible(m_primary, toSecondary);
+        form->setRowVisible(m_primaryNote, toSecondary && !m_primaryNote->text().isEmpty());
+        showRoleChange();
     });
+    connect(m_primary, &QComboBox::currentIndexChanged, this,
+            &ReporterSettingsDialog::showRoleChange);
 
     if (m_collector->role() != CollectorRole::Off && m_collector->roleError().isEmpty()) {
         QString name = m_collector->name();
@@ -135,6 +161,130 @@ void ReporterSettingsDialog::addCollector(const AppPaths &paths)
     }
     connect(m_collector, &OwnCollector::changed, this, &ReporterSettingsDialog::showCollector);
     showCollector();
+}
+
+void ReporterSettingsDialog::showRoleChange()
+{
+    const auto wanted = CollectorRole(m_role->currentData().toInt());
+    QString text;
+    if (wanted == CollectorRole::Off) {
+        text = tr("OK stops the collector of this computer. Its data stays, and the computers "
+                  "that report to it keep their events until it is back.");
+    } else if (wanted == CollectorRole::Primary) {
+        text = tr("OK starts the collector of this computer. Its settings are here then.");
+    } else if (m_primary->currentIndex() >= 0) {
+        // docs/one-app.md, "Becoming a secondary".
+        const QString primary = dialogs::shortName(this, m_primary->currentData().toString());
+        text = tr("OK asks \"%1\" to let this computer work as its secondary, and its owner says "
+                  "yes there. This computer's collector then copies its settings, with the tokens "
+                  "for GitHub and GitLab, and stands in for it here when it cannot be reached.")
+                   .arg(primary);
+        if (m_collector->wasUsed())
+            text += u' ' + tr("The settings that this collector has now are replaced by those of "
+                              "\"%1\": sessions keep their category where it has one of the same "
+                              "name.")
+                               .arg(primary);
+    }
+    m_roleChange->setText(text);
+    m_roleChange->setVisible(wanted != m_collector->role() && !text.isEmpty());
+    dialogs::fit(this);
+}
+
+// Asked once, when Secondary is first chosen, as each one is asked over the network.
+void ReporterSettingsDialog::listPrimaries()
+{
+    if (!m_primaryAsks.empty() || m_primary->count() > 0)
+        return;
+    QString error;
+    const auto list = PairedList(m_paths).load(&error);
+    if (list) {
+        for (const KnownCollector &one : list->collectors) {
+            if (!one.isLocal && !one.uiToken.isEmpty())
+                m_primaries.append(one);
+        }
+    }
+    if (m_primaries.isEmpty()) {
+        m_primaryNote->setText(
+            !error.isEmpty()
+                ? error
+                : tr("This computer is paired with no other collector. Connect to the primary "
+                     "first, with Connect to a Collector in the menu."));
+        m_primary->setEnabled(false);
+        return;
+    }
+    auto *items = qobject_cast<QStandardItemModel *>(m_primary->model());
+    for (qsizetype i = 0; i < m_primaries.size(); ++i) {
+        const KnownCollector &one = m_primaries.at(i);
+        m_primary->addItem(one.name, one.name);
+        auto ask = std::make_unique<CopiedFromAsk>(one);
+        connect(ask.get(), &CopiedFromAsk::answered, this,
+                [this, items, row = int(i)](CopiedFrom what, const QString &why) {
+                    QStandardItem *item = items ? items->item(row) : nullptr;
+                    if (!item)
+                        return;
+                    item->setToolTip(why);
+                    if (what == CopiedFrom::Primary || what == CopiedFrom::Silent)
+                        return; // one that is silent may answer when it is asked
+                    item->setEnabled(false);
+                    if (m_primary->currentIndex() == row) {
+                        // Another one, if there is one that can be.
+                        for (int other = 0; other < m_primary->count(); ++other) {
+                            if (items->item(other)->isEnabled()) {
+                                m_primary->setCurrentIndex(other);
+                                break;
+                            }
+                        }
+                    }
+                    showRoleChange();
+                });
+        m_primaryAsks.push_back(std::move(ask));
+    }
+}
+
+// docs/one-app.md, "Becoming a secondary": the primary's owner says yes, which may take a while,
+// and then it is one.
+void ReporterSettingsDialog::becomeSecondary(const Done &done)
+{
+    const int row = m_primary->currentIndex();
+    const auto *items = qobject_cast<QStandardItemModel *>(m_primary->model());
+    if (row < 0 || row >= m_primaries.size() || (items && !items->item(row)->isEnabled())) {
+        showPage(kCollectorPage);
+        done(tr("Choose a primary to copy from."));
+        return;
+    }
+    const auto end = [this, done](const QString &problem) {
+        m_secondary.release()->deleteLater(); // it is the one that speaks
+        m_role->setEnabled(true);
+        m_primary->setEnabled(true);
+        showRoleChange();
+        done(problem);
+    };
+    m_role->setEnabled(false);
+    m_primary->setEnabled(false);
+    m_secondary =
+        std::make_unique<SecondaryRequest>(m_paths, m_primaries.at(row), m_secondaryOptions);
+    const QString name = dialogs::shortName(this, m_primaries.at(row).name);
+    connect(m_secondary.get(), &SecondaryRequest::waiting, this, [this, name](const QString &why) {
+        QString text = tr("Waiting for the yes of \"%1\". Its owner gives it there, in Paired "
+                          "Machines.")
+                           .arg(name);
+        if (!why.isEmpty())
+            text += u' ' + why;
+        m_roleChange->setText(text);
+        m_roleChange->show();
+        dialogs::fit(this);
+    });
+    connect(m_secondary.get(), &SecondaryRequest::allowed, this,
+            [this, end](const KnownCollector &primary) {
+                QString error;
+                m_collector->becomeSecondary(primary.name, primary.id.toString(), &error);
+                end(error);
+            });
+    connect(m_secondary.get(), &SecondaryRequest::failed, this, end);
+    showPage(kCollectorPage);
+    m_roleChange->setText(tr("Asking \"%1\"...").arg(name));
+    m_roleChange->show();
+    m_secondary->start();
 }
 
 void ReporterSettingsDialog::showCollector()
@@ -270,6 +420,21 @@ void ReporterSettingsDialog::applyThen(const Done &done)
         return;
     }
     const auto wanted = CollectorRole(m_role->currentData().toInt());
+    if (m_role->isEnabled() && wanted == CollectorRole::Secondary &&
+        wanted != m_collector->role()) {
+        // Its own settings first, such as its name, which stay its own.
+        if (!m_collectorPages || !m_collectorPages->isLoaded()) {
+            becomeSecondary(done);
+            return;
+        }
+        m_collectorPages->applyThen([this, done](const QString &problem) {
+            if (problem.isEmpty())
+                becomeSecondary(done);
+            else
+                done(problem);
+        });
+        return;
+    }
     if (m_role->isEnabled() && wanted != m_collector->role()) {
         QString error;
         if (!m_collector->setRole(wanted, &error)) {
