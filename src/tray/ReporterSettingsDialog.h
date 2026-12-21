@@ -1,8 +1,15 @@
 #pragma once
 
 #include "dialogs/PagedDialog.h"
+#include "paired/PairedList.h"
+#include "paired/SecondaryRequest.h"
 #include "platform/core/AppPaths.h"
 #include "reporter/ReporterConfig.h"
+
+#include <QList>
+
+#include <memory>
+#include <vector>
 
 class QCheckBox;
 class QComboBox;
@@ -39,16 +46,26 @@ public:
 
     // The collector has told its settings, or the window has none of them. For pictures and tests.
     bool isLoaded() const;
+    // For the tests: how often it asks a primary for the yes to a secondary.
+    void setSecondaryOptions(const SecondaryRequest::Options &options)
+    {
+        m_secondaryOptions = options;
+    }
 
 protected:
     QString apply() override;
     void applyThen(const Done &done) override;
+    void done(int result) override;
 
 private:
     void addGeneral();
     void addSummaries();
     void addCollector(const AppPaths &paths);
     void showCollector();
+    void showRoleChange();
+    // The paired collectors that it can copy from, as they answer.
+    void listPrimaries();
+    void becomeSecondary(const Done &done);
     void chooseClaude();
     ReporterConfig wanted() const;
 
@@ -65,7 +82,15 @@ private:
     QSpinBox *m_prompts = nullptr;
 
     OwnCollector *const m_collector;
+    const AppPaths m_paths;
     QComboBox *m_role = nullptr;
+    // Which paired collector a secondary copies from, with what each one is.
+    QComboBox *m_primary = nullptr;
+    QLabel *m_primaryNote = nullptr;
+    QList<KnownCollector> m_primaries;
+    std::vector<std::unique_ptr<CopiedFromAsk>> m_primaryAsks;
+    SecondaryRequest::Options m_secondaryOptions;
+    std::unique_ptr<SecondaryRequest> m_secondary; // while it waits for the yes
     QLabel *m_roleChange = nullptr;
     QLabel *m_collectorState = nullptr;
     CollectorPages *m_collectorPages = nullptr; // while it is not Off

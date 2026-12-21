@@ -77,12 +77,22 @@ Tray::Command useOffered(Reporter &reporter)
                 }};
 }
 
-// docs/design.md, "Pairing a machine".
-Tray::Command connectTo(Reporter &reporter, const AppPaths &paths)
+// docs/design.md, "Pairing a machine". With this computer's collector, it can be a secondary of the
+// one it pairs with (docs/one-app.md, "Becoming a secondary").
+Tray::Command connectTo(Reporter &reporter, const AppPaths &paths, OwnCollector *collector)
 {
     return {.text = Tr::tr("&Connect to a Collector..."),
-            .run = TrayDialog([&reporter, paths] {
+            .run = TrayDialog([&reporter, paths, collector] {
                 auto dialog = std::make_unique<ConnectDialog>(paths);
+                if (collector && collector->starter().state() != CollectorStarter::State::Service) {
+                    dialog->offerSecondary({.wasUsed = collector->wasUsed(),
+                                            .become = [collector](const KnownCollector &primary) {
+                                                QString error;
+                                                collector->becomeSecondary(
+                                                    primary.name, primary.id.toString(), &error);
+                                                return error;
+                                            }});
+                }
                 QObject::connect(dialog.get(), &QDialog::accepted, &reporter,
                                  [&reporter] { reporter.collectors().lookNow(); });
                 return dialog;
@@ -153,7 +163,7 @@ std::function<void()> stop(Reporter &reporter, const OwnCollector *collector, co
 
 Tray::Program reporterTray(Reporter &reporter, const AppPaths &paths, OwnCollector *collector)
 {
-    QList<Tray::Command> commands{useOffered(reporter), connectTo(reporter, paths)};
+    QList<Tray::Command> commands{useOffered(reporter), connectTo(reporter, paths, collector)};
     if (collector)
         commands.append(pairMachine(paths, *collector));
     commands.append(settings(reporter, paths, collector));
