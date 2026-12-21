@@ -159,7 +159,7 @@ private:
 class Machine
 {
 public:
-    explicit Machine(const QString &name)
+    explicit Machine(const QString &name) : m_name(name)
     {
         QDir().mkpath(m_folder.filePath(u"home"_s));
         write(paths().configFile(App::Reporter),
@@ -171,6 +171,7 @@ public:
             killProcess(status()["pid"_L1].toInteger());
     }
 
+    QString name() const { return m_name; }
     AppPaths paths() const { return AppPaths(data()); }
     QString data() const { return m_folder.filePath(u"data"_s); }
     std::unique_ptr<Program> command(const QStringList &arguments) const
@@ -227,6 +228,7 @@ public:
 
 private:
     const TestFolder m_folder{u"data"_s};
+    const QString m_name;
 };
 
 // What the user types. On Unix QProcess only keeps it until that program has its turn, so waiting
@@ -270,7 +272,7 @@ inline void pairWith(const Machine &machine, const CollectorProgram &collector,
     QVERIFY2(there.waitForOutput("(y/n)"), there.errorOutput().constData());
     QCOMPARE(numberIn(here->output()).size(), 6);
     QCOMPARE(numberIn(here->output()), numberIn(there.output()));
-    QVERIFY(there.output().contains("\"laptop\" wants to connect"));
+    QVERIFY(there.output().contains(u"\"%1\" wants to connect"_s.arg(machine.name()).toUtf8()));
     QVERIFY(type(there, agree ? "y\n" : "n\n"));
     if (!agree) {
         QVERIFY(here->process().waitForFinished());

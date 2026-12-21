@@ -25,6 +25,13 @@ highraven_add_test(tst_secondarylimits
     SOURCES tst_secondarylimits.cpp CollectorPrograms.h
     LIBRARIES highraven_test_support highraven_reporter_core highraven_secure Qt6::Sql)
 set_tests_properties(tst_secondarylimits PROPERTIES COST 30)
+# With a Reporter as the real program, which waits for a collector that is back by its own timers.
+foreach(test tst_laptopaway tst_othersoff)
+    highraven_add_test(${test}
+        SOURCES ${test}.cpp SecondaryPrograms.h CollectorPrograms.h
+        LIBRARIES highraven_test_support highraven_reporter_core highraven_secure Qt6::Sql)
+    set_tests_properties(${test} PROPERTIES COST 50)
+endforeach()
 
 # The stand-in for an agent has its name, which Reporter knows it by, and so a folder of its own.
 qt_add_executable(highraven_agent_for_tests agent.cpp)
