@@ -720,6 +720,8 @@ void SessionDetails::showTasks()
         notes << outOfDate;
     if (const QString age = SessionParts::tasksAge(session, asOf); !age.isEmpty())
         notes << age + u'.';
+    if (const QString left = SessionParts::tasksLeft(session, asOf); !left.isEmpty())
+        notes << left + u'.';
     m_tasksNote->setText(notes.join(u' '));
     m_tasksNote->setVisible(!notes.isEmpty());
     m_tasksNote->setToolTip(isSet(session.tasksAt)

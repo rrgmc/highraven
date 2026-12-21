@@ -49,6 +49,8 @@ private slots:
     void noticesGoBothWays();
     void knowsAnOutdatedSummary();
     void knowsTasksThatMayBeOutOfDate();
+    void knowsWhenItsTasksMayEnd();
+    void knowsWhenAListBeginsAnew();
     void filters_data();
     void filters();
     void filtersByAge();
@@ -95,7 +97,8 @@ void SessionTest::sessionsGoBothWays()
         "tasks":[{"text":"Look","status":"completed"},
                  {"text":"Build","status":"in_progress","started_at":"2026-12-18T10:29:30.000Z"},
                  {"text":"Test","status":"pending"}],
-        "tasks_at":"2026-12-18T10:29:30.000Z","compacted_at":"2026-12-18T10:29:50.000Z",
+        "tasks_at":"2026-12-18T10:29:30.000Z","tasks_since":"2026-12-18T10:20:00.000Z",
+        "compacted_at":"2026-12-18T10:29:50.000Z",
         "unreadable":["tokens"],
         "stuck":true,"stale":true,"archived":true,
         "category":{"id":3,"name":"Work","colour":"#0d6efd","source":"project"},
@@ -217,6 +220,64 @@ void SessionTest::knowsTasksThatMayBeOutOfDate()
     session.tasks.clear();
     session.tasksAt = session.lastEventAt;
     QVERIFY(!Session::fromJson(session.toJson()).toJson().contains("tasks_at"_L1));
+}
+
+// At the pace of the steps that it finished: here 10 min each.
+void SessionTest::knowsWhenItsTasksMayEnd()
+{
+    Session session = sample();
+    const Time since = session.lastEventAt - 1h;
+    const Time now = since + 25min;
+    session.tasks = {{u"Look"_s, Task::Status::Completed, {}},
+                     {u"Build"_s, Task::Status::Completed, {}},
+                     {u"Test"_s, Task::Status::InProgress, since + 20min},
+                     {u"Ship"_s, Task::Status::Pending, {}}};
+    session.tasksAt = since + 20min;
+    QVERIFY(!session.timeLeft(now)); // since when is not known: it began before it was kept
+    session.tasksSince = since;
+    QCOMPARE(session.timeLeft(now), std::chrono::milliseconds(15min)); // 5 min more, and Ship
+    // A step that takes longer than the others may end any moment.
+    QCOMPARE(session.timeLeft(since + 50min), std::chrono::milliseconds(0));
+    // Between two steps the pace goes to the last change.
+    session.tasks[2].status = Task::Status::Completed;
+    session.tasksAt = since + 30min;
+    QCOMPARE(session.timeLeft(now), std::chrono::milliseconds(10min));
+    // Nothing done yet, nothing to go by.
+    for (Task &task : session.tasks)
+        task.status = Task::Status::Pending;
+    QVERIFY(!session.timeLeft(now));
+    // A list that is over, or may be out of date, or of an ended session, says nothing.
+    session.tasks = {{u"Look"_s, Task::Status::Completed, {}},
+                     {u"Build"_s, Task::Status::InProgress, since + 10min}};
+    QVERIFY(session.timeLeft(now));
+    session.compactedAt = session.tasksAt;
+    QVERIFY(!session.timeLeft(now));
+    session.compactedAt = kNoTime;
+    session.state = SessionState::Ended;
+    QVERIFY(!session.timeLeft(now));
+    session.state = SessionState::Working;
+    session.tasks[1].status = Task::Status::Failed;
+    QVERIFY(!session.timeLeft(now));
+}
+
+void SessionTest::knowsWhenAListBeginsAnew()
+{
+    const QList<Task> going{{u"Look"_s, Task::Status::Completed, {}},
+                            {u"Build"_s, Task::Status::InProgress, {}}};
+    QVERIFY(beginsAnew({}, going));
+    QList<Task> over = going;
+    over[1].status = Task::Status::Failed;
+    QVERIFY(beginsAnew(over, going));
+    QList<Task> further = going;
+    further[1].status = Task::Status::Completed;
+    further << Task{u"Test"_s, Task::Status::Pending, {}}; // a step added on the way
+    QVERIFY(!beginsAnew(going, further));
+    const QList<Task> other{{u"Plan"_s, Task::Status::InProgress, {}},
+                            {u"Write"_s, Task::Status::Pending, {}}};
+    QVERIFY(beginsAnew(further, other)); // fewer done: another list
+    QList<Task> refined = other;
+    refined << Task{u"Read"_s, Task::Status::Pending, {}};
+    QVERIFY(!beginsAnew(other, refined)); // nothing done in either: still the same
 }
 
 void SessionTest::filters_data()

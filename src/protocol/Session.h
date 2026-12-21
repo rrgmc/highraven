@@ -14,6 +14,7 @@
 #include <QString>
 #include <QStringList>
 
+#include <chrono>
 #include <optional>
 
 namespace highraven
@@ -92,6 +93,7 @@ struct Session {
     OpenLinks open;
     QList<Task> tasks;       // the list that the agent keeps of its work
     Time tasksAt{};          // when the agent last changed it
+    Time tasksSince{};       // when this list began: what its steps took is counted from here
     Time compactedAt{};      // when the context of its own agent was last compacted
     QStringList unreadable;  // what Reporter cannot read of it, as in Event
     QList<RepoStatus> forge; // what the forges say about them
@@ -125,6 +127,11 @@ struct Session {
     {
         return isSet(compactedAt) && !isOver(tasks) && !(compactedAt < tasksAt);
     }
+
+    // How long its list of tasks may still take, at the pace of the steps that it finished
+    // (docs/protocol.md, "When a list of tasks may end"). Nothing without a list that goes on, a
+    // finished step to go by, or with a list that may be out of date.
+    std::optional<std::chrono::milliseconds> timeLeft(Time now) const;
 
     QJsonObject toJson() const;
     static Session fromJson(const QJsonObject &json);

@@ -55,6 +55,7 @@ int rankOf(const SessionStatus &status)
 struct Order {
     SessionOrder order;
     bool reversed = false; // only of the orders that canReverse()
+    Time now{};            // of the order of what may finish soonest
 
     bool operator()(const SessionPointer &left, const SessionPointer &right) const
     {
@@ -79,6 +80,15 @@ struct Order {
             if (a.mayNeedInput() != b.mayNeedInput())
                 return b.mayNeedInput(); // after what is certain
             break;
+        case SessionOrder::Finish: {
+            const auto leftOfA = a.timeLeft(now);
+            const auto leftOfB = b.timeLeft(now);
+            if (leftOfA.has_value() != leftOfB.has_value())
+                return leftOfA.has_value(); // then those that it cannot tell of
+            if (leftOfA && *leftOfA != *leftOfB)
+                return *leftOfA < *leftOfB;
+            break;
+        }
         case SessionOrder::LastActivity:
             if (reversed && a.lastEventAt != b.lastEventAt)
                 return a.lastEventAt < b.lastEventAt;
@@ -186,6 +196,8 @@ private:
         const bool hasOrder = level == GroupLevel::Category || level == GroupLevel::Status ||
                               level == GroupLevel::State;
         std::ranges::sort(groups, [hasOrder](const Group &a, const Group &b) {
+            if (a.header.isPinned != b.header.isPinned)
+                return a.header.isPinned;
             if (hasOrder) {
                 if (a.rank != b.rank)
                     return a.rank < b.rank;
@@ -271,6 +283,7 @@ private:
         header.path += toText(level) + "="_L1 + QString::fromLatin1(QUrl::toPercentEncoding(value));
         header.key = "/"_L1 + header.path; // no session's ID begins like this
         header.isCollapsed = m_settings.collapsed.contains(header.path);
+        header.isPinned = m_settings.pinned.contains(header.path);
     }
 
     const SessionListSettings &m_settings;
@@ -306,7 +319,7 @@ SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
     connect(&data, &CollectorData::categoriesChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::searchChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::clockTicked, this, [this] {
-        if (m_settings.filter.maxAge.count() > 0)
+        if (m_settings.filter.maxAge.count() > 0 || m_settings.order == SessionOrder::Finish)
             refresh();
     });
     refresh();
@@ -338,6 +351,12 @@ void SessionListModel::setAllCollapsed(bool areCollapsed)
                 m_settings.setCollapsed(row.path, true);
         }
     }
+    refresh();
+}
+
+void SessionListModel::setPinned(const QString &path, bool isPinned)
+{
+    m_settings.setPinned(path, isPinned);
     refresh();
 }
 
@@ -374,7 +393,7 @@ std::vector<SessionRow> SessionListModel::build()
         m_needsInputCount += session.state == SessionState::NeedsInput ? 1 : 0;
     }
     m_sessionCount = int(shown.size());
-    std::ranges::sort(shown, Order{m_settings.order, m_settings.isReversed()});
+    std::ranges::sort(shown, Order{m_settings.order, m_settings.isReversed(), now});
     Builder builder(m_settings, m_data.categories());
     builder.add(shown, 0, {}, std::nullopt);
     return std::move(builder.rows);

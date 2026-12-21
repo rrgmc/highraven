@@ -386,6 +386,63 @@ private slots:
         QCOMPARE(linesOf(*model).size(), 6);
     }
 
+    // A pinned group goes before the others at its level, whatever their own order.
+    void pinsGroups()
+    {
+        put(madeSession("a", SessionState::NeedsInput, "shop"));
+        put(madeSession("b", SessionState::Working, "site", "desktop"));
+        put(madeSession("c", SessionState::Working, "site"));
+        show({});
+        QCOMPARE(linesOf(*model), (QStringList{"[shop 1]", " [laptop 1]", "  a", "[site 2]",
+                                               " [desktop 1]", "  b", " [laptop 1]", "  c"}));
+        model->setPinned("project=site", true);
+        model->setPinned("project=site/machine=laptop", true);
+        QCOMPARE(linesOf(*model), (QStringList{"[site 2]", " [laptop 1]", "  c", " [desktop 1]",
+                                               "  b", "[shop 1]", " [laptop 1]", "  a"}));
+        QVERIFY(model->rows()[0].isPinned);
+        QVERIFY(!model->rows()[5].isPinned);
+
+        // It stays pinned after a start of the program, and the pin is no change to save.
+        const SessionListSettings pinned =
+            SessionListSettings::fromJson(model->settings().toJson());
+        QCOMPARE(pinned.pinned, (QStringList{"project=site", "project=site/machine=laptop"}));
+        QVERIFY(isSame(pinned, SessionListSettings()));
+        model->setPinned("project=site", false);
+        QCOMPARE(linesOf(*model).first(), u"[shop 1]"_s);
+        QVERIFY(!model->settings().toJson().value("pinned").toArray().contains("project=site"));
+    }
+
+    // What may end soonest first, by the pace of its list, then the others by their last activity.
+    void ordersByWhatMayFinishFirst()
+    {
+        const Time now = currentTime();
+        const auto add = [&](const char *id, std::chrono::minutes since, std::chrono::minutes step,
+                             std::chrono::minutes last) {
+            Session session = madeSession(id, SessionState::Working);
+            session.lastEventAt = now - last;
+            if (since.count() > 0) {
+                // One step done, one going on since `step` ago, one to come.
+                session.tasks = {{u"Look"_s, Task::Status::Completed, {}},
+                                 {u"Build"_s, Task::Status::InProgress, now - step},
+                                 {u"Test"_s, Task::Status::Pending, {}}};
+                session.tasksSince = now - since;
+                session.tasksAt = now - step;
+            }
+            put(session);
+        };
+        add("slow", 120min, 60min, 3min);   // an hour a step: 1 h left
+        add("fast", 15min, 5min, 4min);     // 10 min a step: 15 min left
+        add("halfway", 70min, 40min, 5min); // 30 min a step: 20 min left
+        add("none", 0min, 0min, 1min);
+        add("older", 0min, 0min, 2min);
+        SessionListSettings settings = groupedBy({});
+        settings.order = SessionOrder::Finish;
+        show(settings);
+        QCOMPARE(linesOf(*model), (QStringList{"fast", "halfway", "slow", "none", "older"}));
+        QVERIFY(!canReverse(SessionOrder::Finish));
+        QCOMPARE(SessionListSettings::fromJson(settings.toJson()).order, SessionOrder::Finish);
+    }
+
     // A change of one session tells the view about that one only.
     void followsChanges()
     {

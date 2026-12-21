@@ -16,7 +16,7 @@ namespace
 {
 
 // More than anyone looks at: groups come and go, and their paths would pile up.
-constexpr qsizetype kMaxCollapsed = 200;
+constexpr qsizetype kMaxGroupPaths = 200; // collapsed, and pinned
 
 QString tr(const char *text)
 {
@@ -181,6 +181,8 @@ QString toText(SessionOrder order)
         return u"needs_input"_s;
     case SessionOrder::Status:
         return u"status"_s;
+    case SessionOrder::Finish:
+        return u"finish"_s;
     case SessionOrder::LastActivity:
         return u"last_activity"_s;
     case SessionOrder::Start:
@@ -198,6 +200,8 @@ QString nameOf(SessionOrder order)
         return tr("Needs input first");
     case SessionOrder::Status:
         return tr("Status");
+    case SessionOrder::Finish:
+        return tr("Finishes soonest");
     case SessionOrder::LastActivity:
         return tr("Last activity");
     case SessionOrder::Start:
@@ -226,8 +230,17 @@ void SessionListSettings::setCollapsed(const QString &path, bool isCollapsed)
     collapsed.removeAll(path);
     if (isCollapsed)
         collapsed.append(path);
-    if (collapsed.size() > kMaxCollapsed)
-        collapsed.remove(0, collapsed.size() - kMaxCollapsed);
+    if (collapsed.size() > kMaxGroupPaths)
+        collapsed.remove(0, collapsed.size() - kMaxGroupPaths);
+}
+
+void SessionListSettings::setPinned(const QString &path, bool isPinned)
+{
+    pinned.removeAll(path);
+    if (isPinned)
+        pinned.append(path);
+    if (pinned.size() > kMaxGroupPaths)
+        pinned.remove(0, pinned.size() - kMaxGroupPaths);
 }
 
 SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
@@ -246,6 +259,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     settings.ended = json.value("ended"_L1).toBool(settings.ended);
     settings.archived = json.value("archived"_L1).toBool(settings.archived);
     settings.collapsed = textsAt(json, "collapsed"_L1);
+    settings.pinned = textsAt(json, "pinned"_L1);
     return settings;
 }
 
@@ -268,6 +282,10 @@ QJsonObject SessionListSettings::toJson() const
         json.remove("collapsed"_L1);
     else
         json.insert("collapsed"_L1, QJsonArray::fromStringList(collapsed));
+    if (pinned.isEmpty())
+        json.remove("pinned"_L1);
+    else
+        json.insert("pinned"_L1, QJsonArray::fromStringList(pinned));
     return json;
 }
 

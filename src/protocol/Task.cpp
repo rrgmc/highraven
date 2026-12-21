@@ -73,6 +73,11 @@ bool isOver(const QList<Task> &tasks)
     });
 }
 
+bool beginsAnew(const QList<Task> &before, const QList<Task> &after)
+{
+    return isOver(before) || completedTasks(after) < completedTasks(before);
+}
+
 const Task *currentTask(const QList<Task> &tasks)
 {
     const auto found = std::ranges::find(tasks, Task::Status::InProgress, &Task::status);
