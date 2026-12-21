@@ -543,10 +543,12 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
         const Time own = isArchive ? change.marks.archivedAt : change.marks.categoryAt;
         if (isSet(own) && (mark.at < own || (mark.at == own && tie == Tie::KeepOwn))) {
             if (tie == Tie::KeepOwn) {
-                const std::optional<qint64> category =
-                    change.isCategoryManual ? std::optional(change.categoryId) : std::nullopt;
+                // Not by comparing optionals, which gcc 13 at -O3 takes for one read empty.
+                const bool isOtherCategory =
+                    mark.category.has_value() != change.isCategoryManual ||
+                    (change.isCategoryManual && mark.category.value_or(0) != change.categoryId);
                 change.isToTell |=
-                    isArchive ? mark.archived != change.marks.archived : mark.category != category;
+                    isArchive ? mark.archived != change.marks.archived : isOtherCategory;
             }
             continue;
         }
