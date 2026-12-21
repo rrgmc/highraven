@@ -1,0 +1,1 @@
+- A name you give a panel is shown in bold in its header, so named panels stand out.
