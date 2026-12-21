@@ -46,13 +46,14 @@ CollectorRoleFile readCollectorRole(const AppPaths &paths)
     if (!json)
         return read;
     const QJsonValue role = json->value("role"_L1);
+    read.stated = !role.isUndefined();
     read.name = json->value("name"_L1).toString().trimmed();
     read.role = role.isUndefined() || role == QJsonValue("off"_L1) ? CollectorRole::Off
                                                                    : CollectorRole::Primary;
     return read;
 }
 
-bool writeCollectorRole(const AppPaths &paths, CollectorRole role, QString *error)
+bool writeCollectorRole(const AppPaths &paths, CollectorRole role, QString *error, RoleWrite how)
 {
     QString problem;
     const auto json = readFile(paths, problem);
@@ -61,7 +62,8 @@ bool writeCollectorRole(const AppPaths &paths, CollectorRole role, QString *erro
             *error = problem;
         return false;
     }
-    if (role == CollectorRole::Off && !QFile::exists(paths.configFile(App::Collector)))
+    if (how == RoleWrite::Wanted && role == CollectorRole::Off &&
+        !QFile::exists(paths.configFile(App::Collector)))
         return true;
     QJsonObject changed = *json;
     changed.insert("role"_L1, role == CollectorRole::Off ? "off"_L1 : "primary"_L1);
@@ -71,6 +73,13 @@ bool writeCollectorRole(const AppPaths &paths, CollectorRole role, QString *erro
     return ensurePrivateFolder(paths.dataFolder(App::Collector), error) &&
            writePrivateFile(paths.configFile(App::Collector), QJsonDocument(changed).toJson(),
                             error);
+}
+
+CollectorRole roleFromBefore(const CollectorBefore &before)
+{
+    if (before.service)
+        return CollectorRole::Off;
+    return before.startsAtSignIn || before.runs ? CollectorRole::Primary : CollectorRole::Off;
 }
 
 } // namespace highraven

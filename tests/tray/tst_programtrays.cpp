@@ -422,6 +422,7 @@ void ProgramTraysTest::oneAppSettings()
     QVERIFY(dialog->isLoaded());
     QVERIFY(!dialog->findChild<QWidget *>(u"notifications"_s));
     QVERIFY(!dialog->findChild<QLineEdit *>(u"name"_s));
+    QVERIFY(dialog->findChild<QLabel *>(u"collectorData"_s)); // what it stored stays
     role = part<QComboBox>(dialog, "role");
     QCOMPARE(CollectorRole(role->currentData().toInt()), CollectorRole::Off);
     role->setCurrentIndex(role->findData(int(CollectorRole::Primary)));

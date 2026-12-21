@@ -10,6 +10,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
+#include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
@@ -90,6 +91,14 @@ void ReporterSettingsDialog::addCollector(const AppPaths &paths)
     m_roleChange = dialogs::makeText(page, u"roleChange"_s);
     m_roleChange->hide();
     form->addRow(m_roleChange);
+    // As the first start leaves a collector that did not start by itself (docs/one-app.md, "From
+    // the two apps of today").
+    if (m_collector->role() == CollectorRole::Off &&
+        QFile::exists(QDir(paths.dataFolder(App::Collector)).filePath(u"collector.db"_s)))
+        form->addRow(dialogs::makeText(
+            page, u"collectorData"_s,
+            tr("A collector ran on this computer before. Its sessions and settings stay here, "
+               "and so do the computers paired with it, for when it is Primary again.")));
     connect(m_role, &QComboBox::currentIndexChanged, this, [this] {
         const auto wanted = CollectorRole(m_role->currentData().toInt());
         m_roleChange->setText(

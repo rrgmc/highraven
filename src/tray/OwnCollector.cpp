@@ -1,5 +1,8 @@
 #include "tray/OwnCollector.h"
 
+#include "platform/channel/StopProgram.h"
+#include "tray/CollectorProcess.h"
+
 #include <QCoreApplication>
 
 #include <algorithm>
@@ -72,7 +75,43 @@ OwnCollector::OwnCollector(const AppPaths &paths, Options options, QObject *pare
     });
     m_afterEnd.setSingleShot(true);
     m_afterEnd.callOnTimeout(this, &OwnCollector::startIfWanted);
+    if (!m_role.stated && m_role.error.isEmpty())
+        firstStart();
     startIfWanted();
+}
+
+// docs/one-app.md, "From the two apps of today".
+void OwnCollector::firstStart()
+{
+    const std::unique_ptr<Autostart> entry =
+        m_options.oldSignIn ? m_options.oldSignIn() : systemAutostart(m_paths, App::Collector);
+    const Autostart::State atSignIn = entry ? entry->state() : Autostart::State::Off;
+    CollectorBefore before;
+    before.startsAtSignIn = atSignIn == Autostart::State::On || atSignIn == Autostart::State::Other;
+    before.service = m_options.starter.hasService ? m_options.starter.hasService()
+                                                  : hasCollectorService(m_paths);
+    // As one that the collector's own app of 0.4.0 runs still.
+    before.runs = !before.service && isProgramRunning(m_paths, App::Collector);
+    const CollectorRole role = roleFromBefore(before);
+    qInfo("the first start: this computer's collector %s, so it is %s",
+          before.service          ? "is a service"
+          : before.startsAtSignIn ? "started at sign-in"
+          : before.runs           ? "runs"
+                                  : "did not start by itself",
+          role == CollectorRole::Off ? "off" : "the primary");
+    QString error;
+    if (!writeCollectorRole(m_paths, role, &error, RoleWrite::Always)) {
+        // For now; the next start tries again, with the entry still there.
+        qWarning("cannot keep the collector's role: %s", qPrintable(error));
+        m_role.role = role;
+        return;
+    }
+    m_role = readCollectorRole(m_paths);
+    if (atSignIn != Autostart::State::Off && !entry->setOn(false, &error))
+        qWarning("cannot take the collector's own entry at sign-in away: %s", qPrintable(error));
+    if (role != CollectorRole::Off && before.startsAtSignIn && m_options.appToSignIn &&
+        !m_options.appToSignIn(&error))
+        qWarning("cannot start the app at sign-in: %s", qPrintable(error));
 }
 
 void OwnCollector::startIfWanted()
