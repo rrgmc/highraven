@@ -2,7 +2,8 @@
 // collectors as the real programs, on loopback and in folders of the test: the secondary asks, as
 // the app's Make This the Primary does it while the old primary answers; the old primary's owner
 // says yes with the command; the old primary then tells the computers that it has moved, the
-// secondary becomes the primary, and the old primary its secondary.
+// secondary becomes the primary, and the old primary its secondary; the desk, told that Home has
+// moved while Home still answers, moves to the new primary after one yes.
 #include "CollectorPrograms.h"
 #include "paired/PairedList.h"
 #include "paired/PrimaryRequest.h"
@@ -85,6 +86,21 @@ QString askForToken(const Machine &laptop, const CollectorProgram &primary)
     return kept ? QString() : error;
 }
 
+PairedList::Content listOf(const Machine &machine)
+{
+    QString error;
+    return PairedList(machine.paths()).load(&error).value_or(PairedList::Content());
+}
+
+QString stepDownOf(const QJsonArray &machines, const QString &name)
+{
+    for (const QJsonValue &machine : machines) {
+        if (machine["name"_L1] == name)
+            return machine["step_down"_L1].toString();
+    }
+    return u"none"_s;
+}
+
 QJsonObject fileOf(const CollectorProgram &collector)
 {
     QFile file(collector.paths().configFile(App::Collector));
@@ -139,6 +155,10 @@ void SteppingDownTest::stepsDownForItsSecondary()
     pairWith(machine, home, {home.place()});
     if (QTest::currentTestFailed())
         return;
+    const Machine desk(u"desk"_s);
+    pairWith(desk, home, {home.place()});
+    if (QTest::currentTestFailed())
+        return;
     Program allow(u"highraven-collector"_s,
                   home.command({u"machines"_s, u"allow-secondary"_s, u"laptop"_s}));
     QVERIFY(allow.run());
@@ -158,6 +178,15 @@ void SteppingDownTest::stepsDownForItsSecondary()
     QVERIFY2(laptopKey, qPrintable(error));
     step("a secondary that has copied");
 
+    // The desk's Reporter, which hears of it from Home.
+    QVERIFY(desk.command({u"start"_s})->run());
+    desk.work(u"one"_s);
+    WAIT_UNTIL(home.events() == QStringList{u"one"_s}, 30000);
+    WAIT_UNTIL(!listOf(desk).collectors.isEmpty() &&
+                   listOf(desk).collectors.first().successors.successors.size() == 1,
+               60000);
+    step("the desk knows Home's successor");
+
     // Make This the Primary asks the old primary, which answers.
     PrimaryRequest request(*known, laptopKey->fingerprint, {.askEvery = 500ms});
     QSignalSpy waiting(&request, &PrimaryRequest::waiting);
@@ -166,7 +195,8 @@ void SteppingDownTest::stepsDownForItsSecondary()
     request.start();
     WAIT_UNTIL(waiting.count() > 0, 60000);
     WAIT_UNTIL(home.status()["step_down"_L1]["questions"_L1][0]["name"_L1] == "Laptop"_L1, 60000);
-    QCOMPARE(home.machines().last()["step_down"_L1].toString(), u"asked"_s);
+    QCOMPARE(stepDownOf(home.machines(), u"laptop"_s), u"asked"_s);
+    QCOMPARE(stepDownOf(home.machines(), u"desk"_s), QString());
     step("the old primary is asked");
 
     // Its owner says yes with the command.
@@ -211,6 +241,36 @@ void SteppingDownTest::stepsDownForItsSecondary()
     QVERIFY(laptop.startAsItIs());
     QCOMPARE(laptop.ask("GET", "/settings")["role"_L1].toString(), u"primary"_s);
     step("the primary now");
+
+    // The desk is told that Home has moved, while Home still answers, and moves after one yes.
+    desk.work(u"two"_s);
+    // Where the laptop is, as discovery does not find it in a test.
+    desk.say({u"move"_s, laptop.place()});
+    WAIT_UNTIL(desk.status()["moves"_L1]["offers"_L1].toArray().size() == 1, 120000);
+    // Told so by Home, which still answers, not for its silence.
+    QVERIFY2(
+        desk.collector(u"Home"_s)["last_error"_L1].toString().contains("Laptop took its place"_L1),
+        QJsonDocument(desk.collector(u"Home"_s)).toJson().constData());
+    step("the desk offers the move");
+    const auto move = desk.command({u"move"_s});
+    move->start();
+    QVERIFY2(move->waitForOutput("(y/n)"), move->errorOutput().constData());
+    QVERIFY(type(*move, "y\n"));
+    QVERIFY(move->process().state() == QProcess::NotRunning || move->process().waitForFinished());
+    QVERIFY2(move->process().exitCode() == 0, (move->output() + move->errorOutput()).constData());
+    QVERIFY2(move->output().contains("This computer uses Laptop now"), move->output().constData());
+    step("the desk moved");
+
+    // What waited for Home reaches the laptop, and what comes next, each once.
+    WAIT_UNTIL(laptop.events() == QStringList{u"two"_s}, 60000);
+    desk.work(u"three"_s);
+    WAIT_UNTIL(laptop.events() == (QStringList{u"two"_s, u"three"_s}), 60000);
+    const PairedList::Content list = listOf(desk);
+    QCOMPARE(list.collectors.size(), 1);
+    QCOMPARE(list.collectors.first().name, u"Laptop"_s);
+    QVERIFY(desk.command({u"stop"_s})->run());
+    QCOMPARE(laptop.events(), (QStringList{u"two"_s, u"three"_s}));
+    QCOMPARE(home.events(), QStringList{u"one"_s});
 
     // The old primary starts again, as its app does, as the secondary of the new one.
     QVERIFY(home.stop());
