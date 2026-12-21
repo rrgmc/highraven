@@ -1,6 +1,7 @@
 #include "FakeForges.h"
 #include "TestServer.h"
 #include "collector/ApiRoutes.h"
+#include "collector/MoveDesk.h"
 #include "platform/core/PrivateFiles.h"
 #include "protocol/CollectorSettings.h"
 #include "protocol/Json.h"
@@ -90,6 +91,8 @@ private slots:
     void knowsItsPathsAndMethods();
     void letsEachTokenDoItsPart();
     void makesASecondaryWhenItsOwnerSaysSo();
+    void movesAComputerOfTheOldPrimary();
+    void givesTheSameMoveForTwoMinutes();
     void givesASecondaryItsTokenWhenPairing();
     void isNeverCopiedFromASecondary();
     void refusesOtherComputersWhileOff();
@@ -1090,6 +1093,7 @@ const QMap<QString, int> &whoMayAsk()
     static const QMap<QString, int> table{
         {u"GET /healthz"_s, kEveryone},
         {u"POST /pair"_s, kEveryone},
+        {u"POST /move"_s, kEveryone},
         {u"POST /events"_s, Reporter | Ui | Owner},
         {u"GET /stream"_s, Reporter | Ui | Owner | Secondary},
         {u"PUT /following"_s, Ui | Owner},
@@ -1115,6 +1119,7 @@ const QMap<QString, int> &whoMayAsk()
         {u"POST /machines/this/secondary"_s, Ui},
         {u"DELETE /machines/this/secondary"_s, Ui},
         {u"PUT /machines/{id}/secondary"_s, Owner},
+        {u"DELETE /machines/waiting/{id}"_s, Ui | Owner},
         {u"DELETE /machines/{id}"_s, Ui | Owner},
         {u"GET /pairing"_s, Owner},
         {u"POST /pairing"_s, Owner},
@@ -1259,6 +1264,204 @@ void ApiTest::letsEachTokenDoItsPart()
     }
     QCOMPARE(forgeTokensSeen, 1);
     QCOMPARE(tokenHashesSeen, 1);
+}
+
+namespace
+{
+
+// The computers of "Home", which a collector that took its place copied while it was a secondary.
+const SuccessorMachines::Machine kDesk{u"desk"_s, TokenHash::of("hrr_desk"),
+                                       TokenHash::of("hru_desk"), false, true};
+const SuccessorMachines::Machine kAttic{u"attic"_s, TokenHash::of("hrr_attic"),
+                                        TokenHash::of("hru_attic")};
+const SuccessorMachines::Machine kHome{u"home"_s, TokenHash::of("hrr_home"),
+                                       TokenHash::of("hru_home"), true};
+const SuccessorMachines::Machine kLaptop{u"laptop"_s, TokenHash::of("hrr_laptop"),
+                                         TokenHash::of("hru_laptop")};
+
+Fingerprint homeId()
+{
+    return *Fingerprint::fromString(kPrimaryFingerprint);
+}
+
+// A collector that took the place of "Home".
+TestServer::Config replacingHome()
+{
+    return {R"({"replaces": {"name": "Home", "fingerprint": ")" + kPrimaryFingerprint.toLatin1() +
+            R"(", "since": "2026-03-01T10:00:00.000Z"}})"};
+}
+
+void keepHomesMachines(Machines &machines)
+{
+    if (!machines.keepPrimaryMachines({7, {u"Home"_s, homeId()}, {kDesk, kAttic, kHome, kLaptop}}))
+        qFatal("cannot keep the machines of Home");
+}
+
+QJsonObject move(const QByteArray &reporter, const QByteArray &ui, QChar key = u'1')
+{
+    return {{"version"_L1, 1},
+            {"replaces"_L1, kPrimaryFingerprint},
+            {"name"_L1, "my own name"_L1},
+            {"reporter_token"_L1, QString::fromLatin1(reporter)},
+            {"ui_token"_L1, QString::fromLatin1(ui)},
+            {"key"_L1, QString(64, key)}};
+}
+
+// With no token: the old ones are the proof.
+TestServer::Answer askToMove(TestServer &server, const QJsonObject &body)
+{
+    QNetworkRequest request = server.request(u"/move"_s);
+    request.setRawHeader("Authorization", {});
+    return server.send("POST", request, QJsonDocument(body).toJson());
+}
+
+QList<Machine> waitingIn(TestServer &server)
+{
+    return fromJsonArray<Machine>(server.get(u"/machines"_s).json["waiting"_L1].toArray());
+}
+
+} // namespace
+
+// docs/protocol.md, "A computer moving".
+void ApiTest::movesAComputerOfTheOldPrimary()
+{
+    // One that took no other's place says so, and moves nobody.
+    {
+        TestServer server;
+        keepHomesMachines(server.machines);
+        QVERIFY(!server.get(u"/healthz"_s).json.contains("replaces"_L1));
+        const auto answer = askToMove(server, move("hrr_desk", "hru_desk"));
+        QCOMPARE(answer.status, 404);
+        QCOMPARE(answer.json["error"_L1].toString(), u"not_replacing"_s);
+    }
+
+    TestServer server(replacingHome());
+    QCOMPARE(server.get(u"/healthz"_s).json["replaces"_L1].toObject(),
+             (QJsonObject{{"name"_L1, "Home"_L1},
+                          {"fingerprint"_L1, kPrimaryFingerprint},
+                          {"since"_L1, "2026-03-01T10:00:00.000Z"_L1}}));
+    // Before it has the list, nobody is known.
+    auto answer = askToMove(server, move("hrr_desk", "hru_desk"));
+    QCOMPARE(answer.status, 403);
+    QCOMPARE(answer.json["error"_L1].toString(), u"not_known"_s);
+    keepHomesMachines(server.machines);
+
+    // Those that have not moved yet, with where they come from.
+    QList<Machine> waiting = waitingIn(server);
+    QCOMPARE(waiting.size(), 4);
+    QCOMPARE(waiting.first().name, u"desk"_s);
+    QCOMPARE(waiting.first().from, u"Home"_s);
+    const auto paired =
+        fromJsonArray<Machine>(server.get(u"/machines"_s).json["machines"_L1].toArray());
+    QCOMPARE(paired.size(), 1); // only the machine of the tests
+
+    // What is wrong with a move.
+    QJsonObject body = move("hrr_desk", "hru_desk");
+    body.remove("version"_L1);
+    QCOMPARE(askToMove(server, body).status, 400);
+    body.insert("version"_L1, 2);
+    answer = askToMove(server, body);
+    QCOMPARE(answer.status, 426);
+    QCOMPARE(answer.json["error"_L1].toString(), u"protocol_version"_s);
+    QCOMPARE(answer.json["version"_L1].toInt(), 1);
+    body = move("hrr_desk", "hru_desk");
+    body.insert("key"_L1, u"short"_s);
+    QCOMPARE(askToMove(server, body).status, 400);
+    body = move("hrr_desk", "hru_desk");
+    body.insert("replaces"_L1, QString(64, u'b'));
+    answer = askToMove(server, body);
+    QCOMPARE(answer.status, 404);
+    QCOMPARE(answer.json["error"_L1].toString(), u"not_replacing"_s);
+    // Both tokens, of one machine.
+    for (const auto &[reporter, ui] :
+         {std::pair("hrr_desk", "hru_attic"), std::pair("hrr_desk", "hru_wrong"),
+          std::pair("hrr_wrong", "hru_desk")}) {
+        answer = askToMove(server, move(reporter, ui));
+        QCOMPARE(answer.status, 403);
+        QCOMPARE(answer.json["error"_L1].toString(), u"not_known"_s);
+    }
+    QCOMPARE(waitingIn(server).size(), 4);
+
+    // A move: new tokens, under the name that Home knew it by.
+    answer = askToMove(server, move("hrr_desk", "hru_desk"));
+    QCOMPARE(answer.status, 200);
+    const QByteArray reporter = answer.json["reporter_token"_L1].toString().toLatin1();
+    const QByteArray ui = answer.json["ui_token"_L1].toString().toLatin1();
+    QCOMPARE(kindOfToken(reporter), TokenKind::Reporter);
+    QCOMPARE(kindOfToken(ui), TokenKind::Ui);
+    QVERIFY(!answer.json.contains("collector_token"_L1)); // it did not ask
+    const QJsonObject first = answer.json;
+    QNetworkRequest asDesk = server.request(u"/machines"_s);
+    asDesk.setRawHeader("Authorization", "Bearer " + ui);
+    const auto list = server.send("GET", asDesk, {});
+    QCOMPARE(list.status, 200);
+    const QList<Machine> machines = fromJsonArray<Machine>(list.json["machines"_L1].toArray());
+    const auto desk = std::ranges::find(machines, true, &Machine::isAsking);
+    QVERIFY(desk != machines.end());
+    QCOMPARE(desk->name, u"desk"_s);
+    QNetworkRequest asDeskReporter = server.request(u"/notices"_s);
+    asDeskReporter.setRawHeader("Authorization", "Bearer " + reporter);
+    QCOMPARE(server.send("GET", asDeskReporter, {}).status, 200);
+    QCOMPARE(waitingIn(server).size(), 3);
+    // The same key again: the answer may have been lost. Any other: once only.
+    answer = askToMove(server, move("hrr_desk", "hru_desk"));
+    QCOMPARE(answer.status, 200);
+    QCOMPARE(answer.json, first);
+    answer = askToMove(server, move("hrr_desk", "hru_desk", u'2'));
+    QCOMPARE(answer.status, 409);
+    QCOMPARE(answer.json["error"_L1].toString(), u"moved_already"_s);
+    // A key of one machine is no key of another.
+    answer = askToMove(server, move("hrr_attic", "hru_attic"));
+    QCOMPARE(answer.status, 200);
+    QVERIFY(answer.json != first);
+
+    // A secondary only where Home's list says that it may be.
+    body = move("hrr_laptop", "hru_laptop", u'3');
+    body.insert("secondary"_L1, true);
+    answer = askToMove(server, body);
+    QCOMPARE(answer.status, 200);
+    QVERIFY(!answer.json.contains("collector_token"_L1));
+
+    // Home's own computer, which is paired here already as this collector's own.
+    body = move("hrr_home", "hru_home", u'4');
+    body.insert("secondary"_L1, true);
+    body.insert("paired_ui_token"_L1, u"hru_wrong"_s);
+    answer = askToMove(server, body);
+    QCOMPARE(answer.status, 403);
+    QCOMPARE(answer.json["error"_L1].toString(), u"not_known"_s);
+    const qsizetype count = server.get(u"/machines"_s).json["machines"_L1].toArray().size();
+    body.insert("paired_ui_token"_L1, kToken);
+    answer = askToMove(server, body);
+    QCOMPARE(answer.status, 200);
+    QVERIFY(answer.json["paired_already"_L1].toBool());
+    QVERIFY(!answer.json.contains("reporter_token"_L1));
+    QCOMPARE(kindOfToken(answer.json["collector_token"_L1].toString().toLatin1()),
+             TokenKind::Collector);
+    QCOMPARE(server.get(u"/machines"_s).json["machines"_L1].toArray().size(), count);
+    QVERIFY(waitingIn(server).isEmpty());
+    QVERIFY(!server.get(u"/machines"_s).json.contains("waiting"_L1));
+}
+
+void ApiTest::givesTheSameMoveForTwoMinutes()
+{
+    TestServer server(replacingHome());
+    keepHomesMachines(server.machines);
+    auto now = std::chrono::steady_clock::now();
+    MoveDesk desk(server.machines, [&now] { return now; });
+    const auto replaces = CollectorConfig::Replaces{u"Home"_s, homeId(), {}};
+    const auto first = desk.answer(move("hrr_desk", "hru_desk"), replaces);
+    QCOMPARE(first.status, 200);
+    now += MoveDesk::kSameAnswer;
+    QCOMPARE(desk.answer(move("hrr_desk", "hru_desk"), replaces).body, first.body);
+    now += std::chrono::seconds(1);
+    QCOMPARE(desk.answer(move("hrr_desk", "hru_desk"), replaces).status, 409);
+    // The owner removes one that has not moved; it cannot move then.
+    const QList<Machine> waiting = waitingIn(server);
+    const auto attic = std::ranges::find(waiting, u"attic"_s, &Machine::name);
+    QVERIFY(attic != waiting.end());
+    QCOMPARE(server.send("DELETE", u"/machines/waiting/%1"_s.arg(attic->id)).status, 204);
+    QCOMPARE(server.send("DELETE", u"/machines/waiting/%1"_s.arg(attic->id)).status, 404);
+    QCOMPARE(desk.answer(move("hrr_attic", "hru_attic"), replaces).status, 403);
 }
 
 void ApiTest::makesASecondaryWhenItsOwnerSaysSo()

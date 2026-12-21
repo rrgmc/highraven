@@ -8,6 +8,7 @@
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
 #include "collector/SettingsDesk.h"
+#include "collector/StoreError.h"
 #include "protocol/Json.h"
 #include "protocol/Machine.h"
 #include "protocol/ProtocolVersion.h"
@@ -273,7 +274,8 @@ Api::Api(Board &board, LiveStream &stream, Machines &machines, PairingDesk &pair
       m_claims(claims),
       m_forges(forges),
       m_settings(settings),
-      m_name(name)
+      m_name(name),
+      m_moves(machines)
 {
 }
 
@@ -311,6 +313,9 @@ HttpResponse Api::healthz(const HttpRequest &request)
                                    // "Moving to a new primary").
                                    if (mayAskSuccessors)
                                        health.insert("successors"_L1, successors().revision);
+                                   // Whose computers may move here: none of it is secret.
+                                   if (const auto replaced = replaces())
+                                       health.insert("replaces"_L1, replaced->toJson());
                                    return json(health);
                                }}});
 }
@@ -333,12 +338,43 @@ HttpResponse Api::pair(const HttpRequest &request)
                       }}});
 }
 
+std::optional<CollectorConfig::Replaces> Api::replaces() const
+{
+    const CollectorConfig &running = m_settings.running();
+    return running.isSecondary() ? std::nullopt : running.replaces;
+}
+
+// A computer of the primary that this one took the place of (docs/protocol.md, "A computer
+// moving"). Whoever asks has no token here yet: MoveDesk decides everything.
+HttpResponse Api::move(const HttpRequest &request)
+{
+    if (request.isTooLarge)
+        return failure(413, "too_large"_L1, u"no move is that large"_s);
+    return byMethod(
+        request,
+        {{"POST", [&] {
+              const QJsonDocument message = QJsonDocument::fromJson(request.body);
+              if (!message.isObject()) {
+                  return failure(400, "bad_request"_L1, u"the body is not a JSON object"_s);
+              }
+              try {
+                  const MoveDesk::Answer answer = m_moves.answer(message.object(), replaces());
+                  return json(answer.body, answer.status);
+              } catch (const StoreError &error) {
+                  qWarning("the database failed: %s", qPrintable(error.message()));
+                  return failure(500, "store"_L1, u"the collector's database failed: try again"_s);
+              }
+          }}});
+}
+
 HttpResponse Api::answer(const HttpRequest &request)
 {
     if (request.path == "/healthz"_L1 && !request.isTooLarge)
         return healthz(request);
     if (request.path == "/pair"_L1)
         return pair(request);
+    if (request.path == "/move"_L1)
+        return move(request);
 
     const Access access =
         m_machines.accessOf(authorizationOf(request.headers), request.from.isLoopback());
@@ -750,9 +786,28 @@ HttpResponse Api::machineRoute(const HttpRequest &request, const Access &access)
     if (request.path == "/machines"_L1) {
         return byMethod(request,
                         {{"GET", [&] {
-                              return json(
-                                  {{"machines"_L1, toJsonArray(m_machines.list(access.machine))}});
+                              QJsonObject list{
+                                  {"machines"_L1, toJsonArray(m_machines.list(access.machine))}};
+                              // Those of the primary that this one took the place of, which have
+                              // not moved here yet (docs/protocol.md, "A computer moving").
+                              if (const QList<Machine> waiting = m_machines.waiting();
+                                  !waiting.isEmpty() && replaces())
+                                  list.insert("waiting"_L1, toJsonArray(waiting));
+                              return json(list);
                           }}});
+    }
+    if (const auto position = between(request.path, "/machines/waiting/"_L1, ""_L1)) {
+        bool isNumber = false;
+        const qint64 id = position->toLongLong(&isNumber);
+        if (!isNumber || id <= 0)
+            return noSuchPath();
+        return byMethod(request, {{"DELETE", [&] {
+                                       if (!m_machines.forgetWaiting(id)) {
+                                           throw RequestError(RequestError::Kind::NotFound,
+                                                              u"there is no such machine"_s);
+                                       }
+                                       return nothing();
+                                   }}});
     }
     if (request.path == "/machines/this/collector"_L1) {
         // A secondary names its collector's key as it opens each copy (docs/protocol.md, "Moving

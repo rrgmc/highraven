@@ -58,7 +58,36 @@ bool readPrimary(const QJsonObject &json, CollectorConfig &config, QString &erro
     return true;
 }
 
+// "replaces": {"name", "fingerprint", "since"}, which Make This the Primary writes.
+bool readReplaces(const QJsonObject &json, CollectorConfig &config, QString &error)
+{
+    const QJsonValue value = json.value("replaces"_L1);
+    if (value.isUndefined() || value.isNull()) {
+        config.replaces.reset();
+        return true;
+    }
+    const QJsonObject object = value.toObject();
+    const QString name = object.value("name"_L1).toString().trimmed();
+    const auto fingerprint = Fingerprint::fromString(object.value("fingerprint"_L1).toString());
+    const Time since = timeFromText(object.value("since"_L1).toString());
+    if (!value.isObject() || !isShownName(name) || name.isEmpty() || !fingerprint ||
+        !isSet(since)) {
+        error = u"\"replaces\" is not the collector that this one took the place of, with its "
+                "\"name\", its \"fingerprint\" and \"since\""_s;
+        return false;
+    }
+    config.replaces = CollectorConfig::Replaces{name, *fingerprint, since};
+    return true;
+}
+
 } // namespace
+
+QJsonObject CollectorConfig::Replaces::toJson() const
+{
+    return {{"name"_L1, name},
+            {"fingerprint"_L1, fingerprint.toString()},
+            {"since"_L1, timeToText(since)}};
+}
 
 QString CollectorConfig::listensOn() const
 {
@@ -136,6 +165,8 @@ std::optional<CollectorConfig> CollectorConfig::parsed(const QJsonObject &json,
     }
     config.role = *role;
     if (!readPrimary(json, config, error))
+        return std::nullopt;
+    if (!readReplaces(json, config, error))
         return std::nullopt;
     if (config.isSecondary() && !config.primary) {
         error = u"a \"secondary\" needs the \"primary\" that it copies from"_s;

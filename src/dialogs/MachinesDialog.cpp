@@ -15,6 +15,8 @@
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
+#include <utility>
+
 namespace highraven
 {
 
@@ -109,8 +111,11 @@ void MachinesDialog::ask(const QByteArray &method, const QByteArray &path)
                     say(json.value("message"_L1).toString());
                 else
                     say({});
+                // After them, those of a primary that this collector took the place of, which have
+                // not moved here yet (docs/protocol.md, "A computer moving").
                 if (isList && answer.status == 200)
-                    showMachines(fromJsonArray<Machine>(json.value("machines"_L1).toArray()));
+                    showMachines(fromJsonArray<Machine>(json.value("machines"_L1).toArray()) +
+                                 fromJsonArray<Machine>(json.value("waiting"_L1).toArray()));
                 m_refresh.start(isList ? m_pause : 0ms); // at once after a change
             });
 }
@@ -126,14 +131,17 @@ void MachinesDialog::showMachines(const QList<Machine> &machines)
 {
     if (machines == m_machines)
         return;
-    const qint64 chosen = current() ? current()->id : 0;
+    const std::pair<qint64, QString> chosen =
+        current() ? std::pair(current()->id, current()->from) : std::pair(qint64(0), QString());
     m_machines = machines;
     m_list->clear();
     for (const Machine &machine : machines) {
         QString name = machine.isAsking  ? tr("%1 (this computer)").arg(machine.name)
                        : machine.isLocal ? tr("%1 (the collector's own)").arg(machine.name)
                                          : machine.name;
-        if (machine.secondary == "allowed"_L1)
+        if (!machine.from.isEmpty())
+            name = tr("%1, from %2, has not moved yet").arg(machine.name, machine.from);
+        else if (machine.secondary == "allowed"_L1)
             name = tr("%1, a secondary").arg(name);
         else if (machine.secondary == "asked"_L1)
             name = tr("%1, asks to work as a secondary").arg(name);
@@ -144,7 +152,7 @@ void MachinesDialog::showMachines(const QList<Machine> &machines)
                 : tr("never");
         auto *item = new QTreeWidgetItem(m_list, {name, heard});
         item->setToolTip(0, name);
-        if (machine.id == chosen)
+        if (std::pair(machine.id, machine.from) == chosen)
             item->setSelected(true);
     }
     update();
@@ -157,7 +165,7 @@ void MachinesDialog::update()
     if (!m_secondary)
         return;
     // The collector's own machine has no collector of its own to copy.
-    m_secondary->setEnabled(machine && !machine->isLocal);
+    m_secondary->setEnabled(machine && !machine->isLocal && machine->from.isEmpty());
     m_secondary->setText(machine && machine->secondary == "allowed"_L1
                              ? tr("Take Back Secondary...")
                              : tr("Allow as Secondary..."));
@@ -183,7 +191,11 @@ void MachinesDialog::remove()
     question.setObjectName(u"confirmRemove"_s);
     question.setTextFormat(Qt::PlainText);
     question.setInformativeText(
-        machine.isAsking
+        !machine.from.isEmpty() ? tr("It has not moved here from %1, so it cannot move here any "
+                                     "more: it can still pair "
+                                     "again.")
+                                      .arg(machine.from)
+        : machine.isAsking
             ? tr("This computer then sends it nothing more and cannot see its sessions, until it "
                  "is "
                  "paired again. What it has sent stays.")
@@ -193,7 +205,8 @@ void MachinesDialog::remove()
     question.setDefaultButton(QMessageBox::Cancel);
     question.exec();
     if (question.clickedButton() == yes)
-        ask("DELETE", "/machines/" + QByteArray::number(machine.id));
+        ask("DELETE", (machine.from.isEmpty() ? "/machines/" : "/machines/waiting/") +
+                          QByteArray::number(machine.id));
 }
 
 void MachinesDialog::changeSecondary()

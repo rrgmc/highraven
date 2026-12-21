@@ -71,8 +71,24 @@ public:
     // Taken back or removed, it keeps none.
     void dropPrimaryMachines();
 
+    // Of a new primary (docs/protocol.md, "A computer moving"): the machines of the primary that it
+    // took the place of, as it gave them last, with whether each has moved here.
+    using OldMachine = MachineStore::OldMachine;
+    QList<OldMachine> oldMachines() const { return m_store.oldMachines(); }
+    // Those that have not moved yet, as list() has a machine, with `from` and their place in the
+    // list for an ID: "from Home, has not moved yet".
+    QList<Machine> waiting() const;
+    // A computer of the old primary moves here, as `machine`, with its new tokens: in one
+    // transaction with noting that the one at `position` has moved. Gives its ID.
+    qint64 addMoved(const PairedMachine &machine, qint64 position);
+    // One that was paired here already has moved.
+    void noteMoved(qint64 position);
+    // Its owner removes one that has not moved. False when there is no such one.
+    bool forgetWaiting(qint64 position);
+
 signals:
-    void changed(); // the list, but not only when one was last heard from
+    // The list, but not only when one was last heard from; also those that have not moved yet.
+    void changed();
     void removed(qint64 id);
     // The token of its collector was taken back, or another took its place: the streams that it
     // opened end.
@@ -81,6 +97,8 @@ signals:
     void successorsChanged();
 
 private:
+    // Adds it, and does `alsoNow` in the same transaction. Gives its ID.
+    qint64 store(const PairedMachine &machine, const std::function<void()> &alsoNow);
     // The one that is paired with that ID, or null.
     MachineStore::Row *find(qint64 id);
     // Stores `row` in place of the one with its ID, which find() gave.

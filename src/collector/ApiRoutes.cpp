@@ -11,6 +11,7 @@ const QList<ApiRoute> &apiRoutes()
     static const QList<ApiRoute> routes{
         {"GET", u"/healthz"_s, Anyone},
         {"POST", u"/pair"_s, Anyone},
+        {"POST", u"/move"_s, Anyone},
         {"POST", u"/events"_s, EventSender},
         {"GET", u"/stream"_s, StreamReader},
         {"PUT", u"/following"_s, Everything},
@@ -36,6 +37,7 @@ const QList<ApiRoute> &apiRoutes()
         {"POST", u"/machines/this/secondary"_s, Machine},
         {"DELETE", u"/machines/this/secondary"_s, Machine},
         {"PUT", u"/machines/{id}/secondary"_s, Owner},
+        {"DELETE", u"/machines/waiting/{id}"_s, Everything},
         {"DELETE", u"/machines/{id}"_s, Everything},
         {"GET", u"/pairing"_s, Owner},
         {"POST", u"/pairing"_s, Owner},

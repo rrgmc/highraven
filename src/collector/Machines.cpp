@@ -45,14 +45,25 @@ QList<Machine> Machines::list(qint64 asking) const
     QList<Machine> machines;
     for (const MachineStore::Row &row : m_rows) {
         if (!isSet(row.removedAt)) {
-            machines.append({row.id, row.name, row.isLocal, row.id == asking, row.pairedAt,
-                             row.lastHeard, row.secondary});
+            machines.append({row.id,
+                             row.name,
+                             row.isLocal,
+                             row.id == asking,
+                             row.pairedAt,
+                             row.lastHeard,
+                             row.secondary,
+                             {}});
         }
     }
     return machines;
 }
 
 void Machines::add(const PairedMachine &machine)
+{
+    store(machine, [] {});
+}
+
+qint64 Machines::store(const PairedMachine &machine, const std::function<void()> &alsoNow)
 {
     const Time now = m_clock();
     MachineStore::Row row{0,
@@ -80,6 +91,7 @@ void Machines::add(const PairedMachine &machine)
     }
     row.id = m_store.add(row);
     m_store.setSuccessorsRevision(revision);
+    alsoNow();
     transaction.commit();
 
     for (MachineStore::Row &old : m_rows) {
@@ -92,6 +104,52 @@ void Machines::add(const PairedMachine &machine)
     for (const qint64 id : std::as_const(replaced))
         emit removed(id);
     setRevision(revision);
+    return row.id;
+}
+
+QList<Machine> Machines::waiting() const
+{
+    QList<Machine> machines;
+    if (!m_primaryMachines)
+        return machines;
+    for (const OldMachine &old : m_store.oldMachines()) {
+        if (!isSet(old.movedAt)) {
+            machines.append({old.position,
+                             old.machine.name,
+                             false,
+                             false,
+                             kNoTime,
+                             kNoTime,
+                             {},
+                             m_primaryMachines->primary.name});
+        }
+    }
+    return machines;
+}
+
+qint64 Machines::addMoved(const PairedMachine &machine, qint64 position)
+{
+    return store(machine, [&] { m_store.setMoved(position, m_clock()); });
+}
+
+void Machines::noteMoved(qint64 position)
+{
+    m_store.setMoved(position, m_clock());
+    emit changed();
+}
+
+bool Machines::forgetWaiting(qint64 position)
+{
+    const QList<OldMachine> old = m_store.oldMachines();
+    const bool isThere = std::ranges::any_of(old, [position](const OldMachine &one) {
+        return one.position == position && !isSet(one.movedAt);
+    });
+    if (!isThere)
+        return false;
+    m_store.forgetOldMachine(position);
+    m_primaryMachines = m_store.primaryMachines();
+    emit changed();
+    return true;
 }
 
 MachineStore::Row *Machines::find(qint64 id)
@@ -161,8 +219,8 @@ std::optional<Machine> Machines::allowSecondary(qint64 id, bool allow)
     changeSecondary(*old, row);
     if (!allow && hadToken)
         emit secondaryRevoked(id);
-    return Machine{row.id,       row.name,      row.isLocal,  false,
-                   row.pairedAt, row.lastHeard, row.secondary};
+    return Machine{row.id,       row.name,      row.isLocal,   false,
+                   row.pairedAt, row.lastHeard, row.secondary, {}};
 }
 
 bool Machines::nameCollector(qint64 id, const Successor &collector)
