@@ -1,0 +1,1 @@
+- A session that stopped to ask something, and then answered without a word of its list of tasks, no longer shows a step in progress for good: its list is ticked off, as the desktop app shows it.
