@@ -1,9 +1,12 @@
 #include "tray/OwnCollector.h"
 
+#include "paired/PairedList.h"
 #include "platform/channel/StopProgram.h"
+#include "secure/LocalPairing.h"
 #include "tray/CollectorProcess.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 
@@ -47,6 +50,13 @@ void addRunning(TrayView &view, const QJsonObject &status)
                        : Tr::tr("This computer's collector: running"));
     if (status.value("pairing"_L1).toBool())
         view.lines << Tr::tr("This computer's collector is open for pairing");
+    // A secondary that its primary took back, or removed (docs/one-app.md, "Becoming a secondary").
+    if (const QJsonObject copy = status.value("copy"_L1).toObject();
+        copy.value("state"_L1) == "revoked"_L1) {
+        view.lines << Tr::tr("This computer's collector copies from \"%1\" no more")
+                          .arg(copy.value("primary"_L1).toString());
+        worsen(view, Health::Waiting);
+    }
     if (!status.value("ntfy_error"_L1).toString().isEmpty()) {
         view.lines << Tr::tr("The last notice did not reach ntfy");
         worsen(view, Health::Waiting);
@@ -153,6 +163,33 @@ bool OwnCollector::becomeSecondary(const QString &primaryName, const QString &pr
         m_startAfterStop = true;
     else
         startIfWanted();
+    emit changed();
+    return true;
+}
+
+bool OwnCollector::becomePrimary(QString *error)
+{
+    if (m_role.role != CollectorRole::Secondary) {
+        if (error)
+            *error = Tr::tr("This computer's collector is not a secondary.");
+        return false;
+    }
+    if (!writePrimaryRole(m_paths, QDateTime::currentDateTimeUtc(), error))
+        return false;
+    m_role = readCollectorRole(m_paths);
+    // Its own dashboard follows it, as the old primary may be gone. The old one stays in the list.
+    QString problem;
+    const PairedList list(m_paths);
+    const auto local = LocalPairing::read(m_paths.dataFolder(App::Collector), &problem);
+    auto content = local ? list.load(&problem) : std::nullopt;
+    if (content && content->find(local->fingerprint) &&
+        content->collectors.first().id != local->fingerprint &&
+        !list.change([&local](PairedList::Content &now) { now.makeMain(local->fingerprint); },
+                     &problem))
+        content.reset();
+    if (!content)
+        qWarning("cannot make this computer's collector its main one: %s", qPrintable(problem));
+    restart();
     emit changed();
     return true;
 }

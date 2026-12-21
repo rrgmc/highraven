@@ -16,6 +16,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QStandardItemModel>
@@ -118,6 +119,20 @@ void ReporterSettingsDialog::addCollector(const AppPaths &paths)
     m_role->setCurrentIndex(m_role->findData(int(m_collector->role())));
     m_role->setEnabled(m_collector->roleError().isEmpty());
     form->addRow(tr("This computer's &collector:"), m_role);
+    // docs/one-app.md, "When the primary is gone for good".
+    m_collectorForm = form;
+    auto *makePrimaryRow = new QWidget(page);
+    m_makePrimary = new QPushButton(tr("&Make This the Primary..."), makePrimaryRow);
+    m_makePrimary->setObjectName(u"makePrimary"_s);
+    m_makePrimary->setAutoDefault(false);
+    m_makePrimary->setToolTip(tr("For when the primary is gone for good: this collector keeps what "
+                                 "it has, and its settings are its own."));
+    connect(m_makePrimary, &QPushButton::clicked, this, &ReporterSettingsDialog::askToMakePrimary);
+    auto *row = new QHBoxLayout(makePrimaryRow);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->addWidget(m_makePrimary);
+    row->addStretch(1);
+    form->addRow(static_cast<QWidget *>(nullptr), makePrimaryRow); // under the role
     m_primary = new QComboBox(page);
     m_primary->setObjectName(u"primary"_s);
     m_primary->setToolTip(tr("Only a primary is copied from, never a secondary."));
@@ -289,6 +304,12 @@ void ReporterSettingsDialog::becomeSecondary(const Done &done)
 
 void ReporterSettingsDialog::showCollector()
 {
+    using State = CollectorStarter::State;
+    const State state = m_collector->starter().state();
+    m_collectorForm->setRowVisible(m_makePrimary->parentWidget(),
+                                   m_collector->role() == CollectorRole::Secondary &&
+                                       m_collector->roleError().isEmpty() &&
+                                       state != State::Service);
     if (!m_collector->roleError().isEmpty()) {
         m_collectorState->setText(m_collector->roleError());
         m_collectorState->show();
@@ -297,12 +318,81 @@ void ReporterSettingsDialog::showCollector()
     const QStringList lines = m_collector->view().lines;
     m_collectorState->setText(lines.join(u'\n'));
     m_collectorState->setVisible(!lines.isEmpty());
-    using State = CollectorStarter::State;
-    const State state = m_collector->starter().state();
-    // It answers now.
-    if (m_collectorPages && std::exchange(m_collectorWas, int(state)) != int(state) &&
-        (state == State::Running || state == State::Found))
+    // It answers now, and the one that was made the primary has started again.
+    const bool isNew = std::exchange(m_collectorWas, int(state)) != int(state);
+    if (!m_collectorPages || (state != State::Running && state != State::Found) ||
+        m_collector->starter().isStopping())
+        return;
+    if (m_beforePrimary != 0) {
+        if (m_collector->starter().processId() == m_beforePrimary)
+            return;
+        m_beforePrimary = 0;
         m_collectorPages->load();
+    } else if (isNew) {
+        m_collectorPages->load();
+    }
+}
+
+// docs/one-app.md, "When the primary is gone for good": it says what happens, as nothing of it can
+// be undone here.
+void ReporterSettingsDialog::askToMakePrimary()
+{
+    const QString primary = m_collector->primary().isEmpty()
+                                ? tr("the primary")
+                                : u"\"%1\""_s.arg(dialogs::shortName(this, m_collector->primary()));
+    auto *question = new QMessageBox(
+        QMessageBox::Question, tr("Make This the Primary"),
+        tr("Make this computer's collector the primary, in place of %1?").arg(primary),
+        QMessageBox::Cancel, this);
+    question->setObjectName(u"makePrimaryQuestion"_s);
+    question->setAttribute(Qt::WA_DeleteOnClose);
+    question->setTextFormat(Qt::PlainText);
+    question->setInformativeText(
+        tr("It stops copying from %1, and keeps what it has: the sessions, the settings, the "
+           "categories, and the tokens for GitHub and GitLab, where it still has them. Its "
+           "settings are its own from then "
+           "on, and are changed here. It starts again for this, reached from the network as its "
+           "settings say, and this computer's dashboard uses it as the main collector.\n\n"
+           "The other computers are not moved: each one pairs with this collector as with any new "
+           "one. %1 is not told: if it still runs, take this computer's secondary back there, in "
+           "Paired Machines, or turn it off.\n\nDo this on one computer only, or each primary "
+           "would have some of the computers.")
+            .arg(primary));
+    auto *yes = question->addButton(tr("Make It the Primary"), QMessageBox::AcceptRole);
+    yes->setObjectName(u"makePrimaryYes"_s);
+    question->setDefaultButton(QMessageBox::Cancel);
+    connect(yes, &QAbstractButton::clicked, this, &ReporterSettingsDialog::makePrimary);
+    question->open();
+}
+
+void ReporterSettingsDialog::makePrimary()
+{
+    const qint64 before = m_collector->starter().processId();
+    QString error;
+    if (!m_collector->becomePrimary(&error)) {
+        say(error);
+        return;
+    }
+    // Its pages say what the primary says, once it runs again.
+    if (m_collectorPages) {
+        m_collectorPages->forget();
+        m_beforePrimary = before != 0 ? before : -1;
+    }
+    m_role->blockSignals(true);
+    m_role->setItemText(m_role->findData(int(CollectorRole::Secondary)),
+                        tr("Secondary: copies the settings of another collector"));
+    if (auto *items = qobject_cast<QStandardItemModel *>(m_role->model())) {
+        QStandardItem *toPrimary = items->item(m_role->findData(int(CollectorRole::Primary)));
+        toPrimary->setEnabled(true);
+        toPrimary->setToolTip({});
+    }
+    m_role->setCurrentIndex(m_role->findData(int(CollectorRole::Primary)));
+    m_role->blockSignals(false);
+    m_roleChange->setText(tr("This computer's collector is the primary now. It starts again for "
+                             "it, and its settings can be changed here then."));
+    m_roleChange->show();
+    showCollector();
+    dialogs::fit(this);
 }
 
 void ReporterSettingsDialog::addGeneral()

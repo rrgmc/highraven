@@ -10,11 +10,14 @@
 #include "tray/CollectorRole.h"
 #include "tray/OwnCollector.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSignalSpy>
+#include <QTimeZone>
 
 using namespace highraven;
 using namespace std::chrono_literals;
@@ -91,12 +94,14 @@ private slots:
     void roleFromTheFile_data();
     void roleFromTheFile();
     void writesTheRole();
+    void writesThePrimaryRole();
     void firstStart_data();
     void firstStart();
     void firstStartIsOnce();
     void startsNoneWhenOff();
     void startsAndStopsForTheRole();
     void restarts();
+    void becomesThePrimary();
     void stopsAtTheEndOfTheSession();
     void saysWhyItWaits();
     void saysWhenTheRoleCannotBeRead();
@@ -182,6 +187,56 @@ void OwnCollectorTest::writesTheRole()
     QVERIFY2(writeCollectorRole(paths, CollectorRole::Off, &error, RoleWrite::Always),
              qPrintable(error));
     QCOMPARE(config(paths), (QJsonObject{{"role"_L1, "off"_L1}}));
+}
+
+// Make This the Primary (docs/one-app.md, "When the primary is gone for good").
+void OwnCollectorTest::writesThePrimaryRole()
+{
+    const TestFolder folder;
+    const AppPaths paths(folder.path());
+    const QDateTime since(QDate(2026, 12, 21), QTime(9, 30), QTimeZone::UTC);
+    QString error;
+    // Only a secondary.
+    const QByteArray primary = R"({"role": "primary", "name": "Attic"})";
+    writeConfig(paths, primary);
+    QVERIFY(!writePrimaryRole(paths, since, &error));
+    QVERIFY2(error.contains("not a secondary"_L1), qPrintable(error));
+    QCOMPARE(config(paths), QJsonDocument::fromJson(primary).object());
+
+    const QJsonObject github{
+        {"host"_L1, "github.com"_L1}, {"kind"_L1, "github"_L1}, {"token"_L1, "SECRET"_L1}};
+    const QString fingerprint(64, u'a');
+    QJsonObject secondary{
+        {"role"_L1, "secondary"_L1},
+        {"name"_L1, "Laptop"_L1},
+        {"port"_L1, 0},
+        {"primary"_L1, QJsonObject{{"name"_L1, "Home"_L1},
+                                   {"fingerprint"_L1, fingerprint},
+                                   {"copied_at"_L1, "2026-12-20T08:00:00.000Z"_L1}}},
+        {"other_computers"_L1, true},
+        // What a newer primary knows, which this one kept unused.
+        {"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}, {"of_the_future"_L1, "2h"_L1}}},
+        {"notify"_L1, QJsonObject{{"error"_L1, false}, {"of_the_future"_L1, true}}},
+        {"forges"_L1, QJsonArray{github}},
+        {"ntfy"_L1, QJsonObject{{"address"_L1, "http://ntfy.example/topic"_L1}}}};
+    writeConfig(paths, QJsonDocument(secondary).toJson());
+    QVERIFY2(writePrimaryRole(paths, since, &error), qPrintable(error));
+    QJsonObject wanted = secondary;
+    wanted.insert("role"_L1, "primary"_L1);
+    wanted.remove("primary"_L1);
+    wanted.remove("other_computers"_L1);
+    wanted.insert("replaces"_L1, QJsonObject{{"name"_L1, "Home"_L1},
+                                             {"fingerprint"_L1, fingerprint},
+                                             {"since"_L1, "2026-12-21T09:30:00.000Z"_L1}});
+    wanted.insert("rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}});
+    wanted.insert("notify"_L1, QJsonObject{{"error"_L1, false}});
+    QCOMPARE(config(paths), wanted); // the tokens for GitHub and GitLab too
+    QVERIFY(isPrivate(paths.configFile(App::Collector)));
+    QCOMPARE(readCollectorRole(paths).role, CollectorRole::Primary);
+
+    // Once.
+    QVERIFY(!writePrimaryRole(paths, since, &error));
+    QCOMPARE(config(paths), wanted);
 }
 
 // docs/one-app.md, "From the two apps of today".
@@ -366,6 +421,39 @@ void OwnCollectorTest::restarts()
     QTest::qWait(300); // to see that it does not start
     QCOMPARE(collector.starter().state(), State::Off);
     QVERIFY(!isProgramRunning(paths, App::Collector));
+}
+
+// A secondary that is made the primary starts again as one, with the file that says so.
+void OwnCollectorTest::becomesThePrimary()
+{
+    const TestFolder folder;
+    const AppPaths paths(folder.path());
+    const LeftOver left{paths};
+    writeConfig(paths, R"({"role": "secondary", "listen": "127.0.0.1", "port": 0,
+        "primary": {"name": "Home", "fingerprint": ")" +
+                           QByteArray(64, 'a') + R"("}})");
+    OwnCollector collector(paths, quickOptions());
+    QCOMPARE(collector.role(), CollectorRole::Secondary);
+    QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLimitMs);
+    QTRY_VERIFY_WITH_TIMEOUT(collector.starter().status().contains("copy"_L1), kLimitMs);
+    const qint64 before = collector.starter().processId();
+    QString error;
+    QSignalSpy changed(&collector, &OwnCollector::changed);
+    QVERIFY2(collector.becomePrimary(&error), qPrintable(error));
+    QVERIFY(!changed.isEmpty());
+    QCOMPARE(collector.role(), CollectorRole::Primary);
+    QVERIFY(collector.primary().isEmpty());
+    QCOMPARE(config(paths)["replaces"_L1]["name"_L1].toString(), u"Home"_s);
+    QTRY_VERIFY_WITH_TIMEOUT(collector.starter().state() == State::Running &&
+                                 collector.starter().processId() != before &&
+                                 !collector.starter().status().isEmpty(),
+                             kLimitMs);
+    QVERIFY(!collector.starter().status().contains("copy"_L1)); // it copies no more
+
+    // A primary is not made one again.
+    QVERIFY(!collector.becomePrimary(&error));
+    QVERIFY(!error.isEmpty());
+    collector.stopNow();
 }
 
 void OwnCollectorTest::stopsAtTheEndOfTheSession()

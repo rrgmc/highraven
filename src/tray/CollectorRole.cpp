@@ -2,11 +2,16 @@
 
 #include "platform/core/PrivateFiles.h"
 #include "platform/core/PrivateWrite.h"
+#include "protocol/NoticeRules.h"
+#include "protocol/Rules.h"
+#include "protocol/Time.h"
 
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QStringList>
 
+#include <chrono>
 #include <optional>
 
 namespace highraven
@@ -103,6 +108,47 @@ bool writeSecondaryRole(const AppPaths &paths, const QString &primaryName, const
     changed.remove("other_computers"_L1);
     if (changed == *json)
         return true;
+    return ensurePrivateFolder(paths.dataFolder(App::Collector), error) &&
+           writePrivateFile(paths.configFile(App::Collector), QJsonDocument(changed).toJson(),
+                            error);
+}
+
+bool writePrimaryRole(const AppPaths &paths, const QDateTime &since, QString *error)
+{
+    QString problem;
+    const auto json = readFile(paths, problem);
+    if (json && json->value("role"_L1) != QJsonValue("secondary"_L1))
+        problem = u"this computer's collector is not a secondary"_s;
+    if (!problem.isEmpty()) {
+        if (error)
+            *error = problem;
+        return false;
+    }
+    QJsonObject changed = *json;
+    changed.insert("role"_L1, "primary"_L1);
+    const QJsonObject primary = json->value("primary"_L1).toObject();
+    changed.insert(
+        "replaces"_L1,
+        QJsonObject{
+            {"name"_L1, primary.value("name"_L1)},
+            {"fingerprint"_L1, primary.value("fingerprint"_L1)},
+            {"since"_L1, timeToText(Time(std::chrono::milliseconds(since.toMSecsSinceEpoch())))}});
+    changed.remove("primary"_L1);
+    changed.remove("other_computers"_L1);
+    // Only those that this collector knows.
+    const auto known = [&changed](QLatin1StringView key, const QJsonObject &all) {
+        if (!changed.contains(key))
+            return;
+        QJsonObject kept = changed.value(key).toObject();
+        const QStringList names = kept.keys();
+        for (const QString &name : names) {
+            if (!all.contains(name))
+                kept.remove(name);
+        }
+        changed.insert(key, kept);
+    };
+    known("rules"_L1, Rules().toJson());
+    known("notify"_L1, NoticeRules().toJson());
     return ensurePrivateFolder(paths.dataFolder(App::Collector), error) &&
            writePrivateFile(paths.configFile(App::Collector), QJsonDocument(changed).toJson(),
                             error);

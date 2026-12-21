@@ -13,8 +13,10 @@
 
 class QCheckBox;
 class QComboBox;
+class QFormLayout;
 class QLabel;
 class QLineEdit;
+class QPushButton;
 class QSpinBox;
 
 namespace highraven
@@ -66,6 +68,9 @@ private:
     // The paired collectors that it can copy from, as they answer.
     void listPrimaries();
     void becomeSecondary(const Done &done);
+    // Make This the Primary, after a question.
+    void askToMakePrimary();
+    void makePrimary();
     void chooseClaude();
     ReporterConfig wanted() const;
 
@@ -91,10 +96,15 @@ private:
     std::vector<std::unique_ptr<CopiedFromAsk>> m_primaryAsks;
     SecondaryRequest::Options m_secondaryOptions;
     std::unique_ptr<SecondaryRequest> m_secondary; // while it waits for the yes
+    QFormLayout *m_collectorForm = nullptr;
+    QPushButton *m_makePrimary = nullptr; // on a secondary
     QLabel *m_roleChange = nullptr;
     QLabel *m_collectorState = nullptr;
     CollectorPages *m_collectorPages = nullptr; // while it is not Off
     int m_collectorWas = -1;                    // its state, as last shown
+    // The process of the collector before it was made the primary, -1 for none, until another one
+    // runs; 0 when it was not.
+    qint64 m_beforePrimary = 0;
 };
 
 } // namespace highraven

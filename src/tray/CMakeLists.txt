@@ -10,7 +10,7 @@ highraven_add_library(highraven_collector_starter
     CollectorProcess.h
     CollectorRole.cpp CollectorRole.h
     CollectorStarter.cpp CollectorStarter.h)
-target_link_libraries(highraven_collector_starter PUBLIC highraven_platform_channel)
+target_link_libraries(highraven_collector_starter PUBLIC highraven_platform_channel highraven_protocol)
 if(WIN32)
     target_sources(highraven_collector_starter PRIVATE CollectorProcess_windows.cpp)
 else()
