@@ -621,6 +621,21 @@ void TestLayoutView::frameBody()
     frame.resize(300, 200);
     frame.show();
     QVERIFY(body->isVisible());
+
+    // A title the panel was not given is plain. A name the user gave stands out from the type and
+    // the counts, in the same size.
+    const auto *name = frame.findChild<QWidget *>(QStringLiteral("cellTitle"));
+    const auto *type = frame.findChild<QWidget *>(QStringLiteral("cellType"));
+    const auto *counts = frame.findChild<QWidget *>(QStringLiteral("cellCounts"));
+    QVERIFY(name && type && counts);
+    QVERIFY(!name->font().bold());
+    frame.setTitle(QStringLiteral("My name"), true);
+    QVERIFY(name->font().bold());
+    QVERIFY(!type->font().bold());
+    QVERIFY(!counts->font().bold());
+    QCOMPARE(name->font().pointSizeF(), type->font().pointSizeF());
+    frame.setTitle(QStringLiteral("Waiting"));
+    QVERIFY(!name->font().bold());
 }
 
 void TestLayoutView::frameHeaderWidget()

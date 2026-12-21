@@ -26,8 +26,9 @@ public:
     // The pill of the panel's type. known is false for a type this version does not know. An empty
     // name hides the pill, as in an empty cell.
     void setType(const QString &typeId, const QString &name, const QIcon &icon, bool known = true);
-    // The text after the pill, cut when there is no room. The tooltip holds it whole.
-    void setTitle(const QString &text);
+    // The text after the pill, cut when there is no room. The tooltip holds it whole. A name the
+    // user gave the panel is named: it is bold, to stand out from the type and the counts.
+    void setTitle(const QString &text, bool named = false);
     QString title() const;
     // A grey pill after the title, such as "3 running". Empty hides it.
     void setCounts(const QString &text);
