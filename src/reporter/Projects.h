@@ -4,6 +4,7 @@
 #include <QHash>
 #include <QString>
 
+#include <chrono>
 #include <functional>
 #include <optional>
 
@@ -32,6 +33,8 @@ QString projectFromFolder(const QString &folder);
 // Asks git for the remote "origin" of a folder, for 2 s at most, which blocks. Gives an empty text
 // when there is none, and nothing when git did not answer.
 std::optional<QString> askForRemote(const QString &folder);
+// The same, waiting for git for limit at most.
+std::optional<QString> askForRemoteWithin(const QString &folder, std::chrono::milliseconds limit);
 
 // The projects of the folders that sessions work in, kept in projects.json. Most events then need
 // no git, and a git that fails does not move a session to another project.
