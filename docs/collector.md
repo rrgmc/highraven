@@ -150,6 +150,7 @@ For the phone. Off until an address is set, and meant for a server of my own on 
 - Publish as JSON to the server's root, with the topic in the body, so titles need no header encoding. No redirect is followed, and no proxy used.
 - The priority is high for needs input, but not for a guess. The question is never sent.
 - A failed post is logged and dropped. One goes out at a time, with 10 s each.
+- Only the primary sends. A [secondary](one-app.md#what-is-copied) keeps an address of its own, which can be changed, and sends nothing, as both would send and its server is usually on the home network.
 
 ## Pull requests and CI
 
@@ -261,7 +262,8 @@ So that a machine whose address changes is still found. Reporters and the UI sen
 ```
 
 - No file is needed. `name` is what people see in lists, and is the computer's name by default.
-- `listen` is `"*"` for every address, which is the default, `"localhost"` for a collector that only serves its own computer, or one address. It always listens on loopback as well, for the programs beside it. A test copy (`--data`) keeps to loopback unless the file says otherwise.
+- `listen` is `"*"` for every address, which is the default, `"localhost"` for a collector that only serves its own computer, or one address. It always listens on loopback as well, for the programs beside it. A test copy (`--data`) keeps to loopback unless the file says otherwise. A secondary listens on loopback alone whatever it says, and discovery answers only its own computer.
+- `role` is `"primary"`, which a file without one means, `"secondary"`, or `"off"`, which the app writes for a collector that it does not start; one started all the same works as a primary. A secondary needs `"primary": {"name": "Home", "fingerprint": "…"}`, the collector that it copies its settings from ([one-app.md](one-app.md#primary-and-secondary)), where the copying adds `"copied_at"`. It refuses every change of what it copies, as [the API](protocol.md#api) says, and sends nothing to ntfy. The app writes the role; a secondary is set up by hand in the file for now.
 - Its key is in `identity.pem`, readable by its owner only. Losing it makes it another collector, and every machine has to be paired again. `pairing.json` is for [the programs beside it](protocol.md#the-collectors-own-machine).
 - `notify` and `ntfy` are described under [Notifications](#notifications).
 - `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `ci_wait`, `stale`, `archive_ended`, `archive_idle`, `keep_events`. An unknown name or a wrong value stops the start with a message.
