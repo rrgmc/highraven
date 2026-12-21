@@ -683,7 +683,7 @@ Reporter and the UI pair with the collector beside them without any step. Each t
 
 ## Moving to a new primary
 
-When [the primary is gone for good](one-app.md#when-the-primary-is-gone-for-good), or the collector moves to another computer, a secondary becomes the primary, and every computer moves to it after a yes, without pairing again ([M17](milestones.md#m17-moving-to-a-new-primary)). Built as far as [a computer moving](#a-computer-moving) and [stepping down](#stepping-down) (steps 1, 3 and 5 of M17): those requests are in [the API](#api) and [the table of tokens](#a-secondarys-token). [The secondaries move](#the-secondaries-move) is design still.
+When [the primary is gone for good](one-app.md#when-the-primary-is-gone-for-good), or the collector moves to another computer, a secondary becomes the primary, and every computer moves to it after a yes, without pairing again ([M17](milestones.md#m17-moving-to-a-new-primary)). Built in steps 1, 3, 4 and 5 of M17, as far as [the secondaries moving](#the-secondaries-move) and [stepping down](#stepping-down): those requests are in [the API](#api) and [the table of tokens](#a-secondarys-token).
 
 **One rule holds it together: a computer trusts a new primary only on the old primary's word,** given over the connection that is checked by the old one's fingerprint, with the computer's own token. The old primary says it while it is there, as the list of its secondaries, or when it steps down, as `moved`. Nothing that arrives later from anyone else adds a collector to that word.
 
@@ -797,7 +797,7 @@ Then, in one transaction, it adds the machine to its own list with new tokens, k
 - Home leaves the list, but its tokens and its list of successors are kept aside for 30 days, for [two new primaries](#two-secondaries-that-both-became-the-primary), and used for nothing else.
 - **What waited for Home goes to Laptop:** Home's queue is sent to Laptop after Laptop's own, and then deleted. Events that Laptop has already are ignored by their IDs.
 - When its collector was a secondary of Home, it now [copies from Laptop](#the-secondaries-move).
-- *As built:* in that file, `moved` keeps Home aside as its entry was, with `moved_to` and `moved_at`; Reporter forgets it after 30 days. The token for its collector that Laptop gave is in Laptop's entry; the collector does not take Laptop for its primary yet, which is step 4.
+- *As built:* in that file, `moved` keeps Home aside as its entry was, with `moved_to` and `moved_at`; Reporter forgets it after 30 days. The token for its collector that Laptop gave is in Laptop's entry, where the collector finds it ([below](#the-secondaries-move)).
 
 **On the new primary,** **Paired Machines…** shows the entries of the list that have not moved, as "from Home, has not moved yet", with **Remove**. They wait with no time limit. *Why:* a computer that is seldom on should not have to pair again, and the user sees which never came.
 
@@ -820,6 +820,15 @@ A secondary of Home on Desk moves with Desk: Desk's yes is for its collector too
 - It asks Laptop for `GET /successors/machines` as from any primary, and deletes the list it had from Home.
 - Laptop took Home's category IDs when it copied, so a session's category means the same.
 - A secondary whose computer has not moved goes on with its last copy from Home, as when Home is offline.
+
+*As built:*
+
+- **The collector notices it itself,** in `reporter/collectors.json`, which it looks at every 5 s for its token anyway: Home has left the list, and `moved` says that it went to a collector that is on the list now, through each move this computer made since, with a token for this collector there. It then stops copying from Home, writes Laptop's name and fingerprint into `primary` in its `config.json`, keeping `copied_at`, and copies from Laptop at once, without a restart. *Why the collector and not the app,* which writes the role otherwise: the move is made by Reporter, which may be the headless one, or done while the collector was off; the collector reads that list already, writes its own `config.json` as it copies, and so follows at its next start too. The list is Desk's own record of its user's yes, so it trusts nothing new. Reporter's app reads the new primary from `config.json`.
+- **Moved with no token for its collector,** as when Laptop did not let it be a secondary, it keeps its copy from Home and says that this computer moved to Laptop, which has no token for it; a token there later is followed. While Home is still on the list, as one paired again, its entry counts and nothing moves.
+- **The categories:** as the collector switches, the categories that were Home's count as Laptop's, in one transaction with forgetting the `since` of `GET /marks`, which counted Home's changes. So the first copy from Laptop keeps a session's category by its ID, also when Laptop has renamed it since, and Laptop's marks are all asked for once. A switch that the database refuses leaves the categories to be kept by their names, and `since` is forgotten at that first copy all the same, as at any first copy from another primary.
+- **The marks** that Home had not taken stay unsent, and go to Laptop at its first round, as for a session that it does not know yet: they are of the same sessions. Sending one again changes nothing there.
+- **The list of Home's machines** goes at once; Laptop's comes as the copy opens.
+- `tst_primarycopy` goes through the switch, by ID, the marks both ways, a computer that has not moved, one moved without a token, and the switch at the next start; `tst_movesecondary` through the whole of it with the real programs.
 
 ### Stepping down
 

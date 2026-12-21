@@ -74,10 +74,15 @@ jobs:
 
   build:
     needs: changes
-    # A quick run with no platform to build would be an empty matrix, which fails.
+    # A quick run with no platform to build would be an empty matrix, which fails: as is one whose
+    # only platform is Linux on a pull request that runs the sanitizers (see the matrix).
     if: >-
       needs.changes.outputs.main == 'true'
       && (needs.changes.outputs.full == 'true' || needs.changes.outputs.platforms != '[]')
+      && !(needs.changes.outputs.full != 'true' && needs.changes.outputs.platforms == '["linux"]'
+           && github.event_name == 'pull_request'
+           && (contains(fromJSON(needs.changes.outputs.groups), 'sanitizers')
+               || contains(github.event.pull_request.labels.*.name, 'ci:sanitizers')))
     uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v0.20.0
     with:
       full: ${{ needs.changes.outputs.full }}  # all platforms only when it matters
@@ -93,10 +98,18 @@ jobs:
       # Linux and Windows use it on master too: only master saves the compiler cache, so the sooner it
       # is done, the more of it the others find. `cache` lets both runners of a system share one. The
       # two of Windows cannot, as they keep the repository on different drives.
+      # A pull request that runs the sanitizers (the condition of the job sanitizers below) leaves
+      # Linux out: both of them build everything on Linux and run every test. The merge queue, master
+      # and the release still build it.
       matrix: >-
         [
-          {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request' || github.ref == 'refs/heads/master') && vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04' }}",
-           "cache": "ubuntu-24.04", "preset": "linux-ci", "setup": "sh scripts/setup.sh"},
+          ${{ !(github.event_name == 'pull_request'
+                && (contains(fromJSON(needs.changes.outputs.groups), 'sanitizers')
+                    || contains(github.event.pull_request.labels.*.name, 'ci:sanitizers')))
+              && format('{{"os": "{0}", "cache": "ubuntu-24.04", "preset": "linux-ci", "setup": "sh scripts/setup.sh"}},',
+                        (github.event_name == 'merge_group' || github.event_name == 'pull_request' || github.ref == 'refs/heads/master')
+                        && vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04')
+              || '' }}
           {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request' || github.ref == 'refs/heads/master') && vars.LARGE_WINDOWS_RUNNER == 'on' && 'windows-8core' || 'windows-2025' }}",
            "preset": "windows-ci", "setup": "pwsh -File scripts/setup.ps1 && pwsh -File scripts/ci-ccache.ps1"},
           {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request') && vars.LARGE_MACOS_RUNNER == 'on' && 'macos-26-xlarge' || 'macos-26' }}",
@@ -110,14 +123,16 @@ jobs:
         libgl-dev libopengl-dev libxkbcommon0 fonts-dejavu-core
 
   # The address and the thread sanitizers, on Linux, on a pull request that changes the group above
-  # or has the label ci:sanitizers (ci:full also turns the group on). Never in the merge queue: they
-  # take about an hour; master runs them daily. Their result counts in CI result.
+  # or has the label ci:sanitizers (ci:full also turns the group on); such a pull request builds no
+  # linux-ci (see build). On a push to master that changes the group too, which keeps their compiler
+  # cache for the pull requests. Never in the merge queue; master also runs them daily. Their result
+  # counts in CI result.
   sanitizers:
     needs: changes
     if: >-
-      github.event_name == 'pull_request'
-      && (contains(fromJSON(needs.changes.outputs.groups), 'sanitizers')
-          || contains(github.event.pull_request.labels.*.name, 'ci:sanitizers'))
+      contains(fromJSON(needs.changes.outputs.groups), 'sanitizers')
+      && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master'))
+      || github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:sanitizers')
     uses: ./.github/workflows/sanitizers.yml
 
   # Fragments in changelog.d/; passes when the repository keeps none.

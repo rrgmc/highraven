@@ -115,6 +115,10 @@ private:
     void copyFromPrimary(const CollectorConfig &config);
     // A primary that took another's place: tells that one when it is back.
     void tellReplaced(const CollectorConfig &config);
+    void stopCopying();
+    // This computer moved from the primary to `to`, which took its place: the collector copies
+    // from that one now (docs/protocol.md, "The secondaries move").
+    void followPrimary(const KnownCollector &to);
 
     const AppPaths m_paths;
     const Options m_options;

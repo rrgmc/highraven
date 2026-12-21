@@ -77,13 +77,8 @@ Collector::Collector(const AppPaths &paths, Options options, QObject *parent)
 
 Collector::~Collector()
 {
-    // Before what it copies into.
     m_replaced.reset();
-    m_primaryMarks.reset();
-    m_machinesCopy.reset();
-    m_primaryCopy.reset();
-    m_primary.reset();
-    m_settingsCopy.reset();
+    stopCopying(); // before what it copies into
     m_tick.stop();
     m_guess.stop();
     m_prune.stop();
@@ -117,11 +112,7 @@ InstanceLock::Result Collector::start()
         return taken;
     const auto fail = [this] {
         m_replaced.reset();
-        m_primaryMarks.reset();
-        m_machinesCopy.reset();
-        m_primaryCopy.reset();
-        m_primary.reset();
-        m_settingsCopy.reset();
+        stopCopying();
         m_channel.reset();
         m_ntfy.reset();
         m_server.reset();
@@ -195,6 +186,10 @@ void Collector::copyFromPrimary(const CollectorConfig &config)
     m_machinesCopy = std::make_unique<MachinesCopy>(
         *m_primary, *m_machines, Successor{config.name, m_identity->fingerprint()},
         config.primary->fingerprint, config.primary->name);
+    // Once what told it has ended, as it goes then.
+    connect(m_primary.get(), &PrimaryConnection::moved, this, [this](const KnownCollector &to) {
+        QTimer::singleShot(0, this, [this, to] { followPrimary(to); });
+    });
     m_primary->start();
 }
 
@@ -210,6 +205,45 @@ void Collector::tellReplaced(const CollectorConfig &config)
               qPrintable(m_replaced->status().value("state"_L1).toString()));
     });
     m_replaced->start();
+}
+
+void Collector::stopCopying()
+{
+    m_primaryMarks.reset();
+    m_machinesCopy.reset();
+    m_primaryCopy.reset();
+    m_primary.reset();
+    m_settingsCopy.reset();
+}
+
+void Collector::followPrimary(const KnownCollector &to)
+{
+    const CollectorConfig &running = m_settings->running();
+    if (!m_primary || !running.isSecondary() || !running.primary ||
+        running.primary->fingerprint == to.id || to.id == m_identity->fingerprint())
+        return;
+    const QString from = running.primary->name;
+    qInfo("this computer moved from \"%s\" to \"%s\", and its collector copies from that one now",
+          qPrintable(from), qPrintable(to.name));
+    stopCopying();
+    // Its categories are those of the old one, with their IDs, which the new one took over. The
+    // list of the old one's machines is no use any more: the new one gives its own.
+    try {
+        m_board->followCopy(running.primary->fingerprint.toString(), to.id.toString());
+        m_machines->dropPrimaryMachines();
+    } catch (const StoreError &error) {
+        // Its first copy then keeps the categories by their names, and asks for every mark.
+        qWarning("cannot note that it copies from \"%s\" now: %s", qPrintable(to.name),
+                 qPrintable(error.message()));
+    }
+    QString error;
+    if (!m_settings->followPrimary(to.id, to.name, error)) {
+        // The message can hold paths of this machine.
+        qWarning("copies from \"%s\" until it starts again, as its config.json cannot be "
+                 "changed: %s",
+                 qPrintable(to.name), qPrintable(error));
+    }
+    copyFromPrimary(m_settings->running());
 }
 
 void Collector::open(const CollectorConfig &config)
@@ -383,11 +417,13 @@ void Collector::answerDiscovery(const CollectorConfig &config)
     }
     // A secondary says whose it is, so that the list that a new machine picks from can tell
     // (docs/one-app.md, "A secondary for other computers").
-    const QString primary = config.isSecondary() ? config.primary->name : QString();
-    m_discovery = std::make_unique<DiscoveryResponder>(scope, [this, name = config.name, primary] {
+    m_discovery = std::make_unique<DiscoveryResponder>(scope, [this, name = config.name] {
         DiscoveryAnswer answer{m_server->port(), m_identity->fingerprint(), QLatin1String(kVersion),
                                name, m_pairing->isOpen()};
-        answer.secondaryOf = primary;
+        // Its primary changes when its computer moves.
+        const CollectorConfig &running = m_settings->running();
+        if (running.isSecondary() && running.primary)
+            answer.secondaryOf = running.primary->name;
         return answer;
     });
     QString error;

@@ -112,7 +112,15 @@ OwnCollector::OwnCollector(const AppPaths &paths, Options options, QObject *pare
 {
     if (!m_role.error.isEmpty())
         qWarning("%s", qPrintable(m_role.error));
-    connect(&m_starter, &CollectorStarter::changed, this, &OwnCollector::changed);
+    connect(&m_starter, &CollectorStarter::changed, this, [this] {
+        // A secondary follows its computer to a new primary by itself, and says so in its file
+        // (docs/protocol.md, "The secondaries move").
+        if (m_role.role == CollectorRole::Secondary) {
+            if (CollectorRoleFile now = readCollectorRole(m_paths); now.error.isEmpty())
+                m_role = std::move(now);
+        }
+        emit changed();
+    });
     connect(&m_starter, &CollectorStarter::stopped, this, [this](const QString &error) {
         if (!error.isEmpty())
             qWarning("the collector: %s", qPrintable(error));
@@ -223,7 +231,8 @@ bool OwnCollector::becomePrimary(QString *error)
             *error = Tr::tr("This computer's collector is not a secondary.");
         return false;
     }
-    const auto old = Fingerprint::fromString(m_role.primaryId);
+    // As the file says now: it may have followed this computer to another primary.
+    const auto old = Fingerprint::fromString(readCollectorRole(m_paths).primaryId);
     if (!writePrimaryRole(m_paths, QDateTime::currentDateTimeUtc(), error))
         return false;
     m_role = readCollectorRole(m_paths);
