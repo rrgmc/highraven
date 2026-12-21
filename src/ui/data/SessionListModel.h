@@ -35,6 +35,7 @@ struct SessionRow {
     int needsInput = 0;
     int stuck = 0;
     bool isCollapsed = false;
+    bool isPinned = false;
 
     // Of a session.
     SessionPointer session;
@@ -63,6 +64,7 @@ public:
     void setSettings(const SessionListSettings &settings);
     void setCollapsed(const QString &path, bool isCollapsed);
     void setAllCollapsed(bool areCollapsed);
+    void setPinned(const QString &path, bool isPinned);
 
     // While nobody sees the panel, it does no work.
     void setActive(bool active);

@@ -162,6 +162,12 @@ void draw(QPainter *p, Icon which)
         dot(p, QPointF(5.4, 5.4), 1.1);
         break;
     }
+    case Icon::Pin: // a push pin
+        p->drawLine(QPointF(5.4, 2.2), QPointF(10.6, 2.2));
+        p->drawPolygon(
+            line({{6.6, 2.2}, {9.4, 2.2}, {9.4, 6.6}, {11.8, 9.6}, {4.2, 9.6}, {6.6, 6.6}}));
+        p->drawLine(QPointF(8, 9.6), QPointF(8, 14.2));
+        break;
     case Icon::Settings: // sliders
         for (const auto &[y, x] : {std::pair{3.6, 10.4}, {8.0, 5.6}, {12.4, 9.2}}) {
             p->drawLine(QPointF(2.2, y), QPointF(13.8, y));

@@ -2,6 +2,8 @@
 
 #include "protocol/Json.h"
 
+#include <algorithm>
+
 namespace highraven
 {
 
@@ -33,6 +35,26 @@ PullLink PullLink::fromJson(const QJsonObject &json)
 {
     return {json.value("url"_L1).toString(), json.value("repo"_L1).toString(),
             json.value("number"_L1).toInt(), timeAt(json, "linked_at"_L1)};
+}
+
+std::optional<std::chrono::milliseconds> Session::timeLeft(Time now) const
+{
+    using std::chrono::milliseconds;
+    const int done = completedTasks(tasks);
+    if (state == SessionState::Ended || !isSet(tasksSince) || done == 0 || isOver(tasks) ||
+        tasksMayBeOutOfDate())
+        return std::nullopt;
+    // The finished steps took the time from the list's beginning to the start of the current one,
+    // or to the last change, when none goes on.
+    const Task *current = currentTask(tasks);
+    const bool goesOn = current && isSet(current->startedAt);
+    const Time finished = goesOn ? current->startedAt : tasksAt;
+    const milliseconds perStep = std::max(milliseconds(0), finished - tasksSince) / done;
+    const auto pending = std::ranges::count(tasks, Task::Status::Pending, &Task::status);
+    milliseconds left = perStep * (pending + (current ? 1 : 0));
+    if (goesOn)
+        left -= std::max(milliseconds(0), now - current->startedAt);
+    return std::max(milliseconds(0), left);
 }
 
 QJsonObject Session::toJson() const
@@ -84,6 +106,7 @@ QJsonObject Session::toJson() const
     if (!tasks.isEmpty()) {
         json.insert("tasks"_L1, toJsonArray(tasks));
         put(json, "tasks_at"_L1, tasksAt);
+        put(json, "tasks_since"_L1, tasksSince);
     }
     put(json, "compacted_at"_L1, compactedAt);
     put(json, "unreadable"_L1, unreadable);
@@ -145,8 +168,10 @@ Session Session::fromJson(const QJsonObject &json)
         session.tokens = Tokens::fromJson(json.value("tokens"_L1).toObject());
     session.open = OpenLinks::fromJson(json.value("open"_L1).toObject());
     session.tasks = tasksFromJson(json.value("tasks"_L1).toArray());
-    if (!session.tasks.isEmpty())
+    if (!session.tasks.isEmpty()) {
         session.tasksAt = timeAt(json, "tasks_at"_L1);
+        session.tasksSince = timeAt(json, "tasks_since"_L1);
+    }
     session.compactedAt = timeAt(json, "compacted_at"_L1);
     session.unreadable = textsAt(json, "unreadable"_L1);
     if (json.value("capabilities"_L1).isObject())
