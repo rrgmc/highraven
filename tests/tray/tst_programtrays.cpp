@@ -1280,6 +1280,9 @@ void ProgramTraysTest::asksTheOldPrimaryFirst()
     // Asked again, it stops answering: it may be made the primary anyway. Back, it is asked again.
     ask();
     QVERIFY(waitUntil([&] { return questions() == 1; }, kLong));
+    // And its answer has arrived: one that never answered would be taken for gone.
+    QTRY_VERIFY2_WITH_TIMEOUT(said->text().contains("Waiting for the yes of \"Home\""_L1),
+                              qPrintable(said->text()), kLongMs);
     home.reset();
     QTRY_VERIFY_WITH_TIMEOUT(anyway->isVisible(), kLongMs);
     QVERIFY2(said->text().contains("does not answer"_L1), qPrintable(said->text()));
