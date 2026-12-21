@@ -39,11 +39,11 @@ After an upgrade of High Raven, give `service install` again, which the setup re
 macOS 13 or newer, Apple silicon or Intel.
 
 1. Open `highraven-<version>-macos.pkg`. It asks for an administrator's password, as it installs in `/Applications`.
-2. Choose whether this computer has a collector. Keep it on the computer that is always on, which is also the one when there is only one, and tick **Start the collector when I sign in** there. On a laptop it is for the time away from that one, and runs only when you open **High Raven Collector**.
+2. The collector is inside High Raven Reporter, which runs it where its settings say so: on the computer that is always on, which is also the one when there is only one, choose **Primary** on the page **Collector** of Reporter's settings.
 3. Leave **Start High Raven when I sign in** ticked: notifications show only while it runs. It starts without its window, in the menu bar.
 4. High Raven starts. Allow its notifications, and the connections to the local network.
 
-To upgrade, open the new one. It stops what runs, keeps your choices, and starts it again. Leaving the collector out then leaves the one that is there. What starts at sign-in is changed in the settings of each app. After an upgrade from version 0.3 or older, turn it on for High Raven, which now shows the notifications in place of Reporter.
+To upgrade, open the new one. It stops what runs, keeps your choices, and starts it again. What starts at sign-in is changed in the settings of each app. Up to version 0.4 the collector had an app of its own, which the upgrade removes: where it ran or started at sign-in, Reporter's app takes it over. After an upgrade from version 0.3 or older, turn it on for High Raven, which now shows the notifications in place of Reporter.
 
 To remove it, open **Uninstall High Raven** in the folder `/Library/Application Support/High Raven`. In the Finder, **Go > Go to Folder…** takes you there. It takes the hooks out of the settings of Claude Code, Codex and Antigravity, and the apps out of the sign-in entries first. Without that, every session shows an error for the missing program, so do not just drag the apps to the Trash.
 
