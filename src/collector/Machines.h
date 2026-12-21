@@ -53,7 +53,8 @@ public:
 signals:
     void changed(); // the list, but not only when one was last heard from
     void removed(qint64 id);
-    // The token of its collector was taken back.
+    // The token of its collector was taken back, or another took its place: the streams that it
+    // opened end.
     void secondaryRevoked(qint64 id);
 
 private:

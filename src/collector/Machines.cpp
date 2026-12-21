@@ -117,6 +117,7 @@ std::optional<Machines::Secondary> Machines::askSecondary(qint64 id)
         return std::nullopt;
     MachineStore::Row row = *old;
     Secondary answer;
+    const bool replaces = row.secondary == kAllowed && !row.collectorToken.isNull();
     if (row.secondary == kAllowed) {
         answer = {true, newToken(TokenKind::Collector)};
         row.collectorToken = TokenHash::of(answer.token);
@@ -124,6 +125,9 @@ std::optional<Machines::Secondary> Machines::askSecondary(qint64 id)
         row.secondary = kAsked;
     }
     changeSecondary(*old, row);
+    // The streams that are open now are the old token's: it has no channel left.
+    if (replaces)
+        emit secondaryRevoked(id);
     return answer;
 }
 

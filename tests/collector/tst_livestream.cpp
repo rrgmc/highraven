@@ -446,11 +446,26 @@ void LiveStreamTest::tellsASecondaryTheSettingsAlone()
     QTRY_COMPARE(ui.count("categories"), 1);
     QCOMPARE(secondary.messages().size(), 2);
 
-    // Taken back: that stream ends, and the machine's others go on.
-    QVERIFY(server.machines.allowSecondary(2, false));
+    // A new token in its place: the old one has no channel left.
+    const QByteArray replaced = token;
+    const QByteArray newer = server.machines.askSecondary(2)->token;
+    QVERIFY(newer != replaced);
     QTRY_VERIFY(secondary.reply().isFinished());
     QCOMPARE(secondary.messages().last().event, QByteArray("revoked"));
-    QCOMPARE(secondary.reply().error(), QNetworkReply::NoError);
+    QCOMPARE(server.stream.clientCount(), 1);
+    QCOMPARE(server.get(u"/healthz"_s).status, 200);
+    Reader again(server, {}, QString::fromLatin1(replaced));
+    QTRY_VERIFY(again.reply().isFinished());
+    QCOMPARE(again.reply().attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), 401);
+    Reader fresh(server, {}, QString::fromLatin1(newer));
+    QTRY_COMPARE(fresh.count("settings"), 1);
+    QCOMPARE(ui.count("revoked"), 0);
+
+    // Taken back: that stream ends, and the machine's others go on.
+    QVERIFY(server.machines.allowSecondary(2, false));
+    QTRY_VERIFY(fresh.reply().isFinished());
+    QCOMPARE(fresh.messages().last().event, QByteArray("revoked"));
+    QCOMPARE(fresh.reply().error(), QNetworkReply::NoError);
     QCOMPARE(server.stream.clientCount(), 1);
     server.board->addCategory(u"Home"_s, {});
     QTRY_COMPARE(ui.count("categories"), 2);
