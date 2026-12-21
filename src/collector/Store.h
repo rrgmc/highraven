@@ -21,15 +21,31 @@ namespace highraven
 class Store
 {
 public:
+    // A session's marks made by hand, beside what they did (docs/one-app.md, "Sessions' marks").
+    struct Marks {
+        // The kinds of marks, as bits of `unsent`.
+        enum Kind { Archive = 1, Category = 2 };
+
+        bool archived = false; // the last archive by hand, or bringing back, at `archivedAt`
+        Time archivedAt{};     // kNoTime when there was none
+        // When the category by hand (StoredSession::isCategoryManual and categoryId) was given.
+        Time categoryAt{};
+        qint64 changed = 0; // the number of their last change here, from nextMarkNumber()
+        int unsent = 0;     // the Kinds made here that the primary has not taken yet
+
+        bool operator==(const Marks &) const = default;
+    };
+
     // What is stored of a session besides its events.
     struct StoredSession {
         QString id;
-        bool archived = false;
+        bool archived = false; // by hand, by the clocks or by new events
         Time unarchivedAt{};
         bool isCategoryManual = false;
         qint64 categoryId = 0;     // 0 for none
         QJsonObject base;          // SessionTimeline::toBase(), or empty
         QHash<QString, Time> told; // see setTold()
+        Marks marks;
     };
 
     // Several changes that are made together or not at all. Without commit() they are undone.
@@ -56,6 +72,14 @@ public:
     void addSession(const QString &id, bool archived);
     void setArchived(const QString &id, bool archived, Time unarchivedAt);
     void setSessionCategory(const QString &id, bool isManual, qint64 categoryId);
+    void setMarks(const QString &id, const Marks &marks);
+    // The number of a change of marks, one more than the last one given.
+    qint64 nextMarkNumber();
+    // The last one given; 0 before the first.
+    qint64 newestMarkNumber() const;
+    // Of a secondary: the newest number of the primary's marks that it has taken; 0 for none.
+    qint64 marksFetched() const;
+    void setMarksFetched(qint64 number);
     QJsonObject base(const QString &id) const;
     void setBase(const QString &id, const QJsonObject &base);
 

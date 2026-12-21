@@ -41,6 +41,8 @@ const QString kSettingsRevision = u"settings_revision"_s;
 const QString kSettingsDigest = u"settings_digest"_s;
 const QString kWatchedKinds = u"watched_kinds"_s;
 const QString kCategoriesFrom = u"categories_from"_s;
+const QString kMarksChanged = u"marks_changed"_s;
+const QString kMarksFetched = u"marks_fetched"_s;
 
 } // namespace
 
@@ -117,8 +119,10 @@ QSqlQuery Store::run(const QString &statement, const QVariantList &values) const
 QList<Store::StoredSession> Store::sessions() const
 {
     QList<StoredSession> all;
-    QSqlQuery query = run(u"SELECT id, archived, unarchived_at, category_manual, category_id, base "
-                          "FROM sessions ORDER BY id"_s);
+    QSqlQuery query =
+        run(u"SELECT id, archived, unarchived_at, category_manual, category_id, base, "
+            "archived_mark, archived_at, category_at, marks_changed, marks_unsent "
+            "FROM sessions ORDER BY id"_s);
     while (query.next()) {
         StoredSession session;
         session.id = query.value(0).toString();
@@ -127,6 +131,11 @@ QList<Store::StoredSession> Store::sessions() const
         session.isCategoryManual = query.value(3).toBool();
         session.categoryId = query.value(4).toLongLong();
         session.base = toJson(query.value(5));
+        session.marks.archived = query.value(6).toBool();
+        session.marks.archivedAt = timeFromText(query.value(7).toString());
+        session.marks.categoryAt = timeFromText(query.value(8).toString());
+        session.marks.changed = query.value(9).toLongLong();
+        session.marks.unsent = query.value(10).toInt();
         all.append(session);
     }
     QHash<QString, QHash<QString, Time>> told;
@@ -154,6 +163,36 @@ void Store::setSessionCategory(const QString &id, bool isManual, qint64 category
 {
     run(u"UPDATE sessions SET category_manual = ?, category_id = ? WHERE id = ?"_s,
         {isManual, idOrNull(categoryId), id});
+}
+
+void Store::setMarks(const QString &id, const Marks &marks)
+{
+    run(u"UPDATE sessions SET archived_mark = ?, archived_at = ?, category_at = ?, "
+        "marks_changed = ?, marks_unsent = ? WHERE id = ?"_s,
+        {marks.archived, timeToText(marks.archivedAt), timeToText(marks.categoryAt), marks.changed,
+         marks.unsent, id});
+}
+
+qint64 Store::nextMarkNumber()
+{
+    const qint64 next = newestMarkNumber() + 1;
+    setSetting(kMarksChanged, QString::number(next));
+    return next;
+}
+
+qint64 Store::newestMarkNumber() const
+{
+    return setting(kMarksChanged).toLongLong();
+}
+
+qint64 Store::marksFetched() const
+{
+    return setting(kMarksFetched).toLongLong();
+}
+
+void Store::setMarksFetched(qint64 number)
+{
+    setSetting(kMarksFetched, QString::number(number));
 }
 
 QJsonObject Store::base(const QString &id) const

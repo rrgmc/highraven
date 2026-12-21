@@ -46,6 +46,7 @@ private:
     HttpResponse pairingRoute(const HttpRequest &request);
     HttpResponse forgeRoute(const HttpRequest &request);
     HttpResponse settingsRoute(const HttpRequest &request, const Access &access);
+    HttpResponse marksRoute(const HttpRequest &request, const Access &access);
 
     Board &m_board;
     LiveStream &m_stream;

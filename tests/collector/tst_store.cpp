@@ -10,6 +10,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <chrono>
+
 using namespace highraven;
 using namespace highraven::testing;
 using namespace Qt::StringLiterals;
@@ -30,6 +32,7 @@ private slots:
     void neverUsesANoticesIdAgain();
     void upgradesAnOlderDatabase_data();
     void upgradesAnOlderDatabase();
+    void givesOldMarksATime();
     void keepsWhatTheForgesSaid();
 
 private:
@@ -87,6 +90,10 @@ void StoreTest::keepsEverything()
         QVERIFY(store.addEvent(event));
         store.setArchived(s.key(), true, kNoon + 1h);
         store.setSessionCategory(s.key(), true, home);
+        QCOMPARE(store.nextMarkNumber(), 1);
+        QCOMPARE(store.nextMarkNumber(), 2);
+        store.setMarks(s.key(), {true, kNoon + 1h, kNoon + 2h, 2, Store::Marks::Category});
+        store.setMarksFetched(12);
         store.setBase(s.key(), {{"x"_L1, 1}});
         store.setLogStart(kNoon - 1h);
     }
@@ -99,6 +106,10 @@ void StoreTest::keepsEverything()
     QVERIFY(sessions.first().isCategoryManual);
     QCOMPARE(sessions.first().categoryId, home);
     QCOMPARE(sessions.first().base, (QJsonObject{{"x"_L1, 1}}));
+    QCOMPARE(sessions.first().marks,
+             (Store::Marks{true, kNoon + 1h, kNoon + 2h, 2, Store::Marks::Category}));
+    QCOMPARE(store.newestMarkNumber(), 2);
+    QCOMPARE(store.marksFetched(), 12);
     QCOMPARE(store.base(s.key()), (QJsonObject{{"x"_L1, 1}}));
     QCOMPARE(store.categories().categories.size(), 2);
     QCOMPARE(store.categories().categories.first().name, u"Home"_s);
@@ -201,6 +212,43 @@ void StoreTest::upgradesAnOlderDatabase()
         QVERIFY(ForgeStore(store).load().pulls.isEmpty());
         QVERIFY(MachineStore(store).load().isEmpty());
     }
+}
+
+// The migration to version 7 gives the categories set by hand before a time, and the archives none.
+void StoreTest::givesOldMarksATime()
+{
+    for (const QStringList &step : migrations().first(6)) {
+        for (const QString &statement : step)
+            run(statement);
+    }
+    run(u"PRAGMA user_version = 6"_s);
+    run(u"INSERT INTO categories (name, colour, position) VALUES ('Work', '#0d6efd', 0)"_s);
+    // With events, the time of the last; without, that in the base; with neither, now.
+    run(u"INSERT INTO sessions (id, category_manual, category_id) VALUES ('claude:s1', 1, 1)"_s);
+    run(u"INSERT INTO events (id, session_id, type, time, payload) VALUES "
+        "('e1', 'claude:s1', 'turn.start', '%1', '{}'), "
+        "('e2', 'claude:s1', 'turn.end', '%2', '{}')"_s.arg(timeToText(kNoon),
+                                                            timeToText(kNoon + 1h)));
+    run(u"INSERT INTO sessions (id, category_manual, base) VALUES ('claude:s2', 1, "
+        "'{\"last_time\": \"%1\"}')"_s.arg(timeToText(kNoon - 1h)));
+    run(u"INSERT INTO sessions (id, category_manual) VALUES ('claude:s3', 1)"_s);
+    // Archived, by hand or by the clocks; and a category that is the project's.
+    run(u"INSERT INTO sessions (id, archived, category_id) VALUES ('claude:s4', 1, 1)"_s);
+
+    const Time before =
+        std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now());
+    const Store store(file());
+    QHash<QString, Store::Marks> marks;
+    for (const Store::StoredSession &session : store.sessions())
+        marks.insert(session.id, session.marks);
+    QCOMPARE(marks.size(), 4);
+    QCOMPARE(marks.value(u"claude:s1"_s), (Store::Marks{false, kNoTime, kNoon + 1h, 1, 0}));
+    QCOMPARE(marks.value(u"claude:s2"_s), (Store::Marks{false, kNoTime, kNoon - 1h, 1, 0}));
+    const Store::Marks now = marks.value(u"claude:s3"_s);
+    QVERIFY(now.categoryAt >= before && now.categoryAt <= before + std::chrono::minutes(1));
+    QCOMPARE(now.changed, 1);
+    QCOMPARE(marks.value(u"claude:s4"_s), Store::Marks());
+    QCOMPARE(store.newestMarkNumber(), 1);
 }
 
 void StoreTest::keepsWhatTheForgesSaid()

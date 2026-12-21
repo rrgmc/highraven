@@ -49,6 +49,8 @@ const QList<ApiRoute> &apiRoutes()
         {"PUT", u"/settings"_s, Everything},
         {"GET", u"/settings/own"_s, Owner},
         {"PUT", u"/settings/own"_s, Owner},
+        {"GET", u"/marks"_s, Secondary},
+        {"POST", u"/marks"_s, Secondary},
     };
     return routes;
 }

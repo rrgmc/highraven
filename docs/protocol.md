@@ -303,6 +303,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET`, `POST`, `DELETE /pairing`, `PUT /pairing/{id}` | pairing, from the collector's own user: look, open, close, and `{"allow": true}` for the request with that ID, with `"secondary": true` for the tick of [a secondary](#a-secondarys-token). Each answers with the state: whether it is open, for how long, why not, and the machine that asks with its number, and `secondary` when it asks to work as one |
 | `POST`, `DELETE /machines/this/secondary` | [a secondary](#a-secondarys-token), from the machine: ask for its collector's token, or give it up |
 | `PUT /machines/{id}/secondary` | `{"allow": true}` or `false`, from the collector's own user: [let the machine work as a secondary](#a-secondarys-token), or take it back |
+| `GET /marks?since=…`, `POST /marks` | [the marks](#marks) of the sessions of a secondary's computer, between it and its primary |
 
 - **Batches in one transaction** also settle a small race: when a queue delivers the event that began a wait and the one that ended it, the notification tick never sees the session between the two.
 - **A refused event is dropped by Reporter,** not queued again, so the collector refuses only what is malformed. Anything else is a failure to retry. An event older than the log is not refused either: it is taken and changes nothing.
@@ -400,7 +401,7 @@ A paired machine whose collector is to be [a secondary](one-app.md#becoming-a-se
 | `POST /notices/{id}/claim` | yes | yes | no: it is no machine | no |
 | `GET /stream` | `reset` and `notice` | everything | everything | `settings` alone |
 | `GET /settings` | no | without tokens | without tokens | **with the tokens for GitHub and GitLab** |
-| `GET`, `POST /marks` ([one-app.md](one-app.md#sessions-marks), not built yet) | no | no | no | yes |
+| `GET`, `POST /marks` ([marks](#marks)) | no | no | no | yes |
 | `PUT /machines/{id}/secondary`, `/pairing`, `/settings/own` | no | no | yes | no |
 | `POST`, `DELETE /machines/this/secondary` | no | yes | no | no |
 | every other request | no | yes | yes | no |
@@ -432,6 +433,25 @@ How it ends:
 - **Its own categories go** at the first copy from a primary. A session given a category by hand keeps it where the primary has one of the same name, with the primary's ID; any other loses it, and follows its project's default again, as when a category is deleted. After that, the IDs are the primary's, so a session keeps its category by ID.
 - **An older primary** answers 404 to `GET /settings`: the secondary says that it needs an upgrade, and goes on with what it has. One that is a secondary itself answers 409 `read_only`, and is not copied from.
 - **`revoked` or `removed`** on the stream, or 401 with either: it looks in its list for a newer token for 15 s, as a machine that asked again writes the new one after the old one's streams ended. With none, it deletes the copied tokens for GitHub and GitLab, keeps the rest, and stops copying until the list has a new token.
+
+### Marks
+
+A session's archive and its category, given by hand, are its **marks** ([one-app.md](one-app.md#sessions-marks)). Each has the time when it was made, on whichever collector, and they go between a primary and the collector of [a secondary](#a-secondarys-token), with that one's token alone. Only for the sessions of its computer: those whose `machine` is the name that the computer was paired with. A collector that is a secondary itself answers both 409 `read_only`.
+
+| Request | What |
+|---|---|
+| `GET /marks?since=…` | the marks of those sessions that changed on the primary after the change numbered `since`; all of them without it: `{"marks": […], "newest": 12}`, where `newest` is the `since` of the next time |
+| `POST /marks` | `{"marks": […]}`, the secondary's own. Answers `{"unknown": ["claude:…"]}`: the sessions that the primary does not know yet |
+
+A mark is `{"session", "at"}` with `"archived": true` or `false`, or with `"category"`: a category's ID, `0` for Uncategorized, or `null` for the project's default, as `PUT /sessions/{id}/category` takes it. An entry may hold both, made at the same time; `GET` gives one entry for each.
+
+- **The latest one counts,** of each kind for itself, by `at`. **A tie goes to the primary's:** the primary keeps its own, and the secondary takes the primary's. `at` is the clock of the collector where the mark was made.
+- **A mark does what it did at its time.** An archive leaves a session that had an event after it as it is, as that event brought it back. Bringing one back starts the clocks of the archive at that time, so a session that they would have archived since is archived at the next tick.
+- **What the clocks archive, and what a new event brings back, is no mark,** and never goes anywhere: each collector does it by itself. A secondary does not send back what it took from the primary.
+- **A mark that cannot count is skipped:** for a session of another computer, or for a category that is not there, deleted meanwhile. The rest of the request counts.
+- **A mark for a session that the primary does not know** is in `unknown`. The secondary keeps it and sends it again, until the session's events have arrived, and for 30 days at most after it was made. Sending a mark again changes nothing.
+- **A malformed entry** refuses the whole request with 400, and nothing changes.
+- **Marks from before this version:** a category given by hand has the time of the session's last event, which is the same on every collector that has it, so two such marks are a tie. An archive from before has no time, as it cannot be told from one of the clocks: it is no mark.
 
 ### Claiming a notice
 
