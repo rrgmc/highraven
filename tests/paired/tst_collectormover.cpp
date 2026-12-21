@@ -277,7 +277,8 @@ void CollectorMoverTest::movesWhereTheOldOneSaysItMoved()
 {
     startHome({u"Laptop"_s});
     // Home as it answers after stepping down: every token is refused with "moved", naming Laptop.
-    const CollectorIdentity &identity = testIdentity(u"stepped down"_s);
+    const QString identityName = u"stepped down"_s; // a temporary would seem to dangle to gcc
+    const CollectorIdentity &identity = testIdentity(identityName);
     m_homeId = identity.fingerprint();
     const auto laptop = startNewPrimary(u"Laptop"_s, u"2026-03-01T10:00:00.000Z"_s);
     m_home->stop();
