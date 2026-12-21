@@ -1,0 +1,2 @@
+- A turn that leaves subagents or a command running in the background reads as at work until they end, also without a question. One that left only a command or a server running reads "Idle" after 20 minutes without a word, not possibly stuck, and the feed says that its work in the background went quiet.
+- A wait on CI that the session armed also ends at a conflict or at requested changes, and the collector asks about a session's pull requests as soon as it stops.
