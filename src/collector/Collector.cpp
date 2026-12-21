@@ -189,6 +189,11 @@ void Collector::open(const CollectorConfig &config)
     settings.rules = config.rules;
     settings.notices = config.notices;
     m_board = std::make_unique<Board>(*m_store, settings);
+    // Made the primary since it last ran: what it kept for the one that it copied from goes. Not
+    // for one that is off, which may be a secondary again.
+    if (config.role == CollectorConfig::Role::Primary && m_board->leaveCopy())
+        qInfo("was a secondary, and is the primary now: its categories are its own, and its marks "
+              "go to no other collector");
     m_machines = std::make_unique<Machines>(*m_store, settings.clock);
     m_settings = std::make_unique<SettingsDesk>(
         m_paths, *m_board, *m_store, config,

@@ -80,6 +80,8 @@ public:
     // Of a secondary: the newest number of the primary's marks that it has taken; 0 for none.
     qint64 marksFetched() const;
     void setMarksFetched(qint64 number);
+    // Of a secondary made the primary: no mark is for another collector any more.
+    void forgetUnsentMarks();
     QJsonObject base(const QString &id) const;
     void setBase(const QString &id, const QJsonObject &base);
 

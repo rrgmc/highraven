@@ -847,6 +847,20 @@ void Board::takeCopy(const Categories &categories, const QHash<QString, QString>
         emit activityChanged(); // its entries name the accounts
 }
 
+bool Board::leaveCopy()
+{
+    if (m_store.categoriesFrom().isEmpty() && m_store.marksFetched() == 0)
+        return false;
+    Store::Transaction transaction(m_store);
+    m_store.setCategoriesFrom({});
+    m_store.setMarksFetched(0);
+    m_store.forgetUnsentMarks();
+    transaction.commit();
+    for (auto &[id, member] : m_members)
+        member.marks.unsent = 0;
+    return true;
+}
+
 QList<Account> Board::accounts() const
 {
     struct Found {
