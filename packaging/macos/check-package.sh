@@ -118,6 +118,8 @@ END
 cat > "$BASE/bin/pkgutil" << 'END'
 if [ "$1" = --pkgs ]; then
     printf '%s\n' com.example.other com.rangelreale.highraven.main
+    [ ! -f "$BASE/old-receipts" ] ||
+        printf '%s\n' com.rangelreale.highraven.collector com.rangelreale.highraven.startcollector
 else
     echo "$*" >> "$BASE/log"
 fi
@@ -163,7 +165,7 @@ put_old() { # <folder>: the collector's own app of 0.4.0
 clean() {
     pkill -f "^$BASE/"
     while pgrep -f "^$BASE/" > /dev/null; do sleep 0.1; done
-    (cd "$BASE" && rm -rf Applications Library log has-job refuses stubborn keeps-hooks)
+    (cd "$BASE" && rm -rf Applications Library log has-job refuses stubborn keeps-hooks old-receipts)
     mkdir -p "$APPS" "$SUPPORT"
     : > "$BASE/log"
     id -un > "$BASE/console"
@@ -245,6 +247,14 @@ put_old "$APPS/High Raven"
 begin "$APPS/High Raven/High Raven Collector"
 script main/preinstall
 is "from it, where the collector ran: to start" "$(to_start)" "collector reporter ui"
+clean
+put "$APPS"
+put_old "$APPS"
+touch "$BASE/old-receipts"
+script main/preinstall
+is "from 0.4.0 with the collector: its receipts are forgotten" "$(logged)" \
+    "--forget com.rangelreale.highraven.collector --forget com.rangelreale.highraven.startcollector"
+works "and its app is gone" test ! -e "$APPS/High Raven Collector.app"
 clean
 put "$APPS"
 echo root > "$BASE/console"

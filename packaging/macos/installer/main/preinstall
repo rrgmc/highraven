@@ -40,8 +40,13 @@ if has_user; then
 fi
 
 rm -rf "$APPS/High Raven Collector.app"
-pkgutil --forget com.rangelreale.highraven.collector > /dev/null 2>&1 || true
-pkgutil --forget com.rangelreale.highraven.startcollector > /dev/null 2>&1 || true
+# The receipts of the collector's parts of 0.4.0, where there are any.
+receipts=$(pkgutil --pkgs 2> /dev/null || true)
+for receipt in com.rangelreale.highraven.collector com.rangelreale.highraven.startcollector; do
+    if printf '%s\n' "$receipts" | grep -qx "$receipt"; then
+        pkgutil --forget "$receipt" > /dev/null 2>&1 || true
+    fi
+done
 if [ -d "/Applications/High Raven/High Raven Reporter.app" ]; then
     rm -rf "/Applications/High Raven/High Raven.app" \
         "/Applications/High Raven/High Raven Reporter.app" \
