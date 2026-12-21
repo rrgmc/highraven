@@ -1,5 +1,6 @@
 #pragma once
 
+#include "paired/Successors.h"
 #include "protocol/Machine.h"
 #include "secure/Tokens.h"
 
@@ -28,6 +29,9 @@ public:
         QString secondary{};
         TokenHash collectorToken{};        // null but for one that is allowed and has collected it
         TokenHash revokedCollectorToken{}; // the last one that was taken back
+        // The name and key of its collector, as it named them with that token
+        // (docs/protocol.md, "Moving to a new primary"). Nothing until it does.
+        std::optional<Successor> collector{};
     };
 
     explicit MachineStore(Store &store) : m_store(store) {}
@@ -39,8 +43,19 @@ public:
     // Keeps the row, so that the machine can be told, and its ID is never used again.
     void remove(qint64 id, Time now);
     void setLastHeard(qint64 id, Time time);
-    // Its `secondary` and the hashes of its collector's token.
+    // Its `secondary`, the hashes of its collector's token, and its collector.
     void setSecondary(const Row &row);
+
+    // Of a primary: the revision of the lists of its successors and of its machines; 0 before the
+    // first change.
+    qint64 successorsRevision() const;
+    void setSuccessorsRevision(qint64 revision);
+
+    // Of a secondary: its primary's machines, as it gave them last. Nothing before the first time.
+    std::optional<SuccessorMachines> primaryMachines() const;
+    // In place of those there are, in one transaction.
+    void setPrimaryMachines(const SuccessorMachines &machines);
+    void dropPrimaryMachines();
 
 private:
     Store &m_store;

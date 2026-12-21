@@ -135,6 +135,15 @@ void LiveStream::tellSettings()
     gather();
 }
 
+void LiveStream::tellSuccessors()
+{
+    for (const auto &client : m_clients) {
+        if (client->kind == Kind::Settings)
+            client->successors = true;
+    }
+    gather();
+}
+
 bool LiveStream::follow(const Access &access, bool following)
 {
     if (following && (!access.everything || !hasStream(access.machine)))
@@ -221,6 +230,7 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
     const bool activity = std::exchange(client.activity, false);
     const bool forges = std::exchange(client.forges, false);
     const bool settings = std::exchange(client.settings, false);
+    const bool successors = std::exchange(client.successors, false);
     const QSet<QString> changed = std::exchange(client.sessions, {});
     QByteArray text;
     try {
@@ -244,6 +254,8 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
             }
             if (settings)
                 text += message("settings", {});
+            if (successors)
+                text += message("successors", {});
         }
         if (notices) {
             const QList<Notice> missed = m_board.noticesAfter(client.lastNotice);
@@ -255,9 +267,10 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
     } catch (const StoreError &error) {
         qWarning("cannot read what changed: %s", qPrintable(error.message()));
         // Nothing is lost: it loads everything again once this works. look() tries again.
-        if (client.kind == Kind::Settings)
+        if (client.kind == Kind::Settings) {
             client.settings = true;
-        else
+            client.successors = successors;
+        } else
             client.reset = client.notices = true;
         return;
     }

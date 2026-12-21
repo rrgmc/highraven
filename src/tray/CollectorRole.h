@@ -25,6 +25,7 @@ struct CollectorRoleFile {
     bool stated = false; // the file has a role
     QString name;        // the collector's, where the file has one
     QString primary;     // the name of the one that a secondary copies from
+    QString primaryId;   // and its fingerprint, as the file has it
     QString error;
 };
 CollectorRoleFile readCollectorRole(const AppPaths &paths);
@@ -37,6 +38,14 @@ enum class RoleWrite {
 // primary of a secondary too. On failure gives false, says why in `error`, and has changed nothing.
 bool writeCollectorRole(const AppPaths &paths, CollectorRole role, QString *error,
                         RoleWrite how = RoleWrite::Wanted);
+
+// Makes the collector a secondary of that primary (docs/one-app.md, "Becoming a secondary"): `role`
+// and `primary` in config.json, with `other_computers` taken away, as a secondary takes only its
+// own computer until it is turned on. When was copied last stays only for the same primary. Leaves
+// the rest of the file as it is. On failure gives false, says why in `error`, and has changed
+// nothing.
+bool writeSecondaryRole(const AppPaths &paths, const QString &primaryName, const QString &primaryId,
+                        QString *error);
 
 // What this computer's collector was before the one app, as the two apps of 0.4.0 left it.
 struct CollectorBefore {

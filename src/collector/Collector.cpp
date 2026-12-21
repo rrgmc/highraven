@@ -8,6 +8,7 @@
 #include "collector/ForgeSettings.h"
 #include "collector/LiveStream.h"
 #include "collector/Machines.h"
+#include "collector/MachinesCopy.h"
 #include "collector/Ntfy.h"
 #include "collector/PairingDesk.h"
 #include "collector/PrimaryCopy.h"
@@ -78,6 +79,7 @@ Collector::~Collector()
 {
     // Before what it copies into.
     m_primaryMarks.reset();
+    m_machinesCopy.reset();
     m_primaryCopy.reset();
     m_primary.reset();
     m_settingsCopy.reset();
@@ -114,6 +116,7 @@ InstanceLock::Result Collector::start()
         return taken;
     const auto fail = [this] {
         m_primaryMarks.reset();
+        m_machinesCopy.reset();
         m_primaryCopy.reset();
         m_primary.reset();
         m_settingsCopy.reset();
@@ -181,6 +184,11 @@ void Collector::copyFromPrimary(const CollectorConfig &config)
         machineName(m_paths), m_options.marks, clock);
     connect(m_primaryCopy.get(), &PrimaryCopy::answered, m_primaryMarks.get(),
             &PrimaryMarks::syncNow);
+    // And what it needs to take the primary's place one day (docs/protocol.md, "Moving to a new
+    // primary").
+    m_machinesCopy = std::make_unique<MachinesCopy>(
+        *m_primary, *m_machines, Successor{config.name, m_identity->fingerprint()},
+        config.primary->fingerprint, config.primary->name);
     m_primary->start();
 }
 
@@ -235,6 +243,8 @@ void Collector::open(const CollectorConfig &config)
     }
     connect(m_machines.get(), &Machines::removed, m_stream.get(), &LiveStream::dismiss);
     connect(m_machines.get(), &Machines::secondaryRevoked, m_stream.get(), &LiveStream::revoke);
+    connect(m_machines.get(), &Machines::successorsChanged, m_stream.get(),
+            &LiveStream::tellSuccessors);
     connect(m_settings.get(), &SettingsDesk::changed, m_stream.get(), &LiveStream::tellSettings);
     m_claims = std::make_unique<ClaimDesk>(ClaimDesk::Timing());
     m_api = std::make_unique<Api>(*m_board, *m_stream, *m_machines, *m_pairing, *m_claims,
@@ -472,8 +482,11 @@ QJsonObject Collector::status() const
                        {"asks_forges"_L1, !m_forges->isQuiet()},
                        {"ntfy_error"_L1, m_phoneError}};
     // A secondary's copy of its primary's settings.
-    if (m_primaryCopy)
-        status.insert("copy"_L1, m_primaryCopy->status());
+    if (m_primaryCopy) {
+        QJsonObject copy = m_primaryCopy->status();
+        copy.insert("machines"_L1, m_machinesCopy->status());
+        status.insert("copy"_L1, copy);
+    }
     // And of its marks of sessions.
     if (m_primaryMarks)
         status.insert("marks"_L1, m_primaryMarks->status());

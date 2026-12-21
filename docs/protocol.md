@@ -274,7 +274,7 @@ A turn often ends while GitHub works: the session turned on auto-merge, joined a
 
 ## API
 
-HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#identity-and-pairing). Every request carries the token (`Authorization: Bearer …`) and the protocol version (`Highraven-Protocol: 1`). `GET /healthz` needs neither, and answers `{"app": "highraven-collector", "version", "protocol", "name"}`; with a token it answers 401 to one that is not valid, so it tells a machine whether it is still paired.
+HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#identity-and-pairing). Every request carries the token (`Authorization: Bearer …`) and the protocol version (`Highraven-Protocol: 1`). `GET /healthz` needs neither, and answers `{"app": "highraven-collector", "version", "protocol", "name"}`; with a token it answers 401 to one that is not valid, so it tells a machine whether it is still paired. With Reporter's or the UI's token it also has `successors`, the revision of [the secondaries that may take its place](#what-the-old-primary-prepares).
 
 | Request | What |
 |---|---|
@@ -302,8 +302,11 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `DELETE /machines/{id}` | revoke one. With `this` in place of the ID, the one that asks: what a machine sends when its user takes the collector off the list |
 | `GET`, `POST`, `DELETE /pairing`, `PUT /pairing/{id}` | pairing, from the collector's own user: look, open, close, and `{"allow": true}` for the request with that ID, with `"secondary": true` for the tick of [a secondary](#a-secondarys-token). Each answers with the state: whether it is open, for how long, why not, and the machine that asks with its number, and `secondary` when it asks to work as one |
 | `POST`, `DELETE /machines/this/secondary` | [a secondary](#a-secondarys-token), from the machine: ask for its collector's token, or give it up |
+| `PUT /machines/this/collector` | [a secondary's collector names itself](#what-the-old-primary-prepares), with its token: `{"name", "fingerprint"}` |
 | `PUT /machines/{id}/secondary` | `{"allow": true}` or `false`, from the collector's own user: [let the machine work as a secondary](#a-secondarys-token), or take it back |
 | `GET /marks?since=…`, `POST /marks` | [the marks](#marks) of the sessions of a secondary's computer, between it and its primary |
+| `GET /successors` | [the secondaries](#what-the-old-primary-prepares) that may take this one's place, for the computers paired with it |
+| `GET /successors/machines` | [the machines](#what-the-old-primary-prepares), with the hashes of their tokens, for a secondary's token alone |
 
 - **Batches in one transaction** also settle a small race: when a queue delivers the event that began a wait and the one that ended it, the notification tick never sees the session between the two.
 - **A refused event is dropped by Reporter,** not queued again, so the collector refuses only what is malformed. Anything else is a failure to retry. An event older than the log is not refused either: it is taken and changes nothing.
@@ -401,9 +404,11 @@ A paired machine whose collector is to be [a secondary](one-app.md#becoming-a-se
 | `POST /events` | yes | yes | yes | no |
 | `GET /notices` | yes | yes | yes | no |
 | `POST /notices/{id}/claim` | yes | yes | no: it is no machine | no |
-| `GET /stream` | `reset` and `notice` | everything | everything | `settings` alone |
+| `GET /stream` | `reset` and `notice` | everything | everything | `settings` and `successors` |
 | `GET /settings` | no | without tokens | without tokens | **with the tokens for GitHub and GitLab** |
 | `GET`, `POST /marks` ([marks](#marks)) | no | no | no | yes |
+| `GET /successors` ([moving](#what-the-old-primary-prepares)) | yes | yes | yes | no |
+| `GET /successors/machines`, `PUT /machines/this/collector` | no | no | no | yes |
 | `PUT /machines/{id}/secondary`, `/pairing`, `/settings/own` | no | no | yes | no |
 | `POST`, `DELETE /machines/this/secondary` | no | yes | no | no |
 | every other request | no | yes | yes | no |
@@ -518,11 +523,12 @@ Server-sent events:
 | `activity` | empty: the feed has something new |
 | `forges` | the tokens that do not work now, as `GET /forges` gives them. Only when that changes |
 | `settings` | empty: [the shared settings](#settings) have changed |
+| `successors` | empty, and only to [a secondary's token](#a-secondarys-token): the list of [machines](#what-the-old-primary-prepares) has a new revision |
 | `notice` | one notice, with its ID as the event's |
 | `removed` | the machine was removed. The stream ends, and the client must not try again with this token |
 | `revoked` | only to [a secondary's token](#a-secondarys-token): it was taken back. The stream ends, and the client must not try again with this token |
 
-A caller that may only read notices gets `reset` and `notice`. [A secondary's token](#a-secondarys-token) gets `settings` and nothing else: one first, in place of `reset`, and one at each change, then `revoked` or `removed` at the end.
+A caller that may only read notices gets `reset` and `notice`. [A secondary's token](#a-secondarys-token) gets `settings` and `successors`, and nothing else: one `settings` first, in place of `reset`, and one of either at each change, then `revoked` or `removed` at the end.
 
 Its rules:
 
@@ -638,7 +644,7 @@ Reporter and the UI pair with the collector beside them without any step. Each t
 
 ## Moving to a new primary
 
-When [the primary is gone for good](one-app.md#when-the-primary-is-gone-for-good), or the collector moves to another computer, a secondary becomes the primary, and every computer moves to it after a yes, without pairing again ([M17](milestones.md#m17-moving-to-a-new-primary)). Design, not built yet: the requests below join [the API](#api) and [the table of tokens](#a-secondarys-token) as they are built.
+When [the primary is gone for good](one-app.md#when-the-primary-is-gone-for-good), or the collector moves to another computer, a secondary becomes the primary, and every computer moves to it after a yes, without pairing again ([M17](milestones.md#m17-moving-to-a-new-primary)). Design, built as far as [what the old primary prepares](#what-the-old-primary-prepares): those requests are in [the API](#api) and [the table of tokens](#a-secondarys-token), and the others join them as they are built.
 
 **One rule holds it together: a computer trusts a new primary only on the old primary's word,** given over the connection that is checked by the old one's fingerprint, with the computer's own token. The old primary says it while it is there, as the list of its secondaries, or when it steps down, as `moved`. Nothing that arrives later from anyone else adds a collector to that word.
 
@@ -646,10 +652,11 @@ The names below: **Home** is the old primary, **Laptop** a secondary of it that 
 
 ### What the old primary prepares
 
-**A secondary names its collector.** The primary knows a machine, not the key of the collector on it. So a secondary's collector sends `PUT /machines/this/collector` with its token, `{"name": "Laptop", "fingerprint": "…"}`, as it opens each copy, before anything else. The answer is 204.
+**A secondary names its collector.** The primary knows a machine, not the key of the collector on it. So a secondary's collector sends `PUT /machines/this/collector` with its token, `{"name": "Laptop", "fingerprint": "…"}`, as each stream to its primary opens, and asks for the list of machines after it. The answer is 204, and 400 for a name that may not be shown or no fingerprint. The same again changes nothing, not even the revision. An older primary answers 404, and the secondary then asks for no list either.
 
 - Nothing proves that the sender holds that key, and nothing needs to: only the secondary's token can name it, which the owner gave, and every computer checks the key over HTTPS before it sends anything there. *Why no proof of the key:* a token holder that names a key of somebody else gains nothing that its own key would not give it.
 - **Only a secondary that has named its collector is announced.** It named it as it opened its first copy, when it also got the list of machines below, so no computer knows a successor that cannot take it in.
+- **Taken back, the primary forgets the collector** that it named, as it named it with the token that goes. Allowed again, it names it as it opens its next copy.
 
 **To each computer, the secondaries.** `GET /successors`, with Reporter's or the UI's token:
 
@@ -661,8 +668,8 @@ The names below: **Home** is the old primary, **Laptop** a secondary of it that 
 ```
 
 - **Who is in it:** every machine that may be a secondary now (`allowed`), holds a token for it, and has named its collector. One taken back or removed leaves it at once.
-- **How a computer hears of a change:** `GET /healthz` with a valid token of a machine also answers `"successors": <revision>`. Reporter asks it every 5 to 30 s anyway, and asks `GET /successors` when the revision is greater than the one it keeps.
-- **Where it is kept:** in `reporter/collectors.json`, with that collector's entry and its revision, so Reporter, the UI and the commands share it. Reporter fetches it; the UI only reads it.
+- **How a computer hears of a change:** `GET /healthz` with Reporter's or the UI's token also answers `"successors": <revision>`. Reporter asks it every 5 to 30 s anyway, and asks `GET /successors` when the revision is greater than the one it keeps.
+- **Where it is kept:** in `reporter/collectors.json`, as `successors` in that collector's entry, as the answer has it, so Reporter, the UI and the commands share it. Reporter fetches it; the UI only reads it.
 - *Why no address:* an address that a laptop had once is seldom right later. Discovery finds it at home, and elsewhere the address is typed in **Connect to a Collector…**, as for pairing.
 
 **To each secondary, the machines.** `GET /successors/machines`, with a secondary's token alone:
@@ -682,7 +689,7 @@ The names below: **Home** is the old primary, **Laptop** a secondary of it that 
 ```
 
 - **Every machine that is paired now,** the primary's own and the secondary's own too. Removed ones are left out. The hashes of a secondary's own token are not in it: a computer proves itself with the other two.
-- **The secondary asks it** at the start of each copy, and again at each `successors` event on its stream, which comes whenever the revision grows. It keeps it in its database, readable by its owner only, and **accepts nobody by it** while it is a secondary.
+- **The secondary asks it** at the start of each copy, after naming its collector, and again at each `successors` event on its stream, which comes whenever the revision grows. It keeps it in its database, readable by its owner only, and **accepts nobody by it** while it is a secondary. It keeps the list of its primary of now: one from another primary takes the place of the one it has, whatever the revision.
 - **Taken back or removed,** it deletes the list with the copied tokens for GitHub and GitLab.
 
 **The revision** grows with every change of either list: a machine paired or removed, a secondary allowed or taken back, or a collector that names itself anew. It is the primary's clock in milliseconds at the change, or one more than the last revision when that is greater, and it is kept in the primary's database.

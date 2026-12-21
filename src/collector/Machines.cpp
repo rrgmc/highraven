@@ -30,6 +30,8 @@ Machines::Machines(Store &store, Clock clock, QObject *parent)
     m_rows = m_store.load();
     for (const MachineStore::Row &row : std::as_const(m_rows))
         m_stored.insert(row.id, row.lastHeard);
+    m_revision = m_store.successorsRevision();
+    m_primaryMachines = m_store.primaryMachines();
     renewAccess();
 }
 
@@ -63,7 +65,9 @@ void Machines::add(const PairedMachine &machine)
                           kNoTime,
                           machine.collectorToken.isNull() ? QString() : kAllowed,
                           machine.collectorToken,
-                          {}};
+                          {},
+                          std::nullopt};
+    const qint64 revision = nextRevision();
     QList<qint64> replaced;
     Store::Transaction transaction(m_database);
     if (machine.isLocal) {
@@ -75,6 +79,7 @@ void Machines::add(const PairedMachine &machine)
         }
     }
     row.id = m_store.add(row);
+    m_store.setSuccessorsRevision(revision);
     transaction.commit();
 
     for (MachineStore::Row &old : m_rows) {
@@ -86,6 +91,7 @@ void Machines::add(const PairedMachine &machine)
     emit changed();
     for (const qint64 id : std::as_const(replaced))
         emit removed(id);
+    setRevision(revision);
 }
 
 MachineStore::Row *Machines::find(qint64 id)
@@ -102,11 +108,16 @@ bool Machines::remove(qint64 id)
     if (!row)
         return false;
     const Time now = m_clock();
+    const qint64 revision = nextRevision();
+    Store::Transaction transaction(m_database);
     m_store.remove(id, now);
+    m_store.setSuccessorsRevision(revision);
+    transaction.commit();
     row->removedAt = now;
     renewAccess();
     emit changed();
     emit removed(id);
+    setRevision(revision);
     return true;
 }
 
@@ -142,6 +153,8 @@ std::optional<Machine> Machines::allowSecondary(qint64 id, bool allow)
         row.secondary = kAllowed;
     } else {
         row.secondary.clear();
+        // It named its collector with the token that goes now.
+        row.collector.reset();
         if (hadToken)
             row.revokedCollectorToken = std::exchange(row.collectorToken, TokenHash());
     }
@@ -152,17 +165,99 @@ std::optional<Machine> Machines::allowSecondary(qint64 id, bool allow)
                    row.pairedAt, row.lastHeard, row.secondary};
 }
 
+bool Machines::nameCollector(qint64 id, const Successor &collector)
+{
+    MachineStore::Row *old = find(id);
+    if (!old)
+        return false;
+    MachineStore::Row row = *old;
+    row.collector = collector;
+    changeSecondary(*old, row);
+    return true;
+}
+
 void Machines::changeSecondary(MachineStore::Row &old, const MachineStore::Row &row)
 {
-    const bool isSame = old.secondary == row.secondary &&
-                        old.collectorToken == row.collectorToken &&
-                        old.revokedCollectorToken == row.revokedCollectorToken;
+    const bool isSame =
+        old.secondary == row.secondary && old.collectorToken == row.collectorToken &&
+        old.revokedCollectorToken == row.revokedCollectorToken && old.collector == row.collector;
     if (isSame)
         return;
-    m_store.setSecondary(row); // first, as it may throw
+    // What the lists of successors and of machines say of it. A new token in place of another
+    // changes neither: they hold no hash of it.
+    const auto mayBe = [](const MachineStore::Row &one) { return one.secondary == kAllowed; };
+    const bool changesLists = mayBe(old) != mayBe(row) ||
+                              old.collectorToken.isNull() != row.collectorToken.isNull() ||
+                              old.collector != row.collector;
+    const qint64 revision = changesLists ? nextRevision() : m_revision;
+    {
+        // First, as it may throw.
+        Store::Transaction transaction(m_database);
+        m_store.setSecondary(row);
+        if (changesLists)
+            m_store.setSuccessorsRevision(revision);
+        transaction.commit();
+    }
     old = row;
     renewAccess();
     emit changed();
+    setRevision(revision);
+}
+
+qint64 Machines::nextRevision() const
+{
+    return std::max<qint64>(m_clock().time_since_epoch().count(), m_revision + 1);
+}
+
+void Machines::setRevision(qint64 revision)
+{
+    if (revision == m_revision)
+        return;
+    m_revision = revision;
+    emit successorsChanged();
+}
+
+Successors Machines::successors() const
+{
+    Successors successors{m_revision, {}};
+    for (const MachineStore::Row &row : m_rows) {
+        if (!isSet(row.removedAt) && row.secondary == kAllowed && !row.collectorToken.isNull() &&
+            row.collector)
+            successors.successors.append(*row.collector);
+    }
+    return successors;
+}
+
+SuccessorMachines Machines::successorMachines(const Successor &primary) const
+{
+    SuccessorMachines machines{m_revision, primary, {}};
+    for (const MachineStore::Row &row : m_rows) {
+        if (isSet(row.removedAt))
+            continue;
+        machines.machines.append({row.name, row.reporterToken, row.uiToken, row.isLocal,
+                                  row.secondary == kAllowed, row.collector});
+    }
+    return machines;
+}
+
+bool Machines::keepPrimaryMachines(const SuccessorMachines &machines)
+{
+    // Only a greater revision of the same primary: a delayed answer, or a primary brought back from
+    // a backup, never puts back a machine that was removed since.
+    if (m_primaryMachines && m_primaryMachines->primary.id == machines.primary.id &&
+        machines.revision <= m_primaryMachines->revision)
+        return false;
+    m_store.setPrimaryMachines(machines);
+    m_primaryMachines = machines;
+    return true;
+}
+
+void Machines::dropPrimaryMachines()
+{
+    if (!m_primaryMachines)
+        return;
+    m_store.dropPrimaryMachines();
+    m_primaryMachines.reset();
 }
 
 void Machines::setOwner(const TokenHash &token)

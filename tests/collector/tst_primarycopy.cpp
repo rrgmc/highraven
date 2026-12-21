@@ -132,6 +132,12 @@ public:
 
     QJsonObject copy() const { return m_collector->status()["copy"_L1].toObject(); }
     QJsonObject marks() const { return m_collector->status()["marks"_L1].toObject(); }
+    // Its primary's machines, as it keeps them.
+    std::optional<SuccessorMachines> primaryMachines() const
+    {
+        return m_collector->machines().primaryMachines();
+    }
+    static Fingerprint key() { return testIdentity(u"secondary"_s).fingerprint(); }
     QString state() const { return copy()["state"_L1].toString(); }
     QJsonObject ask(const QByteArray &path) const
     {
@@ -207,6 +213,12 @@ private:
                 QHttpServerResponder::StatusCode(status));
             return;
         }
+        if (path != "/healthz"_L1) {
+            // An older one, which knows nothing of successors.
+            responder.write(QJsonDocument(QJsonObject{{"error"_L1, "not_found"_L1}}),
+                            QHttpServerResponder::StatusCode::NotFound);
+            return;
+        }
         responder.write(QJsonDocument(
             QJsonObject{{"app"_L1, "highraven-collector"_L1}, {"name"_L1, "Home"_L1}}));
     }
@@ -273,6 +285,22 @@ void PrimaryCopyTest::copiesFromItsPrimary()
     QCOMPARE(settings["copy"_L1]["state"_L1].toString(), u"copied"_s);
     QVERIFY(!settings["copied_at"_L1].isNull());
 
+    // It named its collector, and keeps the primary's machines (docs/protocol.md, "Moving to a new
+    // primary").
+    const Successor named{u"Laptop"_s, Secondary::key()};
+    WAIT_FOR(primary.machines.successors().successors == QList{named});
+    WAIT_FOR(laptop.primaryMachines() &&
+             laptop.primaryMachines()->revision == primary.machines.successorsRevision());
+    QCOMPARE(laptop.primaryMachines()->primary,
+             (Successor{u"Home"_s, TestServer::identity().fingerprint()}));
+    QCOMPARE(laptop.primaryMachines()->machines.size(), 1);
+    QCOMPARE(laptop.primaryMachines()->machines.first().collector, named);
+    QCOMPARE(laptop.copy()["machines"_L1]["machines"_L1].toInteger(), 1);
+    // Another machine is paired there.
+    primary.machines.add({u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false});
+    WAIT_FOR(laptop.primaryMachines()->machines.size() == 2);
+    QCOMPARE(laptop.primaryMachines()->revision, primary.machines.successorsRevision());
+
     // A change on the primary arrives.
     QCOMPARE(send("PATCH", u"/categories/2"_s, {{"name"_L1, "Job"_L1}}), 200);
     QCOMPARE(send("PUT", u"/settings"_s, {{"rules"_L1, QJsonObject{{"stuck"_L1, "45m"_L1}}}}), 200);
@@ -293,6 +321,8 @@ void PrimaryCopyTest::copiesFromItsPrimary()
     // Taken back: the copied tokens go, and the rest stays.
     QVERIFY(primary.machines.allowSecondary(1, false));
     WAIT_FOR(laptop.state() == "revoked"_L1);
+    QVERIFY(!laptop.primaryMachines());
+    QVERIFY(primary.machines.successors().successors.isEmpty());
     QVERIFY2(laptop.copy()["error"_L1].toString().contains("took this collector's token back"_L1),
              qPrintable(laptop.copy()["error"_L1].toString()));
     QVERIFY(!laptop.file().contains("forges"_L1));
@@ -306,6 +336,8 @@ void PrimaryCopyTest::copiesFromItsPrimary()
     QVERIFY(laptop.giveToken(again->token));
     WAIT_FOR(laptop.state() == "copied"_L1);
     QCOMPARE(laptop.file()["forges"_L1].toArray(), QJsonArray{kGitHub});
+    WAIT_FOR(laptop.primaryMachines() && laptop.primaryMachines()->machines.size() == 2);
+    WAIT_FOR(primary.machines.successors().successors == QList{named});
 }
 
 void PrimaryCopyTest::changesNothingWithAMistake()

@@ -63,6 +63,8 @@ Reporter::Reporter(const AppPaths &paths, Options options, QObject *parent)
 Reporter::~Reporter()
 {
     stop();
+    if (m_logging)
+        stopLoggingToFile(); // else its folder stays, in a process that runs it more than once
 }
 
 InstanceLock::Result Reporter::start()
@@ -71,7 +73,7 @@ InstanceLock::Result Reporter::start()
     m_error = m_lock.errorString();
     if (result != InstanceLock::Result::Taken)
         return result;
-    logToFile(m_paths.dataFolder(App::Reporter) + u"/reporter.log"_s);
+    m_logging = logToFile(m_paths.dataFolder(App::Reporter) + u"/reporter.log"_s) || m_logging;
     if (startWork())
         return result;
     qCWarning(reporterLog).noquote() << "cannot start:" << m_error;

@@ -458,6 +458,12 @@ void LiveStreamTest::tellsASecondaryTheSettingsAlone()
     QTRY_COMPARE(secondary.count("settings"), 2);
     QTRY_COMPARE(ui.count("categories"), 1);
     QCOMPARE(secondary.messages().size(), 2);
+    // A new revision of the successors and the machines, for it alone (docs/protocol.md, "Moving
+    // to a new primary").
+    QVERIFY(server.machines.nameCollector(2, {u"Desk"_s, Fingerprint::ofPublicKey("desk")}));
+    QTRY_COMPARE(secondary.count("successors"), 1);
+    QCOMPARE(ui.count("successors"), 0);
+    QCOMPARE(secondary.messages().size(), 3);
 
     // A new token in its place: the old one has no channel left.
     const QByteArray replaced = token;
