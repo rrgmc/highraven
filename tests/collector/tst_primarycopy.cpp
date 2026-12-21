@@ -361,7 +361,7 @@ void PrimaryCopyTest::copiesFromItsPrimary()
     // writes that to its list a little later: the secondary waits for it, and keeps the tokens.
     const auto replaced = primary.machines.askSecondary(1);
     QVERIFY(replaced && replaced->token != allowed->token);
-    QVERIFY(!waitUntil([] { return false; }, 300ms));
+    handleEventsFor(300ms);
     QVERIFY(laptop.giveToken(replaced->token));
     QCOMPARE(send("POST", u"/categories"_s, {{"name"_L1, "Attic"_L1}}), 201);
     WAIT_FOR(laptop.categories().size() == 3);
@@ -676,7 +676,7 @@ void PrimaryCopyTest::keepsItsCopyWhileItsComputerHasNotMoved()
     QVERIFY(desk.pairWith(other));
     WAIT_FOR(desk.state() == "waiting"_L1);
     // Only to see that nothing happens.
-    QVERIFY(!waitUntil([&desk] { return desk.copy()["primary"_L1] != "Home"_L1; }, 1s));
+    QVERIFY(staysFalse([&desk] { return desk.copy()["primary"_L1] != "Home"_L1; }, 1s));
     QCOMPARE(desk.state(), u"waiting"_s);
     QCOMPARE(desk.categories(), categories);
     QCOMPARE(desk.file()["forges"_L1].toArray(), QJsonArray{kGitHub});

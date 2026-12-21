@@ -461,7 +461,7 @@ void CollectorWatchTest::keepsTheSecondariesOfEachCollector()
     QVERIFY(ui.start());
     QTRY_VERIFY_WITH_TIMEOUT(ui.current() && ui.current()->isAnswering(), kLong);
     QCOMPARE(ui.current()->announcedSuccessors(), machines.successorsRevision());
-    QVERIFY(!waitUntil([&kept] { return kept().revision > 0; }, 300ms));
+    QVERIFY(staysFalse([&kept] { return kept().revision > 0; }, 300ms));
 
     CollectorWatch reporter(*m_paths, TokenKind::Reporter, quick());
     QVERIFY(reporter.start());

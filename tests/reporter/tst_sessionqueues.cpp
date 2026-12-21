@@ -664,7 +664,7 @@ void SessionQueuesTest::followsTheTasks()
     const auto send = [&](const QString &name, const QJsonObject &input) {
         ++number;
         take(hook(number, name, input, u"s1"_s, kMorning.addSecs(number)));
-        return QTest::qWaitFor([this] { return isDone(); });
+        return waitUntil([this] { return isDone(); });
     };
     const auto tool = [&](const QString &name, const QJsonObject &input) {
         return send(u"PostToolUse"_s, {{"tool_name"_L1, name}, {"tool_input"_L1, input}});
@@ -728,7 +728,7 @@ void SessionQueuesTest::saysWhatItCannotRead()
         take(hook(number, u"PostToolUse"_s,
                   {{"tool_name"_L1, "mcp__ccd_turn__update_plan"_L1}, {"tool_input"_L1, input}},
                   u"s1"_s, kMorning.addSecs(number)));
-        return QTest::qWaitFor([this] { return isDone(); });
+        return waitUntil([this] { return isDone(); });
     };
     const QJsonObject step{{"content"_L1, "Test"_L1}, {"status"_L1, "in_progress"_L1}};
     const QJsonObject list{{"items"_L1, QJsonArray{step}}};

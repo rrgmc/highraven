@@ -416,7 +416,7 @@ void PinnedClientTest::aborts()
     reply->abort();
     QCOMPARE(finished.count(), 1);
     QSignalSpy destroyed(reply, &QObject::destroyed);
-    QVERIFY(destroyed.wait());
+    QVERIFY(testing::waitForSignal(destroyed));
 }
 
 void PinnedClientTest::endsWhatRunsWhenItGoes()
@@ -463,7 +463,7 @@ void PinnedClientTest::followsAStream()
 
     QSignalSpy finished(stream, &PinnedReply::finished);
     streams.front().writeEndChunked("\n");
-    QVERIFY(finished.wait());
+    QVERIFY(testing::waitForSignal(finished));
     const auto answer = finished.first().first().value<PinnedAnswer>();
     QCOMPARE(answer.result, Result::Answered);
     QCOMPARE(answer.status, 200);

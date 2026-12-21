@@ -195,7 +195,7 @@ void MachinePairerTest::needsBothUsers()
         machine.pairer.start(kHere, collector.server.port(), std::nullopt);
         QTRY_VERIFY(!machine.number.isEmpty());
         QVERIFY(collector.allow());
-        QVERIFY(allowed.wait());
+        QVERIFY(testing::waitForSignal(allowed));
         const qsizetype asked = collector.steps.size();
         QTRY_VERIFY(collector.steps.size() > asked + 3); // it goes on waiting for its own user
         QVERIFY(!collector.steps.contains(QStringLiteral("collect")));
@@ -256,7 +256,7 @@ void MachinePairerTest::aFalseCollectorGetsNoTokenAndNoProof()
     machine.pairer.start(kHere, fake.server.port(), std::nullopt);
     QTRY_VERIFY(fake.request());
     QVERIFY(fake.allow());
-    QVERIFY(allowed.wait());
+    QVERIFY(testing::waitForSignal(allowed));
     // The machine's user finds no such number on the real collector.
     machine.pairer.cancel();
     QCOMPARE(*machine.failure, Failure::Cancelled);

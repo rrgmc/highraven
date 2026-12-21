@@ -11,7 +11,6 @@
 #include <QElapsedTimer>
 #include <QJsonArray>
 #include <QJsonObject>
-#include <QTest>
 
 #include <algorithm>
 #include <cstdio>
@@ -23,7 +22,7 @@ using namespace Qt::StringLiterals;
 // Once the limit is over it says why, with what the desk's Reporter says of itself and has logged.
 #define WAIT_UNTIL(condition, limit)                                                               \
     do {                                                                                           \
-        if (!QTest::qWaitFor([&] { return condition; }, limit)) {                                  \
+        if (!waitUntil([&] { return condition; }, limit)) {                                        \
             step(("in vain: " #condition "\n" + storyOf(desk)).constData());                       \
             QFAIL("waited in vain for " #condition);                                               \
         }                                                                                          \
