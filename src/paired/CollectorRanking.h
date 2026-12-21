@@ -60,6 +60,9 @@ public:
     Fingerprint current(Time now);
     // Whether the one that current() gives answers.
     bool isAnswering(const Fingerprint &id) const;
+    // Whether it has been silent for kOfferAfter, as the main one must be before another one is
+    // offered (docs/design.md, "The main collector").
+    bool isSilent(const Fingerprint &id, Time now) const;
     // When current() or offered() can change by itself, without a note in between.
     std::optional<Time> nextLook(Time now) const;
 

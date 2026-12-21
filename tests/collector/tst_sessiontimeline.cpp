@@ -72,6 +72,7 @@ private slots:
     void asidesLeaveTheClocksAlone();
     void keepsTheRightTitle();
     void keepsTheNewestOfEverythingElse();
+    void aCompactionMayLeaveTheTasksOutOfDate();
     void collectsPullRequests();
     void asksOnlyForWhatIsOpen();
     void remembersWhichEventSetTheState();
@@ -441,6 +442,63 @@ void SessionTimelineTest::keepsTheNewestOfEverythingElse()
     QVERIFY(timeline.session().open.isEmpty());
     QVERIFY(timeline.session().tasks.isEmpty());
     QVERIFY(timeline.session().unreadable.isEmpty());
+}
+
+void SessionTimelineTest::aCompactionMayLeaveTheTasksOutOfDate()
+{
+    Script s(u"s1"_s);
+    Event listed = s.tool(kNoon);
+    listed.tasks = QList<Task>{{u"Build"_s, Task::Status::InProgress, kNoon},
+                               {u"Test"_s, Task::Status::Pending, {}}};
+    QList<Event> events{s.turn(kNoon - 1min), listed};
+    SessionTimeline timeline = after(events);
+    QCOMPARE(timeline.session().tasksAt, kNoon);
+    QVERIFY(!isSet(timeline.session().compactedAt));
+    QVERIFY(!timeline.session().tasksMayBeOutOfDate());
+
+    // A subagent keeps no list, so its compaction says nothing of it.
+    Event ofSubagent = s.event(EventType::ContextCompact, kNoon + 1min);
+    ofSubagent.subagentId = u"a1"_s;
+    events << ofSubagent;
+    QVERIFY(!isSet(after(events).session().compactedAt));
+
+    events << s.event(EventType::ContextCompact, kNoon + 2min)
+           << s.start(kNoon + 3min, QString::fromLatin1(kSourceCompact)) << s.tool(kNoon + 4min);
+    timeline = after(events);
+    QCOMPARE(timeline.session().compactedAt, kNoon + 3min);
+    QCOMPARE(timeline.session().tasksAt, kNoon); // nothing changed it since
+    QVERIFY(timeline.session().tasksMayBeOutOfDate());
+    // It is kept with what the log forgets, as with a collector that starts again.
+    const Session kept = SessionTimeline::fromBase(timeline.toBase()).session();
+    QCOMPARE(kept.tasksAt, kNoon);
+    QCOMPARE(kept.compactedAt, kNoon + 3min);
+    QVERIFY(kept.tasksMayBeOutOfDate());
+    // A new prompt does not change that, nor does the end.
+    events << s.turn(kNoon + 5min);
+    QVERIFY(after(events).session().tasksMayBeOutOfDate());
+
+    // The agent goes on with its list.
+    Event next = s.tool(kNoon + 6min);
+    next.tasks = QList<Task>{{u"Build"_s, Task::Status::Completed, {}},
+                             {u"Test"_s, Task::Status::InProgress, kNoon + 6min}};
+    const qsizetype nextAt = events.size();
+    events << next;
+    timeline = after(events);
+    QCOMPARE(timeline.session().tasksAt, kNoon + 6min);
+    QVERIFY(!timeline.session().tasksMayBeOutOfDate());
+
+    // A compaction after it marks it again, and stays for a session that ended.
+    events << s.event(EventType::ContextCompact, kNoon + 7min) << s.end(kNoon + 8min);
+    timeline = after(events);
+    QCOMPARE(timeline.session().state, State::Ended);
+    QVERIFY(timeline.session().tasksMayBeOutOfDate());
+
+    // A list that is over says nothing that goes on.
+    Event over = s.tool(kNoon + 6min);
+    over.tasks = QList<Task>{{u"Build"_s, Task::Status::Completed, {}},
+                             {u"Test"_s, Task::Status::Failed, {}}};
+    events[nextAt] = over;
+    QVERIFY(!after(events).session().tasksMayBeOutOfDate());
 }
 
 void SessionTimelineTest::collectsPullRequests()

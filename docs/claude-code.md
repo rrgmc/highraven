@@ -157,6 +157,8 @@ The Desktop app shows a list of steps under the last reply, which the session ke
 
 So Reporter has to keep the list itself. A list that it never saw whole stays unknown, and numbers outside of it are ignored. A new prompt takes away a list that is done, and leaves one that is not.
 
+**After a compaction a session may stop keeping its list** (Desktop app, December 2026): it went on with its work, and the list stood for hours with a step in progress that was long done. Nothing says that the session forgot it, so the collector [marks such a list](protocol.md#how-old-a-list-of-tasks-is) as possibly out of date until it changes again.
+
 ## Accounts
 
 - Each account has a config folder of its own, with its own `settings.json`, so the hook is installed once per folder. The folder's name says nothing: `.claude` can be one account on one computer and another on the next.

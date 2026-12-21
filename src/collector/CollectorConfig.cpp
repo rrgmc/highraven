@@ -75,8 +75,9 @@ bool readReplacement(const QJsonObject &json, QLatin1StringView key,
     const QJsonValue at = object.value("at"_L1);
     if (!at.isUndefined())
         replacement.at = timeFromText(at.toString());
-    if (!value.isObject() || !isShownName(replacement.name) || !fingerprint ||
-        !isSet(replacement.since) || (!at.isUndefined() && !isSet(replacement.at))) {
+    if (!value.isObject() || !isShownName(replacement.name) || replacement.name.isEmpty() ||
+        !fingerprint || !isSet(replacement.since) ||
+        (!at.isUndefined() && !isSet(replacement.at))) {
         error = u"\"%1\" is not a collector with its \"name\", its \"fingerprint\" and "
                 "\"since\""_s.arg(key);
         return false;
@@ -86,17 +87,17 @@ bool readReplacement(const QJsonObject &json, QLatin1StringView key,
     return true;
 }
 
-QJsonObject toJson(const CollectorConfig::Replacement &replacement)
+} // namespace
+
+QJsonObject CollectorConfig::Replacement::toJson() const
 {
-    QJsonObject json{{"name"_L1, replacement.name},
-                     {"fingerprint"_L1, replacement.fingerprint.toString()},
-                     {"since"_L1, timeToText(replacement.since)}};
-    if (isSet(replacement.at))
-        json.insert("at"_L1, timeToText(replacement.at));
+    QJsonObject json{{"name"_L1, name},
+                     {"fingerprint"_L1, fingerprint.toString()},
+                     {"since"_L1, timeToText(since)}};
+    if (isSet(at))
+        json.insert("at"_L1, timeToText(at));
     return json;
 }
-
-} // namespace
 
 QString CollectorConfig::listensOn() const
 {
@@ -306,7 +307,7 @@ bool CollectorConfig::stepDown(const AppPaths &paths, const Replacement &by, boo
     if (!file)
         return false;
     QJsonObject json = *file;
-    json.insert("replaced_by"_L1, toJson(by));
+    json.insert("replaced_by"_L1, by.toJson());
     json.insert("role"_L1, toSecondary ? "secondary"_L1 : "off"_L1);
     if (toSecondary) {
         json.insert("primary"_L1, QJsonObject{{"name"_L1, by.name},

@@ -78,8 +78,11 @@ QJsonObject Session::toJson() const
         json.insert("tokens"_L1, tokens->toJson());
     if (!open.isEmpty())
         json.insert("open"_L1, open.toJson());
-    if (!tasks.isEmpty())
+    if (!tasks.isEmpty()) {
         json.insert("tasks"_L1, toJsonArray(tasks));
+        put(json, "tasks_at"_L1, tasksAt);
+    }
+    put(json, "compacted_at"_L1, compactedAt);
     put(json, "unreadable"_L1, unreadable);
     if (capabilities)
         json.insert("capabilities"_L1, capabilities->toJson());
@@ -134,6 +137,9 @@ Session Session::fromJson(const QJsonObject &json)
         session.tokens = Tokens::fromJson(json.value("tokens"_L1).toObject());
     session.open = OpenLinks::fromJson(json.value("open"_L1).toObject());
     session.tasks = tasksFromJson(json.value("tasks"_L1).toArray());
+    if (!session.tasks.isEmpty())
+        session.tasksAt = timeAt(json, "tasks_at"_L1);
+    session.compactedAt = timeAt(json, "compacted_at"_L1);
     session.unreadable = textsAt(json, "unreadable"_L1);
     if (json.value("capabilities"_L1).isObject())
         session.capabilities = Capabilities::fromJson(json.value("capabilities"_L1).toObject());

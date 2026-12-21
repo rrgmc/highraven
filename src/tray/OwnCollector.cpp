@@ -4,6 +4,7 @@
 #include "platform/channel/StopProgram.h"
 #include "protocol/Time.h"
 #include "secure/LocalPairing.h"
+#include "secure/SecureRandom.h"
 #include "tray/CollectorProcess.h"
 
 #include <QCoreApplication>
@@ -216,18 +217,27 @@ bool OwnCollector::becomePrimary(QString *error)
             *error = Tr::tr("This computer's collector is not a secondary.");
         return false;
     }
+    const auto old = Fingerprint::fromString(m_role.primaryId);
     if (!writePrimaryRole(m_paths, QDateTime::currentDateTimeUtc(), error))
         return false;
     m_role = readCollectorRole(m_paths);
-    // Its own dashboard follows it, as the old primary may be gone. The old one stays in the list.
+    // Its own dashboard follows it, as the old primary may be gone. This computer moves to it at
+    // once, as the click was its yes (docs/protocol.md, "A computer moving"): Reporter makes the
+    // move once it answers as the primary, and the old one leaves the list then.
     QString problem;
     const PairedList list(m_paths);
     const auto local = LocalPairing::read(m_paths.dataFolder(App::Collector), &problem);
     auto content = local ? list.load(&problem) : std::nullopt;
     if (content && content->find(local->fingerprint) &&
-        content->collectors.first().id != local->fingerprint &&
-        !list.change([&local](PairedList::Content &now) { now.makeMain(local->fingerprint); },
-                     &problem))
+        !list.change(
+            [&local, &old](PairedList::Content &now) {
+                now.makeMain(local->fingerprint);
+                if (old && now.find(*old)) {
+                    now.moving.removeIf([&old](const auto &one) { return one.from == *old; });
+                    now.moving.append({*old, local->fingerprint, secureRandom(32).toHex()});
+                }
+            },
+            &problem))
         content.reset();
     if (!content)
         qWarning("cannot make this computer's collector its main one: %s", qPrintable(problem));

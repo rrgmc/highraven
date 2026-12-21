@@ -89,6 +89,7 @@ private:
     QToolButton *m_archiveButton = nullptr;
     QLabel *m_question = nullptr;
     PartsWidget *m_tasks = nullptr;
+    QLabel *m_tasksNote = nullptr; // how old the list is, and whether it may be out of date
     QLabel *m_summary = nullptr;
     QLabel *m_summaryNote = nullptr;
     QLabel *m_context = nullptr;

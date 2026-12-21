@@ -324,6 +324,38 @@ private slots:
         QVERIFY2(shown.contains("1/3") && shown.contains("Build") && shown.contains("43 min"),
                  qPrintable(shown.join(" | ")));
         QVERIFY(!shown.contains("Something was done."));
+        const auto toolTipOf = [&](const QString &text) {
+            for (const RowPart &part :
+                 delegate->arrange(indexOf(list(), "Second"), 800, 800, delegate->styleOf(*list()))
+                     .parts) {
+                if (part.text == text)
+                    return part.toolTip;
+            }
+            return QString();
+        };
+        session.tasksAt = live->now() - std::chrono::hours(3);
+        texts();
+        QVERIFY2(toolTipOf("1/3").endsWith("\n\nUpdated 3 h ago."), qPrintable(toolTipOf("1/3")));
+
+        // The agent may have lost its list with its context.
+        session.compactedAt = live->now() - std::chrono::hours(2);
+        shown = texts();
+        QVERIFY2(shown.contains("1/3") && shown.contains("Build") &&
+                     shown.contains("out of date?") && !shown.contains("43 min"),
+                 qPrintable(shown.join(" | ")));
+        QVERIFY(
+            toolTipOf("out of date?")
+                .contains("Out of date? It was not updated after the context was compacted at"));
+        session.state = SessionState::Ready; // also beside the title
+        texts();
+        QVERIFY(toolTipOf("1/3").contains("Out of date?"));
+        session.state = SessionState::Working;
+        session.tasksAt = live->now() - std::chrono::hours(1); // it went on with its list
+        shown = texts();
+        QVERIFY(shown.contains("43 min") && !shown.contains("out of date?"));
+        QVERIFY(toolTipOf("1/3").endsWith("\n\nUpdated 1 h ago."));
+        session.compactedAt = kNoTime;
+
         session.state = SessionState::Ready;
         shown = texts(); // it stopped on the way
         QVERIFY(shown.contains("1/3") && !shown.contains("Build"));

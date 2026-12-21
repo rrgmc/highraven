@@ -48,6 +48,11 @@ public:
     bool send(const QJsonObject &event);
     // Sends nothing more. What is in the queue stays there.
     void stop();
+    // Takes the events of another queue after its own, and deletes that one: what waited for a
+    // collector that this computer moved away from goes to the one that took its place
+    // (docs/protocol.md, "A computer moving"). The collector ignores those that it has already. On
+    // failure that queue stays, with what was not taken yet.
+    bool adopt(const QString &folder, QString *error);
 
     const CollectorLink &link() const { return m_link; }
     const SendQueue &queue() const { return m_queue; }

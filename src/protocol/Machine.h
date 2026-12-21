@@ -19,6 +19,10 @@ struct Machine {
     // Whether its collector is a secondary of this one: "asked", "allowed", or empty for neither
     // (docs/protocol.md, "A secondary's token").
     QString secondary{};
+    // Of a computer of the primary that this collector took the place of, which has not moved here
+    // yet: that primary's name (docs/protocol.md, "A computer moving"). Its ID is then its place in
+    // the list of those, which GET /machines gives as `waiting`.
+    QString from{};
     // Whether its collector asks this one to step down for it (docs/protocol.md, "Stepping down"):
     // "asked" while it is still to be made the primary, "took_place" once it was made one, or empty
     // for neither.

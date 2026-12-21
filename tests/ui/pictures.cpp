@@ -52,6 +52,7 @@
 #include "ui/panels/PanelRegistry.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/RowListView.h"
+#include "ui/rows/SessionParts.h"
 #include "ui/sessions/AccountsDialog.h"
 #include "ui/sessions/CategoriesDialog.h"
 #include "ui/sessions/CopyCategoriesDialog.h"
@@ -450,6 +451,7 @@ struct Pictures {
             }
             details->close();
         }
+        tasks(window, panels);
 
         SessionListSettings settings;
         settings.filter.state.exclude = {"ended"};
@@ -547,6 +549,38 @@ struct Pictures {
         wait([&] { return !panels.data.isLive(); });
         take(window, "offline");
         window.close();
+    }
+
+    // A list of tasks that is fresh, old, and may be out of date after a compaction, in the details
+    // window and in the session list.
+    void tasks(MainWindow &window, testing::RealPanels &panels) const
+    {
+        const QString id = QStringLiteral("claude:prices");
+        const Session original = panels.data.find(id)->session;
+        const Time now = currentTime();
+        SessionDetails *details = panels.windows.open(id);
+        auto *note = details->findChild<QLabel *>("tasksNote");
+        const auto show = [&](const Session &session, const QString &name) {
+            panels.data.put(session);
+            const QString expected = SessionParts::tasksOutOfDate(session, now);
+            wait(
+                [&] { return note->text().startsWith(expected.isEmpty() ? "Updated" : expected); });
+            take(*details, "details-tasks-" + name);
+        };
+        Session session = original;
+        session.tasksAt = now - std::chrono::minutes(2);
+        session.compactedAt = kNoTime;
+        show(session, "fresh");
+        session.tasksAt = now - std::chrono::hours(3);
+        session.tasks[4].startedAt = session.tasksAt;
+        show(session, "old");
+        session.compactedAt = now - std::chrono::minutes(140);
+        show(session, "out-of-date");
+        take(window, "sessions-tasks-out-of-date");
+        session.state = SessionState::Ended;
+        show(session, "out-of-date-ended");
+        details->close();
+        panels.data.put(original);
     }
 
     // Connecting to collectors and pairing machines, with short names and with the longest.

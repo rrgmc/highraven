@@ -5,6 +5,7 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimeZone>
 
 #include <array>
 #include <memory>
@@ -46,6 +47,7 @@ private slots:
     void init();
     void isEmptyWithoutAFile();
     void keepsEverything();
+    void movesToANewPrimary();
     void isReadableByItsOwnerOnly();
     void refusesADamagedFile_data();
     void refusesADamagedFile();
@@ -107,6 +109,60 @@ void PairedListTest::keepsEverything()
     const PairedList::Content content = load();
     QCOMPARE(content.collectors, (QList<KnownCollector>{home, own}));
     QCOMPARE(content.declined, QList{Fingerprint::ofPublicKey("old")});
+}
+
+// docs/protocol.md, "A computer moving".
+void PairedListTest::movesToANewPrimary()
+{
+    KnownCollector home = made(u"Home"_s);
+    home.collectorToken = "hrc_home";
+    const KnownCollector office = made(u"Office"_s);
+    KnownCollector laptop = made(u"Laptop"_s);
+    laptop.reporterToken = "hrr_new";
+    laptop.uiToken = "hru_new";
+    laptop.last = HostPort{u"laptop.example"_s, 47611};
+    const QDateTime at = QDateTime::fromMSecsSinceEpoch(1766311200000, QTimeZone::UTC);
+    QString error;
+    const PairedList list(*m_paths);
+    QVERIFY2(list.change(
+                 [&](PairedList::Content &content) {
+                     content.add(home);
+                     content.add(office);
+                     content.useInstead(office.id);
+                     content.moving.append({home.id, laptop.id, QByteArray(64, 'a')});
+                     content.moving.append({office.id, laptop.id, QByteArray(64, 'b')});
+                     QVERIFY(!content.moveTo(made(u"Away"_s).id, laptop, at));
+                     QVERIFY(!content.moveTo(home.id, home, at));
+                     QVERIFY(content.moveTo(home.id, laptop, at));
+                 },
+                 &error),
+             qPrintable(error));
+    // In Home's place, the main one, and Home aside with when.
+    PairedList::Content content = load();
+    QCOMPARE(namesOf(content), (QStringList{u"Laptop"_s, u"Office"_s}));
+    QCOMPARE(content.collectors.first(), laptop);
+    QCOMPARE(content.moved.size(), 1);
+    QCOMPARE(content.moved.first().collector, home);
+    QVERIFY(content.moved.first().to == laptop.id);
+    QCOMPARE(content.moved.first().at, at);
+    QCOMPARE(content.moving.size(), 1); // the yes for Home is done
+    QVERIFY(content.moving.first().from == office.id);
+    QCOMPARE(content.moving.first().key, QByteArray(64, 'b'));
+    QVERIFY(!content.standIn); // it stood in for Home
+
+    // One that is on the list already keeps its own tokens, and its place goes.
+    KnownCollector told = laptop;
+    told.reporterToken.clear();
+    told.uiToken.clear();
+    told.collectorToken = "hrc_laptop";
+    told.last = HostPort{u"192.0.2.9"_s, 47611};
+    QVERIFY(content.moveTo(office.id, told, at.addDays(1)));
+    QCOMPARE(namesOf(content), QStringList{u"Laptop"_s});
+    QCOMPARE(content.collectors.first().reporterToken, QByteArray("hrr_new"));
+    QCOMPARE(content.collectors.first().collectorToken, QByteArray("hrc_laptop"));
+    QCOMPARE(content.collectors.first().last, told.last);
+    QCOMPARE(content.moved.size(), 2);
+    QVERIFY(content.moving.isEmpty());
 }
 
 void PairedListTest::isReadableByItsOwnerOnly()

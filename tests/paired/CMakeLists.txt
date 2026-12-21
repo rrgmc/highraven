@@ -13,3 +13,7 @@ highraven_add_test(tst_collectorpairer
     SOURCES tst_collectorpairer.cpp RunningCollector.h
     LIBRARIES highraven_paired highraven_collector_core highraven_secure_test_support
         highraven_test_support)
+highraven_add_test(tst_collectormover
+    SOURCES tst_collectormover.cpp RunningCollector.h
+    LIBRARIES highraven_paired highraven_collector_core highraven_secure_test_support
+        highraven_test_support)

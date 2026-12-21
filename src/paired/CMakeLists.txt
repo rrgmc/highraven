@@ -3,6 +3,7 @@
 # Reporter and the UI. Never Qt Gui or Widgets.
 highraven_add_library(highraven_paired
     CollectorLink.cpp CollectorLink.h
+    CollectorMover.cpp CollectorMover.h
     CollectorPairer.cpp CollectorPairer.h
     CollectorRanking.cpp CollectorRanking.h
     CollectorSearch.cpp CollectorSearch.h

@@ -123,7 +123,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `unreadable` | any of the session's own | what Reporter [cannot read](reporter.md#when-a-format-changes) of this session, since the agent writes it in another way than it did: below. It is sent when that changed, and `[]` says that all is well again |
 | `summary`, `summary_source` | `summary` | one line of at most 300 characters; `auto` or `manual` |
 
-"The session's own" are all but `summary`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones.
+"The session's own" are all but `summary`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones, with [how old the list is](#how-old-a-list-of-tasks-is).
 
 What can be in `unreadable`; a name that is not known is shown as it is:
 
@@ -298,8 +298,10 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET /stream` | the live stream |
 | `PUT /following` | [that the caller follows this collector](#following), `{"following": true}`, or no more with `false`. Answers 204 |
 | `POST /pair` | [pairing](#pairing), from the machine. It needs no token, and is refused unless pairing is open |
-| `GET /machines` | the paired machines: `{"machines": [{"id", "name", "local", "you", "paired_at", "last_heard", "secondary", "step_down", "took_place_at"}]}`, where `you` marks the one that asks, `secondary` is `asked` or `allowed` for [a secondary](#a-secondarys-token), and `step_down` is `asked` or `took_place` for one that asks this collector to [step down](#stepping-down), with `took_place_at` for the second |
+| `POST /move` | [a computer moving](#a-computer-moving) here from the collector that this one took the place of. It needs no token: the old ones are the proof |
+| `GET /machines` | the paired machines: `{"machines": [{"id", "name", "local", "you", "paired_at", "last_heard", "secondary", "step_down", "took_place_at"}]}`, where `you` marks the one that asks, `secondary` is `asked` or `allowed` for [a secondary](#a-secondarys-token), and `step_down` is `asked` or `took_place` for one that asks this collector to [step down](#stepping-down), with `took_place_at` for the second. On a collector that [took another's place](#a-computer-moving), also `"waiting": [{"id", "name", "from"}]`: that one's machines that have not moved here yet |
 | `DELETE /machines/{id}` | revoke one. With `this` in place of the ID, the one that asks: what a machine sends when its user takes the collector off the list |
+| `DELETE /machines/waiting/{id}` | forget one that has not moved here, so that it cannot any more |
 | `GET`, `POST`, `DELETE /pairing`, `PUT /pairing/{id}` | pairing, from the collector's own user: look, open, close, and `{"allow": true}` for the request with that ID, with `"secondary": true` for the tick of [a secondary](#a-secondarys-token). Each answers with the state: whether it is open, for how long, why not, and the machine that asks with its number, and `secondary` when it asks to work as one |
 | `POST`, `DELETE /machines/this/secondary` | [a secondary](#a-secondarys-token), from the machine: ask for its collector's token, or give it up |
 | `PUT /machines/this/collector` | [a secondary's collector names itself](#what-the-old-primary-prepares), with its token: `{"name", "fingerprint"}` |
@@ -323,6 +325,24 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 **A session says how its state is known:** `state_event` (the agent's own name of the event), `state_origin` and `state_confidence`, as in [the event](#how-it-is-known). `state_event_at` is there for a guess: when the event happened after which nothing came. It is also there for an end whose time nobody knows, as its `last_seen_at`. `capabilities` is left out while its agent never said them. An entry of the feed has `"inferred": true` when its state is a guess, and a notice's entry the `question` that its session asked, or the `status` that it tells of.
 
 The JSON of sessions, categories, entries, hours, notices and settings is written and read by `src/protocol`, which every app uses.
+
+### How old a list of tasks is
+
+An agent can stop keeping its list of tasks, most often after its context was compacted: it no longer knows the list, and a step stays in progress long after it was done. So a session says how old its list is, and whether it may be out of date ([M18](milestones.md#m18-stale-task-lists)):
+
+| Field | What |
+|---|---|
+| `tasks_at` | when the agent last changed the list: the time of the event that last carried `tasks`. There while the list is not empty |
+| `compacted_at` | when the context of the session's own agent was last compacted: the time of its last `context.compact`, or `session.start` with source `compact`. A subagent's does not count, since a subagent does not keep the list |
+
+- **A list may be out of date** when it still has a step that is pending or in progress, and `compacted_at` is not before `tasks_at`: no change came after the compaction. The next list that the agent sends takes the mark away. A list whose steps are all done or failed says nothing that goes on, and is never marked.
+- **No limit of time** makes a list out of date, since a step can wait an hour on CI. Only its age is shown.
+- **An agent that does not tell of a compaction** (Antigravity, [the table](other-agents.md#events)) has no `compacted_at`, so its list has only its age.
+- **A session that ended** keeps the mark, since its list stays as it was left, and is no truer for the end.
+- **Reporter sends a list only when it changed,** so a list that the agent sends again unchanged after a compaction leaves the mark. The next step that it ticks off takes it away.
+- **Both come from events that the collector has already,** in its log and in a session's base, so nothing more leaves a machine and nothing more is stored. A session whose list came before the collector kept `tasks_at` has none, and shows no age.
+
+`Session::tasksMayBeOutOfDate()` in `src/protocol` is the rule, for every app.
 
 ### Pull requests in a session
 
@@ -648,7 +668,7 @@ Reporter and the UI pair with the collector beside them without any step. Each t
 
 ## Moving to a new primary
 
-When [the primary is gone for good](one-app.md#when-the-primary-is-gone-for-good), or the collector moves to another computer, a secondary becomes the primary, and every computer moves to it after a yes, without pairing again ([M17](milestones.md#m17-moving-to-a-new-primary)). Design, built as far as [what the old primary prepares](#what-the-old-primary-prepares) and [stepping down](#stepping-down): those requests are in [the API](#api) and [the table of tokens](#a-secondarys-token), and the others join them as they are built.
+When [the primary is gone for good](one-app.md#when-the-primary-is-gone-for-good), or the collector moves to another computer, a secondary becomes the primary, and every computer moves to it after a yes, without pairing again ([M17](milestones.md#m17-moving-to-a-new-primary)). Built as far as [a computer moving](#a-computer-moving) and [stepping down](#stepping-down) (steps 1, 3 and 5 of M17): those requests are in [the API](#api) and [the table of tokens](#a-secondarys-token). [The secondaries move](#the-secondaries-move) is design still.
 
 **One rule holds it together: a computer trusts a new primary only on the old primary's word,** given over the connection that is checked by the old one's fingerprint, with the computer's own token. The old primary says it while it is there, as the list of its secondaries, or when it steps down, as `moved`. Nothing that arrives later from anyone else adds a collector to that word.
 
@@ -714,15 +734,21 @@ A collector that is a secondary answers `GET /successors` with an empty list: on
 
 ### A computer moving
 
-**Make This the Primary…** on Laptop writes `"replaces": {"name": "Home", "fingerprint": "…", "since": "…"}` in its `config.json` with the role `primary`, and starts it again on the network. *As built* (step 6 of M15), it writes that already; since step 5 of M17 Home is [asked to step down](#stepping-down) first, and told when it is back. Neither `GET /healthz` nor a computer moves yet. From then on its `GET /healthz`, which needs no token, answers `"replaces"` too. Its own computer moves at once, as the click was its yes. When Home still answers, it is [asked to step down](#stepping-down) first.
+**Make This the Primary…** on Laptop writes `"replaces": {"name": "Home", "fingerprint": "…", "since": "…"}` in its `config.json` with the role `primary`, and starts it again on the network. From then on its `GET /healthz`, which needs no token, answers `"replaces"` too, as long as it is no secondary. Its own computer moves at once, as the click was its yes. When Home still answers, it is [asked to step down](#stepping-down) first.
+
+- *As built:* the click notes the yes in `reporter/collectors.json` (`moving`, below), and Reporter makes the move with `paired_already` as soon as its own collector answers as the primary, whether Home answers or not. Since step 5 Home is [asked to step down](#stepping-down) first while it answers, and told when it is back.
 
 **Finding it.** While Home does not answer Desk, Desk already looks for it by [discovery](collector.md#discovery) once a minute. It now also looks at answers with a fingerprint from Home's list of successors, or the one that Home named in `moved`. For one, it connects over HTTPS to that fingerprint, sends no token, and asks `GET /healthz`. It goes on only when `replaces` names Home's fingerprint. An address typed in **Connect to a Collector…** whose fingerprint is a successor of a collector in the list leads to the same, not to pairing.
+
+- *As built:* Reporter alone looks, at once when Home has been silent long enough, and once a minute after that. It tries each candidate at its own addresses when it is in the list, at those that discovery found for its fingerprint, at Home's last address and Home's addresses typed by hand, and at addresses typed for the move. An address is typed with `highraven-reporter move <address>`, not yet in **Connect to a Collector…**, which still pairs. Each try is pinned to the candidate's fingerprint, so a stranger at one of these addresses costs a failed connection.
+- A claim counts when `replaces` names Home, or a collector that this computer moved away from to Home, kept aside: Home stepped down in its turn.
 
 **The question,** in Reporter's app and in the UI, or `highraven-reporter move` without a screen: "Laptop is the new primary, in place of Home. Use it from now on?" The names are those of Desk's list, never those the other side sends.
 
 - **Only while Home is silent,** as [the main collector](design.md#the-main-collector) counts silence, or when Home says `moved`. While Home answers as before, a claim is never shown.
 - **Not now** keeps Home, and asks again at the next start, or after a day while Home stays silent.
 - **One move for each old primary.** Once Desk has moved, other claims in place of Home are ignored, unless the one it moved to steps down and names another with `moved`.
+- *As built:* Reporter's icon asks, with **Use Laptop** and **Not Now**, and keeps **Use Laptop in Place of Home…** in its menu while the question stands; `highraven-reporter status` names it too. The UI does not ask: it follows the list that Reporter changes. The yes is noted in `reporter/collectors.json` as `"moving": [{"from", "to", "key"}]`, so that any program of the computer can give it, and Reporter tries the move until it is made or refused, with the same `key`. Refused, the yes is dropped, and `status` says why.
 
 **The exchange.** One `POST /move` to Laptop, over HTTPS checked by Laptop's fingerprint, with no token. It is under the 4 KB that a request without a token may have.
 
@@ -735,6 +761,7 @@ A collector that is a secondary answers `GET /successors` with an empty list: on
 | `key` | 32 random bytes, new for this move: asking again with it after a lost answer gets the same tokens |
 | `secondary` | `true` when its collector is a secondary of Home, to get a token for that too |
 | `others` | other collectors that said they replace Home, `[{"name", "fingerprint", "since"}]`, for [two new primaries](#two-secondaries-that-both-became-the-primary) |
+| `paired_ui_token` | its UI token for Laptop, when it is [paired with Laptop already](#a-computer-moving) |
 
 Laptop checks, in this order:
 
@@ -744,7 +771,8 @@ Laptop checks, in this order:
 
 Then, in one transaction, it adds the machine to its own list with new tokens, keeps its name, lets it be a secondary when the list says so or when it is Home's own computer (`local`), and marks the entry as moved. *Why Home's own:* it held every setting already, and becomes a secondary when it [steps down](#stepping-down). The answer is `{"reporter_token", "ui_token"}`, with `collector_token` when it asked for one and may have it.
 
-- **A computer that is paired with Laptop already,** as Laptop's own one, or one that [reports to it](one-app.md#a-secondary-for-other-computers), sends its UI token for Laptop as well. Laptop marks the entry as moved, keeps the machine it has, and answers `{"paired_already": true}`, with `collector_token` when it may have one.
+- **A computer that is paired with Laptop already,** as Laptop's own one, or one that [reports to it](one-app.md#a-secondary-for-other-computers), sends its UI token for Laptop as well, as `paired_ui_token`. Laptop marks the entry as moved, keeps the machine it has, and answers `{"paired_already": true}`, with `collector_token` when it may have one. A token that is not of a machine paired with Laptop is 403 `not_known`.
+- *As built:* Laptop writes the names in `others` to its log; **Paired Machines…** does not show them yet.
 - *Why new tokens:* the old ones were shown to Laptop, and may still work at Home.
 - *Why no window to move in, as pairing has:* nothing can be tried without two tokens of 32 bytes, so there is nothing to guess, and the guard's limits for requests without a token stand.
 
@@ -754,8 +782,11 @@ Then, in one transaction, it adds the machine to its own list with new tokens, k
 - Home leaves the list, but its tokens and its list of successors are kept aside for 30 days, for [two new primaries](#two-secondaries-that-both-became-the-primary), and used for nothing else.
 - **What waited for Home goes to Laptop:** Home's queue is sent to Laptop after Laptop's own, and then deleted. Events that Laptop has already are ignored by their IDs.
 - When its collector was a secondary of Home, it now [copies from Laptop](#the-secondaries-move).
+- *As built:* in that file, `moved` keeps Home aside as its entry was, with `moved_to` and `moved_at`; Reporter forgets it after 30 days. The token for its collector that Laptop gave is in Laptop's entry; the collector does not take Laptop for its primary yet, which is step 4.
 
 **On the new primary,** **Paired Machines…** shows the entries of the list that have not moved, as "from Home, has not moved yet", with **Remove**. They wait with no time limit. *Why:* a computer that is seldom on should not have to pair again, and the user sees which never came.
+
+- *As built:* they are `waiting` in `GET /machines`, with their place in the list from Home as the ID, and **Remove** sends `DELETE /machines/waiting/{id}`. The list from Home keeps when each one moved (migration 10).
 
 | Status | Code | When |
 |---|---|---|
@@ -802,7 +833,7 @@ A collector with no Reporter beside it, as on a server, has no computer that cou
 
 | Status | Code | When |
 |---|---|---|
-| 401 | `moved` | this collector stepped down; `primary` has the `name` and `fingerprint` of the one that took its place. The machine moves there after its user's yes, and stays paired here meanwhile |
+| 401 | `moved` | this collector stepped down; `primary` has the `name` and `fingerprint` of the one that took its place. The machine moves there after its user's yes, and stays paired here meanwhile. *As built,* the computer's side: Reporter takes that one alone as the candidate, and asks without waiting for silence |
 
 The stream gets `moved` too, with `primary`, and ends: the client must not try again with this token.
 
@@ -816,7 +847,7 @@ The stream gets `moved` too, with `primary`, and ends: the client must not try a
 - **Without a Reporter beside it,** which Home knows as no machine paired as its own computer, `"then": "secondary"` is refused with 409 `conflict`: it can only be turned off. A yes to a question that is not there, or a second one, is 404 or 409, and changes nothing.
 - **Errors:** `POST` is 409 `conflict` from a secondary whose collector has not [named itself](#what-the-old-primary-prepares), and 400 for a `since` that is not `null` or a time. `PUT` is 400 without `allow`, or with a `then` that is neither.
 - **On Home's computer** the question is in **Paired Machines…**, which the icon's menu opens when a secondary asks, with **Step Down** (or **Make It a Secondary**), **Turn It Off** and, while Laptop is not the primary yet, **Refuse**. Its line on the icon says who asks. `highraven-collector step-down <number or name> [secondary|off|refuse]` answers without a screen; with no answer it is `secondary` when Home's own computer is paired, `off` otherwise. Home's app follows the yes 30 s later, so that Laptop learns it first: it starts its collector again as Laptop's secondary, or stops it.
-- **Home's own computer is not moved yet** by the yes: that is [the move](#a-computer-moving) of step 3. Home's collector is Laptop's secondary in `config.json`, with no token there until then.
+- **Home's own computer moves** as [any computer](#a-computer-moving), with no question: Home's app notes the yes in `reporter/collectors.json` (`moving`) as it follows the step down, and Reporter makes the move when it finds Laptop, which `moved` names. Home's collector is Laptop's secondary in `config.json`, and copies from it once that move gives it a token there.
 - **On Laptop,** **Make This the Primary…** asks Home while it has a token there and Home has not taken it back; otherwise, and when Home does not answer at the first try, it becomes the primary at once, as before, and Home is told later. While it waits the page says so; a no leaves it a secondary; when Home stops answering after it answered, **Make It the Primary Anyway** appears. Laptop tells Home later with the secondary's token that its computer keeps, from its last address or one typed, or found by discovery, once a minute for 30 days after `since`, and stops at `stepped_down`, also naming another, or when Home takes the token back. Its status has `replaces`, with how that goes.
 
 ### What could go wrong

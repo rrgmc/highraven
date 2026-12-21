@@ -50,8 +50,11 @@ struct CollectorConfig {
         // not.
         Time at = kNoTime;
 
+        QJsonObject toJson() const;
         bool operator==(const Replacement &) const = default;
     };
+    // The primary that this one took the place of (docs/protocol.md, "A computer moving").
+    using Replaces = Replacement;
 
     QString name; // what machines show for it; the computer's name by default
     // The one address to listen on, besides this computer's own. Empty for every address. A test

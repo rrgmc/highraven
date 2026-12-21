@@ -3,6 +3,7 @@
 #include "dialogs/ConnectDialog.h"
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
+#include "paired/CollectorMover.h"
 #include "paired/CollectorWatch.h"
 #include "platform/core/SystemChanges.h"
 #include "reporter/AgentFolders.h"
@@ -16,6 +17,7 @@
 #include <QAbstractButton>
 #include <QCoreApplication>
 #include <QDir>
+#include <QHash>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTimer>
@@ -75,6 +77,103 @@ Tray::Command useOffered(Reporter &reporter)
                         return QString();
                     return Tr::tr("&Use %1 Until %2 Is Back")
                         .arg(shortened(offered->name()), shortened(collectors.main()->name()));
+                }};
+}
+
+// docs/protocol.md, "A computer moving": the question, with the names of this computer's list,
+// never those that the new primary gives itself.
+class MoveQuestion : public QObject
+{
+public:
+    // Asked by itself again only after this, while the old one stays silent, or at the next start.
+    static constexpr auto kAskAgain = std::chrono::hours(24);
+
+    MoveQuestion(Reporter &reporter, const AppPaths &paths)
+        : QObject(&reporter),
+          m_reporter(reporter),
+          m_paths(paths),
+          m_dialog([this] { return make(); })
+    {
+        connect(&reporter.mover(), &CollectorMover::offersChanged, this, [this] {
+            const auto offer = first();
+            if (!offer)
+                return;
+            const QString from = offer->claim.from.toString();
+            const auto asked = m_asked.constFind(from);
+            if (asked != m_asked.cend() && std::chrono::steady_clock::now() - *asked < kAskAgain)
+                return;
+            m_asked.insert(from, std::chrono::steady_clock::now());
+            m_dialog();
+        });
+    }
+
+    std::optional<CollectorMover::Offer> first() const
+    {
+        const QList<CollectorMover::Offer> offers = m_reporter.mover().offers();
+        return offers.isEmpty() ? std::nullopt : std::optional(offers.first());
+    }
+    void ask() { m_dialog(); }
+
+private:
+    std::unique_ptr<QDialog> make()
+    {
+        const auto offer = first();
+        if (!offer)
+            return nullptr;
+        const QString from = offer->claim.fromName;
+        const QString to = offer->claim.to.name;
+        auto box = std::make_unique<QMessageBox>(
+            QMessageBox::Question, m_paths.titled(Tr::tr("A New Primary")),
+            Tr::tr("%1 is the new primary, in place of %2. Use it from now on?").arg(to, from),
+            QMessageBox::NoButton);
+        box->setObjectName(u"moveQuestion"_s);
+        box->setTextFormat(Qt::PlainText);
+        QString more =
+            Tr::tr("%2 does not answer, and it named %1 as a collector that may take its "
+                   "place. With the yes, this computer shows its tokens for %2 to %1 "
+                   "alone, gets new ones there without pairing again, and sends %1 "
+                   "what waited for %2.")
+                .arg(to, from);
+        for (const CollectorMover::Claim &other : offer->others) {
+            more += u"\n\n"_s + Tr::tr("%1 says that it took the place of %2 too, but later. Turn "
+                                       "one of them off.")
+                                    .arg(other.to.name, from);
+        }
+        box->setInformativeText(more);
+        QAbstractButton *yes =
+            box->addButton(Tr::tr("Use %1").arg(shortened(to)), QMessageBox::AcceptRole);
+        yes->setObjectName(u"moveYes"_s);
+        box->addButton(Tr::tr("Not Now"), QMessageBox::RejectRole)->setObjectName(u"moveNotNow"_s);
+        box->setDefaultButton(qobject_cast<QPushButton *>(yes));
+        const Fingerprint fromId = offer->claim.from;
+        const Fingerprint toId = offer->claim.to.id;
+        QObject::connect(yes, &QAbstractButton::clicked, this, [this, fromId, toId] {
+            QString error;
+            if (!m_reporter.mover().accept(fromId, toId, &error))
+                qWarning("cannot move to another collector: %s", qPrintable(error));
+        });
+        return box;
+    }
+
+    Reporter &m_reporter;
+    const AppPaths m_paths;
+    QHash<QString, std::chrono::steady_clock::time_point> m_asked; // by the old one's key
+    TrayDialog m_dialog;
+};
+
+// The question again, from the menu, while there is something to ask.
+Tray::Command moveTo(Reporter &reporter, const AppPaths &paths)
+{
+    auto *question = new MoveQuestion(reporter, paths);
+    return {.text = {},
+            .run = [question] { question->ask(); },
+            .changingText =
+                [question] {
+                    const auto offer = question->first();
+                    if (!offer)
+                        return QString();
+                    return Tr::tr("&Use %1 in Place of %2...")
+                        .arg(shortened(offer->claim.to.name), shortened(offer->claim.fromName));
                 }};
 }
 
@@ -188,7 +287,8 @@ std::function<void()> stop(Reporter &reporter, const OwnCollector *collector, co
 
 Tray::Program reporterTray(Reporter &reporter, const AppPaths &paths, OwnCollector *collector)
 {
-    QList<Tray::Command> commands{useOffered(reporter), connectTo(reporter, paths, collector)};
+    QList<Tray::Command> commands{moveTo(reporter, paths), useOffered(reporter),
+                                  connectTo(reporter, paths, collector)};
     if (collector) {
         commands.append(stepDownQuestion(paths, *collector));
         commands.append(pairMachine(paths, *collector));

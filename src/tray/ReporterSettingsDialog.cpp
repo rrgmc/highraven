@@ -381,10 +381,13 @@ void ReporterSettingsDialog::askToMakePrimary()
            "settings are its own from then "
            "on, and are changed here. It starts again for this, reached from the network as its "
            "settings say, and this computer's dashboard uses it as the main collector.\n\n"
-           "While %1 answers, it is asked first, and its owner says yes there: it then becomes a "
-           "secondary of this one, or is turned off, and tells the computers that report to it "
-           "to move here. One that does not answer is told when it is back.\n\nDo this on one "
-           "computer only, or each primary would have some of the computers.")
+           "This computer moves to it from %1 at once. While %1 answers, it is asked first, and "
+           "its owner says yes there: it then becomes a secondary of this one, or is turned off, "
+           "and tells the computers that report to it to move here. Each of the other computers "
+           "that %1 told of this secondary asks its user once, when %1 says so or does not "
+           "answer, whether to use it, and then moves without pairing again. One that does not "
+           "answer now is told when it is back.\n\nDo this on one computer only, or each primary "
+           "would have some of the computers.")
             .arg(primary));
     auto *yes = question->addButton(tr("Make It the Primary"), QMessageBox::AcceptRole);
     yes->setObjectName(u"makePrimaryYes"_s);

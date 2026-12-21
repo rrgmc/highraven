@@ -6,6 +6,7 @@
 #include "secure/Fingerprint.h"
 #include "secure/Tokens.h"
 
+#include <QDateTime>
 #include <QList>
 #include <QString>
 
@@ -64,12 +65,33 @@ public:
 
         bool operator==(const StandIn &) const = default;
     };
+    // A collector that this computer has moved away from, to the one that took its place
+    // (docs/protocol.md, "A computer moving"). Its tokens and successors are kept aside for 30
+    // days, for two new primaries, and used for nothing else.
+    struct Moved {
+        KnownCollector collector; // as it was in the list
+        Fingerprint to;
+        QDateTime at;
+
+        bool operator==(const Moved &) const = default;
+    };
+    // The user's yes to move from one collector to another, until it is done. The key is sent with
+    // each try, so that one whose answer was lost gets the same tokens.
+    struct Moving {
+        Fingerprint from;
+        Fingerprint to;
+        QByteArray key; // 32 random bytes as hexadecimal
+
+        bool operator==(const Moving &) const = default;
+    };
     struct Content {
         QList<KnownCollector> collectors;
         std::optional<StandIn> standIn;
         // Collectors of this computer that the user has taken off the list, so that it is not
         // paired with them by itself again.
         QList<Fingerprint> declined;
+        QList<Moved> moved;
+        QList<Moving> moving;
 
         const KnownCollector *find(const Fingerprint &id) const;
         KnownCollector *find(const Fingerprint &id);
@@ -83,6 +105,11 @@ public:
         bool makeMain(const Fingerprint &id);
         // Uses it until the main one is back. False when it is not on the list, or the main one.
         bool useInstead(const Fingerprint &id);
+        // `to` takes the place of `from` in the list, the main one when that was, and `from` is
+        // kept aside. When `to` is on the list already, it keeps its tokens, but for a token for
+        // its collector that `to` has, and its addresses. The yes for `from` is done. False when
+        // `from` is not on the list.
+        bool moveTo(const Fingerprint &from, const KnownCollector &to, const QDateTime &at);
 
         bool operator==(const Content &) const = default;
     };

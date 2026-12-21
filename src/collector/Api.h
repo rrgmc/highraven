@@ -2,6 +2,7 @@
 
 #include "collector/Access.h"
 #include "collector/HttpServer.h"
+#include "collector/MoveDesk.h"
 #include "paired/Successors.h"
 
 #include <QJsonObject>
@@ -38,6 +39,9 @@ private:
     // Another computer's token at a secondary that takes no other computers now.
     bool isRefused(const Access &access) const;
     HttpResponse pair(const HttpRequest &request);
+    HttpResponse move(const HttpRequest &request);
+    // What this collector replaces, when its computers may move here.
+    std::optional<CollectorConfig::Replaces> replaces() const;
     HttpResponse route(const HttpRequest &request, const Access &access);
     HttpResponse addEvents(const HttpRequest &request, const Access &access);
     HttpResponse noticeRoute(const HttpRequest &request, const Access &access);
@@ -72,6 +76,7 @@ private:
     SettingsDesk &m_settings;
     StepDown &m_stepDown;
     const QString m_name;
+    MoveDesk m_moves;
 };
 
 } // namespace highraven
