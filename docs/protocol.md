@@ -296,6 +296,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET`, `PUT /settings` | [the shared settings](#settings), with their revision |
 | `GET`, `PUT /settings/own` | [this collector's own settings](#its-own-settings): name, address, port and role |
 | `GET /stream` | the live stream |
+| `PUT /following` | [that the caller follows this collector](#following), `{"following": true}`, or no more with `false`. Answers 204 |
 | `POST /pair` | [pairing](#pairing), from the machine. It needs no token, and is refused unless pairing is open |
 | `GET /machines` | the paired machines: `{"machines": [{"id", "name", "local", "you", "paired_at", "last_heard"}]}`, where `you` marks the one that asks |
 | `DELETE /machines/{id}` | revoke one. With `this` in place of the ID, the one that asks: what a machine sends when its user takes the collector off the list |
@@ -418,6 +419,7 @@ Its rules:
 | 404, 405 | `not_found`, `method_not_allowed` | no such route or thing; `Allow` says what the route takes |
 | 409 | `conflict` | a category's name is taken, a token does not go with the others, a `config.json` with a mistake in it, or a port that is taken |
 | 409 | `read_only` | a change on a secondary of what it copies from its primary; `primary` has its `name` and `fingerprint` |
+| 409 | `no_stream` | `{"following": true}` from a token that has no stream open |
 | 413 | `too_large` | a body over 16 MB, or over 4 KB without a valid token |
 | 431 | | a head over 32 KB. The connection is closed |
 | 426 | `protocol_version` | another protocol; `version` is the collector's |
@@ -448,6 +450,16 @@ Its rules:
 - **Send a comment line every 25 s,** so proxies keep a quiet stream open, and no write timeout on the server may cut the stream.
 - **Shutting down ends every stream first,** or the server waits for clients that never leave.
 - **Notices carry IDs.** A client that reconnects with `Last-Event-ID` gets the notices it missed, for at most the last hour. Without one, it starts at the newest. IDs are never used again, even after old notices are deleted.
+
+### Following
+
+A program that shows a collector's board and its notices says that it follows it, so that a [secondary](one-app.md#when-it-works-and-when-it-is-quiet) asks GitHub and GitLab only while somebody does. A primary asks them always, followed or not.
+
+- **`PUT /following` with `{"following": true}`** counts for as long as a stream of the same token is open. When the last one closes, or the machine is removed, it is over. `{"following": false}` ends it earlier, and is harmless when it did not follow.
+- **The stream comes first:** without an open one of that token the answer is 409 `no_stream`, and nothing counts. So the UI sends it after the `reset` of each stream it opens, and it does not matter which stream of the token stays open.
+- **One token is one follower,** whatever number of streams it has open. The UI's token of a machine and the owner's may follow; Reporter's token, which reads only notices, gets 403.
+- **The UI follows the collector that it shows** ([the main collector](design.md#the-main-collector), or the one that stands in for it), and sends `false` to the last one when it moves to another, or is paused. A collector that is too old to know the path answers 404, which the UI ignores.
+- The collector's program channel gives the count in its status, `following`, and `asks_forges`: whether its poller asks GitHub and GitLab now.
 
 ### What a stranger can make it hold
 
