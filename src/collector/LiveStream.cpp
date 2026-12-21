@@ -107,11 +107,20 @@ void LiveStream::revoke(qint64 machine)
     endFor(machine, "revoked", [](const Client &client) { return client.kind == Kind::Settings; });
 }
 
+void LiveStream::moveAway(const QJsonObject &data)
+{
+    // 0 stands for every machine there.
+    endFor(
+        0, "moved",
+        [](const Client &client) { return client.machine != 0 && client.kind != Kind::Settings; },
+        data);
+}
+
 void LiveStream::endFor(qint64 machine, const QByteArray &event,
-                        bool (*matches)(const Client &client))
+                        bool (*matches)(const Client &client), const QJsonObject &data)
 {
     for (const auto &client : Clients(m_clients)) {
-        if (!client->stream || client->machine != machine || !matches(*client))
+        if (!client->stream || (machine != 0 && client->machine != machine) || !matches(*client))
             continue;
         HttpStream *stream = client->stream;
         remove(client.get()); // it gets no change any more, also if it does not read this
@@ -121,7 +130,7 @@ void LiveStream::endFor(qint64 machine, const QByteArray &event,
             stream->abort();
             continue;
         }
-        stream->write(message(event, {}));
+        stream->write(message(event, data));
         stream->end();
     }
 }

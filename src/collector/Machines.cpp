@@ -176,6 +176,35 @@ bool Machines::nameCollector(qint64 id, const Successor &collector)
     return true;
 }
 
+std::optional<Successor> Machines::collectorOf(qint64 id) const
+{
+    for (const MachineStore::Row &row : m_rows) {
+        if (row.id == id && !isSet(row.removedAt) && row.secondary == kAllowed &&
+            !row.collectorToken.isNull())
+            return row.collector;
+    }
+    return std::nullopt;
+}
+
+Time Machines::pairedAt(qint64 id) const
+{
+    const auto row = std::ranges::find(m_rows, id, &MachineStore::Row::id);
+    return row == m_rows.end() ? kNoTime : row->pairedAt;
+}
+
+bool Machines::hasLocal() const
+{
+    return std::ranges::any_of(
+        m_rows, [](const auto &row) { return row.isLocal && !isSet(row.removedAt); });
+}
+
+void Machines::growRevision()
+{
+    const qint64 revision = nextRevision();
+    m_store.setSuccessorsRevision(revision);
+    setRevision(revision);
+}
+
 void Machines::changeSecondary(MachineStore::Row &old, const MachineStore::Row &row)
 {
     const bool isSame =

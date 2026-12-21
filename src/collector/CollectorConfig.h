@@ -22,7 +22,9 @@ namespace highraven
 //    "notify": {"error": true}, "ntfy": {"address": "http://ntfy.example/topic", "token": "…"},
 //    "forges": [{"host": "github.com", "kind": "github", "token": "…"}],
 //    "role": "secondary", "primary": {"name": "Home", "fingerprint": "…", "copied_at": "…"},
-//    "other_computers": true}
+//    "other_computers": true,
+//    "replaces": {"name": "Home", "fingerprint": "…", "since": "…"},
+//    "replaced_by": {"name": "Laptop", "fingerprint": "…", "since": "…", "at": "…"}}
 // It can hold tokens, so only its owner may read it: reading it sees to that.
 struct CollectorConfig {
     // docs/one-app.md, "Primary and secondary". The one app keeps it, and starts no collector while
@@ -37,6 +39,18 @@ struct CollectorConfig {
         Fingerprint fingerprint;
         QString name;
         Time copiedAt = kNoTime; // when its settings were copied last; never yet
+    };
+    // One collector in place of another (docs/protocol.md, "Moving to a new primary").
+    struct Replacement {
+        QString name;
+        Fingerprint fingerprint;
+        Time since = kNoTime; // when it took the other one's place
+        // Of `replaced_by` alone: when this one stepped down. The machines that were paired then
+        // are told that it has moved; those paired since, as its own computer pairing again, are
+        // not.
+        Time at = kNoTime;
+
+        bool operator==(const Replacement &) const = default;
     };
 
     QString name; // what machines show for it; the computer's name by default
@@ -54,6 +68,12 @@ struct CollectorConfig {
     // A secondary's switch "Let other computers report to this one" (docs/one-app.md, "A secondary
     // for other computers"), off at first. A primary always takes them, and has no such switch.
     bool otherComputers = false;
+    // The old primary that this one took the place of, with Make This the Primary (docs/one-app.md,
+    // "When the primary is gone for good"). A primary tells it when it is back.
+    std::optional<Replacement> replaces;
+    // The one that took this collector's place, once it stepped down (docs/protocol.md, "Stepping
+    // down"). It answers the tokens of its machines with 401 `moved` from then on.
+    std::optional<Replacement> replacedBy;
 
     bool isSecondary() const { return role == Role::Secondary; }
     // Whether other computers may report to it: a primary always, a secondary with its switch.
@@ -79,6 +99,11 @@ struct CollectorConfig {
     // mistake in it, and says why in `error`.
     static std::optional<CollectorConfig> fromJson(const AppPaths &paths, const QJsonObject &json,
                                                    QString &error);
+    // Steps down for `by` (docs/protocol.md, "Stepping down"): writes `replaced_by`, and makes this
+    // collector a secondary of `by` with `toSecondary`, or else Off. Leaves the rest of the file as
+    // it is. On failure gives false, says why in `error`, and has changed nothing.
+    static bool stepDown(const AppPaths &paths, const Replacement &by, bool toSecondary,
+                         QString &error);
 
 private:
     static CollectorConfig defaults(const AppPaths &paths);

@@ -19,6 +19,11 @@ struct Machine {
     // Whether its collector is a secondary of this one: "asked", "allowed", or empty for neither
     // (docs/protocol.md, "A secondary's token").
     QString secondary{};
+    // Whether its collector asks this one to step down for it (docs/protocol.md, "Stepping down"):
+    // "asked" while it is still to be made the primary, "took_place" once it was made one, or empty
+    // for neither.
+    QString stepDown{};
+    Time tookPlaceAt{}; // of "took_place": since when
 
     QJsonObject toJson() const;
     static Machine fromJson(const QJsonObject &json);

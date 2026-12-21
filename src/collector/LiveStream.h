@@ -46,6 +46,10 @@ public:
     // The token of the machine's collector was taken back: tells each of the streams that it
     // opened, and ends them. Those of its other tokens go on.
     void revoke(qint64 machine);
+    // This collector stepped down (collector/StepDown.h): every stream of a machine gets `moved`,
+    // with `data`, which names the new primary, and ends. Those of a secondary's collector and of
+    // the owner go on.
+    void moveAway(const QJsonObject &data);
     // The shared settings have changed (collector/SettingsDesk.h).
     void tellSettings();
     // The lists of successors and of machines have a new revision (collector/Machines.h): for the
@@ -104,7 +108,8 @@ private:
     template <typename Change>
     void note(Change change);
     // Ends the streams of the machine whose access `matches`, after `event`.
-    void endFor(qint64 machine, const QByteArray &event, bool (*matches)(const Client &client));
+    void endFor(qint64 machine, const QByteArray &event, bool (*matches)(const Client &client),
+                const QJsonObject &data = {});
     void gather();
     void flush();
     void flushTo(Client &client, QHash<QString, QByteArray> &sessions);

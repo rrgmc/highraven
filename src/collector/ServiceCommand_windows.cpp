@@ -41,7 +41,8 @@ constexpr quint32 kRunsAlready = 2;
 constexpr auto kAnswerTime = 2s;
 
 const QString kUsage = u"install [--move-data [<folder>]]|uninstall|start|stop|status|pair|"
-                       "machines [remove|allow-secondary|deny-secondary <number or name>]|run"_s;
+                       "machines [remove|allow-secondary|deny-secondary <number or name>]|"
+                       "step-down <number or name> [secondary|off|refuse]|run"_s;
 
 QString native(const QString &path)
 {
@@ -192,6 +193,10 @@ public:
     int change(MachineChange change, const QString &which)
     {
         return mayAsk() ? changeMachine(m_places.data, change, which) : failed();
+    }
+    int stepDown(const QString &which, const QString &then)
+    {
+        return mayAsk() ? highraven::stepDown(m_places.data, which, then) : failed();
     }
 
     // From Windows, with no terminal: what there is to say goes to the log.
@@ -344,6 +349,8 @@ int runServiceCommand(const QString &program, const AppPaths &paths, const QStri
     if (const auto change = machineChangeOf(arguments.value(2));
         what == "machines"_L1 && count == 4 && change)
         return command.change(*change, arguments.at(3));
+    if (what == "step-down"_L1 && (count == 3 || (count == 4 && isStepDownAnswer(arguments.at(3)))))
+        return command.stepDown(arguments.at(2), arguments.value(3));
     if (count == 2) {
         if (what == "uninstall"_L1)
             return command.uninstall();

@@ -10,6 +10,7 @@
 #include "collector/PairingDesk.h"
 #include "collector/QtHttpServer.h"
 #include "collector/SettingsDesk.h"
+#include "collector/StepDown.h"
 #include "platform/core/PrivateFiles.h"
 #include "platform/core/PrivateWrite.h"
 #include "secure/TestServer.h"
@@ -90,7 +91,8 @@ private:
                                       [this](const CollectorConfig &now) {
                                           board->setRules(now.rules, now.notices);
                                       }}),
-          m_api(*board, stream, machines, pairing, claims, m_forgeSettings, settings,
+          stepDown(paths, machines, settings.running(), [this] { return board.time(); }),
+          m_api(*board, stream, machines, pairing, claims, m_forgeSettings, settings, stepDown,
                 QStringLiteral("Home")),
           server([this](const HttpRequest &request) { return m_api.answer(request); },
                  [this](const RequestHead &head, const QHostAddress &from) {
@@ -106,6 +108,8 @@ private:
         QObject::connect(&machines, &Machines::successorsChanged, &stream,
                          &LiveStream::tellSuccessors);
         QObject::connect(&settings, &SettingsDesk::changed, &stream, &LiveStream::tellSettings);
+        QObject::connect(&stepDown, &StepDown::steppedDown, &stream,
+                         [this] { stream.moveAway(stepDown.movedTo()); });
         m_network.setProxy(QNetworkProxy::NoProxy);
         if (!server.listen(QHostAddress::LocalHost, port))
             qFatal("cannot listen: %s", qPrintable(server.errorString()));
@@ -205,6 +209,7 @@ private:
 
 public:
     SettingsDesk settings;
+    StepDown stepDown;
 
 private:
     Api m_api;

@@ -6,6 +6,8 @@
 
 #include <QJsonObject>
 
+#include <optional>
+
 namespace highraven
 {
 
@@ -16,6 +18,7 @@ class LiveStream;
 class Machines;
 class PairingDesk;
 class SettingsDesk;
+class StepDown;
 
 // The collector's API (docs/protocol.md, "API"): from a request to the board and back.
 class Api
@@ -23,7 +26,8 @@ class Api
 public:
     // `name` is the collector's.
     Api(Board &board, LiveStream &stream, Machines &machines, PairingDesk &pairing,
-        ClaimDesk &claims, ForgeSettings &forges, SettingsDesk &settings, const QString &name);
+        ClaimDesk &claims, ForgeSettings &forges, SettingsDesk &settings, StepDown &stepDown,
+        const QString &name);
 
     // How much the caller of a request may send with it.
     HttpServer::Admission admit(const RequestHead &head, const QHostAddress &from);
@@ -48,6 +52,12 @@ private:
     Successors successors() const;
     HttpResponse secondaryRoute(const HttpRequest &request, const Access &access,
                                 const QString &which);
+    HttpResponse primaryRoute(const HttpRequest &request, const Access &access,
+                              const QString &which);
+    // What a collector that steps down, or is told that another took its place, refuses
+    // (docs/protocol.md, "Stepping down"). Nothing for the rest.
+    std::optional<HttpResponse> refusedForNewPrimary(const HttpRequest &request,
+                                                     const Access &access) const;
     HttpResponse pairingRoute(const HttpRequest &request);
     HttpResponse forgeRoute(const HttpRequest &request);
     HttpResponse settingsRoute(const HttpRequest &request, const Access &access);
@@ -60,6 +70,7 @@ private:
     ClaimDesk &m_claims;
     ForgeSettings &m_forges;
     SettingsDesk &m_settings;
+    StepDown &m_stepDown;
     const QString m_name;
 };
 

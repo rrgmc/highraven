@@ -154,6 +154,7 @@ private slots:
     void tellsWhatTheForgesSay();
     void tellsThatTheSettingsChanged();
     void tellsASecondaryTheSettingsAlone();
+    void endsTheStreamsOfMachinesThatMove();
     void limitsUnacknowledgedData();
     void countsWhoFollows();
     void forgetsAFollowerWithItsStreams();
@@ -489,6 +490,40 @@ void LiveStreamTest::tellsASecondaryTheSettingsAlone()
     server.board->addCategory(u"Home"_s, {});
     QTRY_COMPARE(ui.count("categories"), 2);
     QCOMPARE(ui.count("revoked"), 0);
+}
+
+// docs/protocol.md, "Stepping down": with the yes, every machine's stream ends with `moved`, and
+// that of the secondary that took the place of this collector goes on, for the last list.
+void LiveStreamTest::endsTheStreamsOfMachinesThatMove()
+{
+    TestServer server(kQuick);
+    const QByteArray token = newToken(TokenKind::Collector);
+    server.machines.add({u"desk"_s, TokenHash::of("another"), TokenHash::of("one more"), true,
+                         TokenHash::of(token)});
+    const Successor desk{u"Desk"_s, Fingerprint::ofPublicKey("desk")};
+    QVERIFY(server.machines.nameCollector(2, desk));
+    Reader secondary(server, {}, QString::fromLatin1(token));
+    Reader ui(server);
+    Reader reporter(server, {}, kReporterToken);
+    Reader own(server, {}, u"one more"_s);
+    QTRY_COMPARE(secondary.count("settings"), 1);
+    QTRY_VERIFY(ui.count("reset") == 1 && reporter.count("reset") == 1 && own.count("reset") == 1);
+    QCOMPARE(server.stepDown.ask(2, std::nullopt).kind, StepDown::State::Kind::Asked);
+    server.stepDown.answer(2, true, StepDown::Then::Secondary);
+
+    for (Reader *reader : {&ui, &reporter, &own}) {
+        QTRY_VERIFY(reader->reply().isFinished());
+        QCOMPARE(reader->messages().last().event, QByteArray("moved"));
+        QCOMPARE(Successor::fromJson(reader->messages().last().data["primary"_L1]), desk);
+    }
+    QTRY_COMPARE(secondary.count("successors"), 1); // the last revision
+    QVERIFY(!secondary.reply().isFinished());
+    QCOMPARE(server.stream.clientCount(), 1);
+    QCOMPARE(secondary.count("moved"), 0);
+    // A new one is told at once.
+    Reader late(server);
+    QTRY_VERIFY(late.reply().isFinished());
+    QCOMPARE(late.reply().attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), 401);
 }
 
 // That the system then ends such a connection was seen by hand (docs/platforms.md): it takes a

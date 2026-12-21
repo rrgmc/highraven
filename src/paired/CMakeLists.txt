@@ -10,6 +10,7 @@ highraven_add_library(highraven_paired
     HostPort.cpp HostPort.h
     OwnPairer.cpp OwnPairer.h
     PairedList.cpp PairedList.h
+    PrimaryRequest.cpp PrimaryRequest.h
     SecondaryRequest.cpp SecondaryRequest.h
     Successors.cpp Successors.h)
 target_link_libraries(highraven_paired PUBLIC
