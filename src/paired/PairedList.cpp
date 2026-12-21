@@ -98,6 +98,41 @@ std::optional<KnownCollector> collectorFrom(const QJsonObject &json)
     return collector;
 }
 
+QJsonObject toJson(const PairedList::Moved &moved)
+{
+    QJsonObject json = toJson(moved.collector);
+    json.insert("moved_to"_L1, moved.to.toString());
+    json.insert("moved_at"_L1, moved.at.toUTC().toString(Qt::ISODateWithMs));
+    return json;
+}
+
+std::optional<PairedList::Moved> movedFrom(const QJsonObject &json)
+{
+    const auto collector = collectorFrom(json);
+    const auto to = Fingerprint::fromString(json.value("moved_to"_L1).toString());
+    const QDateTime at = QDateTime::fromString(json.value("moved_at"_L1).toString(), Qt::ISODate);
+    if (!collector || !to || !at.isValid())
+        return std::nullopt;
+    return PairedList::Moved{*collector, *to, at};
+}
+
+QJsonObject toJson(const PairedList::Moving &moving)
+{
+    return {{"from"_L1, moving.from.toString()},
+            {"to"_L1, moving.to.toString()},
+            {"key"_L1, QString::fromLatin1(moving.key)}};
+}
+
+std::optional<PairedList::Moving> movingFrom(const QJsonObject &json)
+{
+    const auto from = Fingerprint::fromString(json.value("from"_L1).toString());
+    const auto to = Fingerprint::fromString(json.value("to"_L1).toString());
+    const QByteArray key = json.value("key"_L1).toString().toLatin1();
+    if (!from || !to || key.isEmpty())
+        return std::nullopt;
+    return PairedList::Moving{*from, *to, key};
+}
+
 // One that is off the list, or that stands in for a collector that is not the main one any more.
 void dropOldStandIn(PairedList::Content &content)
 {
@@ -160,6 +195,31 @@ bool PairedList::Content::makeMain(const Fingerprint &id)
     return true;
 }
 
+bool PairedList::Content::moveTo(const Fingerprint &from, const KnownCollector &to,
+                                 const QDateTime &at)
+{
+    if (!find(from) || from == to.id)
+        return false;
+    KnownCollector next = to;
+    if (const KnownCollector *there = find(to.id)) {
+        next = *there;
+        if (!to.collectorToken.isEmpty())
+            next.collectorToken = to.collectorToken;
+        if (to.last)
+            next.last = to.last;
+        collectors.removeIf([&to](const KnownCollector &one) { return one.id == to.id; });
+    }
+    const auto old = std::ranges::find(collectors, from, &KnownCollector::id);
+    moved.removeIf([&from](const Moved &one) { return one.collector.id == from; });
+    moved.append({*old, to.id, at});
+    *old = next;
+    moving.removeIf([&from](const Moving &one) { return one.from == from; });
+    // A word about the one that is gone, or about its place, counts no more.
+    if (standIn && (standIn->id == from || standIn->insteadOf == from || standIn->id == to.id))
+        standIn.reset();
+    return true;
+}
+
 bool PairedList::Content::useInstead(const Fingerprint &id)
 {
     if (!find(id) || collectors.first().id == id)
@@ -198,6 +258,17 @@ std::optional<PairedList::Content> PairedList::load(QString *error) const
         if (const auto id = Fingerprint::fromString(value.toString()))
             content.declined.append(*id);
     }
+    // One that is damaged is left out: it was only kept aside, or the user says yes again.
+    const QJsonArray moved = document["moved"_L1].toArray();
+    for (const auto &value : moved) {
+        if (const auto one = movedFrom(value.toObject()))
+            content.moved.append(*one);
+    }
+    const QJsonArray moving = document["moving"_L1].toArray();
+    for (const auto &value : moving) {
+        if (const auto one = movingFrom(value.toObject()))
+            content.moving.append(*one);
+    }
     const QJsonValue standIn = document["stand_in"_L1];
     const auto id = Fingerprint::fromString(standIn["collector"_L1].toString());
     const auto insteadOf = Fingerprint::fromString(standIn["instead_of"_L1].toString());
@@ -232,6 +303,18 @@ bool PairedList::change(const std::function<void(Content &)> &change, QString *e
         declined.append(id.toString());
     QJsonObject json{
         {"version"_L1, kVersion}, {"collectors"_L1, collectors}, {"declined"_L1, declined}};
+    if (!content->moved.isEmpty()) {
+        QJsonArray moved;
+        for (const Moved &one : std::as_const(content->moved))
+            moved.append(toJson(one));
+        json.insert("moved"_L1, moved);
+    }
+    if (!content->moving.isEmpty()) {
+        QJsonArray moving;
+        for (const Moving &one : std::as_const(content->moving))
+            moving.append(toJson(one));
+        json.insert("moving"_L1, moving);
+    }
     if (content->standIn) {
         json.insert("stand_in"_L1,
                     QJsonObject{{"collector"_L1, content->standIn->id.toString()},

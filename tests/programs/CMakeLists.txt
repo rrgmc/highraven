@@ -44,3 +44,8 @@ highraven_add_test(tst_newprimary
     LIBRARIES highraven_test_support highraven_reporter_core highraven_secure
         highraven_collector_starter Qt6::Sql)
 set_tests_properties(tst_newprimary PROPERTIES COST 20)
+highraven_add_test(tst_movecomputer
+    SOURCES tst_movecomputer.cpp CollectorPrograms.h
+    LIBRARIES highraven_test_support highraven_reporter_core highraven_secure
+        highraven_collector_starter Qt6::Sql)
+set_tests_properties(tst_movecomputer PROPERTIES COST 40)

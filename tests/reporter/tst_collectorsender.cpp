@@ -61,6 +61,7 @@ private slots:
     void eachCollectorOnItsOwn();
     void oneThatIsPairedLater();
     void oneThatIsForgotten();
+    void oneThatWasMovedFrom();
     void oneThatRemovedThisMachine();
     void anEventThatIsWrong();
 
@@ -330,6 +331,38 @@ void CollectorSenderTest::oneThatIsPairedLater()
     send(3, 4);
     QTRY_COMPARE(second.taken, ids(3, 4));
     QTRY_COMPARE(m_collector->taken, ids(1, 4));
+}
+
+// docs/protocol.md, "A computer moving": what waited for Home goes to the one that took its place.
+void CollectorSenderTest::oneThatWasMovedFrom()
+{
+    FakeCollector laptop(u"laptop"_s);
+    laptop.listen();
+    m_collector->isAway = true;
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot be sent to: .* answered 502"_s));
+    start();
+    send(1, 3);
+    QTRY_VERIFY(!sender().lastError().isEmpty());
+    QCOMPARE(sender().queue().count(), 3);
+    const QDir queues(m_fixture->paths.dataFolder(App::Reporter) + u"/queues"_s);
+    QCOMPARE(queues.entryList(QDir::Dirs | QDir::NoDotAndDotDot).size(), 1);
+
+    QString error;
+    QVERIFY2(PairedList(m_fixture->paths)
+                 .change(
+                     [&laptop, this](PairedList::Content &content) {
+                         content.moveTo(m_collector->known().id, laptop.known(),
+                                        QDateTime::currentDateTimeUtc());
+                     },
+                     &error),
+             qPrintable(error));
+    m_watch->lookNow();
+    QTRY_COMPARE(laptop.taken, ids(1, 3));
+    send(4, 5);
+    QTRY_COMPARE(laptop.taken, ids(1, 5));
+    QCOMPARE(m_outbox->senders().size(), 1);
+    QCOMPARE(queues.entryList(QDir::Dirs | QDir::NoDotAndDotDot).size(), 1);
+    QVERIFY(m_collector->taken.isEmpty());
 }
 
 void CollectorSenderTest::oneThatIsForgotten()

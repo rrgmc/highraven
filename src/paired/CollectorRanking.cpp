@@ -139,6 +139,12 @@ Fingerprint CollectorRanking::current(Time now)
     return m_current;
 }
 
+bool CollectorRanking::isSilent(const Fingerprint &id, Time now) const
+{
+    const Entry *entry = find(id);
+    return entry && entry->state == State::Silent && now - entry->since >= kOfferAfter;
+}
+
 bool CollectorRanking::isAnswering(const Fingerprint &id) const
 {
     const Entry *entry = find(id);
