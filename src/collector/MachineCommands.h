@@ -2,6 +2,8 @@
 
 #include "platform/core/AppPaths.h"
 
+#include <optional>
+
 namespace highraven
 {
 
@@ -13,7 +15,14 @@ namespace highraven
 int pairAMachine(const AppPaths &paths);
 // "machines"
 int printMachines(const AppPaths &paths);
-// "machines remove <number or name>"
-int removeMachine(const AppPaths &paths, const QString &which);
+// What "machines <change> <number or name>" does to one.
+enum class MachineChange {
+    Remove,         // "remove"
+    AllowSecondary, // "allow-secondary": its collector may be a secondary of this one
+    DenySecondary,  // "deny-secondary": takes that back, or refuses it
+};
+// The change that a word of the command names.
+std::optional<MachineChange> machineChangeOf(const QString &word);
+int changeMachine(const AppPaths &paths, MachineChange change, const QString &which);
 
 } // namespace highraven

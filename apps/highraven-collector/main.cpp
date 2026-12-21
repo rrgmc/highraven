@@ -52,19 +52,19 @@ int main(int argc, char *argv[])
 {
     const QString program = u"highraven-collector"_s;
     const QString usage =
-        u"run|stop|status|pair|machines [remove <number or name>]|autostart on|off|status|"
-        "service <command>"_s;
+        u"run|stop|status|pair|machines [remove|allow-secondary|deny-secondary <number or name>]|"
+        "autostart on|off|status|service <command>"_s;
     const StartOptions options = StartOptions::parse(programArguments(argc, argv));
     if (const auto code = options.answer(program, usage))
         return *code;
     const QString command = options.rest.value(0);
     const qsizetype count = options.rest.size();
-    const bool removes =
-        count == 3 && command == "machines"_L1 && options.rest.at(1) == "remove"_L1;
+    const auto change = machineChangeOf(options.rest.value(1));
+    const bool changes = count == 3 && command == "machines"_L1 && change;
     const bool autostart = command == "autostart"_L1;
     const bool service = command == "service"_L1;
     const QStringList commands{u"run"_s, u"stop"_s, u"status"_s, u"pair"_s, u"machines"_s};
-    if (!removes && !autostart && !service && (count != 1 || !commands.contains(command)))
+    if (!changes && !autostart && !service && (count != 1 || !commands.contains(command)))
         return wrongUsage(program, u"expected a command"_s, usage);
 
     const QCoreApplication application(argc, argv);
@@ -85,8 +85,8 @@ int main(int argc, char *argv[])
                                    systemAutostart(paths, App::Collector).get());
     if (service)
         return runServiceCommand(program, paths, options.rest);
-    if (removes)
-        return withHint(removeMachine(paths, options.rest.at(2)), paths);
+    if (changes)
+        return withHint(changeMachine(paths, *change, options.rest.at(2)), paths);
     if (command == "stop"_L1)
         return stop(program, paths);
     if (command == "status"_L1)
