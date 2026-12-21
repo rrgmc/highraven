@@ -122,6 +122,11 @@ QString unsentMarks(const CollectorProgram &collector)
     return valueIn(collector, u"SELECT COUNT(*) FROM sessions WHERE marks_unsent != 0"_s);
 }
 
+QString primaryMachines(const CollectorProgram &collector)
+{
+    return valueIn(collector, u"SELECT COUNT(*) FROM primary_machines"_s);
+}
+
 } // namespace
 
 // Once the limit is over it says why.
@@ -181,6 +186,8 @@ void NewPrimaryTest::becomesThePrimary()
     QVERIFY(laptop.start());
     WAIT_UNTIL(laptop.status()["copy"_L1]["state"_L1] == "copied"_L1, 60000);
     QCOMPARE(setting(laptop, u"categories_from"_s), fingerprint);
+    // With the primary's machines, for the move of M17.
+    WAIT_UNTIL(primaryMachines(laptop) != u"0"_s, 60000);
     step("a secondary that has copied");
 
     // A session of the laptop on both, archived on the laptop while the primary is away: a mark
@@ -215,6 +222,7 @@ void NewPrimaryTest::becomesThePrimary()
     QVERIFY(isArchived(laptop, one));
     QCOMPARE(setting(laptop, u"categories_from"_s), QString());
     QCOMPARE(unsentMarks(laptop), u"0"_s);
+    QVERIFY(primaryMachines(laptop) != u"0"_s); // what it will accept the computers by
     step("the primary now");
 
     // Its settings are its own.
