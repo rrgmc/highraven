@@ -46,13 +46,11 @@ for app in main.pkg/"High Raven" main.pkg/"High Raven Reporter"; do
 done
 works "Reporter's app has the collector" \
     test -x "main.pkg/Payload/Applications/High Raven Reporter.app/Contents/MacOS/highraven-collector"
-for part in main; do
-    is "$part: stays in Applications" "$(sed -n '/<relocate>/,/<\/relocate>/p' $part.pkg/PackageInfo)" ""
-    is "$part: owner" "$(lsbom -p UG "$BASE/parts/$part.pkg/Bom" | sort -u | tr '\t' ':')" "root:wheel"
-    # Root owns it, so the user needs the permissions of the others: to read, and to run what root can.
-    is "$part: for every user" "$(lsbom -p mf "$BASE/parts/$part.pkg/Bom" |
-        awk '$1 !~ /^12/ && $1 !~ /(755|644)$/' | head -n 3)" ""
-done
+is "main: stays in Applications" "$(sed -n '/<relocate>/,/<\/relocate>/p' main.pkg/PackageInfo)" ""
+is "main: owner" "$(lsbom -p UG "$BASE/parts/main.pkg/Bom" | sort -u | tr '\t' ':')" "root:wheel"
+# Root owns it, so the user needs the permissions of the others: to read, and to run what root can.
+is "main: for every user" "$(lsbom -p mf "$BASE/parts/main.pkg/Bom" |
+    awk '$1 !~ /^12/ && $1 !~ /(755|644)$/' | head -n 3)" ""
 works "uninstaller" test -x \
     "main.pkg/Payload/Library/Application Support/High Raven/Uninstall High Raven.command"
 for script in ./*.pkg/Scripts/*install; do works "$script" test -x "$script"; done
