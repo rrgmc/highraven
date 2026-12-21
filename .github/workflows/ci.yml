@@ -32,9 +32,9 @@ concurrency:
 jobs:
   # docs, version or code, and which parts changed: docs-only and version-only changes skip builds.
   # Tiered CI: a pull request builds only the platforms whose own code changed, usually none, as the
-  # merge queue tests what will be merged on every platform. Pushes to master, releases and the
-  # label ci:full also run every platform. `ci-mode: full` in .github/personal-rules.yml runs every
-  # platform every time (/personal-rules:ci-mode full).
+  # merge queue tests what will be merged on every platform. Releases and the label ci:full also run
+  # every platform; pushes to master all but macOS (see the matrix). `ci-mode: full` in
+  # .github/personal-rules.yml runs every platform every time (/personal-rules:ci-mode full).
   changes:
     uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.15.0
     with:
@@ -101,6 +101,9 @@ jobs:
       # A pull request that runs the sanitizers (the condition of the job sanitizers below) leaves
       # Linux out: both of them build everything on Linux and run every test. The merge queue, master
       # and the release still build it.
+      # A push to master leaves macOS out: the merge queue has built and tested the same commit, and a
+      # macOS minute costs ten of Linux. macos-daily.yml builds it on master once a day instead, which
+      # keeps its compiler cache.
       matrix: >-
         [
           ${{ !(github.event_name == 'pull_request'
@@ -111,9 +114,12 @@ jobs:
                         && vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04')
               || '' }}
           {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request' || github.ref == 'refs/heads/master') && vars.LARGE_WINDOWS_RUNNER == 'on' && 'windows-8core' || 'windows-2025' }}",
-           "preset": "windows-ci", "setup": "pwsh -File scripts/setup.ps1 && pwsh -File scripts/ci-ccache.ps1"},
-          {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request') && vars.LARGE_MACOS_RUNNER == 'on' && 'macos-26-xlarge' || 'macos-26' }}",
-           "cache": "macos-26", "preset": "macos-ci", "setup": "sh scripts/setup.sh"}
+           "preset": "windows-ci", "setup": "pwsh -File scripts/setup.ps1 && pwsh -File scripts/ci-ccache.ps1"}
+          ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/master')
+              && format(',{{"os": "{0}", "cache": "macos-26", "preset": "macos-ci", "setup": "sh scripts/setup.sh"}}',
+                        (github.event_name == 'merge_group' || github.event_name == 'pull_request')
+                        && vars.LARGE_MACOS_RUNNER == 'on' && 'macos-26-xlarge' || 'macos-26')
+              || '' }}
         ]
       quick-matrix: '[]'
       test-jobs: cores  # at least 4, as the standard runners have fewer

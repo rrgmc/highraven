@@ -32,7 +32,8 @@ private slots:
     void takesItsOldEntryOff();
 
 private:
-    QString folder(const QString &name) const { return m_folder->filePath(name); }
+    // A data folder of its own for each collector, whose ports no other test can have.
+    QString folder(const QString &name) const { return m_folder->data(name); }
     PairedList::Content list() const
     {
         QString error;

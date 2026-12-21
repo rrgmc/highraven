@@ -136,9 +136,10 @@ jobs:
           fi
           echo "::warning::This pull request changes how the Qt with the thread sanitizer is made, so it builds it: hours on a standard runner."
 
-      # The container's user is another one than the runner's. A full build takes about 1.5 GB of
-      # ccache: past its limit it drops the oldest files, which a build that goes through them in the
-      # same order then misses every time. TRIM_CCACHE drops what the build did not use instead.
+      # The container's user is another one than the runner's. A full build takes about 0.1 GB of
+      # ccache, far below its limit: past it ccache drops the oldest files, which a build that goes
+      # through them in the same order then misses every time. TRIM_CCACHE drops what the build did
+      # not use instead.
       - name: Build and test
         if: steps.changes.outputs.run
         env:

@@ -133,8 +133,8 @@ private:
 void ServiceInstallTest::init()
 {
     m_folder = std::make_unique<TestFolder>(u"home"_s);
-    m_places = std::make_unique<ServicePlaces>(
-        ServicePlaces{path(u"source"_s), path(u"programs/collector"_s), AppPaths(path(u"data"_s))});
+    m_places = std::make_unique<ServicePlaces>(ServicePlaces{
+        path(u"source"_s), path(u"programs/collector"_s), AppPaths(m_folder->data(u"data"_s))});
     m_services = std::make_unique<FakeServices>();
     m_starts = true;
     m_error.clear();
@@ -169,7 +169,7 @@ void ServiceInstallTest::namesTheService()
     QCOMPARE(installed.data.ports().collector, AppPaths().ports().collector);
     // A test copy never has the name of the installed one, and always the same one.
     QVERIFY(m_places->name().startsWith(u"HighRavenCollector-"_s));
-    QCOMPARE(m_places->name(), (ServicePlaces{{}, {}, AppPaths(path(u"data"_s))}.name()));
+    QCOMPARE(m_places->name(), (ServicePlaces{{}, {}, AppPaths(m_folder->data(u"data"_s))}.name()));
     QVERIFY(m_places->name() != (ServicePlaces{{}, {}, AppPaths(path(u"other"_s))}.name()));
 }
 
@@ -268,12 +268,12 @@ void ServiceInstallTest::uninstalls()
     QVERIFY2(m_error.contains(m_places->name()), qPrintable(m_error));
 
     QVERIFY2(install(), qPrintable(m_error));
-    QVERIFY(write(path(u"data/collector/collector.db"_s), "data"));
+    QVERIFY(write(m_places->data.dataFolder(App::Collector) + u"/collector.db"_s, "data"));
     QVERIFY2(steps.uninstall(&left, &m_error), qPrintable(m_error));
     QCOMPARE(left, QString());
     QVERIFY(!m_services->service);
     QVERIFY(!QFile::exists(m_places->programs));
-    QVERIFY(QFile::exists(path(u"data/collector/collector.db"_s)));
+    QVERIFY(QFile::exists(m_places->data.dataFolder(App::Collector) + u"/collector.db"_s));
 
     // The program cannot delete itself.
     QVERIFY2(install(), qPrintable(m_error));
