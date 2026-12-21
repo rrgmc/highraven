@@ -274,6 +274,7 @@ One line per session, written on its own machine, saying what is being worked on
 | `autostart on`, `off`, `status` | starting the app at logon. The running Reporter does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. Where the app is not installed, as with the archive for Linux, `on` says so. `highraven-collector` has only `off` and `status`, for the entry of its own app of 0.4.0 |
 | `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude\|codex\|antigravity --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. For Codex, `--dir` can be left out: then it is `CODEX_HOME`, or `~/.codex`. For Antigravity too: it is `~/.gemini/config`. `uninstall` without `--dir` takes our hooks and our skill out of every folder that had them, or with `--agent` out of that agent's, as an installer needs: a hook whose program is gone shows an error in every session |
 | `pair [<address>]` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address |
+| `move [<address>]` | [move](protocol.md#a-computer-moving) to the collector that took the place of a silent one, after a yes for each, without pairing again. The address is where to look for it, as discovery finds it only on the same network. It needs the running Reporter |
 | `collectors` | list them in their order, with whether each answers. `collectors main <which>` makes one the main one, `collectors use <which>` uses another one until the main one is back, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
 | `summary`, `link` | run by a session |
 | `summarize --session <id> [--dry-run]` | the automatic summary, once, by hand |
@@ -307,7 +308,7 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 
 The window writes only what was changed in it, and leaves the rest of the file as it is, unknown keys too. It writes nothing into a file that is wrong, and says what is wrong with it. The hook has [a file of its own](#pausing).
 
-The paired collectors are in `reporter/collectors.json`, with their tokens, readable by its owner only. Programs change it, not people. Reporter does not start with one that it cannot read, and then the hooks' events wait in the spool.
+The paired collectors are in `reporter/collectors.json`, with their tokens, readable by its owner only. Programs change it, not people. It also holds the yes to [move](protocol.md#a-computer-moving) to a new primary until the move is made (`moving`), and a collector moved away from for 30 days after (`moved`); what waited for that one goes to the one that took its place. Reporter does not start with one that it cannot read, and then the hooks' events wait in the spool.
 
 What Reporter logs is in `reporter/reporter.log` too, since a program that a hook started has no stderr. Past 1 MB it becomes `reporter.log.1`. It holds no prompts and no replies.
 
