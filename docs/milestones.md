@@ -353,6 +353,8 @@ Done when a laptop that is a secondary is taken off the network, shows the same 
 
 **Built so far:** step 1, the role, and step 2, [the third token](protocol.md#a-secondarys-token): its table of who may ask what, which the router goes by and `tst_api` goes through with each kind of token; the tick when pairing, **Allow as Secondary…** in the list of machines, `machines allow-secondary` and `deny-secondary`; and 401 `revoked` with the end of the stream when it is taken back. Nothing on a machine asks for it yet but the API: that is step 7.
 
+Step 3, [the copying](protocol.md#how-a-secondary-copies), is built: the secondary reads its primary's token in its computer's list of collectors, follows the stream, and takes the whole set in one transaction with the primary's category IDs. `tst_settingscopy` goes through the transaction and sets with a mistake in them, `tst_primarycopy` through a primary in the test's process and fake ones (404, a mistake, no token, a replaced token, taken back), and `tst_secondarycollector` through both as the real programs, the primary away and back among them.
+
 ## M16 A secondary for other computers
 
 The [switch](one-app.md#a-secondary-for-other-computers) that lets other computers report to a secondary.
