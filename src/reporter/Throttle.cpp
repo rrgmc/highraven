@@ -41,8 +41,8 @@ bool Throttle::passes(const Event &event)
     const bool isNews =
         beat.calling.contains(event.subagentId) || (beat.turnOver && ofSession && !asked);
     if (event.type == EventType::ToolEnd && m_interval > 0ms && seen && (beat.working || asked) &&
-        sameRepositories && event.prUrls.isEmpty() && !event.tasks && event.time >= beat.at &&
-        event.time - beat.at < m_interval && !isNews)
+        sameRepositories && event.prUrls.isEmpty() && event.tags.isEmpty() && !event.tasks &&
+        event.time >= beat.at && event.time - beat.at < m_interval && !isNews)
         return false;
 
     beat.at = event.time;

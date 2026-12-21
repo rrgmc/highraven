@@ -6,6 +6,7 @@
 #include "reporter/GitRepository.h"
 #include "reporter/Log.h"
 #include "reporter/PullRequests.h"
+#include "reporter/PushedTags.h"
 #include "reporter/Questions.h"
 #include "reporter/ReporterConfig.h"
 #include "reporter/SessionCache.h"
@@ -27,6 +28,15 @@ using namespace Qt::StringLiterals;
 
 namespace
 {
+
+// The repository that a tag was pushed from, whose remote "origin" has it.
+QString tagFolder(const TagPush &push)
+{
+    if (push.folder.isEmpty())
+        return {};
+    const QString repository = repositoryOf(push.folder);
+    return repository.isEmpty() ? push.folder : repository;
+}
 
 constexpr qint64 kForgetQueueMs = std::chrono::milliseconds(24h).count();
 // A tool's end that began after the turn's end, and still goes before it.
@@ -65,6 +75,7 @@ struct SessionQueues::Work {
     QString id; // the hand-over's
     AgentEvent read;
     QStringList repositories; // the folders of event.repos, in the same order
+    QList<TagPush> tagPushes; // of event.tags, whose repositories are named with the others
     bool looksOn = false;     // whether it goes out is up to the transcript
     bool sawTokens = false;   // a line of the transcript that is about them, readable or not
     std::optional<ProcessIdentity> gone = std::nullopt; // an end that the agent did not say
@@ -412,8 +423,13 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
             work->repositories.append(repository.folder);
         }
     }
-    if (read.call)
+    if (read.call) {
         event.prUrls = pullRequestsOf(*read.call);
+        work->tagPushes = tagPushesOf(*read.call, event.cwd);
+        // Without a repository for now, which addNames() gives: so that it goes out.
+        for (const TagPush &push : std::as_const(work->tagPushes))
+            event.tags.append({push.repo, push.name});
+    }
     if (session->tasksChanged)
         event.tasks = session->tasks.tasks();
     if (event.type == EventType::TurnEnd) {
@@ -617,7 +633,7 @@ bool SessionQueues::goesOut(AgentEvent &read, CachedSession &session, bool hasGo
     const bool isLeftWork = read.event.type == EventType::ToolEnd &&
                             read.event.subagentId.isEmpty() && session.turnOver;
     if (isLeftWork || saysNothingOfAWait(read, session, hasGoneOn)) {
-        if (read.event.prUrls.isEmpty())
+        if (read.event.prUrls.isEmpty() && read.event.tags.isEmpty())
             return false;
         read.event.type = EventType::PullRequestLink; // which says nothing else
         read.event.tasks.reset();
@@ -631,6 +647,10 @@ void SessionQueues::askForNames(const WorkPointer &work)
     QStringList folders = work->repositories;
     if (const QString &cwd = work->read.event.cwd; !cwd.isEmpty() && !folders.contains(cwd))
         folders.append(cwd);
+    for (const TagPush &push : std::as_const(work->tagPushes)) {
+        if (const QString folder = tagFolder(push); !folder.isEmpty() && !folders.contains(folder))
+            folders.append(folder);
+    }
     const QDateTime now = QDateTime::currentDateTimeUtc();
     folders.removeIf(
         [&](const QString &folder) { return m_projects.known(folder, now).has_value(); });
@@ -660,6 +680,16 @@ void SessionQueues::addNames(const WorkPointer &work)
     for (qsizetype i = 0; i < work->repositories.size(); ++i)
         (*event.repos)[i].repo =
             m_projects.known(work->repositories[i], now).value_or(Project()).repository;
+    event.tags.clear();
+    for (const TagPush &push : std::as_const(work->tagPushes)) {
+        const QString repo =
+            push.repo.isEmpty()
+                ? m_projects.known(tagFolder(push), now).value_or(Project()).repository
+                : push.repo;
+        const TagLink tag{repo, push.name};
+        if (isRepoName(repo) && isTagName(push.name) && !event.tags.contains(tag))
+            event.tags.append(tag);
+    }
     readTokens(work);
 }
 
