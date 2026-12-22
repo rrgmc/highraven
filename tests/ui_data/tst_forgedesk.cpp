@@ -4,6 +4,8 @@
 #include "support/Wait.h"
 #include "ui/data/ForgeDesk.h"
 
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSignalSpy>
 
 #include <optional>
@@ -126,14 +128,14 @@ private:
     }
     void addToken(const QString &token)
     {
-        QCOMPARE(server
-                     ->send("POST", u"/forges/tokens"_s,
-                            {{"host"_L1, "github.com"_L1},
-                             {"kind"_L1, "github"_L1},
-                             {"api"_L1, github->address()},
-                             {"token"_L1, token}})
-                     .status,
-                 201);
+        // By the collector's own user: the invented forge is on that one's computer.
+        QNetworkRequest request = server->request(u"/forges/tokens"_s);
+        request.setRawHeader("Authorization", "Bearer " + kOwnerToken.toUtf8());
+        const QJsonObject entry{{"host"_L1, "github.com"_L1},
+                                {"kind"_L1, "github"_L1},
+                                {"api"_L1, github->address()},
+                                {"token"_L1, token}};
+        QCOMPARE(server->send("POST", request, QJsonDocument(entry).toJson()).status, 201);
     }
     void ask()
     {

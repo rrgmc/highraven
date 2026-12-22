@@ -429,6 +429,7 @@ Each request answers with all of them, as they are after it: `{"tokens": [{"id",
 - `POST` and `PUT` take an entry as the config file has it: `host`, `kind`, `token`, and maybe `owners` and `api`.
 - **None of these answers holds a token.** [One request](#the-tokens-for-a-paired-computer) gives them, and [a secondary](#a-secondarys-token) gets them with the settings. A `PUT` without `token` keeps the one there is, and is refused when the host, the kind or the address changes. So a token never goes to another server by mistake.
 - The `id` is made from everything but the token. So it changes with what the token is for, and a `PUT` or `DELETE` for one that somebody else changed meanwhile is answered 404.
+- **Another computer than the collector's own** may add and change tokens too, also for a server in the local network and one with plain `http`. But it is refused, with 400 and a message to show, a `host` or an `api` that is the collector's own computer or that only that one reaches: `localhost`, a loopback, unspecified or link-local address, and where a cloud keeps a server's secrets, in any spelling. Where an entry of the collector's own user already sends a token, another computer may change it. What a name stands for is [looked at with each request](collector.md#tokens-and-forges).
 - 409 stands for a second fallback of a host, an owner that another entry has, or a config file with a mistake in it, which is left as it is.
 
 ### The tokens for a paired computer
@@ -462,7 +463,7 @@ What a collector's settings window changes, through the API as every program bes
 }
 ```
 
-- **No token is in it,** neither ntfy's nor those for GitHub and GitLab, which have [requests of their own](#the-tokens-for-github-and-gitlab). The one exception is the answer to [a secondary's token](#a-secondarys-token), which has `forges` too.
+- **No token is in it,** neither ntfy's nor those for GitHub and GitLab, which have [requests of their own](#the-tokens-for-github-and-gitlab). The one exception is the answer to [a secondary's token](#a-secondarys-token), which has `forges` too, and `forges_of_others`: the places in it, from 0, of those that another computer than the primary's own added. The secondary asks them with [the same care](collector.md#tokens-and-forges).
 - **The revision** grows with each change, whatever request made it: of the categories, the projects' defaults, the names of accounts, the tokens for GitHub and GitLab, and of `PUT /settings`. A `config.json` changed by hand counts at the next start. A session's own category or archive is no setting.
 - **The stream** says `settings` at each change, so that a client asks again.
 - **`primary` and `copied_at`** are there for a secondary only. Its settings are [read-only](#api), and the UI and the settings window turn their commands off and say where they are changed. A client skips keys and rules that it does not know, and takes an older collector that answers 404 for a primary.

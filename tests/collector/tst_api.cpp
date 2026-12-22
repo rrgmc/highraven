@@ -85,6 +85,7 @@ private slots:
     void givesTheStatusAfterWork();
     void changesTheTokens();
     void refusesWrongTokens();
+    void keepsOthersFromItsOwnAddresses();
     void keepsTheRestOfTheConfig();
     void givesAndChangesTheSettings();
     void refusesWrongSettings();
@@ -876,6 +877,67 @@ void ApiTest::refusesWrongTokens()
     QCOMPARE(server.send("POST", asWatcher, QJsonDocument(kGitHub).toJson()).status, 403);
     QCOMPARE(server.send("DELETE", path).status, 405);
     QCOMPARE(server.get(u"/forges/other"_s).status, 404);
+}
+
+// docs/protocol.md, "The tokens for GitHub and GitLab".
+void ApiTest::keepsOthersFromItsOwnAddresses()
+{
+    TestServer server;
+    write(server, "{}");
+    server.machines.add({u"home"_s, TokenHash::of("hrr_home"), TokenHash::of("hru_home"), true});
+    const QString path = u"/forges/tokens"_s;
+    const auto sendWith = [&](const QByteArray &method, const QString &to, const QByteArray &token,
+                              const QJsonObject &body) {
+        QNetworkRequest request = server.request(to);
+        request.setRawHeader("Authorization", "Bearer " + token);
+        return server.send(method, request, QJsonDocument(body).toJson());
+    };
+    const auto gitLab = [](const QString &host, const QString &api = {}) {
+        QJsonObject entry{{"host"_L1, host}, {"kind"_L1, "gitlab"_L1}, {"token"_L1, "SECRET-3"_L1}};
+        if (!api.isEmpty())
+            entry.insert("api"_L1, api);
+        return entry;
+    };
+    const QByteArray other = kToken.toUtf8();
+
+    for (const QJsonObject &entry :
+         {gitLab(u"localhost:3000"_s), gitLab(u"127.0.0.1"_s), gitLab(u"[::1]:8443"_s),
+          gitLab(u"gitlab.example"_s, u"http://127.1:3000/api/v4"_s),
+          gitLab(u"gitlab.example"_s, u"http://2130706433/api/v4"_s),
+          gitLab(u"gitlab.example"_s, u"http://169.254.169.254/latest"_s),
+          gitLab(u"localhost"_s, u"https://gitlab.example/api/v4"_s)}) {
+        const auto answer = sendWith("POST", path, other, entry);
+        QCOMPARE(answer.status, 400);
+        QVERIFY(
+            answer.json["message"_L1].toString().contains("can only be added on that computer"_L1));
+    }
+    QVERIFY(!fileOf(server).contains("forges"_L1));
+
+    // The local network is no reason against one, nor is plain HTTP.
+    auto answer =
+        sendWith("POST", path, other, gitLab(u"gitlab.lan"_s, u"http://192.168.1.5:8080/api/v4"_s));
+    QCOMPARE(answer.status, 201);
+    const QString lan = answer.json["tokens"_L1][0]["id"_L1].toString();
+    QCOMPARE(sendWith("PUT", path + u'/' + lan, other,
+                      gitLab(u"gitlab.lan"_s, u"http://localhost:8080/api/v4"_s))
+                 .status,
+             400);
+    QCOMPARE(server.forges.byOthers().size(), 1);
+
+    // The collector's own computer may, by its own token and by its owner's.
+    QCOMPARE(sendWith("DELETE", path + u'/' + lan, other, {}).status, 200);
+    QCOMPARE(sendWith("POST", path, "hru_home", gitLab(u"127.0.0.1:1"_s)).status, 201);
+    answer = sendWith("POST", path, kOwnerToken.toUtf8(), gitLab(u"localhost:1"_s));
+    QCOMPARE(answer.status, 201);
+    QVERIFY(server.forges.byOthers().isEmpty());
+    // Another may change the token that goes there, but not let it go elsewhere on it.
+    const QString own = answer.json["tokens"_L1][1]["id"_L1].toString();
+    QJsonObject renewed = gitLab(u"localhost:1"_s);
+    renewed.insert("token"_L1, "SECRET-4"_L1);
+    QCOMPARE(sendWith("PUT", path + u'/' + own, other, renewed).status, 200);
+    QVERIFY(server.forges.byOthers().isEmpty());
+    QCOMPARE(sendWith("PUT", path + u'/' + own, other, gitLab(u"localhost:2"_s)).status, 400);
+    QCOMPARE(fileOf(server)["forges"_L1][1].toObject(), renewed);
 }
 
 void ApiTest::keepsTheRestOfTheConfig()

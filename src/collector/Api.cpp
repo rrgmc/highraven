@@ -1147,19 +1147,19 @@ HttpResponse Api::forgeRoute(const HttpRequest &request, const Access &access)
         m_stream.tellForgeAccess();
     };
     if (request.path == "/forges/tokens"_L1) {
-        return byMethod(request,
-                        {{"GET", [&] { return tokens(); }}, {"POST", [&] {
-                                                                 m_forges.add(bodyOf(request));
-                                                                 noteChange();
-                                                                 return tokens(201);
-                                                             }}});
+        return byMethod(request, {{"GET", [&] { return tokens(); }},
+                                  {"POST", [&] {
+                                       m_forges.add(bodyOf(request), access.isOtherComputer);
+                                       noteChange();
+                                       return tokens(201);
+                                   }}});
     }
     const auto id = between(request.path, "/forges/tokens/"_L1, ""_L1);
     if (!id)
         return noSuchPath();
     return byMethod(request, {{"PUT",
                                [&] {
-                                   m_forges.change(*id, bodyOf(request));
+                                   m_forges.change(*id, bodyOf(request), access.isOtherComputer);
                                    noteChange();
                                    return tokens();
                                }},
@@ -1178,8 +1178,11 @@ HttpResponse Api::settingsRoute(const HttpRequest &request, const Access &access
                                        QJsonObject settings = m_settings.shared().toJson();
                                        // Only to a secondary, and only here (docs/protocol.md,
                                        // "A secondary's token").
-                                       if (access.copySettings)
+                                       if (access.copySettings) {
                                            settings.insert("forges"_L1, m_forges.copies());
+                                           settings.insert("forges_of_others"_L1,
+                                                           m_forges.placesOfOthers());
+                                       }
                                        return json(settings);
                                    }},
                                   {"PUT", [&] {
