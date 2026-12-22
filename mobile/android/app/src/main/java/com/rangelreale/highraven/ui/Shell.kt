@@ -45,7 +45,6 @@ import com.rangelreale.highraven.live.Trouble
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionSearch
 import com.rangelreale.highraven.meaning.Texts
-import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.Views
 import java.time.Instant
 import java.time.ZoneId
@@ -68,7 +67,8 @@ class ShellActions(
     /** To the permission for the local network. */
     val onAllow: () -> Unit = {},
     val onOpen: (Session) -> Unit = {},
-    val onFold: (View, path: String, isFolded: Boolean) -> Unit = { _, _, _ -> },
+    /** A change of the views, made from what is stored by then. */
+    val onViews: ((Views) -> Views) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -79,10 +79,18 @@ internal fun Shell(
     messages: SnackbarHostState = remember { SnackbarHostState() },
     views: Views? = null,
     look: Look = rememberLook(),
+    types: ViewTypes = remember { viewTypesOf(SampleBoard()) },
 ) {
     val place = look.place
     val places = rememberSaveableStateHolder()
     val collector = state.collector
+    val edited = look.editing?.let { views?.get(it) }
+    val editedType = edited?.let { types[it.type] }
+    if (edited != null && editedType != null && collector != null) {
+        ViewFormPage(state, edited, editedType, messages, actions.onViews) { look.editing = null }
+        return
+    }
+    val shownView = look.view?.let { views?.get(it) }.takeIf { place == Place.Views && state.dataAt != null }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -96,6 +104,11 @@ internal fun Shell(
                 },
                 actions = {
                     if (collector != null && !look.isSearching) {
+                        shownView?.let { types[it.type] }?.let { type ->
+                            IconButton(onClick = { look.editing = look.view }) {
+                                Icon(painterResource(R.drawable.ic_filter), stringResource(type.formTitle))
+                            }
+                        }
                         IconButton(onClick = { look.search = "" }) {
                             Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search))
                         }
@@ -134,7 +147,7 @@ internal fun Shell(
                     when (place) {
                         Place.Now -> NowScreen(state, search, actions.onOpen)
                         // Null for a moment, as the app starts.
-                        Place.Views -> if (views != null) ViewsScreen(state, views, search, actions.onOpen, actions.onFold)
+                        Place.Views -> if (views != null) ViewsScreen(state, views, types, search, look, actions.onOpen, actions.onViews)
                     }
                 }
             }
