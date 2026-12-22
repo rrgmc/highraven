@@ -25,6 +25,7 @@
 #include "platform/gui/GuiApplication.h"
 #include "protocol/ProtocolVersion.h"
 #include "samples/SampleSessions.h"
+#include "secure/PairingLink.h"
 #include "secure/PinnedClient.h"
 #include "secure/Tls.h"
 #include "support/AskCollector.h"
@@ -39,6 +40,7 @@
 #include "ui/NotificationsButton.h"
 #include "ui/SettingsDialog.h"
 #include "ui/dashboard/DashboardDialog.h"
+#include "ui/dashboard/DashboardFilterDialog.h"
 #include "ui/dashboard/DashboardPage.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/DashboardsDialog.h"
@@ -441,6 +443,7 @@ struct Pictures {
         server.board->setForges(nullptr);
         window.resize(1500, 900);
         take(window, "sessions-wide");
+        quickFilters(window, panels);
         {
             const std::unique_ptr<PanelWidget> told(
                 panels.registry.type("notifications").createWidget(nullptr));
@@ -573,7 +576,7 @@ struct Pictures {
         // The other panels, with room.
         DashboardStore &store = window.store();
         LayoutNode layout = *store.layout(window.current());
-        LayoutNode hours = layout.children[1].children[2];
+        LayoutNode hours = layout.children[1].children[1];
         LayoutNode activity = layout.children[1].children[0];
         layout.children = {activity, hours};
         layout.sizes = {1, 1};
@@ -600,6 +603,36 @@ struct Pictures {
         wait([&] { return !panels.data.isLive(); });
         take(window, "offline");
         window.close();
+    }
+
+    // The quick filters of the toolbar, and the filter of a dashboard.
+    void quickFilters(MainWindow &window, testing::RealPanels &panels) const
+    {
+        const QSize before = window.size();
+        window.findChild<QToolButton *>("quickFilter-project")->click();
+        if (auto *popup = window.findChild<QWidget *>("quickFilterPopup")) {
+            take(*popup, "quick-filter-projects");
+            popup->close();
+        }
+        SessionFilter filter;
+        filter.project.include = {"example/shop"};
+        filter.status.exclude = {"ended"};
+        panels.data.setQuickFilter(filter);
+        window.store().setFilter(window.current(),
+                                 {{"agent", QJsonObject{{"include", QJsonArray{"claude"}}}}});
+        take(window, "quick-filters");
+        window.resize(800, 600);
+        take(window, "quick-filters-narrow");
+        window.resize(before);
+        filter.project.include = {"nothing"};
+        panels.data.setQuickFilter(filter);
+        take(window, "quick-filters-empty");
+        panels.data.setQuickFilter({});
+        window.store().setFilter(window.current(), {});
+
+        DashboardFilterDialog dialog(panels.data, filter, &window);
+        dialog.show();
+        take(dialog, "dashboard-filter");
     }
 
     // Two Hours panels of the same day: as they count today, and with the waits and without the
@@ -829,6 +862,13 @@ struct Pictures {
             state.secondsLeft = 252;
             pairing.showState(state);
             pairing.show();
+            take(pairing, name("pair-machine-no-code"));
+            state.link = PairingLink{{QHostAddress("192.0.2.10"), QHostAddress("198.51.100.4")},
+                                     47611,
+                                     home,
+                                     key('a')}
+                             .toString();
+            pairing.showState(state);
             take(pairing, name("pair-machine"));
             state.request = {"r1", laptop, "123456", false};
             pairing.showState(state);

@@ -54,6 +54,8 @@ private slots:
     void filters_data();
     void filters();
     void filtersByAge();
+    void narrowsAFilter_data();
+    void narrowsAFilter();
 };
 
 void SessionTest::namesEveryState()
@@ -314,6 +316,53 @@ void SessionTest::filtersByAge()
     const Session session = sample();
     QVERIFY(filter.matches(session, session.lastEventAt + 60s));
     QVERIFY(!filter.matches(session, session.lastEventAt + 61s));
+}
+
+void SessionTest::narrowsAFilter_data()
+{
+    QTest::addColumn<QByteArray>("one");
+    QTest::addColumn<QByteArray>("other");
+    QTest::addColumn<bool>("matches"); // the working session of example/shop
+
+    const auto row = [](const char *name, const char *one, const char *other, bool matches) {
+        QTest::newRow(name) << QByteArray(one) << QByteArray(other) << matches;
+    };
+    row("with nothing", R"({"project":{"include":["example/shop"]}})", "{}", true);
+    row("another field", R"({"project":{"include":["example/shop"]}})",
+        R"({"machine":{"include":["desktop"]}})", false);
+    row("a value of both, in another case", R"({"project":{"include":["example/shop","a"]}})",
+        R"({"project":{"include":["b","Example/Shop"]}})", true);
+    row("no value of both", R"({"project":{"include":["example/shop"]}})",
+        R"({"project":{"include":["example/site"]}})", false);
+    row("an exclusion wins", R"({"project":{"include":["example/shop"]}})",
+        R"({"project":{"exclude":["example/shop"]}})", false);
+    row("exclusions of both", R"({"project":{"exclude":["a"]}})",
+        R"({"project":{"exclude":["b"]}})", true);
+}
+
+// Whichever comes first, it lets in what both do.
+void SessionTest::narrowsAFilter()
+{
+    QFETCH(QByteArray, one);
+    QFETCH(QByteArray, other);
+    const SessionFilter a = SessionFilter::fromJson(parse(one));
+    const SessionFilter b = SessionFilter::fromJson(parse(other));
+    const Session session = sample();
+    QTEST(a.narrowedBy(b).matches(session, session.state), "matches");
+    QTEST(b.narrowedBy(a).matches(session, session.state), "matches");
+
+    // Idle and ready are one state, and the shorter age counts.
+    SessionFilter idle;
+    idle.state.include = {u"idle"_s};
+    idle.maxAge = 60s;
+    SessionFilter ready;
+    ready.state.include = {u"ready"_s};
+    QVERIFY(idle.narrowedBy(ready).matches(session, SessionState::Ready));
+    QVERIFY(ready.narrowedBy(idle).matches(session, SessionState::Idle));
+    QCOMPARE(ready.narrowedBy(idle).maxAge, 60s);
+    ready.maxAge = 90s;
+    QCOMPARE(ready.narrowedBy(idle).maxAge, 60s);
+    QCOMPARE(idle.narrowedBy(ready).maxAge, 60s);
 }
 
 QTEST_GUILESS_MAIN(SessionTest)

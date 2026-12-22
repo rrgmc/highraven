@@ -47,6 +47,8 @@ enum class Icon {
     Project,
     Machine,
     Account,
+    Category,
+    Status,
     // The agents. Drawn by us, and none is its maker's logo.
     Agent, // one without an icon of its own
     AgentClaude,

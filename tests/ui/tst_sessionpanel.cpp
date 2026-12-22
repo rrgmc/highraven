@@ -24,8 +24,7 @@ private slots:
     void showsGroupsAndCounts()
     {
         start();
-        QCOMPARE(titles(), (QStringList{"example/shop", "laptop", "First", "Second", "example/site",
-                                        "laptop", "Third"}));
+        QCOMPARE(titles(), (QStringList{"example/shop", "First", "Second", "example/site", "Third"}));
         QCOMPARE(panel->counts(), QStringLiteral("3 · 1 needs input"));
         QSignalSpy counts(panel.get(), &PanelWidget::countsChanged);
         live->board().apply({two->ask(live->now(), "May I?")});
@@ -39,7 +38,7 @@ private slots:
         start();
         QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
         click("example/shop");
-        QCOMPARE(titles(), (QStringList{"example/shop", "example/site", "laptop", "Third"}));
+        QCOMPARE(titles(), (QStringList{"example/shop", "example/site", "Third"}));
         QCOMPARE(saved.size(), 1);
         const QJsonObject settings = panel->saved(); // without asking to save
         click("Third");
@@ -47,24 +46,24 @@ private slots:
 
         panel = live->make("sessions", settings); // as after a restart
         show();
-        QTRY_COMPARE(titles(), (QStringList{"example/shop", "example/site", "laptop", "Third"}));
+        QTRY_COMPARE(titles(), (QStringList{"example/shop", "example/site", "Third"}));
 
         // By the keys, too.
         list()->setCurrentIndex(indexOf(list(), "example/shop"));
         QTest::keyClick(list(), Qt::Key_Left); // is closed already
-        QCOMPARE(list()->model()->rowCount(), 4);
+        QCOMPARE(list()->model()->rowCount(), 3);
         QTest::keyClick(list(), Qt::Key_Right);
-        QCOMPARE(list()->model()->rowCount(), 7);
+        QCOMPARE(list()->model()->rowCount(), 5);
         QCOMPARE(list()->currentIndex().data().toString(), QStringLiteral("example/shop"));
         QTest::keyClick(list(), Qt::Key_Return);
-        QCOMPARE(list()->model()->rowCount(), 4);
+        QCOMPARE(list()->model()->rowCount(), 3);
 
         QMenu menu;
         sessions()->fillMenu(&menu, {});
         actionOf(menu, "Collapse All Groups")->trigger();
         QCOMPARE(titles(), (QStringList{"example/shop", "example/site"}));
         actionOf(menu, "Expand All Groups")->trigger();
-        QCOMPARE(list()->model()->rowCount(), 7);
+        QCOMPARE(list()->model()->rowCount(), 5);
     }
 
     void opensTheDetails()
@@ -244,7 +243,7 @@ private slots:
         sessions()->fillMenu(&menu, indexOf(list(), "First"));
         QVERIFY(!actionOf(menu, "Details...")); // of several
         menu.findChild<QAction *>("archive")->trigger();
-        QTRY_COMPARE(titles(), (QStringList{"example/site", "laptop", "Third"}));
+        QTRY_COMPARE(titles(), (QStringList{"example/site", "Third"}));
 
         // Shown with the switch, with the way back.
         QMenu panelMenu;
@@ -326,7 +325,7 @@ private slots:
         live->data().client().reconnect();
         QTRY_VERIFY(note->isVisible());
         QVERIFY(note->text().startsWith("Home does not answer. This is from "));
-        QCOMPARE(list()->model()->rowCount(), 7); // still there
+        QCOMPARE(list()->model()->rowCount(), 5); // still there
         const auto menu = menuOf("First");
         QVERIFY(!menu->findChild<QAction *>("archive")->isEnabled());
         QVERIFY(!menu->findChild<QMenu *>("categoryMenu")->isEnabled());

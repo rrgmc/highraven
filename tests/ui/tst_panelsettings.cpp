@@ -136,7 +136,7 @@ private slots:
         panel->addMenuActions(&menu);
         actionOf(menu, "Revert to Saved")->trigger();
         QVERIFY(panel->settings().value("summaries").toBool());
-        QCOMPARE(titles(), (QStringList{"example/shop", "example/site", "laptop", "Third"}));
+        QCOMPARE(titles(), (QStringList{"example/shop", "example/site", "Third"}));
     }
 
     void chips()

@@ -41,6 +41,10 @@ struct SessionFilter {
     bool matches(const Session &session, SessionState asOf) const;
     bool matches(const Session &session, Time now) const;
 
+    // The filter that lets in what both let in, whatever the order. Where the two ask for different
+    // values of a field, it lets nothing in.
+    SessionFilter narrowedBy(const SessionFilter &other) const;
+
     QJsonObject toJson() const;
     static SessionFilter fromJson(const QJsonObject &json);
     bool operator==(const SessionFilter &) const = default;

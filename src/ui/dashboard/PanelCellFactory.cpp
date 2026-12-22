@@ -2,6 +2,7 @@
 
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/PanelTypeList.h"
+#include "ui/data/CollectorData.h"
 #include "ui/layout/CellFrame.h"
 #include "ui/panels/PanelRegistry.h"
 #include "ui/style/Icons.h"
@@ -17,8 +18,9 @@ namespace highraven
 {
 
 PanelCellFactory::PanelCellFactory(DashboardStore &store, const PanelRegistry &registry,
-                                   const QString &dashboard, QObject *parent)
-    : QObject(parent), m_store(store), m_registry(registry), m_dashboard(dashboard)
+                                   const CollectorData *data, const QString &dashboard,
+                                   QObject *parent)
+    : QObject(parent), m_store(store), m_registry(registry), m_data(data), m_dashboard(dashboard)
 {
 }
 
@@ -35,6 +37,7 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
     PanelWidget *widget = type.createWidget(frame);
     widget->setSaved(panel->settings);
     widget->setSettings(panel->shownSettings());
+    setFilters(widget);
     frame->setBody(widget);
     frame->setHeaderWidget(widget->headerWidget());
     frame->setCounts(widget->counts());
@@ -51,6 +54,13 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
         changed.unsaved = widget->settings();
         m_store.setPanel(m_dashboard, changed);
     });
+    connect(&m_store, &DashboardStore::filterChanged, widget, [this, widget](const QString &id) {
+        if (id == m_dashboard)
+            setFilters(widget);
+    });
+    if (m_data)
+        connect(m_data, &CollectorData::quickFilterChanged, widget,
+                [this, widget] { setFilters(widget); });
     connect(widget, &PanelWidget::countsChanged, frame,
             [frame, widget] { frame->setCounts(widget->counts()); });
     connect(frame, &CellFrame::maximiseRequested, this,
@@ -69,6 +79,13 @@ void PanelCellFactory::updateCell(QWidget *cell, const Panel &panel)
     if (widget->settings() != panel.shownSettings())
         widget->setSettings(panel.shownSettings());
     showHeader(frame, panel);
+}
+
+void PanelCellFactory::setFilters(PanelWidget *widget) const
+{
+    const Dashboard *dashboard = m_store.find(m_dashboard);
+    widget->setOuterFilters(dashboard ? dashboard->filter : QJsonObject(),
+                            m_data ? m_data->quickFilter().toJson() : QJsonObject());
 }
 
 void PanelCellFactory::showHeader(CellFrame *frame, const Panel &panel) const
