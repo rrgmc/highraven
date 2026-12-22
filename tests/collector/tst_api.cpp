@@ -1303,7 +1303,7 @@ const QMap<QString, int> &whoMayAsk()
         {u"GET /accounts"_s, Ui | Owner | Viewer},
         {u"PUT /accounts/{id}/name"_s, Ui | Owner},
         {u"GET /looks"_s, Ui | Owner | Viewer},
-        {u"PUT /looks"_s, Ui | Owner},
+        {u"PUT /looks"_s, Ui | Owner | Viewer},
         {u"PUT /projects/{project}/category"_s, Ui | Owner},
         {u"GET /machines"_s, Ui | Owner},
         {u"PUT /machines/this/collector"_s, Secondary},

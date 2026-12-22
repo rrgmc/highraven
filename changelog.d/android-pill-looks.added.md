@@ -1,0 +1,1 @@
+- The Android app shows the icons and short texts that you gave to projects, machines and accounts, and can change them: "Customize pills…" in the menu of a session. This needs a collector of this version.

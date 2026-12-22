@@ -9,11 +9,13 @@ import com.rangelreale.highraven.connection.StreamPart
 import com.rangelreale.highraven.connection.Token
 import com.rangelreale.highraven.meaning.ActivityPage
 import com.rangelreale.highraven.meaning.Categories
+import com.rangelreale.highraven.meaning.ChosenLook
 import com.rangelreale.highraven.meaning.FeedQuery
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.HoursDay
 import com.rangelreale.highraven.meaning.HoursRequest
 import com.rangelreale.highraven.meaning.NamedCollector
+import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.Refusal
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionHistory
@@ -199,6 +201,20 @@ class LiveBoard(
         }
     }
 
+    override suspend fun setLook(collector: Fingerprint, chosen: ChosenLook): LookAnswer {
+        val now = connection?.takeIf { it.collector == collector } ?: return LookAnswer.NoAnswer
+        val body = chosen.toJson()
+        val answer = now.client.send("PUT", now.address, listOf("looks"), body = body, token = now.token, limit = timing.answer, once = true)
+        return when {
+            answer is Answer.Ok -> LookAnswer.Done
+            answer is Answer.Refused && answer.refusal.code == "read_only" -> LookAnswer.ReadOnly
+            // 403 is one that has looks, and lets only computers change them.
+            answer is Answer.Refused && answer.status in setOf(403, 404) -> LookAnswer.TooOld
+            answer is Answer.Refused -> LookAnswer.Refused
+            else -> LookAnswer.NoAnswer
+        }
+    }
+
     private suspend fun show(collectors: Collectors, looks: Boolean) {
         val shown = collectors.shown
         if (shown == null) {
@@ -371,6 +387,7 @@ class LiveBoard(
                     askForNewAccount(change.session)
                 }
                 is StreamEvent.CategoriesChanged -> told.update { it.copy(data = it.data.copy(categories = change.categories)) }
+                is StreamEvent.LooksChanged -> told.update { it.copy(data = it.data.copy(looks = change.looks)) }
                 is StreamEvent.ForgeTroublesChanged -> told.update { it.copy(data = it.data.copy(forgeTroubles = change.troubles)) }
                 else -> Unit
             }
@@ -389,6 +406,7 @@ class LiveBoard(
             val categories = async { get("categories") }
             val accounts = async { get("accounts") }
             val troubles = async { get("forges") }
+            val looks = async { get("looks") }
             val list = get("sessions", if (hasArchived) mapOf("archived" to "1") else emptyMap())
             val all = (list as? Answer.Ok)?.json?.let(::sessionsFrom) ?: throw Lost(list)
             val mine = categories.await().let { (it as? Answer.Ok)?.json?.let(Categories::fromJson) ?: throw Lost(it) }
@@ -397,9 +415,16 @@ class LiveBoard(
             val before = told.value.data
             val data = BoardData(
                 categories = mine,
-                // Without these two the board is still worth showing.
+                // Without these the board is still worth showing.
                 accounts = (accounts.await() as? Answer.Ok)?.json?.let(::accountsFrom) ?: before.accounts,
                 forgeTroubles = (troubles.await() as? Answer.Ok)?.json?.let(::forgeTroublesFrom) ?: before.forgeTroubles,
+                looks = looks.await().let { answer ->
+                    when {
+                        answer is Answer.Ok -> PillLooks.fromJson(answer.json)
+                        answer is Answer.Refused && answer.status == 404 -> null
+                        else -> before.looks
+                    }
+                },
             ).withSessions()
             lastHeard = clock()
             connection = place?.let { Connection(collector.fingerprint, client, it, token) }

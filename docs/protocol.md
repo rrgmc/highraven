@@ -579,7 +579,7 @@ A **viewer** is a phone or tablet ([mobile.md](mobile.md)): it shows the board a
 | `GET /sessions`, `/sessions/{id}`, `/sessions/{id}/history`, `/categories`, `/accounts`, `/looks`, `/activity`, `/hours`, `/forges` | read the board |
 | `GET /stream`, and `GET /stream?only=notices` | [follow it](#the-live-stream), or its notices alone |
 | `PUT /following` | say that it [follows](#following) this collector |
-| `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category` | the two things that it may change |
+| `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category`, `PUT /looks` | the three things that it may change |
 | `GET /forges/access` | [the tokens for GitHub and GitLab](#the-tokens-for-a-paired-computer), under the rules for a paired computer |
 | `DELETE /machines/this` | remove itself |
 
