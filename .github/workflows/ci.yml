@@ -111,6 +111,8 @@ jobs:
       # A repository variable LARGE_LINUX_RUNNER, LARGE_WINDOWS_RUNNER or LARGE_MACOS_RUNNER that is
       # "on" gives the merge queue and pull requests, which someone waits for, a larger and dearer
       # runner. The name here is the one that the runner has in the organization's settings.
+      # A pull request from a fork gets the standard ones, which cost nothing in a public repository; so
+      # does its sanitizer run. It can edit this file, though: approving its run is what guards the cost.
       # Linux and Windows use it on master too: only master saves the compiler cache, so the sooner it
       # is done, the more of it the others find. `cache` lets both runners of a system share one. The
       # two of Windows cannot, as they keep the repository on different drives.
@@ -118,11 +120,11 @@ jobs:
       # as its minutes cost ten of Linux's.
       matrix: >-
         [
-          {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request' || github.ref == 'refs/heads/master') && vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04' }}",
+          {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository || github.ref == 'refs/heads/master') && vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04' }}",
            "cache": "ubuntu-24.04", "preset": "linux-ci", "setup": "sh scripts/setup.sh"},
-          {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request' || github.ref == 'refs/heads/master') && vars.LARGE_WINDOWS_RUNNER == 'on' && 'windows-8core' || 'windows-2025' }}",
+          {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository || github.ref == 'refs/heads/master') && vars.LARGE_WINDOWS_RUNNER == 'on' && 'windows-8core' || 'windows-2025' }}",
            "preset": "windows-ci", "setup": "pwsh -File scripts/setup.ps1 && pwsh -File scripts/ci-ccache.ps1"}
-          ,{"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request') && vars.LARGE_MACOS_RUNNER == 'on' && 'macos-26-xlarge' || 'macos-26' }}",
+          ,{"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.LARGE_MACOS_RUNNER == 'on' && 'macos-26-xlarge' || 'macos-26' }}",
            "cache": "macos-26", "preset": "macos-ci", "setup": "sh scripts/setup.sh"}
         ]
       quick-matrix: '[]'

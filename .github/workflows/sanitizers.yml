@@ -80,8 +80,9 @@ jobs:
         preset: [linux-asan, linux-tsan]
     name: ${{ matrix.preset }}
     # The larger runner when LARGE_LINUX_RUNNER is on, as ci.yml's build: someone waits for a pull
-    # request, and the sooner master's run is done, the newer the cache that pull requests find.
-    runs-on: ${{ vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04' }}
+    # request, and the sooner master's run is done, the newer the cache that pull requests find. A
+    # pull request from a fork gets the standard one, as in ci.yml.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04' }}
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
