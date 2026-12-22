@@ -250,7 +250,7 @@ internal fun totalText(day: HoursDay, count: HoursCount): String =
 
 @Composable
 private fun Total(day: HoursDay?, count: HoursCount, isToday: Boolean, onToday: () -> Unit) = Row(
-    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp),
+    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
     Arrangement.spacedBy(8.dp),
     Alignment.CenterVertically,
 ) {
@@ -362,11 +362,12 @@ private fun NothingInDay(day: HoursDay, state: BoardState, filter: SessionFilter
 private fun HourHeading(hour: Hour, span: String, spokenSpan: String, onTimes: () -> Unit) = Column(
     Modifier
         .fillMaxWidth()
+        .headingBand()
         .clickable(onClickLabel = stringResource(R.string.hour_times), role = Role.Button, onClick = onTimes)
         .semantics { heading() }
         .heightIn(min = 48.dp)
-        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
-    Arrangement.spacedBy(4.dp),
+        .padding(horizontal = 16.dp, vertical = 8.dp),
+    Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
