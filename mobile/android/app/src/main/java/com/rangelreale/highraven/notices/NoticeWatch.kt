@@ -96,7 +96,7 @@ class NoticeWatch(
     data class Timing(
         /** Before the second try. It doubles with each. */
         val firstWait: Duration = 2.seconds,
-        /** A change of the network, the unlocked screen and the opened app end it early. */
+        /** A change of the network, the screen that turns on and the opened app end it early. */
         val lastWait: Duration = 15.minutes,
         /** A connection that lasted this long starts with the first wait again. */
         val steady: Duration = 1.minutes,

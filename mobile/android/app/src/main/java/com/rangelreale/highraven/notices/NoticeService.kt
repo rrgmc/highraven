@@ -67,7 +67,8 @@ class NoticeService : Service() {
     }
 
     private fun start() {
-        val filter = IntentFilter(DevicePower.WAKE).apply { addAction(Intent.ACTION_USER_PRESENT) }
+        // Not ACTION_USER_PRESENT, which comes from the system's UI: only an exported receiver gets it.
+        val filter = IntentFilter(DevicePower.WAKE).apply { addAction(Intent.ACTION_SCREEN_ON) }
         registerReceiver(signals, filter, RECEIVER_NOT_EXPORTED)
         val watch = notices.newWatch(DevicePower(this)).also { this.watch = it }
         scope.launch {
