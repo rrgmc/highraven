@@ -9,6 +9,7 @@
 #include <QDate>
 
 #include <optional>
+#include <vector>
 
 namespace highraven
 {
@@ -41,6 +42,13 @@ struct HourRow {
 
     bool operator==(const HourRow &) const = default;
 };
+
+// What a day shows: each hour with its sessions under it, and the time of all of them.
+struct HourRows {
+    std::vector<HourRow> rows;
+    qint64 countedSeconds = 0;
+};
+HourRows rowsOf(const HoursDay &day);
 
 // A day's hours, newest first: each with its digest and its working time (docs/collector.md, "Hours
 // and the digest").

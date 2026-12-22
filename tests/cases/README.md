@@ -35,6 +35,8 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `view.json` | `sessions`, in any order; `settings` of the view; `now`; `categories` in my order, when it matters | `count` and `needs_input`, over all that show, and the `list` | `tst_viewcases` |
 | `search.json` | `search`, as it was typed; `session` | whether it is found | `tst_viewcases` |
 | `times.json` | `session`, when it was received (`received_at`), `now` | the seconds of its life until now: `worked`, `waiting`, `idle`, and `background`, which is a part of `worked` | `tst_viewcases` |
+| `hours_settings.json` | `settings` of a view of the hours | what it asks the collector for: `filter` and `count`, whole; and its `columns` | `tst_viewcases` |
+| `hours.json` | `answer`, what the collector gives for a day | `counted_seconds` of the day, and its `hours` | `tst_viewcases` |
 | `text.json` | `text`, which one it is; the rest depends on it | the text | `tst_viewcases` |
 
 The files of the folder `mobile` are for the phone apps alone, so no C++ test runs them:
@@ -68,6 +70,10 @@ The status is read from the session. Without one, or with a kind that is not kno
 
 Sessions, categories and settings are read as in `session.json`: with missing and unknown keys.
 
+### hours.json
+
+`answer` is that of [`GET /hours`](../../docs/protocol.md#what-an-hour-counts). Each of the `hours` has, in order, its heading (`start`, `end`, `counted_seconds`, and `current`, `needs_input`, `stuck` and `ended` when they say something) and its `sessions`, one line each: the `summary`, the `state` and `stuck` when its summary changed in the hour, and all of its times, whichever of them count.
+
 ### text.json
 
 The texts are English, with the days and months of British English ("7 Sept"), whatever the language of the system.
@@ -89,6 +95,7 @@ The texts are English, with the days and months of British English ("7 Sept"), w
 | `background` | `subagents`, `wait_pr`, `background`, as in a session | what goes on |
 | `activity`, `activity_reason` | `entry` of a timeline | what happened; what there is to say of a change of state besides the two states |
 | `agent`, `app` | `agent` | its name, and that of its app |
+| `counted` | `count` of a view of the hours | what counts as time, before "of all sessions together" |
 
 ## Adding a case
 
