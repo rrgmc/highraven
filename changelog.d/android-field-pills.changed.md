@@ -1,0 +1,1 @@
+- In the Android app, the project, machine and account of a session are coloured pills with icons, as on the desktop.
