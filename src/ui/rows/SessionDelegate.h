@@ -1,13 +1,19 @@
 #pragma once
 
 #include "ui/data/SessionListModel.h"
+#include "ui/rows/FieldPills.h"
 #include "ui/rows/RowDelegate.h"
+
+#include <QFont>
+
+#include <optional>
+#include <vector>
 
 namespace highraven
 {
 
-// A line of the session list (docs/design.md, "A session's line"). A wide one has its numbers in
-// columns at the right; a narrow one has them on a second line.
+// A line of the session list (docs/design.md, "A session's line"). A wide one has its pills and
+// numbers in columns at the right; a narrow one has them on a second line.
 class SessionDelegate : public RowDelegate
 {
     Q_OBJECT
@@ -26,8 +32,17 @@ private:
     void arrangeSession(RowDrawing &drawing, const SessionRow &row, int width, bool isNarrow,
                         const RowStyle &style) const;
 
+    // What the columns go by: every row of the list, so that they line up.
+    struct Widest {
+        QFont font;
+        std::vector<FieldPills::Column> fields;
+        bool isContextHigh = false; // of one of them
+    };
+    const Widest &widest(const RowLine &line, const RowStyle &style) const;
+
     const SessionListModel &m_model;
     const CollectorData &m_data;
+    mutable std::optional<Widest> m_widest; // until the rows change
 };
 
 } // namespace highraven
