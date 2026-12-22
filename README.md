@@ -1,33 +1,75 @@
 # High Raven
 
-A desktop dashboard of every AI coding session running across several computers: which ones are working, which are waiting for me, which are done, and what each is about.
+See every AI coding session on all your computers in one window: which ones are waiting for you, which are working, which are done, and what each is about.
 
-Every machine runs a small resident app, the collector, fed by the hooks of Claude Code, OpenAI Codex and Google Antigravity. One of them, the primary, keeps the sessions of all, and a Qt desktop app shows what it holds, as dashboards made of panels. Other agents (Gemini CLI, Cursor) are planned.
+![The High Raven window: a list of sessions by project, with the activity feed beside it](docs/images/dashboard.png)
 
-Status: early, with no release yet. It works for Claude Code on Windows and macOS, and is still being tried out; Codex and Antigravity are new, and were tried on Windows only. The packages for Linux are new too, and not yet tried on a real desktop. [docs/install.md](docs/install.md) says how to install it. To work on it, start at [docs/README.md](docs/README.md): the design is in [docs/design.md](docs/design.md), and the order of work in [docs/milestones.md](docs/milestones.md).
+If you run several sessions of Claude Code, OpenAI Codex or Google Antigravity at once, on one computer or on many, High Raven tells you where you are needed, so you do not have to go from terminal to terminal to find out.
 
-## Build
+## What it does
 
-It needs CMake 3.25, a C++20 compiler (Visual Studio 2022, Xcode, or gcc) and [uv](https://docs.astral.sh/uv/), which the setup script uses to download Qt 6.10.3 into `$QT_ROOT`, or else into `.qt/`.
+- **Shows what depends on you.** A session that asks a question, waits for an approval or has finished its turn stands out from those that are still at work.
+- **Notifies you** when a session has waited for a minute, on the computer that you are using, or on your phone through [ntfy](docs/collector.md#ntfy).
+- **Follows pull requests and checks.** With a read-only token for GitHub or GitLab, each session shows its pull requests, their reviews and their CI.
+- **Keeps the story of each session:** its summaries, its task list, its timeline, the tokens it used, and the hours it worked.
+- **Fits the way you work.** Dashboards are made of panels that you arrange, with filters, groups and categories of your own.
+- **Stays on your computers.** There is no account and no cloud service. Prompts, replies, transcripts and tool output never leave the computer where the session runs. [What does](docs/design.md#security-and-privacy) goes to your own collector: titles, states, one-line summaries, the questions that sessions ask, and the like.
 
-```sh
-scripts/setup.sh        # on Windows: powershell -File scripts/setup.ps1
-cmake --preset macos    # or windows, linux
-cmake --build --preset macos
-ctest --preset macos
-```
+## Screenshots
 
-With [go-task](https://taskfile.dev), `task test` does all of it, and `task run` starts a test copy that keeps its files in the build folder. `task linux` builds and tests in a Linux container, and `task linux-package` makes the Linux archives in one.
+The details of a session, with its pull requests, tasks and timeline:
 
-### The Android app
+![The details window of one session](docs/images/details.png)
 
-It is in `mobile/android`, and shows the sessions of a collector that it is paired with, their details, and its notifications. It needs a JDK, 21 as in CI, with `JAVA_HOME` set to it, and the Android SDK, from Android Studio or its command line tools. `task android` tests, checks and builds it, and finds the SDK where Android Studio puts it. Without go-task, set `ANDROID_HOME`, or `sdk.dir` in `mobile/android/local.properties`, and run this in `mobile/android`:
+The same dashboard in the dark theme:
 
-```sh
-./gradlew testDebugUnitTest lintDebug assembleDebug
-```
+![The dashboard in the dark theme](docs/images/dashboard-dark.png)
 
-The APK is then `app/build/outputs/apk/debug/app-debug.apk`.
+The sessions in these pictures are invented.
+
+## Install
+
+Download the file for your system from the [latest release](https://github.com/rrgmc/highraven/releases/latest):
+
+| System | File |
+|---|---|
+| Windows 10 (1809) or newer, 64 bits | `highraven-<version>-windows-x64.exe` |
+| macOS 13 or newer, Apple silicon or Intel | `highraven-<version>-macos.pkg` |
+| Linux with a desktop, x86-64 | `highraven-<version>-linux-x86_64.tar.gz` |
+| Linux server or WSL, x86-64 | `highraven-collector-<version>-linux-x86_64.tar.gz`, or the [container](docs/install.md#the-collector-in-a-container) |
+
+The Windows installer is not signed yet, so SmartScreen warns about it: choose **More info**, then **Run anyway**. An app for Android 14 or newer comes with the first release after 0.6.0.
+
+The [installation guide](docs/install.md) has every step for each system, and how to upgrade and remove it.
+
+## Get started
+
+High Raven has two apps: **High Raven**, the window with the dashboards, and **High Raven Collector**, which runs beside the clock or in the menu bar and follows the sessions.
+
+1. **Choose where the sessions are kept.** On the computer that is always on, or your only one, open **Settings…** in the menu of the collector's icon and choose **Primary** on the page **Role**.
+2. **Connect your agents.** On the page **Coding Agents** of the same window, pick the folder of each agent and press **Install Hooks**. Codex then asks you to [trust them once](docs/install.md#the-hooks). Sessions that already run take part from their next start.
+3. **Open High Raven.** Your sessions show as they start.
+4. **Add your other computers.** Install it there too, and leave **Sends only** as their role. Choose **Pair a Machine…** on the first computer and **Connect to a Collector…** on the other, and confirm on both that they show the same number.
+5. **Add pull requests and checks**, if you want them: [give the collector a token](docs/install.md#pull-requests-and-checks) for GitHub or GitLab.
+
+For a laptop that leaves home, a second home, or a move to another computer, see [the guide](docs/install.md#a-laptop-away-from-home).
+
+## What works today
+
+High Raven is young, and still changes from release to release.
+
+| | |
+|---|---|
+| Claude Code | works on Windows and macOS |
+| OpenAI Codex, Google Antigravity | new, tried on Windows only |
+| Linux desktop | new, not yet tried on a real one |
+| Gemini CLI, Cursor | planned |
+
+The [changelog](CHANGELOG.md) says what each release brought. Found a problem, or miss something? [Open an issue](https://github.com/rrgmc/highraven/issues).
+
+## For developers
+
+[Building High Raven](docs/building.md) says how to build and test it, and the [documents](docs/README.md) describe its design.
 
 ## License
 
