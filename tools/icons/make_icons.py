@@ -7,7 +7,8 @@ Run it to update the icons, and commit what it writes; the build does not run it
 versions in licenses/icons.txt up to date. docs/pills.md says what the fields are.
 
 Every shape becomes path data, so that a program needs no SVG reader. The flags of arcs are written
-apart ("0 0 1 5 5" for "0 015 5"), since not every reader of path data takes them joined.
+apart ("0 0 1 5 5" for "0 015 5"), since not every reader of path data takes them joined. Every path
+begins with an absolute move, since the shapes of an icon are joined into one.
 """
 
 import re
@@ -27,8 +28,8 @@ def number(value):
     return "0" if text == "-0" else text
 
 
-def with_plain_arcs(data):
-    """The same path, with a space around every flag of an arc. The numbers stay as they are."""
+def plain(data):
+    """The same path, to be joined to another, with a space around every flag of an arc."""
     out = []
     at = 0
     while data[at:].strip():
@@ -51,6 +52,12 @@ def with_plain_arcs(data):
             at = found.end()
         if not numbers or len(numbers) % count:
             raise ValueError(f"{command} has {len(numbers)} numbers")
+        if command == "m" and not out:
+            # The first move is absolute whatever its letter, but what follows it is relative.
+            out.append("M" + " ".join(numbers[:2]))
+            if len(numbers) == 2:
+                continue
+            command, numbers = "l", numbers[2:]
         out.append(command + " ".join(numbers))
     return "".join(out)
 
@@ -79,7 +86,7 @@ def path_of(shape, attributes):
         return float(attributes[name]) if name in attributes else default
 
     if shape == "path":
-        return with_plain_arcs(attributes["d"])
+        return plain(attributes["d"])
     if shape == "circle":
         return ellipse(value("cx"), value("cy"), value("r"), value("r"))
     if shape == "ellipse":
@@ -88,8 +95,10 @@ def path_of(shape, attributes):
         return rectangle(value("x"), value("y"), value("width"), value("height"),
                          value("rx", None), value("ry", None))
     if shape == "line":
-        return (f"M{number(value('x1'))} {number(value('y1'))}"
-                f"L{number(value('x2'))} {number(value('y2'))}")
+        start = f"M{number(value('x1'))} {number(value('y1'))}"
+        end = f"L{number(value('x2'))} {number(value('y2'))}"
+        # The round pen makes a dot of a line with no length, but not every reader draws one.
+        return start + ("h.01" if start[1:] == end[1:] else end)
     if shape in ("polyline", "polygon"):
         points = NUMBER.findall(attributes["points"])
         return "M" + " ".join(points) + ("Z" if shape == "polygon" else "")

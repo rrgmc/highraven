@@ -32,7 +32,7 @@ What is built:
 
 What is not:
 
-2. The collector's part: the table, the request that reads and changes looks, the shared settings and the copying to a secondary. Until then nothing in the app offers **Customize…**.
+2. The collector's part: the table, the request that reads and changes looks, the shared settings and the copying to a secondary. Until then nothing in the app offers **Customize…**, and the pills drawn for a notification (`NoticeStrip`) get no looks.
 3. Android: showing the looks, and changing them, which a [viewer](mobile.md#what-a-viewer-may-do) may not do yet.
 
 ## The icon set
@@ -43,7 +43,7 @@ What is not:
 python3 tools/icons/make_icons.py <favdir>/resources/actionicons/icons.tsv
 ```
 
-Every shape is turned into SVG path data, which Qt and Compose both draw. Each line is one icon, with tabs between the fields:
+Every shape is turned into SVG path data, which Qt and Compose both draw. A path begins with an absolute move, as the shapes of an icon are joined. Each line is one icon, with tabs between the fields:
 
 | Field | What |
 |---|---|
