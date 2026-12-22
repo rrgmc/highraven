@@ -15,7 +15,7 @@ class TimelineTest {
     private fun entry(number: Int, kind: ActivityKind = ActivityKind.State) =
         Activity(cursor = "$number", time = start.plusSeconds(60L * number), kind = kind, state = SessionState.Working)
 
-    private fun page(numbers: IntProgression, more: String = "", isStartCut: Boolean = false) =
+    private fun page(numbers: Iterable<Int>, more: String = "", isStartCut: Boolean = false) =
         SessionHistory(ActivityPage(numbers.map { entry(it) }, more), isStartCut)
 
     private val Timeline.cursors get() = entries.map { it.cursor.toInt() }
@@ -34,6 +34,14 @@ class TimelineTest {
         val again = loaded.withNewest(page(11 downTo 8, more = "8"))
         assertEquals((11 downTo 4).toList(), again.cursors)
         assertEquals("4", again.more)
+    }
+
+    /** A late event writes the entries of its session anew. */
+    @Test
+    fun whatTheNewestPageNoLongerHasIsGone() {
+        val loaded = Timeline().withNewest(page(9 downTo 7, more = "7")).withOlder(page(6 downTo 4))
+        assertEquals(listOf(10, 9, 7, 6, 5, 4), loaded.withNewest(page(listOf(10, 9, 7, 6), more = "6")).cursors)
+        assertEquals(listOf(9, 7), Timeline().withNewest(page(9 downTo 7)).withNewest(page(listOf(9, 7))).cursors)
     }
 
     /** With a hole between them, what is below it would have no way to be filled. */
