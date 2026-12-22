@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- paintLargeUi of src/platform/gui/AppPicture.cpp, in its units: a tile of 512, made small enough
+     that the raven stays inside every launcher's shape. The summit goes on to the edges. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.13"
+        android:scaleY="0.13"
+        android:translateX="20.72"
+        android:translateY="20.72">
+        <path
+            android:fillColor="#FFD27A"
+            android:pathData="M140,214a150,150 0,1 1,300 0a150,150 0,1 1,-300 0z" />
+        <path
+            android:fillColor="#12162B"
+            android:pathData="M-200,680L66,470L128,440L168,450L252,388L306,432L352,424L430,470L752,680z" />
+        <path
+            android:fillColor="#12162B"
+            android:pathData="M52,384L190,246C200,182 240,138 294,138C322,138 342,148 355,166C392,168 424,184 442,216C444,222 439,225 434,222C410,209 384,209 358,218C362,232 358,240 360,250C356,300 322,342 272,356L277,396L260,396L251,361L236,362L243,399L226,403L214,360C200,358 188,354 178,348L82,410L86,388L62,400L68,378z" />
+        <path
+            android:pathData="M204,262C218,298 206,330 150,358"
+            android:strokeWidth="9"
+            android:strokeColor="#3A4A94"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#FFD27A"
+            android:pathData="M305,180a11,11 0,1 1,22 0a11,11 0,1 1,-22 0z" />
+    </group>
+</vector>

@@ -1,6 +1,6 @@
 # Phone and tablet apps
 
-Status: design, written 2026-12-19 and brought up to date on 2026-12-22, for [M12](milestones.md#m12-phone-and-tablet-apps). No app is built yet, only the V0 probes and, in the collector, [the viewer](#v1-primary): how one pairs and what it may do. What this changes in the [protocol](protocol.md) and the [collector](collector.md) goes into those documents when it is built.
+Status: design, written 2026-12-19 and brought up to date on 2026-12-22, for [M12](milestones.md#m12-phone-and-tablet-apps). Built so far: the V0 probes, in the collector [the viewer](#v1-primary), which is how one pairs and what it may do, and the empty Android app ([V2](#v2-android-the-first-apk), item 1). What this changes in the [protocol](protocol.md) and the [collector](collector.md) goes into those documents when it is built.
 
 Two native apps, one for Android and one for iOS, that show the sessions of a primary collector on a phone or a tablet. They are **viewers**: they report nothing, and no session runs on them.
 
@@ -23,15 +23,18 @@ What was seen on real devices is in [platforms.md](platforms.md#phones-and-table
 | While I am at a computer | A setting of the collector: [always, or only when away](#only-when-away) | Decided |
 | Installing on iOS | From Xcode, on one's own devices. No TestFlight and no App Store | Decided |
 | When | V0 soon, as it could change the design. The rest after the first version | Decided |
-| Interface toolkits | Jetpack Compose and SwiftUI | Proposed |
+| Interface toolkit on Android | Jetpack Compose | Decided |
+| Interface toolkit on iOS | SwiftUI | Proposed |
 | First APK | Pairing, Now, a first view of the sessions, the details, and the notifications with their service. The rest of the phone app follows in later ones | Decided |
 | Wide layouts on Android | After iOS, since the real tablet is an iPad. Until then a wide window has the phone's layout | Decided |
 | A [new primary](one-app.md#when-the-primary-is-gone-for-good) | The phone pairs again with it, by its code. It has no events to lose | Decided |
 | Tokens for GitHub and GitLab | A phone may get them, [as a paired computer's UI does](protocol.md#the-tokens-for-a-paired-computer): read only, not from a secondary, and in memory alone | Decided |
 | Pairing | A QR code says where the primary is and which key it has; then the same six digits and two yeses as [any machine](design.md#pairing-a-machine) | Decided |
-| Collector shown | Chosen by hand, and kept | Proposed |
-| Oldest systems | Android 10 and iOS 17 | Proposed |
-| Place in the repository | `mobile/android` and `mobile/ios` | Proposed |
+| Collector shown | Chosen by hand, and kept | Decided |
+| Oldest Android | Android 14 | Decided |
+| Oldest iOS | iOS 17 | Proposed |
+| Place of the Android app | `mobile/android` | Decided |
+| Place of the iOS app | `mobile/ios` | Proposed |
 | Order | Android's phone app, iOS with the wide layouts, then those on Android | Decided |
 
 ## Why no dashboards
@@ -278,7 +281,7 @@ Done when a test client pairs as a viewer and is refused everything in the right
 
 ### V2 Android, the first APK
 
-1. **The project** in `mobile/android`: Compose, the pinned versions of the probe, the version from the repository's tag, `task android`, and a job in CI that runs only for this folder and `tests/cases`, on Linux. It is in `components` of `.github/personal-rules.yml`, so a change here builds no C++.
+1. **The project** in `mobile/android`: Compose, the pinned versions of the probe, the version from the repository's tag, `task android`, and a job in CI that runs only for this folder and `tests/cases`, on Linux. It is in `components` of `.github/personal-rules.yml`, so a change here builds no C++. **Built** (December 2026): it opens on Now and Views, which say that it is not paired yet. Its application ID is `com.rangelreale.highraven`, as on macOS, and cannot change after a release.
 2. **The meaning,** in plain Kotlin with no Android: the wire types, filter, groups, order and texts, against the shared cases.
 3. **The connection and pairing:** the client that accepts one key, the live stream, the last copy on disk, the token under a key of the Keystore, the permission for the local network with its explanation, the scanner, the digits, and a typed address. The scanner uses a free library, since Google's own is not free software.
 4. **Now, the first view and the details:** the cards, the short rows, "By project" with its rows and groups, search, the timeline, the links, and **Open in Claude**. What depends on me and the order of the cards are shared cases too.

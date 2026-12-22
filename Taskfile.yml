@@ -128,6 +128,28 @@ tasks:
       - docker build -t highraven-collector -f packaging/linux/Dockerfile.collector {{.LINUX_PACKAGE}}
       - bash packaging/linux/check-container.sh highraven-collector {{.LINUX_PACKAGE}}
 
+  android:
+    desc: 'Test, lint and build the Android app, as CI does (or: task android -- installDebug)'
+    dir: mobile/android
+    vars:
+      USUAL_SDK: '{{if eq OS "windows"}}{{.LOCALAPPDATA}}/Android/Sdk{{else if eq OS "darwin"}}{{.HOME}}/Library/Android/sdk{{else}}{{.HOME}}/Android/Sdk{{end}}'
+      JAVA: '{{if .JAVA_HOME}}{{.JAVA_HOME}}/bin/java{{else}}java{{end}}'
+    env:
+      ANDROID_HOME: '{{.ANDROID_HOME | default .ANDROID_SDK_ROOT | default .USUAL_SDK | replace "\\" "/"}}'
+    preconditions:
+      - sh: test -f local.properties || test -d "$ANDROID_HOME"
+        msg: |-
+          The Android SDK was not found in {{.ANDROID_HOME | default .ANDROID_SDK_ROOT | default .USUAL_SDK}}.
+          Install Android Studio or the command line tools (https://developer.android.com/studio), or set ANDROID_HOME.
+      - sh: case "$("{{.JAVA | replace "\\" "/"}}" -version 2>&1)" in *'version "'1[7-9]* | *'version "'[2-9][0-9]*) true ;; *) false ;; esac
+        msg: |-
+          Gradle needs a JDK of version 17 or later, and CI uses 21: {{.JAVA}} is none.
+          Install one (https://adoptium.net), and set JAVA_HOME to its folder.
+    cmds:
+      - >-
+        {{if eq OS "windows"}}cmd /c '.\gradlew.bat'{{else}}./gradlew{{end}}
+        {{.CLI_ARGS | default "testDebugUnitTest lintDebug assembleDebug"}}
+
   format:
     desc: Format the C++ code with clang-format (from the PATH, or CLANG_FORMAT)
     cmds:

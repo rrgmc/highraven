@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">High Raven</string>
+    <string name="place_now">Now</string>
+    <string name="place_views">Views</string>
+    <string name="not_paired_title">Not paired yet</string>
+    <string name="not_paired_now">What waits for you shows here once this device is paired with a collector.</string>
+    <string name="not_paired_views">Your views of the sessions show here once this device is paired with a collector.</string>
+</resources>

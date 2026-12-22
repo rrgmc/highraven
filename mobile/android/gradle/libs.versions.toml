@@ -1,0 +1,22 @@
+# Pinned on purpose: do not raise a version as a side effect of other work.
+[versions]
+agp = "9.4.1"
+# The Kotlin that this AGP brings. The Compose compiler has to be the same version.
+kotlin = "2.2.10"
+# The last ones that compile against Android 37.0: later ones ask for 37.1.
+composeBom = "2026.09.00"
+activityCompose = "1.12.4"
+junit = "4.13.2"
+
+[libraries]
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
+androidx-compose-ui = { module = "androidx.compose.ui:ui" }
+androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
+androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
+junit = { module = "junit:junit", version.ref = "junit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
