@@ -135,6 +135,7 @@ A turn can end by asking me something, and no hook says so. Three ways to see it
 
 - **The Desktop app's next-step box.** The app fills it with the tool `mcp__ccd_turn__wrap_up`, whose `ask` input is the question. Its `PostToolUse` carries it, and the turn's `Stop` follows. In 21 cases the `Stop` came 2.5 to 16.7 s after, never before; hooks overlap, though, so the watcher holds a `Stop` for 300 ms.
 - **`AskUserQuestion`** waits behind a `PermissionRequest`, whose input has the questions. A `permission_prompt` with no question follows about 6 s later and must not clear it.
+- **`ExitPlanMode`** asks to approve a plan, and is taken to wait behind a `PermissionRequest` in the same way. Not yet seen in a real hook.
 - **The command line has no box.** Take the reply's last line that is not empty: when it ends in "?" once the Markdown emphasis is trimmed, its last sentence is the question. A reply that ends in a code block asks nothing. A closing "?" that expects no answer shows as a question too; that is accepted.
 
 The app's box wins when both are there.

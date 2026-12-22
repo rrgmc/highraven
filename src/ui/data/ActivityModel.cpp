@@ -238,8 +238,8 @@ QVariant ActivityModel::data(const QModelIndex &index, int role) const
     if (m_shows == Shows::Notices) {
         const QString text = u"%1 %2, %3"_s.arg(texts::clock(row->entry.time), row->entry.title,
                                                 texts::notice(row->entry));
-        const QString about = row->entry.question.isEmpty() ? statusReason(row->entry.status)
-                                                            : row->entry.question.simplified();
+        const QString asked = askedText(row->entry.reason, row->entry.question).simplified();
+        const QString about = asked.isEmpty() ? statusReason(row->entry.status) : asked;
         return about.isEmpty() ? text : text + u": "_s + about;
     }
     return u"%1 %2, %3 %4"_s.arg(texts::clock(row->entry.time), row->entry.title,

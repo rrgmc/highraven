@@ -572,7 +572,9 @@ void SessionQueues::addTurnEnd(Event &event, const CachedSession &session,
                             .message = session.question,
                             .tool = {},
                             .subagentId = {},
-                            .canWait = session.questionCanWait && !session.questionOpen};
+                            .canWait = session.questionCanWait && !session.questionOpen,
+                            .options = session.options,
+                            .questions = session.questions};
     // A watch is one only while it runs, so it ends with the turn that it was left by.
     event.waitPr = waitedFor(session.waits + watches);
 }

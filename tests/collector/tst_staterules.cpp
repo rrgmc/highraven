@@ -40,6 +40,13 @@ Event askingMeanwhile()
     return event;
 }
 
+Event planned()
+{
+    Event event = an(EventType::InputRequired);
+    event.needs = Needs{QString::fromLatin1(kReasonPlan), {}, u"ExitPlanMode"_s, {}};
+    return event;
+}
+
 Event startedBy(const QString &source)
 {
     Event event = an(EventType::SessionStart);
@@ -123,6 +130,8 @@ void StateRulesTest::leadsTo_data()
     row("a question is asked", asking(InputRequired, u"Which?"_s), in(State::Working),
         State::NeedsInput);
     row("a plain notice after a question", asking(InputRequired, {}), asked(), nothing);
+    row("a plan is to be approved", planned(), in(State::Working), State::NeedsInput);
+    row("a plain notice after a plan", asking(InputRequired, {}), asked(), nothing);
     row("another question after a question", asking(InputRequired, u"Then?"_s), asked(),
         State::NeedsInput);
     row("a turn ends with a question", asking(TurnEnd, {}), in(State::Working, 1, true),

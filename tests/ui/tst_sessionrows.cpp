@@ -271,6 +271,22 @@ private slots:
         QVERIFY(!partOf(calm, isText).colour.isValid());
         QVERIFY(partOf(calm, isText).toolTip.contains("This can wait"));
 
+        // The answers follow it, and a plan has no question of its own.
+        session.state = SessionState::NeedsInput;
+        session.needs->options = {"Now", "Later"};
+        session.needs->questions = 2;
+        const RowDrawing choice = arranged();
+        const auto hasText = [](const RowDrawing &drawing, const QString &text) {
+            return std::ranges::any_of(drawing.parts,
+                                       [&](const RowPart &part) { return part.text == text; });
+        };
+        QVERIFY(hasText(choice, "Merge it? (1 of 2)"));
+        QVERIFY(hasText(choice, QStringLiteral("Now · Later")));
+        QCOMPARE(choice.height, urgent.height);
+        session.needs = Needs{};
+        session.needs->reason = kReasonPlan;
+        QVERIFY(hasText(arranged(), "Plan to approve"));
+
         session.needs.reset();
         QVERIFY(arranged().height < calm.height);
     }

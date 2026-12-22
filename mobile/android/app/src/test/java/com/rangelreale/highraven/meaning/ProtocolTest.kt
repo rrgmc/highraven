@@ -61,7 +61,7 @@ class ProtocolTest {
             "notice",
             """
             {"id": 5000000000, "kind": "pr_blocked", "time": "2026-12-18T10:30:00.000Z", "session": "claude:s1",
-             "title": "Add a cart", "project": "example/shop", "machine": "laptop", "question": "Which one?",
+             "title": "Add a cart", "project": "example/shop", "machine": "laptop", "question": "Which one?", "reason": "question",
              "status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"},
              "wait_event_id": "e1", "claim": true}
             """,
@@ -69,7 +69,7 @@ class ProtocolTest {
         assertEquals(
             Notice(
                 5_000_000_000, "pr_blocked", Instant.parse("2026-12-18T10:30:00Z"), "claude:s1", "Add a cart",
-                "example/shop", "laptop", "Which one?",
+                "example/shop", "laptop", "Which one?", "question",
                 SessionStatus(StatusKind.PullBlocked, StatusReason.Conflict, "https://github.com/example/shop/pull/8"),
             ),
             notice,

@@ -8,6 +8,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import com.rangelreale.highraven.R
+import com.rangelreale.highraven.meaning.CategorySource
 import com.rangelreale.highraven.meaning.LinkKind
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionState
@@ -38,6 +39,17 @@ internal fun sinceText(since: Instant?, now: Instant): String {
 
 internal fun isJustNow(then: Instant, now: Instant): Boolean = Duration.between(then, now).seconds < 60
 
+/** "Client work (the project's default)" */
+@Composable
+internal fun categoryText(session: Session): String {
+    val category = session.category
+    return when {
+        category.id == 0L -> Texts.UNCATEGORIZED
+        category.source == CategorySource.Project -> stringResource(R.string.about_category_default, category.name)
+        else -> category.name
+    }
+}
+
 /** What it asks of me. Null when it asks nothing. */
 @Composable
 internal fun askText(session: Session): String? {
@@ -46,11 +58,18 @@ internal fun askText(session: Session): String? {
         session.state == SessionState.Error -> stringResource(R.string.turn_failed)
         session.state != SessionState.NeedsInput && !session.asksMeanwhile -> null
         needs == null -> stringResource(R.string.wants_something)
+        needs.message.isNotEmpty() && needs.questions > 1 ->
+            stringResource(R.string.question_of_several, needs.message, needs.questions)
         needs.message.isNotEmpty() -> needs.message
+        needs.isPlan -> stringResource(R.string.plan_to_approve)
         needs.tool.isEmpty() -> stringResource(R.string.wants_something)
         else -> stringResource(if (session.mayNeedInput) R.string.may_want_tool else R.string.wants_tool, needs.tool)
     }
 }
+
+/** The names of the answers that its question offers. */
+internal fun answersOf(session: Session): List<String> =
+    session.needs?.options.orEmpty().takeIf { session.state == SessionState.NeedsInput || session.asksMeanwhile }.orEmpty()
 
 /** What waits for me about a pull request or a branch. Null for a status without a trouble. */
 @Composable

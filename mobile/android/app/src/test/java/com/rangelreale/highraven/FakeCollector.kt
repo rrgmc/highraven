@@ -37,6 +37,12 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     /** Of pairing, as "start" and "reveal". */
     val steps = CopyOnWriteArrayList<String>()
     val following = CopyOnWriteArrayList<String>()
+
+    /** What was asked to change, as "archived {"archived":true}". */
+    val changes = CopyOnWriteArrayList<String>()
+
+    /** What a change is answered. */
+    @Volatile var changed: () -> MockResponse = { MockResponse(204) }
     val lastEventIds = CopyOnWriteArrayList<String?>()
     val viewerToken = "hrv_" + "v".repeat(43)
 
@@ -108,6 +114,11 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
                 val now = sessions
                 beforeSessions()
                 json(200, now)
+            }
+            "/sessions/claude:1/archived", "/sessions/claude:1/category" -> {
+                check(request.method == "PUT") { asked.last() }
+                changes += "${path.substringAfterLast('/')} $body"
+                changed()
             }
             "/sessions/claude:1" -> json(200, """{"id": "claude:1", "title": "One, asked for", "state": "working"}""")
             "/sessions/claude:1/history" -> json(200, """{"entries": [{"cursor": "7", "kind": "start"}], "more": "7"}""")

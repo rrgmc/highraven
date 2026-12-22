@@ -19,6 +19,8 @@ data class Notice(
     val machine: String = "",
     /** When the session waits on one. */
     val question: String = "",
+    /** What the session waits for, as [Needs.reason] has it. */
+    val reason: String = "",
     /** For the kinds that tell of it: which pull request, and why. */
     val status: SessionStatus = SessionStatus(),
 ) {
@@ -33,6 +35,7 @@ data class Notice(
             json.text("project"),
             json.text("machine"),
             json.text("question"),
+            json.text("reason"),
             SessionStatus.fromJson(json.obj("status")),
         )
     }

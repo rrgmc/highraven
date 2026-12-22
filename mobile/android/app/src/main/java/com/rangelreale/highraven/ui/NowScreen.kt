@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -121,9 +122,10 @@ private fun NothingDepends(state: BoardState, search: SessionSearch, now: Instan
 
 @Composable
 internal fun SessionCard(session: Session, others: Collection<Session>, now: Instant, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = CardDefaults.shape
     Card(
-        onClick = onOpen,
-        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+        modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).clip(shape).clicks(sessionClicks(session, onOpen)),
+        shape,
         colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -136,7 +138,9 @@ internal fun SessionCard(session: Session, others: Collection<Session>, now: Ins
             Text(titleOf(session), style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
             val why = cardText(session, now)
             if (why.isNotEmpty()) Text(why, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            answersOf(session).takeIf { it.isNotEmpty() }?.let { SmallText(it.joinToString(" · "), maxLines = 3) }
             SmallText(listOf(session.project, session.machine).filter { it.isNotEmpty() }.joinToString(" · "), maxLines = 2)
+            ChangeUnderWay(session)
             CardButtons(session, others)
         }
     }
@@ -179,7 +183,7 @@ private fun ShortRow(session: Session, onOpen: () -> Unit, modifier: Modifier = 
     Row(
         modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = stringResource(R.string.open_details), onClick = onOpen)
+            .clicks(sessionClicks(session, onOpen))
             .heightIn(min = 56.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -190,6 +194,7 @@ private fun ShortRow(session: Session, onOpen: () -> Unit, modifier: Modifier = 
             Text(titleOf(session), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             SmallText(text(), maxLines = 2)
             session.statusAfterWork?.let { AfterWorkBadge(it) }
+            ChangeUnderWay(session)
         }
     }
 }

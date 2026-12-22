@@ -22,6 +22,9 @@ QString noticeTitle(const Notice &notice);
 QString noticeBody(const Notice &notice);
 // The second line without the place: the question, or which pull request it is about and why.
 QString noticeAbout(const Notice &notice);
+// What a session asks: its question, or that it has a plan to approve. Empty for any other wait.
+// `reason` is as in Needs.
+QString askedText(const QString &reason, const QString &question);
 // "example/shop, laptop".
 QString noticePlace(const Notice &notice);
 // What a status is about: "#8: conflict", "fix-login: not pushed". Empty when there is nothing to

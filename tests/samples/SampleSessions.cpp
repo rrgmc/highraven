@@ -164,6 +164,7 @@ QList<Event> events(Time now)
                            u"pull request stays small?"_s,
                            {},
                            {}};
+        asks.needs->options = {u"Change it too"_s, u"Leave it, open an issue"_s};
     }
     {
         Maker made(

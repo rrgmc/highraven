@@ -245,6 +245,8 @@ void SessionCacheTest::survivesARestart()
         session.lastEventId = u"abc"_s;
         session.record(prompt(u"build it"_s), 5);
         session.record(wrapUp(u"Merge it?"_s), 5);
+        session.options = {u"Yes"_s, u"Not now"_s};
+        session.questions = 3;
         session.record(autoMerge(true), 5);
         session.record(stop(u"built"_s), 5);
         session.touch({u"/shop"_s}, kMorning);
@@ -268,6 +270,8 @@ void SessionCacheTest::survivesARestart()
     QVERIFY(session);
     QCOMPARE(session->prompts, QStringList{u"build it"_s});
     QCOMPARE(session->question, u"Merge it?"_s);
+    QCOMPARE(session->options, (QStringList{u"Yes"_s, u"Not now"_s}));
+    QCOMPARE(session->questions, 3);
     QCOMPARE(session->waits.size(), 1);
     QCOMPARE(session->repositories, (QList<CachedSession::Repository>{{u"/shop"_s, kMorning}}));
     QCOMPARE(session->summaryByHand, kMorning);

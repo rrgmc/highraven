@@ -1,6 +1,5 @@
 package com.rangelreale.highraven.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,7 +48,7 @@ internal fun SessionRow(session: Session, settings: SessionListSettings, now: In
     Column(
         modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = stringResource(R.string.open_details), onClick = onOpen)
+            .clicks(sessionClicks(session, onOpen))
             .edge(edgeOf(session))
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -73,6 +72,7 @@ internal fun SessionRow(session: Session, settings: SessionListSettings, now: In
         Doing(session, settings, now)
         Place(session, settings)
         if (settings.repositories) RepoBriefLine(session, now)
+        ChangeUnderWay(session)
     }
 }
 
@@ -108,7 +108,7 @@ internal fun Age(then: Instant?, now: Instant) {
 /** The question, else the step that it works on, else the summary. */
 @Composable
 private fun Doing(session: Session, settings: SessionListSettings, now: Instant) {
-    val question = session.needs?.message.orEmpty()
+    val question = session.needs?.takeIf { it.message.isNotEmpty() || it.isPlan }?.let { askText(session) }.orEmpty()
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val step = if (settings.tasks) stepText(session, now) else null
     val (text, colour) = when {
