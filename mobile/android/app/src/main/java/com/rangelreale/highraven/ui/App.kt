@@ -10,6 +10,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -17,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rangelreale.highraven.HighRaven
 import com.rangelreale.highraven.PairingState
@@ -26,14 +29,16 @@ import com.rangelreale.highraven.connection.PairingTarget
 import com.rangelreale.highraven.meaning.PairingLink
 import com.rangelreale.highraven.meaning.ReadLink
 import com.rangelreale.highraven.meaning.readPairingLink
+import com.rangelreale.highraven.notices.SessionToOpen
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** What is over the board, if anything. */
-private enum class Over { Nothing, Collectors, Pair, Scan, Network }
+private enum class Over { Nothing, Collectors, Pair, Scan, Network, NoticeQuestion, Notices, Licenses }
 
 /** Every screen, and the ways between them. */
 @Composable
-fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit) {
+fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, tapped: SessionToOpen?, onTapTaken: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val activity = LocalActivity.current
@@ -45,6 +50,7 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit) {
 
     var over by rememberSaveable { mutableStateOf(Over.Nothing) }
     var offered by rememberSaveable { mutableStateOf<String?>(null) }
+    var taps by rememberSaveable { mutableIntStateOf(0) }
     var isCameraRefused by rememberSaveable { mutableStateOf(false) }
 
     fun mayUseCamera() = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -69,6 +75,21 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit) {
         }
     }
 
+    LaunchedEffect(tapped) {
+        if (tapped == null) return@LaunchedEffect
+        // It may have been removed meanwhile, and another app can send this too.
+        val collectorsNow = app.collectors.state.first { it.isLoaded }
+        if (collectorsNow[tapped.collector] != null) {
+            if (collectorsNow.shown?.fingerprint != tapped.collector) app.collectors.show(tapped.collector)
+            app.pairing.close()
+            offered = null
+            over = Over.Nothing
+            taps++ // to Now, where Back leads from a session
+            // Here the details of tapped.sessionId open, once there are any (V2, item 4).
+        }
+        onTapTaken() // last, as it ends this
+    }
+
     val actions = object : PairActions {
         override fun scan() {
             offered = null
@@ -80,9 +101,11 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit) {
         override fun deny() = app.pairing.deny()
 
         override fun close() {
+            // With a collector there is something to tell of, so this is the moment to ask.
+            val mayAsk = pairing is PairingState.Paired && !app.notices.system.mayShow() && !app.notices.memory.wasOffered
             app.pairing.close()
             offered = null
-            over = Over.Nothing
+            over = if (mayAsk) Over.NoticeQuestion else Over.Nothing
         }
 
         override fun again() {
@@ -96,24 +119,27 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit) {
         when (over) {
             Over.Pair -> actions.close()
             Over.Scan -> over = Over.Pair
+            Over.Notices, Over.Licenses -> over = Over.Collectors
             else -> over = Over.Nothing
         }
     }
 
     when (over) {
-        Over.Nothing -> Shell(
-            board,
-            ShellActions(
-                onCollectors = { over = Over.Collectors },
-                onPair = { over = Over.Pair },
-                onScan = {
-                    over = Over.Pair
-                    openCamera()
-                },
-                onAllow = { over = Over.Network },
-            ),
-            messages,
-        )
+        Over.Nothing -> key(taps) {
+            Shell(
+                board,
+                ShellActions(
+                    onCollectors = { over = Over.Collectors },
+                    onPair = { over = Over.Pair },
+                    onScan = {
+                        over = Over.Pair
+                        openCamera()
+                    },
+                    onAllow = { over = Over.Network },
+                ),
+                messages,
+            )
+        }
         Over.Collectors -> CollectorsScreen(
             collectors,
             onShow = { scope.launch { app.collectors.show(it.fingerprint) } },
@@ -127,7 +153,16 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit) {
             onPair = { over = Over.Pair },
             onBack = { over = Over.Nothing },
             messages = messages,
-        )
+        ) {
+            NoticesLine(app.notices) { over = Over.Notices }
+            MoreLine(stringResource(R.string.licenses), stringResource(R.string.licenses_about)) { over = Over.Licenses }
+        }
+        Over.NoticeQuestion -> NoticeQuestion(app.notices) { isRefused ->
+            over = Over.Nothing
+            if (isRefused) scope.launch { messages.showSnackbar(resources.getString(R.string.notices_later)) }
+        }
+        Over.Notices -> NoticesPage(app.notices, onBack = { over = Over.Collectors })
+        Over.Licenses -> LicensesPage(onBack = { over = Over.Collectors })
         Over.Scan -> ScanScreen(
             onRead = {
                 over = Over.Pair

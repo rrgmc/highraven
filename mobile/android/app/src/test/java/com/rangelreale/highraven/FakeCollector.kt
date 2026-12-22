@@ -38,6 +38,9 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     val steps = CopyOnWriteArrayList<String>()
     val following = CopyOnWriteArrayList<String>()
     val lastEventIds = CopyOnWriteArrayList<String?>()
+
+    /** What was asked for with each stream: "only=notices", or null for all of it. */
+    val streamQueries = CopyOnWriteArrayList<String?>()
     val viewerToken = "hrv_" + "v".repeat(43)
 
     // What the test wants it to be.
@@ -93,6 +96,7 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
         return when (path) {
             "/stream" -> {
                 lastEventIds += request.headers["Last-Event-ID"]
+                streamQueries += request.url.query
                 val stream = FakeStream()
                 everyStream += stream
                 streams += stream

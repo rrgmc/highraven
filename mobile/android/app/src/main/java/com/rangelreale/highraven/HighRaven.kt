@@ -10,11 +10,13 @@ import com.rangelreale.highraven.connection.PinnedClient
 import com.rangelreale.highraven.connection.removeThisDevice
 import com.rangelreale.highraven.live.LiveBoard
 import com.rangelreale.highraven.meaning.Fingerprint
+import com.rangelreale.highraven.notices.Notices
 import com.rangelreale.highraven.store.CollectorList
 import com.rangelreale.highraven.store.KeystoreKeys
 import com.rangelreale.highraven.store.LastCopies
 import com.rangelreale.highraven.store.TokenSeal
 import com.rangelreale.highraven.system.LocalNetwork
+import com.rangelreale.highraven.system.hasNetwork
 import com.rangelreale.highraven.system.networkChanges
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +39,8 @@ class HighRaven : Application() {
         private set
     lateinit var localNetwork: LocalNetwork
         private set
+    lateinit var notices: Notices
+        private set
     private lateinit var copies: LastCopies
 
     override fun onCreate() {
@@ -48,16 +52,25 @@ class HighRaven : Application() {
         copies = LastCopies(folder.resolve("copies")) { collectors.state.value[it] != null }
         board = LiveBoard(scope, collectors, copies, networkChanges(this), localNetwork::mayReach)
         pairing = PairingDesk(scope, collectors, localNetwork::mayReach, ::deviceName)
+        notices = Notices(
+            this, scope, folder.resolve("notices.json"), collectors, board, networkChanges(this), { hasNetwork(this) }, localNetwork::mayReach,
+        )
+        notices.follow()
         scope.launch {
             collectors.load()
             withContext(Dispatchers.IO) { copies.sweep() }
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
-                override fun onStart(owner: LifecycleOwner) = board.setLookedAt(true)
+                override fun onStart(owner: LifecycleOwner) = show(true)
 
                 // The system ends the connections of an app some seconds after one leaves it.
-                override fun onStop(owner: LifecycleOwner) = board.setLookedAt(false)
+                override fun onStop(owner: LifecycleOwner) = show(false)
+
+                private fun show(isOpen: Boolean) {
+                    board.setLookedAt(isOpen)
+                    notices.setOpen(isOpen)
+                }
             },
         )
     }

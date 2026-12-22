@@ -10,7 +10,6 @@ import com.rangelreale.highraven.connection.Token
 import com.rangelreale.highraven.meaning.Categories
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.NamedCollector
-import com.rangelreale.highraven.meaning.Notice
 import com.rangelreale.highraven.meaning.Refusal
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionHistory
@@ -84,8 +83,9 @@ class LiveBoard(
     private val told = MutableStateFlow(BoardState())
     override val state: StateFlow<BoardState> = told.asStateFlow()
 
-    private val news = MutableSharedFlow<Notice>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    override val notices: Flow<Notice> = news
+    private val news =
+        MutableSharedFlow<CollectorNotice>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    override val notices: Flow<CollectorNotice> = news
 
     private val isLookedAt = MutableStateFlow(false)
 
@@ -280,7 +280,7 @@ class LiveBoard(
                 }
                 StreamEvent.Removed -> throw Lost(noMore("removed"))
                 is StreamEvent.Moved -> throw Lost(noMore("moved", change.primary))
-                is StreamEvent.Noticed -> news.tryEmit(change.notice)
+                is StreamEvent.Noticed -> news.tryEmit(CollectorNotice(collector.fingerprint, change.notice))
                 // Nothing here uses them yet.
                 StreamEvent.ActivityChanged, StreamEvent.ForgeAccessChanged -> Unit
                 else -> if (loading?.isActive == true) meanwhile += change else apply(change)

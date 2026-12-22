@@ -74,6 +74,35 @@ kotlin {
     }
 }
 
+/** What the app shows under Licenses. */
+@CacheableTask
+abstract class CopyLicenses : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val own: RegularFileProperty
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val others: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val folder = assets.get().asFile.resolve("licenses")
+        folder.deleteRecursively()
+        own.get().asFile.copyTo(folder.resolve("High Raven.txt"))
+        others.forEach { it.copyTo(folder.resolve(it.name)) }
+    }
+}
+
+val copyLicenses = tasks.register<CopyLicenses>("copyLicenses") {
+    own = rootProject.file("../../LICENSE")
+    others.from(rootProject.fileTree("../../licenses/android"))
+}
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(copyLicenses, CopyLicenses::assets) }
+
 // The cases that the C++ tests run too. As an input, so that a changed case runs the tests again.
 val sharedCases = rootProject.file("../../tests/cases")
 tasks.withType<Test>().configureEach {

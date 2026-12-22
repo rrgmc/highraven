@@ -118,4 +118,46 @@
     <string name="network_question">Android asks about devices nearby, and does not mention the network. It is the same permission.</string>
     <string name="network_refused">You refused it, and Android asks only so often. To allow it now, open the settings, then Permissions, then Nearby devices.</string>
     <string name="network_ask">Go on</string>
+
+    <!-- The notifications, and the service for them. The first six are in the system's settings too -->
+    <string name="channel_waits">Waits for you</string>
+    <string name="channel_waits_about">A session asks something, has an error, or may be stuck.</string>
+    <string name="channel_pulls">Pull requests</string>
+    <string name="channel_pulls_about">A pull request of a session is blocked, ready to merge or merged.</string>
+    <string name="channel_service">Connection in the background</string>
+    <string name="channel_service_about">Shows that High Raven listens while it is closed. Without a sound.</string>
+    <string name="notice_hidden">News of a session</string>
+    <string name="service_starting">Starting…</string>
+    <string name="service_connecting">Connecting to %s…</string>
+    <string name="service_connected">Connected to %s</string>
+    <string name="service_away">%1$s has not answered since %2$s</string>
+    <string name="service_no_permission">High Raven may not reach your local network, so it cannot ask %s</string>
+    <string name="service_needs_pairing">%s does not know this device any more. Open High Raven and pair again.</string>
+    <string name="service_turn_off">Turn off</string>
+    <string name="service_stopped_title">Not listening for notifications</string>
+    <string name="service_refused">Android did not let High Raven start in the background. Open it to start it again.</string>
+
+    <string name="notices">Notifications</string>
+    <string name="notices_blocked">Android shows none of High Raven</string>
+    <string name="notices_while_open">While High Raven is open</string>
+    <string name="notices_always">Also while High Raven is closed</string>
+    <string name="notices_ask_title">Know when a session waits for you</string>
+    <string name="notices_ask_text">Your collector says when a session has a question, or when its pull request needs you. High Raven can show that as a notification. For that, Android wants your permission.</string>
+    <string name="notices_ask">Go on</string>
+    <string name="notices_later">You can allow notifications later, under Collectors.</string>
+    <string name="notices_refused">High Raven may not show notifications. To allow them, open the settings.</string>
+    <string name="notices_can_ask">High Raven may not show notifications yet.</string>
+    <string name="notices_allow">Allow…</string>
+    <string name="notices_text">Your collector decides what is worth a notification. High Raven shows it while it is open.</string>
+    <string name="notices_background">Also while it is closed</string>
+    <string name="notices_background_text">High Raven then keeps a connection to your collector at all times, also after a restart of this device. Android shows a lasting notification while it does. It costs some battery, and how much has not been measured over a whole night yet.</string>
+    <string name="notices_background_limits">Some devices end it to save battery. The lasting notification is gone then, and nothing comes until you open High Raven. If that happens, set its battery use to unrestricted in the settings.</string>
+    <string name="notices_background_away">Away from home it needs a way to your collector, such as a private network. If you use ntfy for the same notifications, turn one of the two off.</string>
+    <string name="notices_not_running">It is not running now.</string>
+    <string name="notices_system">Sound and lock screen…</string>
+    <string name="notices_battery">Battery and permissions…</string>
+
+    <!-- The licenses -->
+    <string name="licenses">Licenses</string>
+    <string name="licenses_about">Of High Raven and of what is in it</string>
 </resources>

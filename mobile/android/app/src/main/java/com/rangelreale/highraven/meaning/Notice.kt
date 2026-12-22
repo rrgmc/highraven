@@ -21,6 +21,8 @@ data class Notice(
     val question: String = "",
     /** For the kinds that tell of it: which pull request, and why. */
     val status: SessionStatus = SessionStatus(),
+    /** What began the wait, the same on every collector. Empty when it does not say. */
+    val waitEventId: String = "",
 ) {
     companion object {
         // Whether it has to be claimed is for computers: a viewer shows each notice that it gets.
@@ -34,6 +36,7 @@ data class Notice(
             json.text("machine"),
             json.text("question"),
             SessionStatus.fromJson(json.obj("status")),
+            json.text("wait_event_id"),
         )
     }
 }

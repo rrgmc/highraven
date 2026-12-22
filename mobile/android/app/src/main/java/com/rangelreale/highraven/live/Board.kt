@@ -17,7 +17,7 @@ interface Board {
     val state: StateFlow<BoardState>
 
     /** The shown collector's, as they come. One can come again after a lost connection. */
-    val notices: Flow<Notice>
+    val notices: Flow<CollectorNotice>
 
     /** Does not wait for the next try, as after a permission was given. */
     fun tryNow()
@@ -28,6 +28,9 @@ interface Board {
      */
     suspend fun history(sessionId: String, before: String = ""): SessionHistory?
 }
+
+/** A notice, and whose it is: its ID says nothing without that. */
+data class CollectorNotice(val collector: Fingerprint, val notice: Notice)
 
 data class BoardState(
     /** Null while this device is paired with none. */

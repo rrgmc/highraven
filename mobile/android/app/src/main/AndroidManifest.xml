@@ -12,6 +12,15 @@
         android:name="android.hardware.camera.any"
         android:required="false" />
 
+    <!-- The notifications, and the service that hears of them while the app is closed, which the user
+         turns on. RECEIVE_BOOT_COMPLETED starts it again with the device. WAKE_LOCK is for the few
+         seconds of a try. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <!-- No copy leaves the device: what the app keeps has titles, questions and a token. -->
     <application
         android:name=".HighRaven"
@@ -41,6 +50,24 @@
                     android:sspPrefix="pair?" />
             </intent-filter>
         </activity>
+
+        <!-- dataSync would end after 6 hours a day, and no other type says what this does. -->
+        <service
+            android:name=".notices.NoticeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps a connection to the user's own computer, which the user turns on, to show its notices of coding sessions that wait for an answer. There is no push service between the two." />
+        </service>
+        <receiver
+            android:name=".notices.StartWithDevice"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>
