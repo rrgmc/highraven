@@ -3,30 +3,51 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QSaveFile>
+
+#include <algorithm>
 
 namespace highraven
 {
 
 using namespace Qt::StringLiterals;
 
+namespace
+{
+
+// Quoted, with what has a meaning inside quotes escaped, and "%" doubled.
+QString quoted(QString text)
+{
+    // The first is for the string of the file, the second for the quotes in it.
+    text.replace(u"\\"_s, u"\\\\\\\\"_s);
+    for (const QChar c : {u'"', u'`', u'$'})
+        text.replace(c, u"\\\\"_s + c);
+    text.replace(u'%', u"%%"_s);
+    return u'"' + text + u'"';
+}
+
+// A line break would begin another line of the file, such as a second Exec.
+bool hasControl(const QString &text)
+{
+    return std::ranges::any_of(text, [](QChar c) { return c.category() == QChar::Other_Control; });
+}
+
+} // namespace
+
 XdgAutostart::XdgAutostart(AutostartEntry entry, const QString &folder)
     : m_entry(std::move(entry)), m_file(folder + u'/' + m_entry.id + u".desktop"_s)
 {
 }
 
-// Quoted, with what has a meaning inside quotes escaped, and "%" doubled.
 QString XdgAutostart::command() const
 {
-    QString program = m_entry.program;
-    // The first is for the string of the file, the second for the quotes in it.
-    program.replace(u"\\"_s, u"\\\\\\\\"_s);
-    for (const QChar c : {u'"', u'`', u'$'})
-        program.replace(c, u"\\\\"_s + c);
-    program.replace(u'%', u"%%"_s);
-    QString result = u'"' + program + u'"';
+    // A plain one stays as it is, as in the files that are there already.
+    static const QRegularExpression plain(
+        QRegularExpression::anchoredPattern(u"[A-Za-z0-9_./:=@,+-]+"_s));
+    QString result = quoted(m_entry.program);
     for (const QString &argument : m_entry.arguments)
-        result += u' ' + argument;
+        result += u' ' + (plain.match(argument).hasMatch() ? argument : quoted(argument));
     return result;
 }
 
@@ -52,6 +73,8 @@ bool XdgAutostart::setOn(bool on, QString *error)
         QFile file(m_file);
         return !file.exists() || file.remove() || fail(file.errorString());
     }
+    if (hasControl(m_entry.name) || hasControl(command()))
+        return fail(u"the program's path has a line break or another control character"_s);
     const QString folder = QFileInfo(m_file).path();
     if (!QDir().mkpath(folder))
         return fail(u"the folder cannot be made"_s);

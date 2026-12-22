@@ -112,7 +112,7 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 ### Linux
 
 - A desktop file in `$XDG_CONFIG_HOME/autostart` (`~/.config/autostart`). `Hidden=true`, or `X-GNOME-Autostart-enabled=false` from GNOME's settings, turns it off and leaves the file.
-- The program's path in `Exec` is escaped twice: as a string of the file, and inside the quotes of the command. `%` is doubled.
+- The program's path in `Exec` is escaped twice: as a string of the file, and inside the quotes of the command. `%` is doubled. A path with a line break or another control character is refused: in the file it would begin a line of its own.
 
 ### When the user turns it off in the system
 
