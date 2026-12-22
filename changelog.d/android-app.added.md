@@ -1,0 +1,1 @@
+- An app for **Android** 14 or newer, `highraven-<version>-android.apk` beside the installers. It pairs with a collector by its QR code or its address, says how many sessions there are and how many depend on you, and lists their titles. Their details and the notifications come later.

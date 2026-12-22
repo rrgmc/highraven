@@ -9,6 +9,12 @@ plugins {
 val appVersion = (findProperty("appVersion") as String?) ?: "0.0.0"
 val (major, minor, patch) = appVersion.substringBefore('-').split('.').map { it.toInt() }
 
+// The code that Android compares: it installs an equal or a higher one over the app, and refuses a
+// lower one. So the prereleases of a version and the version itself, which share a code, install over
+// each other, and a later version over all of them. packaging/check.sh computes it too.
+require(minor < 100 && patch < 100) { "$appVersion would get the code of another version" }
+val appVersionCode = major * 10_000 + minor * 100 + patch
+
 android {
     namespace = "com.rangelreale.highraven"
     // 37, so that the permission for the local network (ACCESS_LOCAL_NETWORK) applies.
@@ -20,10 +26,11 @@ android {
         targetSdk = 37
         versionName = appVersion
         // At least 1, which 0.0.0 would not give.
-        versionCode = maxOf(1, major * 10_000 + minor * 100 + patch)
+        versionCode = maxOf(1, appVersionCode)
     }
 
-    // Only the release has the key. Any other release build is signed with the debug key.
+    // With a key in SIGNING_*, a release build is signed with it, else with the debug key. With
+    // -Punsigned it is not signed: the release does that in a job of its own (packaging/sign.sh).
     val releaseSigning = System.getenv("SIGNING_STORE_FILE")?.takeIf { it.isNotEmpty() }?.let { store ->
         signingConfigs.create("release") {
             storeFile = file(store)
@@ -34,7 +41,13 @@ android {
     }
     buildTypes {
         release {
-            signingConfig = releaseSigning ?: signingConfigs.getByName("debug")
+            signingConfig = when {
+                project.hasProperty("unsigned") -> null
+                else -> releaseSigning ?: signingConfigs.getByName("debug")
+            }
+            // R8 stays off: nothing tests the shrunk app, and a class that it takes away by mistake
+            // only fails on the phone.
+            isMinifyEnabled = false
         }
     }
 
