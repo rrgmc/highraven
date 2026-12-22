@@ -4,6 +4,11 @@ name: Cache prune
 # new key (ccache-<name>-<time or run>), and the newest is the only one that a run looks for. The
 # Windows one alone is about 450 MB: kept, they filled the repository's 10 GB and pushed the
 # sanitizers' caches out. To see them: gh cache list --ref refs/heads/master --key ccache-
+run-name: >-
+  ${{ github.event_name == 'workflow_run'
+  && format('Cache prune after {0}: {1}', github.event.workflow_run.name, github.event.workflow_run.display_title)
+  || 'Cache prune, by hand' }}
+
 on:
   workflow_run:
     workflows: [CI, Sanitizers]
