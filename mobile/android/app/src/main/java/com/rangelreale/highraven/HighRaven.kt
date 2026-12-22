@@ -17,6 +17,7 @@ import com.rangelreale.highraven.store.TokenSeal
 import com.rangelreale.highraven.store.ViewList
 import com.rangelreale.highraven.system.LocalNetwork
 import com.rangelreale.highraven.system.networkChanges
+import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -25,6 +26,17 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** What came of removing a collector. */
+enum class Removal {
+    Done,
+
+    /** It is gone here, but the collector could not be told and still lists this device. */
+    NotTold,
+
+    /** The disk took no change, so it is still here. */
+    NotStored,
+}
 
 /** The parts that live as long as the app's process, whatever screen shows. */
 class HighRaven : Application() {
@@ -72,24 +84,28 @@ class HighRaven : Application() {
 
     /**
      * Forgets a collector, its token and its sessions at once, whether or not it answers, and then
-     * tells it. False when it could not be told, so that it still lists this device. It goes on when
-     * the screen that asked for it is gone.
+     * tells it. It goes on when the screen that asked for it is gone.
      */
-    fun remove(fingerprint: Fingerprint): Deferred<Boolean> = scope.async {
-        val collector = collectors.state.value[fingerprint] ?: return@async true
-        collectors.remove(fingerprint)
+    fun remove(fingerprint: Fingerprint): Deferred<Removal> = scope.async {
+        val collector = collectors.state.value[fingerprint] ?: return@async Removal.Done
+        try {
+            collectors.remove(fingerprint)
+        } catch (_: IOException) {
+            return@async Removal.NotStored
+        }
         withContext(Dispatchers.IO) { copies.sweep() }
         val token = collector.token
-        if (collector.ended != null) return@async true
-        if (token == null) return@async false
+        if (collector.ended != null) return@async Removal.Done
+        if (token == null) return@async Removal.NotTold
         val client = PinnedClient(fingerprint)
-        withContext(Dispatchers.Default) {
+        val isTold = withContext(Dispatchers.Default) {
             try {
                 collector.addresses.any { client.removeThisDevice(it, token, 5.seconds) }
             } finally {
                 client.close()
             }
         }
+        if (isTold) Removal.Done else Removal.NotTold
     }
 
     /** What the collector's user sees beside the number, and in the list later. */

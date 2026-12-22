@@ -29,6 +29,7 @@ import com.rangelreale.highraven.HighRaven
 import com.rangelreale.highraven.OpenSession
 import com.rangelreale.highraven.PairingState
 import com.rangelreale.highraven.R
+import com.rangelreale.highraven.Removal
 import com.rangelreale.highraven.SessionTarget
 import com.rangelreale.highraven.connection.Address
 import com.rangelreale.highraven.connection.PairingTarget
@@ -191,13 +192,16 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
             onShow = { scope.launch { app.collectors.show(it.fingerprint) } },
             onRemove = { collector ->
                 scope.launch {
-                    if (!app.remove(collector.fingerprint).await()) {
-                        messages.showSnackbar(
-                            resources.getString(R.string.removed_not_told, collector.name),
-                            withDismissAction = true,
-                            duration = SnackbarDuration.Indefinite, // the only word of what is left to do
-                        )
+                    val words = when (app.remove(collector.fingerprint).await()) {
+                        Removal.Done -> return@launch
+                        Removal.NotTold -> R.string.removed_not_told
+                        Removal.NotStored -> R.string.not_removed
                     }
+                    messages.showSnackbar(
+                        resources.getString(words, collector.name),
+                        withDismissAction = true,
+                        duration = SnackbarDuration.Indefinite, // the only word of what is left to do
+                    )
                 }
             },
             onPair = { over = Over.Pair },
