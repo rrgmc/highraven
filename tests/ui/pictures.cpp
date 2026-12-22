@@ -537,7 +537,7 @@ struct Pictures {
         SessionListSettings settings;
         settings.filter.state.exclude = {"ended"};
         settings.filter.project.include = {"example/shop", "example/gone"};
-        PanelSettingsDialog form(panels.data, settings, settings, &window);
+        PanelSettingsDialog form(panels.data, settings, &window, PanelLook{"Shop", "#ec4899"});
         form.show();
         take(form, "filter-form");
         auto *tabs = form.findChild<QTabWidget *>("pages");
@@ -549,17 +549,11 @@ struct Pictures {
         form.resize(380, 620);
         take(form, "filter-form-narrow");
         form.hide();
-        PanelSettingsDialog lines(panels.data, FilterSettings(), FilterSettings(),
+        PanelSettingsDialog lines(panels.data, FilterSettings(),
                                   {GroupLevel::Machine, GroupLevel::Account}, &window);
         lines.show();
         take(lines, "filter-form-lines");
         lines.hide();
-        PanelSettingsDialog unsaved(panels.data, settings, SessionListSettings(), &window);
-        unsaved.show();
-        take(unsaved, "filter-form-not-saved");
-        unsaved.resize(380, 620);
-        take(unsaved, "filter-form-not-saved-narrow");
-        unsaved.hide();
         CategoriesDialog categories(nullptr, AppPaths(data.path()), "Home", &window);
         categories.showCategories(panels.data.categories().categories);
         categories.show();
@@ -726,8 +720,8 @@ struct Pictures {
 
         FilterSettings settings;
         settings.count = count;
-        PanelSettingsDialog form(panels.data, settings, FilterSettings(),
-                                 {GroupLevel::Machine, GroupLevel::Account}, &window);
+        PanelSettingsDialog form(panels.data, settings, {GroupLevel::Machine, GroupLevel::Account},
+                                 &window);
         form.show();
         take(form, "filter-form-hours");
         form.findChild<QTabWidget *>("pages")->setCurrentIndex(3);

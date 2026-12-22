@@ -706,6 +706,7 @@ private slots:
         emit menu->aboutToShow();
         QVERIFY(actionOf(*menu, "Home (main)")->isChecked());
         QVERIFY(!menu->findChild<QAction *>("reconnect"));
+        QVERIFY(menu->findChild<QAction *>("nameAccounts"));
         // The main one answers, so it asks.
         answerNext(false);
         actionOf(*menu, "The office")->trigger();

@@ -25,7 +25,6 @@ highraven_add_library(highraven_ui
     dashboard/DetachedWindow.cpp dashboard/DetachedWindow.h
     dashboard/LayoutEditor.cpp dashboard/LayoutEditor.h
     dashboard/PanelCellFactory.cpp dashboard/PanelCellFactory.h
-    dashboard/PanelDialog.cpp dashboard/PanelDialog.h
     dashboard/PanelTypeList.cpp dashboard/PanelTypeList.h
     dashboard/ToolRow.cpp dashboard/ToolRow.h
     dashboard/UiState.cpp dashboard/UiState.h
@@ -46,8 +45,11 @@ highraven_add_library(highraven_ui
     panels/HoursPanel.cpp panels/HoursPanel.h
     panels/MessagePanel.cpp panels/MessagePanel.h
     panels/NotificationsPanel.cpp panels/NotificationsPanel.h
+    panels/PanelDialog.cpp panels/PanelDialog.h
+    panels/PanelLook.h
+    panels/PanelLookForm.cpp panels/PanelLookForm.h
     panels/PanelRegistry.cpp panels/PanelRegistry.h
-    panels/PanelType.h
+    panels/PanelType.cpp panels/PanelType.h
     panels/SessionListPanel.cpp panels/SessionListPanel.h
     panels/UnknownPanel.cpp panels/UnknownPanel.h
     rows/ActivityDelegate.cpp rows/ActivityDelegate.h

@@ -1,5 +1,6 @@
-// The dialogs that the menu of the session list opens, for the names of the accounts.
+// The window for the names of the accounts, over a session list.
 #include "SessionPanelFixture.h"
+#include "ui/sessions/SessionCommands.h"
 
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -62,9 +63,7 @@ private slots:
             done = true;
             qobject_cast<QDialog *>(dialog)->reject();
         });
-        QMenu menu;
-        panel->addMenuActions(&menu);
-        menu.findChild<QAction *>("nameAccounts")->trigger();
+        SessionCommands::manageAccounts(live->data(), panel.get());
         // A failed check returns from the function above, with the dialog open.
         if (QWidget *open = windowNamed("accountsDialog"))
             open->close();
@@ -97,9 +96,7 @@ private slots:
             done = true;
             qobject_cast<QDialog *>(dialog)->reject();
         });
-        QMenu menu;
-        panel->addMenuActions(&menu);
-        menu.findChild<QAction *>("nameAccounts")->trigger();
+        SessionCommands::manageAccounts(live->data(), panel.get());
         if (QWidget *open = windowNamed("accountsDialog"))
             open->close();
         QVERIFY(done);

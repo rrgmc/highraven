@@ -241,7 +241,7 @@ Both may decide that the same session needs me.
 - "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program, unless it [hides to the tray](#hiding-to-the-tray); the dashboards that were detached then are detached again at the next start.
 - **The bell,** at the end of the row beside the collector's button, opens the last notifications in a list under it: the [Notifications panel](#panel-types) with no filter, for a look without giving it a place. One click on a line opens the session and closes the list. It asks the collector for nothing while it is closed.
 - The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right. Notifications are a click away under the bell, so it gives them no panel. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
-- **"Duplicate Dashboard",** in the same two menus and in the dashboard list, makes a copy and opens it in the tab beside the original, locked: "Work 2" after "Work". It has the layout, the filter, the colour and the panels' settings, also changes that are not saved, so that it looks the same. Its panels are its own: what changes in one dashboard does not change in the other.
+- **"Duplicate Dashboard",** in the same two menus and in the dashboard list, makes a copy and opens it in the tab beside the original, locked: "Work 2" after "Work". It has the layout, the filter, the colour and the panels' settings, so that it looks the same. Its panels are its own: what changes in one dashboard does not change in the other.
 
 ### The toolbar
 
@@ -251,7 +251,7 @@ Under the tabs, every window has a second row: **Pause Updates** (or Resume), **
 
 - **A button for each of project, machine, account, category and status** (and agent, once there is more than one) opens the values of that field, as in [a panel's form](#panel-settings): a click goes from "any" to "only this" to "not this", and counts at once. The button then says what is chosen, and a cross after the last one clears them all.
 - **They narrow every panel of every dashboard,** Activity, Notifications and Hours included, on top of what each panel and its dashboard filter. A session shows only when all of them let it in. The list under the bell always shows everything.
-- **They change no panel's settings,** saved or not, and are never saved: like the search they are for the program, show in every window, and end with it.
+- **They change no panel's settings** and are never saved: like the search they are for the program, show in every window, and end with it.
 - **A panel with no filter of its own says so when they empty it,** with their values. One with a filter shows its empty list, as always: a filter such as "needs you" is often empty. The tooltip of a panel's filter button names all the filters that count in it.
 - Where the window is narrow the buttons lose their names, those with nothing chosen first, and then the search gets shorter. On macOS only what is chosen has a text.
 
@@ -259,8 +259,8 @@ Under the tabs, every window has a second row: **Pause Updates** (or Resume), **
 
 - **A dashboard can have a filter of its own,** for all of its panels: the funnel beside the lock, **Dashboard > Dashboard Filter…**, or the menu of any dashboard's tab, opens the same fields on one page. It is saved with the dashboard at once, and an export has it.
 - **It adds to each panel's filter,** as the quick filters do: fields narrow each other, and where both ask for values of one field, only those of both show.
-- **A panel can do without it:** "Follow the dashboard's filter too", in the panel's form, is on at first. Off, only the panel's own filter and the quick filters count. It is one of the panel's settings, so it is for now until it is saved.
-- The panel's header names only the panel's own filter; the dashboard's is in the tooltips of the funnel and of the panel's filter button.
+- **A panel can do without it:** "Follow the dashboard's filter too", in the panel's form, is on at first. Off, only the panel's own filter and the quick filters count.
+- The tooltip of a panel's filter button names the panel's own filter and the dashboard's. The tooltip of the funnel names the dashboard's.
 
 ### Searching
 
@@ -297,7 +297,7 @@ A dashboard's layout is a tree of three kinds of node, nested in any combination
 
 - **Locked by default.** The lock button or `F2` turns editing on for the current dashboard. Splits can be resized while locked.
 - **Dragging.** A cell is dragged by its header, a tab by its tab, a tab group by the empty part of its bar. Five zones show on the cell under the cursor: an edge splits it on that side, and the centre makes a tab, or fills an empty cell. Holding `Ctrl` replaces the cell's content. Dropping on a tab bar inserts a tab there, and holding over a tab opens it; holding over a dashboard's tab opens that dashboard, so a panel can move there.
-- **Menus.** Split right, split down, wrap in tabs, add tab, duplicate panel, clear cell and remove cell; on a tab, rename, move, delete and ungroup. The menu of a panel also gives it a title and a colour (**Title and Colour...**) and maximises it, and has the panel's own commands, locked or not.
+- **Menus.** Split right, split down, wrap in tabs, add tab, duplicate panel, clear cell and remove cell; on a tab, rename, move, delete and ungroup. The menu of a panel also has **Edit Panel…**, for [all its settings](#panel-settings), and **Maximise**, locked or not.
 - **Maximise** shows one cell over the whole dashboard, and back.
 - **Starting layouts:** full, two side by side, two stacked, grid of four, one large with two small, tabs.
 
@@ -310,13 +310,14 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 ### Panel settings
 
-- **Title:** optional. Without one, the header shows the type and a short form of the filter.
+- **One dialog has all of them:** **Edit Panel…** in the panel's menu, or the filter button in its header. **OK** saves them for good. What should last only for a while belongs in the [quick filters](#quick-filters). Which groups are collapsed or pinned is saved as it changes.
+- **Title:** optional. Without one, the header shows only the type and the counts. The tooltip of the filter button names the filter.
 - **Colour:** optional, to make a panel stand out: its border is drawn wider in it and its header is tinted with it, in light and dark. Focus and edit mode still draw their own border over it.
 - **Filter:** a form. State, project, machine, account, category and age, plus the agent kind once there is more than one. Each field can include or exclude values. Values of one field are alternatives, fields narrow each other, and an exclusion always wins.
 - **Categories are matched by name,** because each collector has its own. When the current collector has no category of that name, the panel says so instead of looking empty.
 - **A value that no longer exists,** such as a project with no sessions left, stays in the filter and is marked in the form.
 - **In the form,** each field shows its values as buttons. A click goes from "any" to "only this" to "not this". They are drawn by us: no native control has three such states, and Qt's check boxes in lists are misplaced on macOS 27. A state and a category have a dot of their colour, and a status has a square, which the tick or the cross of a choice replaces.
-- **The form has tabs,** as one page of it all was too much to look through:
+- **The form has tabs,** under the title and the colour, as one page of it all was too much to look through:
   - **State:** state, status and age, the switch for archived sessions, and "Follow the dashboard's filter too".
   - **Project and machine:** category, project, machine, account and agent.
   - **View:** the groups, the order and what a line shows. The other panels have their columns there.
@@ -324,7 +325,6 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **A tab of the filter is marked** with a funnel while something is chosen in it. **Clear Filter** clears both. The window is as high as its highest tab needs, so it keeps its size from one to the other.
 - **Ended sessions have no switch:** "Ended" among the states, left out, hides them. A panel saved with the old switch off is read as one with that filter.
 - **The tabs are made of cards** (`src/ui/style/Card.h`), as the details window is.
-- **A change is for now, until it is saved.** Each panel has saved settings (filter, groups, order and switches), and every start shows those. A change in the form or the menu lasts until the UI ends, also when its dashboard is closed and opened again. **Save** in the form, or **Save Changes** in the panel's menu, makes it the saved one; **Revert to Saved**, in both, goes back. The form warns while what it has is not what is saved, and so does the tooltip of the filter button. Which groups are collapsed or pinned is saved at once, since nobody should have to think about it.
 
 ### Panel types
 
@@ -346,7 +346,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 ### Accounts
 
-**Name Accounts…** lists the accounts of the collector's sessions, each with its agent and where it is signed in, to give them names. The names are the collector's, so nothing is set on the machines that run the sessions ([how an account is known](watcher.md#accounts)).
+**Name Accounts…**, in the menu of the collector, or **Accounts** in the toolbar, lists the accounts of the collector's sessions, each with its agent and where it is signed in, to give them names. The names are the collector's, so nothing is set on the machines that run the sessions ([how an account is known](watcher.md#accounts)).
 
 ### A session's line
 

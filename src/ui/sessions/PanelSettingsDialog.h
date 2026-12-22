@@ -1,10 +1,12 @@
 #pragma once
 
 #include "ui/data/PanelSettings.h"
+#include "ui/panels/PanelLook.h"
 #include "ui/sessions/FilterForm.h"
 
 #include <QDialog>
 
+#include <optional>
 #include <utility>
 
 class QCheckBox;
@@ -20,59 +22,54 @@ namespace highraven
 class CardForm;
 class CollectorData;
 class GroupEditor;
+class PanelLookForm;
 
-// What a panel over sessions shows: its filter and what its lines say, for a session list its
-// groups, its order and its switches, and for the hours what they count as time. Each kind has a
-// tab of its own, and one of the filter is marked while something is chosen in it. It says when all
-// that is not what is saved, and offers to save it or to go back.
+// All that can be set of a panel over sessions: its title and its colour, its filter and what its
+// lines say, for a session list its groups, its order and its switches, and for the hours what they
+// count as time. Under the title and the colour, each kind has a tab of its own, and one of the
+// filter is marked while something is chosen in it.
 class PanelSettingsDialog : public QDialog
 {
     Q_OBJECT
 
 public:
-    // The filter, and which of these columns show. With a count, the tab Time too.
+    // The filter, and which of these columns show. With a count, the tab Time too. Without a look
+    // there is no title or colour to set, as for a panel that is on no dashboard.
     PanelSettingsDialog(const CollectorData &collector, const FilterSettings &settings,
-                        const FilterSettings &saved, const QList<GroupLevel> &columns,
-                        QWidget *parent);
+                        const QList<GroupLevel> &columns, QWidget *parent,
+                        const std::optional<PanelLook> &look = {});
     PanelSettingsDialog(const CollectorData &collector, const SessionListSettings &settings,
-                        const SessionListSettings &saved, QWidget *parent);
+                        QWidget *parent, const std::optional<PanelLook> &look = {});
 
     SessionFilter filter() const;
     // Of the one kind and of the other.
     FilterSettings filterSettings() const;
     SessionListSettings settings() const;
-    // Whether it was accepted to be saved too, and not only until the program ends.
-    bool isToSave() const { return m_isToSave; }
+    std::optional<PanelLook> look() const;
 
 private:
-    void build();
-    // Fills the tabs with the members.
-    void showSettings();
+    void build(const std::optional<PanelLook> &look);
+    void addPages();
     // A tab that scrolls. Gives where its content goes.
     QVBoxLayout *addPage(const QString &name, const QString &title);
     FilterForm *addFilter(QVBoxLayout *column, FilterForm::Part part);
     void addView();
-    void goBack(); // to what is saved
     QCheckBox *addSwitch(CardForm *form, const QString &text, const QString &name, bool isOn);
     void addTime(const HoursCount &count);
     QSpinBox *addMinutes(int at, int most, const QString &name);
     void clearFilter();
-    void updateSaved();
+    void markFilters();
     void fit();
 
     const CollectorData &m_collector;
     const bool m_isList;
-    // As the form was filled, and what is saved: one pair for each kind.
-    SessionListSettings m_settings;
-    const SessionListSettings m_saved;
-    FilterSettings m_filterSettings;
-    const FilterSettings m_savedFilter;
+    // As the tabs were filled: one for each kind.
+    const SessionListSettings m_settings;
+    const FilterSettings m_filterSettings;
     const QList<GroupLevel> m_offered;
-    bool m_isToSave = false;
     QTabWidget *m_pages = nullptr;
-    QWidget *m_unsaved = nullptr;
+    PanelLookForm *m_lookForm = nullptr;
     QPushButton *m_clear = nullptr;
-    QPushButton *m_save = nullptr;
     FilterForm *m_stateFilter = nullptr;
     FilterForm *m_placeFilter = nullptr;
     QCheckBox *m_dashboardFilter = nullptr;

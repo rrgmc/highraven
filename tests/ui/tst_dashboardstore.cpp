@@ -224,7 +224,6 @@ private slots:
             store.add(dashboard("Last"));
             Panel changed = *layout::findPanel(*store.layout(id), "a");
             changed.settings = {{"later", 1}};
-            changed.unsaved = QJsonObject{{"later", 2}};
             store.setPanel(id, changed);
 
             copy = store.duplicate(id);
@@ -237,7 +236,6 @@ private slots:
             QVERIFY(!ids.contains("a") && !ids.contains("b"));
             const Panel *panel = layout::findPanel(made.layout, ids[0]);
             QCOMPARE(panel->settings, changed.settings);
-            QCOMPARE(panel->unsaved, changed.unsaved); // it shows the same
 
             store.duplicate(copy);
             QCOMPARE(names(store), (QStringList{"Work", "Work 2", "Work 3", "Other", "Last"}));
@@ -273,16 +271,10 @@ private slots:
         store.setPanel(id, a);
         QCOMPARE(spy.count(), 2);
 
-        // Nor is one that is not saved.
-        a.unsaved = QJsonObject{{"filter", "for a while"}};
-        store.setPanel(id, a);
-        QCOMPARE(spy.count(), 3);
-
         store.undo(id);
         QCOMPARE(panelIds(*store.layout(id)), (QStringList{"a", "b"}));
         const Panel *kept = layout::findPanel(*store.layout(id), "a");
         QCOMPARE(kept->settings.value("filter").toString(), QStringLiteral("now"));
-        QCOMPARE(kept->shownSettings().value("filter").toString(), QStringLiteral("for a while"));
         QVERIFY(!store.canUndo(id));
         QVERIFY(store.canRedo(id));
         store.redo(id);
