@@ -33,6 +33,9 @@ class CollectorSeeker : public QObject
 public:
     // Of a network where somebody makes up answers.
     static constexpr qsizetype kMost = 64;
+    // From one address, so that one computer cannot fill the list. A collector has one port for
+    // this, so only test copies would give more than one.
+    static constexpr qsizetype kMostOfOne = 8;
 
     // `port` is the one that collectors listen on for this (AppPaths::ports()).
     explicit CollectorSeeker(quint16 port, QObject *parent = nullptr);

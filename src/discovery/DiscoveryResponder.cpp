@@ -21,6 +21,11 @@ bool AnswerLimiter::allows(const QHostAddress &address, quint16 port, Time now)
     const std::pair sender(address.toIPv4Address(), port);
     if (m_last.size() >= kPerSecond || m_last.contains(sender))
         return false;
+    qsizetype ofAddress = 0;
+    for (auto one = m_last.keyBegin(); one != m_last.keyEnd(); ++one)
+        ofAddress += one->first == sender.first ? 1 : 0;
+    if (ofAddress >= kPerAddress)
+        return false;
     m_last.insert(sender, now);
     return true;
 }

@@ -76,6 +76,7 @@ signals:
     void failed(const QString &why); // in words for the user
 
 private:
+    void tryNext();
     void begin(const HostPort &place, const std::optional<Fingerprint> &claimed);
     void store(const PairedCollector &collector, const std::optional<HostPort> &byHand);
     void leave(const KnownCollector &old, const KnownCollector &now);
@@ -87,6 +88,8 @@ private:
     std::unique_ptr<MachinePairer> m_pairer;
     std::vector<std::unique_ptr<PinnedClient>> m_probes; // also the last one that says goodbye
     int m_waiting = 0;                                   // probes without an answer
+    Fingerprint m_tried;                                 // whom they look for
+    QList<HostPort> m_left;                              // where no probe looked yet
     std::optional<HostPort> m_byHand;
     bool m_isPairing = false;
     bool m_asksSecondary = false;

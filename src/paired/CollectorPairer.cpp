@@ -109,20 +109,32 @@ void CollectorPairer::connectTo(const Candidate &candidate)
         begin(candidate.places.first(), candidate.id);
         return;
     }
-    // Which of its addresses works: all at once, as one that does not can take seconds.
-    m_waiting = static_cast<int>(candidate.places.size());
-    for (const HostPort &place : candidate.places) {
-        auto client = std::make_unique<PinnedClient>(candidate.id);
+    // Which of its addresses works: side by side, as one that does not can take seconds.
+    m_tried = candidate.id;
+    m_left = candidate.places;
+    tryNext();
+}
+
+void CollectorPairer::tryNext()
+{
+    while (m_waiting < kMostProbes && !m_left.isEmpty()) {
+        const HostPort place = m_left.takeFirst();
+        ++m_waiting;
+        auto client = std::make_unique<PinnedClient>(m_tried);
         client->setAddress(place.host, place.port);
         connect(client->send("GET", "/healthz", {}, 5s), &PinnedReply::finished, this,
-                [this, place, id = candidate.id](const PinnedAnswer &answer) {
+                [this, place](const PinnedAnswer &answer) {
                     if (m_waiting == 0) // another one was faster
                         return;
                     --m_waiting;
                     if (answer.result == PinnedAnswer::Result::Answered) {
                         m_waiting = 0;
-                        begin(place, id);
-                    } else if (m_waiting == 0) {
+                        m_left.clear();
+                        begin(place, m_tried);
+                        return;
+                    }
+                    tryNext();
+                    if (m_waiting == 0) {
                         fail(wordsFor(answer.result == PinnedAnswer::Result::WrongServer
                                           ? MachinePairer::Failure::WrongServer
                                           : MachinePairer::Failure::Unreachable,
@@ -169,6 +181,7 @@ void CollectorPairer::cancel()
 {
     m_isPairing = false;
     m_waiting = 0;
+    m_left.clear();
     for (auto &probe : m_probes) {
         probe->stopTelling(this);       // or its end would count as an answer of the next try
         probe.release()->deleteLater(); // one may be speaking

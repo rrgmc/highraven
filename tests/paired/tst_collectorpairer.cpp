@@ -1,5 +1,6 @@
 #include "RunningCollector.h"
 #include "paired/CollectorPairer.h"
+#include "paired/CollectorSearch.h"
 #include "secure/TestTls.h"
 #include "support/TestFolder.h"
 #include "support/Wait.h"
@@ -29,6 +30,7 @@ private slots:
     void pairsWithATypedAddress();
     void refusesATextThatIsNoAddress();
     void triesEveryAddressAtOnce();
+    void triesOnlySoManyAtOnce();
     void forgetsTheAddressesOfTheLastTry();
     void turnsAnotherCollectorAway();
     void saysWhyItFailed();
@@ -182,6 +184,42 @@ void CollectorPairerTest::triesEveryAddressAtOnce()
     pairer.connectTo(candidate);
     QTRY_COMPARE(paired.size(), 1);
     QCOMPARE(list().collectors.first().last->port, collector.port());
+}
+
+// False answers can name many addresses. The right one still gets its turn.
+void CollectorPairerTest::triesOnlySoManyAtOnce()
+{
+    RunningCollector collector(folder(u"home"_s), u"Home"_s);
+    allowNext(collector->pairing());
+    QTcpServer silent;
+    QVERIFY(silent.listen(QHostAddress::LocalHost));
+    QList<QTcpSocket *> held;
+    bool isOver = false;
+    connect(&silent, &QTcpServer::newConnection, &silent, [&] {
+        while (QTcpSocket *socket = silent.nextPendingConnection()) {
+            if (isOver)
+                socket->close();
+            else
+                held.append(socket);
+        }
+    });
+    QString error;
+    const auto local = LocalPairing::read(collector.paths().dataFolder(App::Collector), &error);
+    CollectorPairer::Candidate candidate;
+    candidate.id = local->fingerprint;
+    candidate.places = QList<HostPort>(kMostProbes + 4, {u"127.0.0.1"_s, silent.serverPort()});
+    candidate.places.append({u"127.0.0.1"_s, collector.port()});
+    CollectorPairer pairer(*m_paths);
+    connect(&pairer, &CollectorPairer::numberReady, &pairer, &CollectorPairer::confirm);
+    QSignalSpy paired(&pairer, &CollectorPairer::paired);
+    pairer.connectTo(candidate);
+    QTRY_COMPARE(held.size(), kMostProbes);
+    QVERIFY(staysFalse([&] { return held.size() > kMostProbes || !paired.isEmpty(); },
+                       std::chrono::milliseconds(200)));
+    isOver = true;
+    for (QTcpSocket *socket : std::as_const(held))
+        socket->close();
+    QTRY_COMPARE(paired.size(), 1);
 }
 
 // Those that were still silent end with the next try, and must not count as its own.

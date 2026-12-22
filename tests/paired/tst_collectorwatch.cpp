@@ -1,6 +1,7 @@
 #include "RunningCollector.h"
 #include "collector/QtHttpServer.h"
 #include "paired/CollectorPairer.h"
+#include "paired/CollectorSearch.h"
 #include "paired/CollectorWatch.h"
 #include "secure/TestTls.h"
 #include "secure/Tls.h"
@@ -8,8 +9,13 @@
 #include "support/Wait.h"
 
 #include <QSignalSpy>
+#include <QTcpServer>
 #include <QTcpSocket>
 #include <QTimer>
+
+#include <algorithm>
+#include <memory>
+#include <vector>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -60,6 +66,7 @@ private slots:
     void findsItAgainAtAnotherPort();
     void searchesAgainSoon();
     void triesTheAddressesByHand();
+    void triesManyAddressesInTurn();
     void givesNothingToAnotherKey();
     void saysThatItWasRemoved();
     void takesWhatAnotherProgramPaired();
@@ -342,6 +349,40 @@ void CollectorWatchTest::triesTheAddressesByHand()
     QVERIFY(watch.start());
     QTRY_VERIFY(watch.links().front()->isAnswering());
     QCOMPARE(watch.links().front()->place(), (HostPort{u"localhost"_s, home.port()}));
+}
+
+void CollectorWatchTest::triesManyAddressesInTurn()
+{
+    RunningCollector home(folder(u"home"_s), u"Home"_s);
+    std::vector<std::unique_ptr<QTcpServer>> others;
+    int calls = 0;
+    int open = 0;
+    int most = 0;
+    KnownCollector known = pairedWith(home, u"Home"_s);
+    known.last.reset();
+    for (int i = 0; i < kMostProbes + 4; ++i) {
+        auto &other = others.emplace_back(std::make_unique<QTcpServer>());
+        QVERIFY(other->listen(QHostAddress::LocalHost));
+        connect(other.get(), &QTcpServer::newConnection, other.get(), [&, server = other.get()] {
+            ++calls;
+            most = std::max(most, ++open);
+            QTcpSocket *socket = server->nextPendingConnection();
+            // Held for a moment, so that they are open side by side.
+            QTimer::singleShot(100ms, socket, [&open, socket] {
+                --open;
+                socket->close();
+            });
+        });
+        known.byHand.append({u"127.0.0.1"_s, other->serverPort()});
+    }
+    known.byHand.append({u"127.0.0.1"_s, home.port()});
+    QVERIFY(store({known}));
+    CollectorWatch watch(*m_paths, TokenKind::Watcher, quick());
+    QVERIFY(watch.start());
+    QTRY_VERIFY(watch.links().front()->isAnswering());
+    QCOMPARE(watch.links().front()->place()->port, home.port());
+    QVERIFY2(calls >= kMostProbes, qPrintable(QString::number(calls)));
+    QVERIFY2(most <= kMostProbes, qPrintable(QString::number(most)));
 }
 
 void CollectorWatchTest::givesNothingToAnotherKey()
