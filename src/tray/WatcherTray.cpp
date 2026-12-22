@@ -14,6 +14,8 @@
 #include "watcher/TrackingPause.h"
 #include "watcher/Watcher.h"
 
+#include <highraven/Version.h>
+
 #include <QAbstractButton>
 #include <QCoreApplication>
 #include <QDir>
@@ -303,7 +305,8 @@ Tray::Program watcherTray(Watcher &watcher, const AppPaths &paths, OwnCollector 
             .commands = commands,
             .switches = {pause(paths)},
             .stopText = Tr::tr("S&top Collector"),
-            .stop = stop(watcher, collector, paths)};
+            .stop = stop(watcher, collector, paths),
+            .version = QLatin1String(kVersion)};
 }
 
 } // namespace highraven

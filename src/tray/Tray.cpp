@@ -30,7 +30,10 @@ Tray::~Tray() = default;
 
 void Tray::fillMenu()
 {
-    QAction *name = m_menu.addAction(QString(m_program.name).replace(u'&', QStringLiteral("&&")));
+    QString title = m_program.name;
+    if (!m_program.version.isEmpty())
+        title += u' ' + m_program.version;
+    QAction *name = m_menu.addAction(title.replace(u'&', QStringLiteral("&&")));
     name->setEnabled(false);
     m_afterLines = m_menu.addSeparator();
     QAction *open = m_menu.addAction(tr("&Open High Raven"));
