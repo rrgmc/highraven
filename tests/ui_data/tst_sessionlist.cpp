@@ -68,10 +68,8 @@ private slots:
         put(madeSession("d", SessionState::Ready, "melon"));
         put(madeSession("e", SessionState::Ready, ""));
         show({});
-        QCOMPARE(linesOf(*model),
-                 (QStringList{"[melon 2]", " [desktop 1]", "  c", " [laptop 1]", "  d", "[Apple 1]",
-                              " [laptop 1]", "  b", "[zoo 1]", " [laptop 1]", "  a",
-                              "[(no project) 1]", " [laptop 1]", "  e"}));
+        QCOMPARE(linesOf(*model), (QStringList{"[melon 2]", " c", " d", "[Apple 1]", " b",
+                                               "[zoo 1]", " a", "[(no project) 1]", " e"}));
         QCOMPARE(model->sessionCount(), 5);
         QCOMPARE(model->needsInputCount(), 1);
         QCOMPARE(model->rows()[0].needsInput, 1);
@@ -373,7 +371,7 @@ private slots:
     {
         put(madeSession("a", SessionState::Working, "shop"));
         put(madeSession("b", SessionState::Working, "site"));
-        show({});
+        show(groupedBy({GroupLevel::Project, GroupLevel::Machine}));
         model->setCollapsed("project=shop", true);
         QCOMPARE(linesOf(*model), (QStringList{"[shop 1]", "[site 1]", " [laptop 1]", "  b"}));
         QVERIFY(model->rows()[0].isCollapsed);
@@ -398,7 +396,7 @@ private slots:
         put(madeSession("a", SessionState::NeedsInput, "shop"));
         put(madeSession("b", SessionState::Working, "site", "desktop"));
         put(madeSession("c", SessionState::Working, "site"));
-        show({});
+        show(groupedBy({GroupLevel::Project, GroupLevel::Machine}));
         QCOMPARE(linesOf(*model), (QStringList{"[shop 1]", " [laptop 1]", "  a", "[site 2]",
                                                " [desktop 1]", "  b", " [laptop 1]", "  c"}));
         model->setPinned("project=site", true);
@@ -412,7 +410,7 @@ private slots:
         const SessionListSettings pinned =
             SessionListSettings::fromJson(model->settings().toJson());
         QCOMPARE(pinned.pinned, (QStringList{"project=site", "project=site/machine=laptop"}));
-        QVERIFY(isSame(pinned, SessionListSettings()));
+        QVERIFY(isSame(pinned, groupedBy(pinned.group)));
         model->setPinned("project=site", false);
         QCOMPARE(linesOf(*model).first(), u"[shop 1]"_s);
         QVERIFY(!model->settings().toJson().value("pinned").toArray().contains("project=site"));
@@ -481,7 +479,7 @@ private slots:
         QTRY_COMPARE(told.size(), 1);
         QCOMPARE(model->rowCount(), 0);
         model->setActive(true);
-        QCOMPARE(model->rowCount(), 3);
+        QCOMPARE(model->rowCount(), 2);
     }
 
     void dragsToAnotherCategory()
@@ -534,7 +532,7 @@ private slots:
 
         // No groups is not the same as nothing said about them.
         QVERIFY(SessionListSettings::fromJson({{"group", QJsonArray()}}).group.isEmpty());
-        QCOMPARE(SessionListSettings::fromJson({}).group.size(), 2);
+        QCOMPARE(SessionListSettings::fromJson({}).group, QList{GroupLevel::Project});
     }
 
 private:

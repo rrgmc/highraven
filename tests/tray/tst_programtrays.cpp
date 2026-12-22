@@ -25,6 +25,7 @@
 #include "support/AskCollector.h"
 #include "support/Program.h"
 #include "support/TestFolder.h"
+#include "support/TestParts.h"
 #include "support/Wait.h"
 #include "tray/AgentsDialog.h"
 #include "tray/OwnCollector.h"
@@ -1485,5 +1486,10 @@ void ProgramTraysTest::followsItsCollectorThatSteppedDown()
     QVERIFY(collector.stepDownQuestion().isEmpty());
 }
 
-QTEST_MAIN(ProgramTraysTest)
+int main(int argc, char *argv[])
+{
+    QApplication app(argc, argv);
+    ProgramTraysTest test;
+    return QTest::qExec(&test, withPart(ProgramTraysTest::staticMetaObject, app.arguments()));
+}
 #include "tst_programtrays.moc"

@@ -103,6 +103,14 @@ void CollectorData::setSearch(const QString &text)
     emit searchChanged();
 }
 
+void CollectorData::setQuickFilter(const SessionFilter &filter)
+{
+    if (filter == m_quickFilter)
+        return;
+    m_quickFilter = filter;
+    emit quickFilterChanged();
+}
+
 QString CollectorData::whyCopied() const
 {
     return isCopy()

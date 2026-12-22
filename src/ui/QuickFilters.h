@@ -1,0 +1,44 @@
+#pragma once
+
+#include <QWidget>
+
+class QToolButton;
+
+namespace highraven
+{
+
+class CollectorData;
+class QuickFilterButton;
+
+// The quick filters of a window's toolbar (docs/design.md, "Quick filters"): a button for each
+// field, which opens its values, and one that clears them all. They are the program's one
+// (CollectorData::quickFilter()), so what is chosen in one window shows in all.
+//
+// Where there is little room, the buttons go without their names.
+class QuickFilters : public QWidget
+{
+    Q_OBJECT
+
+public:
+    explicit QuickFilters(CollectorData &data, QWidget *parent = nullptr);
+
+    QSize sizeHint() const override;
+    QSize minimumSizeHint() const override;
+
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+
+private:
+    enum class Names { All, Chosen, None };
+    int widthWith(Names names) const;
+    void showChosen();
+    void showAgents(); // only of use with more than one
+    void fit();
+
+    CollectorData &m_data;
+    QList<QuickFilterButton *> m_buttons;
+    QuickFilterButton *m_agents = nullptr;
+    QToolButton *m_clear = nullptr;
+};
+
+} // namespace highraven
