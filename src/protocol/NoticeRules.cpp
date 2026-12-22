@@ -36,6 +36,27 @@ constexpr NamedKind kKinds[] = {
     {"not_landed"_L1, &NoticeRules::notLanded},
 };
 
+struct NamedTime {
+    QLatin1StringView name;
+    std::chrono::milliseconds NoticeRules::*value;
+};
+
+constexpr NamedTime kTimes[] = {
+    {"after"_L1, &NoticeRules::after},
+    {"may_need_input_after"_L1, &NoticeRules::mayNeedInputAfter},
+    {"away_after"_L1, &NoticeRules::awayAfter},
+};
+
+QLatin1StringView nameOf(NoticeRules::Computers computers)
+{
+    return computers == NoticeRules::Computers::All ? "all"_L1 : "in_use"_L1;
+}
+
+QLatin1StringView nameOf(NoticeRules::Phones phones)
+{
+    return phones == NoticeRules::Phones::Away ? "away"_L1 : "always"_L1;
+}
+
 const NamedKind *kindOf(QStringView name)
 {
     const auto kind = std::find_if(std::begin(kKinds), std::end(kKinds),
@@ -70,7 +91,10 @@ std::optional<NoticeRules> NoticeRules::fromJson(const QJsonValue &json, QString
     }
     const QJsonObject object = json.toObject();
     for (auto it = object.begin(); it != object.end(); ++it) {
-        if (it.key() == "after"_L1 || it.key() == "may_need_input_after"_L1) {
+        const auto time =
+            std::find_if(std::begin(kTimes), std::end(kTimes),
+                         [&it](const NamedTime &known) { return it.key() == known.name; });
+        if (time != std::end(kTimes)) {
             const auto after = durationFromText(it.value().toString());
             if (!after) {
                 error =
@@ -78,7 +102,7 @@ std::optional<NoticeRules> NoticeRules::fromJson(const QJsonValue &json, QString
                         it.key());
                 return std::nullopt;
             }
-            (it.key() == "after"_L1 ? rules.after : rules.mayNeedInputAfter) = *after;
+            rules.*(time->value) = *after;
             continue;
         }
         if (it.key() == "computers"_L1) {
@@ -88,6 +112,15 @@ std::optional<NoticeRules> NoticeRules::fromJson(const QJsonValue &json, QString
                 return std::nullopt;
             }
             rules.computers = computers == "all"_L1 ? Computers::All : Computers::InUse;
+            continue;
+        }
+        if (it.key() == "phones"_L1) {
+            const QString phones = it.value().toString();
+            if (phones != "always"_L1 && phones != "away"_L1) {
+                error = u"\"phones\" in \"notify\" is not \"always\" or \"away\""_s;
+                return std::nullopt;
+            }
+            rules.phones = phones == "away"_L1 ? Phones::Away : Phones::Always;
             continue;
         }
         const NamedKind *kind = kindOf(it.key());
@@ -103,6 +136,11 @@ std::optional<NoticeRules> NoticeRules::fromJson(const QJsonValue &json, QString
         }
         rules.*(kind->value) = it.value().toBool();
     }
+    if (rules.phones == Phones::Away && rules.computers == Computers::All) {
+        error = u"\"phones\" in \"notify\" cannot be \"away\" while \"computers\" is \"all\": the "
+                "computers say when they were used only with \"in_use\""_s;
+        return std::nullopt;
+    }
     return rules;
 }
 
@@ -111,9 +149,10 @@ QJsonObject NoticeRules::toJson() const
     QJsonObject json;
     for (const NamedKind &kind : kKinds)
         json.insert(kind.name, this->*(kind.value));
-    json.insert("after"_L1, durationToText(after));
-    json.insert("may_need_input_after"_L1, durationToText(mayNeedInputAfter));
-    json.insert("computers"_L1, computers == Computers::All ? "all"_L1 : "in_use"_L1);
+    for (const NamedTime &time : kTimes)
+        json.insert(time.name, durationToText(this->*(time.value)));
+    json.insert("computers"_L1, nameOf(computers));
+    json.insert("phones"_L1, nameOf(phones));
     return json;
 }
 
@@ -123,12 +162,14 @@ void NoticeRules::writeChanges(const NoticeRules &before, QJsonObject &json) con
         if (this->*(kind.value) != before.*(kind.value))
             json.insert(kind.name, this->*(kind.value));
     }
-    if (after != before.after)
-        json.insert("after"_L1, durationToText(after));
-    if (mayNeedInputAfter != before.mayNeedInputAfter)
-        json.insert("may_need_input_after"_L1, durationToText(mayNeedInputAfter));
+    for (const NamedTime &time : kTimes) {
+        if (this->*(time.value) != before.*(time.value))
+            json.insert(time.name, durationToText(this->*(time.value)));
+    }
     if (computers != before.computers)
-        json.insert("computers"_L1, computers == Computers::All ? "all"_L1 : "in_use"_L1);
+        json.insert("computers"_L1, nameOf(computers));
+    if (phones != before.phones)
+        json.insert("phones"_L1, nameOf(phones));
 }
 
 } // namespace highraven

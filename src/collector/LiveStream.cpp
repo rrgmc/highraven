@@ -63,6 +63,13 @@ LiveStream::LiveStream(Board &board, const Timing &timing, QObject *parent)
         }
         gather();
     });
+    connect(&board, &Board::phonesDecided, this, [this] {
+        for (const auto &client : m_clients) {
+            if (client->isViewer)
+                client->notices = true;
+        }
+        gather();
+    });
 }
 
 void LiveStream::add(HttpStream *stream, const Access &access, std::optional<qint64> lastNotice,
@@ -76,13 +83,15 @@ void LiveStream::add(HttpStream *stream, const Access &access, std::optional<qin
                    : access.everything ? Kind::Everything
                    : access.view       ? Kind::Viewer
                                        : Kind::Notices;
+    client->isViewer = access.view;
     if (client->kind == Kind::Settings) {
         // It asks for the settings at each of these, and wants nothing else.
         client->reset = client->notices = false;
         client->settings = true;
     }
     // An ID from the future is another database's.
-    const qint64 newest = m_board.newestNoticeId();
+    const qint64 newest =
+        client->isViewer ? m_board.newestPhoneNoticeId() : m_board.newestNoticeId();
     client->lastNotice = std::min(lastNotice.value_or(newest), newest);
     client->written = client->progressed = Clock::now();
     m_clients.push_back(client);
@@ -282,7 +291,10 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
                 text += message("successors", {});
         }
         if (notices) {
-            const QList<Notice> missed = m_board.noticesAfter(client.lastNotice);
+            // A viewer's end before the first that is not decided: phonesDecided() brings the rest.
+            const QList<Notice> missed = client.isViewer
+                                             ? m_board.phoneNoticesAfter(client.lastNotice)
+                                             : m_board.noticesAfter(client.lastNotice);
             for (const Notice &notice : missed) {
                 text += message("notice", notice.toJson(), notice.id);
                 client.lastNotice = notice.id;
