@@ -136,11 +136,12 @@ The watcher was Reporter: `highraven-reporter`, `highraven-reporter-tray`, "High
 | categories with their order and colours, and the projects' defaults | role, and which collector is the primary |
 | names of accounts | name, address, port |
 | time limits (`rules`) | whether it takes other computers, and the ones paired with it |
-| which notifications there are (`notify`) | its key |
+| which notifications there are, and when phones get them (`notify`) | its key |
 | tokens for GitHub and GitLab | `ecapplog` |
 
 - **A change on a secondary is refused** with 409 `read_only` and the name of the primary, whoever asks: the app, the UI, or another computer. The UI turns those commands off and says why.
 - **The primary's category IDs are taken over,** so a session's category means the same on both.
+- **When phones get a notice is copied,** and each collector [decides it](collector.md#phones-only-when-away) for its own viewers, by the claims of the computers that follow it.
 - **ntfy is not copied.** Its server is usually on the home network, and two collectors would both send.
 - Dashboards are not the collector's. They stay on each computer.
 

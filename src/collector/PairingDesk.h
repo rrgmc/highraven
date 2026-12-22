@@ -6,6 +6,9 @@
 #include <QObject>
 #include <QTimer>
 
+#include <functional>
+#include <utility>
+
 namespace highraven
 {
 
@@ -23,6 +26,9 @@ public:
                 QObject *parent = nullptr);
 
     void setLocalSecret(const QByteArray &secret) { m_pairing.setLocalSecret(secret); }
+    // Gives the link for a phone or tablet, or nothing when none could reach the collector. Asked
+    // at each open(), as the computer's addresses change.
+    void setLinkSource(std::function<QString()> source) { m_linkSource = std::move(source); }
     // The collector's own key.
     const Fingerprint &fingerprint() const { return m_own; }
 
@@ -49,6 +55,8 @@ private:
     const Fingerprint m_own;
     CollectorPairing m_pairing;
     PairingState m_state;
+    std::function<QString()> m_linkSource;
+    QString m_link;
     QTimer m_tick;
 };
 

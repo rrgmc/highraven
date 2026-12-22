@@ -31,6 +31,7 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `tasks.json` | `session`, `now` | of its list of tasks: how many are `completed`, the text of the `current` one or null, `may_be_out_of_date`, and `left_ms`, the milliseconds that it may still take, or null | `tst_protocolcases` |
 | `link.json` | `kind`, where the link comes from; `link` | whether it may be opened | `tst_protocolcases` |
 | `pairing.json` | the names, and the 32 bytes of the others in hexadecimal | `machine_key`, `commitment`, and `number`, the six digits as a text | `tst_pairingcases` |
+| `pairing_link.json` | `link`, the text of a QR code | `hosts`, `port`, `name` and `key`, or `refused` with why ([its rules](../../docs/protocol.md#the-pairing-link)) | `tst_pairinglinkcases` |
 | `view.json` | `sessions`, in any order; `settings` of the view; `now`; `categories` in my order, when it matters | `count` and `needs_input`, over all that show, and the `list` | `tst_viewcases` |
 | `text.json` | `text`, which one it is; the rest depends on it | the text | `tst_viewcases` |
 
@@ -85,4 +86,4 @@ The texts are English, with the days and months of British English ("7 Sept"), w
 2. Run the C++ test: `ctest --preset windows -R cases` (or `macos`, `linux`). The files are read when it runs, so there is nothing to build.
 3. For a new kind, a new `text` or a new key, change this file and the test of every language in the same change.
 
-In CI a change of a JSON file here runs the C++ tests and those of the Android app: both on Linux in a pull request, and the C++ on all systems in the merge queue. The folder is in `platforms` of `ci.yml` for that. It must not be in the paths of an app's component, as those build no C++.
+In CI a change of a JSON file here runs the C++ tests and those of the Android app: both on Linux in a pull request, and the C++ on all systems in the merge queue. The folder is in `platforms` of `ci.yml` for that. It must not be in the paths of an app's component, as those build no C++. The one exception is the folder `mobile`, for rules that only the phone apps have, such as the order of the cards on [Now](../../docs/mobile.md#now): no C++ test reads it, so a change there builds no C++. A rule that the desktop gets too moves its cases out of it.

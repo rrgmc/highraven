@@ -1,0 +1,391 @@
+package com.rangelreale.highraven.live
+
+import com.rangelreale.highraven.connection.Address
+import com.rangelreale.highraven.connection.Answer
+import com.rangelreale.highraven.connection.PinnedClient
+import com.rangelreale.highraven.connection.Reached
+import com.rangelreale.highraven.connection.ServerEvent
+import com.rangelreale.highraven.connection.StreamPart
+import com.rangelreale.highraven.connection.Token
+import com.rangelreale.highraven.meaning.Categories
+import com.rangelreale.highraven.meaning.Fingerprint
+import com.rangelreale.highraven.meaning.NamedCollector
+import com.rangelreale.highraven.meaning.Notice
+import com.rangelreale.highraven.meaning.Refusal
+import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.SessionHistory
+import com.rangelreale.highraven.meaning.StreamEvent
+import com.rangelreale.highraven.meaning.accountsFrom
+import com.rangelreale.highraven.meaning.forgeTroublesFrom
+import com.rangelreale.highraven.meaning.sessionsFrom
+import com.rangelreale.highraven.meaning.streamEventOf
+import com.rangelreale.highraven.store.BoardData
+import com.rangelreale.highraven.store.CollectorList
+import com.rangelreale.highraven.store.Collectors
+import com.rangelreale.highraven.store.Ended
+import com.rangelreale.highraven.store.LastCopies
+import com.rangelreale.highraven.store.LastCopy
+import com.rangelreale.highraven.store.PairedCollector
+import java.io.IOException
+import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+
+/**
+ * Follows the shown collector while somebody looks (docs/mobile.md, "Connection"). It keeps the last
+ * copy at hand and on disk, and connects again by itself, at once when the network changes.
+ */
+class LiveBoard(
+    scope: CoroutineScope,
+    private val collectors: CollectorList,
+    private val copies: LastCopies,
+    /** Each change of the network that this device uses. */
+    networkChanges: Flow<Unit>,
+    /** Whether the system lets this app connect to these. */
+    private val mayReach: (List<Address>) -> Boolean,
+    private val timing: Timing = Timing(),
+    private val clock: () -> Instant = Instant::now,
+) : Board {
+    data class Timing(
+        /** Before the second try. It doubles with each. */
+        val firstWait: Duration = 1.seconds,
+        val lastWait: Duration = 30.seconds,
+        val answer: Duration = 20.seconds,
+        /** For the word that nobody follows any more, as the system soon cuts the network off. */
+        val goodbye: Duration = 2.seconds,
+        val silence: Duration = 40.seconds,
+    )
+
+    private val told = MutableStateFlow(BoardState())
+    override val state: StateFlow<BoardState> = told.asStateFlow()
+
+    private val news = MutableSharedFlow<Notice>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    override val notices: Flow<Notice> = news
+
+    private val isLookedAt = MutableStateFlow(false)
+
+    // One thread at a time, so what is below needs no lock.
+    private val oneByOne: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1)
+    private val networkChanged = Channel<Unit>(Channel.CONFLATED)
+    private val hurry = Channel<Unit>(Channel.CONFLATED)
+
+    /** Where the shown collector answers now, for a question besides the stream. */
+    @Volatile
+    private var connection: Connection? = null
+
+    private class Connection(val client: PinnedClient, val address: Address, val token: Token)
+
+    init {
+        scope.launch(oneByOne) {
+            networkChanges.collect {
+                networkChanged.trySend(Unit)
+                hurry.trySend(Unit)
+            }
+        }
+        scope.launch(oneByOne) {
+            collectors.state
+                .combine(isLookedAt) { collectors, looks -> collectors to looks }
+                // Of the list, only the shown one matters to the connection.
+                .distinctUntilChanged { (old, oldLooks), (new, newLooks) ->
+                    old.shown == new.shown && old.isLoaded == new.isLoaded && oldLooks == newLooks
+                }
+                .collectLatest { (collectors, looks) -> show(collectors, looks) }
+        }
+        scope.launch(oneByOne) {
+            collectors.state.map { it.all.size > 1 }.distinctUntilChanged().collect { isOneOfSeveral ->
+                told.update { it.copy(collector = it.collector?.copy(isOneOfSeveral = isOneOfSeveral)) }
+            }
+        }
+    }
+
+    /** Whether the app shows, on which everything here depends. */
+    fun setLookedAt(looks: Boolean) {
+        isLookedAt.value = looks
+    }
+
+    override fun tryNow() {
+        hurry.trySend(Unit)
+    }
+
+    override suspend fun history(sessionId: String, before: String): SessionHistory? {
+        val now = connection ?: return null
+        val query = if (before.isEmpty()) emptyMap() else mapOf("before" to before)
+        val path = listOf("sessions", sessionId, "history")
+        val answer = now.client.send("GET", now.address, path, query, token = now.token, limit = timing.answer)
+        return (answer as? Answer.Ok)?.let { SessionHistory.fromJson(it.json) }
+    }
+
+    private suspend fun show(collectors: Collectors, looks: Boolean) {
+        val shown = collectors.shown
+        if (shown == null) {
+            told.value = BoardState(isLoaded = collectors.isLoaded)
+            return
+        }
+        val about = ShownCollector(shown.fingerprint, shown.name, collectors.all.size > 1)
+        if (told.value.collector?.fingerprint == shown.fingerprint) {
+            told.update { it.copy(collector = about) }
+        } else {
+            val copy = withContext(Dispatchers.IO) { copies.read(shown.fingerprint) }
+            told.value = BoardState(about, Link.Closed, copy?.data ?: BoardData(), copy?.at, isLoaded = true)
+        }
+        val ended = shown.ended
+        when {
+            ended is Ended.Moved -> setLink(Link.Moved(ended.primary))
+            ended is Ended.Removed -> setLink(Link.Removed)
+            shown.token == null -> setLink(Link.KeyLost)
+            !looks -> setLink(Link.Closed)
+            else -> Following(shown, shown.token).run()
+        }
+    }
+
+    private fun setLink(link: Link) = told.update { it.copy(link = link) }
+
+    /** How one connection ended, as an exception to leave everything that belongs to it. */
+    private class Lost(val why: Answer?, val trouble: Trouble = troubleOf(why)) : Exception()
+
+    /** The shown collector, for as long as it is shown and somebody looks. */
+    private inner class Following(private val collector: PairedCollector, private val token: Token) {
+        private val client = PinnedClient(collector.fingerprint)
+        private val sessions = LinkedHashMap<String, Session>()
+
+        /** Where it answered last. */
+        private var place: Address? = null
+        private var lastNotice = ""
+        private var lastHeard = clock()
+
+        // While the list is loaded: what the stream says meanwhile counts after it. When the list
+        // was the newer one, the stream says so again.
+        private var loading: Job? = null
+        private val meanwhile = mutableListOf<StreamEvent>()
+        private var askingForAccounts: Job? = null
+
+        suspend fun run() {
+            var since = clock()
+            var trouble: Trouble? = null
+            var wait = timing.firstWait
+            try {
+                while (true) {
+                    setLink(Link.Trying(since, trouble))
+                    networkChanged.tryReceive()
+                    hurry.tryReceive()
+                    val lost = when {
+                        mayReach(collector.addresses) -> untilNetworkChanges { connect() }
+                        else -> Lost(null, Trouble.NoPermission)
+                    }
+                    if (told.value.isLive) {
+                        since = lastHeard
+                        wait = timing.firstWait
+                    }
+                    trouble = lost?.trouble
+                    pause(Link.Trying(since, trouble))
+                    if (lost == null) continue // on another network, so nothing is known against it
+                    val refused = lost.why as? Answer.Refused
+                    if (refused?.status == 401) {
+                        end(refused)
+                        return // the list has changed, which begins anew
+                    }
+                    // It will hardly take next second what it refuses now.
+                    if (refused != null && refused.status < 500) wait = timing.lastWait
+                    withTimeoutOrNull(wait) { hurry.receive() }
+                    wait = (wait * 2).coerceAtMost(timing.lastWait)
+                }
+            } finally {
+                withContext(NonCancellable) {
+                    val wasLive = told.value.isLive
+                    pause(Link.Closed)
+                    if (wasLive) follow(false, timing.goodbye)
+                    client.close()
+                }
+            }
+        }
+
+        /** Null when the network changed before it ended. */
+        private suspend fun untilNetworkChanges(work: suspend () -> Lost): Lost? = coroutineScope {
+            val working = async { work() }
+            val why = select {
+                working.onAwait { it }
+                networkChanged.onReceive { null }
+            }
+            working.cancel()
+            // Its idle connections are of the old network.
+            if (why == null) client.close()
+            why
+        }
+
+        private suspend fun connect(): Lost = try {
+            val address = when (val reached = findPlace()) {
+                is Reached.At -> reached.address
+                is Reached.Nowhere -> throw Lost(reached.why)
+            }
+            place = address
+            coroutineScope {
+                client.follow(address, listOf("stream"), token, lastNotice, timing.silence).collect { part ->
+                    when (part) {
+                        StreamPart.Heard -> lastHeard = clock()
+                        is StreamPart.Event -> take(part.event)
+                        is StreamPart.Ended -> throw Lost(part.why)
+                    }
+                }
+            }
+            Lost(null)
+        } catch (lost: Lost) {
+            lost
+        } finally {
+            loading = null
+            meanwhile.clear()
+        }
+
+        private suspend fun findPlace(): Reached {
+            // Where it was a moment ago is the likeliest.
+            val places = (listOfNotNull(place) + collector.addresses).distinct()
+            return places.singleOrNull()?.let { Reached.At(it, null) } ?: client.reach(places)
+        }
+
+        private fun CoroutineScope.take(event: ServerEvent) {
+            if (event.id.isNotEmpty()) lastNotice = event.id
+            when (val change = streamEventOf(event.name, event.data)) {
+                null -> Unit
+                StreamEvent.Reset -> {
+                    loading?.cancel()
+                    meanwhile.clear()
+                    loading = launch { load() }
+                    // With each stream, as it counts for as long as that is open. An older
+                    // collector does not know it, and the next stream says it again.
+                    launch { follow(true, timing.answer) }
+                }
+                StreamEvent.Removed -> throw Lost(noMore("removed"))
+                is StreamEvent.Moved -> throw Lost(noMore("moved", change.primary))
+                is StreamEvent.Noticed -> news.tryEmit(change.notice)
+                // Nothing here uses them yet.
+                StreamEvent.ActivityChanged, StreamEvent.ForgeAccessChanged -> Unit
+                else -> if (loading?.isActive == true) meanwhile += change else apply(change)
+            }
+        }
+
+        private fun CoroutineScope.apply(change: StreamEvent) {
+            when (change) {
+                is StreamEvent.SessionChanged -> {
+                    keep(change.session)
+                    told.update { it.copy(data = it.data.copy(sessions = sessions.values.toList())) }
+                    askForNewAccount(change.session)
+                }
+                is StreamEvent.CategoriesChanged -> told.update { it.copy(data = it.data.copy(categories = change.categories)) }
+                is StreamEvent.ForgeTroublesChanged -> told.update { it.copy(data = it.data.copy(forgeTroubles = change.troubles)) }
+                else -> Unit
+            }
+        }
+
+        private fun keep(session: Session) {
+            if (session.isArchived) sessions.remove(session.id) else sessions[session.id] = session
+        }
+
+        private suspend fun load() = coroutineScope {
+            val categories = async { get("categories") }
+            val accounts = async { get("accounts") }
+            val troubles = async { get("forges") }
+            val list = get("sessions")
+            val all = (list as? Answer.Ok)?.json?.let(::sessionsFrom) ?: throw Lost(list)
+            val mine = categories.await().let { (it as? Answer.Ok)?.json?.let(Categories::fromJson) ?: throw Lost(it) }
+            sessions.clear()
+            all.forEach(::keep)
+            val before = told.value.data
+            val data = BoardData(
+                sessions.values.toList(),
+                mine,
+                // Without these two the board is still worth showing.
+                (accounts.await() as? Answer.Ok)?.json?.let(::accountsFrom) ?: before.accounts,
+                (troubles.await() as? Answer.Ok)?.json?.let(::forgeTroublesFrom) ?: before.forgeTroubles,
+            )
+            lastHeard = clock()
+            connection = place?.let { Connection(client, it, token) }
+            told.update { it.copy(link = Link.Connected, data = data, dataAt = lastHeard) }
+            loading = null
+            meanwhile.toList().also { meanwhile.clear() }.forEach { change -> this@coroutineScope.apply(change) }
+            save()
+        }
+
+        /** The stream does not tell of accounts, but a session of a new one comes with it. */
+        private fun CoroutineScope.askForNewAccount(session: Session) {
+            val isKnown = session.accountId.isEmpty() || told.value.data.accounts.any { it.id == session.accountId }
+            if (isKnown || askingForAccounts?.isActive == true) return
+            askingForAccounts = launch {
+                val accounts = (get("accounts") as? Answer.Ok)?.json?.let(::accountsFrom) ?: return@launch
+                told.update { it.copy(data = it.data.copy(accounts = accounts)) }
+            }
+        }
+
+        private suspend fun get(what: String): Answer {
+            val address = place ?: return Answer.Unreachable
+            return client.send("GET", address, listOf(what), token = token, limit = timing.answer)
+        }
+
+        private suspend fun follow(does: Boolean, limit: Duration) {
+            val body = buildJsonObject { put("following", JsonPrimitive(does)) }
+            client.send("PUT", place ?: return, listOf("following"), body = body, token = token, limit = limit)
+        }
+
+        /** The connection is over, or about to be: what shows is from when something was last heard. */
+        private suspend fun pause(next: Link) {
+            connection = null
+            val wasLive = told.value.isLive
+            told.update { it.copy(link = next, dataAt = if (wasLive) lastHeard else it.dataAt) }
+            if (wasLive) save()
+        }
+
+        private suspend fun save() {
+            val copy = LastCopy(told.value.dataAt ?: return, told.value.data)
+            withContext(Dispatchers.IO) {
+                try {
+                    copies.write(collector.fingerprint, copy)
+                } catch (_: IOException) {
+                    // A full disk: the older copy stays.
+                }
+            }
+        }
+
+        private suspend fun end(refused: Answer.Refused) {
+            val ended = if (refused.refusal.code == "moved") Ended.Moved(refused.refusal.primary) else Ended.Removed
+            withContext(NonCancellable) { collectors.end(collector.fingerprint, ended) }
+        }
+    }
+}
+
+private fun troubleOf(why: Answer?): Trouble = when (why) {
+    null, Answer.Unreachable, is Answer.Ok -> Trouble.NoAnswer
+    Answer.WrongKey -> Trouble.WrongKey
+    Answer.Nonsense -> Trouble.Refused
+    is Answer.Refused -> when {
+        why.refusal.code == "others_off" -> Trouble.OthersOff
+        why.refusal.code == "protocol_version" -> Trouble.OtherVersion
+        why.status >= 500 -> Trouble.NoAnswer // it stops, or cannot now
+        else -> Trouble.Refused
+    }
+}
+
+/** What the stream says as it ends for good, as the answer to a request would say it. */
+private fun noMore(code: String, primary: NamedCollector? = null) = Answer.Refused(401, Refusal(code, "", primary, "", null))

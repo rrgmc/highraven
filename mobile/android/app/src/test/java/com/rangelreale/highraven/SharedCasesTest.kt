@@ -2,6 +2,7 @@ package com.rangelreale.highraven
 
 import com.rangelreale.highraven.meaning.LinkCasesTest
 import com.rangelreale.highraven.meaning.PairingCasesTest
+import com.rangelreale.highraven.meaning.PairingLinkCasesTest
 import com.rangelreale.highraven.meaning.SessionCasesTest
 import com.rangelreale.highraven.meaning.StatusCasesTest
 import com.rangelreale.highraven.meaning.TaskCasesTest
@@ -24,6 +25,7 @@ class SharedCasesTest {
         val tests = mapOf(
             "link.json" to LinkCasesTest.cases(),
             "pairing.json" to PairingCasesTest.cases(),
+            "pairing_link.json" to PairingLinkCasesTest.cases(),
             "session.json" to SessionCasesTest.cases(),
             "status.json" to StatusCasesTest.cases(),
             "tasks.json" to TaskCasesTest.cases(),

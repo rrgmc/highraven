@@ -42,7 +42,10 @@ QJsonObject primarySet()
         {"accounts"_L1, QJsonArray{QJsonObject{{"id"_L1, "0a1b"_L1}, {"name"_L1, "job"_L1}}}},
         // Each with one that this collector is too old to know.
         {"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}, {"wander_off"_L1, "3m"_L1}}},
-        {"notify"_L1, QJsonObject{{"error"_L1, false}, {"rain"_L1, true}}},
+        {"notify"_L1, QJsonObject{{"error"_L1, false},
+                                  {"rain"_L1, true},
+                                  {"phones"_L1, "away"_L1},
+                                  {"away_after"_L1, "10m"_L1}}},
         {"ntfy"_L1,
          QJsonObject{{"address"_L1, "https://ntfy.example/home"_L1}, {"has_token"_L1, true}}},
         {"forges"_L1, QJsonArray{kGitHub}},
@@ -146,6 +149,9 @@ void SettingsCopyTest::takesTheWholeSet()
     QCOMPARE(file["forges"_L1].toArray(), QJsonArray{kGitHub});
     QCOMPARE(file["rules"_L1].toObject(), primarySet()["rules"_L1].toObject());
     QCOMPARE(file["notify"_L1].toObject(), primarySet()["notify"_L1].toObject());
+    // And it runs with them, for the phones of its own.
+    QVERIFY(server.settings.running().notices.phones == NoticeRules::Phones::Away);
+    QVERIFY(server.settings.running().notices.awayAfter == 10min);
     QCOMPARE(file["ntfy"_L1]["address"_L1].toString(), u"https://ntfy.example/own"_s);
     QCOMPARE(file["primary"_L1]["copied_at"_L1].toString(), timeToText(at));
     QVERIFY(isPrivate(server.paths.configFile(App::Collector)));
@@ -212,6 +218,8 @@ void SettingsCopyTest::changesNothingWithAMistake_data()
     QTest::newRow("a rule") << with(set, {u"rules"_s}, QJsonObject{{"stuck"_L1, "soon"_L1}});
     QTest::newRow("no rules") << with(set, {u"rules"_s}, QJsonValue());
     QTest::newRow("a notice") << with(set, {u"notify"_s}, QJsonObject{{"error"_L1, "yes"_L1}});
+    QTest::newRow("phones that nobody can tell about") << with(
+        set, {u"notify"_s}, QJsonObject{{"phones"_L1, "away"_L1}, {"computers"_L1, "all"_L1}});
     QTest::newRow("no tokens") << with(set, {u"forges"_s}, QJsonValue());
     QTest::newRow("a token") << with(set, {u"forges"_s},
                                      QJsonArray{QJsonObject{{"host"_L1, "github.com"_L1}}});

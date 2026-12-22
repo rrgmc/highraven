@@ -53,15 +53,17 @@ jobs:
       refresh: ${{ github.event_name == 'schedule' }}
       version-files: CMakeLists.txt
       # What no build or test reads. The installers and the archives are only made and tried by the
-      # release. packaging/linux/desktop has a test.
+      # release. packaging/linux/desktop has a test. No run of this workflow uses release.yml either.
       ignore: >-
         Taskfile.yml .clang-format .dockerignore licenses/ probes/
         packaging/macos/ packaging/windows/ packaging/linux/*.sh packaging/linux/Dockerfile*
+        .github/workflows/release.yml
       # tools/linux is only the sanitizers' container: a component, so that it builds nothing else.
       # The Android app is one too: a change to it builds no C++, and one to the C++ builds no app.
+      # tests/cases/mobile has the cases that only the phone apps run.
       components: |
         sanitizers: tools/linux/
-        android: mobile/android/
+        android: mobile/android/ tests/cases/mobile/
       # The code where threads and waits live, its tests, and what sets the sanitizers up: changing it
       # runs the sanitizers on a pull request. The hook, both parts of the collector and what they share
       # (paired, platform/core, protocol); forge and notices, which run calls on threads of their own;

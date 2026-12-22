@@ -1,5 +1,7 @@
 #pragma once
 
+#include "collector/ClaimDesk.h"
+#include "collector/PhoneDesk.h"
 #include "collector/PrimaryConnection.h"
 #include "collector/PrimaryMarks.h"
 #include "collector/ReplacedPrimary.h"
@@ -21,7 +23,6 @@ namespace highraven
 
 class Api;
 class Board;
-class ClaimDesk;
 class DiscoveryResponder;
 class ForgePoller;
 class ForgeSettings;
@@ -58,6 +59,10 @@ public:
         // (docs/protocol.md, "Stepping down").
         StepDown::Timing stepDown = {};
         ReplacedPrimary::Timing replaced = {};
+        // Of which computer shows a notice, and of whether phones get it. The second waits for the
+        // others' claims as long as the first, whatever its own `gather` says.
+        ClaimDesk::Timing claims = {};
+        PhoneDesk::Timing phones = {};
     };
 
     Collector(const AppPaths &paths, Options options, QObject *parent = nullptr);
@@ -92,6 +97,7 @@ private:
     void open(const CollectorConfig &config); // throws a StoreError
     bool listen(const CollectorConfig &config);
     void letLocalProgramsPair();
+    QString pairingLink() const;
     void answerDiscovery(const CollectorConfig &config);
     void forgetStoredKey();
     void startClocks();
@@ -120,6 +126,7 @@ private:
     QString m_error;
     QString m_name;
     QString m_place;
+    QString m_listensOn; // an address, or empty for every one
     bool m_localOnly = false;
     QString m_clockError; // what went wrong in the last tick
     QString m_phoneError; // and with the last notice for ntfy
@@ -135,6 +142,7 @@ private:
     std::unique_ptr<ForgeSettings> m_forgeSettings;
     std::unique_ptr<LiveStream> m_stream;
     std::unique_ptr<ClaimDesk> m_claims;
+    std::unique_ptr<PhoneDesk> m_phones;
     std::unique_ptr<Api> m_api;
     std::unique_ptr<HttpServer> m_server;
     std::unique_ptr<DiscoveryResponder> m_discovery;

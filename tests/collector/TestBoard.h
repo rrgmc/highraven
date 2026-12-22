@@ -26,7 +26,7 @@ public:
     {
         m_board.reset();
         m_store.reset();
-        m_store = std::make_unique<Store>(m_folder.filePath(QStringLiteral("collector.db")));
+        m_store = std::make_unique<Store>(file());
         m_board = std::make_unique<Board>(*m_store, m_settings);
     }
 
@@ -37,6 +37,7 @@ public:
         reopen();
     }
 
+    QString file() const { return m_folder.filePath(QStringLiteral("collector.db")); }
     void setTime(Time time) { *m_time = time; }
     Time time() const { return *m_time; }
     Store &store() { return *m_store; }

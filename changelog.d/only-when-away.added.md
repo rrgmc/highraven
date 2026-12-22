@@ -1,0 +1,2 @@
+- Notices can go to ntfy **only when I am away**: **Send it to phones and ntfy** on the page **Notifications** of the collector's settings, or `"phones": "away"` in the `notify` part of its `config.json`. ntfy then gets a notice only when no computer was used in the last 5 minutes, which is a setting too (`"away_after"`). It needs notices to show on the computer I use, and stays off until chosen.
+- While a phone or tablet is paired, a notice sent to ntfy has a link to its session, `highraven:session/…`, for the phone apps to come. Without one, ntfy gets what it always got.

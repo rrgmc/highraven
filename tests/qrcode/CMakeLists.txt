@@ -1,0 +1,1 @@
+highraven_add_test(tst_qrcode SOURCES tst_qrcode.cpp LIBRARIES highraven_qrcode)
