@@ -28,11 +28,11 @@ if ($Missing.Count -eq 0) {
     exit 0
 }
 
-if (-not (Get-Command uvx -ErrorAction SilentlyContinue)) {
+if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     Write-Error 'uv is required. Install it from https://docs.astral.sh/uv/ and run this script again.'
 }
 
-& uvx --from aqtinstall aqt install-qt windows desktop $QtVersion $QtArch -O $QtRoot `
+& uv run --locked --script (Join-Path $PSScriptRoot 'setup.qt.py') install-qt windows desktop $QtVersion $QtArch -O $QtRoot `
     --archives qtbase qtsvg -m qthttpserver qtwebsockets qtimageformats
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

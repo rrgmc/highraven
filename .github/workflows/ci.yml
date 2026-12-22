@@ -83,11 +83,11 @@ jobs:
         sanitizers: tests/hook tests/watcher tests/collector tests/paired tests/platform_core
         sanitizers: tests/protocol tests/forge tests/notices tests/platform_channel tests/handover
         sanitizers: tests/programs tests/support
-        sanitizers: tools/linux/ scripts/setup.sh CMakePresets.json cmake/HighRavenTargets.cmake
+        sanitizers: tools/linux/ scripts/setup.sh scripts/setup.qt.* CMakePresets.json cmake/HighRavenTargets.cmake
         sanitizers: .github/workflows/sanitizers.yml
         every-system: CMakeLists.txt CMakePresets.json .gitattributes .github/workflows/ci.yml
         every-system: cmake/HighRavenQt.cmake cmake/HighRavenEcAppLog.cmake cmake/PatchEcAppLog.cmake
-        every-system: cmake/HighRavenTargets.cmake cmake/HighRavenPrecompiled.*
+        every-system: cmake/HighRavenTargets.cmake cmake/HighRavenPrecompiled.* scripts/setup.qt.*
       # Code only some platforms compile: changing it runs them on a pull request, as the computer
       # it was written on may not build it. The _posix files are both Linux's and macOS's.
       # The cases that the C++ and the Android tests share run both: a platform with a component's name

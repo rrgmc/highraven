@@ -44,13 +44,13 @@ if [ -d "$QT_DIR/lib/cmake/Qt6HttpServer" ] &&
     exit 0
 fi
 
-if ! command -v uvx >/dev/null 2>&1; then
+if ! command -v uv >/dev/null 2>&1; then
     echo "uv is required. Install it from https://docs.astral.sh/uv/ and run this script again." >&2
     exit 1
 fi
 
 # shellcheck disable=SC2086 # the archives are separate words
-uvx --from aqtinstall aqt install-qt "$QT_HOST" desktop "$QT_VERSION" "$QT_ARCH" \
+uv run --locked --script "$(dirname "$0")/setup.qt.py" install-qt "$QT_HOST" desktop "$QT_VERSION" "$QT_ARCH" \
     -O "$QT_INSTALL_ROOT" --archives $QT_ARCHIVES -m qthttpserver qtwebsockets qtimageformats
 
 echo "Qt $QT_VERSION installed at $QT_DIR"
