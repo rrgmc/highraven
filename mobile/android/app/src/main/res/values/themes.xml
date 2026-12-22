@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the window before the first screen. Compose has the colours of the rest. -->
+<resources>
+    <style name="Theme.HighRaven" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
