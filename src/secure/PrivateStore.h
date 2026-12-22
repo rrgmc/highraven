@@ -15,7 +15,8 @@ namespace highraven
 // folder when it is missing. On failure gives false and says why in `error`.
 bool writePrivate(const QString &path, const QByteArray &data, QString *error);
 
-// Refuses a file that others can read or change.
+// Refuses a file that others can read or change, and a link, which writePrivate() refuses too. On
+// Windows a link of the user will do.
 std::optional<QByteArray> readPrivate(const QString &path, QString *error);
 
 } // namespace highraven
