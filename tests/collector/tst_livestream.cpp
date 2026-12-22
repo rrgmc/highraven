@@ -6,6 +6,7 @@
 
 #include <QElapsedTimer>
 #include <QJsonArray>
+#include <QMetaMethod>
 #include <QSet>
 #include <QSignalSpy>
 #include <QSslSocket>
@@ -104,6 +105,11 @@ public:
     qint64 unsent() const override { return 0; }
     void end() override {}
     void abort() override {}
+    bool isHeard() const
+    {
+        return isSignalConnected(QMetaMethod::fromSignal(&HttpStream::closed)) ||
+               isSignalConnected(QMetaMethod::fromSignal(&HttpStream::progressed));
+    }
 
     QByteArray written;
 };
@@ -166,6 +172,7 @@ class LiveStreamTest : public QObject
 private slots:
     void startsWithAReset();
     void opensOnlySoManyForOneMachine();
+    void forgetsAStreamThatIsClosed();
     void tellsManyClients();
     void foldsABurstIntoOneWrite();
     void resetsInsteadOfTellingTooMuch();
@@ -217,6 +224,21 @@ void LiveStreamTest::opensOnlySoManyForOneMachine()
     emit streams.front()->closed();
     const Reader reader(server);
     QTRY_COMPARE(reader.count("reset"), 1);
+}
+
+// It can say something once more before it is gone, and its client is not there any more.
+void LiveStreamTest::forgetsAStreamThatIsClosed()
+{
+    TestServer server;
+    FakeStream stream;
+    server.stream.add(&stream, {.everything = true, .machine = 1}, {});
+    QCOMPARE(server.stream.clientCount(), 1);
+    QVERIFY(stream.isHeard());
+    emit stream.closed();
+    QCOMPARE(server.stream.clientCount(), 0);
+    QVERIFY(!stream.isHeard());
+    emit stream.progressed();
+    emit stream.closed();
 }
 
 void LiveStreamTest::startsWithAReset()
