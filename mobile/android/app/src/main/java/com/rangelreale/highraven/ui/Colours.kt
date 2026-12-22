@@ -1,8 +1,11 @@
 package com.rangelreale.highraven.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.rangelreale.highraven.meaning.Activity
 import com.rangelreale.highraven.meaning.ActivityKind
@@ -101,3 +104,10 @@ internal fun toneOf(entry: Activity): Tone = when (entry.kind) {
 /** "#rrggbb", as a category has it. Null for anything else. */
 internal fun colourFrom(text: String): Color? =
     text.takeIf { it.length == 7 && it[0] == '#' }?.drop(1)?.toLongOrNull(16)?.takeIf { it >= 0 }?.let { Color(0xFF000000 or it) }
+
+/** Behind the heading of a group, a day or an hour, as on the desktop: a little of the text's own colour. */
+@Composable
+internal fun Modifier.headingBand(): Modifier = background(MaterialTheme.colorScheme.onSurface.copy(alpha = HEADING_BAND))
+
+// The desktop has 4.5 %, which is hard to see on a phone's screen.
+private const val HEADING_BAND = 0.08f
