@@ -266,9 +266,29 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 - **`claude://resume?session=<Claude Code's id>`** goes to a session that is already in the app, with no duplicate. **Do not use it for a terminal session.** The app takes the session over even while the terminal has it open, both when idle and when waiting on a question. The question stays in the terminal, and both can then write to one transcript. From the app's code, it refuses only while Claude is working.
 - `~/.claude/sessions/<pid>.json` has `entrypoint`, `status`, `hostSessionId` (the app's ID) and `bridgeSessionId` (the Remote Control ID) of each running session, in terminal and Desktop alike. It is not documented.
 
+## Sessions on other machines and in the cloud
+
+Asked on 2026-12-22, for sessions that no hook of ours reports: could a computer list them, as Claude's own apps do? Yes, with little detail. Nothing is built; the plan is [M21](milestones.md#m21-sessions-elsewhere). Tried on Windows with Claude Code 2.1.353.
+
+**No supported way gives their list to a program.** `claude agents --json` knows only the sessions of its own machine, and `claude --teleport` lists cloud sessions only for a person to pick from.
+
+**`/list-agents` works.** It shows the user's [other sessions](https://code.claude.com/docs/en/cross-session-messaging), and those on other machines and in the cloud only while the session that asks is itself connected to Remote Control.
+
+- With `claude -p` the program answers it itself: no model, no tokens, 5 to 50 ms, and about 0.3 s when connected.
+- **To connect a `claude -p`:** run it with `--input-format stream-json --output-format stream-json --verbose` and write `{"type":"control_request","request_id":"…","request":{"subtype":"remote_control","enabled":true}}` to it, after one with the subtype `initialize`. It was connected within 2 s, said by a `system` message `bridge_state`. This request is not in the documentation of the Agent SDK. The setting `remoteControlAtStartup` and the flag `--remote-control` did nothing there.
+- **A row is text for people:** `[idle]  ·  <name>  ·  Remote Control`. It has the name and `idle` or `busy`, and no machine, project, question, time, ID or address. The documentation adds `offline`, for a connection that dropped.
+- While connected, names that no person chose and all folders are left out, of local sessions too.
+- The session that asks is a Remote Control session itself while it runs. With `"enabled": false` and the end of its input, it was archived and gone from the list.
+- From Git Bash, `/list-agents` as an argument becomes a Windows path, and so a prompt that costs tokens. `MSYS_NO_PATHCONV=1` prevents it.
+
+**The private API is ruled out.** Claude's own apps and program use `https://api.anthropic.com/v1/code/sessions`, which [others have described](https://github.com/ThatCrispyToast/claude-rc-api/blob/main/API_REFERENCE.md) and we have not called. By that description it has all a board needs: whether the session works or waits for me, the question, a summary, the branch, the model, the tokens, and a stream of changes. But it takes only the login of claude.ai, and the [terms](https://code.claude.com/docs/en/legal-and-compliance) do not let other programs handle those credentials. It is not documented either, and has changed its address before. The public API's `/v1/sessions`, with an API key, is of another product, Managed Agents, and does not have these sessions.
+
+**A hook in a cloud session** can come only from the repository's own `.claude/settings.json`, and only when the session has that one repository. By the [documentation](https://code.claude.com/docs/en/cloud-environments), its network reaches only the hosts that the environment allows. It would have to reach the collector over the internet, which the [design](design.md#the-collector-on-a-server) rules out. Not tried.
+
 ## Not checked yet
 
 - A session over Remote Control: whether every event arrives as from a local one. Whether the hooks of VS Code get the variable.
+- `/list-agents` with a cloud session, with a session elsewhere that waits for an answer, and from a session that stays connected for hours. Whether the one that asks shows in Claude's apps meanwhile.
 - The GitHub MCP server from the command line, and `gh pr merge`'s output when it puts a pull request in a merge queue.
 - The desktop app signed in to another account than the config folder: where this was tried, both were the same. The folder of the app when its own installer put it there and not the Store, taken to be `AnthropicClaude`. The processes above its sessions on macOS, where the watcher looks for `Claude.app` in the path. `claude auth status --json` on macOS and Linux, and with a key in place of an account.
 - The desktop app's links with a session of another account than the app's, and whether they raise its window when it is hidden or closed.
