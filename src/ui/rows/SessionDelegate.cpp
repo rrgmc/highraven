@@ -1,7 +1,6 @@
 #include "ui/rows/SessionDelegate.h"
 
 #include "ui/data/Texts.h"
-#include "ui/rows/FieldPills.h"
 #include "ui/rows/SessionParts.h"
 
 #include <algorithm>
@@ -23,6 +22,7 @@ constexpr int kTiny = 280;        // the state is only a dot
 constexpr int kLeastOptions = 60; // for the answers after a question
 constexpr int kMeterWidth = 34;
 constexpr int kMeterHeight = 5;
+constexpr int kTitleLetters = 40; // that the status and the title keep, before what is in columns
 
 bool hasQuestion(const Session &session)
 {
@@ -64,12 +64,59 @@ int textLeft(const SessionRow &row)
     return kLeft + row.depth * kIndent;
 }
 
+bool isContextHigh(const Session &session)
+{
+    return session.tokens && SessionParts::contextColour(*session.tokens) != rowcolours::neutral;
+}
+
+// The columns of the numbers, by their width: 0 for one that is left out.
+struct NumberColumns {
+    int meter = 0;
+    int count = 0;
+    int worked = 0;
+
+    int width() const
+    {
+        int total = 0;
+        for (const int column : {meter, count, worked})
+            total += column > 0 ? column + RowLine::kGap : 0;
+        return total;
+    }
+
+    // Leaves out those that have no room: the meter, the context and the working time, in this
+    // order. A context that is nearly full stays, as it is worth more than the time.
+    void fitInto(int room, bool keepsCount)
+    {
+        if (width() > room)
+            meter = 0;
+        if (width() > room && !keepsCount)
+            count = 0;
+        if (width() > room)
+            worked = 0;
+    }
+};
+
 } // namespace
 
 SessionDelegate::SessionDelegate(const SessionListModel &model, const CollectorData &data,
                                  QObject *parent)
     : RowDelegate(parent), m_model(model), m_data(data)
 {
+    connect(&model, &RowModel::updated, this, [this] { m_widest.reset(); });
+}
+
+const SessionDelegate::Widest &SessionDelegate::widest(const RowLine &line,
+                                                       const RowStyle &style) const
+{
+    const QFont &font = style.font(Look::Small);
+    if (!m_widest || m_widest->font != font) {
+        const std::vector<SessionRow> &rows = m_model.rows();
+        m_widest = {font, FieldPills::columnsOf(line, rows),
+                    std::ranges::any_of(rows, [](const SessionRow &row) {
+                        return row.session && isContextHigh(row.session->session);
+                    })};
+    }
+    return *m_widest;
 }
 
 int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const RowStyle &style) const
@@ -156,45 +203,58 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         age->toolTip = tr("Last activity: %1").arg(texts::fullMoment(session.lastEventAt));
 
     // Working time and the context, at the right of the first line, or of the second.
+    NumberColumns columns{kMeterWidth, style.width(u"999k"_s, Look::SmallDim),
+                          style.width(u"23 h 59 min"_s, Look::SmallDim)};
+    const bool hasContext = session.tokens && session.tokens->context > 0;
+    const bool hasWindow = hasContext && session.tokens->window > 0;
     const auto numbers = [&](RowLine &into) {
         const WorkTimes times = timesAt(known, now);
-        if (RowPart *worked = into.column(texts::duration(times.worked), Look::SmallDim,
-                                          style.width(u"23 h 59 min"_s, Look::SmallDim)))
+        if (RowPart *worked =
+                into.column(texts::duration(times.worked), Look::SmallDim, columns.worked))
             worked->toolTip = SessionParts::timesToolTip(times);
-        const int countWidth = style.width(u"999k"_s, Look::SmallDim);
         // Where a number never comes, a dash says so: an empty place looks like none yet.
         const auto missing = [&](const QString &why, int columnWidth) {
             RowPart *part = into.column(why.isEmpty() ? QString() : QStringLiteral(u"\u2013"),
-                                        Look::SmallFaint, isNarrow ? 0 : columnWidth);
+                                        Look::SmallFaint, columnWidth);
             if (part)
                 part->toolTip = why;
         };
-        if (!session.tokens || session.tokens->context <= 0) {
-            missing(SessionParts::noTokens(session), countWidth);
-            missing({}, kMeterWidth);
+        if (!hasContext) {
+            missing(SessionParts::noTokens(session), columns.count);
+            missing({}, columns.meter);
             return;
         }
         const Tokens &tokens = *session.tokens;
         const QString toolTip = SessionParts::tokensToolTip(session);
         const QColor colour = SessionParts::contextColour(tokens);
         if (RowPart *count =
-                into.column(texts::count(tokens.context), Look::SmallDim, countWidth)) {
+                into.column(texts::count(tokens.context), Look::SmallDim, columns.count)) {
             count->toolTip = toolTip;
             if (colour != rowcolours::neutral)
                 count->colour = colour;
         }
-        if (tokens.window <= 0) {
-            missing(SessionParts::noWindow(session), kMeterWidth);
+        if (!hasWindow) {
+            missing(SessionParts::noWindow(session), columns.meter);
             return;
         }
-        if (RowPart *meter = into.columnShape(RowPart::Kind::Meter, kMeterWidth, kMeterHeight)) {
+        if (RowPart *meter = into.columnShape(RowPart::Kind::Meter, columns.meter, kMeterHeight)) {
             meter->toolTip = toolTip;
             meter->colour = colour;
             meter->share = std::clamp(qreal(tokens.context) / qreal(tokens.window), 0.0, 1.0);
         }
     };
-    if (!isNarrow)
+    if (!isNarrow) {
+        // By the width and the whole list, never by this row, so that every row has the same
+        // columns.
+        const Widest &all = widest(line, style);
+        const int forRight =
+            line.room() - kTitleLetters * style.metrics(Look::Strong).averageCharWidth();
+        columns.fitInto(forRight - FieldPills::width(all.fields) - RowLine::kGap,
+                        all.isContextHigh);
+        const int forFields = std::max(line.room() / 3, forRight - columns.width() - RowLine::kGap);
         numbers(line);
+        FieldPills::addInColumns(line, row.fields, FieldPills::fitted(line, all.fields, forFields));
+    }
 
     if (width >= kTiny)
         SessionParts::addStatus(line, session, now,
@@ -221,9 +281,6 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     const int pulls =
         !isNarrow && hasPullsBeside(row) ? SessionParts::pullsWidth(session, now, style) : 0;
     needed += pulls;
-    const bool showsFields = !isNarrow && !row.fields.empty();
-    if (showsFields)
-        needed += std::min(FieldPills::width(line, row.fields), line.room() / 3) + RowLine::kGap;
     const QString title = session.title.isEmpty() ? tr("(no title)") : session.title;
     if (RowPart *text =
             line.text(title, Look::Strong, std::max(line.room() / 3, line.room() - needed)))
@@ -232,8 +289,6 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         SessionParts::addTag(line, tag);
     if (pulls > 0)
         SessionParts::addPulls(line, session, now);
-    if (showsFields)
-        FieldPills::add(line, row.fields);
 
     const auto nextLine = [&] {
         RowLine next(drawing, style, left, right, top, style.smallLineHeight());
@@ -242,6 +297,17 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     };
     if (isNarrow) {
         RowLine second = nextLine();
+        // The numbers are for what the rest leaves. Here a missing one needs no place.
+        if (!hasContext)
+            columns.count = 0;
+        if (!hasWindow)
+            columns.meter = 0;
+        int others = FieldPills::width(second, row.fields);
+        if (showsCategory)
+            others += second.badgeWidth(session.category.name) + RowLine::kGap;
+        if (hasPullsBeside(row))
+            others += SessionParts::pullsWidth(session, now, style);
+        columns.fitInto(second.room() - others, isContextHigh(session));
         numbers(second);
         if (showsCategory)
             SessionParts::addTag(second, SessionParts::categoryTag(session.category));

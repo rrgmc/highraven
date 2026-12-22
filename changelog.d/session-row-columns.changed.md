@@ -1,0 +1,2 @@
+- The agent, project, machine and account of the sessions in a list are in columns at the right, so that they line up from row to row.
+- When a session list gets narrower, the context size and the working time are left out before the pills are shortened. A context that is at least 80% full keeps its number.

@@ -285,7 +285,9 @@ CollectorPairing::Answer CollectorPairing::pairLocally(const QJsonObject &messag
     }
     const QByteArray watcherToken = newToken(TokenKind::Watcher, m_random);
     const QByteArray uiToken = newToken(TokenKind::Ui, m_random);
-    if (!m_store({machine, TokenHash::of(watcherToken), TokenHash::of(uiToken), true}))
+    PairedMachine own{machine, TokenHash::of(watcherToken), TokenHash::of(uiToken), true};
+    own.replacedToken = message.value("replaces"_L1).toString().toLatin1();
+    if (!m_store(own))
         return failure(500, "store"_L1, u"the machine could not be stored"_s);
     return {200,
             {{"name"_L1, m_name},
