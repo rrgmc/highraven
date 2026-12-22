@@ -12,6 +12,8 @@ Findings about Windows and macOS that the apps depend on, seen on Windows 11 and
 
 **macOS and Linux.** A process in a session of its own (`setsid`) gets neither the `SIGTERM` nor the `SIGKILL` that `claude -p` sends its hooks' process group. `QProcess::startDetached` makes one. On macOS the watcher, started by a hook or by `highraven-collector start`, went on after its terminal and that terminal's process group were gone (M3). Give our own children a process group, and end the group on a timeout. A program among them that starts a session of its own leaves the group and is not ended; on Windows the job has no such way out.
 
+**Output lost at exit, on Windows.** A program can end with its usual exit code and without what `stdout` had buffered. The C runtime is a DLL, and flushes only as `ExitProcess` unloads it, after the other threads were ended. If one of them was still starting then, the flush did not always happen: in 17% of the runs of a small program with a busy machine, and in none once the thread ran or after an `fflush(stdout)` before `exit` (Windows 11, December 2026). Flush before the end of a program that has threads, or write with `WriteFile` as `Console_windows.cpp` does.
+
 ## The end of another program's process
 
 How the hook and the watcher know the process of an agent, and notice its end (`src/hook/HookAncestors*`, `src/platform/core/ProcessWatch*`). An ID alone is not enough: the systems use it again.
@@ -279,6 +281,15 @@ With `URLSession` and, beside it, Network.framework. What names no version was s
 From the start of the app's process to the full list, on the phone over Wi-Fi: **0.8 to 1.0 s, and 2.0 s the first time,** in five cold starts. That is with the list asked for only after the stream's `reset`. The answer itself took 0.35 to 1.1 s of it, and reading its JSON 23 to 37 ms.
 
 On the iPad, measured in the same way: **0.7 to 0.9 s** in five cold starts of a release build, the first one after installing being the slowest, and 0.7 to 1.1 s with a debug build.
+
+### QR codes
+
+Seen on Windows 11 (10.0.26300), 2026-12-22, with the code of the [pairing link](protocol.md#the-pairing-link). No phone's camera has read one yet.
+
+- **Two decoders of others read it,** zxing-cpp and OpenCV, and gave back the link: from pictures of the dialog in light and dark, at 100%, 125% and 150%, with a short name and one of 60 characters.
+- **In a terminal** the real `pair` ran in a pseudo console, and a picture was made of the cells that it left. Both decoders read it, on a dark and on a light background, as the code sets black on white itself (colours 16 and 231, which themes leave alone).
+- A link with two addresses and a short name takes 53 columns and 27 lines, with the margin.
+- **A Windows console takes the colours only after `ENABLE_VIRTUAL_TERMINAL_PROCESSING`,** which `pair` sets while it draws and then sets back.
 
 ### Not tried yet
 

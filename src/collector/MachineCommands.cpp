@@ -5,6 +5,8 @@
 #include "platform/core/LineReader.h"
 #include "protocol/Json.h"
 #include "protocol/Machine.h"
+#include "qrcode/QrCode.h"
+#include "secure/PairingLink.h"
 
 #include <QDateTime>
 #include <QEventLoop>
@@ -68,6 +70,9 @@ public:
         printLine(u"Open for pairing for five minutes. On the other machine, choose \"Connect to a "
                   "collector\" in the menu of its collector or in High Raven, or run: "
                   "highraven-collector connect"_s);
+        const QStringList code = pairingCodeLines(m_link, terminalColumns());
+        if (!code.isEmpty())
+            printTerminalLines(code);
         m_poll.start();
         m_loop.exec();
         return *m_code;
@@ -93,6 +98,7 @@ private:
     void take(const PairingState &state)
     {
         const PairingState::Request &request = state.request;
+        m_link = state.link;
         if (request.id != m_shown.id) {
             if (!m_shown.id.isEmpty() && request.id.isEmpty() && state.isOpen)
                 printLine(u"\"%1\" has left."_s.arg(m_shown.machine));
@@ -184,6 +190,7 @@ private:
     QEventLoop m_loop;
     std::optional<int> m_code;
     PairingState::Request m_shown;
+    QString m_link;              // for a phone or tablet
     bool m_numbersMatch = false; // and now it asks whether it may be a secondary
     QString m_machine;           // the last one that asked, and whether it is a viewer
     bool m_isViewer = false;
@@ -221,6 +228,30 @@ std::optional<Machine> machineNamed(const QList<Machine> &machines, const QStrin
 }
 
 } // namespace
+
+QStringList pairingCodeLines(const QString &link, std::optional<int> columns)
+{
+    if (!columns)
+        return {};
+    const auto place = PairingLink::fromString(link);
+    if (!place) {
+        return {u"There is no code for a phone or tablet to scan, as the collector knows no "
+                "address that one could reach. If it has one, type it there."_s};
+    }
+    const auto code = QrCode::of(link.toUtf8());
+    if (code && code->fullSize() <= *columns) {
+        return QStringList{u"The High Raven app of a phone or tablet scans this code instead:"_s} +
+               code->terminalLines();
+    }
+    QStringList addresses;
+    for (const QHostAddress &host : place->hosts)
+        addresses.append(host.toString());
+    return {u"The code for a phone or tablet does not fit into this window. Make it %1 columns "
+            "wide and run the command again, or type the address there: %2, port %3"_s
+                .arg(code ? code->fullSize() : 0)
+                .arg(addresses.join(u" or "_s))
+                .arg(place->port)};
+}
 
 int pairAMachine(const AppPaths &paths)
 {

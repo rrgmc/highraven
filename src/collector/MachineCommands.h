@@ -2,6 +2,8 @@
 
 #include "platform/core/AppPaths.h"
 
+#include <QStringList>
+
 #include <optional>
 
 namespace highraven
@@ -13,6 +15,9 @@ namespace highraven
 
 // "pair": opens pairing, shows the number, and asks whether it is the same on the machine.
 int pairAMachine(const AppPaths &paths);
+// What "pair" writes for a phone or tablet: the QR code of the link, or else why there is none. For
+// a terminal of so many columns; nothing when stdout is no terminal.
+QStringList pairingCodeLines(const QString &link, std::optional<int> columns);
 // "machines"
 int printMachines(const AppPaths &paths);
 // What "machines <change> <number or name>" does to one.

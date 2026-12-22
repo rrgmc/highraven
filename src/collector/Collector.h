@@ -98,6 +98,7 @@ private:
     void open(const CollectorConfig &config); // throws a StoreError
     bool listen(const CollectorConfig &config);
     void letLocalProgramsPair();
+    QString pairingLink() const;
     void answerDiscovery(const CollectorConfig &config);
     void forgetStoredKey();
     void startClocks();
@@ -126,6 +127,7 @@ private:
     QString m_error;
     QString m_name;
     QString m_place;
+    QString m_listensOn; // an address, or empty for every one
     bool m_localOnly = false;
     QString m_clockError; // what went wrong in the last tick
     QString m_phoneError; // and with the last notice for ntfy

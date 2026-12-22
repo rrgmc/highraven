@@ -6,6 +6,7 @@ target_include_directories(highraven_version INTERFACE ${CMAKE_BINARY_DIR}/gener
 # From the bottom up: a library links only ones above it in this list.
 add_subdirectory(hook)          # no Qt
 add_subdirectory(protocol)      # Core
+add_subdirectory(qrcode)        # Core
 add_subdirectory(platform/core) # Core
 add_subdirectory(secure)        # Core, Network
 add_subdirectory(discovery)     # Core, Network

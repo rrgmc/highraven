@@ -123,6 +123,15 @@ ChildResult run(const ChildCommand &command, bool blocking)
     return result;
 }
 
+// All that is known of a run, for the message of a failed check.
+QByteArray describe(const ChildResult &result)
+{
+    constexpr const char *kEnds[] = {"exited", "crashed", "timed out", "cancelled", "not started"};
+    return QByteArray(kEnds[static_cast<int>(result.end)]) + ", exit code " +
+           QByteArray::number(result.exitCode) + ", output \"" + result.output.left(200) +
+           "\", error output \"" + result.errorOutput.left(200) + '"';
+}
+
 } // namespace
 
 class ChildProcessTest : public QObject
@@ -331,6 +340,9 @@ void ChildProcessTest::endsWithItsOwner()
 
 void ChildProcessTest::runsAgain()
 {
+    // With it the child, this same program, would start a thread, and could lose its output as it
+    // exits (support/TestLimits.cpp).
+    QVERIFY(!qEnvironmentVariableIsSet("HIGHRAVEN_TEST_LIMIT"));
     ChildProcess process;
     QSignalSpy finished(&process, &ChildProcess::finished);
     for (int i = 1; i <= 3; ++i) {
@@ -338,7 +350,11 @@ void ChildProcessTest::runsAgain()
         command.input = QByteArray::number(i);
         process.start(command);
         QTRY_COMPARE_WITH_TIMEOUT(finished.size(), i, 30000);
-        QCOMPARE(finished.last()[0].value<ChildResult>().output, QByteArray::number(i));
+        const auto result = finished.last()[0].value<ChildResult>();
+        // How it ended first: a child that never ran, or crashed, has no output either.
+        const QByteArray how = describe(result);
+        QVERIFY2(result.end == End::Exited && result.exitCode == 3, how.constData());
+        QVERIFY2(result.output == command.input, how.constData());
     }
 }
 
