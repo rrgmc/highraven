@@ -200,6 +200,11 @@ void CollectorPages::addNotifications()
     m_computers->setObjectName(u"computers"_s);
     m_computers->addItems({tr("the computer I use"), tr("every computer")});
     form->addRow(tr("S&how it on:"), m_computers);
+    m_phones = new QComboBox(page);
+    m_phones->setObjectName(u"phones"_s);
+    m_phones->addItems({tr("always"), tr("only when I am away")});
+    form->addRow(tr("Send it to &phones:"), m_phones);
+    m_awayAfter = addTime(u"awayAfter"_s, tr("Away when no computer is &used for:"));
 
     m_ntfy = new QLineEdit(page);
     m_ntfy->setObjectName(u"ntfy"_s);
@@ -219,9 +224,21 @@ void CollectorPages::addNotifications()
     m_follow = [this, needs, guess] {
         guess->setEnabled(needs->isChecked());
         m_guessAfter->setEnabled(needs->isChecked() && guess->isChecked());
+        // The computers say when they were used only when one of them is chosen.
+        const bool canTell = m_computers->currentIndex() == 0;
+        if (!canTell)
+            m_phones->setCurrentIndex(0);
+        m_phones->setEnabled(canTell);
+        m_phones->setToolTip(
+            canTell ? tr("The phones and tablets paired with this collector, and ntfy.")
+                    : tr("\"Only when I am away\" needs \"the computer I use\" above: else no "
+                         "computer says when it was used."));
+        m_awayAfter->setEnabled(m_phones->currentIndex() == 1);
     };
     connect(needs, &QCheckBox::toggled, this, m_follow);
     connect(guess, &QCheckBox::toggled, this, m_follow);
+    connect(m_computers, &QComboBox::currentIndexChanged, this, m_follow);
+    connect(m_phones, &QComboBox::currentIndexChanged, this, m_follow);
     m_follow();
     m_forms.append(page);
 }
@@ -367,6 +384,8 @@ void CollectorPages::showSettings()
     m_after->setValue(notices.after);
     m_guessAfter->setValue(notices.mayNeedInputAfter);
     m_computers->setCurrentIndex(notices.computers == NoticeRules::Computers::All ? 1 : 0);
+    m_phones->setCurrentIndex(notices.phones == NoticeRules::Phones::Away ? 1 : 0);
+    m_awayAfter->setValue(notices.awayAfter);
     m_ntfy->setText(m_shared->ntfy.address());
     m_ntfyToken->clear();
     m_ntfyToken->setModified(false);
@@ -394,7 +413,7 @@ void CollectorPages::showCopied()
     // Their own again on one that was made the primary.
     for (const Kind &kind : std::as_const(m_kinds))
         kind.box->setEnabled(!isCopy);
-    const QList<QWidget *> fields{m_after, m_guessAfter, m_computers};
+    const QList<QWidget *> fields{m_after, m_guessAfter, m_computers, m_phones, m_awayAfter};
     for (QWidget *field : fields)
         field->setEnabled(!isCopy);
     for (const Limit &limit : std::as_const(m_limits))
@@ -482,6 +501,9 @@ QJsonObject CollectorPages::sharedChanges() const
     notices.mayNeedInputAfter = m_guessAfter->value();
     notices.computers = m_computers->currentIndex() == 1 ? NoticeRules::Computers::All
                                                          : NoticeRules::Computers::InUse;
+    notices.phones =
+        m_phones->currentIndex() == 1 ? NoticeRules::Phones::Away : NoticeRules::Phones::Always;
+    notices.awayAfter = m_awayAfter->value();
     QJsonObject noticesChanged;
     notices.writeChanges(m_shared->notices, noticesChanged);
     if (!noticesChanged.isEmpty() && !isCopy)
