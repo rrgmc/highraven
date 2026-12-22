@@ -53,36 +53,46 @@ CollectorPairer::CollectorPairer(const AppPaths &paths, QObject *parent)
             [this](const QList<FoundCollector> &answers, const QString &error) {
                 QString listError;
                 const auto list = m_list.load(&listError).value_or(PairedList::Content());
-                QList<Candidate> candidates;
-                for (const FoundCollector &one : answers) {
-                    const HostPort place{one.address.toString(), one.answer.port};
-                    const auto known =
-                        std::ranges::find(candidates, one.answer.fingerprint, &Candidate::id);
-                    if (known != candidates.end()) {
-                        known->places.append(place);
-                        continue;
-                    }
-                    candidates.append({one.answer.fingerprint,
-                                       one.answer.name,
-                                       one.answer.version,
-                                       one.answer.isOpenForPairing,
-                                       list.find(one.answer.fingerprint) != nullptr,
-                                       {place},
-                                       one.answer.secondaryOf});
-                }
-                // Those that can be picked first.
-                std::ranges::stable_sort(candidates, [](const Candidate &a, const Candidate &b) {
-                    if (a.isOpen != b.isOpen)
-                        return a.isOpen;
-                    return a.name.localeAwareCompare(b.name) < 0;
-                });
-                emit found(candidates, error);
+                emit found(candidatesOf(answers, list), error);
             });
 }
 
 CollectorPairer::~CollectorPairer()
 {
     cancel();
+}
+
+QList<CollectorPairer::Candidate>
+CollectorPairer::candidatesOf(const QList<FoundCollector> &answers,
+                              const PairedList::Content &paired)
+{
+    QList<Candidate> candidates;
+    for (const FoundCollector &one : answers) {
+        const HostPort place{one.address.toString(), one.answer.port};
+        const auto known = std::ranges::find_if(candidates, [&one](const Candidate &other) {
+            return other.id == one.answer.fingerprint && other.name == one.answer.name &&
+                   other.version == one.answer.version &&
+                   other.secondaryOf == one.answer.secondaryOf;
+        });
+        if (known != candidates.end()) {
+            known->isOpen = known->isOpen || one.answer.isOpenForPairing;
+            known->places.append(place);
+            continue;
+        }
+        candidates.append({one.answer.fingerprint,
+                           one.answer.name,
+                           one.answer.version,
+                           one.answer.isOpenForPairing,
+                           paired.find(one.answer.fingerprint) != nullptr,
+                           {place},
+                           one.answer.secondaryOf});
+    }
+    std::ranges::stable_sort(candidates, [](const Candidate &a, const Candidate &b) {
+        if (a.isOpen != b.isOpen)
+            return a.isOpen;
+        return a.name.localeAwareCompare(b.name) < 0;
+    });
+    return candidates;
 }
 
 void CollectorPairer::seek()

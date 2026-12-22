@@ -37,6 +37,13 @@ public:
     explicit CollectorPairer(const AppPaths &paths, QObject *parent = nullptr);
     ~CollectorPairer() override;
 
+    // The list of those that answered, those that can be picked first. Anybody can answer with the
+    // fingerprint of another collector. That only adds: a way to reach it, that it is open, or a
+    // row of its own beside the collector's, and never changes what the collector's own answer
+    // says.
+    static QList<Candidate> candidatesOf(const QList<FoundCollector> &answers,
+                                         const PairedList::Content &paired);
+
     // Asks the network, which takes a second. Then found().
     void seek();
     bool isSeeking() const { return m_seeker.isRunning(); }

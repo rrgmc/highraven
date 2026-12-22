@@ -6,6 +6,9 @@
 
 #include <QSignalSpy>
 #include <QTcpServer>
+#include <QTcpSocket>
+
+#include <algorithm>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -22,6 +25,7 @@ private slots:
     void init();
     void findsAndPairs();
     void findsASecondary();
+    void falseAnswersOnlyAdd();
     void pairsWithATypedAddress();
     void refusesATextThatIsNoAddress();
     void triesEveryAddressAtOnce();
@@ -110,6 +114,36 @@ void CollectorPairerTest::findsASecondary()
     QCOMPARE(candidates.size(), 1);
     QCOMPARE(candidates.first().name, u"Laptop"_s);
     QCOMPARE(candidates.first().secondaryOf, u"Home"_s);
+}
+
+// Everybody on the network knows the fingerprint of a collector, and can answer with it first.
+void CollectorPairerTest::falseAnswersOnlyAdd()
+{
+    const Fingerprint home = Fingerprint::ofPublicKey("home");
+    const Fingerprint evil = Fingerprint::ofPublicKey("evil");
+    const auto answer = [](const Fingerprint &id, const QString &name, bool isOpen, int host) {
+        return FoundCollector{{47611, id, u"1.0.0"_s, name, isOpen},
+                              QHostAddress(u"192.168.7.%1"_s.arg(host))};
+    };
+    const auto closed = answer(home, u"Home"_s, false, 66);
+    const auto renamed = answer(home, u"Attic"_s, false, 67);
+    const auto rogue = answer(evil, u"Home"_s, true, 66);
+    const auto real = answer(home, u"Home"_s, true, 20);
+    const auto again = answer(home, u"Home"_s, true, 21); // by its other way
+
+    const Candidates found =
+        CollectorPairer::candidatesOf({closed, renamed, rogue, real, again}, {});
+    QCOMPARE(found.size(), 3);
+    const auto own = std::ranges::find_if(found, [&](const CollectorPairer::Candidate &one) {
+        return one.id == home && one.name == u"Home"_s;
+    });
+    QVERIFY(own != found.end());
+    QVERIFY(own->isOpen);
+    QCOMPARE(own->places, (QList<HostPort>{{u"192.168.7.66"_s, 47611},
+                                           {u"192.168.7.20"_s, 47611},
+                                           {u"192.168.7.21"_s, 47611}}));
+    QVERIFY(!found.last().isOpen);
+    QCOMPARE(found.last().name, u"Attic"_s);
 }
 
 void CollectorPairerTest::pairsWithATypedAddress()
