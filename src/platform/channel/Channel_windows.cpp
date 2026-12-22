@@ -43,7 +43,7 @@ QString newName(const QString & /*folder*/, Place place)
 // A pipe goes with its program.
 void removeName(const QString & /*name*/) {}
 
-// Not QLocalSocket's own way: that waits for a pipe that is busy without an end, which another user
+// Not QLocalSocket's own way: that waits without an end for a pipe that is busy, and another user
 // could keep it so.
 bool connectTo(QLocalSocket &socket, const QString &name, std::chrono::milliseconds limit)
 {
