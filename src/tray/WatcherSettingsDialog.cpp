@@ -1,6 +1,7 @@
 #include "tray/WatcherSettingsDialog.h"
 
 #include "dialogs/DialogParts.h"
+#include "dialogs/PlainText.h"
 #include "secure/LocalPairing.h"
 #include "secure/ShownName.h"
 #include "tray/AgentsDialog.h"
@@ -265,7 +266,7 @@ void WatcherSettingsDialog::listPrimaries()
                     QStandardItem *item = items ? items->item(row) : nullptr;
                     if (!item)
                         return;
-                    item->setToolTip(why);
+                    item->setToolTip(dialogs::plainToolTip(why));
                     if (what == CopiedFrom::Primary || what == CopiedFrom::Silent)
                         return; // one that is silent may answer when it is asked
                     item->setEnabled(false);

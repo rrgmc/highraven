@@ -1,5 +1,6 @@
 #include "ui/panels/DataPanel.h"
 
+#include "dialogs/PlainText.h"
 #include "ui/CollectorCommands.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/Texts.h"
@@ -178,7 +179,7 @@ void DataPanel::updateState()
 {
     const bool isFiltered = !wholeFilter().isEmpty();
     m_filterButton->setIcon(icons::icon(isFiltered ? icons::Icon::FilterOn : icons::Icon::Filter));
-    m_filterButton->setToolTip(filterToolTip());
+    m_filterButton->setToolTip(dialogs::plainToolTip(filterToolTip()));
     const QString text = note();
     m_note->setText(text);
     m_note->setVisible(!text.isEmpty());

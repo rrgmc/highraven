@@ -1,6 +1,7 @@
 #include "ui/sessions/AccountsDialog.h"
 
 #include "dialogs/DialogParts.h"
+#include "dialogs/PlainText.h"
 #include "protocol/Json.h"
 #include "ui/data/Texts.h"
 
@@ -141,7 +142,7 @@ void AccountsDialog::showAccounts(const QList<Account> &accounts)
             auto *item = new QTreeWidgetItem(
                 m_list, {account.name.isEmpty() ? tr("(no name)") : account.name,
                          texts::agent(account.agent), placesOf(account, u", "_s)});
-            item->setToolTip(2, placesOf(account, u"\n"_s));
+            item->setToolTip(2, dialogs::plainToolTip(placesOf(account, u"\n"_s)));
             isSame = isSame || account.id == chosen;
             // The first one that wants a name, unless one was chosen.
             if (chosen.isEmpty() ? !toChoose && account.name.isEmpty() : account.id == chosen)

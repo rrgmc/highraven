@@ -434,6 +434,7 @@ Not checked, and won't do as a check (2026-12-21): the Mac used had no collector
 - The native icon of favdir worked in M0 on macOS 27.3 with Qt 6.10.3: the icon showed, a click opened the menu, and its items ran.
 - With `AUTOMOC`, list `TrayIcon.h` among the sources: moc finds a header by itself only beside a source of the same name, and `TrayIcon_mac.mm` is not one.
 - `QSystemTrayIcon::messageClicked` does not say which message it was.
+- **Tooltips take text that looks like HTML for HTML**, with no way to turn it off (Qt 6.10.3). An `<img>` in a name from another computer would be fetched, on Windows also from a file server. So every tooltip with such a text goes through `dialogs::plainToolTip()`. A `QLabel` and a `QMessageBox` need `setTextFormat(Qt::PlainText)`, which in a `QMessageBox` also reaches the informative text, whichever of the two is set first.
 - Check again after every Qt upgrade whatever needed a workaround.
 - **`QSettings` with an organisation's name** always uses the system's own format, so on Windows the registry, whatever `setDefaultFormat` says. Only a `QSettings()` without arguments follows it (M1).
 - **`QCommandLineParser` shows a message box** for `--version` and for errors in a program without a console on Windows. The programs read their common options themselves, before the application object, so `--version` also works with no display.

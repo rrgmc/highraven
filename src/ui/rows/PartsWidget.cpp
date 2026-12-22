@@ -1,5 +1,7 @@
 #include "ui/rows/PartsWidget.h"
 
+#include "dialogs/PlainText.h"
+
 #include <QDesktopServices>
 #include <QHelpEvent>
 #include <QMouseEvent>
@@ -55,7 +57,8 @@ bool PartsWidget::event(QEvent *event)
     const auto *help = static_cast<QHelpEvent *>(event);
     const auto part = partAt(help->pos());
     if (part && !part->toolTip.isEmpty())
-        QToolTip::showText(help->globalPos(), part->toolTip, this, part->rect);
+        QToolTip::showText(help->globalPos(), dialogs::plainToolTip(part->toolTip), this,
+                           part->rect);
     else
         QToolTip::hideText();
     return true;
