@@ -95,7 +95,7 @@ struct Session {
     Time tasksAt{};          // when the agent last changed it
     Time tasksSince{};       // when this list began: what its steps took is counted from here
     Time compactedAt{};      // when the context of its own agent was last compacted
-    QStringList unreadable;  // what Reporter cannot read of it, as in Event
+    QStringList unreadable;  // what Watcher cannot read of it, as in Event
     QList<RepoStatus> forge; // what the forges say about them
     QJsonObject agentData;   // the agent's own data, under its name in the JSON
     std::optional<Capabilities> capabilities; // nothing when its agent never said

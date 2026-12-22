@@ -49,7 +49,7 @@ public:
 
     // For a time without a network: nothing is sent and nothing is tried, what was there stays, and
     // nobody is told that the collector does not answer. Until the user goes on, or the program
-    // ends. No notification shows either (Notices). Reporter is another program, and does not stop.
+    // ends. No notification shows either (Notices). Watcher is another program, and does not stop.
     void setPaused(bool paused);
     bool isPaused() const { return m_client.isPaused(); }
 

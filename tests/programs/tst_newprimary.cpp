@@ -83,7 +83,7 @@ Time now()
         std::chrono::system_clock::now());
 }
 
-// As Reporter would send them to each collector that the laptop is paired with.
+// As Watcher would send them to each collector that the laptop is paired with.
 bool post(const CollectorProgram &collector, const QList<Event> &events)
 {
     QJsonArray array;

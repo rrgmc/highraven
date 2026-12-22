@@ -61,17 +61,17 @@ jobs:
       components: |
         sanitizers: tools/linux/
       # The code where threads and waits live, its tests, and what sets the sanitizers up: changing it
-      # runs the sanitizers on a pull request. The hook, Reporter, the collector and what they share
+      # runs the sanitizers on a pull request. The hook, both parts of the collector and what they share
       # (paired, platform/core, protocol); forge and notices, which run calls on threads of their own;
       # platform/channel, the waits between programs; the headless programs' mains; and the tests
       # that start the programs (handover, programs, support). Not the UI, tray, discovery, secure or
       # notify, which only sleep or run in one thread. A group takes one line per entry: hence the
       # repeated name.
       groups: |
-        sanitizers: src/hook src/reporter src/collector src/paired src/platform/core src/protocol
+        sanitizers: src/hook src/watcher src/collector src/paired src/platform/core src/protocol
         sanitizers: src/forge src/notices src/platform/channel
-        sanitizers: apps/highraven-hook apps/highraven-reporter apps/highraven-collector
-        sanitizers: tests/hook tests/reporter tests/collector tests/paired tests/platform_core
+        sanitizers: apps/highraven-hook apps/highraven-collector src/headless
+        sanitizers: tests/hook tests/watcher tests/collector tests/paired tests/platform_core
         sanitizers: tests/protocol tests/forge tests/notices tests/platform_channel tests/handover
         sanitizers: tests/programs tests/support
         sanitizers: tools/linux/ scripts/setup.sh CMakePresets.json cmake/HighRavenTargets.cmake

@@ -66,8 +66,8 @@ public:
         if (m_code)
             return *m_code;
         printLine(u"Open for pairing for five minutes. On the other machine, choose \"Connect to a "
-                  "collector\" in Reporter's menu or in High Raven, or run: highraven-reporter "
-                  "pair"_s);
+                  "collector\" in the menu of its collector or in High Raven, or run: "
+                  "highraven-collector connect"_s);
         m_poll.start();
         m_loop.exec();
         return *m_code;
@@ -328,7 +328,7 @@ int stepDown(const AppPaths &paths, const QString &which, const QString &then)
     if (machine->stepDown.isEmpty()) {
         return failed(u"\"%1\" does not ask this collector to step down"_s.arg(machine->name));
     }
-    // A collector with no Reporter beside it has no computer that could move, so it can only be
+    // A collector with no Watcher beside it has no computer that could move, so it can only be
     // turned off.
     const bool hasOwnComputer = std::ranges::any_of(*machines, &Machine::isLocal);
     const QString answer = !then.isEmpty() ? then : hasOwnComputer ? u"secondary"_s : u"off"_s;

@@ -33,7 +33,7 @@ enum class EventType {
     SessionEnd,
     Summary,
     PullRequestLink,
-    CiWaitEnd // the collector's own: it takes none from a Reporter
+    CiWaitEnd // the collector's own: it takes none from a Watcher
 };
 
 // "turn.end", as the protocol writes it.
@@ -51,7 +51,7 @@ SummarySource summarySourceFromText(QStringView text);
 
 // Where an event comes from (docs/protocol.md, "How it is known").
 enum class EventOrigin {
-    NotSaid,  // by an older Reporter
+    NotSaid,  // by an older Watcher
     Hook,     // the agent's own hook
     Protocol, // the agent's protocol, as a side source
     Timer,    // silence for too long
@@ -128,7 +128,7 @@ inline constexpr char kSourceCompact[] = "compact";
 inline constexpr std::chrono::milliseconds kLeastWorryAfter = std::chrono::seconds(1);
 inline constexpr std::chrono::milliseconds kMostWorryAfter = std::chrono::hours(1);
 
-// One event, as Reporter sends it and the collector logs it. A field that is empty was not said.
+// One event, as Watcher sends it and the collector logs it. A field that is empty was not said.
 struct Event {
     QString id; // unique, and the same for every retry
     EventType type = EventType::ToolEnd;
@@ -142,7 +142,7 @@ struct Event {
     // where that account is signed in on this one, for people. The collector has its name.
     QString accountId;
     QString accountPlace;
-    QString account;      // a label, only from a Reporter of 0.3 or older
+    QString account;      // a label, only from a Watcher of 0.3 or older
     QString sessionId;    // the agent's own
     QString subagentId;   // for events from inside a subagent, and its start and end
     QString subagentType; // on its start and end
@@ -152,7 +152,7 @@ struct Event {
     QString project;
     QString title;
     TitleSource titleSource = TitleSource::None;
-    // What the agent can report. On the first event of a session that Reporter sees, whatever its
+    // What the agent can report. On the first event of a session that Watcher sees, whatever its
     // type, and again when it changes: the newest one counts.
     std::optional<Capabilities> capabilities;
     QString source; // SessionStart: how it was opened
@@ -171,7 +171,7 @@ struct Event {
     // The list that the agent keeps of its work, when it changed. Empty when there is none any
     // more.
     std::optional<QList<Task>> tasks;
-    // What Reporter cannot read of the session, when it changed: the agent may write it in another
+    // What Watcher cannot read of the session, when it changed: the agent may write it in another
     // way now. "task_list", "tokens", … (docs/protocol.md). Empty when it can read everything
     // again.
     std::optional<QStringList> unreadable;
@@ -195,7 +195,7 @@ struct Event {
     QJsonObject toJson() const;
     // Reads an event and cleans it: texts are cut to their limits, and fields that its type does
     // not have are dropped. Gives nothing for a malformed one, and says why in `error`, which may
-    // be null. Both sides use it, so what Reporter checks here is never refused by the collector.
+    // be null. Both sides use it, so what Watcher checks here is never refused by the collector.
     static std::optional<Event> fromJson(const QJsonObject &json, QString *error = nullptr);
 };
 

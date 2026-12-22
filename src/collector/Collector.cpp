@@ -18,7 +18,6 @@
 #include "collector/SettingsDesk.h"
 #include "discovery/DiscoveryResponder.h"
 #include "paired/PairedList.h"
-#include "platform/channel/AutostartCommand.h"
 #include "platform/channel/ProgramChannel.h"
 #include "platform/core/PrivateFiles.h"
 #include "secure/LocalPairing.h"
@@ -64,11 +63,6 @@ NtfyAddress phoneOf(const CollectorConfig &config)
 }
 
 } // namespace
-
-Collector::Options Collector::systemOptions(const AppPaths &paths)
-{
-    return {.autostart = systemAutostart(paths, App::Collector)};
-}
 
 Collector::Collector(const AppPaths &paths, Options options, QObject *parent)
     : QObject(parent), m_paths(paths), m_options(std::move(options)), m_lock(paths, App::Collector)
@@ -165,7 +159,7 @@ InstanceLock::Result Collector::start()
 void Collector::copyFromPrimary(const CollectorConfig &config)
 {
     // The primary's token for this collector is in this computer's list of collectors, which
-    // Reporter's app keeps, beside its addresses (collector/PrimaryConnection.h).
+    // Watcher's app keeps, beside its addresses (collector/PrimaryConnection.h).
     m_primary = std::make_unique<PrimaryConnection>(m_paths, config.primary->fingerprint,
                                                     config.primary->name, m_options.primary);
     m_settingsCopy = std::make_unique<SettingsCopy>(m_paths, config.primary->fingerprint, *m_board,
@@ -173,8 +167,8 @@ void Collector::copyFromPrimary(const CollectorConfig &config)
     const auto clock = Board::defaultSettings().clock;
     m_primaryCopy = std::make_unique<PrimaryCopy>(*m_primary, *m_settingsCopy, *m_settings,
                                                   config.primary->name, clock);
-    // The primary knows this computer by the name that it paired with: the one that its Reporter
-    // has in its config.json, beside the list of collectors, or else the system's. Its Reporter
+    // The primary knows this computer by the name that it paired with: the one that its Watcher
+    // has in its config.json, beside the list of collectors, or else the system's. Its Watcher
     // names the sessions' machine so too.
     m_primaryMarks = std::make_unique<PrimaryMarks>(
         *m_primary, *m_board, config.primary->fingerprint.toString(), config.primary->name,
@@ -520,8 +514,6 @@ QJsonObject Collector::answer(const QJsonObject &request)
     }
     // "giveWay", from the collector's own app of 0.4.0 (platform/channel/TakeOver.h), is unknown:
     // so that app ends, and leaves the collector that the one app keeps running.
-    if (action == "autostart"_L1)
-        return answerAutostart(request, m_options.autostart.get());
     return {{"ok"_L1, false}, {"error"_L1, u"unknown"_s}};
 }
 

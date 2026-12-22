@@ -3,24 +3,32 @@
 
 . "$(dirname "$0")/common.sh"
 
+COLLECTOR="$APPS/High Raven Collector.app/Contents/MacOS/highraven-collector"
+
 if has_user && [ -f "$TO_START" ]; then
+    # The hooks and the entry at sign-in of before 0.6.0 name programs in an app that is gone. Even
+    # when nothing is started, or every session would show an error for each hook.
+    if grep -qx old "$TO_START"; then
+        as_user "$COLLECTOR" renew < /dev/null || true
+    fi
     while read -r what; do
-        if [ "$what" = collector ]; then
-            # Before Reporter's app, whose first start then keeps it as the primary.
-            collector="$APPS/High Raven Reporter.app/Contents/MacOS/highraven-collector"
-            [ -x "$collector" ] || continue
-            as_user nohup "$collector" run > /dev/null 2>&1 < /dev/null &
+        case $what in
+        old) continue ;;
+        storing)
+            # Before the app, whose first start then keeps it as the primary.
+            as_user nohup "$COLLECTOR" run storing > /dev/null 2>&1 < /dev/null &
             for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-                ! as_user "$collector" status > /dev/null 2>&1 < /dev/null || break
+                ! as_user "$COLLECTOR" status storing > /dev/null 2>&1 < /dev/null || break
                 sleep 0.5
             done
             continue
-        fi
+            ;;
+        esac
         name=$(name_of "$what")
         # The window's program can run hidden by now (start-ui). Opening it again shows its window.
-        # The collector in Reporter's app, started above, is not Reporter.
+        # The headless collector, started above, is not the app.
         if [ ! -d "$APPS/$name.app" ] ||
-            { [ "$what" != ui ] && is_running "$APPS/$name" highraven-reporter; }; then
+            { [ "$what" != ui ] && is_running "$APPS/$name" highraven-collector-tray; }; then
             continue
         fi
         # By launchd when it is to start it at sign-in, as it then also looks after it.

@@ -29,13 +29,10 @@ AutostartEntry autostartEntry(App app)
                 QStringLiteral("High Raven"),
                 programFile(QStringLiteral("highraven")),
                 {QStringLiteral("--hidden")}};
-    case App::Collector: // its own app of 0.4.0, which the app takes away at its first start
+    case App::Collector: // the app starts it, whose entry this is
+    case App::Watcher:
         return {QStringLiteral("com.rangelreale.highraven.collector"),
-                QStringLiteral("High Raven Collector"),
-                programFile(QStringLiteral("highraven-collector-tray"))};
-    case App::Reporter:
-        return {QStringLiteral("com.rangelreale.highraven.reporter"),
-                QStringLiteral("High Raven Reporter"), trayProgram()};
+                QStringLiteral("High Raven Collector"), trayProgram()};
     }
     return {};
 }

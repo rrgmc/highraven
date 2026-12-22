@@ -144,7 +144,7 @@ void SteppingDownTest::stepsDownForItsSecondary()
 {
     CollectorProgram home(u"Home"_s);
     QVERIFY(home.start());
-    // Its own computer reports to it, as Reporter beside it does: so it can be a secondary.
+    // Its own computer reports to it, as Watcher beside it does: so it can be a secondary.
     {
         MachinePairer own(u"home"_s);
         QSignalSpy paired(&own, &MachinePairer::paired);
@@ -178,7 +178,7 @@ void SteppingDownTest::stepsDownForItsSecondary()
     QVERIFY2(laptopKey, qPrintable(error));
     step("a secondary that has copied");
 
-    // The desk's Reporter, which hears of it from Home.
+    // The desk's Watcher, which hears of it from Home.
     QVERIFY(desk.command({u"start"_s})->run());
     desk.work(u"one"_s);
     WAIT_UNTIL(home.events() == QStringList{u"one"_s}, 30000);
@@ -221,7 +221,7 @@ void SteppingDownTest::stepsDownForItsSecondary()
     QCOMPARE(body["error"_L1].toString(), u"moved"_s);
     QCOMPARE(body["primary"_L1]["name"_L1].toString(), u"Laptop"_s);
     QCOMPARE(body["primary"_L1]["fingerprint"_L1].toString(), laptopKey->fingerprint.toString());
-    answer = askWith(*known, home, known->reporterToken, "GET", "/healthz");
+    answer = askWith(*known, home, known->watcherToken, "GET", "/healthz");
     QCOMPARE(answer.status, 401);
     QCOMPARE(answer.json().value_or(QJsonObject())["error"_L1].toString(), u"moved"_s);
     QCOMPARE(home.ask("PUT", "/settings", {{"rules"_L1, QJsonObject{{"stuck"_L1, "2h"_L1}}}})

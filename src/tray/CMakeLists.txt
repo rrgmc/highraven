@@ -23,13 +23,13 @@ highraven_add_library(highraven_collector_settings
     CollectorPages.cpp CollectorPages.h)
 target_link_libraries(highraven_collector_settings PUBLIC highraven_dialogs)
 
-# Reporter's program with its icon: the one app, which starts the collector.
-highraven_add_library(highraven_reporter_tray_core
+# Watcher's program with its icon: the one app, which starts the collector.
+highraven_add_library(highraven_watcher_tray_core
     AgentsDialog.cpp AgentsDialog.h
     OwnCollector.cpp OwnCollector.h
-    ReporterSettingsDialog.cpp ReporterSettingsDialog.h
-    ReporterTray.cpp ReporterTray.h
+    WatcherSettingsDialog.cpp WatcherSettingsDialog.h
+    WatcherTray.cpp WatcherTray.h
     TrayDialog.h)
-target_link_libraries(highraven_reporter_tray_core PUBLIC
+target_link_libraries(highraven_watcher_tray_core PUBLIC
     highraven_collector_settings highraven_collector_starter highraven_dialogs highraven_tray
-    highraven_reporter_core)
+    highraven_watcher_core)

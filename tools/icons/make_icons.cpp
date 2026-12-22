@@ -146,8 +146,7 @@ bool writeTheme(const QDir &folder, App app, const QString &name)
     for (const int size : {16, 24, 32, 48, 64, 128, 256, 512}) {
         const QString apps = QStringLiteral("hicolor/%1x%1/apps").arg(size);
         const QString file = apps + QLatin1Char('/') + name + QStringLiteral(".png");
-        if (!folder.mkpath(apps) ||
-            !write(folder.filePath(file), png(app, size, IconGrid::Full)))
+        if (!folder.mkpath(apps) || !write(folder.filePath(file), png(app, size, IconGrid::Full)))
             return false;
     }
     return true;
@@ -165,7 +164,7 @@ int main(int argc, char *argv[])
     const QDir folder(QString::fromLocal8Bit(argv[argc - 1]));
     const std::pair<App, QString> programs[] = {
         {App::Ui, QStringLiteral("highraven")},
-        {App::Reporter, QStringLiteral("highraven-reporter-tray")},
+        {App::Watcher, QStringLiteral("highraven-collector-tray")},
     };
     for (const auto &[app, name] : programs) {
         if (isTheme) {

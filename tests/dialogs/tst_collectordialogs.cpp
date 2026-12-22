@@ -144,7 +144,7 @@ void CollectorDialogsTest::init()
     m_folder = std::make_unique<TestFolder>(u"this"_s);
     m_paths = std::make_unique<AppPaths>(folder(u"this"_s));
     QString error;
-    QVERIFY(writePrivate(m_paths->configFile(App::Reporter), R"({"machine": "laptop"})", &error));
+    QVERIFY(writePrivate(m_paths->configFile(App::Watcher), R"({"machine": "laptop"})", &error));
 }
 
 void CollectorDialogsTest::pairsFromBothSides()
@@ -380,7 +380,7 @@ void CollectorDialogsTest::offersASecondary()
 
 // docs/one-app.md, "A secondary for other computers": in the list of collectors to pair with, it is
 // marked as a secondary of its primary, and "Work without it too" is not offered for it, in
-// Reporter's app as in the UI.
+// Watcher's app as in the UI.
 void CollectorDialogsTest::marksASecondary()
 {
     RunningCollector collector(folder(u"this"_s), u"Laptop"_s,

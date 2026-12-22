@@ -40,7 +40,7 @@ QByteArray secondary(TestServer &server, qint64 machine, const QString &name,
     return named.status == 204 ? token : QByteArray();
 }
 
-// The collector's own computer, with Reporter beside it: it can be a secondary after stepping
+// The collector's own computer, with Watcher beside it: it can be a secondary after stepping
 // down. ID 2.
 void addItsOwnComputer(TestServer &server)
 {
@@ -207,8 +207,8 @@ void StepDownTest::tellsItsMachinesThatItMoved()
     QCOMPARE(configOf(server)["role"_L1].toString(), u"off"_s);
     QVERIFY(!configOf(server).contains("primary"_L1));
 
-    for (const QByteArray &token : {kToken.toUtf8(), kReporterToken.toUtf8(),
-                                    QByteArray("hrr_home"), QByteArray("hru_home")}) {
+    for (const QByteArray &token : {kToken.toUtf8(), kWatcherToken.toUtf8(), QByteArray("hrr_home"),
+                                    QByteArray("hru_home")}) {
         for (const auto &[method, path] :
              {std::pair{"GET", u"/sessions"_s}, std::pair{"GET", u"/healthz"_s},
               std::pair{"POST", u"/events"_s}, std::pair{"GET", u"/notices"_s},
@@ -341,7 +341,7 @@ void StepDownTest::isToldThatAnotherTookItsPlace()
         withToken(server, kToken.toUtf8(), "POST", u"/categories"_s, {{"name"_L1, "Garden"_L1}})
             .status,
         409);
-    QCOMPARE(withToken(server, kReporterToken.toUtf8(), "POST", u"/events"_s,
+    QCOMPARE(withToken(server, kWatcherToken.toUtf8(), "POST", u"/events"_s,
                        {{"events"_L1, QJsonArray()}})
                  .status,
              200);
@@ -353,7 +353,7 @@ void StepDownTest::isToldThatAnotherTookItsPlace()
     QCOMPARE(answer(server, 1, {{"allow"_L1, false}}), 409);
     QCOMPARE(answer(server, 1, kSecondaryThen), 200);
     QCOMPARE(timeFromText(configOf(server)["replaced_by"_L1]["since"_L1].toString()), since);
-    QCOMPARE(withToken(server, kReporterToken.toUtf8(), "GET", u"/notices"_s).status, 401);
+    QCOMPARE(withToken(server, kWatcherToken.toUtf8(), "GET", u"/notices"_s).status, 401);
 }
 
 // docs/protocol.md, "Two secondaries that both became the primary": the earlier `since`, and for

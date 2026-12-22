@@ -3,10 +3,10 @@
 #include "platform/core/ChildProcess.h"
 #include "platform/core/InstanceLock.h"
 #include "platform/core/PrivateFiles.h"
-#include "reporter/Endpoint.h"
-#include "reporter/HandOver.h"
-#include "reporter/TrackingPause.h"
 #include "support/Wait.h"
+#include "watcher/Endpoint.h"
+#include "watcher/HandOver.h"
+#include "watcher/TrackingPause.h"
 
 #include <QElapsedTimer>
 #include <QFile>
@@ -51,7 +51,7 @@ bool wroteEndpoint(const HookCopy &copy, quint16 port, bool stopped = false)
 {
     QString error;
     Endpoint endpoint(copy.paths());
-    return ensurePrivateFolder(copy.paths().dataFolder(App::Reporter), &error) &&
+    return ensurePrivateFolder(copy.paths().dataFolder(App::Watcher), &error) &&
            (stopped ? endpoint.withdraw(true, &error) : endpoint.announce(port, &error));
 }
 
@@ -64,7 +64,7 @@ std::optional<HandOver> spooled(const HookCopy &copy)
                : std::nullopt;
 }
 
-// Whether a hook tried to start Reporter.
+// Whether a hook tried to start Watcher.
 bool triedToStart(const HookCopy &copy)
 {
     return QFile::exists(copy.paths().spoolFolder() + QStringLiteral("/started"));
@@ -78,8 +78,8 @@ class HookProcessTest : public QObject
 
 private slots:
     void handsOver();
-    void spoolsWithNoReporter();
-    void leavesAStoppedReporterAlone();
+    void spoolsWithNoWatcher();
+    void leavesAStoppedWatcherAlone();
     void spoolsWhatIsRefused();
     void givesUpAfter200Ms();
     void sendsNothingToAStranger();
@@ -91,24 +91,24 @@ private slots:
     void refusesWhatIsNoEvent_data();
     void refusesWhatIsNoEvent();
     void outlastsATermination();
-    void startsReporter();
+    void startsWatcher();
     void startsItOnceAMinute();
 };
 
 void HookProcessTest::handsOver()
 {
     const HookCopy copy;
-    InstanceLock lock(copy.paths(), App::Reporter);
+    InstanceLock lock(copy.paths(), App::Watcher);
     QCOMPARE(lock.take(), InstanceLock::Result::Taken);
     RecordingSink sink;
-    // Reporter reads the spool again only when another event arrives, so a copy that the hook
+    // Watcher reads the spool again only when another event arrives, so a copy that the hook
     // spooled would stay there.
     Intake intake(copy.paths(), sink, {.spoolInterval = 1h});
     sink.intake = &intake;
     QString error;
     QVERIFY(intake.start(&error));
     const QDateTime before = QDateTime::currentDateTimeUtc();
-    // The label is of an older installation, and means nothing. On a busy machine Reporter's thread
+    // The label is of an older installation, and means nothing. On a busy machine Watcher's thread
     // can wait more than 200 ms for a processor, and the hook then spools the event as it must
     // (givesUpAfter200Ms()). Here the hand-over itself is under test, so it has time.
     ChildCommand hook = command(copy,
@@ -128,16 +128,16 @@ void HookProcessTest::handsOver()
     QVERIFY(!event.spooled);
     QVERIFY(before.msecsTo(event.at) >= -50);
     QVERIFY(event.at <= event.arrived);
-    // A hook that had no 202 would have tried to start Reporter, and complained above that it could
+    // A hook that had no 202 would have tried to start Watcher, and complained above that it could
     // not.
     QVERIFY(!triedToStart(copy));
-    // Reporter keeps a copy in the spool while the event is not handled, which here is until the
+    // Watcher keeps a copy in the spool while the event is not handled, which here is until the
     // hook's process has ended. On a busy machine its thread can take seconds to remove it.
     QVERIFY2(highraven::testing::waitUntil([&copy] { return copy.spoolFiles().isEmpty(); }, 60s),
              qPrintable(copy.spoolFiles().join(QStringLiteral(", "))));
 }
 
-void HookProcessTest::spoolsWithNoReporter()
+void HookProcessTest::spoolsWithNoWatcher()
 {
     const HookCopy copy;
     const ChildResult result = runChild(command(copy));
@@ -153,7 +153,7 @@ void HookProcessTest::spoolsWithNoReporter()
         QVERIFY2(isPrivate(path), qPrintable(path));
 }
 
-void HookProcessTest::leavesAStoppedReporterAlone()
+void HookProcessTest::leavesAStoppedWatcherAlone()
 {
     const HookCopy copy;
     QVERIFY(wroteEndpoint(copy, 0, true));
@@ -165,14 +165,14 @@ void HookProcessTest::leavesAStoppedReporterAlone()
 void HookProcessTest::spoolsWhatIsRefused()
 {
     const HookCopy copy;
-    InstanceLock lock(copy.paths(), App::Reporter);
+    InstanceLock lock(copy.paths(), App::Watcher);
     QCOMPARE(lock.take(), InstanceLock::Result::Taken);
     RecordingSink sink;
     Intake intake(copy.paths(), sink, {});
     QString error;
     QVERIFY(intake.start(&error));
-    // Another token than the running Reporter's.
-    QVERIFY(QFile::remove(copy.paths().reporterEndpointFile()));
+    // Another token than the running Watcher's.
+    QVERIFY(QFile::remove(copy.paths().watcherEndpointFile()));
     QVERIFY(wroteEndpoint(copy, intake.port()));
     const ChildResult result = runChild(command(copy));
     QVERIFY(result.succeeded());
@@ -186,7 +186,7 @@ void HookProcessTest::spoolsWhatIsRefused()
 void HookProcessTest::givesUpAfter200Ms()
 {
     const HookCopy copy;
-    InstanceLock lock(copy.paths(), App::Reporter);
+    InstanceLock lock(copy.paths(), App::Watcher);
     QCOMPARE(lock.take(), InstanceLock::Result::Taken);
     QTcpServer silent;
     QVERIFY(silent.listen(QHostAddress::LocalHost));
@@ -214,7 +214,7 @@ void HookProcessTest::givesUpAfter200Ms()
     QVERIFY2(letGo - connected < 5000, qPrintable(QString::number(letGo - connected)));
 }
 
-// After a crash endpoint.json still names Reporter's old port, which another program can take.
+// After a crash endpoint.json still names Watcher's old port, which another program can take.
 void HookProcessTest::sendsNothingToAStranger()
 {
     const HookCopy copy;
@@ -231,7 +231,7 @@ void HookProcessTest::sendsNothingToAStranger()
 void HookProcessTest::spoolsAnEndingFirst()
 {
     const HookCopy copy;
-    InstanceLock lock(copy.paths(), App::Reporter);
+    InstanceLock lock(copy.paths(), App::Watcher);
     QCOMPARE(lock.take(), InstanceLock::Result::Taken);
     QTcpServer silent;
     QVERIFY(silent.listen(QHostAddress::LocalHost));
@@ -251,7 +251,7 @@ void HookProcessTest::spoolsAnEndingFirst()
 void HookProcessTest::takesItBackWhenItArrived()
 {
     const HookCopy copy;
-    InstanceLock lock(copy.paths(), App::Reporter);
+    InstanceLock lock(copy.paths(), App::Watcher);
     QCOMPARE(lock.take(), InstanceLock::Result::Taken);
     RecordingSink sink;
     Intake intake(copy.paths(), sink, {});
@@ -265,7 +265,7 @@ void HookProcessTest::takesItBackWhenItArrived()
     QTRY_COMPARE(copy.spoolFiles(), QStringList());
 }
 
-// Neither sent, with Reporter running, nor kept for later, and Reporter is not started.
+// Neither sent, with Watcher running, nor kept for later, and Watcher is not started.
 void HookProcessTest::doesNothingWhilePaused()
 {
     const HookCopy copy;
@@ -282,7 +282,7 @@ void HookProcessTest::doesNothingWhilePaused()
     }
     QVERIFY(!QFile::exists(copy.paths().spoolFolder()));
 
-    InstanceLock lock(copy.paths(), App::Reporter);
+    InstanceLock lock(copy.paths(), App::Watcher);
     QCOMPARE(lock.take(), InstanceLock::Result::Taken);
     RecordingSink sink;
     Intake intake(copy.paths(), sink, {});
@@ -298,7 +298,7 @@ void HookProcessTest::doesNothingWhilePaused()
 void HookProcessTest::aDamagedSettingPausesNothing()
 {
     const HookCopy copy;
-    QVERIFY(ensurePrivateFolder(copy.paths().dataFolder(App::Reporter)));
+    QVERIFY(ensurePrivateFolder(copy.paths().dataFolder(App::Watcher)));
     QFile file(copy.paths().hookSettingsFile());
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write("{\"disabled\": true");
@@ -363,7 +363,7 @@ void HookProcessTest::outlastsATermination()
 }
 
 // The agent may end everything its hook started when the hook is done, and so does runChild().
-void HookProcessTest::startsReporter()
+void HookProcessTest::startsWatcher()
 {
     const HookCopy copy(true);
     const QString root = copy.paths().root();
@@ -390,13 +390,13 @@ void HookProcessTest::startsReporter()
     QFile quit(root + QStringLiteral("/quit"));
     QVERIFY(quit.open(QIODevice::WriteOnly));
     // The QTRY macros look more than once, and each of these can only succeed once.
-    InstanceLock lock(copy.paths(), App::Reporter);
+    InstanceLock lock(copy.paths(), App::Watcher);
     bool ended = false;
     QTRY_VERIFY_WITH_TIMEOUT(ended = ended || lock.take() == InstanceLock::Result::Taken, 60000);
 #ifdef _WIN32
     // Its file can be removed once the process is gone, a moment after the lock.
     const QString program =
-        QFileInfo(copy.hook()).path() + QStringLiteral("/highraven-reporter.exe");
+        QFileInfo(copy.hook()).path() + QStringLiteral("/highraven-collector.exe");
     QTRY_VERIFY_WITH_TIMEOUT(!QFile::exists(program) || QFile::remove(program), 60000);
 #endif
 }

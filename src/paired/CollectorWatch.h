@@ -19,7 +19,7 @@ namespace highraven
 class OwnPairer;
 
 // What a program of this computer knows of the paired collectors, as it is now: the list, which of
-// them answer, and which one to follow. Reporter and the UI each have one, with their own token.
+// them answer, and which one to follow. Watcher and the UI each have one, with their own token.
 // The list is the file they share, so what one of them pairs shows up in the other.
 //
 // It also pairs with the collector of this computer by itself, as that needs no user.

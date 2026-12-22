@@ -13,11 +13,11 @@ Access AccessList::accessOf(const QByteArray &authorization, bool isFromHere) co
         return {.sendEvents = true, .readNotices = true, .everything = true, .openPairing = true};
     }
     for (const Entry &entry : m_machines) {
-        const bool isReporter = entry.reporterToken.matches(token);
+        const bool isWatcher = entry.watcherToken.matches(token);
         const bool isUi = entry.uiToken.matches(token);
         const bool isCollector = entry.collectorToken.matches(token);
         const bool isRevoked = entry.revokedCollectorToken.matches(token);
-        if (!isReporter && !isUi && !isCollector && !isRevoked)
+        if (!isWatcher && !isUi && !isCollector && !isRevoked)
             continue;
         if (entry.wasRemoved)
             return {.machine = entry.machine, .wasRemoved = true};

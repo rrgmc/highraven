@@ -1,0 +1,92 @@
+#pragma once
+
+#include "watcher/AgentEvent.h"
+#include "watcher/AgentHooks.h"
+#include "watcher/SessionProcess.h"
+#include "watcher/Transcript.h"
+
+#include <QList>
+#include <QString>
+#include <QStringList>
+
+#include <optional>
+
+namespace highraven
+{
+
+struct HandOver;
+
+// One kind of coding agent: what is its alone, behind one interface (docs/other-agents.md,
+// "Watcher"). The rest of Watcher names no agent's hooks, tools, files or folders. There is one
+// object for each, for as long as the program runs, and it keeps nothing between calls.
+class Agent
+{
+public:
+    virtual ~Agent() = default;
+
+    // "claude", as --agent and the protocol write it.
+    virtual QString name() const = 0;
+    // "Claude Code", for people.
+    virtual QString title() const = 0;
+
+    // What a hook's input says. Nothing when that is nothing of a session.
+    virtual std::optional<AgentEvent> read(const HandOver &handOver) const = 0;
+    // The fields of a hook's input that name the event and the session. They are in all of them, so
+    // without one the agent writes its hooks in another way now.
+    struct HookFields {
+        QLatin1StringView event;
+        QLatin1StringView session;
+    };
+    virtual HookFields hookFields() const
+    {
+        return {QLatin1StringView("hook_event_name"), QLatin1StringView("session_id")};
+    }
+    // The process whose end is also the end of the session that a hook came from, out of those
+    // above the hook. A wrong one ends a session that goes on, so where it is not sure there is
+    // none.
+    virtual SessionProcess process(const HandOver &handOver) const = 0;
+    // What it can report of its sessions, where that is not everything.
+    virtual std::optional<Capabilities> capabilities() const { return std::nullopt; }
+    // Adds where the session can be opened from any computer, by its agent's ID for that; none with
+    // an empty one.
+    virtual void addRemoteLinks(Event &event, const QString &remoteSession) const;
+
+    // How the transcripts that it keeps are read.
+    virtual const TranscriptFormat &transcript() const = 0;
+
+    // The project's name by its folder, when `folder`, which is clean, is in a worktree that the
+    // agent made itself. Else empty.
+    virtual QString projectOfWorktree(const QString &folder) const = 0;
+
+    // The file that holds its hooks, and which ones we use.
+    virtual const HooksFormat &hooks() const = 0;
+    // Its usual config folder below `home`, whether it is there or not, and the others beside it
+    // that it has used, for other accounts.
+    virtual QStringList foldersIn(const QString &home) const = 0;
+    // Whether it has used a folder as its config folder. Not sure: a new one is empty.
+    virtual bool hasUsed(const QString &folder) const = 0;
+    // The one that it uses when nobody says which, for what is told no folder. Empty when the user
+    // has to say.
+    virtual QString usualFolder() const { return {}; }
+    // What is left for the user to do once the hooks are in, for a dialog, or empty.
+    virtual QString afterInstall() const { return {}; }
+    // Asks the agent itself, within a limit, whether it runs the hooks that are in its folder.
+    // Gives what there is to say of them, or an empty text when all is well or nothing to ask.
+    virtual QString trust(const AgentHooks &) const { return {}; }
+    // Whether it keeps a list of its tasks only when a setting of its own says so. Then the other
+    // two ask the agent itself, within a limit, and only for a folder that it has used.
+    virtual bool hasTaskSetting() const { return false; }
+    // Nothing, with a reason, when it cannot say.
+    virtual std::optional<bool> keepsTasks(const QString &, QString *) const { return true; }
+    virtual bool setKeepsTasks(const QString &, bool, QString *) const { return true; }
+    // The session that a command runs in, as the agent's shells say it, or empty.
+    virtual QString sessionOfShell() const = 0;
+    // Whether our skill, which has a session write its own summary, works in it.
+    virtual bool takesSkill() const { return false; }
+};
+
+QList<const Agent *> allAgents();
+// Null for a name that is none of them.
+const Agent *agentNamed(const QString &name);
+
+} // namespace highraven

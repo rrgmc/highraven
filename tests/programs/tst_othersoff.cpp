@@ -1,6 +1,6 @@
 // A computer paired with a secondary alone, whose switch for other computers is off for a while
-// (docs/one-app.md, "A secondary for other computers"), with its Reporter and the collectors as
-// the real programs, on loopback and in folders of the test, from the hook on: Reporter is
+// (docs/one-app.md, "A secondary for other computers"), with its Watcher and the collectors as
+// the real programs, on loopback and in folders of the test, from the hook on: Watcher is
 // answered 503 others_off and keeps its events, which arrive once the switch is on again, with
 // the same tokens, and never at the primary.
 #include "SecondaryPrograms.h"
@@ -16,7 +16,7 @@ using namespace highraven;
 using namespace highraven::testing;
 using namespace Qt::StringLiterals;
 
-// Once the limit is over it says why, with what Reporter says of itself and has logged.
+// Once the limit is over it says why, with what Watcher says of itself and has logged.
 #define WAIT_UNTIL(condition, limit)                                                               \
     do {                                                                                           \
         if (!waitUntil([&] { return condition; }, limit)) {                                        \
@@ -43,10 +43,10 @@ private:
     }
 
     QElapsedTimer m_since;
-    const Machine *m_watched = nullptr; // whose Reporter a wait in vain tells of
+    const Machine *m_watched = nullptr; // whose Watcher a wait in vain tells of
 };
 
-// M16: a primary, a secondary of it that takes other computers, and the Reporter of a computer
+// M16: a primary, a secondary of it that takes other computers, and the Watcher of a computer
 // that is paired with the secondary alone.
 void OthersOffTest::switchOffForAWhile()
 {
@@ -73,9 +73,9 @@ void OthersOffTest::switchOffForAWhile()
     if (QTest::currentTestFailed())
         return;
     const auto paired = knownOf(desk, u"Laptop"_s);
-    QVERIFY(paired && !paired->reporterToken.isEmpty() && !paired->uiToken.isEmpty());
+    QVERIFY(paired && !paired->watcherToken.isEmpty() && !paired->uiToken.isEmpty());
     QVERIFY(paired->collectorToken.isEmpty());
-    const auto reporter = runReporter(desk);
+    const auto watcher = runWatcher(desk);
     desk.work(u"one"_s);
     WAIT_UNTIL(secondary.events() == QStringList{u"one"_s}, 30000);
     step("the desk's first session is at the secondary");
@@ -92,7 +92,7 @@ void OthersOffTest::switchOffForAWhile()
     QCOMPARE(refused.status, 409);
     QCOMPARE(refused.json().value_or(QJsonObject())["error"_L1].toString(), u"read_only"_s);
 
-    // Off for a while: Reporter is answered 503 others_off, and its events wait.
+    // Off for a while: Watcher is answered 503 others_off, and its events wait.
     error = turnOthers(secondary, false);
     QVERIFY2(error.isEmpty(), qPrintable(error));
     QVERIFY(!secondary.ask("GET", "/settings/own")["other_computers"_L1].toBool());
@@ -119,7 +119,7 @@ void OthersOffTest::switchOffForAWhile()
     step("the desk's events are caught up");
     const auto after = knownOf(desk, u"Laptop"_s);
     QVERIFY(after);
-    QCOMPARE(after->reporterToken, paired->reporterToken);
+    QCOMPARE(after->watcherToken, paired->watcherToken);
     QCOMPARE(after->uiToken, paired->uiToken);
     int desks = 0;
     for (const QJsonValue &machine : secondary.machines())
@@ -134,7 +134,7 @@ void OthersOffTest::switchOffForAWhile()
     QCOMPARE(home.machines().size(), 1);
     QCOMPARE(home.machines()[0]["name"_L1].toString(), u"laptop"_s);
 
-    QVERIFY(reporter->stop());
+    QVERIFY(watcher->stop());
     QVERIFY(secondary.stop());
     QVERIFY(home.stop());
 }

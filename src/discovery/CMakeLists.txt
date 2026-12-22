@@ -1,4 +1,4 @@
-# How Reporter and the UI find the collectors of their network (docs/collector.md, "Discovery").
+# How Watcher and the UI find the collectors of their network (docs/collector.md, "Discovery").
 highraven_add_library(highraven_discovery
     CollectorSeeker.cpp CollectorSeeker.h
     DiscoveryMessage.cpp DiscoveryMessage.h

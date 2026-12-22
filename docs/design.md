@@ -5,22 +5,22 @@ Status: design, written 2026-12-18. What is built, and the order of work, is in 
 High Raven shows every AI coding session running across several computers: which ones are working, which are waiting for me, which are done, and what each is about. Its main aim is that I see at a glance which sessions depend on me and which do not ([what each is](milestones.md#depends-on-me-or-not)). It is a set of native C++ apps:
 
 - the main UI is a Qt 6 desktop app, with dashboards made of panels;
-- every machine runs a small resident app that reports its sessions;
-- one or more collectors store what is reported, and each machine has a main one.
+- every machine runs one resident app, the collector, which watches the agents there;
+- on one or more machines it also stores the sessions of all, and each machine has a main one of these.
 
 This document holds the decisions and the shape of the whole. The details are in their own documents:
 
 | Document | What |
 |---|---|
 | [protocol.md](protocol.md) | the events, the session states and their rules, the collector's API |
-| [reporter.md](reporter.md) | the hook and Reporter: queues, repositories, tokens, summaries |
+| [watcher.md](watcher.md) | the hook and the watcher: queues, repositories, tokens, summaries |
 | [collector.md](collector.md) | the collector: storage, clocks, history, notification rules, GitHub and GitLab |
 | [claude-code.md](claude-code.md) | how Claude Code behaves: hooks, their limits, the transcript |
 | [codex.md](codex.md), [antigravity.md](antigravity.md) | the same for Codex and Antigravity |
 | [platforms.md](platforms.md) | how Windows and macOS behave: notifications, detached processes, starting at logon |
 | [other-agents.md](other-agents.md) | Codex, Gemini CLI, Antigravity, Cursor and Grok |
 | [mobile.md](mobile.md) | the phone and tablet apps: views instead of dashboards, pairing, what they may change |
-| [one-app.md](one-app.md) | Reporter and the collector as one app, secondary collectors, and a secondary that other computers report to |
+| [one-app.md](one-app.md) | the watcher and the collector as one app, secondary collectors, and a secondary that other computers report to |
 
 In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a default taken while writing; change it here before building.
 
@@ -32,8 +32,8 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Qt version | 6.10.3, the one my other Qt apps use. All of them move to a newer one together, never this one alone ([what that needs](platforms.md#qt)) | Decided |
 | License | GPLv3 | Decided |
 | Main UI | Qt Widgets | Decided |
-| Apps | Reporter and the collector are [one app](one-app.md), in two processes. The UI and a small hook are apart | Decided |
-| Tray | One icon for Reporter and the collector, Reporter's app's, on every platform. Both also have a headless command-line version | Decided |
+| Apps | The watcher and the collector are [one app](one-app.md), in two processes. The UI and a small hook are apart | Decided |
+| Tray | One icon for the watcher and the collector, on every platform. Both also run without it, in one command-line program | Decided |
 | Linux | The headless collector is tested, in a container. The desktop apps are kept building, but nobody tries them on a Linux desktop in M0 to M11 | Decided |
 | HTTP server | Qt's own, in the headless collector | Decided |
 | Web page | None in the first version; the phone gets ntfy notifications, and the JSON API stays complete | Decided |
@@ -54,14 +54,14 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Where every app keeps its files | `.highraven` in the home folder, on every system ([why not AppData](platforms.md#the-desktop-apps-private-folders), [what is in it](#files-and-the-test-mode)) | Proposed |
 | Notifications | Simple ones in the first version; very customizable ones later ([M11](milestones.md#m11-custom-notifications)) | Decided |
 | Where they show | On the computer in use only, with a setting for all of them and a switch on each ([how](collector.md#the-computer-in-use)) | Decided |
-| Default ports | UDP 47610 for discovery, TCP 47611 for the collector, TCP 47612 for Reporter on loopback | Proposed |
+| Default ports | UDP 47610 for discovery, TCP 47611 for the collector, TCP 47612 for the watcher on loopback | Proposed |
 
 ## The apps
 
 ```
  each computer                                 home machine or server
  ┌───────────────────────────────┐             ┌──────────────────────┐
- │ sessions ─► hook ─► Reporter ─┼── HTTPS ───►│ collector (home)     │
+ │ sessions ─► hook ─► the watcher ─┼── HTTPS ───►│ collector (home)     │
  │                         │     │             └──────────▲───────────┘
  │                         │     │                        │
  │                         │     │                        │ HTTPS
@@ -75,31 +75,30 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 
 | App | Runs | Tray | Does |
 |---|---|---|---|
-| **Hook** | for one event | no | hands the event to Reporter, or to a spool folder, and exits |
-| **Reporter** | always, on every machine | yes | turns hook input into events, keeps a queue per collector, writes the summaries |
-| **Collector** | always, on the home machine or server; optionally on a laptop | Reporter's | stores events, keeps the states, serves the API, polls GitHub and GitLab, builds the digest |
+| **Hook** | for one event | no | hands the event to the watcher, or to a spool folder, and exits |
+| **The watcher** | always, on every machine | yes | turns hook input into events, keeps a queue per collector, writes the summaries |
+| **Collector** | always, on the home machine or server; optionally on a laptop | the watcher's | stores events, keeps the states, serves the API, polls GitHub and GitLab, builds the digest |
 | **UI** | when opened, and then until Quit | [unless turned off](#hiding-to-the-tray) | dashboards, session details, settings, [notifications](#notifications) |
 
-The per-machine app is called **Reporter**, not "agent": that word already means an AI product here, and a session's helpers are **subagents**.
+The app is **the collector** for its users, whatever it does on their computer. In these documents **the watcher** is its part that follows the agents of its own computer, and **the collector** the part that stores the board ([the names](one-app.md#one-app-and-secondary-collectors)). Neither is called "agent": that word already means an AI product here, and a session's helpers are **subagents**.
 
 ### Executables
 
 | Executable | Qt parts | |
 |---|---|---|
 | `highraven` | Widgets | the UI |
-| `highraven-reporter-tray` | Widgets | the app: Reporter with the one icon, the settings of both, and the one that starts the collector |
-| `highraven-reporter` | Core, Network | Reporter headless, and its commands |
-| `highraven-collector` | Core, Network, HttpServer, Sql | the collector, started by the app, or on a server, as a service or in a container, and its commands |
+| `highraven-collector-tray` | Widgets | the app: the watcher with the one icon, the settings of both, and the one that starts the collector |
+| `highraven-collector` | Core, Network, HttpServer, Sql | both parts without an icon, [either or both](one-app.md#the-two-parts), and all commands. Started by the app for the storing part, by a hook, on a server, as a service or in a container |
 | `highraven-hook` | none | the hook |
 
-- **The app and the headless Reporter share one library.** The app adds the icon, the menu and the settings. A lock file lets only one of the two run for the same user and data folder.
-- **The app runs this computer's collector** as a program of its own, when the collector's role is Primary or Secondary ([how](one-app.md#the-app-and-the-collector)). A collector that hangs or crashes then never takes Reporter with it. The collector has no icon of its own.
+- **The app and the headless watcher share one library.** The app adds the icon, the menu and the settings. A lock file lets only one of the two run for the same user and data folder.
+- **The app runs this computer's collector** as a program of its own, when the collector's role is Primary or Secondary ([how](one-app.md#the-app-and-the-collector)). A collector that hangs or crashes then never takes the watcher with it. The collector has no icon of its own.
 - **The libraries behind the headless programs never link Qt Gui or Widgets.** A test checks it, since one careless include would bring graphics libraries to the server.
-- **The collector does not host Reporter.** On the collector's machine Reporter is an ordinary client over loopback.
-- **The apps work without a tray.** GNOME shows tray icons only with an extension. With no tray available, after trying for a minute at sign-in, the app keeps running, and the UI shows the state of Reporter and the collector.
-- **Each program with a window or an icon has its own app icon, and the two are a family:** the moon in a night sky, and before it a raven on a summit (the UI) or a raven's head (Reporter's app). The second is what its [tray icon](reporter.md#the-tray) shows, which has no background and changes with the state. Up to 32 pixels each is a simpler drawing with larger parts. They are drawn in `src/platform/gui/AppPicture.cpp`, and the target `highraven_icons` makes the `.ico` and `.icns` files in `resources/` from them. On macOS the windows set no icon: it would take the place of the bundle's in the Dock, which has the margin that macOS wants.
+- **The collector does not host the watcher.** On the collector's machine the watcher is an ordinary client over loopback.
+- **The apps work without a tray.** GNOME shows tray icons only with an extension. With no tray available, after trying for a minute at sign-in, the app keeps running, and the UI shows the state of the watcher and the collector.
+- **Each program with a window or an icon has its own app icon, and the two are a family:** the moon in a night sky, and before it a raven on a summit (the UI) or a raven's head (the collector's app). The second is what its [tray icon](watcher.md#the-tray) shows, which has no background and changes with the state. Up to 32 pixels each is a simpler drawing with larger parts. They are drawn in `src/platform/gui/AppPicture.cpp`, and the target `highraven_icons` makes the `.ico` and `.icns` files in `resources/` from them. On macOS the windows set no icon: it would take the place of the bundle's in the Dock, which has the margin that macOS wants.
 - **Every app takes `--data <folder>`**, a test mode that keeps all its state, locks and ports apart from the installed copy ([how](#files-and-the-test-mode)).
-- **Versions.** Machines are upgraded at different times. Every request says which protocol version it speaks, and a newer collector accepts older Reporters. An app that meets a version it cannot speak to says so by name, and never drops data for it.
+- **Versions.** Machines are upgraded at different times. Every request says which protocol version it speaks, and a newer collector accepts older watchers. An app that meets a version it cannot speak to says so by name, and never drops data for it.
 
 ### Files and the test mode
 
@@ -107,9 +106,9 @@ Every file of every app hangs from one folder, the **root**: `.highraven` in the
 
 | Below the root | What |
 |---|---|
-| `reporter/`, `collector/`, `ui/` | each app's own files, readable by the owner only: `config.json`, `instance.lock`, and what it stores |
-| `reporter/endpoint.json` | the port and the token of the running Reporter, for the hook |
-| `reporter/hook.json` | whether [tracking is paused](reporter.md#pausing), for the hook |
+| `watcher/`, `collector/`, `ui/` | each app's own files, readable by the owner only: `config.json`, `instance.lock`, and what it stores |
+| `watcher/endpoint.json` | the port and the token of the running watcher, for the hook |
+| `watcher/hook.json` | whether [tracking is paused](watcher.md#pausing), for the hook |
 | `spool/` | the events that the hook could not hand over |
 | `cache/<app>/` | what can be made again |
 
@@ -117,7 +116,7 @@ Every file of every app hangs from one folder, the **root**: `.highraven` in the
 - **Ports.** The installed copy uses the [default ones](#decisions). A test copy gets three of its own between 20000 and 29998, always the same ones for the same folder.
 - **Socket names** are shared by the whole machine, so they hold a mark made from the root's path. Two ways of writing one folder give the same mark.
 - `--data` without a folder is an error, and never means the installed copy. The hook then does nothing, and exits 0.
-- The common options come first, before a command: `highraven-reporter --data <folder> run`. What follows the command is the command's own.
+- The common options come first, before a command: `highraven-collector --data <folder> run`. What follows the command is the command's own.
 - A service or a container that wants its files elsewhere moves the home folder, not `--data`, which would change its ports too. The Windows service has [a root of its own](collector.md#the-windows-service), in `C:\ProgramData`.
 - On Windows Qt's own file dialog remembers its last folders in the registry, under `QtProject`, also in a test copy. Nothing else of a test copy is outside its folder.
 
@@ -126,30 +125,30 @@ Every file of every app hangs from one folder, the **root**: `.highraven` in the
 The agent runs the hook once per event, so it does as little as it can:
 
 1. Read stdin, and add what only its own process knows (the config folder in `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, the bridge variable, the Desktop app's account), plus a new random ID for the event.
-2. Post it to Reporter on loopback, with the local token, within 200 ms. On a `202` it is done.
-3. With no answer, write the event to the spool folder as a file of its own (written under another name, then renamed, so no lock is needed), and start Reporter detached, at most once a minute.
+2. Post it to the watcher on loopback, with the local token, within 200 ms. On a `202` it is done.
+3. With no answer, write the event to the spool folder as a file of its own (written under another name, then renamed, so no lock is needed), and start the watcher detached, at most once a minute.
 
 The hook knows nothing of any agent but the names of those variables: its command line names the agent, and `--spool-first` swaps steps 2 and 3 for an event whose hooks have little time. Started with `HIGHRAVEN_SUMMARY` set, it does nothing.
 
-Reporter empties the spool folder in order when it starts, and before it handles a newer event of the same session. The ID makes a doubled hand-over harmless: when Reporter took the event but its answer came too late, the spooled copy has the same ID and is dropped.
+The watcher empties the spool folder in order when it starts, and before it handles a newer event of the same session. The ID makes a doubled hand-over harmless: when the watcher took the event but its answer came too late, the spooled copy has the same ID and is dropped.
 
 Five rules follow from how Claude Code and the systems behave ([claude-code.md](claude-code.md), [platforms.md](platforms.md)):
 
 - it never writes to stdout, and always exits 0;
 - on Windows it is built without a console, which saves 10 ms of every call;
 - it survives the `SIGTERM` that `claude -p` sends its hooks at once on macOS, until the event is handed over or spooled;
-- on Windows, Reporter is started with Explorer as its parent, outside the hook's job, or it dies with the session;
-- when Reporter was stopped on purpose, the hook does not start it again, and only spools.
+- on Windows, the watcher is started with Explorer as its parent, outside the hook's job, or it dies with the session;
+- when the watcher was stopped on purpose, the hook does not start it again, and only spools.
 
 The spool holds hook input, which includes prompts and replies. It is readable by its owner only, is limited in size, and each file is deleted once handled.
 
-### Reporter
+### The watcher
 
-One resident process per user per machine sees every event of that machine, in order and with no deadline from Claude Code. It keeps one queue per session so events stay in order, waits for a late question when a turn ends, reads token use from the transcript, runs the summaries (two at once, under the session's own account, or the usual one of Claude for another agent's), finds repositories and pull request links, and keeps a queue per collector. Details in [reporter.md](reporter.md).
+One resident process per user per machine sees every event of that machine, in order and with no deadline from Claude Code. It keeps one queue per session so events stay in order, waits for a late question when a turn ends, reads token use from the transcript, runs the summaries (two at once, under the session's own account, or the usual one of Claude for another agent's), finds repositories and pull request links, and keeps a queue per collector. Details in [watcher.md](watcher.md).
 
 It shows no [notifications](#notifications): those are the UI's. On macOS the app is the main program of an app bundle marked as a background app (`LSUIElement`), so it has no Dock icon. The bundle holds the headless collector too.
 
-**The app takes over from a headless Reporter.** A hook can have started that first. The app finds the lock taken, asks the other over its [local socket](reporter.md#commands) whether it has an icon, and if not, to give way. It tries the lock again until it has it, for 20 s at most. Meanwhile hooks write to the spool. Two apps never take over from each other: the second ends. The collector has one program, which never gives way.
+**The app takes over from a headless watcher.** A hook can have started that first. The app finds the lock taken, asks the other over its [local socket](watcher.md#commands) whether it has an icon, and if not, to give way. It tries the lock again until it has it, for 20 s at most. Meanwhile hooks write to the spool. Two apps never take over from each other: the second ends. The storing part never gives way.
 
 ### The collector on a server
 
@@ -170,7 +169,7 @@ Such a collector is best a [secondary](one-app.md#primary-and-secondary) of the 
 ### Identity and pairing
 
 - A collector makes a key and a self-signed certificate when it first starts. **Its ID is the key's fingerprint**, so it stays the same when its address changes, and another program cannot claim it.
-- **Pairing happens once per machine and collector**, and covers Reporter and the UI of that machine together ([the steps](#pairing-a-machine)). The collector gives each machine two tokens of its own, one for Reporter and one for the UI, which are revoked together when the machine is removed. A machine whose collector is to be [a secondary](one-app.md#becoming-a-secondary) gets a third, for that collector, with the yes of the collector's owner alone ([protocol.md](protocol.md#a-secondarys-token)).
+- **Pairing happens once per machine and collector**, and covers the watcher and the UI of that machine together ([the steps](#pairing-a-machine)). The collector gives each machine two tokens of its own, one for the watcher and one for the UI, which are revoked together when the machine is removed. A machine whose collector is to be [a secondary](one-app.md#becoming-a-secondary) gets a third, for that collector, with the yes of the collector's owner alone ([protocol.md](protocol.md#a-secondarys-token)).
 - **All traffic is HTTPS, checked against that fingerprint.** No certificate authority is involved.
 
 Without this, the first program that answers discovery would get the token and the events. That may pass on a home network, but not on a network someone else runs, which is where a laptop's collector is for.
@@ -180,25 +179,25 @@ Without this, the first program that answers discovery would get the token and t
 Keys and tokens are the programs' business. Nobody sees one, copies one, or opens a config file to pair.
 
 1. On the collector's computer, **Pair a machine…** in the menu of the app's icon opens pairing for five minutes. Outside them a collector refuses every request, so a stranger on the network cannot make it ask.
-2. On the other machine, **Connect to a collector…**, in Reporter's tray menu and in the UI, lists by name the collectors that discovery finds open for pairing. The UI offers it by itself when the machine has none.
+2. On the other machine, **Connect to a collector…**, in the collector's tray menu and in the UI, lists by name the collectors that discovery finds open for pairing. The UI offers it by itself when the machine has none.
 3. Picking one shows the same six-digit number on both machines. When they match, **Allow** on the collector and **They match** on the machine finish it, in any order.
 
 - **Pairing is opened at the collector only,** by the menu of the app's icon there, its `pair` command, or the UI of the same computer. From the UI of another machine it would let whoever sits there bring in a third one, without the collector's user knowing.
 - **The number is compared, never typed.** Both sides compute it from the collector's key, as each of them sees it, from a one-time secret of the machine, and from a random value each, to which they are bound before they see the other's. So a program in between cannot make both machines show the same number. It proves the collector's fingerprint as well, which the machine then keeps. [protocol.md](protocol.md#pairing) has the messages and the reasoning.
 - **Both sides have to say yes.** With Allow alone, a false collector on the network could allow the machine itself, and get its events.
-- **On the collector's own machine there are no steps:** Reporter and the UI pair over loopback, through a file that only their user can read, whichever comes first. It takes the last place in the list, behind the collectors that were picked by hand. One that the user takes off the list is not paired by itself again.
+- **On the collector's own machine there are no steps:** the watcher and the UI pair over loopback, through a file that only their user can read, whichever comes first. It takes the last place in the list, behind the collectors that were picked by hand. One that the user takes off the list is not paired by itself again.
 - **When discovery cannot find it** (Tailscale, another subnet, a container), the list has a field for a name or address. The rest is the same.
-- **With no display,** `highraven-collector pair` and `highraven-reporter pair` do the same in a terminal: a list, the number, and a yes or no.
+- **With no display,** `highraven-collector pair` and `highraven-collector connect` do the same in a terminal: a list, the number, and a yes or no.
 - **Paired machines** are listed by name in the collector's settings and in the UI, with when each was last heard from and a **Remove** button. A removed machine is refused at once, its open connections end, and it is told why. It keeps the collector in its list, with what waits for it, until it is paired again or the user takes it off.
-- **Reporter, the UI and the commands share one list** of collectors (`reporter/collectors.json`), so pairing in one of them is pairing for all, and the collector lists the computer once. Pairing again takes the place of the old entry on both sides.
+- **The watcher, the UI and the commands share one list** of collectors (`watcher/collectors.json`), so pairing in one of them is pairing for all, and the collector lists the computer once. Pairing again takes the place of the old entry on both sides.
 
 ### The main collector
 
 - Each machine keeps a **list** of the collectors it is paired with. For each one it knows the last address that worked, any address set by hand (such as a Tailscale name, which discovery cannot find), and what [LAN discovery](collector.md#discovery) answers.
 - Discovery waits for every answer within its second, instead of taking the first, and considers only paired fingerprints, except to list collectors for pairing.
 - **The first in the list is the main one.** The UI and its notifications follow it, and stay with it when it does not answer. The other collectors are for being offline, such as a laptop's own one away from home.
-- **Another one needs my yes.** When the main one has been silent for 10 s and another one answers, the main window asks, and Reporter's menu has the same command. After a minute the UI also says so in a notification, once, since none comes from the other collector before the yes.
-- **One yes is for the whole computer, until the main one is back.** It is kept in the list that Reporter and the UI share, so it outlives a restart. Once the main one has answered steadily for a minute, both go back to it by themselves, and the yes is over: the next time they ask again.
+- **Another one needs my yes.** When the main one has been silent for 10 s and another one answers, the main window asks, and the collector's menu has the same command. After a minute the UI also says so in a notification, once, since none comes from the other collector before the yes.
+- **One yes is for the whole computer, until the main one is back.** It is kept in the list that the watcher and the UI share, so it outlives a restart. Once the main one has answered steadily for a minute, both go back to it by themselves, and the yes is over: the next time they ask again.
 - Going back to the main one never needs a yes, and neither does making another one the main one, under **Collectors…**.
 - While the main one answers, the UI can show another one after a question. That is for the UI alone, until the program ends, and its notifications come from that one then too: what it shows is what it tells of.
 - Nothing waits for a collector that is off: all are asked at the same time. The window always shows which one it is on, and why.
@@ -206,11 +205,11 @@ Keys and tokens are the programs' business. Nobody sees one, copies one, or open
 
 ### Delivery
 
-Reporter keeps **one queue per paired collector** and sends every event to each of them. Away from home, the laptop's own collector gets events at once, and the home one catches up later. Collectors never talk to each other.
+The watcher keeps **one queue per paired collector** and sends every event to each of them. Away from home, the laptop's own collector gets events at once, and the home one catches up later. Collectors never talk to each other.
 
 - **Event IDs.** Each event's ID comes from the hook's ID, so it is the same on every collector and on every retry. A collector ignores an ID it already has.
 - **Pairing decides who reports where.** A collector that runs only on a laptop is normally paired with that laptop alone. Otherwise the other machines would keep a queue for a collector that is usually off.
-- **Limits.** Events wait for **30 days**, enough for a long trip, with a limit of **256 MB** per collector as a safety net ([why](reporter.md#sending)). Past either one, the oldest go first. A collector keeps its log for 35 days, so it still knows every ID a queue can repeat, and a long trip leaves [no hole in its history](collector.md#late-events).
+- **Limits.** Events wait for **30 days**, enough for a long trip, with a limit of **256 MB** per collector as a safety net ([why](watcher.md#sending)). Past either one, the oldest go first. A collector keeps its log for 35 days, so it still knows every ID a queue can repeat, and a long trip leaves [no hole in its history](collector.md#late-events).
 - A newly paired collector gets events from then on, not the past.
 
 ### What "separate" means in use
@@ -309,7 +308,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 |---|---|---|---|---|
 | **Session list** | collapsible groups, one line per session with its badges, and an optional summary line | yes | any of category, project, machine, account, status, state (and agent), in any order, or none | needs input first, status, finishes soonest, last activity, start, or title; the last three either way (newest or oldest first, A to Z or Z to A) |
 | **Activity** | the [activity feed](collector.md#activity): starts, turns, summaries, notices and ends | yes | none | newest first |
-| **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what Reporter says by itself | yes | none | newest first |
+| **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what the watcher says by itself | yes | none | newest first |
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's time, and a day picker. Its card **Time** says what it counts and which sessions an hour lists ([M19](milestones.md#hours-settings)) | yes | by hour | newest first |
 
 - The session list also has its own switches for the current steps, summaries, repositories and branches, ended and archived sessions, and remembers which groups are collapsed.
@@ -323,7 +322,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 ### Accounts
 
-**Name Accounts…** lists the accounts of the collector's sessions, each with its agent and where it is signed in, to give them names. The names are the collector's, so nothing is set on the machines that run the sessions ([how an account is known](reporter.md#accounts)).
+**Name Accounts…** lists the accounts of the collector's sessions, each with its agent and where it is signed in, to give them names. The names are the collector's, so nothing is set on the machines that run the sessions ([how an account is known](watcher.md#accounts)).
 
 ### A session's line
 
@@ -365,7 +364,7 @@ A double click on a session, or a click on a notification, opens its **details w
 - **Under it** are cards on the left, and the timeline on the right. A section with nothing to say is left out. In a narrow window the timeline goes below.
 - **The timeline** is newest first, with a dot in the state's colour for each change and how long that state lasted. An outlined dot is a guess, or something that changed no state, such as a notice. It leaves out what the state was before, which the line below says; that stays in the tooltip.
 - **The tasks** are those that the agent lists itself, as they stand: a tick for each that is done, a dot in the colour of "working" for the step in progress, with how long it goes on, a red cross for one that failed, and a ring for what is still to do. Under them is how long ago the agent last changed the list, "Updated 3 h ago", with the moment in the tooltip. A list that [may be out of date](protocol.md#how-old-a-list-of-tasks-is) is greyed, ticks and dots too, and the line under it says why: "Out of date? It was not updated after the context was compacted at 14:02. Updated 3 h ago." It stays so for a session that ended.
-- **Cannot be read** names what the agent writes in another way than Reporter knows ([reporter.md](reporter.md#when-a-format-changes)), such as "the task list". What is missing then is explained, and not just gone.
+- **Cannot be read** names what the agent writes in another way than the watcher knows ([watcher.md](watcher.md#when-a-format-changes)), such as "the task list". What is missing then is explained, and not just gone.
 
 For a guessed wait it says what the guess is made from: "PreToolUse run_command at 14:02, and nothing after it for 20 s". The names are the agent's own, and only shown. **Not reported** lists what the agent's [capabilities](protocol.md#capabilities) lack. Neither is there for an agent that never said them, which counts as reporting everything.
 
@@ -373,7 +372,7 @@ When the current collector does not know the session, as with a notification fro
 
 ### Notifications
 
-**Only the UI shows notifications,** while it runs, with or without its window, as the desktop apps of the agents do. Reporter and the collector show none, so a machine that runs all three never shows one twice, and a computer without Reporter has them too. Closing the window keeps the program in the tray, and it can start there [at sign-in](#hiding-to-the-tray). The code is in `src/notices`.
+**Only the UI shows notifications,** while it runs, with or without its window, as the desktop apps of the agents do. The watcher and the collector show none, so a machine that runs all three never shows one twice, and a computer without the watcher has them too. Closing the window keeps the program in the tray, and it can start there [at sign-in](#hiding-to-the-tray). The code is in `src/notices`.
 
 It follows the live stream of one collector ([which one](#the-main-collector)) and shows its notices natively ([platforms.md](platforms.md#notifications)). A click opens the [details](#session-details) of the session.
 
@@ -388,7 +387,7 @@ It follows the live stream of one collector ([which one](#the-main-collector)) a
 - **It listens to every paired collector, and shows what the followed one says.** So after a move nothing has to be connected first. What the next one said in the 2 minutes before the move is shown then, unless it was shown already.
 - **It says once that the main collector is away,** when another one has been on offer for a minute. A restart, or a network that comes back after a sleep, takes less. A click brings the window, which asks. This notice is the UI's own (`main_away`), and no collector sends it.
 - The streams go over the same connections as the rest, with the paired key and the UI's token, and the same `CollectorWatch` says which one is followed. A collector that is paired, removed or put in another order counts at once, with no restart.
-- `ui/notices.json` keeps the switches, the last 1,000 waits shown, and the last notice of each collector, by its fingerprint. So a restart repeats nothing, and loses nothing of the last 10 minutes. Without it, what Reporter kept up to version 0.3, when it showed the notifications, is taken over once.
+- `ui/notices.json` keeps the switches, the last 1,000 waits shown, and the last notice of each collector, by its fingerprint. So a restart repeats nothing, and loses nothing of the last 10 minutes. Without it, what the watcher kept up to version 0.3, when it showed the notifications, is taken over once.
 - **A test copy shows none,** and registers nothing with the system.
 - Notices go through a short queue to one thread, so a slow system call never holds the stream.
 
@@ -404,7 +403,7 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 **Open in Claude**, in the details and in the menu of a session's row, opens the running session in the agent's own app or web page. There its question can be answered, so High Raven itself still only watches. The button names the agent, and the account when there is more than one, since the page is expected to open only for the account that owns the session ([to be checked](mobile.md#steps)).
 
 - **It shows only while the session has an address.** For Claude that is while [Remote Control](claude-code.md#remote-control) is on, and on the session's own computer also without it when the session runs in Claude's desktop app. Without one there is no button, and the details say why.
-- **The address comes from Reporter,** as a neutral field of the event, `open`: the hook passes on the IDs that it sees, and Claude's adapter makes the addresses. Claude's [Desktop sessions](claude-code.md#remote-control) give their hooks no ID of Remote Control, so Reporter takes it from the last `bridge-session` line of the transcript, which it reads for the tokens at the end of a turn, and here also at a question. That line is not documented: when it is missing or looks different, there is no address. Every event says it, and an empty one says that there is none any more, so a button does not outlive the connection. An ended session keeps only its local link.
+- **The address comes from the watcher,** as a neutral field of the event, `open`: the hook passes on the IDs that it sees, and Claude's adapter makes the addresses. Claude's [Desktop sessions](claude-code.md#remote-control) give their hooks no ID of Remote Control, so the watcher takes it from the last `bridge-session` line of the transcript, which it reads for the tokens at the end of a turn, and here also at a question. That line is not documented: when it is missing or looks different, there is no address. Every event says it, and an empty one says that there is none any more, so a button does not outlive the connection. An ended session keeps only its local link.
 - **There are three kinds** ([protocol.md](protocol.md#links)): the page, for any computer or phone; a link to the agent's app, for any computer that has it; and a link that works only on the session's own computer. For Claude the first two need Remote Control. The third is there for every session of Claude's desktop app, also an ended one, which the app still has.
 - **The desktop UI takes the best one:** the local link on the session's own computer, else the app's link, else the page. A link to the app is used only when the system knows a program for it. Beside it, **Open in the Browser** opens the page, for when the app is signed in to another account.
 - **A middle click on a row** of any list opens the app too, but never the page in its place: it does nothing when the session has no link to an app, or this computer has no program for it. **With Shift** it always opens the page in the browser, when there is one. So a middle click does nothing for an agent without such an app. **Option-click** (Alt+click on Windows and Linux) does the same, for a touchpad with no middle button. Not Command-click or Ctrl+click, which add a row to the selection.
@@ -417,7 +416,7 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 - One live connection and one copy of the sessions serve every panel. Panels filter, group and order that copy themselves, so ten panels cost the collector the same as one.
 - Activity and Notifications are loaded in pages, so their filter is applied by the collector, through the API.
 - With no collector reachable, the panels keep what they last showed, marked with its time. What would change something is disabled until it answers.
-- **Pause Updates**, in the collector button's menu and under View, is for a time without a network. The UI closes its connection, tries none, searches for no collector and asks about none, and the panels say that they are paused and since when. **Resume Updates** loads everything again, and which collectors answer is found out anew, as after a start. A pause ends with the program. No notification shows meanwhile; afterwards those of the last 10 minutes do. It is the UI's alone: Reporter goes on, and keeps the events for later.
+- **Pause Updates**, in the collector button's menu and under View, is for a time without a network. The UI closes its connection, tries none, searches for no collector and asks about none, and the panels say that they are paused and since when. **Resume Updates** loads everything again, and which collectors answer is found out anew, as after a start. A pause ends with the program. No notification shows meanwhile; afterwards those of the last 10 minutes do. It is the UI's alone: the watcher goes on, and keeps the events for later.
 - **Hidden panels do no work.** A panel in another tab, or on another dashboard, is brought up to date when it is shown.
 - **What the user looks at stays in its place** when sessions come, go or move, and so does the selection.
 - **A change shows when the collector tells it,** never before, so every window and every computer shows the same.
@@ -471,7 +470,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 | Part | Why |
 |---|---|
-| Reporter's concurrency: a queue per session, limits on every wait, cancellation | **The hardest part.** Design it around Qt's event loop from the start |
+| The watcher's concurrency: a queue per session, limits on every wait, cancellation | **The hardest part.** Design it around Qt's event loop from the start |
 | The live stream to several clients | Qt's HTTP server held it for four hours in M0, with the [care it needs](platforms.md#the-http-server) |
 | Builds | one per system, and Qt ships with each package |
 | Notifications | `QSystemTrayIcon`'s messages do not say which one was clicked, so each system gets native code |
@@ -479,13 +478,13 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 ## Security and privacy
 
-- **What leaves a machine:** titles, states, project and machine names, [an ID for the account](reporter.md#accounts) that is a hash of its email address and not the address, with the name of its config folder, the session's folder, repository names, branches, the tags a session pushes, commits and pull request links, one-line summaries, the question a session asks, the steps of the task list that an agent keeps, token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
+- **What leaves a machine:** titles, states, project and machine names, [an ID for the account](watcher.md#accounts) that is a hash of its email address and not the address, with the name of its config folder, the session's folder, repository names, branches, the tags a session pushes, commits and pull request links, one-line summaries, the question a session asks, the steps of the task list that an agent keeps, token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
 - **What goes between a primary and its secondaries** ([one-app.md](one-app.md#primary-and-secondary)), over the connection that is checked by fingerprint, with the token of a secondary that the primary's owner allowed. A secondary gets the primary's settings: the categories with their order and colours, the projects' defaults, the names of accounts, the time limits and which notifications there are, and the tokens for GitHub and GitLab (below). The two trade the marks of the secondary's own computer's sessions: the session's ID, whether it is archived, the category given by hand, and when. A secondary names its collector's name and fingerprint to the primary. For [moving to a new primary](protocol.md#what-the-old-primary-prepares), the primary tells every computer paired with it the names and fingerprints of its secondaries, and gives each secondary the names of the computers, the hashes of their tokens, which may be secondaries, and the names and fingerprints of their collectors. Sessions and events never go between collectors, and nothing of prompts, replies, transcripts or tool output does: those never leave the computer at all.
 - **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on. A question never goes to ntfy.
-- **Tokens:** a forge's token is read-only and stays in the collector's config file. The UI of a paired machine can add, replace and remove one, and gets them itself, to ask the forges directly ([protocol.md](protocol.md#the-tokens-for-a-paired-computer)): it keeps them in memory alone, and pairing says so. The collector of [a secondary](one-app.md#becoming-a-secondary) that the collector's owner has allowed gets a copy, over the connection that is checked by fingerprint, in `GET /settings` alone. A lost or offline secondary keeps that copy when it is taken back, so the forges' tokens are then revoked there too. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events, and reads and claims notices, the UI's does everything, and a secondary's, the third, reads only what a secondary copies ([the table](protocol.md#a-secondarys-token)). The collector keeps only their hashes.
+- **Tokens:** a forge's token is read-only and stays in the collector's config file. The UI of a paired machine can add, replace and remove one, and gets them itself, to ask the forges directly ([protocol.md](protocol.md#the-tokens-for-a-paired-computer)): it keeps them in memory alone, and pairing says so. The collector of [a secondary](one-app.md#becoming-a-secondary) that the collector's owner has allowed gets a copy, over the connection that is checked by fingerprint, in `GET /settings` alone. A lost or offline secondary keeps that copy when it is taken back, so the forges' tokens are then revoked there too. A machine's tokens open one collector and are revoked when it is removed. The watcher's sends events, and reads and claims notices, the UI's does everything, and a secondary's, the third, reads only what a secondary copies ([the table](protocol.md#a-secondarys-token)). The collector keeps only their hashes.
 - **Moving to a new primary** ([M17](protocol.md#moving-to-a-new-primary)): a hash of a computer's token lets a secondary recognise that computer, not act as one. A computer that moves shows its old tokens to the new primary alone, once, over the connection that is checked by fingerprint, and gets new ones.
 - **A secondary listens on loopback alone** until it is let [take other computers](one-app.md#a-secondary-for-other-computers), and refuses their tokens while that is off.
-- **Reporter listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.
+- **The watcher listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.
 - **Files that hold prompts, replies or tokens** are readable by their owner only: mode 600, or a protected access list on Windows.
 
 ## The name

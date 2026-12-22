@@ -116,7 +116,6 @@ std::optional<NodePath> tracked(const NodePath &path)
 
 } // namespace
 
-
 class TestNormalise : public QObject
 {
     Q_OBJECT

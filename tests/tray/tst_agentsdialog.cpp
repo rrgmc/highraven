@@ -1,13 +1,13 @@
 // The dialog that puts the hooks into the agents' config folders, over real files and the real
 // hook.
-#include "reporter/AgentFolders.h"
-#include "reporter/AgentSetup.h"
-#include "reporter/ClaudeHooks.h"
-#include "reporter/Skill.h"
 #include "support/FakeCodex.h"
 #include "support/TestFolder.h"
 #include "support/Wait.h"
 #include "tray/AgentsDialog.h"
+#include "watcher/AgentFolders.h"
+#include "watcher/AgentSetup.h"
+#include "watcher/ClaudeHooks.h"
+#include "watcher/Skill.h"
 
 #include <QCheckBox>
 #include <QDir>

@@ -94,7 +94,7 @@ In M0 a C++ hook with no Qt and a static C runtime did the same (Claude Code 2.1
 - The size of the input, from 1 to 150 KB, made no visible difference.
 - **With nothing listening,** Windows tries a refused loopback connection again for two seconds. With `SIO_TCP_INITIAL_RTO` set to no retries it fails at once, and the hook spools and ends in 8 ms.
 
-The hook of M3 with Reporter's own receiving side, on Windows, 400 calls each, while other programs were being built on the same machine (`task bench-hook`):
+The hook of M3 with the watcher's own receiving side, on Windows, 400 calls each, while other programs were being built on the same machine (`task bench-hook`):
 
 | | p50 | p90 | p99 |
 |---|---|---|---|
@@ -117,7 +117,7 @@ The M0 hook on macOS (macOS 27.3 on Apple silicon, Claude Code 2.1.353):
 - With nothing listening, the connection is refused at once: the hook spools and ends in 2.6 ms (p50).
 - Writing the spool file before the request adds 0.2 ms to the p50 (1 ms with four at once).
 
-The hook of M3 with Reporter's own receiving side, on the same system, 400 calls each, with nothing else being built (`task bench-hook`, in whole milliseconds):
+The hook of M3 with the watcher's own receiving side, on the same system, 400 calls each, with nothing else being built (`task bench-hook`, in whole milliseconds):
 
 | | p50 | p90 | p99 |
 |---|---|---|---|
@@ -131,7 +131,7 @@ The slowest call of each took 39 to 47 ms. Nothing went through the spool. With 
 
 A turn can end by asking me something, and no hook says so. Three ways to see it:
 
-- **The Desktop app's next-step box.** The app fills it with the tool `mcp__ccd_turn__wrap_up`, whose `ask` input is the question. Its `PostToolUse` carries it, and the turn's `Stop` follows. In 21 cases the `Stop` came 2.5 to 16.7 s after, never before; hooks overlap, though, so Reporter holds a `Stop` for 300 ms.
+- **The Desktop app's next-step box.** The app fills it with the tool `mcp__ccd_turn__wrap_up`, whose `ask` input is the question. Its `PostToolUse` carries it, and the turn's `Stop` follows. In 21 cases the `Stop` came 2.5 to 16.7 s after, never before; hooks overlap, though, so the watcher holds a `Stop` for 300 ms.
 - **`AskUserQuestion`** waits behind a `PermissionRequest`, whose input has the questions. A `permission_prompt` with no question follows about 6 s later and must not clear it.
 - **The command line has no box.** Take the reply's last line that is not empty: when it ends in "?" once the Markdown emphasis is trimmed, its last sentence is the question. A reply that ends in a code block asks nothing. A closing "?" that expects no answer shows as a question too; that is accepted.
 
@@ -143,12 +143,12 @@ The app's box wins when both are there.
 
 `Stop` lists what still runs, and the agent goes on by itself when that ends. Seen with `claude -p` 2.1.353 on Windows, with a `sleep` in the background: one entry in the first `Stop`, and `[]` in the second.
 
-- **`background_tasks`:** `[{"id", "type", "status", "description", "command"}]`. The `type` was `shell` and the `status` `running`. The [documentation](https://code.claude.com/docs/en/hooks) also names the types `subagent`, `monitor`, `workflow`, `teammate`, `cloud session` and `MCP task`, and lists no other status. Reporter takes only whether anything but a subagent is `running`, how many subagents are not over, and whether a `command` of one watches CI ([reporter.md](reporter.md#waits-on-ci)); nothing else of it leaves the machine. The `command` is the command line as the agent wrote it, `> /dev/null 2>&1` and all (2.1.353).
+- **`background_tasks`:** `[{"id", "type", "status", "description", "command"}]`. The `type` was `shell` and the `status` `running`. The [documentation](https://code.claude.com/docs/en/hooks) also names the types `subagent`, `monitor`, `workflow`, `teammate`, `cloud session` and `MCP task`, and lists no other status. The watcher takes only whether anything but a subagent is `running`, how many subagents are not over, and whether a `command` of one watches CI ([watcher.md](watcher.md#waits-on-ci)); nothing else of it leaves the machine. The `command` is the command line as the agent wrote it, `> /dev/null 2>&1` and all (2.1.353).
 - **`session_crons`:** what is scheduled, also as a wakeup. Not used: it can be hours away.
 - A server that was left running is a `shell` like any other, so an entry does not say that it will ever end.
-- **What the documentation says, not seen** (read 2026-12; not checked, won't do as a check, 2026-12-21): an entry can also have `agent_type` (a subagent's only), `server`, `tool` and `name`. Both arrays are there when the task registry can be reached, and empty when nothing is in flight. `SubagentStop` has `background_tasks` too, of what its parent runs. Reporter (M20) counts the `subagent` entries that are not over (`completed`, `failed`, `killed`, `cancelled` or `stopped`) as `running_subagents`, and sends `background` for any other that is `running`, with a question or without one.
-- **When the work ends,** the harness wakes the session with a prompt of its own, which begins with `<task-notification>`: seen in a session of the Desktop app in 12/2026, for commands and subagents run in the background (version not noted), not with the probe, which was not run. Reporter takes such a prompt for the agent's own (no title, its CI waits go on).
-- **Not checked: M20 step 1,** with [`probes/m20`](../probes/m20/README.md), in the Desktop app and in a terminal: not checked, won't do as a check (2026-12-21): the user tests in daily use instead. Whether `Stop` lists running subagents as `subagent`, and whether their `id` is the `agent_id` of their hooks; whether both `SubagentStart` come before that `Stop`; what wakes the session when a subagent or a monitor ends, how long after, and with what tag; whether a subagent in a worktree of its own reports under its parent's `session_id`; and what a turn broken off while a subagent runs sends. So Reporter follows the documentation: `kStopCountsSubagents` and `kOwnPromptTags` in `src/reporter/ClaudeAdapter.cpp` say what to change.
+- **What the documentation says, not seen** (read 2026-12; not checked, won't do as a check, 2026-12-21): an entry can also have `agent_type` (a subagent's only), `server`, `tool` and `name`. Both arrays are there when the task registry can be reached, and empty when nothing is in flight. `SubagentStop` has `background_tasks` too, of what its parent runs. The watcher (M20) counts the `subagent` entries that are not over (`completed`, `failed`, `killed`, `cancelled` or `stopped`) as `running_subagents`, and sends `background` for any other that is `running`, with a question or without one.
+- **When the work ends,** the harness wakes the session with a prompt of its own, which begins with `<task-notification>`: seen in a session of the Desktop app in 12/2026, for commands and subagents run in the background (version not noted), not with the probe, which was not run. The watcher takes such a prompt for the agent's own (no title, its CI waits go on).
+- **Not checked: M20 step 1,** with [`probes/m20`](../probes/m20/README.md), in the Desktop app and in a terminal: not checked, won't do as a check (2026-12-21): the user tests in daily use instead. Whether `Stop` lists running subagents as `subagent`, and whether their `id` is the `agent_id` of their hooks; whether both `SubagentStart` come before that `Stop`; what wakes the session when a subagent or a monitor ends, how long after, and with what tag; whether a subagent in a worktree of its own reports under its parent's `session_id`; and what a turn broken off while a subagent runs sends. So the watcher follows the documentation: `kStopCountsSubagents` and `kOwnPromptTags` in `src/watcher/ClaudeAdapter.cpp` say what to change.
 
 ## The list of tasks
 
@@ -159,7 +159,7 @@ The Desktop app shows a list of steps under the last reply, which the session ke
 - **By number, from 1:** `{"done": [2, 3], "start": 4}`.
 - **`mcp__ccd_turn__wrap_up` ticks the whole list off,** but only on the screen: the tool itself keeps it, and a later `advance` goes on from where it was. With `"blocked": true` too: the session may go on with its list after my answer, or answer with no word of it: one did, in December 2026, with a step still in progress whose work was done.
 
-So Reporter has to keep the list itself. A list that it never saw whole stays unknown, and numbers outside of it are ignored. A new prompt takes away a list that is done, and leaves one that is not. One that `wrap_up` ticked off while it stopped for my answer is kept for the turn of the answer, and goes at the prompt after it unless that turn went on with it.
+So the watcher has to keep the list itself. A list that it never saw whole stays unknown, and numbers outside of it are ignored. A new prompt takes away a list that is done, and leaves one that is not. One that `wrap_up` ticked off while it stopped for my answer is kept for the turn of the answer, and goes at the prompt after it unless that turn went on with it.
 
 **After a compaction a session may stop keeping its list** (Desktop app, December 2026): it went on with its work, and the list stood for hours with a step in progress that was long done. Nothing says that the session forgot it, so the collector [marks such a list](protocol.md#how-old-a-list-of-tasks-is) as possibly out of date until it changes again.
 
@@ -229,11 +229,11 @@ How much of a subscription is used, for [M13](milestones.md#m13-account-usage). 
 - **The status line's command gets them as JSON,** `rate_limits` with `five_hour` and `seven_day`, each with `used_percentage` and `resets_at` ([documentation](https://code.claude.com/docs/en/statusline)). It is for Pro, Max and Ultra, after the first reply, and each can be missing. It is the user's own command, so using it would mean wrapping theirs, and the documentation does not say whether it runs in `claude -p` or in the Desktop app.
 - **Hooks do not get them,** by the [documentation](https://code.claude.com/docs/en/hooks).
 
-## Seen with Reporter
+## Seen with the watcher
 
 Six sessions of `claude -p` on Haiku, Windows 11, Claude Code 2.1.352:
 
-- The tokens that Reporter counts from the transcripts are those that `claude -p --output-format json` reports, to the last one. With a subagent, they match a separate count over both transcripts.
+- The tokens that the watcher counts from the transcripts are those that `claude -p --output-format json` reports, to the last one. With a subagent, they match a separate count over both transcripts.
 - The hook input gave a window of 1,000,000 for Haiku.
 - A subagent in the background gives two turns: a `Stop` while it works, its `SubagentStop`, then a `UserPromptSubmit` that nobody typed, and the second `Stop`.
 - `SessionEnd` comes 0.3 to 0.4 s after the only `Stop`, before any summary can be written.
@@ -267,5 +267,5 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 
 - A session over Remote Control: whether every event arrives as from a local one. Whether the hooks of VS Code get the variable.
 - The GitHub MCP server from the command line, and `gh pr merge`'s output when it puts a pull request in a merge queue.
-- The desktop app signed in to another account than the config folder: where this was tried, both were the same. The folder of the app when its own installer put it there and not the Store, taken to be `AnthropicClaude`. The processes above its sessions on macOS, where Reporter looks for `Claude.app` in the path. `claude auth status --json` on macOS and Linux, and with a key in place of an account.
+- The desktop app signed in to another account than the config folder: where this was tried, both were the same. The folder of the app when its own installer put it there and not the Store, taken to be `AnthropicClaude`. The processes above its sessions on macOS, where the watcher looks for `Claude.app` in the path. `claude auth status --json` on macOS and Linux, and with a key in place of an account.
 - The desktop app's links with a session of another account than the app's, and whether they raise its window when it is hidden or closed.

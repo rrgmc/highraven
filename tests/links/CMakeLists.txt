@@ -30,12 +30,12 @@ function(check_links test program forbidden)
     endif()
 endfunction()
 
-check_links(links_reporter highraven-reporter "${gui}")
+
 check_links(links_collector highraven-collector "${gui}")
 # The hook's C runtime is inside it on Windows.
 check_links(links_hook highraven-hook ".+" FILES "^(vcruntime|msvcp|ucrtbase|api-ms-win-crt)")
 check_links(links_check_finds_gui highraven "${gui}" FAILS_ON Gui)
-check_links(links_check_finds_any_qt highraven-reporter ".+" FAILS_ON Core)
+check_links(links_check_finds_any_qt highraven-collector ".+" FAILS_ON Core)
 
 # The linker drops a library that nothing calls yet, so look at what CMake was told as well.
 function(collect_links target result)
@@ -54,7 +54,7 @@ function(collect_links target result)
     set(${result} ${seen} PARENT_SCOPE)
 endfunction()
 
-foreach(target highraven-reporter highraven-collector)
+foreach(target highraven-collector)
     set(links)
     collect_links(${target} links)
     if(NOT "Qt6::Core" IN_LIST links)

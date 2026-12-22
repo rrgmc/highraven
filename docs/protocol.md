@@ -1,10 +1,10 @@
 # Events, states and API
 
-What Reporter sends, what the collector makes of it, and how the UI reads it.
+What the watcher sends, what the collector makes of it, and how the UI reads it.
 
 ## Principles
 
-1. **Translate at the edge.** Reporter turns each agent's hook into neutral events. The collector's rules know neutral events only, never an agent's own event names.
+1. **Translate at the edge.** The watcher turns each agent's hook into neutral events. The collector's rules know neutral events only, never an agent's own event names.
 2. **Newer only.** Every event has the time it happened. A late event, from a queue, never rolls back what a newer one set.
 3. **Once only.** Every event has an ID, and a collector ignores one it already has.
    What a session is depends only on its events and the clock, never on the order they came in. Two events of the same millisecond are ordered by their place in a session's life, then by their ID.
@@ -25,7 +25,7 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
   "native_event": "Stop",              // the agent's own event name
   "origin": "hook", "confidence": "announced", // how it is known: below
   "capabilities": { … },               // what the agent can report: below
-  "machine": "laptop",                 // from Reporter's config, not the host name
+  "machine": "laptop",                 // from the watcher's config, not the host name
   "account_id": "…",                   // whose session it is: below
   "account_place": "~/.claude-work",   // where that account is signed in on this machine, for people
   "session_id": "…",                   // the agent's own ID
@@ -40,7 +40,7 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
 ```
 
 - **The session's key** is the pair (agent, the agent's own session ID), written `claude:<id>` in the API, which treats it as opaque. The machine and the account are attributes for grouping, not part of the key.
-- **The account** is [an ID that Reporter makes](reporter.md#accounts), opaque to everyone else and the same for one account on every machine. It can be missing: then what the session had counts. An event may have `account` in its place, a label, from a Reporter of 0.3 or older. In a session and in the feed `account` is the name that the collector shows, left out while there is none, and a session has `account_id` and `account_place` too.
+- **The account** is [an ID that the watcher makes](watcher.md#accounts), opaque to everyone else and the same for one account on every machine. It can be missing: then what the session had counts. An event may have `account` in its place, a label, from a watcher of 0.3 or older. In a session and in the feed `account` is the name that the collector shows, left out while there is none, and a session has `account_id` and `account_place` too.
 - **The title** is the custom one when the session has it (`title_source` `custom`), else the first line of its first prompt (`prompt`), at most 80 characters. A custom title always wins; a prompt title is used only while the session has none.
 
 ### How it is known
@@ -68,7 +68,7 @@ What the agent can report, since that differs by agent and by version:
 }
 ```
 
-- **Any event may carry it,** and the newest one of a session counts. Reporter sends it with the first event that it sees of a session, whichever that is: a resumed session of some agents has no `session.start`.
+- **Any event may carry it,** and the newest one of a session counts. The watcher sends it with the first event that it sees of a session, whichever that is: a resumed session of some agents has no `session.start`.
 - **What is left out, or not known here, counts as reported in full** (`announced`, `true`, `totals`). So a session whose agent never said anything has no rule or note of its own. This one default serves every agent, and the collector needs no list of them.
 - It is always written whole, since that something is missing has to be said.
 
@@ -99,9 +99,9 @@ One hook call can make two events, such as a turn's end and the summary taken fr
 | `turn.error` | the turn ended with an error | `StopFailure` |
 | `subagent.start`, `subagent.end` | a subagent started, finished | `SubagentStart`, `SubagentStop` |
 | `context.compact` | the context was compacted | `PreCompact` |
-| `session.end` | the session closed; `reason` says why. `process_exit` is Reporter's own: [the agent's process is gone](reporter.md#when-the-process-ends) | `SessionEnd`, Reporter |
-| `summary` | a one-line summary | Reporter |
-| `pr.link` | pull requests linked by hand | Reporter |
+| `session.end` | the session closed; `reason` says why. `process_exit` is the watcher's own: [the agent's process is gone](watcher.md#when-the-process-ends) | `SessionEnd`, the watcher |
+| `summary` | a one-line summary | the watcher |
+| `pr.link` | pull requests linked by hand | the watcher |
 
 The other agents' events are in [other-agents.md](other-agents.md#events). `tool.start` (a tool is about to run) exists in the protocol for them, and is sent only where a rule needs it.
 
@@ -112,17 +112,17 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `stop_reason` | `turn.end` | `end_turn`, `cancelled`, `max_tokens`, `max_turn_requests`, `refusal` or `error` (the Agent Client Protocol's names, plus `error`) |
 | `needs` | `input.required`, `turn.end` | `reason` (`approval`, `question`, `confirmation`, `auth`, `other`; an agent's own are prefixed, such as `claude:elicitation`), `message` (the question), `tool`, `subagent_id`, and `can_wait`, `true` on a `turn.end` when the agent does not stop for the answer ([below](#questions-that-can-wait)) |
 | `tool` | `tool.start`, `tool.end` | the tool's name, as the agent has it |
-| `worry_after_ms` | `tool.start` | for how long silence after it means nothing, when the agent says how long it waits for the tool. Between 1 s and 1 h. Reporter adds what the agent needs beyond its own limit |
-| `repos` | any but `session.end` | the repositories the session works in ([reporter.md](reporter.md#repositories)): `[{"dir", "repo", "branch", "head_sha", "touched_at", "worktree"}]`, at most 10. `worktree` is `true` for a git worktree, and left out for a main checkout |
+| `worry_after_ms` | `tool.start` | for how long silence after it means nothing, when the agent says how long it waits for the tool. Between 1 s and 1 h. The watcher adds what the agent needs beyond its own limit |
+| `repos` | any but `session.end` | the repositories the session works in ([watcher.md](watcher.md#repositories)): `[{"dir", "repo", "branch", "head_sha", "touched_at", "worktree"}]`, at most 10. `worktree` is `true` for a git worktree, and left out for a main checkout |
 | `last_seen_at` | `session.end` | when the session was last heard of. It is there only when nobody knows when the session ended: some time between the two |
 | `pr_urls` | `tool.end`, `pr.link` | pull or merge request URLs, at most 5 |
-| `tags` | `tool.end`, `pr.link` | the tags that the session pushed ([reporter.md](reporter.md#tags)): `[{"repo", "name"}]`, at most 5. A session keeps the 5 pushed last, each with `linked_at`, when it was pushed |
-| `background` | `turn.end` | `true` when the agent says that something it began goes on, and that it will go on itself when that is over: a command, or anything else that has no events of its own. Reporter sends it at every turn's end, with a question or without (M20). Left out otherwise |
-| `running_subagents` | `turn.end` | how many subagents the agent says still run, `0` to `100`, when it says so: Claude Code's `Stop` lists them. Left out by an agent that does not say, and by a Reporter from before M20 ([Background](#background)) |
+| `tags` | `tool.end`, `pr.link` | the tags that the session pushed ([watcher.md](watcher.md#tags)): `[{"repo", "name"}]`, at most 5. A session keeps the 5 pushed last, each with `linked_at`, when it was pushed |
+| `background` | `turn.end` | `true` when the agent says that something it began goes on, and that it will go on itself when that is over: a command, or anything else that has no events of its own. The watcher sends it at every turn's end, with a question or without (M20). Left out otherwise |
+| `running_subagents` | `turn.end` | how many subagents the agent says still run, `0` to `100`, when it says so: Claude Code's `Stop` lists them. Left out by an agent that does not say, and by a watcher from before M20 ([Background](#background)) |
 | `wait_pr` | `turn.end` | the CI wait the turn left armed: the pull request's URL, `ci` when it is not known, or `run` for a run of CI that no pull request is known to hold, such as a pushed tag's |
 | `tokens` | `turn.end`, `subagent.end` | `model`, `context`, `window`, and the totals `input`, `cache_write`, `cache_read`, `output`, subagents included |
 | `tasks` | any of the session's own | the list that the agent keeps of its work, whole: `[{"text", "status", "started_at"}]`, at most 30, each text one line of at most 160 characters. `status` is `pending`, `in_progress`, `completed` or `failed`, and one that is not known counts as `pending`. `started_at` is there for one in progress. It is sent when the list changed, and `[]` says that there is none any more |
-| `unreadable` | any of the session's own | what Reporter [cannot read](reporter.md#when-a-format-changes) of this session, since the agent writes it in another way than it did: below. It is sent when that changed, and `[]` says that all is well again |
+| `unreadable` | any of the session's own | what the watcher [cannot read](watcher.md#when-a-format-changes) of this session, since the agent writes it in another way than it did: below. It is sent when that changed, and `[]` says that all is well again |
 | `summary`, `summary_source` | `summary` | one line of at most 300 characters; `auto` or `manual` |
 
 "The session's own" are all but `summary`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones, with [how old the list is](#how-old-a-list-of-tasks-is).
@@ -140,7 +140,7 @@ What can be in `unreadable`; a name that is not known is shown as it is:
 | `steps` | that a turn was broken off, for an agent whose hooks do not say it |
 | `account` | `account_id`, unless it was known before |
 
-The question, the steps and the summary are cleaned the same way on both sides: runs of white space become one space, the ends are trimmed, and a longer line is cut to 300 characters, ending in "…". Reporter also cuts any absolute local path in them to its last part.
+The question, the steps and the summary are cleaned the same way on both sides: runs of white space become one space, the ends are trimmed, and a longer line is cut to 300 characters, ending in "…". The watcher also cuts any absolute local path in them to its last part.
 
 ## States
 
@@ -225,7 +225,7 @@ Only an event newer than the one that set the state can change it.
 
 A session can end its turn with a question and still have work that goes on, such as a watch over a merge queue. Then nothing stops for my answer yet, and it should not look as urgent as a session that does nothing without it.
 
-- **A question can wait when its agent does not say that it stops for it.** Claude Code's app says so with [`blocked`](claude-code.md#questions-at-the-end-of-a-turn), and a question that was only read from the reply never does. Any other question cannot wait, such as one for an approval. Reporter sends `can_wait`; one from before it sends none, and its questions never wait.
+- **A question can wait when its agent does not say that it stops for it.** Claude Code's app says so with [`blocked`](claude-code.md#questions-at-the-end-of-a-turn), and a question that was only read from the reply never does. Any other question cannot wait, such as one for an approval. The watcher sends `can_wait`; one from before it sends none, and its questions never wait.
 - **A `turn.end` with such a question makes the session `background`** while subagents run, CI is awaited or the event has `background`. The session keeps `needs`, so the question is there to see. With nothing left to do it is `needs_input` at once.
 - **When that work is over, the session is `needs_input`,** from then on, and notifies as any other. Usually the agent goes on by itself before, and may ask again.
 - **After 20 min of silence it is `needs_input` too** (`background_stuck` in the [rules](collector.md#clocks)), in place of possibly stuck: a server that was left running never ends. One that waits only on CI has the limit of [that wait](#waiting-on-ci).
@@ -263,7 +263,7 @@ Dropped means that it changes nothing, not even the time of the last activity. I
 ### Background
 
 - The collector keeps each session's subagents: `subagent.start` opens one, `subagent.end` ends it.
-- A `turn.end` with `background` makes the session `background` too, for work that has no events of its own. That lasts until the session's own next event that says what it does: the agent goes on, I send a prompt, or it ends. Neither a subagent's end nor the end of a CI wait makes it `ready` before. An older collector does not know the field and shows `ready`; an older Reporter does not send it.
+- A `turn.end` with `background` makes the session `background` too, for work that has no events of its own. That lasts until the session's own next event that says what it does: the agent goes on, I send a prompt, or it ends. Neither a subagent's end nor the end of a CI wait makes it `ready` before. An older collector does not know the field and shows `ready`; an older watcher does not send it.
 - A `turn.end` or `turn.idle` with any open makes the session `background`, not `ready`.
 - An event from inside a subagent (it carries `subagent_id`) after the turn has ended makes the session `background`, not `working`. While the turn runs, it is `working` as usual. It never clears an error, an end, or a question the turn ended with.
 - A `subagent.start` in a `ready` or `idle` session makes it `background`.
@@ -272,9 +272,9 @@ Dropped means that it changes nothing, not even the time of the last activity. I
 - A subagent whose end is lost is dropped when the session's next event comes after an hour without one from it (a setting), when the session ends, or when a new process starts (`session.start` with `startup` or `resume`).
 - **`running_subagents` corrects the list** at a turn's end, the one moment that the agent says what runs (M20). When the collector knows more than the agent says, those silent longest are dropped: their ends were lost. When it knows fewer, the rest count as subagents whose start was not seen, and keep the session `background`. An event of a subagent that it does not know takes one of them over, and its `subagent.end` ends one. The session's next turn, a turn's end that says fewer, its end, or a new process ends them all. A turn's end that says nothing leaves the list alone.
 - **Only tasks of its own, and 20 minutes without a word** (`background_stuck` in the [rules](collector.md#clocks)): the session is `ready` from then, not possibly stuck, and the feed says that its work in the background went quiet (`quiet`). A server that was left running never ends, and a wait that lasts longer wakes the session by itself. With a subagent, 20 minutes of silence still make it possibly stuck, and a question that can wait still becomes `needs_input`.
-- **When the work ends, the agent goes on by itself.** Its next event makes it `working`. Claude Code wakes it with a prompt of its own that begins with `<task-notification>`: Reporter sends it as a `turn.start` as any other, but takes no title from it and keeps its own CI waits ([reporter.md](reporter.md#a-turns-end)).
+- **When the work ends, the agent goes on by itself.** Its next event makes it `working`. Claude Code wakes it with a prompt of its own that begins with `<task-notification>`: the watcher sends it as a `turn.start` as any other, but takes no title from it and keeps its own CI waits ([watcher.md](watcher.md#a-turns-end)).
 
-Known limits: Codex does not say that a shell command goes on in the background, so a session waiting only on one shows `ready`. Claude Code does, and from M20 Reporter says so at every turn's end; a server left running is idle after the 20 minutes. A command that watches CI is the exception: it ends with CI, so Reporter sends it as a [wait on CI](#waiting-on-ci). A permission that a background subagent asks for after the turn ended leaves the session `working`, not `background`, once approved.
+Known limits: Codex does not say that a shell command goes on in the background, so a session waiting only on one shows `ready`. Claude Code does, and from M20 the watcher says so at every turn's end; a server left running is idle after the 20 minutes. A command that watches CI is the exception: it ends with CI, so the watcher sends it as a [wait on CI](#waiting-on-ci). A permission that a background subagent asks for after the turn ended leaves the session `working`, not `background`, once approved.
 
 ### Waiting on CI
 
@@ -283,7 +283,7 @@ A turn often ends while GitHub works: the session turned on auto-merge, joined a
 - A `turn.end` with `wait_pr` makes the session `background`, with CI as the reason. A question wins over the wait, unless it [can wait](#questions-that-can-wait).
 - The wait ends at the next `turn.start`, `turn.error` or `session.end`; when the [poller](collector.md#pull-requests-and-ci) sees the pull request merged, closed, failing a check, with a conflict, or with changes requested, in a poll made since the wait began (M20: nothing that the session armed moves it on then); or after 2 hours (a setting). In a merge queue only a failed check ends it.
 - A wait on `run` holds no pull request, so the poller never ends it: a session that waits on a release's run is not `ready` because its pull request was merged before. An older collector reads it as `ci`.
-- When the poller ends the wait, the collector logs an event of its own, `ci.wait.end`, with the reason (`merged`, `closed`, `failed`, `conflict` or `changes_requested`), so the feed can say why, and leaves the session's last activity alone. Reporters cannot send that event.
+- When the poller ends the wait, the collector logs an event of its own, `ci.wait.end`, with the reason (`merged`, `closed`, `failed`, `conflict` or `changes_requested`), so the feed can say why, and leaves the session's last activity alone. Watchers cannot send that event.
 - The 2 hours need no event: they are read from the clock, like a stuck spell, and the feed gives `cap` as the reason.
 - A session in `background` only for CI is never possibly stuck. With subagents or a task of its own too, it can be.
 - Only waits that the session armed itself are seen.
@@ -294,7 +294,7 @@ A turn often ends while GitHub works: the session turned on auto-merge, joined a
 
 ## API
 
-HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#identity-and-pairing). Every request carries the token (`Authorization: Bearer …`) and the protocol version (`Highraven-Protocol: 1`). `GET /healthz` needs neither, and answers `{"app": "highraven-collector", "version", "protocol", "name"}`; with a token it answers 401 to one that is not valid, so it tells a machine whether it is still paired. With Reporter's or the UI's token it also has `successors`, the revision of [the secondaries that may take its place](#what-the-old-primary-prepares).
+HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#identity-and-pairing). Every request carries the token (`Authorization: Bearer …`) and the protocol version (`Highraven-Protocol: 1`). `GET /healthz` needs neither, and answers `{"app": "highraven-collector", "version", "protocol", "name"}`; with a token it answers 401 to one that is not valid, so it tells a machine whether it is still paired. With the watcher's or the UI's token it also has `successors`, the revision of [the secondaries that may take its place](#what-the-old-primary-prepares).
 
 | Request | What |
 |---|---|
@@ -334,7 +334,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET /successors/machines` | [the machines](#what-the-old-primary-prepares), with the hashes of their tokens, for a secondary's token alone |
 
 - **Batches in one transaction** also settle a small race: when a queue delivers the event that began a wait and the one that ended it, the notification tick never sees the session between the two.
-- **A refused event is dropped by Reporter,** not queued again, so the collector refuses only what is malformed. Anything else is a failure to retry. An event older than the log is not refused either: it is taken and changes nothing.
+- **A refused event is dropped by the watcher,** not queued again, so the collector refuses only what is malformed. Anything else is a failure to retry. An event older than the log is not refused either: it is taken and changes nothing.
 - **A newer protocol is never dropped:** a batch with one event of a higher `v` is answered 426 as a whole, and waits in the queue until the collector is upgraded.
 - **What a caller may do** comes from [its token](#tokens) alone, in one place, a table of every request that the router goes by: send events, read and claim notices, everything, or [what a secondary copies](#a-secondarys-token). `/pairing`, `/settings/own`, `PUT /machines/{id}/secondary` and a change of `ntfy` in `PUT /settings` take only [the owner's token](#the-collectors-own-machine). A path that is not in the table is answered 404 whatever the token.
 - **A secondary whose switch for other computers is off** ([one-app.md](one-app.md#a-secondary-for-other-computers)) answers every token of another computer 503 `others_off`, `/healthz` too, before anything else: the tokens of its own computer, paired by [`local`](#the-collectors-own-machine), and the owner's go on. It listens on loopback alone then, so nothing from another computer should arrive, unless a port is forwarded. Not 401 or 403, which would tell the machine to look whether it was removed: it stays paired, and its events wait. `POST /pairing` is answered 409, as only its own computer pairs then, by itself.
@@ -370,7 +370,7 @@ An agent can stop keeping its list of tasks, most often after its context was co
 - **No limit of time** makes a list out of date, since a step can wait an hour on CI. Only its age is shown.
 - **An agent that does not tell of a compaction** (Antigravity, [the table](other-agents.md#events)) has no `compacted_at`, so its list has only its age.
 - **A session that ended** keeps the mark, since its list stays as it was left, and is no truer for the end.
-- **Reporter sends a list only when it changed,** so a list that the agent sends again unchanged after a compaction leaves the mark. The next step that it ticks off takes it away.
+- **The watcher sends a list only when it changed,** so a list that the agent sends again unchanged after a compaction leaves the mark. The next step that it ticks off takes it away.
 - **Both come from events that the collector has already,** in its log and in a session's base, so nothing more leaves a machine and nothing more is stored. A session whose list came before the collector kept `tasks_at` has none, and shows no age.
 
 `Session::tasksMayBeOutOfDate()` in `src/protocol` is the rule, for every app.
@@ -419,7 +419,7 @@ Each request answers with all of them, as they are after it: `{"tokens": [{"id",
 
 `GET /forges/access` answers `{"forges": [{"host", "kind", "token", "owners", "api"}]}`, the entries as the config file has them. With them the UI asks GitHub and GitLab from its own computer, for what the user looks at now and the collector would poll too seldom.
 
-- **Who may ask:** the UI's token of a paired computer, and the owner's. Reporter's token does not open it.
+- **Who may ask:** the UI's token of a paired computer, and the owner's. The watcher's token does not open it.
 - **A secondary answers another computer 403.** Its tokens are a copy, and the primary's owner did not pair that computer. Its own computer's UI gets them.
 - **The UI keeps them in memory alone,** in no file and no log. It asks again when the stream says `settings`, and forgets them when the collector refuses it or another collector is shown.
 - **A 404** is a collector too old to give them.
@@ -473,14 +473,14 @@ What a collector's settings window changes, through the API as every program bes
 | `other_computers` | a secondary's alone: whether [other computers may report to it](one-app.md#a-secondary-for-other-computers), `false` at first. A primary takes them wherever it listens, so its answer has no such key, and a `PUT` of `true` there is answered 409 |
 | `restart` | only in the answer: `true` while `config.json` says another name, address, port, whether it is a secondary, or whether it takes other computers, than the collector runs with |
 
-- **They count after a restart,** which the collector does not make by itself: whoever changed them stops it and starts it again. Reporter's app does so with **Save and Restart** on its page **Collector**, when the answer to its `PUT` says `restart`.
+- **They count after a restart,** which the collector does not make by itself: whoever changed them stops it and starts it again. The collector's app does so with **Save and Restart** on its page **Role**, when the answer to its `PUT` says `restart`.
 - **A `PUT` first tries** that the collector could listen there, and answers 409 with the reason if not. Nothing has changed then.
 
 ### A secondary's token
 
 A paired machine whose collector is to be [a secondary](one-app.md#becoming-a-secondary) gets a third token, for that collector, with the yes of the primary's owner alone. It opens what a secondary copies, and nothing else:
 
-| Request | Reporter's | the UI's | the owner's | a secondary's |
+| Request | the watcher's | the UI's | the owner's | a secondary's |
 |---|---|---|---|---|
 | `POST /events` | yes | yes | yes | no |
 | `GET /notices` | yes | yes | yes | no |
@@ -504,7 +504,7 @@ How a machine gets it:
 - **When pairing,** the machine says `"secondary": true` in `start`. The owner sees it with the request, as a tick beside **Allow**, off at first, and `PUT /pairing/{id}` with `{"allow": true, "secondary": true}` says yes to both. `collect` then answers with `collector_token` too. Without the tick the machine is paired as any other. The flag is not covered by the number: a program in between can add it or take it away, but only the owner's tick gives the token, and only to the machine with the proof.
 - **When it is paired already,** `POST /machines/this/secondary` with the UI's token of the machine asks. The answer is `{"state": "asked"}` until the owner says yes; the machine asks again to learn it, which changes nothing. After the yes it is `{"state": "allowed", "collector_token": "hrc_…"}`: a new token at each request, which takes the place of the one before, so a machine that lost its answer asks again. The streams that the one before opened get `revoked` and end, so a replaced token has no channel left: a secondary that gets `revoked` looks in its list for a newer token before it deletes what it copied.
 - **The owner says yes** with `PUT /machines/{id}/secondary` and `{"allow": true}`, whether or not the machine asked: the app asks the question for a machine that asked, and `highraven-collector machines allow-secondary <number or name>` gives it where there is no screen. The answer is the machine, as `GET /machines` has it.
-- **The machine keeps the token** in its list of collectors (`reporter/collectors.json`), beside the other two, readable by its owner only. Its own collector reads it there.
+- **The machine keeps the token** in its list of collectors (`watcher/collectors.json`), beside the other two, readable by its owner only. Its own collector reads it there.
 
 How it ends:
 
@@ -515,7 +515,7 @@ How it ends:
 
 #### How a secondary copies
 
-- **It finds its primary** as Reporter does: its computer's list of collectors (`reporter/collectors.json`) has the primary's token, its last address and those set by hand, and discovery looks for its fingerprint. The secondary reads the list itself, as a program of the same user, and looks at it again when it changes, so a new token counts at once. It keeps an address that it found in memory, and never writes the list.
+- **It finds its primary** as the watcher does: its computer's list of collectors (`watcher/collectors.json`) has the primary's token, its last address and those set by hand, and discovery looks for its fingerprint. The secondary reads the list itself, as a program of the same user, and looks at it again when it changes, so a new token counts at once. It keeps an address that it found in memory, and never writes the list.
 - **It follows the stream** with its token, and asks `GET /settings` at the first message of each connection, and again at each `settings`. Without the primary it goes on with the last copy, and tries again with growing pauses, from 2 s to 30 s.
 - **It takes the whole set in one transaction:** the categories with the primary's IDs, order and colours, the projects' defaults and the names of accounts in its database, and `rules`, `notify` and `forges` in its `config.json`, written before the transaction ends and put back if it fails, then `copied_at`. A set with a mistake in it changes nothing: an unknown kind of forge, a category without a name, a colour that is not `#rrggbb`, a project's default that is no category of the set, a rule that the secondary knows with a wrong value. Rules and notices that it does not know are kept in `config.json` and not used.
 - **Its own categories go** at the first copy from a primary. A session given a category by hand keeps it where the primary has one of the same name, with the primary's ID; any other loses it, and follows its project's default again, as when a category is deleted. After that, the IDs are the primary's, so a session keeps its category by ID.
@@ -546,7 +546,7 @@ A mark is `{"session", "at"}` with `"archived": true` or `false`, or with `"cate
 
 - **Over the connection that it copies on** ([above](#how-a-secondary-copies)), with the same token. A round sends the marks that the primary has not taken yet with `POST /marks`, at most 500 in a request, keeps those of the sessions in `unknown`, and then asks `GET /marks?since=` the `newest` of the last answer, and takes what comes.
 - **A round begins** once the settings were asked for at the start of each stream, so that the categories are the primary's first; 2 s after a mark made on the secondary, so that a few clicks go together; and every 5 minutes while the stream is open, as the stream does not tell of the primary's marks. Never before the first copy from that primary: a category's ID would name another one there.
-- **Its sessions** are those whose `machine` is the computer's name as the primary has it, the one that it paired with: Reporter's `machine` in its `config.json`, beside the list of collectors, or else the system's name. Reporter names the sessions' machine so too. Never one that had an event with another computer's token, whatever its name.
+- **Its sessions** are those whose `machine` is the computer's name as the primary has it, the one that it paired with: the watcher's `machine` in its `config.json`, beside the list of collectors, or else the system's name. The watcher names the sessions' machine so too. Never one that had an event with another computer's token, whatever its name.
 - **Every request has a limit of 30 s.** A round that fails leaves the marks as they were, for the next one: 401 makes it look whether the token was taken back, 404 is a primary too old for marks, and 409 `read_only` one that is a secondary itself. The collector's `status` has `marks`, with `synced_at`, when a round ended well last, and `error`, why the last one did not.
 
 ### Claiming a notice
@@ -627,7 +627,7 @@ A program that shows a collector's board and its notices says that it follows it
 
 - **`PUT /following` with `{"following": true}`** counts for as long as a stream of the same token is open. When the last one closes, or the machine is removed, it is over. `{"following": false}` ends it earlier, and is harmless when it did not follow.
 - **The stream comes first:** without an open one of that token the answer is 409 `no_stream`, and nothing counts. So the UI sends it after the `reset` of each stream it opens, and it does not matter which stream of the token stays open.
-- **One token is one follower,** whatever number of streams it has open. The UI's token of a machine and the owner's may follow; Reporter's token, which reads only notices, gets 403.
+- **One token is one follower,** whatever number of streams it has open. The UI's token of a machine and the owner's may follow; the watcher's token, which reads only notices, gets 403.
 - **The UI follows the collector that it shows** ([the main collector](design.md#the-main-collector), or the one that stands in for it), and sends `false` to the last one when it moves to another, or is paused. A collector that is too old to know the path answers 404, which the UI ignores.
 - The collector's program channel gives the count in its status, `following`, and `asks_forges`: whether its poller asks GitHub and GitLab now.
 
@@ -711,17 +711,17 @@ It all rests on the comparison. Nothing helps a user who says yes without lookin
 
 ### The collector's own machine
 
-Reporter and the UI pair with the collector beside them without any step. Each time it starts to listen, the collector writes `pairing.json` in its folder, which only its user can read: its port, its fingerprint and a new secret of 32 bytes. `local` with that secret gives the tokens.
+The watcher and the UI pair with the collector beside them without any step. Each time it starts to listen, the collector writes `pairing.json` in its folder, which only its user can read: its port, its fingerprint and a new secret of 32 bytes. `local` with that secret gives the tokens.
 
 - The client connects to `127.0.0.1` and accepts only the fingerprint from the file, so a program of another user that took the port gets nothing, not even the secret.
-- The collector takes it from loopback only. It does not need to be open for pairing, and can be used again: Reporter and the UI may both ask.
-- **It is one machine for the collector,** however often it pairs: a new `local` takes the place of the last one. Reporter and the UI look in [the list they share](design.md#pairing-a-machine) first, and only one at a time may pair.
+- The collector takes it from loopback only. It does not need to be open for pairing, and can be used again: the watcher and the UI may both ask.
+- **It is one machine for the collector,** however often it pairs: a new `local` takes the place of the last one. The watcher and the UI look in [the list they share](design.md#pairing-a-machine) first, and only one at a time may pair.
 - **The owner's token** is made from the same secret. It opens everything, from loopback only, and is how `status`, `pair`, `machines` and the UI beside the collector open pairing. It changes with each start.
 - A file that others can open is not used.
 
 ### Tokens
 
-- `hrr_` (Reporter's), `hru_` (the UI's) or `hrc_` (the collector's of [a secondary](#a-secondarys-token)), and 32 secure random bytes as 43 characters of base64url. Reporter's sends events, and reads and claims notices; the UI's reads and changes everything; the third reads what a secondary copies. What a token may do comes from the collector's list, never from its first letters. Removing a machine revokes all of them.
+- `hrr_` (the watcher's), `hru_` (the UI's) or `hrc_` (the collector's of [a secondary](#a-secondarys-token)), and 32 secure random bytes as 43 characters of base64url. The watcher's sends events, and reads and claims notices; the UI's reads and changes everything; the third reads what a secondary copies. What a token may do comes from the collector's list, never from its first letters. Removing a machine revokes all of them.
 - The collector keeps `sha256:` and the hash in hexadecimal, never the token. A token is too long to guess, so it needs no salt and no slow hash. Hashes are compared in constant time.
 - On the machine, tokens are in files that only the user can read. They are never in a log or on a command line.
 
@@ -741,7 +741,7 @@ The names below: **Home** is the old primary, **Laptop** a secondary of it that 
 - **Only a secondary that has named its collector is announced.** It named it as it opened its first copy, when it also got the list of machines below, so no computer knows a successor that cannot take it in.
 - **Taken back, the primary forgets the collector** that it named, as it named it with the token that goes. Allowed again, it names it as it opens its next copy.
 
-**To each computer, the secondaries.** `GET /successors`, with Reporter's or the UI's token:
+**To each computer, the secondaries.** `GET /successors`, with the watcher's or the UI's token:
 
 ```jsonc
 {
@@ -751,8 +751,8 @@ The names below: **Home** is the old primary, **Laptop** a secondary of it that 
 ```
 
 - **Who is in it:** every machine that may be a secondary now (`allowed`), holds a token for it, and has named its collector. One taken back or removed leaves it at once.
-- **How a computer hears of a change:** `GET /healthz` with Reporter's or the UI's token also answers `"successors": <revision>`. Reporter asks it every 5 to 30 s anyway, and asks `GET /successors` when the revision is greater than the one it keeps.
-- **Where it is kept:** in `reporter/collectors.json`, as `successors` in that collector's entry, as the answer has it, so Reporter, the UI and the commands share it. Reporter fetches it; the UI only reads it.
+- **How a computer hears of a change:** `GET /healthz` with the watcher's or the UI's token also answers `"successors": <revision>`. The watcher asks it every 5 to 30 s anyway, and asks `GET /successors` when the revision is greater than the one it keeps.
+- **Where it is kept:** in `watcher/collectors.json`, as `successors` in that collector's entry, as the answer has it, so the watcher, the UI and the commands share it. The watcher fetches it; the UI only reads it.
 - *Why no address:* an address that a laptop had once is seldom right later. Discovery finds it at home, and elsewhere the address is typed in **Connect to a Collector…**, as for pairing.
 
 **To each secondary, the machines.** `GET /successors/machines`, with a secondary's token alone:
@@ -780,7 +780,7 @@ The names below: **Home** is the old primary, **Laptop** a secondary of it that 
 - **A list replaces another only with a greater revision from the same fingerprint.** So an answer that was delayed, or a collector brought back from a backup, never puts back a secondary that was taken back. *Why the clock:* a backup restores an old counter, but the next change after it still gets a revision greater than any it gave before.
 - A last-heard time, a name of an account or a setting changes neither list, and no revision.
 
-| Request | Reporter's | the UI's | the owner's | a secondary's | no token |
+| Request | the watcher's | the UI's | the owner's | a secondary's | no token |
 |---|---|---|---|---|---|
 | `GET /successors` | yes | yes | yes | no | no |
 | `GET /successors/machines` | no | no | no | yes | no |
@@ -795,19 +795,19 @@ A collector that is a secondary answers `GET /successors` with an empty list: on
 
 **Make This the Primary…** on Laptop writes `"replaces": {"name": "Home", "fingerprint": "…", "since": "…"}` in its `config.json` with the role `primary`, and starts it again on the network. From then on its `GET /healthz`, which needs no token, answers `"replaces"` too, as long as it is no secondary. Its own computer moves at once, as the click was its yes. When Home still answers, it is [asked to step down](#stepping-down) first.
 
-- *As built:* the click notes the yes in `reporter/collectors.json` (`moving`, below), and Reporter makes the move with `paired_already` as soon as its own collector answers as the primary, whether Home answers or not. Since step 5 Home is [asked to step down](#stepping-down) first while it answers, and told when it is back.
+- *As built:* the click notes the yes in `watcher/collectors.json` (`moving`, below), and the watcher makes the move with `paired_already` as soon as its own collector answers as the primary, whether Home answers or not. Since step 5 Home is [asked to step down](#stepping-down) first while it answers, and told when it is back.
 
 **Finding it.** While Home does not answer Desk, Desk already looks for it by [discovery](collector.md#discovery) once a minute. It now also looks at answers with a fingerprint from Home's list of successors, or the one that Home named in `moved`. For one, it connects over HTTPS to that fingerprint, sends no token, and asks `GET /healthz`. It goes on only when `replaces` names Home's fingerprint. An address typed in **Connect to a Collector…** whose fingerprint is a successor of a collector in the list leads to the same, not to pairing.
 
-- *As built:* Reporter alone looks, at once when Home has been silent long enough, and once a minute after that. It tries each candidate at its own addresses when it is in the list, at those that discovery found for its fingerprint, at Home's last address and Home's addresses typed by hand, and at addresses typed for the move. An address is typed with `highraven-reporter move <address>`, not yet in **Connect to a Collector…**, which still pairs. Each try is pinned to the candidate's fingerprint, so a stranger at one of these addresses costs a failed connection.
+- *As built:* the watcher alone looks, at once when Home has been silent long enough, and once a minute after that. It tries each candidate at its own addresses when it is in the list, at those that discovery found for its fingerprint, at Home's last address and Home's addresses typed by hand, and at addresses typed for the move. An address is typed with `highraven-collector move <address>`, not yet in **Connect to a Collector…**, which still pairs. Each try is pinned to the candidate's fingerprint, so a stranger at one of these addresses costs a failed connection.
 - A claim counts when `replaces` names Home, or a collector that this computer moved away from to Home, kept aside: Home stepped down in its turn.
 
-**The question,** in Reporter's app and in the UI, or `highraven-reporter move` without a screen: "Laptop is the new primary, in place of Home. Use it from now on?" The names are those of Desk's list, never those the other side sends.
+**The question,** in the collector's app and in the UI, or `highraven-collector move` without a screen: "Laptop is the new primary, in place of Home. Use it from now on?" The names are those of Desk's list, never those the other side sends.
 
 - **Only while Home is silent,** as [the main collector](design.md#the-main-collector) counts silence, or when Home says `moved`. While Home answers as before, a claim is never shown.
 - **Not now** keeps Home, and asks again at the next start, or after a day while Home stays silent.
 - **One move for each old primary.** Once Desk has moved, other claims in place of Home are ignored, unless the one it moved to steps down and names another with `moved`.
-- *As built:* Reporter's icon asks, with **Use Laptop** and **Not Now**, and keeps **Use Laptop in Place of Home…** in its menu while the question stands; `highraven-reporter status` names it too. The UI does not ask: it follows the list that Reporter changes. The yes is noted in `reporter/collectors.json` as `"moving": [{"from", "to", "key"}]`, so that any program of the computer can give it, and Reporter tries the move until it is made or refused, with the same `key`. Refused, the yes is dropped, and `status` says why.
+- *As built:* the collector's icon asks, with **Use Laptop** and **Not Now**, and keeps **Use Laptop in Place of Home…** in its menu while the question stands; `highraven-collector status` names it too. The UI does not ask: it follows the list that the watcher changes. The yes is noted in `watcher/collectors.json` as `"moving": [{"from", "to", "key"}]`, so that any program of the computer can give it, and the watcher tries the move until it is made or refused, with the same `key`. Refused, the yes is dropped, and `status` says why.
 
 **The exchange.** One `POST /move` to Laptop, over HTTPS checked by Laptop's fingerprint, with no token. It is under the 4 KB that a request without a token may have.
 
@@ -835,13 +835,13 @@ Then, in one transaction, it adds the machine to its own list with new tokens, k
 - *Why new tokens:* the old ones were shown to Laptop, and may still work at Home.
 - *Why no window to move in, as pairing has:* nothing can be tried without two tokens of 32 bytes, so there is nothing to guess, and the guard's limits for requests without a token stand.
 
-**Afterwards, on the computer,** in one change of `reporter/collectors.json`:
+**Afterwards, on the computer,** in one change of `watcher/collectors.json`:
 
 - Laptop takes Home's place in the list, the main one when Home was, with the new tokens and the address it answered on.
 - Home leaves the list, but its tokens and its list of successors are kept aside for 30 days, for [two new primaries](#two-secondaries-that-both-became-the-primary), and used for nothing else.
 - **What waited for Home goes to Laptop:** Home's queue is sent to Laptop after Laptop's own, and then deleted. Events that Laptop has already are ignored by their IDs.
 - When its collector was a secondary of Home, it now [copies from Laptop](#the-secondaries-move).
-- *As built:* in that file, `moved` keeps Home aside as its entry was, with `moved_to` and `moved_at`; Reporter forgets it after 30 days. The token for its collector that Laptop gave is in Laptop's entry, where the collector finds it ([below](#the-secondaries-move)).
+- *As built:* in that file, `moved` keeps Home aside as its entry was, with `moved_to` and `moved_at`; the watcher forgets it after 30 days. The token for its collector that Laptop gave is in Laptop's entry, where the collector finds it ([below](#the-secondaries-move)).
 
 **On the new primary,** **Paired Machines…** shows the entries of the list that have not moved, as "from Home, has not moved yet", with **Remove**. They wait with no time limit. *Why:* a computer that is seldom on should not have to pair again, and the user sees which never came.
 
@@ -867,7 +867,7 @@ A secondary of Home on Desk moves with Desk: Desk's yes is for its collector too
 
 *As built:*
 
-- **The collector notices it itself,** in `reporter/collectors.json`, which it looks at every 5 s for its token anyway: Home has left the list, and `moved` says that it went to a collector that is on the list now, through each move this computer made since, with a token for this collector there. It then stops copying from Home, writes Laptop's name and fingerprint into `primary` in its `config.json`, keeping `copied_at`, and copies from Laptop at once, without a restart. *Why the collector and not the app,* which writes the role otherwise: the move is made by Reporter, which may be the headless one, or done while the collector was off; the collector reads that list already, writes its own `config.json` as it copies, and so follows at its next start too. The list is Desk's own record of its user's yes, so it trusts nothing new. Reporter's app reads the new primary from `config.json`.
+- **The collector notices it itself,** in `watcher/collectors.json`, which it looks at every 5 s for its token anyway: Home has left the list, and `moved` says that it went to a collector that is on the list now, through each move this computer made since, with a token for this collector there. It then stops copying from Home, writes Laptop's name and fingerprint into `primary` in its `config.json`, keeping `copied_at`, and copies from Laptop at once, without a restart. *Why the collector and not the app,* which writes the role otherwise: the move is made by the watcher, which may be the headless one, or done while the collector was off; the collector reads that list already, writes its own `config.json` as it copies, and so follows at its next start too. The list is Desk's own record of its user's yes, so it trusts nothing new. The collector's app reads the new primary from `config.json`.
 - **Moved with no token for its collector,** as when Laptop did not let it be a secondary, it keeps its copy from Home and says that this computer moved to Laptop, which has no token for it; a token there later is followed. While Home is still on the list, as one paired again, its entry counts and nothing moves.
 - **The categories:** as the collector switches, the categories that were Home's count as Laptop's, in one transaction with forgetting the `since` of `GET /marks`, which counted Home's changes. So the first copy from Laptop keeps a session's category by its ID, also when Laptop has renamed it since, and Laptop's marks are all asked for once. A switch that the database refuses leaves the categories to be kept by their names, and `since` is forgotten at that first copy all the same, as at any first copy from another primary.
 - **The marks** that Home had not taken stay unsent, and go to Laptop at its first round, as for a session that it does not know yet: they are of the same sessions. Sending one again changes nothing there.
@@ -891,7 +891,7 @@ With the yes, Home:
 4. answers every token of a machine but a secondary's, on every request and on `GET /healthz`, with 401 `moved` and `primary`, and ends their streams with `moved`. Laptop's token still opens `GET /successors/machines`, for that last list;
 5. moves its own computer at once, as the yes was its owner's, and becomes a secondary of Laptop, or Off.
 
-A collector with no Reporter beside it, as on a server, has no computer that could move, so it can only be turned off.
+A collector with no watcher beside it, as on a server, has no computer that could move, so it can only be turned off.
 
 **When Home comes back later,** Laptop, which looks for Home's last addresses and its fingerprint in discovery once a minute for 30 days, sends it `POST /machines/this/primary` with its token at Home and `{"since": "…"}`: it took its place then.
 
@@ -901,7 +901,7 @@ A collector with no Reporter beside it, as on a server, has no computer that cou
 
 | Status | Code | When |
 |---|---|---|
-| 401 | `moved` | this collector stepped down; `primary` has the `name` and `fingerprint` of the one that took its place. The machine moves there after its user's yes, and stays paired here meanwhile. *As built,* the computer's side: Reporter takes that one alone as the candidate, and asks without waiting for silence |
+| 401 | `moved` | this collector stepped down; `primary` has the `name` and `fingerprint` of the one that took its place. The machine moves there after its user's yes, and stays paired here meanwhile. *As built,* the computer's side: the watcher takes that one alone as the candidate, and asks without waiting for silence |
 
 The stream gets `moved` too, with `primary`, and ends: the client must not try again with this token.
 
@@ -912,10 +912,10 @@ The stream gets `moved` too, with `primary`, and ends: the client must not try a
 - **`replaced_by` also has `at`,** when Home stepped down. A machine paired after it, as Home's own computer pairing again with its collector as a secondary, is not told `moved`.
 - **A secondary's token after the yes** opens `GET /stream`, `GET /successors/machines`, `PUT /machines/this/collector`, which then changes nothing, and `POST /machines/this/primary`, which answers `stepped_down`. Anything else is 409 `read_only` naming Laptop, not 401 `moved`: another secondary keeps its copy until its computer moves.
 - **While one that took Home's place waits for the answer,** another secondary that asks is answered `stepped_down` naming it, and the owner cannot say yes to the other.
-- **Without a Reporter beside it,** which Home knows as no machine paired as its own computer, `"then": "secondary"` is refused with 409 `conflict`: it can only be turned off. A yes to a question that is not there, or a second one, is 404 or 409, and changes nothing.
+- **Without a watcher beside it,** which Home knows as no machine paired as its own computer, `"then": "secondary"` is refused with 409 `conflict`: it can only be turned off. A yes to a question that is not there, or a second one, is 404 or 409, and changes nothing.
 - **Errors:** `POST` is 409 `conflict` from a secondary whose collector has not [named itself](#what-the-old-primary-prepares), and 400 for a `since` that is not `null` or a time. `PUT` is 400 without `allow`, or with a `then` that is neither.
 - **On Home's computer** the question is in **Paired Machines…**, which the icon's menu opens when a secondary asks, with **Step Down** (or **Make It a Secondary**), **Turn It Off** and, while Laptop is not the primary yet, **Refuse**. Its line on the icon says who asks. `highraven-collector step-down <number or name> [secondary|off|refuse]` answers without a screen; with no answer it is `secondary` when Home's own computer is paired, `off` otherwise. Home's app follows the yes 30 s later, so that Laptop learns it first: it starts its collector again as Laptop's secondary, or stops it.
-- **Home's own computer moves** as [any computer](#a-computer-moving), with no question: Home's app notes the yes in `reporter/collectors.json` (`moving`) as it follows the step down, and Reporter makes the move when it finds Laptop, which `moved` names. Home's collector is Laptop's secondary in `config.json`, and copies from it once that move gives it a token there.
+- **Home's own computer moves** as [any computer](#a-computer-moving), with no question: Home's app notes the yes in `watcher/collectors.json` (`moving`) as it follows the step down, and the watcher makes the move when it finds Laptop, which `moved` names. Home's collector is Laptop's secondary in `config.json`, and copies from it once that move gives it a token there.
 - **On Laptop,** **Make This the Primary…** asks Home while it has a token there and Home has not taken it back; otherwise, and when Home does not answer at the first try, it becomes the primary at once, as before, and Home is told later. While it waits the page says so; a no leaves it a secondary; when Home stops answering after it answered, **Make It the Primary Anyway** appears. Laptop tells Home later with the secondary's token that its computer keeps, from its last address or one typed, or found by discovery, once a minute for 30 days after `since`, and stops at `stepped_down`, also naming another, or when Home takes the token back. Its status has `replaces`, with how that goes.
 
 ### What could go wrong

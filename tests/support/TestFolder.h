@@ -15,7 +15,7 @@ namespace highraven
 // its data folder, and another program of the computer can have them, so this is one whose ports
 // are free. They stay this folder's as long as it lives, also for tests that run at the same time.
 //
-// Every data folder that a collector or Reporter runs in needs ports kept so, by the constructor or
+// Every data folder that a collector or Watcher runs in needs ports kept so, by the constructor or
 // by data(): a collector of another one could take a kept folder's discovery port, between the look
 // that it is free and the start of the collector that it is for, and answer in its place.
 class TestFolder

@@ -14,7 +14,7 @@ namespace highraven
 class HookPaths;
 struct HookOptions;
 
-// What the running Reporter says of itself in endpoint.json.
+// What the running Watcher says of itself in endpoint.json.
 struct HookEndpoint {
     std::uint16_t port = 0; // 0 when it does not run
     std::string token;
@@ -23,11 +23,11 @@ struct HookEndpoint {
     static HookEndpoint read(const HookPaths &paths);
 };
 
-// The program that start.json names (reporter/ReporterStart.h). Empty when there is none, or it is
+// The program that start.json names (watcher/WatcherStart.h). Empty when there is none, or it is
 // not there any more.
-std::filesystem::path hookReporterToStart(const std::filesystem::path &file);
+std::filesystem::path hookWatcherToStart(const std::filesystem::path &file);
 
-// The body of the request, which is also the content of a spool file (docs/reporter.md, "The
+// The body of the request, which is also the content of a spool file (docs/watcher.md, "The
 // hand-over"). `ancestors` are the processes above the hook, the nearest first, and `input` is the
 // agent's JSON, put in unchanged.
 std::string handOverBody(const HookOptions &options, const std::string &id, std::int64_t at,
@@ -37,13 +37,13 @@ std::string handOverBody(const HookOptions &options, const std::string &id, std:
 std::string isoTime(std::int64_t microseconds);
 
 enum class HandOverResult {
-    Taken,    // Reporter answered 202
+    Taken,    // Watcher answered 202
     NoAnswer, // it does not run, or took too long
     Refused   // it answered something else
 };
 
-// Posts `body` to Reporter. The whole of it ends at `deadline` (hookNow()'s clock). `status` is
-// what Reporter answered, or 0.
+// Posts `body` to Watcher. The whole of it ends at `deadline` (hookNow()'s clock). `status` is
+// what Watcher answered, or 0.
 HandOverResult handOver(const HookEndpoint &endpoint, std::string_view body, std::int64_t deadline,
                         int *status);
 

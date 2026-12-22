@@ -87,7 +87,7 @@ private:
     // A collector that took Home's place, with the copy of Home's machines that it made as a
     // secondary.
     std::unique_ptr<RunningCollector> startNewPrimary(const QString &name, const QString &since);
-    // The watch and the mover of this computer's Reporter, once Reporter has heard of Home's
+    // The watch and the mover of this computer's Watcher, once Watcher has heard of Home's
     // successors. Home stops then.
     void startWatching(bool waitsForSuccessors = true);
     // Long enough after Home went silent.
@@ -135,7 +135,7 @@ void CollectorMoverTest::startHome(const QStringList &secondaries)
     KnownCollector home;
     home.id = m_homeId;
     home.name = u"Home"_s;
-    home.reporterToken = "hrr_desk";
+    home.watcherToken = "hrr_desk";
     home.uiToken = "hru_desk";
     home.last = HostPort{u"127.0.0.1"_s, m_home->port()};
     QString error;
@@ -161,7 +161,7 @@ std::unique_ptr<RunningCollector> CollectorMoverTest::startNewPrimary(const QStr
 void CollectorMoverTest::startWatching(bool waitsForSuccessors)
 {
     const auto now = m_now;
-    m_watch = std::make_unique<CollectorWatch>(*m_paths, TokenKind::Reporter, quick(),
+    m_watch = std::make_unique<CollectorWatch>(*m_paths, TokenKind::Watcher, quick(),
                                                [now] { return *now; });
     QVERIFY(m_watch->start());
     if (waitsForSuccessors) {
@@ -216,7 +216,7 @@ void CollectorMoverTest::movesFromASilentOneAfterAYes()
     const KnownCollector &now = content.collectors.first();
     QVERIFY(now.id == laptopId);
     QCOMPARE(now.name, u"Laptop"_s);
-    QCOMPARE(kindOfToken(now.reporterToken), TokenKind::Reporter);
+    QCOMPARE(kindOfToken(now.watcherToken), TokenKind::Watcher);
     QVERIFY(now.collectorToken.isEmpty());
     QCOMPARE(content.moved.size(), 1);
     QVERIFY(content.moved.first().collector.id == m_homeId);
@@ -342,7 +342,7 @@ void CollectorMoverTest::forgetsWhatItKeptAside()
     KnownCollector home;
     home.id = Fingerprint::ofPublicKey("home");
     home.name = u"Home"_s;
-    home.reporterToken = "hrr_home";
+    home.watcherToken = "hrr_home";
     home.uiToken = "hru_home";
     KnownCollector laptop = home;
     laptop.id = Fingerprint::ofPublicKey("laptop");
@@ -356,7 +356,7 @@ void CollectorMoverTest::forgetsWhatItKeptAside()
             content.moved[1].collector.id = Fingerprint::ofPublicKey("office");
         },
         &error));
-    m_watch = std::make_unique<CollectorWatch>(*m_paths, TokenKind::Reporter, quick());
+    m_watch = std::make_unique<CollectorWatch>(*m_paths, TokenKind::Watcher, quick());
     QVERIFY(m_watch->start());
     m_mover = std::make_unique<CollectorMover>(*m_watch, u"desk"_s, quickMoves());
     m_mover->start();

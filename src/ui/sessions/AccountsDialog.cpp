@@ -173,7 +173,7 @@ void AccountsDialog::showCurrent()
         m_name->setText(account ? account->name : QString());
     }
     const bool isEmpty = m_isLoaded && m_accounts.isEmpty();
-    m_hint->setText(isEmpty ? tr("None is known yet. Each computer's Reporter has to be of this "
+    m_hint->setText(isEmpty ? tr("None is known yet. Each computer's collector has to be of this "
                                  "version, and an account shows with its next session.")
                             : QString());
     m_hint->setVisible(isEmpty);

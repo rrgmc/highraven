@@ -23,7 +23,7 @@ namespace highraven
 //
 // Its first start, while config.json has no role, gives the collector of 0.4.0 its role
 // (roleFromBefore()) and writes it, so that this happens once. The entry at sign-in of the
-// collector's own app goes, as the app starts it now. Its folder, key and port stay, so every
+// collector's own app is the app's own now. Its folder, key and port stay, so every
 // paired computer stays paired.
 class OwnCollector : public QObject
 {

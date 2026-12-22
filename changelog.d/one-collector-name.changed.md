@@ -1,0 +1,4 @@
+- The background app is called High Raven Collector everywhere. The name Reporter is gone, with its programs: `highraven-reporter` is now `highraven-collector`, and `highraven-reporter pair` is `highraven-collector connect`. An upgrade moves the folder, the entry at sign-in and the hooks, so computers stay paired. Scripts that call `highraven-reporter` have to be changed.
+- The collector's two parts, watching this computer's agents and storing the board, can each run without the other: a server without agents only stores, and a computer whose sessions are kept elsewhere only sends. `highraven-collector role` shows and sets it.
+- The settings page Collector is now Role, with Primary, Secondary and Sends only.
+- Linux has one archive less: `highraven-collector` is for servers and WSL, with the hook.

@@ -40,8 +40,8 @@ void OwnPairer::look()
         m_settled = file.lastModified();
         return;
     }
-    // The folder is Reporter's, which may never have run.
-    if (!ensurePrivateFolder(m_paths.dataFolder(App::Reporter), &error) || !m_lock.tryLock(0))
+    // The folder is Watcher's, which may never have run.
+    if (!ensurePrivateFolder(m_paths.dataFolder(App::Watcher), &error) || !m_lock.tryLock(0))
         return;
     if (isSettled()) { // meanwhile
         m_lock.unlock();
@@ -53,7 +53,7 @@ void OwnPairer::look()
         known.id = collector.fingerprint;
         known.name = collector.name;
         known.isLocal = true;
-        known.reporterToken = collector.tokens.reporter;
+        known.watcherToken = collector.tokens.watcher;
         known.uiToken = collector.tokens.ui;
         known.last = HostPort{collector.host, collector.port};
         QString error;

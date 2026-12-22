@@ -21,7 +21,7 @@ namespace highraven
 // The connection of a secondary's collector to its primary (docs/one-app.md, "Copying"). The token
 // is the third one of this computer (docs/protocol.md, "A secondary's token"), which the machine
 // keeps in its list of collectors beside the other two, with the addresses where the primary was
-// last and those given by hand. So this reads that list, and finds the primary as Reporter and the
+// last and those given by hand. So this reads that list, and finds the primary as Watcher and the
 // UI do, with a CollectorLink: its last address, those given by hand, and discovery by its key,
 // with growing pauses while it is away. Then it follows the primary's stream, and tells what comes
 // on it. What is done with that is for others: copying the settings (PrimaryCopy), and later the

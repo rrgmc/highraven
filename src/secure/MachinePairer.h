@@ -23,7 +23,7 @@ struct PairedCollector {
     MachineTokens tokens;
 };
 
-// Pairs this machine with one collector, for Reporter's tray menu, its `pair` command and the UI:
+// Pairs this machine with one collector, for Watcher's tray menu, its `pair` command and the UI:
 // sends the messages of MachinePairing, and asks about once a second whether the collector's user
 // has answered. Nothing is kept here: whoever gets paired() stores it.
 //

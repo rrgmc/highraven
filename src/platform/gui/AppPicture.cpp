@@ -106,7 +106,7 @@ void paintSmallUi(QPainter &painter)
     disc(painter, {318, 180}, 24, kMoon);
 }
 
-void paintLargeReporter(QPainter &painter)
+void paintLargeWatcher(QPainter &painter)
 {
     QPainterPath head(QPointF(44, 530));
     head.cubicTo(82, 452, 70, 396, 84, 322);
@@ -128,7 +128,7 @@ void paintLargeReporter(QPainter &painter)
     disc(painter, {288, 232}, 17, kMoon);
 }
 
-void paintSmallReporter(QPainter &painter)
+void paintSmallWatcher(QPainter &painter)
 {
     QPainterPath head(QPointF(20, 530));
     head.cubicTo(60, 452, 46, 396, 60, 316);
@@ -178,8 +178,8 @@ void paint(QPainter &painter, App app, bool small)
     switch (app) {
     case App::Ui:
         return small ? paintSmallUi(painter) : paintLargeUi(painter);
-    case App::Reporter:
-        return small ? paintSmallReporter(painter) : paintLargeReporter(painter);
+    case App::Watcher:
+        return small ? paintSmallWatcher(painter) : paintLargeWatcher(painter);
     case App::Collector:
         return small ? paintSmallCollector(painter) : paintLargeCollector(painter);
     }

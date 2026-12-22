@@ -20,11 +20,13 @@ public:
     };
 
     InstanceLock(const AppPaths &paths, App app);
+    // The one in that folder, for an app of before (OldNames.h).
+    explicit InstanceLock(const QString &folder);
     ~InstanceLock();
     Q_DISABLE_COPY_MOVE(InstanceLock)
 
     // Makes the app's private folder when it is missing, and tries the lock, for 50 ms at most: a
-    // hook that looks whether Reporter runs can hold it for a moment.
+    // hook that looks whether Watcher runs can hold it for a moment.
     Result take();
     // Also done by the destructor.
     void release();

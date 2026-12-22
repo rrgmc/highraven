@@ -16,7 +16,7 @@ namespace
 {
 
 constexpr auto kAnswerTime = 3s;
-// Reporter takes some seconds for the events in hand.
+// Watcher takes some seconds for the events in hand.
 constexpr auto kStopTime = 15s;
 
 bool waitUntilStopped(const AppPaths &paths, App app, QString *error)

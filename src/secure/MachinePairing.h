@@ -13,7 +13,7 @@ namespace highraven
 {
 
 struct MachineTokens {
-    QByteArray reporter;
+    QByteArray watcher;
     QByteArray ui;
     // Of this machine's collector, for a secondary that the collector's owner allowed. Empty for
     // none (docs/protocol.md, "A secondary's token").

@@ -72,7 +72,7 @@ QJsonObject SuccessorMachines::toJson() const
     QJsonArray list;
     for (const Machine &machine : machines) {
         QJsonObject entry{{"name"_L1, machine.name},
-                          {"reporter_token"_L1, machine.reporterToken.toString()},
+                          {"reporter_token"_L1, machine.watcherToken.toString()},
                           {"ui_token"_L1, machine.uiToken.toString()},
                           {"local"_L1, machine.isLocal},
                           {"secondary"_L1, machine.mayBeSecondary}};
@@ -94,12 +94,12 @@ std::optional<SuccessorMachines> SuccessorMachines::fromJson(const QJsonObject &
     for (const auto &value : list.toArray()) {
         const QJsonObject entry = value.toObject();
         const QString name = entry.value("name"_L1).toString();
-        const auto reporter = hashIn(entry, "reporter_token"_L1);
+        const auto watcher = hashIn(entry, "reporter_token"_L1);
         const auto ui = hashIn(entry, "ui_token"_L1);
-        if (name.isEmpty() || !isShownName(name) || !reporter || !ui)
+        if (name.isEmpty() || !isShownName(name) || !watcher || !ui)
             return std::nullopt;
         Machine machine{name,
-                        *reporter,
+                        *watcher,
                         *ui,
                         entry.value("local"_L1).toBool(),
                         entry.value("secondary"_L1).toBool(),

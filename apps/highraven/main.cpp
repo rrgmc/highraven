@@ -7,6 +7,7 @@
 #include "platform/core/Console.h"
 #include "platform/core/EcAppLog.h"
 #include "platform/core/InstanceLock.h"
+#include "platform/core/OldNames.h"
 #include "platform/core/StartOptions.h"
 #include "platform/core/StopSignals.h"
 #include "platform/gui/Desktop.h"
@@ -120,6 +121,8 @@ int main(int argc, char *argv[])
     QApplication::setStyle(new AppStyle);
     desktop::install();
 
+    if (QString error; !moveOldFolders(paths, &error))
+        return fail(error);
     if (!useSystemTls())
         return fail(QApplication::translate("main", "This system has no TLS that Qt can use."));
 

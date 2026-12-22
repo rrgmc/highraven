@@ -19,7 +19,7 @@ using namespace highraven;
 using namespace highraven::testing;
 using namespace Qt::StringLiterals;
 
-// Once the limit is over it says why, with what the desk's Reporter says of itself and has logged.
+// Once the limit is over it says why, with what the desk's Watcher says of itself and has logged.
 #define WAIT_UNTIL(condition, limit)                                                               \
     do {                                                                                           \
         if (!waitUntil([&] { return condition; }, limit)) {                                        \
@@ -81,8 +81,8 @@ void MoveSecondaryTest::movesWithItsComputer()
                60000);
     step("both collectors are secondaries of Home");
 
-    // The desk's Reporter, which pairs with its own collector, and hears of the successors.
-    const auto reporter = runReporter(desk);
+    // The desk's Watcher, which pairs with its own collector, and hears of the successors.
+    const auto watcher = runWatcher(desk);
     // Before the first event: one that came before it paired with its own collector goes to Home
     // alone.
     WAIT_UNTIL(!desk.collector(u"Desk"_s).isEmpty() &&
@@ -172,7 +172,7 @@ void MoveSecondaryTest::movesWithItsComputer()
              1);
     QCOMPARE(laptop.events(), (QStringList{u"two"_s, u"three"_s}));
 
-    QVERIFY(reporter->stop());
+    QVERIFY(watcher->stop());
     QVERIFY(secondary.stop());
     QVERIFY(laptop.stop());
 }

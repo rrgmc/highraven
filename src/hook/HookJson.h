@@ -8,7 +8,7 @@ namespace highraven
 {
 
 // The little JSON that the hook needs, without a library: it puts the agent's input inside its own
-// object unchanged, and reads two or three fields that Reporter wrote.
+// object unchanged, and reads two or three fields that Watcher wrote.
 
 // `text` as a JSON string, with its quotes.
 std::string jsonString(std::string_view text);

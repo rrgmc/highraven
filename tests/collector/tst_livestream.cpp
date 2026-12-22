@@ -21,7 +21,7 @@ using namespace std::chrono_literals;
 namespace
 {
 
-// A client that reads, as the UI and Reporter will.
+// A client that reads, as the UI and Watcher will.
 class Reader
 {
 public:
@@ -149,7 +149,7 @@ private slots:
     void endsEveryStream();
     void goesOnAfterTheLastNotice();
     void startsAtTheNewestNotice();
-    void tellsAReporterOnlyNotices();
+    void tellsAWatcherOnlyNotices();
     void tellsARemovedMachineAndNoOther();
     void tellsWhatTheForgesSay();
     void tellsThatTheSettingsChanged();
@@ -360,11 +360,11 @@ void LiveStreamTest::startsAtTheNewestNotice()
     QCOMPARE(plain.messages().last().data, news.toJson());
 }
 
-void LiveStreamTest::tellsAReporterOnlyNotices()
+void LiveStreamTest::tellsAWatcherOnlyNotices()
 {
     Script s(u"s1"_s);
     TestServer server(kQuick);
-    Reader reader(server, {}, kReporterToken);
+    Reader reader(server, {}, kWatcherToken);
     QTRY_COMPARE(reader.messages().size(), 1);
     QCOMPARE(reader.messages().first().event, QByteArray("reset"));
     server.board->apply({s.turn(kNoon)});
@@ -380,13 +380,13 @@ void LiveStreamTest::tellsARemovedMachineAndNoOther()
     TestServer server(kQuick);
     server.machines.add({u"desktop"_s, TokenHash::of("another"), TokenHash::of("one more"), false});
     Reader ui(server);
-    Reader reporter(server, {}, kReporterToken);
+    Reader watcher(server, {}, kWatcherToken);
     Reader other(server, {}, u"one more"_s);
     QTRY_COMPARE(server.stream.clientCount(), 3);
-    QTRY_VERIFY(ui.messages().size() == 1 && reporter.messages().size() == 1);
+    QTRY_VERIFY(ui.messages().size() == 1 && watcher.messages().size() == 1);
     QVERIFY(server.machines.remove(1));
     QCOMPARE(server.stream.clientCount(), 1); // at once, whatever the clients do
-    for (Reader *reader : {&ui, &reporter}) {
+    for (Reader *reader : {&ui, &watcher}) {
         QTRY_VERIFY(reader->reply().isFinished());
         QCOMPARE(reader->messages().last().event, QByteArray("removed"));
         QCOMPARE(reader->reply().error(), QNetworkReply::NoError);
@@ -414,7 +414,8 @@ void LiveStreamTest::tellsWhatTheForgesSay()
     QCOMPARE(reader.messages().last().data["troubles"_L1].toArray(),
              QJsonArray{forges.trouble.first().toJson()});
 
-    forges.statuses.insert(s.key(), {RepoStatus{u"."_s, u"github.com/example/shop"_s, {}, {}, {}, {}}});
+    forges.statuses.insert(s.key(),
+                           {RepoStatus{u"."_s, u"github.com/example/shop"_s, {}, {}, {}, {}}});
     server.board->tellForgeNews({s.key()});
     QTRY_COMPARE(reader.count("session"), 1);
     QCOMPARE(reader.messages().last().data["forge"_L1].toArray().size(), 1);
@@ -425,8 +426,8 @@ void LiveStreamTest::tellsThatTheSettingsChanged()
 {
     TestServer server(kQuick);
     const Reader ui(server);
-    const Reader reporter(server, {}, kReporterToken);
-    QTRY_VERIFY(ui.count("reset") == 1 && reporter.count("reset") == 1);
+    const Reader watcher(server, {}, kWatcherToken);
+    QTRY_VERIFY(ui.count("reset") == 1 && watcher.count("reset") == 1);
     server.board->addCategory(u"Work"_s, {});
     QTRY_COMPARE(ui.count("settings"), 1);
     QCOMPARE(ui.count("categories"), 1);
@@ -436,7 +437,7 @@ void LiveStreamTest::tellsThatTheSettingsChanged()
     QCOMPARE(changed.status, 200);
     QTRY_COMPARE(ui.count("settings"), 2);
     QCOMPARE(ui.count("categories"), 1);
-    QCOMPARE(reporter.messages().size(), 1); // the reset alone
+    QCOMPARE(watcher.messages().size(), 1); // the reset alone
 }
 
 void LiveStreamTest::tellsASecondaryTheSettingsAlone()
@@ -504,14 +505,14 @@ void LiveStreamTest::endsTheStreamsOfMachinesThatMove()
     QVERIFY(server.machines.nameCollector(2, desk));
     Reader secondary(server, {}, QString::fromLatin1(token));
     Reader ui(server);
-    Reader reporter(server, {}, kReporterToken);
+    Reader watcher(server, {}, kWatcherToken);
     Reader own(server, {}, u"one more"_s);
     QTRY_COMPARE(secondary.count("settings"), 1);
-    QTRY_VERIFY(ui.count("reset") == 1 && reporter.count("reset") == 1 && own.count("reset") == 1);
+    QTRY_VERIFY(ui.count("reset") == 1 && watcher.count("reset") == 1 && own.count("reset") == 1);
     QCOMPARE(server.stepDown.ask(2, std::nullopt).kind, StepDown::State::Kind::Asked);
     server.stepDown.answer(2, true, StepDown::Then::Secondary);
 
-    for (Reader *reader : {&ui, &reporter, &own}) {
+    for (Reader *reader : {&ui, &watcher, &own}) {
         QTRY_VERIFY(reader->reply().isFinished());
         QCOMPARE(reader->messages().last().event, QByteArray("moved"));
         QCOMPARE(Successor::fromJson(reader->messages().last().data["primary"_L1]), desk);
@@ -594,9 +595,9 @@ void LiveStreamTest::letsOnlyTheUiAndTheOwnerFollow()
 {
     TestServer server(kQuick);
     Reader ui(server);
-    Reader reporter(server, {}, kReporterToken);
+    Reader watcher(server, {}, kWatcherToken);
     QTRY_COMPARE(server.stream.clientCount(), 2);
-    QCOMPARE(follow(server, true, kReporterToken), 403);
+    QCOMPARE(follow(server, true, kWatcherToken), 403);
     QCOMPARE(server.stream.followerCount(), 0);
     QCOMPARE(server.send("PUT", u"/following"_s, {{u"following"_s, 1}}).status, 400);
     QCOMPARE(server.send("PUT", u"/following"_s, {{u"other"_s, true}}).status, 400);

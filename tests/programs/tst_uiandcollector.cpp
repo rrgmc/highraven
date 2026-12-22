@@ -91,7 +91,7 @@ private slots:
     }
 
 private:
-    QStringList arguments() const { return {"--data", folder->path(), "run"}; }
+    QStringList arguments() const { return {"--data", folder->path(), "run", "storing"}; }
     void post(const Event &event)
     {
         const PinnedAnswer answer = testing::askCollector(

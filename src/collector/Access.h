@@ -8,7 +8,7 @@
 namespace highraven
 {
 
-// What the caller of a request may do (docs/design.md, "Pairing a machine"). Reporter's token has
+// What the caller of a request may do (docs/design.md, "Pairing a machine"). Watcher's token has
 // the first two, and the UI's the first three. The token of a secondary's collector has only
 // `copySettings`.
 struct Access {
@@ -45,7 +45,7 @@ class AccessList
 public:
     struct Entry {
         qint64 machine = 0;
-        TokenHash reporterToken;
+        TokenHash watcherToken;
         TokenHash uiToken;
         bool wasRemoved = false;
         bool isLocal = false; // the collector's own computer, paired by its pairing.json

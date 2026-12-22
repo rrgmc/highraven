@@ -257,6 +257,9 @@ void OwnCollectorTest::firstStart_data()
         << Entry::Refused << false << false << CollectorRole::Off << false;
     // Such as one that the app of 0.4.0 runs still.
     QTest::newRow("runs") << Entry::Off << true << false << CollectorRole::Primary << false;
+    // The app of today, which has the same entry.
+    QTest::newRow("a new computer, with the app at sign-in")
+        << Entry::On << false << false << CollectorRole::Off << false;
     QTest::newRow("a service") << Entry::On << false << true << CollectorRole::Off << false;
 }
 
@@ -272,7 +275,8 @@ void OwnCollectorTest::firstStart()
     const LeftOver left{paths};
     const QString signIn = QDir(folder.path()).filePath(u"autostart"_s);
     const QByteArray before = R"({"name": "Attic", "listen": "127.0.0.1", "port": 0})";
-    if (entry != Autostart::State::Off || runs)
+    const bool isNew = QByteArrayView(QTest::currentDataTag()).startsWith("a new computer");
+    if ((entry != Autostart::State::Off || runs) && !isNew)
         writeConfig(paths, before);
     if (entry != Autostart::State::Off)
         QVERIFY(oldEntry(signIn)->setOn(true, nullptr));
@@ -286,7 +290,7 @@ void OwnCollectorTest::firstStart()
                             "Hidden=true\n");
     }
     QCOMPARE(oldEntry(signIn)->state(), entry);
-    Program running(u"highraven-collector"_s, {u"--data"_s, folder.path(), u"run"_s});
+    Program running(u"highraven-collector"_s, {u"--data"_s, folder.path(), u"run"_s, u"storing"_s});
     if (runs) {
         running.start();
         QVERIFY2(running.waitForOutput("running for"), running.errorOutput().constData());
@@ -308,8 +312,8 @@ void OwnCollectorTest::firstStart()
              role == CollectorRole::Off ? u"off"_s : u"primary"_s);
     if (written.size() > 1)
         QCOMPARE(written.value("name"_L1).toString(), u"Attic"_s);
-    // The app starts it now.
-    QVERIFY(!QFile::exists(file));
+    // The app has the same one.
+    QCOMPARE(QFile::exists(file), entry != Autostart::State::Off);
     QCOMPARE(putAtSignIn, appAtSignIn ? 1 : 0);
     if (role == CollectorRole::Off) {
         QCOMPARE(collector.starter().state(), State::Off);
@@ -337,7 +341,7 @@ void OwnCollectorTest::firstStartIsOnce()
     QVERIFY(readCollectorRole(paths).stated);
     writeConfig(paths, R"({"role": "off", "listen": "127.0.0.1", "port": 0})");
     QVERIFY(oldEntry(signIn)->setOn(true, nullptr));
-    Program running(u"highraven-collector"_s, {u"--data"_s, folder.path(), u"run"_s});
+    Program running(u"highraven-collector"_s, {u"--data"_s, folder.path(), u"run"_s, u"storing"_s});
     running.start();
     QVERIFY2(running.waitForOutput("running for"), running.errorOutput().constData());
     OwnCollector collector(paths, options);
@@ -375,7 +379,7 @@ void OwnCollectorTest::startsAndStopsForTheRole()
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLimitMs);
     TrayView view = collector.view();
     QCOMPARE(view.health, Health::Good);
-    QVERIFY2(hasLine(view, "collector: running"_L1), qPrintable(view.lines.join(u'|')));
+    QVERIFY2(hasLine(view, "this computer: running"_L1), qPrintable(view.lines.join(u'|')));
     QCOMPARE(collector.otherMachines().value_or(-1), 0);
     QVERIFY(!collector.canPair()); // it listens on loopback alone
 
@@ -508,16 +512,16 @@ void OwnCollectorTest::saysWhenTheRoleCannotBeRead()
 
 void OwnCollectorTest::joinsTheWorseView()
 {
-    const TrayView reporter{.health = Health::Waiting, .lines = {u"Home: not reached"_s}};
+    const TrayView watcher{.health = Health::Waiting, .lines = {u"Home: not reached"_s}};
     const TrayView good{.health = Health::Good, .lines = {u"running"_s}};
     const TrayView trouble{.health = Health::Trouble, .lines = {u"stopped"_s}};
-    QCOMPARE(joinedView(reporter, good).health, Health::Waiting);
-    QCOMPARE(joinedView(reporter, trouble).health, Health::Trouble);
-    QCOMPARE(joinedView(reporter, trouble).lines,
+    QCOMPARE(joinedView(watcher, good).health, Health::Waiting);
+    QCOMPARE(joinedView(watcher, trouble).health, Health::Trouble);
+    QCOMPARE(joinedView(watcher, trouble).lines,
              (QStringList{u"Home: not reached"_s, u"stopped"_s}));
-    QCOMPARE(joinedView(reporter, {.health = Health::Good, .lines = {}}), reporter);
+    QCOMPARE(joinedView(watcher, {.health = Health::Good, .lines = {}}), watcher);
     const TrayView with{.health = Health::Good, .lines = {}, .withCollector = true};
-    QVERIFY(joinedView(reporter, with).withCollector);
+    QVERIFY(joinedView(watcher, with).withCollector);
 }
 
 QTEST_MAIN(OwnCollectorTest)

@@ -10,7 +10,7 @@
 namespace highraven
 {
 
-// How Reporter and the UI pair with the collector of their own machine without any step of the
+// How Watcher and the UI pair with the collector of their own machine without any step of the
 // user: through pairing.json in the collector's folder, which only that user can read. It says
 // where the collector listens and which key it has, so nobody can stand in for it, and holds a
 // secret that shows the collector that the program asking belongs to the same user.
@@ -29,7 +29,7 @@ struct LocalPairing {
     // failure gives nothing and says why in `error`.
     static std::optional<LocalPairing> write(const QString &collectorFolder, quint16 port,
                                              const Fingerprint &fingerprint, QString *error);
-    // For Reporter and the UI. The file stays when the collector stops, so its answer, and not the
+    // For Watcher and the UI. The file stays when the collector stops, so its answer, and not the
     // file, tells whether it runs.
     static std::optional<LocalPairing> read(const QString &collectorFolder, QString *error);
 };

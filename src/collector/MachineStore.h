@@ -18,7 +18,7 @@ public:
     struct Row {
         qint64 id = 0;
         QString name;
-        TokenHash reporterToken;
+        TokenHash watcherToken;
         TokenHash uiToken;
         bool isLocal = false;
         Time pairedAt{};

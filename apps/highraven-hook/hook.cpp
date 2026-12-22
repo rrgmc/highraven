@@ -20,9 +20,9 @@ namespace
 {
 
 constexpr std::int64_t kSecond = 1000000;
-// At most one start of Reporter a minute, whatever the number of hooks.
+// At most one start of Watcher a minute, whatever the number of hooks.
 constexpr std::int64_t kStartInterval = 60 * kSecond;
-// The hooks of an event that is spooled first share 1.5 s, so Reporter is started only before this.
+// The hooks of an event that is spooled first share 1.5 s, so Watcher is started only before this.
 constexpr std::int64_t kHurriedStartTime = kSecond;
 // An input this long is not worth a session's time: 100 times the longest one seen.
 constexpr std::size_t kInputLimit = 16 * 1024 * 1024;
@@ -34,18 +34,18 @@ void complain(const char *what)
     std::fprintf(stderr, "highraven-hook: %s\n", what);
 }
 
-// The program of the logon entry, when there is one (reporter/ReporterStart.h). Otherwise the
-// headless Reporter from the folder the hook is in, and on macOS the version with an icon, so
+// The program of the logon entry, when there is one (watcher/WatcherStart.h). Otherwise the
+// headless Watcher from the folder the hook is in, and on macOS the version with an icon, so
 // that the user sees that it runs.
-void startReporter(const HookPaths &paths, const HookOptions &options)
+void startWatcher(const HookPaths &paths, const HookOptions &options)
 {
-    std::filesystem::path program = hookReporterToStart(paths.reporterStartFile());
+    std::filesystem::path program = hookWatcherToStart(paths.watcherStartFile());
 #ifdef __APPLE__
     if (program.empty()) {
         // Installed, the hook is in the same bundle. In the build folder it is beside it.
         const std::filesystem::path folder = hookProgramFolder();
-        const std::filesystem::path name = "highraven-reporter-tray";
-        for (const auto &place : {folder / name, folder / "highraven-reporter-tray.app" /
+        const std::filesystem::path name = "highraven-collector-tray";
+        for (const auto &place : {folder / name, folder / "highraven-collector-tray.app" /
                                                      "Contents" / "MacOS" / name}) {
             std::error_code error;
             if (std::filesystem::is_regular_file(place, error)) {
@@ -60,14 +60,14 @@ void startReporter(const HookPaths &paths, const HookOptions &options)
         arguments = {"--data", paths.root()};
     if (program.empty()) {
 #ifdef _WIN32
-        program = hookProgramFolder() / "highraven-reporter.exe";
+        program = hookProgramFolder() / "highraven-collector.exe";
 #else
-        program = hookProgramFolder() / "highraven-reporter";
+        program = hookProgramFolder() / "highraven-collector";
 #endif
         arguments.push_back("run");
     }
     if (!hookStartDetached(program, arguments, paths.root()))
-        complain("cannot start Reporter");
+        complain("cannot start the collector");
 }
 
 void handOverEvent(const HookOptions &options)
@@ -105,9 +105,9 @@ void handOverEvent(const HookOptions &options)
     const HookEndpoint endpoint = HookEndpoint::read(paths);
     int status = 0;
     // After a crash endpoint.json still names the old port, which any program can have taken since.
-    // So nothing is sent unless Reporter's lock says that it runs.
+    // So nothing is sent unless Watcher's lock says that it runs.
     const HandOverResult result =
-        hookLockIsHeld(paths.reporterLockFile())
+        hookLockIsHeld(paths.watcherLockFile())
             ? handOver(endpoint, body, hookNow() + options.handOverTime(), &status)
             : HandOverResult::NoAnswer;
     if (result == HandOverResult::Taken) {
@@ -116,14 +116,15 @@ void handOverEvent(const HookOptions &options)
         return;
     }
     if (result == HandOverResult::Refused)
-        std::fprintf(stderr, "highraven-hook: Reporter refused an event (status %d)\n", status);
+        std::fprintf(stderr, "highraven-hook: the collector refused an event (status %d)\n",
+                     status);
 
     if (!spool.written() && !spool.write(body))
         complain("cannot write to the spool");
     const bool inTime = !options.spoolFirst || hookNow() - at < kHurriedStartTime;
     if (result == HandOverResult::NoAnswer && !endpoint.stopped && inTime &&
         hookClaim(paths.spoolFolder() / "started", hookNow(), kStartInterval))
-        startReporter(paths, options);
+        startWatcher(paths, options);
     if (inTime)
         spool.trim();
 }
@@ -139,7 +140,7 @@ void runHook(const std::vector<std::string> &arguments) noexcept
             hookPrintLine(std::string("highraven-hook ") + kVersion);
             return;
         }
-        // Reporter's own `claude -p`, which writes a summary, is not a session to watch.
+        // Watcher's own `claude -p`, which writes a summary, is not a session to watch.
         if (hookVariable("HIGHRAVEN_SUMMARY"))
             return;
         hookEndAfter(kLifetimeSeconds);

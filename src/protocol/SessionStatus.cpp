@@ -47,7 +47,7 @@ constexpr NameOf<Reason> kReasons[] = {
     {Reason::NotPushed, "not_pushed"_L1},
 };
 
-// Reporter tells a touch again only after this long, so a repository can have been worked in up to
+// Watcher tells a touch again only after this long, so a repository can have been worked in up to
 // this much later than it says.
 constexpr auto kTouchAgain = std::chrono::minutes(10);
 

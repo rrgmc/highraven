@@ -55,7 +55,7 @@ QJsonObject toJson(const KnownCollector &collector)
 {
     QJsonObject json{{"fingerprint"_L1, collector.id.toString()},
                      {"name"_L1, collector.name},
-                     {"reporter_token"_L1, QString::fromLatin1(collector.reporterToken)},
+                     {"reporter_token"_L1, QString::fromLatin1(collector.watcherToken)},
                      {"ui_token"_L1, QString::fromLatin1(collector.uiToken)}};
     if (collector.isLocal)
         json.insert("local"_L1, true);
@@ -78,10 +78,10 @@ std::optional<KnownCollector> collectorFrom(const QJsonObject &json)
 {
     KnownCollector collector;
     const auto id = Fingerprint::fromString(json.value("fingerprint"_L1).toString());
-    collector.reporterToken = json.value("reporter_token"_L1).toString().toLatin1();
+    collector.watcherToken = json.value("reporter_token"_L1).toString().toLatin1();
     collector.uiToken = json.value("ui_token"_L1).toString().toLatin1();
     collector.collectorToken = json.value("collector_token"_L1).toString().toLatin1();
-    if (!id || collector.reporterToken.isEmpty() || collector.uiToken.isEmpty())
+    if (!id || collector.watcherToken.isEmpty() || collector.uiToken.isEmpty())
         return std::nullopt;
     collector.id = *id;
     collector.name = toShownName(json.value("name"_L1).toString());
@@ -343,8 +343,8 @@ bool PairedList::change(const std::function<void(Content &)> &change, QString *e
 
 QString machineName(const AppPaths &paths)
 {
-    // Only looked at: a wrong file is for Reporter to complain about.
-    QFile file(paths.configFile(App::Reporter));
+    // Only looked at: a wrong file is for Watcher to complain about.
+    QFile file(paths.configFile(App::Watcher));
     if (file.open(QIODevice::ReadOnly)) {
         const QString name =
             QJsonDocument::fromJson(file.readAll())["machine"_L1].toString().trimmed();

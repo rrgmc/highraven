@@ -94,15 +94,15 @@ MoveDesk::Answer MoveDesk::answer(const QJsonObject &message,
     }
     const auto from = Fingerprint::fromString(message.value("replaces"_L1).toString());
     const QString name = message.value("name"_L1).toString();
-    const auto reporterToken = tokenIn(message, "reporter_token"_L1);
+    const auto watcherToken = tokenIn(message, "reporter_token"_L1);
     const auto uiToken = tokenIn(message, "ui_token"_L1);
     const QString key = message.value("key"_L1).toString();
     const QJsonValue secondary = message.value("secondary"_L1);
     const QJsonValue pairedValue = message.value("paired_ui_token"_L1);
     const auto paired = tokenIn(message, "paired_ui_token"_L1);
     const auto others = othersIn(message.value("others"_L1));
-    if (!from || !isShownName(name) || name.isEmpty() || !reporterToken || !uiToken ||
-        !isKey(key) || (!secondary.isUndefined() && !secondary.isBool()) ||
+    if (!from || !isShownName(name) || name.isEmpty() || !watcherToken || !uiToken || !isKey(key) ||
+        (!secondary.isUndefined() && !secondary.isBool()) ||
         (!pairedValue.isUndefined() && !paired) || !others)
         return malformed(u"a move has \"version\", \"replaces\", \"name\", \"reporter_token\", "
                          "\"ui_token\" and \"key\", and maybe \"secondary\", \"paired_ui_token\" "
@@ -119,9 +119,9 @@ MoveDesk::Answer MoveDesk::answer(const QJsonObject &message,
                                                 : QList<Machines::OldMachine>();
     const auto known = std::ranges::find_if(old, [&](const Machines::OldMachine &one) {
         // Both, whatever the first says, so that it takes as long.
-        const bool isReporter = one.machine.reporterToken.matches(*reporterToken);
+        const bool isWatcher = one.machine.watcherToken.matches(*watcherToken);
         const bool isUi = one.machine.uiToken.matches(*uiToken);
-        return isReporter && isUi;
+        return isWatcher && isUi;
     });
     if (known == old.end())
         return failure(403, "not_known"_L1,
@@ -157,13 +157,13 @@ MoveDesk::Answer MoveDesk::answer(const QJsonObject &message,
         }
         m_machines.noteMoved(known->position);
     } else {
-        const QByteArray reporter = newToken(TokenKind::Reporter);
+        const QByteArray watcher = newToken(TokenKind::Watcher);
         const QByteArray ui = newToken(TokenKind::Ui);
         const QByteArray collector = wantsSecondary ? newToken(TokenKind::Collector) : QByteArray();
-        m_machines.addMoved({known->machine.name, TokenHash::of(reporter), TokenHash::of(ui), false,
+        m_machines.addMoved({known->machine.name, TokenHash::of(watcher), TokenHash::of(ui), false,
                              collector.isEmpty() ? TokenHash() : TokenHash::of(collector)},
                             known->position);
-        body = {{"reporter_token"_L1, QString::fromLatin1(reporter)},
+        body = {{"reporter_token"_L1, QString::fromLatin1(watcher)},
                 {"ui_token"_L1, QString::fromLatin1(ui)}};
         if (!collector.isEmpty())
             body.insert("collector_token"_L1, QString::fromLatin1(collector));

@@ -19,7 +19,7 @@ namespace highraven
 
 // "Connect to a Collector…": the collectors that answer on the network, or an address, then the
 // number to compare. accept() once they are paired: collector() is the new one, and it is already
-// in the list that Reporter and the UI share.
+// in the list that Watcher and the UI share.
 class ConnectDialog : public QDialog
 {
     Q_OBJECT

@@ -12,7 +12,7 @@
 namespace highraven
 {
 
-// "Connect to a collector…", for the UI, Reporter's tray menu and its `pair` command: finds the
+// "Connect to a collector…", for the UI, Watcher's tray menu and its `pair` command: finds the
 // collectors, pairs with the one that the user picks, and stores it in the list that all programs
 // of this computer share. Nothing here has a window.
 class CollectorPairer : public QObject

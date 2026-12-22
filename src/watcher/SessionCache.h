@@ -1,0 +1,160 @@
+#pragma once
+
+#include "platform/core/ProcessIdentity.h"
+#include "protocol/Capabilities.h"
+#include "protocol/Time.h"
+#include "watcher/CiWaits.h"
+#include "watcher/FormatCheck.h"
+#include "watcher/TaskList.h"
+#include "watcher/Transcript.h"
+
+#include <QDateTime>
+#include <QHash>
+#include <QJsonObject>
+#include <QString>
+#include <QStringList>
+
+#include <optional>
+
+namespace highraven
+{
+
+class AppPaths;
+struct AgentEvent;
+
+// What is kept of one session on its machine. It holds prompts and a reply, so it is never sent,
+// and its file is readable by its owner only.
+struct CachedSession {
+    struct Repository {
+        QString folder;
+        QDateTime touched;
+        friend bool operator==(const Repository &, const Repository &) = default;
+    };
+
+    QString agent;        // "claude"
+    QString id;           // the agent's own
+    QString accountId;    // AccountIds.h; empty while not known
+    QString accountPlace; // where that account is signed in, for people
+    QString configFolder; // the agent's, or empty for its usual one
+    QString folder;       // where the session last worked
+    QDateTime lastEvent;
+    // The last one recorded: an event can come again after a crash.
+    QString lastEventId;
+    Time newest{}; // when the newest of its events happened
+    // What runs it, when its end is also the session's: that of the newest event.
+    std::optional<ProcessIdentity> process;
+    // Where it can be opened on this machine, which is still so once it has ended. Nothing when its
+    // agent has no such links.
+    std::optional<QString> localLink;
+
+    QStringList prompts;    // the last ones, oldest first
+    QString reply;          // the last one
+    qint64 changes = 0;     // how often either changed
+    bool changed = false;   // since the last summary
+    QDateTime summaryTried; // automatic ones
+    QDateTime summarySent;
+    QDateTime summaryByHand;
+    // My prompt ran the summary skill: its turn's reply is the summary, unless the skill's command
+    // sent one first.
+    bool summaryAsked = false;
+    bool summaryTurn = false; // the turn of that prompt, whose reply is no work of the session
+
+    QString question;             // asked through a tool, for the turn's end
+    bool questionCanWait = false; // as AgentEvent has it
+    // It was announced already, and waits for its answer while the session goes on.
+    bool questionOpen = false;
+    // The approvals that wait, with the ID of the call that each is about.
+    struct Approval {
+        QString subagentId;
+        QString callId;
+        friend bool operator==(const Approval &, const Approval &) = default;
+    };
+    QList<Approval> approvals;
+    std::optional<Capabilities> capabilities; // what the collector was told of the agent
+    QString failedTurn;                       // the last one whose error was reported
+
+    QByteArray lastPrompt;     // a hash of it, to know it when the agent names it again
+    bool turnLeftWork = false; // something that it began went on after the last turn's end
+    bool turnOver = false;     // the agent says when the next one begins, or when it goes on
+    // What BrokenTurns needs, for an agent that says nothing of a turn that is broken off.
+    struct OpenTurn {
+        QString transcript;
+        qint64 knownSteps = 0; // what is in it from before the turn, or from before it went on
+        qint64 callStep = -1;  // the tool that runs or waits for me, while nothing came since
+        friend bool operator==(const OpenTurn &, const OpenTurn &) = default;
+    };
+    std::optional<OpenTurn> openTurn;
+    QList<CiWait> waits;
+    TaskList tasks;
+    bool tasksChanged = false; // since the collector was told of them
+    QStringList unreadable;    // what cannot be read of it, as Event::unreadable
+    bool unreadableChanged = false;
+    QList<Repository> repositories; // the most recently touched first
+    SessionTokens tokens;
+    QString model;
+    qint64 window = 0;
+
+    // Takes what an event says of the session. Keeps the last `maxPrompts` prompts.
+    void record(const AgentEvent &event, int maxPrompts);
+    // What was and what was not as it is known to be.
+    void note(const FormatCheck &check);
+    // The whole last reply of a turn, when it came from the transcript.
+    void noteReply(const QString &text);
+    // Whether the turn that seems to begin is the last one, which goes on by itself.
+    bool goesOn(const AgentEvent &event) const;
+    // The session worked in these repositories, the most important one first.
+    void touch(const QStringList &touched, const QDateTime &at);
+    // These repositories are no longer there.
+    void forget(const QStringList &gone);
+
+    bool hasSomethingToSummarize() const { return !prompts.isEmpty() || !reply.isEmpty(); }
+    // Whether it changed since its last summary, and none was sent or tried within `interval`.
+    bool isSummaryDue(std::chrono::minutes interval, const QDateTime &now) const;
+    // A summary of what there was after `ofChanges` changes went out, or one by hand.
+    void summarized(qint64 ofChanges, const QDateTime &at);
+    void summarizedByHand(const QDateTime &at);
+
+    bool isWorthAFile() const;
+    QJsonObject toJson() const;
+    static CachedSession fromJson(const QJsonObject &json);
+
+private:
+    void noteTurn(const AgentEvent &event);
+};
+
+// All sessions that are open on this machine, each with a file of its own in watcher/sessions. An
+// entry goes when its session ends, or after a day without an event, or a month while its process
+// is known: then Liveness says when it has ended. Only a session's own events
+// make one: whatever can outlive the session asks find(), which then gives nothing.
+class SessionCache
+{
+public:
+    explicit SessionCache(const AppPaths &paths);
+
+    // Makes the folder and reads the files. A broken one is dropped.
+    bool load(const QDateTime &now, QString *error);
+
+    // Null when there is none. A pointer is good until the next call of at() or remove().
+    CachedSession *find(const QString &key);
+    bool contains(const QString &key) const { return m_sessions.contains(key); }
+    // Makes an entry when there is none.
+    CachedSession &at(const QString &key);
+    QStringList keys() const { return m_sessions.keys(); }
+    // After a change. Writes nothing when the file would stay the same.
+    void save(const QString &key);
+    void remove(const QString &key);
+    void prune(const QDateTime &now);
+
+private:
+    struct Entry {
+        CachedSession session;
+        QByteArray written;
+    };
+
+    QString fileOf(const QString &key) const;
+
+    QString m_folder;
+    QHash<QString, Entry> m_sessions;
+};
+
+} // namespace highraven

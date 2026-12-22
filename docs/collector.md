@@ -27,7 +27,7 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 
 | Rule | Default | What happens |
 |---|---|---|
-| Possibly stuck | 20 min | a `working` session with no event for that long. Where Reporter does not know [the agent's process](reporter.md#when-the-process-ends), this is the only sign of a crash. One long tool call also sends nothing |
+| Possibly stuck | 20 min | a `working` session with no event for that long. Where the watcher does not know [the agent's process](watcher.md#when-the-process-ends), this is the only sign of a crash. One long tool call also sends nothing |
 | Possibly stuck in the background | 20 min | the same for `background` with subagents, with its own setting. With only tasks of its own the session is `ready` then instead, and the feed says that its work in the background [went quiet](protocol.md#background) (M20) |
 | Subagent gone quiet | 1 h | an open subagent is dropped when the session's next event comes |
 | Silent tool | 20 s | a tool that began, with nothing since, [counts as waiting for me](protocol.md#guessed-waits). Only where the agent cannot announce an approval. An event can bring a time of its own |
@@ -68,12 +68,12 @@ My own labels, such as "client work" or "side projects". Claude never sees them.
 
 ## Accounts
 
-A Reporter sends [an ID for the account](reporter.md#accounts) of a session, and the collector alone has the names, so one change shows on every dashboard.
+A watcher sends [an ID for the account](watcher.md#accounts) of a session, and the collector alone has the names, so one change shows on every dashboard.
 
 - **An account without a name shows none:** no pill, and the group "(no account)". Its config folder is no name, since the same one can be another account on the next machine.
 - **Two IDs can have one name.** They are then one in pills, groups and filters, as for an agent whose ID differs on each machine.
 - **Which accounts there are** comes from the sessions, so one shows with its first session. A name stays when the sessions go.
-- **A label from a Reporter of 0.3 or older** is shown until the session has an ID with a name.
+- **A label from a watcher of 0.3 or older** is shown until the session has an ID with a name.
 
 ## Activity
 
@@ -162,7 +162,7 @@ For the phone. Off until an address is set, and meant for a server of my own on 
 
 ## Pull requests and CI
 
-Each session's repositories show their pull request and its checks. Sessions report nothing for it beyond the repositories, branches and links that Reporter finds; the collector asks the forges. No forge can reach a collector on a home network, so it polls instead of using webhooks.
+Each session's repositories show their pull request and its checks. Sessions report nothing for it beyond the repositories, branches and links that the watcher finds; the collector asks the forges. No forge can reach a collector on a home network, so it polls instead of using webhooks.
 
 ### What is polled
 
@@ -179,7 +179,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 
 ### Tags
 
-A tag that a session pushed is a release, or something else that sets off CI without a pull request ([reporter.md](reporter.md#tags)).
+A tag that a session pushed is a release, or something else that sets off CI without a pull request ([watcher.md](watcher.md#tags)).
 
 - **Looked up once** when it is pushed: its commit, through an annotated tag too. Again when it is pushed again, as one that was moved. A forge that does not have it yet is asked every minute for its first 15 minutes, then every 5.
 - **Its commit's checks** are then polled as a head commit's are, and every minute for its first 15 minutes even with none, since a run can take a while to start. For **6 hours** after the push, then it is left.
@@ -189,7 +189,7 @@ A tag that a session pushed is a release, or something else that sets off CI wit
 
 ### Tokens and forges
 
-**GitHub and GitLab**, in the UI's collector menu and in the settings of Reporter's app, lists the tokens with whether each works, and adds, changes and removes them. A change [goes through the collector](protocol.md#the-tokens-for-github-and-gitlab) and counts at once. They are kept in its config file, readable by its owner only, and never on a command line:
+**GitHub and GitLab**, in the UI's collector menu and in the settings of the collector's app, lists the tokens with whether each works, and adds, changes and removes them. A change [goes through the collector](protocol.md#the-tokens-for-github-and-gitlab) and counts at once. They are kept in its config file, readable by its owner only, and never on a command line:
 
 ```json
 {"forges": [
@@ -258,7 +258,7 @@ Seen in daily use: checks on public GitHub repositories, merge requests and pipe
 
 ## Discovery
 
-So that a machine whose address changes is still found. Reporters and the UI send a broadcast; a collector answers with its port, its fingerprint and its version, and the address is the answer's source.
+So that a machine whose address changes is still found. Watchers and the UI send a broadcast; a collector answers with its port, its fingerprint and its version, and the address is the answer's source.
 
 - The request is the text `highraven discover v1`, and anything else is ignored. The answer is one JSON object of at most 512 bytes: `{"port", "fingerprint", "version", "name", "pairing"}`, where `pairing` says whether the collector is open for pairing, and a secondary adds `"secondary_of"`, the name of its primary, which is shortened with "…" where the answer would not fit otherwise. An app skips the keys that it does not know, so older ones take a secondary's answer as any other.
 - UDP, to `255.255.255.255`, each interface's own broadcast address, and `127.0.0.1`, sent again after a third of a second. Wait the whole second and take every answer. A collector that is reached in two ways answers twice, with two addresses: try each.
@@ -285,8 +285,8 @@ So that a machine whose address changes is still found. Reporters and the UI sen
 ```
 
 - No file is needed. `name` is what people see in lists, and is the computer's name by default.
-- `role` is `"primary"`, `"secondary"` or `"off"`. Reporter's app reads and writes it itself, so it knows the role while no collector runs, and starts the collector when it is not `"off"`; one started all the same works as a primary. Its first start [writes it](one-app.md#from-the-two-apps-of-today). The collector itself takes a file without a role for a primary's, which keeps servers and containers as they are.
-- A secondary needs `"primary": {"name": "Home", "fingerprint": "…"}`, the collector that it copies its settings from ([one-app.md](one-app.md#primary-and-secondary)), where the copying adds `"copied_at"`. It refuses every change of what it copies, as [the API](protocol.md#api) says, and sends nothing to ntfy. Reporter's app makes a collector a secondary ([one-app.md](one-app.md#becoming-a-secondary)). It [copies](protocol.md#how-a-secondary-copies) `rules`, `notify` and `forges` into this file, and keeps the rules and notices that it does not know there without using them. The database's `settings` table keeps `categories_from`, the primary whose category IDs it has. Archiving a session and giving it a category stay open on a secondary: it [sends them to its primary, and takes the primary's](protocol.md#how-a-secondary-sends-and-takes-them), over the same connection, for the sessions of its computer by the name in Reporter's `config.json`, but never of a session that had an event with another computer's token. `status` says how that went last, in `marks`.
+- `role` is `"primary"`, `"secondary"` or `"off"`. The collector's app reads and writes it itself, so it knows the role while no collector runs, and starts the collector when it is not `"off"`; one started all the same works as a primary. Its first start [writes it](one-app.md#from-the-two-apps-of-today). The collector itself takes a file without a role for a primary's, which keeps servers and containers as they are.
+- A secondary needs `"primary": {"name": "Home", "fingerprint": "…"}`, the collector that it copies its settings from ([one-app.md](one-app.md#primary-and-secondary)), where the copying adds `"copied_at"`. It refuses every change of what it copies, as [the API](protocol.md#api) says, and sends nothing to ntfy. The collector's app makes a collector a secondary ([one-app.md](one-app.md#becoming-a-secondary)). It [copies](protocol.md#how-a-secondary-copies) `rules`, `notify` and `forges` into this file, and keeps the rules and notices that it does not know there without using them. The database's `settings` table keeps `categories_from`, the primary whose category IDs it has. Archiving a session and giving it a category stay open on a secondary: it [sends them to its primary, and takes the primary's](protocol.md#how-a-secondary-sends-and-takes-them), over the same connection, for the sessions of its computer by the name in the watcher's `config.json`, but never of a session that had an event with another computer's token. `status` says how that went last, in `marks`.
 - [**Make This the Primary…**](one-app.md#when-the-primary-is-gone-for-good) makes a secondary the primary: `role` `"primary"`, and `"replaces": {"name", "fingerprint", "since"}`, the one that it copied from, in place of `primary` and `other_computers`. With it the new primary tells the old one when it is back ([stepping down](protocol.md#stepping-down)). A collector that stepped down has `"replaced_by": {"name", "fingerprint", "since", "at"}`, written with its yes, with the role `secondary` and that one as its `primary`, or `off`. The rules and notices that it kept unused go, the copied tokens stay. Where there is no screen, the same change by hand does it. A collector that starts as the primary and still has what a secondary keeps, `categories_from` or the `since` of `GET /marks`, forgets both, and which of its marks the old primary had not taken, once.
 - `listen` is `"*"` for every address, which is the default, `"localhost"` for a collector that only serves its own computer, or one address. It always listens on loopback as well, for the programs beside it. A test copy (`--data`) keeps to loopback unless the file says otherwise. A secondary listens on loopback alone whatever it says, and discovery answers only its own computer, until `"other_computers": true` lets [other computers report to it](one-app.md#a-secondary-for-other-computers): then it listens as `listen` says, as a primary does. While it is off, the machines paired with it stay paired and their tokens are refused (503 `others_off`), and nobody else can pair. On or off, it is never copied from, and gives nobody [a secondary's token](protocol.md#a-secondarys-token).
 - Its key is in `identity.pem`, readable by its owner only. Losing it makes it another collector, and every machine has to be paired again. `pairing.json` is for [the programs beside it](protocol.md#the-collectors-own-machine).
@@ -294,13 +294,13 @@ So that a machine whose address changes is still found. Reporters and the UI sen
 - `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `stale`, `archive_ended`, `archive_idle`, `keep_events`. An unknown name or a wrong value stops the start with a message.
 - `forges` has the [tokens](#tokens-and-forges) for GitHub and GitLab, which the UI can change.
 - `ecapplog` sends the collector's logs to an [ECAppLog](https://github.com/RangelReale/ecapplog) viewer. Off by default (`false`). Accepts `true` (`127.0.0.1:13991`), `"host"` or `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven-collector"}`.
-- **Settings…** in the menu of Reporter's app, on the page **Collector** and the pages after it, changes all of it but `ecapplog`, so only that has to be written into the file by hand. It goes through [the API](protocol.md#settings) as the collector's owner, so it works as well with a collector in another process. The collector writes only what was changed and leaves the rest as it is, unknown keys too, and writes nothing into a file that is wrong.
+- **Settings…** in the menu of the collector's app, on the page **Role** and the pages after it, changes all of it but `ecapplog`, so only that has to be written into the file by hand. It goes through [the API](protocol.md#settings) as the collector's owner, so it works as well with a collector in another process. The collector writes only what was changed and leaves the rest as it is, unknown keys too, and writes nothing into a file that is wrong.
   - `rules`, `notify`, `ntfy` and the tokens count at once, as after a restart.
   - `name`, `listen` and `port` need one, so **OK** becomes **Save and Restart**: the app stops the collector and starts it again. Machines stay paired, keep their events meanwhile, and [find it again](#discovery). One with an address set by hand needs the new port there.
   - It first tries that it could listen on the new port, and that the address is one of this computer's. If not, it says so and changes nothing.
   - A collector that the app does not run, as a service, in a container or on a server, has only the file, which it reads when it starts, its commands, and the UI for the tokens and the names of accounts.
 - A file that others can read is made private at the next start, with a warning when it holds a token. The collector does not start when that fails.
-- `highraven-collector run` serves until it is stopped, `stop` stops the running one, and `status` says whether it runs, where, and which version. Reporter's app starts it, as its role says, so `autostart on` is refused. `autostart off` and `status` remain for the entry at sign-in of the collector's own app of 0.4.0, which the app's first start takes away.
+- `highraven-collector run storing` serves until it is stopped, `stop storing` stops the running one, and `status storing` says whether it runs, where, and which version. Without the last word they are about the watcher too, [where there is one](one-app.md#the-two-parts). `role` says whether this computer stores the board, and `role primary` or `role off` sets it, for the next start. The app starts it as its role says.
 - `highraven-collector pair` opens it for pairing, shows the number of the machine that asks, and takes a yes or no. Ctrl+C closes it. `machines` lists the paired ones, and `machines remove <number or name>` revokes one. For a machine that asks, the question whether it may work as a secondary comes after the number. `machines allow-secondary <number or name>` lets a paired one work as [a secondary](protocol.md#a-secondarys-token) where there is no screen, and `machines deny-secondary <number or name>` takes that back. `step-down <number or name> [secondary|off|refuse]` answers a secondary that asks this collector to [step down](protocol.md#stepping-down) for it. All of them ask the running collector.
 - `highraven-collector categories` lists [the categories](#categories) in their order. `categories add <name> [<#rrggbb>]`, `rename <name> <new name>`, `colour <name> <#rrggbb>`, `move <name> <place>` and `remove <name>` change them, and list them again.
 - `highraven-collector service <command>` is for [the Windows service](#the-windows-service), which the commands above do not reach.
@@ -346,9 +346,9 @@ Without an administrator's rights a command says that it needs them, and changes
 
 **This computer's own programs** cannot read the service's `pairing.json`, and that stays so: whoever can read it may do everything. They pair as any other computer does, once, with `service pair` and **Connect to a Collector…**. The UI then has no **Pair a Machine…** for it; that is `service pair` too.
 
-**A collector that was there** goes on in the service with `--move-data`: its key, its database and its settings move, so every computer stays paired, this one as well. It has to be stopped first: choose **Off** on the page **Collector**, or the app starts it again. The old files are put aside in `collector\moved` and not deleted, and the collector no longer starts at sign-in. When the service does not start, nothing is moved. Without the option, the service is a new collector, and `install` refuses while yours runs.
+**A collector that was there** goes on in the service with `--move-data`: its key, its database and its settings move, so every computer stays paired, this one as well. It has to be stopped first: choose **Off** on the page **Role**, or the app starts it again. The old files are put aside in `collector\moved` and not deleted, and the collector no longer starts at sign-in. When the service does not start, nothing is moved. Without the option, the service is a new collector, and `install` refuses while yours runs.
 
-**Reporter's app beside it** shows that the service is there, leaves it alone, and starts no collector of its own. A collector started by hand has other files, so its lock does not stop it, but the port does: it says that the service runs, and ends. Only one of the two can be the collector of a computer with the default ports.
+**The collector's app beside it** shows that the service is there, leaves it alone, and starts no collector of its own. A collector started by hand has other files, so its lock does not stop it, but the port does: it says that the service runs, and ends. Only one of the two can be the collector of a computer with the default ports.
 
 **Other computers** reach it once the firewall lets them. Windows does not ask for a service, so `install` prints the command that makes the rule, for private networks only, and leaves it to you.
 

@@ -463,7 +463,7 @@ void CollectorTest::keepsASecondaryToThisComputer()
     QVERIFY(collector.status()["local_only"_L1].toBool());
     QVERIFY2(collector.place().startsWith("127.0.0.1"_L1), qPrintable(collector.place()));
 
-    // Reporter and the UI beside it come over loopback, as ever.
+    // Watcher and the UI beside it come over loopback, as ever.
     QString error;
     const auto client = ownerClient(m_paths->dataFolder(App::Collector), &error);
     QVERIFY2(client, qPrintable(error));

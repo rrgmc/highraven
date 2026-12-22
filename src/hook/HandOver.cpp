@@ -19,7 +19,7 @@ namespace highraven
 HookEndpoint HookEndpoint::read(const HookPaths &paths)
 {
     HookEndpoint endpoint;
-    const auto text = hookReadFile(paths.reporterEndpointFile(), 64 * 1024);
+    const auto text = hookReadFile(paths.watcherEndpointFile(), 64 * 1024);
     if (!text)
         return endpoint;
     const std::string_view object = jsonObject(*text);
@@ -34,7 +34,7 @@ HookEndpoint HookEndpoint::read(const HookPaths &paths)
     return endpoint;
 }
 
-std::filesystem::path hookReporterToStart(const std::filesystem::path &file)
+std::filesystem::path hookWatcherToStart(const std::filesystem::path &file)
 {
     const auto text = hookReadFile(file, 64 * 1024);
     if (!text)
@@ -86,7 +86,7 @@ std::string handOverBody(const HookOptions &options, const std::string &id, std:
     if (const auto session = ofClaude("CLAUDE_CODE_HOST_SESSION_ID"))
         body += ",\"app_session\":" + jsonString(*session);
     // The sign-in of the desktop app. A session that its session starts inherits these too, and
-    // then they are not its own: Reporter tells the two apart by the processes.
+    // then they are not its own: Watcher tells the two apart by the processes.
     if (const auto email = ofClaude("CLAUDE_CODE_USER_EMAIL")) {
         body += ",\"app_account\":{\"email\":" + jsonString(*email);
         if (const auto organization = ofClaude("CLAUDE_CODE_ORGANIZATION_UUID"))

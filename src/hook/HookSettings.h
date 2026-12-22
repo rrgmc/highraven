@@ -5,7 +5,7 @@
 namespace highraven
 {
 
-// reporter/hook.json, {"disabled": true}, which "Pause tracking" writes (reporter/TrackingPause.h).
+// watcher/hook.json, {"disabled": true}, which "Pause tracking" writes (watcher/TrackingPause.h).
 struct HookSettings {
     bool disabled = false;  // the hook is to do nothing
     bool isReadable = true; // false for a file that is no JSON object

@@ -1,0 +1,77 @@
+# Watcher (docs/watcher.md), shared by its tray and headless programs. Never Qt Gui or Widgets.
+highraven_add_library(highraven_watcher_core
+    AccountIds.cpp AccountIds.h
+    Agent.cpp Agent.h
+    AgentEvent.cpp AgentEvent.h
+    AgentFolders.cpp AgentFolders.h
+    AgentHooks.cpp AgentHooks.h
+    AgentProgram.cpp AgentProgram.h
+    AgentSetup.cpp AgentSetup.h
+    AntigravityAdapter.cpp AntigravityAdapter.h
+    AntigravityHooks.cpp AntigravityHooks.h
+    AntigravityTools.cpp AntigravityTools.h
+    AntigravityTranscript.cpp AntigravityTranscript.h
+    Aside.cpp Aside.h
+    BrokenTurns.cpp BrokenTurns.h
+    CiWaits.cpp CiWaits.h
+    ClaudeAdapter.cpp ClaudeAdapter.h
+    ClaudeHooks.cpp ClaudeHooks.h
+    ClaudeProgram.cpp ClaudeProgram.h
+    ClaudeTools.cpp ClaudeTools.h
+    ClaudeTranscript.cpp ClaudeTranscript.h
+    CodexAdapter.cpp CodexAdapter.h
+    CodexHooks.cpp CodexHooks.h
+    CodexServer.cpp CodexServer.h
+    CodexTools.cpp CodexTools.h
+    CodexTranscript.cpp CodexTranscript.h
+    CollectorCommands.cpp CollectorCommands.h
+    CollectorSender.cpp CollectorSender.h
+    Commands.cpp Commands.h
+    Endpoint.cpp Endpoint.h
+    EventSink.h
+    FormatCheck.cpp FormatCheck.h
+    FormatWatch.cpp FormatWatch.h
+    GitRepository.cpp GitRepository.h
+    HandOver.cpp HandOver.h
+    HandledIds.cpp HandledIds.h
+    HookListener.cpp HookListener.h
+    Intake.cpp Intake.h
+    JsonText.cpp JsonText.h
+    Liveness.cpp Liveness.h
+    Log.cpp Log.h
+    Outbox.cpp Outbox.h
+    Projects.cpp Projects.h
+    PullRequests.cpp PullRequests.h
+    PushedTags.cpp PushedTags.h
+    Questions.cpp Questions.h
+    Watcher.cpp Watcher.h
+    WatcherConfig.cpp WatcherConfig.h
+    WatcherStart.cpp WatcherStart.h
+    SendQueue.cpp SendQueue.h
+    SessionCache.cpp SessionCache.h
+    SessionCommand.cpp SessionCommand.h
+    SessionProcess.cpp SessionProcess.h
+    SessionQueues.cpp SessionQueues.h
+    ShellCommand.cpp ShellCommand.h
+    Skill.cpp Skill.h
+    Spool.cpp Spool.h
+    Summaries.cpp Summaries.h
+    TaskList.cpp TaskList.h
+    Text.cpp Text.h
+    Throttle.cpp Throttle.h
+    ToolCall.cpp ToolCall.h
+    ToolPaths.cpp ToolPaths.h
+    TrackingPause.cpp TrackingPause.h
+    Transcript.cpp Transcript.h)
+if(WIN32)
+    target_sources(highraven_watcher_core PRIVATE
+        AgentProgram_windows.cpp AntigravityHooks_windows.cpp ClaudeProgram_windows.cpp
+        CodexHooks_windows.cpp ToolPaths_windows.cpp)
+else()
+    target_sources(highraven_watcher_core PRIVATE
+        AgentProgram_posix.cpp AntigravityHooks_posix.cpp ClaudeProgram_posix.cpp
+        CodexHooks_posix.cpp PosixCommand.cpp PosixCommand.h ToolPaths_posix.cpp)
+endif()
+target_link_libraries(highraven_watcher_core PUBLIC
+    highraven_paired highraven_platform_channel highraven_platform_core highraven_protocol
+    Qt6::Core Qt6::Network)

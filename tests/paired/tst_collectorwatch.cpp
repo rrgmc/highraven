@@ -36,11 +36,11 @@ KnownCollector pairedWith(const RunningCollector &collector, const QString &name
     const auto local = LocalPairing::read(collector.paths().dataFolder(App::Collector), &error);
     known.id = local->fingerprint;
     known.name = name;
-    known.reporterToken = "r-" + name.toUtf8();
+    known.watcherToken = "r-" + name.toUtf8();
     known.uiToken = "u-" + name.toUtf8();
     known.last = HostPort{u"127.0.0.1"_s, collector.port()};
     collector->machines().add(
-        {u"this one"_s, TokenHash::of(known.reporterToken), TokenHash::of(known.uiToken), false});
+        {u"this one"_s, TokenHash::of(known.watcherToken), TokenHash::of(known.uiToken), false});
     return known;
 }
 
@@ -91,10 +91,10 @@ void CollectorWatchTest::init()
 void CollectorWatchTest::pairsOnceWithTheCollectorOfThisComputer()
 {
     RunningCollector own(folder(u"this"_s), u"Own"_s);
-    CollectorWatch reporter(*m_paths, TokenKind::Reporter, quick());
+    CollectorWatch watcher(*m_paths, TokenKind::Watcher, quick());
     CollectorWatch ui(*m_paths, TokenKind::Ui, quick());
-    QVERIFY(reporter.start() && ui.start());
-    for (const CollectorWatch *watch : {&reporter, &ui}) {
+    QVERIFY(watcher.start() && ui.start());
+    for (const CollectorWatch *watch : {&watcher, &ui}) {
         QTRY_VERIFY(watch->current() && watch->current()->isAnswering());
         QCOMPARE(watch->current()->name(), u"Own"_s);
         QVERIFY(watch->current()->collector().isLocal);
@@ -103,18 +103,18 @@ void CollectorWatchTest::pairsOnceWithTheCollectorOfThisComputer()
     QCOMPARE(own->machines().list().size(), 1);
     QVERIFY(own->machines().list().first().isLocal);
     own->machines().remove(1);
-    for (const CollectorWatch *watch : {&reporter, &ui})
+    for (const CollectorWatch *watch : {&watcher, &ui})
         QTRY_COMPARE(watch->current()->state(), CollectorLink::State::Removed);
     // And it is not paired again behind the user's back.
     QTest::qWait(300);
-    reporter.lookNow();
+    watcher.lookNow();
     QVERIFY(own->machines().list().isEmpty());
 }
 
 void CollectorWatchTest::leavesAnOwnOneAloneThatWasTakenOff()
 {
     RunningCollector own(folder(u"this"_s), u"Own"_s);
-    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    CollectorWatch watch(*m_paths, TokenKind::Watcher, quick());
     QVERIFY(watch.start());
     QTRY_VERIFY(watch.current() && watch.current()->isAnswering());
     QString error;
@@ -127,7 +127,7 @@ void CollectorWatchTest::leavesAnOwnOneAloneThatWasTakenOff()
     QVERIFY(watch.links().empty());
 }
 
-// Reporter and the UI, as one: the yes is in the list that both read.
+// Watcher and the UI, as one: the yes is in the list that both read.
 void CollectorWatchTest::usesAnotherOneOnceTheUserSaysSo()
 {
     RunningCollector home(folder(u"home"_s), u"Home"_s);
@@ -136,13 +136,13 @@ void CollectorWatchTest::usesAnotherOneOnceTheUserSaysSo()
     auto now = std::make_shared<CollectorRanking::Time>(1000s);
     const auto clock = [now] { return *now; };
     CollectorWatch ui(*m_paths, TokenKind::Ui, quick(), clock);
-    CollectorWatch reporter(*m_paths, TokenKind::Reporter, quick(), clock);
-    QVERIFY(ui.start() && reporter.start());
-    QTRY_VERIFY(ui.main()->isAnswering() && reporter.main()->isAnswering());
-    QTRY_VERIFY(ui.links().back()->isAnswering() && reporter.links().back()->isAnswering());
+    CollectorWatch watcher(*m_paths, TokenKind::Watcher, quick(), clock);
+    QVERIFY(ui.start() && watcher.start());
+    QTRY_VERIFY(ui.main()->isAnswering() && watcher.main()->isAnswering());
+    QTRY_VERIFY(ui.links().back()->isAnswering() && watcher.links().back()->isAnswering());
     QCOMPARE(ui.current()->name(), u"Home"_s);
     home.stop();
-    for (CollectorWatch *watch : {&ui, &reporter})
+    for (CollectorWatch *watch : {&ui, &watcher})
         QTRY_COMPARE_WITH_TIMEOUT(watch->main()->state(), CollectorLink::State::Silent, 15000);
     QVERIFY(!ui.offered());
     *now += 11s;
@@ -152,15 +152,15 @@ void CollectorWatchTest::usesAnotherOneOnceTheUserSaysSo()
     QCOMPARE(ui.offered()->name(), u"Laptop"_s);
     QVERIFY(!told.isEmpty());
     QCOMPARE(ui.current()->name(), u"Home"_s);
-    QCOMPARE(reporter.current()->name(), u"Home"_s);
+    QCOMPARE(watcher.current()->name(), u"Home"_s);
 
     QString error;
     QVERIFY2(ui.useInstead(ui.offered()->id(), &error), qPrintable(error));
     QCOMPARE(ui.current()->name(), u"Laptop"_s);
     QVERIFY(!ui.offered());
-    QTRY_COMPARE_WITH_TIMEOUT(reporter.current()->name(), u"Laptop"_s, 15000);
-    QVERIFY2(reporter.useMain(&error), qPrintable(error));
-    QCOMPARE(reporter.current()->name(), u"Home"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(watcher.current()->name(), u"Laptop"_s, 15000);
+    QVERIFY2(watcher.useMain(&error), qPrintable(error));
+    QCOMPARE(watcher.current()->name(), u"Home"_s);
     QTRY_COMPARE_WITH_TIMEOUT(ui.current()->name(), u"Home"_s, 15000);
 }
 
@@ -296,7 +296,7 @@ void CollectorWatchTest::findsItAgainAtAnotherPort()
     // It ends with the answer, and the next search would only come after a minute.
     CollectorLink::Timing timing = quick();
     timing.searchFor = 5s;
-    CollectorWatch watch(*m_paths, TokenKind::Reporter, timing);
+    CollectorWatch watch(*m_paths, TokenKind::Watcher, timing);
     QVERIFY(watch.start());
     QTRY_VERIFY(watch.current() && watch.current()->isAnswering());
     const quint16 before = own.port();
@@ -318,7 +318,7 @@ void CollectorWatchTest::triesTheAddressesByHand()
     known.byHand = {{u"localhost"_s, 1}, {u"localhost"_s, home.port()}};
     known.last.reset();
     QVERIFY(store({known}));
-    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    CollectorWatch watch(*m_paths, TokenKind::Watcher, quick());
     QVERIFY(watch.start());
     QTRY_VERIFY(watch.links().front()->isAnswering());
     QCOMPARE(watch.links().front()->place(), (HostPort{u"localhost"_s, home.port()}));
@@ -333,7 +333,7 @@ void CollectorWatchTest::givesNothingToAnotherKey()
     KnownCollector moved = known;
     moved.last = HostPort{u"127.0.0.1"_s, other.port()};
     QVERIFY(store({moved}));
-    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    CollectorWatch watch(*m_paths, TokenKind::Watcher, quick());
     QVERIFY(watch.start());
     QTRY_COMPARE_WITH_TIMEOUT(watch.links().front()->state(), CollectorLink::State::Silent, 15000);
     QVERIFY2(watch.links().front()->error().contains("another"_L1),
@@ -346,7 +346,7 @@ void CollectorWatchTest::saysThatItWasRemoved()
 {
     RunningCollector home(folder(u"home"_s), u"Home"_s);
     QVERIFY(store({pairedWith(home, u"Home"_s)}));
-    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    CollectorWatch watch(*m_paths, TokenKind::Watcher, quick());
     QVERIFY(watch.start());
     QTRY_VERIFY(watch.links().front()->isAnswering());
     home->machines().remove(1);
@@ -367,7 +367,7 @@ void CollectorWatchTest::saysThatItWasRemoved()
 void CollectorWatchTest::takesWhatAnotherProgramPaired()
 {
     RunningCollector home(folder(u"home"_s), u"Home"_s);
-    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    CollectorWatch watch(*m_paths, TokenKind::Watcher, quick());
     QVERIFY(watch.start());
     QVERIFY(watch.links().empty());
     QSignalSpy changed(&watch, &CollectorWatch::listChanged);
@@ -381,7 +381,7 @@ void CollectorWatchTest::goesOnWithADamagedList()
     RunningCollector home(folder(u"home"_s), u"Home"_s);
     const KnownCollector known = pairedWith(home, u"Home"_s);
     QVERIFY(store({known}));
-    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    CollectorWatch watch(*m_paths, TokenKind::Watcher, quick());
     QVERIFY(watch.start());
     QTRY_VERIFY(watch.links().front()->isAnswering());
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^the paired collectors: "_s));
@@ -408,7 +408,7 @@ void CollectorWatchTest::readsAgainWhatItCouldNotRead()
                file.setFileTime(time, QFileDevice::FileModificationTime);
     };
     QVERIFY(put(QByteArray(list.size(), ' ')));
-    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    CollectorWatch watch(*m_paths, TokenKind::Watcher, quick());
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^the paired collectors: "_s));
     QVERIFY(!watch.start());
     QVERIFY(watch.links().empty());
@@ -425,7 +425,7 @@ void CollectorWatchTest::tellsWhoIsFollowed()
     const KnownCollector first = pairedWith(home, u"Home"_s);
     const KnownCollector second = pairedWith(laptop, u"Laptop"_s);
     QVERIFY(store({first, second}));
-    CollectorWatch watch(*m_paths, TokenKind::Reporter, quick());
+    CollectorWatch watch(*m_paths, TokenKind::Watcher, quick());
     QVERIFY(watch.start());
     QTRY_VERIFY(watch.current() && watch.links().back()->isAnswering());
     QSignalSpy moved(&watch, &CollectorWatch::currentChanged);
@@ -438,7 +438,7 @@ void CollectorWatchTest::tellsWhoIsFollowed()
     QCOMPARE(moved.size(), 2);
 }
 
-// docs/protocol.md, "Moving to a new primary": Reporter asks for them when /healthz says a greater
+// docs/protocol.md, "Moving to a new primary": Watcher asks for them when /healthz says a greater
 // revision, and keeps them in the list. The UI only reads them there.
 void CollectorWatchTest::keepsTheSecondariesOfEachCollector()
 {
@@ -465,8 +465,8 @@ void CollectorWatchTest::keepsTheSecondariesOfEachCollector()
     QCOMPARE(ui.current()->announcedSuccessors(), machines.successorsRevision());
     QVERIFY(staysFalse([&kept] { return kept().revision > 0; }, 300ms));
 
-    CollectorWatch reporter(*m_paths, TokenKind::Reporter, quick());
-    QVERIFY(reporter.start());
+    CollectorWatch watcher(*m_paths, TokenKind::Watcher, quick());
+    QVERIFY(watcher.start());
     QTRY_COMPARE_WITH_TIMEOUT(kept().revision, machines.successorsRevision(), kLong);
     QCOMPARE(kept().successors, QList{laptop});
     // Which the UI reads.

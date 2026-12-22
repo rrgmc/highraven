@@ -1,10 +1,10 @@
-// Stands in for highraven-reporter in the tests: it takes the events as Reporter does, and writes
+// Stands in for highraven-collector in the tests: it takes the events as Watcher does, and writes
 // their numbers to "recorded" in the data folder. It ends when that folder holds "quit", or by
 // itself after two minutes.
 #include "platform/core/Console.h"
 #include "platform/core/InstanceLock.h"
 #include "platform/core/StartOptions.h"
-#include "reporter/Intake.h"
+#include "watcher/Intake.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -44,11 +44,11 @@ int main(int argc, char *argv[])
     const QCoreApplication application(argc, argv);
     const StartOptions options = StartOptions::parse(programArguments(argc, argv));
     const AppPaths paths(options.dataFolder);
-    InstanceLock lock(paths, App::Reporter);
+    InstanceLock lock(paths, App::Watcher);
     if (lock.take() != InstanceLock::Result::Taken)
         return 0;
     FileSink sink(paths);
-    Intake intake(paths, sink, {.port = paths.ports().reporter});
+    Intake intake(paths, sink, {.port = paths.ports().watcher});
     sink.intake = &intake;
     QString error;
     if (!intake.start(&error))

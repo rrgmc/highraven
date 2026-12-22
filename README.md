@@ -2,7 +2,7 @@
 
 A desktop dashboard of every AI coding session running across several computers: which ones are working, which are waiting for me, which are done, and what each is about.
 
-Every machine runs a small resident app, Reporter, fed by the hooks of Claude Code, OpenAI Codex and Google Antigravity. It reports to one or more collectors, and a Qt desktop app shows what they hold, as dashboards made of panels. Other agents (Gemini CLI, Cursor) are planned.
+Every machine runs a small resident app, the collector, fed by the hooks of Claude Code, OpenAI Codex and Google Antigravity. One of them, the primary, keeps the sessions of all, and a Qt desktop app shows what it holds, as dashboards made of panels. Other agents (Gemini CLI, Cursor) are planned.
 
 Status: early, with no release yet. It works for Claude Code on Windows and macOS, and is still being tried out; Codex and Antigravity are new, and were tried on Windows only. The packages for Linux are new too, and not yet tried on a real desktop. [docs/install.md](docs/install.md) says how to install it. To work on it, start at [docs/README.md](docs/README.md): the design is in [docs/design.md](docs/design.md), and the order of work in [docs/milestones.md](docs/milestones.md).
 

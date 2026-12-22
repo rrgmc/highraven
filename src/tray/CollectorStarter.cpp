@@ -298,7 +298,7 @@ void CollectorStarter::launch()
     m_endedBecause.clear();
     m_process = new QProcess(this);
     m_process->setProgram(m_options.program.isEmpty() ? programFile(kProgram) : m_options.program);
-    m_process->setArguments(m_paths.arguments() << u"run"_s);
+    m_process->setArguments(m_paths.arguments() << u"run"_s << u"storing"_s);
     m_process->setProcessEnvironment(environmentWithoutSession());
     m_process->setStandardInputFile(QProcess::nullDevice());
     m_process->setStandardOutputFile(QProcess::nullDevice());

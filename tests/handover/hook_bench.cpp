@@ -1,4 +1,4 @@
-// Measures the hand-over with the real hook and Reporter's receiving side: how long an event takes
+// Measures the hand-over with the real hook and Watcher's receiving side: how long an event takes
 // from the start of the hook's process to its arrival, and how long the process lives.
 //
 //     hook_bench [hooks for each line, 200 by default]
@@ -30,7 +30,7 @@ void print(const char *what, QList<qint64> times)
                 at(0.99), static_cast<long long>(times.last()));
 }
 
-// Waits in a real event loop, as Reporter does, until something quits it. False, with a line that
+// Waits in a real event loop, as Watcher does, until something quits it. False, with a line that
 // says so, when nothing does for longer than the 30 s between two looks at the spool.
 bool wait(QEventLoop &loop, const char *what)
 {
@@ -46,8 +46,8 @@ bool measure(const char *title, int count, int together, qsizetype size, bool li
 {
     const HookCopy copy;
     RecordingSink sink;
-    // The hook sends only while Reporter's lock is held.
-    InstanceLock lock(copy.paths(), App::Reporter);
+    // The hook sends only while Watcher's lock is held.
+    InstanceLock lock(copy.paths(), App::Watcher);
     if (listening && lock.take() != InstanceLock::Result::Taken)
         return false;
     Intake intake(copy.paths(), sink, {});
@@ -138,6 +138,6 @@ int main(int argc, char *argv[])
     const bool done = measure("one at a time, 2 KB", count, 1, 2000, true) &&
                       measure("one at a time, 100 KB", count, 1, 100000, true) &&
                       measure("four at a time, 2 KB", count, 4, 2000, true) &&
-                      measure("no Reporter, 2 KB", count, 1, 2000, false);
+                      measure("no Watcher, 2 KB", count, 1, 2000, false);
     return done ? 0 : 1;
 }

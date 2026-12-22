@@ -1,8 +1,8 @@
 #pragma once
 
 #include "platform/core/AppPaths.h"
-#include "reporter/AgentSetup.h"
-#include "reporter/Aside.h"
+#include "watcher/AgentSetup.h"
+#include "watcher/Aside.h"
 
 #include <QDialog>
 

@@ -77,7 +77,7 @@ qint64 MachineStore::add(const Row &row)
         .run(u"INSERT INTO machines (name, reporter_token, ui_token, local, paired_at, last_heard,"
              " secondary, collector_token, revoked_collector_token, collector_name,"
              " collector_fingerprint) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"_s,
-             {row.name, row.reporterToken.toString(), row.uiToken.toString(), row.isLocal,
+             {row.name, row.watcherToken.toString(), row.uiToken.toString(), row.isLocal,
               timeToText(row.pairedAt), timeToText(row.lastHeard), row.secondary,
               textOf(row.collectorToken), textOf(row.revokedCollectorToken), nameOf(row.collector),
               fingerprintOf(row.collector)})
@@ -141,7 +141,7 @@ void MachineStore::setPrimaryMachines(const SuccessorMachines &machines)
         m_store.run(u"INSERT INTO primary_machines (name, reporter_token, ui_token, local,"
                     " secondary, collector_name, collector_fingerprint)"
                     " VALUES (?, ?, ?, ?, ?, ?, ?)"_s,
-                    {machine.name, machine.reporterToken.toString(), machine.uiToken.toString(),
+                    {machine.name, machine.watcherToken.toString(), machine.uiToken.toString(),
                      machine.isLocal, machine.mayBeSecondary, nameOf(machine.collector),
                      fingerprintOf(machine.collector)});
     }

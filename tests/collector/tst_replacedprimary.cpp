@@ -59,12 +59,12 @@ public:
     Laptop(const TestServer &home, const QByteArray &token)
     {
         QString error;
-        if (!ensurePrivateFolder(m_paths.dataFolder(App::Reporter), &error))
+        if (!ensurePrivateFolder(m_paths.dataFolder(App::Watcher), &error))
             qFatal("%s", qPrintable(error));
         KnownCollector known;
         known.id = TestServer::identity().fingerprint();
         known.name = u"Home"_s;
-        known.reporterToken = "reporter-token";
+        known.watcherToken = "watcher-token";
         known.uiToken = "ui-token";
         known.collectorToken = token;
         known.last = HostPort{u"127.0.0.1"_s, home.server.port()};

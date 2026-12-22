@@ -14,10 +14,10 @@ PACKAGE=$2
 IDENTITY=$3
 SOURCE=$(dirname "$0")/installer
 IDENTIFIER=com.rangelreale.highraven
-INFO="$FOLDER/High Raven Reporter.app/Contents/Info.plist"
+INFO="$FOLDER/High Raven Collector.app/Contents/Info.plist"
 VERSION=$(plutil -extract CFBundleShortVersionString raw "$INFO")
 SYSTEM=$(plutil -extract LSMinimumSystemVersion raw "$INFO")
-ARCHITECTURES=$(lipo -archs "$FOLDER/High Raven Reporter.app/Contents/MacOS/highraven-hook" |
+ARCHITECTURES=$(lipo -archs "$FOLDER/High Raven Collector.app/Contents/MacOS/highraven-hook" |
     xargs | tr ' ' ',')
 
 WORK=$(mktemp -d)
@@ -56,7 +56,7 @@ only_scripts() { # <component>
 }
 
 mkdir -p "$WORK/roots/main/Applications" "$WORK/roots/main/Library/Application Support/High Raven"
-cp -R "$FOLDER/High Raven.app" "$FOLDER/High Raven Reporter.app" "$WORK/roots/main/Applications/"
+cp -R "$FOLDER/High Raven.app" "$FOLDER/High Raven Collector.app" "$WORK/roots/main/Applications/"
 uninstall="$WORK/roots/main/Library/Application Support/High Raven/Uninstall High Raven.command"
 cp "$SOURCE/uninstall.command" "$uninstall"
 chmod 755 "$uninstall"
@@ -64,7 +64,7 @@ chmod 755 "$uninstall"
 scripts main
 files main --scripts "$WORK/scripts/main"
 only_scripts start-ui
-only_scripts start-reporter
+only_scripts start-collector
 only_scripts finish
 
 sed -e "s/@VERSION@/$VERSION/" -e "s/@SYSTEM@/$SYSTEM/" -e "s/@ARCHITECTURES@/$ARCHITECTURES/" \

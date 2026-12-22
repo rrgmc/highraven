@@ -45,7 +45,7 @@ struct Successors {
 struct SuccessorMachines {
     struct Machine {
         QString name;
-        TokenHash reporterToken;
+        TokenHash watcherToken;
         TokenHash uiToken;
         bool isLocal = false;                 // the primary's own computer
         bool mayBeSecondary = false;          // its collector may be a secondary now

@@ -72,7 +72,7 @@ public:
     static QString howKnown(const Session &session, Time now);
     // What its agent cannot report, in words: "the context window". Empty when it never said.
     static QStringList notReported(const Session &session);
-    // What Reporter cannot read of it, in words: "the task list". Empty when all is well.
+    // What Watcher cannot read of it, in words: "the task list". Empty when all is well.
     static QStringList unreadable(const Session &session);
 
     // What it works on now: the step in progress of its agent's list, or null.

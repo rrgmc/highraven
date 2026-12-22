@@ -87,17 +87,17 @@ public:
             !writePrivateFile(m_paths.configFile(App::Collector), QJsonDocument(config).toJson(),
                               &error))
             qFatal("cannot configure the secondary: %s", qPrintable(error));
-        // Its computer's name, as the primary has it, and its Reporter names the sessions' machine.
-        if (!ensurePrivateFolder(m_paths.dataFolder(App::Reporter), &error) ||
-            !writePrivateFile(m_paths.configFile(App::Reporter),
+        // Its computer's name, as the primary has it, and its Watcher names the sessions' machine.
+        if (!ensurePrivateFolder(m_paths.dataFolder(App::Watcher), &error) ||
+            !writePrivateFile(m_paths.configFile(App::Watcher),
                               QJsonDocument(QJsonObject{{"machine"_L1, "laptop"_L1}}).toJson(),
                               &error))
-            qFatal("cannot configure the secondary's Reporter: %s", qPrintable(error));
+            qFatal("cannot configure the secondary's Watcher: %s", qPrintable(error));
         putTestIdentity(m_paths.dataFolder(App::Collector), u"secondary"_s);
         KnownCollector known;
         known.id = primary;
         known.name = u"Home"_s;
-        known.reporterToken = "reporter-token";
+        known.watcherToken = "watcher-token";
         known.uiToken = "ui-token";
         known.collectorToken = token;
         known.last = HostPort{u"127.0.0.1"_s, port};
@@ -131,7 +131,7 @@ public:
         return done;
     }
 
-    // This computer moves from its primary to `to`, as Reporter does after its user's yes
+    // This computer moves from its primary to `to`, as Watcher does after its user's yes
     // (docs/protocol.md, "A computer moving").
     bool move(const Fingerprint &from, const KnownCollector &to) const
     {
@@ -258,7 +258,7 @@ KnownCollector newPrimary(const TestServer &laptop, const QByteArray &token)
     KnownCollector known;
     known.id = testIdentity(u"new primary"_s).fingerprint();
     known.name = u"Laptop"_s;
-    known.reporterToken = "new-reporter-token";
+    known.watcherToken = "new-watcher-token";
     known.uiToken = "new-ui-token";
     known.collectorToken = token;
     known.last = HostPort{u"127.0.0.1"_s, laptop.server.port()};

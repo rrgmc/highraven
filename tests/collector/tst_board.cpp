@@ -72,7 +72,7 @@ private slots:
     void categorizes();
     void refusesOddCategories();
     void namesAccounts();
-    void anOlderReportersLabel();
+    void anOlderWatchersLabel();
     void deletingACategoryFollowsTheProjectAgain();
     void prunesWithoutChangingTheSessions();
     void ignoresWhatIsOlderThanTheLog();
@@ -793,14 +793,14 @@ void BoardTest::namesAccounts()
     board->setAccountName(work, QString(64, u'x'));
 }
 
-void BoardTest::anOlderReportersLabel()
+void BoardTest::anOlderWatchersLabel()
 {
     Script s(u"s1"_s);
     TestBoard board;
     board->apply({s.turn(kNoon)});
     QCOMPARE(board->session(s.key()).account, u"work"_s);
     QCOMPARE(board->accounts(), QList<Account>());
-    // Then that Reporter is updated, in the middle of the session.
+    // Then that Watcher is updated, in the middle of the session.
     Event event = s.turnEnd(kNoon + 1min);
     event.account.clear();
     event.accountId = u"0a1b"_s;

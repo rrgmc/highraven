@@ -80,9 +80,9 @@ void MachinesTest::givesEachTokenItsRights()
     Machines machines(board.store(), noon);
     QVERIFY(machines.accessOf("Bearer ", true).isNone());
     machines.add(paired(u"laptop"_s));
-    const Access reporter = machines.accessOf("Bearer r-laptop", false);
-    QVERIFY(reporter.sendEvents && reporter.readNotices);
-    QVERIFY(!reporter.everything && !reporter.openPairing);
+    const Access watcher = machines.accessOf("Bearer r-laptop", false);
+    QVERIFY(watcher.sendEvents && watcher.readNotices);
+    QVERIFY(!watcher.everything && !watcher.openPairing);
     const Access ui = machines.accessOf("Bearer u-laptop", true);
     QVERIFY(ui.sendEvents && ui.readNotices && ui.everything);
     QVERIFY(!ui.openPairing); // also from the same computer
@@ -217,7 +217,7 @@ void MachinesTest::listsAndRemovesThemOverTheApi()
     QCOMPARE(server.machines.list().size(), 1);
 
     QNetworkRequest request = server.request(u"/machines"_s);
-    request.setRawHeader("Authorization", "Bearer " + kReporterToken.toUtf8());
+    request.setRawHeader("Authorization", "Bearer " + kWatcherToken.toUtf8());
     QCOMPARE(server.send("GET", request, {}).status, 403);
 }
 
@@ -237,7 +237,7 @@ void MachinesTest::letsAMachineLeave()
 void MachinesTest::letsOnlyTheOwnerOpenPairing()
 {
     TestServer server;
-    for (const QString &token : {kToken, kReporterToken}) {
+    for (const QString &token : {kToken, kWatcherToken}) {
         for (const QByteArray &method : {QByteArray("GET"), QByteArray("POST")}) {
             QNetworkRequest request = server.request(u"/pairing"_s);
             request.setRawHeader("Authorization", "Bearer " + token.toUtf8());

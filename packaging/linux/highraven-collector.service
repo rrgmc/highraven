@@ -9,7 +9,8 @@
 Description=High Raven collector
 
 [Service]
-# Where the archive was unpacked. %h is the home folder.
+# Where the archive was unpacked. %h is the home folder. It keeps the sessions of the computers that
+# report to it, and watches the agents of this one if there are any (`highraven-collector role`).
 ExecStart=%h/highraven-collector/highraven-collector run
 Environment=LANG=C.UTF-8
 # After a crash only: `highraven-collector stop` lasts. The delays grow with systemd 254 or newer,

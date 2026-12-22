@@ -9,7 +9,7 @@
 namespace highraven
 {
 
-// "autostart on|off|status", the same for Reporter and the collector.
+// "autostart on|off|status", the same for Watcher and the collector.
 //
 // The running program does it when there is one, asked through its channel: a session of an agent's
 // desktop app sees a registry of its own on Windows (docs/platforms.md), where an entry would help

@@ -13,7 +13,7 @@ namespace highraven
 {
 
 // The collectors that this computer is paired with, the main one first: which that is, the
-// addresses that discovery cannot find, connecting to one more, and taking one off. Reporter and
+// addresses that discovery cannot find, connecting to one more, and taking one off. Watcher and
 // the UI share the list, so a change counts for both.
 class CollectorsDialog : public QDialog
 {

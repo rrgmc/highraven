@@ -20,7 +20,7 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
-// The longest texts that are kept, in characters, so that a broken Reporter cannot bloat the log.
+// The longest texts that are kept, in characters, so that a broken Watcher cannot bloat the log.
 constexpr qsizetype kMaxId = 200;
 constexpr qsizetype kMaxWord = 100; // a version, an event's name, a reason, a machine
 constexpr qsizetype kMaxPath = 1000;

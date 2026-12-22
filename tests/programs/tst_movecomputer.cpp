@@ -71,7 +71,7 @@ PinnedAnswer healthOf(const CollectorProgram &collector, const KnownCollector &k
 {
     PinnedClient client(known.id);
     client.setAddress(u"127.0.0.1"_s, collector.port());
-    client.setToken(known.reporterToken);
+    client.setToken(known.watcherToken);
     client.setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
     PinnedAnswer answer;
     QEventLoop loop;
@@ -115,7 +115,7 @@ QStringList namesIn(const QJsonArray &machines)
 } // namespace
 
 // Waits with support/Wait.h's QTRY_*, and once the limit is over says why, with what the desk's
-// Reporter says of itself and has logged.
+// Watcher says of itself and has logged.
 #define WAIT_UNTIL(condition, limit)                                                               \
     QTRY_VERIFY2_WITH_TIMEOUT(condition, ("in vain\n" + storyOf(desk)).constData(), limit)
 
@@ -168,7 +168,7 @@ void MoveComputerTest::movesAfterOneYes()
     WAIT_UNTIL(home.ask("GET", "/successors")["successors"_L1].toArray().size() == 1, 60000);
     step("a secondary that Home names");
 
-    // The desk's Reporter, which hears of it from Home.
+    // The desk's Watcher, which hears of it from Home.
     QVERIFY(desk.command({u"start"_s})->run());
     desk.work(u"one"_s);
     WAIT_UNTIL(home.events() == QStringList{u"one"_s}, 30000);

@@ -1,14 +1,23 @@
 #!/bin/sh
 # Ends what runs, so that no program goes on with half of another version, and notes what is to start
-# afterwards: what ran, and what was not there before. The collector's own app of 0.4.0 goes: when it
-# ran, the headless collector in Reporter's app takes its place (finish). Where it ran or started at
-# sign-in, Reporter's app takes it over now rather than at some later start: its first start makes
-# the collector the primary, takes the old entry at sign-in away and makes its own.
+# afterwards: what ran, and what was not there before.
+#
+# Before 0.6.0 the collector was a part of the app High Raven Reporter, which goes. In 0.4.0 it had
+# an app of its own as well, under the name of today's: when that ran, a headless collector takes its
+# place ("storing", in finish). Where it ran or started at sign-in, the app of today takes it over
+# now rather than at some later start: its first start makes this Mac the primary.
 
 . "$(dirname "$0")/common.sh"
 
 mkdir -p "/Library/Application Support/High Raven"
 : > "$TO_START"
+
+# The first prerelease had the apps in a folder of their own.
+OLD=
+for folder in "$APPS" "$APPS/High Raven"; do
+    [ ! -d "$folder/High Raven Reporter.app" ] || OLD=1
+done
+runs() { is_running "$APPS/$1" || is_running "$APPS/High Raven/$1"; }
 
 stop() { # <app without .app> <program> <command>
     program="$1.app/Contents/MacOS/$2"
@@ -25,21 +34,25 @@ stop() { # <app without .app> <program> <command>
     sleep 1
 }
 
-old_collector() { # ran, or starts at sign-in
-    grep -qx collector "$TO_START" ||
-        [ -f "$(user_home)/Library/LaunchAgents/com.rangelreale.highraven.collector.plist" ]
+starts_at_sign_in() { # the collector's own app of 0.4.0
+    [ -f "$(user_home)/Library/LaunchAgents/com.rangelreale.highraven.collector.plist" ]
 }
 
 if has_user; then
-    for what in collector reporter ui; do # the collector first, as the others look for it
-        name=$(name_of "$what")
-        if is_running "$APPS/$name" || is_running "$APPS/High Raven/$name" ||
-            { [ "$what" != collector ] && [ ! -d "$APPS/$name.app" ]; } ||
-            { [ "$what" = reporter ] && old_collector; }; then
-            echo "$what" >> "$TO_START"
+    if [ -n "$OLD" ]; then
+        if runs "High Raven Collector"; then # it first, as the others look for it
+            printf '%s\n' storing collector >> "$TO_START"
+        elif runs "High Raven Reporter" || starts_at_sign_in ||
+            [ ! -d "$APPS/High Raven Reporter.app" ]; then
+            echo collector >> "$TO_START"
         fi
-    done
-    # The first prerelease had the apps in a folder of their own.
+        echo old >> "$TO_START"
+    elif runs "High Raven Collector" || [ ! -d "$APPS/High Raven Collector.app" ]; then
+        echo collector >> "$TO_START"
+    fi
+    if runs "High Raven" || [ ! -d "$APPS/High Raven.app" ]; then
+        echo ui >> "$TO_START"
+    fi
     for folder in "$APPS" "$APPS/High Raven"; do
         stop "$folder/High Raven" highraven quit
         stop "$folder/High Raven Reporter" highraven-reporter stop
@@ -47,10 +60,12 @@ if has_user; then
     done
 fi
 
-rm -rf "$APPS/High Raven Collector.app"
-# The receipts of the collector's parts of 0.4.0, where there are any.
+if [ -n "$OLD" ]; then
+    rm -rf "$APPS/High Raven Reporter.app" "$APPS/High Raven Collector.app"
+fi
+# The receipts of parts that are gone, where there are any.
 receipts=$(pkgutil --pkgs 2> /dev/null || true)
-for receipt in com.rangelreale.highraven.collector com.rangelreale.highraven.startcollector; do
+for receipt in com.rangelreale.highraven.collector com.rangelreale.highraven.startreporter; do
     if printf '%s\n' "$receipts" | grep -qx "$receipt"; then
         pkgutil --forget "$receipt" > /dev/null 2>&1 || true
     fi

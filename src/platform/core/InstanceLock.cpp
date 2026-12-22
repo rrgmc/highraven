@@ -10,7 +10,7 @@ namespace highraven
 namespace
 {
 
-// A hook looks whether Reporter runs by trying its lock, and holds it for some microseconds then
+// A hook looks whether Watcher runs by trying its lock, and holds it for some microseconds then
 // (hook/HookSystem.h). So a lock that is taken is tried again for a moment.
 constexpr int kTries = 10;
 constexpr unsigned long kPauseMs = 5;
@@ -19,6 +19,11 @@ constexpr unsigned long kPauseMs = 5;
 
 InstanceLock::InstanceLock(const AppPaths &paths, App app)
     : m_folder(paths.dataFolder(app)), m_file(paths.lockFile(app))
+{
+}
+
+InstanceLock::InstanceLock(const QString &folder)
+    : m_folder(folder), m_file(folder + QStringLiteral("/instance.lock"))
 {
 }
 

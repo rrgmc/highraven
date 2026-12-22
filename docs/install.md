@@ -1,19 +1,19 @@
 # Installing High Raven
 
-The installers for Windows and macOS and the archives for Linux are the files of a [release](https://github.com/rrgmc/highraven/releases). The installer for macOS is signed and notarised, the one for Windows is not signed yet. For Linux there are [three archives](#linux-and-wsl), and the collector also comes as a [container](#the-collector-in-a-container).
+The installers for Windows and macOS and the archives for Linux are the files of a [release](https://github.com/rrgmc/highraven/releases). The installer for macOS is signed and notarised, the one for Windows is not signed yet. For Linux there are [two archives](#linux-and-wsl), and the collector also comes as a [container](#the-collector-in-a-container).
 
 ## Windows
 
 Windows 10 (version 1809) or newer, 64 bits.
 
 1. Start `highraven-<version>-windows-x64.exe`. SmartScreen warns about a program that it does not know: choose **More info**, then **Run anyway**.
-2. The collector is always installed, and Reporter's app runs it where its settings say so: on the computer that is always on, which is also the one when there is only one, choose **Primary** on the page **Collector** of Reporter's settings.
+2. Every computer gets a collector, with an icon beside the clock. It watches the agents of its computer, and sends their sessions to the **primary** collector, which keeps those of all. On the computer that is always on, which is also the one when there is only one, choose **Primary** on the page **Role** of the collector's settings. The others stay at **Sends only**.
 3. Leave **Start High Raven when I sign in** ticked: notifications show only while it runs. It starts without its window, beside the clock.
 4. On the last page, leave **Start High Raven** ticked. When the collector starts for the first time, Windows asks whether other computers may reach it. Allow it on private networks, or only this computer's own sessions will show: until somebody answers, other computers get no answer at all. The setup cannot allow it for you, as that needs an administrator.
 
 It installs for your user alone, in `%LOCALAPPDATA%\Programs\HighRaven`, and needs no administrator. Start it from Explorer or from a terminal of your own, not from a session of the Claude Desktop app, whose programs [see folders and a registry of their own](platforms.md).
 
-To upgrade, start the setup of the new version. It stops what runs, keeps your choices, and starts Reporter and the collector again. Sessions go on, and their events wait until then. The window opens again when you press **Finish** with **Start High Raven** ticked. Up to version 0.3 Reporter showed the notifications; now High Raven does, so turn on **Start High Raven when I sign in** in its settings after that upgrade. Up to version 0.4 the collector had an app of its own: where it ran or started at sign-in, Reporter's app takes it over, and Windows asks once more about other computers, as for a new program.
+To upgrade, start the setup of the new version. It stops what runs, keeps your choices, and starts it again. Sessions go on, and their events wait until then. The window opens again when you press **Finish** with **Start High Raven** ticked. Up to version 0.3 the icon showed the notifications; now High Raven does, so turn on **Start High Raven when I sign in** in its settings after that upgrade. Up to version 0.5 a part of the collector was called Reporter: see [From Reporter](#from-reporter).
 
 The collector can also run as a [Windows service](#the-collector-as-a-windows-service), with nobody signed in.
 
@@ -21,9 +21,9 @@ To remove it, use **Settings > Apps**. That takes the hooks out of the settings 
 
 ### The collector as a Windows service
 
-For a computer that is always on, where nobody may be signed in. Install High Raven first, and leave the collector **Off** on the page **Collector** of Reporter's settings. Then open a terminal with **Run as administrator**:
+For a computer that is always on, where nobody may be signed in. Install High Raven first, and leave **Sends only** on the page **Role** of the collector's settings. Then open a terminal with **Run as administrator**:
 
-1. With a collector that you use already, choose **Off** there, which stops it, and move it, so that the computers stay paired:
+1. With a collector that you use already, choose **Sends only** there, which stops it, and move it, so that the computers stay paired:
 
    ```powershell
    & "$env:LOCALAPPDATA\Programs\HighRaven\highraven-collector.exe" service install --move-data
@@ -39,11 +39,11 @@ After an upgrade of High Raven, give `service install` again, which the setup re
 macOS 13 or newer, Apple silicon or Intel.
 
 1. Open `highraven-<version>-macos.pkg`. It asks for an administrator's password, as it installs in `/Applications`.
-2. The collector is inside High Raven Reporter, which runs it where its settings say so: on the computer that is always on, which is also the one when there is only one, choose **Primary** on the page **Collector** of Reporter's settings.
+2. Every computer gets a collector, High Raven Collector, with an icon in the menu bar. It watches the agents of its computer, and sends their sessions to the **primary** collector, which keeps those of all. On the computer that is always on, which is also the one when there is only one, choose **Primary** on the page **Role** of the collector's settings. The others stay at **Sends only**.
 3. Leave **Start High Raven when I sign in** ticked: notifications show only while it runs. It starts without its window, in the menu bar.
 4. High Raven starts. Allow its notifications, and the connections to the local network.
 
-To upgrade, open the new one. It stops what runs, keeps your choices, and starts it again. What starts at sign-in is changed in the settings of each app. Up to version 0.4 the collector had an app of its own, which the upgrade removes: where it ran or started at sign-in, Reporter's app takes it over. After an upgrade from version 0.3 or older, turn it on for High Raven, which now shows the notifications in place of Reporter.
+To upgrade, open the new one. It stops what runs, keeps your choices, and starts it again. What starts at sign-in is changed in the settings of each app. After an upgrade from version 0.3 or older, turn it on for High Raven, which now shows the notifications. Up to version 0.5 a part of the collector was called Reporter: see [From Reporter](#from-reporter).
 
 To remove it, open **Uninstall High Raven** in the folder `/Library/Application Support/High Raven`. In the Finder, **Go > Go to Folder…** takes you there. It takes the hooks out of the settings of Claude Code, Codex and Antigravity, and the apps out of the sign-in entries first. Without that, every session shows an error for the missing program, so do not just drag the apps to the Trash.
 
@@ -51,13 +51,22 @@ What High Raven has stored stays in `.highraven` in your home folder: delete tha
 
 ## Linux and WSL
 
-There are three archives. Each is a folder that runs from your home folder and needs no administrator:
+There are two archives. Each is a folder that runs from your home folder and needs no administrator:
 
 | Archive | For |
 |---|---|
 | `highraven-<version>-linux-x86_64.tar.gz` | a computer with a desktop: all the apps |
-| `highraven-reporter-<version>-linux-x86_64.tar.gz` | a server or WSL where sessions run: Reporter and the hook, with no window, no icon and no collector. It sends to a collector on another computer. In WSL, that can be the collector of its Windows |
-| `highraven-collector-<version>-linux-x86_64.tar.gz` | a server that is always on: the collector, with no window and no icon |
+| `highraven-collector-<version>-linux-x86_64.tar.gz` | a server or WSL: the collector and the hook, with no window and no icon |
+
+The collector has two parts, and each runs only where it is wanted:
+
+| The computer | What its collector does | How |
+|---|---|---|
+| has agents, and another computer keeps the sessions | watches the agents, and sends | [`role off`](#the-collector-where-agents-run) |
+| keeps the sessions, and has no agents | stores them, and watches nothing | [nothing to set](#the-collector-on-a-server): it has no hooks |
+| both | both | `role primary`, and the hooks |
+
+`highraven-collector role` says what it does. `run`, `start`, `stop` and `status` are about all of it, and `run storing` or `run watching`, for example, about one part.
 
 They need 64 bits (x86-64) and glibc 2.34: Ubuntu 22.04, Debian 12, RHEL or AlmaLinux 9, Fedora 35, or newer. Qt itself asks for that. They bring Qt, ICU, Brotli and, without a window, GLib. What gets security updates comes from the system: OpenSSL 3, Kerberos and D-Bus. Most systems have them. If not, the installation names what is missing and changes nothing, and an administrator can add it:
 
@@ -67,35 +76,36 @@ sudo dnf install openssl-libs krb5-libs dbus-libs          # RHEL, Fedora up to 
 sudo dnf install openssl3-libs krb5-libs dbus-libs         # Fedora 45, whose own OpenSSL is 4
 ```
 
-### Reporter in WSL or on a server
+### The collector where agents run
 
 1. Unpack it in your home folder, and install it:
 
    ```sh
-   tar -xzf highraven-reporter-<version>-linux-x86_64.tar.gz -C ~
-   sh ~/highraven-reporter/install.sh
+   tar -xzf highraven-collector-<version>-linux-x86_64.tar.gz -C ~
+   sh ~/highraven-collector/install.sh
    ```
 
-2. In WSL, give it a name of its own, as it has the host name of its Windows and both would show as one. Do this before it is paired, in `~/.highraven/reporter/config.json`:
+2. Another computer keeps the sessions, so this one only sends: `~/highraven-collector/highraven-collector role off`. In WSL, that other one can be the collector of its Windows.
+3. In WSL, give it a name of its own, as it has the host name of its Windows and both would show as one. Do this before it is paired, in `~/.highraven/watcher/config.json`:
 
    ```sh
-   mkdir -p -m 700 ~/.highraven ~/.highraven/reporter
-   echo '{"machine": "laptop-wsl"}' > ~/.highraven/reporter/config.json
+   mkdir -p -m 700 ~/.highraven ~/.highraven/watcher
+   echo '{"machine": "laptop-wsl"}' > ~/.highraven/watcher/config.json
    ```
 
    When the file is there already, add `machine` to it.
-3. Start it, and pair it. `pair` lists the collectors that it finds. Give the address when the list is empty, as it can be in WSL and on a server: `pair 192.0.2.10`. Open the collector for pairing first, as under [More computers](#more-computers).
+4. Start it, and connect it. `connect` lists the collectors that it finds. Give the address when the list is empty, as it can be in WSL and on a server: `connect 192.0.2.10`. Open the collector for pairing first, as under [More computers](#more-computers).
 
    ```sh
-   ~/highraven-reporter/highraven-reporter start
-   ~/highraven-reporter/highraven-reporter pair
+   ~/highraven-collector/highraven-collector start
+   ~/highraven-collector/highraven-collector connect
    ```
 
-4. Put the hooks into each config folder of Claude Code: `~/highraven-reporter/highraven-reporter install --dir ~/.claude`. For Codex it is `install --agent codex`, and [a step in Codex itself](#the-hooks). For Antigravity it is `install --agent antigravity`.
+5. Put the hooks into each config folder of Claude Code: `~/highraven-collector/highraven-collector install --dir ~/.claude`. For Codex it is `install --agent codex`, and [a step in Codex itself](#the-hooks). For Antigravity it is `install --agent antigravity`.
 
-Leave the folder where it is: the hooks hold its path. After moving it, do step 4 again.
+Leave the folder where it is: the hooks hold its path. After moving it, do step 5 again.
 
-**Nothing starts at sign-in,** in WSL or on a server, and nothing has to: the first hook of a session starts Reporter. `autostart on` is for the version with an icon, and says so here. When the system ends Reporter, as WSL does when it shuts down and some servers do when you sign out, the next hook starts it again. Events that were not sent wait on the disk until then.
+**Nothing starts at sign-in,** in WSL or on a server, and nothing has to: the first hook of a session starts the collector. `autostart on` is for the version with an icon, and says so here. When the system ends the collector, as WSL does when it shuts down and some servers do when you sign out, the next hook starts it again. Events that were not sent wait on the disk until then.
 
 ### The apps on a desktop
 
@@ -104,7 +114,7 @@ tar -xzf highraven-<version>-linux-x86_64.tar.gz -C ~
 sh ~/highraven/install.sh
 ```
 
-That also puts **High Raven** and **High Raven Reporter** into your own menu. Start Reporter, and on the computer that is always on choose **Primary** on the page **Collector** of its settings: Reporter's app then runs the collector. Start High Raven too. Whether they start when you sign in is in the settings of each. High Raven shows the notifications, so let it start too. GNOME shows such icons only with an extension. Without one, closing High Raven's window ends it, and `~/highraven/highraven autostart on` and `~/highraven/highraven-reporter autostart on` do the same. After moving the folder, run `install-desktop.sh` in it, and put the [hooks](#the-hooks) in again.
+That also puts **High Raven** and **High Raven Collector** into your own menu. Start the collector, and on the computer that is always on choose **Primary** on the page **Role** of its settings. Start High Raven too. Whether they start when you sign in is in the settings of each. High Raven shows the notifications, so let it start too. GNOME shows such icons only with an extension. Without one, closing High Raven's window ends it, and `~/highraven/highraven autostart on` and `~/highraven/highraven-collector autostart on` do the same. After moving the folder, run `install-desktop.sh` in it, and put the [hooks](#the-hooks) in again.
 
 A desktop nearly always has what the windows need. When one does not open, install these on Debian and Ubuntu:
 
@@ -152,13 +162,14 @@ docker exec -it highraven-collector highraven-collector pair
 - `-e TZ=Europe/Lisbon` sets the time zone, for the hours of a day.
 - Its health is what `highraven-collector status` says. Stopping it takes a second or two and closes the database.
 - To upgrade, `docker pull` the new image, remove the container, and run it again with the same volume.
+- It only stores: a container sees no agents, so nothing for them runs in it.
 - It belongs in your own network or a private one such as Tailscale, never on an open port of the internet.
 
 ### Upgrading and removing
 
-To upgrade, unpack the new version and run its `install.sh`, as the first time. Unpacking changes nothing that is in use. `install.sh` then stops what runs, replaces it and starts it again, also the service of the collector, and a Reporter that you had stopped stays stopped. Up to version 0.4 the desktop's collector had an app of its own: where it ran or started at sign-in, Reporter's app takes it over. Sessions go on, and their events wait until then.
+To upgrade, unpack the new version and run its `install.sh`, as the first time. Unpacking changes nothing that is in use. `install.sh` then stops what runs, replaces it and starts it again, also the service of the collector, and a collector that you had stopped stays stopped. Sessions go on, and their events wait until then.
 
-To remove it, run `uninstall.sh` in its folder, such as `sh ~/highraven-reporter/uninstall.sh`. It takes the hooks out of the settings of Claude Code, Codex and Antigravity first, and the programs out of the menu. For the service of the collector, do this before:
+To remove it, run `uninstall.sh` in its folder, such as `sh ~/highraven-collector/uninstall.sh`. It takes the hooks out of the settings of Claude Code, Codex and Antigravity first, and the programs out of the menu. For the service of the collector, do this before:
 
 ```sh
 systemctl --user disable --now highraven-collector
@@ -167,11 +178,27 @@ rm ~/.config/systemd/user/highraven-collector.service
 
 What High Raven has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
 
+## From Reporter
+
+Up to version 0.5, the part that watches the agents was called Reporter, and had programs, a folder and an icon of its own name. Now it is all the collector. The upgrade does this by itself:
+
+- the folder `.highraven/reporter` becomes `.highraven/watcher`, so every computer stays paired and nothing that waits is lost;
+- the entry at sign-in, the hooks and `/highraven-summary` name the new program;
+- where version 0.4 or older had the collector as an app of its own, which ran or started at sign-in, this computer becomes the primary.
+
+What is left to you:
+
+- **Scripts, and rules of an agent that allow a command:** `highraven-reporter` is now `highraven-collector`, with the same commands. Only `highraven-reporter pair` has another name, `highraven-collector connect`, as `highraven-collector pair` lets another computer in.
+- **macOS** may ask again for the local network, and lists the app under its new name.
+- **Windows** may ask again whether other computers may reach it.
+- **On Linux**, unpack `highraven-collector` in place of `highraven-reporter`. It takes over from the old folder beside it, and says when that can be deleted. Codex asks to trust its hooks once more, as their path has changed.
+- **All computers need not be upgraded at once.** An older one goes on sending to a newer one, and the other way round.
+
 ## The hooks
 
-Reporter hears of the sessions once its hooks are in the agent's settings. Each account of Claude Code has a config folder of its own, such as `.claude` in your home folder, and each needs them once.
+The collector hears of the sessions once its hooks are in the agent's settings. Each account of Claude Code has a config folder of its own, such as `.claude` in your home folder, and each needs them once.
 
-1. Choose **Settings…** in the menu of Reporter's icon, and then **Coding Agents**. The window also opens by itself when Reporter starts for the first time, and when the hooks have to be put right, as after moving the apps.
+1. Choose **Settings…** in the menu of the collector's icon, and then **Coding Agents**. The window also opens by itself when the collector starts for the first time, and when the hooks have to be put right, as after moving the apps.
 2. Pick a config folder.
 3. Press **Install Hooks**. With **Add the command /highraven-summary** ticked, a session can also send its status when you type that.
 
@@ -182,11 +209,11 @@ With more than one account, give each a name in a dashboard: **Name Accounts…*
 On a computer without a display, or in a script, the commands do the same. `skill` in place of `install` adds `/highraven-summary`.
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\HighRaven\highraven-reporter.exe" install --dir "$HOME\.claude"
+& "$env:LOCALAPPDATA\Programs\HighRaven\highraven-collector.exe" install --dir "$HOME\.claude"
 ```
 
 ```sh
-"/Applications/High Raven Reporter.app/Contents/MacOS/highraven-reporter" install --dir ~/.claude
+"/Applications/High Raven Collector.app/Contents/MacOS/highraven-collector" install --dir ~/.claude
 ```
 
 **Codex** is in the same window, or `install --agent codex` without `--dir`. It skips new hooks until you trust them once: type `/hooks` in Codex, or open **Settings > Hooks** in its app. `status --agent codex` says whether that is still to do. After an update that changes the hooks, trust them again.
@@ -197,30 +224,30 @@ Codex keeps a list of its tasks only when that is turned on. With **Turn on the 
 
 ## Notifications
 
-High Raven shows one when a session has waited for you for a minute, on the computer that you use. It does so while it runs, also with its window closed: its icon stays in the tray or the menu bar until you choose **Quit** there. What shows on a computer is under **Notifications** in **File > Settings…**. A computer needs no Reporter and no coding agent for it, only High Raven, [connected to the collector](#more-computers).
+High Raven shows one when a session has waited for you for a minute, on the computer that you use. It does so while it runs, also with its window closed: its icon stays in the tray or the menu bar until you choose **Quit** there. What shows on a computer is under **Notifications** in **File > Settings…**. A computer needs no coding agent for it, only High Raven, [connected to the collector](#more-computers).
 
 ## More computers
 
-High Raven and Reporter find the collector of their own computer by themselves. For one on another computer:
+A computer that keeps its own sessions needs nothing here. To send them to the collector of another computer:
 
-1. There, choose **Pair a Machine…** in the menu of Reporter's icon. It shows while the collector runs and listens to other computers. Without a desktop, run `highraven-collector pair`.
-2. Here, choose **Connect to a Collector…** in the menu of Reporter's icon, and pick it.
+1. There, choose **Pair a Machine…** in the menu of the collector's icon. It shows while the collector runs and listens to other computers. Without a desktop, run `highraven-collector pair`.
+2. Here, choose **Connect to a Collector…** in the menu of the collector's icon, and pick it.
 3. Both show a number. Confirm on both sides that it is the same.
 
 ## A laptop away from home
 
 A laptop that leaves the network of the collector can have a collector of its own, a **secondary**. It copies the settings of the one at home, the **primary**, with the tokens for GitHub and GitLab, and shows the laptop's sessions while the primary cannot be reached. Archiving a session or giving it a category there reaches the primary when the laptop is back. [How it works](one-app.md#primary-and-secondary).
 
-1. On the laptop, choose **Connect to a Collector…**, tick **Work without it too**, and pick the primary. A laptop that is paired already chooses **Secondary** on the page **Collector** of Reporter's settings instead, picks the primary under **Copies from:**, and presses **OK**: the window waits for the yes.
+1. On the laptop, choose **Connect to a Collector…**, tick **Work without it too**, and pick the primary. A laptop that is paired already chooses **Secondary** on the page **Role** of the collector's settings instead, picks the primary under **Copies from:**, and presses **OK**: the window waits for the yes.
 2. On the primary's computer, tick **Let "Laptop" work as a secondary** beside **Allow** while pairing, or later choose the laptop in **Paired Machines…** and **Allow as Secondary…**. Without a desktop, `highraven-collector machines allow-secondary <number or name>`.
-3. The laptop's collector starts as a secondary. Its page **Collector** says when it last copied, and the copied pages are grey: change them on the primary.
+3. The laptop's collector starts as a secondary. Its page **Role** says when it last copied, and the copied pages are grey: change them on the primary.
 
 - **Going over** to the laptop's collector needs a yes, and coming back happens by itself, as for [any other collector](design.md#the-main-collector).
 - **Its pull requests and checks** are asked of GitHub and GitLab only while High Raven shows that collector, so the tokens are not used twice at home.
 - **Notifications to ntfy** come from the primary alone.
 - **A collector that ran before** on the laptop loses its own settings to the primary's. Its sessions keep their category where the primary has one of the same name.
 
-**To take it back**, choose the laptop in **Paired Machines…** on the primary's computer and **Take Back Secondary…**, or give `machines deny-secondary <number or name>`. The laptop's collector deletes the copied tokens for GitHub and GitLab, and keeps the rest. A laptop that is lost or away keeps them until it hears of it, so revoke those tokens at GitHub and GitLab too. On the laptop, choose **Off** on the page **Collector** to stop its collector.
+**To take it back**, choose the laptop in **Paired Machines…** on the primary's computer and **Take Back Secondary…**, or give `machines deny-secondary <number or name>`. The laptop's collector deletes the copied tokens for GitHub and GitLab, and keeps the rest. A laptop that is lost or away keeps them until it hears of it, so revoke those tokens at GitHub and GitLab too. On the laptop, choose **Sends only** on the page **Role** to end its board.
 
 **When the primary is gone for good,** or the collector is to live on the laptop from now on, the laptop's secondary can take its place, and the other computers move to it without pairing again: see [A new primary](#a-new-primary).
 
@@ -229,7 +256,7 @@ A laptop that leaves the network of the collector can have a collector of its ow
 When two homes share no private network, a computer that stays in the second home can be a secondary that the other computers there report to. Their sessions show there, with the categories of the primary. [How it works](one-app.md#a-secondary-for-other-computers).
 
 1. Make that computer a secondary of the primary, as [for a laptop](#a-laptop-away-from-home).
-2. On its page **Collector**, tick **Let other computers report to this one**, and press **Save and Restart**, as **OK** now reads. Its collector now listens on the address and port shown there. Windows asks whether other computers may reach "High Raven Collector": allow it on private networks. macOS asks for the local network the first time another computer looks for it: allow it. Until then the others find nothing ([what was seen](platforms.md#one-app-m14)).
+2. On its page **Role**, tick **Let other computers report to this one**, and press **Save and Restart**, as **OK** now reads. Its collector now listens on the address and port shown there. Windows asks whether other computers may reach "High Raven Collector": allow it on private networks. macOS asks for the local network the first time another computer looks for it: allow it. Until then the others find nothing ([what was seen](platforms.md#one-app-m14)).
 3. Pair each other computer in that home with it, as under [More computers](#more-computers): **Pair a Machine…** in the menu of the secondary's icon, then **Connect to a Collector…** on the other computer, where the list names it "Den, secondary of Home", and the number on both.
 
 What the others get:
@@ -253,24 +280,24 @@ Make the new primary on **one computer only**. Two secondaries that both became 
 
 The names below: **Home** is the primary of today, **Laptop** the computer whose secondary becomes the primary, **Desk** any other computer.
 
-1. **On Laptop,** whose collector is a secondary of Home ([as for a laptop](#a-laptop-away-from-home)): on the page **Collector** of Reporter's settings, choose **Make This the Primary…**. The question says what follows. Choose **Make It the Primary**. The page says "Waiting for the yes of "Home"".
-2. **On Home,** Reporter's icon says that "Laptop" asks to become the primary in place of this computer's collector, and its menu has **Answer Laptop About the Primary…**, which opens **Paired Machines…** at it. Pick the line "Laptop, asks to become the primary", and **Step Down…**. The question is "Laptop asks to become the primary in place of this one. This one then becomes its secondary. Step down?", with three answers:
+1. **On Laptop,** whose collector is a secondary of Home ([as for a laptop](#a-laptop-away-from-home)): on the page **Role** of the collector's settings, choose **Make This the Primary…**. The question says what follows. Choose **Make It the Primary**. The page says "Waiting for the yes of "Home"".
+2. **On Home,** the collector's icon says that "Laptop" asks to become the primary in place of this computer's collector, and its menu has **Answer Laptop About the Primary…**, which opens **Paired Machines…** at it. Pick the line "Laptop, asks to become the primary", and **Step Down…**. The question is "Laptop asks to become the primary in place of this one. This one then becomes its secondary. Step down?", with three answers:
    - **Step Down:** Home's collector becomes a secondary of Laptop, with its sessions, and copies Laptop's settings from then on.
    - **Turn It Off:** Home's collector stops, and keeps its folder.
    - **Refuse:** nothing changes, and Laptop's page says "The owner of "Home" said no: this computer's collector stays its secondary."
 
-   Without a desktop, `highraven-collector machines` lists the question as "asks to become the primary in place of this one (step-down)", and `highraven-collector step-down <number or name> [secondary|off|refuse]` answers it, `secondary` when nothing is given, or `off` on a collector with no Reporter beside it. Keep Laptop's settings window open until the answer: closed, it stops asking, and the question on Home goes half a minute later. Ask again on Laptop then.
+   Without a desktop, `highraven-collector machines` lists the question as "asks to become the primary in place of this one (step-down)", and `highraven-collector step-down <number or name> [secondary|off|refuse]` answers it, `secondary` when nothing is given, or `off` on a server that only stores. Keep Laptop's settings window open until the answer: closed, it stops asking, and the question on Home goes half a minute later. Ask again on Laptop then.
 3. **Laptop** says ""Home" has stepped down. Taking its last list of machines…", and then "This computer's collector is the primary now". Its settings can be changed there from then on. It is now reached from the network as its settings say: Windows asks whether other computers may reach "High Raven Collector", and macOS whether it may use the local network, as for [a second home](#a-second-home). Allow both, or the others cannot find it.
-4. **Home** takes no change of its settings any more, and tells every computer that reports to it that it moved to Laptop. Its own computer moves at once, with no question, as the yes there was yours. Half a minute later its app starts its collector again as Laptop's secondary, or stops it, and the icon says "This computer's collector has stepped down for "Laptop"". A Home with no Reporter beside it, as on a server or in a container, can only be turned off: answer with `step-down`, as above, and then stop that collector yourself.
-5. **On Desk and every other computer,** Reporter's icon asks "Laptop is the new primary, in place of Home. Use it from now on?", with **Use Laptop** and **Not Now**. With the yes it gets new tokens from Laptop, sends Laptop the events that waited for Home, and uses Laptop from then on; a collector on it that was Home's secondary copies from Laptop. Without a desktop, `highraven-reporter move` asks the same with `(y/n)`, and says "This computer uses Laptop now, in place of Home."
+4. **Home** takes no change of its settings any more, and tells every computer that reports to it that it moved to Laptop. Its own computer moves at once, with no question, as the yes there was yours. Half a minute later its app starts its collector again as Laptop's secondary, or stops it, and the icon says "This computer's collector has stepped down for "Laptop"". A Home that only stores, as on a server or in a container, can only be turned off: answer with `step-down`, as above, and then stop that collector yourself.
+5. **On Desk and every other computer,** the collector's icon asks "Laptop is the new primary, in place of Home. Use it from now on?", with **Use Laptop** and **Not Now**. With the yes it gets new tokens from Laptop, sends Laptop the events that waited for Home, and uses Laptop from then on; a collector on it that was Home's secondary copies from Laptop. Without a desktop, `highraven-collector move` asks the same with `(y/n)`, and says "This computer uses Laptop now, in place of Home."
 
 When Home does not answer at the first try, Laptop becomes the primary at once, as when Home is lost (below), and Home is told when it is back. When Home answered and then went silent, the page offers **Make It the Primary Anyway**.
 
 ### When the primary is lost for good
 
 1. **On the secondary that is to take its place:** **Make This the Primary…**, then **Make It the Primary**, as in step 1 above. Home does not answer, so nobody is asked: the page says "This computer's collector is the primary now", and its own computer uses it at once. It keeps the sessions, settings, categories and tokens for GitHub and GitLab that it copied, and its settings can be changed from then on. Allow other computers to reach it, as in step 3 above.
-2. **On every other computer,** once Home has been silent for a while, Reporter's icon asks "Laptop is the new primary, in place of Home. Use it from now on?", as in step 5 above. **Use Laptop** moves it, with the events that waited for Home since it was lost, none of them twice. **Not Now** keeps Home, and the question comes again at Reporter's next start, or a day later while Home is still silent; meanwhile the menu keeps **Use Laptop in Place of Home…**, and `highraven-reporter status` names it.
-3. **A computer on another network** than the new primary does not find it by itself, as discovery reaches only its own network. Give the address there: `highraven-reporter move <address>`, with the running Reporter. Typing it in **Connect to a Collector…** would pair it anew instead.
+2. **On every other computer,** once Home has been silent for a while, the collector's icon asks "Laptop is the new primary, in place of Home. Use it from now on?", as in step 5 above. **Use Laptop** moves it, with the events that waited for Home since it was lost, none of them twice. **Not Now** keeps Home, and the question comes again at the collector's next start, or a day later while Home is still silent; meanwhile the menu keeps **Use Laptop in Place of Home…**, and `highraven-collector status` names it.
+3. **A computer on another network** than the new primary does not find it by itself, as discovery reaches only its own network. Give the address there: `highraven-collector move <address>`, with the running watcher. Typing it in **Connect to a Collector…** would pair it anew instead.
 4. **On the new primary,** **Paired Machines…** lists the computers that have not moved yet as "Desk, from Home, has not moved yet". They wait with no time limit. **Remove…** one that will never come: it can then only pair again.
 
 What is lost with Home: the history of the other computers from before it went, as a secondary has only the sessions of its own computer. A backup of Home's collector folder brings everything back, with its key, and then nobody has to move.
@@ -281,14 +308,14 @@ What is lost with Home: the history of the other computers from before it went, 
 
 - **Off while the others moved:** when it is back, it finds Home silent, or told that Home moved, and asks the same question then. Its events have waited for Home, 30 days at most, and go to the new primary. One that was off for longer loses those events, as with any collector, and still moves.
 - **Home off when Laptop became the primary,** but not lost: for 30 days the new primary looks for it once a minute, and tells it when it is back. Home's icon then says ""Laptop" took the place of this computer's collector on …", and its menu's **Answer Laptop About the Primary…** asks "Laptop took the place of this one on …. Make this a secondary of "Laptop", or turn it off?", with **Make It a Secondary** and **Turn It Off**, and no third answer. Until you answer it takes no change of its settings, and still takes the events of the computers that have not moved. Then it tells them, as in step 4 above.
-- **Home back after those 30 days,** or where the new primary cannot reach it, is not told, and the computers that never moved still use it. Choose **Off** on its page **Collector**.
+- **Home back after those 30 days,** or where the new primary cannot reach it, is not told, and the computers that never moved still use it. Choose **Sends only** on its page **Role**.
 
 ### What cannot be undone
 
 - **Before the yes,** everything can be: **Cancel** on Laptop, **Refuse** on Home, **Not Now** on each other computer.
 - **A step down cannot be undone.** The old primary takes no change of its settings any more, and only becomes a secondary of the new one or Off: never a primary again by itself. Its computers have been told to move.
 - **A computer that moved** uses the new primary, and its tokens for the old one go after 30 days.
-- **A new primary** stays the primary. It can be turned **Off** on its page **Collector**; it does not become a secondary again by itself.
+- **A new primary** stays the primary. It can be set to **Sends only** on its page **Role**; it does not become a secondary again by itself.
 
 ### Keeping a secondary as a backup
 
@@ -304,7 +331,7 @@ Taking it back on the primary (**Take Back Secondary…**) also takes it out of 
 
 To see them beside the sessions, give the collector a token that can only read:
 
-1. Choose **GitHub and GitLab**, under **Settings…** in the menu of Reporter's icon on the collector's computer, or in the collector's menu in High Raven, and then **Add…**.
+1. Choose **GitHub and GitLab**, under **Settings…** in the menu of the collector's icon on the collector's computer, or in the collector's menu in High Raven, and then **Add…**.
 2. Choose the service. **Create One in the Browser** opens the page that makes a token, and the dialog says which permissions it needs.
 3. Paste the token and save. It counts at once. Leave **Owners** empty for one token for everything, or name the organizations or groups that it is for.
 
@@ -318,4 +345,4 @@ On Windows, `packaging/windows/check-setup.ps1 <setup> <Qt folder>` installs a t
 
 On macOS, `bash packaging/macos/check-package.sh <installer>` looks at what is in the installer and what it offers, and tries its scripts and the uninstaller on stand-ins in a temporary folder. It installs nothing.
 
-`task linux-package` builds, tests and packs the archives for Linux in a container of AlmaLinux 9, into `build/linux-package`. That system has the glibc that the prebuilt Qt asks for, and no newer one. `task check-linux-package` then tries them in a fresh container of each supported distribution, with a user who is not root: the hook, a collector over TLS, windows on screens that nobody sees, upgrades in use, and the removal. `packaging/linux/install.sh` says how an upgrade works. `task linux-container` makes the collector's image from its archive, and tries it with a Reporter in another container. A release pushes that image to `ghcr.io/rrgmc/highraven-collector`, as `latest` too unless it is a prerelease.
+`task linux-package` builds, tests and packs the archives for Linux in a container of AlmaLinux 9, into `build/linux-package`. That system has the glibc that the prebuilt Qt asks for, and no newer one. `task check-linux-package` then tries them in a fresh container of each supported distribution, with a user who is not root: the hook, a collector over TLS, windows on screens that nobody sees, upgrades in use, and the removal. `packaging/linux/install.sh` says how an upgrade works. `task linux-container` makes the collector's image from its archive, and tries it with the collector of another container. A release pushes that image to `ghcr.io/rrgmc/highraven-collector`, as `latest` too unless it is a prerelease.

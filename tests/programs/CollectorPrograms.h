@@ -1,7 +1,7 @@
 #pragma once
 
 // The programs of tests with several collectors, all as the real programs, on loopback and in
-// folders of the test: a collector, and a laptop with its Reporter and commands.
+// folders of the test: a collector, and a laptop with its Watcher and commands.
 #include "platform/channel/ProgramChannel.h"
 #include "platform/core/InstanceLock.h"
 #include "platform/core/PrivateFiles.h"
@@ -68,7 +68,7 @@ public:
     bool start()
     {
         QJsonObject config{{"name"_L1, m_name}, {"listen"_L1, "127.0.0.1"_L1}, {"port"_L1, m_port}};
-        // In a machine's folder, Reporter's app would take it for its own: on macOS "start" starts
+        // In a machine's folder, Watcher's app would take it for its own: on macOS "start" starts
         // the app, whose first start keeps a collector that runs as the primary, and stops it as it
         // ends. "off" leaves it to the test; the collector runs whatever its role.
         if (m_data != m_folder.path())
@@ -80,7 +80,8 @@ public:
     // With its config.json as it is, as another program changed it.
     bool startAsItIs()
     {
-        m_program = std::make_unique<Program>(u"highraven-collector"_s, command({u"run"_s}));
+        m_program =
+            std::make_unique<Program>(u"highraven-collector"_s, command({u"run"_s, u"storing"_s}));
         m_program->start();
         QString error;
         std::optional<LocalPairing> local;
@@ -155,29 +156,33 @@ private:
     std::unique_ptr<Program> m_program;
 };
 
-// The laptop: its hooks, its Reporter and the commands of that.
+// The laptop: its hooks, its Watcher and the commands of that.
 class Machine
 {
 public:
     explicit Machine(const QString &name) : m_name(name)
     {
         QDir().mkpath(m_folder.filePath(u"home"_s));
-        write(paths().configFile(App::Reporter),
+        write(paths().configFile(App::Watcher),
               {{"machine"_L1, name}, {"heartbeat_seconds"_L1, 0}});
     }
     ~Machine()
     {
         if (isRunning())
             killProcess(status()["pid"_L1].toInteger());
-        forgetProgram(m_reporter);
+        forgetProgram(m_watcher);
     }
 
     QString name() const { return m_name; }
     AppPaths paths() const { return AppPaths(data()); }
     QString data() const { return m_folder.filePath(u"data"_s); }
-    std::unique_ptr<Program> command(const QStringList &arguments) const
+    // "run", "start", "stop" and "status" are of the part that watches: a test runs the other
+    // itself.
+    std::unique_ptr<Program> command(QStringList arguments) const
     {
-        return std::make_unique<Program>(u"highraven-reporter"_s,
+        if (QStringList{u"run"_s, u"start"_s, u"stop"_s, u"status"_s}.contains(arguments.value(0)))
+            arguments.insert(1, u"watching"_s);
+        return std::make_unique<Program>(u"highraven-collector"_s,
                                          QStringList{u"--data"_s, data()} + arguments,
                                          m_folder.filePath(u"home"_s));
     }
@@ -189,23 +194,23 @@ public:
     }
     bool isRunning() const
     {
-        InstanceLock lock(paths(), App::Reporter);
+        InstanceLock lock(paths(), App::Watcher);
         return lock.take() == InstanceLock::Result::AlreadyRunning;
     }
-    // Reporter, which "start" starts on its own, is ended with the test from the first time that it
-    // says who it is.
+    // The watcher, which "start" starts on its own, is ended with the test from the first time that
+    // it says who it is.
     QJsonObject status() const
     {
-        QJsonObject status = askProgram(paths(), App::Reporter, {{"do"_L1, "status"_L1}}, 2s)
-                                 .value_or(QJsonObject());
-        if (const qint64 id = status["pid"_L1].toInteger(); id > 0 && id != m_reporter) {
-            forgetProgram(m_reporter);
-            m_reporter = id;
+        QJsonObject status =
+            askProgram(paths(), App::Watcher, {{"do"_L1, "status"_L1}}, 2s).value_or(QJsonObject());
+        if (const qint64 id = status["pid"_L1].toInteger(); id > 0 && id != m_watcher) {
+            forgetProgram(m_watcher);
+            m_watcher = id;
             endWithTheTest(id);
         }
         return status;
     }
-    // What Reporter says of the collector with this name.
+    // What Watcher says of the collector with this name.
     QJsonObject collector(const QString &name) const
     {
         const QJsonArray all = status()["collectors"_L1].toArray();
@@ -238,7 +243,7 @@ public:
 private:
     const TestFolder m_folder{u"data"_s};
     const QString m_name;
-    mutable qint64 m_reporter = 0;
+    mutable qint64 m_watcher = 0;
 };
 
 // What the user types. On Unix QProcess only keeps it until that program has its turn, so waiting
@@ -255,10 +260,10 @@ inline QByteArray numberIn(const QByteArray &output)
     return six.match(QString::fromUtf8(output.mid(at))).captured().toLatin1();
 }
 
-// What Reporter says of itself and has logged, for a wait that was in vain.
+// What Watcher says of itself and has logged, for a wait that was in vain.
 inline QByteArray storyOf(const Machine &machine)
 {
-    QFile log(machine.paths().dataFolder(App::Reporter) + u"/reporter.log"_s);
+    QFile log(machine.paths().dataFolder(App::Watcher) + u"/watcher.log"_s);
     QByteArray lines = "no log";
     if (log.open(QIODevice::ReadOnly))
         lines = log.readAll();
@@ -272,7 +277,7 @@ inline void pairWith(const Machine &machine, const CollectorProgram &collector,
     Program there(u"highraven-collector"_s, collector.command({u"pair"_s}));
     there.start();
     QVERIFY2(there.waitForOutput("Open for pairing"), there.errorOutput().constData());
-    const auto here = machine.command(QStringList{u"pair"_s} + arguments);
+    const auto here = machine.command(QStringList{u"connect"_s} + arguments);
     here->start();
     if (!choice.isEmpty()) {
         QVERIFY2(here->waitForOutput("Type its number"), here->output().constData());

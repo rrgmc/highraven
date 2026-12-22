@@ -338,7 +338,7 @@ void CollectorMover::send(const Claim &claim, const PairedList::Moving &yes)
     QJsonObject body{{"version"_L1, 1},
                      {"replaces"_L1, claim.replaces.toString()},
                      {"name"_L1, m_machine},
-                     {"reporter_token"_L1, QString::fromLatin1(from->reporterToken)},
+                     {"reporter_token"_L1, QString::fromLatin1(from->watcherToken)},
                      {"ui_token"_L1, QString::fromLatin1(from->uiToken)},
                      {"key"_L1, QString::fromLatin1(yes.key)}};
     // Its collector copied from the old one, and copies from the new one from then on, unless it
@@ -399,11 +399,11 @@ void CollectorMover::answered(const Claim &claim, const PinnedAnswer &answer)
     next.id = claim.to.id;
     next.name = claim.to.name;
     next.last = claim.place;
-    next.reporterToken = json.value("reporter_token"_L1).toString().toLatin1();
+    next.watcherToken = json.value("reporter_token"_L1).toString().toLatin1();
     next.uiToken = json.value("ui_token"_L1).toString().toLatin1();
     next.collectorToken = json.value("collector_token"_L1).toString().toLatin1();
     const bool isPaired = json.value("paired_already"_L1).toBool() && inList(m_watch, next.id);
-    if (!isPaired && (next.reporterToken.isEmpty() || next.uiToken.isEmpty())) {
+    if (!isPaired && (next.watcherToken.isEmpty() || next.uiToken.isEmpty())) {
         m_error = tr("%1 gave no tokens").arg(claim.to.name);
         return;
     }

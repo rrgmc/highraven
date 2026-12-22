@@ -1,4 +1,4 @@
-// A day of several sessions through the real programs: the hook, Reporter and the collector, with
+// A day of several sessions through the real programs: the hook, Watcher and the collector, with
 // all that can happen to them meanwhile. No event may be lost or counted twice, and every session
 // must end in the state that its agent left it in.
 #include "paired/CollectorWatch.h"
@@ -7,11 +7,11 @@
 #include "platform/core/InstanceLock.h"
 #include "platform/core/PrivateFiles.h"
 #include "platform/core/PrivateWrite.h"
-#include "reporter/Spool.h"
 #include "support/AskCollector.h"
 #include "support/Program.h"
 #include "support/TestFolder.h"
 #include "support/Wait.h"
+#include "watcher/Spool.h"
 
 #include <QDeadlineTimer>
 #include <QDir>
@@ -58,8 +58,8 @@ QJsonObject reply(const QString &text)
     return {{"last_assistant_message"_L1, text}};
 }
 
-// In ms, for what a hook said to arrive. On a busy computer the hook cannot wait for Reporter and
-// leaves its event in the spool, where Reporter looks every 30 s.
+// In ms, for what a hook said to arrive. On a busy computer the hook cannot wait for Watcher and
+// leaves its event in the spool, where Watcher looks every 30 s.
 constexpr int kArrives = 60000;
 
 } // namespace
@@ -75,14 +75,14 @@ private slots:
     void cleanupTestCase();
 
     // In this order, each going on with the sessions of the one before.
-    void theFirstHookStartsReporter();
+    void theFirstHookStartsWatcher();
     void sessionsAtWork();
     void aCrowd();
     void theTrayTakesOver();
     void theCollectorGoesAway();
-    void reporterIsKilled();
+    void watcherIsKilled();
     void theCollectorComesBack();
-    void reporterIsStopped();
+    void watcherIsStopped();
     void theMachineSleeps();
     void everyEventOnce();
 
@@ -92,14 +92,14 @@ private:
     QByteArray inputOf(const QString &name, const QString &session, QJsonObject input);
     // One hook, from its start to its end.
     void hook(const QString &session, const QString &name, const QJsonObject &input = {});
-    std::unique_ptr<Program> reporterCommand(const QString &command) const;
-    void tellReporter(const QString &command) const; // which must work
+    std::unique_ptr<Program> watcherCommand(const QString &command) const;
+    void tellWatcher(const QString &command) const; // which must work
     void startCollector();
     void stopCollector();
-    bool isReporterRunning() const;
-    QJsonObject reporterStatus() const
+    bool isWatcherRunning() const;
+    QJsonObject watcherStatus() const
     {
-        return askProgram(*m_paths, App::Reporter, {{"do"_L1, "status"_L1}}, 2s)
+        return askProgram(*m_paths, App::Watcher, {{"do"_L1, "status"_L1}}, 2s)
             .value_or(QJsonObject());
     }
     // Whether nothing waits anywhere between the hooks and the collector. An event that was
@@ -125,16 +125,18 @@ void ScriptedDayTest::initTestCase()
     const auto write = [](const QString &file, const QByteArray &text) {
         return ensurePrivateFolder(QFileInfo(file).path()) && writePrivateFile(file, text);
     };
-    QVERIFY(write(m_paths->configFile(App::Reporter),
+    QVERIFY(write(m_paths->configFile(App::Watcher),
                   QJsonDocument(QJsonObject{{"machine"_L1, "laptop"_L1},
                                             {"heartbeat_seconds"_L1, 0}}) // so that all are sent
                       .toJson()));
 
+    // Or what a hook starts would store the board too, which the test starts and stops itself.
+    QVERIFY(write(m_paths->configFile(App::Collector), R"({"role": "off"})"));
     // Paired on an earlier day, by itself, as they share a computer: without a collector, events
     // are for nobody.
     QVERIFY(useSystemTls());
     startCollector();
-    CollectorWatch watch(*m_paths, TokenKind::Reporter);
+    CollectorWatch watch(*m_paths, TokenKind::Watcher);
     QString error;
     QVERIFY2(watch.start(&error), qPrintable(error));
     QTRY_VERIFY_WITH_TIMEOUT(watch.current() && watch.current()->isAnswering(), 30000);
@@ -150,16 +152,16 @@ void ScriptedDayTest::init()
 void ScriptedDayTest::cleanupTestCase()
 {
     // The one that a hook or `start` started is nobody's child.
-    if (isReporterRunning()) {
-        reporterCommand(u"stop"_s)->run();
-        if (isReporterRunning())
-            killProcess(reporterStatus().value("pid"_L1).toInteger());
+    if (isWatcherRunning()) {
+        watcherCommand(u"stop"_s)->run();
+        if (isWatcherRunning())
+            killProcess(watcherStatus().value("pid"_L1).toInteger());
     }
     m_tray.reset();
     m_collector.reset();
-    QVERIFY2(!isReporterRunning(), "a Reporter was left running");
+    QVERIFY2(!isWatcherRunning(), "a Watcher was left running");
     if (m_failed) {
-        QFile log(m_paths->dataFolder(App::Reporter) + u"/reporter.log"_s);
+        QFile log(m_paths->dataFolder(App::Watcher) + u"/watcher.log"_s);
         if (log.open(QIODevice::ReadOnly))
             qInfo("%s", log.readAll().constData());
     }
@@ -198,23 +200,25 @@ void ScriptedDayTest::hook(const QString &session, const QString &name, const QJ
     QCOMPARE(hook->output(), QByteArray());
 }
 
-std::unique_ptr<Program> ScriptedDayTest::reporterCommand(const QString &command) const
+std::unique_ptr<Program> ScriptedDayTest::watcherCommand(const QString &command) const
 {
     return std::make_unique<Program>(
-        u"highraven-reporter"_s, QStringList{u"--data"_s, at(u"data"_s), command}, at(u"home"_s));
+        u"highraven-collector"_s, QStringList{u"--data"_s, at(u"data"_s), command, u"watching"_s},
+        at(u"home"_s));
 }
 
-void ScriptedDayTest::tellReporter(const QString &command) const
+void ScriptedDayTest::tellWatcher(const QString &command) const
 {
-    const auto reporter = reporterCommand(command);
-    QVERIFY(reporter->run());
-    QVERIFY2(reporter->process().exitCode() == 0, reporter->errorOutput().constData());
+    const auto watcher = watcherCommand(command);
+    QVERIFY(watcher->run());
+    QVERIFY2(watcher->process().exitCode() == 0, watcher->errorOutput().constData());
 }
 
 void ScriptedDayTest::startCollector()
 {
     m_collector = std::make_unique<Program>(
-        u"highraven-collector"_s, QStringList{u"--data"_s, at(u"data"_s), u"run"_s}, at(u"home"_s));
+        u"highraven-collector"_s, QStringList{u"--data"_s, at(u"data"_s), u"run"_s, u"storing"_s},
+        at(u"home"_s));
     m_collector->start();
     QVERIFY2(m_collector->waitForOutput("running for"), m_collector->errorOutput().constData());
 }
@@ -226,15 +230,15 @@ void ScriptedDayTest::stopCollector()
     m_collector.reset();
 }
 
-bool ScriptedDayTest::isReporterRunning() const
+bool ScriptedDayTest::isWatcherRunning() const
 {
-    InstanceLock lock(*m_paths, App::Reporter);
+    InstanceLock lock(*m_paths, App::Watcher);
     return lock.take() == InstanceLock::Result::AlreadyRunning;
 }
 
 bool ScriptedDayTest::isAllSent() const
 {
-    const QJsonObject status = reporterStatus();
+    const QJsonObject status = watcherStatus();
     return !status.isEmpty() && status["in_hand"_L1].toInt() == 0 &&
            status["collectors"_L1][0]["queued"_L1].toInt(-1) == 0 &&
            Spool(*m_paths).files().isEmpty();
@@ -257,12 +261,12 @@ QJsonObject ScriptedDayTest::session(const QString &id)
         .value_or(QJsonObject());
 }
 
-// Nothing runs yet. The first event waits in the spool, and brings Reporter up.
-void ScriptedDayTest::theFirstHookStartsReporter()
+// Nothing runs yet. The first event waits in the spool, and brings Watcher up.
+void ScriptedDayTest::theFirstHookStartsWatcher()
 {
-    QVERIFY(!isReporterRunning());
+    QVERIFY(!isWatcherRunning());
     hook(u"shop"_s, u"SessionStart"_s, {{"source"_L1, "startup"_L1}});
-    QTRY_VERIFY_WITH_TIMEOUT(!reporterStatus().isEmpty(), 30000);
+    QTRY_VERIFY_WITH_TIMEOUT(!watcherStatus().isEmpty(), 30000);
     hook(u"shop"_s, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix the cart"_L1}});
     // The collector comes later, as after a logon.
     startCollector();
@@ -376,18 +380,18 @@ void ScriptedDayTest::aCrowd()
 void ScriptedDayTest::theTrayTakesOver()
 {
     std::unique_ptr<Program> first;
-    if (reporterStatus()["tray"_L1].toBool()) { // on macOS hooks start that one by themselves
-        tellReporter(u"stop"_s);
-        first = reporterCommand(u"run"_s);
+    if (watcherStatus()["tray"_L1].toBool()) { // on macOS hooks start that one by themselves
+        tellWatcher(u"stop"_s);
+        first = watcherCommand(u"run"_s);
         first->start();
         QVERIFY2(first->waitForOutput("running for"), first->errorOutput().constData());
     }
-    QCOMPARE(reporterStatus()["tray"_L1], QJsonValue(false));
-    const qint64 headless = reporterStatus()["pid"_L1].toInteger();
+    QCOMPARE(watcherStatus()["tray"_L1], QJsonValue(false));
+    const qint64 headless = watcherStatus()["pid"_L1].toInteger();
     hook(u"goes-on"_s, u"UserPromptSubmit"_s);
     hook(u"taken-over"_s, u"UserPromptSubmit"_s);
     hook(u"taken-over"_s, u"Stop"_s, reply(u"Done."_s));
-    m_tray = std::make_unique<Program>(u"highraven-reporter-tray"_s,
+    m_tray = std::make_unique<Program>(u"highraven-collector-tray"_s,
                                        QStringList{u"--data"_s, at(u"data"_s)}, at(u"home"_s));
     m_tray->start();
     // Through the whole change, so some find neither of the two.
@@ -397,7 +401,7 @@ void ScriptedDayTest::theTrayTakesOver()
         m_tray->process().waitForReadyRead(0); // QProcess only reads while somebody waits
     }
     QVERIFY2(m_tray->waitForOutput("running for"), m_tray->errorOutput().constData());
-    const QJsonObject status = reporterStatus();
+    const QJsonObject status = watcherStatus();
     QCOMPARE(status["pid"_L1].toInteger(), m_tray->process().processId());
     QVERIFY(status["pid"_L1].toInteger() != headless);
     QCOMPARE(status["tray"_L1], QJsonValue(true));
@@ -418,27 +422,27 @@ void ScriptedDayTest::theCollectorGoesAway()
     hook(u"helped"_s, u"UserPromptSubmit"_s);
     hook(u"helped"_s, u"SubagentStart"_s, {{"agent_id"_L1, "b1"_L1}});
     hook(u"helped"_s, u"Stop"_s, reply(u"A helper goes on."_s));
-    QTRY_VERIFY_WITH_TIMEOUT(reporterStatus()["collectors"_L1][0]["queued"_L1].toInt() >= 7,
+    QTRY_VERIFY_WITH_TIMEOUT(watcherStatus()["collectors"_L1][0]["queued"_L1].toInt() >= 7,
                              kArrives);
 }
 
 // In the middle of its work. The next hook brings it back.
-void ScriptedDayTest::reporterIsKilled()
+void ScriptedDayTest::watcherIsKilled()
 {
-    const qint64 first = reporterStatus()["pid"_L1].toInteger();
+    const qint64 first = watcherStatus()["pid"_L1].toInteger();
     // While it holds a turn's end, which it answered for. What takes it long is in the spool then,
     // but not before 20 ms, and the file of another session's event says nothing of this one.
     hook(u"cut-off"_s, u"Stop"_s, reply(u"Done."_s));
     QTRY_VERIFY(isSpooled(u"cut-off"_s, u"Stop"_s));
     QVERIFY(killProcess(first));
     m_tray.reset();
-    QTRY_VERIFY(!isReporterRunning());
+    QTRY_VERIFY(!isWatcherRunning());
     // Hooks start it once a minute at most. That minute is over.
     QVERIFY(QFile::remove(m_paths->spoolFolder() + u"/started"_s));
     hook(u"cut-off"_s, u"UserPromptSubmit"_s);
     hook(u"ends"_s, u"SessionEnd"_s, {{"reason"_L1, "other"_L1}});
-    QTRY_VERIFY_WITH_TIMEOUT(!reporterStatus().isEmpty(), 30000);
-    QVERIFY(reporterStatus()["pid"_L1].toInteger() != first);
+    QTRY_VERIFY_WITH_TIMEOUT(!watcherStatus().isEmpty(), 30000);
+    QVERIFY(watcherStatus()["pid"_L1].toInteger() != first);
     hook(u"helped"_s, u"SubagentStop"_s, {{"agent_id"_L1, "b1"_L1}});
 }
 
@@ -451,11 +455,11 @@ void ScriptedDayTest::theCollectorComesBack()
 }
 
 // On purpose, so the hooks keep their events and leave it alone.
-void ScriptedDayTest::reporterIsStopped()
+void ScriptedDayTest::watcherIsStopped()
 {
-    tellReporter(u"stop"_s);
+    tellWatcher(u"stop"_s);
     hook(u"cut-off"_s, u"PostToolUse"_s, tool(u"Edit"_s));
-    QVERIFY(!isReporterRunning());
+    QVERIFY(!isWatcherRunning());
     QCOMPARE(Spool(*m_paths).files().size(), 1);
 }
 
@@ -472,13 +476,13 @@ void ScriptedDayTest::theMachineSleeps()
         event.input = QJsonDocument::fromJson(inputOf(name, u"sleeps"_s, {})).object();
         QVERIFY(Spool(*m_paths).write(event, nullptr));
     }
-    tellReporter(u"start"_s);
+    tellWatcher(u"start"_s);
     hook(u"sleeps"_s, u"PostToolUse"_s, tool(u"Bash"_s));
-    const qint64 id = reporterStatus()["pid"_L1].toInteger();
+    const qint64 id = watcherStatus()["pid"_L1].toInteger();
     QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
 
     // It holds its lock and its port, but answers nobody, so a hook keeps its event after all. The
-    // question reaches Reporter too, once it goes on: the same event by both ways.
+    // question reaches Watcher too, once it goes on: the same event by both ways.
     QVERIFY(freezeProcess(id));
     hook(u"sleeps"_s, u"PostToolUse"_s, tool(u"Write"_s));
     hook(u"sleeps"_s, u"Stop"_s, reply(u"Good morning."_s));
@@ -511,11 +515,11 @@ void ScriptedDayTest::everyEventOnce()
     QCOMPARE(session(u"waits-on-ci"_s)["wait_pr"_L1].toString(),
              u"https://github.com/example/shop/pull/3"_s);
 
-    const QJsonObject collector = reporterStatus()["collectors"_L1][0].toObject();
+    const QJsonObject collector = watcherStatus()["collectors"_L1][0].toObject();
     QCOMPARE(collector["refused"_L1].toInt(-1), 0);
     QCOMPARE(collector["dropped"_L1].toInt(-1), 0);
-    tellReporter(u"stop"_s);
-    QVERIFY(!isReporterRunning());
+    tellWatcher(u"stop"_s);
+    QVERIFY(!isWatcherRunning());
     stopCollector();
 
     std::map<QString, QStringList> logged;

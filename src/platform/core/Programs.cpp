@@ -5,7 +5,7 @@ namespace highraven
 
 QString trayProgram()
 {
-    return programFile(QStringLiteral("highraven-reporter-tray"));
+    return programFile(QStringLiteral("highraven-collector-tray"));
 }
 
 } // namespace highraven

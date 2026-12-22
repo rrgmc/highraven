@@ -185,7 +185,7 @@ void EventTest::dropsWhatTheTypeDoesNotHave()
     json.insert("needs"_L1, QJsonObject{{"reason"_L1, "question"_L1}});
     json.insert("tokens"_L1, QJsonObject{{"input"_L1, 5}});
     json.insert("pr_urls"_L1, QJsonArray{"https://github.com/example/shop/pull/4"_L1});
-    json.insert("prompt"_L1, u"a secret that Reporter should never have sent"_s);
+    json.insert("prompt"_L1, u"a secret that Watcher should never have sent"_s);
     const auto event = Event::fromJson(json);
     QVERIFY(event);
     QCOMPARE(event->toJson(), minimal(u"turn.start"_s));
@@ -424,7 +424,7 @@ void EventTest::namesEveryOrigin()
     QCOMPARE(toText(EventOrigin::NotSaid), QString());
 }
 
-// From a newer Reporter, or a broken one: never a reason to refuse an event.
+// From a newer Watcher, or a broken one: never a reason to refuse an event.
 void EventTest::toleratesOddOrigins()
 {
     QJsonObject json = minimal();

@@ -8,7 +8,7 @@ Start with the design, then the milestones. The rest is detail to read when work
 | [design.md](design.md) | the decisions, the apps, several collectors, the UI, security, open questions |
 | [milestones.md](milestones.md) | the order of work, and when each step is done |
 | [protocol.md](protocol.md) | events, session states and their rules, the collector's API and live stream, pairing and tokens |
-| [reporter.md](reporter.md) | the hook, the spool, Reporter's queues, repositories, tokens, summaries, commands |
+| [watcher.md](watcher.md) | the hook, the spool, the watcher's queues, repositories, tokens, summaries, commands |
 | [collector.md](collector.md) | storage, clocks, categories, feed, working time, digest, notification rules, GitHub and GitLab, discovery |
 | [claude-code.md](claude-code.md) | how Claude Code's hooks, transcript and `claude -p` behave |
 | [platforms.md](platforms.md) | how Windows and macOS behave: processes, notifications, starting at logon, TLS |
@@ -16,7 +16,7 @@ Start with the design, then the milestones. The rest is detail to read when work
 | [codex.md](codex.md) | how Codex's hooks behave, as seen |
 | [antigravity.md](antigravity.md) | how Antigravity's hooks behave, as seen |
 | [mobile.md](mobile.md) | the plan for the Android and iOS apps |
-| [one-app.md](one-app.md) | Reporter and the collector as one app, and secondary collectors, as built |
+| [one-app.md](one-app.md) | The watcher and the collector as one app, and secondary collectors, as built |
 | [security-review.md](security-review.md) | source-code security review, findings, open decisions and remediation roadmap |
 
 Where documents disagree, the design wins, and the other one is corrected. When a build shows something different from what is written, correct the document in the same change.

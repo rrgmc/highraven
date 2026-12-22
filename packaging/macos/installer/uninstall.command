@@ -2,8 +2,7 @@
 # Takes High Raven off this Mac. A double-click opens it in Terminal. Everything but the last step
 # runs as the user, whose settings and sign-in entries they are.
 
-REPORTER="/Applications/High Raven Reporter.app/Contents/MacOS/highraven-reporter"
-COLLECTOR="/Applications/High Raven Reporter.app/Contents/MacOS/highraven-collector"
+COLLECTOR="/Applications/High Raven Collector.app/Contents/MacOS/highraven-collector"
 UI="/Applications/High Raven.app/Contents/MacOS/highraven"
 
 if [ "$(id -u)" = 0 ]; then
@@ -11,8 +10,8 @@ if [ "$(id -u)" = 0 ]; then
     exit 1
 fi
 
-echo "This removes High Raven and High Raven Reporter with its collector, and takes the hooks"
-echo "out of the settings of Claude Code, Codex and Antigravity."
+echo "This removes High Raven and its collector, and takes the hooks out of"
+echo "the settings of Claude Code, Codex and Antigravity."
 echo "What High Raven has stored stays in ~/.highraven."
 printf "Remove them? [y/N] "
 read -r answer || exit 1
@@ -31,16 +30,12 @@ if ! sudo -v; then
 fi
 
 # Without its program, every session would show an error for each hook.
-if [ -x "$REPORTER" ]; then
-    if ! "$REPORTER" uninstall; then
+if [ -x "$COLLECTOR" ]; then
+    if ! "$COLLECTOR" uninstall; then
         echo "The hooks could not be taken out, so nothing else was removed."
         exit 1
     fi
-    "$REPORTER" autostart off
-    "$REPORTER" stop
-fi
-if [ -x "$COLLECTOR" ]; then
-    "$COLLECTOR" autostart off # of the collector's own app of 0.4.0, when Reporter's has not yet
+    "$COLLECTOR" autostart off
     "$COLLECTOR" stop
 fi
 if [ -x "$UI" ]; then
@@ -53,8 +48,8 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
     sleep 1
 done
 
-sudo rm -rf "/Applications/High Raven.app" "/Applications/High Raven Reporter.app" \
-    "/Applications/High Raven Collector.app" "/Library/Application Support/High Raven"
+sudo rm -rf "/Applications/High Raven.app" "/Applications/High Raven Collector.app" \
+    "/Library/Application Support/High Raven"
 for package in $(pkgutil --pkgs | grep '^com\.rangelreale\.highraven\.'); do
     sudo pkgutil --forget "$package" > /dev/null
 done

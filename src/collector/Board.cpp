@@ -354,7 +354,7 @@ SessionCategory Board::categoryOf(const Member &member) const
     return category;
 }
 
-// My name for it. Before it has one, the label that an older Reporter sent, if any.
+// My name for it. Before it has one, the label that an older Watcher sent, if any.
 QString Board::accountOf(const Member &member) const
 {
     const Session &session = member.timeline.session();

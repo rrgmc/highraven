@@ -24,7 +24,7 @@ KnownCollector made(const QString &name, bool isLocal = false)
     collector.id = Fingerprint::ofPublicKey(name.toUtf8());
     collector.name = name;
     collector.isLocal = isLocal;
-    collector.reporterToken = "hrr_" + name.toUtf8();
+    collector.watcherToken = "hrr_" + name.toUtf8();
     collector.uiToken = "hru_" + name.toUtf8();
     return collector;
 }
@@ -118,7 +118,7 @@ void PairedListTest::movesToANewPrimary()
     home.collectorToken = "hrc_home";
     const KnownCollector office = made(u"Office"_s);
     KnownCollector laptop = made(u"Laptop"_s);
-    laptop.reporterToken = "hrr_new";
+    laptop.watcherToken = "hrr_new";
     laptop.uiToken = "hru_new";
     laptop.last = HostPort{u"laptop.example"_s, 47611};
     const QDateTime at = QDateTime::fromMSecsSinceEpoch(1766311200000, QTimeZone::UTC);
@@ -156,13 +156,13 @@ void PairedListTest::movesToANewPrimary()
 
     // One that is on the list already keeps its own tokens, and its place goes.
     KnownCollector told = laptop;
-    told.reporterToken.clear();
+    told.watcherToken.clear();
     told.uiToken.clear();
     told.collectorToken = "hrc_laptop";
     told.last = HostPort{u"192.0.2.9"_s, 47611};
     QVERIFY(content.moveTo(office.id, told, at.addDays(1)));
     QCOMPARE(namesOf(content), QStringList{u"Laptop"_s});
-    QCOMPARE(content.collectors.first().reporterToken, QByteArray("hrr_new"));
+    QCOMPARE(content.collectors.first().watcherToken, QByteArray("hrr_new"));
     QCOMPARE(content.collectors.first().collectorToken, QByteArray("hrc_laptop"));
     QCOMPARE(content.collectors.first().last, told.last);
     QCOMPARE(content.moved.size(), 2);
@@ -258,7 +258,7 @@ void PairedListTest::remembersAnOwnOneThatWasTakenOff()
     QVERIFY(content.declined.isEmpty());
 }
 
-// Reporter and the UI both write it.
+// Watcher and the UI both write it.
 void PairedListTest::losesNoChangeOfAnother()
 {
     std::array<QStringList, 4> errors;
@@ -317,8 +317,8 @@ void PairedListTest::namesTheMachine()
 {
     const QString system = machineName(*m_paths);
     QVERIFY(!system.isEmpty());
-    QVERIFY(QDir().mkpath(m_paths->dataFolder(App::Reporter)));
-    QFile file(m_paths->configFile(App::Reporter));
+    QVERIFY(QDir().mkpath(m_paths->dataFolder(App::Watcher)));
+    QFile file(m_paths->configFile(App::Watcher));
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write(R"({"heartbeat_seconds": 5})");
     file.close();

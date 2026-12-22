@@ -9,7 +9,7 @@ namespace highraven
 {
 
 // The apps that keep files. A tray program and its headless twin are one app.
-enum class App { Reporter, Collector, Ui };
+enum class App { Watcher, Collector, Ui };
 
 // Where every app keeps its files, and the names and ports that only one copy may hold.
 //
@@ -25,7 +25,7 @@ public:
     struct Ports {
         quint16 discovery; // UDP
         quint16 collector; // TCP
-        quint16 reporter;  // TCP, loopback only
+        quint16 watcher;   // TCP, loopback only
     };
 
     // `dataFolder` is what --data gave, or nothing for the installed copy.
@@ -48,17 +48,17 @@ public:
 
     // The events that the hook could not hand over, one file each.
     QString spoolFolder() const;
-    // The port and the token of the running Reporter, for the hook (docs/reporter.md).
-    QString reporterEndpointFile() const;
-    // Which program hooks start in its place when it does not run (reporter/ReporterStart.h).
-    QString reporterStartFile() const;
+    // The port and the token of the running Watcher, for the hook (docs/watcher.md).
+    QString watcherEndpointFile() const;
+    // Which program hooks start in its place when it does not run (watcher/WatcherStart.h).
+    QString watcherStartFile() const;
     // What hooks must know before anything else: whether they are to do nothing
-    // (reporter/TrackingPause.h).
+    // (watcher/TrackingPause.h).
     QString hookSettingsFile() const;
-    // The agents' config folders that our hooks and our skill went to (reporter/AgentFolders.h).
+    // The agents' config folders that our hooks and our skill went to (watcher/AgentFolders.h).
     QString agentFoldersFile() const;
 
-    // The collectors that this computer is paired with, with the tokens for them. Reporter and the
+    // The collectors that this computer is paired with, with the tokens for them. Watcher and the
     // UI share it (paired/PairedList.h).
     QString collectorsFile() const;
 

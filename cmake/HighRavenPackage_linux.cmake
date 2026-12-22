@@ -1,6 +1,6 @@
-# Three components, each with the Qt that it needs: `reporter` and `collector` for a computer without
-# a display, and `desktop` with every program:
-#   cmake --install build/linux --config Release --component reporter --prefix <folder>
+# Two components, each with the Qt that it needs: `collector` for a computer without a display, and
+# `desktop` with every program:
+#   cmake --install build/linux --config Release --component collector --prefix <folder>
 # packaging/linux/package.sh makes an archive of each.
 
 # Libraries that are left to the system: glibc and the compiler's, which must not be older than
@@ -55,10 +55,6 @@ function(highraven_install_archive component)
     install(DIRECTORY licenses DESTINATION . COMPONENT ${component})
 endfunction()
 
-highraven_install_archive(reporter
-    PROGRAMS highraven-reporter
-    PLUGINS tls/libqopensslbackend.so)
-
 highraven_install_archive(collector
     PROGRAMS highraven-collector
     PLUGINS tls/libqopensslbackend.so sqldrivers/libqsqlite.so)
@@ -66,7 +62,7 @@ install(FILES packaging/linux/highraven-collector.service DESTINATION . COMPONEN
 
 # Without the plugin for TIFF images: it needs a libtiff that newer systems no longer have.
 highraven_install_archive(desktop
-    PROGRAMS highraven highraven-reporter-tray highraven-reporter highraven-collector
+    PROGRAMS highraven highraven-collector-tray highraven-collector
     PLUGINS iconengines/libqsvgicon.so
         imageformats/libqgif.so imageformats/libqico.so imageformats/libqjpeg.so
         imageformats/libqsvg.so imageformats/libqwebp.so
@@ -89,6 +85,6 @@ add_custom_target(highraven_linux_icons
 install(DIRECTORY ${icons}/ DESTINATION share/icons COMPONENT desktop)
 
 set_target_properties(highraven-hook PROPERTIES INSTALL_RPATH "") # it loads only the system's
-foreach(component reporter desktop)
+foreach(component collector desktop)
     install(TARGETS highraven-hook RUNTIME DESTINATION . COMPONENT ${component})
 endforeach()

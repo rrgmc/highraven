@@ -17,7 +17,7 @@ namespace highraven
 // What a collector keeps of a machine it has paired with.
 struct PairedMachine {
     QString name;
-    TokenHash reporterToken;
+    TokenHash watcherToken;
     TokenHash uiToken;
     bool isLocal = false; // the collector's own machine
     // Of its collector, when the owner let it work as a secondary (docs/protocol.md, "A secondary's
@@ -107,7 +107,7 @@ private:
         Time allowed;
         bool asksSecondary = false;
         bool isSecondary = false; // allowed as one
-        QByteArray reporterToken;
+        QByteArray watcherToken;
         QByteArray uiToken;
         QByteArray collectorToken;
     };

@@ -58,7 +58,7 @@ void paintRaven(QPainter &painter, const QColor &colour)
     clear(painter, disc(8.3, 5.6, 1.15));
 }
 
-// Reporter's raven over a server, as one app is both.
+// Watcher's raven over a server, as one app is both.
 void paintRavenOnServer(QPainter &painter, const QColor &colour)
 {
     // Whole pixels at 16 and 32, so that the gap stays sharp.
@@ -142,7 +142,7 @@ void paintTrayPicture(QPainter &painter, qreal size, App app, Health health, boo
     case App::Ui:
         paintRavenOnSummit(painter, colour);
         break;
-    case App::Reporter:
+    case App::Watcher:
         paintRaven(painter, colour);
         break;
     case App::Collector:
