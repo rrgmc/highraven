@@ -1,6 +1,5 @@
 package com.rangelreale.highraven.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,7 +48,7 @@ internal fun SessionRow(session: Session, settings: SessionListSettings, now: In
     Column(
         modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = stringResource(R.string.open_details), onClick = onOpen)
+            .clicks(sessionClicks(session, onOpen))
             .edge(edgeOf(session))
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -73,6 +72,7 @@ internal fun SessionRow(session: Session, settings: SessionListSettings, now: In
         Doing(session, settings, now)
         Place(session, settings)
         if (settings.repositories) RepoBriefLine(session, now)
+        ChangeUnderWay(session)
     }
 }
 

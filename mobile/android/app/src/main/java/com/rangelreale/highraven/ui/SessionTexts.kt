@@ -8,6 +8,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import com.rangelreale.highraven.R
+import com.rangelreale.highraven.meaning.CategorySource
 import com.rangelreale.highraven.meaning.LinkKind
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionState
@@ -37,6 +38,17 @@ internal fun sinceText(since: Instant?, now: Instant): String {
 }
 
 internal fun isJustNow(then: Instant, now: Instant): Boolean = Duration.between(then, now).seconds < 60
+
+/** "Client work (the project's default)" */
+@Composable
+internal fun categoryText(session: Session): String {
+    val category = session.category
+    return when {
+        category.id == 0L -> Texts.UNCATEGORIZED
+        category.source == CategorySource.Project -> stringResource(R.string.about_category_default, category.name)
+        else -> category.name
+    }
+}
 
 /** What it asks of me. Null when it asks nothing. */
 @Composable

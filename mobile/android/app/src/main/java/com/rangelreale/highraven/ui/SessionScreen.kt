@@ -46,7 +46,6 @@ import com.rangelreale.highraven.R
 import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.meaning.Activity
 import com.rangelreale.highraven.meaning.ActivityKind
-import com.rangelreale.highraven.meaning.CategorySource
 import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.LinkKind
 import com.rangelreale.highraven.meaning.PullStatus
@@ -92,7 +91,13 @@ internal fun SessionScreen(
     /** What stands between the board and the collector. */
     banner: @Composable () -> Unit = {},
     messages: SnackbarHostState = remember { SnackbarHostState() },
-) = Page(stringResource(R.string.session), actions.onBack, messages) { modifier ->
+) = Page(
+    stringResource(R.string.session),
+    actions.onBack,
+    messages,
+    // One that the collector does not know has nothing to change.
+    { open.session?.takeIf { open.found != Found.Unknown }?.let { SessionMenuButton(it) } },
+) { modifier ->
     Column(modifier.fillMaxSize()) {
         banner()
         val session = open.session
@@ -100,7 +105,7 @@ internal fun SessionScreen(
         when {
             open.found == Found.OtherCollector -> Elsewhere(otherCollector, actions)
             session != null -> {
-                if (open.found == Found.Unknown) Note(stringResource(R.string.session_gone, name))
+                if (open.found == Found.Unknown) Note(stringResource(R.string.session_gone, name)) else ArchivedNote(session, state.isLive)
                 Details(state, open, session, actions)
             }
             open.found == Found.Unknown ->
@@ -183,6 +188,7 @@ private fun Header(session: Session, now: Instant) {
             AttentionBadges(session)
             if (session.category.id != 0L) CategoryMark(session.category.name, session.category.colour)
         }
+        ChangeUnderWay(session)
         val background = Texts.background(session.subagents, session.waitPr, session.background)
         val lines = listOfNotNull(
             sinceText(session.stateSince, now).takeIf { it.isNotEmpty() },
@@ -520,15 +526,7 @@ private fun About(session: Session, now: Instant) = Section(stringResource(R.str
     Fact(R.string.about_project, session.project)
     Fact(R.string.about_machine, session.machine)
     Fact(R.string.about_account, session.account)
-    val category = session.category
-    Fact(
-        R.string.about_category,
-        when {
-            category.id == 0L -> Texts.UNCATEGORIZED
-            category.source == CategorySource.Project -> stringResource(R.string.about_category_default, category.name)
-            else -> category.name
-        },
-    )
+    Fact(R.string.about_category, categoryText(session))
     Fact(R.string.about_folder, session.cwd)
     Fact(R.string.about_agent, "${Texts.agent(session.agent)} ${session.agentVersion}".trim())
     Fact(R.string.about_model, session.tokens?.model.orEmpty())

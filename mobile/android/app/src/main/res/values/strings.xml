@@ -86,6 +86,33 @@
         <item quantity="other">and %d more pull requests</item>
     </plurals>
 
+    <!-- What can be changed of a session -->
+    <string name="session_menu">Archive or set the category…</string>
+    <string name="session_menu_archived">Unarchive or set the category…</string>
+    <string name="archive">Archive</string>
+    <string name="archive_text">It leaves Now and the views. Something new in the session brings it back.</string>
+    <string name="unarchive">Unarchive</string>
+    <string name="undo">Undo</string>
+    <string name="session_archived">This session is archived.</string>
+    <string name="category_choose">Category…</string>
+    <string name="category_title">Category of this session</string>
+    <string name="category_scope">For this session alone. A project\'s default is chosen on a computer.</string>
+    <string name="category_default">The project\'s default</string>
+    <string name="category_default_is">%1$s: %2$s</string>
+    <string name="archiving">Archiving…</string>
+    <string name="unarchiving">Unarchiving…</string>
+    <string name="setting_category">Setting the category…</string>
+    <string name="archived_done">Archived: %s</string>
+    <string name="unarchived_done">Unarchived: %s</string>
+    <string name="category_done">Category %1$s: %2$s</string>
+    <string name="category_none_done">No category: %s</string>
+    <string name="category_default_done">The project\'s category: %s</string>
+    <string name="change_not_connected">Nothing can be changed while %s is not connected.</string>
+    <string name="change_no_answer">%s did not answer, so the change may not have been made.</string>
+    <string name="change_refused">%s did not take the change.</string>
+    <string name="change_unknown">%s does not know this session any more.</string>
+    <string name="change_unknown_category">%s does not know this session or this category any more.</string>
+
     <!-- Views -->
     <string name="view_by_project">By project</string>
     <string name="view_unknown">This view is of a kind that this version does not know. It is kept as it is.</string>
