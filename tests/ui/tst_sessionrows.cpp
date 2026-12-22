@@ -693,10 +693,7 @@ private slots:
         session.state = SessionState::Working;
         session.tasks.last().status = Status::InProgress;
         QVERIFY(texts().contains("2/3"));
-        QMenu menu;
-        panel->addMenuActions(&menu);
-        actionOf(menu, "Current Steps")->trigger();
-        QCOMPARE(panel->settings().value("tasks"), QJsonValue(false));
+        panel->setSettings({{"tasks", false}});
         shown = texts();
         QVERIFY(!shown.contains("2/3") && shown.contains("Something was done."));
     }
@@ -727,10 +724,7 @@ private slots:
         const RowDrawing with = arranged();
         QVERIFY(shows(with, "feature-branch"));
 
-        QMenu menu;
-        panel->addMenuActions(&menu);
-        actionOf(menu, "Repositories")->trigger();
-        QCOMPARE(panel->settings().value("repositories"), QJsonValue(false));
+        panel->setSettings({{"repositories", false}});
         const RowDrawing without = arranged();
         QVERIFY(!shows(without, "feature-branch"));
         QVERIFY(without.height < with.height);
@@ -785,15 +779,10 @@ private slots:
         const auto bars = [](const RowDrawing &drawing) {
             return std::ranges::count(drawing.parts, RowPart::Kind::Segments, &RowPart::kind);
         };
-        const auto toggle = [&](const QString &name) {
-            QMenu menu;
-            panel->addMenuActions(&menu);
-            actionOf(menu, name)->trigger();
-        };
         const RowDrawing with = arranged(1000);
         QVERIFY(partOf(with, "#7").rect.top() > partOf(with, "Second").rect.bottom());
 
-        toggle("Repositories");
+        panel->setSettings({{"repositories", false}, {"pulls", true}});
         for (const int width : {1000, 500}) {
             const RowDrawing beside = arranged(width);
             QVERIFY(partOf(beside, "feature-branch").text.isEmpty());
@@ -825,10 +814,9 @@ private slots:
 
         // And the other way round: the repositories alone.
         session.forge[0].pulls = {pull(7, "open")};
-        toggle("Pull Requests");
-        QCOMPARE(panel->settings().value("pulls"), QJsonValue(false));
+        panel->setSettings({{"repositories", false}, {"pulls", false}});
         QVERIFY(partOf(arranged(1000), "#7").text.isEmpty());
-        toggle("Repositories");
+        panel->setSettings({{"pulls", false}});
         const RowDrawing places = arranged(1000);
         QVERIFY(partOf(places, "#7").text.isEmpty());
         QVERIFY(!partOf(places, "feature-branch").text.isEmpty());

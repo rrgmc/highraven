@@ -4,7 +4,6 @@
 
 #include <QCoreApplication>
 
-#include <algorithm>
 #include <optional>
 
 namespace highraven
@@ -34,17 +33,6 @@ void putFilter(QJsonObject &json, const SessionFilter &filter, bool usesDashboar
         json.remove("dashboard_filter"_L1);
     else
         json.insert("dashboard_filter"_L1, false);
-}
-
-// As SessionFilter compares them: whatever their case.
-QStringList comparable(const QStringList &values)
-{
-    QStringList sorted;
-    for (const QString &value : values)
-        sorted << value.toCaseFolded();
-    sorted.removeDuplicates();
-    sorted.sort();
-    return sorted;
 }
 
 template <typename Value, std::size_t count>
@@ -90,37 +78,6 @@ QJsonObject filterToJson(const SessionFilter &filter, const QJsonObject &stored)
     for (auto it = known.begin(); it != known.end(); ++it)
         merged.insert(it.key(), it.value());
     return merged;
-}
-
-bool isSame(const SessionFilter &a, const SessionFilter &b)
-{
-    const auto isSameField = [&](SessionFilter::Field SessionFilter::*field) {
-        return comparable((a.*field).include) == comparable((b.*field).include) &&
-               comparable((a.*field).exclude) == comparable((b.*field).exclude);
-    };
-    return a.maxAge == b.maxAge &&
-           std::ranges::all_of(
-               std::initializer_list<SessionFilter::Field SessionFilter::*>{
-                   &SessionFilter::state, &SessionFilter::status, &SessionFilter::project,
-                   &SessionFilter::machine, &SessionFilter::account, &SessionFilter::category,
-                   &SessionFilter::agent},
-               isSameField);
-}
-
-bool isSame(const FilterSettings &a, const FilterSettings &b)
-{
-    return isSame(a.filter, b.filter) && a.usesDashboardFilter == b.usesDashboardFilter &&
-           a.columns == b.columns &&
-           a.count.value_or(HoursCount()) == b.count.value_or(HoursCount());
-}
-
-bool isSame(const SessionListSettings &a, const SessionListSettings &b)
-{
-    return isSame(a.filter, b.filter) && a.usesDashboardFilter == b.usesDashboardFilter &&
-           a.group == b.group && a.order == b.order && a.isReversed() == b.isReversed() &&
-           a.tasks == b.tasks && a.summaries == b.summaries && a.repositories == b.repositories &&
-           a.pulls == b.pulls && a.context == b.context && a.times == b.times &&
-           a.archived == b.archived;
 }
 
 FilterSettings FilterSettings::fromJson(const QJsonObject &json)

@@ -323,20 +323,6 @@ void SessionCommands::addRepositories(QMenu *menu, const Session &session)
     }
 }
 
-void SessionCommands::addManage(QMenu *menu, CollectorData &data)
-{
-    const QPointer<QWidget> parent = menu->parentWidget();
-    const auto add = [&](const QString &text, const QString &name,
-                         void (*open)(CollectorData &, QWidget *)) {
-        QAction *action = menu->addAction(text, &data, [&data, parent, open] {
-            open(data, parent ? parent->window() : nullptr);
-        });
-        action->setObjectName(name);
-        action->setMenuRole(QAction::NoRole);
-    };
-    add(tr("Name Accounts..."), u"nameAccounts"_s, &SessionCommands::manageAccounts);
-}
-
 void SessionCommands::manageAccounts(CollectorData &data, QWidget *parent)
 {
     AccountsDialog(data, parent).exec();

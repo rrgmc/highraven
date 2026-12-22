@@ -56,8 +56,6 @@ public:
     static void addRepositories(QMenu *menu, const Session &session);
     // The window for the names of the accounts. The categories are made and changed in the
     // collector's own settings (dialogs/CategoriesDialog.h).
-    static void addManage(QMenu *menu, CollectorData &data);
-
     static void manageAccounts(CollectorData &data, QWidget *parent);
 };
 

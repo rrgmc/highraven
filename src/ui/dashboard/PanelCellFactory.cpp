@@ -35,14 +35,13 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
     const PanelType &type = m_registry.type(panel->type);
     frame->setType(type.id(), type.name(), type.icon(), m_registry.contains(panel->type));
     PanelWidget *widget = type.createWidget(frame);
-    widget->setSaved(panel->settings);
-    widget->setSettings(panel->shownSettings());
+    widget->setSettings(panel->settings);
     setFilters(widget);
     frame->setBody(widget);
     frame->setHeaderWidget(widget->headerWidget());
     frame->setCounts(widget->counts());
     frame->setMaximiseButtonVisible(true);
-    showHeader(frame, *panel);
+    showLook(frame, widget, *panel);
 
     connect(widget, &PanelWidget::settingsChanged, this, [this, widget, id = panel->id] {
         const LayoutNode *tree = m_store.layout(m_dashboard);
@@ -50,8 +49,17 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
         if (!stored)
             return;
         Panel changed = *stored;
-        changed.settings = widget->saved();
-        changed.unsaved = widget->settings();
+        changed.settings = widget->settings();
+        m_store.setPanel(m_dashboard, changed);
+    });
+    connect(widget, &PanelWidget::lookChanged, this, [this, id = panel->id](const PanelLook &look) {
+        const LayoutNode *tree = m_store.layout(m_dashboard);
+        const Panel *stored = tree ? layout::findPanel(*tree, id) : nullptr;
+        if (!stored)
+            return;
+        Panel changed = *stored;
+        changed.title = look.title;
+        changed.colour = look.colour;
         m_store.setPanel(m_dashboard, changed);
     });
     connect(&m_store, &DashboardStore::filterChanged, widget, [this, widget](const QString &id) {
@@ -74,11 +82,9 @@ void PanelCellFactory::updateCell(QWidget *cell, const Panel &panel)
     auto *widget = frame ? qobject_cast<PanelWidget *>(frame->body()) : nullptr;
     if (!widget)
         return;
-    if (widget->saved() != panel.settings)
-        widget->setSaved(panel.settings);
-    if (widget->settings() != panel.shownSettings())
-        widget->setSettings(panel.shownSettings());
-    showHeader(frame, panel);
+    if (widget->settings() != panel.settings)
+        widget->setSettings(panel.settings);
+    showLook(frame, widget, panel);
 }
 
 void PanelCellFactory::setFilters(PanelWidget *widget) const
@@ -88,13 +94,12 @@ void PanelCellFactory::setFilters(PanelWidget *widget) const
                             m_data ? m_data->quickFilter().toJson() : QJsonObject());
 }
 
-void PanelCellFactory::showHeader(CellFrame *frame, const Panel &panel) const
+// Without a title the header has only the type.
+void PanelCellFactory::showLook(CellFrame *frame, PanelWidget *widget, const Panel &panel)
 {
     frame->setColour(QColor(panel.colour));
-    if (panel.title.isEmpty())
-        frame->setTitle(m_registry.type(panel.type).describe(panel.shownSettings()));
-    else
-        frame->setTitle(panel.title, true);
+    frame->setTitle(panel.title, true);
+    widget->setLook({panel.title, panel.colour});
 }
 
 // While editing, the list of panel types. While locked, only a way to start editing.
