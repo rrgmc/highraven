@@ -168,11 +168,15 @@ public:
     // In a column of this width, so that they line up from row to row.
     RowPart *column(const QString &text, Look look, int width);
     RowPart *columnShape(RowPart::Kind kind, int width, int height);
+    // A pill that starts where its column does, and is cut to it.
+    RowPart *pillInColumn(const QString &text, icons::Icon icon, const QColor &colour, int width);
 
     static constexpr int kGap = 8;
 
 private:
     RowPart *place(RowPart part, int width, int height, bool fromRight = false);
+    RowPart pillPart(const QString &text, icons::Icon icon, const QColor &colour) const;
+    int pillHeight() const;
     RowPart *placeBadge(const QString &text, const QColor &colour, bool fromRight);
 
     RowDrawing &m_drawing;

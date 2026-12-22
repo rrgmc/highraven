@@ -1,5 +1,6 @@
 // How the rows of the session list are drawn: their parts, their texts and their heights.
 #include "SessionPanelFixture.h"
+#include "ui/data/Texts.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/SessionParts.h"
 
@@ -48,6 +49,12 @@ public:
     }
 };
 
+// As they stand: those in columns are placed from the right.
+void sortFromLeft(std::vector<RowPart> &parts)
+{
+    std::ranges::sort(parts, {}, [](const RowPart &part) { return part.rect.left(); });
+}
+
 } // namespace
 
 class SessionRowsTest : public SessionPanelFixture
@@ -71,6 +78,7 @@ private slots:
                 if (part.kind == kind)
                     parts.push_back(part);
             }
+            sortFromLeft(parts);
             return parts;
         };
         const auto dashes = [&] {
@@ -291,8 +299,8 @@ private slots:
         QVERIFY(arranged().height < calm.height);
     }
 
-    // What the groups do not name is in pills after the title. Where they do not fit, the long ones
-    // are cut first, and then the last ones are left out.
+    // What the groups do not name is in pills. In a line of their own, where they do not fit, the
+    // long ones are cut first, and then the last ones are left out.
     void fieldPills()
     {
         start({{"group", QJsonArray()}});
@@ -312,6 +320,7 @@ private slots:
                 if (part.kind == RowPart::Kind::Pill)
                     pills.push_back(part);
             }
+            sortFromLeft(pills);
             return pills;
         };
 
@@ -365,6 +374,129 @@ private slots:
         panel->setSettings({{"group", QJsonArray{"agent", "project", "machine", "account"}}});
         QCoreApplication::processEvents();
         QVERIFY(pillsAt(1400).empty());
+    }
+
+    // In a wide list the pills are in columns, and the numbers are left out before they are cut.
+    void fieldColumns()
+    {
+        constexpr int kWide = 3000; // the font of the tests is a wide one
+        start({{"group", QJsonArray()}});
+        const auto change = [&](const QString &key, const QString &machine, const QString &account,
+                                qint64 context) {
+            Session session = live->data().find(key)->session;
+            session.project = "example/shop";
+            session.machine = machine;
+            session.account = account;
+            session.tokens = Tokens();
+            session.tokens->context = context;
+            session.tokens->window = 1000;
+            live->data().put(session);
+            QCoreApplication::processEvents();
+        };
+        change(one->key(), "pc", {}, 100);
+        change(two->key(), "a-laptop-with-a-long-name", "work", 100);
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        const auto arranged = [&](const QString &title, int width) {
+            return delegate->arrange(indexOf(list(), title), width, width, style).parts;
+        };
+        const auto pillOf = [](const std::vector<RowPart> &parts, const QString &toolTip) {
+            const auto found = std::ranges::find_if(parts, [&](const RowPart &part) {
+                return part.kind == RowPart::Kind::Pill && part.toolTip.startsWith(toolTip);
+            });
+            return found == parts.end() ? std::optional<RowPart>() : std::optional(*found);
+        };
+        const auto hasMeter = [](const std::vector<RowPart> &parts) {
+            return std::ranges::any_of(
+                parts, [](const RowPart &part) { return part.kind == RowPart::Kind::Meter; });
+        };
+        const auto hasToolTip = [](const std::vector<RowPart> &parts, const QString &toolTip) {
+            return std::ranges::any_of(parts, [&](const RowPart &part) {
+                return part.kind == RowPart::Kind::Text && part.toolTip == toolTip;
+            });
+        };
+        const auto contextToolTip = [&](const QString &key) {
+            return SessionParts::tokensToolTip(live->data().find(key)->session);
+        };
+        const auto workedToolTip = [&](const QString &key) {
+            return SessionParts::timesToolTip(
+                timesAt(*live->data().find(key), live->data().asOf()));
+        };
+
+        // The same places in both rows, whatever the lengths, also with no account in one.
+        std::vector<RowPart> first = arranged("First", kWide);
+        std::vector<RowPart> second = arranged("Second", kWide);
+        for (const QString &field : {"Agent: ", "Project: ", "Machine: "}) {
+            QVERIFY(pillOf(first, field) && pillOf(second, field));
+            QCOMPARE(pillOf(first, field)->rect.left(), pillOf(second, field)->rect.left());
+        }
+        QVERIFY(!pillOf(first, "Account: "));
+        QVERIFY(pillOf(second, "Account: "));
+        QVERIFY(pillOf(first, "Machine: ")->rect.width() <
+                pillOf(second, "Machine: ")->rect.width());
+        const int whole = pillOf(second, "Machine: ")->rect.width();
+        for (const RowPart &part : second) { // the numbers are after them, and the title before
+            if (part.kind == RowPart::Kind::Meter)
+                QVERIFY(part.rect.left() > pillOf(second, "Account: ")->rect.right());
+            if (part.text == "Second")
+                QVERIFY(part.rect.right() < pillOf(second, "Agent: ")->rect.left());
+        }
+
+        // From wide to less so: the meter goes, the context, the time, and only then the pills.
+        const auto stepAt = [&](int width) {
+            const std::vector<RowPart> parts = arranged("Second", width);
+            const bool isWhole =
+                pillOf(parts, "Account: ") && pillOf(parts, "Machine: ")->rect.width() == whole;
+            const bool meter = hasMeter(parts);
+            const bool context = hasToolTip(parts, contextToolTip(two->key()));
+            const bool worked = hasToolTip(parts, workedToolTip(two->key()));
+            // What is left out never comes back before what goes after it.
+            if (meter)
+                return context && worked && isWhole ? 0 : -1;
+            if (context)
+                return worked && isWhole ? 1 : -1;
+            if (worked)
+                return isWhole ? 2 : -1;
+            return isWhole ? 3 : 4;
+        };
+        QCOMPARE(stepAt(kWide), 0);
+        QList<int> steps{0};
+        for (int width = kWide; width >= 600; width -= 4) {
+            const int step = stepAt(width);
+            QVERIFY2(step >= steps.last(), qPrintable(QString::number(width)));
+            if (step != steps.last())
+                steps.append(step);
+            // The other row leaves out the same.
+            const std::vector<RowPart> other = arranged("First", width);
+            QCOMPARE(hasMeter(other), step == 0);
+            QCOMPARE(hasToolTip(other, workedToolTip(one->key())), step <= 2);
+        }
+        QVERIFY(steps.contains(1) && steps.contains(2) && steps.contains(4));
+
+        // A context that is nearly full keeps its number, in every row.
+        change(one->key(), "pc", {}, 850);
+        for (int width = 600; width < kWide; width += 40) {
+            QVERIFY(hasToolTip(arranged("First", width), contextToolTip(one->key())));
+            QVERIFY(hasToolTip(arranged("Second", width), contextToolTip(two->key())));
+        }
+        QVERIFY(!hasToolTip(arranged("First", 600), workedToolTip(one->key())));
+
+        // On a line of their own too, but there each row is for itself.
+        const auto isLeftOut = [&](const QString &title, const QString &toolTip) {
+            for (int width = 590; width > 300; width -= 10) {
+                if (!hasToolTip(arranged(title, width), toolTip))
+                    return true;
+            }
+            return false;
+        };
+        QVERIFY(!isLeftOut("First", contextToolTip(one->key())));
+        QVERIFY(isLeftOut("First", workedToolTip(one->key())));
+        QVERIFY(isLeftOut("Second", contextToolTip(two->key())));
+
+        // A longer name in one row moves the pills of the others.
+        const int before = pillOf(arranged("Second", kWide), "Agent: ")->rect.left();
+        change(one->key(), "a-computer-with-an-even-longer-name", {}, 100);
+        QVERIFY(pillOf(arranged("Second", kWide), "Agent: ")->rect.left() < before);
     }
 
     // A release: the tag, coloured by its checks, which take the place of its commit's.

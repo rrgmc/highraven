@@ -471,6 +471,11 @@ struct Pictures {
                             {"repositories", false},
                             {"pulls", true}});
         take(window, "sessions-pulls-beside");
+        // Less and less room for the numbers, and then for the pills.
+        for (const int width : {1220, 1070, 950}) {
+            window.resize(width, 700);
+            take(window, QStringLiteral("sessions-%1").arg(width));
+        }
         window.resize(560, 800);
         take(window, "sessions-pulls-beside-narrow");
         window.resize(1500, 900);
