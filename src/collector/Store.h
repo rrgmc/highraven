@@ -70,6 +70,7 @@ public:
     Q_DISABLE_COPY_MOVE(Store)
 
     QList<StoredSession> sessions() const;
+    // Leaves a row that is there as it is: one can be there that the board does not know.
     void addSession(const QString &id, bool archived);
     void setArchived(const QString &id, bool archived, Time unarchivedAt);
     void setSessionCategory(const QString &id, bool isManual, qint64 categoryId);
@@ -91,6 +92,7 @@ public:
 
     // Logs the event. False when its ID is there already, and then nothing changes.
     bool addEvent(const Event &event);
+    bool hasEvent(const QString &id) const;
     // Gives each logged event of one session, or of all when `sessionId` is empty, ordered by
     // session and time, those older than `before` only when that is set. `take` must not use the
     // store.

@@ -171,7 +171,8 @@ QList<Store::StoredSession> Store::sessions() const
 
 void Store::addSession(const QString &id, bool archived)
 {
-    run(u"INSERT INTO sessions (id, archived) VALUES (?, ?)"_s, {id, archived});
+    run(u"INSERT INTO sessions (id, archived) VALUES (?, ?) ON CONFLICT(id) DO NOTHING"_s,
+        {id, archived});
 }
 
 void Store::setArchived(const QString &id, bool archived, Time unarchivedAt)
@@ -244,6 +245,11 @@ bool Store::addEvent(const Event &event)
                                 {event.id, event.sessionKey(), highraven::toText(event.type),
                                  timeToText(event.time), toText(event.toJson())});
     return query.numRowsAffected() > 0;
+}
+
+bool Store::hasEvent(const QString &id) const
+{
+    return run(u"SELECT 1 FROM events WHERE id = ?"_s, {id}).next();
 }
 
 void Store::readEvents(const QString &sessionId, const std::function<void(Event &&)> &take,

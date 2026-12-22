@@ -163,6 +163,10 @@ void Board::load()
         events.push_back(std::move(event));
     });
     finish();
+    // A row that says nothing: an older version left one when it was sent an event that it had,
+    // under another session. It is no session.
+    std::erase_if(m_members,
+                  [](const auto &entry) { return entry.second.timeline.session().id.isEmpty(); });
 
     const Time time = now();
     for (auto &[id, member] : m_members) {
@@ -241,6 +245,9 @@ void Board::apply(const QList<Event> &events, bool isFromOtherComputer)
             const QString id = event.sessionKey();
             const auto member = m_members.find(id);
             if (member == m_members.end() && !known.contains(id)) {
+                // It is another session's: this one would stay without any event.
+                if (m_store.hasEvent(event.id))
+                    continue;
                 // Known only from a summary: kept out of sight until it does something itself.
                 m_store.addSession(id, true);
                 known.insert(id);

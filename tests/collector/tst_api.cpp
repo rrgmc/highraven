@@ -1217,7 +1217,8 @@ void ApiTest::survivesADatabaseError()
 {
     Script s(u"s1"_s);
     TestServer server;
-    server.board.store().addSession(u"claude:s1"_s, true); // which the board does not know of
+    server.board.run(u"CREATE TRIGGER broken BEFORE INSERT ON sessions WHEN NEW.id = 'claude:s1' "
+                     "BEGIN SELECT RAISE(ABORT, 'broken'); END"_s);
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^the database failed: "_s));
     const QJsonObject body = batch({s.turn(kNoon)});
     const auto answer = server.send("POST", u"/events"_s, body);

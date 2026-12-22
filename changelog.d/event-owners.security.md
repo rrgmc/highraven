@@ -1,0 +1,1 @@
+- One odd event could keep the collector from taking anything more of a session until it was started again. It no longer can, and a collector that was left like this recovers.
