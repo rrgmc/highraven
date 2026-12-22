@@ -708,13 +708,13 @@ HttpResponse Api::noticeRoute(const HttpRequest &request, const Access &access)
                            claim.shown = shown.toBool();
                        }
                        // Only for a notice that there is, so nobody can fill the desk with others.
-                       const QList<Notice> notices = m_board.noticesAfter(id - 1);
-                       if (notices.isEmpty() || notices.first().id != id) {
+                       const std::optional<Notice> notice = m_board.notice(id);
+                       if (!notice) {
                            throw RequestError(RequestError::Kind::NotFound,
                                               u"there is no such notice"_s);
                        }
                        // The setting has changed since the machine got it.
-                       if (!notices.first().mustClaim)
+                       if (!notice->mustClaim)
                            return json({{"show"_L1, !claim.shown}});
                        const ClaimDesk::Verdict verdict = m_claims.claim(id, claim);
                        m_phones.claimed(id, claim.idle);
@@ -975,6 +975,13 @@ HttpResponse Api::machineRoute(const HttpRequest &request, const Access &access)
     if (id == 0)
         return noSuchPath();
     return byMethod(request, {{"DELETE", [&] {
+                                   // Without it the sessions of that computer would stop, and
+                                   // whoever is there would have to put it right.
+                                   if (access.isOtherComputer && m_machines.isLocal(id)) {
+                                       return failure(
+                                           403, "forbidden"_L1,
+                                           u"the collector's own computer is only removed there"_s);
+                                   }
                                    if (!m_machines.remove(id)) {
                                        throw RequestError(RequestError::Kind::NotFound,
                                                           u"there is no such machine"_s);
