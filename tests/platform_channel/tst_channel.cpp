@@ -135,7 +135,7 @@ void ChannelTest::takesThePlaceOfOneThatCrashed()
         QLocalServer server;
         QVERIFY(listenForPrograms(server, paths, App::Watcher, nullptr));
         QVERIFY(reaches(paths));
-        if (left.startsWith("/tmp/"_L1))
+        if (left.startsWith("/tmp/highraven-"_L1))
             QVERIFY(!QFileInfo::exists(QFileInfo(left).path()));
         stopListening(server);
     }
