@@ -6,8 +6,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -39,6 +41,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import com.rangelreale.highraven.R
+import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.Session
@@ -50,6 +53,7 @@ import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.store.BoardData
 import com.rangelreale.highraven.store.ViewList
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -77,11 +81,30 @@ class ViewTabsTest {
         restoration.setContent {
             CompositionLocalProvider(LocalClock provides { SampleBoard.now }) {
                 HighRavenTheme {
-                    Shell(board, ShellActions(onViews = { how -> views = how(views) }), views = views, look = rememberLook(), types = types)
+                    // The app has read none of its files yet as it starts, also when it comes back.
+                    var hasRead by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        delay(100)
+                        hasRead = true
+                    }
+                    Shell(
+                        if (hasRead) board else BoardState(),
+                        ShellActions(onViews = { how -> views = how(views) }),
+                        views = views.takeIf { hasRead },
+                        look = rememberLook(),
+                        types = types,
+                    )
                 }
             }
         }
+        compose.mainClock.advanceTimeBy(200)
         compose.onNodeWithText("Views").performClick()
+    }
+
+    /** After the system took the app away. */
+    private fun comeBack() {
+        restoration.emulateSavedInstanceStateRestore()
+        compose.mainClock.advanceTimeBy(200)
     }
 
     private fun flat(id: String, name: String, settings: SessionListSettings = SessionListSettings(group = emptyList())) =
@@ -216,7 +239,7 @@ class ViewTabsTest {
         openForm()
         back()
         assertEquals(before, top())
-        restoration.emulateSavedInstanceStateRestore()
+        comeBack()
         isShown("One")
         assertEquals(before, top())
     }
@@ -318,12 +341,12 @@ class ViewTabsTest {
         show()
         menu("By project", "Rename…")
         compose.onNode(hasSetTextAction()).performTextReplacement("Half a na")
-        restoration.emulateSavedInstanceStateRestore()
+        comeBack()
         compose.onNodeWithText("Half a na").assertExists()
         inDialog("Rename").performClick()
         assertEquals(listOf("Half a na"), names)
         openForm()
-        restoration.emulateSavedInstanceStateRestore()
+        comeBack()
         compose.onNodeWithText("Filter and groups").assertIsDisplayed()
         back()
         isShown("Half a na")

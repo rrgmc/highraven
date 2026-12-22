@@ -169,8 +169,9 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
     ChangeMessages(board, app.marks, messages)
 
     when (over) {
-        // Each place is where it was when one comes back to it.
-        Over.Nothing -> behind.SaveableStateProvider(Over.Nothing) {
+        // Each place is where it was when one comes back to it. By name, as the hash of an enum is
+        // another one in each process, and what was saved would not be found again.
+        Over.Nothing -> behind.SaveableStateProvider(Over.Nothing.name) {
             CompositionLocalProvider(LocalLinks provides links) {
                 WithSessionMenu(board, app.marks) { Shell(board, shellActions, messages, views, look, types) }
             }
