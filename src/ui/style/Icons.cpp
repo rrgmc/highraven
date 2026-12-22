@@ -33,21 +33,18 @@ void dot(QPainter *p, QPointF centre, qreal radius)
     p->restore();
 }
 
-// The body of a lock, and its shackle, which is turned away when it is open.
-void lock(QPainter *p, bool open)
+// A pencil that points down to the left, with the line where its tip is cut.
+void pencil(QPainter *p)
 {
-    p->drawRoundedRect(QRectF(3.2, 7, 9.6, 6.8), 1.2, 1.2);
-    QPainterPath shackle;
-    shackle.moveTo(5.2, 7);
-    shackle.lineTo(5.2, 5);
-    if (open) {
-        shackle.arcTo(QRectF(5.2, 2.2, 5.6, 5.6), 180, -164);
-    } else {
-        shackle.arcTo(QRectF(5.2, 2.2, 5.6, 5.6), 180, -180);
-        shackle.lineTo(10.8, 7);
-    }
-    p->drawPath(shackle);
-    p->drawLine(QPointF(8, 9.6), QPointF(8, 11.2));
+    QPainterPath body;
+    body.moveTo(2.6, 13.4);
+    body.lineTo(3.4, 10);
+    body.lineTo(10.8, 2.6);
+    body.lineTo(13.4, 5.2);
+    body.lineTo(6, 12.6);
+    body.closeSubpath();
+    p->drawPath(body);
+    p->drawLine(QPointF(9, 4.4), QPointF(11.6, 7));
 }
 
 // An arrow that turns back to the left. Mirrored, it is redo.
@@ -88,11 +85,8 @@ void draw(QPainter *p, Icon which)
         p->scale(-1, 1);
         undo(p);
         break;
-    case Icon::LockClosed:
-        lock(p, false);
-        break;
-    case Icon::LockOpen:
-        lock(p, true);
+    case Icon::Edit:
+        pencil(p);
         break;
     case Icon::Dashboards:
         p->drawRoundedRect(QRectF(4.6, 2.2, 9.2, 7.6), 1, 1);

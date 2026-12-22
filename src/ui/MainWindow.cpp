@@ -137,6 +137,7 @@ struct MainWindow::Private {
     DashboardStore store;
     UiState state;
     LockState locks;
+    QString shown; // the current dashboard, as showCurrent() last saw it
     LayoutEditor editor;
     DashboardServices services;
 
@@ -285,6 +286,7 @@ void MainWindow::Private::buildWindow()
         column->addWidget(new OfferBanner(services.data->choice(), central));
         column->addWidget(new ForgeBanner(*services.data, central));
     }
+    column->addWidget(actions->makeEditBar(central));
     stack = new QStackedWidget(central);
     column->addWidget(stack, 1);
 
@@ -466,6 +468,9 @@ void MainWindow::Private::showToolbar(bool shown)
 void MainWindow::Private::showCurrent()
 {
     const QString id = q->current();
+    // Editing ends with going to another dashboard. A new one comes already unlocked.
+    if (std::exchange(shown, id) != id && !locks.isUnlocked(id))
+        locks.lock();
     DashboardPage *page = nullptr;
     if (!id.isEmpty()) {
         DashboardPage *&slot = pages[id];

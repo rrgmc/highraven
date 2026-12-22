@@ -2,13 +2,13 @@
 // adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "ui/layout/LockState.h"
 
-#include <QSet>
+#include <utility>
 
 namespace highraven
 {
 
 struct LockState::Private {
-    QSet<QString> unlocked;
+    QString unlocked; // or empty
 };
 
 LockState::LockState(QObject *parent) : QObject(parent), d(std::make_unique<Private>()) {}
@@ -17,18 +17,23 @@ LockState::~LockState() = default;
 
 bool LockState::isUnlocked(const QString &dashboardId) const
 {
-    return d->unlocked.contains(dashboardId);
+    return !dashboardId.isEmpty() && dashboardId == d->unlocked;
 }
 
 void LockState::setUnlocked(const QString &dashboardId, bool unlocked)
 {
     if (dashboardId.isEmpty() || isUnlocked(dashboardId) == unlocked)
         return;
-    if (unlocked)
-        d->unlocked.insert(dashboardId);
-    else
-        d->unlocked.remove(dashboardId);
+    const QString before = std::exchange(d->unlocked, unlocked ? dashboardId : QString());
+    if (unlocked && !before.isEmpty())
+        emit changed(before, false);
     emit changed(dashboardId, unlocked);
+}
+
+void LockState::lock()
+{
+    const QString unlocked = d->unlocked;
+    setUnlocked(unlocked, false);
 }
 
 } // namespace highraven
