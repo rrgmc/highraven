@@ -14,5 +14,8 @@ race:QHttpNetworkConnectionPrivate::prepareRequest
 # QApplication::notify looks for the gesture manager on the HTTP thread too, while the main thread
 # makes it for the first scroll area.
 race:QGestureManager::instance
+# At exit, a host name is still looked up while main() deletes the application, by whose translator the
+# lookup words its error.
+race:QHostInfoAgent::lookup
 # At exit, the TLS plugins lock in another order than when they were loaded.
 deadlock:QTlsBackend::~QTlsBackend

@@ -60,6 +60,7 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
 
     var over by rememberSaveable { mutableStateOf(Over.Nothing) }
     val look = rememberLook()
+    val types = remember(app) { viewTypesOf(app.board) }
     val behind = rememberSaveableStateHolder()
     var opened by rememberSaveable(stateSaver = TargetSaver) { mutableStateOf<SessionTarget?>(null) }
     val links = remember(context) {
@@ -160,22 +161,19 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
             opened = SessionTarget(it.id, board.collector?.fingerprint?.text)
             over = Over.Session
         },
-        onFold = { view, path, isFolded ->
-            scope.launch {
-                if (!app.views.change(view.id) { it.withCollapsed(path, isFolded) }) {
-                    messages.showSnackbar(resources.getString(R.string.view_not_kept))
-                }
-            }
+        onViews = { how ->
+            scope.launch { if (!app.views.change(how)) messages.showSnackbar(resources.getString(R.string.view_not_kept)) }
         },
     )
 
     ChangeMessages(board, app.marks, messages)
 
     when (over) {
-        // Each place is where it was when one comes back to it.
-        Over.Nothing -> behind.SaveableStateProvider(Over.Nothing) {
+        // Each place is where it was when one comes back to it. By name, as the hash of an enum is
+        // another one in each process, and what was saved would not be found again.
+        Over.Nothing -> behind.SaveableStateProvider(Over.Nothing.name) {
             CompositionLocalProvider(LocalLinks provides links) {
-                WithSessionMenu(board, app.marks) { Shell(board, shellActions, messages, views, look) }
+                WithSessionMenu(board, app.marks) { Shell(board, shellActions, messages, views, look, types) }
             }
         }
         Over.Session -> opened?.let { session ->

@@ -87,7 +87,7 @@ internal val LocalSessionMenu = compositionLocalOf<SessionMenu?> { null }
 internal fun WithSessionMenu(
     board: BoardState,
     marks: SessionMarks,
-    /** The session whose details show, as the board does not have an archived one. */
+    /** The session whose details show, as the board seldom has an archived one. */
     details: Session? = null,
     content: @Composable () -> Unit,
 ) {
@@ -97,7 +97,7 @@ internal fun WithSessionMenu(
     val menu = SessionMenu({ openFor = it.id }, { state.of(board.collector?.fingerprint, it) }, marks::change)
     CompositionLocalProvider(LocalSessionMenu provides menu, content)
 
-    val session = openFor?.let { id -> board.data.sessions.find { it.id == id } ?: details?.takeIf { it.id == id } }
+    val session = openFor?.let { id -> board.data.find(id) ?: details?.takeIf { it.id == id } }
     // It can have been archived elsewhere meanwhile. The menu does not come back with it.
     LaunchedEffect(openFor, session == null) { if (session == null) openFor = null }
     if (session != null) SessionSheet(session, board, menu) { openFor = null }

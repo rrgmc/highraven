@@ -1,0 +1,120 @@
+package com.rangelreale.highraven.meaning
+
+import java.text.Collator
+import java.time.Duration
+
+// What the form of a view offers and what a tap in it does, as in the desktop's (src/ui/sessions,
+// FilterForm and GroupEditor).
+
+/** The fields of a filter whose values can be chosen, in the form's order. */
+enum class FilterField(
+    val of: (SessionFilter) -> SessionFilter.Field,
+    val put: (SessionFilter, SessionFilter.Field) -> SessionFilter,
+) {
+    State({ it.state }, { filter, field -> filter.copy(state = field) }),
+    Status({ it.status }, { filter, field -> filter.copy(status = field) }),
+    Category({ it.category }, { filter, field -> filter.copy(category = field) }),
+    Project({ it.project }, { filter, field -> filter.copy(project = field) }),
+    Machine({ it.machine }, { filter, field -> filter.copy(machine = field) }),
+    Account({ it.account }, { filter, field -> filter.copy(account = field) }),
+    Agent({ it.agent }, { filter, field -> filter.copy(agent = field) }),
+    ;
+
+    /** Whether one button stands for both. */
+    internal fun isSame(a: String, b: String): Boolean = when (this) {
+        // Matched whatever their case, as each collector has its own.
+        Category -> a.equals(b, ignoreCase = true)
+        // Ready and idle read as one.
+        State -> a == b || setOf(a, b) == setOf(SessionState.Ready.wire, SessionState.Idle.wire)
+        else -> a == b
+    }
+}
+
+/** What a filter says of one value. */
+enum class Choice {
+    Any,
+    Only,
+    Not,
+    ;
+
+    /** After a tap. */
+    val next: Choice get() = entries[(ordinal + 1) % entries.size]
+}
+
+data class FilterValue(
+    val value: String,
+    /** Chosen before, and nothing has it now. */
+    val isGone: Boolean,
+)
+
+fun SessionFilter.choiceOf(field: FilterField, value: String): Choice {
+    val chosen = field.of(this)
+    return when {
+        chosen.exclude.any { field.isSame(it, value) } -> Choice.Not
+        chosen.include.any { field.isSame(it, value) } -> Choice.Only
+        else -> Choice.Any
+    }
+}
+
+fun SessionFilter.with(field: FilterField, value: String, choice: Choice): SessionFilter {
+    val chosen = field.of(this)
+    fun List<String>.and(isIn: Boolean) = filterNot { field.isSame(it, value) } + listOfNotNull(value.takeIf { isIn })
+    return field.put(
+        this,
+        SessionFilter.Field(chosen.include.and(choice == Choice.Only), chosen.exclude.and(choice == Choice.Not)),
+    )
+}
+
+/** What a filter can be made of now. */
+data class FilterValues(private val known: Map<FilterField, List<String>>) {
+    /**
+     * Those of [field] that there are, and after them the ones that [filter] names, or that are in
+     * [seen], which nothing has any more.
+     */
+    fun of(field: FilterField, filter: SessionFilter, seen: Collection<String> = emptyList()): List<FilterValue> {
+        val values = known.getValue(field).map { FilterValue(it, isGone = false) }.toMutableList()
+        for (value in field.of(filter).let { it.include + it.exclude } + seen) {
+            if (values.none { field.isSame(it.value, value) }) values += FilterValue(value, isGone = true)
+        }
+        return values
+    }
+
+    /** The agent only counts once there are several. */
+    fun offers(field: FilterField, filter: SessionFilter): Boolean =
+        field != FilterField.Agent || known.getValue(field).size > 1 || field.of(filter) != SessionFilter.Field()
+
+    companion object {
+        fun from(sessions: Collection<Session>, categories: Categories): FilterValues {
+            val byLetters = Collator.getInstance()
+            fun values(of: (Session) -> String) =
+                sessions.map(of).distinct().sortedWith(compareBy<String, String>(byLetters) { it }.thenBy { it })
+            return FilterValues(
+                mapOf(
+                    // Idle takes a finished turn too.
+                    FilterField.State to (SessionState.entries - SessionState.Ready).sortedBy(::stateRank).map { it.wire },
+                    FilterField.Status to StatusKind.entries.map { it.wire },
+                    FilterField.Category to categories.categories.map { it.name } + "",
+                    FilterField.Project to values(Session::project),
+                    FilterField.Machine to values(Session::machine),
+                    FilterField.Account to values(Session::account),
+                    FilterField.Agent to values(Session::agent),
+                ),
+            )
+        }
+    }
+}
+
+/** The names of categories that [filter] asks for and that the collector does not have. */
+fun Categories.missingFrom(filter: SessionFilter): List<String> =
+    filter.category.include.filter { name -> name.isNotEmpty() && categories.none { it.name.equals(name, ignoreCase = true) } }
+
+/** The ages that a filter can have, with [current], which another version can have written. */
+fun filterAges(current: Duration): List<Duration> =
+    (listOf(0L, 1, 4, 24, 3 * 24, 7 * 24, 30 * 24).map(Duration::ofHours) + current).distinct().sorted()
+
+/** What the level at [depth] can be: what those outside it do not have. */
+fun levelsAt(group: List<GroupLevel>, depth: Int): List<GroupLevel> = GroupLevel.entries - group.take(depth).toSet()
+
+/** With [level] at [depth], from where it was further in. Null ends the groups there. */
+fun withLevel(group: List<GroupLevel>, depth: Int, level: GroupLevel?): List<GroupLevel> =
+    if (level == null) group.take(depth) else (group.take(depth) + level + group.drop(depth + 1).filter { it != level }).distinct()
