@@ -1,1 +1,2 @@
 - A program without a token can no longer keep its connection to the collector open by asking for next to nothing, and so take the place of others.
+- What one paired computer can make the collector hold has limits now, far above what anybody needs: live streams, connections, tokens for GitHub and GitLab, and what an agent adds to a session. No session is ever deleted for it.

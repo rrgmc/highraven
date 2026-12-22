@@ -630,6 +630,7 @@ Its rules:
 | 426 | `protocol_version` | another protocol; `version` is the collector's |
 | 500 | `store` | the database failed, or the config file cannot be written, and nothing has changed: try again |
 | 503 | `stopping` | the collector is stopping: try again |
+| 503 | `too_many_streams` | this machine has 64 [live streams](#the-live-stream) open already, which is far more than its programs need |
 | 503 | `others_off` | the token of another computer, at a secondary whose switch [for other computers](one-app.md#a-secondary-for-other-computers) is off: the machine stays paired, and its events wait until it is on again |
 
 ### The live stream
@@ -679,6 +680,7 @@ Anyone on the network reaches the port, and Qt's HTTP server reads a whole body 
 - **Without a valid token:** a body of 4 KB, which is more than pairing needs, 10 s for the whole request, and then 10 s for the next one to begin on the same connection.
 - **With one:** 16 MB, and 60 s without a byte.
 - **64 connections** that have not shown a valid token yet, 16 from one address. More are closed at once. A connection stops counting with its first valid token, and those from the collector's own computer are counted apart.
+- **256 connections** from one address, with or without a token, but for the collector's own computer. Behind a router or a proxy many computers can have one address, and this is enough for all of them.
 
 So strangers together can make it hold a few megabytes. What they cannot do is end the connections that paired machines have, or keep out the programs beside the collector. What they can do, from four addresses or more and only while they go on, is delay a new connection: nobody can tell whose it is before its token. The events wait in their queue meanwhile. A machine's regular look is such a new connection too. When it is turned away, a program stays with the collector as long as its live stream there still speaks.
 

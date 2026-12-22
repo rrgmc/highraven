@@ -86,6 +86,7 @@ private slots:
     void changesTheTokens();
     void refusesWrongTokens();
     void keepsOthersFromItsOwnAddresses();
+    void takesOnlySoManyTokens();
     void keepsTheRestOfTheConfig();
     void givesAndChangesTheSettings();
     void refusesWrongSettings();
@@ -938,6 +939,27 @@ void ApiTest::keepsOthersFromItsOwnAddresses()
     QVERIFY(server.forges.byOthers().isEmpty());
     QCOMPARE(sendWith("PUT", path + u'/' + own, other, gitLab(u"localhost:2"_s)).status, 400);
     QCOMPARE(fileOf(server)["forges"_L1][1].toObject(), renewed);
+}
+
+// More than anyone has. The file may have more, by hand.
+void ApiTest::takesOnlySoManyTokens()
+{
+    TestServer server;
+    QJsonArray forges;
+    for (int i = 0; i < 99; ++i) {
+        forges.append(QJsonObject{{"host"_L1, u"gitlab%1.example"_s.arg(i)},
+                                  {"kind"_L1, "gitlab"_L1},
+                                  {"token"_L1, "SECRET-2"_L1}});
+    }
+    write(server, QJsonDocument(QJsonObject{{"forges"_L1, forges}}).toJson());
+    const QString path = u"/forges/tokens"_s;
+    QJsonObject other = kGitHub;
+    other.insert("owners"_L1, QJsonArray{QString(40'000, u'x')});
+    QCOMPARE(server.send("POST", path, other).status, 400);
+    QCOMPARE(server.send("POST", path, kGitHub).status, 201);
+    other.insert("owners"_L1, QJsonArray{"example-org"_L1});
+    QCOMPARE(server.send("POST", path, other).status, 409);
+    QCOMPARE(fileOf(server)["forges"_L1].toArray().size(), 100);
 }
 
 void ApiTest::keepsTheRestOfTheConfig()

@@ -358,14 +358,20 @@ bool QtHttpServer::hasRoomFor(const QHostAddress &address) const
     const bool isFromHere = address.isLoopback();
     int all = 0;
     int same = 0;
+    int withToken = 0; // from there
     for (const auto &connection : m_connections) {
-        if (connection && connection->isStranger() &&
-            connection->peer().isLoopback() == isFromHere) {
+        if (!connection || connection->peer().isLoopback() != isFromHere)
+            continue;
+        const bool isSame = connection->peer() == address;
+        if (connection->isStranger()) {
             ++all;
-            same += connection->peer() == address ? 1 : 0;
+            same += isSame ? 1 : 0;
+        } else {
+            withToken += isSame ? 1 : 0;
         }
     }
-    return all < m_limits.strangers && (isFromHere || same < m_limits.strangersOfOneAddress);
+    return all < m_limits.strangers && (isFromHere || (same < m_limits.strangersOfOneAddress &&
+                                                       same + withToken < m_limits.ofOneAddress));
 }
 
 void QtHttpServer::watch(QSslSocket *socket)

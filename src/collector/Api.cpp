@@ -728,6 +728,10 @@ HttpResponse Api::openStream(const HttpRequest &request, const Access &access)
 {
     if (m_stream.hasEnded())
         return failure(503, "stopping"_L1, u"the collector is stopping"_s);
+    if (!m_stream.hasRoomFor(access.machine)) {
+        return failure(503, "too_many_streams"_L1,
+                       u"this computer has %1 streams open already"_s.arg(LiveStream::kMaxOfOne));
+    }
     const QString only = parameter(request, u"only"_s);
     const bool onlyNotices = only == "notices"_L1;
     if (!only.isEmpty() && !onlyNotices)

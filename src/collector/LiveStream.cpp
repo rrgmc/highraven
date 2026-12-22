@@ -109,6 +109,12 @@ void LiveStream::add(HttpStream *stream, const Access &access, std::optional<qin
     flushTo(*client, sessions);
 }
 
+bool LiveStream::hasRoomFor(qint64 machine) const
+{
+    return std::ranges::count(m_clients, machine,
+                              [](const auto &client) { return client->machine; }) < kMaxOfOne;
+}
+
 void LiveStream::dismiss(qint64 machine)
 {
     endFor(machine, "removed", [](const Client &) { return true; });

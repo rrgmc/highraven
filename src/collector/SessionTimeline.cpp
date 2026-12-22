@@ -22,6 +22,20 @@ namespace
 constexpr qsizetype kMaxPulls = 50; // the most recently linked
 constexpr qsizetype kMaxTags = 5;   // the most recently pushed
 constexpr qsizetype kMaxPastTurns = 20;
+// Far more than any session has. One event has at most 4 KB of its agent's data, but each could
+// bring other names; and an end that never comes leaves its subagent for an hour.
+constexpr qsizetype kMaxAgentData = 16 * 1024; // of JSON
+constexpr qsizetype kMaxSubagents = 1000;
+
+// `before` with what the event says instead. It stays as it is when that would be too much.
+QJsonObject withAgentData(const QJsonObject &before, const QJsonObject &said)
+{
+    QJsonObject data = before;
+    for (auto it = said.begin(); it != said.end(); ++it)
+        data.insert(it.key(), it.value());
+    return QJsonDocument(data).toJson(QJsonDocument::Compact).size() <= kMaxAgentData ? data
+                                                                                      : before;
+}
 
 // How a session started and why it ended are shown only when they are plain words, never free text.
 QString plainWord(const QString &text)
@@ -231,8 +245,8 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
         m_session.capabilities = event.capabilities;
     if (!event.agentVersion.isEmpty())
         m_session.agentVersion = event.agentVersion;
-    for (auto it = event.agentData.begin(); it != event.agentData.end(); ++it)
-        m_session.agentData.insert(it.key(), it.value());
+    if (!event.agentData.isEmpty())
+        m_session.agentData = withAgentData(m_session.agentData, event.agentData);
     if (event.titleSource == TitleSource::Custom ||
         (event.titleSource == TitleSource::Prompt && m_session.title.isEmpty())) {
         m_session.title = event.title;
@@ -375,6 +389,7 @@ void SessionTimeline::follow(const Event &event, const Rules &rules)
         m_subagents.clear();
         m_unseenSubagents = 0;
     } else if (!event.subagentId.isEmpty()) {
+        const bool hasRoom = m_subagents.size() < kMaxSubagents;
         const auto it = m_subagents.find(event.subagentId);
         if (it != m_subagents.end()) {
             if (event.type == EventType::SubagentEnd)
@@ -382,11 +397,12 @@ void SessionTimeline::follow(const Event &event, const Rules &rules)
             else
                 it->lastAt = event.time;
         } else if (event.type == EventType::SubagentStart) {
-            m_subagents.insert(event.subagentId, {event.subagentType, event.time, event.time});
+            if (hasRoom)
+                m_subagents.insert(event.subagentId, {event.subagentType, event.time, event.time});
         } else if (m_unseenSubagents > 0) {
             // One of those whose start was not seen: it ends, or now it is known.
             --m_unseenSubagents;
-            if (event.type != EventType::SubagentEnd)
+            if (event.type != EventType::SubagentEnd && hasRoom)
                 m_subagents.insert(event.subagentId, {event.subagentType, event.time, event.time});
         }
     } else if (event.type == EventType::TurnStart) {
@@ -429,7 +445,7 @@ void SessionTimeline::watch(const Event &event, const Rules &rules)
         return speaksFor(event, it.key()) ||
                (rules.subagentQuiet > 0ms && event.time - it.value().at > rules.subagentQuiet);
     });
-    if (event.type == EventType::ToolStart) {
+    if (event.type == EventType::ToolStart && m_calls.size() < kMaxSubagents) {
         const auto limit = event.worryAfter > 0ms ? event.worryAfter : rules.silentTool;
         m_calls.insert(event.subagentId,
                        {event.id, event.nativeEvent, event.tool, event.time, event.time + limit});
