@@ -35,7 +35,7 @@ bool isActive(const std::optional<Checks> &checks)
 // pull request's own, which have all passed.
 bool isMoving(const PullStatus &pull)
 {
-    return isActive(pull.checks) ||
+    return isActive(pull.checks) || pull.mayGetChecks() ||
            (pull.isOpen() && (pull.mergeQueue > 0 || pull.mergeable == "unknown"_L1));
 }
 

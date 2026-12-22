@@ -192,7 +192,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 ### What is polled
 
 - For each repository of a session that is not archived, and for an hour after it ends: its pull request, linked or looked up by branch, and with none, the checks of its head commit.
-- **Every 60 s** while a check is queued or running, while it is in a merge queue, and while a session waits on it or the forge has not said yet whether it can be merged; **every 5 min** otherwise. A new head commit is looked up at once. A merged or closed one is polled once more, then left.
+- **Every 60 s** while a check is queued or running, while it is in a merge queue, for the first two minutes of a head commit without checks, since they take a while to show, and while a session waits on it or the forge has not said yet whether it can be merged; **every 5 min** otherwise. A new head commit is looked up at once. A merged or closed one is polled once more, then left.
 - **When a session stops,** its open pull requests are asked about at the next tick, so that a push that mended a trouble is seen within [the minute after work](protocol.md#at-work-and-a-second-status) (M20).
 - A branch without an open pull request is looked up again every 5 min, so one made later, or after the last was merged, is found.
 - A merged or closed one is polled again when a session begins to wait on it.

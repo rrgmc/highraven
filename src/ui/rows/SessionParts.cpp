@@ -511,7 +511,7 @@ void SessionParts::addAfterWork(RowLine &line, const Session &session, Time now,
     const QColor colour = colourOf(session.statusAfterWork->kind);
     RowPart *part = state == AgentState::Dot
                         ? line.dot(colour)
-                        : line.outlineBadge(texts::status(session.statusAfterWork->kind), colour);
+                        : line.outlineBadge(texts::status(*session.statusAfterWork), colour);
     if (!part)
         return;
     part->isOutline = true;
@@ -557,6 +557,13 @@ QString SessionParts::afterWorkToolTip(const Session &session, Time now)
     if (session.status.kind == SessionStatus::Kind::NeedsYou) {
         return what + u' ' +
                tr("The session waits for you first, and may see to it once it goes on.");
+    }
+    // It asks for nothing, so it is not said to need me.
+    if (trouble.kind == SessionStatus::Kind::YourTurn) {
+        return what + u' ' +
+               (isAtWork(session) ? tr("The session is still at work.")
+                                  : tr("The session stopped at %1 and may still go on with it.")
+                                        .arg(texts::moment(session.stateSince, now)));
     }
     if (isAtWork(session)) {
         const QString may = trouble.kind == SessionStatus::Kind::PullBlocked

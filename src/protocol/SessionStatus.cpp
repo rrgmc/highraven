@@ -73,6 +73,8 @@ SessionStatus statusOf(const PullStatus &pull)
     if (pull.review == "review_required"_L1)
         return is(Kind::Waiting, Reason::Review);
     // Right after a push there are none yet, so without any it is never called ready.
+    if (pull.mayGetChecks())
+        return is(Kind::Waiting, Reason::Checks);
     if (!pull.checks || pull.checks->passed == 0)
         return is(Kind::YourTurn, Reason::Open);
     if (pull.mergeable != "mergeable"_L1)
@@ -278,9 +280,9 @@ bool dependsOnMe(const Session &session)
     case Kind::NeedsYou:
     case Kind::PullBlocked:
     case Kind::ReadyToMerge:
-    case Kind::YourTurn:
     case Kind::NotLanded:
         return true;
+    case Kind::YourTurn: // how a pull request stands, and nothing to do now
     case Kind::Merged:
     case Kind::Waiting:
     case Kind::Working:

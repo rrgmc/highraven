@@ -49,6 +49,7 @@ struct PullStatus {
     bool draft = false;
     QString headBranch;
     QString headSha;
+    Time headSince{};  // the first poll that found it at that commit
     QString review;    // "approved", "changes_requested" or "review_required"
     QString mergeable; // "mergeable", "conflicting" or "unknown"
     int mergeQueue = 0;
@@ -57,6 +58,8 @@ struct PullStatus {
     Time polledAt{};
 
     bool isOpen() const;
+    // Whether its commit was so new at the last poll that its checks may not have been there yet.
+    bool mayGetChecks() const;
 
     QJsonObject toJson() const;
     static PullStatus fromJson(const QJsonObject &json);

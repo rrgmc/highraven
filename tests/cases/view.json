@@ -384,7 +384,7 @@
             "count": 1,
             "list": ["ready_to_merge"]
           },
-          {"group": "status", "value": "your_turn", "label": "Your turn", "path": "status=your_turn", "count": 1, "list": ["your_turn"]},
+          {"group": "status", "value": "your_turn", "label": "Draft or no checks", "path": "status=your_turn", "count": 1, "list": ["your_turn"]},
           {"group": "status", "value": "not_landed", "label": "Not landed", "path": "status=not_landed", "count": 1, "list": ["not_landed"]},
           {"group": "status", "value": "merged", "label": "Merged", "path": "status=merged", "count": 1, "list": ["merged"]},
           {"group": "status", "value": "waiting", "label": "Waiting", "path": "status=waiting", "count": 1, "list": ["waiting"]},

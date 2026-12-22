@@ -40,11 +40,10 @@
           "claude:guess",
           "claude:blocked",
           "claude:ready",
-          "claude:not-landed",
-          "claude:your-turn"
+          "claude:not-landed"
         ],
         "working": [],
-        "idle": []
+        "idle": ["claude:your-turn"]
       }
     },
     {
@@ -59,7 +58,8 @@
       "expected": {"depend_on_me": ["claude:b", "claude:c", "claude:a"], "working": [], "idle": []}
     },
     {
-      "name": "a draft and work without a pull request are alike",
+      "name": "a draft is idle, and work without a pull request is a card",
+      "why": "A draft says how the pull request stands, not that I have to do something now.",
       "input": {
         "sessions": [
           {"id": "claude:a", "state": "ready", "state_since": "2026-12-18T09:30:00Z", "status": {"kind": "your_turn"}},
@@ -67,7 +67,7 @@
           {"id": "claude:c", "state": "ready", "state_since": "2026-12-18T09:20:00Z", "status": {"kind": "your_turn"}}
         ]
       },
-      "expected": {"depend_on_me": ["claude:b", "claude:c", "claude:a"], "working": [], "idle": []}
+      "expected": {"depend_on_me": ["claude:b"], "working": [], "idle": ["claude:a", "claude:c"]}
     },
     {
       "name": "of two at the same time, by the ID",

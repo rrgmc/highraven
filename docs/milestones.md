@@ -438,11 +438,11 @@ Every session reads as one or the other: in the list, the panels, the counts of 
 | an error | a turn that ended waiting on CI, and `waiting`: a merge queue, running checks, the forge still working it out |
 | a pull request that is blocked (`pr_blocked`) | a missing review (`waiting`, `review`): mostly someone else's, and the tool cannot tell that it is mine |
 | a pull request ready to merge | `merged`, and an ended session |
-| a draft, or an open one with no check that passed (`your_turn`): only I move it on, and a repository with no CI never gets a check | a finished turn with none of the above (`ready`): it asked nothing |
-| work left on a branch without a pull request (`not_landed`) | a session open with no prompt yet (`idle`) |
-| possibly stuck: only I can look | |
+| work left on a branch without a pull request (`not_landed`) | a finished turn with none of the above (`ready`): it asked nothing |
+| possibly stuck: only I can look | a session open with no prompt yet (`idle`) |
+| | a draft, or an open one with no check that passed (`your_turn`): it says how the pull request stands, and nothing has to be done now. It counted until December 2026 |
 
-From M20, a pull request's trouble (blocked, ready to merge, `your_turn`, `not_landed`) depends on me only once the session stopped and left it, a minute after the stop: while the session is at work it is a [second status](#the-second-status) beside "Working", which does not.
+From M20, a pull request's trouble (blocked, ready to merge, `not_landed`) depends on me only once the session stopped and left it, a minute after the stop: while the session is at work it is a [second status](#the-second-status) beside "Working", which does not.
 
 ### Idle
 

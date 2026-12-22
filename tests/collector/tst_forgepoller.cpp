@@ -19,6 +19,7 @@ private slots:
     void findsThePullOfABranch();
     void pollsActiveOnesOften();
     void pollsAQueuedOneOften();
+    void waitsForTheFirstChecks();
     void pollsAtTheNextTickAfterAStop();
     void looksUpANewHeadCommitAtOnce();
     void looksUpABranchWithoutAPull();
@@ -123,6 +124,34 @@ void ForgePollerTest::pollsAQueuedOneOften()
     m_rig->shop().pulls[12].state = u"MERGED"_s;
     QCOMPARE(m_rig->itemsAfter(1min), 1);
     QCOMPARE(m_rig->forge(s).first().pulls.first().state, u"merged"_s);
+}
+
+// Right after a push a forge has none yet, which does not mean that there are none.
+void ForgePollerTest::waitsForTheFirstChecks()
+{
+    using Reason = SessionStatus::Reason;
+    Script s(u"s1"_s);
+    m_rig->shop().commits[kFixSha] = {};
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->board->apply({s.turnEnd(m_rig->board.time())});
+    m_rig->poll();
+    const auto reason = [&] { return m_rig->board->session(s.key()).status.reason; };
+    QCOMPARE(reason(), Reason::Checks);
+    QCOMPARE(m_rig->itemsAfter(1min), 1);
+    QCOMPARE(reason(), Reason::Checks);
+    // Nothing but the time changed, and the board hears of it.
+    QCOMPARE(m_rig->itemsAfter(1min), 1);
+    QCOMPARE(reason(), Reason::Open);
+    QCOMPARE(m_rig->itemsAfter(1min), 0); // every 5 minutes from then
+
+    // A push begins it anew.
+    m_rig->shop().commits[kNextSha] = {};
+    m_rig->shop().pulls[12].headSha = kNextSha;
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kNextSha)});
+    m_rig->board->apply({s.turnEnd(m_rig->board.time())});
+    QVERIFY(m_rig->itemsAfter(15s) > 0);
+    m_rig->pass(1min); // past the grace after the work
+    QCOMPARE(reason(), Reason::Checks);
 }
 
 // M20: a push that mended a trouble needs a poll to be seen, within the minute of grace.

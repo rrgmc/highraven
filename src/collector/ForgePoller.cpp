@@ -52,13 +52,19 @@ bool isSame(Status before, const Status &after)
     return before == after;
 }
 
+// The same, and whether its checks can still be on their way, which only the time changes.
+bool isSamePull(const PullStatus &before, const PullStatus &after)
+{
+    return before.mayGetChecks() == after.mayGetChecks() && isSame(before, after);
+}
+
 // The repositories of which something new shows.
 QSet<QString> newsIn(const ForgeTables &changed, const ForgeTables &before)
 {
     QSet<QString> repos;
     for (auto it = changed.pulls.begin(); it != changed.pulls.end(); ++it) {
         const auto old = before.pulls.constFind(it.key());
-        if (old == before.pulls.constEnd() || !isSame(old->status, it->status))
+        if (old == before.pulls.constEnd() || !isSamePull(old->status, it->status))
             repos.insert(it.key().first);
     }
     for (auto it = changed.commits.begin(); it != changed.commits.end(); ++it) {
@@ -477,6 +483,7 @@ void ForgePoller::notePull(const QString &repo, const ForgePull &pull, Time at,
     status.draft = pull.draft;
     status.headBranch = pull.headBranch;
     status.headSha = pull.headSha;
+    status.headSince = before.headSha == pull.headSha ? before.headSince : at;
     status.review = pull.review;
     status.mergeable = pull.mergeable;
     status.mergeQueue = pull.mergeQueue;
