@@ -134,17 +134,17 @@ internal fun stepText(session: Session, now: Instant): String? {
 /** Where it is, but for what its groups say already, and how full its context is. */
 @Composable
 private fun Place(session: Session, settings: SessionListSettings) {
-    fun unless(level: GroupLevel, text: String) = text.takeIf { it.isNotEmpty() && level !in settings.group }
+    fun unless(level: GroupLevel, field: Field, text: String) = (field to text).takeIf { text.isNotEmpty() && level !in settings.group }
     val fields = listOfNotNull(
-        unless(GroupLevel.Project, session.project),
-        unless(GroupLevel.Machine, session.machine),
-        unless(GroupLevel.Account, session.account),
-    ).joinToString(" · ")
+        unless(GroupLevel.Project, Field.Project, session.project),
+        unless(GroupLevel.Machine, Field.Machine, session.machine),
+        unless(GroupLevel.Account, Field.Account, session.account),
+    )
     val category = session.category.takeIf { it.id != 0L && GroupLevel.Category !in settings.group }
     val tokens = session.tokens?.takeIf { it.context > 0 }
     if (fields.isEmpty() && category == null && tokens == null) return
     BadgeLine {
-        if (fields.isNotEmpty()) SmallText(fields)
+        fields.forEach { (field, text) -> FieldPill(field, text) }
         if (category != null) CategoryMark(category.name, category.colour)
         if (tokens != null) ContextSize(tokens)
     }

@@ -29,13 +29,16 @@ import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.Link
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.Trouble
+import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionHistory
+import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.Timeline
 import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.store.BoardData
 import com.rangelreale.highraven.store.ViewList
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -163,6 +166,16 @@ class ScreensTest {
         text("Write the install steps").assertIsDisplayed()
         compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Folded"))
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun aRowHasAPillForEachFieldThatItsGroupsDoNotName() {
+        val placed = session("""{"id": "claude:1", "title": "One", "project": "example/shop", "machine": "laptop", "account": "work"}""")
+        show { SessionRow(placed, SessionListSettings(group = listOf(GroupLevel.Machine)), Instant.EPOCH, {}) }
+        fun pill(spoken: String) = compose.onNodeWithContentDescription(spoken, useUnmergedTree = true)
+        pill("Project: example/shop").assertIsDisplayed()
+        pill("Account: work").assertIsDisplayed()
+        pill("Machine: laptop").assertDoesNotExist()
     }
 
     @Test
