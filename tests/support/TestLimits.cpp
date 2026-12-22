@@ -101,6 +101,10 @@ Programs &programs()
 [[maybe_unused]] const bool kStarted = [] {
     processStart();
     if (limits().limit.count() > 0) {
+        // The limit is this process's alone. A child that is a test program too would start a watch
+        // of its own, and on Windows a program that exits while a thread is still starting can lose
+        // what its stdout has buffered (docs/platforms.md).
+        qunsetenv("HIGHRAVEN_TEST_LIMIT");
         std::thread([] {
             std::this_thread::sleep_until(processStart() + limits().lastWord);
             runOutOfTime();

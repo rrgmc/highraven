@@ -12,6 +12,8 @@ Findings about Windows and macOS that the apps depend on, seen on Windows 11 and
 
 **macOS and Linux.** A process in a session of its own (`setsid`) gets neither the `SIGTERM` nor the `SIGKILL` that `claude -p` sends its hooks' process group. `QProcess::startDetached` makes one. On macOS the watcher, started by a hook or by `highraven-collector start`, went on after its terminal and that terminal's process group were gone (M3). Give our own children a process group, and end the group on a timeout. A program among them that starts a session of its own leaves the group and is not ended; on Windows the job has no such way out.
 
+**Output lost at exit, on Windows.** A program can end with its usual exit code and without what `stdout` had buffered. The C runtime is a DLL, and flushes only as `ExitProcess` unloads it, after the other threads were ended. If one of them was still starting then, the flush did not always happen: in 17% of the runs of a small program with a busy machine, and in none once the thread ran or after an `fflush(stdout)` before `exit` (Windows 11, December 2026). Flush before the end of a program that has threads, or write with `WriteFile` as `Console_windows.cpp` does.
+
 ## The end of another program's process
 
 How the hook and the watcher know the process of an agent, and notice its end (`src/hook/HookAncestors*`, `src/platform/core/ProcessWatch*`). An ID alone is not enough: the systems use it again.
