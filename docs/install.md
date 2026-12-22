@@ -180,7 +180,7 @@ What High Raven has stored stays in `.highraven` in your home folder: delete tha
 
 ## Android
 
-Android 14 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. It is new: so far it pairs, says how many sessions there are and how many depend on you, lists their titles, and [notifies you](#notifications-on-the-phone). Their details are not in it yet. Releases up to 0.6.0 have no file for it.
+Android 14 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works and what is idle, and **Views** every session by its project. A tap on a session opens its details, with its timeline, its links and **Open in Claude**. The app also [notifies you](#notifications-on-the-phone). It is new: it changes nothing on the collector yet, and has only that one view. Releases up to 0.6.0 have no file for it.
 
 1. On the phone, open the [release](https://github.com/rrgmc/highraven/releases) in the browser and download `highraven-<version>-android.apk`. Or copy the file to the phone, and open it with a file manager.
 2. Android does not let an app install others until you allow it: choose **Settings** in its question, and turn on **Allow from this source** for the browser or the file manager. You can turn it off again afterwards. The names differ a little between makers, and Play Protect may ask about an app that it does not know.
@@ -189,9 +189,9 @@ Android 14 or newer. The app watches the sessions of a collector on another comp
 
 ### Notifications on the phone
 
-After the first pairing the app asks whether it may notify you. It then shows what the collector finds worth a notification, while the app is open.
+After the first pairing the app asks whether it may notify you. It then shows what the collector finds worth a notification, while the app is open. A tap on a notification opens the session.
 
-**Also while it is closed:** turn that on under **Collectors > Notifications**. The app then keeps a connection to the collector, also after a restart of the phone, and Android shows "Connected to" and the collector's name for as long as it does. It is new and was not tried through a night on a real phone yet. **When that line is gone, nothing comes:** some makers end such apps to save battery. Open the app to start it again, and set its battery use to unrestricted in Android's settings. If you use [ntfy](collector.md#ntfy) for the same phone, turn one of the two off, or each notice comes twice.
+**Also while it is closed:** turn that on under **Collectors > Notifications**. The app then keeps a connection to the collector, also after a restart of the phone, and Android shows "Connected to" and the collector's name for as long as it does. It is new and was not tried through a night on a real phone yet. **When that line is gone, nothing comes:** some makers end such apps to save battery. Open the app to start it again, and set its battery use to unrestricted in Android's settings. If you use [ntfy](collector.md#ntfy) for the same phone, turn one of the two off, or each notice comes twice. A tap on one of ntfy opens the session in the app too.
 
 ### Upgrade and removal
 
