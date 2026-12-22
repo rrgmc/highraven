@@ -172,6 +172,11 @@ QString SessionCommands::openPageText()
     return tr("Open in the Browser");
 }
 
+QString SessionCommands::terminalText()
+{
+    return tr("Show the Terminal");
+}
+
 void SessionCommands::openLink(CollectorData &data, const QString &link)
 {
     if (!QDesktopServices::openUrl(QUrl(link, QUrl::StrictMode)))
@@ -181,16 +186,20 @@ void SessionCommands::openLink(CollectorData &data, const QString &link)
 void SessionCommands::addOpen(QMenu *menu, CollectorData &data, const Session &session)
 {
     const OpenPlan plan = openPlan(data, session);
-    if (plan.isEmpty())
-        return;
     const auto add = [&](const QString &text, const QString &name, const QString &link) {
         QAction *action =
             menu->addAction(asItem(text), &data, [&data, link] { openLink(data, link); });
         action->setObjectName(name);
     };
-    add(openText(data, session), u"openInApp"_s, plan.link);
+    if (plan.hasLink())
+        add(openText(data, session), u"openInApp"_s, plan.link);
     if (!plan.page.isEmpty())
         add(openPageText(), u"openPage"_s, plan.page);
+    if (plan.terminal) {
+        QAction *action = menu->addAction(
+            terminalText(), &data, [&data, id = session.id] { emit data.terminalWanted(id); });
+        action->setObjectName(u"showTerminal"_s);
+    }
 }
 
 bool SessionCommands::openAtMiddleClick(CollectorData &data, const QString &session,
@@ -202,9 +211,13 @@ bool SessionCommands::openAtMiddleClick(CollectorData &data, const QString &sess
     const QString &page = known->session.open.web;
     QString link = page;
     if (!modifiers.testFlag(Qt::ShiftModifier)) {
-        link = openPlan(data, known->session).link;
-        if (link == page) // what the plan has without an app
-            return false;
+        const OpenPlan plan = openPlan(data, known->session);
+        link = plan.link;
+        if (link == page) { // what the plan has without an app
+            if (plan.terminal)
+                emit data.terminalWanted(session);
+            return plan.terminal;
+        }
     }
     if (link.isEmpty())
         return false;

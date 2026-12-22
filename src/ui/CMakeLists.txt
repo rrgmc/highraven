@@ -70,6 +70,7 @@ highraven_add_library(highraven_ui
     sessions/SessionCommands.cpp sessions/SessionCommands.h
     sessions/SessionDetails.cpp sessions/SessionDetails.h
     sessions/SessionWindows.cpp sessions/SessionWindows.h
+    sessions/TerminalShower.cpp sessions/TerminalShower.h
     sessions/ValueChip.cpp sessions/ValueChip.h
     style/AppStyle.cpp style/AppStyle.h
     style/Card.cpp style/Card.h
@@ -83,5 +84,6 @@ highraven_add_library(highraven_ui
     style/SwitchBox.cpp style/SwitchBox.h)
 target_link_libraries(highraven_ui PUBLIC
     highraven_dialogs highraven_notices highraven_platform_channel highraven_platform_gui
+    highraven_platform_terminal
     highraven_protocol highraven_tray highraven_ui_data
     Qt6::Network Qt6::Svg Qt6::Widgets)
