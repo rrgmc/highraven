@@ -2,6 +2,7 @@
 // test: pairing by the commands, a collector that goes away and comes back, one that has moved, a
 // stranger at a known address, and a machine that is removed.
 #include "CollectorPrograms.h"
+#include "secure/MachinePairing.h"
 
 #include <QJsonArray>
 #include <QJsonObject>
@@ -32,6 +33,7 @@ private slots:
     void pairsAndFollows();
     void refusedByHand();
     void findsOneThatHasMoved();
+    void pairsAPhoneInATerminal();
 
 private:
     // At once, unlike the messages of Qt Test, which come when a test function has ended: one that
@@ -239,6 +241,52 @@ void SeveralCollectorsTest::findsOneThatHasMoved()
     QCOMPARE(laptop.collector(u"Home"_s)["address"_L1].toString(), home.place());
     QCOMPARE(laptop.status()["collectors"_L1].toArray().size(), 1);
     QCOMPARE(laptop.command({u"stop"_s})->run(), true);
+    QVERIFY(home.stop());
+}
+
+// A viewer (docs/protocol.md, "A viewer's token"), whose side the test plays: `pair` says what
+// asks, and `machines` lists it, marked as such, and removes it.
+void SeveralCollectorsTest::pairsAPhoneInATerminal()
+{
+    CollectorProgram home(u"Home"_s);
+    QVERIFY(home.start());
+    QString error;
+    const auto local = LocalPairing::read(home.paths().dataFolder(App::Collector), &error);
+    QVERIFY2(local, qPrintable(error));
+    Program there(u"highraven-collector"_s, home.command({u"pair"_s}));
+    there.start();
+    QVERIFY2(there.waitForOutput("Open for pairing"), there.errorOutput().constData());
+
+    MachinePairing phone(u"phone"_s);
+    QJsonObject start = phone.start();
+    start.insert("kind"_L1, "viewer"_L1);
+    const auto reveal = phone.reveal(home.ask("POST", "/pair", start), local->fingerprint);
+    QVERIFY(reveal);
+    QCOMPARE(home.ask("POST", "/pair", *reveal)["state"_L1].toString(), u"waiting"_s);
+    QVERIFY2(there.waitForOutput("(y/n)"), there.errorOutput().constData());
+    QVERIFY(there.output().contains("\"phone\", a phone or tablet, wants to connect as a viewer"));
+    QCOMPARE(numberIn(there.output()), phone.number().toLatin1());
+    QVERIFY(type(there, "y\n"));
+    QVERIFY2(there.waitForOutput("Allowed"), there.errorOutput().constData());
+    const QJsonObject tokens = home.ask("POST", "/pair", phone.collect());
+    QCOMPARE(tokens.keys(), QStringList{u"viewer_token"_s});
+    QVERIFY(there.process().state() == QProcess::NotRunning || there.process().waitForFinished());
+    QCOMPARE(there.process().exitCode(), 0);
+    QCOMPARE(home.status()["machines"_L1].toInt(), 1);
+    QCOMPARE(home.status()["other_machines"_L1].toInt(-1), 0); // it reports nothing
+
+    const auto say = [&home](const QStringList &arguments) {
+        Program program(u"highraven-collector"_s,
+                        home.command(QStringList{u"machines"_s} + arguments));
+        program.run();
+        return QString::fromUtf8(program.output() + program.errorOutput()).simplified();
+    };
+    QVERIFY2(say({}).contains("1 phone (a viewer)"_L1), qPrintable(say({})));
+    const QString refused = say({u"allow-secondary"_s, u"phone"_s});
+    QVERIFY2(refused.contains("that is a viewer"_L1), qPrintable(refused));
+    const QString removed = say({u"remove"_s, u"phone"_s});
+    QVERIFY2(removed.contains("revoke them there"_L1), qPrintable(removed));
+    QCOMPARE(say({}), u"no machine is paired"_s);
     QVERIFY(home.stop());
 }
 

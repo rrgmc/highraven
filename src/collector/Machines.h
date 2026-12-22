@@ -13,8 +13,9 @@
 namespace highraven
 {
 
-// The machines that this collector is paired with: their list, their tokens, and when each was last
-// heard from. A change that the database refuses throws a StoreError, and changes nothing.
+// The machines that this collector is paired with, and the viewers, phones and tablets: their list,
+// their tokens, and when each was last heard from. A change that the database refuses throws a
+// StoreError, and changes nothing.
 class Machines : public QObject
 {
     Q_OBJECT
@@ -40,10 +41,12 @@ public:
         QByteArray token; // a new one, when it is allowed
     };
     // The machine asks to work as a secondary. Once it may, each time gives a new token, which
-    // takes the place of the last. Nothing when there is no such machine.
+    // takes the place of the last. Nothing when there is no such machine, or for a viewer, which
+    // has no collector.
     std::optional<Secondary> askSecondary(qint64 id);
     // The owner's yes, or taking it back: then its token stops working at once. Also when it did
-    // not ask. Nothing when there is no such machine, or else the machine as list() has it.
+    // not ask. Nothing when there is no such machine or it is a viewer, or else the machine as
+    // list() has it.
     std::optional<Machine> allowSecondary(qint64 id, bool allow);
 
     void setOwner(const TokenHash &token);
@@ -54,6 +57,7 @@ public:
     // new primary"). Both lists have one revision, which grows with every change of either: a
     // machine paired or removed, one that may be a secondary or no more, or a collector that names
     // itself anew. It is the clock in milliseconds at the change, or one more than the last.
+    // Viewers are in neither, and change no revision: a phone pairs again with a new primary.
     qint64 successorsRevision() const { return m_revision; }
     // Each machine that may be a secondary now, holds a token for it, and has named its collector.
     Successors successors() const;
@@ -63,6 +67,8 @@ public:
     bool nameCollector(qint64 id, const Successor &collector);
     // The collector that the machine named, while it may be a secondary and holds a token for it.
     std::optional<Successor> collectorOf(qint64 id) const;
+    // Whether that one is paired, and a viewer.
+    bool isViewer(qint64 id) const;
     // When it was paired; kNoTime for no such machine.
     Time pairedAt(qint64 id) const;
     // Whether the collector's own computer is paired with it: it has a Watcher beside it.
@@ -110,6 +116,8 @@ private:
     qint64 store(const PairedMachine &machine, const std::function<void()> &alsoNow);
     // The one that is paired with that ID, or null.
     MachineStore::Row *find(qint64 id);
+    // The same, but null for a viewer.
+    MachineStore::Row *findMachine(qint64 id);
     // Stores `row` in place of the one with its ID, which find() gave.
     void changeSecondary(MachineStore::Row &old, const MachineStore::Row &row);
     void renewAccess();

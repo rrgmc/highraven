@@ -528,10 +528,11 @@ QJsonObject Collector::status() const
                        // no other computer can reach it, nor pair with it
                        {"local_only"_L1, m_localOnly},
                        {"machines"_L1, machines.size()},
-                       // that report to it, besides its own
+                       // that report to it, besides its own: a viewer reports nothing
                        {"other_machines"_L1, qint64(std::count_if(machines.begin(), machines.end(),
                                                                   [](const Machine &machine) {
-                                                                      return !machine.isLocal;
+                                                                      return !machine.isLocal &&
+                                                                             !machine.isViewer;
                                                                   }))},
                        {"pairing"_L1, m_pairing->isOpen()},
                        // the programs that follow it, and whether it asks GitHub and GitLab

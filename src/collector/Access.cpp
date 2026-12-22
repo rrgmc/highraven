@@ -17,7 +17,8 @@ Access AccessList::accessOf(const QByteArray &authorization, bool isFromHere) co
         const bool isUi = entry.uiToken.matches(token);
         const bool isCollector = entry.collectorToken.matches(token);
         const bool isRevoked = entry.revokedCollectorToken.matches(token);
-        if (!isWatcher && !isUi && !isCollector && !isRevoked)
+        const bool isViewer = entry.viewerToken.matches(token);
+        if (!isWatcher && !isUi && !isCollector && !isRevoked && !isViewer)
             continue;
         if (entry.wasRemoved)
             return {.machine = entry.machine, .wasRemoved = true};
@@ -27,6 +28,9 @@ Access AccessList::accessOf(const QByteArray &authorization, bool isFromHere) co
             return {
                 .copySettings = true, .machine = entry.machine, .isOtherComputer = !entry.isLocal};
         }
+        // Never the collector's own computer, so a secondary refuses it as it does another one.
+        if (isViewer)
+            return {.view = true, .machine = entry.machine, .isOtherComputer = true};
         return {.sendEvents = true,
                 .readNotices = true,
                 .everything = isUi,

@@ -8,7 +8,8 @@
 namespace highraven
 {
 
-// A machine that is paired with a collector, as the collector tells it (docs/protocol.md, "API").
+// A machine that is paired with a collector, or a viewer, a phone or tablet, as the collector tells
+// it (docs/protocol.md, "API").
 struct Machine {
     qint64 id = 0;
     QString name;
@@ -28,6 +29,9 @@ struct Machine {
     // for neither.
     QString stepDown{};
     Time tookPlaceAt{}; // of "took_place": since when
+    // A phone or tablet, which only looks (docs/protocol.md, "A viewer's token"). It is never a
+    // secondary, nor the collector's own.
+    bool isViewer = false;
 
     QJsonObject toJson() const;
     static Machine fromJson(const QJsonObject &json);
@@ -49,6 +53,7 @@ struct PairingState {
         QString number;
         bool isAllowed = false;     // and the machine's own user has not agreed yet
         bool asksSecondary = false; // to work as a secondary too, which takes a tick of its own
+        bool isViewer = false;      // a phone or tablet, which never asks for that
 
         bool operator==(const Request &) const = default;
     };

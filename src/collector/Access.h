@@ -10,7 +10,7 @@ namespace highraven
 
 // What the caller of a request may do (docs/design.md, "Pairing a machine"). Watcher's token has
 // the first two, and the UI's the first three. The token of a secondary's collector has only
-// `copySettings`.
+// `copySettings`, and a viewer's only `view`.
 struct Access {
     bool sendEvents = false;
     // GET /notices, a stream of nothing else, and, for a machine, asking whether to show one.
@@ -22,6 +22,10 @@ struct Access {
     // What a secondary copies (docs/protocol.md, "A secondary's token"): GET /settings with the
     // tokens for GitHub and GitLab, the marks, and a stream of nothing but `settings`.
     bool copySettings = false;
+    // What a viewer does (docs/protocol.md, "A viewer's token"): the requests that the table of
+    // routes opens to it, and no other. It is not `everything` with exceptions, and none of the
+    // rights above are in it, so that a new request is closed to viewers until the table says so.
+    bool view = false;
 
     qint64 machine = 0; // whose token it is; 0 for none of the machines'
     // The machine is another computer, not the collector's own. A secondary refuses them while its
@@ -35,7 +39,7 @@ struct Access {
     bool claimNotices() const { return readNotices && machine != 0; }
     bool isNone() const
     {
-        return !sendEvents && !readNotices && !everything && !openPairing && !copySettings;
+        return !sendEvents && !readNotices && !everything && !openPairing && !copySettings && !view;
     }
 };
 
@@ -52,6 +56,7 @@ public:
         // Of its collector while it may be a secondary, and null otherwise.
         TokenHash collectorToken{};
         TokenHash revokedCollectorToken{}; // the last one that was taken back
+        TokenHash viewerToken{};           // a viewer's, which has no other
     };
 
     void setMachines(const QList<Entry> &machines) { m_machines = machines; }

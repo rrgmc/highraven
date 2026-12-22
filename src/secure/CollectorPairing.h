@@ -14,7 +14,8 @@
 namespace highraven
 {
 
-// What a collector keeps of a machine it has paired with.
+// What a collector keeps of a machine it has paired with, or of a viewer: a phone or tablet, which
+// has a token of its own kind and none of a machine's.
 struct PairedMachine {
     QString name;
     TokenHash watcherToken;
@@ -23,6 +24,10 @@ struct PairedMachine {
     // Of its collector, when the owner let it work as a secondary (docs/protocol.md, "A secondary's
     // token"). Null for none.
     TokenHash collectorToken{};
+    // A viewer's only token (docs/protocol.md, "A viewer's token"). Null for a machine.
+    TokenHash viewerToken{};
+
+    bool isViewer() const { return !viewerToken.isNull(); }
 };
 
 // The collector's side of pairing (docs/protocol.md, "Pairing"): the answers to POST /pair, and
@@ -73,6 +78,7 @@ public:
         QString number;
         bool isAllowed = false;     // and now waits for the machine to collect its tokens
         bool asksSecondary = false; // to work as a secondary, which the user may allow too
+        bool isViewer = false;      // a phone or tablet, which is never a secondary
     };
     std::optional<Request> request(Time now);
     // The user's answer to the request with that ID: the one that was on the screen, which may be
@@ -107,14 +113,18 @@ private:
         Time allowed;
         bool asksSecondary = false;
         bool isSecondary = false; // allowed as one
+        bool isViewer = false;    // and then viewerToken is the only one it gets
         QByteArray watcherToken;
         QByteArray uiToken;
         QByteArray collectorToken;
+        QByteArray viewerToken;
     };
 
     Answer start(const QJsonObject &message, Time now);
     Answer reveal(const QJsonObject &message);
     Answer collect(const QJsonObject &message);
+    // Makes the tokens of the session, and stores what the collector keeps of them.
+    bool giveTokens(Session &session);
     Answer pairLocally(const QJsonObject &message, bool isFromHere);
     Answer over(const QString &id) const;
     void endSession(const char *reason);

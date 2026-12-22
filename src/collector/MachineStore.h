@@ -32,6 +32,10 @@ public:
         // The name and key of its collector, as it named them with that token
         // (docs/protocol.md, "Moving to a new primary"). Nothing until it does.
         std::optional<Successor> collector{};
+        // A phone or tablet (docs/protocol.md, "A viewer's token"). Its only token is this one,
+        // and the two of a machine are null.
+        bool isViewer = false;
+        TokenHash viewerToken{};
     };
 
     // Of a new primary: a machine of the primary that it took the place of, from the list that one

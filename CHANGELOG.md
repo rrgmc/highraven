@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-22
+
+### Changed
+
+- Categories are made, renamed, coloured, ordered and copied in the collector's own settings, on the new page **Categories**, or with `highraven-collector categories` where there is no screen. The window still gives them to sessions and projects.
+- The tray icon shows a server under the raven on a computer that runs a collector too.
+- The background app is called High Raven Collector everywhere. The name Reporter is gone, with its programs: `highraven-reporter` is now `highraven-collector`, and `highraven-reporter pair` is `highraven-collector connect`. An upgrade moves the folder, the entry at sign-in and the hooks, so computers stay paired. Scripts that call `highraven-reporter` have to be changed.
+- The collector's two parts, watching this computer's agents and storing the board, can each run without the other: a server without agents only stores, and a computer whose sessions are kept elsewhere only sends. `highraven-collector role` shows and sets it.
+- The settings page Collector is now Role, with Primary, Secondary and Sends only.
+- Linux has one archive less: `highraven-collector` is for servers and WSL, with the hook.
+- A paired computer now gets the collector's tokens for GitHub and GitLab, so that High Raven can ask them directly. It keeps them in memory alone. This holds for computers that are paired already, too: remove one that should not have them, and if it is lost, revoke the tokens at GitHub and GitLab.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added

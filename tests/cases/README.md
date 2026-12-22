@@ -85,4 +85,4 @@ The texts are English, with the days and months of British English ("7 Sept"), w
 2. Run the C++ test: `ctest --preset windows -R cases` (or `macos`, `linux`). The files are read when it runs, so there is nothing to build.
 3. For a new kind, a new `text` or a new key, change this file and the test of every language in the same change.
 
-In CI a change of a JSON file here counts as C++ code, so the merge queue builds and tests all systems. A pull request does not, as for other shared code. An app's job in CI has to run for this folder too, but the folder must not be in its `components` paths: those build no C++.
+In CI a change of a JSON file here runs the C++ tests and those of the Android app: both on Linux in a pull request, and the C++ on all systems in the merge queue. The folder is in `platforms` of `ci.yml` for that. It must not be in the paths of an app's component, as those build no C++.
