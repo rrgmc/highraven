@@ -3,6 +3,7 @@
 
 #include <QDir>
 #include <QDirIterator>
+#include <QFile>
 #include <QFileInfo>
 
 #include <windows.h>
@@ -317,6 +318,44 @@ bool claimRestored(const QString &path, QString *error)
     if (found.error == ERROR_ACCESS_DENIED)
         return sayWhatToDo(path, error);
     return found.isOnlyOurs() && repair(path, found, error);
+}
+
+// What is made in our folders inherits their list, so it is never open for a moment.
+bool openPrivate(QFile &file, const QString &path, QIODevice::OpenMode mode, QString *error)
+{
+    file.setFileName(path);
+    if (!file.open(mode | QIODevice::ReadWrite)) {
+        if (error)
+            *error = QStringLiteral("%1: %2").arg(path, file.errorString());
+        return false;
+    }
+    if (isPrivate(path) || makePrivate(path, error))
+        return true;
+    file.close();
+    return false;
+}
+
+bool openSecret(QFile &file, const QString &path, QString *error)
+{
+    file.setFileName(path);
+    QString why;
+    // First, as one from a backup may not open until it is the user's again.
+    if (file.exists() && !isPrivate(path) && !claimRestored(path, &why)) {
+        if (why.isEmpty())
+            why = QStringLiteral("%1: other users can open it, so it is not used").arg(path);
+    } else if (file.open(QIODevice::ReadOnly)) {
+        return true;
+    } else {
+        why = QStringLiteral("%1: %2").arg(path, file.errorString());
+    }
+    if (error)
+        *error = why;
+    return false;
+}
+
+bool mayHoldSecret(const QString & /*path*/, QString * /*error*/)
+{
+    return true;
 }
 
 } // namespace highraven

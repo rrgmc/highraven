@@ -66,6 +66,23 @@ QList<AgentFolder> findAgentFolders(const AppPaths &paths, const QString &home)
     return folders;
 }
 
+bool isChosenFolder(const AppPaths &paths, const AgentFolder &folder)
+{
+    const auto isIt = [here = QFileInfo(folder.path)](const QString &path) {
+        return QFileInfo(path) == here;
+    };
+    if (isIt(agentOf(folder).foldersIn(QDir::homePath()).value(0)))
+        return true;
+    const QList<AgentFolder> noted = agentFolders(paths);
+    for (const AgentFolder &known : noted) {
+        if (known.agent == folder.agent && isIt(known.path))
+            return true;
+    }
+    // Such as settings that came from another computer, with the hooks in them.
+    const AgentHooks::State state = hooksIn(paths, folder).state();
+    return state == AgentHooks::State::Installed || state == AgentHooks::State::Outdated;
+}
+
 AgentHooks hooksIn(const AppPaths &paths, const AgentFolder &folder)
 {
     return AgentHooks(agentOf(folder).hooks(), QFileInfo(folder.path).absoluteFilePath(),

@@ -112,7 +112,7 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 ### Linux
 
 - A desktop file in `$XDG_CONFIG_HOME/autostart` (`~/.config/autostart`). `Hidden=true`, or `X-GNOME-Autostart-enabled=false` from GNOME's settings, turns it off and leaves the file.
-- The program's path in `Exec` is escaped twice: as a string of the file, and inside the quotes of the command. `%` is doubled.
+- The program's path in `Exec` is escaped twice: as a string of the file, and inside the quotes of the command. `%` is doubled. A path with a line break or another control character is refused: in the file it would begin a line of its own.
 
 ### When the user turns it off in the system
 
@@ -201,6 +201,11 @@ How [a session's terminal](design.md#showing-the-terminal) is found on Windows (
 - **Looking at a folder's owner and list** takes about 0.1 ms.
 - **Locks** taken from the system (`flock`, `LockFileEx`) go away when a process dies, which lock files by name do not.
 - **Replace a file** by writing another and renaming it, so a reader never sees half of it.
+- **`QSaveFile` makes a new file readable by all for a moment** on macOS and Linux (Qt 6.10.3), and who opened it then can read what comes later. So `writePrivateFile()` does the same work with a `QTemporaryFile`, which has mode 600 from the start. For a file that belongs to somebody else, such as an agent's settings, `QSaveFile` is right: it keeps the mode, and writes through a link.
+- **A file of ours may be a link that the user made,** and so may a folder: a data folder on another disk, a `config.json` in a repository. One of another user is refused. The files of `readPrivate()`, with the collector's key and the tokens of pairing, may be no links at all on macOS and Linux.
+- **SQLite gives its `-wal` and `-shm` files the mode of the database** (seen), so only that one is made by us first.
+- **Closing any handle on a file gives up all the `fcntl` locks of the process on it,** on macOS and Linux. SQLite uses those, so never open a database that is in use, also not to change its mode.
+- **On macOS a file has a list of users too,** which goes before its mode, and a new file can inherit one from its folder. Our files lose such a list, unless it only forbids (not tried there yet). On Linux mode 600 closes that list as well.
 - Paths in hook input on Windows have backslashes.
 - **Windows signs in to a server** as soon as a program looks at a path on it (`\\server\share`), and waits seconds for one that is not there. Never look at such a path just because a text names it.
 

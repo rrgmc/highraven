@@ -55,7 +55,8 @@ std::optional<AgentEvent> readSessionCommand(const HandOver &handOver)
     event.cwd = input.value("cwd"_L1).toString();
     if (event.agent.isEmpty() || event.sessionId.isEmpty())
         return std::nullopt;
-    event.summary = cleanLine(withoutLocalPaths(input.value("summary"_L1).toString()));
+    event.summary =
+        cleanLine(withoutSecrets(withoutLocalPaths(input.value("summary"_L1).toString())));
     if (!event.summary.isEmpty()) {
         event.type = EventType::Summary;
         event.summarySource = SummarySource::Manual;

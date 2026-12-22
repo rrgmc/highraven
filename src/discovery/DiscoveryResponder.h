@@ -15,13 +15,15 @@ namespace highraven
 {
 
 // How often a responder answers: each sender at most once a second, as its requests to several
-// addresses arrive together, and all of them at most 32 times a second, whatever arrives.
+// addresses arrive together, the programs of one address at most 8 times, so that one computer
+// cannot keep the others from an answer, and all of them at most 32 times, whatever arrives.
 class AnswerLimiter
 {
 public:
     using Time = std::chrono::steady_clock::time_point;
 
     static constexpr auto kPerSender = std::chrono::seconds(1);
+    static constexpr int kPerAddress = 8;
     static constexpr int kPerSecond = 32;
 
     bool allows(const QHostAddress &address, quint16 port, Time now);

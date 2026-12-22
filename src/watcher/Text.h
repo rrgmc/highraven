@@ -17,15 +17,23 @@ QString shortened(const QString &text, qsizetype length);
 
 // `text` with every absolute local path replaced by its last part: "edits F:\src\app\main.go"
 // becomes "edits main.go". URLs, relative paths and paths under ~ stay.
-QString withoutLocalPaths(const QString &text);
+enum class UnixPaths {
+    All,
+    OfFiles // only in the folders where people and systems keep files: "GET /api/users" stays
+};
+QString withoutLocalPaths(const QString &text, UnixPaths which = UnixPaths::All);
+
+// `text` with "[secret]" in the place of what has the form of a known kind of key or token, or of a
+// password in a URL. No more than that: nothing finds every secret.
+QString withoutSecrets(const QString &text);
 
 // The names of the answers that `options` offers, which are texts or have a "label". What they mean
 // stays on this machine.
 QStringList optionNames(const QJsonValue &options);
 
 // The title a prompt gives its session: its first line with something in it, without the tags that
-// the agent wraps around pasted text and commands, and without the blocks it adds itself. Empty
-// when nothing is left. A title gives itself.
+// the agent wraps around pasted text and commands, without the blocks it adds itself, and with
+// local paths as withoutLocalPaths() has them. Empty when nothing is left. A title gives itself.
 QString promptTitle(const QString &prompt);
 
 } // namespace highraven

@@ -18,12 +18,22 @@ bool EventStreamParser::add(const QByteArray &piece, const Handler &handler)
         if (c != '\n' && c != '\r')
             continue;
         m_skipNewline = c == '\r';
+        if (isTooLarge(i - start))
+            return false;
         const QByteArray line = std::exchange(m_rest, {}) + piece.sliced(start, i - start);
         start = i + 1;
         takeLine(line, handler);
     }
+    if (isTooLarge(piece.size() - start))
+        return false;
     m_rest += piece.sliced(start);
-    return m_rest.size() + m_message.data.size() <= kMaxSize;
+    return true;
+}
+
+bool EventStreamParser::isTooLarge(qsizetype more) const
+{
+    const qsizetype id = m_message.id ? m_message.id->size() : 0;
+    return m_message.event.size() + m_message.data.size() + id + m_rest.size() + more > kMaxSize;
 }
 
 void EventStreamParser::takeLine(const QByteArray &line, const Handler &handler)

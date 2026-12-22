@@ -16,6 +16,18 @@
 namespace highraven
 {
 
+namespace
+{
+
+// "<64 digits>", as Watcher writes it: it goes into the header of a request as it is.
+bool isQuotedToken(std::string_view text)
+{
+    return text.size() == 66 && text.front() == '"' && text.back() == '"' &&
+           text.find_first_not_of("0123456789abcdef", 1) == text.size() - 1;
+}
+
+} // namespace
+
 HookEndpoint HookEndpoint::read(const HookPaths &paths)
 {
     HookEndpoint endpoint;
@@ -27,7 +39,7 @@ HookEndpoint HookEndpoint::read(const HookPaths &paths)
     const std::string port(jsonField(object, "port").value_or("0"));
     const long number = std::strtol(port.c_str(), nullptr, 10);
     const std::string_view token = jsonField(object, "token").value_or("");
-    if (number > 0 && number <= 65535 && token.size() > 2) {
+    if (number > 0 && number <= 65535 && isQuotedToken(token)) {
         endpoint.port = static_cast<std::uint16_t>(number);
         endpoint.token = token.substr(1, token.size() - 2);
     }

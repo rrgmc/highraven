@@ -20,6 +20,8 @@ namespace
 constexpr int kTimeDigits = 20;
 constexpr int kIdDigits = 32;
 constexpr int kAbandonedAfterSeconds = 60;
+// An event has an input of 16 MB at most, which can be longer once its text is escaped.
+constexpr qint64 kMaxFile = 128 * 1024 * 1024;
 constexpr QLatin1StringView kSuffix(".json");
 constexpr QLatin1StringView kUnfinished(".tmp");
 
@@ -58,7 +60,7 @@ std::optional<QByteArray> Spool::read(const File &file)
     QFile opened(file.path);
     if (!opened.open(QIODevice::ReadOnly))
         return std::nullopt;
-    return opened.readAll();
+    return opened.read(kMaxFile); // one that is cut is no event, and goes
 }
 
 bool Spool::remove(const File &file)

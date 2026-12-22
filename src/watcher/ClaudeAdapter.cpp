@@ -346,6 +346,9 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     case EventType::ToolEnd:
         event.tool = call.tool;
         read.call = call;
+        read.asksForSummary =
+            call.tool == "Skill"_L1 &&
+            input.value("tool_input"_L1).toObject().value("skill"_L1) == kSummarySkill;
         // The other tool with a question, AskUserQuestion, has its answer once it ends.
         if (call.tool == "mcp__ccd_turn__wrap_up"_L1) {
             read.question = askedQuestion(call);

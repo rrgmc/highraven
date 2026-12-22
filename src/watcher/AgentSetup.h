@@ -31,6 +31,10 @@ QList<AgentFolder> findAgentFolders(const AppPaths &paths, const QString &home);
 
 AgentAccount lookAtAgentFolder(const AppPaths &paths, const AgentFolder &folder);
 
+// Whether the user has chosen this folder for us: it is the agent's usual one, or it has our hooks.
+// A hook names its session's folder, and no program is run on one that only a hook names.
+bool isChosenFolder(const AppPaths &paths, const AgentFolder &folder);
+
 // Our hooks in a folder, to look at or to change.
 AgentHooks hooksIn(const AppPaths &paths, const AgentFolder &folder);
 

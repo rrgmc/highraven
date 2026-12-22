@@ -246,7 +246,7 @@ Both may decide that the same session needs me.
 
 ### The toolbar
 
-Under the tabs, every window has a second row: **Pause Updates** (or Resume), **Accounts** and, while the tray is used, **Settings**, then the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. On macOS its buttons show only their icons, as the title bar's do; the names are their tooltips.
+Under the tabs, every window has a second row: **Pause Updates** (or Resume), **Accounts** and, while the tray is used, **Settings**, then the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. Its buttons have a border and a face, also without the mouse over them, and one with a filter chosen stays down in the highlight colour. On macOS they look as the title bar's do and show only their icons; the names are their tooltips.
 
 ### Quick filters
 
@@ -519,7 +519,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 - **Moving to a new primary** ([M17](protocol.md#moving-to-a-new-primary)): a hash of a computer's token lets a secondary recognise that computer, not act as one. A computer that moves shows its old tokens to the new primary alone, once, over the connection that is checked by fingerprint, and gets new ones.
 - **A secondary listens on loopback alone** until it is let [take other computers](one-app.md#a-secondary-for-other-computers), and refuses their tokens while that is off.
 - **The watcher listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.
-- **Files that hold prompts, replies or tokens** are readable by their owner only: mode 600, or a protected access list on Windows. A folder of another account of the computer is refused there, and one from a backup or an older Windows is [made the user's](platforms.md#files).
+- **Files that hold prompts, replies or tokens** are readable by their owner only: mode 600, or a protected access list on Windows, from the moment they are made. The collector's key and the tokens of pairing are never read or written [through a link](platforms.md#files) on macOS and Linux. On Windows a folder of another account of the computer is refused, and one from a backup or an older Windows is [made the user's](platforms.md#files).
 - **Local sockets** are for programs of the same user only, [on both ends](#files-and-the-test-mode).
 
 ## The name

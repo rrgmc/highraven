@@ -383,7 +383,8 @@ void WatcherCommandsTest::writesTheSkill()
     const QByteArray text = file.readAll();
     file.close();
     QVERIFY(text.startsWith("---\nname: highraven-summary\n"));
-    QVERIFY(text.contains(" summary --text 'TEXT'"));
+    QVERIFY(!text.contains(" summary --text")); // its text would be run by a shell
+    QVERIFY(text.contains(" link --pr 'URL'"));
     QVERIFY(!text.contains('\\')); // which bash would take away
     QCOMPARE(text.count('%'), 0);
     QCOMPARE(run({u"skill"_s, u"--dir"_s, folder}).code, 0); // over our own
@@ -465,7 +466,8 @@ void WatcherCommandsTest::summaryWithoutWatcher()
     const QByteArray kept = *Spool::read(files.first());
     QVERIFY(kept.contains("tests are in shop"));
     QVERIFY(!kept.contains("someone/shop"));
-    QVERIFY(!isWatcherRunning());
+    // One that was started takes a moment to have its lock.
+    QVERIFY(highraven::testing::staysFalse([this] { return isWatcherRunning(); }, 1s));
 }
 
 // Also what a session says of itself, which goes the hooks' way.

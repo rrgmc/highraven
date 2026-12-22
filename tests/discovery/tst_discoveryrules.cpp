@@ -30,6 +30,7 @@ private slots:
     void answersOnlyTheLocalNetwork_data();
     void answersOnlyTheLocalNetwork();
     void answersASenderOnceASecond();
+    void answersOneAddressOnlySoOften();
     void answersOnlySoManyInAll();
 };
 
@@ -306,6 +307,19 @@ void DiscoveryRulesTest::answersASenderOnceASecond()
     QVERIFY(limiter.allows(second, 5000, now));
     // A refused one does not make it wait longer.
     QVERIFY(limiter.allows(first, 5000, now + 1s));
+}
+
+void DiscoveryRulesTest::answersOneAddressOnlySoOften()
+{
+    AnswerLimiter limiter;
+    const QHostAddress greedy(QStringLiteral("172.20.1.20"));
+    const AnswerLimiter::Time now = AnswerLimiter::Time() + 1h;
+    int answers = 0;
+    for (quint16 port = 5000; port < 6000; ++port)
+        answers += limiter.allows(greedy, port, now) ? 1 : 0;
+    QCOMPARE(answers, AnswerLimiter::kPerAddress);
+    QVERIFY(limiter.allows(QHostAddress(QStringLiteral("172.20.1.21")), 5000, now));
+    QVERIFY(limiter.allows(greedy, 6000, now + 1s));
 }
 
 void DiscoveryRulesTest::answersOnlySoManyInAll()

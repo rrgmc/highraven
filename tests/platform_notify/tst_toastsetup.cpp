@@ -40,6 +40,7 @@ class ToastSetupTest : public QObject
 private slots:
     void registersTheApp();
     void writesTheToast();
+    void leavesOutWhatXmlCannotHold();
     void leavesOutWhatIsMissing();
     void testsShowNone();
 };
@@ -94,6 +95,24 @@ void ToastSetupTest::writesTheToast()
     QCOMPARE(texts[1], u"Merge %1 & go? <yes>"_s);
     QVERIFY2(foot.isEmpty(), qPrintable(foot)); // the strip's pills name the place
     QVERIFY(toast::xml(notice).contains("placement=\"attribution\">example/shop, laptop<"_L1));
+}
+
+void ToastSetupTest::leavesOutWhatXmlCannotHold()
+{
+    Notice notice;
+    notice.kind = u"needs_input"_s;
+    notice.sessionId = u"claude:1"_s;
+    notice.title = u"a\x1b[31mb"_s + QChar(0) + QChar(0xffff) + u"c \U0001f426"_s;
+    notice.question = u"one\x7\ttwo"_s + QChar(0xd83d); // half a character
+    notice.machine = u"lap\x1top"_s;
+    const QString text = toast::xml(notice);
+    QXmlStreamReader xml(text);
+    while (!xml.atEnd())
+        xml.readNext();
+    QVERIFY2(!xml.hasError(), qPrintable(xml.errorString()));
+    QVERIFY2(text.contains(u"a[31mbc \U0001f426<"_s), qPrintable(text));
+    QVERIFY2(text.contains(u"one\ttwo\ufffd<"_s), qPrintable(text));
+    QVERIFY2(text.contains(u">laptop<"_s), qPrintable(text));
 }
 
 void ToastSetupTest::leavesOutWhatIsMissing()

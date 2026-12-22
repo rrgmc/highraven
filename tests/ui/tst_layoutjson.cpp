@@ -118,6 +118,50 @@ private slots:
         QVERIFY(!layoutFromJson(parse(R"({ "type": "cell", "panel": "i-1" })")).panel);
     }
 
+    // A file from somebody else must not make more widgets than the program can hold.
+    void tooDeepOrTooMany()
+    {
+        const auto deep = [](int levels) {
+            QJsonObject json = parse(R"({ "type": "cell", "panel": null })");
+            for (int i = 0; i < levels; ++i)
+                json = {{"type", "tabs"},
+                        {"current", 0},
+                        {"tabs", QJsonArray{QJsonObject{{"title", ""}, {"node", json}}}}};
+            return json;
+        };
+        const auto depth = [](const LayoutNode &tree) {
+            int levels = 0;
+            for (const LayoutNode *node = &tree; !node->children.empty(); ++levels)
+                node = &node->children.front();
+            return levels;
+        };
+        QCOMPARE(depth(layoutFromJson(deep(30))), 30);
+        const LayoutNode cut = layoutFromJson(deep(300));
+        QCOMPARE(depth(cut), 50);
+        QCOMPARE(layoutToJson(cut), deep(300)); // nothing of it is lost
+
+        const auto wide = [](int cells) {
+            QJsonArray children;
+            QJsonArray sizes;
+            for (int i = 0; i < cells; ++i) {
+                children.append(parse(R"({ "type": "cell", "panel": null })"));
+                sizes.append(1);
+            }
+            return QJsonObject{
+                {"type", "split"}, {"dir", "h"}, {"sizes", sizes}, {"children", children}};
+        };
+        QCOMPARE(layoutFromJson(wide(500)).children.size(), std::size_t(500));
+        const LayoutNode many = layoutFromJson(wide(5000));
+        QVERIFY(many.children.empty());
+        QCOMPARE(layoutToJson(many), wide(5000));
+        // Also when no single node has too many.
+        const QJsonObject half = wide(1200);
+        const LayoutNode both =
+            layoutFromJson({{"type", "split"}, {"dir", "v"}, {"children", QJsonArray{half, half}}});
+        QCOMPARE(both.children.at(0).children.size(), std::size_t(1200));
+        QVERIFY(both.children.at(1).children.empty());
+    }
+
     void unknownKeysKept()
     {
         const QJsonObject json = parse(R"({ "type": "split", "dir": "v", "sizes": [1, 2],

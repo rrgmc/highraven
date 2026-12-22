@@ -27,6 +27,11 @@ Where a fix differs from the remediation that the review proposes, it is because
 | H-06 | Fixed | A session belongs to the machine whose token its first event came with, and an event with another paired machine's token is refused. A machine cannot use the name of another one either ([protocol.md](protocol.md#whose-a-session-is)). |
 | M-01 | Fixed | Every tooltip with a name, a title or an error in it goes through `dialogs::plainToolTip()`. |
 | M-02 | Fixed | A transcript can be any regular file, wherever an agent keeps it, but no pipe, device or file of another server than the session's own. |
+| M-04 | Fixed | The token is a new one at each start, the old port goes out of the file as soon as the watcher has its lock, and the hook looks at the lock first. |
+| M-05 | Fixed | The listener reads little before it has seen the token, has a limit on connections, and refuses a header that can be read in two ways. |
+| M-08 | Fixed | The texts are marked as material, what looks like a known key is hidden, and `claude` runs only with a config folder that has our hooks. |
+| M-09 | Fixed | The skill runs no command for a summary: it is taken from the session's reply. |
+| M-10 | Fixed | A title is made in one pass. |
 | M-11 | Fixed | An event that is known already makes no session, and a row that was left without one is passed over. |
 | M-12 | Fixed | An event more than 10 minutes ahead counts with the time it arrived. A session's history looks only at the days that can have something, 1000 at most. |
 | M-16 | Fixed | The installer pins its `PATH` and deletes nothing through a link. |
@@ -35,6 +40,9 @@ Where a fix differs from the remediation that the review proposes, it is because
 | L-02 | Fixed | An answer has 1 MB at most, a question 64 KB, and 64 may be asked at once. |
 | L-03 | Fixed | Questions and headings with names in them show plain text. |
 | L-04 | Fixed | The page is opened only for a plain host name, and the ID of a token is percent-encoded. |
+| L-10 | Fixed | The program to start has a whole path, `git` gets no `GIT_` variable, and the hook takes only a token of the right form. `git` is still looked for in the `PATH`, as it can be in an unusual folder. |
+| L-11 | Fixed | A title names files and folders without their path. |
+| L-15 | In part | The spool reads a file up to a limit. The rest is open. |
 
 All others are open.
 
