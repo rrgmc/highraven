@@ -5,6 +5,8 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include <algorithm>
+
 using namespace highraven;
 using namespace highraven::testing;
 using namespace Qt::StringLiterals;
@@ -48,6 +50,7 @@ class NoticesTest : public QObject
 
 private slots:
     void tellsOfAWaitOnce();
+    void saysThatAPlanWaits();
     void aQuestionThatCanWaitIsToldLater();
     void leavesAQuickAnswerAlone();
     void countsFromTheFirstEventOfTheWait();
@@ -99,6 +102,29 @@ void NoticesTest::tellsOfAWaitOnce()
     QVERIFY(notice.time == kNoon + 70s);
     tickAt(board, kNoon + 5h);
     QCOMPARE(told(board), 1);
+}
+
+void NoticesTest::saysThatAPlanWaits()
+{
+    TestBoard board;
+    Script s(u"s1"_s);
+    Event plan = s.event(EventType::InputRequired, kNoon + 10s);
+    plan.needs = Needs{QString::fromLatin1(kReasonPlan), {}, u"ExitPlanMode"_s, {}};
+    // The agent's own plain notice about the same wait.
+    Event plain = s.event(EventType::InputRequired, kNoon + 16s);
+    plain.needs = Needs{u"approval"_s, {}, {}, {}};
+    board->apply({s.turn(kNoon), plan, plain});
+    tickAt(board, kNoon + 70s);
+    const QList<Notice> notices = board->noticesAfter(0);
+    QCOMPARE(notices.size(), 1);
+    QCOMPARE(notices.first().question, QString());
+    QCOMPARE(noticeBody(notices.first()), u"Plan to approve (example/shop, laptop)"_s);
+    QCOMPARE(noticeBody(Notice::fromJson(notices.first().toJson())), noticeBody(notices.first()));
+    // And in the feed, which is all that the Notifications panel has.
+    const QList<Activity> entries = board->activity({}, 100).entries;
+    const auto told = std::ranges::find(entries, ActivityKind::Notice, &Activity::kind);
+    QVERIFY(told != entries.end());
+    QCOMPARE(askedText(told->reason, told->question), u"Plan to approve"_s);
 }
 
 void NoticesTest::aQuestionThatCanWaitIsToldLater()

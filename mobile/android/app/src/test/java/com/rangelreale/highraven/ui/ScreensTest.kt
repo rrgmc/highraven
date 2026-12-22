@@ -91,6 +91,40 @@ class ScreensTest {
         assertEquals(listOf("claude:2"), opened)
     }
 
+    private val choice = session(
+        """
+        {"id": "claude:1", "title": "One", "state": "needs_input", "status": {"kind": "needs_you"},
+         "needs": {"reason": "question", "message": "Which one?", "options": ["Now", "Later"], "questions": 3}}
+        """,
+    )
+    private val plan = session(
+        """
+        {"id": "claude:2", "title": "Two", "state": "needs_input", "status": {"kind": "needs_you"},
+         "needs": {"reason": "plan", "tool": "ExitPlanMode"}}
+        """,
+    )
+
+    @Test
+    fun aCardHasTheAnswersAndSaysThatAPlanWaits() {
+        board = having(choice, plan)
+        showShell()
+        text("Which one? (1 of 3)").assertIsDisplayed()
+        text("Now · Later").assertIsDisplayed()
+        text("Plan to approve").assertIsDisplayed()
+        text("ExitPlanMode").assertDoesNotExist()
+        text("Views").performClick()
+        text("Which one? (1 of 3)").assertIsDisplayed()
+        text("Plan to approve").assertIsDisplayed()
+    }
+
+    @Test
+    fun theDetailsListTheAnswers() {
+        details(choice)
+        text("Which one? (1 of 3)").assertIsDisplayed()
+        text("• Now").assertIsDisplayed()
+        text("• Later").assertIsDisplayed()
+    }
+
     @Test
     fun nowSaysNothingOnlyWhenItKnows() {
         val none = having(session("""{"id": "claude:1", "title": "One", "state": "working"}"""))

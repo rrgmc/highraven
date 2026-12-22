@@ -1,6 +1,7 @@
 package com.rangelreale.highraven.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -8,6 +9,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHostState
@@ -43,6 +45,8 @@ internal fun CollectorsScreen(
     onPair: () -> Unit,
     onBack: () -> Unit,
     messages: SnackbarHostState = remember { SnackbarHostState() },
+    /** What is below the collectors. */
+    more: @Composable ColumnScope.() -> Unit = {},
 ) {
     var leaving by remember { mutableStateOf<PairedCollector?>(null) }
     Page(stringResource(R.string.collectors), onBack, messages) { modifier ->
@@ -62,6 +66,8 @@ internal fun CollectorsScreen(
             Button(onClick = onPair) {
                 Text(stringResource(if (collectors.all.isEmpty()) R.string.pair_with else R.string.collectors_pair))
             }
+            HorizontalDivider()
+            Column(content = more)
         }
     }
     leaving?.let { collector ->

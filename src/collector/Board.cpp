@@ -1050,6 +1050,7 @@ ActivityPage Board::pageOf(QList<Place> &places, const QString &before, int limi
         activity.summarySource = place.entry->summarySource;
         activity.detail = place.entry->detail;
         activity.question = place.entry->question;
+        activity.reason = place.entry->reason;
         activity.status = place.entry->status;
         activity.subagents = place.entry->subagents;
         activity.waitPr = place.entry->waitPr;
@@ -1252,6 +1253,7 @@ void Board::addToFeed(Member &member, const Notice &notice)
     entry.isInferred = notice.kind == "may_need_input"_L1;
     entry.detail = notice.kind;
     entry.question = notice.question;
+    entry.reason = notice.reason;
     entry.status = notice.status;
     member.notices.push_back(entry);
 }
@@ -1380,7 +1382,10 @@ void Board::tellWhatIsDue(Time now)
         QList<Notice> notices;
         for (const Wait &wait : std::as_const(due)) {
             Notice notice = noticeOf(session, wait.kind, now);
-            notice.question = session.needs ? session.needs->message : QString();
+            if (session.needs) {
+                notice.question = session.needs->message;
+                notice.reason = session.needs->reason;
+            }
             notice.waitEventId = wait.id;
             notices.append(notice);
         }

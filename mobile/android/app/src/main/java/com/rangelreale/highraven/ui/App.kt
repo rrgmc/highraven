@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rangelreale.highraven.HighRaven
@@ -40,7 +41,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.launch
 
 /** What is over the board, if anything. */
-private enum class Over { Nothing, Collectors, Pair, Scan, Network, Session }
+private enum class Over { Nothing, Collectors, Pair, Scan, Network, Session, NoticeQuestion, Notices, Licenses }
 
 /** Every screen, and the ways between them. */
 @Composable
@@ -85,7 +86,8 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
                 offered = link
                 over = Over.Pair
             }
-            ReadLink.OtherVersion -> messages.showSnackbar(resources.getString(R.string.scan_other_version))
+            // Not in this effect, which the taken link ends.
+            ReadLink.OtherVersion -> scope.launch { messages.showSnackbar(resources.getString(R.string.scan_other_version)) }
             ReadLink.NotALink -> Unit
         }
     }
@@ -120,9 +122,11 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         override fun deny() = app.pairing.deny()
 
         override fun close() {
+            // With a collector there is something to tell of, so this is the moment to ask.
+            val mayAsk = pairing is PairingState.Paired && !app.notices.system.mayShow() && !app.notices.memory.wasOffered
             app.pairing.close()
             offered = null
-            over = Over.Nothing
+            over = if (mayAsk) Over.NoticeQuestion else Over.Nothing
         }
 
         override fun again() {
@@ -140,6 +144,7 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         when (over) {
             Over.Pair -> actions.close()
             Over.Scan -> over = Over.Pair
+            Over.Notices, Over.Licenses -> over = Over.Collectors
             else -> over = Over.Nothing
         }
     }
@@ -212,7 +217,16 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
             onPair = { over = Over.Pair },
             onBack = { over = Over.Nothing },
             messages = messages,
-        )
+        ) {
+            NoticesLine(app.notices) { over = Over.Notices }
+            MoreLine(stringResource(R.string.licenses), stringResource(R.string.licenses_about)) { over = Over.Licenses }
+        }
+        Over.NoticeQuestion -> NoticeQuestion(app.notices) { isRefused ->
+            over = Over.Nothing
+            if (isRefused) scope.launch { messages.showSnackbar(resources.getString(R.string.notices_later)) }
+        }
+        Over.Notices -> NoticesPage(app.notices, onBack = { over = Over.Collectors })
+        Over.Licenses -> LicensesPage(onBack = { over = Over.Collectors })
         Over.Scan -> ScanScreen(
             onRead = {
                 over = Over.Pair

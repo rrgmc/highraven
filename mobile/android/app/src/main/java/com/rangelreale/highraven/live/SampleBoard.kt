@@ -2,7 +2,6 @@ package com.rangelreale.highraven.live
 
 import com.rangelreale.highraven.meaning.ActivityPage
 import com.rangelreale.highraven.meaning.Fingerprint
-import com.rangelreale.highraven.meaning.Notice
 import com.rangelreale.highraven.meaning.SessionHistory
 import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.meaning.sessionsFrom
@@ -16,7 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** An invented board, for previews and tests. Set [state] to show another. */
 class SampleBoard(start: BoardState = connected) : Board {
     override val state = MutableStateFlow(start)
-    override val notices: Flow<Notice> = MutableSharedFlow()
+    override val notices: Flow<CollectorNotice> = MutableSharedFlow()
     override val activity = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
 
     /** What [history] and [session] answer. */

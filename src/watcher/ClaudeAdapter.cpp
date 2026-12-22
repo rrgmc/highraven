@@ -332,7 +332,12 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     case EventType::InputRequired:
         if (hook == "PermissionRequest"_L1) {
             needs.message = askedQuestion(call);
-            needs.reason = needs.message.isEmpty() ? u"approval"_s : u"question"_s;
+            // The plan itself stays here.
+            needs.reason = call.tool == "ExitPlanMode"_L1 ? QString::fromLatin1(kReasonPlan)
+                           : needs.message.isEmpty()      ? u"approval"_s
+                                                          : u"question"_s;
+            needs.options = askedOptions(call);
+            needs.questions = askedCount(call);
             needs.tool = call.tool;
         }
         needs.subagentId = event.subagentId;
@@ -344,6 +349,8 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         // The other tool with a question, AskUserQuestion, has its answer once it ends.
         if (call.tool == "mcp__ccd_turn__wrap_up"_L1) {
             read.question = askedQuestion(call);
+            read.options = askedOptions(call);
+            read.questions = askedCount(call);
             read.questionCanWait = questionCanWait(call);
         }
         break;

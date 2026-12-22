@@ -107,6 +107,33 @@ QString askedQuestion(const ToolCall &call)
     return cleanLine(withoutLocalPaths(question));
 }
 
+QStringList askedOptions(const ToolCall &call)
+{
+    if (call.tool == u"AskUserQuestion")
+        return optionNames(call.input[u"questions"].toArray().at(0)[u"options"]);
+    if (call.tool != u"mcp__ccd_turn__wrap_up" || askedQuestion(call).isEmpty())
+        return {};
+    // Its buttons. One of the app's own has the name of what it does, such as "create_pr".
+    QJsonArray names;
+    const QJsonArray actions = call.input[u"actions"].toArray();
+    for (const QJsonValue &action : actions) {
+        QString name = action[u"action"].toString().replace(u'_', u' ');
+        if (name.isEmpty())
+            name = action[u"label"].toString();
+        else
+            name[0] = name.at(0).toUpper();
+        names.append(name);
+    }
+    return optionNames(names);
+}
+
+int askedCount(const ToolCall &call)
+{
+    if (call.tool == u"AskUserQuestion")
+        return static_cast<int>(call.input[u"questions"].toArray().size());
+    return askedQuestion(call).isEmpty() ? 0 : 1;
+}
+
 bool questionCanWait(const ToolCall &call)
 {
     return call.tool == u"mcp__ccd_turn__wrap_up" && !call.input[u"blocked"].toBool();

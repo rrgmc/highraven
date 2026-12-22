@@ -103,7 +103,8 @@ bool isOnlyWork(const Event &event)
 
 bool isQuestion(const Event &event)
 {
-    return event.needs && (event.type == EventType::TurnEnd || !event.needs->message.isEmpty());
+    return event.needs && (event.type == EventType::TurnEnd || !event.needs->message.isEmpty() ||
+                           event.needs->isPlan());
 }
 
 bool asksMeanwhile(const Event &event)

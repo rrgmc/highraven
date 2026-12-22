@@ -260,6 +260,12 @@ The app is made for API 37, with OkHttp 5.3.2. What names no version was seen on
 - **The Keystore's keys go with the app's data, not with its files** (Android 14): with the files put back after `pm clear`, the sealed token could not be opened, and the app asked to pair again.
 - **The emulator shows a picture to the camera** with `-camera-back imagefile:<file>` (emulator 37.1.11, Android 14 and 16), so scanning a code can be tried with no phone. It shows only a part of the picture, left of its middle.
 - **A foreground service may be of the type `specialUse`, `remoteMessaging` or `connectedDevice`:** Android 17 started each of them from the app's screen, and each kept a stream. In the background, with the screen off for 6 minutes and the phone told that it ran on its battery, `specialUse` kept its connection without the battery exemption, where the app alone loses it after 5 s. A notice came 0.9 s after the collector made it, and 0.15 s in the emulator.
+- **Deep sleep, forced** in the emulator (Android 16, `dumpsys deviceidle force-idle`, off its charger, screen off): the stream of a `specialUse` service without the exemption stayed open, a notice came at once, and a new connection worked too. Its network rules name the service as the reason (`allowed=FOREGROUND`). The emulator's processor does not sleep, so this says nothing of timers and of the battery on a phone.
+- **No coroutine's delay and no time limit of a socket goes on while the processor sleeps.** Only an alarm wakes it: `setAndAllowWhileIdle` needs no permission, and Android may hold it back by minutes (it gave one for 15 minutes a window of 11 more).
+- **`BOOT_COMPLETED` may start a `specialUse` service** (Android 16), which it may not for `dataSync` and some others since Android 15. It comes only after the first unlock. The service was connected within a minute of the restart, with the notice that was made in between, and the app never opened.
+- **`USER_PRESENT` never reaches a receiver with `RECEIVER_NOT_EXPORTED`** (Android 16): the system's UI sends it, under a user ID of its own. `SCREEN_ON` comes from the system itself, and does.
+- **A refused start is an exception:** `ForegroundServiceStartNotAllowedException` from `startForegroundService` or from `startForeground`. Uncaught, it ends the app.
+- **After two refusals of `POST_NOTIFICATIONS` Android asks no more** (Android 16), and answers no at once. Only the system's settings help then.
 
 ### iOS
 
@@ -304,7 +310,7 @@ Seen on Windows 11 (10.0.26300), 2026-12-22, with the code of the [pairing link]
 - The address of a session with Remote Control on, on an iPad that has the Claude app, and on either system with another account signed in. What was seen is in [claude-code.md](claude-code.md#remote-control).
 - ntfy on the iPad, and a tap on its notice, left out for now.
 - The time from opening over mobile data, which needs a way in from outside such as Tailscale.
-- The notice service through a night and in the phone's deep sleep, its other types for longer than a few seconds, the battery exemption, and a restart of the phone.
+- The notice service through a night on a real phone, in the deep sleep that comes by itself: the delay of each notice, the battery it uses with a comment from the collector every 25 s, whether the maker's own battery saver ends it, and whether it needs the exemption. A restart of a real phone. Its other types for longer than a few seconds.
 
 ## One app (M14)
 

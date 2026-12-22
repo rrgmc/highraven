@@ -18,7 +18,7 @@ interface Board {
     val state: StateFlow<BoardState>
 
     /** The shown collector's, as they come. One can come again after a lost connection. */
-    val notices: Flow<Notice>
+    val notices: Flow<CollectorNotice>
 
     /** Each time that something was added to the timelines, of any session. */
     val activity: Flow<Unit>
@@ -54,6 +54,9 @@ sealed interface FoundSession {
     /** It does not answer now. */
     data object NoAnswer : FoundSession
 }
+
+/** A notice, and whose it is: its ID says nothing without that. */
+data class CollectorNotice(val collector: Fingerprint, val notice: Notice)
 
 data class BoardState(
     /** Null while this device is paired with none. */
