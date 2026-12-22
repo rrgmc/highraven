@@ -8,6 +8,7 @@
 #include "collector/StepDown.h"
 #include "platform/core/EcAppLog.h"
 #include "platform/core/InstanceLock.h"
+#include "platform/core/Pace.h"
 #include "secure/CollectorIdentity.h"
 
 #include <QJsonObject>
@@ -50,7 +51,7 @@ public:
     // What it has from the system around it.
     struct Options {
         // How often the poller of GitHub and GitLab ticks by itself.
-        std::chrono::milliseconds forgeTick = std::chrono::seconds(15);
+        std::chrono::milliseconds forgeTick = paced(std::chrono::seconds(15));
         // A secondary's, of its connection to the primary.
         PrimaryConnection::Timing primary = {};
         // And of the marks of sessions that go over it.

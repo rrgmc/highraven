@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/core/Pace.h"
 #include "secure/PinnedClient.h"
 #include "watcher/SendQueue.h"
 
@@ -29,8 +30,8 @@ class CollectorSender : public QObject
 public:
     struct Options {
         // After an answer that is none, such as "busy": from the first to the longest, doubling.
-        std::chrono::milliseconds firstPause{5000};
-        std::chrono::milliseconds longestPause{30000};
+        std::chrono::milliseconds firstPause = paced(std::chrono::milliseconds(5000));
+        std::chrono::milliseconds longestPause = paced(std::chrono::milliseconds(30000));
         std::chrono::milliseconds answerLimit{30000};
         qsizetype batchEvents = 500;
         qint64 batchBytes = 4 * 1024 * 1024; // a collector takes 16 MB
