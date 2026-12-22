@@ -1035,6 +1035,14 @@ struct Pictures {
         WatcherSettingsDialog ofApp(watcher, paths, home, &own);
         wait([&] { return ofApp.isLoaded(); });
         pages(ofApp, "settings-app-");
+        // The rows for the phones: open to a change, then turned off by the row above them.
+        ofApp.showPage("notifications");
+        auto *phones = ofApp.findChild<QComboBox *>("phones");
+        phones->setCurrentIndex(1);
+        take(ofApp, "settings-app-phones-away");
+        auto *computers = ofApp.findChild<QComboBox *>("computers");
+        computers->setCurrentIndex(1);
+        take(ofApp, "settings-app-phones-off");
         ofApp.findChild<QLineEdit *>("name")->setText("Attic");
         ofApp.showPage(WatcherSettingsDialog::kCollectorPage);
         take(ofApp, "settings-app-restart");

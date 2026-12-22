@@ -2,7 +2,6 @@
 
 #include "collector/Api.h"
 #include "collector/Board.h"
-#include "collector/ClaimDesk.h"
 #include "collector/CollectorConfig.h"
 #include "collector/ForgePoller.h"
 #include "collector/ForgeSettings.h"
@@ -111,6 +110,7 @@ InstanceLock::Result Collector::start()
         m_ntfy.reset();
         m_server.reset();
         m_api.reset();
+        m_phones.reset();
         m_claims.reset();
         m_stream.reset();
         m_pairing.reset();
@@ -299,13 +299,17 @@ void Collector::open(const CollectorConfig &config)
     connect(m_machines.get(), &Machines::successorsChanged, m_stream.get(),
             &LiveStream::tellSuccessors);
     connect(m_settings.get(), &SettingsDesk::changed, m_stream.get(), &LiveStream::tellSettings);
-    m_claims = std::make_unique<ClaimDesk>(ClaimDesk::Timing());
+    m_claims = std::make_unique<ClaimDesk>(m_options.claims);
+    PhoneDesk::Timing phones = m_options.phones;
+    phones.gather = m_options.claims.gather;
+    m_phones = std::make_unique<PhoneDesk>(*m_board, config.notices, phones);
     m_stepDown = std::make_unique<StepDown>(m_paths, *m_machines, config, settings.clock,
                                             m_options.stepDown);
     connect(m_stepDown.get(), &StepDown::steppedDown, m_stream.get(),
             [this] { m_stream->moveAway(m_stepDown->movedTo()); });
-    m_api = std::make_unique<Api>(*m_board, *m_stream, *m_machines, *m_pairing, *m_claims,
-                                  *m_forgeSettings, *m_settings, *m_stepDown, config.name);
+    m_api =
+        std::make_unique<Api>(*m_board, *m_stream, *m_machines, *m_pairing, *m_claims, *m_phones,
+                              *m_forgeSettings, *m_settings, *m_stepDown, config.name);
     m_server = std::make_unique<QtHttpServer>(
         [this](const HttpRequest &request) { return m_api->answer(request); },
         [this](const RequestHead &head, const QHostAddress &from) {
@@ -313,6 +317,7 @@ void Collector::open(const CollectorConfig &config)
         },
         serverTls(*m_identity), QtHttpServer::Limits());
     connect(m_board.get(), &Board::noticeAdded, this, &Collector::sendToPhone);
+    connect(m_board.get(), &Board::phonesDecided, this, &Collector::sendToPhone);
     setPhone(phoneOf(config));
 }
 
@@ -328,7 +333,7 @@ void Collector::setPhone(const NtfyAddress &address)
     if (!address.isSet())
         return;
     m_ntfy = std::make_unique<Ntfy>(address, kNtfyLimit);
-    m_sentToPhone = m_board->newestNoticeId();
+    m_sentToPhone = m_board->newestPhoneNoticeId(); // so what is undecided still comes
     connect(m_ntfy.get(), &Ntfy::done, this, [this](qint64, bool arrived) {
         m_phoneError = arrived ? QString() : u"the last notice did not reach ntfy"_s;
     });
@@ -361,6 +366,7 @@ void Collector::takeShared(const CollectorConfig &config)
     awaitNextGuess();
     if (config.ntfy != this->config().ntfy)
         setPhone(phoneOf(config));
+    m_phones->setRules(config.notices); // what goes now, goes to the new address
 }
 
 bool Collector::listen(const CollectorConfig &config)
@@ -492,9 +498,12 @@ void Collector::sendToPhone()
     if (!m_ntfy)
         return;
     try {
-        const QList<Notice> news = m_board->noticesAfter(m_sentToPhone);
+        const QList<Notice> news = m_board->phoneNoticesAfter(m_sentToPhone);
+        // Asked each time, as a viewer can be paired or removed at any moment.
+        const Ntfy::Tap tap =
+            m_machines->hasViewer() ? Ntfy::Tap::OpensTheSession : Ntfy::Tap::OpensNtfy;
         for (const Notice &notice : news) {
-            m_ntfy->send(notice);
+            m_ntfy->send(notice, tap);
             m_sentToPhone = notice.id;
         }
     } catch (const StoreError &error) {
