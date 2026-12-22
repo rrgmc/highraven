@@ -170,9 +170,19 @@ void PairMachineDialog::showState(const PairingState &state)
     m_again->setText(state.whyClosed == "paired"_L1 ? tr("Pair Another") : tr("Open Again"));
     if (isAsking) {
         m_text->setText(
-            tr("\"%1\" wants to connect, and must show the same number. Does it?").arg(machine));
+            (request.isViewer
+                 ? tr("\"%1\", a phone or tablet, wants to connect as a viewer, and "
+                      "must show the same number. Does it?")
+                 : tr("\"%1\" wants to connect, and must show the same number. Does it?"))
+                .arg(machine));
         m_note->setText(request.isAllowed
-                            ? tr("Allowed. Now it needs the same answer on that machine.")
+                            ? (request.isViewer
+                                   ? tr("Allowed. Now it needs the same answer on that device.")
+                                   : tr("Allowed. Now it needs the same answer on that machine."))
+                        : request.isViewer
+                            ? tr("Refuse it when the numbers differ, or when nobody is at that "
+                                 "device. Once paired, it sees every session, can archive one and "
+                                 "set its category, and gets the tokens for GitHub and GitLab.")
                             : tr("Refuse it when the numbers differ, or when nobody is at that "
                                  "machine. Once paired, it sees every session and gets the tokens "
                                  "for GitHub and GitLab."));

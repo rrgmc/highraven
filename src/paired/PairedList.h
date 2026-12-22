@@ -41,9 +41,12 @@ struct KnownCollector {
         case TokenKind::Ui:
             return uiToken;
         case TokenKind::Collector:
-            break;
+            return collectorToken;
+        case TokenKind::Viewer:
+            break; // a phone's, never a computer's
         }
-        return collectorToken;
+        static const QByteArray kNone;
+        return kNone;
     }
 
     bool operator==(const KnownCollector &) const = default;

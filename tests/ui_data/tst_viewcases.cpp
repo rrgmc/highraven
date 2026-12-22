@@ -1,0 +1,194 @@
+// The cases that the phone apps share (tests/cases/README.md): the filter, the groups and the
+// order of a view of the sessions, and the short texts.
+#include "protocol/Json.h"
+#include "protocol/NoticeText.h"
+#include "support/SharedCases.h"
+#include "ui/data/SessionListModel.h"
+#include "ui/data/Texts.h"
+
+#include <QTest>
+
+#include <optional>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+// The rows from `next` on that are in `depth` groups or more, each group with what is in it.
+QJsonArray listOf(const std::vector<SessionRow> &rows, size_t &next, int depth)
+{
+    QJsonArray list;
+    while (next < rows.size() && rows[next].depth >= depth) {
+        const SessionRow &row = rows[next++];
+        if (!row.isGroup) {
+            list.append(row.key);
+            continue;
+        }
+        QJsonObject group{{"group"_L1, toText(row.level)},
+                          {"value"_L1, row.value},
+                          {"label"_L1, row.label},
+                          {"path"_L1, row.path},
+                          {"count"_L1, row.count}};
+        put(group, "needs_input"_L1, qint64(row.needsInput));
+        put(group, "stuck"_L1, qint64(row.stuck));
+        put(group, "pinned"_L1, row.isPinned);
+        if (row.isCollapsed)
+            group.insert("collapsed"_L1, true);
+        else
+            group.insert("list"_L1, listOf(rows, next, depth + 1));
+        list.append(group);
+    }
+    return list;
+}
+
+// "+05:30", which is the time here for as long as this lives. Qt looks at TZ each time.
+class TimeZoneOf
+{
+public:
+    explicit TimeZoneOf(const QString &offset)
+        : m_before(qEnvironmentVariableIsSet("TZ") ? std::optional(qgetenv("TZ")) : std::nullopt)
+    {
+        // TZ counts the other way: what is added to the time here to get UTC.
+        const QByteArray sign = offset.startsWith(u'-') ? "+" : "-";
+        qputenv("TZ", "HRT" + sign + offset.sliced(1).toLatin1() + ":00");
+    }
+    ~TimeZoneOf()
+    {
+        if (m_before)
+            qputenv("TZ", *m_before);
+        else
+            qunsetenv("TZ");
+    }
+    Q_DISABLE_COPY_MOVE(TimeZoneOf)
+
+private:
+    const std::optional<QByteArray> m_before;
+};
+
+} // namespace
+
+class ViewCasesTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void filtersGroupsAndOrders_data();
+    void filtersGroupsAndOrders();
+    void writesShortTexts_data();
+    void writesShortTexts();
+};
+
+void ViewCasesTest::filtersGroupsAndOrders_data()
+{
+    addSharedCases(u"view.json"_s, {u"now"_s, u"sessions"_s, u"settings"_s}, {u"categories"_s});
+}
+
+void ViewCasesTest::filtersGroupsAndOrders()
+{
+    const QJsonObject input = caseInput();
+    const Time now = timeFromText(input.value("now"_L1).toString());
+    QVERIFY(isSet(now));
+    QHash<QString, SessionPointer> sessions;
+    const QJsonArray given = input.value("sessions"_L1).toArray();
+    for (const auto &value : given) {
+        const Session session = Session::fromJson(value.toObject());
+        QVERIFY2(!session.id.isEmpty() && !sessions.contains(session.id), "each needs an ID");
+        sessions.insert(session.id, std::make_shared<const KnownSession>(KnownSession{session}));
+    }
+    const Categories categories =
+        Categories::fromJson({{"categories"_L1, input.value("categories"_L1).toArray()}});
+    const SessionRows shown = rowsOf(
+        sessions, categories, SessionListSettings::fromJson(input.value("settings"_L1).toObject()),
+        SessionSearch(), now);
+    size_t next = 0;
+    COMPARE_WITH_CASE((QJsonObject{{"count"_L1, shown.sessionCount},
+                                   {"needs_input"_L1, shown.needsInputCount},
+                                   {"list"_L1, listOf(shown.rows, next, 0)}}));
+}
+
+void ViewCasesTest::writesShortTexts_data()
+{
+    addSharedCases(u"text.json"_s, u"text"_s,
+                   {{u"tokens"_s, {u"count"_s}},
+                    {u"percent"_s, {u"part"_s, u"all"_s}},
+                    {u"age"_s, {u"then"_s, u"now"_s}},
+                    {u"duration"_s, {u"seconds"_s}},
+                    {u"silence"_s, {u"seconds"_s}},
+                    {u"checks_left"_s, {u"seconds"_s}},
+                    {u"max_age"_s, {u"seconds"_s}},
+                    {u"clock"_s, {u"time"_s, u"utc_offset"_s}},
+                    {u"moment"_s, {u"time"_s, u"now"_s, u"utc_offset"_s}},
+                    {u"day"_s, {u"day"_s, u"today"_s}},
+                    {u"state"_s, {u"state"_s}},
+                    {u"status"_s, {u"kind"_s}},
+                    {u"reason"_s, {u"status"_s}},
+                    {u"badge"_s, {u"session"_s}},
+                    {u"background"_s, {u"subagents"_s, u"wait_pr"_s, u"background"_s}},
+                    {u"agent"_s, {u"agent"_s}},
+                    {u"app"_s, {u"agent"_s}}});
+}
+
+void ViewCasesTest::writesShortTexts()
+{
+    const QJsonObject input = caseInput();
+    const auto text = [&input](QLatin1StringView key) { return input.value(key).toString(); };
+    const auto number = [&input](QLatin1StringView key) { return input.value(key).toInteger(); };
+    const auto time = [&](QLatin1StringView key) { return timeFromText(text(key)); };
+    const auto day = [&](QLatin1StringView key) {
+        return QDate::fromString(text(key), Qt::ISODate);
+    };
+    const QString what = text("text"_L1);
+    QString written;
+    if (what == "tokens"_L1) {
+        written = texts::count(number("count"_L1));
+    } else if (what == "percent"_L1) {
+        written = texts::percent(number("part"_L1), number("all"_L1));
+    } else if (what == "age"_L1) {
+        written = texts::age(time("then"_L1), time("now"_L1));
+    } else if (what == "duration"_L1) {
+        written = texts::duration(number("seconds"_L1));
+    } else if (what == "silence"_L1) {
+        written = texts::silence(number("seconds"_L1));
+    } else if (what == "checks_left"_L1) {
+        written = texts::timeLeft(int(number("seconds"_L1)));
+    } else if (what == "max_age"_L1) {
+        written = texts::maxAge(std::chrono::seconds(number("seconds"_L1)));
+    } else if (what == "clock"_L1) {
+        const TimeZoneOf here(text("utc_offset"_L1));
+        written = texts::clock(time("time"_L1));
+    } else if (what == "moment"_L1) {
+        const TimeZoneOf here(text("utc_offset"_L1));
+        written = texts::moment(time("time"_L1), time("now"_L1));
+    } else if (what == "day"_L1) {
+        QVERIFY(day("day"_L1).isValid() && day("today"_L1).isValid());
+        written = texts::day(day("day"_L1), day("today"_L1));
+    } else if (what == "state"_L1) {
+        const auto state = sessionStateFromText(text("state"_L1));
+        QVERIFY(state);
+        written = texts::state(*state);
+    } else if (what == "status"_L1) {
+        const auto kind = statusKindFromText(text("kind"_L1));
+        QVERIFY(kind);
+        written = texts::status(*kind);
+    } else if (what == "reason"_L1) {
+        written = statusReason(SessionStatus::fromJson(input.value("status"_L1).toObject()));
+    } else if (what == "badge"_L1) {
+        written = texts::status(Session::fromJson(input.value("session"_L1).toObject()));
+    } else if (what == "background"_L1) {
+        written = texts::background(int(number("subagents"_L1)), text("wait_pr"_L1),
+                                    input.value("background"_L1).toBool());
+    } else if (what == "agent"_L1) {
+        written = texts::agent(text("agent"_L1));
+    } else if (what == "app"_L1) {
+        written = texts::app(text("agent"_L1));
+    } else {
+        QFAIL("this text is not written here");
+    }
+    COMPARE_WITH_CASE(written);
+}
+
+QTEST_GUILESS_MAIN(ViewCasesTest)
+#include "tst_viewcases.moc"

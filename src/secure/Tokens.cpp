@@ -27,6 +27,8 @@ QByteArray prefixOf(TokenKind kind)
         return "hrr_";
     case TokenKind::Ui:
         return "hru_";
+    case TokenKind::Viewer:
+        return "hrv_";
     case TokenKind::Collector:
         break;
     }
@@ -48,7 +50,8 @@ std::optional<TokenKind> kindOfToken(const QByteArray &token)
     };
     if (token.size() != kPrefixSize + kTextSize || !std::ranges::all_of(token, isLetter))
         return std::nullopt;
-    for (const TokenKind kind : {TokenKind::Watcher, TokenKind::Ui, TokenKind::Collector}) {
+    for (const TokenKind kind :
+         {TokenKind::Watcher, TokenKind::Ui, TokenKind::Collector, TokenKind::Viewer}) {
         if (token.startsWith(prefixOf(kind)))
             return kind;
     }

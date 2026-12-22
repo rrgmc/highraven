@@ -1,0 +1,460 @@
+package com.rangelreale.highraven.meaning
+
+import java.time.Duration
+import java.time.Instant
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+
+/** What a session is doing (docs/protocol.md, "States"). */
+enum class SessionState(override val wire: String) : Named {
+    /** Open, no turn yet. */
+    Idle("idle"),
+    Working("working"),
+
+    /** Blocked on me. */
+    NeedsInput("needs_input"),
+
+    /** The turn ended with nothing more to say. */
+    Ready("ready"),
+
+    /** The turn ended, and work goes on. */
+    Background("background"),
+    Error("error"),
+    Ended("ended"),
+
+    /** Also a state that only a newer collector knows. */
+    Unknown("unknown"),
+    ;
+
+    /** As it reads to me: a finished turn asked nothing, so it is idle too. */
+    val asSeen: SessionState get() = if (this == Ready) Idle else this
+}
+
+enum class TitleSource(override val wire: String) : Named { None(""), Prompt("prompt"), Custom("custom") }
+
+enum class SummarySource(override val wire: String) : Named { None(""), Auto("auto"), Manual("manual") }
+
+/** Where what is known of a state comes from (docs/protocol.md, "How it is known"). */
+enum class EventOrigin(override val wire: String) : Named {
+    NotSaid(""),
+    Hook("hook"),
+    Protocol("protocol"),
+    Timer("timer"),
+    Text("text"),
+    Process("process"),
+    Liveness("liveness"),
+}
+
+enum class Confidence(override val wire: String) : Named {
+    NotSaid(""),
+    Announced("announced"),
+
+    /** A guess. */
+    Inferred("inferred"),
+}
+
+/** What a session waits on me for. */
+data class Needs(
+    /** "approval", "question", "confirmation", "auth", "other", or an agent's own with its name before it. */
+    val reason: String = "other",
+    /** The question, when there is one. */
+    val message: String = "",
+    val tool: String = "",
+    val subagentId: String = "",
+    /** Nothing stops for it, so it waits while work goes on. */
+    val canWait: Boolean = false,
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        say("reason", reason)
+        say("message", message)
+        say("tool", tool)
+        say("subagent_id", subagentId)
+        say("can_wait", canWait)
+    }
+
+    companion object {
+        fun fromJson(json: JsonObject) = Needs(
+            cleanName(json.text("reason"), MAX_WORD).ifEmpty { "other" },
+            cleanLine(json.text("message")),
+            cleanName(json.text("tool"), MAX_ID),
+            cleanName(json.text("subagent_id"), MAX_ID),
+            json.flag("can_wait"),
+        )
+    }
+}
+
+/** One repository that a session works in. */
+data class Repo(
+    /** Relative to the session's folder: "." is the folder itself. */
+    val dir: String = "",
+    /** "github.com/example/shop"; empty when not known */
+    val repo: String = "",
+    /** Empty when the head is detached. */
+    val branch: String = "",
+    val headSha: String = "",
+    val touchedAt: Instant? = null,
+    /** Not the main checkout, as far as is known. */
+    val isWorktree: Boolean = false,
+    /** Where the head was at first: while it is still there, the session has committed nothing. */
+    val firstSha: String = "",
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        say("dir", dir)
+        say("repo", repo)
+        say("branch", branch)
+        say("head_sha", headSha)
+        say("touched_at", touchedAt)
+        say("worktree", isWorktree)
+        say("first_sha", firstSha)
+    }
+
+    companion object {
+        fun fromJson(json: JsonObject) = Repo(
+            cleanName(json.text("dir"), MAX_ID),
+            cleanName(json.text("repo"), MAX_REPO),
+            cleanName(json.text("branch"), MAX_REPO),
+            cleanName(json.text("head_sha"), MAX_SHA),
+            json.time("touched_at"),
+            json.flag("worktree"),
+            cleanName(json.text("first_sha"), MAX_SHA),
+        )
+    }
+}
+
+/** A pull or merge request that a session linked. */
+data class PullLink(
+    val url: String,
+    val repo: String,
+    val number: Int,
+    /** The last time. */
+    val linkedAt: Instant? = null,
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("url", JsonPrimitive(url))
+        put("repo", JsonPrimitive(repo))
+        put("number", JsonPrimitive(number))
+        say("linked_at", linkedAt)
+    }
+
+    companion object {
+        fun fromJson(json: JsonObject) =
+            PullLink(json.text("url"), json.text("repo"), json.int("number"), json.time("linked_at"))
+    }
+}
+
+/** A tag that a session pushed, which as a rule names a release. */
+data class TagLink(val repo: String, val name: String, val linkedAt: Instant? = null) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("repo", JsonPrimitive(repo))
+        put("name", JsonPrimitive(name))
+        say("linked_at", linkedAt)
+    }
+
+    companion object {
+        /** Null for one whose names cannot be in an address as they are. */
+        fun fromJson(json: JsonObject): TagLink? {
+            val repo = json.text("repo").trim(::isSpace)
+            val name = json.text("name").trim(::isSpace)
+            return if (isRepoName(repo) && isTagName(name)) TagLink(repo, name, json.time("linked_at")) else null
+        }
+    }
+}
+
+/** A session's context size and its token use so far, its subagents' included. */
+data class Tokens(
+    val model: String = "",
+    /** Of the last reply. */
+    val context: Long = 0,
+    /** Of the model; 0 when not known. */
+    val window: Long = 0,
+    val input: Long = 0,
+    val cacheWrite: Long = 0,
+    val cacheRead: Long = 0,
+    val output: Long = 0,
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        say("model", model)
+        say("context", context)
+        say("window", window)
+        say("input", input)
+        say("cache_write", cacheWrite)
+        say("cache_read", cacheRead)
+        say("output", output)
+    }
+
+    companion object {
+        fun fromJson(json: JsonObject): Tokens {
+            fun count(key: String) = json.long(key).coerceAtLeast(0)
+            return Tokens(
+                cleanName(json.text("model"), MAX_WORD),
+                count("context"),
+                count("window"),
+                count("input"),
+                count("cache_write"),
+                count("cache_read"),
+                count("output"),
+            )
+        }
+    }
+}
+
+/** How a stretch of a session's life was spent, in seconds. */
+data class WorkTimes(
+    val worked: Long = 0,
+    /** For my answer: a question, a permission or an error. */
+    val waiting: Long = 0,
+    val idle: Long = 0,
+    /** The part of [worked] while only subagents or its own tasks ran. */
+    val background: Long = 0,
+) {
+    companion object {
+        fun fromJson(json: JsonObject) = WorkTimes(
+            json.long("worked_seconds"),
+            json.long("waiting_seconds"),
+            json.long("idle_seconds"),
+            json.long("background_seconds"),
+        )
+    }
+}
+
+/**
+ * One session, as `GET /sessions` and the live stream give it. A text that is empty, a time that is
+ * null and a count of 0 say nothing.
+ *
+ * What an agent can report (`capabilities`) and its own data are not read, as nothing here shows them.
+ */
+data class Session(
+    /** Treat it as opaque. */
+    val id: String,
+    val agent: String = "",
+    val agentVersion: String = "",
+    val machine: String = "",
+    /** Its name, as the collector has it; empty while it has none. */
+    val account: String = "",
+    val accountId: String = "",
+    /** Where it is signed in on that machine. */
+    val accountPlace: String = "",
+    val project: String = "",
+    val cwd: String = "",
+    val title: String = "",
+    val titleSource: TitleSource = TitleSource.None,
+    val state: SessionState = SessionState.Unknown,
+    val stateSince: Instant? = null,
+    /** The agent's own name of the event that led to the state. */
+    val stateEvent: String = "",
+    val stateOrigin: EventOrigin = EventOrigin.NotSaid,
+    val stateConfidence: Confidence = Confidence.NotSaid,
+    /** When that event happened, for a state that the silence after it led to. */
+    val stateEventAt: Instant? = null,
+    /** While it needs input, and in the background for a question that can wait. */
+    val needs: Needs? = null,
+    /** Running now. */
+    val subagents: Int = 0,
+    /** The CI wait: an address, [WAIT_ON_CI], [WAIT_ON_RUN], or empty. */
+    val waitPr: String = "",
+    /** Something else that the last turn started goes on. */
+    val background: Boolean = false,
+    val waitSince: Instant? = null,
+    /** Null for a session that is known only from a summary. */
+    val startedAt: Instant? = null,
+    val lastEventAt: Instant? = null,
+    val lastPromptAt: Instant? = null,
+    val summary: String = "",
+    val summaryAt: Instant? = null,
+    val summarySource: SummarySource = SummarySource.None,
+    /** Most recently touched first. */
+    val repos: List<Repo> = emptyList(),
+    /** Most recently linked first. */
+    val pulls: List<PullLink> = emptyList(),
+    /** Most recently pushed first. */
+    val tags: List<TagLink> = emptyList(),
+    /** What GitHub and GitLab say about them. */
+    val forge: List<RepoStatus> = emptyList(),
+    val tokens: Tokens? = null,
+    val open: OpenLinks = OpenLinks(),
+    /** The list that the agent keeps of its work. */
+    val tasks: List<Task> = emptyList(),
+    /** When the agent last changed it. */
+    val tasksAt: Instant? = null,
+    /** When this list began. */
+    val tasksSince: Instant? = null,
+    /** When the context of its own agent was last compacted. */
+    val compactedAt: Instant? = null,
+    /** What the collector's watcher cannot read of it. */
+    val unreadable: List<String> = emptyList(),
+    /** Whose move it is. Worked out here when the collector does not say. */
+    val status: SessionStatus = SessionStatus(),
+    /** What its pull requests or branch wait for, beside the status. Only a collector says it. */
+    val statusAfterWork: SessionStatus? = null,
+    /** Possibly. */
+    val isStuck: Boolean = false,
+    val isStale: Boolean = false,
+    val isArchived: Boolean = false,
+    val category: SessionCategory = SessionCategory(),
+    val times: WorkTimes = WorkTimes(),
+) {
+    /** It may wait for me: a guess, where the agent does not say so. */
+    val mayNeedInput: Boolean get() = state == SessionState.NeedsInput && stateConfidence == Confidence.Inferred
+
+    /** It asked something, and goes on without the answer for now. */
+    val asksMeanwhile: Boolean get() = state == SessionState.Background && needs != null
+
+    /** It was asked something after its summary was written. */
+    val isSummaryOutdated: Boolean get() = summary.isNotEmpty() && summaryAt.orOldest() < lastPromptAt.orOldest()
+
+    /**
+     * The agent may have lost its list of tasks with its context (docs/protocol.md, "How old a list
+     * of tasks is").
+     */
+    val tasksMayBeOutOfDate: Boolean
+        get() = compactedAt != null && !tasks.areOver && compactedAt >= tasksAt.orOldest()
+
+    /**
+     * How long its list of tasks may still take, at the pace of the steps that it finished
+     * (docs/protocol.md, "When a list of tasks may end"). Null when it cannot tell.
+     */
+    fun timeLeft(now: Instant): Duration? {
+        val done = tasks.completed
+        if (state == SessionState.Ended || tasksSince == null || done == 0 || tasks.areOver || tasksMayBeOutOfDate) {
+            return null
+        }
+        // The finished steps took the time from the list's beginning to the start of the current one,
+        // or to the last change, when none goes on.
+        val current = tasks.current
+        val finished = current?.startedAt ?: tasksAt.orOldest()
+        val perStep = millisBetween(tasksSince, finished) / done
+        val toDo = tasks.count { it.status == TaskStatus.Pending } + if (current != null) 1 else 0
+        val sinceStart = current?.startedAt?.let { millisBetween(it, now) } ?: 0
+        return Duration.ofMillis((perStep * toDo - sinceStart).coerceAtLeast(0))
+    }
+
+    /** As the collector writes it, for the copy that is kept on the device. */
+    fun toJson(): JsonObject = buildJsonObject {
+        say("id", id)
+        say("agent", agent)
+        say("agent_version", agentVersion)
+        say("machine", machine)
+        say("account", account)
+        say("account_id", accountId)
+        say("account_place", accountPlace)
+        say("project", project)
+        say("cwd", cwd)
+        say("title", title)
+        say("title_source", titleSource.wire)
+        say("state", state.wire)
+        say("state_since", stateSince)
+        say("state_event", stateEvent)
+        say("state_origin", stateOrigin.wire)
+        say("state_confidence", stateConfidence.wire)
+        say("state_event_at", stateEventAt)
+        if (needs != null) put("needs", needs.toJson())
+        say("subagents", subagents)
+        say("wait_pr", waitPr)
+        say("background", background)
+        say("wait_since", waitSince)
+        say("started_at", startedAt)
+        say("last_event_at", lastEventAt)
+        say("last_prompt_at", lastPromptAt)
+        say("summary", summary)
+        say("summary_at", summaryAt)
+        say("summary_source", summarySource.wire)
+        say("repos", repos.map { it.toJson() })
+        say("pulls", pulls.map { it.toJson() })
+        say("tags", tags.map { it.toJson() })
+        say("forge", forge.map { it.toJson() })
+        if (tokens != null) put("tokens", tokens.toJson())
+        if (!open.isEmpty) put("open", open.toJson())
+        say("tasks", tasks.map { it.toJson() })
+        say("tasks_at", tasksAt)
+        say("tasks_since", tasksSince)
+        say("compacted_at", compactedAt)
+        say("unreadable", jsonTexts(unreadable))
+        if (status.kind != StatusKind.Unknown) put("status", status.toJson())
+        if (statusAfterWork != null) put("status_after_work", statusAfterWork.toJson())
+        say("stuck", isStuck)
+        say("stale", isStale)
+        say("archived", isArchived)
+        put("category", category.toJson())
+        say("worked_seconds", times.worked)
+        say("waiting_seconds", times.waiting)
+        say("idle_seconds", times.idle)
+        say("background_seconds", times.background)
+    }
+
+    companion object {
+        fun fromJson(json: JsonObject): Session {
+            val tasks = tasksFrom(json.objects("tasks"))
+            val session = Session(
+                id = json.text("id"),
+                agent = json.text("agent"),
+                agentVersion = json.text("agent_version"),
+                machine = json.text("machine"),
+                account = json.text("account"),
+                accountId = json.text("account_id"),
+                accountPlace = json.text("account_place"),
+                project = json.text("project"),
+                cwd = json.text("cwd"),
+                title = json.text("title"),
+                titleSource = named<TitleSource>(json.text("title_source")) ?: TitleSource.None,
+                state = named<SessionState>(json.text("state")) ?: SessionState.Unknown,
+                stateSince = json.time("state_since"),
+                stateEvent = json.text("state_event"),
+                stateOrigin = named<EventOrigin>(json.text("state_origin")) ?: EventOrigin.NotSaid,
+                stateConfidence = named<Confidence>(json.text("state_confidence")) ?: Confidence.NotSaid,
+                stateEventAt = json.time("state_event_at"),
+                needs = json.objectOrNull("needs")?.let(Needs::fromJson),
+                subagents = json.int("subagents"),
+                waitPr = json.text("wait_pr"),
+                background = json.flag("background"),
+                waitSince = json.time("wait_since"),
+                startedAt = json.time("started_at"),
+                lastEventAt = json.time("last_event_at"),
+                lastPromptAt = json.time("last_prompt_at"),
+                summary = json.text("summary"),
+                summaryAt = json.time("summary_at"),
+                summarySource = named<SummarySource>(json.text("summary_source")) ?: SummarySource.None,
+                repos = json.objects("repos").map(Repo::fromJson),
+                pulls = json.objects("pulls").map(PullLink::fromJson),
+                tags = json.objects("tags").mapNotNull(TagLink::fromJson),
+                forge = json.objects("forge").map(RepoStatus::fromJson),
+                tokens = json.objectOrNull("tokens")?.let(Tokens::fromJson),
+                open = OpenLinks.fromJson(json.obj("open")),
+                tasks = tasks,
+                tasksAt = if (tasks.isEmpty()) null else json.time("tasks_at"),
+                tasksSince = if (tasks.isEmpty()) null else json.time("tasks_since"),
+                compactedAt = json.time("compacted_at"),
+                unreadable = json.texts("unreadable"),
+                status = SessionStatus.fromJson(json.obj("status")),
+                statusAfterWork = SessionStatus.fromJson(json.obj("status_after_work"))
+                    .takeUnless { it.kind == StatusKind.Unknown },
+                isStuck = json.flag("stuck"),
+                isStale = json.flag("stale"),
+                isArchived = json.flag("archived"),
+                category = SessionCategory.fromJson(json.obj("category")),
+                times = WorkTimes.fromJson(json),
+            )
+            // An older collector does not tell it, and a newer one may tell one that is not known here.
+            return if (session.status.kind == StatusKind.Unknown) session.copy(status = statusOf(session)) else session
+        }
+    }
+}
+
+/** The answer of `GET /sessions`. One without an ID could not be found again, and is left out. */
+fun sessionsFrom(answer: JsonObject): List<Session> =
+    answer.objects("sessions").map(Session::fromJson).filter { it.id.isNotEmpty() }
+
+/** [Session.waitPr] when it waits on CI for a pull request that is not known. */
+const val WAIT_ON_CI = "ci"
+
+/** [Session.waitPr] when it waits on a run of CI that no pull request is known to hold. */
+const val WAIT_ON_RUN = "run"
+
+// The longest texts that are kept, in characters.
+private const val MAX_ID = 200
+private const val MAX_WORD = 100
+private const val MAX_REPO = 300
+private const val MAX_SHA = 64
+
+/** At least 0: another computer's clock can be ahead. */
+private fun millisBetween(from: Instant, to: Instant): Long = Duration.between(from, to).toMillis().coerceAtLeast(0)

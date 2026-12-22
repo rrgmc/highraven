@@ -73,8 +73,12 @@ std::optional<CollectorPairing::Request> CollectorPairing::request(Time now)
     tick(now);
     if (!m_session || (m_session->phase != Phase::Shown && m_session->phase != Phase::Allowed))
         return std::nullopt;
-    return Request{m_session->id, m_session->machine, m_session->number,
-                   m_session->phase == Phase::Allowed, m_session->asksSecondary};
+    return Request{m_session->id,
+                   m_session->machine,
+                   m_session->number,
+                   m_session->phase == Phase::Allowed,
+                   m_session->asksSecondary,
+                   m_session->isViewer};
 }
 
 bool CollectorPairing::allow(const QString &id, Time now, bool secondary)
@@ -128,6 +132,15 @@ CollectorPairing::Answer CollectorPairing::handle(const QJsonObject &message, bo
             answer.body.insert("version"_L1, kPairingVersion);
             return answer;
         }
+        // Never taken for a machine, which would get more than it asks for. A viewer is not on
+        // this computer, so it does not pair by the secret either.
+        if (const QJsonValue kind = message.value("kind"_L1);
+            !kind.isUndefined() && (kind != QJsonValue("viewer"_L1) || step == "local"_L1)) {
+            return failure(
+                400, "unknown_kind"_L1,
+                u"this collector does not pair this kind of app: \"kind\" is \"viewer\", "
+                "or left out for a computer"_s);
+        }
         return step == "start"_L1 ? start(message, now) : pairLocally(message, isFromHere);
     }
 
@@ -172,7 +185,9 @@ CollectorPairing::Answer CollectorPairing::start(const QJsonObject &message, Tim
     session.machine = machine;
     session.machineKey = *machineKey;
     session.commitment = *commitment;
-    session.asksSecondary = message.value("secondary"_L1).toBool();
+    session.isViewer = message.contains("kind"_L1); // handle() took no other
+    // A viewer has no collector that could copy anything.
+    session.asksSecondary = !session.isViewer && message.value("secondary"_L1).toBool();
     session.collectorRandom = m_random(kPairingRandomSize);
     session.started = now;
     session.lastHeard = now;
@@ -221,25 +236,41 @@ CollectorPairing::Answer CollectorPairing::collect(const QJsonObject &message)
     if (session.phase < Phase::Allowed)
         return failure(409, "pairing_waiting"_L1, u"nobody has allowed it yet"_s);
     if (session.phase == Phase::Allowed) {
-        session.watcherToken = newToken(TokenKind::Watcher, m_random);
-        session.uiToken = newToken(TokenKind::Ui, m_random);
-        if (session.isSecondary)
-            session.collectorToken = newToken(TokenKind::Collector, m_random);
-        if (!m_store({session.machine, TokenHash::of(session.watcherToken),
-                      TokenHash::of(session.uiToken), false,
-                      session.isSecondary ? TokenHash::of(session.collectorToken) : TokenHash()})) {
+        if (!giveTokens(session)) {
             endSession("failed");
             return failure(500, "store"_L1, u"the machine could not be stored"_s);
         }
         session.phase = Phase::Collected;
     }
     // Again for a machine that did not get the first answer, until kCollectWithin is over.
+    if (session.isViewer)
+        return {200, {{"viewer_token"_L1, QString::fromLatin1(session.viewerToken)}}};
     Answer answer{200,
                   {{"reporter_token"_L1, QString::fromLatin1(session.watcherToken)},
                    {"ui_token"_L1, QString::fromLatin1(session.uiToken)}}};
     if (session.isSecondary)
         answer.body.insert("collector_token"_L1, QString::fromLatin1(session.collectorToken));
     return answer;
+}
+
+bool CollectorPairing::giveTokens(Session &session)
+{
+    PairedMachine machine;
+    machine.name = session.machine;
+    if (session.isViewer) {
+        session.viewerToken = newToken(TokenKind::Viewer, m_random);
+        machine.viewerToken = TokenHash::of(session.viewerToken);
+        return m_store(machine);
+    }
+    session.watcherToken = newToken(TokenKind::Watcher, m_random);
+    session.uiToken = newToken(TokenKind::Ui, m_random);
+    machine.watcherToken = TokenHash::of(session.watcherToken);
+    machine.uiToken = TokenHash::of(session.uiToken);
+    if (session.isSecondary) {
+        session.collectorToken = newToken(TokenKind::Collector, m_random);
+        machine.collectorToken = TokenHash::of(session.collectorToken);
+    }
+    return m_store(machine);
 }
 
 CollectorPairing::Answer CollectorPairing::pairLocally(const QJsonObject &message, bool isFromHere)
