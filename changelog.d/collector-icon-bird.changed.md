@@ -1,1 +1,0 @@
-- The tray icon shows a server under the raven on a computer that runs a collector too.
