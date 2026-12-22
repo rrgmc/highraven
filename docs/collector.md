@@ -291,7 +291,7 @@ So that a machine whose address changes is still found. Watchers and the UI send
 - One that listens on loopback only answers only this machine, as a secondary does while its switch [for other computers](one-app.md#a-secondary-for-other-computers) is off. One that listens on a single address answers only the subnet of that address, and one on an IPv6 address only cannot be discovered.
 - The name and `pairing` are for the list a new machine picks from. An answer with a name that could mislead, such as one with control characters or over 64 characters, is ignored.
 - The answer holds no secret. The fingerprint says who it claims to be, and the HTTPS connection proves it. So a false answer costs one failed connection.
-- Only when the last address fails, and at most once a minute while nothing answers.
+- Only when the last address fails. Again after 5 s, as an answer can be lost, then after twice as long each time, down to once a minute while nothing answers.
 - Broadcasts do not cross subnets or Tailscale. For those, the address is set by hand.
 - Not mDNS: Windows has a responder of its own on that port, and a second one is fragile.
 - The collector's machine needs an inbound rule for its UDP and TCP ports, on private networks only. The others need none.

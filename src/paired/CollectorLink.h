@@ -1,6 +1,7 @@
 #pragma once
 
 #include "paired/PairedList.h"
+#include "platform/core/Pace.h"
 #include "secure/PinnedClient.h"
 
 #include <QObject>
@@ -27,16 +28,19 @@ class CollectorLink : public QObject
 public:
     struct Timing {
         // While it answers.
-        std::chrono::milliseconds lookEvery = std::chrono::seconds(15);
+        std::chrono::milliseconds lookEvery = paced(std::chrono::seconds(15));
         // While it does not: from the first to the last, doubling.
-        std::chrono::milliseconds firstPause = std::chrono::seconds(5);
-        std::chrono::milliseconds lastPause = std::chrono::seconds(30);
+        std::chrono::milliseconds firstPause = paced(std::chrono::seconds(5));
+        std::chrono::milliseconds lastPause = paced(std::chrono::seconds(30));
         std::chrono::milliseconds answerLimit = std::chrono::seconds(5);
         // Of CollectorWatch: how long a search waits for answers, and how often it looks at the
         // list, in case the system said nothing of a change, as on a network drive. Also how soon
         // the collector of this computer is noticed.
         std::chrono::milliseconds searchFor = std::chrono::seconds(1);
-        std::chrono::milliseconds lookAtFiles = std::chrono::seconds(5);
+        // Between two searches: from the first to the last, doubling (CollectorSearch).
+        std::chrono::milliseconds firstSearchPause = paced(std::chrono::seconds(5));
+        std::chrono::milliseconds lastSearchPause = paced(std::chrono::minutes(1));
+        std::chrono::milliseconds lookAtFiles = paced(std::chrono::seconds(5));
     };
 
     enum class State {

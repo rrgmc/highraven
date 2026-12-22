@@ -2,6 +2,8 @@
 
 #include <QLoggingCategory>
 
+#include <algorithm>
+
 namespace highraven
 {
 
@@ -27,6 +29,13 @@ CollectorSearch::CollectorSearch(const AppPaths &paths, QObject *parent)
             });
 }
 
+void CollectorSearch::setPauses(std::chrono::milliseconds first, std::chrono::milliseconds longest)
+{
+    m_firstPause = first;
+    m_longestPause = longest;
+    m_pause = first;
+}
+
 void CollectorSearch::ask()
 {
     if (m_seeker.isRunning())
@@ -36,6 +45,8 @@ void CollectorSearch::ask()
         QMetaObject::invokeMethod(this, [this] { emit finished(m_found); }, Qt::QueuedConnection);
         return;
     }
+    const bool isAnew = !m_asked || now - *m_asked >= 2 * m_longestPause;
+    m_pause = isAnew ? m_firstPause : std::min(m_pause * 2, m_longestPause);
     m_asked = now;
     m_seeker.start();
 }
