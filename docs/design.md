@@ -218,7 +218,7 @@ Reporter keeps **one queue per paired collector** and sends every event to each 
 Each collector has its own categories, project defaults, archive, history and digests, but for what a [secondary](one-app.md#what-is-copied) copies and trades with its primary.
 
 - A session archived on one collector still shows on the other.
-- A new collector has no categories. The UI offers **Copy categories from another collector**, a copy made once, not a sync.
+- A new collector has no categories. **Copy…** on the page [Categories](collector.md#categories) of its settings takes them from another collector that its computer is paired with: a copy made once, not a sync.
 - The laptop's collector knows only what was reported to it: normally the laptop's own sessions.
 
 ### Notifications with two collectors
@@ -244,7 +244,7 @@ Both may decide that the same session needs me.
 
 ### The toolbar
 
-Under the tabs, every window has a second row: **Pause Updates** (or Resume), **Categories**, **Accounts** and, while the tray is used, **Settings**, then the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. On macOS its buttons show only their icons, as the title bar's do; the names are their tooltips.
+Under the tabs, every window has a second row: **Pause Updates** (or Resume), **Accounts** and, while the tray is used, **Settings**, then the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. On macOS its buttons show only their icons, as the title bar's do; the names are their tooltips.
 
 ### Searching
 
@@ -323,7 +323,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 ### Accounts
 
-**Name Accounts…**, beside the categories in the menus, lists the accounts of the collector's sessions, each with its agent and where it is signed in, to give them names. The names are the collector's, so nothing is set on the machines that run the sessions ([how an account is known](reporter.md#accounts)).
+**Name Accounts…** lists the accounts of the collector's sessions, each with its agent and where it is signed in, to give them names. The names are the collector's, so nothing is set on the machines that run the sessions ([how an account is known](reporter.md#accounts)).
 
 ### A session's line
 
@@ -482,7 +482,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 - **What leaves a machine:** titles, states, project and machine names, [an ID for the account](reporter.md#accounts) that is a hash of its email address and not the address, with the name of its config folder, the session's folder, repository names, branches, the tags a session pushes, commits and pull request links, one-line summaries, the question a session asks, the steps of the task list that an agent keeps, token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
 - **What goes between a primary and its secondaries** ([one-app.md](one-app.md#primary-and-secondary)), over the connection that is checked by fingerprint, with the token of a secondary that the primary's owner allowed. A secondary gets the primary's settings: the categories with their order and colours, the projects' defaults, the names of accounts, the time limits and which notifications there are, and the tokens for GitHub and GitLab (below). The two trade the marks of the secondary's own computer's sessions: the session's ID, whether it is archived, the category given by hand, and when. A secondary names its collector's name and fingerprint to the primary. For [moving to a new primary](protocol.md#what-the-old-primary-prepares), the primary tells every computer paired with it the names and fingerprints of its secondaries, and gives each secondary the names of the computers, the hashes of their tokens, which may be secondaries, and the names and fingerprints of their collectors. Sessions and events never go between collectors, and nothing of prompts, replies, transcripts or tool output does: those never leave the computer at all.
 - **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on. A question never goes to ntfy.
-- **Tokens:** a forge's token is read-only and stays in the collector's config file. The UI of a paired machine can add, replace and remove one, but the collector never gives it back, with one exception: the collector of [a secondary](one-app.md#becoming-a-secondary) that the collector's owner has allowed gets a copy, over the connection that is checked by fingerprint, in `GET /settings` alone. A lost or offline secondary keeps that copy when it is taken back, so the forges' tokens are then revoked there too. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events, and reads and claims notices, the UI's does everything, and a secondary's, the third, reads only what a secondary copies ([the table](protocol.md#a-secondarys-token)). The collector keeps only their hashes.
+- **Tokens:** a forge's token is read-only and stays in the collector's config file. The UI of a paired machine can add, replace and remove one, and gets them itself, to ask the forges directly ([protocol.md](protocol.md#the-tokens-for-a-paired-computer)): it keeps them in memory alone, and pairing says so. The collector of [a secondary](one-app.md#becoming-a-secondary) that the collector's owner has allowed gets a copy, over the connection that is checked by fingerprint, in `GET /settings` alone. A lost or offline secondary keeps that copy when it is taken back, so the forges' tokens are then revoked there too. A machine's tokens open one collector and are revoked when it is removed. Reporter's sends events, and reads and claims notices, the UI's does everything, and a secondary's, the third, reads only what a secondary copies ([the table](protocol.md#a-secondarys-token)). The collector keeps only their hashes.
 - **Moving to a new primary** ([M17](protocol.md#moving-to-a-new-primary)): a hash of a computer's token lets a secondary recognise that computer, not act as one. A computer that moves shows its old tokens to the new primary alone, once, over the connection that is checked by fingerprint, and gets new ones.
 - **A secondary listens on loopback alone** until it is let [take other computers](one-app.md#a-secondary-for-other-computers), and refuses their tokens while that is off.
 - **Reporter listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.

@@ -142,6 +142,29 @@ void SeveralCollectorsTest::pairsAndFollows()
     QCOMPARE(nobody.process().exitCode(), 1);
     step("a secondary allowed and taken back");
 
+    // Its categories, too.
+    const auto categories = [&office](const QStringList &arguments) {
+        Program program(u"highraven-collector"_s,
+                        office.command(QStringList{u"categories"_s} + arguments));
+        return program.run() && program.process().exitCode() == 0
+                   ? QString::fromUtf8(program.output()).simplified()
+                   : u"failed: "_s + QString::fromUtf8(program.errorOutput()).simplified();
+    };
+    QCOMPARE(categories({}), u"there is no category"_s);
+    QCOMPARE(categories({u"add"_s, u"Client work"_s, u"#3b82f6"_s}), u"1 #3b82f6 Client work"_s);
+    QVERIFY(categories({u"add"_s, u"client WORK"_s}).startsWith("failed: "_L1));
+    QVERIFY(categories({u"add"_s, u"Home"_s, u"#22c55e"_s}).endsWith("2 #22c55e Home"_L1));
+    QCOMPARE(categories({u"rename"_s, u"home"_s, u"Garden"_s}),
+             u"1 #3b82f6 Client work 2 #22c55e Garden"_s);
+    QCOMPARE(categories({u"move"_s, u"Garden"_s, u"1"_s}),
+             u"1 #22c55e Garden 2 #3b82f6 Client work"_s);
+    QVERIFY(categories({u"move"_s, u"Garden"_s, u"3"_s}).startsWith("failed: "_L1));
+    QCOMPARE(categories({u"colour"_s, u"Garden"_s, u"#eab308"_s}),
+             u"1 #eab308 Garden 2 #3b82f6 Client work"_s);
+    QCOMPARE(categories({u"remove"_s, u"Client work"_s}), u"1 #eab308 Garden"_s);
+    QVERIFY(categories({u"remove"_s, u"nobody"_s}).contains("no category is called"_L1));
+    step("its categories");
+
     // Removed at the collector: refused at once, and told so. The other one goes on.
     Program remove(u"highraven-collector"_s,
                    office.command({u"machines"_s, u"remove"_s, u"laptop"_s}));

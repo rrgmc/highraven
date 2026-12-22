@@ -51,7 +51,7 @@ Status: written 2026-12-20, and built in December 2026: [M14](milestones.md#m14-
 
 - One icon, Reporter's, with a server under the raven while the collector's role is not Off. It shows the worse state of the two, and the first lines of the menu tell of each.
 - The menu: High Raven, **Connect to a Collector…**, **Pair a Machine…** while the collector runs and listens beyond loopback (its `status` says `local_only`), **Pause tracking**, **Settings…** and **Stop**, which reads **Stop Reporter and Collector** while the role is not Off.
-- One settings window. Reporter's pages come first: General, Coding Agents, Summaries. Then **Collector**, and while it is not Off: Paired Machines, GitHub and GitLab, Notifications, Time Limits.
+- One settings window. Reporter's pages come first: General, Coding Agents, Summaries. Then **Collector**, and while it is not Off: Paired Machines, Categories, GitHub and GitLab, Notifications, Time Limits.
 - The page **Collector** has the role, Primary, Secondary or Off, the collector's state, and its name, address and port. On a secondary also the primary it copies from and how the copying goes, the switch [for other computers](#a-secondary-for-other-computers), and [**Make This the Primary…**](#when-the-primary-is-gone-for-good). Changing the role starts or stops the collector at **OK**, and a change that needs a restart restarts it.
 - On a secondary the copied pages are shown in grey, with the name of the primary and when they were last copied.
 
@@ -147,7 +147,7 @@ The wire, and what a secondary keeps for it, are in [protocol.md](protocol.md#ma
 2. The primary asks: "Let Laptop work as a secondary? It gets a copy of the settings, with the tokens for GitHub and GitLab." During pairing it is a tick beside **Allow**, shown only for a machine that asks; later it is **Allow as Secondary…** in **Paired Machines…**.
 3. The yes gives the computer a third token, for its collector. It opens reading the settings with the tokens, the marks, and a stream of nothing else. The computer keeps it beside its other two in `reporter/collectors.json`, makes its collector a secondary of that primary, and starts it, or starts it again.
 
-- **The yes is the primary's owner's alone,** as for pairing. The UI's token of a paired machine does everything else, but with it nobody can get the tokens. Where there is no screen, `highraven-collector machines allow-secondary <number or name>` gives it.
+- **The yes is the primary's owner's alone,** as for pairing. The UI's token of a paired machine does everything else, and gets the tokens for GitHub and GitLab from a primary, but not from a secondary. Where there is no screen, `highraven-collector machines allow-secondary <number or name>` gives it.
 - **Without the yes,** a computer that asked when pairing is paired all the same, and the dialog says so and where to ask again. From the page **Collector**, **OK** asks every 3 s, with the window open and saying that it waits for the yes; Cancel stops asking, and the question stays on the primary.
 - **What cannot be copied from is greyed:** **Copies from:** asks each collector `GET /settings`, and greys a secondary, one too old for `/settings`, and one that refuses this computer, with the reason.
 - **A collector that was used before** has settings of its own. The question says that the primary's take their place. Sessions keep their category where the primary has one of the same name.

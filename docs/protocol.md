@@ -313,6 +313,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `POST /notices/{id}/claim` | [whether this machine shows the notice](#claiming-a-notice) |
 | `GET /forges` | the forge tokens that do not work now: `{"troubles": [{"host", "kind", "owners", "trouble", "until"}]}`. `trouble` is `rejected` or `rate_limited`, no `owners` means the host's fallback, and `until` is when it is tried again |
 | `GET`, `POST /forges/tokens`, `PUT`, `DELETE /forges/tokens/{id}` | [the tokens for GitHub and GitLab](#the-tokens-for-github-and-gitlab): what they are for, never the tokens themselves |
+| `GET /forges/access` | [the tokens themselves](#the-tokens-for-a-paired-computer), for the UI of a paired computer |
 | `GET`, `PUT /settings` | [the shared settings](#settings), with their revision |
 | `GET`, `PUT /settings/own` | [this collector's own settings](#its-own-settings): name, address, port and role |
 | `GET /stream` | the live stream |
@@ -410,9 +411,20 @@ Each request answers with all of them, as they are after it: `{"tokens": [{"id",
 
 - `state` is `new` while the first check or poll is under way (saving a token, or starting the collector, starts one at once even without a session), `works`, `rejected`, `rate_limited`, or `failed` when the forge could not be reached. `until` is when one that is rejected or rate limited is tried again. `api` is left out when it is the usual address, and `owners` for the host's fallback.
 - `POST` and `PUT` take an entry as the config file has it: `host`, `kind`, `token`, and maybe `owners` and `api`.
-- **No answer ever holds a token.** A `PUT` without `token` keeps the one there is, and is refused when the host, the kind or the address changes. Otherwise whoever holds the UI's token of one machine could have a forge's token sent to a server of their own.
+- **None of these answers holds a token.** [One request](#the-tokens-for-a-paired-computer) gives them, and [a secondary](#a-secondarys-token) gets them with the settings. A `PUT` without `token` keeps the one there is, and is refused when the host, the kind or the address changes. So a token never goes to another server by mistake.
 - The `id` is made from everything but the token. So it changes with what the token is for, and a `PUT` or `DELETE` for one that somebody else changed meanwhile is answered 404.
 - 409 stands for a second fallback of a host, an owner that another entry has, or a config file with a mistake in it, which is left as it is.
+
+### The tokens for a paired computer
+
+`GET /forges/access` answers `{"forges": [{"host", "kind", "token", "owners", "api"}]}`, the entries as the config file has them. With them the UI asks GitHub and GitLab from its own computer, for what the user looks at now and the collector would poll too seldom.
+
+- **Who may ask:** the UI's token of a paired computer, and the owner's. Reporter's token does not open it.
+- **A secondary answers another computer 403.** Its tokens are a copy, and the primary's owner did not pair that computer. Its own computer's UI gets them.
+- **The UI keeps them in memory alone,** in no file and no log. It asks again when the stream says `settings`, and forgets them when the collector refuses it or another collector is shown.
+- **A 404** is a collector too old to give them.
+- **A removed computer** cannot ask again, but may have kept what it got, so the question before removing it says to revoke the tokens at GitHub and GitLab when it is lost.
+- **A token that a forge rejects** is left alone for an hour, and one that is rate limited until the forge takes it again, as the collector does.
 
 ### Settings
 

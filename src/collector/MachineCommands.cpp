@@ -109,7 +109,9 @@ private:
         if (state.isOpen || !request.id.isEmpty())
             return;
         if (state.whyClosed == "paired"_L1) {
-            printLine(u"\"%1\" is paired."_s.arg(m_machine));
+            printLine(
+                u"\"%1\" is paired. It sees every session, and gets the tokens for GitHub and "
+                "GitLab."_s.arg(m_machine));
             end(0);
         } else {
             end(failed(closedBecause(state.whyClosed)));
@@ -286,6 +288,10 @@ int changeMachine(const AppPaths &paths, MachineChange change, const QString &wh
     switch (change) {
     case MachineChange::Remove:
         printLine(u"\"%1\" is removed, and its tokens do not work any more"_s.arg(machine.name));
+        if (!machine.isLocal) {
+            printLine(
+                u"It had the tokens for GitHub and GitLab: if it is lost, revoke them there"_s);
+        }
         break;
     case MachineChange::AllowSecondary:
         printLine(

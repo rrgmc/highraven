@@ -1,8 +1,12 @@
 #include "../paired/RunningCollector.h"
+#include "collector/Board.h"
 #include "collector/CollectorConfig.h"
 #include "collector/StepDown.h"
+#include "dialogs/CategoriesDialog.h"
+#include "dialogs/CategoryDialog.h"
 #include "dialogs/CollectorsDialog.h"
 #include "dialogs/ConnectDialog.h"
+#include "dialogs/CopyCategoriesDialog.h"
 #include "dialogs/ForgeTokenDialog.h"
 #include "dialogs/ForgeTokensDialog.h"
 #include "dialogs/MachinesDialog.h"
@@ -18,8 +22,10 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDialogButtonBox>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSignalSpy>
@@ -99,6 +105,8 @@ private slots:
     void allowsASecondaryLater();
     void stepsDownForASecondary();
     void closesWhileTheOwnerIsAsked();
+    void categories();
+    void copiesCategories();
     void tokens();
     void mistakesInAToken();
     void noPairingElsewhere();
@@ -662,6 +670,108 @@ void CollectorDialogsTest::closesWhileTheOwnerIsAsked()
     again.show();
     auto *listed = again.findChild<QTreeWidget *>(u"machines"_s);
     QTRY_COMPARE(listed->topLevelItemCount(), 1);
+}
+
+void CollectorDialogsTest::categories()
+{
+    RunningCollector collector(folder(u"this"_s), u"Home"_s);
+    const auto client = ownerOf(collector);
+    CategoriesDialog dialog(client.get(), *m_paths, u"Home"_s);
+    dialog.show();
+    auto *names = dialog.findChild<QListWidget *>(u"categories"_s);
+    const auto all = [names] {
+        QStringList texts;
+        for (int i = 0; i < names->count(); ++i)
+            texts << names->item(i)->text();
+        return texts;
+    };
+    QVERIFY(!button(dialog, u"newCategory"_s)->isEnabled());
+    QTRY_VERIFY(button(dialog, u"newCategory"_s)->isEnabled());
+    QVERIFY(!button(dialog, u"editCategory"_s)->isEnabled());
+    QVERIFY(!button(dialog, u"copyCategories"_s)->isVisible()); // there is no other collector
+    const auto form = [&dialog] {
+        return QPointer<CategoryDialog>(dialog.findChild<CategoryDialog *>());
+    };
+    const auto enter = [&form](const QString &name) {
+        form()->findChild<QLineEdit *>()->setText(name);
+        form()->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+    };
+    for (const QString &name : {u"Work"_s, u"Home"_s}) {
+        button(dialog, u"newCategory"_s)->click();
+        QVERIFY(form());
+        enter(name);
+        QTRY_VERIFY(!form());
+    }
+    QTRY_COMPARE(all(), (QStringList{u"Work"_s, u"Home"_s}));
+
+    // A name that is taken: the form stays, and says so.
+    names->setCurrentRow(1);
+    button(dialog, u"editCategory"_s)->click();
+    QVERIFY(form());
+    enter(u"work"_s);
+    const auto *problem = form()->findChild<QLabel *>(u"problem"_s);
+    QTRY_VERIFY(problem->isVisible());
+    QVERIFY(!problem->text().isEmpty());
+    enter(u"Garden"_s);
+    QTRY_VERIFY(!form());
+    QTRY_COMPARE(all(), (QStringList{u"Work"_s, u"Garden"_s}));
+
+    QVERIFY(!button(dialog, u"moveDown"_s)->isEnabled());
+    button(dialog, u"moveUp"_s)->click();
+    QTRY_COMPARE(collector->board().categories().categories.first().name, u"Garden"_s);
+    QCOMPARE(all(), (QStringList{u"Garden"_s, u"Work"_s}));
+    QCOMPARE(names->currentItem()->text(), u"Garden"_s);
+    QVERIFY(!button(dialog, u"moveUp"_s)->isEnabled());
+
+    // Asked first.
+    answerNext(u"confirmDelete"_s, QMessageBox::RejectRole);
+    button(dialog, u"deleteCategory"_s)->click();
+    QTRY_VERIFY(!dialog.findChild<QMessageBox *>(u"confirmDelete"_s));
+    QCOMPARE(all().size(), 2);
+    answerNext(u"confirmDelete"_s, QMessageBox::DestructiveRole);
+    button(dialog, u"deleteCategory"_s)->click();
+    QTRY_COMPARE(all(), QStringList{u"Work"_s});
+
+    // Those of a secondary are the primary's.
+    dialog.showCopiedFrom(u"Office"_s);
+    QVERIFY(textOf(dialog, u"copied"_s).contains("\"Office\""_L1));
+    for (const QString &name : {u"newCategory"_s, u"editCategory"_s, u"deleteCategory"_s,
+                                u"moveUp"_s, u"moveDown"_s, u"copyCategories"_s})
+        QVERIFY2(!button(dialog, name)->isEnabled(), qPrintable(name));
+}
+
+void CollectorDialogsTest::copiesCategories()
+{
+    RunningCollector collector(folder(u"this"_s), u"Home"_s);
+    RunningCollector other(folder(u"elsewhere"_s), u"The office"_s);
+    collector->board().addCategory(u"Client work"_s, u"#3b82f6"_s);
+    other->board().addCategory(u"client WORK"_s, u"#ef4444"_s);
+    other->board().addCategory(u"Side projects"_s, u"#22c55e"_s);
+    other->board().addCategory(u"Music"_s, u"#a855f7"_s);
+    QVERIFY(!CopyCategoriesDialog::isPossible(*m_paths));
+    pairWith(other);
+    if (QTest::currentTestFailed())
+        return;
+    QVERIFY(CopyCategoriesDialog::isPossible(*m_paths));
+
+    const auto client = ownerOf(collector);
+    CopyCategoriesDialog dialog(client.get(), *m_paths, u"Home"_s,
+                                collector->board().categories().categories);
+    dialog.show();
+    QCOMPARE(dialog.findChild<QComboBox *>(u"collectors"_s)->count(), 1);
+    const auto *list = dialog.findChild<QListWidget *>(u"categories"_s);
+    QTRY_COMPARE(list->count(), 3);
+    QVERIFY(list->item(0)->text().contains("already here"_L1));
+    QTRY_VERIFY(button(dialog, u"copy"_s)->isEnabled());
+    button(dialog, u"copy"_s)->click();
+    QTRY_COMPARE(dialog.result(), int(QDialog::Accepted));
+    const QList<Category> now = collector->board().categories().categories;
+    QCOMPARE(now.size(), 3);
+    QCOMPARE(now[0].colour, u"#3b82f6"_s); // as it was
+    QCOMPARE(now[1].name, u"Side projects"_s);
+    QCOMPARE(now[1].colour, u"#22c55e"_s);
+    QCOMPARE(now[2].name, u"Music"_s);
+    QCOMPARE(other->board().categories().categories.size(), 3); // nothing went there
 }
 
 void CollectorDialogsTest::tokens()

@@ -5,6 +5,7 @@
 #include "protocol/Session.h"
 #include "protocol/SessionFilter.h"
 #include "ui/data/CollectorClient.h"
+#include "ui/data/ForgeDesk.h"
 #include "ui/data/SessionSearch.h"
 
 #include <QHash>
@@ -41,6 +42,8 @@ public:
     CollectorChoice &choice() { return m_choice; }
     CollectorClient &client() { return m_client; }
     const CollectorClient &client() const { return m_client; }
+    // For questions to GitHub and GitLab from this computer.
+    ForgeDesk &forges() { return m_forges; }
     // Of the collector, for a sentence.
     QString collectorName() const;
 
@@ -90,10 +93,6 @@ public:
     // 0 is Uncategorized, and nothing follows the project's default.
     void setCategory(const QString &session, std::optional<qint64> category);
     void setProjectCategory(const QString &project, std::optional<qint64> category);
-    void addCategory(const QString &name, const QString &colour, const Done &done);
-    void updateCategory(qint64 id, const QString &name, const QString &colour, const Done &done);
-    void deleteCategory(qint64 id, const Done &done);
-    void orderCategories(const QList<qint64> &ids, const Done &done);
     // An empty name takes it away.
     void setAccountName(const QString &account, const QString &name, const Done &done);
 
@@ -129,6 +128,7 @@ private:
 
     CollectorChoice &m_choice;
     CollectorClient m_client;
+    ForgeDesk m_forges;
     QString m_collector; // the ID of the one that the copy is from
 
     QHash<QString, SessionPointer> m_sessions;

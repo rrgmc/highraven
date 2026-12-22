@@ -30,7 +30,7 @@ Time currentTime()
 
 CollectorData::CollectorData(CollectorChoice &choice, const CollectorClient::Timing &timing,
                              QObject *parent)
-    : QObject(parent), m_choice(choice), m_client(choice, timing)
+    : QObject(parent), m_choice(choice), m_client(choice, timing), m_forges(m_client)
 {
     if (const auto current = choice.current())
         m_collector = current->id;
@@ -326,30 +326,6 @@ void CollectorData::setCategory(const QString &session, std::optional<qint64> ca
 void CollectorData::setProjectCategory(const QString &project, std::optional<qint64> category)
 {
     send("PUT", u"/projects/%1/category"_s.arg(project), {{"category"_L1, orNull(category)}});
-}
-
-void CollectorData::addCategory(const QString &name, const QString &colour, const Done &done)
-{
-    send("POST", u"/categories"_s, {{"name"_L1, name}, {"colour"_L1, colour}}, done);
-}
-
-void CollectorData::updateCategory(qint64 id, const QString &name, const QString &colour,
-                                   const Done &done)
-{
-    send("PATCH", u"/categories/%1"_s.arg(id), {{"name"_L1, name}, {"colour"_L1, colour}}, done);
-}
-
-void CollectorData::deleteCategory(qint64 id, const Done &done)
-{
-    send("DELETE", u"/categories/%1"_s.arg(id), {}, done);
-}
-
-void CollectorData::orderCategories(const QList<qint64> &ids, const Done &done)
-{
-    QJsonArray array;
-    for (const qint64 id : ids)
-        array.append(id);
-    send("PUT", u"/categories/order"_s, {{"ids"_L1, array}}, done);
 }
 
 void CollectorData::setAccountName(const QString &account, const QString &name, const Done &done)

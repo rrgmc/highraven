@@ -8,6 +8,7 @@
 #include "collector/Collector.h"
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
+#include "dialogs/CategoriesDialog.h"
 #include "dialogs/CollectorsDialog.h"
 #include "dialogs/ConnectDialog.h"
 #include "dialogs/ForgeTokenDialog.h"
@@ -56,8 +57,6 @@
 #include "ui/rows/RowListView.h"
 #include "ui/rows/SessionParts.h"
 #include "ui/sessions/AccountsDialog.h"
-#include "ui/sessions/CategoriesDialog.h"
-#include "ui/sessions/CopyCategoriesDialog.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/SessionDetails.h"
 #include "ui/style/AppStyle.h"
@@ -74,7 +73,6 @@
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
-#include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
 #include <QMimeData>
@@ -530,8 +528,11 @@ struct Pictures {
         unsaved.resize(380, 620);
         take(unsaved, "filter-form-not-saved-narrow");
         unsaved.hide();
-        CategoriesDialog categories(panels.data, &window);
+        CategoriesDialog categories(nullptr, AppPaths(data.path()), "Home", &window);
+        categories.showCategories(panels.data.categories().categories);
         categories.show();
+        wait([&] { return categories.findChild<QLabel *>("problem")->isVisible(); });
+        categories.findChild<QLabel *>("problem")->hide(); // nobody was asked
         take(categories, "categories");
         categories.hide();
         AccountsDialog accounts(panels.data, &window);
@@ -559,16 +560,6 @@ struct Pictures {
         panels.choice.known[1].name = "The office on the other side of the long street";
         panels.choice.known.append({"three", "Attic", {}, false, "does not answer"});
         emit panels.choice.changed();
-        CategoriesDialog several(panels.data, &window);
-        several.show();
-        take(several, "categories-several-collectors");
-        several.hide();
-        CopyCategoriesDialog copy(panels.data, &window);
-        copy.show();
-        auto *offered = copy.findChild<QListWidget *>("categories");
-        wait([&] { return offered->count() > 0; });
-        take(copy, "copy-categories");
-        copy.hide();
         auto *button = window.findChild<CollectorButton *>();
         emit button->menu()->aboutToShow();
         button->menu()->adjustSize();

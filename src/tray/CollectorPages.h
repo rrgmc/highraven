@@ -25,12 +25,12 @@ namespace highraven
 class DurationField;
 
 // The settings of the collector of this computer, as pages of a settings window: its own settings
-// as rows of a page that the window gives, then the paired machines, the tokens for GitHub and
-// GitLab, the notifications and the time limits. They speak to the collector over its API, as its
-// owner (docs/protocol.md, "Settings"), so it may be in another process. All of it counts at once,
-// but for the name, the address and the port, for which the collector starts again. On a secondary
-// what it copies from its primary is turned off, and the pages say so (docs/one-app.md, "The icon
-// and the settings").
+// as rows of a page that the window gives, then the paired machines, the categories, the tokens
+// for GitHub and GitLab, the notifications and the time limits. They speak to the collector over
+// its API, as its owner (docs/protocol.md, "Settings"), so it may be in another process. All of it
+// counts at once, but for the name, the address and the port, for which the collector starts again.
+// On a secondary what it copies from its primary is turned off, and the pages say so
+// (docs/one-app.md, "The icon and the settings").
 class CollectorPages : public QObject
 {
     Q_OBJECT

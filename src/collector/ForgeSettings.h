@@ -27,7 +27,8 @@ public:
 
     QList<ForgeToken> tokens() const;
     // The entries as config.json has them, with their tokens: only for a secondary, which copies
-    // them (docs/protocol.md, "A secondary's token").
+    // them, and for a paired computer, which asks with them (docs/protocol.md, "A secondary's
+    // token" and "The tokens for a paired computer").
     QJsonArray copies() const;
 
     // `entry` is one as in the file: "host", "kind", "token", and maybe "owners" and "api".

@@ -1,0 +1,1 @@
+- Categories are made, renamed, coloured, ordered and copied in the collector's own settings, on the new page **Categories**, or with `highraven-collector categories` where there is no screen. The window still gives them to sessions and projects.

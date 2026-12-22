@@ -46,10 +46,10 @@ public:
     static QList<RepositoryPage> repositoryPages(const Session &session);
     // "Open example/shop in the Browser", or a menu of them when there are several.
     static void addRepositories(QMenu *menu, const Session &session);
-    // The windows for the categories and for the names of the accounts.
+    // The window for the names of the accounts. The categories are made and changed in the
+    // collector's own settings (dialogs/CategoriesDialog.h).
     static void addManage(QMenu *menu, CollectorData &data);
 
-    static void manageCategories(CollectorData &data, QWidget *parent);
     static void manageAccounts(CollectorData &data, QWidget *parent);
 };
 

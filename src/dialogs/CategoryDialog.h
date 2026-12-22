@@ -1,6 +1,9 @@
 #pragma once
 
+#include "secure/PinnedClient.h"
+
 #include <QDialog>
+#include <QPointer>
 
 class QLabel;
 class QLineEdit;
@@ -9,7 +12,6 @@ class QPushButton;
 namespace highraven
 {
 
-class CollectorData;
 class ColourChooser;
 struct Category;
 
@@ -20,17 +22,18 @@ class CategoryDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit CategoryDialog(CollectorData &collector, QWidget *parent = nullptr); // a new one
-    CategoryDialog(CollectorData &collector, const Category &category, QWidget *parent = nullptr);
+    // One without an ID is new. `client` may go first.
+    CategoryDialog(PinnedClient *client, const Category &category, QWidget *parent = nullptr);
+    ~CategoryDialog() override;
 
     QString name() const;
 
 private:
-    void build(const QString &name, const QString &colour);
     void save();
+    void failed(const QString &problem);
 
-    CollectorData &m_data;
-    qint64 m_id = 0;
+    const QPointer<PinnedClient> m_client;
+    const qint64 m_id;
     QLineEdit *m_name = nullptr;
     ColourChooser *m_colour = nullptr;
     QLabel *m_problem = nullptr;

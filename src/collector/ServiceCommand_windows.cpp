@@ -1,5 +1,6 @@
 #include "collector/ServiceCommand.h"
 
+#include "collector/CategoryCommands.h"
 #include "collector/Collector.h"
 #include "collector/CollectorMove.h"
 #include "collector/MachineCommands.h"
@@ -42,7 +43,8 @@ constexpr auto kAnswerTime = 2s;
 
 const QString kUsage = u"install [--move-data [<folder>]]|uninstall|start|stop|status|pair|"
                        "machines [remove|allow-secondary|deny-secondary <number or name>]|"
-                       "step-down <number or name> [secondary|off|refuse]|run"_s;
+                       "step-down <number or name> [secondary|off|refuse]|"_s +
+                       QLatin1StringView(kCategoryUsage) + u"|run"_s;
 
 QString native(const QString &path)
 {
@@ -193,6 +195,10 @@ public:
     int change(MachineChange change, const QString &which)
     {
         return mayAsk() ? changeMachine(m_places.data, change, which) : failed();
+    }
+    int categories(const QStringList &arguments)
+    {
+        return mayAsk() ? runCategoryCommand(m_places.data, arguments) : failed();
     }
     int stepDown(const QString &which, const QString &then)
     {
@@ -351,6 +357,8 @@ int runServiceCommand(const QString &program, const AppPaths &paths, const QStri
         return command.change(*change, arguments.at(3));
     if (what == "step-down"_L1 && (count == 3 || (count == 4 && isStepDownAnswer(arguments.at(3)))))
         return command.stepDown(arguments.at(2), arguments.value(3));
+    if (isCategoryCommand(arguments.sliced(1)))
+        return command.categories(arguments.sliced(1));
     if (count == 2) {
         if (what == "uninstall"_L1)
             return command.uninstall();
