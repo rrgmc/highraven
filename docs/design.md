@@ -240,11 +240,26 @@ Both may decide that the same session needs me.
 - The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a colour, shown as a dot on its tab. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
 - "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program, unless it [hides to the tray](#hiding-to-the-tray); the dashboards that were detached then are detached again at the next start.
 - **The bell,** at the end of the row beside the collector's button, opens the last notifications in a list under it: the [Notifications panel](#panel-types) with no filter, for a look without giving it a place. One click on a line opens the session and closes the list. It asks the collector for nothing while it is closed.
-- The first start makes one dashboard: sessions on the left, and Activity, Notifications and Hours as tabs on the right. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
+- The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right. Notifications are a click away under the bell, so it gives them no panel. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
 
 ### The toolbar
 
-Under the tabs, every window has a second row: **Pause Updates** (or Resume), **Accounts** and, while the tray is used, **Settings**, then the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. On macOS its buttons show only their icons, as the title bar's do; the names are their tooltips.
+Under the tabs, every window has a second row: **Pause Updates** (or Resume), **Accounts** and, while the tray is used, **Settings**, then the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. On macOS its buttons show only their icons, as the title bar's do; the names are their tooltips.
+
+### Quick filters
+
+- **A button for each of project, machine, account, category and status** (and agent, once there is more than one) opens the values of that field, as in [a panel's form](#panel-settings): a click goes from "any" to "only this" to "not this", and counts at once. The button then says what is chosen, and a cross after the last one clears them all.
+- **They narrow every panel of every dashboard,** Activity, Notifications and Hours included, on top of what each panel and its dashboard filter. A session shows only when all of them let it in. The list under the bell always shows everything.
+- **They change no panel's settings,** saved or not, and are never saved: like the search they are for the program, show in every window, and end with it.
+- **A panel with no filter of its own says so when they empty it,** with their values. One with a filter shows its empty list, as always: a filter such as "needs you" is often empty. The tooltip of a panel's filter button names all the filters that count in it.
+- Where the window is narrow the buttons lose their names, those with nothing chosen first, and then the search gets shorter. On macOS only what is chosen has a text.
+
+### The filter of a dashboard
+
+- **A dashboard can have a filter of its own,** for all of its panels: the funnel beside the lock, or **Dashboard > Dashboard Filter…**, opens the same form. It is saved with the dashboard at once, and an export has it.
+- **It adds to each panel's filter,** as the quick filters do: fields narrow each other, and where both ask for values of one field, only those of both show.
+- **A panel can do without it:** "Follow the dashboard's filter too", in the panel's form, is on at first. Off, only the panel's own filter and the quick filters count. It is one of the panel's settings, so it is for now until it is saved.
+- The panel's header names only the panel's own filter; the dashboard's is in the tooltips of the funnel and of the panel's filter button.
 
 ### Searching
 
@@ -330,7 +345,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Always:** the badge of [its status](protocol.md#status), the title, the category's badge in its colour (italic when it comes from the project's default), the agent, project, machine and account that its groups don't already name, and the age.
 - **The status** is what I look for: "PR blocked", "Ready to merge", "Merged", "Your turn". Its tooltip gives the reason, and the state. A finished turn reads "Idle", as a session with no prompt yet, and "Your turn" is said only of a pull request ([M19](milestones.md#idle)). Its tooltip says for how long and since when: "Idle for 25 min, since its last reply at 14:02 (worked 40 min)", or "Opened 5 min ago, no prompt yet". The state that the agent reported follows in a badge of its own where it says something else, or as a dot in a narrow panel. "Needs you" and "Working" are not used there, as the state says more.
 - **A trouble beside the work** ([the second status](protocol.md#at-work-and-a-second-status), M20): while the session is at work, beside a question, and for a minute after it stopped, a blocked or ready pull request, a draft, or work without one follows the status's badge, with the same words, smaller, in an outline of its colour with no fill. Its outline is whole, as a broken one is "May need you". In a narrow panel it is a ring in its colour beside the dot. Its tooltip says what it is and why it waits: "#123 has a conflict. The session is still at work and may fix it. If it is still there a minute after the session stops, it needs you." Once it is the status, the status's tooltip says since when: "#123 has a conflict. The session stopped 3 min ago and left it." The filter, groups, order and the tray go by the status alone: a session at work with a blocked pull request is in "Working".
-- **The agent, project, machine and account** are pills: an outline with the field's icon and colour, and its name in the tooltip. They are not filled, because filled badges say how a session is doing, in colours much like these. When room is short the longest are cut first, then the last are left out, and at the least the agent's icon stays.
+- **The agent, project, machine and account** are pills: an outline and a pale tint in the field's colour, with its icon, and its name in the tooltip. The tint is half as strong as a badge's fill, because filled badges say how a session is doing, in colours much like these. With no tint and dimmed text, the pills were hard to read. When room is short the longest are cut first, then the last are left out, and at the least the agent's icon stays.
 - **The agent's pill** has its name, since an icon alone did not tell one agent from another, and its version in the tooltip. The icon is a small drawing of our own, never its maker's logo. An agent that we have no drawing for gets a robot. The icons are in `src/ui/style/Icons.cpp`.
 - **A guessed wait** ([protocol.md](protocol.md#guessed-waits)) reads "May need you", in a broken outline instead of a filled badge, with a paler edge. Filters, groups, counts and the order treat it as one that needs input, except that "needs input first" puts it after the certain ones. The state's tooltip says what the guess is made from.
 - **What an agent cannot report** is a dash in its column, with the reason in the tooltip, such as "No context window from Antigravity". An empty place means that there is no number yet.
@@ -345,7 +360,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Possibly stuck** and **stale** badges; stale and ended rows are faded.
 - **In a narrow panel** (below 600 pixels) the category, the pills and the numbers go to a line of their own, so that the title keeps its room.
 
-Default grouping: project, then machine. Groups holding a session that needs input come first, then by name; status groups go needs you, PR blocked, ready to merge, your turn, not landed, merged, waiting, working, idle, ended; state groups go needs input, error, working, background, idle (a finished turn with it), ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
+Default grouping: by project alone. Groups holding a session that needs input come first, then by name; status groups go needs you, PR blocked, ready to merge, your turn, not landed, merged, waiting, working, idle, ended; state groups go needs input, error, working, background, idle (a finished turn with it), ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
 
 ### A line of Activity, Notifications and Hours
 
@@ -415,7 +430,7 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 ### Data in the UI
 
 - One live connection and one copy of the sessions serve every panel. Panels filter, group and order that copy themselves, so ten panels cost the collector the same as one.
-- Activity and Notifications are loaded in pages, so their filter is applied by the collector, through the API.
+- Activity and Notifications are loaded in pages, so their filter is applied by the collector, through the API. It is sent as one, made of the panel's, the dashboard's and the quick filters (`SessionFilter::narrowedBy()`).
 - With no collector reachable, the panels keep what they last showed, marked with its time. What would change something is disabled until it answers.
 - **Pause Updates**, in the collector button's menu and under View, is for a time without a network. The UI closes its connection, tries none, searches for no collector and asks about none, and the panels say that they are paused and since when. **Resume Updates** loads everything again, and which collectors answer is found out anew, as after a start. A pause ends with the program. No notification shows meanwhile; afterwards those of the last 10 minutes do. It is the UI's alone: the watcher goes on, and keeps the events for later.
 - **Hidden panels do no work.** A panel in another tab, or on another dashboard, is brought up to date when it is shown.
@@ -426,11 +441,12 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 
 ### Storage
 
-Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`: ID, name, colour, order and layout. Open tabs, detached dashboards, window positions (one set per monitor setup) and the current dashboard are kept apart from it, in `ui/state.json`, so an exported dashboard is only the dashboard. Importing gives it new IDs. Panel settings that are not saved are in neither file, nor in an export. Keys that a version does not know are written back, and a file that it cannot read is left alone and mentioned in the window.
+Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`: ID, name, colour, order, filter and layout. Open tabs, detached dashboards, window positions (one set per monitor setup) and the current dashboard are kept apart from it, in `ui/state.json`, so an exported dashboard is only the dashboard. Importing gives it new IDs. Panel settings that are not saved are in neither file, nor in an export. Keys that a version does not know are written back, and a file that it cannot read is left alone and mentioned in the window.
 
 ```jsonc
 {
   "version": 1, "id": "…", "name": "Work", "colour": "#4a7bd0", "order": 0,
+  "filter": { "account": { "include": ["office"] } }, // of all its panels; left out when empty
   "layout": {
     "type": "split", "dir": "h", "sizes": [2, 1],
     "children": [
@@ -438,7 +454,8 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
           "id": "…", "type": "sessions", "title": "", "colour": "#ec4899",
           "settings": {
             "filter": { "state": { "exclude": ["ended"] }, "category": { "include": ["Work"] } },
-            "group": ["project", "machine"], "order": "needs_input", "summaries": true } } },
+            "dashboard_filter": false, // only in a panel that does without the dashboard's
+            "group": ["project"], "order": "needs_input", "summaries": true } } },
       { "type": "tabs", "current": 0, "tabs": [
           { "title": "Activity", "node": { "type": "cell", "panel": { "id": "…", "type": "activity", "settings": {} } } },
           { "title": "Hours", "node": { "type": "cell", "panel": { "id": "…", "type": "hours", "settings": {} } } }

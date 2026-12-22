@@ -23,19 +23,17 @@ QString tr(const char *text)
     return QCoreApplication::translate("PanelSettings", text);
 }
 
-void putFilter(QJsonObject &json, const SessionFilter &filter)
+void putFilter(QJsonObject &json, const SessionFilter &filter, bool usesDashboardFilter)
 {
-    QJsonObject merged = json.value("filter"_L1).toObject();
-    for (const auto key : {"state"_L1, "status"_L1, "project"_L1, "machine"_L1, "account"_L1,
-                           "category"_L1, "agent"_L1, "max_age_seconds"_L1})
-        merged.remove(key);
-    const QJsonObject known = filter.toJson();
-    for (auto it = known.begin(); it != known.end(); ++it)
-        merged.insert(it.key(), it.value());
+    const QJsonObject merged = filterToJson(filter, json.value("filter"_L1).toObject());
     if (merged.isEmpty())
         json.remove("filter"_L1);
     else
         json.insert("filter"_L1, merged);
+    if (usesDashboardFilter)
+        json.remove("dashboard_filter"_L1);
+    else
+        json.insert("dashboard_filter"_L1, false);
 }
 
 // As SessionFilter compares them: whatever their case.
@@ -82,6 +80,18 @@ QJsonArray toJson(const QList<GroupLevel> &levels)
 
 } // namespace
 
+QJsonObject filterToJson(const SessionFilter &filter, const QJsonObject &stored)
+{
+    QJsonObject merged = stored;
+    for (const auto key : {"state"_L1, "status"_L1, "project"_L1, "machine"_L1, "account"_L1,
+                           "category"_L1, "agent"_L1, "max_age_seconds"_L1})
+        merged.remove(key);
+    const QJsonObject known = filter.toJson();
+    for (auto it = known.begin(); it != known.end(); ++it)
+        merged.insert(it.key(), it.value());
+    return merged;
+}
+
 bool isSame(const SessionFilter &a, const SessionFilter &b)
 {
     const auto isSameField = [&](SessionFilter::Field SessionFilter::*field) {
@@ -99,15 +109,17 @@ bool isSame(const SessionFilter &a, const SessionFilter &b)
 
 bool isSame(const FilterSettings &a, const FilterSettings &b)
 {
-    return isSame(a.filter, b.filter) && a.columns == b.columns &&
+    return isSame(a.filter, b.filter) && a.usesDashboardFilter == b.usesDashboardFilter &&
+           a.columns == b.columns &&
            a.count.value_or(HoursCount()) == b.count.value_or(HoursCount());
 }
 
 bool isSame(const SessionListSettings &a, const SessionListSettings &b)
 {
-    return isSame(a.filter, b.filter) && a.group == b.group && a.order == b.order &&
-           a.isReversed() == b.isReversed() && a.tasks == b.tasks && a.summaries == b.summaries &&
-           a.repositories == b.repositories && a.ended == b.ended && a.archived == b.archived;
+    return isSame(a.filter, b.filter) && a.usesDashboardFilter == b.usesDashboardFilter &&
+           a.group == b.group && a.order == b.order && a.isReversed() == b.isReversed() &&
+           a.tasks == b.tasks && a.summaries == b.summaries && a.repositories == b.repositories &&
+           a.ended == b.ended && a.archived == b.archived;
 }
 
 FilterSettings FilterSettings::fromJson(const QJsonObject &json)
@@ -116,13 +128,14 @@ FilterSettings FilterSettings::fromJson(const QJsonObject &json)
     if (const QJsonValue value = json.value("count"_L1); value.isObject())
         count = HoursCount::fromJson(value.toObject());
     return {SessionFilter::fromJson(json.value("filter"_L1).toObject()),
-            levelsAt(json, "columns"_L1), count, json};
+            json.value("dashboard_filter"_L1).toBool(true), levelsAt(json, "columns"_L1), count,
+            json};
 }
 
 QJsonObject FilterSettings::toJson() const
 {
     QJsonObject json = stored;
-    putFilter(json, filter);
+    putFilter(json, filter, usesDashboardFilter);
     if (columns.isEmpty())
         json.remove("columns"_L1);
     else
@@ -172,6 +185,27 @@ QString nameOf(GroupLevel level)
         break;
     }
     return tr("Agent");
+}
+
+SessionFilter::Field SessionFilter::*filterFieldOf(GroupLevel level)
+{
+    switch (level) {
+    case GroupLevel::Category:
+        return &SessionFilter::category;
+    case GroupLevel::Project:
+        return &SessionFilter::project;
+    case GroupLevel::Machine:
+        return &SessionFilter::machine;
+    case GroupLevel::Account:
+        return &SessionFilter::account;
+    case GroupLevel::Status:
+        return &SessionFilter::status;
+    case GroupLevel::State:
+        return &SessionFilter::state;
+    case GroupLevel::Agent:
+        break;
+    }
+    return &SessionFilter::agent;
 }
 
 QString toText(SessionOrder order)
@@ -248,6 +282,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     SessionListSettings settings;
     settings.stored = json;
     settings.filter = SessionFilter::fromJson(json.value("filter"_L1).toObject());
+    settings.usesDashboardFilter = json.value("dashboard_filter"_L1).toBool(true);
     if (json.value("group"_L1).isArray())
         settings.group = levelsAt(json, "group"_L1);
     settings.order =
@@ -266,7 +301,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
 QJsonObject SessionListSettings::toJson() const
 {
     QJsonObject json = stored;
-    putFilter(json, filter);
+    putFilter(json, filter, usesDashboardFilter);
     json.insert("group"_L1, highraven::toJson(group));
     json.insert("order"_L1, toText(order));
     if (reversed) // not written otherwise, so that the settings of older versions stay as they were

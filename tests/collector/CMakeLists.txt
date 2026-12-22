@@ -1,4 +1,4 @@
-highraven_add_test(tst_collector
+highraven_add_test(tst_collector COST 35
     SOURCES tst_collector.cpp Events.h
     LIBRARIES highraven_collector_core highraven_fake_forges highraven_secure_test_support
         highraven_test_support)

@@ -13,9 +13,9 @@ namespace highraven
 
 class CollectorData;
 
-// The row under a window's tabs: the commands used most, and the search over the sessions
-// (docs/design.md, "The toolbar"). Every window has one. Their search is the program's one
-// (CollectorData::search()), so what is typed in one shows in all.
+// The row under a window's tabs: the commands used most, the quick filters, and the search over
+// the sessions (docs/design.md, "The toolbar"). Every window has one. Their search is the program's
+// one (CollectorData::search()), so what is typed in one shows in all.
 class AppToolBar : public QToolBar
 {
     Q_OBJECT
@@ -23,7 +23,7 @@ class AppToolBar : public QToolBar
 public:
     AppToolBar(CollectorData &data, QMainWindow *window);
 
-    // Another command, after those it has and before the search.
+    // Another command, after those it has and before the quick filters.
     void addCommand(QAction *action);
     QLineEdit *searchField() const { return m_field; }
     // "Search Sessions", with the key for finding: shows the row and puts the cursor in the field.

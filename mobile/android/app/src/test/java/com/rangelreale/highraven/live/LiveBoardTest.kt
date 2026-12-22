@@ -150,6 +150,57 @@ class LiveBoardTest {
         withTimeout(LIMIT) { news.await() }
     }
 
+    @Test
+    fun asksForAChangeOnceAndShowsItWhenTheStreamSaysSo() = test {
+        pair()
+        collector.sessions = """{"sessions": [${session(1, "One")}, ${session(2, "Two")}]}"""
+        val board = board()
+        val archive = SessionChange.Archive(true)
+        assertEquals(ChangeAnswer.NoAnswer, board.change(collector.fingerprint, "claude:1", archive))
+        assertTrue(collector.changes.isEmpty())
+        board.setLookedAt(true)
+        val stream = connected(board)
+        board.titles("One", "Two")
+
+        assertEquals(ChangeAnswer.Done, board.change(collector.fingerprint, "claude:1", archive))
+        assertEquals(2, board.state.value.data.sessions.size)
+        stream.event("session", session(1, "One", ""","archived": true"""))
+        board.titles("Two")
+        board.change(collector.fingerprint, "claude:1", SessionChange.Archive(false))
+        for (category in listOf(3L, 0L, null)) board.change(collector.fingerprint, "claude:1", SessionChange.SetCategory(category))
+        assertEquals(
+            listOf(
+                """archived {"archived":true}""",
+                """archived {"archived":false}""",
+                """category {"category":3}""",
+                """category {"category":0}""",
+                """category {"category":null}""",
+            ),
+            collector.changes.toList(),
+        )
+    }
+
+    @Test
+    fun aChangeThatFailsIsNotTriedAgain() = test {
+        pair()
+        val board = board()
+        board.setLookedAt(true)
+        connected(board)
+        suspend fun change(id: String = "claude:1") = board.change(collector.fingerprint, id, SessionChange.Archive(true))
+        assertEquals(ChangeAnswer.Unknown, change("claude:9"))
+        collector.changed = { refusal(500, "store") }
+        assertEquals(ChangeAnswer.Refused, change())
+        // It takes the request, and then the connection breaks.
+        collector.changed = {
+            mockwebserver3.MockResponse.Builder().onResponseStart(mockwebserver3.SocketEffect.ShutdownConnection).build()
+        }
+        assertEquals(ChangeAnswer.NoAnswer, change())
+        assertEquals(2, collector.changes.size)
+        // The same ID can be another session on another collector.
+        assertEquals(ChangeAnswer.NoAnswer, board.change(fingerprintOf(newKey()), "claude:1", SessionChange.Archive(true)))
+        assertEquals(2, collector.changes.size)
+    }
+
     /** A change that comes while the list is on its way counts after it. */
     @Test
     fun aChangeDuringTheLoadIsKept() = test {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "paired/PairedList.h"
+#include "platform/core/Pace.h"
 #include "secure/PinnedClient.h"
 
 #include <QObject>
@@ -40,7 +41,7 @@ class PrimaryRequest : public QObject
 
 public:
     struct Options {
-        std::chrono::milliseconds askEvery = std::chrono::seconds(3);
+        std::chrono::milliseconds askEvery = paced(std::chrono::seconds(3));
         std::chrono::milliseconds answerLimit = std::chrono::seconds(10);
     };
 

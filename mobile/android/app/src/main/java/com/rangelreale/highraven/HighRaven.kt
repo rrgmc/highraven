@@ -58,6 +58,8 @@ class HighRaven : Application() {
         private set
     lateinit var session: SessionDesk
         private set
+    lateinit var marks: SessionMarks
+        private set
     private lateinit var copies: LastCopies
 
     override fun onCreate() {
@@ -75,6 +77,7 @@ class HighRaven : Application() {
         notices.follow()
         views = ViewList(folder.resolve("views.json"), getString(R.string.view_by_project))
         session = SessionDesk(scope, board)
+        marks = SessionMarks(scope, board, session::tryAgain)
         scope.launch { views.load() }
         scope.launch {
             collectors.load()

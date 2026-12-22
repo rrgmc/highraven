@@ -13,6 +13,7 @@ highraven_add_library(highraven_platform_core
     LineReader.cpp LineReader.h
     LogFile.cpp LogFile.h
     OldNames.cpp OldNames.h
+    Pace.cpp Pace.h
     PrivateFiles.h
     PrivateWrite.cpp PrivateWrite.h
     ProcessIdentity.cpp ProcessIdentity.h

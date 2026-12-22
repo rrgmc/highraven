@@ -26,6 +26,7 @@ CollectorWatch::CollectorWatch(const AppPaths &paths, TokenKind kind,
       m_ownPairer(std::make_unique<OwnPairer>(paths))
 {
     m_search.setWait(timing.searchFor);
+    m_search.setPauses(timing.firstSearchPause, timing.lastSearchPause);
     m_decide.setSingleShot(true);
     connect(&m_decide, &QTimer::timeout, this, &CollectorWatch::decide);
     connect(&m_files, &QFileSystemWatcher::directoryChanged, this,

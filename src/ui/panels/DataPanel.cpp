@@ -104,6 +104,42 @@ void DataPanel::setSaved(const QJsonObject &settings)
     updateState();
 }
 
+void DataPanel::setOuterFilters(const QJsonObject &dashboard, const QJsonObject &quick)
+{
+    m_dashboardFilter = SessionFilter::fromJson(dashboard);
+    m_quickFilter = SessionFilter::fromJson(quick);
+    applyFilter();
+    updateState();
+}
+
+SessionFilter DataPanel::outerFilter() const
+{
+    return usesDashboardFilter() ? m_dashboardFilter.narrowedBy(m_quickFilter) : m_quickFilter;
+}
+
+QString DataPanel::filterToolTip() const
+{
+    QStringList lines{filter().isEmpty() ? tr("Filter")
+                                         : tr("Filter: %1").arg(texts::filter(filter()))};
+    if (!m_dashboardFilter.isEmpty())
+        lines << (usesDashboardFilter()
+                      ? tr("The dashboard's: %1").arg(texts::filter(m_dashboardFilter))
+                      : tr("Does without the dashboard's filter"));
+    if (!m_quickFilter.isEmpty())
+        lines << tr("Quick filters: %1").arg(texts::filter(m_quickFilter));
+    if (!isSaved())
+        lines << tr("Changed, and not saved");
+    return lines.join(u'\n');
+}
+
+DataPanel::Message DataPanel::filteredAway() const
+{
+    // A filter that is kept, the panel's or the dashboard's, is often empty and says nothing.
+    if (m_quickFilter.isEmpty() || !filter().isEmpty())
+        return {};
+    return {tr("Nothing here matches the quick filters"), texts::filter(m_quickFilter), false};
+}
+
 void DataPanel::change(const QJsonObject &settings, Keep keep)
 {
     if (keep == Keep::Saved)
@@ -130,7 +166,7 @@ QString DataPanel::note() const
     } else if (const QString problem = error(); !problem.isEmpty()) {
         parts << problem;
     }
-    if (const QStringList missing = known.missingCategories(filter()); !missing.isEmpty()) {
+    if (const QStringList missing = known.missingCategories(wholeFilter()); !missing.isEmpty()) {
         parts << (missing.size() == 1 ? tr("%1 has no category \"%2\".")
                                       : tr("%1 has none of the categories \"%2\"."))
                      .arg(known.collectorName(), missing.join("\", \""_L1));
@@ -140,12 +176,9 @@ QString DataPanel::note() const
 
 void DataPanel::updateState()
 {
-    const bool isFiltered = !filter().isEmpty();
+    const bool isFiltered = !wholeFilter().isEmpty();
     m_filterButton->setIcon(icons::icon(isFiltered ? icons::Icon::FilterOn : icons::Icon::Filter));
-    QString toolTip = isFiltered ? tr("Filter: %1").arg(texts::filter(filter())) : tr("Filter");
-    if (!isSaved())
-        toolTip += u'\n' + tr("Changed, and not saved");
-    m_filterButton->setToolTip(toolTip);
+    m_filterButton->setToolTip(filterToolTip());
     const QString text = note();
     m_note->setText(text);
     m_note->setVisible(!text.isEmpty());
@@ -159,6 +192,8 @@ void DataPanel::updateState()
     Message message;
     if (known.isLoaded() && isLoaded()) {
         message = emptyMessage();
+        if (message.title.isEmpty())
+            message = filteredAway();
         if (message.title.isEmpty()) {
             m_stack->setCurrentWidget(m_list);
             return;

@@ -75,6 +75,8 @@ public:
 
     const SessionListSettings &settings() const { return m_settings; }
     void setSettings(const SessionListSettings &settings);
+    // Narrows the list on top of the settings' own filter, and is no part of them.
+    void setOuterFilter(const SessionFilter &filter);
     void setCollapsed(const QString &path, bool isCollapsed);
     void setAllCollapsed(bool areCollapsed);
     void setPinned(const QString &path, bool isPinned);
@@ -107,6 +109,7 @@ private:
 
     CollectorData &m_data;
     SessionListSettings m_settings;
+    SessionFilter m_outerFilter;
     std::shared_ptr<void> m_archived;
     int m_sessionCount = 0;
     int m_needsInputCount = 0;

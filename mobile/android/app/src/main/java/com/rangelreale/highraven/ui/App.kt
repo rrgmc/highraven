@@ -169,27 +169,34 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         },
     )
 
+    ChangeMessages(board, app.marks, messages)
+
     when (over) {
         // Each place is where it was when one comes back to it.
         Over.Nothing -> behind.SaveableStateProvider(Over.Nothing) {
-            CompositionLocalProvider(LocalLinks provides links) { Shell(board, shellActions, messages, views, look) }
+            CompositionLocalProvider(LocalLinks provides links) {
+                WithSessionMenu(board, app.marks) { Shell(board, shellActions, messages, views, look) }
+            }
         }
         Over.Session -> opened?.let { session ->
             val other = collectors.all.find { it.fingerprint.text == session.collector }
             CompositionLocalProvider(LocalLinks provides links) {
-                SessionScreen(
-                    board,
-                    details?.takeIf { it.target == session } ?: OpenSession(session),
-                    other?.name,
-                    SessionActions(
-                        onBack = { over = Over.Nothing },
-                        onLoadOlder = app.session::loadOlder,
-                        onTryAgain = app.session::tryAgain,
-                        onShowCollector = { if (other != null) scope.launch { app.collectors.show(other.fingerprint) } },
-                    ),
-                    banner = { board.collector?.let { LinkBanner(board, it.name, shellActions) } },
-                    messages = messages,
-                )
+                val shown = details?.takeIf { it.target == session } ?: OpenSession(session)
+                WithSessionMenu(board, app.marks, shown.session) {
+                    SessionScreen(
+                        board,
+                        shown,
+                        other?.name,
+                        SessionActions(
+                            onBack = { over = Over.Nothing },
+                            onLoadOlder = app.session::loadOlder,
+                            onTryAgain = app.session::tryAgain,
+                            onShowCollector = { if (other != null) scope.launch { app.collectors.show(other.fingerprint) } },
+                        ),
+                        banner = { board.collector?.let { LinkBanner(board, it.name, shellActions) } },
+                        messages = messages,
+                    )
+                }
             }
         }
         Over.Collectors -> CollectorsScreen(

@@ -1,0 +1,1 @@
+- The pills of a session's agent, project, machine and account have a pale tint and darker text, so they are easier to read.

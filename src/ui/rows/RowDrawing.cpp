@@ -123,6 +123,13 @@ QColor RowStyle::fill(const QColor &colour) const
                         colours::isDark(m_palette) ? 0.32 : 0.16);
 }
 
+QColor RowStyle::tint(const QColor &colour) const
+{
+    QColor tint = colour;
+    tint.setAlphaF(colours::isDark(m_palette) ? 0.16f : 0.08f);
+    return tint;
+}
+
 const RowPart *RowDrawing::partAt(const QPoint &position) const
 {
     for (const RowPart &part : parts) {
@@ -278,7 +285,7 @@ RowPart *RowLine::pill(const QString &text, icons::Icon icon, const QColor &colo
     RowPart part;
     part.kind = RowPart::Kind::Pill;
     part.text = text;
-    part.look = Look::SmallDim;
+    part.look = Look::Small;
     part.colour = colour;
     part.icon = icon;
     return place(std::move(part), width,
@@ -420,7 +427,7 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             QColor outline = part.colour;
             outline.setAlphaF(0.5f); // also over a selected row
             painter.setPen(outline);
-            painter.setBrush(Qt::NoBrush);
+            painter.setBrush(style.tint(part.colour));
             const QRectF edge = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5);
             painter.drawRoundedRect(edge, edge.height() / 2, edge.height() / 2);
             const int side = pillIconSize(style);

@@ -86,6 +86,13 @@ void PanelSettingsDialog::showSettings()
     connect(m_filter, &FilterForm::changed, this, &PanelSettingsDialog::updateSaved);
     column->addSpacing(2);
     column->addWidget(m_filter);
+    auto *around = new CardForm(content);
+    m_dashboardFilter =
+        addSwitch(around, tr("Follow the dashboard's filter too"), u"dashboardFilter"_s,
+                  m_isList ? m_settings.usesDashboardFilter : m_filterSettings.usesDashboardFilter);
+    m_dashboardFilter->setToolTip(tr("Off, this panel also shows sessions that the filter of its "
+                                     "dashboard leaves out."));
+    column->addWidget(around);
 
     column->addSpacing(14);
     column->addWidget(Card::makeHeading(tr("View"), content));
@@ -315,6 +322,7 @@ FilterSettings PanelSettingsDialog::filterSettings() const
 {
     FilterSettings settings = m_filterSettings;
     settings.filter = filter();
+    settings.usesDashboardFilter = m_dashboardFilter->isChecked();
     settings.columns.clear();
     for (const auto &[level, box] : m_columns) {
         if (box->isChecked())
@@ -336,6 +344,7 @@ SessionListSettings PanelSettingsDialog::settings() const
 {
     SessionListSettings settings = m_settings;
     settings.filter = filter();
+    settings.usesDashboardFilter = m_dashboardFilter->isChecked();
     if (m_group) {
         settings.group = m_group->group();
         settings.order = SessionOrder(m_order->currentData().toInt());

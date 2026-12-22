@@ -61,6 +61,37 @@ bool SessionFilter::matches(const Session &session, Time now) const
            (maxAge.count() == 0 || now - session.lastEventAt <= maxAge);
 }
 
+SessionFilter SessionFilter::narrowedBy(const SessionFilter &other) const
+{
+    SessionFilter both = *this;
+    for (const auto &[key, field] : kFields) {
+        Field &mine = both.*field;
+        const Field &theirs = other.*field;
+        if (mine.include.isEmpty()) {
+            mine.include = theirs.include;
+        } else if (!theirs.include.isEmpty()) {
+            const Field asked{theirs.include, {}};
+            QStringList common;
+            for (const QString &value : std::as_const(mine.include)) {
+                const auto known =
+                    field == &SessionFilter::state ? sessionStateFromText(value) : std::nullopt;
+                if (known ? matchesState(asked, *known) : asked.matches(value))
+                    common << value;
+            }
+            // An empty list would let everything in. An exclusion wins, so this lets in nothing.
+            if (common.isEmpty())
+                mine.exclude += mine.include;
+            else
+                mine.include = common;
+        }
+        mine.exclude += theirs.exclude;
+        mine.exclude.removeDuplicates();
+    }
+    if (maxAge.count() == 0 || (other.maxAge.count() > 0 && other.maxAge < maxAge))
+        both.maxAge = other.maxAge;
+    return both;
+}
+
 QJsonObject SessionFilter::toJson() const
 {
     QJsonObject json;
