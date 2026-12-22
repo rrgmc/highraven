@@ -67,6 +67,7 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - The filter, grouping and order mean exactly what they do on the [desktop](design.md#panel-settings), with the same form: a tap goes from "any" to "only this" to "not this".
 - **A new view** has the desktop's default settings and its type's name, unless one writes another, and its form opens. "By project" does not come back by itself after it was deleted.
 - **A change counts at once and is kept,** unlike on the desktop, where it is for now until it is saved: a phone's app ends too often for that. The form says how many sessions it lets through, as the list is behind it.
+- **The form has every setting of the desktop's** but "Follow the dashboard's filter too": there are no dashboards here, and no [quick filters](design.md#quick-filters) either.
 - **In the form,** a value that was chosen and that nothing has now has a broken outline, and stays until it is let go of. The values are those from when the form opened, so that none moves under the finger.
 - **A group** is pinned to the top by a long press, which also folds or unfolds all groups.
 - **The archived sessions** are asked for only while a view that shows them is on the screen, and are never on disk. Until they are there, the view says so.

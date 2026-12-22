@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -309,7 +310,7 @@ private fun ViewMenu(name: String, at: Int, count: Int, onDismiss: () -> Unit, o
 
 @Composable
 private fun NameDialog(@StringRes title: Int, @StringRes yes: Int, start: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
-    var name by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(start, TextRange(0, start.length))) }
+    var name by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(start, TextRange(start.length))) }
     val focus = remember { FocusRequester() }
     ViewDialog(title, yes, name.text, onDismiss, onDone) {
         NameField(name, { name = it }, Modifier.focusRequester(focus)) { onDone(name.text.trim()) }
@@ -324,7 +325,7 @@ private fun AddDialog(types: ViewTypes, views: Views, onDismiss: () -> Unit, onD
     val type = types[chosen] ?: types.all.first()
     var written by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     var isWritten by rememberSaveable { mutableStateOf(false) }
-    val name = if (isWritten) written else views.freeName(stringResource(type.label)).let { TextFieldValue(it, TextRange(0, it.length)) }
+    val name = if (isWritten) written else views.freeName(stringResource(type.label)).let { TextFieldValue(it, TextRange(it.length)) }
     ViewDialog(R.string.view_add, R.string.view_add_yes, name.text, onDismiss, { onDone(type, it) }) {
         if (types.all.size > 1) {
             Column(Modifier.selectableGroup()) {
@@ -363,6 +364,11 @@ private fun NameField(name: TextFieldValue, onChange: (TextFieldValue) -> Unit, 
         onChange,
         modifier.fillMaxWidth(),
         label = { Text(stringResource(R.string.view_name)) },
+        trailingIcon = {
+            if (name.text.isNotEmpty()) {
+                IconButton({ onChange(TextFieldValue()) }) { Icon(painterResource(R.drawable.ic_clear), stringResource(R.string.view_name_clear)) }
+            }
+        },
         singleLine = true,
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions { if (name.text.isNotBlank()) onDone() },

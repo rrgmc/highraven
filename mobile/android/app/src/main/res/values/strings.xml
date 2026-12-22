@@ -103,6 +103,7 @@
     <!-- The tabs of the views, and what can be done with them -->
     <string name="view_unnamed">No name</string>
     <string name="view_name">Name</string>
+    <string name="view_name_clear">Clear the name</string>
     <string name="view_more">Rename, move, duplicate or delete</string>
     <string name="view_place">Tab %1$d of %2$d</string>
     <string name="view_add">Add a view</string>

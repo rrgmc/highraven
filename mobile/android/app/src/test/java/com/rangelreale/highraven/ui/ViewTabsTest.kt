@@ -38,6 +38,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import com.rangelreale.highraven.R
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.Session
@@ -60,7 +61,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w411dp-h891dp")
+// Wider than this, Robolectric never comes to rest while a dialog has a text field with the focus.
+@Config(qualifiers = "w320dp-h891dp")
 class ViewTabsTest {
     @get:Rule
     val compose = createComposeRule()
@@ -172,7 +174,6 @@ class ViewTabsTest {
             tab("By project").can().keys,
         )
         assertEquals("Rename, move, duplicate or delete", tab("Flat").fetchSemanticsNode().config[SemanticsActions.OnLongClick].label)
-        compose.runOnIdle { tab("Flat") }
         val move = tab("Flat").can().getValue("Move right")
         compose.runOnIdle { move() }
         assertEquals(listOf("By project", "Third", "Flat"), names)
@@ -334,9 +335,9 @@ class ViewTabsTest {
         val at = mutableListOf<String>()
         val notes = object : ViewType {
             override val id = "notes"
-            override val label = com.rangelreale.highraven.R.string.app_name
-            override val about = com.rangelreale.highraven.R.string.place_now
-            override val formTitle = com.rangelreale.highraven.R.string.place_now
+            override val label = R.string.app_name
+            override val about = R.string.place_now
+            override val formTitle = R.string.place_now
 
             @Composable
             override fun Content(shown: ShownView) {
