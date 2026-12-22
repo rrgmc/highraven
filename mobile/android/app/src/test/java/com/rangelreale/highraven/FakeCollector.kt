@@ -64,6 +64,7 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     private val random = ByteArray(32) { 7 }
 
     private val server = MockWebServer().apply {
+        serverSocketFactory = ReusablePorts
         val certificates = HandshakeCertificates.Builder().heldCertificate(key).build()
         useHttps(if (tls.isEmpty()) certificates.sslSocketFactory() else Only(certificates.sslSocketFactory(), tls))
         protocols = listOf(okhttp3.Protocol.HTTP_1_1)
@@ -189,6 +190,21 @@ class FakeStream : MockResponseBody {
     private companion object {
         val END = String(CharArray(0))
     }
+}
+
+/**
+ * Lets another server take the port as soon as this one is closed. Linux keeps the port for the
+ * connections that have just ended, unless their server allowed this from the start, and
+ * MockWebServer allows it only for a port that it was given.
+ */
+private object ReusablePorts : javax.net.ServerSocketFactory() {
+    override fun createServerSocket() = object : java.net.ServerSocket() {
+        override fun setReuseAddress(on: Boolean) = super.setReuseAddress(true)
+    }
+    override fun createServerSocket(port: Int) = throw UnsupportedOperationException()
+    override fun createServerSocket(port: Int, backlog: Int) = throw UnsupportedOperationException()
+    override fun createServerSocket(port: Int, backlog: Int, address: java.net.InetAddress) =
+        throw UnsupportedOperationException()
 }
 
 /** Sockets with these versions of TLS alone. */
