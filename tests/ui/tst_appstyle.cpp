@@ -58,6 +58,7 @@ class AppStyleTest : public QObject
 private slots:
     void tabsShowTheirNames_data() { bases(); }
     void noCloseButtonUnderTheArrows_data() { bases(); }
+    void raisedButtonsShowTheirEdge_data() { bases(); }
 
     // Also in a window behind another, which Windows gives the window's colour as accent in the
     // dark.
@@ -128,6 +129,36 @@ private slots:
         if (!covered())
             QSKIP("this style keeps the arrows clear of the button");
         QVERIFY(!draws(style, close));
+    }
+
+    // Without the mouse over it: a flat button draws nothing then, a raised one its border. One
+    // that is on looks different again.
+    void raisedButtonsShowTheirEdge()
+    {
+        QFETCH(QString, base);
+        AppStyle style;
+        style.setBaseStyle(QStyleFactory::create(base));
+        QToolButton flat;
+        flat.setAutoRaise(true);
+        QToolButton raised;
+        raised.setAutoRaise(true);
+        AppStyle::setRaised(&raised);
+        const auto edge = [&style](const QToolButton &button, QStyle::State more) {
+            QImage image(40, 24, QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            QStyleOptionToolButton option;
+            option.initFrom(&button);
+            option.rect = image.rect();
+            option.subControls = QStyle::SC_ToolButton;
+            option.state = QStyle::State_Enabled | QStyle::State_AutoRaise | more;
+            QPainter painter(&image);
+            style.drawComplexControl(QStyle::CC_ToolButton, &option, &painter, &button);
+            painter.end();
+            return image.pixelColor(0, 12);
+        };
+        QCOMPARE(edge(flat, QStyle::State_None).alpha(), 0);
+        QCOMPARE(edge(raised, QStyle::State_None).alpha(), 255);
+        QVERIFY(edge(raised, QStyle::State_On) != edge(raised, QStyle::State_None));
     }
 
 private:

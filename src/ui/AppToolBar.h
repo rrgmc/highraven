@@ -34,6 +34,7 @@ signals:
     void showRequested();
 
 private:
+    void insert(QAction *action);
     QAction *command(const QString &text, const QString &name, icons::Icon icon);
     void search();
     void showSearch();
