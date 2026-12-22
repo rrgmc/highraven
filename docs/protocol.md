@@ -440,7 +440,8 @@ What a collector's settings window changes, through the API as every program bes
   "categories": { … },             // as GET /categories gives them, with the projects' defaults
   "accounts": [{"id": "0a1b", "name": "work"}], // the names given to accounts
   "rules": {"stuck": "20m", …},    // every one, as config.json names them
-  "notify": {"needs_input": true, …, "after": "1m", "computers": "in_use"}, // every one
+  "notify": {"needs_input": true, …, "after": "1m", "computers": "in_use",
+             "phones": "always", "away_after": "5m"}, // every one
   "ntfy": {"address": "http://ntfy.example/topic", "has_token": true}
 }
 ```
@@ -454,7 +455,7 @@ What a collector's settings window changes, through the API as every program bes
 `PUT /settings` changes `rules`, `notify` and `ntfy`, which count at once, and answers as `GET` does:
 
 - **Each holds only what changes:** `{"rules": {"stuck": "1h"}}` leaves the other rules as they are. A change to what is there already changes nothing, not even the revision.
-- **Anything else is refused** with 400, the categories and the names of accounts too, which keep their own requests. So is a wrong name or value, and then nothing has changed.
+- **Anything else is refused** with 400, the categories and the names of accounts too, which keep their own requests. So is a wrong name or value, and then nothing has changed. So are `"phones": "away"` and `"computers": "all"` [together](collector.md#phones-only-when-away), whichever of them the request changes.
 - **`ntfy` takes only [the owner's token](#the-collectors-own-machine).** Where it sends is what leaves the network, so the UI's token of a paired machine gets 403 for a request that holds it, and nothing of that request changes.
 - **ntfy's `token` stays when it is left out,** except for an address on another server: then it has to come again, or `""` for none.
 - 409 stands for a `config.json` with a mistake in it, which is left as it is, and `read_only` for `rules` or `notify` on a secondary, with or without `ntfy`.
@@ -565,7 +566,7 @@ A **viewer** is a phone or tablet ([mobile.md](mobile.md)): it shows the board a
 **Every other request is answered 403 `forbidden`**, but `/healthz` and `/pair`, which need no token, and `POST /move`, for which its token is no proof. So it sends no events, claims no notice, sees and changes no settings, and neither sees, pairs nor removes other machines.
 
 - **It is a right of its own** (`view` in `Access`), not everything with exceptions: a new request is closed to viewers until the table of requests opens it.
-- **It never claims,** so it is never [the computer in use](collector.md#the-computer-in-use). It shows each notice that it gets, also one with `"claim": true`.
+- **It never claims,** so it is never [the computer in use](collector.md#the-computer-in-use). It shows each notice that it gets, also one with `"claim": true`. With [`"phones": "away"`](collector.md#phones-only-when-away) it gets only those that came while no computer was in use.
 - **It is no computer to move:** it is not in [the list of machines](#what-the-old-primary-prepares) that a secondary gets, and so in none of those that have not moved yet. Pairing or removing one leaves the revision of the lists as it is. It cannot be [a secondary](#a-secondarys-token) either: `secondary` in its `start` means nothing, and allowing it later is answered 409.
 - **When its collector is not the one any more,** it hears what a machine hears: 401 `moved` with the new primary, on the stream too, and it pairs again there, as it has no events to lose; 401 `removed`; and 503 `others_off` from [a secondary](one-app.md#a-secondary-for-other-computers) that takes no other computers for now, since a viewer never is the secondary's own computer.
 
@@ -589,6 +590,7 @@ Its rules:
 - Asking again is harmless. The first claim of a machine counts, and the winner gets its yes as often as it asks.
 - Only for a notice of the last hour. Another one is answered 404.
 - It takes the token of a machine, since the collector must know who asks.
+- The claims also say whether [phones get the notice](collector.md#phones-only-when-away), which changes nothing of the answers.
 
 ### Errors
 
@@ -641,6 +643,7 @@ Its rules:
 - **Send a comment line every 25 s,** so proxies keep a quiet stream open, and no write timeout on the server may cut the stream.
 - **Shutting down ends every stream first,** or the server waits for clients that never leave.
 - **Notices carry IDs.** A client that reconnects with `Last-Event-ID` gets the notices it missed, for at most the last hour. Without one, it starts at the newest. IDs are never used again, even after old notices are deleted.
+- **To a viewer, notices come once they are decided.** With [`"phones": "away"`](collector.md#phones-only-when-away) its stream, whole or with `?only=notices`, stops at the first notice that is not decided, so that the notices keep the order of their IDs and `Last-Event-ID` skips none. Everything else goes on meanwhile. One that was held back never comes, whatever `Last-Event-ID` says. Without a `Last-Event-ID` it starts before the first undecided one: the `id` of its `reset` is never that of a notice that it could still get.
 
 ### Following
 
