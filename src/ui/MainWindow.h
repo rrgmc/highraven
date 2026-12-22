@@ -56,9 +56,10 @@ public:
 
     // The commands of the tabs. An unknown ID does nothing.
     void newDashboard();
-    void newStandardDashboard();           // with the panels of the first start
-    void openDashboard(const QString &id); // brings its tab or its window to the front
-    void closeTab(const QString &id);      // the dashboard stays
+    void newStandardDashboard();                // with the panels of the first start
+    void duplicateDashboard(const QString &id); // opens the copy, in a tab beside it
+    void openDashboard(const QString &id);      // brings its tab or its window to the front
+    void closeTab(const QString &id);           // the dashboard stays
     void detach(const QString &id);
     void putBack(const QString &id);
     void showDashboards(); // the list of all of them

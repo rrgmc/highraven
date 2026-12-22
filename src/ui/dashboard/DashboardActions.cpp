@@ -55,6 +55,8 @@ DashboardActions::DashboardActions(const DashboardServices &services, QWidget *w
     m_filter->setObjectName(QStringLiteral("dashboardFilter"));
     m_filter->setVisible(services.data);
     m_details = add(tr("Edit Dashboard..."), {}, &DashboardActions::editDetails);
+    m_duplicate = add(tr("Duplicate Dashboard"), {}, &DashboardActions::requestDuplicate);
+    m_duplicate->setObjectName(QStringLiteral("duplicateDashboard"));
     m_export = add(tr("Export..."), {}, &DashboardActions::exportToFile);
 
     m_layouts->setTitle(tr("Starting Layout"));
@@ -184,6 +186,7 @@ void DashboardActions::update()
                              ? tr("Filter every panel of this dashboard")
                              : tr("Filter of this dashboard: %1").arg(texts::filter(filter)));
     m_details->setEnabled(m_page);
+    m_duplicate->setEnabled(m_page);
     m_export->setEnabled(m_page);
     if (m_editButtons)
         m_editButtons->setVisible(unlocked);
@@ -235,6 +238,12 @@ void DashboardActions::editDetails()
 {
     if (m_page)
         DashboardDialog::edit(m_services.store, m_page->dashboard(), m_window);
+}
+
+void DashboardActions::requestDuplicate()
+{
+    if (m_page)
+        emit duplicateRequested(m_page->dashboard());
 }
 
 void DashboardActions::editFilter()

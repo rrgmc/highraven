@@ -194,7 +194,6 @@ struct MainWindow::Private {
     void showCurrent();
     void dropPage(const QString &id);
     // The name, with a number when there is a dashboard of that name.
-    QString freeName(const QString &name) const;
     QString detachedTitle(const Dashboard &dashboard) const;
     void saveState();
     // The toolbar of every window.
@@ -239,6 +238,7 @@ void MainWindow::Private::load()
 void MainWindow::Private::buildWindow()
 {
     actions = new DashboardActions(services, q);
+    connect(actions, &DashboardActions::duplicateRequested, q, &MainWindow::duplicateDashboard);
 
     auto *tools = new ToolRow(q);
     if (services.data) {
@@ -310,6 +310,8 @@ void MainWindow::Private::buildWindow()
     connect(tabs, &DashboardTabBar::listRequested, q, &MainWindow::showDashboards);
     connect(tabs, &DashboardTabBar::detachRequested, q,
             [this](int index) { q->detach(tabs->dashboardAt(index)); });
+    connect(tabs, &DashboardTabBar::duplicateRequested, q,
+            [this](int index) { q->duplicateDashboard(tabs->dashboardAt(index)); });
     connect(tabs, &DashboardTabBar::detailsRequested, q,
             [this](int index) { DashboardDialog::edit(store, tabs->dashboardAt(index), q); });
     connect(tabs, &DashboardTabBar::exportRequested, q,
@@ -362,6 +364,7 @@ void MainWindow::Private::buildMenus()
     actions->fillDashboardMenu(dashboard);
     dashboard->addSeparator();
     dashboard->addAction(actions->details());
+    dashboard->addAction(actions->duplicate());
     detachAction =
         action(MainWindow::tr("Detach into Window"), {}, [this] { q->detach(q->current()); });
     dashboard->addAction(detachAction);
@@ -489,17 +492,6 @@ void MainWindow::Private::dropPage(const QString &id)
     found->second->hide();
     found->second->deleteLater();
     pages.erase(found);
-}
-
-QString MainWindow::Private::freeName(const QString &name) const
-{
-    for (int number = 1;; ++number) {
-        const QString numbered =
-            number == 1 ? name : QStringLiteral("%1 %2").arg(name, QString::number(number));
-        if (std::ranges::find(store.dashboards(), numbered, &Dashboard::name) ==
-            store.dashboards().end())
-            return numbered;
-    }
 }
 
 // Elsewhere Qt adds the program's name to it, which holds the folder of a test copy.
@@ -749,7 +741,7 @@ QList<QAction *> MainWindow::appActions() const
 void MainWindow::newDashboard()
 {
     Dashboard dashboard;
-    dashboard.name = d->freeName(tr("New dashboard"));
+    dashboard.name = d->store.freeName(tr("New dashboard"));
     const QString id = d->store.add(dashboard);
     d->locks.setUnlocked(id, true); // it is empty: the next thing to do is to fill it
     openDashboard(id);
@@ -758,8 +750,13 @@ void MainWindow::newDashboard()
 void MainWindow::newStandardDashboard()
 {
     Dashboard dashboard = standardDashboard(d->registry, d->editor);
-    dashboard.name = d->freeName(dashboard.name);
+    dashboard.name = d->store.freeName(dashboard.name);
     openDashboard(d->store.add(dashboard));
+}
+
+void MainWindow::duplicateDashboard(const QString &id)
+{
+    openDashboard(d->store.duplicate(id));
 }
 
 void MainWindow::openDashboard(const QString &id)
@@ -811,6 +808,10 @@ void MainWindow::detach(const QString &id)
     }
     Private::Detached &detached = d->windows[id];
     detached = {window, d->keep(window, windowOf(id))};
+    connect(window, &DetachedWindow::duplicateRequested, this, [this](const QString &original) {
+        duplicateDashboard(original);
+        desktop::showInFront(this); // the copy is a tab here
+    });
     connect(window, &DetachedWindow::closed, this, [this](const QString &closed) {
         if (!d->ending)
             putBack(closed);

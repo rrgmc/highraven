@@ -31,13 +31,18 @@ public:
     void fillDashboardMenu(QMenu *menu) const;
     // "Dashboard Filter...". Not shown without a collector.
     QAction *filter() const { return m_filter; }
-    // "Edit Dashboard..." and "Export...".
+    // "Edit Dashboard...", "Duplicate Dashboard" and "Export...".
     QAction *details() const { return m_details; }
+    QAction *duplicate() const { return m_duplicate; }
     QAction *exportFile() const { return m_export; }
 
     // The buttons for the end of the tool row: the collector, the last notifications, those for
     // editing, shown while the dashboard is unlocked, the dashboard's filter, and the lock.
     QWidget *makeButtons(QWidget *parent);
+
+signals:
+    // The main window makes the copy, as it shows it.
+    void duplicateRequested(const QString &dashboard);
 
 private:
     QAction *add(const QString &text, const QKeySequence &key, void (DashboardActions::*command)());
@@ -49,6 +54,7 @@ private:
     void redo();
     void toggleMaximised();
     void editDetails();
+    void requestDuplicate();
     void editFilter();
     void exportToFile();
 
@@ -63,6 +69,7 @@ private:
     QAction *m_maximise = nullptr;
     QAction *m_filter = nullptr;
     QAction *m_details = nullptr;
+    QAction *m_duplicate = nullptr;
     QAction *m_export = nullptr;
     QMenu *m_layouts = nullptr;
     QWidget *m_editButtons = nullptr;

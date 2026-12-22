@@ -28,6 +28,7 @@ public:
     AppToolBar *toolBar() const { return m_toolBar; } // null without a collector
 
 signals:
+    void duplicateRequested(const QString &dashboard);
     // The user closed the window. Its owner takes the page and deletes the window.
     void closed(const QString &dashboard);
 
