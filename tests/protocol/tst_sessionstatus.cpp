@@ -161,6 +161,16 @@ void SessionStatusTest::comesFromAPull_data()
         [](PullStatus &of) { of.mergeable = u"unknown"_s; });
     add("a draft", Kind::YourTurn, Reason::Draft, [](PullStatus &of) { of.draft = true; });
     add("no checks", Kind::YourTurn, Reason::Open, [](PullStatus &of) { of.checks.reset(); });
+    add("no checks yet", Kind::Waiting, Reason::Checks, [](PullStatus &of) {
+        of.checks.reset();
+        of.headSince = kPrompt;
+        of.polledAt = kPrompt + 1min;
+    });
+    add("no checks for long", Kind::YourTurn, Reason::Open, [](PullStatus &of) {
+        of.checks.reset();
+        of.headSince = kPrompt;
+        of.polledAt = kPrompt + 2min;
+    });
 }
 
 void SessionStatusTest::comesFromAPull()

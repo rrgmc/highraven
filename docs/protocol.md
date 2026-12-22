@@ -171,8 +171,8 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 | `working` | the session is [at work](#at-work-and-a-second-status): the state is `working`, or `background` with a subagent or a task of the agent's own |
 | `pr_blocked` | an open pull request has a failed check (`checks_failed`), a conflict (`conflict`) or requested changes (`changes_requested`) |
 | `ready_to_merge` | the checks of an open one passed, it can be merged, and no review is missing |
-| `your_turn` | an open one is a draft (`draft`) or has no check that passed (`open`) |
-| `waiting` | all that is open is in the merge queue (`queue`), runs checks (`checks`), lacks a review (`review`), or the forge has not worked out yet whether it can be merged (`forge`). Also a turn that ended waiting on CI |
+| `your_turn` | an open one is a draft (`draft`) or has no check that passed (`open`). The UI says "Draft PR" and "PR has no checks", and "Draft or no checks" of a group or a filter: how it stands, not that I have to do something now |
+| `waiting` | all that is open is in the merge queue (`queue`), runs checks or has none yet within two minutes of its head commit (`checks`), lacks a review (`review`), or the forge has not worked out yet whether it can be merged (`forge`). Also a turn that ended waiting on CI |
 | `not_landed` | none is open, and a branch that the session works on has a commit that no pull request has: `no_pr`, or `not_pushed` |
 | `merged` | at least one is merged, none is open, and every linked one is known. Also after the session ended |
 | `idle`, `ended` | nothing of this: `ended` for an ended session, else `idle`. A finished turn (`ready`) asked nothing, so it is `idle` too |
@@ -404,7 +404,7 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 |---|---|
 | `dir`, `repo` | which of the session's `repos` it is about. No `dir`: only a pull request of it was linked |
 | `status` | why there is nothing more: `token_failing`, `no_access` or `not_pushed` |
-| `pulls` | open ones first, then the newest: `url`, `number`, `title`, `state` (`open`, `merged`, `closed`), `draft`, `review` (`approved`, `changes_requested`, `review_required`), `mergeable` (`mergeable`, `conflicting`, `unknown`), `merge_queue` (its place), `head_branch`, `head_sha`, `checks`, `status`, `polled_at` |
+| `pulls` | open ones first, then the newest: `url`, `number`, `title`, `state` (`open`, `merged`, `closed`), `draft`, `review` (`approved`, `changes_requested`, `review_required`), `mergeable` (`mergeable`, `conflicting`, `unknown`), `merge_queue` (its place), `head_branch`, `head_sha`, `head_since` (the first poll that found it at that commit), `checks`, `status`, `polled_at` |
 | `commit` | the head commit, when its branch has no pull request: `sha`, `default` (it is on the default branch), `checks`, `status`, `polled_at` |
 | `tags` | the tags that the session pushed in this repository: `name`, `url` (its release page on GitHub, the tag's page on GitLab), `sha` (its commit, once looked up), `checks`, `status` (`not_pushed` while the forge does not have it, `no_access`), `polled_at`. A tag of a repository that the session does not work in has an entry of its own, without `dir` |
 

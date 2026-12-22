@@ -21,7 +21,7 @@ struct SessionStatus {
         NeedsYou,     // it asks something, or its turn failed
         PullBlocked,  // it stopped, and its pull request cannot go on
         ReadyToMerge, // a pull request only has to be merged
-        YourTurn,     // a pull request that only I move on: a draft, or one with no check passed
+        YourTurn,     // a pull request that is a draft, or has no check that passed
         NotLanded,    // it stopped, with work on a branch that has no pull request
         Merged,       // every pull request is merged, and nothing is left open
         Waiting,      // on a forge, or on a review

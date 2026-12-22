@@ -14,7 +14,7 @@ enum class StatusKind(override val wire: String) : Named {
     PullBlocked("pr_blocked"),
     ReadyToMerge("ready_to_merge"),
 
-    /** A pull request that only I move on: a draft, or one with no check passed. */
+    /** A pull request that is a draft, or has no check that passed. */
     YourTurn("your_turn"),
 
     /** It stopped, with work on a branch that has no pull request. */
@@ -161,6 +161,7 @@ private fun statusOf(pull: PullStatus): SessionStatus {
         pull.isDraft -> being(StatusKind.YourTurn, StatusReason.Draft)
         pull.review == "review_required" -> being(StatusKind.Waiting, StatusReason.Review)
         // Right after a push there are none yet, so without any it is never called ready.
+        pull.mayGetChecks -> being(StatusKind.Waiting, StatusReason.Checks)
         checks.passed == 0 -> being(StatusKind.YourTurn, StatusReason.Open)
         pull.mergeable != "mergeable" -> being(StatusKind.Waiting, StatusReason.Forge)
         else -> being(StatusKind.ReadyToMerge)

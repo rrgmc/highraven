@@ -997,6 +997,86 @@
       "expected": {"status": {"kind": "your_turn", "reason": "open", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
     },
     {
+      "name": "no checks yet, right after a push",
+      "why": "They take a while to show, so it is not said to have none.",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "head_sha": "b1",
+                  "head_since": "2026-12-18T11:31:00.000Z",
+                  "polled_at": "2026-12-18T11:32:00.000Z"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "waiting", "reason": "checks", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "still no checks after two minutes",
+      "why": "By then they would show.",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "head_sha": "b1",
+                  "head_since": "2026-12-18T11:30:00.000Z",
+                  "polled_at": "2026-12-18T11:32:00.000Z"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "your_turn", "reason": "open", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+    },
+    {
       "name": "what is mine to do comes first",
       "input": {
         "session": {

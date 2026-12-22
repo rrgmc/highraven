@@ -3,6 +3,7 @@
 #include "protocol/Json.h"
 
 #include <algorithm>
+#include <chrono>
 
 namespace highraven
 {
@@ -11,6 +12,9 @@ using namespace Qt::StringLiterals;
 
 namespace
 {
+
+// How long the checks of a new commit can take to show.
+constexpr auto kChecksStart = std::chrono::minutes(2);
 
 void putChecks(QJsonObject &json, const std::optional<Checks> &checks)
 {
@@ -87,6 +91,12 @@ bool PullStatus::isOpen() const
     return state == "open"_L1;
 }
 
+bool PullStatus::mayGetChecks() const
+{
+    const bool hasAny = checks && checks->passed + checks->failed + checks->running + checks->queued > 0;
+    return isOpen() && !hasAny && isSet(headSince) && polledAt - headSince < kChecksStart;
+}
+
 QJsonObject PullStatus::toJson() const
 {
     QJsonObject json;
@@ -97,6 +107,7 @@ QJsonObject PullStatus::toJson() const
     put(json, "draft"_L1, draft);
     put(json, "head_branch"_L1, headBranch);
     put(json, "head_sha"_L1, headSha);
+    put(json, "head_since"_L1, headSince);
     put(json, "review"_L1, review);
     put(json, "mergeable"_L1, mergeable);
     put(json, "merge_queue"_L1, qint64(mergeQueue));
@@ -116,6 +127,7 @@ PullStatus PullStatus::fromJson(const QJsonObject &json)
     pull.draft = json.value("draft"_L1).toBool();
     pull.headBranch = json.value("head_branch"_L1).toString();
     pull.headSha = json.value("head_sha"_L1).toString();
+    pull.headSince = timeAt(json, "head_since"_L1);
     pull.review = json.value("review"_L1).toString();
     pull.mergeable = json.value("mergeable"_L1).toString();
     pull.mergeQueue = countAt(json, "merge_queue"_L1);
