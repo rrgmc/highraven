@@ -208,7 +208,7 @@ class ViewTabsTest {
         val edit = tab("Third").can().getValue("Filter and groups")
         compose.runOnIdle { edit() }
         compose.onNodeWithText("Third").assertIsDisplayed()
-        compose.onNodeWithText("Sort by").assertExists()
+        compose.onNodeWithText("Show archived sessions").assertExists()
     }
 
     @Test
