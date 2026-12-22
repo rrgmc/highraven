@@ -82,8 +82,10 @@ Turning the device or resizing the window keeps the view, the selected session a
 
 ### Phone
 
-- **At the bottom:** Now and Views. The app opens on Now, or where it was when one comes back within some minutes.
-- **The top bar** has the search and the settings, names the collector when several are paired, and says when the data is old.
+- **At the bottom:** Now and Views. The app opens on Now, or where it was when one comes back within 10 minutes.
+- **The top bar** has the search and the settings, and names the collector when several are paired. A line under it says when the data is old, and why.
+- **The search** is for both places, by the same words as on the desktop: what was typed stays from one to the other. On Now it also unfolds Idle. A folded group stays folded, with the number that was found.
+- **Back** ends the search, then leads from Views to Now, then out.
 - **Views** has a tab for each view along the top, which scroll when they do not fit. A swipe goes to the next. The filter's button opens the settings of the tab that shows; a long press on a tab renames, moves, duplicates or deletes it, and `+` at the end adds one, by its type first.
 - Each tab keeps its place in its list, and one that does not show does no work.
 - A tap on a session, in any of them, opens its [details](#a-session) over the whole screen.
@@ -92,14 +94,14 @@ Turning the device or resizing the window keeps the view, the selected session a
 
 The answer to one question: does anything wait for me? It has no settings, and holds every session that is not archived.
 
-1. **What depends on me** ([the table](milestones.md#depends-on-me-or-not)), as cards, with their number in the title: the status and since when, the title, the question or the reason in full up to four lines, the project and the machine. **Open in Claude** is on the card of a question that has an address, and the pull request on that of a pull request's status.
-2. **Working,** a short row each: the title, and the step with its count, else how long. A [second status](protocol.md#at-work-and-a-second-status) is a ring in its colour. What waits for a merge queue, checks or a review is here too, with that as its text.
+1. **What depends on me** ([the table](milestones.md#depends-on-me-or-not)), as cards, with their number in the title: the status and since when, the title, the question or the reason in full up to four lines, the project and the machine. **Open in Claude** is on the card of a question, an error or a session that is possibly stuck, when it has an address, and the pull request on that of a pull request's status.
+2. **Working,** a short row each: the title, and the step with its count, else how long. A [second status](protocol.md#at-work-and-a-second-status) is a badge with an outline in its colour and its word, as a colour alone says nothing to some. What waits for a merge queue, checks or a review is here too, with that as its text.
 3. **Idle,** folded to a line with its number. Merged and ended ones are only in Views.
 
-- **The order of the cards:** questions and errors, possibly stuck, guessed waits, blocked pull requests, ready to merge, then the rest. Within each the longest wait is first.
+- **The order of the cards:** questions and errors, possibly stuck, guessed waits, blocked pull requests, ready to merge, then the rest. Within each the longest wait is first: of one that is possibly stuck, since it was last heard of. A time that is not known comes last. Its cases are in `tests/cases/mobile/now.json`.
 - **With nothing that depends on me** it says so, in place of the cards, and Working follows at once. When the data is old it says that instead, since "nothing" would then be a guess.
 - **A card does not move under the finger:** while the list is touched, changes wait.
-- A tap on a notification opens the session's details, and Back leads here.
+- A tap on a notification opens the session's details, and Back leads here. So does the link in ntfy's message, `highraven:session/<id>`. When it is of another paired collector, the details say so and offer to show that one: it is never changed without asking.
 
 ### Tablet: browse
 
@@ -118,7 +120,7 @@ Up to three columns side by side, each with Now or one view. It is for a tablet 
 
 What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form:
 
-1. the status, with [the second one](design.md#a-sessions-line) as a ring beside it, the title and the age;
+1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
 2. the question, when the session waits on one, else the step that it works on, else the summary, at most two lines;
 3. the project, machine and account that the groups don't name, the category, and the context size;
 4. the most recent repository's pull request and checks, with "+2" for the others.
@@ -128,6 +130,10 @@ Possibly stuck, stale and failing checks show as they do there. There are no too
 ### A session
 
 From the top: the state and its question in full, the summary, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
+
+- **It follows the session** while it is open. One that ended or was archived stays, and says so. One that the collector does not know any more stays as it was last, with a line that says it.
+- **The address of a failing check** comes from GitHub or GitLab, and whoever sends a status to a commit can choose it. So it opens only when it is `https`, has a host, and has no user name or password in it: the same strict rule as for every web page here (`LinkKind.Check`, with its cases in `tests/cases/mobile/check_link.json`). Otherwise the check is a name without a link. The host can be any, since CI runs anywhere, and the desktop, which links to no check, is as it was.
+- **Open in Claude** uses only [`open.web`](design.md#opening-a-session-in-its-own-app), as the other two addresses are for computers. It names the account when the agent has several.
 
 The menu has **Archive** and **Category**, the two [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too. As on the desktop, the row changes when the collector says so, not before.
 
@@ -276,8 +282,8 @@ Done when a test client pairs as a viewer and is refused everything in the right
 
 1. **The project** in `mobile/android`: Compose, the pinned versions of the probe, the version from the repository's tag, `task android`, and a job in CI that runs only for this folder and `tests/cases`, on Linux. It is in `components` of `.github/personal-rules.yml`, so a change here builds no C++. **Built** (December 2026): it opens on Now and Views, which say that it is not paired yet. Its application ID is `com.rangelreale.highraven`, as on macOS, and cannot change after a release.
 2. **The meaning,** in plain Kotlin with no Android: the wire types, filter, groups, order and texts, against the shared cases. **Built** (December 2026): the package `meaning`, whose tests run every shared case.
-3. **The connection and pairing:** the client that accepts one key, the live stream, the last copy on disk, the token under a key of the Keystore, the permission for the local network with its explanation, the scanner, the digits, and a typed address. The scanner uses a free library, since Google's own is not free software. **Built** (December 2026): `Board`, in the package `live`, is what the screens of the next step use, with `SampleBoard` for previews and tests. Until then Now shows counts, and Views the titles. The question for the local network was not seen in the app yet, as it needs a device with Android 17.
-4. **Now, the first view and the details:** the cards, the short rows, "By project" with its rows and groups, search, the timeline, the links, and **Open in Claude**. What depends on me and the order of the cards are shared cases too.
+3. **The connection and pairing:** the client that accepts one key, the live stream, the last copy on disk, the token under a key of the Keystore, the permission for the local network with its explanation, the scanner, the digits, and a typed address. The scanner uses a free library, since Google's own is not free software. **Built** (December 2026): `Board`, in the package `live`, is what the screens of the next step use, with `SampleBoard` for previews and tests. The question for the local network was not seen in the app yet, as it needs a device with Android 17.
+4. **Now, the first view and the details:** the cards, the short rows, "By project" with its rows and groups, search, the timeline, the links, and **Open in Claude**. What depends on me and the order of the cards are shared cases too. **Built** (December 2026): the rules are in `meaning`, the first view is kept in `views.json`, outside backups, and `MainActivity.openSession` is how a notification opens a session. The screens have tests that run on the JVM, with Robolectric. Not tried on a real phone yet.
 5. **The notifications:** the app's own, then the service with its setting, its start with the phone, and a tap that opens the session.
 6. **The release:** a signed APK beside the installers, and the steps in [install.md](install.md). The signing key goes into the environment `release`, by the owner's hand.
 
