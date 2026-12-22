@@ -193,10 +193,10 @@ Built. Decided by its token in `AccessList`, as for the others, with [each reque
 
 | May | May not |
 |---|---|
-| read sessions, histories, categories, the names of accounts, the activity, the hours and the forges' troubles | send events |
+| read sessions, histories, categories, the names of accounts, [the looks of pills](pills.md), the activity, the hours and the forges' troubles | send events |
 | follow the live stream, with its notices, or the notices alone | claim notices, so it never counts as [the computer in use](collector.md#the-computer-in-use) |
 | say that it [follows](protocol.md#following) this collector | read or change the settings |
-| archive a session, set a session's category | change the categories themselves, or a project's default |
+| archive a session, set a session's category, change [the look of a pill](pills.md) | change the categories themselves, or a project's default |
 | get the tokens for GitHub and GitLab, to read with, where a paired computer does | add, change or remove one |
 | remove itself | see, pair or remove other machines |
 

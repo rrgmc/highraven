@@ -102,9 +102,30 @@ abstract class CopyLicenses : DefaultTask() {
 
 val copyLicenses = tasks.register<CopyLicenses>("copyLicenses") {
     own = rootProject.file("../../LICENSE")
-    others.from(rootProject.fileTree("../../licenses/android"))
+    others.from(rootProject.fileTree("../../licenses/android"), rootProject.file("../../licenses/icons.txt"))
 }
-androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(copyLicenses, CopyLicenses::assets) }
+
+/** The icons that a pill can have, which the desktop has too. */
+@CacheableTask
+abstract class CopyIcons : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val icons: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        icons.get().asFile.copyTo(assets.get().asFile.resolve("icons.tsv"), overwrite = true)
+    }
+}
+
+val copyIcons = tasks.register<CopyIcons>("copyIcons") { icons = rootProject.file("../../resources/icons/icons.tsv") }
+androidComponents.onVariants {
+    it.sources.assets?.addGeneratedSourceDirectory(copyLicenses, CopyLicenses::assets)
+    it.sources.assets?.addGeneratedSourceDirectory(copyIcons, CopyIcons::assets)
+}
 
 // The cases that the C++ tests run too. As an input, so that a changed case runs the tests again.
 val sharedCases = rootProject.file("../../tests/cases")
