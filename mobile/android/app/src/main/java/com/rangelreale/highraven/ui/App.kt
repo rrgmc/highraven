@@ -9,38 +9,43 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rangelreale.highraven.HighRaven
+import com.rangelreale.highraven.OpenSession
 import com.rangelreale.highraven.PairingState
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.Removal
+import com.rangelreale.highraven.SessionTarget
 import com.rangelreale.highraven.connection.Address
 import com.rangelreale.highraven.connection.PairingTarget
 import com.rangelreale.highraven.meaning.PairingLink
 import com.rangelreale.highraven.meaning.ReadLink
 import com.rangelreale.highraven.meaning.readPairingLink
-import com.rangelreale.highraven.notices.SessionToOpen
-import kotlinx.coroutines.flow.first
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.launch
 
 /** What is over the board, if anything. */
-private enum class Over { Nothing, Collectors, Pair, Scan, Network, NoticeQuestion, Notices, Licenses }
+private enum class Over { Nothing, Collectors, Pair, Scan, Network, Session, NoticeQuestion, Notices, Licenses }
 
 /** Every screen, and the ways between them. */
 @Composable
-fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, tapped: SessionToOpen?, onTapTaken: () -> Unit) {
+fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionTarget? = null, onTargetTaken: () -> Unit = {}) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val activity = LocalActivity.current
@@ -50,9 +55,17 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, tapped: SessionT
     val collectors by app.collectors.state.collectAsStateWithLifecycle()
     val pairing by app.pairing.state.collectAsStateWithLifecycle()
 
+    val views by app.views.state.collectAsStateWithLifecycle()
+    val details by app.session.state.collectAsStateWithLifecycle()
+
     var over by rememberSaveable { mutableStateOf(Over.Nothing) }
+    val look = rememberLook()
+    val behind = rememberSaveableStateHolder()
+    var opened by rememberSaveable(stateSaver = TargetSaver) { mutableStateOf<SessionTarget?>(null) }
+    val links = remember(context) {
+        LinkOpener(context) { link -> scope.launch { messages.showSnackbar(resources.getString(R.string.cannot_open, link)) } }
+    }
     var offered by rememberSaveable { mutableStateOf<String?>(null) }
-    var taps by rememberSaveable { mutableIntStateOf(0) }
     var isCameraRefused by rememberSaveable { mutableStateOf(false) }
 
     fun mayUseCamera() = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -72,24 +85,29 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, tapped: SessionT
                 offered = link
                 over = Over.Pair
             }
-            ReadLink.OtherVersion -> messages.showSnackbar(resources.getString(R.string.scan_other_version))
+            // Not in this effect, which the taken link ends.
+            ReadLink.OtherVersion -> scope.launch { messages.showSnackbar(resources.getString(R.string.scan_other_version)) }
             ReadLink.NotALink -> Unit
         }
     }
 
-    LaunchedEffect(tapped) {
-        if (tapped == null) return@LaunchedEffect
-        // It may have been removed meanwhile, and another app can send this too.
-        val collectorsNow = app.collectors.state.first { it.isLoaded }
-        if (collectorsNow[tapped.collector] != null) {
-            if (collectorsNow.shown?.fingerprint != tapped.collector) app.collectors.show(tapped.collector)
-            app.pairing.close()
-            offered = null
+    LaunchedEffect(target) {
+        if (target == null) return@LaunchedEffect
+        onTargetTaken()
+        app.pairing.close()
+        // Back leads to Now, wherever one was before.
+        look.reset()
+        opened = target
+        over = Over.Session
+    }
+    val shownTarget = opened.takeIf { over == Over.Session }
+    LaunchedEffect(shownTarget) { if (shownTarget != null) app.session.open(shownTarget) else app.session.close() }
+    // After a while away it opens on Now again.
+    AfterAWhile {
+        if (target == null && (over == Over.Nothing || over == Over.Session)) {
+            look.reset()
             over = Over.Nothing
-            taps++ // to Now, where Back leads from a session
-            // Here the details of tapped.sessionId open, once there are any (V2, item 4).
         }
-        onTapTaken() // last, as it ends this
     }
 
     val actions = object : PairActions {
@@ -116,6 +134,10 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, tapped: SessionT
         }
     }
 
+    // Back from the board: the search first, then to the place where the app opens.
+    BackHandler(enabled = over == Over.Nothing && (look.isSearching || look.place != Place.Now)) {
+        if (look.isSearching) look.search = null else look.place = Place.Now
+    }
     // While the token is stored there is nothing to go back to.
     BackHandler(enabled = over != Over.Nothing) {
         when (over) {
@@ -126,21 +148,49 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, tapped: SessionT
         }
     }
 
+    val shellActions = ShellActions(
+        onCollectors = { over = Over.Collectors },
+        onPair = { over = Over.Pair },
+        onScan = {
+            over = Over.Pair
+            openCamera()
+        },
+        onAllow = { over = Over.Network },
+        onOpen = {
+            opened = SessionTarget(it.id, board.collector?.fingerprint?.text)
+            over = Over.Session
+        },
+        onFold = { view, path, isFolded ->
+            scope.launch {
+                if (!app.views.change(view.id) { it.withCollapsed(path, isFolded) }) {
+                    messages.showSnackbar(resources.getString(R.string.view_not_kept))
+                }
+            }
+        },
+    )
+
     when (over) {
-        Over.Nothing -> key(taps) {
-            Shell(
-                board,
-                ShellActions(
-                    onCollectors = { over = Over.Collectors },
-                    onPair = { over = Over.Pair },
-                    onScan = {
-                        over = Over.Pair
-                        openCamera()
-                    },
-                    onAllow = { over = Over.Network },
-                ),
-                messages,
-            )
+        // Each place is where it was when one comes back to it.
+        Over.Nothing -> behind.SaveableStateProvider(Over.Nothing) {
+            CompositionLocalProvider(LocalLinks provides links) { Shell(board, shellActions, messages, views, look) }
+        }
+        Over.Session -> opened?.let { session ->
+            val other = collectors.all.find { it.fingerprint.text == session.collector }
+            CompositionLocalProvider(LocalLinks provides links) {
+                SessionScreen(
+                    board,
+                    details?.takeIf { it.target == session } ?: OpenSession(session),
+                    other?.name,
+                    SessionActions(
+                        onBack = { over = Over.Nothing },
+                        onLoadOlder = app.session::loadOlder,
+                        onTryAgain = app.session::tryAgain,
+                        onShowCollector = { if (other != null) scope.launch { app.collectors.show(other.fingerprint) } },
+                    ),
+                    banner = { board.collector?.let { LinkBanner(board, it.name, shellActions) } },
+                    messages = messages,
+                )
+            }
         }
         Over.Collectors -> CollectorsScreen(
             collectors,
@@ -205,5 +255,23 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, tapped: SessionT
     // Set by the system when it took the app away while it was on a screen of its own.
     LaunchedEffect(activity) { if (over == Over.Scan && !mayUseCamera()) over = Over.Pair }
 }
+
+private val TargetSaver = listSaver<SessionTarget?, String?>({ listOf(it?.sessionId, it?.collector) }) { (session, collector) ->
+    session?.let { SessionTarget(it, collector) }
+}
+
+/** Does it when the app comes back after a while in which one has forgotten where one was. */
+@Composable
+private fun AfterAWhile(work: () -> Unit) {
+    var leftAt by rememberSaveable { mutableLongStateOf(0) }
+    val latest by rememberUpdatedState(work)
+    LifecycleStartEffect(Unit) {
+        if (leftAt != 0L && System.currentTimeMillis() - leftAt > A_WHILE.inWholeMilliseconds) latest()
+        leftAt = 0
+        onStopOrDispose { leftAt = System.currentTimeMillis() }
+    }
+}
+
+private val A_WHILE = 10.minutes
 
 private fun PairingLink.toTarget() = PairingTarget(hosts.map { Address(it, port) }, fingerprint, name)

@@ -8,7 +8,6 @@ import java.io.File
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -90,16 +89,5 @@ class NoticeDeskTest {
         assertFalse(memory.inBackground.value)
         assertEquals("", memory.readTo(home))
         assertTrue(memory.wasOffered)
-    }
-
-    @Test
-    fun aTapSaysWhichSessionAndNothingOdd() {
-        assertEquals(SessionToOpen(home, "claude:1"), SessionToOpen.of(home.text, "claude:1"))
-        assertNull(SessionToOpen.of("home", "claude:1"))
-        assertNull(SessionToOpen.of(null, "claude:1"))
-        assertNull(SessionToOpen.of(home.text, null))
-        assertNull(SessionToOpen.of(home.text, ""))
-        assertNull(SessionToOpen.of(home.text, "claude:\n1"))
-        assertNull(SessionToOpen.of(home.text, "x".repeat(501)))
     }
 }

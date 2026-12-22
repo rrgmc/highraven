@@ -7,15 +7,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -26,15 +23,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -49,9 +42,11 @@ import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.Link
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.Trouble
+import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.SessionSearch
 import com.rangelreale.highraven.meaning.Texts
-import com.rangelreale.highraven.meaning.dependsOnMe
-import com.rangelreale.highraven.store.BoardData
+import com.rangelreale.highraven.meaning.View
+import com.rangelreale.highraven.meaning.Views
 import java.time.Instant
 import java.time.ZoneId
 
@@ -72,18 +67,27 @@ class ShellActions(
     val onScan: () -> Unit = {},
     /** To the permission for the local network. */
     val onAllow: () -> Unit = {},
+    val onOpen: (Session) -> Unit = {},
+    val onFold: (View, path: String, isFolded: Boolean) -> Unit = { _, _, _ -> },
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun Shell(state: BoardState, actions: ShellActions, messages: SnackbarHostState = remember { SnackbarHostState() }) {
-    var place by rememberSaveable { mutableStateOf(Place.Now) }
+internal fun Shell(
+    state: BoardState,
+    actions: ShellActions,
+    messages: SnackbarHostState = remember { SnackbarHostState() },
+    views: Views? = null,
+    look: Look = rememberLook(),
+) {
+    val place = look.place
+    val places = rememberSaveableStateHolder()
     val collector = state.collector
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
+                    if (look.isSearching) SearchField(look) else Column {
                         Text(stringResource(place.label))
                         if (collector?.isOneOfSeveral == true) {
                             Text(collector.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -91,7 +95,10 @@ internal fun Shell(state: BoardState, actions: ShellActions, messages: SnackbarH
                     }
                 },
                 actions = {
-                    if (collector != null) {
+                    if (collector != null && !look.isSearching) {
+                        IconButton(onClick = { look.search = "" }) {
+                            Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search))
+                        }
                         IconButton(onClick = actions.onCollectors) {
                             Icon(painterResource(R.drawable.ic_collectors), stringResource(R.string.collectors))
                         }
@@ -104,7 +111,7 @@ internal fun Shell(state: BoardState, actions: ShellActions, messages: SnackbarH
                 Place.entries.forEach {
                     NavigationBarItem(
                         selected = it == place,
-                        onClick = { place = it },
+                        onClick = { look.place = it },
                         icon = { Icon(painterResource(it.icon), contentDescription = null) },
                         label = { Text(stringResource(it.label)) },
                     )
@@ -118,40 +125,26 @@ internal fun Shell(state: BoardState, actions: ShellActions, messages: SnackbarH
             collector == null -> NotPaired(stringResource(place.notPaired), actions.onPair, Modifier.padding(padding))
             else -> Column(Modifier.padding(padding).fillMaxSize()) {
                 LinkBanner(state, collector.name, actions)
-                // Only a proof that the data arrives: the real Now and Views take their place (V2, item 4).
-                when {
-                    state.dataAt == null -> if (state.link !is Link.Trying) Text(stringResource(R.string.no_data), Modifier.padding(16.dp))
-                    place == Place.Now -> Counts(state.data)
-                    else -> Titles(state.data)
+                if (state.dataAt == null) {
+                    if (state.link !is Link.Trying) Text(stringResource(R.string.no_data), Modifier.padding(16.dp))
+                    return@Column
+                }
+                val search = remember(look.search) { SessionSearch(look.search.orEmpty()) }
+                places.SaveableStateProvider(place) {
+                    when (place) {
+                        Place.Now -> NowScreen(state, search, actions.onOpen)
+                        // Null for a moment, as the app starts.
+                        Place.Views -> if (views != null) ViewsScreen(state, views, search, actions.onOpen, actions.onFold)
+                    }
                 }
             }
         }
     }
 }
 
-@Composable
-private fun Counts(data: BoardData) {
-    val all = data.sessions.size
-    val mine = data.sessions.count { it.dependsOnMe }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(pluralStringResource(R.plurals.depend_on_you, mine, mine), style = MaterialTheme.typography.headlineSmall)
-        Text(pluralStringResource(R.plurals.sessions, all, all), style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-@Composable
-private fun Titles(data: BoardData) {
-    if (data.sessions.isEmpty()) Text(stringResource(R.string.no_sessions), Modifier.padding(16.dp))
-    LazyColumn {
-        items(data.sessions, key = { it.id }) {
-            ListItem(headlineContent = { Text(it.title) }, supportingContent = { Text(it.project) })
-        }
-    }
-}
-
 /** What stands between the board and the collector, and what helps. Nothing while they are connected. */
 @Composable
-private fun LinkBanner(state: BoardState, name: String, actions: ShellActions) {
+internal fun LinkBanner(state: BoardState, name: String, actions: ShellActions) {
     val now = Instant.now()
     fun at(time: Instant) = Texts.moment(time, now, ZoneId.systemDefault())
     val words = when (val link = state.link) {

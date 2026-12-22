@@ -1,0 +1,87 @@
+package com.rangelreale.highraven.ui
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import com.rangelreale.highraven.R
+
+/** Where one is on the board, and what one looks for there. It stays when the device is turned. */
+internal class Look(place: Place = Place.Now, search: String? = null) {
+    var place by mutableStateOf(place)
+
+    /** As it is typed, for both places. Null while there is no search. */
+    var search by mutableStateOf(search)
+
+    val isSearching: Boolean get() = search != null
+
+    fun reset() {
+        place = Place.Now
+        search = null
+    }
+
+    companion object {
+        val Saver = listSaver<Look, String?>({ listOf(it.place.name, it.search) }) { (place, search) ->
+            Look(Place.entries.find { it.name == place } ?: Place.Now, search)
+        }
+    }
+}
+
+@Composable
+internal fun rememberLook(): Look = rememberSaveable(saver = Look.Saver) { Look() }
+
+/** In place of the title, for as long as one searches. */
+@Composable
+internal fun SearchField(look: Look) {
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalFocusManager.current
+    val none = Color.Transparent
+    TextField(
+        look.search.orEmpty(),
+        { look.search = it },
+        Modifier.fillMaxWidth().focusRequester(focus),
+        textStyle = MaterialTheme.typography.bodyLarge,
+        placeholder = { Text(stringResource(R.string.search_hint), maxLines = 1) },
+        leadingIcon = {
+            IconButton({ look.search = null }) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.search_close)) }
+        },
+        trailingIcon = {
+            if (!look.search.isNullOrEmpty()) {
+                IconButton({ look.search = "" }) { Icon(painterResource(R.drawable.ic_clear), stringResource(R.string.search_clear)) }
+            }
+        },
+        singleLine = true,
+        // No learning from what is typed: it can be the title of a session.
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions { keyboard.clearFocus() },
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = none,
+            unfocusedContainerColor = none,
+            focusedIndicatorColor = none,
+            unfocusedIndicatorColor = none,
+        ),
+    )
+    // Not when it comes back with something in it, as after the device was turned.
+    LaunchedEffect(Unit) { if (look.search.isNullOrEmpty()) focus.requestFocus() }
+}

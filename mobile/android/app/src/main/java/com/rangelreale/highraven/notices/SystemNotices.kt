@@ -55,7 +55,7 @@ class SystemNotices(private val context: Context) {
     fun show(collector: Fingerprint, notice: Notice) {
         val channel = if (isAboutPulls(notice.kind)) PULLS else WAITS
         val body = NoticeText.body(notice)
-        val open = if (notice.sessionId.isEmpty()) toApp() else SessionToOpen(collector, notice.sessionId).toIntent(context)
+        val open = if (notice.sessionId.isEmpty()) toApp() else MainActivity.openSession(context, collector, notice.sessionId)
         val notification = basic(channel)
             .setContentTitle(NoticeText.title(notice))
             .setContentText(body)

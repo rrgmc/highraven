@@ -40,7 +40,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- highraven:pair?… from the device's own camera. It has no "//", so no host and no path. -->
+            <!-- highraven:pair?… from the device's own camera, and highraven:session/… from ntfy's
+                 messages. They have no "//", so no host and no path. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -48,6 +49,9 @@
                 <data
                     android:scheme="highraven"
                     android:sspPrefix="pair?" />
+                <data
+                    android:scheme="highraven"
+                    android:sspPrefix="session/" />
             </intent-filter>
         </activity>
 

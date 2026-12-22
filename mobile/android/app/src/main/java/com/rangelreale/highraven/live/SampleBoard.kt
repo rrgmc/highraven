@@ -15,10 +15,22 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class SampleBoard(start: BoardState = connected) : Board {
     override val state = MutableStateFlow(start)
     override val notices: Flow<CollectorNotice> = MutableSharedFlow()
+    override val activity = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+
+    /** What [history] and [session] answer. */
+    @Volatile
+    var histories: (sessionId: String, before: String) -> SessionHistory? = { _, _ -> SessionHistory(ActivityPage()) }
+
+    @Volatile
+    var sessions: (sessionId: String) -> FoundSession = { id ->
+        state.value.data.sessions.find { it.id == id }?.let(FoundSession::Here) ?: FoundSession.Unknown
+    }
 
     override fun tryNow() = Unit
 
-    override suspend fun history(sessionId: String, before: String) = SessionHistory(ActivityPage())
+    override suspend fun history(sessionId: String, before: String) = histories(sessionId, before)
+
+    override suspend fun session(sessionId: String) = sessions(sessionId)
 
     companion object {
         /** When [connected] is. */
@@ -26,14 +38,14 @@ class SampleBoard(start: BoardState = connected) : Board {
 
         private val home = ShownCollector(checkNotNull(Fingerprint.fromText("0123456789abcdef".repeat(4))), "Home")
 
-        private val sessions = sessionsFrom(
+        private val some = sessionsFrom(
             checkNotNull(
                 jsonObjectOf(
                     """
                     {"sessions": [
                       {"id": "claude:1", "agent": "claude", "machine": "laptop", "project": "example/shop",
                        "title": "Add a search field", "state": "needs_input", "state_since": "2026-12-01T11:52:00Z",
-                       "needs": {"reason": "question", "question": "Should the search also look in old orders?"},
+                       "needs": {"reason": "question", "message": "Should the search also look in old orders?"},
                        "last_event_at": "2026-12-01T11:52:00Z"},
                       {"id": "claude:2", "agent": "claude", "machine": "desk", "project": "example/shop",
                        "title": "Speed up the tests", "state": "working", "state_since": "2026-12-01T11:58:00Z",
@@ -48,7 +60,7 @@ class SampleBoard(start: BoardState = connected) : Board {
             ),
         )
 
-        val connected = BoardState(home, Link.Connected, BoardData(sessions), now, isLoaded = true)
+        val connected = BoardState(home, Link.Connected, BoardData(some), now, isLoaded = true)
         val notPaired = BoardState(isLoaded = true)
 
         /** The same board, as it shows while something is in the way. */

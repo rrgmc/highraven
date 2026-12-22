@@ -15,6 +15,7 @@ import com.rangelreale.highraven.store.CollectorList
 import com.rangelreale.highraven.store.KeystoreKeys
 import com.rangelreale.highraven.store.LastCopies
 import com.rangelreale.highraven.store.TokenSeal
+import com.rangelreale.highraven.store.ViewList
 import com.rangelreale.highraven.system.LocalNetwork
 import com.rangelreale.highraven.system.hasNetwork
 import com.rangelreale.highraven.system.networkChanges
@@ -53,6 +54,10 @@ class HighRaven : Application() {
         private set
     lateinit var notices: Notices
         private set
+    lateinit var views: ViewList
+        private set
+    lateinit var session: SessionDesk
+        private set
     private lateinit var copies: LastCopies
 
     override fun onCreate() {
@@ -68,6 +73,9 @@ class HighRaven : Application() {
             this, scope, folder.resolve("notices.json"), collectors, board, networkChanges(this), { hasNetwork(this) }, localNetwork::mayReach,
         )
         notices.follow()
+        views = ViewList(folder.resolve("views.json"), getString(R.string.view_by_project))
+        session = SessionDesk(scope, board)
+        scope.launch { views.load() }
         scope.launch {
             collectors.load()
             withContext(Dispatchers.IO) { copies.sweep() }

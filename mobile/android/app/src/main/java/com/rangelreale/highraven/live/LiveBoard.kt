@@ -87,6 +87,9 @@ class LiveBoard(
         MutableSharedFlow<CollectorNotice>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     override val notices: Flow<CollectorNotice> = news
 
+    private val happened = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    override val activity: Flow<Unit> = happened
+
     private val isLookedAt = MutableStateFlow(false)
 
     // One thread at a time, so what is below needs no lock.
@@ -138,6 +141,16 @@ class LiveBoard(
         val path = listOf("sessions", sessionId, "history")
         val answer = now.client.send("GET", now.address, path, query, token = now.token, limit = timing.answer)
         return (answer as? Answer.Ok)?.let { SessionHistory.fromJson(it.json) }
+    }
+
+    override suspend fun session(sessionId: String): FoundSession {
+        val now = connection ?: return FoundSession.NoAnswer
+        val answer = now.client.send("GET", now.address, listOf("sessions", sessionId), token = now.token, limit = timing.answer)
+        return when {
+            answer is Answer.Ok -> FoundSession.Here(Session.fromJson(answer.json))
+            answer is Answer.Refused && answer.status == 404 -> FoundSession.Unknown
+            else -> FoundSession.NoAnswer
+        }
     }
 
     private suspend fun show(collectors: Collectors, looks: Boolean) {
@@ -281,8 +294,9 @@ class LiveBoard(
                 StreamEvent.Removed -> throw Lost(noMore("removed"))
                 is StreamEvent.Moved -> throw Lost(noMore("moved", change.primary))
                 is StreamEvent.Noticed -> news.tryEmit(CollectorNotice(collector.fingerprint, change.notice))
-                // Nothing here uses them yet.
-                StreamEvent.ActivityChanged, StreamEvent.ForgeAccessChanged -> Unit
+                StreamEvent.ActivityChanged -> happened.tryEmit(Unit)
+                // Nothing here uses it yet.
+                StreamEvent.ForgeAccessChanged -> Unit
                 else -> if (loading?.isActive == true) meanwhile += change else apply(change)
             }
         }
