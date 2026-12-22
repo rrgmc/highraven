@@ -78,9 +78,11 @@ private fun SessionsForm(
     settings: SessionListSettings,
     onChange: ((SessionListSettings) -> SessionListSettings) -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
-    Reading(Modifier.weight(1f)) {
-        FilterFields(state, settings.filter) { how -> onChange { it.copy(filter = how(it.filter)) } }
-        FormSection(stringResource(R.string.form_view)) {
+    val filters = filterTabs(state, settings.filter, { how -> onChange { it.copy(filter = how(it.filter)) } }) {
+        SwitchRow(stringResource(R.string.form_archived), settings.archived) { isOn -> onChange { it.copy(archived = isOn) } }
+    }
+    val view = FormTab(R.string.form_view) {
+        Column {
             GroupLevels(settings.group) { depth, level -> onChange { it.copy(group = withLevel(it.group, depth, level)) } }
             ChoiceRow(stringResource(R.string.form_order), SessionOrder.entries, settings.order, { stringResource(nameOf(it)) }) { order ->
                 onChange { it.copy(order = order) }
@@ -97,10 +99,11 @@ private fun SessionsForm(
             SwitchRow(stringResource(R.string.form_summaries), settings.summaries) { isOn -> onChange { it.copy(summaries = isOn) } }
             SwitchRow(stringResource(R.string.form_repositories), settings.repositories) { isOn -> onChange { it.copy(repositories = isOn) } }
             SwitchRow(stringResource(R.string.form_pulls), settings.pulls) { isOn -> onChange { it.copy(pulls = isOn) } }
-            SwitchRow(stringResource(R.string.form_ended), settings.ended) { isOn -> onChange { it.copy(ended = isOn) } }
-            SwitchRow(stringResource(R.string.form_archived), settings.archived) { isOn -> onChange { it.copy(archived = isOn) } }
+            SwitchRow(stringResource(R.string.form_context), settings.context) { isOn -> onChange { it.copy(context = isOn) } }
+            SwitchRow(stringResource(R.string.form_times), settings.times) { isOn -> onChange { it.copy(times = isOn) } }
         }
     }
+    FormTabs(filters + view, Modifier.weight(1f))
     WhatShows(state, settings)
 }
 

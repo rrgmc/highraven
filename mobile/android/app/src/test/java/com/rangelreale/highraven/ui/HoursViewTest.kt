@@ -106,6 +106,9 @@ class HoursViewTest {
     private fun text(text: String) = compose.onNodeWithText(text, substring = true, useUnmergedTree = true)
     private fun none(text: String) = compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
     private fun button(name: String) = compose.onNodeWithContentDescription(name)
+    private fun formTab(name: String) =
+        compose.onNode(hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performScrollTo()
+
     private fun row(text: String) = compose.onNode(hasText(text) and hasClickAction()).performScrollTo()
     private fun tab(name: String) = compose.onNode(hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
 
@@ -347,11 +350,14 @@ class HoursViewTest {
         show()
         button("Filter and time").performClick()
         compose.onNodeWithText("Today: 1 h 30 min worked").assertIsDisplayed()
+        formTab("Project and machine").performClick()
         row("desk").performClick()
         assertEquals(listOf("desk"), settings.filter.machine.include)
+        formTab("View").performClick()
         row("Show the machine").assertIsOff().performClick()
         assertTrue(settings.showsMachine)
 
+        formTab("Time").performClick()
         row("Longest wait").assertIsNotEnabled()
         choose("Count", "Working and waiting for my answer")
         assertTrue(settings.count.waiting)

@@ -178,7 +178,9 @@
 
     <!-- The form of a view. Its words are those of the desktop -->
     <string name="form_sessions">Filter and groups</string>
-    <string name="form_filter">Filter</string>
+    <string name="form_state">State</string>
+    <string name="form_place">Project and machine</string>
+    <string name="form_filtered">Filters by something here</string>
     <string name="form_filter_hint">Tap a value to show only its sessions. Tap it again to leave them out.</string>
     <string name="form_none_yet">none yet</string>
     <string name="form_gone">With a broken outline: no session has it now.</string>
@@ -197,7 +199,8 @@
     <string name="form_summaries">Show summaries</string>
     <string name="form_repositories">Show repositories and branches</string>
     <string name="form_pulls">Show pull requests and checks</string>
-    <string name="form_ended">Show ended sessions</string>
+    <string name="form_context">Show the context size</string>
+    <string name="form_times">Show the last activity</string>
     <string name="form_archived">Show archived sessions</string>
     <string name="form_choose">Choose another</string>
     <plurals name="form_shows">
