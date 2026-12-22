@@ -268,11 +268,19 @@ void PairedListTest::losesNoChangeOfAnother()
             const PairedList list(*m_paths);
             for (int i = 0; i < 5; ++i) {
                 QString error;
-                const bool done = list.change(
-                    [&](PairedList::Content &content) {
-                        content.add(made(u"%1-%2"_s.arg(writer).arg(i)));
-                    },
-                    &error);
+                bool done = false;
+                // A change waits 5 s for the others, which is too short while the disk is stalled:
+                // it says so, and is made again. Less than the 30 s after which QLockFile takes a
+                // lock that was left behind, so that one still fails this.
+                for (int attempt = 0; !done && attempt < 4; ++attempt) {
+                    done = list.change(
+                        [&](PairedList::Content &content) {
+                            content.add(made(u"%1-%2"_s.arg(writer).arg(i)));
+                        },
+                        &error);
+                    if (!done && !error.contains("in use"_L1))
+                        break;
+                }
                 if (!done)
                     failed.append(error);
             }

@@ -131,7 +131,7 @@ void HoursPanel::setSettings(const QJsonObject &settings)
     m_settings = FilterSettings::fromJson(settings);
     if (!m_settings.count) // saved before M19
         m_settings.count.emplace();
-    m_model->setFilter(m_settings.filter);
+    applyFilter();
     m_model->setCount(*m_settings.count);
     showDay();
     m_delegate->setColumns(m_settings.columns);
@@ -141,7 +141,7 @@ void HoursPanel::setSettings(const QJsonObject &settings)
 
 DataPanel::Message HoursPanel::emptyMessage() const
 {
-    if (m_settings.filter.isEmpty())
+    if (wholeFilter().isEmpty())
         return {tr("Nothing happened on this day"), {}, false};
     return {};
 }

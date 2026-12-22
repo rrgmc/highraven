@@ -157,6 +157,14 @@ void draw(QPainter *p, Icon which)
     case Icon::Resume:
         p->drawPolygon(line({{4.6, 3}, {12.8, 8}, {4.6, 13}}));
         break;
+    case Icon::Category: // a tag
+        p->drawPolygon(line({{2.6, 2.6}, {8, 2.6}, {13.6, 8.2}, {8.2, 13.6}, {2.6, 8}}));
+        dot(p, QPointF(5.6, 5.6), 1.1);
+        break;
+    case Icon::Status: // a light
+        p->drawEllipse(QPointF(8, 8), 5.4, 5.4);
+        dot(p, QPointF(8, 8), 2.2);
+        break;
     case Icon::Pin: // a push pin
         p->drawLine(QPointF(5.4, 2.2), QPointF(10.6, 2.2));
         p->drawPolygon(

@@ -3,6 +3,7 @@
 #include "paired/CollectorLink.h"
 #include "paired/CollectorSearch.h"
 #include "paired/PairedList.h"
+#include "platform/core/Pace.h"
 #include "protocol/EventStreamParser.h"
 
 #include <QDateTime>
@@ -10,6 +11,7 @@
 #include <QPointer>
 #include <QTimer>
 
+#include <algorithm>
 #include <chrono>
 #include <memory>
 #include <optional>
@@ -35,17 +37,18 @@ public:
         CollectorLink::Timing link = {};
         // Between two tries at the stream while the primary answers: from the first to the
         // longest, doubling.
-        std::chrono::milliseconds firstPause = std::chrono::seconds(2);
-        std::chrono::milliseconds longestPause = std::chrono::seconds(30);
+        std::chrono::milliseconds firstPause = paced(std::chrono::seconds(2));
+        std::chrono::milliseconds longestPause = paced(std::chrono::seconds(30));
         // A collector begins its answer at once, and then writes every 25 s at least.
         std::chrono::milliseconds firstAnswer = std::chrono::seconds(5);
         std::chrono::milliseconds silence = std::chrono::seconds(60);
         // How often the list of collectors is looked at for a change.
-        std::chrono::milliseconds lookAtList = std::chrono::seconds(5);
+        std::chrono::milliseconds lookAtList = paced(std::chrono::seconds(5));
         // How long a token that the primary took back waits for a newer one in the list: the
         // machine writes that only after the primary has given it, and has ended the streams of the
         // one before.
-        std::chrono::milliseconds newerToken = std::chrono::seconds(15);
+        std::chrono::milliseconds newerToken = std::max<std::chrono::milliseconds>(
+            std::chrono::seconds(5), paced(std::chrono::seconds(15)));
     };
 
     enum class State {

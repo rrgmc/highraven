@@ -1,0 +1,1 @@
+- Session lists are grouped by project alone, unless you chose other groups. The machine shows on each session's line.

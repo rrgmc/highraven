@@ -4,9 +4,11 @@
 #include "ui/NotificationsButton.h"
 #include "ui/dashboard/DashboardDialog.h"
 #include "ui/dashboard/DashboardFiles.h"
+#include "ui/dashboard/DashboardFilterDialog.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/LayoutEditor.h"
 #include "ui/dashboard/PanelTypeList.h"
+#include "ui/data/Texts.h"
 #include "ui/layout/LockState.h"
 #include "ui/layout/Presets.h"
 #include "ui/style/Icons.h"
@@ -49,6 +51,9 @@ DashboardActions::DashboardActions(const DashboardServices &services, QWidget *w
     m_redo->setIcon(icons::icon(icons::Icon::Redo));
     m_maximise = add(tr("Maximise Panel"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M),
                      &DashboardActions::toggleMaximised);
+    m_filter = add(tr("Dashboard Filter..."), {}, &DashboardActions::editFilter);
+    m_filter->setObjectName(QStringLiteral("dashboardFilter"));
+    m_filter->setVisible(services.data);
     m_details = add(tr("Edit Dashboard..."), {}, &DashboardActions::editDetails);
     m_export = add(tr("Export..."), {}, &DashboardActions::exportToFile);
 
@@ -71,6 +76,7 @@ DashboardActions::DashboardActions(const DashboardServices &services, QWidget *w
             update();
     };
     connect(&services.store, &DashboardStore::layoutChanged, this, changed);
+    connect(&services.store, &DashboardStore::filterChanged, this, changed);
     connect(&services.locks, &LockState::changed, this, changed);
     update();
 }
@@ -110,6 +116,7 @@ void DashboardActions::fillDashboardMenu(QMenu *menu) const
     menu->addMenu(m_layouts);
     menu->addSeparator();
     menu->addAction(m_maximise);
+    menu->addAction(m_filter);
 }
 
 QWidget *DashboardActions::makeButtons(QWidget *parent)
@@ -144,6 +151,8 @@ QWidget *DashboardActions::makeButtons(QWidget *parent)
     editing->addWidget(toolButton(m_undo, QStringLiteral("undoButton"), m_editButtons));
     editing->addWidget(toolButton(m_redo, QStringLiteral("redoButton"), m_editButtons));
     layout->addWidget(m_editButtons);
+    if (m_services.data)
+        layout->addWidget(toolButton(m_filter, QStringLiteral("dashboardFilterButton"), row));
     layout->addWidget(toolButton(m_edit, QStringLiteral("lockButton"), row));
     update();
     return row;
@@ -167,6 +176,13 @@ void DashboardActions::update()
     m_maximise->setEnabled(m_page);
     m_maximise->setText(m_page && m_page->isMaximised() ? tr("Restore Panel")
                                                         : tr("Maximise Panel"));
+    const Dashboard *shown = m_page ? m_services.store.find(dashboard) : nullptr;
+    const SessionFilter filter = SessionFilter::fromJson(shown ? shown->filter : QJsonObject());
+    m_filter->setEnabled(m_page);
+    m_filter->setIcon(icons::icon(filter.isEmpty() ? icons::Icon::Filter : icons::Icon::FilterOn));
+    m_filter->setToolTip(filter.isEmpty()
+                             ? tr("Filter every panel of this dashboard")
+                             : tr("Filter of this dashboard: %1").arg(texts::filter(filter)));
     m_details->setEnabled(m_page);
     m_export->setEnabled(m_page);
     if (m_editButtons)
@@ -219,6 +235,13 @@ void DashboardActions::editDetails()
 {
     if (m_page)
         DashboardDialog::edit(m_services.store, m_page->dashboard(), m_window);
+}
+
+void DashboardActions::editFilter()
+{
+    if (m_page && m_services.data)
+        DashboardFilterDialog::edit(m_services.store, m_page->dashboard(), *m_services.data,
+                                    m_window);
 }
 
 void DashboardActions::exportToFile()

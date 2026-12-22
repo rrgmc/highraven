@@ -10,6 +10,8 @@
 #include "ui/layout/LockState.h"
 
 #include <QColor>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QLabel>
 #include <QPointer>
 #include <QPushButton>
@@ -81,6 +83,35 @@ private slots:
         QCOMPARE(FakePanel::made, 1);
         QCOMPARE(panel({0}), a);
         QCOMPARE(panel({2}), b);
+    }
+
+    // Each panel is told of the dashboard's filter, also a new one, and no panel is made again or
+    // changes what it saves. The filter is kept in the dashboard's file.
+    void filterOfTheDashboard()
+    {
+        show(splitOf({panelCell("a"), panelCell("b")}));
+        FakePanel *a = panel({0});
+        QVERIFY(a->ofDashboard.isEmpty());
+        FakePanel::made = 0;
+        const QJsonObject filter{{"project", QJsonObject{{"include", QJsonArray{"shop"}}}},
+                                 {"later", 1}};
+        store->setFilter(id, filter);
+        QCOMPARE(a->ofDashboard, filter);
+        QCOMPARE(panel({1})->ofDashboard, filter);
+        QCOMPARE(panel({0}), a);
+        QCOMPARE(FakePanel::made, 0);
+        QVERIFY(a->settings().isEmpty() && a->saved().isEmpty());
+        QVERIFY(!store->canUndo(id));
+
+        editor->cellCommand(id, {0}, LayoutEditor::CellCommand::Duplicate);
+        QCOMPARE(panel({1})->ofDashboard, filter);
+
+        QVERIFY(store->flush());
+        DashboardStore next(folder->path());
+        next.load();
+        QCOMPARE(next.find(id)->filter, filter);
+        next.setFilter(id, {});
+        QVERIFY(!dashboardToJson(*next.find(id)).contains("filter"));
     }
 
     // A change lasts as long as the program, and a start shows what was saved.

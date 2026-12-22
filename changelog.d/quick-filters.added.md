@@ -1,0 +1,2 @@
+- Quick filters in the toolbar: choose projects, machines, accounts, categories or statuses to narrow every panel at once. They change nothing in the panels' own filters, and end when High Raven closes.
+- A dashboard can have a filter of its own, for all of its panels: the funnel beside the lock. A panel can do without it.

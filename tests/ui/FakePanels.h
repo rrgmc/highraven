@@ -40,6 +40,14 @@ public:
         emit countsChanged();
     }
 
+    void setOuterFilters(const QJsonObject &dashboard, const QJsonObject &quick) override
+    {
+        ofDashboard = dashboard;
+        ofToolbar = quick;
+    }
+
+    QJsonObject ofDashboard;
+    QJsonObject ofToolbar;
     int timesSet = 0;
     static inline int made = 0;
 

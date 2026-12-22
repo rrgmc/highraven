@@ -1,0 +1,1 @@
+- The standard dashboard has no Notifications panel any more: the bell shows them. Dashboards that you have stay as they are.

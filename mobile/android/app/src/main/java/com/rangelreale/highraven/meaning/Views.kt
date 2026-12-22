@@ -37,7 +37,7 @@ enum class SessionOrder(
 data class SessionListSettings(
     val filter: SessionFilter = SessionFilter(),
     /** Outermost first. */
-    val group: List<GroupLevel> = listOf(GroupLevel.Project, GroupLevel.Machine),
+    val group: List<GroupLevel> = listOf(GroupLevel.Project),
     val order: SessionOrder = SessionOrder.NeedsInput,
     /** The oldest first, or Z to A. Kept with an order that cannot go the other way. */
     val reversed: Boolean = false,

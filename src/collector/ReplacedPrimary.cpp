@@ -53,6 +53,7 @@ ReplacedPrimary::ReplacedPrimary(const AppPaths &paths,
       m_search(paths)
 {
     m_search.setWait(m_timing.link.searchFor);
+    m_search.setPauses(m_timing.link.firstSearchPause, m_timing.link.lastSearchPause);
     m_next.setSingleShot(true);
     m_next.callOnTimeout(this, [this] {
         if (!m_link)

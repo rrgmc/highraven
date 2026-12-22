@@ -55,6 +55,14 @@ public:
     virtual void setSaved(const QJsonObject &settings) { m_saved = settings; }
     QJsonObject saved() const { return m_saved; }
 
+    // The filters around the panel, in the format of a filter in the settings: the dashboard's, and
+    // the quick filters of the toolbar. They narrow what it shows and are no part of settings().
+    // Called before the first show, and when one of them changes. Not for a panel that is on no
+    // dashboard.
+    virtual void setOuterFilters(const QJsonObject & /*dashboard*/, const QJsonObject & /*quick*/)
+    {
+    }
+
     // A few words for the header, such as "3 running". Empty for none.
     virtual QString counts() const { return {}; }
 
