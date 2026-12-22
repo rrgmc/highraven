@@ -62,8 +62,8 @@ public:
         : TestServer(Config(), timing, timeZone, limits, port, key, notices)
     {
     }
-    explicit TestServer(const Config &config)
-        : TestServer(config, {}, QTimeZone::UTC, {}, 0, identity(), {})
+    explicit TestServer(const Config &config, const QTimeZone &timeZone = QTimeZone::UTC)
+        : TestServer(config, {}, timeZone, {}, 0, identity(), {})
     {
     }
 
