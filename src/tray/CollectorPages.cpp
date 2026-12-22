@@ -203,14 +203,14 @@ void CollectorPages::addNotifications()
     m_phones = new QComboBox(page);
     m_phones->setObjectName(u"phones"_s);
     m_phones->addItems({tr("always"), tr("only when I am away")});
-    form->addRow(tr("Send it to &phones:"), m_phones);
+    form->addRow(tr("Send it to &phones and ntfy:"), m_phones);
     m_awayAfter = addTime(u"awayAfter"_s, tr("Away when no computer is &used for:"));
 
     m_ntfy = new QLineEdit(page);
     m_ntfy->setObjectName(u"ntfy"_s);
     m_ntfy->setPlaceholderText(u"https://ntfy.example/topic"_s);
     m_ntfy->setToolTip(tr("The address of an ntfy topic, for a phone. Empty sends nothing there."));
-    form->addRow(tr("Send it to n&tfy too:"), m_ntfy);
+    form->addRow(tr("Address for n&tfy:"), m_ntfy);
     m_ntfyToken = new QLineEdit(page);
     m_ntfyToken->setObjectName(u"ntfyToken"_s);
     m_ntfyToken->setEchoMode(QLineEdit::Password);
