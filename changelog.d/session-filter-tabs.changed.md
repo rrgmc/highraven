@@ -1,0 +1,2 @@
+- The filter window of a panel has tabs: State, Project and machine, View, and Time for the hours. A tab with a filter is marked. The Android app has the same tabs.
+- In filters and narrow lists, a status has a square and a state a circle, so that the two are told apart.
