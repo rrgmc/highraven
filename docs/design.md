@@ -245,7 +245,7 @@ Both may decide that the same session needs me.
 
 ### The toolbar
 
-Under the tabs, every window has a second row: **Pause Updates** (or Resume), **Accounts** and, while the tray is used, **Settings**, then the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. On macOS its buttons show only their icons, as the title bar's do; the names are their tooltips.
+Under the tabs, every window has a second row: **Pause Updates** (or Resume), **Accounts** and, while the tray is used, **Settings**, then the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. Its buttons have a border and a face, also without the mouse over them, and one with a filter chosen stays down in the highlight colour. On macOS they look as the title bar's do and show only their icons; the names are their tooltips.
 
 ### Quick filters
 
