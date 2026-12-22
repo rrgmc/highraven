@@ -263,13 +263,14 @@ void SettingsCopyTest::keepsWhatItIsTooOldToKnow()
     QVERIFY2(config, qPrintable(error));
     QCOMPARE(config->rules.stuck, 1h);
     QCOMPARE(fileOf(server)["rules"_L1]["wander_off"_L1].toString(), u"3m"_s);
-    // A primary refuses them.
-    const QJsonObject file = fileOf(server);
-    QJsonObject primary = file;
+    QCOMPARE(CollectorConfig::warnings(fileOf(server)), QStringList());
+    // A primary's own file says that it has them.
+    QJsonObject primary = fileOf(server);
     primary.remove("role"_L1);
     primary.remove("primary"_L1);
-    QVERIFY(!CollectorConfig::fromJson(server.paths, primary, error));
-    QVERIFY2(error.contains("wander_off"_L1), qPrintable(error));
+    QVERIFY2(CollectorConfig::fromJson(server.paths, primary, error), qPrintable(error));
+    const QString warnings = CollectorConfig::warnings(primary).join(u' ');
+    QVERIFY2(warnings.contains("wander_off"_L1), qPrintable(warnings));
 }
 
 // An entry that another computer added on the primary is asked with the same care here.

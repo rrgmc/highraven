@@ -11,6 +11,8 @@
 #include <QNetworkReply>
 #include <QUrl>
 
+#include <algorithm>
+
 namespace highraven
 {
 
@@ -22,12 +24,19 @@ namespace
 // More than this many at once help nobody, and a server that is away must not pile them up.
 constexpr qsizetype kMaxWaiting = 64;
 
+// Its answer is the message once more, and is not read. A server could send one without an end.
+constexpr qint64 kMaxAnswer = 64 * 1024;
+
 } // namespace
 
 Ntfy::Ntfy(NtfyAddress address, std::chrono::milliseconds limit, QObject *parent)
     : QObject(parent), m_address(std::move(address)), m_limit(limit)
 {
     m_network.setProxy(QNetworkProxy::NoProxy);
+    if (!isToken(m_address.token)) {
+        qWarning("ntfy: the token has a space or an odd character in it, so it is left out");
+        m_address.token.clear();
+    }
     if (!m_address.token.isEmpty() && m_address.server.scheme() == "http"_L1 &&
         !QHostAddress(m_address.server.host()).isLoopback())
         qWarning("ntfy: the address is plain HTTP, so anybody on the way can read its token");
@@ -40,6 +49,11 @@ Ntfy::~Ntfy()
         m_reply->abort();
         delete m_reply;
     }
+}
+
+bool Ntfy::isToken(const QString &text)
+{
+    return std::ranges::all_of(text, [](QChar c) { return c > u' ' && c < u'\x7f'; });
 }
 
 QJsonObject Ntfy::message(const Notice &notice, const QString &topic, Tap tap)
@@ -83,6 +97,10 @@ void Ntfy::next()
     m_reply = m_network.post(
         request,
         QJsonDocument(message(notice, m_address.topic, tap)).toJson(QJsonDocument::Compact));
+    connect(m_reply, &QNetworkReply::readyRead, m_reply, [reply = m_reply.data()] {
+        if (reply->bytesAvailable() > kMaxAnswer)
+            reply->abort(); // it was taken or not: the status is there
+    });
     connect(
         m_reply, &QNetworkReply::finished, this, [this, reply = m_reply.data(), id = notice.id] {
             m_reply = nullptr;

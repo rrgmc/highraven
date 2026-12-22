@@ -132,6 +132,11 @@ InstanceLock::Result Collector::start()
     if (!config)
         return fail();
     m_ecAppLog.start(config->ecapplog, u"highraven-collector"_s, u"collector"_s);
+    if (const auto file = CollectorConfig::read(m_paths, m_error)) {
+        const QStringList warnings = CollectorConfig::warnings(*file);
+        for (const QString &warning : warnings)
+            qWarning("%s", qPrintable(warning));
+    }
     try {
         open(*config);
     } catch (const StoreError &error) {

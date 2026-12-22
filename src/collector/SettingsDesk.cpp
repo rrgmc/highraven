@@ -1,6 +1,7 @@
 #include "collector/SettingsDesk.h"
 
 #include "collector/Board.h"
+#include "collector/Ntfy.h"
 #include "platform/core/PrivateFiles.h"
 #include "platform/core/PrivateWrite.h"
 
@@ -140,6 +141,9 @@ SharedSettings SettingsDesk::changeShared(const QJsonObject &body)
     if (body.contains("ntfy"_L1)) {
         const QJsonObject ntfy = objectIn(body, "ntfy"_L1);
         const bool keepsToken = !ntfy.contains("token"_L1);
+        if (!keepsToken &&
+            (!ntfy["token"_L1].isString() || !Ntfy::isToken(ntfy["token"_L1].toString().trimmed())))
+            refuse(u"the \"token\" of \"ntfy\" has a space or an odd character in it"_s);
         const auto address = NtfyAddress::fromJson(
             over({{"address"_L1, before.ntfy.address()}, {"token"_L1, before.ntfy.token}}, ntfy),
             error);
