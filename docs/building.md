@@ -1,0 +1,56 @@
+# Building High Raven
+
+To use High Raven, [install a release](install.md) instead. To work on it, read the [design](design.md) first, then the current step in the [milestones](milestones.md).
+
+## The desktop apps and the collector
+
+They need CMake 3.25, a C++20 compiler (Visual Studio 2022, Xcode, or gcc) and [uv](https://docs.astral.sh/uv/), which the setup script uses to download Qt 6.10.3 into `$QT_ROOT`, or else into `.qt/`.
+
+```sh
+scripts/setup.sh        # on Windows: powershell -File scripts/setup.ps1
+cmake --preset macos    # or windows, linux
+cmake --build --preset macos
+ctest --preset macos
+```
+
+With [go-task](https://taskfile.dev), `task test` does all of it, and `task run` starts a test copy that keeps its files in the build folder. `task linux` builds and tests in a Linux container, and `task linux-package` makes the Linux archives in one.
+
+## The Android app
+
+It is in `mobile/android`, and shows the sessions of a collector that it is paired with, their details, and its notifications. It needs a JDK, 21 as in CI, with `JAVA_HOME` set to it, and the Android SDK, from Android Studio or its command line tools. `task android` tests, checks and builds it, and finds the SDK where Android Studio puts it. Without go-task, set `ANDROID_HOME`, or `sdk.dir` in `mobile/android/local.properties`, and run this in `mobile/android`:
+
+```sh
+./gradlew testDebugUnitTest lintDebug assembleDebug
+```
+
+The APK is then `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Making the installers
+
+`task package` makes the one of the system it runs on, in `build/<preset>`: on Windows with [NSIS](https://nsis.sourceforge.io) 3, on macOS with nothing more. On Linux it is the same as `task linux-package`, which needs only Docker and works on every system. A release makes all of them when a tag such as `v1.2.3` is pushed (`.github/workflows/release.yml`), whose number must be the one in `CMakeLists.txt`. There the apps and the macOS installer are signed with a Developer ID and the installer is notarised, with the secrets of the GitHub environment `release`. `MACOS_CERTIFICATE_P12` and `MACOS_CERTIFICATES_P12_B64` there hold the certificates "Developer ID Application" and "Developer ID Installer", both with the password `MACOS_CERTIFICATE_PASSWORD`.
+
+The APK for Android is built in one job and signed in another, which alone has the key: the secrets `ANDROID_KEYSTORE_BASE64` (the keystore, as base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` of the same environment. An app installs over another only with the same key, so keep a copy of it. To try those steps, run `task android -- assembleRelease -Punsigned -PappVersion=1.2.3`, then `sign.sh` and `check.sh` in `mobile/android/packaging` with a key of your own, never the real one. Without `-Punsigned`, a release build is signed with the debug key, or with the one in `SIGNING_STORE_FILE`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`.
+
+The macOS installer that `task package` makes is not signed. A Mac that downloaded it refuses to open it until it is allowed under **System Settings > Privacy & Security**. What it offers is in `packaging/macos/installer`.
+
+On Windows, `packaging/windows/check-setup.ps1 <setup> <Qt folder>` installs a test copy in a temporary folder, upgrades it in use and removes it. `packaging/windows/check-service.ps1 <folder with the programs>` does the same for the collector's service, and needs an administrator's terminal.
+
+On macOS, `bash packaging/macos/check-package.sh <installer>` looks at what is in the installer and what it offers, and tries its scripts and the uninstaller on stand-ins in a temporary folder. It installs nothing.
+
+`task linux-package` builds, tests and packs the archives for Linux in a container of AlmaLinux 9, into `build/linux-package`. That system has the glibc that the prebuilt Qt asks for, and no newer one. `task check-linux-package` then tries them in a fresh container of each supported distribution, with a user who is not root: the hook, a collector over TLS, windows on screens that nobody sees, upgrades in use, and the removal. The release does not run it, as it takes 20 minutes: run it after changing the packaging. `packaging/linux/install.sh` says how an upgrade works. `task linux-container` makes the collector's image from its archive, and tries it with the collector of another container. A release pushes that image to `ghcr.io/rrgmc/highraven-collector`, as `latest` too unless it is a prerelease.
+
+## The pictures in the README
+
+They are drawn with invented sessions, and no window shows. After a change to how the windows look, build `highraven_pictures` and run it with a folder:
+
+```sh
+cmake --build --preset windows --target highraven_pictures
+```
+
+Then copy these from that folder to `docs/images`:
+
+| Drawn | In `docs/images` |
+|---|---|
+| `light-sessions-wide.png` | `dashboard.png` |
+| `dark-sessions-wide.png` | `dashboard-dark.png` |
+| `light-details-checkout.png` | `details.png` |
