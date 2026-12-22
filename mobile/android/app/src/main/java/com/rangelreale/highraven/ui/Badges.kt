@@ -134,14 +134,17 @@ internal fun BadgeLine(modifier: Modifier = Modifier, content: @Composable () ->
     itemVerticalAlignment = Alignment.CenterVertically,
 ) { content() }
 
-/** Says nothing by itself: what it stands for is always written beside it. */
+/**
+ * Says nothing by itself: what it stands for is always written beside it. As on the desktop, a
+ * status is square, and a state is round.
+ */
 @Composable
-internal fun Dot(colour: Color, modifier: Modifier = Modifier, isOutline: Boolean = false) = Box(
+internal fun Dot(colour: Color, modifier: Modifier = Modifier, isOutline: Boolean = false, isSquare: Boolean = false) = Box(
     modifier.size(10.dp).then(
         if (isOutline) {
             Modifier.drawBehind { drawCircle(colour, radius = size.minDimension / 2 - 1.dp.toPx(), style = Stroke(2.dp.toPx())) }
         } else {
-            Modifier.background(colour, CircleShape)
+            Modifier.background(colour, if (isSquare) RoundedCornerShape(2.dp) else CircleShape)
         },
     ),
 )

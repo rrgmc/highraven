@@ -35,19 +35,25 @@ QStringList valuesOf(const CollectorData &collector, QString Session::*member)
 } // namespace
 
 FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filter, QWidget *parent)
-    : FilterForm(collector, filter, std::optional<GroupLevel>(), parent)
+    : FilterForm(collector, filter, std::nullopt, Part::All, parent)
+{
+}
+
+FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filter, Part part,
+                       QWidget *parent)
+    : FilterForm(collector, filter, std::nullopt, part, parent)
 {
 }
 
 FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filter, GroupLevel only,
                        QWidget *parent)
-    : FilterForm(collector, filter, std::optional(only), parent)
+    : FilterForm(collector, filter, std::optional(only), Part::All, parent)
 {
 }
 
 FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filter,
-                       std::optional<GroupLevel> only, QWidget *parent)
-    : CardForm(parent), m_filter(filter), m_only(only)
+                       std::optional<GroupLevel> only, Part part, QWidget *parent)
+    : CardForm(parent), m_filter(filter), m_only(only), m_part(part)
 {
     using enum SessionState;
     QList<Value> states;
@@ -61,7 +67,7 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
     for (const Kind kind :
          {Kind::NeedsYou, Kind::PullBlocked, Kind::ReadyToMerge, Kind::YourTurn, Kind::NotLanded,
           Kind::Merged, Kind::Waiting, Kind::Working, Kind::Idle, Kind::Ended, Kind::Unknown})
-        statuses.append({toText(kind), texts::status(kind), colourOf(kind)});
+        statuses.append({toText(kind), texts::status(kind), colourOf(kind), Symbol::Square});
     addField(tr("Status"), u"filterStatus"_s, statuses, &SessionFilter::status);
 
     QList<Value> categories;
@@ -92,8 +98,16 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
         addField(tr("Agent"), u"filterAgent"_s, values, &SessionFilter::agent);
     }
 
-    if (!m_only)
+    if (!m_only && m_part != Part::Place)
         addAge();
+}
+
+bool FilterForm::has(SessionFilter::Field SessionFilter::*member) const
+{
+    if (m_only)
+        return member == filterFieldOf(*m_only);
+    const bool isState = member == &SessionFilter::state || member == &SessionFilter::status;
+    return m_part == Part::All || isState == (m_part == Part::State);
 }
 
 void FilterForm::addAge()
@@ -119,7 +133,7 @@ void FilterForm::addAge()
 void FilterForm::addField(const QString &name, const QString &objectName, QList<Value> values,
                           SessionFilter::Field SessionFilter::*member)
 {
-    if (m_only && member != filterFieldOf(*m_only))
+    if (!has(member))
         return;
     // Categories are matched whatever their case.
     const auto isSame = [&](const QString &a, const QString &b) {
@@ -143,7 +157,7 @@ void FilterForm::addField(const QString &name, const QString &objectName, QList<
             return std::ranges::any_of(
                 list, [&](const QString &value) { return isSame(value, values[i].value); });
         };
-        chip->setDot(values[i].dot);
+        chip->setDot(values[i].dot, values[i].symbol);
         chip->setGone(i >= known);
         chip->setChoice(has(field.exclude)   ? ValueChip::Choice::Not
                         : has(field.include) ? ValueChip::Choice::Only
@@ -170,6 +184,19 @@ void FilterForm::addField(const QString &name, const QString &objectName, QList<
 SessionFilter FilterForm::filter() const
 {
     SessionFilter filter = m_filter; // with the fields that are not offered
+    writeTo(filter);
+    return filter;
+}
+
+bool FilterForm::isEmpty() const
+{
+    SessionFilter chosen;
+    writeTo(chosen);
+    return chosen.isEmpty();
+}
+
+void FilterForm::writeTo(SessionFilter &filter) const
+{
     for (const Field &field : m_fields) {
         SessionFilter::Field chosen;
         for (const ValueChip *chip : field.chips) {
@@ -182,7 +209,6 @@ SessionFilter FilterForm::filter() const
     }
     if (m_age)
         filter.maxAge = std::chrono::seconds(m_age->currentData().toLongLong());
-    return filter;
 }
 
 void FilterForm::clear()

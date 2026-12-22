@@ -116,6 +116,14 @@ void CollectorData::setQuickFilter(const SessionFilter &filter)
     emit quickFilterChanged();
 }
 
+void CollectorData::setSymbolLook(const SymbolLook &look)
+{
+    if (look == m_symbolLook)
+        return;
+    m_symbolLook = look;
+    emit symbolLookChanged();
+}
+
 QString CollectorData::whyCopied() const
 {
     return isCopy()

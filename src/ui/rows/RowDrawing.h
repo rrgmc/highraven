@@ -71,6 +71,11 @@ private:
     int m_clockWidth = 0;
 };
 
+// The shape of a small mark in a colour: a state is round, and a status is square.
+enum class Symbol { Circle, Square };
+// With the painter's pen and brush.
+void paintSymbol(QPainter &painter, const QRectF &rect, Symbol symbol);
+
 struct RowPart {
     enum class Kind {
         Text,
@@ -94,9 +99,11 @@ struct RowPart {
     QColor colour;                           // in place of the look's
     icons::Icon icon = icons::Icon::Unknown; // of an icon or a pill
     QString chosenIcon;                      // of the icon set, in place of `icon`
+    Symbol symbol = Symbol::Circle;          // of a dot
     bool isItalic = false;
-    bool isGuess = false;   // a badge or a dot that is only a broken outline
+    bool isGuess = false;   // a badge that is only a broken outline, or a dot that is a ring
     bool isOutline = false; // a badge or a dot that is only a whole outline: it does not count yet
+                            // (a dot that is a guess too has a broken one)
     bool isRight = false;   // the text ends at the right edge
     qreal share = 0;
     std::vector<std::pair<QColor, int>> segments;
@@ -164,7 +171,7 @@ public:
     int outlineBadgeWidth(const QString &text) const;
     // Quieter than a badge: it names something, and says nothing of how it goes.
     RowPart *pill(const PillFace &face, int maxWidth = -1);
-    RowPart *dot(const QColor &colour);
+    RowPart *dot(const QColor &colour, Symbol symbol = Symbol::Circle, int size = kDot);
     RowPart *icon(icons::Icon icon, Look look);
     RowPart *shape(RowPart::Kind kind, int width, int height);
     int badgeWidth(const QString &text) const;
@@ -181,6 +188,7 @@ public:
     RowPart *pillInColumn(const PillFace &face, int width);
 
     static constexpr int kGap = 8;
+    static constexpr int kDot = 8;
 
 private:
     RowPart *place(RowPart part, int width, int height, bool fromRight = false);

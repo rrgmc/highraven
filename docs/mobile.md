@@ -67,7 +67,8 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - The filter, grouping and order mean exactly what they do on the [desktop](design.md#panel-settings), with the same form: a tap goes from "any" to "only this" to "not this".
 - **A new view** has the desktop's default settings and its type's name, unless one writes another, and its form opens. "By project" does not come back by itself after it was deleted.
 - **A change counts at once and is kept,** unlike on the desktop, where it is for now until it is saved: a phone's app ends too often for that. The form says how many sessions it lets through, as the list is behind it.
-- **The form has every setting of the desktop's** but "Follow the dashboard's filter too": there are no dashboards here, and no [quick filters](design.md#quick-filters) either.
+- **The form has every setting of the desktop's,** in the same tabs, but "Follow the dashboard's filter too": there are no dashboards here, and no [quick filters](design.md#quick-filters) either.
+- **The state and the status are always in words.** The desktop can show [symbols alone](design.md#a-sessions-line), with the text in a tooltip, which a phone does not have.
 - **In the form,** a value that was chosen and that nothing has now has a broken outline, and stays until it is let go of. The values are those from when the form opened, so that none moves under the finger.
 - **A group** is pinned to the top by a long press, which also folds or unfolds all groups.
 - **The archived sessions** are asked for only while a view that shows them is on the screen, and are never on disk. Until they are there, the view says so.
@@ -130,7 +131,7 @@ What the [desktop's row](design.md#a-sessions-line) has, in the order of its nar
 
 1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
 2. the question, when the session waits on one, else the step that it works on, else the summary, at most two lines;
-3. the project, machine and account that the groups don't name, as pills in the desktop's colours and with its icons, the category, and the context size;
+3. the project, machine and account that the groups don't name, as pills in the desktop's colours and with its icons, the category, and the context size. The context size and the age have a switch each;
 4. the most recent repository's pull request and checks, with "+2" for the others. The repository's name and the pull requests with their checks have a switch each, and either stands alone.
 
 Possibly stuck, stale and failing checks show as they do there. There are no tooltips, so what the desktop has in them is in the details.
@@ -315,7 +316,7 @@ Done when Now has exactly the sessions that the tray counts as depending on me, 
 
 1. **Archive** and **Category**, in the menu and with a long press. **Built** (December 2026): [as described above](#a-session), with the rules in `SessionMarks` and the menu in `ui/SessionMenu.kt`. Not tried on a real phone, nor with TalkBack, yet.
 2. **Views of one's own:** adding, renaming, moving, duplicating and deleting tabs, with the form for the sessions' filter, groups and order. **Built** (December 2026): what the form offers and what a tap does are in `meaning` (`FilterForm.kt`), and each kind of view is a `ViewType`: its name, its settings, their form and what it shows. No shared case was missing: `view.json` has every setting that changes the list. Not tried on a real phone, nor with TalkBack, yet.
-3. **The other types:** activity, notifications and hours, each with its settings: a `ViewType` for each, added to `viewTypesOf`. `FilterFields`, `ChoiceRow` and `SwitchRow` are the parts of their forms. **Built** (December 2026). Not tried on a real phone, nor with TalkBack, yet.
+3. **The other types:** activity, notifications and hours, each with its settings: a `ViewType` for each, added to `viewTypesOf`. `filterTabs`, `ChoiceRow` and `SwitchRow` are the parts of their forms. **Built** (December 2026). Not tried on a real phone, nor with TalkBack, yet.
    - **Activity and notifications** are one list, in `ui/FeedType.kt`, with the rules in `meaning/Feed.kt` and the loading in `live/FeedDesk.kt`. Their rows were compared with the collector's answers for the same filters in an emulator.
      - The collector applies the filter, and gives pages of 100. The next one is asked for before the end of the list is reached, up to 3000 entries. At its top only the newest page is kept.
      - Only the tab that shows asks for anything, and at most every 2 seconds while things happen. The last three lists stay in memory, so that a tab comes back at once and still has its list without a connection. Nothing of it is written to the disk.

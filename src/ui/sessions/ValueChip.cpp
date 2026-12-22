@@ -43,9 +43,10 @@ void ValueChip::setChoice(Choice choice)
     update();
 }
 
-void ValueChip::setDot(const QColor &colour)
+void ValueChip::setDot(const QColor &colour, Symbol symbol)
 {
     m_dot = colour;
+    m_symbol = symbol;
     update();
 }
 
@@ -113,7 +114,7 @@ void ValueChip::paintEvent(QPaintEvent * /*event*/)
     if (m_choice == Choice::Any && m_dot.isValid()) {
         painter.setPen(Qt::NoPen);
         painter.setBrush(m_dot);
-        painter.drawEllipse(mark, 4, 4);
+        paintSymbol(painter, QRectF(mark - QPointF(4, 4), QSizeF(8, 8)), m_symbol);
     }
     painter.setPen(QPen(text, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     if (m_choice == Choice::Only) {

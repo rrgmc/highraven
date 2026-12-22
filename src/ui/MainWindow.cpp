@@ -16,6 +16,7 @@
 #include "ui/dashboard/DashboardActions.h"
 #include "ui/dashboard/DashboardDialog.h"
 #include "ui/dashboard/DashboardFiles.h"
+#include "ui/dashboard/DashboardFilterDialog.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/DashboardTabBar.h"
 #include "ui/dashboard/DashboardsDialog.h"
@@ -315,6 +316,10 @@ void MainWindow::Private::buildWindow()
             [this](int index) { q->duplicateDashboard(tabs->dashboardAt(index)); });
     connect(tabs, &DashboardTabBar::detailsRequested, q,
             [this](int index) { DashboardDialog::edit(store, tabs->dashboardAt(index), q); });
+    tabs->setFilterable(services.data);
+    connect(tabs, &DashboardTabBar::filterRequested, q, [this](int index) {
+        DashboardFilterDialog::edit(store, tabs->dashboardAt(index), *services.data, q);
+    });
     connect(tabs, &DashboardTabBar::exportRequested, q,
             [this](int index) { dashboardfiles::exportTo(store, tabs->dashboardAt(index), q); });
 }
@@ -637,6 +642,8 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
         showMinimized();
     });
     d->settings = UiSettings::load(d->settingsFile());
+    if (d->services.data)
+        d->services.data->setSymbolLook(d->settings.symbols);
     if (const QString problem = d->tray->apply(d->settings, true); !problem.isEmpty())
         d->banner->say(problem);
     d->settingsAction->setVisible(true);
@@ -886,6 +893,8 @@ void MainWindow::showSettings()
                 }
             }
             d->settings = settings;
+            if (d->services.data)
+                d->services.data->setSymbolLook(settings.symbols);
             QString error;
             return settings.save(d->settingsFile(), &error)
                        ? QString()

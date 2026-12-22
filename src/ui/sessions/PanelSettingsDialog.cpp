@@ -1,9 +1,9 @@
 #include "ui/sessions/PanelSettingsDialog.h"
 
 #include "ui/rows/RowDrawing.h"
-#include "ui/sessions/FilterForm.h"
 #include "ui/sessions/GroupEditor.h"
 #include "ui/style/Card.h"
+#include "ui/style/Icons.h"
 #include "ui/style/SwitchBox.h"
 
 #include <QComboBox>
@@ -14,6 +14,8 @@
 #include <QScreen>
 #include <QScrollArea>
 #include <QSpinBox>
+#include <QTabBar>
+#include <QTabWidget>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -67,35 +69,77 @@ QCheckBox *PanelSettingsDialog::addSwitch(CardForm *form, const QString &text, c
     return box;
 }
 
-// Makes the form again: what is saved can have values that no session has any more.
-void PanelSettingsDialog::showSettings()
+QVBoxLayout *PanelSettingsDialog::addPage(const QString &name, const QString &title)
 {
+    // There can be many projects.
+    auto *scroll = new QScrollArea(m_pages);
+    scroll->setObjectName(name);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     auto *content = new QWidget;
     auto *column = new QVBoxLayout(content);
     column->setContentsMargins(16, 14, 16, 16);
-    column->setSpacing(6);
-    column->addWidget(Card::makeHeading(tr("Filter"), content));
+    column->setSpacing(8);
+    scroll->setWidget(content);
+    m_pages->addTab(scroll, title);
+    return column;
+}
+
+FilterForm *PanelSettingsDialog::addFilter(QVBoxLayout *column, FilterForm::Part part)
+{
+    QWidget *content = column->parentWidget();
     auto *hint = new QLabel(tr("Click a value to show only its sessions. Click it again to leave "
                                "them out."),
                             content);
     hint->setWordWrap(true);
     hint->setForegroundRole(QPalette::PlaceholderText);
     column->addWidget(hint);
-    m_filter = new FilterForm(m_collector, m_isList ? m_settings.filter : m_filterSettings.filter,
-                              content);
-    connect(m_filter, &FilterForm::changed, this, &PanelSettingsDialog::updateSaved);
-    column->addSpacing(2);
-    column->addWidget(m_filter);
-    auto *around = new CardForm(content);
+    auto *filter = new FilterForm(
+        m_collector, m_isList ? m_settings.filter : m_filterSettings.filter, part, content);
+    connect(filter, &FilterForm::changed, this, &PanelSettingsDialog::updateSaved);
+    column->addWidget(filter);
+    return filter;
+}
+
+// Makes the tabs again: what is saved can have values that no session has any more.
+void PanelSettingsDialog::showSettings()
+{
+    const int current = m_pages->currentIndex();
+    while (m_pages->count() > 0)
+        delete m_pages->widget(0);
+
+    QVBoxLayout *column = addPage(u"statePage"_s, tr("State"));
+    m_stateFilter = addFilter(column, FilterForm::Part::State);
+    auto *around = new CardForm(column->parentWidget());
+    if (m_isList)
+        m_archived =
+            addSwitch(around, tr("Show archived sessions"), u"archived"_s, m_settings.archived);
     m_dashboardFilter =
         addSwitch(around, tr("Follow the dashboard's filter too"), u"dashboardFilter"_s,
                   m_isList ? m_settings.usesDashboardFilter : m_filterSettings.usesDashboardFilter);
     m_dashboardFilter->setToolTip(tr("Off, this panel also shows sessions that the filter of its "
                                      "dashboard leaves out."));
     column->addWidget(around);
+    column->addStretch(1);
 
-    column->addSpacing(14);
-    column->addWidget(Card::makeHeading(tr("View"), content));
+    column = addPage(u"placePage"_s, tr("Project and machine"));
+    m_placeFilter = addFilter(column, FilterForm::Part::Place);
+    column->addStretch(1);
+
+    if (m_isList || !m_offered.isEmpty())
+        addView();
+    if (!m_isList && m_filterSettings.count)
+        addTime(*m_filterSettings.count);
+    m_pages->setCurrentIndex(std::max(0, current));
+    updateSaved();
+}
+
+// What the lines say, and for a session list its groups and its order.
+void PanelSettingsDialog::addView()
+{
+    QVBoxLayout *column = addPage(u"viewPage"_s, tr("View"));
+    QWidget *content = column->parentWidget();
     auto *form = new CardForm(content);
     if (m_isList) {
         m_group = new GroupEditor(m_settings.group, content);
@@ -150,9 +194,9 @@ void PanelSettingsDialog::showSettings()
             addSwitch(form, tr("Show pull requests and checks"), u"pulls"_s, m_settings.pulls);
         m_pulls->setToolTip(tr("Without the repositories and branches, they are beside the "
                                "session's title."));
-        m_ended = addSwitch(form, tr("Show ended sessions"), u"ended"_s, m_settings.ended);
-        m_archived =
-            addSwitch(form, tr("Show archived sessions"), u"archived"_s, m_settings.archived);
+        m_context = addSwitch(form, tr("Show the context size"), u"context"_s, m_settings.context);
+        m_times = addSwitch(form, tr("Show the working time and the last activity"), u"times"_s,
+                            m_settings.times);
     } else {
         m_columns.clear();
         for (const GroupLevel level : m_offered) {
@@ -165,11 +209,7 @@ void PanelSettingsDialog::showSettings()
         }
     }
     column->addWidget(form);
-    if (!m_isList && m_filterSettings.count)
-        addTime(content, column, *m_filterSettings.count);
     column->addStretch(1);
-    m_scroll->setWidget(content); // deletes the one before
-    updateSaved();
 }
 
 QSpinBox *PanelSettingsDialog::addMinutes(int at, int most, const QString &name)
@@ -186,11 +226,11 @@ QSpinBox *PanelSettingsDialog::addMinutes(int at, int most, const QString &name)
 }
 
 // What every text here says is what I see, and what I decide: never the name of a state.
-void PanelSettingsDialog::addTime(QWidget *content, QVBoxLayout *column, const HoursCount &count)
+void PanelSettingsDialog::addTime(const HoursCount &count)
 {
     using namespace std::chrono;
-    column->addSpacing(14);
-    column->addWidget(Card::makeHeading(tr("Time"), content));
+    QVBoxLayout *column = addPage(u"timePage"_s, tr("Time"));
+    QWidget *content = column->parentWidget();
     auto *form = new CardForm(content);
     const auto addChoice = [&](const QString &name, const QStringList &texts, int at) {
         auto *box = new QComboBox(content);
@@ -236,19 +276,18 @@ void PanelSettingsDialog::addTime(QWidget *content, QVBoxLayout *column, const H
                            "listed in it."));
     form->addRow(tr("Least time"), m_least);
     column->addWidget(form);
+    column->addStretch(1);
 }
 
-// What is around the form.
+// What is around the tabs.
 void PanelSettingsDialog::build()
 {
     setObjectName(u"panelSettingsDialog"_s);
     setWindowTitle(m_isList ? tr("Filter and groups") : tr("Filter and view"));
 
-    // There can be many projects.
-    m_scroll = new QScrollArea(this);
-    m_scroll->setFrameShape(QFrame::NoFrame);
-    m_scroll->setWidgetResizable(true);
-    m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_pages = new QTabWidget(this);
+    m_pages->setObjectName(u"pages"_s);
+    m_pages->setDocumentMode(true); // no frame, as the window has none either
 
     // Under the form: above it, it would move the values away from the mouse when it comes.
     m_unsaved = new QWidget(this);
@@ -274,7 +313,7 @@ void PanelSettingsDialog::build()
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     m_clear = buttons->addButton(tr("Clear Filter"), QDialogButtonBox::ResetRole);
     m_clear->setObjectName(u"clearFilter"_s);
-    connect(m_clear, &QPushButton::clicked, this, [this] { m_filter->clear(); });
+    connect(m_clear, &QPushButton::clicked, this, &PanelSettingsDialog::clearFilter);
     m_save = buttons->addButton(tr("Save"), QDialogButtonBox::ActionRole);
     m_save->setObjectName(u"save"_s);
     connect(m_save, &QPushButton::clicked, this, [this] {
@@ -287,7 +326,7 @@ void PanelSettingsDialog::build()
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
-    layout->addWidget(m_scroll, 1);
+    layout->addWidget(m_pages, 1);
     layout->addWidget(new Hairline(this));
     layout->addWidget(m_unsaved);
     auto *foot = new QHBoxLayout;
@@ -296,20 +335,41 @@ void PanelSettingsDialog::build()
     layout->addLayout(foot);
 }
 
-// Makes the window as high as all of it needs, where the screen has the room.
+// Makes the window as high as its highest tab needs, where the screen has the room.
 void PanelSettingsDialog::fit()
 {
     constexpr int width = 600;
     // Only with the notice is there a text that wraps in it. Without one there is no such height.
     const int all = layout()->hasHeightForWidth() ? layout()->totalHeightForWidth(width)
                                                   : layout()->totalSizeHint().height();
-    const int height = all - m_scroll->sizeHint().height() +
-                       m_scroll->widget()->layout()->totalHeightForWidth(width);
+    int highest = 0;
+    for (int i = 0; i < m_pages->count(); ++i) {
+        const auto *page = qobject_cast<QScrollArea *>(m_pages->widget(i));
+        highest = std::max(highest, page->widget()->layout()->totalHeightForWidth(width));
+    }
+    const int height =
+        all - m_pages->sizeHint().height() + m_pages->tabBar()->sizeHint().height() + highest;
     resize(width, std::min(height, screen()->availableGeometry().height() * 4 / 5));
+}
+
+void PanelSettingsDialog::clearFilter()
+{
+    m_stateFilter->clear();
+    m_placeFilter->clear();
 }
 
 void PanelSettingsDialog::updateSaved()
 {
+    if (!m_placeFilter)
+        return; // they are being made
+    // A filter in a tab that is not in front is easily forgotten.
+    const auto mark = [this](int page, const FilterForm *filter) {
+        const bool isSet = !filter->isEmpty();
+        m_pages->setTabIcon(page, isSet ? icons::icon(icons::Icon::FilterOn) : QIcon());
+        m_pages->setTabToolTip(page, isSet ? tr("Filters by something here") : QString());
+    };
+    mark(0, m_stateFilter);
+    mark(1, m_placeFilter);
     m_clear->setEnabled(!filter().isEmpty());
     const bool isSaved =
         m_isList ? isSame(settings(), m_saved) : isSame(filterSettings(), m_savedFilter);
@@ -319,7 +379,9 @@ void PanelSettingsDialog::updateSaved()
 
 SessionFilter PanelSettingsDialog::filter() const
 {
-    return m_filter->filter();
+    SessionFilter filter = m_stateFilter->filter();
+    m_placeFilter->writeTo(filter);
+    return filter;
 }
 
 FilterSettings PanelSettingsDialog::filterSettings() const
@@ -357,7 +419,8 @@ SessionListSettings PanelSettingsDialog::settings() const
         settings.summaries = m_summaries->isChecked();
         settings.repositories = m_repositories->isChecked();
         settings.pulls = m_pulls->isChecked();
-        settings.ended = m_ended->isChecked();
+        settings.context = m_context->isChecked();
+        settings.times = m_times->isChecked();
         settings.archived = m_archived->isChecked();
     }
     return settings;

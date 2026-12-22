@@ -1,0 +1,1 @@
+- The switch "Show ended sessions" is gone, on the desktop and on Android, as the filter does the same: leave out "Ended" under State. Lists that hid the ended sessions still do.

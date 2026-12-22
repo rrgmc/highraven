@@ -74,7 +74,8 @@ struct SessionListSettings {
     bool repositories = true; // the repositories and branches under a session
     // Its pull requests and checks: under it with their repositories, or beside its title without.
     bool pulls = true;
-    bool ended = true;
+    bool context = true; // how full its context is
+    bool times = true;   // how long it worked, and how long ago it was active
     bool archived = false;
     QStringList collapsed; // the paths of groups; the newest last
     QStringList pinned;    // the paths of groups that go before the others at their level

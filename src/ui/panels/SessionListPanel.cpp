@@ -71,6 +71,7 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
     const auto repaint = [this] { m_view->viewport()->update(); };
     connect(&services.data, &CollectorData::clockTicked, this, repaint);
     connect(&services.data, &CollectorData::stateChanged, this, repaint);
+    connect(&services.data, &CollectorData::symbolLookChanged, this, repaint);
     connect(&services.data, &CollectorData::looksChanged, this, repaint);
     // One row can make the columns of all wider.
     connect(m_model, &RowModel::updated, this, repaint);
@@ -110,7 +111,7 @@ DataPanel::Message SessionListPanel::emptyMessage() const
         return {tr("No session has \u201C%1\u201D").arg(collector().search().text()),
                 tr("Searched in the sessions that the filter lets in."), false};
     if (wholeFilter().isEmpty())
-        return {tr("No sessions"), tr("The ended ones are hidden."), true};
+        return {tr("No sessions"), tr("The archived ones are hidden."), true};
     return {};
 }
 
@@ -269,7 +270,8 @@ void SessionListPanel::addMenuActions(QMenu *menu)
     add(tr("Summaries"), &SessionListSettings::summaries);
     add(tr("Repositories"), &SessionListSettings::repositories);
     add(tr("Pull Requests"), &SessionListSettings::pulls);
-    add(tr("Ended Sessions"), &SessionListSettings::ended);
+    add(tr("Context Size"), &SessionListSettings::context);
+    add(tr("Times"), &SessionListSettings::times);
     add(tr("Archived Sessions"), &SessionListSettings::archived);
     addSaveActions(menu);
     SessionCommands::addManage(menu, collector());

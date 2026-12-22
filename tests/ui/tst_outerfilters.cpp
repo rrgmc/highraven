@@ -4,6 +4,7 @@
 #include "ui/AppToolBar.h"
 #include "ui/MainWindow.h"
 #include "ui/dashboard/DashboardStore.h"
+#include "ui/dashboard/DashboardTabBar.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/panels/ActivityPanel.h"
 #include "ui/panels/SessionListPanel.h"
@@ -12,11 +13,13 @@
 #include "ui/style/MessageView.h"
 
 #include <QCheckBox>
+#include <QContextMenuEvent>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QLineEdit>
+#include <QMenu>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTest>
@@ -196,6 +199,31 @@ private slots:
         QVERIFY(window->current() != id);
         QVERIFY(window->store().find(window->current())->filter.isEmpty());
         QVERIFY(!button->toolTip().contains("example/site"));
+
+        // Its own filter opens from the menu of its tab too, and that tab stays behind.
+        auto *tabs = window->findChild<DashboardTabBar *>();
+        const QPoint at = tabs->tabRect(tabs->indexOf(id)).center();
+        QContextMenuEvent event(QContextMenuEvent::Mouse, at, tabs->mapToGlobal(at));
+        QApplication::sendEvent(tabs, &event);
+        auto *menu = tabs->findChild<QMenu *>("dashboardTabMenu");
+        QVERIFY(menu);
+        QString chosen;
+        inDialog("dashboardFilterDialog", [&](QWidget *dialog) {
+            chosen = chipOf(dialog, "example/site")->choice() == ValueChip::Choice::Only
+                         ? "example/site"
+                         : "another";
+            chipOf(dialog, "laptop")->click();
+            dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+        });
+        for (QAction *action : menu->actions()) {
+            if (action->text() == "Dashboard Filter...")
+                action->trigger();
+        }
+        menu->close();
+        QTRY_VERIFY(!chosen.isEmpty());
+        QCOMPARE(chosen, QStringLiteral("example/site"));
+        QTRY_VERIFY(window->store().find(id)->filter.contains("machine"));
+        QVERIFY(window->store().find(window->current())->filter.isEmpty());
     }
 
     void theSwitchInThePanelsForm()
