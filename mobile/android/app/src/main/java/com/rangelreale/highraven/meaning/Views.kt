@@ -60,12 +60,17 @@ data class SessionListSettings(
 
     fun withPinned(path: String, isPinned: Boolean) = copy(pinned = pinned.with(path, isPinned))
 
+    /** Every group that shows for these sessions, or none. The inner ones too, so that opening one shows only its groups. */
+    fun withAllCollapsed(paths: Collection<String>) = copy(collapsed = paths.toList().takeLast(MAX_PATHS))
+
     fun toJson(): JsonObject {
+        val before = fromJson(stored)
         val written = buildJsonObject {
             val merged = filter.toJson(stored.obj("filter"))
             if (merged.isNotEmpty()) put("filter", merged)
-            put("group", jsonTexts(group.map { it.wire }))
-            put("order", JsonPrimitive(order.wire))
+            // What was not changed stays as a newer version wrote it, with the names that are not known here.
+            put("group", stored["group"]?.takeIf { group == before.group } ?: jsonTexts(group.map { it.wire }))
+            put("order", stored["order"]?.takeIf { order == before.order } ?: JsonPrimitive(order.wire))
             say("reversed", reversed)
             put("tasks", JsonPrimitive(tasks))
             put("summaries", JsonPrimitive(summaries))
@@ -147,6 +152,42 @@ data class Views(
     /** As it was read. */
     val stored: JsonObject = NoJson,
 ) {
+    operator fun get(id: String): View? = views.find { it.id == id }
+
+    fun changed(id: String, how: (View) -> View) = copy(views = views.map { if (it.id == id) how(it) else it })
+
+    /** At the end, or right after the view [after]. */
+    fun added(view: View, after: String? = null): Views {
+        val at = views.indexOfFirst { it.id == after }
+        return copy(views = if (at < 0) views + view else views.take(at + 1) + view + views.drop(at + 1))
+    }
+
+    /** With all that it has, also what is not known here. */
+    fun duplicated(id: String, newId: String): Views {
+        val view = this[id] ?: return this
+        return added(view.copy(id = newId, name = freeName(view.name)), after = id)
+    }
+
+    /** By so many places, and never past either end. */
+    fun moved(id: String, by: Int): Views {
+        val at = views.indexOfFirst { it.id == id }
+        if (at < 0) return this
+        val others = views.toMutableList()
+        others.add((at + by).coerceIn(views.indices), others.removeAt(at))
+        return copy(views = others)
+    }
+
+    /** The last one stays. */
+    fun without(id: String): Views = if (views.size > 1) copy(views = views.filter { it.id != id }) else this
+
+    /** [name], or with the first number that no view has: "Sessions 2". */
+    fun freeName(name: String): String {
+        val used = views.map { it.name }.toSet()
+        if (name !in used) return name
+        val base = name.replace(Regex(" \\d{1,3}$"), "")
+        return generateSequence(2) { it + 1 }.map { "$base $it" }.first { it !in used }
+    }
+
     fun toJson(): JsonObject = JsonObject(
         mapOf("version" to JsonPrimitive(1)) + stored + mapOf("views" to JsonArray(views.map { it.toJson() })),
     )

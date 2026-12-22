@@ -35,6 +35,9 @@ interface Board {
     /** One session as the collector has it now, also an archived one, which [state] does not have. */
     suspend fun session(sessionId: String): FoundSession
 
+    /** For as long as it runs, the collector is asked for the archived sessions too ([BoardData.archived]). */
+    suspend fun keepArchived(): Nothing
+
     /**
      * Asks once for a change of a session, only of [collector], as the same ID can mean another
      * session elsewhere. [state] changes when the collector tells of it, before or after this answers.

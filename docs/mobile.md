@@ -65,7 +65,14 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - **The first start makes one,** "By project", without the ended sessions, and "Activity" once that type is built.
 - Views are added, renamed, reordered, duplicated and deleted. The last one cannot be deleted.
 - The filter, grouping and order mean exactly what they do on the [desktop](design.md#panel-settings), with the same form: a tap goes from "any" to "only this" to "not this".
-- Keys and types that a version does not know are kept, as on the desktop.
+- **A new view** has the desktop's default settings and its type's name, unless one writes another, and its form opens. "By project" does not come back by itself after it was deleted.
+- **A change counts at once and is kept,** unlike on the desktop, where it is for now until it is saved: a phone's app ends too often for that. The form says how many sessions it lets through, as the list is behind it.
+- **The form has every setting of the desktop's** but "Follow the dashboard's filter too": there are no dashboards here, and no [quick filters](design.md#quick-filters) either.
+- **In the form,** a value that was chosen and that nothing has now has a broken outline, and stays until it is let go of. The values are those from when the form opened, so that none moves under the finger.
+- **A group** is pinned to the top by a long press, which also folds or unfolds all groups.
+- **The archived sessions** are asked for only while a view that shows them is on the screen, and are never on disk. Until they are there, the view says so.
+- Keys and types that a version does not know are kept, as on the desktop. Groups and an order that it does not know stay until one changes them.
+- **A file that cannot be read** never keeps the app from starting: it begins with "By project". One of a newer version is left as it is, and changes then last until the app ends. A broken one is set aside, as `views.json.broken`, at the first change.
 - **Each type has the settings that it has on the desktop:** sessions have a filter, groups and an order, activity and notifications a filter, and hours a filter and what counts as time.
 - A type that this version does not know shows as unknown, and keeps its settings.
 
@@ -86,7 +93,7 @@ Turning the device or resizing the window keeps the view, the selected session a
 - **The top bar** has the search and the settings, and names the collector when several are paired. A line under it says when the data is old, and why.
 - **The search** is for both places, by the same words as on the desktop: what was typed stays from one to the other. On Now it also unfolds Idle. A folded group stays folded, with the number that was found.
 - **Back** ends the search, then leads from Views to Now, then out.
-- **Views** has a tab for each view along the top, which scroll when they do not fit. A swipe goes to the next. The filter's button opens the settings of the tab that shows; a long press on a tab renames, moves, duplicates or deletes it, and `+` at the end adds one, by its type first.
+- **Views** has a tab for each view along the top, which scroll when they do not fit. A swipe goes to the next. The filter's button opens the settings of the tab that shows; a long press on a tab renames, moves, duplicates or deletes it, and `+` at the end adds one, by its type first, once there is more than one type. TalkBack has each of these as an action of the tab. Deleting asks first.
 - Each tab keeps its place in its list, and one that does not show does no work.
 - A tap on a session, in any of them, opens its [details](#a-session) over the whole screen.
 
@@ -306,8 +313,8 @@ Done when Now has exactly the sessions that the tray counts as depending on me, 
 ### V3 Android, the rest of the phone
 
 1. **Archive** and **Category**, in the menu and with a long press. **Built** (December 2026): [as described above](#a-session), with the rules in `SessionMarks` and the menu in `ui/SessionMenu.kt`. Not tried on a real phone, nor with TalkBack, yet.
-2. **Views of one's own:** adding, renaming, moving, duplicating and deleting tabs, with the form for the sessions' filter, groups and order.
-3. **The other types:** activity, notifications and hours, each with its settings.
+2. **Views of one's own:** adding, renaming, moving, duplicating and deleting tabs, with the form for the sessions' filter, groups and order. **Built** (December 2026): what the form offers and what a tap does are in `meaning` (`FilterForm.kt`), and each kind of view is a `ViewType`: its name, its settings, their form and what it shows. No shared case was missing: `view.json` has every setting that changes the list.
+3. **The other types:** activity, notifications and hours, each with its settings: a `ViewType` for each, added to `viewTypesOf`. `FilterFields`, `ChoiceRow` and `SwitchRow` are the parts of their forms.
 
 Done when every setting of a desktop panel, of each type, gives the same list on the phone.
 
