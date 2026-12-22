@@ -5,7 +5,6 @@
 
 #include <QJsonArray>
 #include <QJsonObject>
-#include <QTest>
 
 #include <cstdio>
 #include <utility>
@@ -15,11 +14,10 @@ using namespace highraven::testing;
 using namespace std::chrono_literals;
 using namespace Qt::StringLiterals;
 
-// Once the limit is over it says why. The macros of Qt Test wait twice as long again before that,
-// and then the limit of the whole test comes first.
+// Once the limit is over it says why.
 #define WAIT_UNTIL(condition, limit)                                                               \
     do {                                                                                           \
-        if (!QTest::qWaitFor([&] { return condition; }, limit)) {                                  \
+        if (!waitUntil([&] { return condition; }, limit)) {                                        \
             step(("in vain: " #condition "\n" + storyOf(laptop)).constData());                     \
             QFAIL("waited in vain for " #condition);                                               \
         }                                                                                          \

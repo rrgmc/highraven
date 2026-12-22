@@ -335,8 +335,8 @@ void ShownNoticesTest::saysOnceThatTheMainOneIsAway()
     QTRY_COMPARE(m_collectors[1]->stream.clientCount(), 1);
     const auto goes = [this] {
         stopTheMainOne();
-        return QTest::qWaitFor(
-            [this] { return m_watch->main()->state() == CollectorLink::State::Silent; }, 30000);
+        return waitUntil(
+            [this] { return m_watch->main()->state() == CollectorLink::State::Silent; });
     };
     QVERIFY(goes());
     m_collectors[1]->board->addNotice(notice(u"one"_s, u"e1"_s));

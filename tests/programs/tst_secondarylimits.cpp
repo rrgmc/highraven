@@ -15,7 +15,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QTest>
 
 #include <algorithm>
 #include <chrono>
@@ -169,7 +168,7 @@ Time now()
 // Once the limit is over it says why.
 #define WAIT_UNTIL(condition, limit)                                                               \
     do {                                                                                           \
-        if (!QTest::qWaitFor([&] { return condition; }, limit)) {                                  \
+        if (!waitUntil([&] { return condition; }, limit)) {                                        \
             step(("in vain: " #condition "\n" + QJsonDocument(secondary.status()).toJson())        \
                      .constData());                                                                \
             QFAIL("waited in vain for " #condition);                                               \

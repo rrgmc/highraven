@@ -374,7 +374,11 @@ private slots:
                 }
                 return true;
             };
-            QTRY_VERIFY_WITH_TIMEOUT(areInPlace(), 1000);
+            // At once, not at the next tick of the clock, which comes every 30 s.
+            QElapsedTimer took;
+            took.start();
+            QTRY_VERIFY(areInPlace());
+            QCOMPARE_LT(took.elapsed(), 5000);
         }
     }
 
@@ -944,7 +948,7 @@ private slots:
         const auto tell = [&](const QList<ForgeTrouble> &troubles) {
             forges.trouble = troubles;
             live->board().tellForgeTroubles();
-            return QTest::qWaitFor([&] { return live->data().forgeTroubles() == troubles; });
+            return waitUntil([&] { return live->data().forgeTroubles() == troubles; });
         };
         const Time now = currentTime();
         const ForgeTrouble github{"github.com", "github", {"example"}, "rejected", now + 1h};

@@ -1,7 +1,17 @@
+# The limits of the waits of every test (TestLimits.h). highraven_add_test links it to each.
+highraven_add_library(highraven_test_limits TestLimits.cpp TestLimits.h)
+target_include_directories(highraven_test_limits PUBLIC ${PROJECT_SOURCE_DIR}/tests)
+target_link_libraries(highraven_test_limits PUBLIC Qt6::Core PRIVATE Qt6::Test)
+if(WIN32)
+    target_sources(highraven_test_limits PRIVATE TestLimits_windows.cpp)
+else()
+    target_sources(highraven_test_limits PRIVATE TestLimits_posix.cpp)
+endif()
+
 # Helpers for the tests that start our programs.
 highraven_add_library(highraven_test_support Program.cpp Program.h TestFolder.cpp TestFolder.h)
 target_include_directories(highraven_test_support PUBLIC ${PROJECT_SOURCE_DIR}/tests)
-target_link_libraries(highraven_test_support PUBLIC Qt6::Core PRIVATE
+target_link_libraries(highraven_test_support PUBLIC Qt6::Core highraven_test_limits PRIVATE
     highraven_platform_core Qt6::Network)
 if(WIN32)
     target_sources(highraven_test_support PRIVATE Program_windows.cpp)

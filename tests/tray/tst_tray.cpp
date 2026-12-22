@@ -151,7 +151,7 @@ void TrayTest::goesOnWithoutATray()
     timing.giveUp = 6ms;
     Tray tray(program(), m_place.place(), timing);
     QSignalSpy gaveUp(&tray, &Tray::gaveUp);
-    QVERIFY(gaveUp.wait());
+    QVERIFY(waitForSignal(gaveUp));
     QCOMPARE(m_place.looks, 4); // at once, and three times again
     QVERIFY(!tray.isShown());
 }

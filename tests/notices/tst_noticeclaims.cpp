@@ -142,7 +142,7 @@ public:
     bool goesTo(const Server &server) const
     {
         QString error;
-        return QTest::qWaitFor([this] { return !m_watch->main()->isAnswering(); }, 30000) &&
+        return waitUntil([this] { return !m_watch->main()->isAnswering(); }) &&
                m_watch->useInstead(server.known().id, &error);
     }
     // Follows it, and is on its stream.

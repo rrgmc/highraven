@@ -118,7 +118,7 @@ ChildResult run(const ChildCommand &command, bool blocking)
         done = true;
     });
     process.start(command);
-    if (!process.isRunning() || !QTest::qWaitFor([&] { return done; }, 60000))
+    if (!process.isRunning() || !testing::waitUntil([&] { return done; }, 60s))
         qFatal("the command never ended");
     return result;
 }
@@ -250,11 +250,12 @@ void ChildProcessTest::endsTheWholeTreeAtTheLimit()
     const QTemporaryDir folder;
     const QString beat = folder.filePath(QStringLiteral("beat"));
     ChildCommand command = child({QStringLiteral("tree"), beat});
-    command.limit = 3s;
+    // Time for the child to start its own: on a busy machine a start can take seconds.
+    command.limit = testing::scaled(10s);
     QElapsedTimer time;
     time.start();
     QCOMPARE(run(command, blocking).end, End::TimedOut);
-    QVERIFY(time.elapsed() >= 2900);
+    QVERIFY(time.durationElapsed() >= command.limit - 100ms);
     QVERIFY(QFile::exists(beat)); // its own child was running
     QVERIFY(stopsGrowing(beat));
 }
@@ -280,8 +281,7 @@ void ChildProcessTest::cancels()
     ChildProcess process;
     QSignalSpy finished(&process, &ChildProcess::finished);
     process.start(child({QStringLiteral("tree"), beat}));
-    // QTRY waits three times as long before it says what failed, and ctest ends this after 120 s.
-    QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(beat), 20000);
+    QTRY_VERIFY(QFile::exists(beat));
     process.cancel();
     QVERIFY(finished.isEmpty()); // never from inside the call
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);

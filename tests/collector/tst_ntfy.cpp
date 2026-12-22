@@ -106,7 +106,7 @@ void NtfyTest::publishes()
     Ntfy ntfy(server.address(u"tk_example"_s), 5s);
     QSignalSpy done(&ntfy, &Ntfy::done);
     ntfy.send(aNotice(1));
-    QVERIFY(done.wait());
+    QVERIFY(testing::waitForSignal(done));
     QCOMPARE(done.first(), QVariantList({1, true}));
     QVERIFY(server.heads.first().startsWith("POST / HTTP/1.1"));
     QVERIFY(server.heads.first().toLower().contains("authorization: bearer tk_example"));
@@ -119,7 +119,7 @@ void NtfyTest::publishes()
     Notice merged = aNotice(2);
     merged.kind = u"pr_merged"_s;
     ntfy.send(merged);
-    QVERIFY(done.wait());
+    QVERIFY(testing::waitForSignal(done));
     QCOMPARE(server.bodies.last()["priority"_L1].toInt(), 3);
 }
 
@@ -137,11 +137,11 @@ void NtfyTest::goesOnAfterAFailure()
     QSignalSpy done(&ntfy, &Ntfy::done);
     QTest::ignoreMessage(QtWarningMsg, "ntfy: notice 1 did not arrive: status 500");
     ntfy.send(aNotice(1));
-    QVERIFY(done.wait());
+    QVERIFY(testing::waitForSignal(done));
     QCOMPARE(done.last(), QVariantList({1, false}));
     server.status = 200;
     ntfy.send(aNotice(2));
-    QVERIFY(done.wait());
+    QVERIFY(testing::waitForSignal(done));
     QCOMPARE(done.last(), QVariantList({2, true}));
     QCOMPARE(server.bodies.size(), 2); // the first was not tried again
 }
@@ -154,7 +154,7 @@ void NtfyTest::givesUpOnOneThatDoesNotAnswer()
     QSignalSpy done(&ntfy, &Ntfy::done);
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"ntfy: notice 1 did not arrive: .+"_s));
     ntfy.send(aNotice(1));
-    QVERIFY(done.wait());
+    QVERIFY(testing::waitForSignal(done));
     QCOMPARE(done.last(), QVariantList({1, false}));
 }
 

@@ -95,7 +95,7 @@ void ForgeCallsTest::answersLater()
     calls.ask(3, entryAt(m_forge->address()), {pullItem()});
     QVERIFY(calls.isAsking(3));
     QVERIFY(!calls.isAsking(4));
-    QVERIFY(answered.wait());
+    QVERIFY(waitForSignal(answered));
     QVERIFY(!calls.isAsking(3));
     QCOMPARE(answered.first().at(0).toInt(), 3);
     const auto answer = answered.first().at(1).value<ForgeAnswer>();
@@ -110,10 +110,10 @@ void ForgeCallsTest::asksOnceAtATime()
     QSignalSpy answered(&calls, &ForgeCalls::answered);
     calls.ask(0, entryAt(m_forge->address()), {pullItem()});
     calls.ask(0, entryAt(m_forge->address()), {pullItem()});
-    QVERIFY(answered.wait());
+    QVERIFY(waitForSignal(answered));
     QCOMPARE(m_forge->takeCalls().size(), 1);
     calls.ask(0, entryAt(m_forge->address()), {pullItem()});
-    QVERIFY(answered.wait());
+    QVERIFY(waitForSignal(answered));
     QCOMPARE(m_forge->takeCalls().size(), 1);
 }
 
@@ -127,7 +127,7 @@ void ForgeCallsTest::asksTwoForgesAtTheSameTime()
     QSignalSpy answered(&calls, &ForgeCalls::answered);
     calls.ask(0, entryAt(m_forge->address()), {pullItem()});
     calls.ask(1, entryAt(other.api(), ForgeKind::GitLab), {pullItem()});
-    QVERIFY(answered.wait());
+    QVERIFY(waitForSignal(answered));
     QCOMPARE(answered.first().at(0).toInt(), 1);
     QVERIFY(calls.isAsking(0));
 }
@@ -156,7 +156,7 @@ void ForgeCallsTest::givesUp()
         ForgeCalls calls(limits);
         QSignalSpy answered(&calls, &ForgeCalls::answered);
         calls.ask(0, entryAt(server.address(), kind), {pullItem()});
-        QVERIFY(answered.wait());
+        QVERIFY(waitForSignal(answered));
         const auto answer = answered.first().at(1).value<ForgeAnswer>();
         QCOMPARE(answer.outcome, Outcome::Failed);
         QVERIFY(!answer.error.isEmpty());
@@ -220,11 +220,11 @@ void ForgeCallsTest::neverFollowsToAnotherServer()
         ForgeCalls calls;
         QSignalSpy answered(&calls, &ForgeCalls::answered);
         calls.ask(0, entryAt(server.address(), kind), {pullItem()});
-        QVERIFY(answered.wait());
+        QVERIFY(waitForSignal(answered));
         QCOMPARE(answered.first().at(1).value<ForgeAnswer>().outcome, Outcome::Failed);
         answered.clear();
         calls.check(0, entryAt(server.address(), kind));
-        QVERIFY(answered.wait());
+        QVERIFY(waitForSignal(answered));
         QCOMPARE(answered.first().at(1).value<ForgeAnswer>().outcome, Outcome::Failed);
     }
     QCOMPARE(others, 0);

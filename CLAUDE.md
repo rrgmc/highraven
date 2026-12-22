@@ -29,7 +29,7 @@ Qt 6.10.3 comes from `scripts/setup.ps1` or `setup.sh`, into `$QT_ROOT` or `.qt/
 - The app icons are drawn in `src/platform/gui/AppPicture.cpp`. After changing them, build the target `highraven_icons` and commit what it writes to `resources/`.
 - `src/headless` is the program `highraven-collector`: its commands, and which of the two parts run (`CollectorParts`). `src/tray` has the icon, menu and settings windows of the app. Only the UI shows notifications: `src/notices` follows the collector's notices, `src/platform/notify` shows them. Every test runs with `HIGHRAVEN_NO_SYSTEM` set: code that changes the system (notifications, logon entries, the registry) must ask `maySetUpSystem()` first.
 - Paths, ports, lock and socket names come only from `AppPaths`.
-- A test that waits includes `support/Wait.h` in place of `<QTest>`: its `QTRY_*` handle each event as it comes. Wait for a condition with a long limit, never for a fixed time, except to see that nothing happens. Give a class's timers as options, so that a test need not sit through them.
+- A test that waits includes `support/Wait.h` in place of `<QTest>`: its `QTRY_*`, `waitUntil` and `waitForSignal` handle each event as it comes, wait at least 30 s whatever limit is written, and end before ctest's limit with what they waited for (`support/TestLimits.h`; not Qt's `qWaitFor` or `QSignalSpy::wait`, whose limits are fixed). Never wait for a fixed time, except to see that nothing happens (`staysFalse`). A test that checks how long the product takes measures it itself. Give a class's timers as options, so that a test need not sit through them. The cache variable `HIGHRAVEN_TEST_TIME_SCALE` multiplies all these limits and ctest's.
 
 ## Rules
 

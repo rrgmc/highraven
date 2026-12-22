@@ -328,12 +328,15 @@ void SummariesTest::failures()
 void SummariesTest::endsTheWholeTree()
 {
     tell(u"hang"_s);
-    start({.together = 2, .limit = 3s, .environment = {}});
+    // Time for claude to start its own: on a busy machine a start can take seconds.
+    const auto limit =
+        std::chrono::duration_cast<std::chrono::seconds>(highraven::testing::scaled(10s));
+    start({.together = 2, .limit = limit, .environment = {}});
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"took longer"_s));
     consider(u"s1"_s);
     QTRY_COMPARE(calls().size(), 2);
-    QTRY_COMPARE_WITH_TIMEOUT(m_summaries->running(), 0, 10000);
-    QVERIFY(m_summaries->lastError().contains("took longer than 3 s"_L1));
+    QTRY_COMPARE(m_summaries->running(), 0);
+    QVERIFY(m_summaries->lastError().contains(u"took longer than %1 s"_s.arg(limit.count())));
 #ifdef Q_OS_WIN
     // A program that still runs cannot be deleted there.
     const QString copy = m_fixture->at(u"fake_claude.exe"_s);
@@ -347,7 +350,7 @@ void SummariesTest::endsTheWholeTree()
     consider(u"s2"_s);
     QTRY_COMPARE(calls().size(), 4);
     QVERIFY(!QFile::remove(copy));
-    QTRY_COMPARE_WITH_TIMEOUT(m_summaries->running(), 0, 10000);
+    QTRY_COMPARE(m_summaries->running(), 0);
     QTRY_VERIFY(!QFile::exists(copy) || QFile::remove(copy));
 #endif
 }

@@ -5,7 +5,7 @@
 #include "forge/FakeGitHub.h"
 #include "forge/FakeGitLab.h"
 
-#include <QTest>
+#include "support/Wait.h"
 
 #include <memory>
 
@@ -85,7 +85,7 @@ public:
     void poll()
     {
         poller->tick();
-        if (!QTest::qWaitFor([this] { return !poller->isAsking(); }, 20'000))
+        if (!waitUntil([this] { return !poller->isAsking(); }))
             qFatal("the forges were not answered");
     }
     // Polls after that time, and gives how many items were asked of GitHub.
