@@ -1,1 +1,0 @@
-- **Fold Branches** in the toolbar hides the lines of the repositories and branches in every session list, and shows them again. The pull requests stay, beside the titles.

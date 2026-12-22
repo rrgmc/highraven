@@ -1,3 +1,0 @@
-- A panel's menu is much shorter. **Edit Panel…** opens one dialog with the panel's title, colour, filter, groups, order and switches, and the filter button opens the same one.
-- A panel without a title of its own shows only its type and its counts, and no longer a text made from its filter. The tooltip of the filter button names the filter.
-- **Name Accounts…** is only in the menu of the collector and behind **Accounts** in the toolbar, as the names are for every dashboard.
