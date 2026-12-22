@@ -81,6 +81,9 @@
     <string name="trouble_open">%s has no check that passed.</string>
     <string name="trouble_not_pushed">%s has work that is not pushed.</string>
     <string name="trouble_no_pull">%s has work that no pull request has.</string>
+    <string name="project_spoken">Project: %s</string>
+    <string name="machine_spoken">Machine: %s</string>
+    <string name="account_spoken">Account: %s</string>
     <string name="context_spoken">%s tokens in the context</string>
     <string name="pull_others">+%d</string>
     <plurals name="pull_others_spoken">
