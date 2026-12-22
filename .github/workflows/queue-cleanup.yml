@@ -3,6 +3,11 @@ name: Queue cleanup
 # Cancels the merge queue's abandoned runs. When a pull request fails in the queue, GitHub tests the
 # ones behind it again on new branches and deletes the old branches, but lets their runs go on.
 # Those new branches are what starts this workflow: GitHub has no event for a deleted one.
+run-name: >-
+  ${{ github.event_name == 'merge_group'
+  && format('Queue cleanup: {0}', github.event.merge_group.head_commit.message)
+  || 'Queue cleanup, by hand' }}
+
 on:
   merge_group:
   workflow_dispatch:

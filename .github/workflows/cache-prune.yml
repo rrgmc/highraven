@@ -5,6 +5,11 @@ name: Cache prune
 # Windows one alone is about 450 MB: kept, they filled the repository's 10 GB and pushed the
 # sanitizers' caches out. macOS's is saved by CI's daily refresh run, as a push to master builds no
 # macOS: its newest is kept like the others. To see them: gh cache list --ref refs/heads/master --key ccache-
+run-name: >-
+  ${{ github.event_name == 'workflow_run'
+  && format('Cache prune after {0}: {1}', github.event.workflow_run.name, github.event.workflow_run.display_title)
+  || 'Cache prune, by hand' }}
+
 on:
   workflow_run:
     workflows: [CI, Sanitizers]
