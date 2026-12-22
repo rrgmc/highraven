@@ -5,6 +5,8 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include <algorithm>
+
 using namespace highraven;
 using namespace highraven::testing;
 using namespace Qt::StringLiterals;

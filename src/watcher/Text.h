@@ -2,7 +2,9 @@
 
 #include "protocol/Text.h"
 
+#include <QJsonValue>
 #include <QString>
+#include <QStringList>
 
 namespace highraven
 {
