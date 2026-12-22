@@ -522,6 +522,20 @@ void NoticesTest::readsItsSettings()
     QVERIFY2(later, qPrintable(error));
     QVERIFY(later->afterFor(u"may_need_input") == 10min);
     QVERIFY(later->after == 1min);
+    QVERIFY(defaults->phones == NoticeRules::Phones::Always);
+    QVERIFY(defaults->awayAfter == 5min);
+    const auto away = NoticeRules::fromJson(
+        QJsonObject{{"phones"_L1, u"away"_s}, {"away_after"_L1, u"10m"_s}}, error);
+    QVERIFY2(away, qPrintable(error));
+    QVERIFY(away->phones == NoticeRules::Phones::Away);
+    QVERIFY(away->awayAfter == 10min);
+    QCOMPARE(NoticeRules::fromJson(away->toJson(), error), away);
+    QJsonObject changes;
+    away->writeChanges(*defaults, changes);
+    QCOMPARE(changes, (QJsonObject{{"phones"_L1, "away"_L1}, {"away_after"_L1, "10m"_L1}}));
+    // Every computer may show it as long as phones get it always.
+    QVERIFY(NoticeRules::fromJson(
+        QJsonObject{{"phones"_L1, u"always"_s}, {"computers"_L1, u"all"_s}}, error));
     for (const auto &[text, computers] : {std::pair{u"all"_s, NoticeRules::Computers::All},
                                           std::pair{u"in_use"_s, NoticeRules::Computers::InUse}}) {
         const auto read = NoticeRules::fromJson(QJsonObject{{"computers"_L1, text}}, error);
@@ -544,6 +558,14 @@ void NoticesTest::refusesWrongSettings_data()
         << QJsonValue(QJsonObject{{"computers"_L1, u"some"_s}}) << u"computers"_s;
     QTest::newRow("no text for computers")
         << QJsonValue(QJsonObject{{"computers"_L1, true}}) << u"computers"_s;
+    QTest::newRow("no such phones")
+        << QJsonValue(QJsonObject{{"phones"_L1, u"never"_s}}) << u"\"phones\""_s;
+    QTest::newRow("no time to be away")
+        << QJsonValue(QJsonObject{{"away_after"_L1, 5}}) << u"away_after"_s;
+    // It says what it goes with.
+    QTest::newRow("away with every computer")
+        << QJsonValue(QJsonObject{{"phones"_L1, u"away"_s}, {"computers"_L1, u"all"_s}})
+        << u"only with \"in_use\""_s;
 }
 
 void NoticesTest::refusesWrongSettings()

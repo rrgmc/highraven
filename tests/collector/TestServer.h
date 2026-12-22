@@ -8,6 +8,7 @@
 #include "collector/LiveStream.h"
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
+#include "collector/PhoneDesk.h"
 #include "collector/QtHttpServer.h"
 #include "collector/SettingsDesk.h"
 #include "collector/StepDown.h"
@@ -79,6 +80,10 @@ private:
                                    .collect = std::chrono::milliseconds(50),
                                    .askAgain = std::chrono::milliseconds(10)},
                  [this] { return claimTime ? *claimTime : std::chrono::steady_clock::now(); }),
+          phones(*board, notices,
+                 PhoneDesk::Timing{.firstClaim = std::chrono::milliseconds(200),
+                                   .gather = std::chrono::milliseconds(50)},
+                 [this] { return claimTime ? *claimTime : std::chrono::steady_clock::now(); }),
           m_hasConfig(write(paths, config)),
           forges(*board, board.store(),
                  ForgePoller::Settings{
@@ -90,12 +95,13 @@ private:
                                   .apply =
                                       [this](const CollectorConfig &now) {
                                           board->setRules(now.rules, now.notices);
+                                          phones.setRules(now.notices);
                                       }}),
           stepDown(
               paths, machines, settings.running(), [this] { return board.time(); },
               StepDown::Timing()),
-          m_api(*board, stream, machines, pairing, claims, m_forgeSettings, settings, stepDown,
-                QStringLiteral("Home")),
+          m_api(*board, stream, machines, pairing, claims, phones, m_forgeSettings, settings,
+                stepDown, QStringLiteral("Home")),
           server([this](const HttpRequest &request) { return m_api.answer(request); },
                  [this](const RequestHead &head, const QHostAddress &from) {
                      return m_api.admit(head, from);
@@ -183,9 +189,10 @@ public:
     LiveStream stream;
     Machines machines;
     PairingDesk pairing;
-    // The clock of the claims, for a test that moves it itself.
+    // The clock of the claims and of what waits for them, for a test that moves it itself.
     std::optional<ClaimDesk::Time> claimTime;
     ClaimDesk claims;
+    PhoneDesk phones;
     // For config.json.
     const QTemporaryDir folder;
     const AppPaths paths{folder.path()};

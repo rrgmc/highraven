@@ -106,6 +106,8 @@ private:
     DurationField *m_after = nullptr;
     DurationField *m_guessAfter = nullptr;
     QComboBox *m_computers = nullptr;
+    QComboBox *m_phones = nullptr;
+    DurationField *m_awayAfter = nullptr;
     QLineEdit *m_ntfy = nullptr;
     QLineEdit *m_ntfyToken = nullptr;
     QList<Limit> m_limits;
@@ -113,7 +115,7 @@ private:
     QLabel *m_ntfyUnused = nullptr;
     QLabel *m_listenHere = nullptr;
     QLabel *m_copyState = nullptr;
-    std::function<void()> m_follow; // turns on the times of the notices that are on
+    std::function<void()> m_follow; // turns on what goes by the other fields of the notices
 };
 
 } // namespace highraven

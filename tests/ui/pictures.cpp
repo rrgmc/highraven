@@ -25,6 +25,7 @@
 #include "platform/gui/GuiApplication.h"
 #include "protocol/ProtocolVersion.h"
 #include "samples/SampleSessions.h"
+#include "secure/PairingLink.h"
 #include "secure/PinnedClient.h"
 #include "secure/Tls.h"
 #include "support/AskCollector.h"
@@ -829,6 +830,13 @@ struct Pictures {
             state.secondsLeft = 252;
             pairing.showState(state);
             pairing.show();
+            take(pairing, name("pair-machine-no-code"));
+            state.link = PairingLink{{QHostAddress("192.0.2.10"), QHostAddress("198.51.100.4")},
+                                     47611,
+                                     home,
+                                     key('a')}
+                             .toString();
+            pairing.showState(state);
             take(pairing, name("pair-machine"));
             state.request = {"r1", laptop, "123456", false};
             pairing.showState(state);
@@ -1035,6 +1043,14 @@ struct Pictures {
         WatcherSettingsDialog ofApp(watcher, paths, home, &own);
         wait([&] { return ofApp.isLoaded(); });
         pages(ofApp, "settings-app-");
+        // The rows for the phones: open to a change, then turned off by the row above them.
+        ofApp.showPage("notifications");
+        auto *phones = ofApp.findChild<QComboBox *>("phones");
+        phones->setCurrentIndex(1);
+        take(ofApp, "settings-app-phones-away");
+        auto *computers = ofApp.findChild<QComboBox *>("computers");
+        computers->setCurrentIndex(1);
+        take(ofApp, "settings-app-phones-off");
         ofApp.findChild<QLineEdit *>("name")->setText("Attic");
         ofApp.showPage(WatcherSettingsDialog::kCollectorPage);
         take(ofApp, "settings-app-restart");

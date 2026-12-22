@@ -124,12 +124,20 @@ public:
     // An empty name removes it.
     void setAccountName(const QString &id, const QString &name);
 
-    // Stores the notice and gives its ID.
-    qint64 addNotice(const Notice &notice);
+    // Stores the notice and gives its ID. With `phonesWait` it is not decided yet whether it goes
+    // to the phones, the viewers and ntfy: see decidePhones().
+    qint64 addNotice(const Notice &notice, bool phonesWait = false);
     // The notices after `id` that are not older than `since`, oldest first.
     QList<Notice> noticesAfter(qint64 id, Time since) const;
     // The newest ID that was ever given out; 0 before the first.
     qint64 newestNoticeId() const;
+    // Those that go to the phones: without the ones held back, and only up to the first that is
+    // not decided yet, so that they come in the order of their IDs.
+    QList<Notice> phoneNoticesAfter(qint64 id, Time since) const;
+    // The ones that are not decided yet, oldest first.
+    QList<qint64> undecidedForPhones() const;
+    // Whether an undecided one goes to the phones, or is held back for good. Nothing for others.
+    void decidePhones(qint64 id, bool goes);
     void deleteNotices(Time before);
     // Remembers that I was told of the session's wait of that kind which began at `since`.
     void setTold(const QString &sessionId, const QString &kind, Time since);

@@ -4,6 +4,9 @@
 
 #include <cstdio>
 
+#include <sys/ioctl.h>
+#include <unistd.h>
+
 namespace highraven
 {
 
@@ -35,6 +38,23 @@ void printLine(const QString &line)
 void printErrorLine(const QString &line)
 {
     print(stderr, line);
+}
+
+std::optional<int> terminalColumns()
+{
+    const QByteArray kind = qgetenv("TERM");
+    if (!::isatty(STDOUT_FILENO) || kind.isEmpty() || kind == "dumb")
+        return std::nullopt;
+    winsize size{};
+    // Some terminals do not say, such as one of `docker exec` at its start.
+    if (::ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) != 0 || size.ws_col == 0)
+        return 80;
+    return size.ws_col;
+}
+
+void printTerminalLines(const QStringList &lines)
+{
+    printLine(lines.join(u'\n'));
 }
 
 } // namespace highraven
