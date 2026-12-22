@@ -33,7 +33,16 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `pairing.json` | the names, and the 32 bytes of the others in hexadecimal | `machine_key`, `commitment`, and `number`, the six digits as a text | `tst_pairingcases` |
 | `pairing_link.json` | `link`, the text of a QR code | `hosts`, `port`, `name` and `key`, or `refused` with why ([its rules](../../docs/protocol.md#the-pairing-link)) | `tst_pairinglinkcases` |
 | `view.json` | `sessions`, in any order; `settings` of the view; `now`; `categories` in my order, when it matters | `count` and `needs_input`, over all that show, and the `list` | `tst_viewcases` |
+| `search.json` | `search`, as it was typed; `session` | whether it is found | `tst_viewcases` |
+| `times.json` | `session`, when it was received (`received_at`), `now` | the seconds of its life until now: `worked`, `waiting`, `idle`, and `background`, which is a part of `worked` | `tst_viewcases` |
 | `text.json` | `text`, which one it is; the rest depends on it | the text | `tst_viewcases` |
+
+The files of the folder `mobile` are for the phone apps alone, so no C++ test runs them:
+
+| File | `input` | `expected` |
+|---|---|---|
+| `mobile/now.json` | `sessions`, in any order | the IDs on [Now](../../docs/mobile.md#now), from the top: `depend_on_me`, the cards; `working`; `idle` |
+| `mobile/check_link.json` | `link`, the page of a check | whether it may be opened. The desktop opens none |
 
 ### session.json
 
@@ -78,6 +87,7 @@ The texts are English, with the days and months of British English ("7 Sept"), w
 | `badge` | `session` | its status, or its state where that says more |
 | `reason` | `status` | why |
 | `background` | `subagents`, `wait_pr`, `background`, as in a session | what goes on |
+| `activity`, `activity_reason` | `entry` of a timeline | what happened; what there is to say of a change of state besides the two states |
 | `agent`, `app` | `agent` | its name, and that of its app |
 
 ## Adding a case

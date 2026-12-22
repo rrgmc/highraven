@@ -334,6 +334,121 @@
     {"name": "agent: antigravity", "input": {"text": "agent", "agent": "antigravity"}, "expected": "Antigravity"},
     {"name": "agent: new-agent", "input": {"text": "agent", "agent": "new-agent"}, "expected": "New-agent"},
     {"name": "app: claude", "input": {"text": "app", "agent": "claude"}, "expected": "Claude"},
-    {"name": "app: codex", "input": {"text": "app", "agent": "codex"}, "expected": "Codex"}
+    {"name": "app: codex", "input": {"text": "app", "agent": "codex"}, "expected": "Codex"},
+    {"name": "activity: a start", "input": {"text": "activity", "entry": {"kind": "start"}}, "expected": "Started"},
+    {
+      "name": "activity: a session that goes on",
+      "input": {"text": "activity", "entry": {"kind": "start", "detail": "resume"}},
+      "expected": "Resumed"
+    },
+    {
+      "name": "activity: a start after a clear",
+      "input": {"text": "activity", "entry": {"kind": "start", "detail": "clear"}},
+      "expected": "Started after a clear"
+    },
+    {"name": "activity: the end", "input": {"text": "activity", "entry": {"kind": "end", "state": "ended"}}, "expected": "Ended"},
+    {
+      "name": "activity: possibly stuck",
+      "input": {"text": "activity", "entry": {"kind": "stuck", "state": "working"}},
+      "expected": "Possibly stuck"
+    },
+    {
+      "name": "activity: a summary",
+      "input": {"text": "activity", "entry": {"kind": "summary", "summary_source": "auto"}},
+      "expected": "Summary"
+    },
+    {
+      "name": "activity: a summary on request",
+      "input": {"text": "activity", "entry": {"kind": "summary", "summary_source": "manual"}},
+      "expected": "Summary, on request"
+    },
+    {
+      "name": "activity: a notice",
+      "input": {"text": "activity", "entry": {"kind": "notice", "detail": "needs_input"}},
+      "expected": "Notified: needs input"
+    },
+    {
+      "name": "activity: a notice of a failed check",
+      "input": {"text": "activity", "entry": {"kind": "notice", "detail": "ci_failed"}},
+      "expected": "Notified: CI failed"
+    },
+    {
+      "name": "activity: a notice of another kind",
+      "input": {"text": "activity", "entry": {"kind": "notice", "detail": "something_new"}},
+      "expected": "Notified"
+    },
+    {
+      "name": "activity: a change says what was before",
+      "input": {"text": "activity", "entry": {"kind": "state", "state": "working", "from": "needs_input"}},
+      "expected": "was needs input"
+    },
+    {
+      "name": "activity: a change with a reason says that",
+      "input": {"text": "activity", "entry": {"kind": "state", "state": "background", "from": "working", "subagents": 2}},
+      "expected": "2 subagents"
+    },
+    {
+      "name": "activity: the first state",
+      "input": {"text": "activity", "entry": {"kind": "state", "state": "working"}},
+      "expected": ""
+    },
+    {
+      "name": "activity reason: none",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "working", "from": "idle"}},
+      "expected": ""
+    },
+    {
+      "name": "activity reason: what goes on",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "background", "from": "working", "wait_pr": "ci"}},
+      "expected": "waits on CI"
+    },
+    {
+      "name": "activity reason: it gave up waiting",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "cap"}},
+      "expected": "gave up waiting on CI"
+    },
+    {
+      "name": "activity reason: merged",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "merged"}},
+      "expected": "the wait on CI is over: merged"
+    },
+    {
+      "name": "activity reason: closed",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "closed"}},
+      "expected": "the wait on CI is over: closed"
+    },
+    {
+      "name": "activity reason: failed",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "failed"}},
+      "expected": "the wait on CI is over: a check failed"
+    },
+    {
+      "name": "activity reason: a conflict",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "conflict"}},
+      "expected": "the wait on CI is over: a conflict"
+    },
+    {
+      "name": "activity reason: requested changes",
+      "input": {
+        "text": "activity_reason",
+        "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "changes_requested"}
+      },
+      "expected": "the wait on CI is over: changes requested"
+    },
+    {
+      "name": "activity reason: quiet",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "quiet"}},
+      "expected": "its work in the background went quiet"
+    },
+    {
+      "name": "activity reason: a guess that became certain",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "needs_input", "from": "needs_input"}},
+      "expected": "it says so now"
+    },
+    {
+      "name": "activity reason: it moves again",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "working", "from": "working"}},
+      "expected": "going on"
+    }
   ]
 }
