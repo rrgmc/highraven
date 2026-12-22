@@ -31,6 +31,7 @@
 #include <QSignalSpy>
 #include <QTreeWidget>
 
+#include <memory>
 #include <optional>
 
 using namespace highraven;
@@ -62,7 +63,8 @@ QAbstractButton *button(const QWidget &dialog, const QString &name)
 }
 
 // Presses a button of the question that comes next, which exec() waits for.
-void answerNext(const QString &question, QMessageBox::ButtonRole role)
+void answerNext(const QString &question, QMessageBox::ButtonRole role,
+                const std::shared_ptr<QString> &text = {})
 {
     auto *timer = new QTimer(qApp);
     QObject::connect(timer, &QTimer::timeout, qApp, [=, tries = 0]() mutable {
@@ -70,6 +72,8 @@ void answerNext(const QString &question, QMessageBox::ButtonRole role)
             auto *box = qobject_cast<QMessageBox *>(widget);
             if (!box || !box->isVisible() || box->objectName() != question)
                 continue;
+            if (text)
+                *text = box->informativeText();
             for (QAbstractButton *one : box->buttons()) {
                 if (box->buttonRole(one) == role)
                     one->click();
@@ -98,6 +102,7 @@ private slots:
     void refusedThere();
     void nothingPairsByEnter();
     void pairsASecondary();
+    void saysThatAViewerAsks();
     void offersASecondary();
     void marksASecondary();
     void offersNoSecondaryOfASecondary();
@@ -302,6 +307,47 @@ void CollectorDialogsTest::pairsASecondary()
     there.showState(asking);
     QVERIFY(tick->isVisible() && !tick->isChecked()); // off again for another request
     there.close();
+}
+
+// A phone or tablet (docs/protocol.md, "A viewer's token"): the question says so, the list marks
+// it, and it is removed as any other.
+void CollectorDialogsTest::saysThatAViewerAsks()
+{
+    RunningCollector collector(folder(u"this"_s), u"Home"_s);
+    PairMachineDialog there(nullptr);
+    there.show();
+    PairingState state;
+    state.isOpen = true;
+    state.request = {u"r1"_s, u"laptop"_s, u"123456"_s, false};
+    there.showState(state);
+    QVERIFY(!textOf(there, u"text"_s).contains("viewer"_L1));
+    state.request = {u"r2"_s, u"phone"_s, u"123456"_s, false, false, true};
+    there.showState(state);
+    QVERIFY(textOf(there, u"text"_s).contains("\"phone\", a phone or tablet"_L1));
+    QVERIFY(textOf(there, u"note"_s).contains("tokens for GitHub"_L1));
+    QCOMPARE(textOf(there, u"number"_s), u"123456"_s);
+    QVERIFY(button(there, u"allow"_s)->isVisible());
+    QVERIFY(!there.findChild<QCheckBox *>(u"secondary"_s)->isVisible());
+    there.close();
+
+    PairedMachine phone;
+    phone.name = u"phone"_s;
+    phone.viewerToken = TokenHash::of("hrv_phone");
+    collector->machines().add(phone);
+    const auto client = ownerOf(collector);
+    MachinesDialog dialog(client.get(), u"Home"_s, [&] { return ownerOf(collector); });
+    dialog.setPause(200ms);
+    dialog.show();
+    auto *found = dialog.findChild<QTreeWidget *>(u"machines"_s);
+    QTRY_COMPARE(found->topLevelItemCount(), 1);
+    QCOMPARE(found->topLevelItem(0)->text(0), u"phone, a viewer"_s);
+    found->setCurrentItem(found->topLevelItem(0));
+    QVERIFY(!button(dialog, u"secondary"_s)->isEnabled());
+    const auto question = std::make_shared<QString>();
+    answerNext(u"confirmRemove"_s, QMessageBox::DestructiveRole, question);
+    button(dialog, u"removeMachine"_s)->click();
+    QTRY_COMPARE(found->topLevelItemCount(), 0);
+    QVERIFY2(question->contains("revoke them there"_L1), qPrintable(*question));
 }
 
 // "Work without it too" (docs/one-app.md, "Becoming a secondary"), where this computer's collector

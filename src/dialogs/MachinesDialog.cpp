@@ -146,9 +146,10 @@ void MachinesDialog::showMachines(const QList<Machine> &machines)
     m_machines = machines;
     m_list->clear();
     for (const Machine &machine : machines) {
-        QString name = machine.isAsking  ? tr("%1 (this computer)").arg(machine.name)
-                       : machine.isLocal ? tr("%1 (the collector's own)").arg(machine.name)
-                                         : machine.name;
+        QString name = machine.isAsking   ? tr("%1 (this computer)").arg(machine.name)
+                       : machine.isLocal  ? tr("%1 (the collector's own)").arg(machine.name)
+                       : machine.isViewer ? tr("%1, a viewer").arg(machine.name)
+                                          : machine.name;
         if (!machine.from.isEmpty())
             name = tr("%1, from %2, has not moved yet").arg(machine.name, machine.from);
         else if (machine.secondary == "allowed"_L1)
@@ -182,8 +183,10 @@ void MachinesDialog::update()
     m_remove->setEnabled(machine != nullptr);
     if (!m_secondary)
         return;
-    // The collector's own machine has no collector of its own to copy.
-    m_secondary->setEnabled(machine && !machine->isLocal && machine->from.isEmpty());
+    // The collector's own machine has no collector of its own to copy, and a phone or tablet none
+    // that could.
+    m_secondary->setEnabled(machine && !machine->isLocal && !machine->isViewer &&
+                            machine->from.isEmpty());
     m_secondary->setText(machine && machine->secondary == "allowed"_L1
                              ? tr("Take Back Secondary...")
                              : tr("Allow as Secondary..."));
@@ -220,6 +223,9 @@ void MachinesDialog::remove()
         : machine.isAsking
             ? tr("This computer then sends it nothing more and cannot see its sessions, until it "
                  "is paired again. What it has sent stays.")
+        : machine.isViewer
+            ? tr("It then cannot see the sessions, until it is paired again. It had the tokens for "
+                 "GitHub and GitLab: if it is lost, revoke them there.")
             : tr("It then sends nothing more and cannot see the sessions, until it is paired "
                  "again. What it has sent stays. It had the tokens for GitHub and GitLab: if it is "
                  "lost, revoke them there."));

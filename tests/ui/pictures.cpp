@@ -833,15 +833,21 @@ struct Pictures {
             state.request = {"r1", laptop, "123456", false};
             pairing.showState(state);
             take(pairing, name("pair-machine-number"));
+            state.request = {"r2", "phone", "123456", false, false, true};
+            pairing.showState(state);
+            take(pairing, name("pair-viewer-number"));
             pairing.showState({false, 0, "paired", {}});
             take(pairing, name("pair-machine-done"));
             pairing.hide();
 
             const Time now = currentTime();
             MachinesDialog machines(nullptr, home, [] { return nullptr; });
+            Machine phone{4, "phone", false, false, now, now};
+            phone.isViewer = true;
             machines.showMachines({{1, "tower", true, true, now, now},
                                    {2, laptop, false, false, now, now - std::chrono::hours(30)},
-                                   {3, "server", false, false, now, kNoTime}});
+                                   {3, "server", false, false, now, kNoTime},
+                                   phone});
             machines.show();
             take(machines, name("machines"));
             // docs/protocol.md, "Stepping down": a secondary that asks, and the question.
