@@ -97,9 +97,8 @@ private slots:
         testing::LivePanels live;
         // In an hour of its own, which is over, so that nothing goes on in it.
         const Time hour = Time(std::chrono::floor<std::chrono::hours>(live.now())) - 2h;
-        // The collector's days are those of UTC here.
         const QDate day =
-            QDateTime::fromMSecsSinceEpoch(hour.time_since_epoch().count(), QTimeZone::UTC).date();
+            QDateTime::fromMSecsSinceEpoch(hour.time_since_epoch().count(), live.timeZone).date();
         testing::Script asks(u"asks"_s);
         testing::Script leads(u"leads"_s);
         testing::Script summed(u"summed"_s);
