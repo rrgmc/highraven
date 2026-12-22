@@ -1,5 +1,6 @@
 #include "ui/sessions/ValueChip.h"
 
+#include "ui/rows/RowDrawing.h"
 #include "ui/style/Card.h"
 #include "ui/style/Colours.h"
 
