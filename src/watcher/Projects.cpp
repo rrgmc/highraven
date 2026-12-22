@@ -156,9 +156,12 @@ std::optional<QString> askForRemoteWithin(const QString &folder, std::chrono::mi
     command.limit = limit;
     command.environment = environment;
     // These would make it answer for another repository, such as when a session that was started
-    // by a git hook has started Watcher.
-    for (const char *name : {"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE"})
-        command.environment->remove(QLatin1StringView(name));
+    // by a git hook has started Watcher, or run other programs.
+    const QStringList names = command.environment->keys();
+    for (const QString &name : names) {
+        if (name.startsWith(QLatin1StringView("GIT_"), Qt::CaseInsensitive))
+            command.environment->remove(name);
+    }
     const ChildResult result = runChild(command);
     if (result.end != ChildResult::End::Exited)
         return std::nullopt;
