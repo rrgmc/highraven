@@ -17,8 +17,11 @@ class QPushButton;
 namespace highraven
 {
 
+class QrCodeLabel;
+
 // "Pair a Machine…", at the collector: opens it for pairing while the dialog is open, shows the
-// machine that asks with the number to compare, and takes the user's answer.
+// machine that asks with the number to compare, and takes the user's answer. Until one asks it
+// shows the QR code for a phone or tablet.
 //
 // It speaks to the collector as its owner (secure/OwnerClient.h), so it is only for the collector
 // of this computer: the one who says yes must be able to see both numbers.
@@ -56,6 +59,9 @@ private:
 
     QLabel *m_text = nullptr;
     QLabel *m_number = nullptr;
+    // For the app of a phone or tablet, while pairing is open and no machine asks.
+    QrCodeLabel *m_code = nullptr;
+    QLabel *m_codeText = nullptr;
     QLabel *m_note = nullptr;
     // For a machine that asks to work as a secondary too.
     QCheckBox *m_secondary = nullptr;

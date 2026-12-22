@@ -12,8 +12,10 @@
 #include "dialogs/MachinesDialog.h"
 #include "dialogs/PairMachineDialog.h"
 #include "protocol/ProtocolVersion.h"
+#include "qrcode/QrCode.h"
 #include "secure/MachinePairer.h"
 #include "secure/OwnerClient.h"
+#include "secure/PairingLink.h"
 #include "secure/Tls.h"
 #include "support/TestFolder.h"
 #include "support/Wait.h"
@@ -23,7 +25,9 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QImage>
 #include <QLabel>
+#include <QLayout>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMessageBox>
@@ -103,6 +107,7 @@ private slots:
     void nothingPairsByEnter();
     void pairsASecondary();
     void saysThatAViewerAsks();
+    void showsTheCode();
     void offersASecondary();
     void marksASecondary();
     void offersNoSecondaryOfASecondary();
@@ -352,6 +357,61 @@ void CollectorDialogsTest::saysThatAViewerAsks()
 
 // "Work without it too" (docs/one-app.md, "Becoming a secondary"), where this computer's collector
 // can be a secondary.
+// For the app of a phone or tablet: there while pairing is open, and gone when it is not.
+void CollectorDialogsTest::showsTheCode()
+{
+    PairMachineDialog there(nullptr);
+    there.show();
+    const auto *code = there.findChild<QLabel *>(u"code"_s);
+    const auto *text = there.findChild<QLabel *>(u"codeText"_s);
+    QVERIFY(!code->isVisible() && !text->isVisible());
+    PairingState state;
+    state.isOpen = true;
+    const QString link =
+        PairingLink{
+            {QHostAddress(u"192.0.2.10"_s)}, 47611, u"Home"_s, Fingerprint::ofPublicKey("a key")}
+            .toString();
+    state.link = link;
+    there.showState(state);
+    QVERIFY(code->isVisible() && text->isVisible());
+    QVERIFY(text->text().contains("scan this code"_L1));
+    QVERIFY(code->accessibleName().contains("QR code"_L1));
+    QVERIFY(there.height() >= there.layout()->totalHeightForWidth(there.width()));
+
+    // The squares of the code, each of the same whole number of pixels, black on white.
+    const auto drawn = QrCode::of(link.toUtf8());
+    const QImage picture = code->pixmap().toImage();
+    QCOMPARE(picture.width(), picture.height());
+    QCOMPARE(picture.width() % drawn->fullSize(), 0);
+    const int square = picture.width() / drawn->fullSize();
+    QVERIFY(square >= 3);
+    for (int y = 0; y < picture.height(); ++y) {
+        for (int x = 0; x < picture.width(); ++x) {
+            const bool isDark =
+                drawn->isDark(x / square - QrCode::kMargin, y / square - QrCode::kMargin);
+            QCOMPARE(picture.pixelColor(x, y), QColor(isDark ? Qt::black : Qt::white));
+        }
+    }
+
+    state.request = {u"r1"_s, u"phone"_s, u"123456"_s, false, false, true};
+    there.showState(state);
+    QVERIFY(!code->isVisible() && !text->isVisible());
+    state.request = {};
+    there.showState(state); // it has left
+    QVERIFY(code->isVisible());
+
+    state.link.clear(); // no address that another device could reach
+    there.showState(state);
+    QVERIFY(!code->isVisible());
+    QVERIFY(text->isVisible() && text->text().contains("type it there"_L1));
+    state.link = link;
+    there.showState(state);
+    QVERIFY(code->isVisible());
+    there.showState({false, 0, u"expired"_s, {}});
+    QVERIFY(!code->isVisible() && !text->isVisible());
+    QVERIFY(code->pixmap().isNull());
+}
+
 void CollectorDialogsTest::offersASecondary()
 {
     RunningCollector collector(folder(u"elsewhere"_s), u"Home"_s);

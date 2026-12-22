@@ -53,6 +53,7 @@ QJsonObject PairingState::toJson() const
     QJsonObject json{{"open"_L1, isOpen}};
     if (isOpen)
         json.insert("seconds_left"_L1, secondsLeft);
+    put(json, "link"_L1, link);
     put(json, "why_closed"_L1, whyClosed);
     if (!request.id.isEmpty()) {
         QJsonObject asking{{"id"_L1, request.id},
@@ -77,6 +78,7 @@ PairingState PairingState::fromJson(const QJsonObject &json)
     state.request = {request["id"_L1].toString(),      request["machine"_L1].toString(),
                      request["number"_L1].toString(),  request["allowed"_L1].toBool(),
                      request["secondary"_L1].toBool(), request["kind"_L1] == kViewer};
+    state.link = json.value("link"_L1).toString();
     return state;
 }
 
