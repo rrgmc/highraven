@@ -1,0 +1,215 @@
+{
+  "about": "The six digits that both sides show while a machine pairs, and what the machine sends before them. `machine_name` is the caller's own name: the phone's, on a phone.",
+  "cases": [
+    {
+      "name": "the same values give the same number",
+      "input": {
+        "fingerprint": "8fa3aab2faa9b79e0a0398da5b5abd0780142442a5be80b9a64608d718cb1fcd",
+        "collector_name": "home",
+        "machine_name": "laptop",
+        "proof": "0101010101010101010101010101010101010101010101010101010101010101",
+        "machine_random": "0202020202020202020202020202020202020202020202020202020202020202",
+        "collector_random": "0303030303030303030303030303030303030303030303030303030303030303"
+      },
+      "expected": {
+        "machine_key": "cbfc7b0d74f61f95ba9b04675f7ef3874dfe7ae11541f57a100bba26baa70a49",
+        "commitment": "8eab4b70599af45c19e81ca3f4ce0ab944ed6143a28ad65e64178fd7853607bc",
+        "number": "263021"
+      }
+    },
+    {
+      "name": "the two random values changed places",
+      "input": {
+        "fingerprint": "8fa3aab2faa9b79e0a0398da5b5abd0780142442a5be80b9a64608d718cb1fcd",
+        "collector_name": "home",
+        "machine_name": "laptop",
+        "proof": "0101010101010101010101010101010101010101010101010101010101010101",
+        "machine_random": "0303030303030303030303030303030303030303030303030303030303030303",
+        "collector_random": "0202020202020202020202020202020202020202020202020202020202020202"
+      },
+      "expected": {
+        "machine_key": "cbfc7b0d74f61f95ba9b04675f7ef3874dfe7ae11541f57a100bba26baa70a49",
+        "commitment": "36195724a57313f41f2f091cff53c9e7bb90a8d39afd2fe321b4def80bc319dc",
+        "number": "689571"
+      }
+    },
+    {
+      "name": "another key of the collector",
+      "input": {
+        "fingerprint": "1b333f022d8b22645eb39d7a6f10274f92cdfd16d7b18d3bc7559c7b5efa607a",
+        "collector_name": "home",
+        "machine_name": "laptop",
+        "proof": "0101010101010101010101010101010101010101010101010101010101010101",
+        "machine_random": "0202020202020202020202020202020202020202020202020202020202020202",
+        "collector_random": "0303030303030303030303030303030303030303030303030303030303030303"
+      },
+      "expected": {
+        "machine_key": "cbfc7b0d74f61f95ba9b04675f7ef3874dfe7ae11541f57a100bba26baa70a49",
+        "commitment": "8eab4b70599af45c19e81ca3f4ce0ab944ed6143a28ad65e64178fd7853607bc",
+        "number": "511168"
+      }
+    },
+    {
+      "name": "another proof",
+      "input": {
+        "fingerprint": "8fa3aab2faa9b79e0a0398da5b5abd0780142442a5be80b9a64608d718cb1fcd",
+        "collector_name": "home",
+        "machine_name": "laptop",
+        "proof": "0303030303030303030303030303030303030303030303030303030303030303",
+        "machine_random": "0202020202020202020202020202020202020202020202020202020202020202",
+        "collector_random": "0303030303030303030303030303030303030303030303030303030303030303"
+      },
+      "expected": {
+        "machine_key": "1f27f64098609cd675805dca2a00641213ab936f90f00499f691e49cc1e31891",
+        "commitment": "e164bc04cf64e6d3ff6abf4071195a52960441f5e9b17c9f05513a0023336b41",
+        "number": "151017"
+      }
+    },
+    {
+      "name": "the same letters, cut elsewhere in the names",
+      "input": {
+        "fingerprint": "8fa3aab2faa9b79e0a0398da5b5abd0780142442a5be80b9a64608d718cb1fcd",
+        "collector_name": "homel",
+        "machine_name": "aptop",
+        "proof": "0101010101010101010101010101010101010101010101010101010101010101",
+        "machine_random": "0202020202020202020202020202020202020202020202020202020202020202",
+        "collector_random": "0303030303030303030303030303030303030303030303030303030303030303"
+      },
+      "expected": {
+        "machine_key": "cbfc7b0d74f61f95ba9b04675f7ef3874dfe7ae11541f57a100bba26baa70a49",
+        "commitment": "fc8125793d518c91f91775600c1163a6a2493eb37311f22b7e9d910ef4320cfc",
+        "number": "478460"
+      }
+    },
+    {
+      "name": "names that are not only letters",
+      "why": "The names are hashed as UTF-8, with their size in bytes.",
+      "input": {
+        "fingerprint": "8fa3aab2faa9b79e0a0398da5b5abd0780142442a5be80b9a64608d718cb1fcd",
+        "collector_name": "Büro 2 ☕",
+        "machine_name": "Zoé's phone 🦉",
+        "proof": "0101010101010101010101010101010101010101010101010101010101010101",
+        "machine_random": "0202020202020202020202020202020202020202020202020202020202020202",
+        "collector_random": "0303030303030303030303030303030303030303030303030303030303030303"
+      },
+      "expected": {
+        "machine_key": "cbfc7b0d74f61f95ba9b04675f7ef3874dfe7ae11541f57a100bba26baa70a49",
+        "commitment": "1add0ee7d2379724c6590df2261bb21b8e2aefa2fb932ac267a4d4993ac9e32f",
+        "number": "185015"
+      }
+    },
+    {
+      "name": "an empty name of the collector",
+      "input": {
+        "fingerprint": "8fa3aab2faa9b79e0a0398da5b5abd0780142442a5be80b9a64608d718cb1fcd",
+        "collector_name": "",
+        "machine_name": "phone",
+        "proof": "0101010101010101010101010101010101010101010101010101010101010101",
+        "machine_random": "0202020202020202020202020202020202020202020202020202020202020202",
+        "collector_random": "0303030303030303030303030303030303030303030303030303030303030303"
+      },
+      "expected": {
+        "machine_key": "cbfc7b0d74f61f95ba9b04675f7ef3874dfe7ae11541f57a100bba26baa70a49",
+        "commitment": "1efef5169130b892904df388d540e5d45d2fc3e4e8a500df956c3f6cf2841592",
+        "number": "312056"
+      }
+    },
+    {
+      "name": "random values with zeros at both ends",
+      "input": {
+        "fingerprint": "8fa3aab2faa9b79e0a0398da5b5abd0780142442a5be80b9a64608d718cb1fcd",
+        "collector_name": "home",
+        "machine_name": "phone",
+        "proof": "0000000000000000000000000000000000000000000000000000000000000000",
+        "machine_random": "0000000000000000000000000000000000000000000000000000000000000001",
+        "collector_random": "00ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00"
+      },
+      "expected": {
+        "machine_key": "e419d5189ee246c210f680bb2d5275bafff81393e6cc796411df2060654338c2",
+        "commitment": "faf849113229f7e4724e93f2ebf59db8d2a1ba313d12b4f722ed247d4edc0f2a",
+        "number": "849860"
+      }
+    },
+    {
+      "name": "a number with one leading zero",
+      "input": {
+        "fingerprint": "8fa3aab2faa9b79e0a0398da5b5abd0780142442a5be80b9a64608d718cb1fcd",
+        "collector_name": "home",
+        "machine_name": "phone",
+        "proof": "2497e3247ac78b47c75e3c54dc2f4996b636b80ccc4772c9e20c88ef8a26e3a6",
+        "machine_random": "3d7d234d83eb97cd01dc27b5b5f22658fa9e999879e98e7dfd5e25becd3bcfdc",
+        "collector_random": "eee12b2ba0911df98d4751badf7df614799af7703342be66eda521f8cc67ad3c"
+      },
+      "expected": {
+        "machine_key": "2ae15cc93036b3e0e6b92a2abc1597d74cfc05973bc4c705f61de0a8887ba601",
+        "commitment": "5b802fa57baf9b40463e286aa047834d4386354a69217fac731854b1f5a928fa",
+        "number": "022845"
+      }
+    },
+    {
+      "name": "a number with three leading zeros",
+      "input": {
+        "fingerprint": "8fa3aab2faa9b79e0a0398da5b5abd0780142442a5be80b9a64608d718cb1fcd",
+        "collector_name": "home",
+        "machine_name": "phone",
+        "proof": "2497e3247ac78b47c75e3c54dc2f4996b636b80ccc4772c9e20c88ef8a26e3a6",
+        "machine_random": "3d7d234d83eb97cd01dc27b5b5f22658fa9e999879e98e7dfd5e25becd3bcfdc",
+        "collector_random": "a06312e01d2ccd4172784be6a8d1fccf0ae60bcd0e3b67c3b20e348c2181e336"
+      },
+      "expected": {
+        "machine_key": "2ae15cc93036b3e0e6b92a2abc1597d74cfc05973bc4c705f61de0a8887ba601",
+        "commitment": "5b802fa57baf9b40463e286aa047834d4386354a69217fac731854b1f5a928fa",
+        "number": "000296"
+      }
+    },
+    {
+      "name": "a number of zeros alone",
+      "input": {
+        "fingerprint": "8fa3aab2faa9b79e0a0398da5b5abd0780142442a5be80b9a64608d718cb1fcd",
+        "collector_name": "home",
+        "machine_name": "phone",
+        "proof": "2497e3247ac78b47c75e3c54dc2f4996b636b80ccc4772c9e20c88ef8a26e3a6",
+        "machine_random": "3d7d234d83eb97cd01dc27b5b5f22658fa9e999879e98e7dfd5e25becd3bcfdc",
+        "collector_random": "4705b5949a272497cfd0bb4206521b06c69a8353ee60a69f766bda7c409a35e5"
+      },
+      "expected": {
+        "machine_key": "2ae15cc93036b3e0e6b92a2abc1597d74cfc05973bc4c705f61de0a8887ba601",
+        "commitment": "5b802fa57baf9b40463e286aa047834d4386354a69217fac731854b1f5a928fa",
+        "number": "000000"
+      }
+    },
+    {
+      "name": "eight bytes over 63 bits",
+      "why": "They are a number without a sign.",
+      "input": {
+        "fingerprint": "8fa3aab2faa9b79e0a0398da5b5abd0780142442a5be80b9a64608d718cb1fcd",
+        "collector_name": "home",
+        "machine_name": "phone",
+        "proof": "2497e3247ac78b47c75e3c54dc2f4996b636b80ccc4772c9e20c88ef8a26e3a6",
+        "machine_random": "3d7d234d83eb97cd01dc27b5b5f22658fa9e999879e98e7dfd5e25becd3bcfdc",
+        "collector_random": "dc27bd1fc906cf0be7916285b2666c15ffcb48065765e7dd2350ac2ad90a8ad4"
+      },
+      "expected": {
+        "machine_key": "2ae15cc93036b3e0e6b92a2abc1597d74cfc05973bc4c705f61de0a8887ba601",
+        "commitment": "5b802fa57baf9b40463e286aa047834d4386354a69217fac731854b1f5a928fa",
+        "number": "335181"
+      }
+    },
+    {
+      "name": "eight bytes within 63 bits",
+      "input": {
+        "fingerprint": "8fa3aab2faa9b79e0a0398da5b5abd0780142442a5be80b9a64608d718cb1fcd",
+        "collector_name": "home",
+        "machine_name": "phone",
+        "proof": "2497e3247ac78b47c75e3c54dc2f4996b636b80ccc4772c9e20c88ef8a26e3a6",
+        "machine_random": "3d7d234d83eb97cd01dc27b5b5f22658fa9e999879e98e7dfd5e25becd3bcfdc",
+        "collector_random": "88f7ba129a0960c74a31d8202f324662ed176e001bd01029e4ebfbcad31a7638"
+      },
+      "expected": {
+        "machine_key": "2ae15cc93036b3e0e6b92a2abc1597d74cfc05973bc4c705f61de0a8887ba601",
+        "commitment": "5b802fa57baf9b40463e286aa047834d4386354a69217fac731854b1f5a928fa",
+        "number": "289227"
+      }
+    }
+  ]
+}

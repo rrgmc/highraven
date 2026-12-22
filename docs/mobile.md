@@ -1,6 +1,6 @@
 # Phone and tablet apps
 
-Status: design, written 2026-12-19 and brought up to date on 2026-12-22, for [M12](milestones.md#m12-phone-and-tablet-apps). No app is built yet, only the V0 probes and, in the collector, two parts of [V1](#v1-primary): the viewer, which is how one pairs and what it may do, and the QR code. What this changes in the [protocol](protocol.md) and the [collector](collector.md) goes into those documents when it is built.
+Status: design, written 2026-12-19 and brought up to date on 2026-12-22, for [M12](milestones.md#m12-phone-and-tablet-apps). The [steps](#steps) say which parts are built. What this changes in the [protocol](protocol.md) and the [collector](collector.md) goes into those documents when it is built.
 
 Two native apps, one for Android and one for iOS, that show the sessions of a primary collector on a phone or a tablet. They are **viewers**: they report nothing, and no session runs on them.
 
@@ -23,15 +23,18 @@ What was seen on real devices is in [platforms.md](platforms.md#phones-and-table
 | While I am at a computer | A setting of the collector: [always, or only when away](#only-when-away) | Decided |
 | Installing on iOS | From Xcode, on one's own devices. No TestFlight and no App Store | Decided |
 | When | V0 soon, as it could change the design. The rest after the first version | Decided |
-| Interface toolkits | Jetpack Compose and SwiftUI | Proposed |
+| Interface toolkit on Android | Jetpack Compose | Decided |
+| Interface toolkit on iOS | SwiftUI | Proposed |
 | First APK | Pairing, Now, a first view of the sessions, the details, and the notifications with their service. The rest of the phone app follows in later ones | Decided |
 | Wide layouts on Android | After iOS, since the real tablet is an iPad. Until then a wide window has the phone's layout | Decided |
 | A [new primary](one-app.md#when-the-primary-is-gone-for-good) | The phone pairs again with it, by its code. It has no events to lose | Decided |
 | Tokens for GitHub and GitLab | A phone may get them, [as a paired computer's UI does](protocol.md#the-tokens-for-a-paired-computer): read only, not from a secondary, and in memory alone | Decided |
 | Pairing | A QR code says where the primary is and which key it has; then the same six digits and two yeses as [any machine](design.md#pairing-a-machine) | Decided |
-| Collector shown | Chosen by hand, and kept | Proposed |
-| Oldest systems | Android 10 and iOS 17 | Proposed |
-| Place in the repository | `mobile/android` and `mobile/ios` | Proposed |
+| Collector shown | Chosen by hand, and kept | Decided |
+| Oldest Android | Android 14 | Decided |
+| Oldest iOS | iOS 17 | Proposed |
+| Place of the Android app | `mobile/android` | Decided |
+| Place of the iOS app | `mobile/ios` | Proposed |
 | Order | Android's phone app, iOS with the wide layouts, then those on Android | Decided |
 
 ## Why no dashboards
@@ -209,25 +212,18 @@ A setting in the app, off at first. A foreground service keeps [a stream of the 
 
 ### ntfy
 
-The way to notify an iPhone or iPad whose app is closed. It stays [as it is](collector.md#ntfy): sent by the collector, off until an address is set, and never with the question. One thing is added: the link `highraven:session/<id>` in `click`, so a tap opens the session in our app. When the shown collector does not know the session, the app says so and names the collector.
+The way to notify an iPhone or iPad whose app is closed. It stays [as it is](collector.md#ntfy): sent by the collector, off until an address is set, and never with the question. It has the link `highraven:session/<id>` in `click` (built), so a tap opens the session in our app, but only while a viewer is paired with the collector: without the app, a tap opens ntfy as before. The ID is percent-encoded but for its `:`. When the shown collector does not know the session, the app says so and names the collector.
 
 - **An ntfy server of one's own needs ntfy.sh** to wake an iPhone or iPad at once (`upstream-base-url`). What goes there is a request to look, with the message's ID and no text. Without it, notices can come hours late. The install steps have to say so.
 - A phone with both the service and ntfy gets each notice twice. Set up one of them.
 
 ### Only when away
 
-`"phones"` in the `notify` part of the collector's `config.json`, for the viewers and ntfy together: `"always"`, the default, or `"away"`.
+Built, and described in [collector.md](collector.md#phones-only-when-away): `"phones"` in the `notify` part of the collector's `config.json`, `"always"` or `"away"`, for the viewers and ntfy together. With `away` they get a notice only when no computer was used in the last 5 minutes. For the app:
 
-With `away`, a notice goes to them only when no computer was used in the last **5 minutes** (`"away_after"`). The collector learns that from the [claims](protocol.md#claiming-a-notice) that the computers send for the notice, so they report nothing more than today:
-
-- It waits for the claims' decision, then sends when the latest input is older than the limit.
-- **With no claim within 5 s it sends:** no computer is on, or none follows this collector. It also sends when no computer can tell when it was used. Better twice than never.
-- It looks once. Whoever leaves the desk just after a notice does not get it on the phone.
-- What was held back is marked so, and a viewer that connects later does not get it either.
-- **A viewer's stream stops at the first notice that is not decided,** so that notices keep the order of their IDs and `Last-Event-ID` skips none. A restart of the collector before the decision sends it.
-- A computer whose notifications are off, or that shows every notice whether or not it is in use, sends no claim, so it is not seen either.
-- It needs `"computers": "in_use"`, the default, as there are no claims without it. With `"all"`, the collector refuses `away` at start, and says why.
-- A computer that follows another collector is not seen, so its user counts as away.
+- **A notice can come up to 6.5 s later** than on the computers, and the session's change comes before it.
+- **It shows what it gets,** and need not know the setting: what was held back never comes, also not after a lost connection.
+- `Last-Event-ID` is [safe as it is](protocol.md#the-live-stream), also from the `reset`.
 
 ### Push of our own
 
@@ -271,14 +267,14 @@ Throwaway apps in `probes/v0`, on the real devices, against a real collector. Mo
 
 1. **The viewer** (built): `kind` in pairing, `viewer_token`, its right in `Access` and in the table of routes, `?only=notices`, the machine's kind in the database and in **Paired machines…**, and its place outside the lists for a new primary. `tst_api` goes through every request with this token too.
 2. **The QR code** (built) in the pairing dialog and in the terminal of `pair`, with a small library for it (MIT, its license in `licenses/`). It holds [a link](protocol.md#the-pairing-link) with the addresses at which another device reaches the collector.
-3. **[Only when away](#only-when-away)** for viewers and ntfy, and the link in ntfy's `click`.
-4. **The shared cases** in `tests/cases`, taken from what the C++ does today: reading a session, filter, groups and order, the status and what depends on me, the short texts, which links may be opened, and the pairing number. The C++ tests run them.
+3. **[Only when away](#only-when-away)** (built) for viewers and ntfy, and the link in ntfy's `click`.
+4. **The shared cases** in `tests/cases`, taken from what the C++ does today: reading a session, filter, groups and order, the status and what depends on me, the short texts, which links may be opened, and the pairing number. The C++ tests run them. **Built:** their format and rules are in [their README](../tests/cases/README.md).
 
 Done when a test client pairs as a viewer and is refused everything in the right column [above](#what-a-viewer-may-do); when a notice reaches it only while no computer is in use; and when a wrong case fails the C++ tests.
 
 ### V2 Android, the first APK
 
-1. **The project** in `mobile/android`: Compose, the pinned versions of the probe, the version from the repository's tag, `task android`, and a job in CI that runs only for this folder and `tests/cases`, on Linux. It is in `components` of `.github/personal-rules.yml`, so a change here builds no C++.
+1. **The project** in `mobile/android`: Compose, the pinned versions of the probe, the version from the repository's tag, `task android`, and a job in CI that runs only for this folder and `tests/cases`, on Linux. It is in `components` of `.github/personal-rules.yml`, so a change here builds no C++. **Built** (December 2026): it opens on Now and Views, which say that it is not paired yet. Its application ID is `com.rangelreale.highraven`, as on macOS, and cannot change after a release.
 2. **The meaning,** in plain Kotlin with no Android: the wire types, filter, groups, order and texts, against the shared cases.
 3. **The connection and pairing:** the client that accepts one key, the live stream, the last copy on disk, the token under a key of the Keystore, the permission for the local network with its explanation, the scanner, the digits, and a typed address. The scanner uses a free library, since Google's own is not free software.
 4. **Now, the first view and the details:** the cards, the short rows, "By project" with its rows and groups, search, the timeline, the links, and **Open in Claude**. What depends on me and the order of the cards are shared cases too.

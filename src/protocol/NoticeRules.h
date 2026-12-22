@@ -13,12 +13,17 @@ namespace highraven
 {
 
 // "notify" in the collector's config.json and in its settings (docs/protocol.md, "Settings"): which
-// kinds of notices are on, how long a wait is left alone first, and which computers show them
-// (docs/collector.md, "Notifications").
+// kinds of notices are on, how long a wait is left alone first, which computers show them, and when
+// they go to phones (docs/collector.md, "Notifications").
 struct NoticeRules {
     enum class Computers {
         InUse, // the one with the latest keyboard or mouse input
         All
+    };
+    // The viewers and ntfy (docs/collector.md, "Phones only when away").
+    enum class Phones {
+        Always,
+        Away // when no computer was used for `awayAfter`. Only with Computers::InUse
     };
 
     bool needsInput = true;
@@ -35,6 +40,8 @@ struct NoticeRules {
     std::chrono::milliseconds after = std::chrono::minutes(1);
     std::chrono::milliseconds mayNeedInputAfter = std::chrono::minutes(3);
     Computers computers = Computers::InUse;
+    Phones phones = Phones::Always;
+    std::chrono::milliseconds awayAfter = std::chrono::minutes(5);
 
     // Whether the kind of that name, as in Notice::kind, is on.
     bool isOn(QStringView kind) const;

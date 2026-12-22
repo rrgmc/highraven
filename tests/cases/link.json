@@ -1,0 +1,156 @@
+{
+  "about": "Which links may be opened, by where they come from: `web`, `app` and `local` of a session's `open`, the address of a pull request, and the page of a tag.",
+  "cases": [
+    {"name": "web: a page", "input": {"kind": "web", "link": "https://claude.ai/code/session_01AB"}, "expected": true},
+    {"name": "web: another host", "input": {"kind": "web", "link": "https://agents.example.com/s/1?tab=2#end"}, "expected": true},
+    {"name": "web: a port", "input": {"kind": "web", "link": "https://agents.example.com:8443/s/1"}, "expected": true},
+    {"name": "web: upper case in the scheme", "input": {"kind": "web", "link": "HTTPS://claude.ai/code"}, "expected": true},
+    {
+      "name": "web: 500 characters",
+      "input": {
+        "kind": "web",
+        "link": "https://claude.ai/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": true
+    },
+    {
+      "name": "web: 501 characters",
+      "input": {
+        "kind": "web",
+        "link": "https://claude.ai/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": false
+    },
+    {"name": "web: empty", "input": {"kind": "web", "link": ""}, "expected": false},
+    {"name": "web: plain http", "input": {"kind": "web", "link": "http://claude.ai/code/session_01AB"}, "expected": false},
+    {"name": "web: no scheme", "input": {"kind": "web", "link": "claude.ai/code/session_01AB"}, "expected": false},
+    {"name": "web: no host", "input": {"kind": "web", "link": "https:///code"}, "expected": false},
+    {"name": "web: a user", "input": {"kind": "web", "link": "https://me@claude.ai/code"}, "expected": false},
+    {"name": "web: a host in place of the user", "input": {"kind": "web", "link": "https://claude.ai@agents.example.com/code"}, "expected": false},
+    {"name": "web: a user and a password", "input": {"kind": "web", "link": "https://me:secret@claude.ai/"}, "expected": false},
+    {"name": "web: a space", "input": {"kind": "web", "link": "https://claude.ai/my session"}, "expected": false},
+    {"name": "web: a script", "input": {"kind": "web", "link": "javascript:alert(1)"}, "expected": false},
+    {"name": "web: a file", "input": {"kind": "web", "link": "file:///etc/passwd"}, "expected": false},
+    {"name": "web: a data address", "input": {"kind": "web", "link": "data:text/html,hello"}, "expected": false},
+    {"name": "web: an app", "input": {"kind": "web", "link": "claude://claude.ai/code/session_01AB"}, "expected": false},
+    {"name": "web: an Android intent", "input": {"kind": "web", "link": "intent://claude.ai/#Intent;scheme=https;end"}, "expected": false},
+    {"name": "app: a session", "input": {"kind": "app", "link": "claude://claude.ai/code/session_01AB"}, "expected": true},
+    {"name": "app: a session of the desktop app", "input": {"kind": "app", "link": "claude://claude.ai/epitaxy/local_1a-2b"}, "expected": true},
+    {
+      "name": "app: an ID of 100 characters",
+      "input": {
+        "kind": "app",
+        "link": "claude://claude.ai/code/session_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": true
+    },
+    {
+      "name": "app: an ID of 101 characters",
+      "input": {
+        "kind": "app",
+        "link": "claude://claude.ai/code/session_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": false
+    },
+    {"name": "app: empty", "input": {"kind": "app", "link": ""}, "expected": false},
+    {"name": "app: no ID", "input": {"kind": "app", "link": "claude://claude.ai/code/session_"}, "expected": false},
+    {"name": "app: a new session with a prompt", "input": {"kind": "app", "link": "claude://claude.ai/new?q=hello"}, "expected": false},
+    {"name": "app: taking a session over", "input": {"kind": "app", "link": "claude://claude.ai/resume?session=01AB"}, "expected": false},
+    {"name": "app: something after the ID", "input": {"kind": "app", "link": "claude://claude.ai/code/session_01AB?prompt=hello"}, "expected": false},
+    {"name": "app: another path after the ID", "input": {"kind": "app", "link": "claude://claude.ai/code/session_01AB/edit"}, "expected": false},
+    {"name": "app: a line break at the end", "input": {"kind": "app", "link": "claude://claude.ai/code/session_01AB\n"}, "expected": false},
+    {"name": "app: another host", "input": {"kind": "app", "link": "claude://agents.example.com/code/session_01AB"}, "expected": false},
+    {
+      "name": "app: a host that begins the same",
+      "input": {"kind": "app", "link": "claude://claude.ai.example.com/code/session_01AB"},
+      "expected": false
+    },
+    {"name": "app: upper case in the scheme", "input": {"kind": "app", "link": "CLAUDE://claude.ai/code/session_01AB"}, "expected": false},
+    {"name": "app: another app", "input": {"kind": "app", "link": "other://claude.ai/code/session_01AB"}, "expected": false},
+    {"name": "app: a page", "input": {"kind": "app", "link": "https://claude.ai/code/session_01AB"}, "expected": false},
+    {"name": "app: an underscore in the ID", "input": {"kind": "app", "link": "claude://claude.ai/code/session_01AB_2"}, "expected": false},
+    {"name": "local: a session of the desktop app", "input": {"kind": "local", "link": "claude://claude.ai/epitaxy/local_1a-2b"}, "expected": true},
+    {"name": "local: a session", "input": {"kind": "local", "link": "claude://claude.ai/code/session_01AB"}, "expected": true},
+    {"name": "local: a page", "input": {"kind": "local", "link": "https://claude.ai/code/session_01AB"}, "expected": false},
+    {"name": "local: something after the ID", "input": {"kind": "local", "link": "claude://claude.ai/epitaxy/local_1a-2b#x"}, "expected": false},
+    {"name": "pull_request: of GitHub", "input": {"kind": "pull_request", "link": "https://github.com/example/shop/pull/8"}, "expected": true},
+    {
+      "name": "pull_request: of GitLab",
+      "input": {"kind": "pull_request", "link": "https://gitlab.com/group/shop/-/merge_requests/8"},
+      "expected": true
+    },
+    {
+      "name": "pull_request: in a GitLab subgroup",
+      "input": {"kind": "pull_request", "link": "https://gitlab.com/group/sub/shop/-/merge_requests/8"},
+      "expected": true
+    },
+    {
+      "name": "pull_request: of a server of its own, over plain http",
+      "input": {"kind": "pull_request", "link": "http://git.example.org:8080/team/app/pull/2"},
+      "expected": true
+    },
+    {
+      "name": "pull_request: upper case in the host",
+      "input": {"kind": "pull_request", "link": "https://GitHub.com/example/shop/pull/8"},
+      "expected": true
+    },
+    {
+      "name": "pull_request: nine digits",
+      "input": {"kind": "pull_request", "link": "https://github.com/example/shop/pull/123456789"},
+      "expected": true
+    },
+    {
+      "name": "pull_request: ten digits",
+      "input": {"kind": "pull_request", "link": "https://github.com/example/shop/pull/1234567890"},
+      "expected": false
+    },
+    {"name": "pull_request: the number 0", "input": {"kind": "pull_request", "link": "https://github.com/example/shop/pull/0"}, "expected": false},
+    {"name": "pull_request: a leading zero", "input": {"kind": "pull_request", "link": "https://github.com/example/shop/pull/08"}, "expected": false},
+    {"name": "pull_request: empty", "input": {"kind": "pull_request", "link": ""}, "expected": false},
+    {
+      "name": "pull_request: a page below it",
+      "input": {"kind": "pull_request", "link": "https://github.com/example/shop/pull/8/files"},
+      "expected": false
+    },
+    {
+      "name": "pull_request: a slash at the end",
+      "input": {"kind": "pull_request", "link": "https://github.com/example/shop/pull/8/"},
+      "expected": false
+    },
+    {"name": "pull_request: a query", "input": {"kind": "pull_request", "link": "https://github.com/example/shop/pull/8?w=1"}, "expected": false},
+    {"name": "pull_request: a fragment", "input": {"kind": "pull_request", "link": "https://github.com/example/shop/pull/8#end"}, "expected": false},
+    {
+      "name": "pull_request: a line break at the end",
+      "input": {"kind": "pull_request", "link": "https://github.com/example/shop/pull/8\n"},
+      "expected": false
+    },
+    {"name": "pull_request: an issue", "input": {"kind": "pull_request", "link": "https://github.com/example/shop/issues/8"}, "expected": false},
+    {"name": "pull_request: no owner", "input": {"kind": "pull_request", "link": "https://github.com/shop/pull/8"}, "expected": false},
+    {
+      "name": "pull_request: a GitHub path that is too long",
+      "input": {"kind": "pull_request", "link": "https://github.com/a/b/c/pull/8"},
+      "expected": false
+    },
+    {"name": "pull_request: a step up", "input": {"kind": "pull_request", "link": "https://github.com/example/../pull/8"}, "expected": false},
+    {"name": "pull_request: a user", "input": {"kind": "pull_request", "link": "https://me@github.com/example/shop/pull/8"}, "expected": false},
+    {"name": "pull_request: another scheme", "input": {"kind": "pull_request", "link": "ssh://github.com/example/shop/pull/8"}, "expected": false},
+    {
+      "name": "pull_request: upper case in the scheme",
+      "input": {"kind": "pull_request", "link": "HTTPS://github.com/example/shop/pull/8"},
+      "expected": false
+    },
+    {"name": "tag: a release", "input": {"kind": "tag", "link": "https://github.com/example/shop/releases/tag/v1.2.0"}, "expected": true},
+    {
+      "name": "tag: of a server of its own, over plain http",
+      "input": {"kind": "tag", "link": "http://git.example.org:8080/team/app/-/tags/v2"},
+      "expected": true
+    },
+    {"name": "tag: a query", "input": {"kind": "tag", "link": "https://github.com/example/shop/releases/tag/v1?x=1"}, "expected": false},
+    {"name": "tag: a fragment", "input": {"kind": "tag", "link": "https://github.com/example/shop/releases/tag/v1#end"}, "expected": false},
+    {"name": "tag: a user", "input": {"kind": "tag", "link": "https://me@github.com/example/shop/releases/tag/v1"}, "expected": false},
+    {"name": "tag: no host", "input": {"kind": "tag", "link": "https:///releases/tag/v1"}, "expected": false},
+    {"name": "tag: a script", "input": {"kind": "tag", "link": "javascript:alert(1)"}, "expected": false},
+    {"name": "tag: a file", "input": {"kind": "tag", "link": "file:///etc/passwd"}, "expected": false},
+    {"name": "tag: empty", "input": {"kind": "tag", "link": ""}, "expected": false}
+  ]
+}

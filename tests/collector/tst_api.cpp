@@ -76,6 +76,7 @@ private slots:
     void letsOneMachineShowANotice();
     void refusesOddClaims();
     void asksNobodyWhenAllShowThem();
+    void claimsSayWhetherPhonesGetIt();
     void givesWhatTheForgesSay();
     void givesTheStatusAfterWork();
     void changesTheTokens();
@@ -537,6 +538,44 @@ void ApiTest::asksNobodyWhenAllShowThem()
              (QJsonObject{{"show"_L1, false}}));
 }
 
+// docs/collector.md, "Phones only when away": the computers are answered as ever, and what they say
+// decides about the phones.
+void ApiTest::claimsSayWhetherPhonesGetIt()
+{
+    NoticeRules away;
+    away.phones = NoticeRules::Phones::Away;
+    for (const NoticeRules &rules : {NoticeRules(), away}) {
+        TestServer server({}, QTimeZone::UTC, {}, 0, TestServer::identity(), rules);
+        server.claimTime = ClaimDesk::Time(1000h);
+        const bool isAlways = rules == NoticeRules();
+        const auto claim = [&server](qint64 id, const QJsonObject &body) {
+            return server.send("POST", claimPath(id), body).json;
+        };
+        const auto phonesGet = [&server](qint64 id) {
+            const QList<Notice> notices = server.board->phoneNoticesAfter(id - 1);
+            return !notices.isEmpty() && notices.first().id == id;
+        };
+        for (const auto &[body, goes] : {std::pair{QJsonObject{{"idle_ms"_L1, 1000}}, false},
+                                         std::pair{QJsonObject{{"idle_ms"_L1, 600'000}}, true},
+                                         std::pair{QJsonObject{{"shown"_L1, false}}, true}}) {
+            const qint64 id = server.board->addNotice(question()).id;
+            QCOMPARE(phonesGet(id), isAlways);
+            QCOMPARE(claim(id, body), (QJsonObject{{"wait_ms"_L1, 50}}));
+            *server.claimTime += 50ms;
+            // Whether or not the desk of the phones has looked by then.
+            QCOMPARE(claim(id, body), (QJsonObject{{"show"_L1, true}}));
+            server.phones.look();
+            QCOMPARE(phonesGet(id), isAlways || goes);
+        }
+        // A computer that showed the wait before cannot tell how long ago it was used.
+        const qint64 id = server.board->addNotice(question()).id;
+        QCOMPARE(claim(id, {{"shown"_L1, true}}), (QJsonObject{{"show"_L1, false}}));
+        *server.claimTime += 50ms;
+        server.phones.look();
+        QVERIFY(phonesGet(id));
+    }
+}
+
 void ApiTest::givesWhatTheForgesSay()
 {
     FakeForges forges;
@@ -795,6 +834,19 @@ void ApiTest::givesAndChangesTheSettings()
         server.send("PUT", u"/settings"_s, {{"rules"_L1, QJsonObject{{"stuck"_L1, "60m"_L1}}}});
     QCOMPARE(answer.json["revision"_L1].toInteger(), first + 1);
 
+    // When phones get it, and then not with every computer, as that change alone says too.
+    answer =
+        server.send("PUT", u"/settings"_s, {{"notify"_L1, QJsonObject{{"phones"_L1, "away"_L1}}}});
+    QCOMPARE(answer.status, 200);
+    QCOMPARE(answer.json["notify"_L1]["phones"_L1].toString(), u"away"_s);
+    QCOMPARE(answer.json["notify"_L1]["away_after"_L1].toString(), u"5m"_s);
+    const QJsonObject everywhere{{"notify"_L1, QJsonObject{{"computers"_L1, "all"_L1}}}};
+    QCOMPARE(server.send("PUT", u"/settings"_s, everywhere).status, 400);
+    answer = server.send("PUT", u"/settings"_s,
+                         {{"notify"_L1, QJsonObject{{"phones"_L1, "always"_L1}}}});
+    QCOMPARE(answer.json["revision"_L1].toInteger(), first + 3);
+    QCOMPARE(server.send("PUT", u"/settings"_s, everywhere).status, 200);
+
     // The token stays on the same server.
     answer = asOwner(server, "PUT", u"/settings"_s,
                      {{"ntfy"_L1, QJsonObject{{"address"_L1, "https://ntfy.example/other"_L1}}}});
@@ -812,7 +864,7 @@ void ApiTest::givesAndChangesTheSettings()
                                               {"token"_L1, ""_L1}}}});
     QCOMPARE(answer.status, 200);
     QVERIFY(!sharedOf(answer.json).hasNtfyToken);
-    QCOMPARE(answer.json["revision"_L1].toInteger(), first + 4);
+    QCOMPARE(answer.json["revision"_L1].toInteger(), first + 7);
 }
 
 void ApiTest::refusesWrongSettings()
@@ -831,6 +883,10 @@ void ApiTest::refusesWrongSettings()
     QVERIFY(refused({{"rules"_L1, QJsonObject{{"stuck"_L1, "soon"_L1}}}}, "stuck"_L1));
     QVERIFY(refused({{"rules"_L1, QJsonObject{{"nothing"_L1, "1h"_L1}}}}, "nothing"_L1));
     QVERIFY(refused({{"notify"_L1, QJsonObject{{"error"_L1, "yes"_L1}}}}, "error"_L1));
+    QVERIFY(refused({{"notify"_L1, QJsonObject{{"away_after"_L1, 5}}}}, "away_after"_L1));
+    QVERIFY(
+        refused({{"notify"_L1, QJsonObject{{"phones"_L1, "away"_L1}, {"computers"_L1, "all"_L1}}}},
+                "only with \"in_use\""_L1));
     QVERIFY(refused({{"ntfy"_L1, QJsonObject{{"address"_L1, "no address"_L1}}}}, "ntfy"_L1));
     // Whoever does not know the token must not have it sent somewhere else.
     QVERIFY(

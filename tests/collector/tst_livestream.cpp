@@ -166,6 +166,10 @@ private slots:
     void tellsAWatcherOnlyNotices();
     void tellsAViewerWhatItMayRead();
     void givesTheNoticesAlone();
+    void holdsBackAViewersNotices();
+    void startsAViewerBeforeWhatIsUndecided();
+    void goesOnForAViewerWhenItIsTurnedOff();
+    void holdsBackOnASecondaryToo();
     void tellsAViewerThatItIsOver();
     void letsAViewerFollow();
     void tellsARemovedMachineAndNoOther();
@@ -475,6 +479,161 @@ void LiveStreamTest::givesTheNoticesAlone()
         QCOMPARE(refused.reply().attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(),
                  status);
     }
+}
+
+namespace
+{
+
+NoticeRules onlyWhenAway()
+{
+    NoticeRules rules;
+    rules.phones = NoticeRules::Phones::Away;
+    return rules;
+}
+
+// The notices that it got, by their IDs.
+QList<qint64> noticesOf(const Reader &reader)
+{
+    QList<qint64> ids;
+    for (const Reader::Message &message : reader.messages()) {
+        if (message.event == "notice")
+            ids.append(message.id.toLongLong());
+    }
+    return ids;
+}
+
+} // namespace
+
+// docs/collector.md, "Phones only when away". The computers hear of each notice at once.
+void LiveStreamTest::holdsBackAViewersNotices()
+{
+    using Ids = QList<qint64>;
+    Script s(u"s1"_s);
+    TestServer server(kQuick, QTimeZone::UTC, {}, 0, TestServer::identity(), onlyWhenAway());
+    server.claimTime = ClaimDesk::Time(1000h);
+    addViewer(server);
+    const QString only = u"?only=notices"_s;
+    const Reader ui(server);
+    const Reader watcher(server, {}, kWatcherToken);
+    Reader phone(server, {}, kViewerToken);
+    Reader background(server, {}, kViewerToken, only);
+    QTRY_VERIFY(ui.count("reset") == 1 && watcher.count("reset") == 1 &&
+                phone.count("reset") == 1 && background.count("reset") == 1);
+    const auto pass = [&server](std::chrono::milliseconds time) {
+        *server.claimTime += time;
+        server.phones.look();
+    };
+
+    // The first waits for a claim, and the second is decided before it. The board goes on.
+    const qint64 first = server.board->addNotice(aNotice(kNoon)).id;
+    pass(100ms);
+    const qint64 second = server.board->addNotice(aNotice(kNoon)).id;
+    server.phones.claimed(second, 10min);
+    pass(50ms);
+    QTRY_VERIFY(noticesOf(ui) == (Ids{first, second}) &&
+                noticesOf(watcher) == (Ids{first, second}));
+    server.board->apply({s.turn(kNoon)});
+    QTRY_COMPARE(phone.stateOf(s.key()), u"working"_s);
+    server.board->apply({s.turnEnd(kNoon + 1s)});
+    QTRY_COMPARE(phone.stateOf(s.key()), u"ready"_s);
+    QCOMPARE(noticesOf(phone), Ids());
+    QCOMPARE(noticesOf(background), Ids());
+    pass(50ms);
+    QTRY_COMPARE(noticesOf(phone), (Ids{first, second}));
+    QTRY_COMPARE(noticesOf(background), (Ids{first, second}));
+
+    // Held back, it is told to no phone, now or later. The next one is.
+    const qint64 held = server.board->addNotice(aNotice(kNoon)).id;
+    server.phones.claimed(held, 1s);
+    pass(50ms);
+    const qint64 last = server.board->addNotice(aNotice(kNoon)).id;
+    pass(200ms);
+    QTRY_COMPARE(noticesOf(phone), (Ids{first, second, last}));
+    QTRY_COMPARE(noticesOf(background), (Ids{first, second, last}));
+    QTRY_COMPARE(noticesOf(ui), (Ids{first, second, held, last}));
+    for (const auto &[since, missed] : {std::pair{first, Ids{second, last}},
+                                        std::pair{second, Ids{last}}, std::pair{held, Ids{last}}}) {
+        for (const QString &query : {only, QString()}) {
+            const Reader again(server, QByteArray::number(since), kViewerToken, query);
+            QTRY_COMPARE(noticesOf(again), missed);
+        }
+    }
+    const Reader computer(server, QByteArray::number(second));
+    QTRY_COMPARE(noticesOf(computer), (Ids{held, last}));
+}
+
+// The cursor of its `reset` is no notice that it could still get.
+void LiveStreamTest::startsAViewerBeforeWhatIsUndecided()
+{
+    using Ids = QList<qint64>;
+    TestServer server(kQuick, QTimeZone::UTC, {}, 0, TestServer::identity(), onlyWhenAway());
+    server.claimTime = ClaimDesk::Time(1000h);
+    addViewer(server);
+    const qint64 old = server.board->addNotice(aNotice(kNoon)).id;
+    *server.claimTime += 200ms;
+    server.phones.look();
+    const qint64 undecided = server.board->addNotice(aNotice(kNoon)).id;
+    const Reader ui(server);
+    const Reader fresh(server, {}, kViewerToken);
+    const Reader back(server, QByteArray::number(old), kViewerToken);
+    const Reader odd(server, "999", kViewerToken); // from another collector's database
+    QTRY_VERIFY(ui.count("reset") == 1 && fresh.count("reset") == 1 && back.count("reset") == 1 &&
+                odd.count("reset") == 1);
+    QCOMPARE(ui.messages().first().id, QByteArray::number(undecided));
+    for (const Reader *reader : {&fresh, &back, &odd})
+        QCOMPARE(reader->messages().first().id, QByteArray::number(old));
+    *server.claimTime += 200ms;
+    server.phones.look();
+    for (const Reader *reader : {&fresh, &back, &odd})
+        QTRY_COMPARE(noticesOf(*reader), Ids{undecided});
+    QCOMPARE(noticesOf(ui), Ids());
+}
+
+void LiveStreamTest::goesOnForAViewerWhenItIsTurnedOff()
+{
+    using Ids = QList<qint64>;
+    TestServer server(kQuick);
+    server.claimTime = ClaimDesk::Time(1000h);
+    addViewer(server);
+    const auto set = [&server](const QJsonObject &notify) {
+        return server.send("PUT", u"/settings"_s, {{"notify"_L1, notify}}).status;
+    };
+    const Reader phone(server, {}, kViewerToken);
+    QTRY_COMPARE(phone.count("reset"), 1);
+    QCOMPARE(set({{"phones"_L1, "away"_L1}}), 200);
+    const qint64 first = server.board->addNotice(aNotice(kNoon)).id;
+    server.phones.claimed(first, 0ms);
+    server.board->tellForgeTroubles();
+    QTRY_COMPARE(phone.count("forges"), 1);
+    QCOMPARE(noticesOf(phone), Ids());
+    QCOMPARE(set({{"phones"_L1, "always"_L1}, {"computers"_L1, "all"_L1}}), 200);
+    QTRY_COMPARE(noticesOf(phone), Ids{first});
+    const qint64 second = server.board->addNotice(aNotice(kNoon)).id;
+    QTRY_COMPARE(noticesOf(phone), (Ids{first, second}));
+}
+
+// docs/one-app.md, "What is copied": it takes the setting from its primary, and goes by the claims
+// that it gets itself. A computer that follows the primary sends it none.
+void LiveStreamTest::holdsBackOnASecondaryToo()
+{
+    using Ids = QList<qint64>;
+    TestServer server(TestServer::secondary());
+    server.claimTime = ClaimDesk::Time(1000h);
+    addViewer(server);
+    CollectorConfig copied = server.settings.running();
+    copied.notices = onlyWhenAway();
+    server.settings.takeCopy(copied);
+    const Reader phone(server, {}, kViewerToken);
+    QTRY_COMPARE(phone.count("reset"), 1);
+    const qint64 held = server.board->addNotice(aNotice(kNoon)).id;
+    QCOMPARE(server.send("POST", u"/notices/%1/claim"_s.arg(held), {{"idle_ms"_L1, 0}}).status,
+             200);
+    *server.claimTime += 50ms;
+    server.phones.look();
+    const qint64 unclaimed = server.board->addNotice(aNotice(kNoon)).id;
+    *server.claimTime += 200ms;
+    server.phones.look();
+    QTRY_COMPARE(noticesOf(phone), Ids{unclaimed});
 }
 
 // Removed, or its collector no longer the primary: either ends both of its streams.

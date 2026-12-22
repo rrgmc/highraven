@@ -18,6 +18,7 @@ class ForgeSettings;
 class LiveStream;
 class Machines;
 class PairingDesk;
+class PhoneDesk;
 class SettingsDesk;
 class StepDown;
 
@@ -27,8 +28,8 @@ class Api
 public:
     // `name` is the collector's.
     Api(Board &board, LiveStream &stream, Machines &machines, PairingDesk &pairing,
-        ClaimDesk &claims, ForgeSettings &forges, SettingsDesk &settings, StepDown &stepDown,
-        const QString &name);
+        ClaimDesk &claims, PhoneDesk &phones, ForgeSettings &forges, SettingsDesk &settings,
+        StepDown &stepDown, const QString &name);
 
     // How much the caller of a request may send with it.
     HttpServer::Admission admit(const RequestHead &head, const QHostAddress &from);
@@ -72,6 +73,7 @@ private:
     Machines &m_machines;
     PairingDesk &m_pairing;
     ClaimDesk &m_claims;
+    PhoneDesk &m_phones;
     ForgeSettings &m_forges;
     SettingsDesk &m_settings;
     StepDown &m_stepDown;

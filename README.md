@@ -19,6 +19,16 @@ ctest --preset macos
 
 With [go-task](https://taskfile.dev), `task test` does all of it, and `task run` starts a test copy that keeps its files in the build folder. `task linux` builds and tests in a Linux container, and `task linux-package` makes the Linux archives in one.
 
+### The Android app
+
+It is in `mobile/android`, and shows only an empty shell so far. It needs a JDK, 21 as in CI, with `JAVA_HOME` set to it, and the Android SDK, from Android Studio or its command line tools. `task android` tests, checks and builds it, and finds the SDK where Android Studio puts it. Without go-task, set `ANDROID_HOME`, or `sdk.dir` in `mobile/android/local.properties`, and run this in `mobile/android`:
+
+```sh
+./gradlew testDebugUnitTest lintDebug assembleDebug
+```
+
+The APK is then `app/build/outputs/apk/debug/app-debug.apk`.
+
 ## License
 
 [GPLv3](LICENSE).
