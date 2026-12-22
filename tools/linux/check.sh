@@ -74,6 +74,10 @@ for name in "$@"; do
             check "$name" setarch -R
         )
         ;;
+    *asan)
+        # Without the list of what was left out: some tests read all that a program writes.
+        check "$name" env LSAN_OPTIONS=suppressions=/src/tools/linux/lsan.supp:print_suppressions=0
+        ;;
     *) check "$name" env ;;
     esac
 done
