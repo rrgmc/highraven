@@ -426,7 +426,7 @@ private slots:
         // The same places in both rows, whatever the lengths, also with no account in one.
         std::vector<RowPart> first = arranged("First", kWide);
         std::vector<RowPart> second = arranged("Second", kWide);
-        for (const QString &field : {"Agent: ", "Project: ", "Machine: "}) {
+        for (const QString field : {"Agent: ", "Project: ", "Machine: "}) {
             QVERIFY(pillOf(first, field) && pillOf(second, field));
             QCOMPARE(pillOf(first, field)->rect.left(), pillOf(second, field)->rect.left());
         }
