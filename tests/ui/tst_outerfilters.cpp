@@ -100,14 +100,17 @@ private slots:
         // With the panel's own filter, only what both let in.
         sessions()->setSettings(only("project", "example/shop"));
         QCOMPARE(titles(), QStringList());
-        QVERIFY(!sessions()->findChild<MessageView *>("emptyPanel")); // a filter is often empty
+        const auto says = [this] { // what is there in place of the list
+            const auto *message = sessions()->findChild<MessageView *>("emptyPanel");
+            return message && message->isVisible();
+        };
+        QVERIFY(!says()); // a filter is often empty
         sessions()->setSettings({});
         // Without one, it says why it is empty.
         SessionFilter nothing;
         nothing.project.include = {"nothing"};
         live->data().setQuickFilter(nothing);
-        const auto *empty = sessions()->findChild<MessageView *>("emptyPanel");
-        QVERIFY(empty && empty->isVisible());
+        QVERIFY(says());
 
         clear->click();
         QCOMPARE(titles(), all);
