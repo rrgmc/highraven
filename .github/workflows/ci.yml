@@ -1,4 +1,4 @@
-# Managed by personal-rules (v0.22.0); /personal-rules:check compares it with the template.
+# Managed by personal-rules (v0.23.2); /personal-rules:check compares it with the template.
 name: CI
 
 # Pull request runs are titled "PR #<number>: <title>", and the merge queue's "Merge queue: " and the
@@ -46,7 +46,7 @@ jobs:
   # build every platform. `ci-mode: full` in .github/personal-rules.yml does so on every pull request
   # and in the merge queue.
   changes:
-    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.22.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.23.2
     with:
       # A push to master skips these, and the daily run builds them.
       skip-after-queue: windows macos
@@ -96,7 +96,7 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.main == 'true'
-    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v0.22.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v0.23.2
     with:
       # changes.yml says `full` for every run of the merge queue and for a change to any workflow, so
       # those two events ask the group instead. The label ci:full turns every group on.
@@ -156,7 +156,7 @@ jobs:
   android:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.components), 'android')
-    uses: RangelReale/personal-ai-rules/.github/workflows/android-ci.yml@v0.22.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/android-ci.yml@v0.23.2
     with:
       working-directory: mobile/android
 
@@ -164,7 +164,7 @@ jobs:
   changelog:
     needs: changes
     if: github.event_name == 'pull_request'
-    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v0.22.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v0.23.2
 
   # The only check branch protection requires. Skipped jobs pass, so jobs can be added without
   # touching the protection: list every other job in needs.
