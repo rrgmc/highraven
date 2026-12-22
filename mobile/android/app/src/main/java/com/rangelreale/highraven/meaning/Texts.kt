@@ -33,7 +33,7 @@ object Texts {
         StatusKind.NeedsYou -> "Needs you"
         StatusKind.PullBlocked -> "PR blocked"
         StatusKind.ReadyToMerge -> "Ready to merge"
-        StatusKind.YourTurn -> "Your turn"
+        StatusKind.YourTurn -> "Draft or no checks"
         StatusKind.NotLanded -> "Not landed"
         StatusKind.Merged -> "Merged"
         StatusKind.Waiting -> "Waiting"
@@ -43,11 +43,18 @@ object Texts {
         StatusKind.Unknown -> "Unknown"
     }
 
+    /** Of one session. It only says how the pull request stands, and asks for nothing. */
+    fun status(status: SessionStatus): String = when {
+        status.kind == StatusKind.YourTurn && status.reason == StatusReason.Draft -> "Draft PR"
+        status.kind == StatusKind.YourTurn && status.reason == StatusReason.Open -> "PR has no checks"
+        else -> status(status.kind)
+    }
+
     /** The status, or the state in place of "Needs you" and "Working", which say less. */
     fun badge(session: Session): String = when (session.status.kind) {
         StatusKind.NeedsYou, StatusKind.Working ->
             state(session)
-        else -> status(session.status.kind)
+        else -> status(session.status)
     }
 
     /** What a status is about: "#8: conflict", "cart: not pushed". Empty when its name says it all. */

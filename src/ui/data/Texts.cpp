@@ -94,7 +94,7 @@ QString status(SessionStatus::Kind kind)
     case Kind::ReadyToMerge:
         return tr("Ready to merge");
     case Kind::YourTurn:
-        return tr("Your turn");
+        return tr("Draft or no checks");
     case Kind::NotLanded:
         return tr("Not landed");
     case Kind::Merged:
@@ -113,11 +113,24 @@ QString status(SessionStatus::Kind kind)
     return state(SessionState::Unknown);
 }
 
+QString status(const SessionStatus &status)
+{
+    // They only say how the pull request stands: neither asks for anything now.
+    if (status.kind == SessionStatus::Kind::YourTurn) {
+        if (status.reason == SessionStatus::Reason::Draft)
+            return tr("Draft PR");
+        if (status.reason == SessionStatus::Reason::Open)
+            return tr("PR has no checks");
+    }
+    return texts::status(status.kind);
+}
+
 QString status(const Session &session)
 {
     using Kind = SessionStatus::Kind;
     const Kind kind = session.status.kind;
-    return kind == Kind::NeedsYou || kind == Kind::Working ? state(session) : status(kind);
+    return kind == Kind::NeedsYou || kind == Kind::Working ? state(session)
+                                                          : status(session.status);
 }
 
 QString state(const Activity &entry)

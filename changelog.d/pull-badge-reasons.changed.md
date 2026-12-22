@@ -1,0 +1,1 @@
+- The status "Your turn" is gone, on the desktop and on Android: it sounded as if I had to do something at once. It now says how the pull request stands: "Draft PR" or "PR has no checks". Filters and groups call the two "Draft or no checks".
