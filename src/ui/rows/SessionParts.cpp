@@ -191,15 +191,9 @@ QUrl linkTo(const QString &url)
     return PullRequestUrl::parse(url) ? QUrl(url, QUrl::StrictMode) : QUrl();
 }
 
-// A tag's page, which the collector makes from the repository's name: a web page, and nothing else.
 QUrl tagLinkTo(const QString &url)
 {
-    const QUrl link(url, QUrl::StrictMode);
-    const bool isWeb = link.isValid() &&
-                       (link.scheme() == "https"_L1 || link.scheme() == "http"_L1) &&
-                       !link.host().isEmpty() && link.userInfo().isEmpty() && !link.hasQuery() &&
-                       !link.hasFragment();
-    return isWeb ? link : QUrl();
+    return isTagPage(url) ? QUrl(url, QUrl::StrictMode) : QUrl();
 }
 
 QColor colourOf(const TagStatus &tag)

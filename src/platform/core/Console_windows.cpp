@@ -63,6 +63,32 @@ void print(HANDLE handle, const QString &line)
     FreeConsole();
 }
 
+// Has a console take ANSI codes while this lives. It may be shared with a shell that does not
+// expect them.
+class TerminalCodes
+{
+public:
+    explicit TerminalCodes(HANDLE console) : m_console(console)
+    {
+        m_areTaken = console && GetConsoleMode(console, &m_before) &&
+                     SetConsoleMode(console, m_before | ENABLE_PROCESSED_OUTPUT |
+                                                 ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    }
+    ~TerminalCodes()
+    {
+        if (m_areTaken)
+            SetConsoleMode(m_console, m_before);
+    }
+    Q_DISABLE_COPY_MOVE(TerminalCodes)
+
+    bool areTaken() const { return m_areTaken; }
+
+private:
+    HANDLE m_console;
+    DWORD m_before = 0;
+    bool m_areTaken = false;
+};
+
 } // namespace
 
 QStringList programArguments(int, char *[])
@@ -86,6 +112,22 @@ void printLine(const QString &line)
 void printErrorLine(const QString &line)
 {
     print(standardHandles().error, line);
+}
+
+std::optional<int> terminalColumns()
+{
+    CONSOLE_SCREEN_BUFFER_INFO info{};
+    if (!TerminalCodes(standardHandles().out).areTaken() ||
+        !GetConsoleScreenBufferInfo(standardHandles().out, &info))
+        return std::nullopt;
+    return info.srWindow.Right - info.srWindow.Left + 1;
+}
+
+void printTerminalLines(const QStringList &lines)
+{
+    const TerminalCodes codes(standardHandles().out);
+    for (const QString &line : lines)
+        printLine(line);
 }
 
 } // namespace highraven

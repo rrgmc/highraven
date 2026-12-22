@@ -1,6 +1,9 @@
 #include "TestServer.h"
+#include "collector/MachineCommands.h"
 #include "protocol/Json.h"
+#include "qrcode/QrCode.h"
 #include "secure/MachinePairer.h"
+#include "secure/PairingLink.h"
 #include "support/Wait.h"
 
 #include <QSignalSpy>
@@ -37,6 +40,7 @@ class MachinesTest : public QObject
 private slots:
     void keepsThem();
     void givesEachTokenItsRights();
+    void keepsViewersApart();
     void takesTheOwnerFromHereOnly();
     void refusesARemovedOne();
     void keepsWhatMayBeASecondary();
@@ -46,6 +50,8 @@ private slots:
     void letsAMachineLeave();
     void letsOnlyTheOwnerOpenPairing();
     void pairsThroughTheApi();
+    void linksWhileItIsOpen();
+    void drawsTheCodeInATerminal();
     void answersHealthzByTheToken();
     void keepsTheRevisionOfItsSuccessors();
     void keepsItsPrimarysMachines();
@@ -90,6 +96,49 @@ void MachinesTest::givesEachTokenItsRights()
     for (const QByteArray &wrong : {QByteArray(), QByteArray("Bearer "), QByteArray("u-laptop"),
                                     QByteArray("Bearer u-laptop "), QByteArray("Basic u-laptop")})
         QVERIFY2(machines.accessOf(wrong, true).isNone(), wrong);
+}
+
+// docs/protocol.md, "A viewer's token": a right of its own, none of a machine's, and in no list for
+// a new primary.
+void MachinesTest::keepsViewersApart()
+{
+    TestBoard board;
+    const Successor home{u"Home"_s, Fingerprint::ofPublicKey("home")};
+    {
+        Machines machines(board.store(), noon);
+        machines.add(paired(u"laptop"_s));
+        const qint64 revision = machines.successorsRevision();
+        QSignalSpy successors(&machines, &Machines::successorsChanged);
+        for (const QString &name : {u"phone"_s, u"tablet"_s, u"old phone"_s}) {
+            PairedMachine viewer;
+            viewer.name = name;
+            viewer.viewerToken = TokenHash::of("v-" + name.toUtf8());
+            machines.add(viewer);
+        }
+        QVERIFY(machines.remove(4));
+        QCOMPARE(machines.successorsRevision(), revision);
+        QCOMPARE(successors.size(), 0);
+        QVERIFY(machines.isViewer(2));
+        QVERIFY(!machines.isViewer(1) && !machines.isViewer(4) && !machines.isViewer(9));
+        QVERIFY(!machines.askSecondary(2));
+        QVERIFY(!machines.allowSecondary(2, true));
+        QVERIFY(!machines.nameCollector(2, home));
+    }
+    Machines again(board.store(), noon);
+    QCOMPARE(namesOf(again), (QStringList{u"laptop"_s, u"phone"_s, u"tablet"_s}));
+    QVERIFY(!again.list().first().isViewer && again.list().at(1).isViewer);
+    QVERIFY(again.list().at(1).secondary.isEmpty() && !again.list().at(1).isLocal);
+    const Access phone = again.accessOf("Bearer v-phone", true);
+    QVERIFY(phone.view && !phone.isNone());
+    QVERIFY(!phone.sendEvents && !phone.readNotices && !phone.everything && !phone.openPairing &&
+            !phone.copySettings && !phone.claimNotices());
+    QCOMPARE(phone.machine, 2);
+    QVERIFY(phone.isOtherComputer);
+    QVERIFY(again.accessOf("Bearer v-old phone", false).wasRemoved);
+    QVERIFY(!again.accessOf("Bearer u-laptop", false).view);
+    QCOMPARE(again.list().at(1).lastHeard, kNoon);
+    QCOMPARE(again.successorMachines(home).machines.size(), 1);
+    QCOMPARE(again.successorMachines(home).machines.first().name, u"laptop"_s);
 }
 
 void MachinesTest::takesTheOwnerFromHereOnly()
@@ -283,6 +332,51 @@ void MachinesTest::pairsThroughTheApi()
     QCOMPARE(server.machines.list().last().name, u"tablet"_s);
     QVERIFY(server.machines.accessOf("Bearer " + collector.tokens.ui, false).everything);
     QCOMPARE(PairingState::fromJson(asOwner("GET", u"/pairing"_s).json).whyClosed, u"paired"_s);
+}
+
+// docs/protocol.md, "The pairing link".
+void MachinesTest::linksWhileItIsOpen()
+{
+    TestServer server;
+    QString link = u"highraven:pair?first"_s;
+    server.pairing.setLinkSource([&link] { return link; });
+    const auto asOwner = [&server](const QByteArray &method) {
+        QNetworkRequest request = server.request(u"/pairing"_s);
+        request.setRawHeader("Authorization", "Bearer " + kOwnerToken.toUtf8());
+        return PairingState::fromJson(server.send(method, request, {}).json);
+    };
+    QCOMPARE(asOwner("GET").link, QString());
+    QCOMPARE(asOwner("POST").link, link);
+    QCOMPARE(asOwner("GET").link, link);
+    QCOMPARE(asOwner("DELETE").link, QString());
+    QCOMPARE(asOwner("GET").link, QString());
+    link = u"highraven:pair?second"_s; // the computer has another address meanwhile
+    QCOMPARE(asOwner("POST").link, link);
+}
+
+void MachinesTest::drawsTheCodeInATerminal()
+{
+    const PairingLink place{{QHostAddress(u"192.0.2.10"_s), QHostAddress(u"198.51.100.4"_s)},
+                            47611,
+                            u"Home"_s,
+                            TestServer::identity().fingerprint()};
+    const QString link = place.toString();
+    QCOMPARE(pairingCodeLines(link, std::nullopt), QStringList()); // a pipe or a file
+    QCOMPARE(pairingCodeLines(QString(), std::nullopt), QStringList());
+
+    const auto code = QrCode::of(link.toUtf8());
+    QVERIFY(code);
+    QVERIFY(code->fullSize() <= 80); // the usual window
+    const QStringList drawn = pairingCodeLines(link, code->fullSize());
+    QCOMPARE(drawn.sliced(1), code->terminalLines());
+    QVERIFY(drawn.first().contains("phone or tablet"_L1));
+
+    const QStringList narrow = pairingCodeLines(link, code->fullSize() - 1);
+    QCOMPARE(narrow.size(), 1);
+    QVERIFY(narrow.first().contains("192.0.2.10 or 198.51.100.4, port 47611"_L1));
+    const QStringList none = pairingCodeLines(QString(), 80);
+    QCOMPARE(none.size(), 1);
+    QVERIFY(none.first().contains("type it there"_L1));
 }
 
 void MachinesTest::answersHealthzByTheToken()

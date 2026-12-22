@@ -726,6 +726,23 @@ void ProgramTraysTest::collectorPages()
     QVERIFY(isLoaded(*dialog));
     part<QCheckBox>(dialog.get(), "error")->setChecked(true);
     part<DurationField>(dialog.get(), "after")->setValue(std::chrono::seconds(90));
+    // Phones only when away, which one computer alone can tell.
+    auto *computers = part<QComboBox>(dialog.get(), "computers");
+    auto *phones = part<QComboBox>(dialog.get(), "phones");
+    auto *awayAfter = part<DurationField>(dialog.get(), "awayAfter");
+    QCOMPARE(phones->currentIndex(), 0);
+    QVERIFY(phones->isEnabled());
+    QVERIFY(!awayAfter->isEnabled());
+    QVERIFY(awayAfter->value() == std::chrono::minutes(5));
+    phones->setCurrentIndex(1);
+    QVERIFY(awayAfter->isEnabled());
+    computers->setCurrentIndex(1);
+    QCOMPARE(phones->currentIndex(), 0);
+    QVERIFY(!phones->isEnabled() && !awayAfter->isEnabled());
+    computers->setCurrentIndex(0);
+    QVERIFY(phones->isEnabled());
+    phones->setCurrentIndex(1);
+    awayAfter->setValue(std::chrono::minutes(10));
     part<DurationField>(dialog.get(), "stuckLimit")->setValue(std::chrono::hours(1));
     QVERIFY(part<DurationField>(dialog.get(), "prAfterWork")->value() == std::chrono::minutes(1));
     part<DurationField>(dialog.get(), "prAfterWork")->setValue(std::chrono::minutes(3));
@@ -745,8 +762,10 @@ void ProgramTraysTest::collectorPages()
     const QJsonObject written = QJsonDocument::fromJson(file()).object();
     QCOMPARE(written["role"_L1].toString(), u"primary"_s);
     QCOMPARE(written["listen"_L1].toString(), u"127.0.0.1"_s);
-    QCOMPARE(written["notify"_L1].toObject(),
-             (QJsonObject{{"error"_L1, true}, {"after"_L1, "90s"_L1}}));
+    QCOMPARE(written["notify"_L1].toObject(), (QJsonObject{{"error"_L1, true},
+                                                           {"after"_L1, "90s"_L1},
+                                                           {"phones"_L1, "away"_L1},
+                                                           {"away_after"_L1, "10m"_L1}}));
     QCOMPARE(written["rules"_L1].toObject(), (QJsonObject{{"stuck"_L1, "1h"_L1},
                                                           {"pr_after_work"_L1, "3m"_L1},
                                                           {"archive_idle"_L1, "0"_L1}}));
@@ -758,6 +777,7 @@ void ProgramTraysTest::collectorPages()
     QCOMPARE(now["rules"_L1]["stuck"_L1].toString(), u"1h"_s);
     QCOMPARE(now["rules"_L1]["pr_after_work"_L1].toString(), u"3m"_s);
     QCOMPARE(now["notify"_L1]["error"_L1].toBool(), true);
+    QCOMPARE(now["notify"_L1]["phones"_L1].toString(), u"away"_s);
     QCOMPARE(now["ntfy"_L1]["address"_L1].toString(), u"https://ntfy.example/topic"_s);
     QVERIFY(now["ntfy"_L1]["has_token"_L1].toBool());
     QVERIFY(!QJsonDocument(now).toJson().contains("tk_example"));
@@ -894,9 +914,10 @@ void ProgramTraysTest::pagesOfASecondary()
     // The copied pages are off, and say where they are changed.
     for (const char *name : {"needsInput", "error", "ciFailed"})
         QVERIFY2(!part<QCheckBox>(dialog.get(), name)->isEnabled(), name);
-    for (const char *name : {"after", "guessAfter", "stuckLimit", "keepEvents"})
+    for (const char *name : {"after", "guessAfter", "awayAfter", "stuckLimit", "keepEvents"})
         QVERIFY2(!part<DurationField>(dialog.get(), name)->isEnabled(), name);
-    QVERIFY(!part<QComboBox>(dialog.get(), "computers")->isEnabled());
+    for (const char *name : {"computers", "phones"})
+        QVERIFY2(!part<QComboBox>(dialog.get(), name)->isEnabled(), name);
     for (const char *name : {"copiedNotifications", "copiedLimits"}) {
         const auto *copied = part<QLabel>(dialog.get(), name);
         QVERIFY2(!copied->isHidden(), name);

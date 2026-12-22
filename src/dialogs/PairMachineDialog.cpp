@@ -1,6 +1,7 @@
 #include "dialogs/PairMachineDialog.h"
 
 #include "dialogs/DialogParts.h"
+#include "dialogs/QrCodeLabel.h"
 #include "protocol/ProtocolVersion.h"
 #include "secure/OwnerClient.h"
 
@@ -24,6 +25,10 @@ PairMachineDialog::PairMachineDialog(std::unique_ptr<PinnedClient> owner, QWidge
     setWindowTitle(tr("Pair a machine"));
     m_text = dialogs::makeText(this, u"text"_s, tr("Opening the collector for pairing..."));
     m_number = dialogs::makeNumber(this);
+    m_code = new QrCodeLabel(this);
+    m_code->setObjectName(u"code"_s);
+    m_code->setAccessibleName(tr("QR code for pairing a phone or tablet"));
+    m_codeText = dialogs::makeText(this, u"codeText"_s);
     m_note = dialogs::makeText(this, u"note"_s);
     m_secondary = new QCheckBox(this);
     m_secondary->setObjectName(u"secondary"_s);
@@ -48,7 +53,9 @@ PairMachineDialog::PairMachineDialog(std::unique_ptr<PinnedClient> owner, QWidge
     layout->addWidget(m_text);
     layout->addStretch(1);
     layout->addWidget(m_number);
+    layout->addWidget(m_code);
     layout->addStretch(1);
+    layout->addWidget(m_codeText);
     layout->addWidget(m_note);
     layout->addWidget(m_secondary);
     layout->addWidget(buttons);
@@ -56,8 +63,8 @@ PairMachineDialog::PairMachineDialog(std::unique_ptr<PinnedClient> owner, QWidge
     m_poll.setSingleShot(true);
     m_poll.setInterval(500ms);
     connect(&m_poll, &QTimer::timeout, this, [this] { ask("GET", "/pairing"); });
-    for (QWidget *widget :
-         std::initializer_list<QWidget *>{m_number, m_secondary, m_yes, m_no, m_again})
+    for (QWidget *widget : std::initializer_list<QWidget *>{m_number, m_code, m_codeText,
+                                                            m_secondary, m_yes, m_no, m_again})
         widget->hide();
     resize(440, 250);
 }
@@ -154,6 +161,16 @@ void PairMachineDialog::showState(const PairingState &state)
 
     m_number->setVisible(isAsking);
     m_number->setText(request.number);
+    // One request at a time: while a number is to be compared, nothing is to be scanned.
+    const bool isAwaiting = state.isOpen && !isAsking;
+    m_code->setCode(isAwaiting ? state.link : QString());
+    m_code->setVisible(m_code->hasCode());
+    m_codeText->setVisible(isAwaiting);
+    m_codeText->setText(
+        m_code->hasCode()
+            ? tr("On a phone or tablet, scan this code with the High Raven app.")
+            : tr("There is no code for a phone or tablet to scan, as this collector knows no "
+                 "address that one could reach. If it has one, type it there."));
     m_yes->setVisible(isAsking);
     m_no->setVisible(isAsking);
     m_yes->setEnabled(isAsking && !request.isAllowed);
@@ -170,9 +187,19 @@ void PairMachineDialog::showState(const PairingState &state)
     m_again->setText(state.whyClosed == "paired"_L1 ? tr("Pair Another") : tr("Open Again"));
     if (isAsking) {
         m_text->setText(
-            tr("\"%1\" wants to connect, and must show the same number. Does it?").arg(machine));
+            (request.isViewer
+                 ? tr("\"%1\", a phone or tablet, wants to connect as a viewer, and "
+                      "must show the same number. Does it?")
+                 : tr("\"%1\" wants to connect, and must show the same number. Does it?"))
+                .arg(machine));
         m_note->setText(request.isAllowed
-                            ? tr("Allowed. Now it needs the same answer on that machine.")
+                            ? (request.isViewer
+                                   ? tr("Allowed. Now it needs the same answer on that device.")
+                                   : tr("Allowed. Now it needs the same answer on that machine."))
+                        : request.isViewer
+                            ? tr("Refuse it when the numbers differ, or when nobody is at that "
+                                 "device. Once paired, it sees every session, can archive one and "
+                                 "set its category, and gets the tokens for GitHub and GitLab.")
                             : tr("Refuse it when the numbers differ, or when nobody is at that "
                                  "machine. Once paired, it sees every session and gets the tokens "
                                  "for GitHub and GitLab."));

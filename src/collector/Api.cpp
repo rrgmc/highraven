@@ -7,6 +7,7 @@
 #include "collector/LiveStream.h"
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
+#include "collector/PhoneDesk.h"
 #include "collector/SettingsDesk.h"
 #include "collector/StepDown.h"
 #include "collector/StoreError.h"
@@ -114,6 +115,13 @@ HttpResponse moved(const QJsonObject &movedTo)
     throw RequestError(RequestError::Kind::Conflict,
                        QStringLiteral("this secondary takes no other computers: turn on \"Let "
                                       "other computers report to this one\" first"));
+}
+
+[[noreturn]] void refuseSecondaryViewer()
+{
+    throw RequestError(RequestError::Kind::Conflict,
+                       QStringLiteral("that is a viewer, a phone or tablet: it has no collector "
+                                      "that could be a secondary"));
 }
 
 // Another computer's token, at a secondary that takes no other computers now (docs/one-app.md, "A
@@ -307,13 +315,14 @@ std::optional<QString> between(const QString &path, QLatin1StringView start, QLa
 } // namespace
 
 Api::Api(Board &board, LiveStream &stream, Machines &machines, PairingDesk &pairing,
-         ClaimDesk &claims, ForgeSettings &forges, SettingsDesk &settings, StepDown &stepDown,
-         const QString &name)
+         ClaimDesk &claims, PhoneDesk &phones, ForgeSettings &forges, SettingsDesk &settings,
+         StepDown &stepDown, const QString &name)
     : m_board(board),
       m_stream(stream),
       m_machines(machines),
       m_pairing(pairing),
       m_claims(claims),
+      m_phones(phones),
       m_forges(forges),
       m_settings(settings),
       m_stepDown(stepDown),
@@ -678,6 +687,7 @@ HttpResponse Api::noticeRoute(const HttpRequest &request, const Access &access)
                        if (!notices.first().mustClaim)
                            return json({{"show"_L1, !claim.shown}});
                        const ClaimDesk::Verdict verdict = m_claims.claim(id, claim);
+                       m_phones.claimed(id, claim.idle);
                        if (verdict.wait)
                            return json({{"wait_ms"_L1, qint64(verdict.wait->count())}});
                        return json({{"show"_L1, verdict.show}});
@@ -688,14 +698,20 @@ HttpResponse Api::openStream(const HttpRequest &request, const Access &access)
 {
     if (m_stream.hasEnded())
         return failure(503, "stopping"_L1, u"the collector is stopping"_s);
+    const QString only = parameter(request, u"only"_s);
+    const bool onlyNotices = only == "notices"_L1;
+    if (!only.isEmpty() && !onlyNotices)
+        refuse(u"\"only\" is not \"notices\""_s);
+    if (onlyNotices && access.copySettings)
+        return failure(403, "forbidden"_L1, u"this token does not allow that"_s);
     std::optional<qint64> lastNotice;
     bool isNumber = false;
     const qint64 last = request.headers.value("Last-Event-ID").toLongLong(&isNumber);
     if (isNumber && last >= 0)
         lastNotice = last;
     HttpResponse response;
-    response.stream = [this, access, lastNotice](HttpStream *stream) {
-        m_stream.add(stream, access, lastNotice);
+    response.stream = [this, access, lastNotice, onlyNotices](HttpStream *stream) {
+        m_stream.add(stream, access, lastNotice, onlyNotices);
     };
     return response;
 }
@@ -969,6 +985,8 @@ HttpResponse Api::secondaryRoute(const HttpRequest &request, const Access &acces
                                    const QJsonValue allow = bodyOf(request).value("allow"_L1);
                                    if (!allow.isBool())
                                        refuse(u"\"allow\" is not true or false"_s);
+                                   if (m_machines.isViewer(id))
+                                       refuseSecondaryViewer();
                                    const auto machine =
                                        m_machines.allowSecondary(id, allow.toBool());
                                    if (!machine)
@@ -1083,7 +1101,7 @@ HttpResponse Api::forgeRoute(const HttpRequest &request, const Access &access)
     if (request.path == "/forges/access"_L1) {
         return byMethod(request,
                         {{"GET", [&] {
-                              // Its primary's owner did not pair those computers.
+                              // Its primary's owner did not pair those computers, or phones.
                               if (m_settings.running().isSecondary() && access.isOtherComputer) {
                                   return failure(403, "forbidden"_L1,
                                                  u"a secondary gives no tokens"_s);
@@ -1094,11 +1112,15 @@ HttpResponse Api::forgeRoute(const HttpRequest &request, const Access &access)
     const auto tokens = [this](int status = 200) {
         return json({{"tokens"_L1, toJsonArray(m_forges.tokens())}}, status);
     };
+    const auto noteChange = [this] {
+        m_settings.noteChange();
+        m_stream.tellForgeAccess();
+    };
     if (request.path == "/forges/tokens"_L1) {
         return byMethod(request,
                         {{"GET", [&] { return tokens(); }}, {"POST", [&] {
                                                                  m_forges.add(bodyOf(request));
-                                                                 m_settings.noteChange();
+                                                                 noteChange();
                                                                  return tokens(201);
                                                              }}});
     }
@@ -1108,12 +1130,12 @@ HttpResponse Api::forgeRoute(const HttpRequest &request, const Access &access)
     return byMethod(request, {{"PUT",
                                [&] {
                                    m_forges.change(*id, bodyOf(request));
-                                   m_settings.noteChange();
+                                   noteChange();
                                    return tokens();
                                }},
                               {"DELETE", [&] {
                                    m_forges.remove(*id);
-                                   m_settings.noteChange();
+                                   noteChange();
                                    return tokens();
                                }}});
 }

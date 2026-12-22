@@ -6,11 +6,14 @@
 
 #include <QElapsedTimer>
 #include <QJsonArray>
+#include <QSet>
 #include <QSignalSpy>
 #include <QSslSocket>
 #include <QTcpSocket>
 
 #include <memory>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 using namespace highraven;
@@ -32,10 +35,10 @@ public:
     };
 
     Reader(const TestServer &server, const QByteArray &lastEventId = {},
-           const QString &token = kToken)
+           const QString &token = kToken, const QString &query = {})
     {
         m_network.setProxy(QNetworkProxy::NoProxy);
-        QNetworkRequest request = server.request(u"/stream"_s);
+        QNetworkRequest request = server.request(u"/stream"_s + query);
         request.setRawHeader("Authorization", "Bearer " + token.toUtf8());
         if (!lastEventId.isEmpty())
             request.setRawHeader("Last-Event-ID", lastEventId);
@@ -112,6 +115,17 @@ std::unique_ptr<QSslSocket> stalled(const TestServer &server)
 
 const LiveStream::Timing kQuick{20ms, 25s, 10s};
 
+// Of a phone, which pairs with addViewer().
+const QString kViewerToken = u"a-viewer-token-for-tests"_s;
+
+void addViewer(TestServer &server)
+{
+    PairedMachine phone;
+    phone.name = u"phone"_s;
+    phone.viewerToken = TokenHash::of(kViewerToken.toUtf8());
+    server.machines.add(phone);
+}
+
 // PUT /following, with this token.
 int follow(TestServer &server, bool following, const QString &token = kToken)
 {
@@ -150,6 +164,14 @@ private slots:
     void goesOnAfterTheLastNotice();
     void startsAtTheNewestNotice();
     void tellsAWatcherOnlyNotices();
+    void tellsAViewerWhatItMayRead();
+    void givesTheNoticesAlone();
+    void holdsBackAViewersNotices();
+    void startsAViewerBeforeWhatIsUndecided();
+    void goesOnForAViewerWhenItIsTurnedOff();
+    void holdsBackOnASecondaryToo();
+    void tellsAViewerThatItIsOver();
+    void letsAViewerFollow();
     void tellsARemovedMachineAndNoOther();
     void tellsWhatTheForgesSay();
     void tellsThatTheSettingsChanged();
@@ -373,6 +395,294 @@ void LiveStreamTest::tellsAWatcherOnlyNotices()
     server.board->addNotice(aNotice(kNoon));
     QTRY_COMPARE(reader.count("notice"), 1);
     QCOMPARE(reader.messages().size(), 2);
+}
+
+// docs/protocol.md, "A viewer's token": the board and the notices, and that the tokens for GitHub
+// and GitLab changed, which it may ask for. Not that a setting did, which it may not read.
+void LiveStreamTest::tellsAViewerWhatItMayRead()
+{
+    Script s(u"s1"_s);
+    TestServer server(kQuick);
+    addViewer(server);
+    const Reader ui(server);
+    const Reader phone(server, {}, kViewerToken);
+    QTRY_VERIFY(ui.count("reset") == 1 && phone.count("reset") == 1);
+    server.board->apply({s.turn(kNoon)});
+    server.board->addCategory(u"Work"_s, {}); // which is a change of the settings too
+    server.board->tellForgeTroubles();
+    server.board->addNotice(aNotice(kNoon));
+    QCOMPARE(server.send("PUT", u"/settings"_s, {{"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}}}})
+                 .status,
+             200);
+    server.machines.add({u"desk"_s, TokenHash::of("another"), TokenHash::of("one more"), false});
+    QTRY_VERIFY(ui.count("settings") >= 1 && ui.count("notice") == 1);
+    QCOMPARE(server
+                 .send("POST", u"/forges/tokens"_s,
+                       {{"host"_L1, "github.com"_L1},
+                        {"kind"_L1, "github"_L1},
+                        {"token"_L1, "SECRET-1"_L1}})
+                 .status,
+             201);
+    QTRY_COMPARE(phone.count("forge_access"), 1);
+    QSet<QByteArray> events;
+    for (const Reader::Message &message : phone.messages()) {
+        events.insert(message.event);
+        QVERIFY(!QJsonDocument(message.data).toJson().contains("SECRET-1"));
+    }
+    QCOMPARE(events, (QSet<QByteArray>{"reset", "session", "categories", "activity", "forges",
+                                       "notice", "forge_access"}));
+    QCOMPARE(phone.messages().last().data, QJsonObject());
+    QCOMPARE(ui.count("forge_access"), 0); // it hears it as `settings`
+}
+
+// GET /stream?only=notices, as an app in the background keeps it.
+void LiveStreamTest::givesTheNoticesAlone()
+{
+    Script s(u"s1"_s);
+    TestServer server(kQuick);
+    addViewer(server);
+    const QString only = u"?only=notices"_s;
+    Reader phone(server, {}, kViewerToken, only);
+    const Reader ui(server, {}, kToken, only); // any token that may read them
+    QTRY_VERIFY(phone.count("reset") == 1 && ui.count("reset") == 1);
+    server.board->apply({s.turn(kNoon)});
+    server.board->addCategory(u"Work"_s, {});
+    server.board->tellForgeTroubles();
+    server.stream.tellForgeAccess();
+    const Notice first = server.board->addNotice(aNotice(kNoon));
+    for (const Reader *reader : {&std::as_const(phone), &ui}) {
+        QTRY_COMPARE(reader->count("notice"), 1);
+        QCOMPARE(reader->messages().size(), 2);
+        QCOMPARE(reader->messages().last().data, first.toJson());
+        QCOMPARE(reader->messages().last().id, QByteArray::number(first.id));
+    }
+
+    // Away for a while, it gets what it missed, each once.
+    phone.reply().abort();
+    QTRY_COMPARE(server.stream.clientCount(), 1);
+    const Notice missed = server.board->addNotice(aNotice(kNoon));
+    for (const QString &query : {only, QString()}) {
+        const Reader again(server, QByteArray::number(first.id), kViewerToken, query);
+        QTRY_COMPARE(again.count("notice"), 1);
+        QCOMPARE(again.messages().last().data, missed.toJson());
+    }
+
+    // Nothing else can be asked for alone, and a secondary's collector gets no notices this way.
+    const QByteArray secondary = newToken(TokenKind::Collector);
+    server.machines.add({u"desk"_s, TokenHash::of("another"), TokenHash::of("one more"), false,
+                         TokenHash::of(secondary)});
+    for (const auto &[token, query, status] :
+         {std::tuple{kViewerToken, u"?only=sessions"_s, 400},
+          std::tuple{QString::fromLatin1(secondary), only, 403}}) {
+        Reader refused(server, {}, token, query);
+        QTRY_VERIFY(refused.reply().isFinished());
+        QCOMPARE(refused.reply().attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(),
+                 status);
+    }
+}
+
+namespace
+{
+
+NoticeRules onlyWhenAway()
+{
+    NoticeRules rules;
+    rules.phones = NoticeRules::Phones::Away;
+    return rules;
+}
+
+// The notices that it got, by their IDs.
+QList<qint64> noticesOf(const Reader &reader)
+{
+    QList<qint64> ids;
+    for (const Reader::Message &message : reader.messages()) {
+        if (message.event == "notice")
+            ids.append(message.id.toLongLong());
+    }
+    return ids;
+}
+
+} // namespace
+
+// docs/collector.md, "Phones only when away". The computers hear of each notice at once.
+void LiveStreamTest::holdsBackAViewersNotices()
+{
+    using Ids = QList<qint64>;
+    Script s(u"s1"_s);
+    TestServer server(kQuick, QTimeZone::UTC, {}, 0, TestServer::identity(), onlyWhenAway());
+    server.claimTime = ClaimDesk::Time(1000h);
+    addViewer(server);
+    const QString only = u"?only=notices"_s;
+    const Reader ui(server);
+    const Reader watcher(server, {}, kWatcherToken);
+    Reader phone(server, {}, kViewerToken);
+    Reader background(server, {}, kViewerToken, only);
+    QTRY_VERIFY(ui.count("reset") == 1 && watcher.count("reset") == 1 &&
+                phone.count("reset") == 1 && background.count("reset") == 1);
+    const auto pass = [&server](std::chrono::milliseconds time) {
+        *server.claimTime += time;
+        server.phones.look();
+    };
+
+    // The first waits for a claim, and the second is decided before it. The board goes on.
+    const qint64 first = server.board->addNotice(aNotice(kNoon)).id;
+    pass(100ms);
+    const qint64 second = server.board->addNotice(aNotice(kNoon)).id;
+    server.phones.claimed(second, 10min);
+    pass(50ms);
+    QTRY_VERIFY(noticesOf(ui) == (Ids{first, second}) &&
+                noticesOf(watcher) == (Ids{first, second}));
+    server.board->apply({s.turn(kNoon)});
+    QTRY_COMPARE(phone.stateOf(s.key()), u"working"_s);
+    server.board->apply({s.turnEnd(kNoon + 1s)});
+    QTRY_COMPARE(phone.stateOf(s.key()), u"ready"_s);
+    QCOMPARE(noticesOf(phone), Ids());
+    QCOMPARE(noticesOf(background), Ids());
+    pass(50ms);
+    QTRY_COMPARE(noticesOf(phone), (Ids{first, second}));
+    QTRY_COMPARE(noticesOf(background), (Ids{first, second}));
+
+    // Held back, it is told to no phone, now or later. The next one is.
+    const qint64 held = server.board->addNotice(aNotice(kNoon)).id;
+    server.phones.claimed(held, 1s);
+    pass(50ms);
+    const qint64 last = server.board->addNotice(aNotice(kNoon)).id;
+    pass(200ms);
+    QTRY_COMPARE(noticesOf(phone), (Ids{first, second, last}));
+    QTRY_COMPARE(noticesOf(background), (Ids{first, second, last}));
+    QTRY_COMPARE(noticesOf(ui), (Ids{first, second, held, last}));
+    for (const auto &[since, missed] : {std::pair{first, Ids{second, last}},
+                                        std::pair{second, Ids{last}}, std::pair{held, Ids{last}}}) {
+        for (const QString &query : {only, QString()}) {
+            const Reader again(server, QByteArray::number(since), kViewerToken, query);
+            QTRY_COMPARE(noticesOf(again), missed);
+        }
+    }
+    const Reader computer(server, QByteArray::number(second));
+    QTRY_COMPARE(noticesOf(computer), (Ids{held, last}));
+}
+
+// The cursor of its `reset` is no notice that it could still get.
+void LiveStreamTest::startsAViewerBeforeWhatIsUndecided()
+{
+    using Ids = QList<qint64>;
+    TestServer server(kQuick, QTimeZone::UTC, {}, 0, TestServer::identity(), onlyWhenAway());
+    server.claimTime = ClaimDesk::Time(1000h);
+    addViewer(server);
+    const qint64 old = server.board->addNotice(aNotice(kNoon)).id;
+    *server.claimTime += 200ms;
+    server.phones.look();
+    const qint64 undecided = server.board->addNotice(aNotice(kNoon)).id;
+    const Reader ui(server);
+    const Reader fresh(server, {}, kViewerToken);
+    const Reader back(server, QByteArray::number(old), kViewerToken);
+    const Reader odd(server, "999", kViewerToken); // from another collector's database
+    QTRY_VERIFY(ui.count("reset") == 1 && fresh.count("reset") == 1 && back.count("reset") == 1 &&
+                odd.count("reset") == 1);
+    QCOMPARE(ui.messages().first().id, QByteArray::number(undecided));
+    for (const Reader *reader : {&fresh, &back, &odd})
+        QCOMPARE(reader->messages().first().id, QByteArray::number(old));
+    *server.claimTime += 200ms;
+    server.phones.look();
+    for (const Reader *reader : {&fresh, &back, &odd})
+        QTRY_COMPARE(noticesOf(*reader), Ids{undecided});
+    QCOMPARE(noticesOf(ui), Ids());
+}
+
+void LiveStreamTest::goesOnForAViewerWhenItIsTurnedOff()
+{
+    using Ids = QList<qint64>;
+    TestServer server(kQuick);
+    server.claimTime = ClaimDesk::Time(1000h);
+    addViewer(server);
+    const auto set = [&server](const QJsonObject &notify) {
+        return server.send("PUT", u"/settings"_s, {{"notify"_L1, notify}}).status;
+    };
+    const Reader phone(server, {}, kViewerToken);
+    QTRY_COMPARE(phone.count("reset"), 1);
+    QCOMPARE(set({{"phones"_L1, "away"_L1}}), 200);
+    const qint64 first = server.board->addNotice(aNotice(kNoon)).id;
+    server.phones.claimed(first, 0ms);
+    server.board->tellForgeTroubles();
+    QTRY_COMPARE(phone.count("forges"), 1);
+    QCOMPARE(noticesOf(phone), Ids());
+    QCOMPARE(set({{"phones"_L1, "always"_L1}, {"computers"_L1, "all"_L1}}), 200);
+    QTRY_COMPARE(noticesOf(phone), Ids{first});
+    const qint64 second = server.board->addNotice(aNotice(kNoon)).id;
+    QTRY_COMPARE(noticesOf(phone), (Ids{first, second}));
+}
+
+// docs/one-app.md, "What is copied": it takes the setting from its primary, and goes by the claims
+// that it gets itself. A computer that follows the primary sends it none.
+void LiveStreamTest::holdsBackOnASecondaryToo()
+{
+    using Ids = QList<qint64>;
+    TestServer server(TestServer::secondary());
+    server.claimTime = ClaimDesk::Time(1000h);
+    addViewer(server);
+    CollectorConfig copied = server.settings.running();
+    copied.notices = onlyWhenAway();
+    server.settings.takeCopy(copied);
+    const Reader phone(server, {}, kViewerToken);
+    QTRY_COMPARE(phone.count("reset"), 1);
+    const qint64 held = server.board->addNotice(aNotice(kNoon)).id;
+    QCOMPARE(server.send("POST", u"/notices/%1/claim"_s.arg(held), {{"idle_ms"_L1, 0}}).status,
+             200);
+    *server.claimTime += 50ms;
+    server.phones.look();
+    const qint64 unclaimed = server.board->addNotice(aNotice(kNoon)).id;
+    *server.claimTime += 200ms;
+    server.phones.look();
+    QTRY_COMPARE(noticesOf(phone), Ids{unclaimed});
+}
+
+// Removed, or its collector no longer the primary: either ends both of its streams.
+void LiveStreamTest::tellsAViewerThatItIsOver()
+{
+    for (const QByteArray &event : {QByteArray("removed"), QByteArray("moved")}) {
+        TestServer server(kQuick);
+        addViewer(server);
+        server.machines.add({u"desk"_s, TokenHash::of("another"), TokenHash::of("one more"), false,
+                             TokenHash::of("hrc_desk")});
+        const Successor desk{u"Desk"_s, Fingerprint::ofPublicKey("desk")};
+        QVERIFY(server.machines.nameCollector(3, desk));
+        Reader phone(server, {}, kViewerToken);
+        Reader notices(server, {}, kViewerToken, u"?only=notices"_s);
+        QTRY_VERIFY(phone.count("reset") == 1 && notices.count("reset") == 1);
+        if (event == "removed") {
+            QVERIFY(server.machines.remove(2));
+        } else {
+            server.stepDown.ask(3, std::nullopt);
+            server.stepDown.answer(3, true, StepDown::Then::Off);
+        }
+        for (Reader *reader : {&phone, &notices}) {
+            QTRY_VERIFY(reader->reply().isFinished());
+            QCOMPARE(reader->messages().last().event, event);
+            if (event == "moved")
+                QCOMPARE(Successor::fromJson(reader->messages().last().data["primary"_L1]), desk);
+        }
+    }
+}
+
+// With the stream of what it shows: that of the notices alone, which goes on while nobody looks,
+// does not keep it following.
+void LiveStreamTest::letsAViewerFollow()
+{
+    TestServer server(kQuick);
+    addViewer(server);
+    const Reader notices(server, {}, kViewerToken, u"?only=notices"_s);
+    QTRY_COMPARE(notices.count("reset"), 1);
+    QCOMPARE(follow(server, true, kViewerToken), 409);
+    auto phone = std::make_unique<Reader>(server, QByteArray(), kViewerToken);
+    QTRY_COMPARE(phone->count("reset"), 1);
+    QCOMPARE(follow(server, true, kViewerToken), 204);
+    QCOMPARE(server.stream.followerCount(), 1);
+    QCOMPARE(follow(server, false, kViewerToken), 204);
+    QCOMPARE(server.stream.followerCount(), 0);
+    QCOMPARE(follow(server, true, kViewerToken), 204);
+    phone->reply().abort();
+    QTRY_COMPARE(server.stream.followerCount(), 0);
+    QCOMPARE(server.stream.clientCount(), 1);
 }
 
 void LiveStreamTest::tellsARemovedMachineAndNoOther()

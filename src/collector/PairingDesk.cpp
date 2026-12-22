@@ -60,6 +60,7 @@ PairingDesk::PairingDesk(const Fingerprint &own, const QString &name, Machines &
 
 void PairingDesk::open()
 {
+    m_link = m_linkSource ? m_linkSource() : QString();
     m_pairing.open(now());
     look();
 }
@@ -99,9 +100,11 @@ void PairingDesk::look()
     state.secondsLeft = static_cast<int>(
         std::chrono::ceil<std::chrono::seconds>(m_pairing.remaining(time)).count());
     if (const auto request = m_pairing.request(time))
-        state.request = {request->id, request->machine, request->number, request->isAllowed,
-                         request->asksSecondary};
-    if (!state.isOpen)
+        state.request = {request->id,        request->machine,       request->number,
+                         request->isAllowed, request->asksSecondary, request->isViewer};
+    if (state.isOpen)
+        state.link = m_link;
+    else
         state.whyClosed = toText(m_pairing.whyClosed());
     // A machine that was allowed may still collect its tokens after the five minutes.
     if (state.isOpen || !state.request.id.isEmpty())

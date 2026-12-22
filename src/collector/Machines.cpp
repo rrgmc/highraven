@@ -22,6 +22,20 @@ constexpr auto kStoreHeardEvery = 5min;
 const QString kAsked = QStringLiteral("asked");
 const QString kAllowed = QStringLiteral("allowed");
 
+// As the list has it.
+Machine shown(const MachineStore::Row &row)
+{
+    Machine machine;
+    machine.id = row.id;
+    machine.name = row.name;
+    machine.isLocal = row.isLocal;
+    machine.pairedAt = row.pairedAt;
+    machine.lastHeard = row.lastHeard;
+    machine.secondary = row.secondary;
+    machine.isViewer = row.isViewer;
+    return machine;
+}
+
 } // namespace
 
 Machines::Machines(Store &store, Clock clock, QObject *parent)
@@ -45,14 +59,8 @@ QList<Machine> Machines::list(qint64 asking) const
     QList<Machine> machines;
     for (const MachineStore::Row &row : m_rows) {
         if (!isSet(row.removedAt)) {
-            machines.append({row.id,
-                             row.name,
-                             row.isLocal,
-                             row.id == asking,
-                             row.pairedAt,
-                             row.lastHeard,
-                             row.secondary,
-                             {}});
+            machines.append(shown(row));
+            machines.last().isAsking = row.id == asking;
         }
     }
     return machines;
@@ -77,8 +85,11 @@ qint64 Machines::store(const PairedMachine &machine, const std::function<void()>
                           machine.collectorToken.isNull() ? QString() : kAllowed,
                           machine.collectorToken,
                           {},
-                          std::nullopt};
-    const qint64 revision = nextRevision();
+                          std::nullopt,
+                          machine.isViewer(),
+                          machine.viewerToken};
+    // Neither list has viewers.
+    const qint64 revision = row.isViewer ? m_revision : nextRevision();
     QList<qint64> replaced;
     Store::Transaction transaction(m_database);
     if (machine.isLocal) {
@@ -90,7 +101,8 @@ qint64 Machines::store(const PairedMachine &machine, const std::function<void()>
         }
     }
     row.id = m_store.add(row);
-    m_store.setSuccessorsRevision(revision);
+    if (revision != m_revision)
+        m_store.setSuccessorsRevision(revision);
     alsoNow();
     transaction.commit();
 
@@ -160,16 +172,30 @@ MachineStore::Row *Machines::find(qint64 id)
     return row == m_rows.end() ? nullptr : &*row;
 }
 
+MachineStore::Row *Machines::findMachine(qint64 id)
+{
+    MachineStore::Row *row = find(id);
+    return row && !row->isViewer ? row : nullptr;
+}
+
+bool Machines::isViewer(qint64 id) const
+{
+    return std::ranges::any_of(m_rows, [id](const auto &row) {
+        return row.id == id && row.isViewer && !isSet(row.removedAt);
+    });
+}
+
 bool Machines::remove(qint64 id)
 {
     MachineStore::Row *row = find(id);
     if (!row)
         return false;
     const Time now = m_clock();
-    const qint64 revision = nextRevision();
+    const qint64 revision = row->isViewer ? m_revision : nextRevision();
     Store::Transaction transaction(m_database);
     m_store.remove(id, now);
-    m_store.setSuccessorsRevision(revision);
+    if (revision != m_revision)
+        m_store.setSuccessorsRevision(revision);
     transaction.commit();
     row->removedAt = now;
     renewAccess();
@@ -181,7 +207,7 @@ bool Machines::remove(qint64 id)
 
 std::optional<Machines::Secondary> Machines::askSecondary(qint64 id)
 {
-    MachineStore::Row *old = find(id);
+    MachineStore::Row *old = findMachine(id);
     if (!old)
         return std::nullopt;
     MachineStore::Row row = *old;
@@ -202,7 +228,7 @@ std::optional<Machines::Secondary> Machines::askSecondary(qint64 id)
 
 std::optional<Machine> Machines::allowSecondary(qint64 id, bool allow)
 {
-    MachineStore::Row *old = find(id);
+    MachineStore::Row *old = findMachine(id);
     if (!old)
         return std::nullopt;
     MachineStore::Row row = *old;
@@ -219,13 +245,12 @@ std::optional<Machine> Machines::allowSecondary(qint64 id, bool allow)
     changeSecondary(*old, row);
     if (!allow && hadToken)
         emit secondaryRevoked(id);
-    return Machine{row.id,       row.name,      row.isLocal,   false,
-                   row.pairedAt, row.lastHeard, row.secondary, {}};
+    return shown(row);
 }
 
 bool Machines::nameCollector(qint64 id, const Successor &collector)
 {
-    MachineStore::Row *old = find(id);
+    MachineStore::Row *old = findMachine(id);
     if (!old)
         return false;
     MachineStore::Row row = *old;
@@ -254,6 +279,12 @@ bool Machines::hasLocal() const
 {
     return std::ranges::any_of(
         m_rows, [](const auto &row) { return row.isLocal && !isSet(row.removedAt); });
+}
+
+bool Machines::hasViewer() const
+{
+    return std::ranges::any_of(
+        m_rows, [](const auto &row) { return row.isViewer && !isSet(row.removedAt); });
 }
 
 void Machines::growRevision()
@@ -319,7 +350,7 @@ SuccessorMachines Machines::successorMachines(const Successor &primary) const
 {
     SuccessorMachines machines{m_revision, primary, {}};
     for (const MachineStore::Row &row : m_rows) {
-        if (isSet(row.removedAt))
+        if (isSet(row.removedAt) || row.isViewer)
             continue;
         machines.machines.append({row.name, row.watcherToken, row.uiToken, row.isLocal,
                                   row.secondary == kAllowed, row.collector});
@@ -381,7 +412,7 @@ void Machines::renewAccess()
     QList<AccessList::Entry> entries;
     for (const MachineStore::Row &row : std::as_const(m_rows))
         entries.append({row.id, row.watcherToken, row.uiToken, isSet(row.removedAt), row.isLocal,
-                        row.collectorToken, row.revokedCollectorToken});
+                        row.collectorToken, row.revokedCollectorToken, row.viewerToken});
     m_access.setMachines(entries);
     m_access.setOwner(m_owner);
 }
