@@ -201,7 +201,7 @@ private fun FeedList(
             when (row) {
                 is Feed.Row.Day -> Text(
                     Texts.day(row.day, today),
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
+                    Modifier.fillMaxWidth().headingBand().padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.titleSmall,
                 )
