@@ -337,7 +337,7 @@ private slots:
         bool hasLeftOneOut = false;
         bool hasCutOne = false;
         bool hasOnlyIcon = false;
-        for (int width = 120; width < 600; width += 10) { // on a line of their own
+        for (int width = 60; width < 600; width += 10) { // on a line of their own
             const std::vector<RowPart> pills = pillsAt(width);
             hasLeftOneOut |= pills.size() < 4;
             for (const RowPart &part :
