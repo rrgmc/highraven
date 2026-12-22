@@ -37,6 +37,12 @@ interface Board {
 
     /** For as long as it runs, the collector is asked for the archived sessions too ([BoardData.archived]). */
     suspend fun keepArchived(): Nothing
+
+    /**
+     * Asks once for a change of a session, only of [collector], as the same ID can mean another
+     * session elsewhere. [state] changes when the collector tells of it, before or after this answers.
+     */
+    suspend fun change(collector: Fingerprint, sessionId: String, change: SessionChange): ChangeAnswer
 }
 
 sealed interface FoundSession {

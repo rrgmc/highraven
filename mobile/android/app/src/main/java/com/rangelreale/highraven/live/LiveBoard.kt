@@ -105,7 +105,7 @@ class LiveBoard(
     @Volatile
     private var connection: Connection? = null
 
-    private class Connection(val client: PinnedClient, val address: Address, val token: Token)
+    private class Connection(val collector: Fingerprint, val client: PinnedClient, val address: Address, val token: Token)
 
     init {
         scope.launch(oneByOne) {
@@ -163,6 +163,18 @@ class LiveBoard(
             awaitCancellation()
         } finally {
             archivedNeeds.update { it - 1 }
+        }
+    }
+
+    override suspend fun change(collector: Fingerprint, sessionId: String, change: SessionChange): ChangeAnswer {
+        val now = connection?.takeIf { it.collector == collector } ?: return ChangeAnswer.NoAnswer
+        val path = listOf("sessions", sessionId, change.path)
+        val answer = now.client.send("PUT", now.address, path, body = change.body, token = now.token, limit = timing.answer, once = true)
+        return when {
+            answer is Answer.Ok -> ChangeAnswer.Done
+            answer is Answer.Refused && answer.status == 404 -> ChangeAnswer.Unknown
+            answer is Answer.Refused -> ChangeAnswer.Refused
+            else -> ChangeAnswer.NoAnswer
         }
     }
 
@@ -369,7 +381,7 @@ class LiveBoard(
                 forgeTroubles = (troubles.await() as? Answer.Ok)?.json?.let(::forgeTroublesFrom) ?: before.forgeTroubles,
             ).withSessions()
             lastHeard = clock()
-            connection = place?.let { Connection(client, it, token) }
+            connection = place?.let { Connection(collector.fingerprint, client, it, token) }
             told.update { it.copy(link = Link.Connected, data = data, dataAt = lastHeard) }
             loading = null
             meanwhile.toList().also { meanwhile.clear() }.forEach { change -> this@coroutineScope.apply(change) }

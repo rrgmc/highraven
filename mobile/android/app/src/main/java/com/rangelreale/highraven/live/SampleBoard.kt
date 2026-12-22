@@ -28,6 +28,10 @@ class SampleBoard(start: BoardState = connected) : Board {
         state.value.data.sessions.find { it.id == id }?.let(FoundSession::Here) ?: FoundSession.Unknown
     }
 
+    /** What [change] answers. It changes [state] itself where the collector would tell of it. */
+    @Volatile
+    var changes: suspend (sessionId: String, change: SessionChange) -> ChangeAnswer = { _, _ -> ChangeAnswer.Done }
+
     override fun tryNow() = Unit
 
     override suspend fun history(sessionId: String, before: String) = histories(sessionId, before)
@@ -35,6 +39,9 @@ class SampleBoard(start: BoardState = connected) : Board {
     override suspend fun session(sessionId: String) = sessions(sessionId)
 
     override suspend fun keepArchived(): Nothing = awaitCancellation()
+
+    override suspend fun change(collector: Fingerprint, sessionId: String, change: SessionChange) =
+        if (state.value.isLive && state.value.collector?.fingerprint == collector) changes(sessionId, change) else ChangeAnswer.NoAnswer
 
     companion object {
         /** When [connected] is. */

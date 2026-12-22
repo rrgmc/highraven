@@ -33,7 +33,11 @@ data class BoardData(
      * they are only asked for while something shows them, and are never on disk.
      */
     val archived: List<Session>? = null,
-)
+) {
+    /** Also an archived one, while those are loaded. */
+    fun find(sessionId: String): Session? =
+        sessions.find { it.id == sessionId } ?: archived?.find { it.id == sessionId }
+}
 
 /** What showed last, of one collector. */
 data class LastCopy(

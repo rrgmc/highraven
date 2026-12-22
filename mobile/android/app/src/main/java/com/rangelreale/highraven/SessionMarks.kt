@@ -1,0 +1,104 @@
+package com.rangelreale.highraven
+
+import com.rangelreale.highraven.live.Board
+import com.rangelreale.highraven.live.BoardState
+import com.rangelreale.highraven.live.ChangeAnswer
+import com.rangelreale.highraven.live.SessionChange
+import com.rangelreale.highraven.meaning.CategorySource
+import com.rangelreale.highraven.meaning.Fingerprint
+import com.rangelreale.highraven.meaning.Session
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** A change of one session, on the collector that showed it when it was asked for. */
+data class AskedChange(
+    val collector: Fingerprint,
+    val collectorName: String,
+    val sessionId: String,
+    val title: String,
+    val change: SessionChange,
+)
+
+/** How a change ended. Not a data class, as the same can happen twice. */
+class ChangeResult(val asked: AskedChange, val answer: ChangeAnswer) {
+    /** What takes it back. Only for the archive, which is quickly done by accident. */
+    val undo: SessionChange?
+        get() = SessionChange.Archive(false).takeIf { answer == ChangeAnswer.Done && asked.change == SessionChange.Archive(true) }
+}
+
+data class MarksState(
+    /** One at a time for each session. */
+    val underWay: List<AskedChange> = emptyList(),
+    /** The last one, until it was said. */
+    val result: ChangeResult? = null,
+) {
+    fun of(collector: Fingerprint?, sessionId: String): SessionChange? =
+        underWay.find { it.collector == collector && it.sessionId == sessionId }?.change
+}
+
+/**
+ * Archives sessions and sets their categories. It changes nothing by itself: the board does when the
+ * collector says so. Nothing is tried again or kept for later. It goes on when the screen is made anew.
+ */
+class SessionMarks(
+    private val scope: CoroutineScope,
+    private val board: Board,
+    /** An archived session is not on the board, so whoever shows one has to ask for it again. */
+    private val onChanged: () -> Unit = {},
+    /** How long to wait for the board to show what was made, as something newer can have come instead. */
+    private val patience: Duration = 5.seconds,
+) {
+    private val told = MutableStateFlow(MarksState())
+    val state: StateFlow<MarksState> = told.asStateFlow()
+
+    /** From the main thread. Without a connection it says so at once. */
+    fun change(session: Session, change: SessionChange) {
+        val collector = board.state.value.collector ?: return
+        start(AskedChange(collector.fingerprint, collector.name, session.id, session.title, change))
+    }
+
+    fun undo(result: ChangeResult) {
+        val change = result.undo ?: return
+        start(result.asked.copy(change = change))
+    }
+
+    /** It was said, and is not said again. */
+    fun said(result: ChangeResult) = told.update { if (it.result === result) it.copy(result = null) else it }
+
+    private fun start(asked: AskedChange) {
+        if (told.value.of(asked.collector, asked.sessionId) != null) return
+        told.update { it.copy(underWay = it.underWay + asked, result = null) }
+        scope.launch {
+            val before = board.state.value
+            val answer = board.change(asked.collector, asked.sessionId, asked.change)
+            if (answer == ChangeAnswer.Done) {
+                withTimeoutOrNull(patience) { board.state.first { asked.shows(it, before) } }
+                onChanged()
+            }
+            told.update { it.copy(underWay = it.underWay - asked, result = ChangeResult(asked, answer)) }
+        }
+    }
+}
+
+/** Whether the board shows what was asked for, or will not. */
+private fun AskedChange.shows(state: BoardState, before: BoardState): Boolean {
+    fun BoardState.session() = data.find(sessionId)
+    if (state.collector?.fingerprint != collector || !state.isLive) return true
+    val session = state.session()
+    return when (change) {
+        is SessionChange.Archive -> state.data.sessions.none { it.id == sessionId } == change.isArchived
+        // An archived one is seldom on the board.
+        is SessionChange.SetCategory -> session == null || when (change.category) {
+            null -> session.category.source != CategorySource.Manual
+            else -> session.category.source == CategorySource.Manual && session.category.id == change.category
+        } || before.session() == null
+    }
+}
