@@ -155,6 +155,20 @@ From the documentation:
 - Borrowing replaces the standard handles, and giving back leaves them invalid: look up once, at the start, what the program was started with (M1).
 - The terminal does not wait for them, so its prompt shows before their output.
 
+## The terminal of a process
+
+How [a session's terminal](design.md#showing-the-terminal) is found on Windows (seen on Windows 11, build 26300, with Windows Terminal 1.25.3521.0). `src/platform/terminal` does it.
+
+- **From the process to the window.** After `FreeConsole` and `AttachConsole(<process>)`, `GetConsoleWindow` gives the console's window. In a classic console that is the visible one (`ConsoleWindowClass`). In Windows Terminal it is an unseen `PseudoConsoleWindow`, whose `GetAncestor(…, GA_ROOTOWNER)` is the terminal's (`CASCADIA_HOSTING_WINDOW_CLASS`). Two others were seen that had no owner, so nothing leads on from them. A process started with no window has a console and no console window.
+- **Joining a console is for the whole process,** and closing that console ends all of its members. So only a program that ends at once does it.
+- **All consoles of one terminal window can be listed:** `EnumWindows` gives every `PseudoConsoleWindow`, and `GetWindowThreadProcessId` of one gives a program that runs in it, not the terminal. Joining each gives its title, in 0.4 to 11 ms.
+- **UI Automation lists the tabs** as `TabItem`, with their names, in 11 to 250 ms, once 3 s with the window just opened. All of 30 tabs were there, also those out of sight, and also while the window was minimised. `SelectionItemPattern.Select()` works then too. Nothing in a tab leads to its process: `AutomationId` is empty.
+- **A tab is known by its title only,** the console's title against the tab's name. Three things make that unsure, and each can be seen: another console of the window has the same title; no tab has it, as one that was renamed (`--title` with `--suppressApplicationTitle`) or shows another of its panes, since a tab has the name of the pane in use; or several tabs have it, as a tab whose program has ended stays with its last name. The panes themselves are all called after the profile.
+- **An agent turns a sign in front of its title while it works,** so the title and the name, read one after the other, can differ in that. The signs in front are left out of the comparison.
+- **`SetForegroundWindow` needs the right to it.** The program that was clicked passes it on with `AllowSetForegroundWindow`. With that, a click in High Raven brought the terminal to the front.
+- **`WIN32_LEAN_AND_MEAN` leaves out COM,** without which `uiautomation.h` does not compile: include `objbase.h` before it.
+- **Not tried:** a terminal that runs as an administrator, a window on another virtual desktop, a tab that was moved to another window, and Windows Terminal without its row of tabs.
+
 ## The Windows firewall
 
 - **It asks about a program** that listens on TCP, or that only binds a UDP port, on every address. On loopback it never asks. It asks again for each path, so for every test in every new build folder.
