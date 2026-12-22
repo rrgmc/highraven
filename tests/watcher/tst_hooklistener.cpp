@@ -2,8 +2,8 @@
 #include "watcher/HandOver.h"
 #include "watcher/HookListener.h"
 
-#include <QHostAddress>
 #include <QCoreApplication>
+#include <QHostAddress>
 #include <QSignalSpy>
 #include <QTcpSocket>
 
