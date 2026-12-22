@@ -38,6 +38,10 @@ bool isGone(const QSslSocket &socket)
     return socket.state() == QAbstractSocket::UnconnectedState;
 }
 
+// For a stranger's request, in the tests that wait for its end. The connection and TLS count too,
+// and on a busy computer they alone can take more than half a second.
+constexpr std::chrono::milliseconds kShort = 3s;
+
 const QByteArray kLarge(2 * 1024 * 1024, ' ');
 
 } // namespace
@@ -100,15 +104,17 @@ void HttpLimitsTest::takesALargeBodyWithAToken()
 
 void HttpLimitsTest::endsASlowStranger()
 {
-    TestServer server({}, QTimeZone::UTC, limits(64, 500ms));
+    TestServer server({}, QTimeZone::UTC, limits(64, kShort));
     const auto silent = client(server);
+    // Not both at once: the first may have been ended by the time the second is ready.
+    QTRY_VERIFY(silent->isEncrypted());
     const auto slow = client(server);
-    QTRY_VERIFY(silent->isEncrypted() && slow->isEncrypted());
+    QTRY_VERIFY(slow->isEncrypted());
     slow->write("GET /healthz HTTP/1.1\r\n");
     QElapsedTimer time;
     time.start();
     // It says something all the time, and still does not get more of it.
-    while (!isGone(*slow) && time.elapsed() < 5000) {
+    while (!isGone(*slow) && time.elapsed() < waitLimitMs()) {
         slow->write("X: y\r\n");
         QTest::qWait(20);
     }
@@ -119,7 +125,7 @@ void HttpLimitsTest::endsASlowStranger()
 
 void HttpLimitsTest::leavesASlowOneWithATokenAlone()
 {
-    TestServer server({}, QTimeZone::UTC, limits(64, 1s));
+    TestServer server({}, QTimeZone::UTC, limits(64, kShort));
     const QByteArray body = R"({"events": []})";
     const auto slow = client(server);
     slow->write("POST /events HTTP/1.1\r\nHost: x\r\nHighraven-Protocol: 1\r\n"
@@ -130,9 +136,9 @@ void HttpLimitsTest::leavesASlowOneWithATokenAlone()
     time.start();
     for (qsizetype at = 0; at < body.size(); ++at) {
         slow->write(body.mid(at, 1));
-        QTest::qWait(120);
+        QTest::qWait(250);
     }
-    QVERIFY(time.elapsed() > 1500);
+    QVERIFY(time.durationElapsed() > kShort);
     QTRY_VERIFY(slow->bytesAvailable() > 0);
     QVERIFY(slow->readAll().startsWith("HTTP/1.1 200"));
 }
