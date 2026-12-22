@@ -105,6 +105,7 @@
     <string name="archived_done">Archived: %s</string>
     <string name="unarchived_done">Unarchived: %s</string>
     <string name="category_done">Category %1$s: %2$s</string>
+    <string name="category_none_done">No category: %s</string>
     <string name="category_default_done">The project\'s category: %s</string>
     <string name="change_not_connected">Nothing can be changed while %s is not connected.</string>
     <string name="change_no_answer">%s did not answer, so the change may not have been made.</string>

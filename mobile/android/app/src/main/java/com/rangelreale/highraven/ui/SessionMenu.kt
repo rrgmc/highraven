@@ -137,6 +137,7 @@ internal fun changeText(resources: Resources, result: ChangeResult, categories: 
             is SessionChange.Archive -> resources.getString(if (change.isArchived) R.string.archived_done else R.string.unarchived_done, title)
             is SessionChange.SetCategory -> when (val id = change.category) {
                 null -> resources.getString(R.string.category_default_done, title)
+                0L -> resources.getString(R.string.category_none_done, title)
                 else -> resources.getString(R.string.category_done, categories.nameOf(id), title)
             }
         }
