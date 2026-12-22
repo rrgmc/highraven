@@ -238,7 +238,7 @@ std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QStr
     if (!config)
         return fail(QString(error));
 
-    if (!isPrivate(file)) {
+    if (!isPrivate(file) && !claimRestored(file)) {
         const bool hasTokens = !config->forges.entries().isEmpty();
         if (QString why; !makePrivate(file, &why) && hasTokens)
             return fail(u"it holds tokens, and cannot be kept from others: "_s + why);

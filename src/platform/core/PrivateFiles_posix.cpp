@@ -53,4 +53,9 @@ bool isPrivate(const QString &path)
            (info.st_mode & (S_IRWXG | S_IRWXO)) == 0;
 }
 
+bool claimRestored(const QString & /*path*/, QString * /*error*/)
+{
+    return false;
+}
+
 } // namespace highraven

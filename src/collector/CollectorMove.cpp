@@ -42,7 +42,7 @@ std::unique_ptr<CollectorMove> CollectorMove::prepare(const AppPaths &from, QStr
         return nullptr;
     }
     // Taking its lock would make it private to whoever runs this, and shut its user out.
-    if (!isPrivate(folder)) {
+    if (!isPrivate(folder) && !claimRestored(folder)) {
         *error = u"%1 belongs to another user. Run this as that user"_s.arg(native(folder));
         return nullptr;
     }

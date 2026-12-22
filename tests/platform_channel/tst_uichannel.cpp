@@ -1,5 +1,6 @@
 // The channel to the running UI. The caller blocks, as a second start does, so it runs in a thread
 // of its own here.
+#include "platform/channel/Channel.h"
 #include "platform/channel/UiChannel.h"
 #include "support/Wait.h"
 
@@ -12,6 +13,7 @@
 #include <atomic>
 
 using namespace highraven;
+using namespace std::chrono_literals;
 using uichannel::Answer;
 
 namespace
@@ -101,7 +103,7 @@ private slots:
         for (const QByteArray &text : {QByteArray("not json\n"), QByteArray("{}\n"),
                                        QByteArray("[1]\n"), QByteArray("{\"do\":7}\n")}) {
             QLocalSocket socket;
-            socket.connectToServer(paths->socketName(App::Ui));
+            QVERIFY(connectToProgram(socket, *paths, App::Ui, 10s));
             QTRY_VERIFY(socket.canReadLine()); // its hello
             QVERIFY(socket.readLine().contains("\"pid\""));
             socket.write(text);
@@ -112,8 +114,7 @@ private slots:
 
         // One with no end is cut off.
         QLocalSocket socket;
-        socket.connectToServer(paths->socketName(App::Ui));
-        QTRY_COMPARE(socket.state(), QLocalSocket::ConnectedState);
+        QVERIFY(connectToProgram(socket, *paths, App::Ui, 10s));
         socket.write(QByteArray(200 * 1024, 'x'));
         QTRY_COMPARE(socket.state(), QLocalSocket::UnconnectedState);
         QCOMPARE(sendFromThread(*paths, uichannel::request(uichannel::show)), Answer::Done);

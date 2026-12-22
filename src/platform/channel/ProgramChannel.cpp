@@ -1,5 +1,7 @@
 #include "platform/channel/ProgramChannel.h"
 
+#include "platform/channel/Channel.h"
+
 #include <QDeadlineTimer>
 #include <QJsonDocument>
 #include <QLocalSocket>
@@ -14,8 +16,7 @@ using namespace std::chrono_literals;
 namespace
 {
 
-constexpr qint64 kLongestLine = 64 * 1024;
-constexpr auto kLongestRequest = 5s;
+constexpr auto kTimeToAsk = 5s;
 
 QByteArray line(const QJsonObject &json)
 {
@@ -29,13 +30,13 @@ std::optional<QJsonObject> askProgram(const AppPaths &paths, App app, const QJso
 {
     const QDeadlineTimer deadline(limit);
     QLocalSocket socket;
-    socket.connectToServer(paths.socketName(app));
-    if (!socket.waitForConnected(static_cast<int>(deadline.remainingTime())))
+    if (!connectToProgram(socket, paths, app, limit))
         return std::nullopt;
     socket.write(line(request));
     socket.flush();
     while (!socket.canReadLine()) {
-        if (!socket.waitForReadyRead(static_cast<int>(deadline.remainingTime())))
+        if (socket.bytesAvailable() > kLongestAnswer ||
+            !socket.waitForReadyRead(static_cast<int>(deadline.remainingTime())))
             return std::nullopt;
     }
     const QJsonDocument answer = QJsonDocument::fromJson(socket.readLine());
@@ -45,32 +46,41 @@ std::optional<QJsonObject> askProgram(const AppPaths &paths, App app, const QJso
 }
 
 ProgramChannel::ProgramChannel(const AppPaths &paths, App app, Handler handler, QObject *parent)
-    : QObject(parent), m_name(paths.socketName(app)), m_handler(std::move(handler))
+    : QObject(parent), m_paths(paths), m_app(app), m_handler(std::move(handler))
 {
-    m_server.setSocketOptions(QLocalServer::UserAccessOption);
     connect(&m_server, &QLocalServer::newConnection, this, &ProgramChannel::connected);
+}
+
+ProgramChannel::~ProgramChannel()
+{
+    close();
 }
 
 bool ProgramChannel::listen(QString *error)
 {
-    QLocalServer::removeServer(m_name);
-    if (m_server.listen(m_name))
+    QString why;
+    if (listenForPrograms(m_server, m_paths, m_app, &why))
         return true;
     if (error)
-        *error = QStringLiteral("the channel for commands: %1").arg(m_server.errorString());
+        *error = QStringLiteral("the channel for commands: %1").arg(why);
     return false;
+}
+
+void ProgramChannel::close()
+{
+    stopListening(m_server);
 }
 
 void ProgramChannel::connected()
 {
-    while (QLocalSocket *socket = m_server.nextPendingConnection()) {
+    while (QLocalSocket *socket = nextCaller(m_server)) {
         connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
         connect(socket, &QLocalSocket::readyRead, this, [this, socket] { read(socket); });
         // A caller that asks nothing does not stay.
         const auto waiting = new QTimer(socket);
         waiting->setSingleShot(true);
         connect(waiting, &QTimer::timeout, socket, &QLocalSocket::abort);
-        waiting->start(kLongestRequest);
+        waiting->start(kTimeToAsk);
         read(socket); // it may be here already
     }
 }
@@ -78,7 +88,7 @@ void ProgramChannel::connected()
 void ProgramChannel::read(QLocalSocket *socket)
 {
     if (!socket->canReadLine()) {
-        if (socket->bytesAvailable() > kLongestLine)
+        if (socket->bytesAvailable() > kLongestRequest)
             socket->abort();
         return;
     }
@@ -86,7 +96,7 @@ void ProgramChannel::read(QLocalSocket *socket)
     if (!waiting)
         return; // one request each
     delete waiting;
-    const QJsonObject request = QJsonDocument::fromJson(socket->readLine(kLongestLine)).object();
+    const QJsonObject request = QJsonDocument::fromJson(socket->readLine(kLongestRequest)).object();
     m_handler(request, [socket = QPointer(socket)](const QJsonObject &answer) {
         if (!socket)
             return; // it did not wait
