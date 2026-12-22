@@ -56,6 +56,28 @@ private slots:
         });
         QTEST(plan.link, "link");
         QTEST(plan.page, "page");
+        QVERIFY(!plan.terminal);
+    }
+
+    void showsTheTerminalOnlyHere()
+    {
+        Session session;
+        session.machine = u"laptop"_s;
+        session.state = SessionState::Working;
+        session.open.terminal = true;
+        const auto terminal = [&session](const QString &machine) {
+            return OpenPlan::of(session, machine, [](const QString &) { return true; }).terminal;
+        };
+        QVERIFY(terminal(u"laptop"_s));
+        QVERIFY(!terminal(u"desk"_s));
+        QVERIFY(!terminal({}));
+        session.open.app = kApp; // with Remote Control as well
+        QVERIFY(terminal(u"laptop"_s));
+        session.state = SessionState::Ended;
+        QVERIFY(!terminal(u"laptop"_s));
+        // It goes between the computers as a word, with nothing of the process.
+        QCOMPARE(OpenLinks::fromJson(session.open.toJson()), session.open);
+        QCOMPARE(session.open.toJson().value(u"terminal"_s), QJsonValue(true));
     }
 };
 

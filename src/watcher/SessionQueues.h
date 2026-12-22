@@ -130,6 +130,8 @@ private:
     void addAccount(AgentEvent &read, bool isOfHook) const;
     bool isAlreadyEnded(const AgentEvent &read) const;
     void noteProcess(CachedSession &session, const AgentEvent &read);
+    static void addTerminal(Event &event, const CachedSession &session, bool isInTerminal,
+                            bool wasInTerminal);
     bool fillInEnd(Event &event, const ProcessIdentity &gone) const;
     bool fillInBreak(AgentEvent &read, const QString &after) const;
     void forget(const QString &key);

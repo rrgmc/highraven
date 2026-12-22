@@ -24,7 +24,8 @@ private slots:
     void showsGroupsAndCounts()
     {
         start();
-        QCOMPARE(titles(), (QStringList{"example/shop", "First", "Second", "example/site", "Third"}));
+        QCOMPARE(titles(),
+                 (QStringList{"example/shop", "First", "Second", "example/site", "Third"}));
         QCOMPARE(panel->counts(), QStringLiteral("3 · 1 needs input"));
         QSignalSpy counts(panel.get(), &PanelWidget::countsChanged);
         live->board().apply({two->ask(live->now(), "May I?")});
@@ -201,6 +202,44 @@ private slots:
         QTest::mouseRelease(list()->viewport(), Qt::MiddleButton, Qt::ShiftModifier,
                             middleOf(list(), "Third"));
         QVERIFY(sink.opened.isEmpty());
+    }
+
+    void showsItsTerminal()
+    {
+        Event inTerminal = one->turn(live->now());
+        inTerminal.open = OpenLinks{.web = {}, .app = {}, .local = {}, .terminal = true};
+        Event onlyPage = three->turn(live->now());
+        onlyPage.open = OpenLinks{
+            .web = "https://claude.ai/code/session_02CD", .app = {}, .local = {}, .terminal = true};
+        live->board().apply({inTerminal, onlyPage});
+        live->panels.choice.self = "laptop"; // where the sessions are
+        start();
+        UrlSink sink;
+        QSignalSpy wanted(&live->data(), &CollectorData::terminalWanted);
+        QVERIFY(!menuOf("Second")->findChild<QAction *>("showTerminal"));
+        const auto menu = menuOf("First");
+        QVERIFY(!menu->findChild<QAction *>("openInApp")); // it has no link
+        auto *item = menu->findChild<QAction *>("showTerminal");
+        QVERIFY(item);
+        item->trigger();
+        QCOMPARE(wanted.size(), 1);
+        const QString first = wanted.takeFirst().first().toString();
+        QCOMPARE(first, indexOf(list(), "First").isValid() ? inTerminal.sessionKey() : QString());
+
+        // A middle click too, where there is no app to open. With Shift still the page.
+        const auto middle = [this](const QString &text, Qt::KeyboardModifiers modifiers) {
+            QTest::mouseClick(list()->viewport(), Qt::MiddleButton, modifiers,
+                              middleOf(list(), text));
+        };
+        middle("First", Qt::NoModifier);
+        middle("Third", Qt::NoModifier);
+        QCOMPARE(wanted.size(), 2);
+        QVERIFY(sink.opened.isEmpty());
+        middle("First", Qt::ShiftModifier);
+        QVERIFY(sink.opened.isEmpty());
+        middle("Third", Qt::ShiftModifier);
+        QCOMPARE(sink.opened, QUrl(onlyPage.open->web));
+        QCOMPARE(wanted.size(), 2);
     }
 
     void categoriesFromTheMenu()

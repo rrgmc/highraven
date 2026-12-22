@@ -56,6 +56,7 @@ private slots:
     void waitsNotForEver();
     void countsSubagents();
     void findsWhereToOpenIt();
+    void saysWhetherItIsInATerminal();
     void repliesThatAsk();
     void heartbeatsStayHere();
     void anEndForgets();
@@ -522,6 +523,51 @@ void SessionQueuesTest::findsWhereToOpenIt()
     take(hook(5, u"UserPromptSubmit"_s));
     QTRY_VERIFY(isDone());
     QCOMPARE(open(), OpenLinks());
+}
+
+void SessionQueuesTest::saysWhetherItIsInATerminal()
+{
+    m_options.transcriptWait = 0ms;
+    start(m_options);
+    const auto below = [](HandOver event, const QString &agent, const QStringList &above) {
+        event.processPlace = processPlace();
+        event.processes = {{100, u"t"_s, agent}};
+        for (const QString &program : above)
+            event.processes.append({200, u"t"_s, program});
+        return event;
+    };
+    const auto open = [this] { return m_fixture->sink.events.last().open; };
+    const QStringList terminal{u"C:\\x\\WindowsTerminal.exe"_s};
+    const OpenLinks shown{.web = {}, .app = {}, .local = {}, .terminal = true};
+    const QString claude = u"C:\\x\\claude.exe"_s;
+    take(below(hook(1, u"UserPromptSubmit"_s), claude, terminal));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(open(), shown);
+    // A hook that does not see the processes changes nothing, and neither does a restart.
+    take(hook(2, u"Stop"_s));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(open(), shown);
+    QVERIFY(CachedSession::fromJson(m_fixture->cache.find(u"claude:s1"_s)->toJson()).inTerminal);
+    // Resumed in the desktop app.
+    take(below(hook(3, u"UserPromptSubmit"_s), claude, {u"C:\\x\\Claude_1\\Desktop.exe"_s}));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(open(), OpenLinks());
+    take(below(hook(4, u"UserPromptSubmit"_s), claude, terminal));
+    take(hook(5, u"SessionEnd"_s));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(open(), OpenLinks());
+
+    // An agent without links says it as well, and says nothing without a terminal.
+    const QString codex = u"C:\\x\\codex.exe"_s;
+    take(below(codexHook(6, u"UserPromptSubmit"_s, {}, u"c1"_s), codex, terminal));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(open(), shown);
+    take(codexHook(7, u"SessionEnd"_s, {}, u"c1"_s));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(open(), OpenLinks());
+    take(codexHook(8, u"UserPromptSubmit"_s, {}, u"c2"_s));
+    QTRY_VERIFY(isDone());
+    QVERIFY(!open());
 }
 
 void SessionQueuesTest::countsSubagents()

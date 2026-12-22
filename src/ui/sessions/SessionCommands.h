@@ -23,17 +23,19 @@ public:
     static void addCategory(QMenu *menu, CollectorData &data,
                             const QList<SessionPointer> &sessions);
     static void addProjectCategory(QMenu *menu, CollectorData &data, const QString &project);
-    // "Open in Claude", where the session's question can be answered. Adds nothing for a session
-    // that cannot be opened from this computer.
+    // "Open in Claude", where the session's question can be answered, and "Show the Terminal". Adds
+    // nothing for a session that cannot be opened from this computer.
     static void addOpen(QMenu *menu, CollectorData &data, const Session &session);
-    // For a middle click on a row: opens the agent's app, and never the browser in place of it.
-    // With Shift it opens the page in the browser. False when there was nothing to open.
+    // For a middle click on a row: opens the agent's app, else shows the session's terminal, and
+    // never the browser in place of them. With Shift it opens the page in the browser. False when
+    // there was nothing to open.
     static bool openAtMiddleClick(CollectorData &data, const QString &session,
                                   Qt::KeyboardModifiers modifiers);
     static OpenPlan openPlan(CollectorData &data, const Session &session);
     // "Open in Claude", with the account when there are several.
     static QString openText(CollectorData &data, const Session &session);
     static QString openPageText();
+    static QString terminalText();
     static void openLink(CollectorData &data, const QString &link);
     static void addPulls(QMenu *menu, const Session &session);
 

@@ -33,7 +33,7 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
   "turn_id": "…",                      // when the agent has one
   "time": "2026-12-18T10:30:00Z",
   "cwd": "…", "project": "example/shop", "title": "…", "title_source": "custom",
-  "open": { "web": "…", "app": "…", "local": "…" }, // where it can be opened: below
+  "open": { "web": "…", "app": "…", "local": "…", "terminal": true }, // where it can be opened: below
   // more fields, by type: below
   "claude": { "remote_control": true } // an agent's own data, under its name
 }
@@ -81,6 +81,8 @@ What the agent can report, since that differs by agent and by version:
 | `web` | a page, on any computer or phone | `https://claude.ai/code/session_…` |
 | `app` | the agent's app, on any computer that has it | `claude://claude.ai/code/session_…` |
 | `local` | the agent's app, only on the session's own machine | `claude://claude.ai/epitaxy/local_…` |
+
+`terminal` is no link: `true` says that the session runs in a terminal window, which [its own computer can show](design.md#showing-the-terminal), and it is left out otherwise. Any agent can have it. Nothing more of that terminal or its process is sent.
 
 Every event of the session's own carries it, and it takes the place of what was there: `{}` says that there is none any more. A link of any other form is dropped on both sides. `GET /sessions` gives it as it is.
 

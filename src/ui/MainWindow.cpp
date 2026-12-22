@@ -26,6 +26,7 @@
 #include "ui/data/CollectorData.h"
 #include "ui/layout/LockState.h"
 #include "ui/panels/PanelRegistry.h"
+#include "ui/sessions/TerminalShower.h"
 #include "ui/style/Icons.h"
 #include "ui/style/MessageView.h"
 
@@ -555,6 +556,13 @@ MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, Col
         connect(data, &CollectorData::commandFailed, this, [this](const QString &message) {
             d->banner->say(tr("The collector did not do that: %1").arg(message));
         });
+    if (data) {
+        new TerminalShower(paths, *data, this);
+        connect(data, &CollectorData::terminalAnswered, this,
+                [this](const QString & /*session*/, const QString &message) {
+                    d->banner->say(message);
+                });
+    }
     connect(&d->store, &DashboardStore::detailsChanged, this, [this](const QString &id) {
         const Dashboard *dashboard = d->store.find(id);
         if (const int index = d->tabs->indexOf(id); index >= 0)

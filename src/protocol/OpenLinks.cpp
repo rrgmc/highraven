@@ -40,13 +40,14 @@ QJsonObject OpenLinks::toJson() const
     put(json, "web"_L1, web);
     put(json, "app"_L1, app);
     put(json, "local"_L1, local);
+    put(json, "terminal"_L1, terminal);
     return json;
 }
 
 OpenLinks OpenLinks::fromJson(const QJsonObject &json)
 {
     return {pageOf(json.value("web"_L1).toString()), appLinkOf(json.value("app"_L1).toString()),
-            appLinkOf(json.value("local"_L1).toString())};
+            appLinkOf(json.value("local"_L1).toString()), json.value("terminal"_L1).toBool()};
 }
 
 } // namespace highraven

@@ -29,6 +29,7 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScrollBar>
+#include <QSignalSpy>
 #include <QSplitter>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -487,6 +488,29 @@ private slots:
         UrlSink sink;
         open->click();
         QCOMPARE(sink.opened, QUrl(turn.open->web));
+
+        // The terminal of a session that has one, and what went wrong with it.
+        auto *terminal = details->findChild<QToolButton *>("terminalButton");
+        auto *terminalNote = details->findChild<QLabel *>("terminalNote");
+        QVERIFY(terminal->isHidden());
+        live->panels.choice.self = "laptop";
+        Event inTerminal =
+            answered.event(EventType::ToolEnd, live->now() + std::chrono::seconds(3));
+        inTerminal.id = "in-a-terminal";
+        inTerminal.open = OpenLinks{.web = {}, .app = {}, .local = {}, .terminal = true};
+        live->board().apply({inTerminal});
+        QTRY_VERIFY(terminal->isVisible());
+        QVERIFY(open->isHidden());
+        QSignalSpy wanted(&live->data(), &CollectorData::terminalWanted);
+        terminal->click();
+        QCOMPARE(wanted.size(), 1);
+        QCOMPARE(wanted.first().first().toString(), QStringLiteral("claude:checkout"));
+        QVERIFY(terminalNote->isHidden());
+        emit live->data().terminalAnswered("claude:another", "not this one");
+        QVERIFY(terminalNote->isHidden());
+        emit live->data().terminalAnswered("claude:checkout", "no such window");
+        QVERIFY(terminalNote->isVisible());
+        QCOMPARE(terminalNote->text(), QStringLiteral("no such window"));
 
         auto *archive = details->findChild<QToolButton *>("archiveButton");
         QCOMPARE(archive->text(), QStringLiteral("Archive"));

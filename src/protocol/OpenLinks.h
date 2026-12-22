@@ -14,8 +14,10 @@ struct OpenLinks {
     QString web;   // https: a page, on any computer or phone
     QString app;   // the agent's app, on any computer that has it
     QString local; // the agent's app, only on the session's own computer
+    // It runs in a terminal that its own computer can show. No link: that computer knows which.
+    bool terminal = false;
 
-    bool isEmpty() const { return web.isEmpty() && app.isEmpty() && local.isEmpty(); }
+    bool isEmpty() const { return web.isEmpty() && app.isEmpty() && local.isEmpty() && !terminal; }
 
     QJsonObject toJson() const;
     static OpenLinks fromJson(const QJsonObject &json);

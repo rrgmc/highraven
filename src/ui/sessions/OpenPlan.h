@@ -12,10 +12,11 @@ struct Session;
 // How this computer opens a session in its agent's own app (docs/design.md, "Opening a session in
 // its own app").
 struct OpenPlan {
-    QString link; // the best one; empty when the session cannot be opened from here
+    QString link; // the best one; empty when there is none that opens here
     QString page; // beside a link to the app: the page, for when the app shows another account
+    bool terminal = false; // its terminal can be shown here
 
-    bool isEmpty() const { return link.isEmpty(); }
+    bool hasLink() const { return !link.isEmpty(); }
     bool operator==(const OpenPlan &) const = default;
 
     // `machine` is what this computer calls itself to a collector. `hasProgram` says whether one is
