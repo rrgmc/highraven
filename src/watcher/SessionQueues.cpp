@@ -364,6 +364,8 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
             return;
         }
         m_ends.insert(work->key, {event.time, std::nullopt});
+        if (const CachedSession *ended = m_cache.find(work->key))
+            addTerminal(event, *ended, false, ended->inTerminal);
         forget(work->key);
         askForNames(work);
         return;
@@ -405,7 +407,9 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         noteFormats(*session, read.check);
         if (event.open)
             session->localLink = event.open->local;
+        const bool wasInTerminal = session->inTerminal;
         noteProcess(*session, read);
+        addTerminal(event, *session, session->inTerminal, wasInTerminal);
     }
     if (found) {
         session->forget(found->gone);
@@ -500,6 +504,7 @@ void SessionQueues::noteProcess(CachedSession &session, const AgentEvent &read)
     session.newest = event.time;
     if (read.process.kind == SessionProcess::Kind::NotSaid)
         return;
+    session.inTerminal = read.process.inTerminal;
     std::optional<ProcessIdentity> process;
     if (read.process.kind == SessionProcess::Kind::Known)
         process = read.process.process;
@@ -507,6 +512,18 @@ void SessionQueues::noteProcess(CachedSession &session, const AgentEvent &read)
         return;
     session.process = process;
     emit processesChanged();
+}
+
+// Whether its own computer can show the terminal of the session. An agent without links never says
+// where to open its sessions, so it is said for those too, also when it is over. For one with links
+// an event that says nothing leaves them as they are.
+void SessionQueues::addTerminal(Event &event, const CachedSession &session, bool isInTerminal,
+                                bool wasInTerminal)
+{
+    if (!event.open && !session.localLink && (isInTerminal || wasInTerminal))
+        event.open.emplace();
+    if (event.open)
+        event.open->terminal = isInTerminal;
 }
 
 // The end of a session whose process is gone. False when that is not its end, or not any more.
@@ -529,6 +546,7 @@ bool SessionQueues::fillInEnd(Event &event, const ProcessIdentity &gone) const
     event.accountPlace = session->accountPlace;
     if (session->localLink)
         event.open = OpenLinks{.web = {}, .app = {}, .local = *session->localLink};
+    addTerminal(event, *session, false, session->inTerminal);
     // A hook notes its time once it runs, which can be just after the end of what started it.
     event.time = std::max(event.time, session->newest);
     if (isSet(event.lastSeenAt))

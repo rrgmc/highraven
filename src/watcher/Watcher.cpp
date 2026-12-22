@@ -273,6 +273,8 @@ void Watcher::answer(const QJsonObject &request,
         answerMoves(request, done);
     } else if (action == "move"_L1) {
         answerMove(request, done);
+    } else if (action == "process"_L1) {
+        done(processOf(request.value("session"_L1).toString()));
     } else if (action == "summarize"_L1) {
         m_summaries->write(
             request.value("session"_L1).toString(), request.value("dry_run"_L1).toBool(),
@@ -368,6 +370,19 @@ void Watcher::answerMove(const QJsonObject &request,
             });
     if (QString error; !m_mover->accept(*from, *to, &error))
         answer->give({{"ok"_L1, false}, {"error"_L1, error}});
+}
+
+QJsonObject Watcher::processOf(const QString &session) const
+{
+    const CachedSession *known = m_cache->find(session);
+    if (!known || !known->process)
+        return {{"ok"_L1, false},
+                {"error"_L1, known ? u"it is not known which process runs the session"_s
+                                   : u"no such session runs on this computer"_s}};
+    return {{"ok"_L1, true},
+            {"id"_L1, known->process->id},
+            {"started"_L1, known->process->started},
+            {"place"_L1, known->process->place}};
 }
 
 QJsonObject Watcher::status() const

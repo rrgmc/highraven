@@ -15,6 +15,8 @@ class SessionProcessTest : public QObject
 private slots:
     void whichOneItIs_data();
     void whichOneItIs();
+    void whetherInATerminal_data();
+    void whetherInATerminal();
     void notInAnotherPlace();
     void anOldHookSaysNothing();
     void keepsThemInTheSpool();
@@ -95,6 +97,41 @@ void SessionProcessTest::whichOneItIs()
     QCOMPARE(QString::number(process.process.id - 100), found);
     QCOMPARE(process.process.started, u"t"_s + found);
     QCOMPARE(process.process.place, processPlace());
+}
+
+void SessionProcessTest::whetherInATerminal_data()
+{
+    QTest::addColumn<QStringList>("above"); // the session's process
+    QTest::addColumn<bool>("isInTerminal");
+    const QString shell = u"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"_s;
+    const QString terminal = u"C:\\Program Files\\WindowsApps\\T_1\\WindowsTerminal.exe"_s;
+    const QString desktop = u"C:\\Windows\\explorer.exe"_s;
+    QTest::newRow("Windows Terminal") << QStringList{shell, terminal, desktop} << true;
+    QTest::newRow("as a tab of its own") << QStringList{terminal} << true;
+    QTest::newRow("a program between")
+        << QStringList{u"C:\\x\\task.exe"_s, shell, terminal} << true;
+    QTest::newRow("a classic console")
+        << QStringList{u"C:\\Windows\\System32\\conhost.exe"_s} << true;
+    QTest::newRow("from the start menu") << QStringList{shell, desktop} << true;
+    QTest::newRow("the desktop app")
+        << QStringList{u"C:\\Program Files\\WindowsApps\\Claude_1\\app\\Claude.exe"_s, desktop}
+        << false;
+    QTest::newRow("an editor") << QStringList{shell, u"C:\\x\\Code.exe"_s, desktop} << false;
+    QTest::newRow("not known") << QStringList{shell} << false;
+    QTest::newRow("nothing") << QStringList() << false;
+}
+
+void SessionProcessTest::whetherInATerminal()
+{
+    QFETCH(QStringList, above);
+    HandOver event = hook(1, u"Stop"_s);
+    event.processPlace = processPlace();
+    event.processes = {{100, u"t"_s, u"C:\\Users\\me\\.local\\bin\\claude.exe"_s}};
+    for (const QString &program : std::as_const(above))
+        event.processes.append({200, u"t"_s, program});
+    const SessionProcess process = readAgentEvent(event)->process;
+    QCOMPARE(process.kind, SessionProcess::Kind::Known);
+    QTEST(process.inTerminal, "isInTerminal");
 }
 
 // A container has IDs of its own, which are other processes here.

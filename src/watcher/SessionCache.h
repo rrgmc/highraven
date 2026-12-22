@@ -43,6 +43,7 @@ struct CachedSession {
     Time newest{}; // when the newest of its events happened
     // What runs it, when its end is also the session's: that of the newest event.
     std::optional<ProcessIdentity> process;
+    bool inTerminal = false; // as SessionProcess has it
     // Where it can be opened on this machine, which is still so once it has ended. Nothing when its
     // agent has no such links.
     std::optional<QString> localLink;

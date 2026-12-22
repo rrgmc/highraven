@@ -304,6 +304,7 @@ QJsonObject CachedSession::toJson() const
                                               {"started"_L1, process->started},
                                               {"place"_L1, process->place}});
     }
+    put(json, "in_terminal"_L1, inTerminal);
     if (localLink)
         json.insert("local_link"_L1, *localLink);
     if (!prompts.isEmpty())
@@ -375,6 +376,7 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
             ProcessIdentity{process["id"_L1].toInteger(), process["started"_L1].toString(),
                             process["place"_L1].toString()};
     }
+    session.inTerminal = json.value("in_terminal"_L1).toBool();
     if (json.contains("local_link"_L1))
         session.localLink = json.value("local_link"_L1).toString();
     session.prompts = json.value("prompts"_L1).toVariant().toStringList();

@@ -68,7 +68,9 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 
 Seen on Windows 11 above real hooks, with sessions of the desktop app:
 
-- **Each session has a `claude.exe` of its own.** Its hooks are direct children of it, with no shell between. In a terminal and with `claude -p` it is the program that was started, which was not looked at.
+- **Each session has a `claude.exe` of its own.** Its hooks are direct children of it, with no shell between. In a terminal and with `claude -p` it is the program that was started.
+- **In Windows Terminal** (Claude Code 2.1.353, Windows Terminal 1.25) a `claude.exe` started as a tab of its own is directly below `WindowsTerminal.exe`, and one in a classic console below `conhost.exe`.
+- **Claude sets the terminal's title** (2.1.353, Windows): "✳ Claude Code" at first, then, once it has answered, a sign and a few words on the subject, such as "✳ Raven definition". So two new sessions have the same title, until each has a subject. A session that was started with the variables of a Desktop session set never changed its title.
 - That process is below the app's own `Claude.exe`, which has the same name but for its capital. So the nearest one above the hook is the session's.
 - **macOS, in a terminal** (2.1.353): above a shell of the session are `zsh`, then `~/.local/share/claude/versions/bundles/<version>/claude.app/Contents/MacOS/claude`, then the terminal's shell. The list ends there, at a process of root's. Seen from the session's own shell, not from a hook.
 - macOS gives no path for a program whose file was deleted while it runs, only its short name. In the layout above that is still `claude`. Where the file itself has the version as its name it would be that version, and the end of such a session would not be noticed. Whether Claude Code deletes a version that still runs was not seen.

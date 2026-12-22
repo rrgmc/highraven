@@ -10,6 +10,7 @@
 #include "platform/core/OldNames.h"
 #include "platform/core/Programs.h"
 #include "platform/core/StartOptions.h"
+#include "platform/terminal/Terminal.h"
 #include "watcher/Agent.h"
 #include "watcher/AgentFolders.h"
 #include "watcher/AgentSetup.h"
@@ -41,8 +42,10 @@
 #include <QNetworkReply>
 #include <QThread>
 
+#include <cstdlib>
 #include <functional>
 #include <memory>
+#include <thread>
 
 namespace highraven
 {
@@ -60,6 +63,7 @@ constexpr auto kStartTime = 15s;
 constexpr auto kAnswerTime = 3s;
 // Longer than the summary itself may take.
 constexpr auto kSummaryTime = 70s;
+constexpr auto kTerminalTime = 8s;
 
 QString native(const QString &path)
 {
@@ -608,14 +612,53 @@ int summarize(Command &command)
     return Command::done(answer->value("summary"_L1).toString());
 }
 
+// Brings the terminal of a session to the front. The UI runs it, in a process of its own, as
+// showTerminal() needs.
+int terminal(Command &command)
+{
+    command.option(u"session"_s, u"id"_s);
+    command.option(u"agent"_s, agentNames(u"|"_s));
+    if (!command.parse())
+        return command.wrong();
+    const QString session = sessionOf(command);
+    if (session.isEmpty())
+        return command.failed(kNoSession);
+    const auto answer = askWatcher(
+        command.paths(),
+        {{"do"_L1, "process"_L1}, {"session"_L1, agentOf(command) + u':' + session}}, kAnswerTime);
+    if (!answer)
+        return command.failed(u"the collector does not run, or did not answer"_s);
+    if (!answer->value("ok"_L1).toBool())
+        return command.failed(answer->value("error"_L1).toString());
+
+    // It asks other programs, and one that hangs can keep it waiting.
+    std::thread([] {
+        std::this_thread::sleep_for(kTerminalTime);
+        std::_Exit(kFailed);
+    }).detach();
+    const ShownTerminal shown =
+        showTerminal({answer->value("id"_L1).toInteger(), answer->value("started"_L1).toString(),
+                      answer->value("place"_L1).toString()});
+    switch (shown.what) {
+    case ShownTerminal::What::Tab:
+        return kDone;
+    case ShownTerminal::What::Window:
+        printErrorLine(shown.why);
+        return kExitOnlyWindow;
+    case ShownTerminal::What::Nothing:
+        break;
+    }
+    return command.failed(shown.why);
+}
+
 } // namespace
 
 bool isWatcherCommand(const QString &command)
 {
-    static const QStringList all{u"start"_s,     u"stop"_s,       u"status"_s,   u"pause"_s,
-                                 u"resume"_s,    u"install"_s,    u"skill"_s,    u"uninstall"_s,
-                                 u"summary"_s,   u"link"_s,       u"connect"_s,  u"move"_s,
-                                 u"summarize"_s, u"collectors"_s, u"autostart"_s};
+    static const QStringList all{u"terminal"_s,  u"start"_s,     u"stop"_s,       u"status"_s,
+                                 u"pause"_s,     u"resume"_s,    u"install"_s,    u"skill"_s,
+                                 u"uninstall"_s, u"summary"_s,   u"link"_s,       u"connect"_s,
+                                 u"move"_s,      u"summarize"_s, u"collectors"_s, u"autostart"_s};
     return all.contains(command);
 }
 
@@ -659,6 +702,7 @@ int runWatcherCommand(const QString &program, const AppPaths &paths, const QStri
         {"summary"_L1, summary},
         {"link"_L1, link},
         {"summarize"_L1, summarize},
+        {"terminal"_L1, terminal},
     };
     // These take more than options.
     if (arguments.value(0) == "connect"_L1 && arguments.size() <= 2)

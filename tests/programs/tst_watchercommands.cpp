@@ -49,6 +49,7 @@ private slots:
     void pausesAndResumes();
     void links();
     void summarizesNothing();
+    void showsNoTerminal();
 
 private:
     struct Said {
@@ -502,6 +503,18 @@ void WatcherCommandsTest::summarizesNothing()
     said = run({u"summarize"_s, u"--session"_s, u"s1"_s, u"--dry-run"_s});
     QCOMPARE(said.code, 1);
     QVERIFY2(said.error.contains("nothing is known"_L1), qPrintable(said.error));
+}
+
+void WatcherCommandsTest::showsNoTerminal()
+{
+    QCOMPARE(run({u"stop"_s}).code, 0);
+    Said said = run({u"terminal"_s, u"--session"_s, u"s1"_s});
+    QCOMPARE(said.code, 1);
+    QVERIFY2(said.error.contains("does not run"_L1), qPrintable(said.error));
+    QCOMPARE(run({u"start"_s}).code, 0);
+    said = run({u"terminal"_s, u"--session"_s, u"s1"_s});
+    QCOMPARE(said.code, 1);
+    QVERIFY2(said.error.contains("no such session"_L1), qPrintable(said.error));
 }
 
 QTEST_GUILESS_MAIN(WatcherCommandsTest)

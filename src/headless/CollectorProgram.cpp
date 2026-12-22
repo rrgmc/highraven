@@ -243,7 +243,7 @@ QString collectorProgramUsage()
     return u"run|start|stop [watching|storing]|status [watching|storing]|"
            "role [primary|off]|connect [<address>]|move "
            "[<address>]|collectors|pause|resume|autostart on|off|status|"
-           "install|uninstall|renew|skill|summary|link|summarize [options]|"
+           "install|uninstall|renew|skill|summary|link|summarize|terminal [options]|"
            "pair|machines [remove|allow-secondary|deny-secondary <number or name>]|"
            "step-down <number or name> [secondary|off|refuse]|"_s +
            QLatin1StringView(kCategoryUsage) + u"|service <command>"_s;

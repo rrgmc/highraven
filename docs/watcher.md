@@ -151,6 +151,7 @@ An agent that is killed or crashes says nothing, and some never do. So the watch
 - **The newest event says which process it is,** by its time and not its arrival. A session that was resumed in another process does not end with the old one. An event of an older hook, or of one that had lost its parent, changes nothing.
 - **The watcher waits 3 s** after the end, for the agent's own `SessionEnd` and for a process that takes the session over. Then it takes all that is in the spool and lets the session's queue run empty, and looks again. When its own `SessionEnd` still comes later, it is dropped.
 - **What ended while the watcher was not running** is noticed when it starts, also after a restart of the computer. Nobody knows when that was, so the event has the time when it was noticed, and `last_seen_at`, the time of the session's last event.
+- **The programs above that process also say whether it is in a terminal** that [can be shown](design.md#showing-the-terminal): Windows Terminal, a console host, or only shells up to Explorer, since Windows gives a program started from there to the user's terminal without being its parent. It is kept with the process, and every event says it (`open.terminal`).
 - The same end has the same event ID, so sending it again after a crash changes nothing. The session is forgotten only when its end is safe in the queue. Until then it is tried every minute.
 
 ### The heartbeat throttle
@@ -172,7 +173,7 @@ Per session, in a file readable by its owner only, and **never sent**:
 - the open question, and the CI waits;
 - the list of tasks, what cannot be read, and whether the collector was told of both;
 - the repositories, the transcript positions, the token totals, and the ID of Remote Control;
-- the process that runs it, the time of its newest event, and its link in the agent's own app;
+- the process that runs it, whether that is in a terminal, the time of its newest event, and its link in the agent's own app;
 - for an agent whose turns can end without a word: the open turn's place in the transcript, and a hash of the last prompt.
 
 An entry goes when the session ends, or after 24 hours without an event. With a process to watch it stays for 30 days, or the end of a session that was left open over a weekend would be missed. Nothing that outlives the session may create it again.
@@ -292,10 +293,11 @@ These are those about the watcher. `highraven-collector` has [the storing part's
 | `collectors` | list them in their order, with whether each answers. `collectors main <which>` makes one the main one, `collectors use <which>` uses another one until the main one is back, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
 | `summary`, `link` | run by a session |
 | `summarize --session <id> [--dry-run]` | the automatic summary, once, by hand |
+| `terminal --session <id>` | bring the terminal of a running session [to the front](design.md#showing-the-terminal). The UI runs it. It can take the front only when the program that starts it has it |
 | `renew` | for the installers: the hooks, the skill and the entry at sign-in name the programs that are there |
 | `skill` | write the skill into a config folder (`--dir`), or print it; a file someone else wrote is kept, unless `--force` |
 
-The exit code is 0 when the command did its work, 1 when it could not, and 2 when the command line is wrong. `stop`, `status`, `summarize` and `autostart` reach the running watcher by a local socket that only its user can open. `summary` and `link` go the hooks' way, spool included.
+The exit code is 0 when the command did its work, 1 when it could not, and 2 when the command line is wrong. `terminal` gives 3 when the window is in front, but maybe with another tab, and says why on stderr. `stop`, `status`, `summarize`, `terminal` and `autostart` reach the running watcher by a local socket that only its user can open. `summary` and `link` go the hooks' way, spool included.
 
 ### Installing the hooks
 
