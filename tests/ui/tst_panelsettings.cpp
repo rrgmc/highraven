@@ -225,10 +225,13 @@ private slots:
         QVERIFY(archived->isChecked());
         dialog.findChild<QCheckBox *>("summaries")->click();
         dialog.findChild<QCheckBox *>("repositories")->click();
+        QVERIFY(dialog.settings().pulls); // a switch of its own
+        dialog.findChild<QCheckBox *>("pulls")->click();
         auto *order = dialog.findChild<QComboBox *>("order");
         order->setCurrentIndex(order->findData(int(SessionOrder::Title)));
         const SessionListSettings chosen = dialog.settings();
-        QVERIFY(chosen.archived && chosen.ended && !chosen.summaries && !chosen.repositories);
+        QVERIFY(chosen.archived && chosen.ended && !chosen.summaries && !chosen.repositories &&
+                !chosen.pulls);
         QCOMPARE(chosen.order, SessionOrder::Title);
         QCOMPARE(chosen.collapsed, settings.collapsed);
         QCOMPARE(chosen.toJson().value("later").toInt(), 1);

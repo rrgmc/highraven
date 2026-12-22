@@ -606,6 +606,104 @@ private slots:
                  without.height);
     }
 
+    // Without the repositories, the pull requests and checks are in the lines that are there
+    // anyway.
+    void pullsWithoutRepositories()
+    {
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.lastPromptAt = live->now() - std::chrono::minutes(5);
+        Repo repo;
+        repo.dir = ".";
+        repo.repo = "github.com/example/shop";
+        repo.branch = "feature-branch";
+        repo.touchedAt = live->now();
+        session.repos = {repo};
+        session.pulls.clear();
+        const auto pull = [](int number, const QString &state) {
+            PullStatus pull;
+            pull.number = number;
+            pull.url = QStringLiteral("https://github.com/example/shop/pull/%1").arg(number);
+            pull.state = state;
+            return pull;
+        };
+        Checks running;
+        running.total = 2;
+        running.passed = 1;
+        running.running = 1;
+        RepoStatus status;
+        status.dir = ".";
+        status.repo = repo.repo;
+        status.pulls = {pull(6, "merged"), pull(7, "open"), pull(8, "merged")};
+        status.pulls[1].checks = running;
+        session.forge = {status};
+
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const auto arranged = [&](int width) {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            return delegate->arrange(indexOf(list(), "Second"), width, width,
+                                     delegate->styleOf(*list()));
+        };
+        const auto partOf = [](const RowDrawing &drawing, const QString &text) {
+            const auto found = std::ranges::find_if(
+                drawing.parts, [&](const RowPart &part) { return part.text.contains(text); });
+            return found == drawing.parts.end() ? RowPart() : *found;
+        };
+        const auto bars = [](const RowDrawing &drawing) {
+            return std::ranges::count(drawing.parts, RowPart::Kind::Segments, &RowPart::kind);
+        };
+        const auto toggle = [&](const QString &name) {
+            QMenu menu;
+            panel->addMenuActions(&menu);
+            actionOf(menu, name)->trigger();
+        };
+        const RowDrawing with = arranged(1000);
+        QVERIFY(partOf(with, "#7").rect.top() > partOf(with, "Second").rect.bottom());
+
+        toggle("Repositories");
+        for (const int width : {1000, 500}) {
+            const RowDrawing beside = arranged(width);
+            QVERIFY(partOf(beside, "feature-branch").text.isEmpty());
+            const RowPart chip = partOf(beside, "#7");
+            QCOMPARE(chip.link, QUrl(status.pulls[1].url));
+            QCOMPARE(bars(beside), 1);
+            // Those that are over are only counted.
+            QVERIFY(partOf(beside, "#6").text.isEmpty());
+            QVERIFY(partOf(beside, "+2").toolTip.contains("#8"));
+            QCOMPARE(partOf(beside, "Second").text, QStringLiteral("Second"));
+            QCOMPARE(chip.rect.top() > partOf(beside, "Second").rect.bottom(), width < 600);
+        }
+        QVERIFY(arranged(1000).height < with.height);
+
+        // One that is over shows when there is nothing else.
+        session.forge[0].pulls = {pull(6, "merged")};
+        QCOMPARE(partOf(arranged(1000), "#6").colour, rowcolours::merged);
+
+        // A branch without one has its checks while they run, and when they failed.
+        session.forge[0].pulls.clear();
+        CommitStatus commit;
+        commit.sha = QString(40, u'a');
+        commit.checks = running;
+        session.forge[0].commit = commit;
+        QCOMPARE(bars(arranged(1000)), 1);
+        session.forge[0].commit->checks->running = 0;
+        session.forge[0].commit->checks->passed = 2;
+        QCOMPARE(bars(arranged(1000)), 0);
+
+        // And the other way round: the repositories alone.
+        session.forge[0].pulls = {pull(7, "open")};
+        toggle("Pull Requests");
+        QCOMPARE(panel->settings().value("pulls"), QJsonValue(false));
+        QVERIFY(partOf(arranged(1000), "#7").text.isEmpty());
+        toggle("Repositories");
+        const RowDrawing places = arranged(1000);
+        QVERIFY(partOf(places, "#7").text.isEmpty());
+        QVERIFY(!partOf(places, "feature-branch").text.isEmpty());
+        QCOMPARE(delegate->heightOf(indexOf(list(), "Second"), 1000, delegate->styleOf(*list())),
+                 places.height);
+    }
+
     // Where the work starts from says nothing while it goes on in a worktree.
     void leavesOutTheMainCheckout()
     {

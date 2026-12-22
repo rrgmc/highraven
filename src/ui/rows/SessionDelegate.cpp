@@ -41,12 +41,21 @@ bool hasSummary(const SessionRow &row)
     return row.showsSummary && !row.session->session.summary.isEmpty() && !hasStep(row);
 }
 
+SessionParts::Repos reposOf(const SessionRow &row)
+{
+    return row.showsPulls ? SessionParts::Repos::Active : SessionParts::Repos::Places;
+}
+
 // The lines of its repositories and branches, unless the list hides them.
 int repoLines(const SessionRow &row)
 {
-    return row.showsRepositories
-               ? SessionParts::repoLines(row.session->session, SessionParts::Repos::Active)
-               : 0;
+    return row.showsRepositories ? SessionParts::repoLines(row.session->session, reposOf(row)) : 0;
+}
+
+// Its pull requests are beside the title when they have no line to be in.
+bool hasPullsBeside(const SessionRow &row)
+{
+    return row.showsPulls && !row.showsRepositories;
 }
 
 // Under the title, so that the titles and what belongs to them are one block.
@@ -209,6 +218,9 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     int needed = 0;
     for (const SessionParts::Tag &tag : tags)
         needed += line.badgeWidth(tag.text) + RowLine::kGap;
+    const int pulls =
+        !isNarrow && hasPullsBeside(row) ? SessionParts::pullsWidth(session, now, style) : 0;
+    needed += pulls;
     const bool showsFields = !isNarrow && !row.fields.empty();
     if (showsFields)
         needed += std::min(FieldPills::width(line, row.fields), line.room() / 3) + RowLine::kGap;
@@ -218,6 +230,8 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         text->toolTip = title;
     for (const SessionParts::Tag &tag : tags)
         SessionParts::addTag(line, tag);
+    if (pulls > 0)
+        SessionParts::addPulls(line, session, now);
     if (showsFields)
         FieldPills::add(line, row.fields);
 
@@ -231,6 +245,8 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         numbers(second);
         if (showsCategory)
             SessionParts::addTag(second, SessionParts::categoryTag(session.category));
+        if (hasPullsBeside(row))
+            SessionParts::addPulls(second, session, now);
         FieldPills::add(second, row.fields);
     }
     if (hasQuestion(session)) {
@@ -285,7 +301,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     const int repos = repoLines(row);
     for (int i = 0; i < repos; ++i) {
         RowLine repo = nextLine();
-        SessionParts::addRepoLine(repo, session, SessionParts::Repos::Active, i, now);
+        SessionParts::addRepoLine(repo, session, reposOf(row), i, now);
     }
 }
 

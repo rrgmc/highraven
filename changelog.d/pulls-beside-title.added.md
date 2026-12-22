@@ -1,0 +1,1 @@
+- A session list can show pull requests and checks without the repositories and branches: they then stand beside the session's title. The new switch "Show pull requests and checks" is in the panel's form and menu, and in the Android app.

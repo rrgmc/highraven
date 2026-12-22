@@ -119,7 +119,7 @@ bool isSame(const SessionListSettings &a, const SessionListSettings &b)
     return isSame(a.filter, b.filter) && a.usesDashboardFilter == b.usesDashboardFilter &&
            a.group == b.group && a.order == b.order && a.isReversed() == b.isReversed() &&
            a.tasks == b.tasks && a.summaries == b.summaries && a.repositories == b.repositories &&
-           a.ended == b.ended && a.archived == b.archived;
+           a.pulls == b.pulls && a.ended == b.ended && a.archived == b.archived;
 }
 
 FilterSettings FilterSettings::fromJson(const QJsonObject &json)
@@ -291,6 +291,8 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     settings.tasks = json.value("tasks"_L1).toBool(settings.tasks);
     settings.summaries = json.value("summaries"_L1).toBool(settings.summaries);
     settings.repositories = json.value("repositories"_L1).toBool(settings.repositories);
+    // Before this switch, a list without the repositories had none of these either.
+    settings.pulls = json.value("pulls"_L1).toBool(settings.repositories);
     settings.ended = json.value("ended"_L1).toBool(settings.ended);
     settings.archived = json.value("archived"_L1).toBool(settings.archived);
     settings.collapsed = textsAt(json, "collapsed"_L1);
@@ -311,6 +313,7 @@ QJsonObject SessionListSettings::toJson() const
     json.insert("tasks"_L1, tasks);
     json.insert("summaries"_L1, summaries);
     json.insert("repositories"_L1, repositories);
+    json.insert("pulls"_L1, pulls);
     json.insert("ended"_L1, ended);
     json.insert("archived"_L1, archived);
     if (collapsed.isEmpty())

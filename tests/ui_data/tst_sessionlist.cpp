@@ -530,6 +530,14 @@ private slots:
         QCOMPARE(written.value("filter").toObject(), (QJsonObject{{"colour", "red"}}));
         QCOMPARE(SessionListSettings::fromJson(written).toJson(), written);
 
+        // One saved before the pull requests had a switch keeps its look.
+        QVERIFY(SessionListSettings::fromJson({}).pulls);
+        QVERIFY(!SessionListSettings::fromJson({{"repositories", false}}).pulls);
+        QVERIFY(SessionListSettings::fromJson({{"repositories", false}, {"pulls", true}}).pulls);
+        SessionListSettings other = settings;
+        other.pulls = !other.pulls;
+        QVERIFY(!isSame(settings, other));
+
         // No groups is not the same as nothing said about them.
         QVERIFY(SessionListSettings::fromJson({{"group", QJsonArray()}}).group.isEmpty());
         QCOMPARE(SessionListSettings::fromJson({}).group, QList{GroupLevel::Project});

@@ -72,6 +72,8 @@ struct SessionListSettings {
     bool tasks = true; // the step that a session works on
     bool summaries = true;
     bool repositories = true; // the repositories and branches under a session
+    // Its pull requests and checks: under it with their repositories, or beside its title without.
+    bool pulls = true;
     bool ended = true;
     bool archived = false;
     QStringList collapsed; // the paths of groups; the newest last
