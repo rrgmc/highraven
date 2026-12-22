@@ -67,7 +67,8 @@ for name in "$@"; do
             # moc and uic of that Qt run with the sanitizer too, six times slower, and AUTOMOC runs
             # them for every target: half of the build. The ones of the plain Qt of the same
             # version write the same files.
-            tools=$QT_ROOT/$(sed -n 's/^QT_VERSION=//p' /src/scripts/setup.sh)/gcc_64/libexec
+            case "$(uname -m)" in aarch64 | arm64) arch=gcc_arm64 ;; *) arch=gcc_64 ;; esac
+            tools=$QT_ROOT/$(sed -n 's/^QT_VERSION=//p' /src/scripts/setup.sh)/$arch/libexec
             CONFIGURE="-DCMAKE_AUTOMOC_EXECUTABLE=$tools/moc -DCMAKE_AUTOUIC_EXECUTABLE=$tools/uic"
             export QT_ROOT=/opt/qt-tsan
             export TSAN_OPTIONS=suppressions=/src/tools/linux/tsan.supp
