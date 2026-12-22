@@ -8,7 +8,9 @@ import com.rangelreale.highraven.connection.Address
 import com.rangelreale.highraven.connection.NewlyPaired
 import com.rangelreale.highraven.connection.Token
 import com.rangelreale.highraven.fingerprintOf
+import com.rangelreale.highraven.meaning.FeedQuery
 import com.rangelreale.highraven.meaning.NamedCollector
+import com.rangelreale.highraven.meaning.SessionFilter
 import com.rangelreale.highraven.newKey
 import com.rangelreale.highraven.store.CollectorList
 import com.rangelreale.highraven.store.Ended
@@ -182,6 +184,26 @@ class LiveBoardTest {
         assertEquals(FoundSession.Unknown, board.session("claude:9"))
         assertEquals("7", board.history("claude:1")?.page?.more)
         assertNull(board.history("claude:9"))
+
+        val query = FeedQuery(
+            SessionFilter(state = SessionFilter.Field(include = listOf("needs_input")), maxAge = java.time.Duration.ofMinutes(5)),
+            onlyNotices = true,
+        )
+        collector.activity = """{"entries": [{"cursor": "7", "kind": "notice"}], "more": "7", "log_start": "2026-12-01T00:00:00Z"}"""
+        assertEquals("7", board.feed(collector.fingerprint, query, "9", 200)?.more)
+        assertEquals(
+            // As the desktop's panel sends it.
+            mapOf(
+                "limit" to "200",
+                "before" to "9",
+                "filter" to """{"state":{"include":["needs_input"]},"max_age_seconds":300}""",
+                "kind" to "notice",
+            ),
+            collector.activityQueries.single(),
+        )
+        assertEquals(1, board.feed(collector.fingerprint, FeedQuery(), limit = 100)?.entries?.size)
+        assertEquals(mapOf("limit" to "100"), collector.activityQueries.last())
+        assertNull("another one's", board.feed(fingerprintOf(newKey()), FeedQuery(), limit = 100))
 
         val news = async(start = CoroutineStart.UNDISPATCHED) { board.activity.first() }
         stream.event("activity")

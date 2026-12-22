@@ -1,6 +1,7 @@
 package com.rangelreale.highraven.live
 
 import com.rangelreale.highraven.meaning.ActivityPage
+import com.rangelreale.highraven.meaning.FeedQuery
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.SessionHistory
 import com.rangelreale.highraven.meaning.jsonObjectOf
@@ -22,6 +23,10 @@ class SampleBoard(start: BoardState = connected) : Board {
     @Volatile
     var histories: (sessionId: String, before: String) -> SessionHistory? = { _, _ -> SessionHistory(ActivityPage()) }
 
+    /** What [feed] answers. */
+    @Volatile
+    var feeds: suspend (query: FeedQuery, before: String, limit: Int) -> ActivityPage? = { _, _, _ -> ActivityPage() }
+
     @Volatile
     var sessions: (sessionId: String) -> FoundSession = { id ->
         state.value.data.sessions.find { it.id == id }?.let(FoundSession::Here) ?: FoundSession.Unknown
@@ -34,6 +39,9 @@ class SampleBoard(start: BoardState = connected) : Board {
     override fun tryNow() = Unit
 
     override suspend fun history(sessionId: String, before: String) = histories(sessionId, before)
+
+    override suspend fun feed(collector: Fingerprint, query: FeedQuery, before: String, limit: Int) =
+        if (state.value.isLive && state.value.collector?.fingerprint == collector) feeds(query, before, limit) else null
 
     override suspend fun session(sessionId: String) = sessions(sessionId)
 

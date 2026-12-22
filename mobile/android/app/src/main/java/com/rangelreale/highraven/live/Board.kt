@@ -1,5 +1,7 @@
 package com.rangelreale.highraven.live
 
+import com.rangelreale.highraven.meaning.ActivityPage
+import com.rangelreale.highraven.meaning.FeedQuery
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.NamedCollector
 import com.rangelreale.highraven.meaning.Notice
@@ -31,6 +33,12 @@ interface Board {
      * before it. Null when the collector does not answer now, or has no such session.
      */
     suspend fun history(sessionId: String, before: String = ""): SessionHistory?
+
+    /**
+     * A page of what happened in all sessions, the newest without [before], which is the [more] of the
+     * page before it. Null when [collector] does not answer now, or another one shows.
+     */
+    suspend fun feed(collector: Fingerprint, query: FeedQuery, before: String = "", limit: Int): ActivityPage?
 
     /** One session as the collector has it now, also an archived one, which [state] does not have. */
     suspend fun session(sessionId: String): FoundSession

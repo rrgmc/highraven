@@ -59,6 +59,8 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     @Volatile var answers: (step: String) -> MockResponse? = { null }
     @Volatile var refuses: MockResponse? = null
     @Volatile var sessions = """{"sessions": []}"""
+    @Volatile var activity = """{"entries": [], "more": ""}"""
+    val activityQueries = CopyOnWriteArrayList<Map<String, String>>()
     @Volatile var beforeSessions: () -> Unit = {}
     @Volatile var removals = 0
     @Volatile var number = ""
@@ -88,7 +90,7 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     private fun answer(request: RecordedRequest): MockResponse {
         val path = request.url.encodedPath
         // Nothing secret may be in an address.
-        check(request.url.query.orEmpty().none { it == '_' }) { request.url }
+        check(Regex("hr[a-z]_") !in request.url.query.orEmpty()) { request.url }
         asked += "${request.method} $path"
         val isAuthorized = request.headers["Authorization"] == "Bearer $viewerToken"
         val body = jsonObjectOf(request.body?.utf8().orEmpty()) ?: NoJson
@@ -128,6 +130,10 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
             }
             "/sessions/claude:1" -> json(200, """{"id": "claude:1", "title": "One, asked for", "state": "working"}""")
             "/sessions/claude:1/history" -> json(200, """{"entries": [{"cursor": "7", "kind": "start"}], "more": "7"}""")
+            "/activity" -> {
+                activityQueries += request.url.queryParameterNames.associateWith { request.url.queryParameter(it).orEmpty() }
+                json(200, activity)
+            }
             "/categories" -> json(200, """{"categories": [{"id": 3, "name": "Client work", "colour": "#aa0000"}], "projects": {}}""")
             "/accounts" -> json(200, """{"accounts": [{"id": "a1", "agent": "claude", "name": "work", "places": []}]}""")
             "/forges" -> json(200, """{"troubles": [{"host": "github.com", "kind": "github", "trouble": "rejected"}]}""")
