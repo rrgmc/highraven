@@ -1,4 +1,4 @@
-# Managed by personal-rules (v0.23.2); /personal-rules:check compares it with the template.
+# Managed by personal-rules (v1.1.0); /personal-rules:check compares it with the template.
 name: CI
 
 # Pull request runs are titled "PR #<number>: <title>", and the merge queue's "Merge queue: " and the
@@ -26,7 +26,8 @@ on:
   # compiler caches fresh. It builds nothing when no code reached master in the last 26 hours.
   schedule:
     - cron: '23 5 * * *'
-  # Every platform, whatever changed. Before a release's tag: gh workflow run ci.yml --ref master
+  # Every platform, whatever changed: gh workflow run ci.yml --ref master. A release does not need it:
+  # it tests every platform on its tag.
   workflow_dispatch:
 
 permissions:
@@ -45,8 +46,12 @@ jobs:
   # `every-system`). A push to master builds Linux. The daily run, a run by hand and the label ci:full
   # build every platform. `ci-mode: full` in .github/personal-rules.yml does so on every pull request
   # and in the merge queue.
+  # The variable CI_PAUSED, "on" for the repository or its organization, pauses CI
+  # (/personal-rules:ci-pause): this job is skipped, and with it every other, so no runner starts and
+  # CI result, skipped too, lets the merge through. A release's tag and a run by hand test as always.
   changes:
-    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.23.2
+    if: vars.CI_PAUSED != 'on' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.1.0
     with:
       # A push to master skips these, and the daily run builds them.
       skip-after-queue: windows macos
@@ -96,7 +101,7 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.main == 'true'
-    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v0.23.2
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v1.1.0
     with:
       # changes.yml says `full` for every run of the merge queue and for a change to any workflow, so
       # those two events ask the group instead. The label ci:full turns every group on.
@@ -158,7 +163,7 @@ jobs:
   android:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.components), 'android')
-    uses: RangelReale/personal-ai-rules/.github/workflows/android-ci.yml@v0.23.2
+    uses: RangelReale/personal-ai-rules/.github/workflows/android-ci.yml@v1.1.0
     with:
       working-directory: mobile/android
 
@@ -166,14 +171,14 @@ jobs:
   changelog:
     needs: changes
     if: github.event_name == 'pull_request'
-    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v0.23.2
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v1.1.0
 
   # The only check branch protection requires. Skipped jobs pass, so jobs can be added without
-  # touching the protection: list every other job in needs.
+  # touching the protection: list every other job in needs. Skipped itself only when CI is paused.
   ci-result:
     name: CI result
     needs: [changes, build, sanitizers, android, changelog]
-    if: always()
+    if: always() && needs.changes.result != 'skipped'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
