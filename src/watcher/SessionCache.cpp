@@ -124,6 +124,8 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
             approvals.removeOne({event.subagentId, read.callId});
         if (read.call)
             waits = withChanges(waits, ciWaitChanges(*read.call));
+        if (read.asksForSummary && event.subagentId.isEmpty())
+            summaryAsked = true;
         if (read.call && read.call->tasks && event.subagentId.isEmpty() &&
             tasks.apply(*read.call->tasks, event.time))
             tasksChanged = true;

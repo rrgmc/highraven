@@ -70,6 +70,7 @@ private slots:
     void givesUpWithoutAConnection_data();
     void givesUpWithoutAConnection();
     void neverFollowsToAnotherServer();
+    void guardsWhatAnotherComputerAdded();
     void stopsInTheMiddle();
     void stopsWhenTheSystemHangs();
 
@@ -228,6 +229,25 @@ void ForgeCallsTest::neverFollowsToAnotherServer()
         QCOMPARE(answered.first().at(1).value<ForgeAnswer>().outcome, Outcome::Failed);
     }
     QCOMPARE(others, 0);
+}
+
+// The collector's own computer is off limits for it.
+void ForgeCallsTest::guardsWhatAnotherComputerAdded()
+{
+    ForgeEntry entry = entryAt(m_forge->address());
+    entry.isByOther = true;
+    ForgeCalls calls;
+    QSignalSpy answered(&calls, &ForgeCalls::answered);
+    calls.ask(0, entry, {pullItem()});
+    QVERIFY(waitForSignal(answered));
+    calls.check(0, entry);
+    QVERIFY(waitForSignal(answered));
+    for (const QList<QVariant> &call : std::as_const(answered)) {
+        const auto answer = call.at(1).value<ForgeAnswer>();
+        QCOMPARE(answer.outcome, Outcome::Failed);
+        QVERIFY(answer.error.contains("the collector's own computer"_L1));
+    }
+    QCOMPARE(m_forge->takeCalls().size(), 0);
 }
 
 void ForgeCallsTest::stopsInTheMiddle()

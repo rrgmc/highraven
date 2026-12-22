@@ -2,12 +2,15 @@
 
 #include "platform/core/AppPaths.h"
 #include "platform/core/SessionVariables.h"
+#include "watcher/AgentSetup.h"
+#include "watcher/ClaudeAdapter.h"
 #include "watcher/ClaudeProgram.h"
 #include "watcher/EventSink.h"
 #include "watcher/Log.h"
 #include "watcher/Text.h"
 #include "watcher/WatcherConfig.h"
 
+#include <QDir>
 #include <QUuid>
 
 #include <algorithm>
@@ -50,6 +53,7 @@ QString whyNothing(const ChildResult &result, std::chrono::milliseconds limit)
 Summaries::Summaries(const AppPaths &paths, const WatcherConfig &config, SessionCache &cache,
                      EventSink &sink, const Options &options, QObject *parent)
     : QObject(parent),
+      m_paths(paths),
       m_folder(paths.dataFolder(App::Watcher)),
       m_config(config),
       m_cache(cache),
@@ -172,7 +176,12 @@ void Summaries::start(Job job)
     QString error;
     const QString program = findClaude(m_config.summaries.claude, environment, &error);
     std::optional<ChildCommand> command;
-    if (!program.isEmpty())
+    if (const QString folder = session->configFolder;
+        session->agent == claudeAgent().name() && !folder.isEmpty() &&
+        !isChosenFolder(m_paths, {session->agent, folder}))
+        error =
+            u"its config folder %1 does not have our hooks"_s.arg(QDir::toNativeSeparators(folder));
+    else if (!program.isEmpty())
         command = summaryCommand(program, m_config.summaries.model, *session, environment, &error);
     if (!command) {
         fail(job, error);

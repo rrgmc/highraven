@@ -46,6 +46,19 @@ private:
     Kind m_kind;
 };
 
+// The machine whose token some events came with (docs/protocol.md, "Whose a session is").
+struct EventSender {
+    // Its ID, or 0 for none: what the collector found out itself, or what its owner's token sent.
+    // That has no session, and may send for any.
+    qint64 machine = 0;
+    QString name; // that it is paired under
+    // Another computer than the collector's own: a secondary never sends or takes the marks of its
+    // sessions (docs/one-app.md, "A secondary for other computers").
+    bool isOtherComputer = false;
+    // The names of the other paired machines by their IDs, but for those that can be this one.
+    QHash<qint64, QString> others{};
+};
+
 // The collector's knowledge: every session with its timeline in memory, over the Store that keeps
 // what it is made from. It knows nothing of HTTP. The signals come after the change is stored.
 //
@@ -74,10 +87,11 @@ public:
     void setRules(const Rules &rules, const NoticeRules &notices);
 
     // Logs the events and puts each in its place, all in one transaction. An event that is there
-    // already, or older than the log, changes nothing. `isFromOtherComputer` when they came with
-    // the token of another computer than the collector's own: a secondary never sends or takes the
-    // marks of their sessions (docs/one-app.md, "A secondary for other computers").
-    void apply(const QList<Event> &events, bool isFromOtherComputer = false);
+    // already, or older than the log, changes nothing. One that is more than ten minutes ahead of
+    // the clock here counts with the time it arrived. A session belongs to the machine that sent
+    // the first of its events. One of `sender.others` keeps its own: gives which of `events` were
+    // not taken, by their place, and why.
+    QMap<qsizetype, QString> apply(const QList<Event> &events, const EventSender &sender = {});
     // Ends a session's wait on CI, for what the collector itself found out. `reason` is "merged",
     // "closed" or "failed". With `waitPr`, only a wait on that pull request ends.
     void endCiWait(const QString &sessionId, const QString &waitPr, const QString &reason);
@@ -239,6 +253,7 @@ private:
         qint64 categoryId = 0;
         Store::Marks marks;
         bool isOtherComputers = false;               // had an event from another computer's token
+        qint64 owner = 0;                            // the machine that it belongs to; 0 for none
         bool stale = false;                          // as it was last told
         QHash<QString, Time> told;                   // by kind, when the last wait told of began
         std::vector<SessionTimeline::Entry> notices; // for the feed
@@ -252,6 +267,7 @@ private:
     Member &member(const QString &id);
     void load();
     SessionTimeline rebuilt(const QString &id) const;
+    Event dated(Event event, Time now);
     void settle(Time now);
     void archiveWhatIsDue(Time now);
     void tellWhatIsDue(Time now);
@@ -306,7 +322,8 @@ private:
     QHash<QString, QString> m_accountNames; // by ID
     Time m_logStart{};
     Time m_currentHour{};
-    Time m_settledAt{}; // the last settle()
+    Time m_settledAt{};   // the last settle()
+    Time m_lastArrival{}; // the last time that dated() gave in place of an event's own
 };
 
 } // namespace highraven

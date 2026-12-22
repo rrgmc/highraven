@@ -142,7 +142,7 @@ QList<Store::StoredSession> Store::sessions() const
     QSqlQuery query =
         run(u"SELECT id, archived, unarchived_at, category_manual, category_id, base, "
             "archived_mark, archived_at, category_at, marks_changed, marks_unsent, "
-            "other_computer FROM sessions ORDER BY id"_s);
+            "other_computer, owner FROM sessions ORDER BY id"_s);
     while (query.next()) {
         StoredSession session;
         session.id = query.value(0).toString();
@@ -157,6 +157,7 @@ QList<Store::StoredSession> Store::sessions() const
         session.marks.changed = query.value(9).toLongLong();
         session.marks.unsent = query.value(10).toInt();
         session.isOtherComputers = query.value(11).toBool();
+        session.owner = query.value(12).toLongLong();
         all.append(session);
     }
     QHash<QString, QHash<QString, Time>> told;
@@ -171,7 +172,8 @@ QList<Store::StoredSession> Store::sessions() const
 
 void Store::addSession(const QString &id, bool archived)
 {
-    run(u"INSERT INTO sessions (id, archived) VALUES (?, ?)"_s, {id, archived});
+    run(u"INSERT INTO sessions (id, archived) VALUES (?, ?) ON CONFLICT(id) DO NOTHING"_s,
+        {id, archived});
 }
 
 void Store::setArchived(const QString &id, bool archived, Time unarchivedAt)
@@ -197,6 +199,11 @@ void Store::setMarks(const QString &id, const Marks &marks)
 void Store::setOtherComputers(const QString &id)
 {
     run(u"UPDATE sessions SET other_computer = 1 WHERE id = ?"_s, {id});
+}
+
+void Store::setOwner(const QString &id, qint64 machine)
+{
+    run(u"UPDATE sessions SET owner = ? WHERE id = ?"_s, {machine, id});
 }
 
 qint64 Store::nextMarkNumber()
@@ -244,6 +251,11 @@ bool Store::addEvent(const Event &event)
                                 {event.id, event.sessionKey(), highraven::toText(event.type),
                                  timeToText(event.time), toText(event.toJson())});
     return query.numRowsAffected() > 0;
+}
+
+bool Store::hasEvent(const QString &id) const
+{
+    return run(u"SELECT 1 FROM events WHERE id = ?"_s, {id}).next();
 }
 
 void Store::readEvents(const QString &sessionId, const std::function<void(Event &&)> &take,

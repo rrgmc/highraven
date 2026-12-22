@@ -83,6 +83,13 @@ public:
     // Of the same, in seconds, what `count` counts: working time, without the background when it
     // says so, and each wait for my answer up to its longest, when it says so.
     qint64 countedIn(Time from, Time to, const HoursCount &count) const;
+    // Where the session can have spent time, up to `now`, oldest first: from the beginning of each
+    // state to its end, but no longer than `quiet` after its last event.
+    struct Span {
+        Time from;
+        Time to;
+    };
+    std::vector<Span> activeSpans(Time now, std::chrono::milliseconds quiet) const;
     // Just before `time`. Nothing when the session had not started, or the log forgot.
     std::optional<Moment> momentBefore(Time time) const;
     // The first moment that is still known; kNoTime when there is none.
