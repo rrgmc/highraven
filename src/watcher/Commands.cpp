@@ -476,9 +476,10 @@ int skill(Command &command)
 // Says how in `how`.
 bool handOver(const AppPaths &paths, const HandOver &event, QString *how, QString *error)
 {
+    // The lock before the file, as the hook does.
+    const bool runs = isRunning(paths);
     const QJsonObject endpoint = readEndpoint(paths);
-    const int port = endpoint.value("port"_L1).toInt();
-    if (port > 0 && isRunning(paths)) {
+    if (const int port = endpoint.value("port"_L1).toInt(); port > 0 && runs) {
         QNetworkAccessManager network;
         network.setProxy(QNetworkProxy::NoProxy);
         QNetworkRequest request(QUrl(u"http://127.0.0.1:%1/hook"_s.arg(port)));
@@ -560,7 +561,7 @@ int summary(Command &command)
     if (!command.parse())
         return command.wrong();
     SessionCommand event;
-    event.summary = cleanLine(withoutLocalPaths(command.value(u"text"_s)));
+    event.summary = cleanLine(withoutSecrets(withoutLocalPaths(command.value(u"text"_s))));
     if (event.summary.isEmpty())
         return command.wrong(u"--text is missing"_s);
     return sendForSession(command, event, u"summary"_s);

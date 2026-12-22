@@ -216,7 +216,7 @@ claude -p --model haiku --settings '{"disableAllHooks": true}' --setting-sources
 - **The flags matter.** Without them each call loads the whole Claude Code context, about 125,000 tokens. With them it reads about 2,100, and takes 3 to 6 s.
 - `disableAllHooks` keeps the call from firing our own hooks. An environment variable that the hook checks first (`HIGHRAVEN_SUMMARY=1`) is the second guard.
 - `--no-session-persistence` keeps it out of the session lists. `--max-turns` no longer exists; with no tools it is one turn anyway.
-- `CLAUDE_CONFIG_DIR` decides which account pays.
+- `CLAUDE_CONFIG_DIR` decides which account pays. That folder's settings can also name programs to run, so it must be one that the user has chosen.
 - **Finding `claude`:** the configured path, the `PATH`, then where the installers put it (`~/.local/bin`; `%APPDATA%\npm` on Windows; `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin` elsewhere).
 - **On Windows** prefer `claude.exe` to `claude.cmd`. A `.cmd` runs only through `cmd.exe`, whose quoting differs: each argument must be quoted for the C runtime, then every `cmd.exe` metacharacter escaped twice. Run it in a job that kills its members when closed, so a timeout ends everything it started.
 

@@ -48,8 +48,8 @@ struct AgentEvent {
     // TurnStart: the prompt is the agent's own, not mine: it goes on by itself, as work that its
     // last turn left in the background has ended. It gives no title, and leaves the waits on CI.
     bool isOwnPrompt = false;
-    // The prompt runs our own skill, so the turn's reply is a summary (docs/watcher.md, "On
-    // demand").
+    // The prompt runs our own skill, or the agent itself did (ToolEnd), so the turn's reply is a
+    // summary (docs/watcher.md, "On demand").
     bool asksForSummary = false;
     QString reply;                // TurnEnd: the whole last reply
     std::optional<ToolCall> call; // ToolEnd

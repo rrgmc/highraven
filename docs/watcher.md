@@ -30,8 +30,9 @@ The hook posts this to the watcher on `127.0.0.1`, with the local token:
 - The watcher answers `202` with no body **before doing any work**.
 - The whole hand-over has 200 ms, with no proxy. Anything but a `202` means the spool. A refused token or a malformed request also writes one line to stderr; no watcher running is normal, and says nothing.
 - A test copy (`--data`) takes `--hand-over-ms`, up to 10 s, for a test of the hand-over itself on a machine so busy that the watcher's thread can wait longer than 200 ms for a processor. An installed hook ignores it.
-- The port and the token are in `watcher/endpoint.json`, which the watcher writes when it starts, readable by its owner only: `{"port", "token", "stopped", "version"}`. The token is kept across restarts. The port is 0 while the watcher does not run, and `stopped` is true only when it was stopped on purpose.
-- **The hook sends only while the watcher holds its lock** (`watcher/instance.lock`). After a crash the file still names the old port, and a program that took it would get prompts. The system gives the lock back with the process, however it ends, so the hook tries it first: free means that the watcher does not run. That costs under a millisecond. The watcher tries its own lock for 50 ms, since a hook can hold it for some microseconds.
+- The port and the token are in `watcher/endpoint.json`, which the watcher writes when it starts, readable by its owner only: `{"port", "token", "stopped", "version"}`. The token is a new one at each start, so a hook that read the file just before is refused and spools. The port is 0 while the watcher does not run, and `stopped` is true only when it was stopped on purpose.
+- **The hook sends only while the watcher holds its lock** (`watcher/instance.lock`). After a crash the file still names the old port, and a program that took it would get prompts. The system gives the lock back with the process, however it ends, so the hook tries it before it reads the file: free means that the watcher does not run. And the first thing that a watcher does with its lock is to take the old port out of the file. That costs under a millisecond. The watcher tries its own lock for 50 ms, since a hook can hold it for some microseconds.
+- **The listener is open to every program of the machine,** so it reads 16 KB at most before it has seen the token, waits 5 s for that, and has room for 512 such connections. One more is dropped, and if it was a hook its event is spooled.
 - The watcher's listener has a thread of its own, so an answer never waits for the work on another event. An event that was answered but not yet handled is spooled when the watcher stops.
 - **What takes longer than 20 ms is in the spool meanwhile,** and its file goes when it is handled. A turn's end is held, and waits for its transcript, so without this a watcher that is killed then would lose the one event that says the turn is over. What was answered in the last 20 ms before such an end is lost: writing every event first would cost every tool call a write to disk.
 - An agent can be started by another one, whose variables its hooks then have too. So the hook sends only those of the agent on its command line.
@@ -250,7 +251,8 @@ One line per session, written on its own machine, saying what is being worked on
 ### Automatic
 
 - On a `Stop`, when the session changed since its last summary, and none was tried or sent within **15 minutes** (a setting). A summary sent by hand also holds automatic ones back for that time. Failed tries count, so a broken `claude` is not run over and over.
-- The input is the cached prompts and the last reply; the call is in [claude-code.md](claude-code.md#running-claude--p-for-a-summary), run with the session's `CLAUDE_CONFIG_DIR`, so its own account pays.
+- The input is the cached prompts and the last reply; the call is in [claude-code.md](claude-code.md#running-claude--p-for-a-summary), run with the session's `CLAUDE_CONFIG_DIR`, so its own account pays. A hook names that folder, so it must be the usual one, a noted one or one that has our hooks: `claude` runs what a folder's settings say.
+- **The prompts and the reply can hold text of others,** such as a pasted page. Each is a part of its own between lines with a random mark, and the instruction says to describe it and not to follow it. What has the form of a known key or token is replaced by `[secret]`, there and in the summary. That finds the common ones, not every secret.
 - Two at once; the rest wait, one per session. 60 s each.
 - The instruction asks for one line of plain text of at most 300 characters, with no preamble and no secrets, file contents or local folder paths. The first non-empty line of the output is the summary.
 - It goes out after its `Stop`. The end of the session ends its call, so a lone `claude -p` gets no summary. A run cancelled when the watcher stops counts as a try.
@@ -259,9 +261,10 @@ One line per session, written on its own machine, saying what is being worked on
 
 ### On demand
 
-- A skill, `/highraven-summary`, has the session's own Claude write its status and run `highraven-collector summary --text '…'`. It knows the whole conversation, and costs no extra call.
-- The command finds the session in `CLAUDE_CODE_SESSION_ID`, Codex's `CODEX_SESSION_ID`, or Antigravity's `ANTIGRAVITY_CONVERSATION_ID`. The skill itself is for Claude Code only.
-- **When the command could not run,** such as in plan mode, the skill still ends its reply with exactly those lines. A prompt that starts with the skill's name marks the session, and on the turn's `Stop` the reply goes out as the summary. The command clears the mark, so a turn never sends two.
+- A skill, `/highraven-summary`, has the session's own Claude reply with its status and nothing else. It knows the whole conversation, and costs no extra call. A prompt that starts with the skill's name, or the agent's own call of the skill, marks the session, and on the turn's `Stop` the reply goes out as the summary.
+- **It runs no command for that:** the text would be part of a command line, where a quote in it ends the argument and the rest is run. Only linking a pull request does, with an address.
+- `highraven-collector summary --text '…'` is for scripts and other agents. It finds the session in `CLAUDE_CODE_SESSION_ID`, Codex's `CODEX_SESSION_ID`, or Antigravity's `ANTIGRAVITY_CONVERSATION_ID`. The skill itself is for Claude Code only.
+- The command, and the one for a link, clear the mark, so a turn never sends two. The skill of older versions still runs the first one.
 - That turn is not cached and starts no automatic summary.
 
 ## Sending
