@@ -282,7 +282,7 @@ Done when a test client pairs as a viewer and is refused everything in the right
 ### V2 Android, the first APK
 
 1. **The project** in `mobile/android`: Compose, the pinned versions of the probe, the version from the repository's tag, `task android`, and a job in CI that runs only for this folder and `tests/cases`, on Linux. It is in `components` of `.github/personal-rules.yml`, so a change here builds no C++. **Built** (December 2026): it opens on Now and Views, which say that it is not paired yet. Its application ID is `com.rangelreale.highraven`, as on macOS, and cannot change after a release.
-2. **The meaning,** in plain Kotlin with no Android: the wire types, filter, groups, order and texts, against the shared cases.
+2. **The meaning,** in plain Kotlin with no Android: the wire types, filter, groups, order and texts, against the shared cases. **Built** (December 2026): the package `meaning`, whose tests run every shared case.
 3. **The connection and pairing:** the client that accepts one key, the live stream, the last copy on disk, the token under a key of the Keystore, the permission for the local network with its explanation, the scanner, the digits, and a typed address. The scanner uses a free library, since Google's own is not free software.
 4. **Now, the first view and the details:** the cards, the short rows, "By project" with its rows and groups, search, the timeline, the links, and **Open in Claude**. What depends on me and the order of the cards are shared cases too.
 5. **The notifications:** the app's own, then the service with its setting, its start with the phone, and a tap that opens the session.
