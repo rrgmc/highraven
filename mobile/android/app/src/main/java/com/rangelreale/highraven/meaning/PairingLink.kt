@@ -74,7 +74,7 @@ private fun numberOf(text: String?, largest: Int): Int? =
     text?.takeIf { it.length in 1..5 && it[0] != '0' && it.all { c -> c in '0'..'9' } }?.toInt()?.takeIf { it <= largest }
 
 /** Null when a "%" has no two digits after it, or when the bytes are no UTF-8. */
-private fun decoded(text: String): String? {
+internal fun decoded(text: String): String? {
     val bytes = ByteBuffer.allocate(text.length)
     var at = 0
     while (at < text.length) {

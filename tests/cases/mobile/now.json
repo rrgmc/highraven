@@ -1,0 +1,199 @@
+{
+  "about": "What the place Now shows, from the top: the cards of what depends on me, what is at work or waits for others, and what is idle.",
+  "cases": [
+    {"name": "nothing at all", "input": {"sessions": []}, "expected": {"depend_on_me": [], "working": [], "idle": []}},
+    {
+      "name": "each kind has its place",
+      "why": "Merged and ended ones are only in Views.",
+      "input": {
+        "sessions": [
+          {"id": "claude:a", "state": "idle", "state_since": "2026-12-18T09:00:00Z", "status": {"kind": "idle"}},
+          {"id": "claude:b", "state": "working", "state_since": "2026-12-18T09:01:00Z", "status": {"kind": "working"}},
+          {"id": "claude:c", "state": "needs_input", "state_since": "2026-12-18T09:02:00Z", "status": {"kind": "needs_you"}},
+          {"id": "claude:d", "state": "ready", "state_since": "2026-12-18T09:03:00Z", "status": {"kind": "waiting"}},
+          {"id": "claude:e", "state": "ready", "state_since": "2026-12-18T09:04:00Z", "status": {"kind": "merged"}},
+          {"id": "claude:f", "state": "ended", "state_since": "2026-12-18T09:05:00Z", "status": {"kind": "ended"}}
+        ]
+      },
+      "expected": {"depend_on_me": ["claude:c"], "working": ["claude:b", "claude:d"], "idle": ["claude:a"]}
+    },
+    {
+      "name": "the order of the cards",
+      "why": "The kind counts before the time: the oldest here is the last.",
+      "input": {
+        "sessions": [
+          {"id": "claude:not-landed", "state": "ready", "state_since": "2026-12-18T07:00:00Z", "status": {"kind": "not_landed"}},
+          {"id": "claude:your-turn", "state": "ready", "state_since": "2026-12-18T07:01:00Z", "status": {"kind": "your_turn"}},
+          {"id": "claude:ready", "state": "ready", "state_since": "2026-12-18T07:02:00Z", "status": {"kind": "ready_to_merge"}},
+          {"id": "claude:blocked", "state": "ready", "state_since": "2026-12-18T07:03:00Z", "status": {"kind": "pr_blocked"}},
+          {"id": "claude:guess", "state": "needs_input", "state_since": "2026-12-18T07:04:00Z", "status": {"kind": "needs_you"}, "state_confidence": "inferred"},
+          {"id": "claude:stuck", "state": "working", "state_since": "2026-12-18T07:05:00Z", "status": {"kind": "working"}, "stuck": true, "last_event_at": "2026-12-18T07:06:00Z"},
+          {"id": "claude:question", "state": "needs_input", "state_since": "2026-12-18T07:07:00Z", "status": {"kind": "needs_you"}},
+          {"id": "claude:error", "state": "error", "state_since": "2026-12-18T07:08:00Z", "status": {"kind": "needs_you"}}
+        ]
+      },
+      "expected": {
+        "depend_on_me": [
+          "claude:question",
+          "claude:error",
+          "claude:stuck",
+          "claude:guess",
+          "claude:blocked",
+          "claude:ready",
+          "claude:not-landed",
+          "claude:your-turn"
+        ],
+        "working": [],
+        "idle": []
+      }
+    },
+    {
+      "name": "the longest wait is first",
+      "input": {
+        "sessions": [
+          {"id": "claude:a", "state": "needs_input", "state_since": "2026-12-18T09:30:00Z", "status": {"kind": "needs_you"}},
+          {"id": "claude:b", "state": "error", "state_since": "2026-12-18T09:10:00Z", "status": {"kind": "needs_you"}},
+          {"id": "claude:c", "state": "needs_input", "state_since": "2026-12-18T09:20:00Z", "status": {"kind": "needs_you"}}
+        ]
+      },
+      "expected": {"depend_on_me": ["claude:b", "claude:c", "claude:a"], "working": [], "idle": []}
+    },
+    {
+      "name": "a draft and work without a pull request are alike",
+      "input": {
+        "sessions": [
+          {"id": "claude:a", "state": "ready", "state_since": "2026-12-18T09:30:00Z", "status": {"kind": "your_turn"}},
+          {"id": "claude:b", "state": "ready", "state_since": "2026-12-18T09:10:00Z", "status": {"kind": "not_landed"}},
+          {"id": "claude:c", "state": "ready", "state_since": "2026-12-18T09:20:00Z", "status": {"kind": "your_turn"}}
+        ]
+      },
+      "expected": {"depend_on_me": ["claude:b", "claude:c", "claude:a"], "working": [], "idle": []}
+    },
+    {
+      "name": "of two at the same time, by the ID",
+      "input": {
+        "sessions": [
+          {"id": "claude:b", "state": "needs_input", "state_since": "2026-12-18T09:00:00Z", "status": {"kind": "needs_you"}},
+          {"id": "claude:a", "state": "needs_input", "state_since": "2026-12-18T09:00:00Z", "status": {"kind": "needs_you"}}
+        ]
+      },
+      "expected": {"depend_on_me": ["claude:a", "claude:b"], "working": [], "idle": []}
+    },
+    {
+      "name": "one whose time is not known is the last of its kind",
+      "input": {
+        "sessions": [
+          {"id": "claude:a", "state": "needs_input", "status": {"kind": "needs_you"}},
+          {"id": "claude:b", "state": "needs_input", "state_since": "2026-12-18T09:00:00Z", "status": {"kind": "needs_you"}},
+          {"id": "claude:c", "state": "ready", "state_since": "2026-12-18T08:00:00Z", "status": {"kind": "pr_blocked"}}
+        ]
+      },
+      "expected": {"depend_on_me": ["claude:b", "claude:a", "claude:c"], "working": [], "idle": []}
+    },
+    {
+      "name": "possibly stuck since it was last heard of",
+      "why": "It was at work until then.",
+      "input": {
+        "sessions": [
+          {"id": "claude:a", "state": "working", "state_since": "2026-12-18T08:00:00Z", "status": {"kind": "working"}, "stuck": true, "last_event_at": "2026-12-18T09:30:00Z"},
+          {"id": "claude:b", "state": "working", "state_since": "2026-12-18T09:00:00Z", "status": {"kind": "working"}, "stuck": true, "last_event_at": "2026-12-18T09:10:00Z"}
+        ]
+      },
+      "expected": {"depend_on_me": ["claude:b", "claude:a"], "working": [], "idle": []}
+    },
+    {
+      "name": "possibly stuck in the background",
+      "input": {
+        "sessions": [
+          {"id": "claude:a", "state": "background", "state_since": "2026-12-18T08:00:00Z", "status": {"kind": "working"}, "subagents": 2, "stuck": true, "last_event_at": "2026-12-18T08:30:00Z"}
+        ]
+      },
+      "expected": {"depend_on_me": ["claude:a"], "working": [], "idle": []}
+    },
+    {
+      "name": "an ended session is not stuck",
+      "input": {
+        "sessions": [
+          {"id": "claude:a", "state": "ended", "state_since": "2026-12-18T08:00:00Z", "status": {"kind": "ended"}, "stuck": true}
+        ]
+      },
+      "expected": {"depend_on_me": [], "working": [], "idle": []}
+    },
+    {
+      "name": "a trouble beside the work is no card",
+      "input": {
+        "sessions": [
+          {"id": "claude:a", "state": "working", "state_since": "2026-12-18T09:00:00Z", "status": {"kind": "working"}, "status_after_work": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}}
+        ]
+      },
+      "expected": {"depend_on_me": [], "working": ["claude:a"], "idle": []}
+    },
+    {
+      "name": "a trouble within a minute of the stop is no card",
+      "input": {
+        "sessions": [
+          {"id": "claude:a", "state": "ready", "state_since": "2026-12-18T09:00:00Z", "status": {"kind": "idle"}, "status_after_work": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}}
+        ]
+      },
+      "expected": {"depend_on_me": [], "working": [], "idle": ["claude:a"]}
+    },
+    {
+      "name": "a question that can wait is no card",
+      "input": {
+        "sessions": [
+          {"id": "claude:a", "state": "background", "state_since": "2026-12-18T09:00:00Z", "status": {"kind": "working"}, "subagents": 1, "needs": {"reason": "question", "message": "Which name?", "can_wait": true}}
+        ]
+      },
+      "expected": {"depend_on_me": [], "working": ["claude:a"], "idle": []}
+    },
+    {
+      "name": "at work comes before what waits",
+      "input": {
+        "sessions": [
+          {"id": "claude:a", "state": "ready", "state_since": "2026-12-18T08:00:00Z", "status": {"kind": "waiting"}},
+          {"id": "claude:b", "state": "working", "state_since": "2026-12-18T09:20:00Z", "status": {"kind": "working"}},
+          {"id": "claude:c", "state": "background", "state_since": "2026-12-18T09:10:00Z", "status": {"kind": "working"}, "subagents": 1},
+          {"id": "claude:d", "state": "ready", "state_since": "2026-12-18T08:30:00Z", "status": {"kind": "waiting"}}
+        ]
+      },
+      "expected": {"depend_on_me": [], "working": ["claude:c", "claude:b", "claude:a", "claude:d"], "idle": []}
+    },
+    {
+      "name": "the last that became idle is first",
+      "input": {
+        "sessions": [
+          {"id": "claude:a", "state": "ready", "state_since": "2026-12-18T08:00:00Z", "status": {"kind": "idle"}},
+          {"id": "claude:b", "state": "idle", "state_since": "2026-12-18T09:00:00Z", "status": {"kind": "idle"}},
+          {"id": "claude:c", "state": "ready", "status": {"kind": "idle"}}
+        ]
+      },
+      "expected": {"depend_on_me": [], "working": [], "idle": ["claude:b", "claude:a", "claude:c"]}
+    },
+    {
+      "name": "nothing is known of it yet",
+      "input": {"sessions": [{"id": "claude:a", "state": "unknown", "state_since": "2026-12-18T09:00:00Z", "status": {"kind": "unknown"}}]},
+      "expected": {"depend_on_me": [], "working": [], "idle": ["claude:a"]}
+    },
+    {
+      "name": "archived ones are nowhere",
+      "input": {
+        "sessions": [
+          {"id": "claude:a", "state": "needs_input", "state_since": "2026-12-18T09:00:00Z", "status": {"kind": "needs_you"}, "archived": true},
+          {"id": "claude:b", "state": "working", "state_since": "2026-12-18T09:00:00Z", "status": {"kind": "working"}, "archived": true}
+        ]
+      },
+      "expected": {"depend_on_me": [], "working": [], "idle": []}
+    },
+    {
+      "name": "a collector that says no status",
+      "input": {
+        "sessions": [
+          {"id": "claude:a", "state": "needs_input", "state_since": "2026-12-18T09:00:00Z"},
+          {"id": "claude:b", "state": "working", "state_since": "2026-12-18T09:00:00Z"},
+          {"id": "claude:c", "state": "ready", "state_since": "2026-12-18T09:00:00Z"}
+        ]
+      },
+      "expected": {"depend_on_me": ["claude:a"], "working": ["claude:b"], "idle": ["claude:c"]}
+    }
+  ]
+}

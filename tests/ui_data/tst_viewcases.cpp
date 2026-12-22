@@ -1,5 +1,5 @@
 // The cases that the phone apps share (tests/cases/README.md): the filter, the groups and the
-// order of a view of the sessions, and the short texts.
+// order of a view of the sessions, the search, the times that go on, and the short texts.
 #include "protocol/Json.h"
 #include "protocol/NoticeText.h"
 #include "support/SharedCases.h"
@@ -77,6 +77,10 @@ class ViewCasesTest : public QObject
 private slots:
     void filtersGroupsAndOrders_data();
     void filtersGroupsAndOrders();
+    void searches_data();
+    void searches();
+    void countsOn_data();
+    void countsOn();
     void writesShortTexts_data();
     void writesShortTexts();
 };
@@ -109,6 +113,37 @@ void ViewCasesTest::filtersGroupsAndOrders()
                                    {"list"_L1, listOf(shown.rows, next, 0)}}));
 }
 
+void ViewCasesTest::searches_data()
+{
+    addSharedCases(u"search.json"_s, {u"search"_s, u"session"_s});
+}
+
+void ViewCasesTest::searches()
+{
+    const QJsonObject input = caseInput();
+    COMPARE_WITH_CASE(SessionSearch(input.value("search"_L1).toString())
+                          .matches(Session::fromJson(input.value("session"_L1).toObject())));
+}
+
+void ViewCasesTest::countsOn_data()
+{
+    addSharedCases(u"times.json"_s, {u"session"_s, u"received_at"_s, u"now"_s});
+}
+
+void ViewCasesTest::countsOn()
+{
+    const QJsonObject input = caseInput();
+    const Time received = timeFromText(input.value("received_at"_L1).toString());
+    const Time now = timeFromText(input.value("now"_L1).toString());
+    QVERIFY(isSet(received) && isSet(now));
+    const WorkTimes times =
+        timesAt({Session::fromJson(input.value("session"_L1).toObject()), received}, now);
+    COMPARE_WITH_CASE((QJsonObject{{"worked"_L1, times.worked},
+                                   {"waiting"_L1, times.waiting},
+                                   {"idle"_L1, times.idle},
+                                   {"background"_L1, times.background}}));
+}
+
 void ViewCasesTest::writesShortTexts_data()
 {
     addSharedCases(u"text.json"_s, u"text"_s,
@@ -127,6 +162,8 @@ void ViewCasesTest::writesShortTexts_data()
                     {u"reason"_s, {u"status"_s}},
                     {u"badge"_s, {u"session"_s}},
                     {u"background"_s, {u"subagents"_s, u"wait_pr"_s, u"background"_s}},
+                    {u"activity"_s, {u"entry"_s}},
+                    {u"activity_reason"_s, {u"entry"_s}},
                     {u"agent"_s, {u"agent"_s}},
                     {u"app"_s, {u"agent"_s}}});
 }
@@ -180,6 +217,10 @@ void ViewCasesTest::writesShortTexts()
     } else if (what == "background"_L1) {
         written = texts::background(int(number("subagents"_L1)), text("wait_pr"_L1),
                                     input.value("background"_L1).toBool());
+    } else if (what == "activity"_L1) {
+        written = texts::activity(Activity::fromJson(input.value("entry"_L1).toObject()));
+    } else if (what == "activity_reason"_L1) {
+        written = texts::reason(Activity::fromJson(input.value("entry"_L1).toObject()));
     } else if (what == "agent"_L1) {
         written = texts::agent(text("agent"_L1));
     } else if (what == "app"_L1) {

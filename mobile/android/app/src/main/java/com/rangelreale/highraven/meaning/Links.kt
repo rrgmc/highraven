@@ -8,14 +8,26 @@ private const val MAX_REPO_NAME = 300
 private const val MAX_TAG_NAME = 100
 
 /** Where a link comes from, which says what forms it may have. */
-enum class LinkKind { Web, App, Local, PullRequest, Tag }
+enum class LinkKind {
+    Web,
+    App,
+    Local,
+    PullRequest,
+    Tag,
+
+    /**
+     * The page of a check, as the forge gives it: any host can be behind it, so it has to be as
+     * strict as [Web]. Only the phone apps open one.
+     */
+    Check,
+}
 
 /**
  * Whether a link may be opened. They come from other computers, and an app's link can do more than
  * show a session, so only the forms that are known here are.
  */
 fun mayOpen(kind: LinkKind, link: String): Boolean = when (kind) {
-    LinkKind.Web -> link.length <= MAX_LINK && webScheme(link) == "https"
+    LinkKind.Web, LinkKind.Check -> link.length <= MAX_LINK && webScheme(link) == "https"
     LinkKind.App, LinkKind.Local -> AppLink.matches(link)
     LinkKind.PullRequest -> isPullRequest(link)
     LinkKind.Tag -> webScheme(link) != null && '?' !in link && '#' !in link
