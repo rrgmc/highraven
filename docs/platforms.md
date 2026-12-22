@@ -162,6 +162,10 @@ From the documentation:
 - **It asks about a program** that listens on TCP, or that only binds a UDP port, on every address. On loopback it never asks. It asks again for each path, so for every test in every new build folder.
 - **Loopback shows most ports that are in use:** binding `127.0.0.1` alone, with `SO_EXCLUSIVEADDRUSE`, fails when another program has the port on `0.0.0.0`. It does not fail for a TCP port that is taken on `::` for IPv4 as well (Windows 11).
 
+## The address sanitizer
+
+- **A command that exits right after a request seems to leak** 9 or 10 KB of OpenSSL's on Linux, once in twenty times on a busy computer (Qt 6.10.3, OpenSSL 3.5). It is what OpenSSL keeps for the thread of `QNetworkAccessManager`, which Qt does not wait for until its very end. The system frees it with the process. `tools/linux/lsan.supp` leaves it out.
+
 ## The thread sanitizer
 
 - **It needs a Qt built with it.** With the prebuilt one it reported races in correct programs (M1): signals queued to another thread, and `QThreadPool`. Some reports point at our own code, so hiding them would hide real ones. `tools/linux/build-qt-tsan.sh` builds Qt once, without GLib.
