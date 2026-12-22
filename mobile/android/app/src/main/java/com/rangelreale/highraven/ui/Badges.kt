@@ -99,7 +99,7 @@ internal fun StatusBadge(session: Session) = Badge(
 
 @Composable
 internal fun AfterWorkBadge(status: SessionStatus) {
-    val word = Texts.status(status.kind)
+    val word = Texts.status(status)
     Badge(word, toneOf(status), form = BadgeForm.Outlined, spoken = stringResource(R.string.after_work_spoken, word))
 }
 

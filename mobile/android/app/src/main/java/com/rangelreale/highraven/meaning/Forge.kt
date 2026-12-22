@@ -1,5 +1,6 @@
 package com.rangelreale.highraven.meaning
 
+import java.time.Duration
 import java.time.Instant
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -60,6 +61,9 @@ data class Checks(
     }
 }
 
+/** How long the checks of a new commit can take to show. */
+private val ChecksStart = Duration.ofMinutes(2)
+
 /** A pull or merge request, as it was polled. */
 data class PullStatus(
     val url: String = "",
@@ -70,6 +74,8 @@ data class PullStatus(
     val isDraft: Boolean = false,
     val headBranch: String = "",
     val headSha: String = "",
+    /** The first poll that found it at that commit. */
+    val headSince: Instant? = null,
     /** "approved", "changes_requested" or "review_required" */
     val review: String = "",
     /** "mergeable", "conflicting" or "unknown" */
@@ -83,6 +89,11 @@ data class PullStatus(
 ) {
     val isOpen: Boolean get() = state == "open"
 
+    /** Whether its commit was so new at the last poll that its checks may not have been there yet. */
+    val mayGetChecks: Boolean
+        get() = isOpen && (checks == null || checks.passed + checks.failed + checks.running + checks.queued == 0) &&
+            headSince != null && polledAt != null && Duration.between(headSince, polledAt) < ChecksStart
+
     fun toJson(): JsonObject = buildJsonObject {
         say("url", url)
         say("number", number)
@@ -91,6 +102,7 @@ data class PullStatus(
         say("draft", isDraft)
         say("head_branch", headBranch)
         say("head_sha", headSha)
+        say("head_since", headSince)
         say("review", review)
         say("mergeable", mergeable)
         say("merge_queue", mergeQueue)
@@ -108,6 +120,7 @@ data class PullStatus(
             isDraft = json.flag("draft"),
             headBranch = json.text("head_branch"),
             headSha = json.text("head_sha"),
+            headSince = json.time("head_since"),
             review = json.text("review"),
             mergeable = json.text("mergeable"),
             mergeQueue = json.count("merge_queue"),

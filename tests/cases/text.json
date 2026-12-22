@@ -141,7 +141,7 @@
     {"name": "status: needs_you", "input": {"text": "status", "kind": "needs_you"}, "expected": "Needs you"},
     {"name": "status: pr_blocked", "input": {"text": "status", "kind": "pr_blocked"}, "expected": "PR blocked"},
     {"name": "status: ready_to_merge", "input": {"text": "status", "kind": "ready_to_merge"}, "expected": "Ready to merge"},
-    {"name": "status: your_turn", "input": {"text": "status", "kind": "your_turn"}, "expected": "Your turn"},
+    {"name": "status: your_turn", "input": {"text": "status", "kind": "your_turn"}, "expected": "Draft or no checks"},
     {"name": "status: not_landed", "input": {"text": "status", "kind": "not_landed"}, "expected": "Not landed"},
     {"name": "status: merged", "input": {"text": "status", "kind": "merged"}, "expected": "Merged"},
     {"name": "status: waiting", "input": {"text": "status", "kind": "waiting"}, "expected": "Waiting"},
@@ -268,6 +268,27 @@
         "session": {"id": "claude:s1", "state": "background", "wait_pr": "ci", "status": {"kind": "waiting", "reason": "checks"}}
       },
       "expected": "Waiting"
+    },
+    {
+      "name": "badge: a draft",
+      "input": {
+        "text": "badge",
+        "session": {"id": "claude:s1", "state": "ready", "status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}}
+      },
+      "expected": "Draft PR"
+    },
+    {
+      "name": "badge: no checks",
+      "input": {
+        "text": "badge",
+        "session": {"id": "claude:s1", "state": "ready", "status": {"kind": "your_turn", "reason": "open", "pull": "https://github.com/example/shop/pull/8"}}
+      },
+      "expected": "PR has no checks"
+    },
+    {
+      "name": "badge: a finished turn of an older collector",
+      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "ready", "status": {"kind": "your_turn"}}},
+      "expected": "Idle"
     },
     {
       "name": "badge: a finished turn",

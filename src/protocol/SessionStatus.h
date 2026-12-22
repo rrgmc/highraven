@@ -21,7 +21,7 @@ struct SessionStatus {
         NeedsYou,     // it asks something, or its turn failed
         PullBlocked,  // it stopped, and its pull request cannot go on
         ReadyToMerge, // a pull request only has to be merged
-        YourTurn,     // a pull request that only I move on: a draft, or one with no check passed
+        YourTurn,     // a pull request that is a draft, or has no check that passed
         NotLanded,    // it stopped, with work on a branch that has no pull request
         Merged,       // every pull request is merged, and nothing is left open
         Waiting,      // on a forge, or on a review
@@ -81,8 +81,8 @@ SessionStatuses statusesOf(const Session &session, Time now, std::chrono::millis
 SessionStatus statusOf(const Session &session);
 
 // Whether it waits on me (docs/milestones.md, "Depends on me, or not"): it asks something, failed,
-// may be stuck, or has a pull request or a branch that only I move on. By the status alone: a
-// trouble that waits beside the work does not count.
+// may be stuck, or has a pull request that is blocked or ready, or a branch with none. A draft, or
+// a pull request without checks, does not count, nor does a trouble that waits beside the work.
 bool dependsOnMe(const Session &session);
 
 // Whether the session works in that one of its repositories: since its last prompt, or else last of

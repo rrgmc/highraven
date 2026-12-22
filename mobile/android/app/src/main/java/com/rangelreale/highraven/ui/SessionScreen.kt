@@ -198,8 +198,15 @@ private fun Header(session: Session, now: Instant) {
         val reason = troubleText(session.status) ?: Texts.reason(session.status).takeIf { it.isNotEmpty() }
         if (reason != null) Text(reason, style = MaterialTheme.typography.bodyMedium)
         session.statusAfterWork?.let { after ->
-            val then = if (session.status.kind == StatusKind.NeedsYou) R.string.after_work_waits else R.string.after_work_text
-            troubleText(after)?.let { SmallText(stringResource(then, it), maxLines = Int.MAX_VALUE) }
+            troubleText(after)?.let {
+                val text = when {
+                    session.status.kind == StatusKind.NeedsYou -> stringResource(R.string.after_work_waits, it)
+                    // It asks for nothing, so it is not said to need me.
+                    after.kind == StatusKind.YourTurn -> it
+                    else -> stringResource(R.string.after_work_text, it)
+                }
+                SmallText(text, maxLines = Int.MAX_VALUE)
+            }
         }
         if (session.isStuck) {
             val text = session.lastEventAt?.let { stringResource(R.string.stuck_since, momentText(it, now)) }
