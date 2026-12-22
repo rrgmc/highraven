@@ -3,6 +3,7 @@
 #include "watcher/HookListener.h"
 
 #include <QHostAddress>
+#include <QCoreApplication>
 #include <QSignalSpy>
 #include <QTcpSocket>
 
@@ -151,6 +152,8 @@ void HookListenerTest::hasRoomForHooks()
     for (int i = 0; i < 520; ++i) {
         silent.push_back(std::make_unique<QTcpSocket>());
         silent.back()->connectToHost(QHostAddress::LocalHost, listener.port());
+        // macOS lets 128 wait to be taken at most, and refuses the others.
+        QCoreApplication::processEvents();
     }
     const auto open = [&silent] {
         return std::ranges::count_if(silent, [](const auto &socket) {
