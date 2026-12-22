@@ -8,6 +8,7 @@ import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.meaning.sessionsFrom
 import com.rangelreale.highraven.store.BoardData
 import java.time.Instant
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,8 @@ class SampleBoard(start: BoardState = connected) : Board {
     override suspend fun history(sessionId: String, before: String) = histories(sessionId, before)
 
     override suspend fun session(sessionId: String) = sessions(sessionId)
+
+    override suspend fun keepArchived(): Nothing = awaitCancellation()
 
     companion object {
         /** When [connected] is. */

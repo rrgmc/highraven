@@ -170,7 +170,7 @@ private fun groupOrder(level: GroupLevel, categoryRanks: Map<Long, Int>): Compar
 }
 
 /** What needs me first. */
-private fun stateRank(state: SessionState): Int = when (state) {
+internal fun stateRank(state: SessionState): Int = when (state) {
     SessionState.NeedsInput -> 0
     SessionState.Error -> 1
     SessionState.Working -> 2

@@ -29,8 +29,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -130,6 +132,42 @@ class LiveBoardTest {
         stream.event("reset")
         board.titles("All new")
         assertFalse("${collector.asked}", collector.asked.any { "forges/access" in it })
+    }
+
+    /** They are many, so only while something shows them, and never on disk. */
+    @Test
+    fun loadsTheArchivedOnesOnlyWhileTheyAreNeeded() = test {
+        pair()
+        val archived = session(2, "Two", ""","archived": true""")
+        collector.sessions = """{"sessions": [${session(1, "One")}, $archived]}"""
+        val board = board()
+        board.setLookedAt(true)
+        val stream = connected(board)
+        assertNull(board.titles("One").data.archived)
+        assertEquals(listOf(""), collector.sessionQueries.toList())
+
+        val showing = launch { board.keepArchived() }
+        val state = board.state.waitFor { it.data.archived != null }
+        assertEquals(listOf("Two"), state.data.archived?.map { it.title })
+        assertEquals("they are apart", listOf("One"), state.data.sessions.map { it.title })
+        assertEquals(listOf("", "archived=1"), collector.sessionQueries.toList())
+        stream.event("session", session(1, "One", ""","archived": true"""))
+        board.state.waitFor { state -> state.data.sessions.isEmpty() && state.data.archived?.size == 2 }
+        stream.event("session", session(2, "Two"))
+        board.titles("Two")
+
+        // The next connection still wants them, and then nobody does.
+        board.setLookedAt(false)
+        board.state.waitFor { it.link == Link.Closed }
+        val onDisk = checkNotNull(copies.read(collector.fingerprint)).data
+        assertEquals(listOf("Two") to null, onDisk.sessions.map { it.title } to onDisk.archived)
+        board.setLookedAt(true)
+        val next = connected(board)
+        assertEquals("archived=1", collector.sessionQueries.last())
+        showing.cancelAndJoin()
+        next.event("reset")
+        board.state.waitFor { it.data.archived == null }
+        assertEquals("", collector.sessionQueries.last())
     }
 
     @Test

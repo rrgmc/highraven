@@ -36,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -97,6 +98,9 @@ class LiveBoard(
     private val networkChanged = Channel<Unit>(Channel.CONFLATED)
     private val hurry = Channel<Unit>(Channel.CONFLATED)
 
+    /** How many show the archived sessions now. */
+    private val archivedNeeds = MutableStateFlow(0)
+
     /** Where the shown collector answers now, for a question besides the stream. */
     @Volatile
     private var connection: Connection? = null
@@ -153,6 +157,15 @@ class LiveBoard(
         }
     }
 
+    override suspend fun keepArchived(): Nothing {
+        archivedNeeds.update { it + 1 }
+        try {
+            awaitCancellation()
+        } finally {
+            archivedNeeds.update { it - 1 }
+        }
+    }
+
     private suspend fun show(collectors: Collectors, looks: Boolean) {
         val shown = collectors.shown
         if (shown == null) {
@@ -185,6 +198,9 @@ class LiveBoard(
     private inner class Following(private val collector: PairedCollector, private val token: Token) {
         private val client = PinnedClient(collector.fingerprint)
         private val sessions = LinkedHashMap<String, Session>()
+
+        /** Whether [sessions] were loaded with the archived ones. Those stay until they are loaded again. */
+        private var hasArchived = false
 
         /** Where it answered last. */
         private var place: Address? = null
@@ -257,6 +273,12 @@ class LiveBoard(
             }
             place = address
             coroutineScope {
+                val archived = launch {
+                    archivedNeeds.collect { needs ->
+                        val hasBegun = told.value.isLive || loading?.isActive == true
+                        if (needs > 0 && !hasArchived && hasBegun) this@coroutineScope.startLoading()
+                    }
+                }
                 client.follow(address, listOf("stream"), token, lastNotice, timing.silence).collect { part ->
                     when (part) {
                         StreamPart.Heard -> lastHeard = clock()
@@ -264,6 +286,7 @@ class LiveBoard(
                         is StreamPart.Ended -> throw Lost(part.why)
                     }
                 }
+                archived.cancel()
             }
             Lost(null)
         } catch (lost: Lost) {
@@ -284,9 +307,7 @@ class LiveBoard(
             when (val change = streamEventOf(event.name, event.data)) {
                 null -> Unit
                 StreamEvent.Reset -> {
-                    loading?.cancel()
-                    meanwhile.clear()
-                    loading = launch { load() }
+                    startLoading()
                     // With each stream, as it counts for as long as that is open. An older
                     // collector does not know it, and the next stream says it again.
                     launch { follow(true, timing.answer) }
@@ -301,11 +322,19 @@ class LiveBoard(
             }
         }
 
+        /** One that began before would miss what this one is for. */
+        private fun CoroutineScope.startLoading() {
+            loading?.cancel()
+            meanwhile.clear()
+            hasArchived = archivedNeeds.value > 0
+            loading = launch { load() }
+        }
+
         private fun CoroutineScope.apply(change: StreamEvent) {
             when (change) {
                 is StreamEvent.SessionChanged -> {
                     keep(change.session)
-                    told.update { it.copy(data = it.data.copy(sessions = sessions.values.toList())) }
+                    told.update { it.copy(data = it.data.withSessions()) }
                     askForNewAccount(change.session)
                 }
                 is StreamEvent.CategoriesChanged -> told.update { it.copy(data = it.data.copy(categories = change.categories)) }
@@ -315,26 +344,30 @@ class LiveBoard(
         }
 
         private fun keep(session: Session) {
-            if (session.isArchived) sessions.remove(session.id) else sessions[session.id] = session
+            if (session.isArchived && !hasArchived) sessions.remove(session.id) else sessions[session.id] = session
+        }
+
+        private fun BoardData.withSessions(): BoardData {
+            val (archived, others) = this@Following.sessions.values.partition { it.isArchived }
+            return copy(sessions = others, archived = archived.takeIf { hasArchived })
         }
 
         private suspend fun load() = coroutineScope {
             val categories = async { get("categories") }
             val accounts = async { get("accounts") }
             val troubles = async { get("forges") }
-            val list = get("sessions")
+            val list = get("sessions", if (hasArchived) mapOf("archived" to "1") else emptyMap())
             val all = (list as? Answer.Ok)?.json?.let(::sessionsFrom) ?: throw Lost(list)
             val mine = categories.await().let { (it as? Answer.Ok)?.json?.let(Categories::fromJson) ?: throw Lost(it) }
             sessions.clear()
             all.forEach(::keep)
             val before = told.value.data
             val data = BoardData(
-                sessions.values.toList(),
-                mine,
+                categories = mine,
                 // Without these two the board is still worth showing.
-                (accounts.await() as? Answer.Ok)?.json?.let(::accountsFrom) ?: before.accounts,
-                (troubles.await() as? Answer.Ok)?.json?.let(::forgeTroublesFrom) ?: before.forgeTroubles,
-            )
+                accounts = (accounts.await() as? Answer.Ok)?.json?.let(::accountsFrom) ?: before.accounts,
+                forgeTroubles = (troubles.await() as? Answer.Ok)?.json?.let(::forgeTroublesFrom) ?: before.forgeTroubles,
+            ).withSessions()
             lastHeard = clock()
             connection = place?.let { Connection(client, it, token) }
             told.update { it.copy(link = Link.Connected, data = data, dataAt = lastHeard) }
@@ -353,9 +386,9 @@ class LiveBoard(
             }
         }
 
-        private suspend fun get(what: String): Answer {
+        private suspend fun get(what: String, query: Map<String, String> = emptyMap()): Answer {
             val address = place ?: return Answer.Unreachable
-            return client.send("GET", address, listOf(what), token = token, limit = timing.answer)
+            return client.send("GET", address, listOf(what), query, token = token, limit = timing.answer)
         }
 
         private suspend fun follow(does: Boolean, limit: Duration) {

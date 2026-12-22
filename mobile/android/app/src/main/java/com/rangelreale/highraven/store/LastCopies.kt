@@ -28,6 +28,11 @@ data class BoardData(
     val accounts: List<Account> = emptyList(),
     /** What the collector cannot ask GitHub and GitLab now. */
     val forgeTroubles: List<ForgeTrouble> = emptyList(),
+    /**
+     * The archived ones, which are not in [sessions]. Null while they are not loaded: they are many, so
+     * they are only asked for while something shows them, and are never on disk.
+     */
+    val archived: List<Session>? = null,
 )
 
 /** What showed last, of one collector. */

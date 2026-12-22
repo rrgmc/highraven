@@ -23,6 +23,10 @@ class ViewListTest {
     private fun loaded() = ViewList(file, "By project").also { runBlocking { it.load() } }
 
     private val ViewList.first get() = checkNotNull(state.value).views.first()
+    private suspend fun ViewList.fold(path: String, id: String = first.id) = change { views ->
+        views.changed(id) { it.copy(settings = SessionListSettings.fromJson(it.settings).withCollapsed(path, true).toJson()) }
+    }
+
     private val ViewList.settings get() = SessionListSettings.fromJson(first.settings)
 
     /** The one of docs/mobile.md, "Views". */
@@ -42,7 +46,7 @@ class ViewListTest {
     @Test
     fun keepsWhatIsCollapsed() = runBlocking {
         val list = loaded()
-        assertTrue(list.change(list.first.id) { it.withCollapsed("project=a", true) })
+        assertTrue(list.fold("project=a"))
         assertEquals(listOf("project=a"), loaded().settings.collapsed)
         assertEquals("By project", loaded().first.name)
     }
@@ -55,21 +59,64 @@ class ViewListTest {
                  {"id": "b", "name": "Later", "type": "something", "settings": {"x": 1}}]}""",
         )
         val list = loaded()
-        list.change("a") { it.withCollapsed("machine=desk", true) }
+        list.fold("machine=desk", "a")
         val json = checkNotNull(jsonObjectOf(file.readText())).toString()
         for (kept in listOf("\"more\":1", "\"colour\":\"red\"", "\"wide\":true", "\"something\"", "\"x\":1", "machine=desk")) {
             assertTrue(kept, kept in json)
         }
     }
 
-    /** It can be of a newer version, or a broken disk's. */
+    /** A newer version finds its views again. */
     @Test
-    fun aFileThatIsNotUnderstoodIsNotWrittenOver() = runBlocking {
-        file.writeText("hello")
+    fun aFileOfANewerVersionThatIsNotUnderstoodIsNotWrittenOver() = runBlocking {
+        val newer = """{"version": 3, "tabs": {"a": {"name": "Mine"}}}"""
+        file.writeText(newer)
         val list = loaded()
         assertEquals("By project", list.first.name)
-        assertFalse(list.change(list.first.id) { it.withCollapsed("project=a", true) })
+        assertFalse(list.fold("project=a"))
         assertEquals(listOf("project=a"), list.settings.collapsed)
-        assertEquals("hello", file.readText())
+        assertEquals(newer, file.readText())
+    }
+
+    /** Else no change would ever be stored again. */
+    @Test
+    fun aBrokenFileIsSetAside() = runBlocking {
+        for (broken in listOf("hello", "", "[1]", "{}", """{"version": 1, "views": []}""", """{"version": 1, "views": [1, {"id": "a"}]}""")) {
+            file.writeText(broken)
+            val list = loaded()
+            assertEquals(broken, "By project", list.first.name)
+            assertEquals("only looking changes nothing", broken, file.readText())
+            assertTrue(broken, list.fold("project=a"))
+            assertEquals(broken, listOf("project=a"), loaded().settings.collapsed)
+            assertEquals(broken, File(folder.root, "views.json.broken").readText())
+        }
+    }
+
+    /** The tabs go by their IDs, and two alike would end the app. */
+    @Test
+    fun eachViewHasAnIdOfItsOwn() = runBlocking {
+        file.writeText("""{"version": 1, "views": [{"id": "a", "name": "1"}, {"id": "a", "name": "2"}, {"name": "3"}, {}]}""")
+        val list = loaded()
+        val views = checkNotNull(list.state.value).views
+        assertEquals(listOf("1", "2", "3", ""), views.map { it.name })
+        assertEquals("a", views[0].id)
+        assertEquals(4, views.map { it.id }.filter { it.isNotEmpty() }.toSet().size)
+        assertTrue(list.change { it.without("a") })
+        assertEquals(views.drop(1).map { it.id }, checkNotNull(loaded().state.value).views.map { it.id })
+    }
+
+    @Test
+    fun theLastViewStays() = runBlocking {
+        val list = loaded()
+        assertTrue(list.change { it.copy(views = emptyList()) })
+        assertEquals("By project", list.first.name)
+        assertEquals("By project", loaded().first.name)
+    }
+
+    @Test
+    fun saysWhenItCannotBeStored() = runBlocking {
+        val list = ViewList(File(folder.newFile("not-a-folder"), "views.json"), "By project").also { it.load() }
+        assertFalse(list.fold("project=a"))
+        assertEquals(listOf("project=a"), list.settings.collapsed)
     }
 }
