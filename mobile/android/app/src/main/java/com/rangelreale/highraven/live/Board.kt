@@ -1,0 +1,97 @@
+package com.rangelreale.highraven.live
+
+import com.rangelreale.highraven.meaning.Fingerprint
+import com.rangelreale.highraven.meaning.NamedCollector
+import com.rangelreale.highraven.meaning.Notice
+import com.rangelreale.highraven.meaning.SessionHistory
+import com.rangelreale.highraven.store.BoardData
+import java.time.Instant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * What the screens show: the board of the shown collector, one copy for all of them. [LiveBoard] is
+ * the real one, and [SampleBoard] has invented data for previews and tests.
+ */
+interface Board {
+    val state: StateFlow<BoardState>
+
+    /** The shown collector's, as they come. One can come again after a lost connection. */
+    val notices: Flow<Notice>
+
+    /** Does not wait for the next try, as after a permission was given. */
+    fun tryNow()
+
+    /**
+     * A page of a session's timeline, the newest without [before], which is the [more] of the page
+     * before it. Null when the collector does not answer now, or has no such session.
+     */
+    suspend fun history(sessionId: String, before: String = ""): SessionHistory?
+}
+
+data class BoardState(
+    /** Null while this device is paired with none. */
+    val collector: ShownCollector? = null,
+    val link: Link = Link.Closed,
+    /** The sessions that are not archived, in no order, and what goes with them. */
+    val data: BoardData = BoardData(),
+    /** When [data] was last known to be true. Null when there is none yet. Says nothing while connected. */
+    val dataAt: Instant? = null,
+    /** False only until the app has read its files. */
+    val isLoaded: Boolean = false,
+) {
+    /** What shows is what is. Without it, an empty list is no news, and changes are disabled. */
+    val isLive: Boolean get() = link is Link.Connected
+}
+
+data class ShownCollector(
+    val fingerprint: Fingerprint,
+    val name: String,
+    /** There are others to choose from, so its name should show. */
+    val isOneOfSeveral: Boolean = false,
+)
+
+/** How it stands between this device and the shown collector. */
+sealed interface Link {
+    /** Nobody looks, so there is no connection. */
+    data object Closed : Link
+
+    /** With everything loaded. */
+    data object Connected : Link
+
+    /** Goes on by itself. */
+    data class Trying(
+        val since: Instant,
+        /** Why the last try failed. Null while the first one runs. */
+        val trouble: Trouble? = null,
+    ) : Link
+
+    /** Never again with this token: this device has to be paired again. */
+    data object Removed : Link
+
+    /** Another collector took its place, which this device can pair with. Null when it named none. */
+    data class Moved(val primary: NamedCollector?) : Link
+
+    /** The system has lost the key of the token, so this device has to be paired again. */
+    data object KeyLost : Link
+}
+
+enum class Trouble {
+    /** Nothing answers, or the connection broke. */
+    NoAnswer,
+
+    /** Something else answers at that address. Nothing was sent to it. */
+    WrongKey,
+
+    /** This app may not reach the local network. It has to ask. */
+    NoPermission,
+
+    /** A secondary that takes no other computers for now. */
+    OthersOff,
+
+    /** The collector speaks another version of the protocol. */
+    OtherVersion,
+
+    /** Another answer that is an error, or that makes no sense. */
+    Refused,
+}
