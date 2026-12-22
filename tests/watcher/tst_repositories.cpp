@@ -423,7 +423,7 @@ void RepositoriesTest::tellsServers_data()
     row("//?/GLOBALROOT/Device/a", "//?/C:/work", true);
     row("//./pipe/a", "C:/work", true);
     row("//./pipe/a", "//./pipe/b", true);
-    row("/??/UNC/server/share", "C:/work", true);
+    row("/?\?/UNC/server/share", "C:/work", true);
     row("///server/share", "C:/work", true);
 #ifdef Q_OS_WIN
     row(R"(\\server\share\shop)", "C:/work", true);
