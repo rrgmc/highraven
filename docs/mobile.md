@@ -241,6 +241,7 @@ The collector could ask Apple to wake the app, with no ntfy. That needs a paid d
 
 - **Shared cases** in `tests/cases`: JSON files, each with an input and the expected result, such as a list of sessions, a view's settings and the groups that come out.
 - The C++ tests, the Android unit tests and the iOS tests all run the same files. A rule changes there first.
+- What only the phones do, such as the order of Now's cards, has its cases in `tests/cases/mobile`. The C++ does not run those, so a change there starts no C++ build.
 - Like every fixture, they are invented.
 
 Sharing the code itself was considered. A C++ library without Qt, or one in Kotlin for both phones, would add a second build to each app for about 2,000 lines that seldom change.
