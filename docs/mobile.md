@@ -1,6 +1,6 @@
 # Phone and tablet apps
 
-Status: design, written 2026-12-19 and brought up to date on 2026-12-21, for [M12](milestones.md#m12-phone-and-tablet-apps). Nothing is built but the V0 probes. What it changes in the [protocol](protocol.md) and the [collector](collector.md) goes into those documents when it is built.
+Status: design, written 2026-12-19 and brought up to date on 2026-12-21, for [M12](milestones.md#m12-phone-and-tablet-apps). Nothing is built but the V0 probes and the [shared cases](#v1-primary) of V1. What it changes in the [protocol](protocol.md) and the [collector](collector.md) goes into those documents when it is built.
 
 Two native apps, one for Android and one for iOS, that show the sessions of a primary collector on a phone or a tablet. They are **viewers**: they report nothing, and no session runs on them.
 
@@ -275,7 +275,7 @@ It touches the tokens, the routes and the pairing dialogs, so it starts **after 
 1. **The viewer:** `kind` in pairing, `viewer_token`, its right in `Access` and in the table of routes, `?only=notices`, the machine's kind in the database and in **Paired machines…**, and its place outside the lists for a new primary. `tst_api` goes through every request with this token too.
 2. **The QR code** in the pairing dialog and in the terminal of `pair`, with a small library for it (MIT, its license in `licenses/`). It names the addresses that the collector listens on.
 3. **[Only when away](#only-when-away)** for viewers and ntfy, and the link in ntfy's `click`.
-4. **The shared cases** in `tests/cases`, taken from what the C++ does today: reading a session, filter, groups and order, the status and what depends on me, the short texts, which links may be opened, and the pairing number. The C++ tests run them.
+4. **The shared cases** in `tests/cases`, taken from what the C++ does today: reading a session, filter, groups and order, the status and what depends on me, the short texts, which links may be opened, and the pairing number. The C++ tests run them. **Built:** seven files, whose format and rules are in [their README](../tests/cases/README.md).
 
 Done when a test client pairs as a viewer and is refused everything in the right column [above](#what-a-viewer-may-do); when a notice reaches it only while no computer is in use; and when a wrong case fails the C++ tests.
 
