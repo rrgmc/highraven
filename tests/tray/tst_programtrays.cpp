@@ -1,5 +1,6 @@
 // The menus of the app, over the real Watcher and the real collector.
 #include "FakeTrayPlace.h"
+#include "TestOwnCollector.h"
 #include "collector/Collector.h"
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
@@ -168,17 +169,6 @@ bool makePrimary(const AppPaths &paths, const QJsonArray &forges = {})
     const QByteArray config = QJsonDocument(json).toJson();
     return file.open(QIODevice::WriteOnly) && file.write(config) == config.size();
 }
-
-// Stops whatever collector is left in the folder, as a failed test can leave one that is nobody's
-// child, and the folder cannot go while it runs on Windows.
-struct LeftOver {
-    AppPaths paths;
-    ~LeftOver()
-    {
-        QString error;
-        stopProgram(paths, App::Collector, &error);
-    }
-};
 
 // A port that was free when the folder was made can be another program's by now.
 bool letTheSystemChooseThePort(const AppPaths &paths)
@@ -491,7 +481,7 @@ void ProgramTraysTest::oneApp()
     QVERIFY(makePrimary(*m_paths));
     Watcher watcher(*m_paths, Watcher::Options());
     QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
-    OwnCollector collector(*m_paths, quickCollector());
+    TestOwnCollector collector(*m_paths, quickCollector());
     FakeTrayPlace place;
     Tray::Timing timing;
     timing.look = std::chrono::milliseconds(20);
@@ -540,7 +530,7 @@ void ProgramTraysTest::countsWhatDependsOnMe()
                                                {"token"_L1, "SECRET-1"_L1}}}));
     Watcher watcher(*m_paths, Watcher::Options());
     QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
-    OwnCollector collector(*m_paths, quickCollector());
+    TestOwnCollector collector(*m_paths, quickCollector());
     FakeTrayPlace place;
     Tray::Timing timing;
     timing.look = std::chrono::milliseconds(20);
@@ -599,7 +589,7 @@ void ProgramTraysTest::oneAppSettings()
     QVERIFY(makePrimary(*m_paths));
     Watcher watcher(*m_paths, Watcher::Options());
     QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
-    OwnCollector collector(*m_paths, quickCollector());
+    TestOwnCollector collector(*m_paths, quickCollector());
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
     FakeTrayPlace place;
     Tray tray(watcherTray(watcher, *m_paths, &collector), place.place(), Tray::Timing());
@@ -684,7 +674,7 @@ void ProgramTraysTest::collectorPages()
     QVERIFY(makePrimary(*m_paths));
     Watcher watcher(*m_paths, Watcher::Options());
     QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
-    OwnCollector collector(*m_paths, quickCollector());
+    TestOwnCollector collector(*m_paths, quickCollector());
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
     const auto open = [this, &watcher, &collector] {
         auto dialog = std::make_unique<WatcherSettingsDialog>(watcher, *m_paths, QDir::homePath(),
@@ -867,7 +857,7 @@ void ProgramTraysTest::pagesOfASecondary()
     }
     Watcher watcher(*m_paths, Watcher::Options());
     QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
-    OwnCollector collector(*m_paths, quickCollector());
+    TestOwnCollector collector(*m_paths, quickCollector());
     QCOMPARE(collector.role(), CollectorRole::Secondary);
     QCOMPARE(collector.primary(), u"Home"_s);
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
@@ -996,7 +986,7 @@ void ProgramTraysTest::becomesASecondaryWhenPairing()
     QVERIFY2(home.start() == InstanceLock::Result::Taken, qPrintable(home.errorString()));
     Watcher watcher(*m_paths, Watcher::Options());
     QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
-    OwnCollector collector(*m_paths, quickCollector());
+    TestOwnCollector collector(*m_paths, quickCollector());
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
     QTRY_VERIFY_WITH_TIMEOUT(collector.wasUsed(), kLongMs);
     const qint64 first = collector.starter().processId();
@@ -1093,7 +1083,7 @@ void ProgramTraysTest::becomesASecondaryOnThePage()
 
     Watcher watcher(*m_paths, Watcher::Options());
     QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
-    OwnCollector collector(*m_paths, quickCollector());
+    TestOwnCollector collector(*m_paths, quickCollector());
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
     QTRY_VERIFY_WITH_TIMEOUT(collector.wasUsed(), kLongMs);
     const qint64 first = collector.starter().processId();
@@ -1173,7 +1163,7 @@ void ProgramTraysTest::makesThisThePrimary()
 
     Watcher watcher(*m_paths, Watcher::Options());
     QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
-    OwnCollector collector(*m_paths, quickCollector());
+    TestOwnCollector collector(*m_paths, quickCollector());
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
     QVERIFY(pairQuietly(*m_paths, home));
     QVERIFY(home.machines().allowSecondary(home.machines().list().first().id, true));
@@ -1310,7 +1300,7 @@ void ProgramTraysTest::asksTheOldPrimaryFirst()
 
     Watcher watcher(*m_paths, Watcher::Options());
     QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
-    OwnCollector collector(*m_paths, quickCollector());
+    TestOwnCollector collector(*m_paths, quickCollector());
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
     QVERIFY(pairQuietly(*m_paths, *home));
     const qint64 laptop = home->machines().list().first().id;
@@ -1403,7 +1393,7 @@ void ProgramTraysTest::followsItsCollectorThatSteppedDown()
     QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     OwnCollector::Options options = quickCollector();
     options.afterSteppingDown = std::chrono::milliseconds(100);
-    OwnCollector collector(*m_paths, options);
+    TestOwnCollector collector(*m_paths, options);
     FakeTrayPlace place;
     Tray::Timing timing;
     timing.look = std::chrono::milliseconds(20);
