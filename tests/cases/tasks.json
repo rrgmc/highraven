@@ -1,0 +1,313 @@
+{
+  "about": "What a session's list of tasks says at `now`: how many are completed, the current one, whether the list may be out of date, and how long it may still take.",
+  "cases": [
+    {
+      "name": "the pace of the finished steps",
+      "why": "One step took 10 minutes, two are to do, and the current one goes on for 5.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"},
+            {"text": "Test", "status": "pending"}
+          ],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_since": "2026-12-18T11:45:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 900000}
+    },
+    {
+      "name": "between two steps",
+      "why": "Two steps took 10 minutes, up to the last change of the list.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "completed"}, {"text": "Test", "status": "pending"}],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_since": "2026-12-18T11:45:00.000Z"
+        }
+      },
+      "expected": {"completed": 2, "current": null, "may_be_out_of_date": false, "left_ms": 300000}
+    },
+    {
+      "name": "a step that takes longer than the others may end now",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:00:00.000Z"}],
+          "tasks_at": "2026-12-18T11:00:00.000Z",
+          "tasks_since": "2026-12-18T10:50:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 0}
+    },
+    {
+      "name": "the pace is cut to milliseconds",
+      "why": "100 s for three steps are 33333 ms a step.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [
+            {"text": "A", "status": "completed"},
+            {"text": "B", "status": "completed"},
+            {"text": "C", "status": "completed"},
+            {"text": "D", "status": "pending"},
+            {"text": "E", "status": "pending"}
+          ],
+          "tasks_at": "2026-12-18T12:00:00.000Z",
+          "tasks_since": "2026-12-18T11:58:20.000Z"
+        }
+      },
+      "expected": {"completed": 3, "current": null, "may_be_out_of_date": false, "left_ms": 66666}
+    },
+    {
+      "name": "a current step without its start",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress"}],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_since": "2026-12-18T11:45:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 600000}
+    },
+    {
+      "name": "a current step that starts in the future",
+      "why": "Another computer's clock is ahead.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T12:01:00.000Z"}],
+          "tasks_at": "2026-12-18T12:00:00.000Z",
+          "tasks_since": "2026-12-18T11:50:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 660000}
+    },
+    {
+      "name": "nothing done yet",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [{"text": "Look", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"}, {"text": "Build", "status": "pending"}],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_since": "2026-12-18T11:55:00.000Z"
+        }
+      },
+      "expected": {"completed": 0, "current": "Look", "may_be_out_of_date": false, "left_ms": null}
+    },
+    {
+      "name": "a failed step is over, but not done",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [{"text": "Look", "status": "failed"}, {"text": "Build", "status": "pending"}],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_since": "2026-12-18T11:45:00.000Z"
+        }
+      },
+      "expected": {"completed": 0, "current": null, "may_be_out_of_date": false, "left_ms": null}
+    },
+    {
+      "name": "a failed step does not count for the pace",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [{"text": "Look", "status": "failed"}, {"text": "Build", "status": "completed"}, {"text": "Test", "status": "pending"}],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_since": "2026-12-18T11:45:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": null, "may_be_out_of_date": false, "left_ms": 600000}
+    },
+    {
+      "name": "a list that is over",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "failed"}],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_since": "2026-12-18T11:45:00.000Z",
+          "compacted_at": "2026-12-18T11:59:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": null, "may_be_out_of_date": false, "left_ms": null}
+    },
+    {
+      "name": "no list",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {"id": "claude:s1", "state": "working", "tasks": [], "compacted_at": "2026-12-18T11:59:00.000Z"}
+      },
+      "expected": {"completed": 0, "current": null, "may_be_out_of_date": false, "left_ms": null}
+    },
+    {
+      "name": "a list whose beginning is not known",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"},
+            {"text": "Test", "status": "pending"}
+          ],
+          "tasks_at": "2026-12-18T11:55:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": null}
+    },
+    {
+      "name": "an ended session",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "ended",
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"},
+            {"text": "Test", "status": "pending"}
+          ],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_since": "2026-12-18T11:45:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": null}
+    },
+    {
+      "name": "the context was compacted after the last change",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"},
+            {"text": "Test", "status": "pending"}
+          ],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_since": "2026-12-18T11:45:00.000Z",
+          "compacted_at": "2026-12-18T11:56:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": true, "left_ms": null}
+    },
+    {
+      "name": "compacted at the moment of the last change",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"},
+            {"text": "Test", "status": "pending"}
+          ],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_since": "2026-12-18T11:45:00.000Z",
+          "compacted_at": "2026-12-18T11:55:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": true, "left_ms": null}
+    },
+    {
+      "name": "compacted before the last change",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"},
+            {"text": "Test", "status": "pending"}
+          ],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_since": "2026-12-18T11:45:00.000Z",
+          "compacted_at": "2026-12-18T11:54:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": 900000}
+    },
+    {
+      "name": "an ended session keeps the mark",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "ended",
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"},
+            {"text": "Test", "status": "pending"}
+          ],
+          "tasks_at": "2026-12-18T11:55:00.000Z",
+          "tasks_since": "2026-12-18T11:45:00.000Z",
+          "compacted_at": "2026-12-18T11:56:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": true, "left_ms": null}
+    },
+    {
+      "name": "compacted, and the last change is not known",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"},
+            {"text": "Test", "status": "pending"}
+          ],
+          "compacted_at": "2026-12-18T11:56:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": true, "left_ms": null}
+    },
+    {
+      "name": "the first of two in progress is the current one",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:58:00.000Z"},
+            {"text": "Test", "status": "in_progress", "started_at": "2026-12-18T11:56:00.000Z"}
+          ],
+          "tasks_at": "2026-12-18T11:58:00.000Z"
+        }
+      },
+      "expected": {"completed": 1, "current": "Build", "may_be_out_of_date": false, "left_ms": null}
+    }
+  ]
+}
