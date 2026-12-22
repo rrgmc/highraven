@@ -200,14 +200,20 @@ On a computer High Raven stays in the tray and keeps a connection to the collect
 - **A tap opens the session.** The notice shows the question too, as it comes straight from the collector. What the lock screen shows of it is up to the system's settings.
 - Only the notices of the shown collector, each once, by its ID. After a lost connection, `Last-Event-ID` brings those of the last hour.
 - Every viewer that is connected shows the notice. A device can turn its own off.
+- **One for each session,** which a newer one takes the place of, with the texts of the desktop. It goes when the matter is settled, but only while the app is open: the stream of the notices alone does not say so.
+- **On Android** what waits for me and what a pull request needs are two kinds in the system's settings, so each can have its own sound. A lock screen that hides private content shows only the first words, such as "Needs input". A notice that comes late shows when it was made.
+- **Android's permission is asked for after the first pairing,** with the reason first, and once. Later it is under **Collectors > Notifications**. A refusal changes nothing else.
 
 ### Android: the background service
 
-A setting in the app, off at first. A foreground service keeps [a stream of the notices alone](protocol.md#the-live-stream), so no session is sent while nobody looks. While it runs, it alone shows the notices, also with the app open.
+A setting in the app, off at first. A foreground service keeps [a stream of the notices alone](protocol.md#the-live-stream), so no session is sent while nobody looks. With the app open, a notice comes over both streams and shows once.
 
 - Android shows a lasting notification while it runs, such as "Connected to Home". When the collector has not answered for some minutes, it says so there, and makes no sound.
-- It connects again when the network changes, and starts again with the phone.
-- The service's type cannot be `dataSync`, which Android 15 and later stops after 6 hours a day. `specialUse` [kept its connection](platforms.md#android) for 6 minutes with the screen off and without the battery exemption. A whole night in deep sleep is still to be checked, in [V0](#steps).
+- It connects again when the network changes, and starts again with the phone, once that was unlocked, and after an update of the app. Without a change it tries after 2 s, then after twice as long each time, up to 15 minutes. It tries at once when the screen turns on and when the app opens.
+- **It keeps the phone awake for 20 s at most,** to connect and to show a notice. In between the collector's word wakes it. Every 15 minutes an alarm, which Android may delay, looks whether the connection still lives, since no time limit runs out while a phone sleeps.
+- **It does not ask for the battery exemption.** The page of the setting says that some devices end the service, how one sees it, and has a button to the system's settings.
+- **It ends** when it is turned off (also in its notification), when no collector is left, and when notifications are not allowed. When Android does not let it start, or the shown collector needs pairing again, a silent notification says that none come. Opening the app starts it again.
+- The service's type cannot be `dataSync`, which Android 15 and later stops after 6 hours a day. `specialUse` [kept its connection](platforms.md#android) for 6 minutes with the screen off and without the battery exemption. A whole night in deep sleep is still to be checked, in [V0](#steps), and the page of the setting says so.
 - Away from home it needs the private network, as the rest of the app does.
 
 ### ntfy
@@ -261,7 +267,7 @@ Each numbered item is a pull request of its own.
 
 ### V0 Checks
 
-Throwaway apps in `probes/v0`, on the real devices, against a real collector. Most answers are in [platforms.md](platforms.md#phones-and-tablets), with [what is still open](platforms.md#not-tried-yet). One of those comes before the service of V2, as it could change it: **a night with the Android service**, unplugged and with the screen off, for each notice's delay, the battery it used and whether the exemption was needed, then a restart of the phone. The others can wait: Tailscale, mobile data, another Claude account, and ntfy on the iPad.
+Throwaway apps in `probes/v0`, on the real devices, against a real collector. Most answers are in [platforms.md](platforms.md#phones-and-tablets), with [what is still open](platforms.md#not-tried-yet). One of those could change the service of V2, which is therefore off at first: **a night with the Android service**, unplugged and with the screen off, for each notice's delay, the battery it used and whether the exemption was needed, then a restart of the phone. The others can wait: Tailscale, mobile data, another Claude account, and ntfy on the iPad.
 
 ### V1 Primary
 
@@ -278,7 +284,7 @@ Done when a test client pairs as a viewer and is refused everything in the right
 2. **The meaning,** in plain Kotlin with no Android: the wire types, filter, groups, order and texts, against the shared cases. **Built** (December 2026): the package `meaning`, whose tests run every shared case.
 3. **The connection and pairing:** the client that accepts one key, the live stream, the last copy on disk, the token under a key of the Keystore, the permission for the local network with its explanation, the scanner, the digits, and a typed address. The scanner uses a free library, since Google's own is not free software. **Built** (December 2026): `Board`, in the package `live`, is what the screens of the next step use, with `SampleBoard` for previews and tests. Until then Now shows counts, and Views the titles. The question for the local network was not seen in the app yet, as it needs a device with Android 17.
 4. **Now, the first view and the details:** the cards, the short rows, "By project" with its rows and groups, search, the timeline, the links, and **Open in Claude**. What depends on me and the order of the cards are shared cases too.
-5. **The notifications:** the app's own, then the service with its setting, its start with the phone, and a tap that opens the session.
+5. **The notifications:** the app's own, then the service with its setting, its start with the phone, and a tap that opens the session. **Built** (December 2026), in the package `notices`, and tried in an emulator only: the night with a real phone is still to come. A tap opens Now until there are details to open. The **Licenses** are in the app too, under **Collectors**.
 6. **The release:** a signed APK beside the installers, and the steps in [install.md](install.md). The signing key goes into the environment `release`, by the owner's hand. **Built** (December 2026), and not yet run by a release: `highraven-<version>-android.apk`, not shrunk by R8. A prerelease has the version code of its final version, which installs over it.
 
 Done when Now has exactly the sessions that the tray counts as depending on me, "By project" shows what the desktop shows for the same settings, a question left alone while no computer is in use notifies the phone within seconds, and a day and a night of use needed no restart.

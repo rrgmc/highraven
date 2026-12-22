@@ -180,12 +180,20 @@ What High Raven has stored stays in `.highraven` in your home folder: delete tha
 
 ## Android
 
-Android 14 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. It is new: so far it pairs, says how many sessions there are and how many depend on you, and lists their titles. Their details and the notifications are not in it yet. Releases up to 0.6.0 have no file for it.
+Android 14 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. It is new: so far it pairs, says how many sessions there are and how many depend on you, lists their titles, and [notifies you](#notifications-on-the-phone). Their details are not in it yet. Releases up to 0.6.0 have no file for it.
 
 1. On the phone, open the [release](https://github.com/rrgmc/highraven/releases) in the browser and download `highraven-<version>-android.apk`. Or copy the file to the phone, and open it with a file manager.
 2. Android does not let an app install others until you allow it: choose **Settings** in its question, and turn on **Allow from this source** for the browser or the file manager. You can turn it off again afterwards. The names differ a little between makers, and Play Protect may ask about an app that it does not know.
 3. Choose **Install**, and open High Raven.
 4. Choose **Pair with a collector** in it. On the collector's computer, choose **Pair a Machine…** in the menu of its icon, or run `highraven-collector pair`, and scan the code that shows there. Both show a number: compare it, then **They match** on the phone and **Allow** on the computer. The collector has to be newer than 0.6.0. From Android 17 on, the app asks for the local network first, which it needs to reach the collector.
+
+### Notifications on the phone
+
+After the first pairing the app asks whether it may notify you. It then shows what the collector finds worth a notification, while the app is open.
+
+**Also while it is closed:** turn that on under **Collectors > Notifications**. The app then keeps a connection to the collector, also after a restart of the phone, and Android shows "Connected to" and the collector's name for as long as it does. It is new and was not tried through a night on a real phone yet. **When that line is gone, nothing comes:** some makers end such apps to save battery. Open the app to start it again, and set its battery use to unrestricted in Android's settings. If you use [ntfy](collector.md#ntfy) for the same phone, turn one of the two off, or each notice comes twice.
+
+### Upgrade and removal
 
 **To upgrade,** install the newer file over the app, which keeps what is paired. Android refuses an older version, and a file that is not signed with the same key as the installed one. To go back to an older version, remove the app first, and pair again afterwards.
 
