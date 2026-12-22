@@ -541,6 +541,14 @@ QJsonObject Collector::answer(const QJsonObject &request)
 QJsonObject Collector::status() const
 {
     const QList<Machine> machines = m_machines->list();
+    // Those that report to it, besides its own computer: a viewer reports nothing, and a secondary
+    // may keep some on its list that it takes nothing from now.
+    const qint64 others =
+        m_settings->running().takesOthers()
+            ? std::ranges::count_if(
+                  machines,
+                  [](const Machine &machine) { return !machine.isLocal && !machine.isViewer; })
+            : 0;
     QJsonObject status{{"ok"_L1, true},
                        {"tray"_L1, false}, // it has no icon
                        {"version"_L1, QLatin1StringView(kVersion)},
@@ -549,12 +557,7 @@ QJsonObject Collector::status() const
                        // no other computer can reach it, nor pair with it
                        {"local_only"_L1, m_localOnly},
                        {"machines"_L1, machines.size()},
-                       // that report to it, besides its own: a viewer reports nothing
-                       {"other_machines"_L1, qint64(std::count_if(machines.begin(), machines.end(),
-                                                                  [](const Machine &machine) {
-                                                                      return !machine.isLocal &&
-                                                                             !machine.isViewer;
-                                                                  }))},
+                       {"other_machines"_L1, others},
                        {"pairing"_L1, m_pairing->isOpen()},
                        // the programs that follow it, and whether it asks GitHub and GitLab
                        {"following"_L1, m_stream->followerCount()},

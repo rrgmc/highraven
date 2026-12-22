@@ -35,17 +35,14 @@ description: Sends a one- or two-line status of this session to the High Raven d
 
 # Send this session's status to High Raven
 
-1. Write one or two short lines about this session: what is being worked on, where it stands, and what it is waiting for, if anything. Plain text only: no secrets, no file contents, no local folder paths (name the project or file instead), no quotes, apostrophes or backticks.
-2. Run this command once, with those lines in place of TEXT (keep the single quotes):
+Reply with one or two short lines about this session and nothing else: what is being worked on, where it stands, and what it is waiting for, if anything. Plain text only: no secrets, no file contents, no local folder paths (name the project or file instead). Run no command and use no tool: High Raven takes the lines from your reply.
 
-   ```
-   %COMMAND% summary --text 'TEXT'
-   ```
-%POWERSHELL%
-3. Run nothing else. End with a reply that is exactly those lines and nothing else, whether or not the command worked: if it could not send them, they are taken from that reply.
+To link a pull request instead: when the user asks to link a pull or merge request to this session because High Raven does not show it (it sees only those that gh, glab, git push or a GitHub or GitLab tool printed), run this command once in place of the above, and reply with the line it printed. Put the full URL that the user gave in place of URL and keep the single quotes. Do not run it when that URL holds a quote or a space.
 
-To link a pull request instead: when the user asks to link a pull or merge request to this session because High Raven does not show it (it sees only those that gh, glab, git push or a GitHub or GitLab tool printed), skip the steps above, run `%COMMAND% link --pr 'URL'` once with its full URL, and reply with the line it printed.
-)");
+```
+%COMMAND% link --pr 'URL'
+```
+%POWERSHELL%)");
 
 } // namespace
 
@@ -81,7 +78,7 @@ QString skillText(const SkillSetup &setup, QString *error)
     text.replace("%COMMAND%"_L1, *command);
     // PowerShell takes a quoted path for a text unless it is told to run it.
     text.replace("%POWERSHELL%"_L1, command->startsWith(u'\'')
-                                        ? u"\n   In PowerShell, put `& ` before the command.\n"_s
+                                        ? u"\nIn PowerShell, put `& ` before the command.\n"_s
                                         : QString());
     return text;
 }

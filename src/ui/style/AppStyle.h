@@ -4,6 +4,8 @@
 
 #include <QProxyStyle>
 
+class QToolButton;
+
 namespace highraven
 {
 
@@ -17,6 +19,8 @@ namespace highraven
 //
 // - An auto-raise tool button outside a toolbar is flat. A rounded fill shows
 //   when the mouse is over it, and a stronger one when it is pressed or on.
+// - A tool button given to setRaised() has a border and a face of its own, so
+//   that it looks like a button before the mouse is over it.
 // - A tab is a rounded fill, light when the mouse is over it, and in the
 //   highlight colour when it is the current tab.
 // - A tab's close button is on the right. It shows on the current tab and on
@@ -29,6 +33,9 @@ class AppStyle : public QProxyStyle
 
 public:
     AppStyle();
+
+    // For the buttons of a toolbar with names, before the button is shown.
+    static void setRaised(QToolButton *button);
 
     void drawComplexControl(ComplexControl control, const QStyleOptionComplex *option,
                             QPainter *painter, const QWidget *widget = nullptr) const override;

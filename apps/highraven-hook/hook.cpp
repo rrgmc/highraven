@@ -102,14 +102,15 @@ void handOverEvent(const HookOptions &options)
     if (options.spoolFirst)
         spool.write(body);
 
+    // After a crash endpoint.json still names the old port, which any program can have taken since.
+    // So nothing is sent unless Watcher's lock says that it runs. The lock first: Watcher takes
+    // that port out of the file as soon as it has the lock.
+    const bool isRunning = hookLockIsHeld(paths.watcherLockFile());
     const HookEndpoint endpoint = HookEndpoint::read(paths);
     int status = 0;
-    // After a crash endpoint.json still names the old port, which any program can have taken since.
-    // So nothing is sent unless Watcher's lock says that it runs.
     const HandOverResult result =
-        hookLockIsHeld(paths.watcherLockFile())
-            ? handOver(endpoint, body, hookNow() + options.handOverTime(), &status)
-            : HandOverResult::NoAnswer;
+        isRunning ? handOver(endpoint, body, hookNow() + options.handOverTime(), &status)
+                  : HandOverResult::NoAnswer;
     if (result == HandOverResult::Taken) {
         if (spool.written())
             spool.remove();

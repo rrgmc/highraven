@@ -386,6 +386,8 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         if (session) {
             if (event.type == EventType::Summary)
                 session->summarizedByHand(toDateTime(event.time));
+            else
+                session->summaryAsked = false; // the skill was for this link
             m_cache.save(work->key);
         }
         askForNames(work);
@@ -903,7 +905,7 @@ void SessionQueues::finish(const WorkPointer &work)
     bool safe = send(event, session);
     if (event.type == EventType::TurnEnd && session) {
         if (session->summaryAsked) {
-            // The skill's command did not send it, so the reply, which is the same lines, does.
+            // The skill has the session reply with its status and nothing else.
             Event summary;
             summary.id = event.id.section(u'-', 0, 0) + u"-summary"_s;
             summary.type = EventType::Summary;
@@ -916,7 +918,7 @@ void SessionQueues::finish(const WorkPointer &work)
             summary.time = event.time;
             summary.cwd = event.cwd;
             summary.project = event.project;
-            summary.summary = cleanLine(withoutLocalPaths(read.reply));
+            summary.summary = cleanLine(withoutSecrets(withoutLocalPaths(read.reply)));
             summary.summarySource = SummarySource::Manual;
             if (!summary.summary.isEmpty())
                 safe = m_sink.send(summary) && safe;

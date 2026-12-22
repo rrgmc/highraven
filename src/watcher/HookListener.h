@@ -41,6 +41,7 @@ private:
 
     void accept();
     void read(QTcpSocket *socket);
+    void forget(QTcpSocket *socket);
     // The status to answer a whole header with, or 0 when the body may come.
     int checkHeader(Request &request) const;
     void answer(QTcpSocket *socket, int status);
@@ -48,6 +49,7 @@ private:
     QByteArray m_authorization;
     QTcpServer m_server;
     QHash<QTcpSocket *, Request> m_requests;
+    qsizetype m_strangers = 0; // those of them without a whole header yet
 };
 
 } // namespace highraven

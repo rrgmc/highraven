@@ -118,8 +118,10 @@ ForgePoller::ForgePoller(Board &board, Store &store, Settings settings, QObject 
       m_forgeStore(store),
       m_settings(std::move(settings)),
       m_tables(m_forgeStore.load()),
+      m_byOthers(m_forgeStore.byOthers()),
       m_calls(m_settings.limits)
 {
+    m_settings.config.markByOthers(m_byOthers);
     for (const ForgeEntry &entry : m_settings.config.entries())
         m_tokens.push_back(newToken(entry));
     connect(&m_tick, &QTimer::timeout, this, &ForgePoller::tick);
@@ -141,8 +143,18 @@ ForgePoller::Token ForgePoller::newToken(const ForgeEntry &entry)
     return token;
 }
 
-void ForgePoller::setConfig(const ForgeConfig &config, const QString &tryNow)
+void ForgePoller::setByOthers(const QSet<QString> &digests)
 {
+    if (digests == m_byOthers)
+        return;
+    m_forgeStore.setByOthers(digests);
+    m_byOthers = digests;
+}
+
+void ForgePoller::setConfig(const ForgeConfig &given, const QString &tryNow)
+{
+    ForgeConfig config = given;
+    config.markByOthers(m_byOthers);
     QSet<QString> concerned = concernedSessions();
     const QList<ForgeEntry> before = m_settings.config.entries();
     std::vector<Token> tokens;

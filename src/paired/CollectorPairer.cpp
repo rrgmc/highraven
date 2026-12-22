@@ -53,36 +53,46 @@ CollectorPairer::CollectorPairer(const AppPaths &paths, QObject *parent)
             [this](const QList<FoundCollector> &answers, const QString &error) {
                 QString listError;
                 const auto list = m_list.load(&listError).value_or(PairedList::Content());
-                QList<Candidate> candidates;
-                for (const FoundCollector &one : answers) {
-                    const HostPort place{one.address.toString(), one.answer.port};
-                    const auto known =
-                        std::ranges::find(candidates, one.answer.fingerprint, &Candidate::id);
-                    if (known != candidates.end()) {
-                        known->places.append(place);
-                        continue;
-                    }
-                    candidates.append({one.answer.fingerprint,
-                                       one.answer.name,
-                                       one.answer.version,
-                                       one.answer.isOpenForPairing,
-                                       list.find(one.answer.fingerprint) != nullptr,
-                                       {place},
-                                       one.answer.secondaryOf});
-                }
-                // Those that can be picked first.
-                std::ranges::stable_sort(candidates, [](const Candidate &a, const Candidate &b) {
-                    if (a.isOpen != b.isOpen)
-                        return a.isOpen;
-                    return a.name.localeAwareCompare(b.name) < 0;
-                });
-                emit found(candidates, error);
+                emit found(candidatesOf(answers, list), error);
             });
 }
 
 CollectorPairer::~CollectorPairer()
 {
     cancel();
+}
+
+QList<CollectorPairer::Candidate>
+CollectorPairer::candidatesOf(const QList<FoundCollector> &answers,
+                              const PairedList::Content &paired)
+{
+    QList<Candidate> candidates;
+    for (const FoundCollector &one : answers) {
+        const HostPort place{one.address.toString(), one.answer.port};
+        const auto known = std::ranges::find_if(candidates, [&one](const Candidate &other) {
+            return other.id == one.answer.fingerprint && other.name == one.answer.name &&
+                   other.version == one.answer.version &&
+                   other.secondaryOf == one.answer.secondaryOf;
+        });
+        if (known != candidates.end()) {
+            known->isOpen = known->isOpen || one.answer.isOpenForPairing;
+            known->places.append(place);
+            continue;
+        }
+        candidates.append({one.answer.fingerprint,
+                           one.answer.name,
+                           one.answer.version,
+                           one.answer.isOpenForPairing,
+                           paired.find(one.answer.fingerprint) != nullptr,
+                           {place},
+                           one.answer.secondaryOf});
+    }
+    std::ranges::stable_sort(candidates, [](const Candidate &a, const Candidate &b) {
+        if (a.isOpen != b.isOpen)
+            return a.isOpen;
+        return a.name.localeAwareCompare(b.name) < 0;
+    });
+    return candidates;
 }
 
 void CollectorPairer::seek()
@@ -99,20 +109,32 @@ void CollectorPairer::connectTo(const Candidate &candidate)
         begin(candidate.places.first(), candidate.id);
         return;
     }
-    // Which of its addresses works: all at once, as one that does not can take seconds.
-    m_waiting = static_cast<int>(candidate.places.size());
-    for (const HostPort &place : candidate.places) {
-        auto client = std::make_unique<PinnedClient>(candidate.id);
+    // Which of its addresses works: side by side, as one that does not can take seconds.
+    m_tried = candidate.id;
+    m_left = candidate.places;
+    tryNext();
+}
+
+void CollectorPairer::tryNext()
+{
+    while (m_waiting < kMostProbes && !m_left.isEmpty()) {
+        const HostPort place = m_left.takeFirst();
+        ++m_waiting;
+        auto client = std::make_unique<PinnedClient>(m_tried);
         client->setAddress(place.host, place.port);
         connect(client->send("GET", "/healthz", {}, 5s), &PinnedReply::finished, this,
-                [this, place, id = candidate.id](const PinnedAnswer &answer) {
+                [this, place](const PinnedAnswer &answer) {
                     if (m_waiting == 0) // another one was faster
                         return;
                     --m_waiting;
                     if (answer.result == PinnedAnswer::Result::Answered) {
                         m_waiting = 0;
-                        begin(place, id);
-                    } else if (m_waiting == 0) {
+                        m_left.clear();
+                        begin(place, m_tried);
+                        return;
+                    }
+                    tryNext();
+                    if (m_waiting == 0) {
                         fail(wordsFor(answer.result == PinnedAnswer::Result::WrongServer
                                           ? MachinePairer::Failure::WrongServer
                                           : MachinePairer::Failure::Unreachable,
@@ -159,6 +181,7 @@ void CollectorPairer::cancel()
 {
     m_isPairing = false;
     m_waiting = 0;
+    m_left.clear();
     for (auto &probe : m_probes) {
         probe->stopTelling(this);       // or its end would count as an answer of the next try
         probe.release()->deleteLater(); // one may be speaking

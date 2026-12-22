@@ -1,0 +1,6 @@
+- Another computer on the network can no longer hide a collector from **Connect to a Collector…**, or show it as not open for pairing, by answering in its place. One computer can also no longer use up all the answers to a search.
+- The programs are built with the protections against memory attacks that the compilers of Windows, macOS and Linux offer.
+- On Linux, starting at sign-in is refused when the path of the program has a line break, which could have added a command of its own to the entry.
+- On macOS and Linux, a command that High Raven ran can no longer make it end another program that got the same process number later.
+- On Windows, a title with a control character no longer makes its notification disappear.
+- A dashboard file that is far too large or too deep can no longer make the app run out of memory when it is imported.

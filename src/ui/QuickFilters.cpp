@@ -6,6 +6,7 @@
 #include "ui/data/PanelSettings.h"
 #include "ui/data/Texts.h"
 #include "ui/sessions/FilterForm.h"
+#include "ui/style/AppStyle.h"
 #include "ui/style/Icons.h"
 #include "ui/style/PopupFrame.h"
 
@@ -33,7 +34,7 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
-constexpr int kSpacing = 2;
+constexpr int kSpacing = 4;
 constexpr int kIcon = 16;
 constexpr int kWidestText = 150;
 constexpr QSize kPopup{380, 420}; // at most this high
@@ -138,6 +139,8 @@ public:
         setIcon(icons::icon(iconOf(level)));
         setIconSize(QSize(kIcon, kIcon));
         setAutoRaise(true);
+        if (!desktop::macLook())
+            AppStyle::setRaised(this);
         setFocusPolicy(Qt::TabFocus);
         connect(this, &QToolButton::clicked, this, [this] {
             if (!m_popup)
@@ -173,6 +176,7 @@ public:
     {
         QStyleOptionToolButton option;
         initStyleOption(&option);
+        option.toolButtonStyle = hasName ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly;
         QSize size(kIcon, kIcon);
         if (hasName)
             size.rwidth() += fontMetrics().size(Qt::TextShowMnemonic, text()).width() +
@@ -232,6 +236,8 @@ QuickFilters::QuickFilters(CollectorData &data, QWidget *parent) : QWidget(paren
     m_clear->setIcon(icons::icon(icons::Icon::Close));
     m_clear->setIconSize(QSize(kIcon, kIcon));
     m_clear->setAutoRaise(true);
+    if (!desktop::macLook())
+        AppStyle::setRaised(m_clear);
     m_clear->setFocusPolicy(Qt::TabFocus);
     m_clear->setToolTip(tr("Clear the quick filters"));
     m_clear->setAccessibleName(m_clear->toolTip());

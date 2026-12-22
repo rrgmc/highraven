@@ -61,6 +61,7 @@ private slots:
     void asksForgesForASecondaryOnlyWhileFollowed();
     void asksForgesWhileAnyComputerFollows();
     void letsASecondaryTakeOtherComputers();
+    void countsTheComputersThatReport();
     void findsASecondaryOnTheNetwork();
     void sendsToNtfyOnlyWhenAway();
     void sendsToNtfyWhatARestartLeftUndecided();
@@ -756,6 +757,24 @@ void CollectorTest::letsASecondaryTakeOtherComputers()
     QCOMPARE(collector.start(), InstanceLock::Result::Taken);
     QCOMPARE(names(collector), QStringList{u"desk"_s});
     QCOMPARE(askAt(folder, second, desk, "/sessions").status, 200);
+}
+
+// Those that a secondary refuses stay on its list, and do not report to it.
+void CollectorTest::countsTheComputersThatReport()
+{
+    for (const bool takesOthers : {true, false}) {
+        configureSecondary("127.0.0.1", takesOthers);
+        Collector collector(*m_paths, Collector::Options());
+        QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+        if (takesOthers) {
+            collector.machines().add(
+                {u"here"_s, TokenHash::of("hrr_here"), TokenHash::of("hru_here"), true});
+            collector.machines().add(
+                {u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false});
+        }
+        QCOMPARE(collector.status()["machines"_L1].toInt(), 2);
+        QCOMPARE(collector.status()["other_machines"_L1].toInt(), takesOthers ? 1 : 0);
+    }
 }
 
 // The same on the network itself, where a firewall may ask: on Windows, only in CI.

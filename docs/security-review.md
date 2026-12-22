@@ -1,6 +1,6 @@
 # Security Review
 
-Status: review of commit `539c463`, written 2026-12-19.
+Status: review of commit `539c463`, written 2026-12-19. What became of each finding is in [the next section](#what-was-done). The findings below it are as they were written, for the code of that day.
 
 This document records an in-depth source-code security review of High Raven against the threat model and invariants described in [design.md](design.md), [protocol.md](protocol.md), [collector.md](collector.md), and [watcher.md](watcher.md).
 
@@ -12,6 +12,39 @@ This document records an in-depth source-code security review of High Raven agai
 - Platform IPC, file permissions/ACLs, autostart, notifications, and process management (`src/platform/`)
 - Protocol parsing, desktop UI, dialogs, trays, and LAN UDP discovery (`src/protocol/`, `src/ui/`, `src/dialogs/`, `src/tray/`, `src/discovery/`)
 - Build configuration, installers, setup scripts, and release CI (`cmake/`, `packaging/`, `scripts/`, `.github/workflows/`, `tools/`)
+
+## What was done
+
+Where a fix differs from the remediation that the review proposes, it is because that one made High Raven harder to use.
+
+| ID | Status | How |
+|---|---|---|
+| H-01 | Fixed | Every start takes a random name and writes it to a file in the private data folder. The socket is in that folder, or in a new private one in `/tmp`; on Windows it is a pipe. A program checks that the other end belongs to the same user before it sends anything. |
+| H-02 | Fixed | The owner, every kind of entry, the protection, what is handed on and who made a link all count. Files of an account that is gone, as after a backup was restored, are given to the user. Those of another account of the computer are refused, with what to do. |
+| H-03 | Fixed | No path of a repository is followed to another server, a pipe or a device, and `packed-refs` has a limit (`OutsideFiles`). A repository that is itself on a server still works. |
+| H-04 | Fixed | The uninstaller runs every program first and asks for the password last, once. When it is not given, it says what is left. |
+| H-05 | Fixed | See [the decision](#design-decisions). An entry that another computer added is looked up again before each request, so a name cannot come to stand for the collector's own computer later. |
+| H-06 | Fixed | A session belongs to the machine whose token its first event came with, and an event with another paired machine's token is refused. A machine cannot use the name of another one either ([protocol.md](protocol.md#whose-a-session-is)). |
+| M-01 | Fixed | Every tooltip with a name, a title or an error in it goes through `dialogs::plainToolTip()`. |
+| M-02 | Fixed | A transcript can be any regular file, wherever an agent keeps it, but no pipe, device or file of another server than the session's own. |
+| M-04 | Fixed | The token is a new one at each start, the old port goes out of the file as soon as the watcher has its lock, and the hook looks at the lock first. |
+| M-05 | Fixed | The listener reads little before it has seen the token, has a limit on connections, and refuses a header that can be read in two ways. |
+| M-08 | Fixed | The texts are marked as material, what looks like a known key is hidden, and `claude` runs only with a config folder that has our hooks. |
+| M-09 | Fixed | The skill runs no command for a summary: it is taken from the session's reply. |
+| M-10 | Fixed | A title is made in one pass. |
+| M-11 | Fixed | An event that is known already makes no session, and a row that was left without one is passed over. |
+| M-12 | Fixed | An event more than 10 minutes ahead counts with the time it arrived. A session's history looks only at the days that can have something, 1000 at most. |
+| M-16 | Fixed | The installer pins its `PATH` and deletes nothing through a link. |
+| M-17 | Fixed | The Qt downloader is locked with its hashes, and every action of the release is pinned to a commit. Those pins are raised by hand. |
+| L-01 | Fixed | The process that may come to the front is the one that the system says is at the other end of the pipe. |
+| L-02 | Fixed | An answer has 1 MB at most, a question 64 KB, and 64 may be asked at once. |
+| L-03 | Fixed | Questions and headings with names in them show plain text. |
+| L-04 | Fixed | The page is opened only for a plain host name, and the ID of a token is percent-encoded. |
+| L-10 | Fixed | The program to start has a whole path, `git` gets no `GIT_` variable, and the hook takes only a token of the right form. `git` is still looked for in the `PATH`, as it can be in an unusual folder. |
+| L-11 | Fixed | A title names files and folders without their path. |
+| L-15 | In part | The spool reads a file up to a limit. The rest is open. |
+
+All others are open.
 
 ## Summary
 
@@ -264,14 +297,14 @@ The following controls were inspected in source and confirmed sound:
 | L-14 | Low | [HighRavenTargets.cmake](../cmake/HighRavenTargets.cmake) (lines 9–26) | Missing explicit compiler/linker hardening flags: MSVC `/guard:cf`, `/CETCOMPAT`, `/HIGHENTROPYVA`, `/SDL`; Linux GCC/Clang `-fstack-protector-strong`, `-D_FORTIFY_SOURCE=2/3`, `-fPIE`/`-pie`, `-Wl,-z,relro,-z,now`, `-fstack-clash-protection`. **Fix:** Add platform hardening flags in `highraven_compile_options()`. |
 | L-15 | Info | [OpenLinks.cpp](../src/protocol/OpenLinks.cpp) (lines 18–24), [DashboardFiles.cpp](../src/ui/dashboard/DashboardFiles.cpp) (lines 61–65), [LayoutTreeJson.cpp](../src/ui/layout/LayoutTreeJson.cpp) (lines 84–133), [Spool.cpp](../src/watcher/Spool.cpp) (lines 56–62), [RsaKey_windows.cpp](../src/secure/RsaKey_windows.cpp) (lines 54–81) | Defense-in-depth items: (a) allowlist or display target host for `OpenLinks::web`; (b) cap layout recursion depth/panel count and read bounded bytes in `DashboardFiles`/`Spool`; (c) add `--` separator in `ToastSetup.cpp:23` URI registration; (d) explicitly zero private key and proof buffers (`SecureZeroMemory` / `OPENSSL_cleanse`); (e) consider requiring `access.openPairing` for `DELETE /machines/<id>` on other machines (especially `isLocal`). |
 
-## Open design decisions
+## Design decisions
 
-These policy choices affect how several findings should be resolved:
+The review left these open. They were decided on 2026-12-22:
 
-1. **Forge token management (`H-05`, `M-14`):** Whether to restrict all `/forges/tokens` mutations to the local collector owner (`access.openPairing`), or keep remote UI editing for standard HTTPS hosts while restricting custom/internal/plain-HTTP `api` URLs to local `config.json` and requiring re-entry of the token when widening `owners`.
-2. **Session ownership across machines (`H-06`):** Whether `POST /events` should strictly bind each session key to its originating `access.machine` ID (preventing cross-machine hijacking), or allow cross-machine session resumption while still enforcing `event.machine`.
-3. **Hook-to-watcher local transport (`M-04`, `M-05`):** Whether to keep `127.0.0.1` TCP with per-startup token rotation and tightened `HookListener` limits, or migrate hook delivery onto the same authenticated Unix domain socket / Windows named pipe layer as `ProgramChannel` (`H-01`).
-4. **Revoking other machines (`L-15`):** Whether `DELETE /machines/{id}` for other machines (especially the collector's own `isLocal` machine) should remain open to any paired UI token or require `access.openPairing`.
+1. **Forge tokens (`H-05`, `M-14`):** every paired computer may still add and change them, addresses in the local network included. From another computer than the collector's own, an address may not lead to the collector itself or to a link-local address, such as a cloud's metadata.
+2. **Sessions of another computer (`H-06`):** only the computer that a session belongs to can change it. When that computer is no longer paired, another one can go on with the session.
+3. **From the hook to the watcher (`M-04`, `M-05`):** it stays `127.0.0.1`, with a new token at each start and tighter limits. A pipe or a socket would not make the hook faster, and it has 200 ms.
+4. **Taking a computer's access away (`L-15`):** every paired computer may still do that, except to the collector's own.
 
 ## Prioritized remediation roadmap
 

@@ -52,6 +52,7 @@ private slots:
     void neverHoldsUpTheBoard();
     void stopsInTheMiddle();
     void withoutTokensItAsksNothing();
+    void asksNothingOfItselfForOthers();
     void takesANewTokenAtOnce();
     void asksAgainWithTheSameToken();
     void looksAgainWhereItHadNoAccess();
@@ -820,6 +821,30 @@ void ForgePollerTest::withoutTokensItAsksNothing()
     poller.tick();
     QVERIFY(!poller.isAsking());
     QVERIFY(m_rig->forge(s).isEmpty());
+}
+
+// The invented forge is on this computer, where only the collector's own user may send a token.
+void ForgePollerTest::asksNothingOfItselfForOthers()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    const ForgeConfig config = ForgeRig::configOf({m_rig->gitHubEntry(u"SECRET-1"_s)});
+    const QString digest = config.entries().first().digest();
+    m_rig->poller->setByOthers({digest});
+    m_rig->poller->setConfig(config);
+    m_rig->poll();
+    QCOMPARE(m_rig->github.callCount(), 0);
+    QCOMPARE(m_rig->poller->tokens().first().state, u"failed"_s);
+
+    // The same after a restart.
+    m_rig->reopen();
+    QCOMPARE(m_rig->poller->byOthers(), QSet<QString>{digest});
+    m_rig->poll();
+    QCOMPARE(m_rig->github.callCount(), 0);
+    m_rig->poller->setByOthers({});
+    m_rig->poller->setConfig(config);
+    m_rig->poll();
+    QVERIFY(m_rig->github.callCount() > 0);
 }
 
 void ForgePollerTest::takesANewTokenAtOnce()

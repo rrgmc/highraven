@@ -34,6 +34,8 @@
 #include "watcher/TrackingPause.h"
 #include "watcher/Watcher.h"
 
+#include <highraven/Version.h>
+
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
@@ -349,7 +351,9 @@ void ProgramTraysTest::watcher()
     FakeTrayPlace place;
     Tray tray(watcherTray(watcher, *m_paths), place.place(), Tray::Timing());
     QVERIFY(place.icon->toolTip.contains("No collector is paired"_L1));
-    QVERIFY(tray.menu().actions().first()->text() != "High Raven Collector"_L1); // a test copy
+    const QString title = tray.menu().actions().first()->text();
+    QVERIFY(!title.startsWith("High Raven Collector "_L1 + QLatin1String(kVersion))); // a test copy
+    QVERIFY2(title.endsWith(u' ' + QLatin1String(kVersion)), qPrintable(title));
 
     QAction *pause = entry(tray.menu(), u"Pause tracking"_s);
     QVERIFY(!pause->isChecked());

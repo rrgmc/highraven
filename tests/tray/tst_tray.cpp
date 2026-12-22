@@ -54,6 +54,7 @@ class TrayTest : public QObject
 private slots:
     void init();
     void showsTheState();
+    void showsTheVersion();
     void waitsForTheTaskbar();
     void goesOnWithoutATray();
     void opensTheUi();
@@ -125,6 +126,15 @@ void TrayTest::showsTheState()
     QCOMPARE(m_place.icon->pictures, pictures); // only with what the picture shows
     m_view.withCollector = true;
     QTRY_COMPARE(m_place.icon->pictures, pictures + 1);
+}
+
+void TrayTest::showsTheVersion()
+{
+    Tray::Program versioned = program();
+    versioned.version = u"1.2.3"_s;
+    Tray tray(versioned, m_place.place(), Tray::Timing());
+    QCOMPARE(texts(tray.menu()).first(), u"Example 1.2.3"_s);
+    QCOMPARE(m_place.icon->toolTip, u"Example\nhome: connected"_s);
 }
 
 void TrayTest::waitsForTheTaskbar()

@@ -19,7 +19,7 @@ class CollectorSearch;
 // The connection of one program to one paired collector: keeps looking whether it answers, finds it
 // again by its key when its address has changed, and lets the rest send requests there.
 //
-// All known addresses are tried at once, and discovery after them, as a refused one can take
+// All known addresses are tried side by side, and discovery after them, as a refused one can take
 // seconds. Nothing here ever holds up another collector.
 class CollectorLink : public QObject
 {
@@ -106,6 +106,7 @@ private:
 
     void look();
     void tryAt(const QList<HostPort> &places);
+    void tryNext();
     void heard(const HostPort &place, const PinnedAnswer &answer);
     void takeFound(const QList<HostPort> &places);
     void found(const HostPort &place, const PinnedAnswer &answer);
@@ -121,6 +122,7 @@ private:
     PinnedClient m_client;
     std::vector<Probe> m_probes; // of the look that is going on
     QList<HostPort> m_tried;     // in it
+    QList<HostPort> m_left;      // of these, where no probe looked yet
     int m_waiting = 0;           // probes without an answer
     bool m_isSearching = false;
     bool m_isPaused = false;

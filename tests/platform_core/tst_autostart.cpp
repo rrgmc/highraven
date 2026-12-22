@@ -112,9 +112,12 @@ private slots:
     void testsStayOffTheSystem();
     void uiEntryPassesHidden();
     void windows();
+    void windowsQuotesArguments();
     void windowsSaysWhatWentWrong();
     void linuxDesktop();
     void linuxQuotesTheProgram();
+    void linuxQuotesArguments();
+    void linuxRefusesControlCharacters();
     void mac();
     void macLeavesARunningProgramAlone();
     void macWaitsForLaunchd();
@@ -200,6 +203,19 @@ void AutostartTest::windows()
     QVERIFY(values.binaries.isEmpty());
 }
 
+void AutostartTest::windowsQuotesArguments()
+{
+    Values values;
+    AutostartEntry one = entry(u"C:/watcher.exe"_s);
+    one.arguments = {u"--data"_s, uR"(D:\my data\)"_s, uR"(a\"b)"_s, u""_s, uR"(D:\plain\)"_s};
+    RunKeyAutostart autostart(one, std::make_unique<FakeRegistry>(values));
+    QString error;
+    QVERIFY(autostart.setOn(true, &error));
+    const QString wanted = uR"("C:\watcher.exe" --data "D:\my data\\" "a\\\"b" "" D:\plain\)"_s;
+    QCOMPARE(values.texts.value(RunKeyAutostart::kRunKey + u"|Example Watcher"_s), wanted);
+    QCOMPARE(autostart.state(), State::On);
+}
+
 void AutostartTest::windowsSaysWhatWentWrong()
 {
     Values values{.texts = {}, .binaries = {}, .refuses = true};
@@ -254,6 +270,41 @@ void AutostartTest::linuxQuotesTheProgram()
     QVERIFY(file.open(QIODevice::ReadOnly));
     const QByteArray text = file.readAll();
     QVERIFY2(text.contains(R"(Exec="/opt/a \\"b\\" \\$c\\\\d 100%%/watcher")"), text);
+}
+
+void AutostartTest::linuxQuotesArguments()
+{
+    const QTemporaryDir folder;
+    AutostartEntry one = entry(u"/opt/watcher"_s);
+    one.arguments = {u"--data"_s, u"/my data/100%u"_s, u"$(id)"_s, u""_s};
+    XdgAutostart autostart(one, folder.path());
+    QString error;
+    QVERIFY(autostart.setOn(true, &error));
+    QCOMPARE(autostart.state(), State::On);
+    QFile file(autostart.file());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QByteArray text = file.readAll();
+    const QByteArray wanted = R"~(Exec="/opt/watcher" --data "/my data/100%%u" "\\$(id)" "")~";
+    QVERIFY2(text.contains(wanted), text);
+}
+
+// A folder's name may hold a line break, which would begin another line of the file.
+void AutostartTest::linuxRefusesControlCharacters()
+{
+    const QTemporaryDir folder;
+    AutostartEntry inArgument = entry(u"/opt/watcher"_s);
+    inArgument.arguments = {u"a\rb"_s};
+    AutostartEntry inName = entry(u"/opt/watcher"_s);
+    inName.name = u"Example\nExec=/bin/other"_s;
+    for (const AutostartEntry &one : {entry(u"/opt/a\nExec=/bin/other\n/watcher"_s),
+                                      entry(u"/opt/a\x1b/watcher"_s), inArgument, inName}) {
+        XdgAutostart autostart(one, folder.path());
+        QString error;
+        QVERIFY(!autostart.setOn(true, &error));
+        QVERIFY2(error.contains("control character"_L1), qPrintable(error));
+        QVERIFY(!QFile::exists(autostart.file()));
+        QCOMPARE(autostart.state(), State::Off);
+    }
 }
 
 namespace

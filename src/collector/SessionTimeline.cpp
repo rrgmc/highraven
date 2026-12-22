@@ -664,7 +664,13 @@ WorkTimes SessionTimeline::timesIn(Time from, Time to) const
     std::chrono::milliseconds background{0};
     std::chrono::milliseconds waiting{0};
     std::chrono::milliseconds idle{0};
-    for (auto it = m_stretches.begin(); it != m_stretches.end() && it->from < to; ++it) {
+    // From the one that goes on at `from`: a history asks for each of its days.
+    auto first =
+        std::upper_bound(m_stretches.begin(), m_stretches.end(), from,
+                         [](Time time, const Stretch &stretch) { return time < stretch.from; });
+    if (first != m_stretches.begin())
+        --first;
+    for (auto it = first; it != m_stretches.end() && it->from < to; ++it) {
         const auto next = it + 1;
         const Time begin = std::max(it->from, from);
         const Time end = next == m_stretches.end() ? to : std::min(next->from, to);
@@ -724,6 +730,20 @@ qint64 SessionTimeline::countedIn(Time from, Time to, const HoursCount &count) c
             counted += end - begin;
     }
     return toSeconds(counted);
+}
+
+std::vector<SessionTimeline::Span>
+SessionTimeline::activeSpans(Time now, std::chrono::milliseconds quiet) const
+{
+    std::vector<Span> spans;
+    for (auto it = m_stretches.begin(); it != m_stretches.end(); ++it) {
+        const auto next = it + 1;
+        const Time end = std::min(next == m_stretches.end() ? now : next->from, now);
+        const Time to = std::min(end, it->lastEvent + quiet);
+        if (it->spent != Spent::Nowhere && it->from < to)
+            spans.push_back({it->from, to});
+    }
+    return spans;
 }
 
 std::optional<SessionTimeline::Moment> SessionTimeline::momentBefore(Time time) const

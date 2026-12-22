@@ -49,6 +49,11 @@ class BoardTest : public QObject
 
 private slots:
     void theSameEventTwiceChangesNothing();
+    void aKnownEventMakesNoSession();
+    void goesOnFromAnEmptySession();
+    void theFirstMachineGetsAnOldSession();
+    void aClockAheadCountsAsNow();
+    void keepsTheOrderOfAClockAhead();
     void lateEventsTakeTheirPlace();
     void survivesARestart();
     void tellsWhatChanged();
@@ -64,6 +69,7 @@ private slots:
     void filtersTheActivity();
     void refusesAnOddCursor();
     void tellsASessionsDays();
+    void looksOnlyAtDaysWithSomething();
     void digestsAnHour();
     void aLateEventCorrectsItsHour();
     void leavesOldNewsOutOfTheDigest();
@@ -98,6 +104,124 @@ void BoardTest::theSameEventTwiceChangesNothing()
     QCOMPARE(board.store().eventCount(), 4);
 }
 
+// The ID of one session's event again, under a new session.
+void BoardTest::aKnownEventMakesNoSession()
+{
+    Script s(u"s1"_s);
+    Script t(u"s2"_s);
+    TestBoard board;
+    const Event first = s.turn(kNoon);
+    board->apply({first});
+    Event again = t.turn(kNoon);
+    again.id = first.id;
+    board->apply({again});
+    QCOMPARE(ids(board->sessions(true)), QStringList{s.key()});
+    QCOMPARE(board.store().sessions().size(), 1);
+
+    // What comes for it later is as if that had never been, also in one batch with it.
+    board->apply({again, t.turn(kNoon + 1s)});
+    QCOMPARE(board->session(t.key()).state, State::Working);
+    board->apply({t.turnEnd(kNoon + 2s)});
+    QCOMPARE(board->session(t.key()).state, State::Ready);
+    const QByteArray before = everything(board);
+    board.reopen();
+    QCOMPARE(everything(board), before);
+}
+
+// A database in which an older version left the row of such a session.
+void BoardTest::goesOnFromAnEmptySession()
+{
+    Script s(u"s1"_s);
+    TestBoard board;
+    board.run(u"INSERT INTO sessions (id, archived) VALUES ('claude:s1', 1)"_s);
+    // While the board that left it still runs, and after a restart.
+    for (int i = 0; i < 2; ++i) {
+        QVERIFY(board->sessions(true).isEmpty());
+        QVERIFY_THROWS_EXCEPTION(RequestError, board->session(s.key()));
+        if (i == 0)
+            board.reopen();
+    }
+    board->apply({s.turn(kNoon)});
+    QCOMPARE(ids(board->sessions(false)), QStringList{s.key()});
+    board.reopen();
+    QCOMPARE(board->session(s.key()).state, State::Working);
+
+    TestBoard running;
+    running.run(u"INSERT INTO sessions (id, archived) VALUES ('claude:s1', 1)"_s);
+    running->apply({s.turn(kNoon)});
+    QCOMPARE(ids(running->sessions(false)), QStringList{s.key()});
+}
+
+// One from before sessions had an owner.
+void BoardTest::theFirstMachineGetsAnOldSession()
+{
+    Script s(u"s1"_s);
+    TestBoard board;
+    const Event first = s.turn(kNoon);
+    board->apply({first});
+    const EventSender laptop{.machine = 1, .name = u"laptop"_s, .others = {{2, u"desktop"_s}}};
+    const EventSender desktop{.machine = 2, .name = u"desktop"_s, .others = {{1, u"laptop"_s}}};
+    // What is there already says nothing of whose it is.
+    QVERIFY(board->apply({first}, desktop).isEmpty());
+    QVERIFY(board->apply({s.turnEnd(kNoon + 1s)}, laptop).isEmpty());
+    const auto refused = board->apply({s.turn(kNoon + 2s)}, desktop);
+    QCOMPARE(refused.keys(), QList<qsizetype>{0});
+    QVERIFY(refused.first().contains(u"\"laptop\""_s));
+    board.reopen();
+    QCOMPARE(board->apply({s.turn(kNoon + 3s)}, desktop).size(), 1);
+    QCOMPARE(board->session(s.key()).state, State::Ready);
+    // The collector's own end of a wait takes no session.
+    board->apply({s.turnEnd(kNoon + 4s, u"https://github.com/example/shop/pull/1"_s)}, laptop);
+    board->endCiWait(s.key(), {}, u"merged"_s);
+    QCOMPARE(board->apply({s.turn(kNoon + 5s)}, desktop).size(), 1);
+    QVERIFY(board->apply({s.turn(kNoon + 5s)}, laptop).isEmpty());
+}
+
+void BoardTest::aClockAheadCountsAsNow()
+{
+    Script s(u"s1"_s);
+    TestBoard board;
+    // A little ahead is no wrong clock.
+    const Event close = s.turn(kNoon + 10min);
+    board->apply({close});
+    QCOMPARE(board->session(s.key()).lastEventAt, close.time);
+
+    Script t(u"s2"_s);
+    Event far = t.end(timeFromText(u"9999-12-31T23:59:59Z"));
+    far.lastSeenAt = far.time;
+    board->apply({far});
+    QCOMPARE(board->session(t.key()).lastEventAt, kNoon);
+    QCOMPARE(board->session(t.key()).stateEventAt, kNoon);
+    // Sent again later, as when the answer was lost.
+    board.setTime(kNoon + 1h);
+    board->apply({far});
+    QCOMPARE(board->session(t.key()).lastEventAt, kNoon);
+    board.reopen();
+    QCOMPARE(board->session(t.key()).lastEventAt, kNoon);
+    QCOMPARE(board.store().eventCount(), 2);
+
+    // The clock was put right: what comes then is the newest.
+    board->apply({t.turn(kNoon + 1h)});
+    QCOMPARE(board->session(t.key()).state, State::Working);
+    QCOMPARE(board->session(t.key()).lastEventAt, kNoon + 1h);
+}
+
+void BoardTest::keepsTheOrderOfAClockAhead()
+{
+    Script s(u"s1"_s);
+    TestBoard board;
+    // In one request and in the next, all in the same millisecond here.
+    board->apply({s.end(kNoon + 24h), s.start(kNoon + 25h), s.turn(kNoon + 26h)});
+    QCOMPARE(board->session(s.key()).state, State::Working);
+    board->apply({s.turnEnd(kNoon + 27h)});
+    QCOMPARE(board->session(s.key()).state, State::Ready);
+    board->apply({s.turn(kNoon + 28h)});
+    QCOMPARE(board->session(s.key()).state, State::Working);
+    QCOMPARE(board->session(s.key()).lastEventAt, kNoon + 4ms);
+    board.reopen();
+    QCOMPARE(board->session(s.key()).state, State::Working);
+}
+
 void BoardTest::lateEventsTakeTheirPlace()
 {
     Script s(u"s1"_s);
@@ -119,8 +243,9 @@ void BoardTest::lateEventsTakeTheirPlace()
     std::sort(events.begin(), events.end(),
               [](const Event &a, const Event &b) { return a.id > b.id; });
     TestBoard backwards;
+    backwards.setTime(kNoon + 48min);
     for (const Event &event : std::as_const(events)) {
-        backwards.setTime(backwards.time() + 5min); // the clocks run in between
+        backwards.setTime(backwards.time() + 1min); // the clocks run in between
         backwards->tick();
         backwards->apply({event});
     }
@@ -445,9 +570,9 @@ void BoardTest::tellsASessionsDays()
     Script s(u"s1"_s);
     TestBoard board;
     const Time midnight = kNoon + 12h;
+    board.setTime(midnight + 72h);
     board->apply({s.turn(midnight - 10min), s.tool(midnight), s.turnEnd(midnight + 5min),
                   s.end(midnight + 6min)});
-    board.setTime(midnight + 72h);
     const SessionHistory history = board->history(s.key(), {}, 100);
     QVERIFY(!history.startIsCut);
     QCOMPARE(history.page.entries.size(), 3);
@@ -460,6 +585,35 @@ void BoardTest::tellsASessionsDays()
     QVERIFY_THROWS_EXCEPTION(RequestError, board->history(u"claude:none"_s, {}, 10));
 }
 
+// A machine whose clock was decades behind, and a session that was left alone for a year.
+void BoardTest::looksOnlyAtDaysWithSomething()
+{
+    Script s(u"s1"_s);
+    Rules rules;
+    rules.keepEvents = 0ms;
+    TestBoard board(rules);
+    const Time old = timeFromText(u"1970-01-02T12:00:00Z");
+    board->apply({s.turn(old), s.turnEnd(old + 5min), s.turn(kNoon - 24h * 365),
+                  s.turnEnd(kNoon - 24h * 365 + 5min), s.turn(kNoon - 5min)});
+    const SessionHistory history = board->history(s.key(), {}, 100);
+    QCOMPARE(history.page.entries.size(), 5);
+    // Each time the days of a month after it, as it was idle on them.
+    QCOMPARE(history.days.size(), 1 + 2 * 32);
+    QCOMPARE(history.days.first().day, u"2026-12-18"_s);
+    QCOMPARE(history.days.first().times.worked, 5 * 60);
+    QCOMPARE(history.days.at(1).day, u"2026-01-18"_s);
+    QCOMPARE(history.days.at(32).day, u"2025-12-18"_s);
+    QCOMPARE(history.days.at(32).times.worked, 5 * 60);
+    QCOMPARE(history.days.last().day, u"1970-01-02"_s);
+
+    // Whatever was sent, there is an end.
+    QList<Event> events;
+    for (Time time = old; time < kNoon; time += 24h * 20)
+        events += {s.turn(time), s.turnEnd(time + 5min)};
+    board->apply(events);
+    QCOMPARE(board->history(s.key(), {}, 100).days.size(), 1000);
+}
+
 void BoardTest::digestsAnHour()
 {
     Script a(u"a"_s, u"example/tools"_s);
@@ -467,6 +621,7 @@ void BoardTest::digestsAnHour()
     Script c(u"c"_s);
     Script d(u"d"_s);
     TestBoard board;
+    board.setTime(kNoon + 65min);
     board->apply({a.turn(kNoon), a.summary(kNoon + 1min, u"Old"_s),
                   a.summary(kNoon + 2min, u"New"_s), a.turnEnd(kNoon + 10min), b.turn(kNoon),
                   b.summary(kNoon + 3min, u"Asking"_s), b.ask(kNoon + 5min, {}), c.turn(kNoon),
@@ -474,7 +629,6 @@ void BoardTest::digestsAnHour()
                   d.turn(kNoon + 30min),
                   // After the hour: it must not show in it.
                   b.tool(kNoon + 61min), a.summary(kNoon + 62min, u"Later"_s)});
-    board.setTime(kNoon + 65min);
     const HoursDay day = board->hours({});
     QCOMPARE(day.day, u"2026-12-18"_s);
     QCOMPARE(day.today, u"2026-12-18"_s);
@@ -548,8 +702,8 @@ void BoardTest::hoursFollowTheTimeZone()
     // 5 h 30 min east of UTC: its hours begin at the half hours of UTC.
     TestBoard board({}, QTimeZone::fromSecondsAheadOfUtc(5 * 3600 + 1800));
     const Time midnight = timeFromText(u"2026-12-18T18:30:00Z");
-    board->apply({s.turn(midnight - 10min), s.end(midnight + 10min)});
     board.setTime(midnight + 2h);
+    board->apply({s.turn(midnight - 10min), s.end(midnight + 10min)});
     const HoursDay today = board->hours({});
     QCOMPARE(today.day, u"2026-12-19"_s);
     QCOMPARE(today.firstDay, u"2026-12-18"_s);
@@ -569,6 +723,7 @@ void BoardTest::countsWhatAnHoursPanelAsks()
     Script leads(u"leads"_s);   // mostly coordinates a subagent
     Script summed(u"summed"_s); // barely works, and its summary changes
     TestBoard board;
+    board.setTime(day + 23h + 30min);
     board->apply(
         {done.turn(day + 9h), done.tool(day + 9h + 10min), done.turnEnd(day + 9h + 20min),
          asks.turn(day + 10h), asks.question(day + 10h + 10min, u"Which one?"_s),
@@ -577,7 +732,6 @@ void BoardTest::countsWhatAnHoursPanelAsks()
          leads.tool(day + 13h + 40min, u"x1"_s),
          leads.subagent(EventType::SubagentEnd, day + 13h + 50min, u"x1"_s), summed.turn(day + 15h),
          summed.turnEnd(day + 15h + 30s), summed.summary(day + 15h + 20min, u"Renamed a file"_s)});
-    board.setTime(day + 23h + 30min);
 
     const auto starts = [&](const HoursDay &hours) {
         QList<int> found;
@@ -838,10 +992,10 @@ void BoardTest::prunesWithoutChangingTheSessions()
     Event titled = s.turn(kNoon + 1min);
     titled.title = u"Add a cart"_s;
     titled.titleSource = TitleSource::Prompt;
+    board.setTime(kNoon + 25h);
     board->apply({s.start(kNoon), titled, s.ask(kNoon + 2min, u"Which one?"_s),
                   s.summary(kNoon + 3min, u"Adding a cart"_s), s.turn(kNoon + 20h),
                   s.ask(kNoon + 21h, u"And now?"_s), open.ask(kNoon, u"Still?"_s)});
-    board.setTime(kNoon + 25h);
     const QList<Session> before = board->sessions(true);
     while (board->prune()) {
     }

@@ -2,7 +2,10 @@
 
 #include "ui/data/Texts.h"
 
+#include <QSet>
+
 #include <algorithm>
+#include <utility>
 
 namespace highraven
 {
@@ -48,21 +51,19 @@ QString labelOf(const SessionField &field)
 
 constexpr int kFieldGap = 4;
 
-// The width that the first `count` of them may have so that all fit: only the long ones are cut.
-int widestField(const RowLine &line, const std::vector<SessionField> &fields, int count)
+// The width that each may have so that all fit in the room: only the long ones are cut.
+int widestOf(std::vector<int> widths, int room, int gap)
 {
-    std::vector<int> widths;
-    for (int i = 0; i < count; ++i)
-        widths.push_back(line.pillWidth(labelOf(fields[size_t(i)])));
     std::ranges::sort(widths);
-    int left = line.room() - (count - 1) * kFieldGap;
+    const int count = int(widths.size());
+    int left = room - (count - 1) * gap;
     for (int i = 0; i < count; ++i) {
         const int share = left / (count - i);
         if (widths[size_t(i)] > share)
             return share;
         left -= widths[size_t(i)];
     }
-    return line.room(); // nothing is cut
+    return room; // nothing is cut
 }
 
 } // namespace
@@ -98,8 +99,12 @@ int FieldPills::width(const RowLine &line, const std::vector<SessionField> &fiel
 
 void FieldPills::add(RowLine &line, const std::vector<SessionField> &fields)
 {
+    std::vector<int> widths;
+    for (const SessionField &field : fields)
+        widths.push_back(line.pillWidth(labelOf(field)));
     for (int count = int(fields.size()); count > 0; --count) {
-        const int widest = widestField(line, fields, count);
+        widths.resize(size_t(count));
+        const int widest = widestOf(widths, line.room(), kFieldGap);
         if (widest < line.leastPillWidth() && count > 1)
             continue;
         for (int i = 0; i < count; ++i) {
@@ -116,6 +121,72 @@ void FieldPills::add(RowLine &line, const std::vector<SessionField> &fields)
             }
         }
         return;
+    }
+}
+
+std::vector<FieldPills::Column> FieldPills::columnsOf(const RowLine &line,
+                                                      const std::vector<SessionRow> &rows)
+{
+    std::vector<Column> columns;
+    // In the order of SessionRow::fields.
+    for (const GroupLevel level :
+         {GroupLevel::Agent, GroupLevel::Project, GroupLevel::Machine, GroupLevel::Account}) {
+        QSet<QString> measured; // a long list has few names
+        int width = 0;
+        for (const SessionRow &row : rows) {
+            for (const SessionField &field : row.fields) {
+                if (field.level != level || measured.contains(field.text))
+                    continue;
+                measured.insert(field.text);
+                width = std::max(width, line.pillWidth(labelOf(field)));
+            }
+        }
+        if (width > 0)
+            columns.push_back({level, width});
+    }
+    return columns;
+}
+
+int FieldPills::width(const std::vector<Column> &columns)
+{
+    int total = 0;
+    for (const Column &column : columns)
+        total += column.width + RowLine::kGap;
+    return columns.empty() ? 0 : total - RowLine::kGap;
+}
+
+std::vector<FieldPills::Column> FieldPills::fitted(const RowLine &line, std::vector<Column> columns,
+                                                   int room)
+{
+    while (!columns.empty()) {
+        std::vector<int> widths;
+        for (const Column &column : columns)
+            widths.push_back(column.width);
+        const int widest = widestOf(std::move(widths), room, RowLine::kGap);
+        if (widest < line.leastPillWidth() && columns.size() > 1) {
+            columns.pop_back();
+            continue;
+        }
+        for (Column &column : columns)
+            column.width = std::min(column.width, widest);
+        break;
+    }
+    return columns;
+}
+
+void FieldPills::addInColumns(RowLine &line, const std::vector<SessionField> &fields,
+                              const std::vector<Column> &columns)
+{
+    for (auto column = columns.rbegin(); column != columns.rend(); ++column) {
+        const auto field = std::ranges::find(fields, column->level, &SessionField::level);
+        if (field == fields.end()) {
+            line.reserve(column->width + RowLine::kGap);
+            continue;
+        }
+        const FieldLook look = lookOf(*field);
+        if (RowPart *pill =
+                line.pillInColumn(labelOf(*field), look.icon, look.colour, column->width))
+            pill->toolTip = look.toolTip;
     }
 }
 

@@ -12,6 +12,7 @@
 #include "watcher/AccountIds.h"
 #include "watcher/AgentSetup.h"
 #include "watcher/BrokenTurns.h"
+#include "watcher/Endpoint.h"
 #include "watcher/Liveness.h"
 #include "watcher/Log.h"
 #include "watcher/Outbox.h"
@@ -77,7 +78,7 @@ InstanceLock::Result Watcher::start()
     if (result != InstanceLock::Result::Taken)
         return result;
     m_logging = logToFile(m_paths.dataFolder(App::Watcher) + u"/watcher.log"_s) || m_logging;
-    if (startWork())
+    if (Endpoint::forgetPort(m_paths, &m_error) && startWork())
         return result;
     qCWarning(watcherLog).noquote() << "cannot start:" << m_error;
     m_channel.reset();
