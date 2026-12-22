@@ -1248,6 +1248,19 @@ void ProgramTraysTest::makesThisThePrimary()
     QTRY_VERIFY(question() && question()->isVisible());
     part<QPushButton>(question(), "makePrimaryYes")->click();
 
+    // This computer's own dashboard follows it. Read before anything waits: Watcher tries the move
+    // once the new primary answers, which refuses it here, and a move that is refused leaves the
+    // list.
+    QString listError;
+    const auto list = PairedList(*m_paths).load(&listError);
+    QVERIFY2(list && !list->collectors.isEmpty(), qPrintable(listError));
+    QVERIFY(list->collectors.first().isLocal);
+    QVERIFY(list->find(known->id)); // the old one stays, until the move is made
+    // The click was this computer's yes to the move.
+    QCOMPARE(list->moving.size(), 1);
+    QVERIFY(list->moving.first().from == known->id);
+    QVERIFY(list->moving.first().to == list->collectors.first().id);
+
     // The primary now, which starts again, and whose settings are changed here.
     QCOMPARE(collector.role(), CollectorRole::Primary);
     QVERIFY(!makePrimary->isVisible());
@@ -1273,16 +1286,6 @@ void ProgramTraysTest::makesThisThePrimary()
     QCOMPARE(settings["rules"_L1]["stuck"_L1].toString(), u"2h"_s);
     QCOMPARE(settings["categories"_L1]["categories"_L1].toArray().size(), 1); // kept
     QVERIFY(file()["replaces"_L1]["fingerprint"_L1].toString() == known->id.toString());
-    // This computer's own dashboard follows it.
-    QString listError;
-    const auto list = PairedList(*m_paths).load(&listError);
-    QVERIFY2(list && !list->collectors.isEmpty(), qPrintable(listError));
-    QVERIFY(list->collectors.first().isLocal);
-    QVERIFY(list->find(known->id)); // the old one stays, until the move is made
-    // The click was this computer's yes to the move.
-    QCOMPARE(list->moving.size(), 1);
-    QVERIFY(list->moving.first().from == known->id);
-    QVERIFY(list->moving.first().to == list->collectors.first().id);
     dialog.reset();
     collector.stopNow();
 }
