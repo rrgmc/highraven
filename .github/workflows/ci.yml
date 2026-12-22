@@ -1,10 +1,13 @@
 # Managed by personal-rules (v0.22.0); /personal-rules:check compares it with the template.
 name: CI
 
-# Pull request runs are titled "PR #<number>: <title>"; an empty run-name keeps GitHub's default.
+# Pull request runs are titled "PR #<number>: <title>", and the merge queue's "Merge queue: " and the
+# message of the merge, which names the pull request; an empty run-name keeps GitHub's default.
 run-name: >-
   ${{ github.event_name == 'pull_request'
   && format('PR #{0}: {1}', github.event.pull_request.number, github.event.pull_request.title)
+  || github.event_name == 'merge_group'
+  && format('Merge queue: {0}', github.event.merge_group.head_commit.message)
   || (github.event_name == 'schedule' || inputs.refresh) && 'Cache refresh'
   || '' }}
 
