@@ -30,6 +30,12 @@ constexpr int kPruneSessions = 20;
 constexpr auto kNoticesFor = 1h;
 // A status is news only when the session, or what a forge said of it, is no older than this.
 constexpr auto kFreshStatus = 30min;
+// How far an event's time may be ahead of the clock here. Further, its machine's clock is wrong.
+constexpr auto kClockAhead = 10min;
+// A session that said nothing for longer than this did nothing on the days after it either.
+constexpr std::chrono::days kQuietDays{31};
+// How many days a session's history gives at most, the newest ones.
+constexpr qsizetype kMaxHistoryDays = 1000;
 
 // For new categories, in this order.
 constexpr QLatin1StringView kColours[] = {
@@ -238,7 +244,9 @@ void Board::apply(const QList<Event> &events, bool isFromOtherComputer)
     {
         Store::Transaction transaction(m_store);
         QSet<QString> known;
-        for (const Event &event : events) {
+        const Time time = now();
+        for (const Event &sent : events) {
+            const Event event = dated(sent, time);
             // The log has forgotten that time, and with it whether it ever had this event.
             if (event.time < m_logStart)
                 continue;
@@ -306,6 +314,29 @@ void Board::apply(const QList<Event> &events, bool isFromOtherComputer)
     }
     emit sessionsChanged(changed);
     emit activityChanged();
+}
+
+// The event as it is logged. One from a clock that is far ahead counts with the time it arrived, or
+// it would stay the newest for as long as the clock was wrong. It is logged so, and an event is
+// logged once, so the time stays when the same event is sent again.
+Event Board::dated(Event event, Time now)
+{
+    const Time latest = now + kClockAhead;
+    if (event.time > latest) {
+        // They come in the order in which they happened, which one time for all would lose.
+        const bool isRightAfter = m_lastArrival >= now && m_lastArrival - now < 1min;
+        m_lastArrival = isRightAfter ? m_lastArrival + 1ms : now;
+        event.time = m_lastArrival;
+    }
+    if (event.lastSeenAt > latest)
+        event.lastSeenAt = event.time;
+    if (event.repos) {
+        for (Repo &repo : *event.repos) {
+            if (repo.touchedAt > latest)
+                repo.touchedAt = event.time;
+        }
+    }
+    return event;
 }
 
 void Board::endCiWait(const QString &sessionId, const QString &waitPr, const QString &reason)
@@ -1114,8 +1145,15 @@ SessionHistory Board::history(const QString &sessionId, const QString &before, i
     history.page = pageOf(places, before, limit);
     const Time start = found.timeline.session().startedAt;
     history.startIsCut = isSet(start) && start < m_logStart;
-    if (const Time first = found.timeline.firstKnown(); isSet(first)) {
-        for (QDate day = dateOf(time); day >= dateOf(first); day = day.addDays(-1)) {
+    // Only the days that can have something, from the newest: the clock of a machine can have been
+    // decades behind, and the log can be kept forever.
+    QDate looked = dateOf(time).addDays(1); // the last day that was looked at
+    const std::vector<SessionTimeline::Span> spans = found.timeline.activeSpans(time, kQuietDays);
+    for (auto span = spans.rbegin(); span != spans.rend(); ++span) {
+        const QDate first = dateOf(span->from);
+        for (QDate day = std::min(dateOf(span->to), looked.addDays(-1));
+             day >= first && history.days.size() < kMaxHistoryDays; day = day.addDays(-1)) {
+            looked = day;
             const WorkTimes times =
                 found.timeline.timesIn(dayStart(day), qMin(dayStart(day.addDays(1)), time));
             if (!times.isEmpty())

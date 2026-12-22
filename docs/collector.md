@@ -56,6 +56,10 @@ A queue can deliver an event after 30 days. The log keeps 35, so:
 
 An event older than the log (a queue from a machine with a wrong clock, or a shorter `keep_events`) is accepted and changes nothing: its session's base may already hold it. Keep `keep_events` above 30 days.
 
+**An event from the future** counts with the time it arrived. That is one more than 10 minutes ahead of the collector's clock, so its machine's clock is wrong, and with its own time it would be the session's newest for as long as that was so. Several of them keep their order, a millisecond apart. The log holds that time, so the event keeps it when it is sent again.
+
+**A session's days** in its history are those on which it did something, and up to 31 days after its last event before them, as it was idle or waiting then: at most the newest 1000. So an event from a clock that was decades behind costs nothing.
+
 ## Categories
 
 My own labels, such as "client work" or "side projects". Claude never sees them.

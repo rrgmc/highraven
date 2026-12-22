@@ -74,7 +74,8 @@ public:
     void setRules(const Rules &rules, const NoticeRules &notices);
 
     // Logs the events and puts each in its place, all in one transaction. An event that is there
-    // already, or older than the log, changes nothing. `isFromOtherComputer` when they came with
+    // already, or older than the log, changes nothing. One that is more than ten minutes ahead of
+    // the clock here counts with the time it arrived. `isFromOtherComputer` when they came with
     // the token of another computer than the collector's own: a secondary never sends or takes the
     // marks of their sessions (docs/one-app.md, "A secondary for other computers").
     void apply(const QList<Event> &events, bool isFromOtherComputer = false);
@@ -252,6 +253,7 @@ private:
     Member &member(const QString &id);
     void load();
     SessionTimeline rebuilt(const QString &id) const;
+    Event dated(Event event, Time now);
     void settle(Time now);
     void archiveWhatIsDue(Time now);
     void tellWhatIsDue(Time now);
@@ -306,7 +308,8 @@ private:
     QHash<QString, QString> m_accountNames; // by ID
     Time m_logStart{};
     Time m_currentHour{};
-    Time m_settledAt{}; // the last settle()
+    Time m_settledAt{};   // the last settle()
+    Time m_lastArrival{}; // the last time that dated() gave in place of an event's own
 };
 
 } // namespace highraven

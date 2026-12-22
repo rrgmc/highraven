@@ -1,1 +1,2 @@
 - One odd event could keep the collector from taking anything more of a session until it was started again. It no longer can, and a collector that was left like this recovers.
+- An event of a computer whose clock is more than 10 minutes ahead counts with the time it arrived, so its session no longer stays at the top for as long as the clock was wrong. One from a clock that is years behind no longer slows down a session's history.
