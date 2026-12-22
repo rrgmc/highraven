@@ -149,13 +149,13 @@ The menu has **Archive** and **Category**, the two [changes a viewer may make](#
 
 The desktop finds collectors by [UDP broadcast](collector.md#discovery). On iOS that needs an entitlement that Apple grants on request, so neither app uses it.
 
-1. **Pair a machine…** on the primary also shows a QR code while pairing is open. `highraven-collector pair` draws it in the terminal.
+1. **Pair a machine…** on the primary also shows a QR code while pairing is open and no machine asks. `highraven-collector pair` draws it in the terminal. Both are built.
 2. The app scans it, and now knows the collector's addresses, port, name and fingerprint. It accepts only that key, from the first connection on.
 3. Both show the same six digits. **Allow** there and **They match** here finish it, with the [messages of today](protocol.md#the-messages).
 
 - **The code holds no secret.** A photo of it lets nobody in: pairing must be open, and the collector's user must say yes.
 - **The digits stay.** The code proves the collector to the phone. The digits prove the phone to the collector's user, or someone else on the network could ask at that moment and be allowed by mistake.
-- The code is a link, `highraven:pair?…`, so the phone's own camera can open the app with it.
+- The code is a link, [`highraven:pair?…`](protocol.md#the-pairing-link), so the phone's own camera can open the app with it.
 - **A collector with a new address** is found by scanning its code again: the app knows the fingerprint, and only takes the new address. A fixed address, or a name in the network's DNS, avoids that. A `.local` name does not: an Android phone [did not resolve it](platforms.md#android), so the code carries addresses.
 - **Without a camera, or from a container** that does not know its address outside, the address is typed. Then the digits prove both sides, as between two computers.
 
@@ -212,25 +212,18 @@ A setting in the app, off at first. A foreground service keeps [a stream of the 
 
 ### ntfy
 
-The way to notify an iPhone or iPad whose app is closed. It stays [as it is](collector.md#ntfy): sent by the collector, off until an address is set, and never with the question. One thing is added: the link `highraven:session/<id>` in `click`, so a tap opens the session in our app. When the shown collector does not know the session, the app says so and names the collector.
+The way to notify an iPhone or iPad whose app is closed. It stays [as it is](collector.md#ntfy): sent by the collector, off until an address is set, and never with the question. It has the link `highraven:session/<id>` in `click` (built), so a tap opens the session in our app, but only while a viewer is paired with the collector: without the app, a tap opens ntfy as before. The ID is percent-encoded but for its `:`. When the shown collector does not know the session, the app says so and names the collector.
 
 - **An ntfy server of one's own needs ntfy.sh** to wake an iPhone or iPad at once (`upstream-base-url`). What goes there is a request to look, with the message's ID and no text. Without it, notices can come hours late. The install steps have to say so.
 - A phone with both the service and ntfy gets each notice twice. Set up one of them.
 
 ### Only when away
 
-`"phones"` in the `notify` part of the collector's `config.json`, for the viewers and ntfy together: `"always"`, the default, or `"away"`.
+Built, and described in [collector.md](collector.md#phones-only-when-away): `"phones"` in the `notify` part of the collector's `config.json`, `"always"` or `"away"`, for the viewers and ntfy together. With `away` they get a notice only when no computer was used in the last 5 minutes. For the app:
 
-With `away`, a notice goes to them only when no computer was used in the last **5 minutes** (`"away_after"`). The collector learns that from the [claims](protocol.md#claiming-a-notice) that the computers send for the notice, so they report nothing more than today:
-
-- It waits for the claims' decision, then sends when the latest input is older than the limit.
-- **With no claim within 5 s it sends:** no computer is on, or none follows this collector. It also sends when no computer can tell when it was used. Better twice than never.
-- It looks once. Whoever leaves the desk just after a notice does not get it on the phone.
-- What was held back is marked so, and a viewer that connects later does not get it either.
-- **A viewer's stream stops at the first notice that is not decided,** so that notices keep the order of their IDs and `Last-Event-ID` skips none. A restart of the collector before the decision sends it.
-- A computer whose notifications are off, or that shows every notice whether or not it is in use, sends no claim, so it is not seen either.
-- It needs `"computers": "in_use"`, the default, as there are no claims without it. With `"all"`, the collector refuses `away` at start, and says why.
-- A computer that follows another collector is not seen, so its user counts as away.
+- **A notice can come up to 6.5 s later** than on the computers, and the session's change comes before it.
+- **It shows what it gets,** and need not know the setting: what was held back never comes, also not after a lost connection.
+- `Last-Event-ID` is [safe as it is](protocol.md#the-live-stream), also from the `reset`.
 
 ### Push of our own
 
@@ -273,9 +266,9 @@ Throwaway apps in `probes/v0`, on the real devices, against a real collector. Mo
 ### V1 Primary
 
 1. **The viewer** (built): `kind` in pairing, `viewer_token`, its right in `Access` and in the table of routes, `?only=notices`, the machine's kind in the database and in **Paired machines…**, and its place outside the lists for a new primary. `tst_api` goes through every request with this token too.
-2. **The QR code** in the pairing dialog and in the terminal of `pair`, with a small library for it (MIT, its license in `licenses/`). It names the addresses that the collector listens on.
-3. **[Only when away](#only-when-away)** for viewers and ntfy, and the link in ntfy's `click`.
-4. **The shared cases** in `tests/cases`, taken from what the C++ does today: reading a session, filter, groups and order, the status and what depends on me, the short texts, which links may be opened, and the pairing number. The C++ tests run them. **Built:** seven files, whose format and rules are in [their README](../tests/cases/README.md).
+2. **The QR code** (built) in the pairing dialog and in the terminal of `pair`, with a small library for it (MIT, its license in `licenses/`). It holds [a link](protocol.md#the-pairing-link) with the addresses at which another device reaches the collector.
+3. **[Only when away](#only-when-away)** (built) for viewers and ntfy, and the link in ntfy's `click`.
+4. **The shared cases** in `tests/cases`, taken from what the C++ does today: reading a session, filter, groups and order, the status and what depends on me, the short texts, which links may be opened, and the pairing number. The C++ tests run them. **Built:** their format and rules are in [their README](../tests/cases/README.md).
 
 Done when a test client pairs as a viewer and is refused everything in the right column [above](#what-a-viewer-may-do); when a notice reaches it only while no computer is in use; and when a wrong case fails the C++ tests.
 

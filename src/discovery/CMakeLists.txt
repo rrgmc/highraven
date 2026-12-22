@@ -4,5 +4,6 @@ highraven_add_library(highraven_discovery
     DiscoveryMessage.cpp DiscoveryMessage.h
     DiscoveryResponder.cpp DiscoveryResponder.h
     DiscoveryScope.cpp DiscoveryScope.h
-    LocalNetworks.cpp LocalNetworks.h)
+    LocalNetworks.cpp LocalNetworks.h
+    OwnAddresses.cpp OwnAddresses.h)
 target_link_libraries(highraven_discovery PUBLIC highraven_secure Qt6::Network)

@@ -14,6 +14,8 @@ using namespace std::chrono_literals;
 namespace
 {
 
+using Tap = Ntfy::Tap;
+
 // Takes what is posted, and answers with `status`, or with nothing when that is 0.
 class FakeNtfy : public QTcpServer
 {
@@ -91,6 +93,7 @@ class NtfyTest : public QObject
 private slots:
     void publishes();
     void neverSendsTheQuestion();
+    void linksToTheSession();
     void goesOnAfterAFailure();
     void givesUpOnOneThatDoesNotAnswer();
     void sendsOneAtATime();
@@ -105,7 +108,7 @@ void NtfyTest::publishes()
     FakeNtfy server;
     Ntfy ntfy(server.address(u"tk_example"_s), 5s);
     QSignalSpy done(&ntfy, &Ntfy::done);
-    ntfy.send(aNotice(1));
+    ntfy.send(aNotice(1), Tap::OpensNtfy);
     QVERIFY(testing::waitForSignal(done));
     QCOMPARE(done.first(), QVariantList({1, true}));
     QVERIFY(server.heads.first().startsWith("POST / HTTP/1.1"));
@@ -118,15 +121,34 @@ void NtfyTest::publishes()
 
     Notice merged = aNotice(2);
     merged.kind = u"pr_merged"_s;
-    ntfy.send(merged);
+    ntfy.send(merged, Tap::OpensNtfy);
     QVERIFY(testing::waitForSignal(done));
     QCOMPARE(server.bodies.last()["priority"_L1].toInt(), 3);
 }
 
 void NtfyTest::neverSendsTheQuestion()
 {
-    const QByteArray sent = QJsonDocument(Ntfy::message(aNotice(1), u"t"_s)).toJson();
+    const QByteArray sent =
+        QJsonDocument(Ntfy::message(aNotice(1), u"t"_s, Tap::OpensTheSession)).toJson();
     QVERIFY2(!sent.contains("password"), sent);
+}
+
+// The one thing that it adds to what is sent without the app.
+void NtfyTest::linksToTheSession()
+{
+    Notice notice = aNotice(1);
+    notice.sessionId = u"claude:0a1b-2c3d"_s;
+    const QJsonObject without = Ntfy::message(notice, u"t"_s, Tap::OpensNtfy);
+    QCOMPARE(QStringList(without.keys()),
+             (QStringList{u"message"_s, u"priority"_s, u"tags"_s, u"title"_s, u"topic"_s}));
+    QJsonObject message = Ntfy::message(notice, u"t"_s, Tap::OpensTheSession);
+    QCOMPARE(message.take("click"_L1).toString(), u"highraven:session/claude:0a1b-2c3d"_s);
+    QCOMPARE(message, without);
+    notice.sessionId = u"claude:a b?c"_s; // and is a link whatever the agent calls it
+    QCOMPARE(Ntfy::message(notice, u"t"_s, Tap::OpensTheSession)["click"_L1].toString(),
+             u"highraven:session/claude:a%20b%3Fc"_s);
+    notice.sessionId.clear(); // not about one session
+    QCOMPARE(Ntfy::message(notice, u"t"_s, Tap::OpensTheSession), without);
 }
 
 void NtfyTest::goesOnAfterAFailure()
@@ -136,11 +158,11 @@ void NtfyTest::goesOnAfterAFailure()
     Ntfy ntfy(server.address(), 5s);
     QSignalSpy done(&ntfy, &Ntfy::done);
     QTest::ignoreMessage(QtWarningMsg, "ntfy: notice 1 did not arrive: status 500");
-    ntfy.send(aNotice(1));
+    ntfy.send(aNotice(1), Tap::OpensNtfy);
     QVERIFY(testing::waitForSignal(done));
     QCOMPARE(done.last(), QVariantList({1, false}));
     server.status = 200;
-    ntfy.send(aNotice(2));
+    ntfy.send(aNotice(2), Tap::OpensNtfy);
     QVERIFY(testing::waitForSignal(done));
     QCOMPARE(done.last(), QVariantList({2, true}));
     QCOMPARE(server.bodies.size(), 2); // the first was not tried again
@@ -153,7 +175,7 @@ void NtfyTest::givesUpOnOneThatDoesNotAnswer()
     Ntfy ntfy(server.address(), 100ms);
     QSignalSpy done(&ntfy, &Ntfy::done);
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"ntfy: notice 1 did not arrive: .+"_s));
-    ntfy.send(aNotice(1));
+    ntfy.send(aNotice(1), Tap::OpensNtfy);
     QVERIFY(testing::waitForSignal(done));
     QCOMPARE(done.last(), QVariantList({1, false}));
 }
@@ -164,13 +186,13 @@ void NtfyTest::sendsOneAtATime()
     server.status = 0; // the first stays under way
     Ntfy ntfy(server.address(), 30s);
     QSignalSpy done(&ntfy, &Ntfy::done);
-    ntfy.send(aNotice(1));
+    ntfy.send(aNotice(1), Tap::OpensNtfy);
     QTRY_COMPARE(server.bodies.size(), 1);
     for (int id = 2; id <= 65; ++id)
-        ntfy.send(aNotice(id));
+        ntfy.send(aNotice(id), Tap::OpensNtfy);
     QCOMPARE(done.count(), 0);
     QTest::ignoreMessage(QtWarningMsg, "ntfy: too many notices wait, so the oldest is dropped");
-    ntfy.send(aNotice(66));
+    ntfy.send(aNotice(66), Tap::OpensNtfy);
     QCOMPARE(done.last(), QVariantList({2, false}));
     QCOMPARE(server.bodies.size(), 1);
 }

@@ -34,6 +34,7 @@ private slots:
     void upgradesAnOlderDatabase();
     void givesOldMarksATime();
     void takesOldMachinesForMachines();
+    void sendsOldNoticesToPhones();
     void keepsWhatTheForgesSaid();
 
 private:
@@ -315,6 +316,41 @@ void StoreTest::takesOldMachinesForMachines()
     phone.viewerToken = TokenHash::of("v3");
     QVERIFY_THROWS_EXCEPTION(StoreError, machines.add(phone));
     QVERIFY_THROWS_EXCEPTION(StoreError, machines.add({0, u"no tokens"_s, {}, {}}));
+}
+
+// The migration to version 13: every notice of before went to the phones.
+void StoreTest::sendsOldNoticesToPhones()
+{
+    for (const QStringList &step : migrations().first(12)) {
+        for (const QString &statement : step)
+            run(statement);
+    }
+    run(u"PRAGMA user_version = 12"_s);
+    run(u"INSERT INTO notices (time, payload) VALUES ('%1', '{\"kind\": \"needs_input\"}')"_s.arg(
+        timeToText(kNoon)));
+    for (int opened = 0; opened < 2; ++opened) {
+        const Store store(file());
+        QCOMPARE(store.phoneNoticesAfter(0, kNoon).size(), 1);
+        QCOMPARE(store.phoneNoticesAfter(0, kNoon), store.noticesAfter(0, kNoon));
+        QVERIFY(store.undecidedForPhones().isEmpty());
+    }
+    // What is decided stays so.
+    Notice notice;
+    notice.kind = u"needs_input"_s;
+    notice.time = kNoon;
+    {
+        Store store(file());
+        QCOMPARE(store.addNotice(notice, true), 2);
+        QCOMPARE(store.addNotice(notice, true), 3);
+        store.decidePhones(1, false); // it was sent
+        store.decidePhones(2, false);
+        store.decidePhones(2, true);
+    }
+    const Store store(file());
+    QCOMPARE(store.phoneNoticesAfter(0, kNoon).size(), 1);
+    QCOMPARE(store.phoneNoticesAfter(0, kNoon).first().id, 1);
+    QCOMPARE(store.undecidedForPhones(), QList<qint64>{3});
+    QCOMPARE(store.noticesAfter(0, kNoon).size(), 3);
 }
 
 void StoreTest::keepsWhatTheForgesSaid()

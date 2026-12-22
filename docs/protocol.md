@@ -323,7 +323,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET /machines` | the paired machines and viewers: `{"machines": [{"id", "name", "kind", "local", "you", "paired_at", "last_heard", "secondary", "step_down", "took_place_at"}]}`, where `kind` is `viewer` for [a phone or tablet](#a-viewers-token) and left out for a computer, `you` marks the one that asks, `secondary` is `asked` or `allowed` for [a secondary](#a-secondarys-token), and `step_down` is `asked` or `took_place` for one that asks this collector to [step down](#stepping-down), with `took_place_at` for the second. On a collector that [took another's place](#a-computer-moving), also `"waiting": [{"id", "name", "from"}]`: that one's machines that have not moved here yet |
 | `DELETE /machines/{id}` | revoke one. With `this` in place of the ID, the one that asks: what a machine sends when its user takes the collector off the list. That is all a viewer may remove |
 | `DELETE /machines/waiting/{id}` | forget one that has not moved here, so that it cannot any more |
-| `GET`, `POST`, `DELETE /pairing`, `PUT /pairing/{id}` | pairing, from the collector's own user: look, open, close, and `{"allow": true}` for the request with that ID, with `"secondary": true` for the tick of [a secondary](#a-secondarys-token). Each answers with the state: whether it is open, for how long, why not, and the machine that asks with its number, `"kind": "viewer"` for a phone or tablet, and `secondary` when it asks to work as one |
+| `GET`, `POST`, `DELETE /pairing`, `PUT /pairing/{id}` | pairing, from the collector's own user: look, open, close, and `{"allow": true}` for the request with that ID, with `"secondary": true` for the tick of [a secondary](#a-secondarys-token). Each answers with the state: whether it is open, for how long, why not, and the machine that asks with its number, `"kind": "viewer"` for a phone or tablet, and `secondary` when it asks to work as one. While it is open, also `link`, [what a phone or tablet scans](#the-pairing-link), unless the collector knows no address for it |
 | `POST`, `DELETE /machines/this/secondary` | [a secondary](#a-secondarys-token), from the machine: ask for its collector's token, or give it up |
 | `PUT /machines/this/collector` | [a secondary's collector names itself](#what-the-old-primary-prepares), with its token: `{"name", "fingerprint"}` |
 | `PUT /machines/{id}/secondary` | `{"allow": true}` or `false`, from the collector's own user: [let the machine work as a secondary](#a-secondarys-token), or take it back. 409 for a viewer |
@@ -440,7 +440,8 @@ What a collector's settings window changes, through the API as every program bes
   "categories": { … },             // as GET /categories gives them, with the projects' defaults
   "accounts": [{"id": "0a1b", "name": "work"}], // the names given to accounts
   "rules": {"stuck": "20m", …},    // every one, as config.json names them
-  "notify": {"needs_input": true, …, "after": "1m", "computers": "in_use"}, // every one
+  "notify": {"needs_input": true, …, "after": "1m", "computers": "in_use",
+             "phones": "always", "away_after": "5m"}, // every one
   "ntfy": {"address": "http://ntfy.example/topic", "has_token": true}
 }
 ```
@@ -454,7 +455,7 @@ What a collector's settings window changes, through the API as every program bes
 `PUT /settings` changes `rules`, `notify` and `ntfy`, which count at once, and answers as `GET` does:
 
 - **Each holds only what changes:** `{"rules": {"stuck": "1h"}}` leaves the other rules as they are. A change to what is there already changes nothing, not even the revision.
-- **Anything else is refused** with 400, the categories and the names of accounts too, which keep their own requests. So is a wrong name or value, and then nothing has changed.
+- **Anything else is refused** with 400, the categories and the names of accounts too, which keep their own requests. So is a wrong name or value, and then nothing has changed. So are `"phones": "away"` and `"computers": "all"` [together](collector.md#phones-only-when-away), whichever of them the request changes.
 - **`ntfy` takes only [the owner's token](#the-collectors-own-machine).** Where it sends is what leaves the network, so the UI's token of a paired machine gets 403 for a request that holds it, and nothing of that request changes.
 - **ntfy's `token` stays when it is left out,** except for an address on another server: then it has to come again, or `""` for none.
 - 409 stands for a `config.json` with a mistake in it, which is left as it is, and `read_only` for `rules` or `notify` on a secondary, with or without `ntfy`.
@@ -565,7 +566,7 @@ A **viewer** is a phone or tablet ([mobile.md](mobile.md)): it shows the board a
 **Every other request is answered 403 `forbidden`**, but `/healthz` and `/pair`, which need no token, and `POST /move`, for which its token is no proof. So it sends no events, claims no notice, sees and changes no settings, and neither sees, pairs nor removes other machines.
 
 - **It is a right of its own** (`view` in `Access`), not everything with exceptions: a new request is closed to viewers until the table of requests opens it.
-- **It never claims,** so it is never [the computer in use](collector.md#the-computer-in-use). It shows each notice that it gets, also one with `"claim": true`.
+- **It never claims,** so it is never [the computer in use](collector.md#the-computer-in-use). It shows each notice that it gets, also one with `"claim": true`. With [`"phones": "away"`](collector.md#phones-only-when-away) it gets only those that came while no computer was in use.
 - **It is no computer to move:** it is not in [the list of machines](#what-the-old-primary-prepares) that a secondary gets, and so in none of those that have not moved yet. Pairing or removing one leaves the revision of the lists as it is. It cannot be [a secondary](#a-secondarys-token) either: `secondary` in its `start` means nothing, and allowing it later is answered 409.
 - **When its collector is not the one any more,** it hears what a machine hears: 401 `moved` with the new primary, on the stream too, and it pairs again there, as it has no events to lose; 401 `removed`; and 503 `others_off` from [a secondary](one-app.md#a-secondary-for-other-computers) that takes no other computers for now, since a viewer never is the secondary's own computer.
 
@@ -589,6 +590,7 @@ Its rules:
 - Asking again is harmless. The first claim of a machine counts, and the winner gets its yes as often as it asks.
 - Only for a notice of the last hour. Another one is answered 404.
 - It takes the token of a machine, since the collector must know who asks.
+- The claims also say whether [phones get the notice](collector.md#phones-only-when-away), which changes nothing of the answers.
 
 ### Errors
 
@@ -641,6 +643,7 @@ Its rules:
 - **Send a comment line every 25 s,** so proxies keep a quiet stream open, and no write timeout on the server may cut the stream.
 - **Shutting down ends every stream first,** or the server waits for clients that never leave.
 - **Notices carry IDs.** A client that reconnects with `Last-Event-ID` gets the notices it missed, for at most the last hour. Without one, it starts at the newest. IDs are never used again, even after old notices are deleted.
+- **To a viewer, notices come once they are decided.** With [`"phones": "away"`](collector.md#phones-only-when-away) its stream, whole or with `?only=notices`, stops at the first notice that is not decided, so that the notices keep the order of their IDs and `Last-Event-ID` skips none. Everything else goes on meanwhile. One that was held back never comes, whatever `Last-Event-ID` says. Without a `Last-Event-ID` it starts before the first undecided one: the `id` of its `reset` is never that of a notice that it could still get.
 
 ### Following
 
@@ -742,6 +745,40 @@ The watcher and the UI pair with the collector beside them without any step. Eac
 - **It is one machine for the collector,** however often it pairs: a new `local` takes the place of the last one. The watcher and the UI look in [the list they share](design.md#pairing-a-machine) first, and only one at a time may pair.
 - **The owner's token** is made from the same secret. It opens everything, from loopback only, and is how `status`, `pair`, `machines` and the UI beside the collector open pairing. It changes with each start.
 - A file that others can open is not used.
+
+### The pairing link
+
+What the QR code of a collector says to a [phone or tablet](mobile.md#pairing): where the collector is, and which key it has. **It holds no secret.** The code is `PairingLink` in `src/secure`, and `addressesForOthers()` in `src/discovery` chooses the addresses.
+
+```
+highraven:pair?v=1&host=192.0.2.10,198.51.100.4&port=47611&name=Home&key=00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff
+```
+
+| Key | |
+|---|---|
+| `v` | the version of this format, 1 |
+| `host` | one to eight addresses with commas between them, **the likeliest first**: IPv4 as four numbers, IPv6 with no brackets and no zone. Never a name |
+| `port` | of all of them |
+| `name` | the collector's name, to show before it has answered. The one that counts is in its answer to `start` |
+| `key` | its [fingerprint](design.md#identity-and-pairing), 64 lower-case hexadecimal digits |
+
+**Reading it:**
+
+- The scheme may be in capitals; the rest is as written here, with no `//`. Everything after `?` is `key=value` with `&` between them, in any order.
+- **Look at `v` first.** With another number the app says that it has to be updated, whatever the rest says. Without one, it is no pairing link.
+- **A key that is not known is ignored,** also twice or without a value. One of the five that is missing, there twice or wrong makes the whole link refused, and so does one wrong address.
+- `host` and `name` are UTF-8 with `%` and two digits for what a link cannot hold. A `+` is a plus, not a space.
+- Refused too: more than 2,048 characters, a character that a link cannot hold, a name that [may not be shown](#the-messages), and an address that leads to no other device: loopback, link-local, a group, or everybody.
+- It is a link with no `//`, and Android's `Uri.getQueryParameter` refuses those, by its documentation. Take it apart by hand.
+
+An app then tries the addresses, accepts only that key, and starts [pairing](#the-messages) as with a typed address. `tests/cases/pairing_link.json` has links to read and to refuse, for every app.
+
+**Which addresses go in,** looked up each time pairing opens, four at most, since each makes the code denser:
+
+- With [`listen`](collector.md#configuration-and-commands) set to one address, that one. Else first the one that the system leaves by for everywhere else, then those of private networks, those of Tailscale's range, and public ones.
+- IPv6 only when there is no IPv4.
+- None of a network inside the computer, of virtual machines or containers, which are known by the names of their interfaces.
+- **None at all** leaves `link` out: when it listens on its own computer only, and in a container with a network of its own, which cannot know the address of its host. There is then no code, and the address has to be typed.
 
 ### Tokens
 
