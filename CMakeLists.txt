@@ -13,6 +13,11 @@ if(APPLE)
     set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
 endif()
 
+# Every program can be loaded anywhere, also the hook, which has no Qt to ask for it.
+include(CheckPIESupported)
+check_pie_supported(LANGUAGES CXX)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
 # Every program goes to one folder: the hook, Watcher and the UI look for each other beside
 # themselves.
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)

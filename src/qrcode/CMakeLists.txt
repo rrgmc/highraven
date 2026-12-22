@@ -10,6 +10,7 @@
 add_library(highraven_qrcodegen STATIC nayuki/qrcodegen.cpp nayuki/qrcodegen.hpp)
 target_include_directories(highraven_qrcodegen SYSTEM PUBLIC nayuki)
 set_target_properties(highraven_qrcodegen PROPERTIES AUTOMOC OFF)
+highraven_harden(highraven_qrcodegen)
 
 highraven_add_library(highraven_qrcode QrCode.cpp QrCode.h)
 target_link_libraries(highraven_qrcode PUBLIC Qt6::Core PRIVATE highraven_qrcodegen)
