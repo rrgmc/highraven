@@ -17,6 +17,10 @@ QString shortened(const QString &text, qsizetype length);
 // becomes "edits main.go". URLs, relative paths and paths under ~ stay.
 QString withoutLocalPaths(const QString &text);
 
+// The names of the answers that `options` offers, which are texts or have a "label". What they mean
+// stays on this machine.
+QStringList optionNames(const QJsonValue &options);
+
 // The title a prompt gives its session: its first line with something in it, without the tags that
 // the agent wraps around pasted text and commands, and without the blocks it adds itself. Empty
 // when nothing is left. A title gives itself.

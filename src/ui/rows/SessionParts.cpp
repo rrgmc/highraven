@@ -495,6 +495,22 @@ QString SessionParts::afterWorkToolTip(const Session &session, Time now)
                .arg(texts::moment(session.stateSince, now));
 }
 
+QString SessionParts::askedLine(const Needs &needs)
+{
+    const QString asked = askedText(needs.reason, needs.message).simplified();
+    return needs.questions > 1 && !asked.isEmpty()
+               ? tr("%1 (1 of %2)").arg(asked).arg(needs.questions)
+               : asked;
+}
+
+QString SessionParts::askedInFull(const Needs &needs)
+{
+    QStringList lines{askedLine(needs)};
+    for (const QString &option : needs.options)
+        lines.append(u"• "_s + option);
+    return lines.join(u'\n');
+}
+
 QString SessionParts::whyItCanWait()
 {
     return tr("This can wait: its work goes on meanwhile.");

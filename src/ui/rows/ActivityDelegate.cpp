@@ -108,7 +108,8 @@ QString ActivityDelegate::longTextOf(const Activity &entry)
 {
     if (!entry.summary.isEmpty())
         return entry.summary;
-    return entry.question.isEmpty() ? statusReason(entry.status) : entry.question;
+    const QString asked = askedText(entry.reason, entry.question);
+    return asked.isEmpty() ? statusReason(entry.status) : asked;
 }
 
 int ActivityDelegate::heightOf(const QModelIndex &index, int /*viewWidth*/,

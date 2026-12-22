@@ -572,7 +572,8 @@ void SessionDetails::show(const SessionPointer &known)
     const bool canWait = session.asksMeanwhile();
     const bool asks = (session.state == SessionState::NeedsInput || canWait) && session.needs;
     if (asks) {
-        QString text = !session.needs->message.isEmpty() ? session.needs->message
+        QString text = !session.needs->message.isEmpty() ? SessionParts::askedInFull(*session.needs)
+                       : session.needs->isPlan()         ? tr("It has a plan for you to approve.")
                        : !session.needs->tool.isEmpty()
                            ? (session.mayNeedInput() ? tr("It may wait for a yes to use %1.")
                                                      : tr("It wants to use %1."))

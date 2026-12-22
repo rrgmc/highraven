@@ -110,7 +110,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | Field | On | What |
 |---|---|---|
 | `stop_reason` | `turn.end` | `end_turn`, `cancelled`, `max_tokens`, `max_turn_requests`, `refusal` or `error` (the Agent Client Protocol's names, plus `error`) |
-| `needs` | `input.required`, `turn.end` | `reason` (`approval`, `question`, `confirmation`, `auth`, `other`; an agent's own are prefixed, such as `claude:elicitation`), `message` (the question), `tool`, `subagent_id`, and `can_wait`, `true` on a `turn.end` when the agent does not stop for the answer ([below](#questions-that-can-wait)) |
+| `needs` | `input.required`, `turn.end` | `reason` (`approval`, `plan`, `question`, `confirmation`, `auth`, `other`; an agent's own are prefixed, such as `claude:elicitation`), `message` (the question), `tool`, `subagent_id`, and `can_wait`, `true` on a `turn.end` when the agent does not stop for the answer ([below](#questions-that-can-wait)). Also `options` and `questions` ([below](#questions)) |
 | `tool` | `tool.start`, `tool.end` | the tool's name, as the agent has it |
 | `worry_after_ms` | `tool.start` | for how long silence after it means nothing, when the agent says how long it waits for the tool. Between 1 s and 1 h. The watcher adds what the agent needs beyond its own limit |
 | `repos` | any but `session.end` | the repositories the session works in ([watcher.md](watcher.md#repositories)): `[{"dir", "repo", "branch", "head_sha", "touched_at", "worktree"}]`, at most 10. `worktree` is `true` for a git worktree, and left out for a main checkout |
@@ -217,6 +217,9 @@ Only an event newer than the one that set the state can change it.
 
 - `turn.idle` leaves a session that waits on a question as it is. It comes about a minute after the turn ended, and must not turn the wait into `ready`.
 - An `input.required` with no message does not replace a wait that has one. Claude Code sends a plain permission notice a few seconds after the question's own event, about the same wait.
+- **A plan to approve** has the reason `plan` and no message: the plan stays on its machine. It counts as a question in these rules, so the plain notice after it does not replace it. An older UI names the tool in its place.
+- **`options` has the names of the answers** that the question offers, in their order: at most 10, each cleaned like the question and cut to 80 characters. What an answer means is not sent. Left out when there are none.
+- **`questions` says how many are asked at once,** when there are more than one. Only the first is sent, with its answers.
 - A `turn.end` whose question was only read from the reply says so: its origin is `text`, and its confidence `inferred`. It is a [guess](collector.md#notifications) like one from silence, and shows and notifies as one.
 - Any other newer event that changes the state ends the question.
 - A question that a subagent asked ends only with that subagent's own events, or the session's: the other subagents go on working meanwhile.
@@ -353,7 +356,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 - Each hour and each session in it has `counted_seconds`, by these rules; `worked_seconds` stays the working time. An hour's times add up its listed sessions, and an hour is there when it is the current one or lists a session. The counts of its heading are of every session that the filter lets in.
 - **Without `count`** the answer is the one from before M19: working time, `background` included, every session that worked or changed its summary, with `ready` idle. An older collector ignores `count` and sends no `counted_seconds`: a UI then takes `worked_seconds`.
 
-**A session says how its state is known:** `state_event` (the agent's own name of the event), `state_origin` and `state_confidence`, as in [the event](#how-it-is-known). `state_event_at` is there for a guess: when the event happened after which nothing came. It is also there for an end whose time nobody knows, as its `last_seen_at`. `capabilities` is left out while its agent never said them. An entry of the feed has `"inferred": true` when its state is a guess, and a notice's entry the `question` that its session asked, or the `status` that it tells of.
+**A session says how its state is known:** `state_event` (the agent's own name of the event), `state_origin` and `state_confidence`, as in [the event](#how-it-is-known). `state_event_at` is there for a guess: when the event happened after which nothing came. It is also there for an end whose time nobody knows, as its `last_seen_at`. `capabilities` is left out while its agent never said them. An entry of the feed has `"inferred": true` when its state is a guess, and a notice's entry the `question` that its session asked and the `reason` of the wait, or the `status` that it tells of.
 
 The JSON of sessions, categories, entries, hours, notices and settings is written and read by `src/protocol`, which every app uses.
 

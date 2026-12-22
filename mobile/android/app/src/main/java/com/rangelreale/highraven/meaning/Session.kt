@@ -54,9 +54,12 @@ enum class Confidence(override val wire: String) : Named {
     Inferred("inferred"),
 }
 
+private const val MAX_OPTIONS = 10
+private const val MAX_OPTION = 80
+
 /** What a session waits on me for. */
 data class Needs(
-    /** "approval", "question", "confirmation", "auth", "other", or an agent's own with its name before it. */
+    /** "approval", "plan" (one to approve), "question", "confirmation", "auth", "other", or an agent's own with its name before it. */
     val reason: String = "other",
     /** The question, when there is one. */
     val message: String = "",
@@ -64,6 +67,10 @@ data class Needs(
     val subagentId: String = "",
     /** Nothing stops for it, so it waits while work goes on. */
     val canWait: Boolean = false,
+    /** The names of the answers that it offers, without what they mean. */
+    val options: List<String> = emptyList(),
+    /** How many are asked at once, when more than the one in [message]. */
+    val questions: Int = 0,
 ) {
     fun toJson(): JsonObject = buildJsonObject {
         say("reason", reason)
@@ -71,6 +78,8 @@ data class Needs(
         say("tool", tool)
         say("subagent_id", subagentId)
         say("can_wait", canWait)
+        say("options", options.map(::JsonPrimitive))
+        say("questions", questions)
     }
 
     companion object {
@@ -80,6 +89,8 @@ data class Needs(
             cleanName(json.text("tool"), MAX_ID),
             cleanName(json.text("subagent_id"), MAX_ID),
             json.flag("can_wait"),
+            json.texts("options").map { cleanLine(it, MAX_OPTION) }.filter { it.isNotEmpty() }.take(MAX_OPTIONS),
+            json.int("questions").takeIf { it > 1 } ?: 0,
         )
     }
 }

@@ -408,6 +408,28 @@
       "expected": {"needs": {"reason": "question", "message": "Which one? - the first - the second"}}
     },
     {
+      "name": "the answers that a question offers",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "needs_input",
+          "needs": {"reason": "question", "message": "Which one?", "options": [" The\nfirst ", "", 7, "The second"], "questions": 3}
+        }
+      },
+      "expected": {"needs": {"reason": "question", "message": "Which one?", "options": ["The first", "The second"], "questions": 3}}
+    },
+    {
+      "name": "one question and no answers",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "needs_input",
+          "needs": {"reason": "plan", "tool": "ExitPlanMode", "options": [], "questions": 1}
+        }
+      },
+      "expected": {"needs": {"reason": "plan", "tool": "ExitPlanMode"}}
+    },
+    {
       "name": "a question of 300 characters is whole",
       "input": {
         "session": {

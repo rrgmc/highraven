@@ -19,14 +19,15 @@ constexpr int kLeft = 11;
 constexpr int kRight = 10;
 constexpr int kIndent = 14;
 constexpr int kNarrow = 600;
-constexpr int kTiny = 280; // the state is only a dot
+constexpr int kTiny = 280;        // the state is only a dot
+constexpr int kLeastOptions = 60; // for the answers after a question
 constexpr int kMeterWidth = 34;
 constexpr int kMeterHeight = 5;
 
 bool hasQuestion(const Session &session)
 {
     return (session.state == SessionState::NeedsInput || session.asksMeanwhile()) &&
-           session.needs && !session.needs->message.isEmpty();
+           session.needs && !SessionParts::askedLine(*session.needs).isEmpty();
 }
 
 bool hasStep(const SessionRow &row)
@@ -239,13 +240,19 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         const bool canWait = session.asksMeanwhile();
         if (RowPart *mark = question.shape(RowPart::Kind::Question, side, side))
             mark->colour = canWait ? rowcolours::neutral : rowcolours::attention;
-        if (RowPart *text = question.text(session.needs->message.simplified(),
+        if (RowPart *text = question.text(SessionParts::askedLine(*session.needs),
                                           canWait ? Look::SmallDim : Look::Small)) {
-            text->toolTip = session.needs->message;
+            text->toolTip = SessionParts::askedInFull(*session.needs);
             if (canWait)
                 text->toolTip += "\n\n"_L1 + SessionParts::whyItCanWait();
             else
                 text->colour = rowcolours::attention;
+        }
+        // The question goes first, so they get only the room that it leaves.
+        const QStringList &options = session.needs->options;
+        if (!options.isEmpty() && question.room() > kLeastOptions) {
+            if (RowPart *text = question.text(options.join(u" · "_s), Look::SmallDim))
+                text->toolTip = SessionParts::askedInFull(*session.needs);
         }
     }
     if (hasStep(row)) {

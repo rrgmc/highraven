@@ -33,6 +33,7 @@ struct Activity {
     // or a notice's kind.
     QString detail;
     QString question;     // for Notice: what the session waited on, when it asked something
+    QString reason;       // for Notice: what it waited for, as Needs::reason has it
     SessionStatus status; // for a Notice that tells of it
     // What a Background entry waits on.
     int subagents = 0;
