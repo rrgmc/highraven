@@ -141,7 +141,7 @@ class ViewTabsTest {
 
     @Test
     fun aViewIsAddedAndItsFormOpens() {
-        show()
+        show(ViewTypes(SessionsType(sample)))
         compose.onNodeWithContentDescription("Add a view").performClick()
         // There is only one type, so nothing to choose.
         compose.onAllNodesWithText("The sessions of every computer, in groups").assertCountEquals(0)

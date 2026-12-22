@@ -73,7 +73,7 @@ data class Needs(
     val questions: Int = 0,
 ) {
     /** It has a plan to approve, which stays on its computer. */
-    val isPlan: Boolean get() = reason == "plan"
+    val isPlan: Boolean get() = reason == PLAN
 
     fun toJson(): JsonObject = buildJsonObject {
         say("reason", reason)
@@ -86,6 +86,8 @@ data class Needs(
     }
 
     companion object {
+        internal const val PLAN = "plan"
+
         fun fromJson(json: JsonObject) = Needs(
             cleanName(json.text("reason"), MAX_WORD).ifEmpty { "other" },
             cleanLine(json.text("message")),

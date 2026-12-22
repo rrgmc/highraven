@@ -43,6 +43,23 @@ class ViewListTest {
         assertFalse(file.exists())
     }
 
+    /** It stays without the second one when that one is deleted, or when the app is older than it. */
+    @Test
+    fun onlyANewInstallationHasTheActivityToo() = runBlocking {
+        val activity = { ViewList.activityView("Activity") }
+        fun started() = ViewList(file, "By project", activity).also { runBlocking { it.load() } }
+        assertEquals(listOf("By project" to "sessions", "Activity" to "activity"), started().all)
+        // The next start is not the first, and has paired by then.
+        assertEquals(listOf("By project" to "sessions", "Activity" to "activity"), loaded().all)
+        started().change { views -> views.copy(views = views.views.take(1)) }
+        assertEquals(listOf("By project" to "sessions"), started().all)
+        file.writeText("no JSON")
+        assertEquals(listOf("By project" to "sessions"), started().all)
+        assertEquals("no JSON", file.readText())
+    }
+
+    private val ViewList.all get() = checkNotNull(state.value).views.map { it.name to it.type }
+
     @Test
     fun keepsWhatIsCollapsed() = runBlocking {
         val list = loaded()

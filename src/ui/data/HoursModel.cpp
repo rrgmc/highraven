@@ -12,6 +12,55 @@ namespace highraven
 
 using namespace Qt::StringLiterals;
 
+HourRows rowsOf(const HoursDay &day)
+{
+    HourRows all;
+    std::vector<HourRow> &rows = all.rows;
+    for (const Hour &hour : day.hours) {
+        all.countedSeconds += hour.countedSeconds;
+        HourRow heading;
+        heading.key = timeToText(hour.start);
+        heading.isHeading = true;
+        heading.start = hour.start;
+        heading.end = hour.end;
+        heading.isCurrent = hour.isCurrent;
+        heading.needsInput = hour.needsInput;
+        heading.stuck = hour.stuck;
+        heading.ended = hour.ended;
+        heading.workedSeconds = hour.workedSeconds;
+        heading.countedSeconds = hour.countedSeconds;
+        rows.push_back(heading);
+
+        // One line for each session: those of the digest in its order, then the others.
+        const auto first = rows.size();
+        const auto add = [&](const auto &from) -> HourRow & {
+            HourRow row;
+            row.key = heading.key + u' ' + from.sessionId;
+            row.sessionId = from.sessionId;
+            row.title = from.title;
+            row.project = from.project;
+            row.machine = from.machine;
+            return rows.emplace_back(std::move(row));
+        };
+        for (const DigestLine &line : hour.lines) {
+            HourRow &row = add(line);
+            row.summary = line.summary;
+            row.state = line.state;
+            row.isStuck = line.stuck;
+        }
+        for (const HourSession &session : hour.sessions) {
+            const auto known = std::find_if(
+                rows.begin() + qsizetype(first), rows.end(),
+                [&session](const HourRow &row) { return row.sessionId == session.sessionId; });
+            HourRow &row = known != rows.end() ? *known : add(session);
+            row.workedSeconds = session.times.worked;
+            row.countedSeconds = session.countedSeconds;
+            row.times = session.times;
+        }
+    }
+    return all;
+}
+
 HoursModel::HoursModel(CollectorData &data, QObject *parent)
     : RowModelOf(parent), m_data(data), m_refresher([this] { refresh(); }, this)
 {
@@ -101,51 +150,9 @@ void HoursModel::show(const HoursDay &day)
     m_shownDay = QDate::fromString(day.day, Qt::ISODate);
     m_today = QDate::fromString(day.today, Qt::ISODate);
     m_firstDay = QDate::fromString(day.firstDay, Qt::ISODate);
-    m_counted = 0;
-    std::vector<HourRow> rows;
-    for (const Hour &hour : day.hours) {
-        m_counted += hour.countedSeconds;
-        HourRow heading;
-        heading.key = timeToText(hour.start);
-        heading.isHeading = true;
-        heading.start = hour.start;
-        heading.end = hour.end;
-        heading.isCurrent = hour.isCurrent;
-        heading.needsInput = hour.needsInput;
-        heading.stuck = hour.stuck;
-        heading.ended = hour.ended;
-        heading.workedSeconds = hour.workedSeconds;
-        heading.countedSeconds = hour.countedSeconds;
-        rows.push_back(heading);
-
-        // One line for each session: those of the digest in its order, then the others.
-        const auto first = rows.size();
-        const auto add = [&](const auto &from) -> HourRow & {
-            HourRow row;
-            row.key = heading.key + u' ' + from.sessionId;
-            row.sessionId = from.sessionId;
-            row.title = from.title;
-            row.project = from.project;
-            row.machine = from.machine;
-            return rows.emplace_back(std::move(row));
-        };
-        for (const DigestLine &line : hour.lines) {
-            HourRow &row = add(line);
-            row.summary = line.summary;
-            row.state = line.state;
-            row.isStuck = line.stuck;
-        }
-        for (const HourSession &session : hour.sessions) {
-            const auto known = std::find_if(
-                rows.begin() + qsizetype(first), rows.end(),
-                [&session](const HourRow &row) { return row.sessionId == session.sessionId; });
-            HourRow &row = known != rows.end() ? *known : add(session);
-            row.workedSeconds = session.times.worked;
-            row.countedSeconds = session.countedSeconds;
-            row.times = session.times;
-        }
-    }
-    setRows(std::move(rows));
+    HourRows shown = rowsOf(day);
+    m_counted = shown.countedSeconds;
+    setRows(std::move(shown.rows));
 }
 
 QVariant HoursModel::data(const QModelIndex &index, int role) const

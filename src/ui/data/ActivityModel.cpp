@@ -68,7 +68,34 @@ std::vector<Turn> turnsOf(const QList<Activity> &entries)
     return turns;
 }
 
+std::vector<ActivityRow> rowsOf(const QList<Activity> &entries, const std::vector<Turn> &turns,
+                                ActivityModel::Shows shows)
+{
+    std::vector<ActivityRow> rows;
+    rows.reserve(size_t(entries.size()) + 8);
+    QDate day;
+    for (qsizetype i = 0; i < entries.size(); ++i) {
+        const Activity &entry = entries.at(i);
+        const Turn &turn = turns[size_t(i)];
+        // A collector from before notices could be asked for alone gives everything.
+        if (turn.isOver ||
+            (shows == ActivityModel::Shows::Notices && entry.kind != ActivityKind::Notice))
+            continue;
+        if (const QDate its = texts::dayOf(entry.time); its != day) {
+            day = its;
+            rows.push_back({u"day:"_s + day.toString(Qt::ISODate), day, {}, -1});
+        }
+        rows.push_back({entry.cursor, {}, entry, turn.workedSeconds});
+    }
+    return rows;
+}
+
 } // namespace
+
+std::vector<ActivityRow> feedRows(const QList<Activity> &entries, ActivityModel::Shows shows)
+{
+    return rowsOf(entries, turnsOf(entries), shows);
+}
 
 ActivityModel::ActivityModel(CollectorData &data, QObject *parent)
     : ActivityModel(data, QString(), Shows::Everything, parent)
@@ -207,25 +234,10 @@ void ActivityModel::take(const CollectorClient::Answer &answer, bool isMore)
 
 void ActivityModel::show()
 {
-    std::vector<ActivityRow> rows;
-    rows.reserve(size_t(m_entries.size()) + 8);
-    QDate day;
     // A timeline has room for every entry.
-    const std::vector<Turn> turns =
-        m_session.isEmpty() ? turnsOf(m_entries) : std::vector<Turn>(size_t(m_entries.size()));
-    for (qsizetype i = 0; i < m_entries.size(); ++i) {
-        const Activity &entry = m_entries.at(i);
-        const Turn &turn = turns[size_t(i)];
-        // A collector from before notices could be asked for alone gives everything.
-        if (turn.isOver || (m_shows == Shows::Notices && entry.kind != ActivityKind::Notice))
-            continue;
-        if (const QDate its = texts::dayOf(entry.time); its != day) {
-            day = its;
-            rows.push_back({u"day:"_s + day.toString(Qt::ISODate), day, {}, -1});
-        }
-        rows.push_back({entry.cursor, {}, entry, turn.workedSeconds});
-    }
-    setRows(std::move(rows));
+    setRows(m_session.isEmpty()
+                ? feedRows(m_entries, m_shows)
+                : rowsOf(m_entries, std::vector<Turn>(size_t(m_entries.size())), m_shows));
 }
 
 QVariant ActivityModel::data(const QModelIndex &index, int role) const

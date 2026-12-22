@@ -1,8 +1,12 @@
 // The cases that the phone apps share (tests/cases/README.md): the filter, the groups and the
-// order of a view of the sessions, the search, the times that go on, and the short texts.
+// order of a view of the sessions, the lines of the activity, the search, the times that go on, the
+// hours of a day, and the short texts.
 #include "protocol/Json.h"
 #include "protocol/NoticeText.h"
 #include "support/SharedCases.h"
+#include "ui/data/ActivityModel.h"
+#include "ui/data/HoursModel.h"
+#include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/data/Texts.h"
 
@@ -44,6 +48,31 @@ QJsonArray listOf(const std::vector<SessionRow> &rows, size_t &next, int depth)
     return list;
 }
 
+QJsonObject toJson(const HourRow &row)
+{
+    if (row.isHeading) {
+        QJsonObject hour{{"start"_L1, timeToText(row.start)},
+                         {"end"_L1, timeToText(row.end)},
+                         {"counted_seconds"_L1, row.countedSeconds},
+                         {"sessions"_L1, QJsonArray()}};
+        put(hour, "current"_L1, row.isCurrent);
+        put(hour, "needs_input"_L1, qint64(row.needsInput));
+        put(hour, "stuck"_L1, qint64(row.stuck));
+        put(hour, "ended"_L1, qint64(row.ended));
+        return hour;
+    }
+    QJsonObject session{{"session"_L1, row.sessionId}, {"counted_seconds"_L1, row.countedSeconds}};
+    put(session, "title"_L1, row.title);
+    put(session, "project"_L1, row.project);
+    put(session, "machine"_L1, row.machine);
+    put(session, "summary"_L1, row.summary);
+    if (row.state)
+        session.insert("state"_L1, toText(*row.state));
+    put(session, "stuck"_L1, row.isStuck);
+    row.times.writeTo(session);
+    return session;
+}
+
 // "+05:30", which is the time here for as long as this lives. Qt looks at TZ each time.
 class TimeZoneOf
 {
@@ -77,10 +106,16 @@ class ViewCasesTest : public QObject
 private slots:
     void filtersGroupsAndOrders_data();
     void filtersGroupsAndOrders();
+    void foldsTheFeed_data();
+    void foldsTheFeed();
     void searches_data();
     void searches();
     void countsOn_data();
     void countsOn();
+    void asksForHours_data();
+    void asksForHours();
+    void listsHours_data();
+    void listsHours();
     void writesShortTexts_data();
     void writesShortTexts();
 };
@@ -111,6 +146,38 @@ void ViewCasesTest::filtersGroupsAndOrders()
     COMPARE_WITH_CASE((QJsonObject{{"count"_L1, shown.sessionCount},
                                    {"needs_input"_L1, shown.needsInputCount},
                                    {"list"_L1, listOf(shown.rows, next, 0)}}));
+}
+
+void ViewCasesTest::foldsTheFeed_data()
+{
+    addSharedCases(u"feed.json"_s, {u"entries"_s, u"shows"_s, u"utc_offset"_s});
+}
+
+void ViewCasesTest::foldsTheFeed()
+{
+    const QJsonObject input = caseInput();
+    const QString shows = input.value("shows"_L1).toString();
+    QVERIFY(shows == "activity"_L1 || shows == "notifications"_L1);
+    QList<Activity> entries;
+    const QJsonArray given = input.value("entries"_L1).toArray();
+    for (const auto &value : given)
+        entries.append(Activity::fromJson(value.toObject()));
+    const TimeZoneOf here(input.value("utc_offset"_L1).toString());
+    QJsonArray lines;
+    const std::vector<ActivityRow> rows =
+        feedRows(entries, shows == "activity"_L1 ? ActivityModel::Shows::Everything
+                                                 : ActivityModel::Shows::Notices);
+    for (const ActivityRow &row : rows) {
+        if (row.isDay()) {
+            lines.append(QJsonObject{{"day"_L1, row.day.toString(Qt::ISODate)}});
+            continue;
+        }
+        QJsonObject line{{"cursor"_L1, row.entry.cursor}};
+        if (row.workedSeconds >= 0)
+            line.insert("worked_seconds"_L1, row.workedSeconds);
+        lines.append(line);
+    }
+    COMPARE_WITH_CASE(lines);
 }
 
 void ViewCasesTest::searches_data()
@@ -144,6 +211,48 @@ void ViewCasesTest::countsOn()
                                    {"background"_L1, times.background}}));
 }
 
+void ViewCasesTest::asksForHours_data()
+{
+    addSharedCases(u"hours_settings.json"_s, {u"settings"_s});
+}
+
+void ViewCasesTest::asksForHours()
+{
+    const FilterSettings settings =
+        FilterSettings::fromJson(caseInput().value("settings"_L1).toObject());
+    QJsonArray columns;
+    for (const GroupLevel level : settings.columns)
+        columns.append(toText(level));
+    COMPARE_WITH_CASE((QJsonObject{{"filter"_L1, settings.filter.toJson()},
+                                   {"count"_L1, settings.count.value_or(HoursCount()).toJson()},
+                                   {"columns"_L1, columns}}));
+}
+
+void ViewCasesTest::listsHours_data()
+{
+    addSharedCases(u"hours.json"_s, {u"answer"_s});
+}
+
+void ViewCasesTest::listsHours()
+{
+    const HourRows shown = rowsOf(HoursDay::fromJson(caseInput().value("answer"_L1).toObject()));
+    QJsonArray hours;
+    for (const HourRow &row : shown.rows) {
+        if (row.isHeading) {
+            hours.append(toJson(row));
+            continue;
+        }
+        QVERIFY(!hours.isEmpty());
+        QJsonObject hour = hours.last().toObject();
+        QJsonArray sessions = hour.value("sessions"_L1).toArray();
+        sessions.append(toJson(row));
+        hour.insert("sessions"_L1, sessions);
+        hours.replace(hours.size() - 1, hour);
+    }
+    COMPARE_WITH_CASE(
+        (QJsonObject{{"counted_seconds"_L1, shown.countedSeconds}, {"hours"_L1, hours}}));
+}
+
 void ViewCasesTest::writesShortTexts_data()
 {
     addSharedCases(u"text.json"_s, u"text"_s,
@@ -164,8 +273,11 @@ void ViewCasesTest::writesShortTexts_data()
                     {u"background"_s, {u"subagents"_s, u"wait_pr"_s, u"background"_s}},
                     {u"activity"_s, {u"entry"_s}},
                     {u"activity_reason"_s, {u"entry"_s}},
+                    {u"notice"_s, {u"kind"_s}},
+                    {u"asked"_s, {u"reason"_s, u"question"_s}},
                     {u"agent"_s, {u"agent"_s}},
-                    {u"app"_s, {u"agent"_s}}});
+                    {u"app"_s, {u"agent"_s}},
+                    {u"counted"_s, {u"count"_s}}});
 }
 
 void ViewCasesTest::writesShortTexts()
@@ -221,10 +333,19 @@ void ViewCasesTest::writesShortTexts()
         written = texts::activity(Activity::fromJson(input.value("entry"_L1).toObject()));
     } else if (what == "activity_reason"_L1) {
         written = texts::reason(Activity::fromJson(input.value("entry"_L1).toObject()));
+    } else if (what == "notice"_L1) {
+        Activity entry;
+        entry.kind = ActivityKind::Notice;
+        entry.detail = text("kind"_L1);
+        written = texts::notice(entry);
+    } else if (what == "asked"_L1) {
+        written = askedText(text("reason"_L1), text("question"_L1));
     } else if (what == "agent"_L1) {
         written = texts::agent(text("agent"_L1));
     } else if (what == "app"_L1) {
         written = texts::app(text("agent"_L1));
+    } else if (what == "counted"_L1) {
+        written = texts::counted(HoursCount::fromJson(input.value("count"_L1).toObject()));
     } else {
         QFAIL("this text is not written here");
     }

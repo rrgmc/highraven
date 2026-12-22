@@ -12,14 +12,14 @@ data class Timeline(
     /** Of the newest page. */
     val history: SessionHistory = SessionHistory(),
 ) {
-    /** The newest page, asked for again: what was loaded before stays, when the two still meet. */
+    /**
+     * The newest page, asked for again. What is older than its last entry stays, when the two still
+     * meet. What was there and is not in the page is gone: a late event writes the entries anew.
+     */
     fun withNewest(newest: SessionHistory): Timeline {
         val fresh = newest.page.entries.distinctBy { it.cursor }
-        val cursors = fresh.map { it.cursor }.toSet()
-        // Pages follow each other, so what is older than their first common entry is known already.
-        val meets = entries.indexOfFirst { it.cursor in cursors }
-        if (meets < 0) return Timeline(fresh, newest.page.more, newest)
-        val older = entries.drop(meets).filter { it.cursor !in cursors }
+        val meets = if (newest.page.more.isEmpty() || fresh.isEmpty()) -1 else entries.indexOfLast { it.cursor == fresh.last().cursor }
+        val older = if (meets < 0) emptyList() else entries.drop(meets + 1)
         return Timeline(fresh + older, if (older.isEmpty()) newest.page.more else more, newest)
     }
 
@@ -81,4 +81,4 @@ val Activity.changesState: Boolean
     get() = kind == ActivityKind.State || kind == ActivityKind.Start || kind == ActivityKind.End
 
 /** What it says besides its heading: a summary, a question, or what a notice was about. */
-val Activity.longText: String get() = summary.ifEmpty { question.ifEmpty { Texts.reason(status) } }
+val Activity.longText: String get() = summary.ifEmpty { Texts.asked(reason, question).ifEmpty { Texts.reason(status) } }

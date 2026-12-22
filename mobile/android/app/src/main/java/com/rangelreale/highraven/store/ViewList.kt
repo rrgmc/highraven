@@ -1,5 +1,6 @@
 package com.rangelreale.highraven.store
 
+import com.rangelreale.highraven.meaning.FeedSettings
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.SessionFilter
 import com.rangelreale.highraven.meaning.SessionListSettings
@@ -30,7 +31,12 @@ import kotlinx.serialization.json.JsonObject
  * written after it. What a newer version wrote is never written over when it is not understood, and
  * a file that is no JSON at all is set aside.
  */
-class ViewList(private val file: File, private val firstName: String) {
+class ViewList(
+    private val file: File,
+    private val firstName: String,
+    /** Of the first start of an installation that has nothing yet. Null for one that had an earlier version. */
+    private val alsoFirst: () -> View? = { null },
+) {
     private enum class Stored { Good, Broken, NotForUs }
 
     private val mutex = Mutex()
@@ -50,28 +56,29 @@ class ViewList(private val file: File, private val firstName: String) {
                 text == null || (json != null && json.long("version") > VERSION) -> Stored.NotForUs
                 else -> Stored.Broken
             }
-            told.value = views?.withOwnIds() ?: Views(listOf(firstView(firstName)))
+            val also = if (file.exists()) null else alsoFirst()
+            told.value = views?.withOwnIds() ?: Views(listOfNotNull(firstView(firstName), also))
+            // The next start is no first one, and would not make it again.
+            if (also != null) write()
         }
+    }
+
+    private fun write(): Boolean = try {
+        if (stored == Stored.Broken) {
+            Files.move(file.toPath(), File(file.path + ".broken").toPath(), REPLACE_EXISTING)
+            stored = Stored.Good
+        }
+        if (stored == Stored.Good) told.value?.let { writeWhole(file, it.toJson().toString()) }
+        stored == Stored.Good
+    } catch (_: IOException) {
+        false
     }
 
     /** False when it could not be written: it stays for as long as the app runs. */
     suspend fun change(how: (Views) -> Views): Boolean {
         told.update { views -> views?.let(how)?.takeIf { it.views.isNotEmpty() } ?: views }
         // Also when the screen that asked for it goes meanwhile.
-        return withContext(NonCancellable + Dispatchers.IO) {
-            mutex.withLock {
-                try {
-                    if (stored == Stored.Broken) {
-                        Files.move(file.toPath(), File(file.path + ".broken").toPath(), REPLACE_EXISTING)
-                        stored = Stored.Good
-                    }
-                    if (stored == Stored.Good) told.value?.let { writeWhole(file, it.toJson().toString()) }
-                    stored == Stored.Good
-                } catch (_: IOException) {
-                    false
-                }
-            }
-        }
+        return withContext(NonCancellable + Dispatchers.IO) { mutex.withLock { write() } }
     }
 
     // One that is no object would be lost when it is written again.
@@ -95,5 +102,7 @@ class ViewList(private val file: File, private val firstName: String) {
             )
             return View("by-project", name, View.SESSIONS, settings.toJson())
         }
+
+        fun activityView(name: String) = View("activity", name, View.ACTIVITY, FeedSettings().toJson())
     }
 }

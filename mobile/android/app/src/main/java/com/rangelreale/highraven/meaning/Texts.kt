@@ -123,6 +123,24 @@ object Texts {
         }
     }
 
+    /** The state of a line of the activity: "Idle after 2 min", or what happened when that is no change of state. */
+    fun feed(row: Feed.Row.Entry): String {
+        val entry = row.entry
+        if (entry.kind != ActivityKind.State) return activity(entry)
+        val state = state(entry)
+        if (entry.isForMe) return state
+        val reason = activityReason(entry)
+        return when {
+            reason.isNotEmpty() -> "$state: $reason"
+            row.worked != null -> "$state after ${silence(row.worked)}"
+            else -> state
+        }
+    }
+
+    /** What a session asks: its question, or that it has a plan to approve. Empty for any other wait. */
+    fun asked(reason: String, question: String): String =
+        if (question.isEmpty() && reason == Needs.PLAN) "Plan to approve" else question
+
     /** "Claude Code" */
     fun agent(agent: String): String = when (agent) {
         "claude" -> "Claude Code"
@@ -195,8 +213,11 @@ object Texts {
     fun moment(time: Instant?, now: Instant, zone: ZoneId): String {
         val day = time?.atZone(zone)?.toLocalDate() ?: return ""
         if (day == now.atZone(zone).toLocalDate()) return clock(time, zone)
-        return "${day.dayOfMonth} ${ShortMonths[day.monthValue - 1]} ${clock(time, zone)}"
+        return "${shortDay(day)} ${clock(time, zone)}"
     }
+
+    /** "7 Sept" */
+    fun shortDay(day: LocalDate): String = "${day.dayOfMonth} ${ShortMonths[day.monthValue - 1]}"
 
     /** A heading: "Today", "Yesterday", "Monday 14 December". */
     fun day(day: LocalDate, today: LocalDate): String {
@@ -205,6 +226,13 @@ object Texts {
         val name = "${Days[day.dayOfWeek.value - 1]} ${day.dayOfMonth} ${Months[day.monthValue - 1]}"
         return if (day.year == today.year) name else "$name ${day.year}"
     }
+
+    /** What a view of the hours counts, as the beginning of "Working, of all sessions together". */
+    fun counted(count: HoursCount): String = buildList {
+        add(if (count.waiting) "Working and waiting for my answer" else "Working")
+        if (count.waiting && !count.longestWait.isZero) add("a wait for ${duration(count.longestWait.seconds)} at most")
+        if (!count.background) add("not while only subagents or its own tasks run")
+    }.joinToString(", ", postfix = ",")
 
     private const val MINUTE = 60L
     private const val HOUR = 60 * MINUTE

@@ -8,6 +8,8 @@
 
 #include <QDate>
 
+#include <vector>
+
 namespace highraven
 {
 
@@ -87,5 +89,8 @@ private:
     bool m_isLoaded = false;
     bool m_wantsMore = false; // once the request that runs has ended
 };
+
+// The lines of the feed for these entries, newest first (tests/cases/feed.json).
+std::vector<ActivityRow> feedRows(const QList<Activity> &entries, ActivityModel::Shows shows);
 
 } // namespace highraven
