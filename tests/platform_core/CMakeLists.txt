@@ -8,6 +8,9 @@ highraven_add_test(tst_ecapplog
     SOURCES tst_ecapplog.cpp
     LIBRARIES highraven_platform_core Qt6::Network)
 if(WIN32)
+    highraven_add_test(tst_accesslist
+        SOURCES tst_accesslist.cpp
+        LIBRARIES highraven_platform_core Advapi32)
     highraven_add_test(tst_administrator
         SOURCES tst_administrator.cpp
         LIBRARIES highraven_platform_core)
