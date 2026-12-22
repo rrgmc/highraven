@@ -4,6 +4,9 @@
 # to the user who is signed in, so what is about them runs as that user. Nothing here may fail the
 # installation: the apps are there without it.
 
+# As root, no command may come from a folder that others can write to.
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+
 APPS=/Applications
 # What is to run when all is in place, a name on each line.
 TO_START="/Library/Application Support/High Raven/to-start"
