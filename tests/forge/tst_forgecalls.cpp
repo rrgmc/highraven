@@ -141,14 +141,14 @@ void ForgeCallsTest::followsOnlyOnTheSameServer()
     int asked = 0;
     FakeServer elsewhere([&asked](const FakeRequest &) {
         ++asked;
-        return FakeReply{200, "{}"};
+        return FakeReply{200, "{}", {}};
     });
     FakeServer server([&elsewhere](const FakeRequest &request) {
         if (request.path == "/old")
             return FakeReply{301, {}, {{"Location", "/new"}}};
         if (request.path == "/away")
             return FakeReply{301, {}, {{"Location", elsewhere.address().toUtf8() + "/new"}}};
-        return FakeReply{200, "here"};
+        return FakeReply{200, "here", {}};
     });
     ForgeHttp http({});
     QCOMPARE(http.get(QNetworkRequest(QUrl(server.address() + u"/old"_s))).body, "here");
