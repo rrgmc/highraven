@@ -63,6 +63,10 @@ public:
     // the panels' own filters. For the whole program too, and never saved.
     void setQuickFilter(const SessionFilter &filter);
     const SessionFilter &quickFilter() const { return m_quickFilter; }
+    // Whether every session list leaves out the lines of the repositories and branches, whatever
+    // its own settings say. For the whole program.
+    void setFoldsBranches(bool folds);
+    bool foldsBranches() const { return m_foldsBranches; }
     // How every session list shows the states and the statuses, from the settings of the program.
     void setSymbolLook(const SymbolLook &look);
     const SymbolLook &symbolLook() const { return m_symbolLook; }
@@ -129,6 +133,7 @@ signals:
     void searchChanged();
     void quickFilterChanged();
     void symbolLookChanged();
+    void foldsBranchesChanged();
     void commandFailed(const QString &message);
     // The user wants the terminal of a session in front (ui/sessions/TerminalShower.h).
     void terminalWanted(const QString &session);
@@ -159,6 +164,7 @@ private:
     SessionSearch m_search;
     SessionFilter m_quickFilter;
     SymbolLook m_symbolLook;
+    bool m_foldsBranches = false;
     Categories m_categories;
     PillLooks m_looks;
     bool m_hasLooks = false;

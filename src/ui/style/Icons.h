@@ -44,6 +44,7 @@ enum class Icon {
     Unknown,
     // What a session belongs to
     Project,
+    Branch, // of a repository
     Machine,
     Account,
     Category,

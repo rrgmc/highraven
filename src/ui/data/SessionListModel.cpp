@@ -341,6 +341,7 @@ SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
     // Their order, and the names that the filter asks for.
     connect(&data, &CollectorData::categoriesChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::searchChanged, this, &SessionListModel::refresh);
+    connect(&data, &CollectorData::foldsBranchesChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::clockTicked, this, [this] {
         if (m_settings.filter.maxAge.count() > 0 || m_outerFilter.maxAge.count() > 0 ||
             m_settings.order == SessionOrder::Finish)
@@ -412,6 +413,7 @@ std::vector<SessionRow> SessionListModel::build()
 {
     SessionListSettings settings = m_settings;
     settings.filter = settings.filter.narrowedBy(m_outerFilter);
+    settings.repositories = settings.repositories && !m_data.foldsBranches();
     SessionRows built =
         rowsOf(m_data.sessions(), m_data.categories(), settings, m_data.search(), m_data.asOf());
     m_sessionCount = built.sessionCount;

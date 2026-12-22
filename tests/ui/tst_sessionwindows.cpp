@@ -881,6 +881,12 @@ private slots:
         auto *bar = window.findChild<AppToolBar *>("appToolBar");
         QVERIFY(bar && bar->isVisible());
         QVERIFY(window.findChild<QAction *>("toolbarPause"));
+        auto *fold = window.findChild<QAction *>("toolbarFoldBranches");
+        QVERIFY(fold && !fold->isChecked());
+        fold->trigger();
+        QVERIFY(live->data().foldsBranches() && fold->isChecked());
+        fold->trigger();
+        QVERIFY(!live->data().foldsBranches() && !fold->isChecked());
         auto *sessions = window.findChild<SessionListPanel *>();
         auto *list = window.findChild<RowListView *>("sessionList");
         QTRY_VERIFY(list->model()->rowCount() > 10);

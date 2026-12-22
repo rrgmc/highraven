@@ -229,6 +229,13 @@ void MainWindow::Private::load()
         appBar->setVisible(state.toolbar);
         toolbarAction->setChecked(state.toolbar);
     }
+    if (services.data) {
+        services.data->setFoldsBranches(state.foldsBranches);
+        connect(services.data, &CollectorData::foldsBranchesChanged, q, [this] {
+            state.foldsBranches = services.data->foldsBranches();
+            saveSoon.start();
+        });
+    }
     const QStringList open = state.open;
     const QString current = state.current;
     for (const QString &id : open)
