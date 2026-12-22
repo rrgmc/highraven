@@ -5,6 +5,7 @@
 #include "ui/QuickFilters.h"
 #include "ui/data/CollectorData.h"
 #include "ui/sessions/SessionCommands.h"
+#include "ui/style/AppStyle.h"
 #include "ui/style/Icons.h"
 
 #include <QAction>
@@ -14,6 +15,7 @@
 #include <QPointer>
 #include <QSignalBlocker>
 #include <QTimer>
+#include <QToolButton>
 
 namespace highraven
 {
@@ -53,6 +55,15 @@ AppToolBar::AppToolBar(CollectorData &data, QMainWindow *window)
     // look"). Elsewhere the names say what a new icon does.
     setToolButtonStyle(desktop::macLook() ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
 
+    // Off the edges of the window, as the panels are. The spacing of the items adds to it.
+    const auto addMargin = [this] {
+        auto *margin = new QWidget(this);
+        margin->setFixedWidth(desktop::macLook() ? 4 : 1);
+        addWidget(margin);
+    };
+    if (!desktop::macLook())
+        addMargin();
+
     QAction *pause = command(CollectorCommands::pauseText(data.isPaused()), u"toolbarPause"_s,
                              icons::Icon::Pause);
     const auto showPause = [this, pause] {
@@ -90,9 +101,7 @@ AppToolBar::AppToolBar(CollectorData &data, QMainWindow *window)
     m_field->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     m_field->setText(data.search().text());
     addWidget(m_field);
-    auto *margin = new QWidget(this); // off the edge of the window
-    margin->setFixedWidth(4);
-    addWidget(margin);
+    addMargin();
 
     // Escape empties the field, and a second one gives the keys back to the lists.
     auto *clear = new QAction(m_field);
@@ -133,7 +142,16 @@ AppToolBar::AppToolBar(CollectorData &data, QMainWindow *window)
 
 void AppToolBar::addCommand(QAction *action)
 {
-    insertAction(m_end, action);
+    insert(action);
+}
+
+void AppToolBar::insert(QAction *action)
+{
+    insertAction(m_end, action); // before the end, once there is one
+    if (desktop::macLook())
+        return; // the title bar's buttons are the system's
+    if (auto *button = qobject_cast<QToolButton *>(widgetForAction(action)))
+        AppStyle::setRaised(button);
 }
 
 QAction *AppToolBar::command(const QString &text, const QString &name, icons::Icon icon)
@@ -141,7 +159,7 @@ QAction *AppToolBar::command(const QString &text, const QString &name, icons::Ic
     auto *action = new QAction(icons::icon(icon), text, this);
     action->setObjectName(name);
     action->setMenuRole(QAction::NoRole);
-    insertAction(m_end, action); // before the end, once there is one
+    insert(action);
     return action;
 }
 

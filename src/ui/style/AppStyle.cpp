@@ -2,6 +2,7 @@
 // adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "ui/style/AppStyle.h"
 
+#include "platform/gui/Desktop.h"
 #include "ui/style/Icons.h"
 
 #include <QAbstractButton>
@@ -9,6 +10,7 @@
 #include <QEvent>
 #include <QFormLayout>
 #include <QIcon>
+#include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
@@ -94,9 +96,66 @@ void fillRounded(QPainter *painter, const QRectF &rect, const QColor &color)
     painter->restore();
 }
 
-// Tool buttons in a toolbar keep the platform look.
+constexpr char raisedProperty[] = "highravenRaised";
+constexpr int raisedIndent = 4;
+
+bool isRaised(const QWidget *widget)
+{
+    return widget && widget->property(raisedProperty).toBool();
+}
+
+QColor mixed(const QColor &one, const QColor &other, qreal part)
+{
+    return QColor::fromRgbF(float(one.redF() + (other.redF() - one.redF()) * part),
+                            float(one.greenF() + (other.greenF() - one.greenF()) * part),
+                            float(one.blueF() + (other.blueF() - one.blueF()) * part));
+}
+
+// A face lighter than the window, darker towards its bottom, in a border. Pressed or on, it is
+// flat and in the highlight colour, as a button that stays down.
+void drawRaisedFace(QPainter *painter, const QStyleOptionToolButton &button)
+{
+    const QPalette &palette = button.palette;
+    const QColor window = palette.color(QPalette::Window);
+    const QColor text = palette.color(QPalette::Active, QPalette::WindowText);
+    const QColor highlight = palette.color(QPalette::Active, QPalette::Highlight);
+    const bool isDark = window.lightnessF() < 0.5F;
+    const bool isEnabled = button.state & QStyle::State_Enabled;
+    const bool isDown = isEnabled && (button.state & QStyle::State_Sunken);
+    const bool isOn = isEnabled && (button.state & QStyle::State_On);
+    const bool isUnderMouse = isEnabled && (button.state & QStyle::State_MouseOver);
+
+    const QRectF rect = QRectF(button.rect).adjusted(0.5, 0.5, -0.5, -0.5);
+    QLinearGradient face(rect.topLeft(), rect.bottomLeft());
+    QColor border = mixed(window, text, isEnabled ? 0.32 : 0.14);
+    if (isDown || isOn) {
+        face.setColorAt(0, mixed(window, highlight, isDown ? 0.4 : 0.25));
+        face.setColorAt(1, mixed(window, highlight, isDown ? 0.4 : 0.25));
+        border = highlight;
+    } else {
+        QColor top = mixed(window, Qt::white, isDark ? 0.14 : 0.9);
+        QColor bottom = isDark ? mixed(window, Qt::white, 0.07) : mixed(window, text, 0.05);
+        if (isUnderMouse) {
+            top = mixed(top, highlight, 0.15);
+            bottom = mixed(bottom, highlight, 0.15);
+            border = highlight;
+        }
+        face.setColorAt(0, isEnabled ? top : window);
+        face.setColorAt(1, isEnabled ? bottom : window);
+    }
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing);
+    painter->setPen(border);
+    painter->setBrush(face);
+    painter->drawRoundedRect(rect, 3, 3);
+    painter->restore();
+}
+
+// Tool buttons in a toolbar keep the platform look, except raised ones.
 bool isFlatToolButton(const QStyleOption *option, const QWidget *widget)
 {
+    if (isRaised(widget))
+        return true;
     if (!(option->state & QStyle::State_AutoRaise))
         return false;
     return !widget || !qobject_cast<const QToolBar *>(widget->parentWidget());
@@ -133,6 +192,11 @@ int tabOfButton(const QTabBar *bar, const QWidget *button)
 
 AppStyle::AppStyle() : QProxyStyle() {}
 
+void AppStyle::setRaised(QToolButton *button)
+{
+    button->setProperty(raisedProperty, true);
+}
+
 void AppStyle::drawComplexControl(ComplexControl control, const QStyleOptionComplex *option,
                                   QPainter *painter, const QWidget *widget) const
 {
@@ -145,7 +209,9 @@ void AppStyle::drawComplexControl(ComplexControl control, const QStyleOptionComp
     const bool enabled = button->state & State_Enabled;
     const bool down = button->state & (State_Sunken | State_On);
     const bool hover = button->state & State_MouseOver;
-    if (enabled && down)
+    if (isRaised(widget))
+        drawRaisedFace(painter, *button);
+    else if (enabled && down)
         fillRounded(painter, button->rect, fill(button->palette, strongAlpha));
     else if (enabled && hover)
         fillRounded(painter, button->rect, fill(button->palette, hoverAlpha));
@@ -157,6 +223,8 @@ void AppStyle::drawComplexControl(ComplexControl control, const QStyleOptionComp
     label.state &= ~(State_Sunken | State_On | State_Raised);
     if (hasMenuArrow(*button))
         label.rect.setRight(label.rect.right() - menuArrowSpace);
+    if (isRaised(widget) && button->toolButtonStyle != Qt::ToolButtonIconOnly)
+        label.rect.setLeft(label.rect.left() + raisedIndent); // the icon off the border
     drawControl(CE_ToolButtonLabel, &label, painter, widget);
 
     // The menu arrow: in its own part of a split button, or after the label of
@@ -295,7 +363,8 @@ QSize AppStyle::sizeFromContents(ContentsType type, const QStyleOption *option, 
     // A flat tool button needs no room for a bevel.
     if (type == CT_ToolButton && option && isFlatToolButton(option, widget)) {
         const auto *button = qstyleoption_cast<const QStyleOptionToolButton *>(option);
-        return size + QSize(button && hasMenuArrow(*button) ? 10 + menuArrowSpace : 10, 8);
+        const QSize edge = isRaised(widget) ? QSize(14, 10) : QSize(10, 8);
+        return size + edge + QSize(button && hasMenuArrow(*button) ? menuArrowSpace : 0, 0);
     }
     if (type == CT_TabBarTab) {
         QSize tabSize = QProxyStyle::sizeFromContents(type, option, size, widget);
@@ -318,6 +387,8 @@ int AppStyle::pixelMetric(PixelMetric metric, const QStyleOption *option,
                           const QWidget *widget) const
 {
     switch (metric) {
+    case PM_ToolBarItemSpacing: // the borders of raised buttons apart
+        return desktop::macLook() ? QProxyStyle::pixelMetric(metric, option, widget) : 4;
     case PM_TabBarTabOverlap:
         return 0;
     case PM_TabBarTabHSpace:
