@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -100,8 +99,12 @@ internal fun PairScreen(
                 is PairingState.Failed -> {
                     Heading(stringResource(R.string.pair_failed_title))
                     Explanation(failureText(state.why, state.target))
-                    Button(onClick = actions::again) { Text(stringResource(R.string.pair_again)) }
-                    TextButton(onClick = actions::close) { Text(stringResource(R.string.close)) }
+                    // A code that was read is still good, unless its key is the trouble.
+                    val isCodeGood = state.target.fingerprint != null && state.why != PairingFailure.WrongKey
+                    Button(onClick = { if (isCodeGood) actions.connect(state.target) else actions.again() }) {
+                        Text(stringResource(R.string.pair_again))
+                    }
+                    QuietButton(stringResource(R.string.close), actions::close)
                 }
                 PairingState.None, is PairingState.NeedsPermission ->
                     if (offered != null) {
@@ -188,7 +191,7 @@ private fun Offer(target: PairingTarget, actions: PairActions) {
     Heading(stringResource(R.string.pair_offer_title, target.name))
     Explanation(stringResource(R.string.pair_offer, target.addresses.joinToString()))
     Button(onClick = { actions.connect(target) }) { Text(stringResource(R.string.pair_connect)) }
-    TextButton(onClick = actions::close) { Text(stringResource(R.string.cancel)) }
+    QuietButton(stringResource(R.string.cancel), actions::close)
 }
 
 @Composable
@@ -197,7 +200,7 @@ private fun Busy(text: String, onCancel: (() -> Unit)?) {
         CircularProgressIndicator()
         Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge)
     }
-    if (onCancel != null) TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+    if (onCancel != null) QuietButton(stringResource(R.string.cancel), onCancel)
 }
 
 @Composable

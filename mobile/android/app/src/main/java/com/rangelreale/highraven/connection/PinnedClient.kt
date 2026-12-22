@@ -255,10 +255,11 @@ class PinnedClient private constructor(private val trust: OneKey) {
         Reached.Nowhere(failures.find { it == Answer.WrongKey } ?: failures.find { it == Answer.Nonsense } ?: Answer.Unreachable)
     }
 
-    /** Leaves every connection, as after a change of the network. */
+    /** Leaves every connection, as after a change of the network. From any thread. */
     fun close() {
         http.dispatcher.cancelAll()
-        http.connectionPool.evictAll()
+        // TLS says goodbye on the network, which Android forbids on the main thread.
+        http.dispatcher.executorService.execute { http.connectionPool.evictAll() }
     }
 
     private fun request(address: Address, path: List<String>, query: Map<String, String>, token: Token?): Request.Builder {
