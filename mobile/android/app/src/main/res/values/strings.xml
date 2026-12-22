@@ -227,6 +227,63 @@
     <string name="fold">Fold</string>
     <string name="unfold">Unfold</string>
 
+    <!-- A view of the hours, and its form -->
+    <string name="type_hours">Hours</string>
+    <string name="type_hours_about">Each hour, with the working time of its sessions</string>
+    <string name="form_hours">Filter and time</string>
+    <string name="today">Today</string>
+    <string name="back_to_today">Back to today</string>
+    <string name="day_before">The day before</string>
+    <string name="day_after">The day after</string>
+    <string name="day_choose">Choose a day</string>
+    <string name="hours_worked">%s worked</string>
+    <string name="hours_worked_or_waiting">%s worked or waiting</string>
+    <string name="hours_of_all">%s of all sessions together</string>
+    <string name="hours_of_listed">%s of the sessions it lists, together</string>
+    <string name="hours_no_search">The search does not look in the hours. Their filter does.</string>
+    <string name="hours_offline">The hours of this day were not loaded. They show once %s answers.</string>
+    <string name="hours_no_answer">%s did not answer for the hours.</string>
+    <string name="hours_refused">%s could not give the hours.</string>
+    <string name="hours_from">These hours are from %s.</string>
+    <string name="hours_empty">Nothing happened on this day</string>
+    <string name="hours_empty_filter">Nothing on this day passes the filter</string>
+    <string name="hour_to">\u0020to\u0020</string>
+    <string name="hour_now">now</string>
+    <string name="hour_ended" tools:ignore="PluralsCandidate">%d ended</string>
+    <string name="hour_times">Show the times of its sessions</string>
+    <string name="hour_no_sessions">It lists no session.</string>
+    <string name="hour_state_spoken">%s at the end of the hour</string>
+    <string name="time_counted">%s, counted</string>
+    <string name="time_not_counted">%s, not counted</string>
+    <string name="times_counted">Counted: %s</string>
+    <string name="times_working">Working: %s</string>
+    <string name="times_working_background">Working: %1$s, of it %2$s while only subagents or its own tasks ran</string>
+    <string name="times_working_part">Working: %1$s, of it %2$s counted, and %3$s while only subagents or its own tasks ran, not counted</string>
+    <string name="times_waiting">Waiting for my answer: %s</string>
+    <string name="times_waiting_limit">%1$s, a wait for %2$s at most</string>
+    <string name="times_idle">Idle: %s</string>
+    <string name="form_today">Today: %s</string>
+    <string name="form_machine">Show the machine</string>
+    <string name="form_time">Time</string>
+    <string name="form_count">Count</string>
+    <string name="form_count_working">Working</string>
+    <string name="form_count_waiting">Working and waiting for my answer</string>
+    <string name="form_count_hint">Waiting for my answer is the time that a session waited on a question, a permission prompt or an error. A finished turn is idle either way.</string>
+    <string name="form_longest_wait">Longest wait</string>
+    <string name="form_no_limit">No limit</string>
+    <string name="form_longest_wait_hint">A wait for my answer counts for this long at most, so that a question left unanswered overnight does not add the night.</string>
+    <string name="form_background">Count the time while only its subagents or its own tasks run as working</string>
+    <string name="form_background_hint">Off, a session that mostly hands work to subagents and waits on CI shows much less.</string>
+    <string name="form_listed">An hour lists</string>
+    <string name="form_listed_worked">Those that worked in it</string>
+    <string name="form_listed_summary">Those whose summary changed, and those that worked</string>
+    <string name="form_least">Least time in the hour</string>
+    <string name="form_least_hint">A session that worked counts at least this long in an hour to be listed in it.</string>
+    <string name="form_minutes" tools:ignore="PluralsCandidate">%d min</string>
+    <string name="form_minutes_label">Minutes</string>
+    <string name="form_minutes_range">From 0 to %d</string>
+    <string name="form_minutes_none">From 0 to %d. 0 is no limit.</string>
+
     <!-- The search -->
     <string name="search">Search</string>
     <string name="search_hint">Title, project, branch, #123…</string>
