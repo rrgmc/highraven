@@ -17,6 +17,8 @@ namespace
 const QString CloseToTrayKey = QStringLiteral("closeToTray");
 const QString MinimiseToTrayKey = QStringLiteral("minimiseToTray");
 const QString GlobalKeyKey = QStringLiteral("globalKey");
+const QString StateAsCircleKey = QStringLiteral("stateAsCircle");
+const QString StatusAsSquareKey = QStringLiteral("statusAsSquare");
 
 QJsonObject read(const QString &file)
 {
@@ -35,6 +37,8 @@ UiSettings UiSettings::load(const QString &file)
     settings.minimiseToTray = json.value(MinimiseToTrayKey).toBool();
     settings.globalKey =
         QKeySequence::fromString(json.value(GlobalKeyKey).toString(), QKeySequence::PortableText);
+    settings.symbols = {json.value(StateAsCircleKey).toBool(),
+                        json.value(StatusAsSquareKey).toBool()};
     return settings;
 }
 
@@ -46,6 +50,8 @@ bool UiSettings::save(const QString &file, QString *error) const
     json.insert(CloseToTrayKey, closeToTray);
     json.insert(MinimiseToTrayKey, minimiseToTray);
     json.insert(GlobalKeyKey, globalKey.toString(QKeySequence::PortableText));
+    json.insert(StateAsCircleKey, symbols.state);
+    json.insert(StatusAsSquareKey, symbols.status);
     const QByteArray data = QJsonDocument(json).toJson();
     QSaveFile output(file);
     if (output.open(QIODevice::WriteOnly) && output.write(data) == data.size() && output.commit())

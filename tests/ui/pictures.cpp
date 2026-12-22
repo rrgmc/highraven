@@ -540,6 +540,12 @@ struct Pictures {
         PanelSettingsDialog form(panels.data, settings, settings, &window);
         form.show();
         take(form, "filter-form");
+        auto *tabs = form.findChild<QTabWidget *>("pages");
+        tabs->setCurrentIndex(1);
+        take(form, "filter-form-place");
+        tabs->setCurrentIndex(2);
+        take(form, "filter-form-view");
+        tabs->setCurrentIndex(0);
         form.resize(380, 620);
         take(form, "filter-form-narrow");
         form.hide();
@@ -724,6 +730,8 @@ struct Pictures {
                                  {GroupLevel::Machine, GroupLevel::Account}, &window);
         form.show();
         take(form, "filter-form-hours");
+        form.findChild<QTabWidget *>("pages")->setCurrentIndex(3);
+        take(form, "filter-form-hours-time");
         form.resize(380, 620);
         take(form, "filter-form-hours-narrow");
         form.hide();
@@ -804,7 +812,14 @@ struct Pictures {
         take(window, "sessions-second-status");
         window.resize(560, 800);
         take(window, "sessions-second-status-narrow");
+        panels.data.setSymbolLook({.state = true, .status = true});
+        take(window, "sessions-symbols-narrow");
         window.resize(1200, 760);
+        take(window, "sessions-symbols");
+        panels.data.setSymbolLook({.state = true});
+        panel->setSettings({{"group", QJsonArray()}, {"context", false}, {"times", false}});
+        take(window, "sessions-state-symbols-no-numbers");
+        panels.data.setSymbolLook({});
         SessionDetails *details = panels.windows.open("claude:prices");
         wait(
             [&] { return details->findChild<RowListView *>("timeline")->model()->rowCount() > 1; });

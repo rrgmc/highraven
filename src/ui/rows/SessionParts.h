@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/Session.h"
+#include "ui/data/SymbolLook.h"
 #include "ui/rows/RowDrawing.h"
 
 #include <QCoreApplication>
@@ -49,13 +50,18 @@ public:
     static Tag categoryTag(const SessionCategory &category);
     static void addTag(RowLine &line, const Tag &tag);
     // Its status, "PR blocked" in its colour, or "May need you" in a broken outline. Then the state
-    // that the agent reported, when that says something else: a badge, or only a dot.
+    // that the agent reported, when that says something else: a badge, or only a dot. What `look`
+    // asks for is a symbol alone. A status that says the same as the state counts as the state.
     enum class AgentState { Badge, Dot };
-    static void addStatus(RowLine &line, const Session &session, Time now, AgentState state);
+    static void addStatus(RowLine &line, const Session &session, Time now, AgentState state,
+                          const SymbolLook &look = {});
     // The trouble of its pull requests that waits beside the status while it is at work
-    // (Session::statusAfterWork): a badge in an outline of its colour, or a ring.
-    static void addAfterWork(RowLine &line, const Session &session, Time now, AgentState state);
+    // (Session::statusAfterWork): a badge in an outline of its colour, or the outline of a square.
+    static void addAfterWork(RowLine &line, const Session &session, Time now, AgentState state,
+                             const SymbolLook &look = {});
     static QColor statusColour(const Session &session);
+    // A circle when the status says only the state, else a square.
+    static Symbol statusSymbol(const Session &session);
     // Whether the red edge of a blocked pull request is drawn: only when that is the status.
     static bool isBlocked(const Session &session);
 

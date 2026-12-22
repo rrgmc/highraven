@@ -15,8 +15,11 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QScreen>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QSpinBox>
+#include <QTabWidget>
 #include <QToolButton>
 
 using namespace highraven;
@@ -216,9 +219,17 @@ private slots:
         PanelSettingsDialog dialog(live->data(), settings, settings, nullptr);
         QVERIFY(dialog.findChild<QWidget *>("notSaved")->isHidden());
         QVERIFY(!dialog.findChild<QPushButton *>("save")->isEnabled());
-        // High enough for the form, also without the notice, or as high as the screen lets it be.
-        QVERIFY(dialog.height() >=
-                std::min(560, dialog.screen()->availableGeometry().height() / 2));
+        // High enough for each tab, also without the notice.
+        dialog.show();
+        for (const char *page : {"statePage", "placePage", "viewPage"}) {
+            auto *scroll = dialog.findChild<QScrollArea *>(page);
+            QVERIFY(scroll);
+            dialog.findChild<QTabWidget *>("pages")->setCurrentWidget(scroll);
+            QCoreApplication::processEvents();
+            QCOMPARE(scroll->verticalScrollBar()->maximum(), 0);
+        }
+        QVERIFY(!dialog.findChild<QWidget *>("ended")); // the filter says it
+        QVERIFY(dialog.findChild<QWidget *>("statePage")->findChild<QCheckBox *>("archived"));
         // A switch takes a click on its text too.
         auto *archived = dialog.findChild<QCheckBox *>("archived");
         QTest::mouseClick(archived, Qt::LeftButton, Qt::NoModifier, QPoint(4, 4));
@@ -227,11 +238,13 @@ private slots:
         dialog.findChild<QCheckBox *>("repositories")->click();
         QVERIFY(dialog.settings().pulls); // a switch of its own
         dialog.findChild<QCheckBox *>("pulls")->click();
+        dialog.findChild<QCheckBox *>("context")->click();
+        dialog.findChild<QCheckBox *>("times")->click();
         auto *order = dialog.findChild<QComboBox *>("order");
         order->setCurrentIndex(order->findData(int(SessionOrder::Title)));
         const SessionListSettings chosen = dialog.settings();
-        QVERIFY(chosen.archived && chosen.ended && !chosen.summaries && !chosen.repositories &&
-                !chosen.pulls);
+        QVERIFY(chosen.archived && !chosen.summaries && !chosen.repositories && !chosen.pulls &&
+                !chosen.context && !chosen.times);
         QCOMPARE(chosen.order, SessionOrder::Title);
         QCOMPARE(chosen.collapsed, settings.collapsed);
         QCOMPARE(chosen.toJson().value("later").toInt(), 1);
@@ -265,6 +278,58 @@ private slots:
         QCOMPARE(lines.filterSettings().toJson(), stored.stored);
     }
 
+    // The filter is in two tabs, and each one that has something chosen is marked.
+    void tabs()
+    {
+        QVERIFY(live->connect());
+        SessionListSettings settings;
+        settings.filter.project.include = {"example/shop"};
+        PanelSettingsDialog dialog(live->data(), settings, settings, nullptr);
+        auto *pages = dialog.findChild<QTabWidget *>("pages");
+        const auto names = [](const QTabWidget *tabs) {
+            QStringList texts;
+            for (int i = 0; i < tabs->count(); ++i)
+                texts << tabs->tabText(i);
+            return texts;
+        };
+        const auto marks = [pages] {
+            QList<bool> marked;
+            for (int i = 0; i < pages->count(); ++i)
+                marked << !pages->tabIcon(i).isNull();
+            return marked;
+        };
+        QCOMPARE(names(pages), (QStringList{"State", "Project and machine", "View"}));
+        QCOMPARE(pages->currentIndex(), 0);
+        QCOMPARE(marks(), (QList<bool>{false, true, false}));
+        chipOf(dialog, "filterState", "ended")->click();
+        chipOf(dialog, "filterState", "ended")->click();
+        QCOMPARE(marks(), (QList<bool>{true, true, false}));
+        QCOMPARE(dialog.filter().state.exclude, QStringList{"ended"});
+        QCOMPARE(dialog.filter().project.include, QStringList{"example/shop"});
+
+        // Going back keeps the tab that is in front, and the button clears both.
+        pages->setCurrentIndex(1);
+        dialog.findChild<QPushButton *>("revertToSaved")->click();
+        QCOMPARE(pages->currentIndex(), 1);
+        QCOMPARE(marks(), (QList<bool>{false, true, false}));
+        chipOf(dialog, "filterStatus", "merged")->click();
+        dialog.findChild<QPushButton *>("clearFilter")->click();
+        QVERIFY(dialog.filter().isEmpty());
+        QCOMPARE(marks(), (QList<bool>{false, false, false}));
+
+        // The others have the tabs of what they have.
+        FilterSettings counted;
+        counted.count.emplace();
+        const PanelSettingsDialog hours(live->data(), counted, counted, {GroupLevel::Machine},
+                                        nullptr);
+        QCOMPARE(names(hours.findChild<QTabWidget *>("pages")),
+                 (QStringList{"State", "Project and machine", "View", "Time"}));
+        const PanelSettingsDialog bare(live->data(), FilterSettings(), FilterSettings(), {},
+                                       nullptr);
+        QCOMPARE(names(bare.findChild<QTabWidget *>("pages")),
+                 (QStringList{"State", "Project and machine"}));
+    }
+
     // An Hours panel of a dashboard saved before M19 has no count: it takes the new default, and is
     // as it was saved, until one of its settings of time changes.
     void hoursSavedBeforeM19()
@@ -296,7 +361,7 @@ private slots:
         QVERIFY(!panel->saved().contains("count"));
     }
 
-    // The card Time, which only the hours have.
+    // The tab Time, which only the hours have.
     void timeCard()
     {
         QVERIFY(live->connect());

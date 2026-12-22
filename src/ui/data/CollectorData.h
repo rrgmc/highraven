@@ -7,6 +7,7 @@
 #include "ui/data/CollectorClient.h"
 #include "ui/data/ForgeDesk.h"
 #include "ui/data/SessionSearch.h"
+#include "ui/data/SymbolLook.h"
 
 #include <QHash>
 #include <QObject>
@@ -61,6 +62,9 @@ public:
     // the panels' own filters. For the whole program too, and never saved.
     void setQuickFilter(const SessionFilter &filter);
     const SessionFilter &quickFilter() const { return m_quickFilter; }
+    // How every session list shows the states and the statuses, from the settings of the program.
+    void setSymbolLook(const SymbolLook &look);
+    const SymbolLook &symbolLook() const { return m_symbolLook; }
 
     const QHash<QString, SessionPointer> &sessions() const { return m_sessions; }
     SessionPointer find(const QString &id) const { return m_sessions.value(id); }
@@ -115,6 +119,7 @@ signals:
     void clockTicked();  // twice a minute: the ages have changed
     void searchChanged();
     void quickFilterChanged();
+    void symbolLookChanged();
     void commandFailed(const QString &message);
     // The user wants the terminal of a session in front (ui/sessions/TerminalShower.h).
     void terminalWanted(const QString &session);
@@ -143,6 +148,7 @@ private:
     QHash<QString, SessionPointer> m_sessions;
     SessionSearch m_search;
     SessionFilter m_quickFilter;
+    SymbolLook m_symbolLook;
     Categories m_categories;
     QList<ForgeTrouble> m_forgeTroubles;
     Time m_loadedAt{};

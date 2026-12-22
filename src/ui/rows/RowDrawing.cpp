@@ -310,11 +310,13 @@ int RowLine::pillHeight() const
     return std::min(m_height, m_style.metrics(Look::Small).height() + 2);
 }
 
-RowPart *RowLine::dot(const QColor &colour)
+RowPart *RowLine::dot(const QColor &colour, Symbol symbol, int size)
 {
-    RowPart *part = shape(RowPart::Kind::Dot, 8, 8);
-    if (part)
+    RowPart *part = shape(RowPart::Kind::Dot, size, size);
+    if (part) {
         part->colour = colour;
+        part->symbol = symbol;
+    }
     return part;
 }
 
@@ -404,6 +406,14 @@ void paintSegments(QPainter &painter, const QRectF &rect,
 
 } // namespace
 
+void paintSymbol(QPainter &painter, const QRectF &rect, Symbol symbol)
+{
+    if (symbol == Symbol::Circle)
+        painter.drawEllipse(rect);
+    else
+        painter.drawRoundedRect(rect, 1.5, 1.5);
+}
+
 void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, const RowStyle &style)
 {
     painter.save();
@@ -459,13 +469,18 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
         }
         case RowPart::Kind::Dot:
             if (part.isGuess || part.isOutline) {
-                painter.setPen(QPen(part.colour, 1.6));
+                QPen pen(part.colour, 1.6);
+                if (part.isGuess && part.isOutline) {
+                    pen.setCapStyle(Qt::FlatCap);
+                    pen.setDashPattern({1.8, 1.2});
+                }
+                painter.setPen(pen);
                 painter.setBrush(style.palette().color(QPalette::Base));
-                painter.drawEllipse(QRectF(rect).adjusted(0.8, 0.8, -0.8, -0.8));
+                paintSymbol(painter, QRectF(rect).adjusted(0.8, 0.8, -0.8, -0.8), part.symbol);
             } else {
                 painter.setPen(Qt::NoPen);
                 painter.setBrush(part.colour);
-                painter.drawEllipse(rect);
+                paintSymbol(painter, rect, part.symbol);
             }
             break;
         case RowPart::Kind::Done:

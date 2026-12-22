@@ -27,7 +27,7 @@ private slots:
     {
         const QTemporaryDir folder;
         const QString file = folder.filePath("ui/config.json");
-        const UiSettings settings{true, true, QKeySequence("Ctrl+Alt+H")};
+        const UiSettings settings{true, true, QKeySequence("Ctrl+Alt+H"), {.state = true}};
         QString error;
         QVERIFY2(settings.save(file, &error), qPrintable(error));
         QCOMPARE(UiSettings::load(file), settings);
