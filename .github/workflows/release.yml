@@ -282,9 +282,11 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/release.keystore"
 
-      # Refuses a debug key, another package and another version.
+      # Refuses another key, another package and another version. The fingerprint is no secret: every
+      # signed APK shows it. It can never change, or no update installs.
       - name: Check
         env:
+          CERTIFICATE_SHA256: 2db3252b8f646cc871dcec5774e432fbe74d937b5abe3ea2b41a53d7735edc25
           VERSION: ${{ needs.check.outputs.version }}
         run: bash mobile/android/packaging/check.sh "highraven-$VERSION-android.apk" "$VERSION"
 

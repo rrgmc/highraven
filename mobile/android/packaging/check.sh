@@ -4,8 +4,8 @@
 #
 #   check.sh <apk> <version, such as 1.2.3 or 1.2.3-rc.1>
 #
-# It needs ANDROID_HOME, and says the fingerprint of the certificate: an update installs only when
-# that is the one of the installed app.
+# It needs ANDROID_HOME. An update installs only when its certificate is the one of the installed app,
+# so with CERTIFICATE_SHA256, as the release sets it, any other certificate is refused.
 set -euo pipefail
 
 apk=$1
@@ -17,6 +17,10 @@ certificates=$("$java" -jar "$build_tools/lib/apksigner.jar" verify --print-cert
 echo "$certificates"
 if grep -qi 'CN=Android Debug' <<< "$certificates"; then
     fail "$apk is signed with a debug key"
+fi
+if [ -n "${CERTIFICATE_SHA256:-}" ]; then
+    found=$(sed -n 's/.*certificate SHA-256 digest: *//p' <<< "$certificates" | tr -d '\r' | sort -u)
+    [ "$found" = "$CERTIFICATE_SHA256" ] || fail "$apk is signed with another key than the app's"
 fi
 
 "$build_tools/zipalign" -c -P 16 4 "$apk" || fail "$apk is not aligned"
