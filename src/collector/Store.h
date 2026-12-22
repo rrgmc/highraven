@@ -134,6 +134,7 @@ public:
     qint64 addNotice(const Notice &notice, bool phonesWait = false);
     // The notices after `id` that are not older than `since`, oldest first.
     QList<Notice> noticesAfter(qint64 id, Time since) const;
+    QList<Notice> notice(qint64 id, Time since) const; // one or none
     // The newest ID that was ever given out; 0 before the first.
     qint64 newestNoticeId() const;
     // Those that go to the phones: without the ones held back, and only up to the first that is

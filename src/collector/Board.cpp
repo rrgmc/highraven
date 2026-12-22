@@ -1305,13 +1305,24 @@ Time Board::hourStart(Time time) const
 
 Notice Board::addNotice(Notice notice)
 {
+    notice = storeNotice(std::move(notice));
+    tellNotice(notice);
+    return notice;
+}
+
+Notice Board::storeNotice(Notice notice)
+{
     notice.id = m_store.addNotice(notice, mustPhonesWait());
+    notice.mustClaim = mustClaim();
+    return notice;
+}
+
+void Board::tellNotice(const Notice &notice)
+{
     if (const auto member = m_members.find(notice.sessionId); member != m_members.end())
         addToFeed(member->second, notice);
     emit noticeAdded();
     emit activityChanged();
-    notice.mustClaim = mustClaim();
-    return notice;
 }
 
 // The log does not have it: the notices are the collector's own.
@@ -1337,6 +1348,13 @@ QList<Notice> Board::noticesAfter(qint64 id) const
     QList<Notice> notices = m_store.noticesAfter(id, now() - kNoticesFor);
     setMustClaim(notices);
     return notices;
+}
+
+std::optional<Notice> Board::notice(qint64 id) const
+{
+    QList<Notice> notices = m_store.notice(id, now() - kNoticesFor);
+    setMustClaim(notices);
+    return notices.isEmpty() ? std::nullopt : std::optional(notices.first());
 }
 
 // Not stored: it goes by the setting of now.

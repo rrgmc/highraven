@@ -138,6 +138,7 @@ void ForgeStore::setByOthers(const QSet<QString> &digests)
 void ForgeStore::prune(Time before)
 {
     const QVariantList time{timeToText(before)};
+    Store::Transaction transaction(m_store);
     m_store.run(u"DELETE FROM pulls WHERE polled_at < ?"_s, time);
     m_store.run(u"DELETE FROM commit_checks WHERE polled_at < ?"_s, time);
     m_store.run(u"DELETE FROM branch_pulls WHERE looked_at < ?"_s, time);
@@ -145,6 +146,7 @@ void ForgeStore::prune(Time before)
     m_store.run(u"DELETE FROM forge_repos WHERE polled_at < ?"_s, time);
     m_store.run(u"DELETE FROM check_durations WHERE at < ?"_s, time);
     m_store.run(u"DELETE FROM forge_notices WHERE at < ?"_s, time);
+    transaction.commit();
 }
 
 } // namespace highraven

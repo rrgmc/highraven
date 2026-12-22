@@ -193,8 +193,14 @@ public:
     // what a forge said, comes through here too. Whoever calls this makes sure that it is on
     // (NoticeRules) and told once.
     Notice addNotice(Notice notice);
+    // The same in two steps, for a caller with a transaction of its own: the second one only once
+    // that is committed, so that nobody hears of a notice that is not kept.
+    Notice storeNotice(Notice notice);
+    void tellNotice(const Notice &notice);
     // The notices after `id` of the last hour, oldest first.
     QList<Notice> noticesAfter(qint64 id) const;
+    // That one, if it is of the last hour.
+    std::optional<Notice> notice(qint64 id) const;
     qint64 newestNoticeId() const { return m_store.newestNoticeId(); }
 
     // For the phones, which are the viewers and ntfy (docs/collector.md, "Phones only when away").

@@ -31,7 +31,8 @@ ForgeHttp::ForgeHttp(const ForgeLimits &limits, bool isGuarded, Lookup lookup)
       m_lookup(std::move(lookup)),
       m_end(steady_clock::now() + limits.call)
 {
-    // Following one to another server would give the token away.
+    // Following one to another server would give the token away. On the same one GitLab sends a
+    // question about a project that was renamed on to where it is now.
     m_network.setRedirectPolicy(QNetworkRequest::SameOriginRedirectPolicy);
 }
 
