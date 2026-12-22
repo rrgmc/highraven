@@ -42,16 +42,29 @@ void worsen(TrayView &view, TrayView::Health health)
     view.health = std::max(view.health, health);
 }
 
+// What it is while it runs. A secondary only waits for its primary to be away, which is what its
+// user should read, and not that a collector runs here. One that copies no more says so in a line
+// of its own.
+QString runningLine(const CollectorRoleFile &role, const QJsonObject &status)
+{
+    const QJsonObject copy = status.value("copy"_L1).toObject();
+    const QString primary = copy.value("primary"_L1).toString(role.primary);
+    const bool standsIn = role.role == CollectorRole::Secondary && !primary.isEmpty() &&
+                          copy.value("state"_L1) != "revoked"_L1;
+    const QString line = standsIn
+                             ? Tr::tr("Stands in for %1 when it cannot be reached").arg(primary)
+                             : Tr::tr("Sessions kept on this computer: running");
+    const qint64 others = status.value("other_machines"_L1).toInteger();
+    return line + (others == 1  ? Tr::tr(", 1 other computer reports to it")
+                   : others > 1 ? Tr::tr(", %1 other computers report to it").arg(others)
+                                : QString());
+}
+
 // One that answers.
-void addRunning(TrayView &view, const QJsonObject &status)
+void addRunning(TrayView &view, const CollectorRoleFile &role, const QJsonObject &status)
 {
     using Health = TrayView::Health;
-    const qint64 others = status.value("other_machines"_L1).toInteger();
-    view.lines
-        << (others > 0
-                ? Tr::tr("Sessions kept on this computer: running, %n other computers report to it",
-                         nullptr, int(others))
-                : Tr::tr("Sessions kept on this computer: running"));
+    view.lines << runningLine(role, status);
     // What waits on me, whichever computer it runs on (docs/milestones.md, "Depends on me, or
     // not").
     if (const qint64 yours = status.value("depend_on_you"_L1).toInteger(); yours > 0)
@@ -382,10 +395,10 @@ TrayView OwnCollector::view() const
     case State::Running:
     case State::Found:
         if (m_starter.status().isEmpty()) {
-            view.lines << Tr::tr("Sessions kept on this computer: running");
+            view.lines << runningLine(m_role, {});
             view.health = Health::Starting;
         } else {
-            addRunning(view, m_starter.status());
+            addRunning(view, m_role, m_starter.status());
         }
         break;
     case State::Waiting:
