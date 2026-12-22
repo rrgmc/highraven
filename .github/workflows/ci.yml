@@ -5,7 +5,6 @@ name: CI
 run-name: >-
   ${{ github.event_name == 'pull_request'
   && format('PR #{0}: {1}', github.event.pull_request.number, github.event.pull_request.title)
-  || (github.event_name == 'schedule' || inputs.refresh) && 'Cache refresh'
   || '' }}
 
 on:
@@ -19,17 +18,7 @@ on:
   merge_group:
   # The release runs this workflow on the tag, with every platform, before it publishes.
   workflow_call:
-  # Once a day: the macOS build that pushes to master leave to the merge queue, which keeps master's
-  # macOS compiler cache fresh for the queue and the pull requests; it builds nothing when no code
-  # reached master in the last 26 hours. By hand: gh workflow run ci.yml --ref master -f refresh=true
-  schedule:
-    - cron: '23 5 * * *'
   workflow_dispatch:
-    inputs:
-      refresh:
-        description: Only refresh the caches of the platforms pushes after the merge queue skip
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -44,13 +33,15 @@ jobs:
   # docs, version or code, and which parts changed: docs-only and version-only changes skip builds.
   # Tiered CI: a pull request builds only the platforms whose own code changed, usually none, as the
   # merge queue tests what will be merged on every platform. Releases and the label ci:full also run
-  # every platform; pushes to master all but macOS, which the queue built (changes.yml,
-  # `skip-after-queue`), and the daily refresh only macOS. `ci-mode: full` in
+  # every platform; so do pushes to master, but without the tests (see `tests` below). `ci-mode: full` in
   # .github/personal-rules.yml runs every platform every time (/personal-rules:ci-mode full).
   changes:
     uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.22.0
     with:
-      refresh: ${{ github.event_name == 'schedule' || inputs.refresh == true }}
+      # A push to master builds macOS too, to save its compiler cache. Refreshed once a day, that cache
+      # fell behind with each merge: the queue and the pull requests compiled a third of the files
+      # again, which cost as much as the builds on master that it saved.
+      skip-after-queue: ''
       version-files: CMakeLists.txt
       # What no build or test reads. The installers and the archives are only made and tried by the
       # release. packaging/linux/desktop has a test.
@@ -99,7 +90,7 @@ jobs:
           || github.event_name == 'pull_request'
              && (contains(fromJSON(needs.changes.outputs.groups), 'sanitizers')
                  || contains(github.event.pull_request.labels.*.name, 'ci:sanitizers')))
-    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v0.22.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v0.23.0
     with:
       full: ${{ needs.changes.outputs.full }}  # all platforms only when it matters
       # Otherwise those whose own code changed, and Linux when the sanitizers run (see above).
@@ -121,9 +112,7 @@ jobs:
       # Linux and Windows use it on master too: only master saves the compiler cache, so the sooner it
       # is done, the more of it the others find. `cache` lets both runners of a system share one. The
       # two of Windows cannot, as they keep the repository on different drives.
-      # A push to master leaves macOS out (changes.yml): the merge queue has built and tested the same
-      # commit, and a macOS minute costs ten of Linux. The daily refresh run builds only macOS on master
-      # with the standard runner, so it saves the cache (macos-26-macos-ci) that the others restore.
+      # macOS uses the standard runner there, as its minutes cost ten of Linux's.
       matrix: >-
         [
           {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request' || github.ref == 'refs/heads/master') && vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04' }}",
@@ -134,6 +123,9 @@ jobs:
            "cache": "macos-26", "preset": "macos-ci", "setup": "sh scripts/setup.sh"}
         ]
       quick-matrix: '[]'
+      # The merge queue has tested the very commit that a push to master brings: that run only builds,
+      # to save the compiler cache that the queue and the pull requests restore.
+      tests: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/master') }}
       test-jobs: cores  # at least 4, as the standard runners have fewer
       # As tools/linux/Dockerfile has them.
       linux-packages: >-
