@@ -254,6 +254,12 @@ const QList<QStringList> &migrations()
             u"DROP TABLE machines"_s,
             u"ALTER TABLE new_machines RENAME TO machines"_s,
         },
+        // 13 (M12). Whether a notice goes to the viewers and to ntfy (docs/collector.md, "Phones
+        // only when away"): '' when it does, as every one of before did, "waiting" while that is
+        // not decided, and "held" when it does not, for good.
+        {
+            u"ALTER TABLE notices ADD COLUMN phones TEXT NOT NULL DEFAULT ''"_s,
+        },
     };
     return steps;
 }

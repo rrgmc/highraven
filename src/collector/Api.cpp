@@ -7,6 +7,7 @@
 #include "collector/LiveStream.h"
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
+#include "collector/PhoneDesk.h"
 #include "collector/SettingsDesk.h"
 #include "collector/StepDown.h"
 #include "collector/StoreError.h"
@@ -314,13 +315,14 @@ std::optional<QString> between(const QString &path, QLatin1StringView start, QLa
 } // namespace
 
 Api::Api(Board &board, LiveStream &stream, Machines &machines, PairingDesk &pairing,
-         ClaimDesk &claims, ForgeSettings &forges, SettingsDesk &settings, StepDown &stepDown,
-         const QString &name)
+         ClaimDesk &claims, PhoneDesk &phones, ForgeSettings &forges, SettingsDesk &settings,
+         StepDown &stepDown, const QString &name)
     : m_board(board),
       m_stream(stream),
       m_machines(machines),
       m_pairing(pairing),
       m_claims(claims),
+      m_phones(phones),
       m_forges(forges),
       m_settings(settings),
       m_stepDown(stepDown),
@@ -685,6 +687,7 @@ HttpResponse Api::noticeRoute(const HttpRequest &request, const Access &access)
                        if (!notices.first().mustClaim)
                            return json({{"show"_L1, !claim.shown}});
                        const ClaimDesk::Verdict verdict = m_claims.claim(id, claim);
+                       m_phones.claimed(id, claim.idle);
                        if (verdict.wait)
                            return json({{"wait_ms"_L1, qint64(verdict.wait->count())}});
                        return json({{"show"_L1, verdict.show}});

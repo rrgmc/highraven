@@ -1,4 +1,5 @@
 #include "Events.h"
+#include "collector/Board.h"
 #include "collector/Collector.h"
 #include "collector/CollectorConfig.h"
 #include "collector/Machines.h"
@@ -61,6 +62,9 @@ private slots:
     void asksForgesWhileAnyComputerFollows();
     void letsASecondaryTakeOtherComputers();
     void findsASecondaryOnTheNetwork();
+    void sendsToNtfyOnlyWhenAway();
+    void sendsToNtfyWhatARestartLeftUndecided();
+    void sendsToNtfyAtOnceUnlessToldOtherwise();
 
 private:
     // That of a secondary of "Home", listening on `listen` when it takes other computers.
@@ -212,6 +216,9 @@ void CollectorTest::refusesAWrongConfig_data()
     QTest::newRow("a name") << QByteArray(R"({"name": ""})") << u"\"name\""_s;
     QTest::newRow("an address") << QByteArray(R"({"listen": "home"})") << u"\"listen\""_s;
     QTest::newRow("a kind of notice") << QByteArray(R"({"notify": {"ci": true}})") << u"\"ci\""_s;
+    QTest::newRow("phones that nobody can tell about")
+        << QByteArray(R"({"notify": {"phones": "away", "computers": "all"}})")
+        << u"only with \"in_use\""_s;
     QTest::newRow("a forge") << QByteArray(
                                     R"({"forges": [{"host": "github.com", "token": "SECRET"}]})")
                              << u"entry 1"_s;
@@ -270,6 +277,7 @@ void CollectorTest::readsItsConfig()
     const auto second = CollectorConfig::load(*m_paths, error);
     QVERIFY2(second, qPrintable(error));
     QVERIFY(second->notices.ciFailed);
+    QVERIFY(second->notices.phones == NoticeRules::Phones::Always);
     QCOMPARE(second->forges.choose(u"github.com/example/shop"_s), 0);
     QVERIFY(second->ecapplog.enabled);
     QCOMPARE(second->ecapplog.port, quint16(14100));
@@ -774,6 +782,113 @@ void CollectorTest::findsASecondaryOnTheNetwork()
         {u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false});
     QCOMPARE(askAt(m_paths->dataFolder(App::Collector), *other, "hru_desk", "/sessions").status,
              200);
+}
+
+namespace
+{
+
+// What an ntfy server on this computer got, by the titles.
+struct Phone {
+    FakeServer server{[this](const FakeRequest &request) {
+        titles << QJsonDocument::fromJson(request.body)["title"_L1].toString();
+        return FakeReply{200, "{}", {}};
+    }};
+    QStringList titles;
+};
+
+QByteArray sendingTo(const Phone &phone, const QByteArray &notify)
+{
+    return R"({"name": "Home", "port": 0, "notify": {)" + notify + R"(}, "ntfy": {"address": ")" +
+           phone.server.address().toUtf8() + R"(/topic"}})";
+}
+
+qint64 tell(Collector &collector, const QString &title)
+{
+    Notice notice;
+    notice.kind = u"needs_input"_s;
+    notice.time = Board::defaultSettings().clock();
+    notice.sessionId = u"claude:s1"_s;
+    notice.title = title;
+    return collector.board().addNotice(notice).id;
+}
+
+// None of these tests waits for the end of a time that is this long.
+constexpr auto kNever = std::chrono::hours(1);
+constexpr auto kSoon = std::chrono::milliseconds(20);
+
+Collector::Options options(std::chrono::milliseconds firstClaim, std::chrono::milliseconds gather)
+{
+    Collector::Options options;
+    options.claims.gather = gather; // which is that of the phones too
+    options.phones.firstClaim = firstClaim;
+    return options;
+}
+
+} // namespace
+
+// docs/collector.md, "Phones only when away".
+void CollectorTest::sendsToNtfyOnlyWhenAway()
+{
+    Phone phone;
+    configure(sendingTo(phone, R"("phones": "away")"));
+    Collector collector(*m_paths, options(kNever, kSoon));
+    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+    collector.machines().add(
+        {u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false});
+    QString error;
+    const auto local = LocalPairing::read(m_paths->dataFolder(App::Collector), &error);
+    QVERIFY2(local, qPrintable(error));
+    PinnedClient desk(local->fingerprint);
+    desk.setAddress(u"127.0.0.1"_s, local->port);
+    desk.setToken("hru_desk");
+    desk.setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
+    const auto claim = [&desk](qint64 id, qint64 idle) {
+        return waitFor(desk.send("POST", "/notices/" + QByteArray::number(id) + "/claim",
+                                 {{"idle_ms"_L1, idle}}))
+            .status;
+    };
+    const auto isDecided = [&collector] {
+        return collector.board().undecidedForPhones().isEmpty();
+    };
+    QCOMPARE(claim(tell(collector, u"at the desk"_s), 1000), 200);
+    QTRY_VERIFY(isDecided());
+    QCOMPARE(claim(tell(collector, u"away"_s), 600'000), 200);
+    QTRY_COMPARE(phone.titles, QStringList{u"Needs input: away"_s});
+}
+
+void CollectorTest::sendsToNtfyWhatARestartLeftUndecided()
+{
+    Phone phone;
+    configure(sendingTo(phone, R"("phones": "away")"));
+    {
+        Collector collector(*m_paths, options(kNever, kNever));
+        QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+        tell(collector, u"first"_s);
+        tell(collector, u"second"_s);
+        QVERIFY(collector.board().phoneNoticesAfter(0).isEmpty());
+    }
+    QCOMPARE(phone.titles, QStringList());
+    const QStringList both{u"Needs input: first"_s, u"Needs input: second"_s};
+    {
+        Collector collector(*m_paths, options(kNever, kNever));
+        QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+        QTRY_COMPARE(phone.titles, both);
+    }
+    // Once: the next start has nothing to send, until something is new.
+    Collector collector(*m_paths, options(kSoon, kNever));
+    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+    tell(collector, u"third"_s);
+    QTRY_COMPARE(phone.titles, both + QStringList{u"Needs input: third"_s});
+}
+
+void CollectorTest::sendsToNtfyAtOnceUnlessToldOtherwise()
+{
+    Phone phone;
+    configure(sendingTo(phone, {}));
+    Collector collector(*m_paths, options(kNever, kNever));
+    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+    tell(collector, u"it"_s);
+    QTRY_COMPARE(phone.titles, QStringList{u"Needs input: it"_s});
 }
 
 HIGHRAVEN_TLS_TEST_MAIN(CollectorTest)
