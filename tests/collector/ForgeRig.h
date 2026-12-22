@@ -37,7 +37,15 @@ public:
         repository.commits.insert(kFixSha, {FakeGitHub::running(QStringLiteral("test"), kNoon)});
         repository.commits.insert(kMainSha, {FakeGitHub::passed(QStringLiteral("test"))});
         github.repositories.insert(QStringLiteral("example/shop"), repository);
-        reopen();
+        startOver();
+    }
+
+    // With nothing stored, and what is set here now.
+    void startOver()
+    {
+        poller.reset();
+        board.startOver(notices);
+        makePoller();
     }
 
     // As after a restart of the collector.
@@ -45,6 +53,11 @@ public:
     {
         poller.reset();
         board.reopen(notices);
+        makePoller();
+    }
+
+    void makePoller()
+    {
         ForgePoller::Settings settings;
         settings.config = configOf({gitHubEntry(QStringLiteral("SECRET-1")), gitLabEntry()});
         settings.notices = notices;
