@@ -279,7 +279,7 @@ Done when a test client pairs as a viewer and is refused everything in the right
 3. **The connection and pairing:** the client that accepts one key, the live stream, the last copy on disk, the token under a key of the Keystore, the permission for the local network with its explanation, the scanner, the digits, and a typed address. The scanner uses a free library, since Google's own is not free software.
 4. **Now, the first view and the details:** the cards, the short rows, "By project" with its rows and groups, search, the timeline, the links, and **Open in Claude**. What depends on me and the order of the cards are shared cases too.
 5. **The notifications:** the app's own, then the service with its setting, its start with the phone, and a tap that opens the session.
-6. **The release:** a signed APK beside the installers, and the steps in [install.md](install.md). The signing key goes into the environment `release`, by the owner's hand.
+6. **The release:** a signed APK beside the installers, and the steps in [install.md](install.md). The signing key goes into the environment `release`, by the owner's hand. **Built** (December 2026), and not yet run by a release: `highraven-<version>-android.apk`, not shrunk by R8. A prerelease has the version code of its final version, which installs over it.
 
 Done when Now has exactly the sessions that the tray counts as depending on me, "By project" shows what the desktop shows for the same settings, a question left alone while no computer is in use notifies the phone within seconds, and a day and a night of use needed no restart.
 
