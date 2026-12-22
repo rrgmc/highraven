@@ -80,6 +80,19 @@ AppToolBar::AppToolBar(CollectorData &data, QMainWindow *window)
     connect(accounts, &QAction::triggered, this,
             [this] { SessionCommands::manageAccounts(m_data, this->window()); });
 
+    QAction *fold = command(tr("Fold Branches"), u"toolbarFoldBranches"_s, icons::Icon::Branch);
+    fold->setCheckable(true);
+    const auto showFold = [this, fold] {
+        fold->setChecked(m_data.foldsBranches());
+        fold->setToolTip(m_data.foldsBranches()
+                             ? tr("Show the lines of the repositories and branches again")
+                             : tr("Hide the lines of the repositories and branches in every "
+                                  "session list. Pull requests go beside the titles."));
+    };
+    showFold();
+    connect(fold, &QAction::triggered, this, [this](bool on) { m_data.setFoldsBranches(on); });
+    connect(&data, &CollectorData::foldsBranchesChanged, fold, showFold);
+
     m_end = addSeparator();
     addWidget(new QuickFilters(data, this));
 

@@ -116,6 +116,14 @@ void CollectorData::setQuickFilter(const SessionFilter &filter)
     emit quickFilterChanged();
 }
 
+void CollectorData::setFoldsBranches(bool folds)
+{
+    if (folds == m_foldsBranches)
+        return;
+    m_foldsBranches = folds;
+    emit foldsBranchesChanged();
+}
+
 void CollectorData::setSymbolLook(const SymbolLook &look)
 {
     if (look == m_symbolLook)
