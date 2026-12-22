@@ -57,6 +57,7 @@ private slots:
     void tellsARemovedMachineAlsoWithALargeBody();
     void takesALargeBodyWithAToken();
     void endsASlowStranger();
+    void endsAnIdleStranger();
     void leavesASlowOneWithATokenAlone();
     void limitsTheConnectionsOfStrangers();
     void doesNotCountThoseWithAToken();
@@ -121,6 +122,28 @@ void HttpLimitsTest::endsASlowStranger()
     QVERIFY(isGone(*slow));
     QTRY_VERIFY(isGone(*silent));
     QTRY_COMPARE(server.server.connectionCount(), 0);
+}
+
+// Its place is for another, once it has its answer. One with a token takes no place.
+void HttpLimitsTest::endsAnIdleStranger()
+{
+    TestServer server({}, QTimeZone::UTC, limits(64, kShort));
+    const auto known = client(server);
+    known->write("GET /machines HTTP/1.1\r\nHost: x\r\nHighraven-Protocol: 1\r\n"
+                 "Authorization: Bearer " +
+                 kToken.toUtf8() + "\r\n\r\n");
+    QTRY_VERIFY(known->bytesAvailable() > 0);
+    const auto stranger = client(server);
+    QElapsedTimer time;
+    for (int i = 0; i < 2; ++i) { // it may ask again on the same connection
+        stranger->write("GET /healthz HTTP/1.1\r\nHost: x\r\n\r\n");
+        QTRY_VERIFY(stranger->bytesAvailable() > 0);
+        QVERIFY(stranger->readAll().startsWith("HTTP/1.1 200"));
+        time.start();
+    }
+    QTRY_VERIFY(isGone(*stranger));
+    QVERIFY(time.durationElapsed() > kShort / 2);
+    QVERIFY(!isGone(*known));
 }
 
 void HttpLimitsTest::leavesASlowOneWithATokenAlone()

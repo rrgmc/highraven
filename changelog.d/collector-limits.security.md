@@ -1,0 +1,1 @@
+- A program without a token can no longer keep its connection to the collector open by asking for next to nothing, and so take the place of others.

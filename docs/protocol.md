@@ -676,7 +676,7 @@ A program that shows a collector's board and its notices says that it follows it
 
 Anyone on the network reaches the port, and Qt's HTTP server reads a whole body before our code sees it ([platforms.md](platforms.md#the-http-server)). So a guard (`RequestGuard`) reads each connection first, and passes a request on only when its head is whole and what it announces is allowed:
 
-- **Without a valid token:** a body of 4 KB, which is more than pairing needs, and 10 s for the whole request.
+- **Without a valid token:** a body of 4 KB, which is more than pairing needs, 10 s for the whole request, and then 10 s for the next one to begin on the same connection.
 - **With one:** 16 MB, and 60 s without a byte.
 - **64 connections** that have not shown a valid token yet, 16 from one address. More are closed at once. A connection stops counting with its first valid token, and those from the collector's own computer are counted apart.
 
