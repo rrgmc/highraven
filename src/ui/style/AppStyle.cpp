@@ -363,7 +363,9 @@ QSize AppStyle::sizeFromContents(ContentsType type, const QStyleOption *option, 
     // A flat tool button needs no room for a bevel.
     if (type == CT_ToolButton && option && isFlatToolButton(option, widget)) {
         const auto *button = qstyleoption_cast<const QStyleOptionToolButton *>(option);
-        const QSize edge = isRaised(widget) ? QSize(14, 10) : QSize(10, 8);
+        QSize edge(10, 8);
+        if (isRaised(widget)) // an icon alone takes no more room than a flat one with its spacing
+            edge = {button && button->toolButtonStyle == Qt::ToolButtonIconOnly ? 8 : 14, 10};
         return size + edge + QSize(button && hasMenuArrow(*button) ? menuArrowSpace : 0, 0);
     }
     if (type == CT_TabBarTab) {

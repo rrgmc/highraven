@@ -174,6 +174,7 @@ public:
     {
         QStyleOptionToolButton option;
         initStyleOption(&option);
+        option.toolButtonStyle = hasName ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly;
         QSize size(kIcon, kIcon);
         if (hasName)
             size.rwidth() += fontMetrics().size(Qt::TextShowMnemonic, text()).width() +
