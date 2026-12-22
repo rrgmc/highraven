@@ -54,6 +54,8 @@ public:
     // A colour that stands out from the base as text, and the pale fill for a badge of it.
     QColor inked(const QColor &colour) const;
     QColor fill(const QColor &colour) const;
+    // Half as strong as a badge's fill, and see-through, so that a selected row shows under it.
+    QColor tint(const QColor &colour) const;
 
 private:
     QFont m_asked;
@@ -74,7 +76,7 @@ struct RowPart {
         Text,
         Badge,    // a text on a pale fill of its colour
         Icon,     // alone, in the look's colour
-        Pill,     // an icon and a text, in an outline of its colour
+        Pill,     // an icon and a text, in an outline and a pale tint of its colour
         Dot,      // filled with the colour, or only an outline for a guess
         Rail,     // the line that joins the dots of a timeline
         Arrow,    // of a group: `share` is 1 when it is open
@@ -125,7 +127,8 @@ inline const QColor busy{0x25, 0x63, 0xeb};
 inline const QColor merged{0x93, 0x33, 0xea};
 inline const QColor unlanded{0xa1, 0x62, 0x07}; // work without a pull request
 inline const QColor neutral{0x78, 0x78, 0x80};
-// Of what a session belongs to: only in outlines, since the states have colours like these.
+// Of what a session belongs to: only in outlines and pale tints, since the
+// states have colours like these.
 inline const QColor agent{0xdb, 0x27, 0x77};
 inline const QColor project{0x3b, 0x82, 0xf6};
 inline const QColor machine{0x14, 0xa0, 0x92};
