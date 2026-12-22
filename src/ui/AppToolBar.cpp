@@ -2,6 +2,7 @@
 
 #include "platform/gui/Desktop.h"
 #include "ui/CollectorCommands.h"
+#include "ui/QuickFilters.h"
 #include "ui/data/CollectorData.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/style/Icons.h"
@@ -25,6 +26,18 @@ namespace
 // A pause in typing, before the lists are filtered: each search goes over every session.
 constexpr int kTypingMs = 150;
 constexpr int kFieldWidth = 280;
+constexpr int kNarrowField = 150; // when the window has no room for more
+
+class SearchField : public QLineEdit
+{
+public:
+    using QLineEdit::QLineEdit;
+    QSize sizeHint() const override { return {kFieldWidth, QLineEdit::sizeHint().height()}; }
+    QSize minimumSizeHint() const override
+    {
+        return {kNarrowField, QLineEdit::minimumSizeHint().height()};
+    }
+};
 
 } // namespace
 
@@ -56,11 +69,14 @@ AppToolBar::AppToolBar(CollectorData &data, QMainWindow *window)
     connect(accounts, &QAction::triggered, this,
             [this] { SessionCommands::manageAccounts(m_data, this->window()); });
 
+    m_end = addSeparator();
+    addWidget(new QuickFilters(data, this));
+
     // The search, at the end of the row.
     auto *end = new QWidget(this);
     end->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    m_end = addWidget(end);
-    m_field = new QLineEdit(this);
+    addWidget(end);
+    m_field = new SearchField(this);
     m_field->setObjectName(u"search"_s);
     m_field->setPlaceholderText(tr("Search sessions, or #123"));
     m_field->setToolTip(tr("Shows in every session list only the sessions with these words: in "
@@ -70,7 +86,8 @@ AppToolBar::AppToolBar(CollectorData &data, QMainWindow *window)
     m_field->setAccessibleName(tr("Search sessions"));
     m_field->setClearButtonEnabled(true);
     m_field->addAction(icons::icon(icons::Icon::Search), QLineEdit::LeadingPosition);
-    m_field->setFixedWidth(kFieldWidth);
+    m_field->setMaximumWidth(kFieldWidth);
+    m_field->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     m_field->setText(data.search().text());
     addWidget(m_field);
     auto *margin = new QWidget(this); // off the edge of the window

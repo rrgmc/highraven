@@ -9,8 +9,10 @@ namespace highraven
 {
 
 class CellFrame;
+class CollectorData;
 class DashboardStore;
 class PanelRegistry;
+class PanelWidget;
 
 // Makes the cells of one dashboard: a CellFrame around the panel that the registry makes for its
 // type, or around the list of panel types in an empty cell. What the user changes in a panel goes
@@ -20,7 +22,9 @@ class PanelCellFactory : public QObject, public CellFactory
     Q_OBJECT
 
 public:
-    PanelCellFactory(DashboardStore &store, const PanelRegistry &registry, const QString &dashboard,
+    // `data` has the quick filters. It can be null, for none.
+    PanelCellFactory(DashboardStore &store, const PanelRegistry &registry,
+                     const CollectorData *data, const QString &dashboard,
                      QObject *parent = nullptr);
 
     QWidget *createCell(const std::optional<Panel> &panel, QWidget *parent) override;
@@ -35,11 +39,13 @@ signals:
 
 private:
     void fillEmptyCell(CellFrame *frame);
+    void setFilters(PanelWidget *widget) const; // those around the panel
     // The title and the colour.
     void showHeader(CellFrame *frame, const Panel &panel) const;
 
     DashboardStore &m_store;
     const PanelRegistry &m_registry;
+    const CollectorData *m_data;
     QString m_dashboard;
 };
 

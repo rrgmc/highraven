@@ -41,6 +41,8 @@ public:
     // Deletes it with its file.
     void remove(const QString &id);
     void setDetails(const QString &id, const QString &name, const QString &colour);
+    // The filter of the dashboard itself, which its panels follow.
+    void setFilter(const QString &id, const QJsonObject &filter);
     // Puts these dashboards in this order, in the places that they have together. The others stay
     // where they are.
     void reorder(const QStringList &ids);
@@ -70,6 +72,7 @@ signals:
     void added(const QString &id);
     void removed(const QString &id);
     void detailsChanged(const QString &id);
+    void filterChanged(const QString &id);
     void orderChanged();
     // The layout, the undo steps, or a panel's title or settings.
     void layoutChanged(const QString &id);

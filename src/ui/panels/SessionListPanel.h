@@ -25,6 +25,8 @@ public:
 protected:
     void editSettings() override;
     SessionFilter filter() const override { return m_model->settings().filter; }
+    bool usesDashboardFilter() const override { return m_model->settings().usesDashboardFilter; }
+    void applyFilter() override { m_model->setOuterFilter(outerFilter()); }
     bool isSaved() const override
     {
         return isSame(m_model->settings(), SessionListSettings::fromJson(saved()));

@@ -10,7 +10,7 @@ NotificationsPanel::NotificationsPanel(const PanelServices &services, QWidget *p
 
 DataPanel::Message NotificationsPanel::emptyMessage() const
 {
-    if (filter().isEmpty())
+    if (wholeFilter().isEmpty())
         return {tr("No notifications yet"), {}, false};
     return ActivityPanel::emptyMessage();
 }

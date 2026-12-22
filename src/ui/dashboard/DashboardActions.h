@@ -29,12 +29,14 @@ public:
     void fillEditMenu(QMenu *menu) const;
     // What acts on the layout and the panels.
     void fillDashboardMenu(QMenu *menu) const;
+    // "Dashboard Filter...". Not shown without a collector.
+    QAction *filter() const { return m_filter; }
     // "Edit Dashboard..." and "Export...".
     QAction *details() const { return m_details; }
     QAction *exportFile() const { return m_export; }
 
     // The buttons for the end of the tool row: the collector, the last notifications, those for
-    // editing, shown while the dashboard is unlocked, and the lock.
+    // editing, shown while the dashboard is unlocked, the dashboard's filter, and the lock.
     QWidget *makeButtons(QWidget *parent);
 
 private:
@@ -47,6 +49,7 @@ private:
     void redo();
     void toggleMaximised();
     void editDetails();
+    void editFilter();
     void exportToFile();
 
     DashboardServices m_services;
@@ -58,6 +61,7 @@ private:
     QAction *m_undo = nullptr;
     QAction *m_redo = nullptr;
     QAction *m_maximise = nullptr;
+    QAction *m_filter = nullptr;
     QAction *m_details = nullptr;
     QAction *m_export = nullptr;
     QMenu *m_layouts = nullptr;

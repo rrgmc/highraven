@@ -19,6 +19,7 @@ const QString IdKey = QStringLiteral("id");
 const QString NameKey = QStringLiteral("name");
 const QString ColourKey = QStringLiteral("colour");
 const QString OrderKey = QStringLiteral("order");
+const QString FilterKey = QStringLiteral("filter");
 const QString LayoutKey = QStringLiteral("layout");
 
 QString tr(const char *text)
@@ -47,6 +48,8 @@ QJsonObject dashboardToJson(const Dashboard &dashboard)
     if (!dashboard.colour.isEmpty())
         json.insert(ColourKey, dashboard.colour);
     json.insert(OrderKey, dashboard.order);
+    if (!dashboard.filter.isEmpty())
+        json.insert(FilterKey, dashboard.filter);
     json.insert(LayoutKey, layoutToJson(dashboard.layout));
     return json;
 }
@@ -77,9 +80,11 @@ std::optional<Dashboard> dashboardFromJson(const QByteArray &json, QString *erro
     if (colour.isValid())
         dashboard.colour = colour.name();
     dashboard.order = object.value(OrderKey).toInt();
+    dashboard.filter = object.value(FilterKey).toObject();
     dashboard.layout = layout::normalise(layoutFromJson(object.value(LayoutKey).toObject()));
     dashboard.extra = object;
-    for (const QString &key : {VersionKey, IdKey, NameKey, ColourKey, OrderKey, LayoutKey})
+    for (const QString &key :
+         {VersionKey, IdKey, NameKey, ColourKey, OrderKey, FilterKey, LayoutKey})
         dashboard.extra.remove(key);
 
     QSet<QString> seen;

@@ -1,6 +1,7 @@
 #include "ui/sessions/FilterForm.h"
 
 #include "ui/data/CollectorData.h"
+#include "ui/data/PanelSettings.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/RowDrawing.h"
 #include "ui/sessions/ValueChip.h"
@@ -34,7 +35,19 @@ QStringList valuesOf(const CollectorData &collector, QString Session::*member)
 } // namespace
 
 FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filter, QWidget *parent)
-    : CardForm(parent), m_filter(filter)
+    : FilterForm(collector, filter, std::optional<GroupLevel>(), parent)
+{
+}
+
+FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filter, GroupLevel only,
+                       QWidget *parent)
+    : FilterForm(collector, filter, std::optional(only), parent)
+{
+}
+
+FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filter,
+                       std::optional<GroupLevel> only, QWidget *parent)
+    : CardForm(parent), m_filter(filter), m_only(only)
 {
     using enum SessionState;
     QList<Value> states;
@@ -79,10 +92,16 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
         addField(tr("Agent"), u"filterAgent"_s, values, &SessionFilter::agent);
     }
 
+    if (!m_only)
+        addAge();
+}
+
+void FilterForm::addAge()
+{
     m_age = new QComboBox(this);
     m_age->setObjectName(u"filterAge"_s);
     QList<qint64> ages{0, 3600, 4 * 3600, 24 * 3600, 3 * 86400, 7 * 86400, 30 * 86400};
-    const qint64 age = filter.maxAge.count();
+    const qint64 age = m_filter.maxAge.count();
     if (!ages.contains(age)) {
         ages.append(age);
         std::ranges::sort(ages);
@@ -100,6 +119,8 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
 void FilterForm::addField(const QString &name, const QString &objectName, QList<Value> values,
                           SessionFilter::Field SessionFilter::*member)
 {
+    if (m_only && member != filterFieldOf(*m_only))
+        return;
     // Categories are matched whatever their case.
     const auto isSame = [&](const QString &a, const QString &b) {
         return a.compare(b, member == &SessionFilter::category ? Qt::CaseInsensitive
@@ -139,7 +160,10 @@ void FilterForm::addField(const QString &name, const QString &objectName, QList<
     QSizePolicy policy(QSizePolicy::Preferred, QSizePolicy::Preferred);
     policy.setHeightForWidth(true);
     box->setSizePolicy(policy);
-    addRow(name, box);
+    if (m_only)
+        addRow(box);
+    else
+        addRow(name, box);
     m_fields.append(made);
 }
 
@@ -156,7 +180,8 @@ SessionFilter FilterForm::filter() const
         }
         filter.*field.member = chosen;
     }
-    filter.maxAge = std::chrono::seconds(m_age->currentData().toLongLong());
+    if (m_age)
+        filter.maxAge = std::chrono::seconds(m_age->currentData().toLongLong());
     return filter;
 }
 
@@ -166,7 +191,8 @@ void FilterForm::clear()
         for (ValueChip *chip : field.chips)
             chip->setChoice(ValueChip::Choice::Any);
     }
-    m_age->setCurrentIndex(0);
+    if (m_age)
+        m_age->setCurrentIndex(0);
     emit changed();
 }
 

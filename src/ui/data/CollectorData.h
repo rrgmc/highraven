@@ -57,6 +57,10 @@ public:
     // copy. For the whole program, as there is one copy.
     void setSearch(const QString &text);
     const SessionSearch &search() const { return m_search; }
+    // What the quick filters of the toolbar let in, in every panel of every dashboard, on top of
+    // the panels' own filters. For the whole program too, and never saved.
+    void setQuickFilter(const SessionFilter &filter);
+    const SessionFilter &quickFilter() const { return m_quickFilter; }
 
     const QHash<QString, SessionPointer> &sessions() const { return m_sessions; }
     SessionPointer find(const QString &id) const { return m_sessions.value(id); }
@@ -110,6 +114,7 @@ signals:
     void stateChanged(); // isLive(), isLoaded(), or why not
     void clockTicked();  // twice a minute: the ages have changed
     void searchChanged();
+    void quickFilterChanged();
     void commandFailed(const QString &message);
 
 private:
@@ -133,6 +138,7 @@ private:
 
     QHash<QString, SessionPointer> m_sessions;
     SessionSearch m_search;
+    SessionFilter m_quickFilter;
     Categories m_categories;
     QList<ForgeTrouble> m_forgeTroubles;
     Time m_loadedAt{};

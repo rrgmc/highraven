@@ -9,6 +9,7 @@ highraven_add_library(highraven_ui
     MainWindow.cpp MainWindow.h
     NotificationsButton.cpp NotificationsButton.h
     OfferBanner.cpp OfferBanner.h
+    QuickFilters.cpp QuickFilters.h
     SettingsDialog.cpp SettingsDialog.h
     UiSettings.cpp UiSettings.h
     WindowMenu.cpp WindowMenu.h
@@ -16,6 +17,7 @@ highraven_add_library(highraven_ui
     dashboard/DashboardActions.cpp dashboard/DashboardActions.h
     dashboard/DashboardDialog.cpp dashboard/DashboardDialog.h
     dashboard/DashboardFiles.cpp dashboard/DashboardFiles.h
+    dashboard/DashboardFilterDialog.cpp dashboard/DashboardFilterDialog.h
     dashboard/DashboardStore.cpp dashboard/DashboardStore.h
     dashboard/DashboardPage.cpp dashboard/DashboardPage.h
     dashboard/DashboardTabBar.cpp dashboard/DashboardTabBar.h
