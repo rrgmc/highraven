@@ -34,8 +34,8 @@ internal fun LicensesPage(onBack: () -> Unit) {
                 Column { files.forEach { (file, about) -> MoreLine(titleOf(file), about) { chosen = file } } }
             }
         } else {
-            val text by produceState("", name) { value = withContext(Dispatchers.IO) { read(assets, name) } }
-            Reading(modifier) { Text(text, style = MaterialTheme.typography.bodyMedium) }
+            val text by produceState(emptyList<String>(), name) { value = withContext(Dispatchers.IO) { paragraphs(read(assets, name)) } }
+            Reading(modifier) { text.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) } }
         }
     }
 }
@@ -46,6 +46,9 @@ private fun filesIn(assets: AssetManager): List<Pair<String, String>> = assets.l
     .map { file -> file to read(assets, file).lineSequence().first { it.isNotBlank() }.trim() }
 
 private fun read(assets: AssetManager, file: String): String = assets.open("$FOLDER/$file").bufferedReader().use { it.readText() }
+
+/** TalkBack reads one at a time. */
+private fun paragraphs(text: String) = text.split(Regex("\\R\\s*\\R")).map { it.trim('\n', '\r') }.filter { it.isNotBlank() }
 
 private const val OWN = "High Raven.txt"
 
