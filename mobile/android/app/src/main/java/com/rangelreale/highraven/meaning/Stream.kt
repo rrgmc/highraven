@@ -61,6 +61,8 @@ data class Refusal(
     val primary: NamedCollector?,
     /** Why a pairing is over: "refused", "expired", "cancelled", "failed" or "unknown". */
     val reason: String,
+    /** The collector's own, for "protocol_version". Null when it says none. */
+    val version: Int?,
 ) {
     companion object {
         fun fromJson(json: JsonObject) = Refusal(
@@ -68,6 +70,7 @@ data class Refusal(
             json.text("message"),
             NamedCollector.fromJson(json.obj("primary")),
             json.text("reason"),
+            json.longOrNull("version")?.let { json.int("version") },
         )
     }
 }
