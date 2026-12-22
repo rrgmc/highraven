@@ -17,10 +17,12 @@
 #include "collector/SettingsCopy.h"
 #include "collector/SettingsDesk.h"
 #include "discovery/DiscoveryResponder.h"
+#include "discovery/OwnAddresses.h"
 #include "paired/PairedList.h"
 #include "platform/channel/ProgramChannel.h"
 #include "platform/core/PrivateFiles.h"
 #include "secure/LocalPairing.h"
+#include "secure/PairingLink.h"
 #include "secure/StoredKey.h"
 #include "secure/Tls.h"
 
@@ -278,6 +280,7 @@ void Collector::open(const CollectorConfig &config)
     forgetStoredKey(); // what a crash may have left behind
 
     m_pairing = std::make_unique<PairingDesk>(m_identity->fingerprint(), config.name, *m_machines);
+    m_pairing->setLinkSource([this] { return pairingLink(); });
     m_forges = std::make_unique<ForgePoller>(*m_board, *m_store,
                                              ForgePoller::Settings{.config = config.forges,
                                                                    .notices = config.notices,
@@ -380,6 +383,7 @@ bool Collector::listen(const CollectorConfig &config)
     }
     m_place = listen.isEmpty() ? u"port %1 of every address"_s.arg(m_server->port())
                                : u"%1, port %2"_s.arg(listen).arg(m_server->port());
+    m_listensOn = listen;
     m_localOnly = !listen.isEmpty() && address.isLoopback();
     if (config.listen != listen) {
         qInfo("a secondary that takes no other computers listens on this computer only, whatever "
@@ -400,6 +404,16 @@ void Collector::letLocalProgramsPair()
     }
     m_pairing->setLocalSecret(local->secret);
     m_machines->setOwner(TokenHash::of(local->ownerToken()));
+}
+
+// Of where it listens now, which a change of its settings only moves at the next start.
+QString Collector::pairingLink() const
+{
+    if (isInAContainersNetwork())
+        return {};
+    return PairingLink{addressesForOthers(m_listensOn, ownAddresses()), port(), m_name,
+                       m_identity->fingerprint()}
+        .toString();
 }
 
 void Collector::answerDiscovery(const CollectorConfig &config)
