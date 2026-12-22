@@ -1,0 +1,3 @@
+- **File > Settings…** can show a session's state as a coloured circle and its status as a coloured square in the lists, in place of their labels. The text is then in the tooltip. Both are off at first.
+- A session list can hide the context size and the times: "Show the context size" and "Show the working time and the last activity" in its settings. The Android app has the same two for its rows.
+- The menu of a dashboard's tab has "Dashboard Filter…".

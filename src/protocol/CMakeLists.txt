@@ -19,6 +19,7 @@ highraven_add_library(highraven_protocol
     NoticeText.cpp NoticeText.h
     NtfyAddress.cpp NtfyAddress.h
     OpenLinks.cpp OpenLinks.h
+    PillLook.cpp PillLook.h
     ProtocolVersion.cpp ProtocolVersion.h
     PullRequestUrl.cpp PullRequestUrl.h
     Rules.cpp Rules.h

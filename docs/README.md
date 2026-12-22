@@ -11,6 +11,7 @@ Start with the design, then the milestones. The rest is detail to read when work
 | [protocol.md](protocol.md) | events, session states and their rules, the collector's API and live stream, pairing and tokens |
 | [watcher.md](watcher.md) | the hook, the spool, the watcher's queues, repositories, tokens, summaries, commands |
 | [collector.md](collector.md) | storage, clocks, categories, feed, working time, digest, notification rules, GitHub and GitLab, discovery |
+| [pills.md](pills.md) | the icons and short texts that I choose for agents, projects, machines and accounts |
 | [claude-code.md](claude-code.md) | how Claude Code's hooks, transcript and `claude -p` behave |
 | [platforms.md](platforms.md) | how Windows and macOS behave: processes, notifications, starting at logon, TLS |
 | [other-agents.md](other-agents.md) | the plan for Codex, Gemini CLI, Antigravity, Cursor and Grok |

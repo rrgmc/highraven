@@ -12,6 +12,9 @@ import com.rangelreale.highraven.meaning.FeedQuery
 import com.rangelreale.highraven.meaning.HoursCount
 import com.rangelreale.highraven.meaning.HoursRequest
 import com.rangelreale.highraven.meaning.NamedCollector
+import com.rangelreale.highraven.meaning.PillLook
+import com.rangelreale.highraven.meaning.PillLooks
+import com.rangelreale.highraven.meaning.ChosenLook
 import com.rangelreale.highraven.meaning.SessionFilter
 import com.rangelreale.highraven.newKey
 import com.rangelreale.highraven.store.CollectorList
@@ -293,6 +296,42 @@ class LiveBoardTest {
         // The same ID can be another session on another collector.
         assertEquals(ChangeAnswer.NoAnswer, board.change(fingerprintOf(newKey()), "claude:1", SessionChange.Archive(true)))
         assertEquals(2, collector.changes.size)
+    }
+
+    @Test
+    fun theLooksOfPillsAreLoadedFollowedAndChanged() = test {
+        pair()
+        val board = board()
+        val chosen = ChosenLook("machine", "desk", PillLook("lucide:monitor", PillLook.Shows.Text, "D"))
+        assertEquals(LookAnswer.NoAnswer, board.setLook(collector.fingerprint, chosen))
+        board.setLookedAt(true)
+        val stream = connected(board)
+        assertEquals(PillLook("lucide:laptop", PillLook.Shows.Icon), board.state.value.data.looks?.of("machine", "laptop"))
+        stream.event("looks", PillLooks().with(chosen).toJson().toString())
+        board.state.waitFor { it.data.looks == PillLooks().with(chosen) }
+
+        assertEquals(LookAnswer.Done, board.setLook(collector.fingerprint, chosen))
+        assertEquals("looks ${chosen.toJson()}", collector.changes.single())
+        for ((answer, expected) in listOf(
+            refusal(409, "read_only") to LookAnswer.ReadOnly,
+            refusal(403, "forbidden") to LookAnswer.TooOld,
+            refusal(400, "malformed") to LookAnswer.Refused,
+        )) {
+            collector.changed = { answer }
+            assertEquals(expected, board.setLook(collector.fingerprint, chosen))
+        }
+        assertEquals(LookAnswer.NoAnswer, board.setLook(fingerprintOf(newKey()), chosen))
+        assertEquals(4, collector.changes.size)
+    }
+
+    @Test
+    fun aCollectorWithoutLooksIsFollowedToo() = test {
+        pair()
+        collector.looks = null
+        val board = board()
+        board.setLookedAt(true)
+        connected(board)
+        assertNull(board.state.value.data.looks)
     }
 
     /** A change that comes while the list is on its way counts after it. */

@@ -1,7 +1,5 @@
 #include "ui/panels/DataPanelTypes.h"
 
-#include "ui/data/PanelSettings.h"
-#include "ui/data/Texts.h"
 #include "ui/panels/ActivityPanel.h"
 #include "ui/panels/HoursPanel.h"
 #include "ui/panels/NotificationsPanel.h"
@@ -41,10 +39,6 @@ public:
     QString name() const override { return m_name; }
     QString description() const override { return m_description; }
     QIcon icon() const override { return icons::icon(m_icon); }
-    QString describe(const QJsonObject &settings) const override
-    {
-        return texts::filter(FilterSettings::fromJson(settings).filter);
-    }
     PanelWidget *createWidget(QWidget *parent) const override
     {
         return new Widget(m_services, parent);

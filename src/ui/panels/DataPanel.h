@@ -14,6 +14,7 @@ namespace highraven
 {
 
 class NoteBar;
+class PanelSettingsDialog;
 class RowListView;
 class SessionWindows;
 struct FilterSettings;
@@ -37,8 +38,6 @@ public:
     ~DataPanel() override;
 
     QWidget *headerWidget() override;
-    void addMenuActions(QMenu *menu) override;
-    void setSaved(const QJsonObject &settings) override;
     void setOuterFilters(const QJsonObject &dashboard, const QJsonObject &quick) override;
 
 protected:
@@ -50,10 +49,11 @@ protected:
     CollectorData &collector() const { return m_services.data; }
     const PanelServices &services() const { return m_services; }
 
-    // Opens the form, and takes what it says.
-    virtual void editSettings() = 0;
-    // The same for a panel with a filter and, beside the project, these columns to choose from.
-    void editFilter(FilterSettings settings, const QList<GroupLevel> &columns);
+    // Opens the dialog of a panel with a filter and, beside the project, these columns to choose
+    // from.
+    void editFilter(const FilterSettings &settings, const QList<GroupLevel> &columns);
+    // What was chosen in it: these settings, and the title and the colour. Shows and saves them.
+    void take(const PanelSettingsDialog &dialog, const QJsonObject &settings);
     virtual SessionFilter filter() const = 0; // the panel's own
     virtual bool usesDashboardFilter() const = 0;
     // The dashboard's, unless the panel does without it, and the quick filters.
@@ -62,18 +62,11 @@ protected:
     SessionFilter wholeFilter() const { return filter().narrowedBy(outerFilter()); }
     // One of those around it changed: shows what they let in.
     virtual void applyFilter() = 0;
-    // Whether what it shows is what is saved.
-    virtual bool isSaved() const = 0;
-    enum class Keep { UntilTheEnd, Saved };
-    // What the user chose: shows it, and saves it if asked to.
-    void change(const QJsonObject &settings, Keep keep = Keep::UntilTheEnd);
-    // The commands that save what it shows, and go back to what is saved.
-    void addSaveActions(QMenu *menu);
     // While hidden, a panel does no work.
     virtual void setActive(bool active) = 0;
 
     // What to say in place of an empty list. With no title, the empty list itself shows: a filter
-    // that matches nothing is normal, and the header already names it.
+    // that matches nothing is normal, and the filter's button shows that there is one.
     struct Message {
         QString title;
         QString text;

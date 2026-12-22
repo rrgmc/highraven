@@ -1,6 +1,7 @@
 #include "ui/rows/RowDrawing.h"
 
 #include "ui/style/Colours.h"
+#include "ui/style/IconLibrary.h"
 
 #include <QPainter>
 #include <QPainterPath>
@@ -267,41 +268,41 @@ RowPart *RowLine::outlineBadge(const QString &text, const QColor &colour)
 
 int RowLine::pillWidth(const QString &text) const
 {
-    return m_style.width(text, Look::Small) + pillIconSize(m_style) + kPillIconGap +
-           2 * kPillPadding;
+    const int icon = pillIconSize(m_style) + 2 * kPillPadding;
+    return text.isEmpty() ? icon : icon + kPillIconGap + m_style.width(text, Look::Small);
 }
 
 int RowLine::leastPillWidth() const
 {
-    return pillWidth({}) + 8 * m_style.metrics(Look::Small).averageCharWidth();
+    return pillWidth({}) + kPillIconGap + 8 * m_style.metrics(Look::Small).averageCharWidth();
 }
 
-RowPart *RowLine::pill(const QString &text, icons::Icon icon, const QColor &colour, int maxWidth)
+RowPart *RowLine::pill(const PillFace &face, int maxWidth)
 {
-    const int whole = pillWidth(text);
+    const int whole = pillWidth(face.text);
     const int width = std::min(whole, maxWidth < 0 ? room() : std::min(room(), maxWidth));
     if (width < whole && width < leastPillWidth())
         return nullptr;
-    return place(pillPart(text, icon, colour), width, pillHeight());
+    return place(pillPart(face), width, pillHeight());
 }
 
-RowPart *RowLine::pillInColumn(const QString &text, icons::Icon icon, const QColor &colour,
-                               int width)
+RowPart *RowLine::pillInColumn(const PillFace &face, int width)
 {
-    RowPart *part = place(pillPart(text, icon, colour), width, pillHeight(), true);
+    RowPart *part = place(pillPart(face), width, pillHeight(), true);
     if (part)
-        part->rect.setWidth(std::min(width, pillWidth(text)));
+        part->rect.setWidth(std::min(width, pillWidth(face.text)));
     return part;
 }
 
-RowPart RowLine::pillPart(const QString &text, icons::Icon icon, const QColor &colour) const
+RowPart RowLine::pillPart(const PillFace &face) const
 {
     RowPart part;
     part.kind = RowPart::Kind::Pill;
-    part.text = text;
+    part.text = face.text;
     part.look = Look::Small;
-    part.colour = colour;
-    part.icon = icon;
+    part.colour = face.colour;
+    part.icon = face.icon;
+    part.chosenIcon = face.chosenIcon;
     return part;
 }
 
@@ -310,11 +311,13 @@ int RowLine::pillHeight() const
     return std::min(m_height, m_style.metrics(Look::Small).height() + 2);
 }
 
-RowPart *RowLine::dot(const QColor &colour)
+RowPart *RowLine::dot(const QColor &colour, Symbol symbol, int size)
 {
-    RowPart *part = shape(RowPart::Kind::Dot, 8, 8);
-    if (part)
+    RowPart *part = shape(RowPart::Kind::Dot, size, size);
+    if (part) {
         part->colour = colour;
+        part->symbol = symbol;
+    }
     return part;
 }
 
@@ -354,6 +357,15 @@ RowPart *RowLine::columnShape(RowPart::Kind kind, int width, int height)
 
 namespace
 {
+
+// The chosen one, or its own when none was, or when this version does not know it.
+void paintIcon(QPainter &painter, const QRectF &rect, const RowPart &part, const QColor &ink,
+               const RowStyle &style)
+{
+    if (!iconlibrary::paint(painter, rect, part.chosenIcon, ink,
+                            style.palette().color(QPalette::Base)))
+        icons::paint(painter, rect, part.icon, ink);
+}
 
 void paintText(QPainter &painter, const RowPart &part, const QRect &rect, const RowStyle &style,
                const QColor &colour, int flags)
@@ -404,6 +416,14 @@ void paintSegments(QPainter &painter, const QRectF &rect,
 
 } // namespace
 
+void paintSymbol(QPainter &painter, const QRectF &rect, Symbol symbol)
+{
+    if (symbol == Symbol::Circle)
+        painter.drawEllipse(rect);
+    else
+        painter.drawRoundedRect(rect, 1.5, 1.5);
+}
+
 void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, const RowStyle &style)
 {
     painter.save();
@@ -437,9 +457,9 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             break;
         }
         case RowPart::Kind::Icon:
-            icons::paint(painter, rect, part.icon,
-                         part.colour.isValid() ? style.inked(part.colour)
-                                               : style.colour(part.look));
+            paintIcon(painter, rect, part,
+                      part.colour.isValid() ? style.inked(part.colour) : style.colour(part.look),
+                      style);
             break;
         case RowPart::Kind::Pill: {
             QColor outline = part.colour;
@@ -451,7 +471,9 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             const int side = pillIconSize(style);
             const QRectF icon(rect.x() + kPillPadding, rect.y() + (rect.height() - side) / 2.0,
                               side, side);
-            icons::paint(painter, icon, part.icon, style.inked(part.colour));
+            paintIcon(painter, icon, part, style.inked(part.colour), style);
+            if (part.text.isEmpty())
+                break;
             paintText(painter, part,
                       rect.adjusted(kPillPadding + side + kPillIconGap, 0, -kPillPadding, 0), style,
                       style.colour(part.look), Qt::AlignLeft);
@@ -459,13 +481,18 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
         }
         case RowPart::Kind::Dot:
             if (part.isGuess || part.isOutline) {
-                painter.setPen(QPen(part.colour, 1.6));
+                QPen pen(part.colour, 1.6);
+                if (part.isGuess && part.isOutline) {
+                    pen.setCapStyle(Qt::FlatCap);
+                    pen.setDashPattern({1.8, 1.2});
+                }
+                painter.setPen(pen);
                 painter.setBrush(style.palette().color(QPalette::Base));
-                painter.drawEllipse(QRectF(rect).adjusted(0.8, 0.8, -0.8, -0.8));
+                paintSymbol(painter, QRectF(rect).adjusted(0.8, 0.8, -0.8, -0.8), part.symbol);
             } else {
                 painter.setPen(Qt::NoPen);
                 painter.setBrush(part.colour);
-                painter.drawEllipse(rect);
+                paintSymbol(painter, rect, part.symbol);
             }
             break;
         case RowPart::Kind::Done:

@@ -6,6 +6,7 @@
 #include "ui/dashboard/DashboardFiles.h"
 #include "ui/dashboard/DashboardFilterDialog.h"
 #include "ui/dashboard/DashboardStore.h"
+#include "ui/dashboard/EditBar.h"
 #include "ui/dashboard/LayoutEditor.h"
 #include "ui/dashboard/PanelTypeList.h"
 #include "ui/data/Texts.h"
@@ -16,6 +17,7 @@
 #include <QAction>
 #include <QHBoxLayout>
 #include <QMenu>
+#include <QPushButton>
 #include <QToolButton>
 
 namespace highraven
@@ -43,6 +45,7 @@ DashboardActions::DashboardActions(const DashboardServices &services, QWidget *w
 {
     m_edit = add(tr("Edit Layout"), QKeySequence(Qt::Key_F2), &DashboardActions::toggleEditing);
     m_edit->setCheckable(true);
+    m_edit->setIcon(icons::icon(icons::Icon::Edit));
     m_addPanel = add(tr("Add Panel"), {}, &DashboardActions::chooseNewPanel);
     m_addPanel->setIcon(icons::icon(icons::Icon::AddPanel));
     m_undo = add(tr("Undo Layout Change"), QKeySequence::Undo, &DashboardActions::undo);
@@ -133,15 +136,20 @@ QWidget *DashboardActions::makeButtons(QWidget *parent)
         if (NotificationsButton::isPossible(m_services.registry))
             layout->addWidget(new NotificationsButton(m_services.registry, row));
     }
-    m_editButtons = new QWidget(row);
-    m_editButtons->setObjectName(QStringLiteral("editButtons"));
-    auto *editing = new QHBoxLayout(m_editButtons);
-    editing->setContentsMargins(0, 0, 0, 0);
-    editing->setSpacing(2);
-    m_addButton = toolButton(m_addPanel, QStringLiteral("addPanelButton"), m_editButtons);
+    if (m_services.data)
+        layout->addWidget(toolButton(m_filter, QStringLiteral("dashboardFilterButton"), row));
+    layout->addWidget(toolButton(m_edit, QStringLiteral("editButton"), row));
+    return row;
+}
+
+QWidget *DashboardActions::makeEditBar(QWidget *parent)
+{
+    m_editBar = new EditBar(parent);
+    QHBoxLayout *row = m_editBar->row();
+    m_addButton = toolButton(m_addPanel, QStringLiteral("addPanelButton"), m_editBar);
     m_addButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    editing->addWidget(m_addButton);
-    auto *layouts = new QToolButton(m_editButtons);
+    row->addWidget(m_addButton);
+    auto *layouts = new QToolButton(m_editBar);
     layouts->setObjectName(QStringLiteral("layoutsButton"));
     layouts->setText(tr("Layout"));
     layouts->setToolTip(tr("Starting layouts. The panels stay."));
@@ -149,15 +157,17 @@ QWidget *DashboardActions::makeButtons(QWidget *parent)
     layouts->setFocusPolicy(Qt::TabFocus);
     layouts->setPopupMode(QToolButton::InstantPopup);
     layouts->setMenu(m_layouts);
-    editing->addWidget(layouts);
-    editing->addWidget(toolButton(m_undo, QStringLiteral("undoButton"), m_editButtons));
-    editing->addWidget(toolButton(m_redo, QStringLiteral("redoButton"), m_editButtons));
-    layout->addWidget(m_editButtons);
-    if (m_services.data)
-        layout->addWidget(toolButton(m_filter, QStringLiteral("dashboardFilterButton"), row));
-    layout->addWidget(toolButton(m_edit, QStringLiteral("lockButton"), row));
+    row->addWidget(layouts);
+    row->addWidget(toolButton(m_undo, QStringLiteral("undoButton"), m_editBar));
+    row->addWidget(toolButton(m_redo, QStringLiteral("redoButton"), m_editBar));
+    row->addSpacing(6);
+    auto *done = new QPushButton(tr("Done"), m_editBar);
+    done->setObjectName(QStringLiteral("doneEditingButton"));
+    done->setAutoDefault(false);
+    connect(done, &QPushButton::clicked, m_edit, &QAction::trigger);
+    row->addWidget(done);
     update();
-    return row;
+    return m_editBar;
 }
 
 void DashboardActions::update()
@@ -167,8 +177,7 @@ void DashboardActions::update()
     const QString key = m_edit->shortcut().toString(QKeySequence::NativeText);
     m_edit->setEnabled(m_page);
     m_edit->setChecked(unlocked);
-    m_edit->setIcon(icons::icon(unlocked ? icons::Icon::LockOpen : icons::Icon::LockClosed));
-    m_edit->setToolTip(unlocked ? tr("Lock the layout (%1)").arg(key)
+    m_edit->setToolTip(unlocked ? tr("Finish editing the layout (%1)").arg(key)
                                 : tr("Edit the layout (%1)").arg(key));
     m_addPanel->setEnabled(unlocked);
     m_layouts->setEnabled(unlocked);
@@ -188,8 +197,8 @@ void DashboardActions::update()
     m_details->setEnabled(m_page);
     m_duplicate->setEnabled(m_page);
     m_export->setEnabled(m_page);
-    if (m_editButtons)
-        m_editButtons->setVisible(unlocked);
+    if (m_editBar)
+        m_editBar->setVisible(unlocked);
 }
 
 void DashboardActions::toggleEditing()

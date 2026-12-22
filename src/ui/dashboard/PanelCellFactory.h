@@ -41,7 +41,7 @@ private:
     void fillEmptyCell(CellFrame *frame);
     void setFilters(PanelWidget *widget) const; // those around the panel
     // The title and the colour.
-    void showHeader(CellFrame *frame, const Panel &panel) const;
+    static void showLook(CellFrame *frame, PanelWidget *widget, const Panel &panel);
 
     DashboardStore &m_store;
     const PanelRegistry &m_registry;

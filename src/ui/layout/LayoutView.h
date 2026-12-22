@@ -63,6 +63,9 @@ signals:
     // A drag of a node started in edit mode: a cell by its header, a tab by
     // its tab, or a whole tab group by the empty part of its tab bar.
     void cellDragStarted(const highraven::NodePath &path);
+    // A drag of a node or of a new panel came over the view while edit mode is off. If it is
+    // turned on now, the drag goes on as if it had been on.
+    void draggedOverLocked();
 
 private:
     struct Private;

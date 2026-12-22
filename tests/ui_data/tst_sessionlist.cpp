@@ -275,9 +275,9 @@ private slots:
         // With an order that has no other way it changes nothing.
         SessionListSettings other = settings;
         other.reversed = false;
-        QVERIFY(!isSame(settings, other));
-        settings.order = other.order = SessionOrder::Status;
-        QVERIFY(isSame(settings, other));
+        QVERIFY(settings.isReversed() && !other.isReversed());
+        settings.order = SessionOrder::Status;
+        QVERIFY(!settings.isReversed());
     }
 
     void searchNarrowsEveryList()
@@ -356,7 +356,7 @@ private slots:
         settings.filter.project.include = {"shop"};
         show(settings);
         QCOMPARE(linesOf(*model), (QStringList{"a", "d", "c"}));
-        settings.ended = false;
+        settings.filter.state.exclude = {"ended"};
         show(settings);
         QCOMPARE(linesOf(*model), (QStringList{"a", "d"}));
         settings.filter.maxAge = 1h;
@@ -406,11 +406,10 @@ private slots:
         QVERIFY(model->rows()[0].isPinned);
         QVERIFY(!model->rows()[5].isPinned);
 
-        // It stays pinned after a start of the program, and the pin is no change to save.
+        // It stays pinned after a start of the program.
         const SessionListSettings pinned =
             SessionListSettings::fromJson(model->settings().toJson());
         QCOMPARE(pinned.pinned, (QStringList{"project=site", "project=site/machine=laptop"}));
-        QVERIFY(isSame(pinned, groupedBy(pinned.group)));
         model->setPinned("project=site", false);
         QCOMPARE(linesOf(*model).first(), u"[shop 1]"_s);
         QVERIFY(!model->settings().toJson().value("pinned").toArray().contains("project=site"));
@@ -522,7 +521,6 @@ private slots:
         QCOMPARE(settings.order, SessionOrder::Title);
         QCOMPARE(settings.filter.state.exclude, QStringList{"ended"});
         QVERIFY(!settings.summaries);
-        QVERIFY(settings.ended);
 
         settings.filter.state = {};
         const QJsonObject written = settings.toJson();
@@ -534,9 +532,21 @@ private slots:
         QVERIFY(SessionListSettings::fromJson({}).pulls);
         QVERIFY(!SessionListSettings::fromJson({{"repositories", false}}).pulls);
         QVERIFY(SessionListSettings::fromJson({{"repositories", false}, {"pulls", true}}).pulls);
-        SessionListSettings other = settings;
-        other.pulls = !other.pulls;
-        QVERIFY(!isSame(settings, other));
+
+        // A switch hid the ended ones before the filter alone did.
+        const SessionListSettings hidden = SessionListSettings::fromJson(
+            {{"ended", false}, {"filter", QJsonObject{{"max_age_seconds", 60}}}});
+        QCOMPARE(hidden.filter.state.exclude, QStringList{"ended"});
+        QCOMPARE(hidden.filter.maxAge, 60s);
+        QVERIFY(!hidden.toJson().contains("ended"));
+        QCOMPARE(SessionListSettings::fromJson(hidden.toJson()).toJson(), hidden.toJson());
+        QCOMPARE(
+            SessionListSettings::fromJson(
+                {{"ended", false},
+                 {"filter", QJsonObject{{"state", QJsonObject{{"exclude", QJsonArray{"ended"}}}}}}})
+                .filter.state.exclude,
+            QStringList{"ended"});
+        QVERIFY(SessionListSettings::fromJson({{"ended", true}}).filter.isEmpty());
 
         // No groups is not the same as nothing said about them.
         QVERIFY(SessionListSettings::fromJson({{"group", QJsonArray()}}).group.isEmpty());

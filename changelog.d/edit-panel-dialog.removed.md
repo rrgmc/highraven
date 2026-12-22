@@ -1,0 +1,1 @@
+- **Save**, **Save Changes** and **Revert to Saved** of a panel. **OK** in its dialog now always saves. For something that should last only for a while there are the quick filters in the toolbar.

@@ -171,6 +171,8 @@ private:
         row.showsSummary = m_settings.summaries;
         row.showsRepositories = m_settings.repositories;
         row.showsPulls = m_settings.pulls;
+        row.showsContext = m_settings.context;
+        row.showsTimes = m_settings.times;
         row.category = category;
         return row;
     }
@@ -319,9 +321,8 @@ SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categor
     int needsInputCount = 0;
     for (const SessionPointer &known : sessions) {
         const Session &session = known->session;
-        if ((session.archived && !settings.archived) ||
-            (session.state == SessionState::Ended && !settings.ended) ||
-            !settings.filter.matches(session, now) || !search.matches(session))
+        if ((session.archived && !settings.archived) || !settings.filter.matches(session, now) ||
+            !search.matches(session))
             continue;
         shown.push_back(known);
         needsInputCount += session.state == SessionState::NeedsInput ? 1 : 0;

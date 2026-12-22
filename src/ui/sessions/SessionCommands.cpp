@@ -4,7 +4,9 @@
 #include "protocol/PullRequestUrl.h"
 #include "ui/data/CollectorChoice.h"
 #include "ui/data/Texts.h"
+#include "ui/rows/FieldPills.h"
 #include "ui/sessions/AccountsDialog.h"
+#include "ui/sessions/PillLookDialog.h"
 #include "ui/style/Icons.h"
 
 #include <QAction>
@@ -149,6 +151,37 @@ void SessionCommands::addProjectCategory(QMenu *menu, CollectorData &data, const
     group->setEnabled(!isCopy);
 }
 
+void SessionCommands::addLooks(QMenu *menu, CollectorData &data,
+                               const std::vector<SessionField> &fields)
+{
+    if (!data.hasLooks() || fields.empty())
+        return;
+    QMenu *pills = menu->addMenu(tr("Customize Pill"));
+    pills->setObjectName(u"customizeMenu"_s);
+    pills->setEnabled(data.isLive());
+    if (data.isCopy()) {
+        QAction *why = pills->addAction(asItem(data.whyCopied()));
+        why->setObjectName(u"copied"_s);
+        why->setEnabled(false);
+        pills->addSeparator();
+    }
+    const QPointer<QWidget> parent = menu->parentWidget();
+    for (const SessionField &field : fields) {
+        //: A pill in a menu, such as "Machine: laptop..."
+        QAction *action = pills->addAction(
+            tr("%1: %2...").arg(nameOf(field.level), asItem(FieldPills::faceOf(field, {}).text)),
+            &data, [&data, parent, field] {
+                PillLookDialog dialog(field, data.looks().of(toText(field.level), field.text),
+                                      parent ? parent->window() : nullptr);
+                if (dialog.exec() == QDialog::Accepted)
+                    data.setLook({toText(field.level), field.text, dialog.look()});
+            });
+        action->setObjectName(u"customize_"_s + toText(field.level));
+        action->setMenuRole(QAction::NoRole);
+        action->setEnabled(data.canChangeSettings());
+    }
+}
+
 OpenPlan SessionCommands::openPlan(CollectorData &data, const Session &session)
 {
     return OpenPlan::of(session, data.choice().machine(), desktop::hasProgramFor);
@@ -288,20 +321,6 @@ void SessionCommands::addRepositories(QMenu *menu, const Session &session)
         const QString name = names.count(names.at(i)) > 1 ? pages.at(i).repo : names.at(i);
         choices->addAction(asItem(name), menu, open(pages.at(i).url));
     }
-}
-
-void SessionCommands::addManage(QMenu *menu, CollectorData &data)
-{
-    const QPointer<QWidget> parent = menu->parentWidget();
-    const auto add = [&](const QString &text, const QString &name,
-                         void (*open)(CollectorData &, QWidget *)) {
-        QAction *action = menu->addAction(text, &data, [&data, parent, open] {
-            open(data, parent ? parent->window() : nullptr);
-        });
-        action->setObjectName(name);
-        action->setMenuRole(QAction::NoRole);
-    };
-    add(tr("Name Accounts..."), u"nameAccounts"_s, &SessionCommands::manageAccounts);
 }
 
 void SessionCommands::manageAccounts(CollectorData &data, QWidget *parent)

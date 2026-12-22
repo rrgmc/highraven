@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ui/rows/RowDrawing.h"
+
 #include <QAbstractButton>
 
 namespace highraven
@@ -21,8 +23,9 @@ public:
     QString value() const { return m_value; }
     Choice choice() const { return m_choice; }
     void setChoice(Choice choice);
-    // A dot of it before the text, where the mark of a choice goes.
-    void setDot(const QColor &colour);
+    // A symbol of it before the text, where the mark of a choice goes.
+    void setDot(const QColor &colour, Symbol symbol = Symbol::Circle);
+    Symbol symbol() const { return m_symbol; }
     // Nothing has this value any more.
     void setGone(bool isGone);
     bool isGone() const { return m_isGone; }
@@ -42,6 +45,7 @@ private:
     QString m_value;
     Choice m_choice = Choice::Any;
     QColor m_dot;
+    Symbol m_symbol = Symbol::Circle;
     bool m_isGone = false;
 };
 

@@ -4,7 +4,6 @@
 #include "ui/dashboard/LayoutEditor.h"
 
 #include "ui/dashboard/DashboardStore.h"
-#include "ui/dashboard/PanelDialog.h"
 #include "ui/layout/CellFrame.h"
 #include "ui/layout/LayoutView.h"
 #include "ui/panels/PanelRegistry.h"
@@ -80,8 +79,6 @@ public:
         m_menu->setAttribute(Qt::WA_DeleteOnClose);
         m_menu->setObjectName(QStringLiteral("layoutMenu"));
     }
-
-    QMenu *menu() const { return m_menu; }
 
     QAction *add(const QString &text, std::function<void()> command)
     {
@@ -295,20 +292,16 @@ void LayoutEditor::Private::showCellMenu(LayoutView *view, const NodePath &path,
     if (node->panel) {
         // What does not edit the layout is offered on a locked dashboard too.
         const QPointer<QWidget> cell = view->cellAt(path);
-        if (const auto *frame = qobject_cast<CellFrame *>(cell.data())) {
-            if (auto *widget = qobject_cast<PanelWidget *>(frame->body())) {
-                widget->addMenuActions(menu.menu());
-                menu.separator();
-            }
+        const auto *frame = qobject_cast<CellFrame *>(cell.data());
+        if (const QPointer<PanelWidget> widget =
+                frame ? qobject_cast<PanelWidget *>(frame->body()) : nullptr) {
+            menu.add(LayoutEditor::tr("Edit Panel..."),
+                     [widget] {
+                         if (widget)
+                             widget->edit();
+                     })
+                ->setObjectName(QStringLiteral("editPanel"));
         }
-        const QPointer<LayoutView> guard(view);
-        menu.add(LayoutEditor::tr("Title and Colour..."), [this, guard, dashboard,
-                                                           panel = *node->panel] {
-            PanelDialog dialog(panel.title, panel.colour,
-                               registry.type(panel.type).describe(panel.shownSettings()), guard);
-            if (dialog.exec() == QDialog::Accepted)
-                q->setPanelDetails(dashboard, panel.id, dialog.title(), dialog.colour());
-        });
         if (maximiser.toggle) {
             menu.add(maximiser.isMaximised(cell) ? LayoutEditor::tr("Restore")
                                                  : LayoutEditor::tr("Maximise"),
@@ -603,19 +596,6 @@ void LayoutEditor::renameTab(const QString &dashboard, const NodePath &tabsPath,
 {
     if (const LayoutNode *tree = d->store.layout(dashboard))
         d->store.setLayout(dashboard, layout::renameTab(*tree, tabsPath, index, title));
-}
-
-void LayoutEditor::setPanelDetails(const QString &dashboard, const QString &panel,
-                                   const QString &title, const QString &colour)
-{
-    const LayoutNode *tree = d->store.layout(dashboard);
-    const Panel *found = tree ? layout::findPanel(*tree, panel) : nullptr;
-    if (!found)
-        return;
-    Panel changed = *found;
-    changed.title = title;
-    changed.colour = colour;
-    d->store.setPanel(dashboard, changed);
 }
 
 bool LayoutEditor::drop(const QString &dashboard, const DropTarget &target,
