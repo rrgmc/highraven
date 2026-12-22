@@ -1,0 +1,1 @@
+- The lines of the repositories and branches in a session list have a faint icon and start a little to the right, to tell them from the summary.

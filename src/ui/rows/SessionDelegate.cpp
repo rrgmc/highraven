@@ -17,6 +17,7 @@ constexpr int kPadding = 4; // above and below the lines
 constexpr int kLeft = 11;
 constexpr int kRight = 10;
 constexpr int kIndent = 14;
+constexpr int kRepoIndent = 10;
 constexpr int kNarrow = 600;
 constexpr int kTiny = 280;        // the state is only a dot
 constexpr int kLeastOptions = 60; // for the answers after a question
@@ -377,7 +378,10 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     }
     const int repos = repoLines(row);
     for (int i = 0; i < repos; ++i) {
+        // Set apart from the texts above it, which are of the same size and as dim.
         RowLine repo = nextLine();
+        repo.skip(kRepoIndent);
+        repo.icon(icons::Icon::Branch, Look::SmallFaint);
         SessionParts::addRepoLine(repo, session, reposOf(row), i, now);
     }
 }

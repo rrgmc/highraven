@@ -47,6 +47,19 @@ void pencil(QPainter *p)
     p->drawLine(QPointF(9, 4.4), QPointF(11.6, 7));
 }
 
+// A line of commits, and one that leaves it.
+void branch(QPainter *p)
+{
+    p->drawEllipse(QPointF(4.6, 3.6), 1.7, 1.7);
+    p->drawEllipse(QPointF(4.6, 12.4), 1.7, 1.7);
+    p->drawEllipse(QPointF(11.6, 5.2), 1.7, 1.7);
+    p->drawLine(QPointF(4.6, 5.3), QPointF(4.6, 10.7));
+    QPainterPath path;
+    path.moveTo(11.6, 6.9);
+    path.cubicTo(11.6, 9.6, 4.6, 7.8, 4.6, 10.7);
+    p->drawPath(path);
+}
+
 // An arrow that turns back to the left. Mirrored, it is redo.
 void undo(QPainter *p)
 {
@@ -76,6 +89,9 @@ void draw(QPainter *p, Icon which)
     case Icon::Plus:
         p->drawLine(QPointF(8, 3.2), QPointF(8, 12.8));
         p->drawLine(QPointF(3.2, 8), QPointF(12.8, 8));
+        break;
+    case Icon::Branch:
+        branch(p);
         break;
     case Icon::Undo:
         undo(p);

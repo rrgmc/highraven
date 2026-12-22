@@ -344,6 +344,7 @@ private slots:
         state.open = {"a", "b"};
         state.detached = {"c"};
         state.current = "b";
+        state.foldsBranches = true;
         state.setPlace("main", "desk", {QRect(10, 20, 300, 200), true});
         QVERIFY(state.save());
 
@@ -352,6 +353,7 @@ private slots:
         QCOMPARE(again.open, state.open);
         QCOMPARE(again.detached, state.detached);
         QCOMPARE(again.current, state.current);
+        QVERIFY(again.foldsBranches);
         QVERIFY(again.place("main", "desk")->maximised);
         // A setup never seen starts from the last one.
         QCOMPARE(again.place("main", "train")->geometry, QRect(10, 20, 300, 200));
