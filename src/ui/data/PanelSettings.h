@@ -55,7 +55,7 @@ QString directionName(SessionOrder order, bool reversed);
 // The settings of a session list (docs/design.md, "Panel types").
 struct SessionListSettings {
     SessionFilter filter;
-    QList<GroupLevel> group{GroupLevel::Project, GroupLevel::Machine}; // outermost first
+    QList<GroupLevel> group{GroupLevel::Project}; // outermost first
     SessionOrder order = SessionOrder::NeedsInput;
     // The other way than the order's own: the oldest first, or Z to A. Kept when the order cannot
     // go the other way, and only counts with one that can.

@@ -240,7 +240,7 @@ Both may decide that the same session needs me.
 - The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a colour, shown as a dot on its tab. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
 - "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program, unless it [hides to the tray](#hiding-to-the-tray); the dashboards that were detached then are detached again at the next start.
 - **The bell,** at the end of the row beside the collector's button, opens the last notifications in a list under it: the [Notifications panel](#panel-types) with no filter, for a look without giving it a place. One click on a line opens the session and closes the list. It asks the collector for nothing while it is closed.
-- The first start makes one dashboard: sessions on the left, and Activity, Notifications and Hours as tabs on the right. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
+- The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right. Notifications are a click away under the bell, so it gives them no panel. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
 
 ### The toolbar
 
@@ -345,7 +345,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Possibly stuck** and **stale** badges; stale and ended rows are faded.
 - **In a narrow panel** (below 600 pixels) the category, the pills and the numbers go to a line of their own, so that the title keeps its room.
 
-Default grouping: project, then machine. Groups holding a session that needs input come first, then by name; status groups go needs you, PR blocked, ready to merge, your turn, not landed, merged, waiting, working, idle, ended; state groups go needs input, error, working, background, idle (a finished turn with it), ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
+Default grouping: by project alone. Groups holding a session that needs input come first, then by name; status groups go needs you, PR blocked, ready to merge, your turn, not landed, merged, waiting, working, idle, ended; state groups go needs input, error, working, background, idle (a finished turn with it), ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
 
 ### A line of Activity, Notifications and Hours
 

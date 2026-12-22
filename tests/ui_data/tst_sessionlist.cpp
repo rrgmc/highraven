@@ -534,7 +534,7 @@ private slots:
 
         // No groups is not the same as nothing said about them.
         QVERIFY(SessionListSettings::fromJson({{"group", QJsonArray()}}).group.isEmpty());
-        QCOMPARE(SessionListSettings::fromJson({}).group.size(), 2);
+        QCOMPARE(SessionListSettings::fromJson({}).group, QList{GroupLevel::Project});
     }
 
 private:

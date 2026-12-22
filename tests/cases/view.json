@@ -2,7 +2,7 @@
   "about": "A view of the sessions: which of them show at `now` for these settings, in which groups and in which order.",
   "cases": [
     {
-      "name": "without settings: by project, then machine",
+      "name": "without settings: by project",
       "why": "A group with a session that needs input comes first, then they go by name, and the one without a name is last.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
@@ -19,50 +19,10 @@
         "count": 5,
         "needs_input": 1,
         "list": [
-          {
-            "group": "project",
-            "value": "melon",
-            "label": "melon",
-            "path": "project=melon",
-            "count": 2,
-            "needs_input": 1,
-            "list": [
-              {
-                "group": "machine",
-                "value": "desktop",
-                "label": "desktop",
-                "path": "project=melon/machine=desktop",
-                "count": 1,
-                "needs_input": 1,
-                "list": ["c"]
-              },
-              {"group": "machine", "value": "laptop", "label": "laptop", "path": "project=melon/machine=laptop", "count": 1, "list": ["d"]}
-            ]
-          },
-          {
-            "group": "project",
-            "value": "Apple",
-            "label": "Apple",
-            "path": "project=Apple",
-            "count": 1,
-            "list": [{"group": "machine", "value": "laptop", "label": "laptop", "path": "project=Apple/machine=laptop", "count": 1, "list": ["b"]}]
-          },
-          {
-            "group": "project",
-            "value": "zoo",
-            "label": "zoo",
-            "path": "project=zoo",
-            "count": 1,
-            "list": [{"group": "machine", "value": "laptop", "label": "laptop", "path": "project=zoo/machine=laptop", "count": 1, "list": ["a"]}]
-          },
-          {
-            "group": "project",
-            "value": "",
-            "label": "(no project)",
-            "path": "project=",
-            "count": 1,
-            "list": [{"group": "machine", "value": "laptop", "label": "laptop", "path": "project=/machine=laptop", "count": 1, "list": ["e"]}]
-          }
+          {"group": "project", "value": "melon", "label": "melon", "path": "project=melon", "count": 2, "needs_input": 1, "list": ["c", "d"]},
+          {"group": "project", "value": "Apple", "label": "Apple", "path": "project=Apple", "count": 1, "list": ["b"]},
+          {"group": "project", "value": "zoo", "label": "zoo", "path": "project=zoo", "count": 1, "list": ["a"]},
+          {"group": "project", "value": "", "label": "(no project)", "path": "project=", "count": 1, "list": ["e"]}
         ]
       }
     },
@@ -88,25 +48,7 @@
       "expected": {
         "count": 1,
         "needs_input": 0,
-        "list": [
-          {
-            "group": "project",
-            "value": "example/shop",
-            "label": "example/shop",
-            "path": "project=example%2Fshop",
-            "count": 1,
-            "list": [
-              {
-                "group": "machine",
-                "value": "laptop",
-                "label": "laptop",
-                "path": "project=example%2Fshop/machine=laptop",
-                "count": 1,
-                "list": ["a"]
-              }
-            ]
-          }
-        ]
+        "list": [{"group": "project", "value": "example/shop", "label": "example/shop", "path": "project=example%2Fshop", "count": 1, "list": ["a"]}]
       }
     },
     {
