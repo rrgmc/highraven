@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/core/Pace.h"
 #include "protocol/SessionMark.h"
 #include "protocol/Time.h"
 
@@ -40,7 +41,7 @@ class PrimaryMarks : public QObject
 public:
     struct Timing {
         // After a mark made here, for the next ones of the same few clicks.
-        std::chrono::milliseconds afterMark = std::chrono::seconds(2);
+        std::chrono::milliseconds afterMark = paced(std::chrono::seconds(2));
         // While the stream is open, for the marks made on the primary.
         std::chrono::milliseconds every = std::chrono::minutes(5);
         // Of each request, connecting included.

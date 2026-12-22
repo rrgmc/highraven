@@ -58,6 +58,7 @@ private slots:
     void endsTheYesWhenTheMainOneIsBack();
     void staysWhileItsStreamLives();
     void findsItAgainAtAnotherPort();
+    void searchesAgainSoon();
     void triesTheAddressesByHand();
     void givesNothingToAnotherKey();
     void saysThatItWasRemoved();
@@ -293,7 +294,7 @@ void CollectorWatchTest::findsItAgainAtAnotherPort()
 {
     // In the same folder, as a test copy asks for collectors at a port of its own.
     RunningCollector own(folder(u"this"_s), u"Own"_s);
-    // It ends with the answer, and the next search would only come after a minute.
+    // It ends with the answer, and the next search would only come after a pause.
     CollectorLink::Timing timing = quick();
     timing.searchFor = 5s;
     CollectorWatch watch(*m_paths, TokenKind::Watcher, timing);
@@ -309,6 +310,25 @@ void CollectorWatchTest::findsItAgainAtAnotherPort()
     QString error;
     QCOMPARE(PairedList(*m_paths).load(&error)->collectors.first().last->port, own.port());
     QCOMPARE(own->machines().list().size(), 1);
+}
+
+// The first search is in vain, as when its answer is lost: the next one does not wait for a minute.
+void CollectorWatchTest::searchesAgainSoon()
+{
+    RunningCollector own(folder(u"this"_s), u"Own"_s);
+    const quint16 before = own.port();
+    CollectorLink::Timing timing = quick();
+    timing.firstSearchPause = 200ms;
+    CollectorWatch watch(*m_paths, TokenKind::Watcher, timing);
+    int searches = 0;
+    connect(&watch.search(), &CollectorSearch::finished, this, [&searches] { ++searches; });
+    QVERIFY(watch.start());
+    QTRY_VERIFY(watch.current() && watch.current()->isAnswering());
+    own.stop();
+    QTRY_VERIFY(searches > 0);
+    own.start(0);
+    QVERIFY(own.port() != before);
+    QTRY_VERIFY(watch.current()->isAnswering() && watch.current()->place()->port == own.port());
 }
 
 void CollectorWatchTest::triesTheAddressesByHand()

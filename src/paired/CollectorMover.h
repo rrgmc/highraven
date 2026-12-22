@@ -4,6 +4,7 @@
 #include "paired/HostPort.h"
 #include "paired/PairedList.h"
 #include "paired/Successors.h"
+#include "platform/core/Pace.h"
 
 #include <QDateTime>
 #include <QHash>
@@ -44,9 +45,9 @@ class CollectorMover : public QObject
 public:
     struct Options {
         // How often it sees whether a collector has become silent, and tries a move again.
-        std::chrono::milliseconds checkEvery = std::chrono::seconds(5);
+        std::chrono::milliseconds checkEvery = paced(std::chrono::seconds(5));
         // How often it looks for the collectors that may have taken a silent one's place.
-        std::chrono::milliseconds lookEvery = std::chrono::minutes(1);
+        std::chrono::milliseconds lookEvery = paced(std::chrono::minutes(1));
         std::chrono::milliseconds answerLimit = std::chrono::seconds(10);
         // How long one that was moved away from is kept aside.
         std::chrono::milliseconds keepAside = std::chrono::days(30);

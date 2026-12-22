@@ -1,9 +1,302 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">High Raven</string>
     <string name="place_now">Now</string>
     <string name="place_views">Views</string>
+
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="done">Done</string>
+    <string name="not_now">Not now</string>
+    <string name="open_settings">Open the settings</string>
+
+    <!-- The board, and what stands between it and the collector -->
     <string name="not_paired_title">Not paired yet</string>
     <string name="not_paired_now">What waits for you shows here once this device is paired with a collector.</string>
     <string name="not_paired_views">Your views of the sessions show here once this device is paired with a collector.</string>
+    <string name="pair_with">Pair with a collector</string>
+    <string name="no_data">Nothing was loaded from this collector yet.</string>
+    <string name="data_from">What shows is from %s.</string>
+    <string name="link_connecting">Connecting to %s…</string>
+    <string name="link_no_answer">%1$s has not answered since %2$s.</string>
+    <string name="link_wrong_key">Something else answers where %s was. If it has a new address, scan its code again.</string>
+    <string name="link_no_permission">High Raven may not reach your local network, so it cannot ask %s.</string>
+    <string name="link_others_off">%s takes no other devices for now. High Raven goes on trying.</string>
+    <string name="link_other_version">%s and this app speak different versions. Update the older one.</string>
+    <string name="link_refused">%s answers, but not with its sessions. High Raven goes on trying.</string>
+    <string name="link_removed">This device was removed from %s. Pair again to see its sessions.</string>
+    <string name="link_moved">%1$s is the primary now, in place of %2$s. Pair with it to go on.</string>
+    <string name="link_moved_unnamed">Another collector took the place of %s. Pair with it to go on.</string>
+    <string name="link_key_lost">This device cannot read its token for %s any more. Pair again to see its sessions.</string>
+    <string name="action_allow">Allow…</string>
+    <string name="action_pair">Pair…</string>
+    <string name="action_scan">Scan…</string>
+
+    <!-- Now -->
+    <plurals name="depend_on_you">
+        <item quantity="one">%d depends on you</item>
+        <item quantity="other">%d depend on you</item>
+    </plurals>
+    <string name="nothing_depends">Nothing depends on you</string>
+    <string name="nothing_depended">Nothing depended on you at %s. It may be different now.</string>
+    <string name="nothing_runs">No session is open, or all of them are archived.</string>
+    <string name="now_working">Working and waiting: %d</string>
+    <string name="now_idle">Idle: %d</string>
+    <string name="since">since %1$s · %2$s</string>
+    <string name="since_just_now">just now</string>
+    <string name="ago_spoken">%s ago</string>
+    <string name="for_time">for %s</string>
+
+    <!-- What a card, a row or the details say of a session -->
+    <string name="no_title">(no title)</string>
+    <string name="open_details">Open the details</string>
+    <string name="open_app">Open in %s</string>
+    <string name="open_app_account">Open in %1$s (%2$s)</string>
+    <string name="open_pull">Open #%d</string>
+    <string name="open_browser">Open in the browser</string>
+    <string name="cannot_open">This device has no app that opens %s</string>
+    <string name="after_work_spoken">Beside that: %s</string>
+    <string name="after_work_text">%s If it is still there a minute after the session stops, it needs you.</string>
+    <string name="after_work_waits">%s The session waits for you first.</string>
+    <string name="tag_stuck">Possibly stuck</string>
+    <string name="tag_checks_failing">Checks failing</string>
+    <string name="tag_stale">Stale</string>
+    <string name="tag_archived">Archived</string>
+    <string name="step_out_of_date">%s (out of date?)</string>
+    <string name="wants_tool">It wants to use %s.</string>
+    <string name="may_want_tool">It may wait for a yes to use %s.</string>
+    <string name="wants_something">It does not say for what.</string>
+    <string name="turn_failed">Its last turn failed.</string>
+    <string name="stuck_since">Nothing has come from it since %s.</string>
+    <string name="stuck_text">Nothing has come from it for a while.</string>
+    <string name="trouble_checks">A check of %s failed.</string>
+    <string name="trouble_conflict">%s has a conflict.</string>
+    <string name="trouble_changes">Changes were requested on %s.</string>
+    <string name="trouble_blocked">%s is blocked.</string>
+    <string name="trouble_ready">%s is ready to merge.</string>
+    <string name="trouble_draft">%s is a draft.</string>
+    <string name="trouble_open">%s has no check that passed.</string>
+    <string name="trouble_not_pushed">%s has work that is not pushed.</string>
+    <string name="trouble_no_pull">%s has work that no pull request has.</string>
+    <string name="context_spoken">%s tokens in the context</string>
+    <string name="pull_others">+%d</string>
+    <plurals name="pull_others_spoken">
+        <item quantity="one">and %d more pull request</item>
+        <item quantity="other">and %d more pull requests</item>
+    </plurals>
+
+    <!-- Views -->
+    <string name="view_by_project">By project</string>
+    <string name="view_unknown">This view is of a kind that this version does not know. It is kept as it is.</string>
+    <string name="view_empty">No sessions</string>
+    <string name="view_empty_filter">None of the sessions is in this view. The ended ones are hidden.</string>
+    <string name="view_empty_text">They show here as soon as an agent starts one.</string>
+    <string name="view_not_kept">What is folded could not be stored on this device.</string>
+    <plurals name="need_input">
+        <item quantity="one">%d needs input</item>
+        <item quantity="other">%d need input</item>
+    </plurals>
+    <string name="possibly_stuck" tools:ignore="PluralsCandidate">%d possibly stuck</string>
+    <plurals name="sessions">
+        <item quantity="one">%d session</item>
+        <item quantity="other">%d sessions</item>
+    </plurals>
+    <string name="folded">Folded</string>
+    <string name="unfolded">Unfolded</string>
+    <string name="fold">Fold</string>
+    <string name="unfold">Unfold</string>
+
+    <!-- The search -->
+    <string name="search">Search</string>
+    <string name="search_hint">Title, project, branch, #123…</string>
+    <string name="search_close">Close the search</string>
+    <string name="search_clear">Clear the search</string>
+    <string name="search_nothing">No session has “%s”</string>
+    <string name="search_nothing_views">Searched in the sessions that this view shows.</string>
+    <string name="search_nothing_now">Searched in the sessions of Now. The merged and ended ones are in Views.</string>
+    <string name="search_nothing_depends">None that depends on you has “%s”</string>
+
+    <!-- The details of a session -->
+    <string name="session">Session</string>
+    <string name="session_loading">Loading…</string>
+    <string name="session_not_loaded">This session is not in what was loaded last. It shows once %s answers.</string>
+    <string name="session_unknown">%s does not know this session</string>
+    <string name="session_unknown_text">It may belong to another collector, or it was deleted.</string>
+    <string name="session_gone">%s does not know this session any more. This is how it was last.</string>
+    <string name="session_elsewhere">This session is on %s</string>
+    <string name="session_elsewhere_text">Another collector shows now.</string>
+    <string name="session_show_collector">Show %s</string>
+    <string name="session_not_paired">This device is not paired with that collector any more</string>
+    <string name="ask_waits">Waits for an answer</string>
+    <string name="ask_may_wait">May wait for you</string>
+    <string name="ask_meanwhile">Asks you</string>
+    <string name="ask_error">Its turn failed</string>
+    <string name="ask_can_wait">This can wait: its work goes on meanwhile.</string>
+    <string name="ask_answer_there">Answer it where the session runs.</string>
+    <string name="open_how_claude">To open it from here, type /remote-control in the session.</string>
+    <string name="guess">This is a guess.</string>
+    <string name="guess_why">This is a guess: %1$s at %2$s, and nothing after it for %3$s.</string>
+    <string name="guess_tool">a tool</string>
+    <!-- The words after a number here are the same for one and for many. -->
+    <string name="tasks_title" tools:ignore="PluralsCandidate">Tasks: %1$d of %2$d done</string>
+    <string name="task_done">Done: %s</string>
+    <string name="task_failed">Failed: %s</string>
+    <string name="task_current">In progress: %s</string>
+    <string name="task_pending">To do: %s</string>
+    <string name="tasks_out_of_date">Out of date? It was not updated after the context was compacted at %s.</string>
+    <string name="tasks_updated">Updated %s ago.</string>
+    <string name="tasks_updated_now">Updated just now.</string>
+    <string name="tasks_soon">Its steps may end any moment.</string>
+    <string name="tasks_left">Its steps may end in about %s, at the pace so far.</string>
+    <string name="summary">Summary</string>
+    <string name="summary_on_request">on request</string>
+    <string name="summary_outdated">older than your last prompt</string>
+    <string name="repositories">Repositories</string>
+    <string name="not_pushed">not pushed</string>
+    <string name="no_access">no access</string>
+    <string name="token_rejected">token rejected</string>
+    <string name="pull_open">open</string>
+    <string name="pull_draft">draft</string>
+    <string name="pull_merged">merged</string>
+    <string name="pull_closed">closed</string>
+    <string name="pull_unread">not read yet</string>
+    <string name="review_approved">approved</string>
+    <string name="review_changes">changes requested</string>
+    <string name="review_required">review required</string>
+    <string name="pull_conflict">conflict</string>
+    <string name="pull_queue">queue %d</string>
+    <string name="tag_name">Tag %s</string>
+    <string name="tag_no_checks">no checks yet</string>
+    <string name="commit_checks">Checks of the last commit</string>
+    <string name="checks_passed" tools:ignore="PluralsCandidate">%d passed</string>
+    <string name="checks_failed" tools:ignore="PluralsCandidate">%d failed</string>
+    <string name="checks_running" tools:ignore="PluralsCandidate">%d running</string>
+    <string name="checks_queued" tools:ignore="PluralsCandidate">%d queued</string>
+    <string name="checks_skipped" tools:ignore="PluralsCandidate">%d skipped</string>
+    <string name="checks_left">%s left</string>
+    <string name="check_failed">Failed: %s</string>
+    <string name="check_no_name">a check</string>
+    <string name="working_time">Working time</string>
+    <string name="time_working">Working</string>
+    <string name="time_waiting">Waiting for you</string>
+    <string name="time_idle">Idle</string>
+    <string name="time_day">Working %1$s · waiting %2$s · idle %3$s</string>
+    <string name="tokens">Tokens</string>
+    <string name="tokens_context">%s tokens in the context</string>
+    <string name="tokens_context_of">%1$s of %2$s tokens in the context (%3$s)</string>
+    <string name="tokens_so_far">Used so far, subagents included</string>
+    <string name="tokens_input">Input</string>
+    <string name="tokens_cache_writes">Cache writes</string>
+    <string name="tokens_cache_reads">Cache reads</string>
+    <string name="tokens_output">Output</string>
+    <string name="about">About</string>
+    <string name="about_project">Project</string>
+    <string name="about_machine">Machine</string>
+    <string name="about_account">Account</string>
+    <string name="about_category">Category</string>
+    <string name="about_category_default">%s (the project\'s default)</string>
+    <string name="about_folder">Folder</string>
+    <string name="about_agent">Agent</string>
+    <string name="about_model">Model</string>
+    <string name="about_unreadable">Cannot be read</string>
+    <string name="about_unreadable_text">%1$s. %2$s may write it in another way since an update.</string>
+    <string name="about_started">Started</string>
+    <string name="about_last_activity">Last activity</string>
+    <string name="unreadable_tools">its tools</string>
+    <string name="unreadable_tasks">the task list</string>
+    <string name="unreadable_questions">its questions</string>
+    <string name="unreadable_pulls">its pull requests</string>
+    <string name="unreadable_app">the link to its app</string>
+    <string name="unreadable_remote">the link for other devices</string>
+    <string name="unreadable_tokens">the use of tokens</string>
+    <string name="unreadable_steps">broken off turns</string>
+    <string name="unreadable_account">its account</string>
+    <string name="timeline">Timeline</string>
+    <string name="timeline_older">Show older</string>
+    <string name="timeline_failed">The timeline could not be loaded.</string>
+    <string name="timeline_again">Try again</string>
+    <string name="timeline_offline">The timeline shows once %s answers.</string>
+    <string name="timeline_empty">Nothing is in the log yet.</string>
+    <string name="timeline_cut">The session is older than this: the log begins on %s.</string>
+    <string name="timeline_cut_unknown">The session is older than this log.</string>
+    <string name="timeline_guess">a guess</string>
+
+    <!-- The paired collectors -->
+    <string name="collectors">Collectors</string>
+    <string name="collectors_text">The one that is chosen shows on Now and in Views.</string>
+    <string name="collectors_pair">Pair with another…</string>
+    <string name="collector_needs_pairing">Has to be paired again</string>
+    <string name="remove">Remove…</string>
+    <string name="remove_from">Remove %s…</string>
+    <string name="remove_title">Remove %s?</string>
+    <string name="remove_text">This device forgets the collector and its sessions. The collector goes on, and you can pair again.</string>
+    <string name="remove_yes">Remove</string>
+    <string name="removed_not_told">%s did not answer. It lists this device until you remove it there, under Paired Machines….</string>
+    <string name="not_removed">%s could not be removed, as this device could not store the change. Look that it has space left.</string>
+
+    <!-- Pairing -->
+    <string name="pair_title">Pair with a collector</string>
+    <string name="pair_scan_title">Scan the code</string>
+    <string name="pair_scan">On the computer, choose Pair a Machine… in the menu of the collector\'s icon. Without a screen there, run highraven-collector pair.</string>
+    <string name="pair_scan_button">Scan the code…</string>
+    <string name="camera_why">The camera only reads the code. No picture is kept or sent.</string>
+    <string name="camera_refused">High Raven may not use the camera. Allow it in the settings, or type the address below.</string>
+    <string name="pair_type_title">Or type its address</string>
+    <string name="pair_type">For a collector that shows no code. Pairing has to be open there too.</string>
+    <string name="pair_host">Address</string>
+    <string name="pair_port">Port</string>
+    <string name="pair_wrong_address">This is no address with a port.</string>
+    <string name="pair_connect">Connect</string>
+    <string name="pair_offer_title">Pair with %s?</string>
+    <string name="pair_offer">A link asks this device to connect to a collector at %s. Go on only if you scanned its code just now.</string>
+    <string name="pair_connecting">Connecting to %s…</string>
+    <string name="pair_connecting_address">Connecting to %s…</string>
+    <string name="pair_finishing">Finishing…</string>
+    <string name="pair_done_title">Paired with %s</string>
+    <string name="pair_done">This device can show its sessions now. It reports nothing.</string>
+    <string name="pair_known_title">%s is paired already</string>
+    <string name="pair_known">This device knows its new address now. Nothing else has changed.</string>
+    <string name="pair_failed_title">Not paired</string>
+    <string name="pair_again">Try again</string>
+
+    <string name="compare_title">Does %s show this number?</string>
+    <string name="compare_spoken">The number is %s</string>
+    <string name="compare_text">Look at the screen of %s, and compare every digit.</string>
+    <string name="compare_allowed">%s has allowed this device. Compare the number before you go on.</string>
+    <string name="compare_match">They match</string>
+    <string name="compare_differ">They differ</string>
+    <string name="compare_waiting">Now choose Allow on %s.</string>
+
+    <string name="failed_unreachable">No collector answers at %s. Look that both are on the same network, and that the collector listens to other computers.</string>
+    <string name="failed_wrong_key">What answers at %s has another key than the code says, so nothing was sent to it. Show the code again on the computer, and scan that one.</string>
+    <string name="failed_not_a_collector">Something answers there, but it is no collector. Check the address and the port.</string>
+    <string name="failed_not_open">The collector is not open for pairing. Choose Pair a Machine… there, then try again within five minutes.</string>
+    <string name="failed_busy">The collector is pairing another device now. Try again when that is done.</string>
+    <string name="failed_collector_too_old">The collector is older than this app. Update the collector.</string>
+    <string name="failed_app_too_old">The collector is newer than this app. Update High Raven on this device.</string>
+    <string name="failed_does_not_know_phones">This collector is too old for phones and tablets. Update it, then pair again. It has already forgotten this device.</string>
+    <string name="failed_does_not_know_phones_and_lists">This collector is too old for phones and tablets. Remove this device there under Paired Machines…, update it, then pair again.</string>
+    <string name="failed_refused">The request was refused on the computer.</string>
+    <string name="failed_expired">Nobody said yes in time. Open pairing again on the computer, then try again.</string>
+    <string name="failed_numbers_differ">You said that the numbers differ, so nothing was paired. Something between the two may have answered in the collector\'s place. Try again only on a network that you trust.</string>
+    <string name="failed_over">The collector has ended this pairing. Try again, and leave this app open until it is done.</string>
+    <string name="failed_not_stored_there">The collector could not store this device. Its log says why.</string>
+    <string name="failed_not_stored_here">This device could not store what it needs, so it was not paired. Look that it has space left.</string>
+    <string name="failed_other">The collector gave an answer that this app does not understand. Update both, then try again.</string>
+
+    <!-- The camera -->
+    <string name="scan_title">Scan the code</string>
+    <string name="scan_text">Hold the camera at the code that the collector shows.</string>
+    <string name="scan_not_a_link">This is not the code of a collector.</string>
+    <string name="scan_other_version">This code is of a newer collector. Update High Raven on this device.</string>
+    <string name="scan_no_camera">There is no camera to scan with. Go back and type the address.</string>
+
+    <!-- The permission for the local network, from Android 17 on -->
+    <string name="network_title">Local network</string>
+    <string name="network_heading">High Raven has to reach your computer</string>
+    <string name="network_why">Your sessions come straight from the collector on your own network. For that, Android wants your permission. High Raven connects to the collectors that you pair with, and looks for nothing else.</string>
+    <string name="network_question">Android asks about devices nearby, and does not mention the network. It is the same permission.</string>
+    <string name="network_refused">You refused it, and Android asks only so often. To allow it now, open the settings, then Permissions, then Nearby devices.</string>
+    <string name="network_ask">Go on</string>
 </resources>

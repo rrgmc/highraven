@@ -1,0 +1,56 @@
+{
+  "about": "Whether the page of a check may be opened: an address of `https`, with a host, and no user or password.",
+  "cases": [
+    {
+      "name": "a run on GitHub",
+      "input": {"link": "https://github.com/example/shop/actions/runs/1234567/job/7654321"},
+      "expected": true
+    },
+    {"name": "a job on GitLab", "input": {"link": "https://gitlab.com/example/group/shop/-/jobs/1234567"}, "expected": true},
+    {
+      "name": "another host, with a port and a query",
+      "input": {"link": "https://ci.example.com:8443/build?id=12&tab=log#end"},
+      "expected": true
+    },
+    {"name": "upper case in the scheme", "input": {"link": "HTTPS://ci.example.com/build/12"}, "expected": true},
+    {
+      "name": "500 characters",
+      "input": {
+        "link": "https://ci.example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": true
+    },
+    {
+      "name": "501 characters",
+      "input": {
+        "link": "https://ci.example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": false
+    },
+    {"name": "none", "input": {"link": ""}, "expected": false},
+    {
+      "name": "plain http",
+      "why": "Unlike a pull request's, its page can be on any host.",
+      "input": {"link": "http://ci.example.com/build/12"},
+      "expected": false
+    },
+    {"name": "no scheme", "input": {"link": "ci.example.com/build/12"}, "expected": false},
+    {"name": "no host", "input": {"link": "https:///build/12"}, "expected": false},
+    {"name": "a user", "input": {"link": "https://me@ci.example.com/build/12"}, "expected": false},
+    {"name": "a user and a password", "input": {"link": "https://me:secret@ci.example.com/build/12"}, "expected": false},
+    {"name": "a host in place of the user", "input": {"link": "https://github.com@ci.example.com/build/12"}, "expected": false},
+    {
+      "name": "a host that ends in a backslash",
+      "input": {"link": "https://github.com\\@ci.example.com/build/12"},
+      "expected": false
+    },
+    {"name": "a space", "input": {"link": "https://ci.example.com/build 12"}, "expected": false},
+    {"name": "a new line", "input": {"link": "https://ci.example.com/build\n12"}, "expected": false},
+    {"name": "a script", "input": {"link": "javascript:alert(1)"}, "expected": false},
+    {"name": "a file", "input": {"link": "file:///etc/passwd"}, "expected": false},
+    {"name": "a data address", "input": {"link": "data:text/html,hello"}, "expected": false},
+    {"name": "an app", "input": {"link": "claude://claude.ai/code/session_01AB"}, "expected": false},
+    {"name": "this app", "input": {"link": "highraven:pair?v=1"}, "expected": false},
+    {"name": "an Android intent", "input": {"link": "intent://ci.example.com/#Intent;scheme=https;end"}, "expected": false}
+  ]
+}
