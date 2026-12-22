@@ -54,6 +54,8 @@ private slots:
     void init();
     void pairsOnceWithTheCollectorOfThisComputer();
     void leavesAnOwnOneAloneThatWasTakenOff();
+    void pairsAgainWithAnOwnOneThatTakesItForAnother_data();
+    void pairsAgainWithAnOwnOneThatTakesItForAnother();
     void usesAnotherOneOnceTheUserSaysSo();
     void endsTheYesWhenTheMainOneIsBack();
     void staysWhileItsStreamLives();
@@ -126,6 +128,50 @@ void CollectorWatchTest::leavesAnOwnOneAloneThatWasTakenOff()
     watch.lookNow();
     QTest::qWait(300);
     QVERIFY(watch.links().empty());
+}
+
+void CollectorWatchTest::pairsAgainWithAnOwnOneThatTakesItForAnother_data()
+{
+    QTest::addColumn<bool>("isSecondary");
+    QTest::newRow("a primary, which takes its events") << false;
+    // It answers 503 others_off: this computer's own events would wait for good.
+    QTest::newRow("a secondary that takes no other computers") << true;
+}
+
+// As "Connect to a Collector..." leaves it, when the user picks the one of this computer.
+void CollectorWatchTest::pairsAgainWithAnOwnOneThatTakesItForAnother()
+{
+    QFETCH(bool, isSecondary);
+    QJsonObject role;
+    if (isSecondary) {
+        role = RunningCollector::secondaryOf(u"Home"_s);
+        role.remove("other_computers"_L1);
+    }
+    RunningCollector own(folder(u"this"_s), u"Own"_s, role);
+    KnownCollector known = pairedWith(own, u"Own"_s);
+    known.byHand = {{u"localhost"_s, own.port()}};
+    own->machines().add({u"desk"_s, TokenHash::of("r-desk"), TokenHash::of("u-desk"), false});
+    RunningCollector away(folder(u"away"_s), u"Away"_s);
+    QVERIFY(store({known, pairedWith(away, u"Away"_s)}));
+
+    CollectorWatch watcher(*m_paths, TokenKind::Watcher, quick());
+    CollectorWatch ui(*m_paths, TokenKind::Ui, quick());
+    QVERIFY(watcher.start() && ui.start());
+    for (const CollectorWatch *watch : {&watcher, &ui}) {
+        QTRY_VERIFY(watch->link(known.id)->collector().isLocal);
+        QTRY_VERIFY(watch->link(known.id)->isAnswering());
+        // The first still, with the address that was typed.
+        QCOMPARE(watch->links().front()->id(), known.id);
+        QCOMPARE(watch->links().front()->collector().byHand, known.byHand);
+    }
+    // In place of the old entry, once, and the other computer stays.
+    const auto isOnceMore = [&own] {
+        const QList<Machine> machines = own->machines().list();
+        return machines.size() != 2 || machines.first().name != "desk"_L1 ||
+               !machines.last().isLocal || machines.last().id != 3;
+    };
+    QVERIFY(!isOnceMore());
+    QVERIFY(staysFalse(isOnceMore, 500ms));
 }
 
 // Watcher and the UI, as one: the yes is in the list that both read.

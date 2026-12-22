@@ -685,7 +685,7 @@ Every message is a `POST /pair` with a JSON object, over HTTPS and with no token
 | `status` | `id`; about once a second | `{"state": "waiting"}` or `{"state": "allowed"}` |
 | `collect` | `id`, `proof` | `reporter_token`, `ui_token`, and `collector_token` when the owner ticked [secondary](#a-secondarys-token). To a viewer `viewer_token` alone |
 | `cancel` | `id` | `{}` |
-| `local` | `version`, `name`, `secret` | `name`, `reporter_token`, `ui_token` ([below](#the-collectors-own-machine)) |
+| `local` | `version`, `name`, `secret`, and `replaces` when it [pairs again](#the-collectors-own-machine) | `name`, `reporter_token`, `ui_token` ([below](#the-collectors-own-machine)) |
 
 `H(label; a, b, …)` is the SHA-256 of the label and of each part in turn, each after its size in bytes as four bytes, the high one first. Names are UTF-8.
 
@@ -748,6 +748,7 @@ The watcher and the UI pair with the collector beside them without any step. Eac
 - The client connects to `127.0.0.1` and accepts only the fingerprint from the file, so a program of another user that took the port gets nothing, not even the secret.
 - The collector takes it from loopback only. It does not need to be open for pairing, and can be used again: the watcher and the UI may both ask.
 - **It is one machine for the collector,** however often it pairs: a new `local` takes the place of the last one. The watcher and the UI look in [the list they share](design.md#pairing-a-machine) first, and only one at a time may pair.
+- **On the list already, it may still be another computer for the collector:** **Connect to a Collector…** pairs over the network, also with the one of this computer. A primary takes its events all the same, but a [secondary](one-app.md#a-secondary-for-other-computers) that takes no other computers answers 503 `others_off`, and the computer's own events would wait for good. So the watcher and the UI ask it for `GET /machines` with the UI's token, at each start of the collector and each change of their list. When that says `others_off`, or its own entry (`you`) is not `local`, they pair by `local` with that token as `replaces`: the new entry takes the place of the old one, in one transaction. One that has removed this computer (401) is left alone.
 - **The owner's token** is made from the same secret. It opens everything, from loopback only, and is how `status`, `pair`, `machines` and the UI beside the collector open pairing. It changes with each start.
 - A file that others can open is not used.
 
