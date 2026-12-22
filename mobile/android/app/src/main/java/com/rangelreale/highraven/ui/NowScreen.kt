@@ -138,6 +138,7 @@ internal fun SessionCard(session: Session, others: Collection<Session>, now: Ins
             Text(titleOf(session), style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
             val why = cardText(session, now)
             if (why.isNotEmpty()) Text(why, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            answersOf(session).takeIf { it.isNotEmpty() }?.let { SmallText(it.joinToString(" · "), maxLines = 3) }
             SmallText(listOf(session.project, session.machine).filter { it.isNotEmpty() }.joinToString(" · "), maxLines = 2)
             ChangeUnderWay(session)
             CardButtons(session, others)

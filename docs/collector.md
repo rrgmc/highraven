@@ -127,7 +127,7 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 - Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "pr_blocked": true, "ready_to_merge": true, "all_merged": true, "not_landed": false, "after": "1m", "computers": "in_use", "phones": "always", "away_after": "5m"}`, which shows the defaults.
 - The same question asked again after an answer is a new wait, and notifies again.
 
-A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one or the status that it tells of, and the ID of the event that began the wait. The notice is sent as these separate fields, never as finished text, so that each machine can show it [in its own style](design.md#notifications). The simple style reads:
+A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one, the reason of the wait (`plan` reads "Plan to approve"), or the status that it tells of, and the ID of the event that began the wait. The notice is sent as these separate fields, never as finished text, so that each machine can show it [in its own style](design.md#notifications). The simple style reads:
 
 > **Needs input: Fix the tray icon**
 > Should I merge it? (example/shop, laptop)

@@ -38,6 +38,8 @@ data class Activity(
     val detail: String = "",
     /** For a notice: what the session waited on. */
     val question: String = "",
+    /** For a notice: what it waited for, as [Needs.reason] has it. */
+    val reason: String = "",
     /** For a notice that tells of it. */
     val status: SessionStatus = SessionStatus(),
     /** What an entry in the background waits on. */
@@ -63,6 +65,7 @@ data class Activity(
             summarySource = named<SummarySource>(json.text("summary_source")) ?: SummarySource.None,
             detail = json.text("detail"),
             question = json.text("question"),
+            reason = json.text("reason"),
             status = SessionStatus.fromJson(json.obj("status")),
             subagents = json.int("subagents"),
             waitPr = json.text("wait_pr"),

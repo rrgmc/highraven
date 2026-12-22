@@ -67,17 +67,27 @@ enum class Confidence { NotSaid, Announced, Inferred };
 QString toText(Confidence confidence);
 Confidence confidenceFromText(QStringView text);
 
+inline constexpr char kReasonPlan[] = "plan";
+inline constexpr qsizetype kMaxOptions = 10;
+inline constexpr qsizetype kMaxOption = 80;
+
+// The names of answers as they may be sent: each one line and not too long, and not too many.
+QStringList cleanOptions(const QStringList &options);
+
 // What a session waits on me for.
 struct Needs {
-    // "approval", "question", "confirmation", "auth" or "other". An agent's own are prefixed, such
-    // as "claude:elicitation".
+    // "approval", "plan" (one to approve), "question", "confirmation", "auth" or "other". An
+    // agent's own are prefixed, such as "claude:elicitation".
     QString reason;
     QString message; // the question, when there is one
     QString tool;
     QString subagentId;
     // A question that a turn ended with: nothing stops for it, so it waits while work goes on.
     bool canWait = false;
+    QStringList options{}; // the names of the answers that it offers, without what they mean
+    int questions = 0;     // how many are asked at once, when more than the one in `message`
 
+    bool isPlan() const;
     QJsonObject toJson() const;
     static Needs fromJson(const QJsonObject &json);
     bool operator==(const Needs &) const = default;

@@ -66,6 +66,9 @@ public:
     // Of an idle session: "Idle for 25 min, since its last reply at 14:02 (worked 40 min)", or
     // "Opened 5 min ago, no prompt yet".
     static QString idleToolTip(const Session &session, Time now);
+    // What it asks, in one line, and with the answers to choose from. Empty for an approval.
+    static QString askedLine(const Needs &needs);
+    static QString askedInFull(const Needs &needs);
     // Of a question that the session goes on without.
     static QString whyItCanWait();
     // Why the state is thought to be so: "Known from Stop", or what a guess is made from.

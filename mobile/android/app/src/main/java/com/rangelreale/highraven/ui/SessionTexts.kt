@@ -58,11 +58,18 @@ internal fun askText(session: Session): String? {
         session.state == SessionState.Error -> stringResource(R.string.turn_failed)
         session.state != SessionState.NeedsInput && !session.asksMeanwhile -> null
         needs == null -> stringResource(R.string.wants_something)
+        needs.message.isNotEmpty() && needs.questions > 1 ->
+            stringResource(R.string.question_of_several, needs.message, needs.questions)
         needs.message.isNotEmpty() -> needs.message
+        needs.isPlan -> stringResource(R.string.plan_to_approve)
         needs.tool.isEmpty() -> stringResource(R.string.wants_something)
         else -> stringResource(if (session.mayNeedInput) R.string.may_want_tool else R.string.wants_tool, needs.tool)
     }
 }
+
+/** The names of the answers that its question offers. */
+internal fun answersOf(session: Session): List<String> =
+    session.needs?.options.orEmpty().takeIf { session.state == SessionState.NeedsInput || session.asksMeanwhile }.orEmpty()
 
 /** What waits for me about a pull request or a branch. Null for a status without a trouble. */
 @Composable

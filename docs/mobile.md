@@ -94,7 +94,7 @@ Turning the device or resizing the window keeps the view, the selected session a
 
 The answer to one question: does anything wait for me? It has no settings, and holds every session that is not archived.
 
-1. **What depends on me** ([the table](milestones.md#depends-on-me-or-not)), as cards, with their number in the title: the status and since when, the title, the question or the reason in full up to four lines, the project and the machine. **Open in Claude** is on the card of a question, an error or a session that is possibly stuck, when it has an address, and the pull request on that of a pull request's status.
+1. **What depends on me** ([the table](milestones.md#depends-on-me-or-not)), as cards, with their number in the title: the status and since when, the title, the question or the reason in full up to four lines, the names of the question's [answers](protocol.md#questions), the project and the machine. **Open in Claude** is on the card of a question, an error or a session that is possibly stuck, when it has an address, and the pull request on that of a pull request's status.
 2. **Working,** a short row each: the title, and the step with its count, else how long. A [second status](protocol.md#at-work-and-a-second-status) is a badge with an outline in its colour and its word, as a colour alone says nothing to some. What waits for a merge queue, checks or a review is here too, with that as its text.
 3. **Idle,** folded to a line with its number. Merged and ended ones are only in Views.
 
@@ -129,7 +129,7 @@ Possibly stuck, stale and failing checks show as they do there. There are no too
 
 ### A session
 
-From the top: the state and its question in full, the summary, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
+From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), the summary, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
 
 - **It follows the session** while it is open. One that ended or was archived stays, and says so. One that the collector does not know any more stays as it was last, with a line that says it.
 - **The address of a failing check** comes from GitHub or GitLab, and whoever sends a status to a commit can choose it. So it opens only when it is `https`, has a host, and has no user name or password in it: the same strict rule as for every web page here (`LinkKind.Check`, with its cases in `tests/cases/mobile/check_link.json`). Otherwise the check is a name without a link. The host can be any, since CI runs anywhere, and the desktop, which links to no check, is as it was.

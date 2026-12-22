@@ -1,5 +1,8 @@
 #include "watcher/Text.h"
 
+#include "protocol/Event.h"
+
+#include <QJsonArray>
 #include <QRegularExpression>
 #include <QStringTokenizer>
 
@@ -7,6 +10,8 @@
 
 namespace highraven
 {
+
+using namespace Qt::StringLiterals;
 
 QString shortened(const QString &text, qsizetype length)
 {
@@ -26,6 +31,16 @@ QString shortened(const QString &text, qsizetype length)
         place += pair ? 2 : 1;
     }
     return trimmed;
+}
+
+QStringList optionNames(const QJsonValue &options)
+{
+    QStringList names;
+    const QJsonArray given = options.toArray();
+    for (const QJsonValue &option : given)
+        names.append(withoutLocalPaths(option.isString() ? option.toString()
+                                                         : option["label"_L1].toString()));
+    return cleanOptions(names);
 }
 
 QString withoutLocalPaths(const QString &text)

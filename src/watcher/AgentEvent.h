@@ -57,6 +57,8 @@ struct AgentEvent {
     // asks nothing. InputRequired: what it asks, when that is asked until I answer it, whatever
     // the session does meanwhile; a ToolEnd with an empty text is the answer.
     std::optional<QString> question;
+    QStringList options; // the answers that this question offers
+    int questions = 0;   // how many are asked at once, as Needs has it
     // ToolEnd: the agent does not stop for the answer to it.
     bool questionCanWait = false;
     // TurnEnd: the agent says that something other than a subagent goes on, and that it will go on

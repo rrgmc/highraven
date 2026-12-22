@@ -238,6 +238,44 @@ void ClaudeAdapterTest::questions()
     const auto asked = readAgentEvent(hook(1, u"PermissionRequest"_s, ask));
     QCOMPARE(asked->event.needs->reason, u"question"_s);
     QCOMPARE(asked->event.needs->message, u"Blue?"_s);
+    QVERIFY(asked->event.needs->options.isEmpty());
+
+    // Of several, the first with the names of its answers, and not what they mean.
+    const auto option = [](const char *label) {
+        return QJsonObject{{"label"_L1, label}, {"description"_L1, "secret"_L1}};
+    };
+    const QJsonObject first{{"question"_L1, "Blue?"_L1},
+                            {"options"_L1, QJsonArray{option("Yes"), option("See C:\\me\\a.txt")}}};
+    const auto several = readAgentEvent(
+        hook(1, u"PermissionRequest"_s,
+             {{"tool_name"_L1, "AskUserQuestion"_L1},
+              {"tool_input"_L1,
+               QJsonObject{{"questions"_L1,
+                            QJsonArray{first, QJsonObject{{"question"_L1, "Then?"_L1}}}}}}}));
+    QCOMPARE(several->event.needs->message, u"Blue?"_s);
+    QCOMPARE(several->event.needs->options, (QStringList{u"Yes"_s, u"See a.txt"_s}));
+    QCOMPARE(several->event.needs->questions, 2);
+    QVERIFY(!QJsonDocument(several->event.toJson()).toJson().contains("secret"));
+
+    // A plan is one to approve, and stays on this machine.
+    const auto plan =
+        readAgentEvent(hook(1, u"PermissionRequest"_s,
+                            {{"tool_name"_L1, "ExitPlanMode"_L1},
+                             {"tool_input"_L1, QJsonObject{{"plan"_L1, "secret"_L1}}}}));
+    QVERIFY(plan->event.needs->isPlan());
+    QCOMPARE(plan->event.needs->message, QString());
+    QVERIFY(!QJsonDocument(plan->event.toJson()).toJson().contains("secret"));
+
+    // The buttons at the end of a turn. The app's own have only the name of what they do.
+    const auto buttons = readAgentEvent(
+        hook(1, u"PostToolUse"_s,
+             {{"tool_name"_L1, "mcp__ccd_turn__wrap_up"_L1},
+              {"tool_input"_L1,
+               QJsonObject{{"ask"_L1, "Merge it?"_L1},
+                           {"actions"_L1, QJsonArray{QJsonObject{{"action"_L1, "create_pr"_L1}},
+                                                     QJsonObject{{"label"_L1, "Not now"_L1}}}}}}}));
+    QCOMPARE(buttons->options, (QStringList{u"Create pr"_s, u"Not now"_s}));
+
     // Its end means that it is answered, so the turn does not end by asking it.
     QVERIFY(!readAgentEvent(hook(1, u"PostToolUse"_s, ask))->question);
 

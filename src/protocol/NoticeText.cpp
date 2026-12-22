@@ -1,5 +1,7 @@
 #include "protocol/NoticeText.h"
 
+#include "protocol/Event.h"
+
 #include <QCoreApplication>
 
 namespace highraven
@@ -60,7 +62,15 @@ QString noticePlace(const Notice &notice)
 
 QString noticeAbout(const Notice &notice)
 {
-    return notice.question.isEmpty() ? statusReason(notice.status) : notice.question;
+    const QString asked = askedText(notice.reason, notice.question);
+    return asked.isEmpty() ? statusReason(notice.status) : asked;
+}
+
+QString askedText(const QString &reason, const QString &question)
+{
+    if (question.isEmpty() && reason == QLatin1String(kReasonPlan))
+        return words("Plan to approve");
+    return question;
 }
 
 QString noticeBody(const Notice &notice)
