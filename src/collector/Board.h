@@ -16,6 +16,7 @@
 #include "protocol/SessionMark.h"
 
 #include <QDate>
+#include <QMap>
 #include <QObject>
 #include <QSet>
 #include <QTimeZone>
@@ -182,6 +183,18 @@ public:
     QList<Notice> noticesAfter(qint64 id) const;
     qint64 newestNoticeId() const { return m_store.newestNoticeId(); }
 
+    // For the phones, which are the viewers and ntfy (docs/collector.md, "Phones only when away").
+    // With NoticeRules::Phones::Away a new notice is undecided, until PhoneDesk decides it.
+
+    // The notices after `id` of the last hour that go to them, oldest first: none that was held
+    // back, and only up to the first undecided one.
+    QList<Notice> phoneNoticesAfter(qint64 id) const;
+    // Where one begins that has none yet: the newest, or the last before the first undecided one.
+    qint64 newestPhoneNoticeId() const;
+    QList<qint64> undecidedForPhones() const { return m_store.undecidedForPhones(); }
+    // By the notice, whether it goes to them. For good.
+    void decidePhones(const QMap<qint64, bool> &decided);
+
     // Where the sessions get what the forges say (ForgePoller), which then tells what is new. Null
     // for nowhere.
     void setForges(const ForgeView *forges) { m_forges = forges; }
@@ -205,6 +218,7 @@ signals:
     void accountNamesChanged();
     void activityChanged();
     void noticeAdded();
+    void phonesDecided(); // after noticeAdded(), and only for notices that were undecided
     void forgeTroublesChanged();
     // A mark made by hand here, by setArchived() or setSessionCategory(), after sessionsChanged().
     void markMade();
@@ -250,6 +264,8 @@ private:
     void watchKinds(Time now);
     static void addToFeed(Member &member, const Notice &notice);
     bool mustClaim() const { return m_settings.notices.computers == NoticeRules::Computers::InUse; }
+    bool mustPhonesWait() const { return m_settings.notices.phones == NoticeRules::Phones::Away; }
+    void setMustClaim(QList<Notice> &notices) const;
     Session described(const Member &member, Time now) const;
     // Archived by hand or by a clock, or it ended empty.
     static bool isArchived(const Member &member);

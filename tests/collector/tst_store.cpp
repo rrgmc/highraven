@@ -33,6 +33,8 @@ private slots:
     void upgradesAnOlderDatabase_data();
     void upgradesAnOlderDatabase();
     void givesOldMarksATime();
+    void takesOldMachinesForMachines();
+    void sendsOldNoticesToPhones();
     void keepsWhatTheForgesSaid();
 
 private:
@@ -55,6 +57,7 @@ void StoreTest::run(const QString &statement)
         database.setDatabaseName(file());
         QVERIFY(database.open());
         QSqlQuery query(database);
+        QVERIFY(query.exec(u"PRAGMA synchronous = OFF"_s)); // each would wait for the disk
         QVERIFY2(query.exec(statement), qPrintable(query.lastError().text()));
     }
     QSqlDatabase::removeDatabase(u"beside"_s);
@@ -249,6 +252,106 @@ void StoreTest::givesOldMarksATime()
     QCOMPARE(now.changed, 1);
     QCOMPARE(marks.value(u"claude:s4"_s), Store::Marks());
     QCOMPARE(store.newestMarkNumber(), 1);
+}
+
+// The migration to version 12 makes the table of the machines anew, for the viewers beside them:
+// whatever there was is a machine, with all that was known of it.
+void StoreTest::takesOldMachinesForMachines()
+{
+    for (const QStringList &step : migrations().first(11)) {
+        for (const QString &statement : step)
+            run(statement);
+    }
+    run(u"PRAGMA user_version = 11"_s);
+    const auto hash = [](const QByteArray &token) { return TokenHash::of(token).toString(); };
+    const Successor desk{u"Desk"_s, Fingerprint::ofPublicKey("desk")};
+    run(u"INSERT INTO machines (name, reporter_token, ui_token, local, paired_at, last_heard)"
+        " VALUES ('tower', '%1', '%2', 1, '%3', '%4')"_s.arg(
+            hash("r1"), hash("u1"), timeToText(kNoon), timeToText(kNoon + 1h)));
+    run(u"INSERT INTO machines (name, reporter_token, ui_token, local, paired_at, secondary,"
+        " collector_token, revoked_collector_token, collector_name, collector_fingerprint)"
+        " VALUES ('desk', '%1', '%2', 0, '%3', 'allowed', '%4', '%5', 'Desk', '%6')"_s.arg(
+            hash("r2"), hash("u2"), timeToText(kNoon), hash("c2"), hash("c1"), desk.id.toString()));
+    run(u"INSERT INTO machines (name, reporter_token, ui_token, local, paired_at, removed_at)"
+        " VALUES ('attic', '%1', '%2', 0, '%3', '%4')"_s.arg(
+            hash("r3"), hash("u3"), timeToText(kNoon), timeToText(kNoon + 2h)));
+
+    for (int opened = 0; opened < 2; ++opened) {
+        Store store(file());
+        const QList<MachineStore::Row> rows = MachineStore(store).load();
+        QCOMPARE(rows.size(), 3);
+        for (qsizetype i = 0; i < rows.size(); ++i) {
+            const MachineStore::Row &row = rows.at(i);
+            const QByteArray number = QByteArray::number(i + 1);
+            QCOMPARE(row.id, i + 1);
+            QVERIFY(!row.isViewer && row.viewerToken.isNull());
+            QVERIFY(row.watcherToken.matches("r" + number) && row.uiToken.matches("u" + number));
+            QCOMPARE(row.pairedAt, kNoon);
+            QCOMPARE(row.isLocal, i == 0);
+        }
+        QCOMPARE(rows.at(0).name, u"tower"_s);
+        QCOMPARE(rows.at(0).lastHeard, kNoon + 1h);
+        QCOMPARE(rows.at(1).secondary, u"allowed"_s);
+        QVERIFY(rows.at(1).collectorToken.matches("c2"));
+        QVERIFY(rows.at(1).revokedCollectorToken.matches("c1"));
+        QCOMPARE(rows.at(1).collector, desk);
+        QCOMPARE(rows.at(2).removedAt, kNoon + 2h);
+    }
+
+    // The IDs go on, and there can be many viewers, none with a machine's token.
+    Store store(file());
+    MachineStore machines(store);
+    MachineStore::Row phone;
+    phone.name = u"phone"_s;
+    phone.pairedAt = kNoon;
+    phone.isViewer = true;
+    phone.viewerToken = TokenHash::of("v1");
+    QCOMPARE(machines.add(phone), 4);
+    phone.viewerToken = TokenHash::of("v2");
+    QCOMPARE(machines.add(phone), 5);
+    QVERIFY(machines.load().last().isViewer);
+    QVERIFY(machines.load().last().viewerToken.matches("v2"));
+    QVERIFY(machines.load().last().watcherToken.isNull() &&
+            machines.load().last().uiToken.isNull());
+    phone.uiToken = TokenHash::of("u4");
+    phone.viewerToken = TokenHash::of("v3");
+    QVERIFY_THROWS_EXCEPTION(StoreError, machines.add(phone));
+    QVERIFY_THROWS_EXCEPTION(StoreError, machines.add({0, u"no tokens"_s, {}, {}}));
+}
+
+// The migration to version 13: every notice of before went to the phones.
+void StoreTest::sendsOldNoticesToPhones()
+{
+    for (const QStringList &step : migrations().first(12)) {
+        for (const QString &statement : step)
+            run(statement);
+    }
+    run(u"PRAGMA user_version = 12"_s);
+    run(u"INSERT INTO notices (time, payload) VALUES ('%1', '{\"kind\": \"needs_input\"}')"_s.arg(
+        timeToText(kNoon)));
+    for (int opened = 0; opened < 2; ++opened) {
+        const Store store(file());
+        QCOMPARE(store.phoneNoticesAfter(0, kNoon).size(), 1);
+        QCOMPARE(store.phoneNoticesAfter(0, kNoon), store.noticesAfter(0, kNoon));
+        QVERIFY(store.undecidedForPhones().isEmpty());
+    }
+    // What is decided stays so.
+    Notice notice;
+    notice.kind = u"needs_input"_s;
+    notice.time = kNoon;
+    {
+        Store store(file());
+        QCOMPARE(store.addNotice(notice, true), 2);
+        QCOMPARE(store.addNotice(notice, true), 3);
+        store.decidePhones(1, false); // it was sent
+        store.decidePhones(2, false);
+        store.decidePhones(2, true);
+    }
+    const Store store(file());
+    QCOMPARE(store.phoneNoticesAfter(0, kNoon).size(), 1);
+    QCOMPARE(store.phoneNoticesAfter(0, kNoon).first().id, 1);
+    QCOMPARE(store.undecidedForPhones(), QList<qint64>{3});
+    QCOMPARE(store.noticesAfter(0, kNoon).size(), 3);
 }
 
 void StoreTest::keepsWhatTheForgesSaid()

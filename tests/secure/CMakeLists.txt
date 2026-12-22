@@ -25,12 +25,21 @@ function(add_tls_test test)
 endfunction()
 
 add_tls_test(tst_collectoridentity)
+# The test of our own calls to OpenSSL, so no leak in there is left out (tools/linux/lsan.supp).
+set_property(TEST tst_collectoridentity APPEND PROPERTY ENVIRONMENT "LSAN_OPTIONS=")
 add_tls_test(tst_pinnedclient)
 add_tls_test(tst_machinepairer)
 
 foreach(test tst_pairing tst_tokens)
     highraven_add_test(${test} SOURCES ${test}.cpp LIBRARIES highraven_secure)
 endforeach()
+# With the cases that the apps run too.
+highraven_add_test(tst_pairinglinkcases SOURCES tst_pairinglinkcases.cpp LIBRARIES highraven_secure)
+target_compile_definitions(tst_pairinglinkcases PRIVATE
+    HIGHRAVEN_CASES="${PROJECT_SOURCE_DIR}/tests/cases")
+highraven_add_test(tst_pairingcases
+    SOURCES tst_pairingcases.cpp
+    LIBRARIES highraven_secure highraven_shared_cases)
 if(WIN32) # only there does a program that has a file open keep others out
     highraven_add_test(tst_privatestore SOURCES tst_privatestore_windows.cpp LIBRARIES highraven_secure)
 endif()

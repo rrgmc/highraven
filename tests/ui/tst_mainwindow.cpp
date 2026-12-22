@@ -63,8 +63,7 @@ private slots:
         const LayoutNode &layout = window->store().dashboards().front().layout;
         QCOMPARE(layout.kind, LayoutNode::Kind::Split);
         QCOMPARE(layout.children[0].panel->type, QStringLiteral("sessions"));
-        QCOMPARE(layout.children[1].titles,
-                 (std::vector<QString>{"Activity", "Notifications", "Hours"}));
+        QCOMPARE(layout.children[1].titles, (std::vector<QString>{"Activity", "Hours"}));
         QVERIFY(!window->locks().isUnlocked(window->current()));
         // The second start finds it.
         const QStringList ids = window->openTabs();
@@ -132,8 +131,7 @@ private slots:
         QCOMPARE(made.name, QStringLiteral("Sessions 2"));
         QCOMPARE(made.layout.kind, LayoutNode::Kind::Split);
         QCOMPARE(made.layout.children[0].panel->type, QStringLiteral("sessions"));
-        QCOMPARE(made.layout.children[1].titles,
-                 (std::vector<QString>{"Activity", "Notifications", "Hours"}));
+        QCOMPARE(made.layout.children[1].titles, (std::vector<QString>{"Activity", "Hours"}));
         QVERIFY(!window->locks().isUnlocked(second));
 
         // Also in the menu of the tabs, and each one has panels of its own.
@@ -174,10 +172,10 @@ private slots:
         QVERIFY(popup && popup->isVisible());
         popup->findChild<QAbstractButton *>("panelType_alpha")->click();
         const auto count = [&] { return layout::cellPaths(*window->store().layout(id)).size(); };
-        QCOMPARE(count(), std::size_t(5));
+        QCOMPARE(count(), std::size_t(4));
         QVERIFY(undo->isEnabled());
         QTest::keySequence(window.get(), QKeySequence::Undo);
-        QCOMPARE(count(), std::size_t(4));
+        QCOMPARE(count(), std::size_t(3));
         QVERIFY(window->findChild<QToolButton *>("redoButton")->isEnabled());
 
         // Undo is part of editing.
@@ -185,7 +183,7 @@ private slots:
         QTest::keyClick(window.get(), Qt::Key_F2);
         QVERIFY(!window->locks().isUnlocked(id));
         QTest::keySequence(window.get(), QKeySequence::Undo);
-        QCOMPARE(count(), std::size_t(5));
+        QCOMPARE(count(), std::size_t(4));
         // Locked again at the next start.
         window->locks().setUnlocked(id, true);
         start();

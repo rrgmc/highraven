@@ -1,0 +1,194 @@
+package com.rangelreale.highraven.meaning
+
+import java.time.Duration
+import java.time.Instant
+
+/** A view of the sessions, line by line. What is in a collapsed group has no line. */
+data class SessionList(
+    val rows: List<Row>,
+    /** How many sessions there are, also in the collapsed groups. */
+    val count: Int,
+    val needsInput: Int,
+) {
+    sealed interface Row {
+        /** The same for as long as the row stands for the same thing, and no other row has it. */
+        val key: String
+
+        /** How many groups it is in. */
+        val depth: Int
+    }
+
+    data class SessionRow(val session: Session, override val depth: Int) : Row {
+        override val key: String get() = session.id
+    }
+
+    data class GroupRow(
+        override val depth: Int,
+        val level: GroupLevel,
+        /** What the level has for its sessions: "example/shop", "needs_input". */
+        val value: String,
+        val label: String,
+        /** Of a category; empty otherwise. */
+        val colour: String,
+        /** Of the groups down to it: its name in the settings' `collapsed` and `pinned`. */
+        val path: String,
+        val count: Int,
+        val needsInput: Int,
+        val stuck: Int,
+        val isCollapsed: Boolean,
+        val isPinned: Boolean,
+    ) : Row {
+        // No session's ID begins like this.
+        override val key: String get() = "/$path"
+    }
+}
+
+/**
+ * Which of the sessions show at [now], in which groups and in which order. The same rule as on the
+ * desktop, which `tests/cases/view.json` compares. [categories] give the groups my own order.
+ */
+fun sessionListOf(
+    sessions: Collection<Session>,
+    categories: Categories,
+    settings: SessionListSettings,
+    now: Instant,
+    /** After the filter, and never saved with a view. */
+    search: SessionSearch = SessionSearch(),
+): SessionList {
+    val shown = sessions
+        .filter {
+            (settings.archived || !it.isArchived) && (settings.ended || it.state != SessionState.Ended) &&
+                settings.filter.matches(it, now) && search.matches(it)
+        }
+        .sortedWith(orderOf(settings, now))
+    val categoryRanks = categories.categories.withIndex().associate { (index, category) -> category.id to index }
+
+    fun rowsOf(sessions: List<Session>, depth: Int, path: String): List<SessionList.Row> {
+        val level = settings.group.getOrNull(depth) ?: return sessions.map { SessionList.SessionRow(it, depth) }
+        return sessions
+            .groupBy { valueOf(level, it) }
+            .map { (value, members) -> groupOf(level, value, members, depth, path, settings) to members }
+            .sortedWith(groupOrder(level, categoryRanks))
+            .flatMap { (row, members) ->
+                listOf(row) + if (row.isCollapsed) emptyList() else rowsOf(members, depth + 1, row.path)
+            }
+    }
+    return SessionList(rowsOf(shown, 0, ""), shown.size, shown.count { it.state == SessionState.NeedsInput })
+}
+
+// In lower case by the code of each letter, so the same in every language of the system.
+private val ByLetters: Comparator<String> = String.CASE_INSENSITIVE_ORDER
+
+private fun orderOf(settings: SessionListSettings, now: Instant): Comparator<Session> {
+    val first: Comparator<Session> = when (settings.order) {
+        SessionOrder.NeedsInput -> compareBy { needsInputRank(it) }
+        // What is certain goes before a guess.
+        SessionOrder.Status -> compareBy({ it.status.kind }, { it.mayNeedInput })
+        SessionOrder.Finish -> compareBy(nullsLast<Duration>()) { it.timeLeft(now) }
+        SessionOrder.LastActivity -> compareByDescending { it.lastEventAt.orOldest() }
+        SessionOrder.Start -> compareByDescending { it.startedAt.orOldest() }
+        SessionOrder.Title -> compareBy(ByLetters) { it.title }
+    }
+    // Only the order itself is turned round, never what decides between two that are alike.
+    return (if (settings.isReversed) first.reversed() else first)
+        .thenByDescending { it.lastEventAt.orOldest() }
+        .thenBy { it.id }
+}
+
+private fun needsInputRank(session: Session): Int = when {
+    session.mayNeedInput -> 1 // after what is certain
+    session.state == SessionState.NeedsInput -> 0
+    session.asksMeanwhile -> 2
+    session.state == SessionState.Ended -> 4
+    else -> 3
+}
+
+private fun valueOf(level: GroupLevel, session: Session): String = when (level) {
+    GroupLevel.Category -> session.category.name
+    GroupLevel.Project -> session.project
+    GroupLevel.Machine -> session.machine
+    GroupLevel.Account -> session.account
+    GroupLevel.Status -> session.status.kind.wire
+    GroupLevel.State -> session.state.asSeen.wire
+    GroupLevel.Agent -> session.agent
+}
+
+private fun labelOf(level: GroupLevel, value: String, session: Session): String = when (level) {
+    GroupLevel.Category -> value.ifEmpty { Texts.UNCATEGORIZED }
+    GroupLevel.Project -> value.ifEmpty { "(no project)" }
+    GroupLevel.Machine -> value.ifEmpty { "(no machine)" }
+    GroupLevel.Account -> value.ifEmpty { "(no account)" }
+    GroupLevel.Status -> Texts.status(session.status.kind)
+    GroupLevel.State -> Texts.state(session.state)
+    GroupLevel.Agent -> Texts.agent(value)
+}
+
+private fun groupOf(
+    level: GroupLevel,
+    value: String,
+    members: List<Session>,
+    depth: Int,
+    outer: String,
+    settings: SessionListSettings,
+): SessionList.GroupRow {
+    // "project=example%2Fshop/machine=laptop"
+    val path = (if (outer.isEmpty()) "" else "$outer/") + level.wire + "=" + percentEncoded(value)
+    return SessionList.GroupRow(
+        depth = depth,
+        level = level,
+        value = value,
+        label = labelOf(level, value, members.first()),
+        colour = if (level == GroupLevel.Category) members.first().category.colour else "",
+        path = path,
+        count = members.size,
+        needsInput = members.count { it.state == SessionState.NeedsInput },
+        stuck = members.count { it.isStuck },
+        isCollapsed = path in settings.collapsed,
+        isPinned = path in settings.pinned,
+    )
+}
+
+private typealias Group = Pair<SessionList.GroupRow, List<Session>>
+
+private fun groupOrder(level: GroupLevel, categoryRanks: Map<Long, Int>): Comparator<Group> {
+    val ofLevel: Comparator<Group> = when (level) {
+        // Mine, then those that are not in my list, and Uncategorized last.
+        GroupLevel.Category -> compareBy { (_, members) ->
+            val id = members.first().category.id
+            if (id == 0L) Int.MAX_VALUE else categoryRanks[id] ?: (Int.MAX_VALUE - 1)
+        }
+        GroupLevel.Status -> compareBy { (_, members) -> members.first().status.kind }
+        GroupLevel.State -> compareBy { (_, members) -> stateRank(members.first().state.asSeen) }
+        // One that needs input goes first, and the one without a name last.
+        GroupLevel.Project, GroupLevel.Machine, GroupLevel.Account, GroupLevel.Agent ->
+            compareBy({ (row, _) -> row.needsInput == 0 }, { (row, _) -> row.value.isEmpty() })
+    }
+    return compareByDescending<Group> { (row, _) -> row.isPinned }
+        .then(ofLevel)
+        .thenBy(ByLetters) { (row, _) -> row.label }
+        .thenBy { (row, _) -> row.value }
+}
+
+/** What needs me first. */
+internal fun stateRank(state: SessionState): Int = when (state) {
+    SessionState.NeedsInput -> 0
+    SessionState.Error -> 1
+    SessionState.Working -> 2
+    SessionState.Background -> 3
+    SessionState.Ready -> 4
+    SessionState.Idle -> 5
+    SessionState.Ended -> 6
+    SessionState.Unknown -> 7
+}
+
+/** UTF-8, with all but A-Z a-z 0-9 - . _ ~ as %XX. */
+private fun percentEncoded(text: String): String = buildString {
+    for (byte in text.encodeToByteArray()) {
+        val c = (byte.toInt() and 0xff).toChar()
+        if (c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c in "-._~") {
+            append(c)
+        } else {
+            append('%').append(byte.toHexString(HexFormat.UpperCase))
+        }
+    }
+}

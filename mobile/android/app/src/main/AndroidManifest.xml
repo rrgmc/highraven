@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To connect again at once when the network changes. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- From Android 17 on. Older ones do not know it. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Only for the code of a collector, whose address can also be typed. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+
+    <!-- The notifications, and the service that hears of them while the app is closed, which the user
+         turns on. RECEIVE_BOOT_COMPLETED starts it again with the device. WAKE_LOCK is for the few
+         seconds of a try. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- No copy leaves the device: what the app keeps has titles, questions and a token. -->
+    <application
+        android:name=".HighRaven"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.HighRaven"
+        android:usesCleartextTraffic="false">
+        <!-- singleTask: a link goes to the app that runs, and its connection goes on. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- highraven:pair?… from the device's own camera, and highraven:session/… from ntfy's
+                 messages. They have no "//", so no host and no path. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="highraven"
+                    android:sspPrefix="pair?" />
+                <data
+                    android:scheme="highraven"
+                    android:sspPrefix="session/" />
+            </intent-filter>
+        </activity>
+
+        <!-- dataSync would end after 6 hours a day, and no other type says what this does. -->
+        <service
+            android:name=".notices.NoticeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps a connection to the user's own computer, which the user turns on, to show its notices of coding sessions that wait for an answer. There is no push service between the two." />
+        </service>
+        <receiver
+            android:name=".notices.StartWithDevice"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>

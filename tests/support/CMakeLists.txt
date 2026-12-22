@@ -8,6 +8,13 @@ else()
     target_sources(highraven_test_limits PRIVATE TestLimits_posix.cpp)
 endif()
 
+# The cases that the phone apps run too, read from tests/cases at each run.
+highraven_add_library(highraven_shared_cases SharedCases.cpp SharedCases.h)
+target_include_directories(highraven_shared_cases PUBLIC ${PROJECT_SOURCE_DIR}/tests)
+target_compile_definitions(highraven_shared_cases PRIVATE
+    HIGHRAVEN_SHARED_CASES="${PROJECT_SOURCE_DIR}/tests/cases")
+target_link_libraries(highraven_shared_cases PUBLIC Qt6::Core Qt6::Test)
+
 # Helpers for the tests that start our programs.
 highraven_add_library(highraven_test_support Program.cpp Program.h TestFolder.cpp TestFolder.h)
 target_include_directories(highraven_test_support PUBLIC ${PROJECT_SOURCE_DIR}/tests)

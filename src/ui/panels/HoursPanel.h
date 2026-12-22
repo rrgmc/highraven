@@ -27,6 +27,8 @@ public:
 protected:
     void editSettings() override { editFilter(m_settings, {GroupLevel::Machine}); }
     SessionFilter filter() const override { return m_settings.filter; }
+    bool usesDashboardFilter() const override { return m_settings.usesDashboardFilter; }
+    void applyFilter() override { m_model->setFilter(wholeFilter()); }
     bool isSaved() const override { return isSame(m_settings, FilterSettings::fromJson(saved())); }
     void setActive(bool active) override { m_model->setActive(active); }
     Message emptyMessage() const override;

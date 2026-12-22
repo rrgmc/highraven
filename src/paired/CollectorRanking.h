@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/core/Pace.h"
 #include "secure/Fingerprint.h"
 
 #include <QList>
@@ -29,7 +30,7 @@ public:
     static constexpr auto kFirstWait = std::chrono::seconds(3);
     // How long the main one is silent before another one is offered: a collector that only starts
     // again is back by then.
-    static constexpr auto kOfferAfter = std::chrono::seconds(10);
+    static inline const auto kOfferAfter = paced(std::chrono::seconds(10));
 
     // The collectors, the main one first. What is known of those that stay is kept. The order is
     // the user's word, so a new one counts at once, without the steady minute.

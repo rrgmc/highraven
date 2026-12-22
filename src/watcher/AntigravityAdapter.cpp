@@ -8,6 +8,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonArray>
 
 #include <algorithm>
 #include <limits>
@@ -204,10 +205,13 @@ std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver)
         if (call.tool == kAntigravityAsks) {
             event.type = EventType::InputRequired;
             event.tool.clear();
+            const QJsonArray questions = call.input.value("questions"_L1).toArray();
             event.needs = Needs{.reason = u"question"_s,
                                 .message = antigravityQuestion(call),
                                 .tool = call.tool,
-                                .subagentId = event.subagentId};
+                                .subagentId = event.subagentId,
+                                .options = optionNames(questions.at(0)["options"_L1]),
+                                .questions = static_cast<int>(questions.size())};
             read.check.expect(Reading::Question, !event.needs->message.isEmpty(),
                               u"%1 has no questions[0].question"_s.arg(call.tool));
             break;

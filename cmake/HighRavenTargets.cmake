@@ -177,10 +177,15 @@ function(highraven_test_environment test)
         "HIGHRAVEN_TEST_LIMIT=${limit}" "HIGHRAVEN_TEST_TIME_SCALE=${scale}")
 endfunction()
 
-# highraven_add_test(<test> [LIMIT <seconds>] SOURCES <sources>... LIBRARIES <libraries>...)
-# A Qt Test program, run by ctest. LIMIT is ctest's limit for it (highraven_test_environment).
+# highraven_add_test(<test> [LIMIT <seconds>] [PACE <times>] [COST <seconds>] [PARTS <number>]
+#                    SOURCES <sources>... LIBRARIES <libraries>...)
+# A Qt Test program, run by ctest. LIMIT is ctest's limit for it (highraven_test_environment). PACE
+# makes the pauses of our programs, which it cannot set, that many times shorter
+# (platform/core/Pace.h). COST is about how long a slow one takes: a new build folder has no times
+# yet, so ctest would start it among the last ones, and then wait for it alone. PARTS runs its
+# functions as that many tests side by side, <test>_1 and so on (support/TestParts.h).
 function(highraven_add_test test)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "" "LIMIT" "SOURCES;LIBRARIES")
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "LIMIT;PACE;COST;PARTS" "SOURCES;LIBRARIES")
     qt_add_executable(${test} ${arg_SOURCES})
     target_link_libraries(${test} PRIVATE ${arg_LIBRARIES} highraven_test_limits Qt6::Test)
     # For support/Wait.h, which every test that waits includes in place of <QTest>, and the limits
@@ -191,6 +196,27 @@ function(highraven_add_test test)
     set_target_properties(${test} PROPERTIES QT_SKIP_DEFAULT_TESTCASE_DIRS ON)
     highraven_compile_options(${test})
     # TAP: the plain logger prints nothing to a pipe on Windows.
-    add_test(NAME ${test} COMMAND ${test} -o -,tap)
-    highraven_test_environment(${test} ${arg_LIMIT})
+    set(names ${test})
+    if(arg_PARTS)
+        set(names)
+        foreach(part RANGE 1 ${arg_PARTS})
+            list(APPEND names ${test}_${part})
+        endforeach()
+    endif()
+    set(part 0)
+    foreach(name IN LISTS names)
+        math(EXPR part "${part} + 1")
+        add_test(NAME ${name} COMMAND ${test} -o -,tap)
+        highraven_test_environment(${name} ${arg_LIMIT})
+        if(arg_PARTS)
+            set_property(TEST ${name} APPEND PROPERTY
+                ENVIRONMENT "HIGHRAVEN_TEST_PART=${part}/${arg_PARTS}")
+        endif()
+        if(arg_PACE)
+            set_property(TEST ${name} APPEND PROPERTY ENVIRONMENT "HIGHRAVEN_TEST_PACE=${arg_PACE}")
+        endif()
+        if(arg_COST)
+            set_tests_properties(${name} PROPERTIES COST ${arg_COST})
+        endif()
+    endforeach()
 endfunction()

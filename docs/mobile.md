@@ -1,10 +1,10 @@
 # Phone and tablet apps
 
-Status: design, written 2026-12-19 and brought up to date on 2026-12-21, for [M12](milestones.md#m12-phone-and-tablet-apps). Nothing is built but the V0 probes. What it changes in the [protocol](protocol.md) and the [collector](collector.md) goes into those documents when it is built.
+Status: design, written 2026-12-19 and brought up to date on 2026-12-22, for [M12](milestones.md#m12-phone-and-tablet-apps). The [steps](#steps) say which parts are built. What this changes in the [protocol](protocol.md) and the [collector](collector.md) goes into those documents when it is built.
 
 Two native apps, one for Android and one for iOS, that show the sessions of a primary collector on a phone or a tablet. They are **viewers**: they report nothing, and no session runs on them.
 
-**The words** are those of the rename that is under way: every computer runs a **collector**, which is the **primary**, a **secondary**, or only sends. What this document calls the primary is what a phone pairs with. A secondary that [takes other computers](one-app.md#a-secondary-for-other-computers) can be paired with in the same way.
+**The words:** every computer runs a **collector**, which is the **primary**, a **secondary**, or only sends. What this document calls the primary is what a phone pairs with. A secondary that [takes other computers](one-app.md#a-secondary-for-other-computers) can be paired with in the same way.
 
 What was seen on real devices is in [platforms.md](platforms.md#phones-and-tablets). The rest comes from the documentation of Android, iOS and ntfy in December 2026, and [V0](#steps) says what is still to be checked.
 
@@ -23,15 +23,18 @@ What was seen on real devices is in [platforms.md](platforms.md#phones-and-table
 | While I am at a computer | A setting of the collector: [always, or only when away](#only-when-away) | Decided |
 | Installing on iOS | From Xcode, on one's own devices. No TestFlight and no App Store | Decided |
 | When | V0 soon, as it could change the design. The rest after the first version | Decided |
-| Interface toolkits | Jetpack Compose and SwiftUI | Proposed |
+| Interface toolkit on Android | Jetpack Compose | Decided |
+| Interface toolkit on iOS | SwiftUI | Proposed |
 | First APK | Pairing, Now, a first view of the sessions, the details, and the notifications with their service. The rest of the phone app follows in later ones | Decided |
 | Wide layouts on Android | After iOS, since the real tablet is an iPad. Until then a wide window has the phone's layout | Decided |
 | A [new primary](one-app.md#when-the-primary-is-gone-for-good) | The phone pairs again with it, by its code. It has no events to lose | Decided |
-| Tokens for GitHub and GitLab | Never on a phone, also when paired computers get them | Proposed |
-| Pairing | A QR code says where the primary is and which key it has; then the same six digits and two yeses as [any machine](design.md#pairing-a-machine) | Proposed |
-| Collector shown | Chosen by hand, and kept | Proposed |
-| Oldest systems | Android 10 and iOS 17 | Proposed |
-| Place in the repository | `mobile/android` and `mobile/ios` | Proposed |
+| Tokens for GitHub and GitLab | A phone may get them, [as a paired computer's UI does](protocol.md#the-tokens-for-a-paired-computer): read only, not from a secondary, and in memory alone | Decided |
+| Pairing | A QR code says where the primary is and which key it has; then the same six digits and two yeses as [any machine](design.md#pairing-a-machine) | Decided |
+| Collector shown | Chosen by hand, and kept | Decided |
+| Oldest Android | Android 14 | Decided |
+| Oldest iOS | iOS 17 | Proposed |
+| Place of the Android app | `mobile/android` | Decided |
+| Place of the iOS app | `mobile/ios` | Proposed |
 | Order | Android's phone app, iOS with the wide layouts, then those on Android | Decided |
 
 ## Why no dashboards
@@ -59,12 +62,20 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 }
 ```
 
-- **The first start makes one,** "By project", without the ended sessions, and "Activity" once that type is built.
+- **The first start makes two:** "By project", without the ended sessions, and "Activity". An app that was there before "Activity" keeps the tabs that it has: `+` adds one.
 - Views are added, renamed, reordered, duplicated and deleted. The last one cannot be deleted.
 - The filter, grouping and order mean exactly what they do on the [desktop](design.md#panel-settings), with the same form: a tap goes from "any" to "only this" to "not this".
-- Keys and types that a version does not know are kept, as on the desktop.
+- **A new view** has the desktop's default settings and its type's name, unless one writes another, and its form opens. "By project" does not come back by itself after it was deleted.
+- **A change counts at once and is kept,** unlike on the desktop, where it is for now until it is saved: a phone's app ends too often for that. The form says how many sessions it lets through, as the list is behind it.
+- **The form has every setting of the desktop's** but "Follow the dashboard's filter too": there are no dashboards here, and no [quick filters](design.md#quick-filters) either.
+- **In the form,** a value that was chosen and that nothing has now has a broken outline, and stays until it is let go of. The values are those from when the form opened, so that none moves under the finger.
+- **A group** is pinned to the top by a long press, which also folds or unfolds all groups.
+- **The archived sessions** are asked for only while a view that shows them is on the screen, and are never on disk. Until they are there, the view says so.
+- Keys and types that a version does not know are kept, as on the desktop. Groups and an order that it does not know stay until one changes them.
+- **A file that cannot be read** never keeps the app from starting: it begins with "By project". One of a newer version is left as it is, and changes then last until the app ends. A broken one is set aside, as `views.json.broken`, at the first change.
 - **Each type has the settings that it has on the desktop:** sessions have a filter, groups and an order, activity and notifications a filter, and hours a filter and what counts as time.
 - A type that this version does not know shows as unknown, and keeps its settings.
+- **Hours** shows one day, as the [desktop's panel](design.md#panel-types) does: today at each start, with the days before it one by one or from a list. Below its name is the day's sum, and each hour has a line per session. A tap on a session opens it, and one on an hour tells all its times, which the desktop has in tooltips. The day and its hours are the collector's, told by the phone's own clock, so an hour that is on another date here says which. It asks again as the desktop does, and only while it shows. The search leaves it alone, and it says so.
 
 ## Screens
 
@@ -79,9 +90,11 @@ Turning the device or resizing the window keeps the view, the selected session a
 
 ### Phone
 
-- **At the bottom:** Now and Views. The app opens on Now, or where it was when one comes back within some minutes.
-- **The top bar** has the search and the settings, names the collector when several are paired, and says when the data is old.
-- **Views** has a tab for each view along the top, which scroll when they do not fit. A swipe goes to the next. The filter's button opens the settings of the tab that shows; a long press on a tab renames, moves, duplicates or deletes it, and `+` at the end adds one, by its type first.
+- **At the bottom:** Now and Views. The app opens on Now, or where it was when one comes back within 10 minutes.
+- **The top bar** has the search and the settings, and names the collector when several are paired. A line under it says when the data is old, and why.
+- **The search** is for both places, by the same words as on the desktop: what was typed stays from one to the other. On Now it also unfolds Idle. A folded group stays folded, with the number that was found.
+- **Back** ends the search, then leads from Views to Now, then out.
+- **Views** has a tab for each view along the top, which scroll when they do not fit. A swipe goes to the next. The filter's button opens the settings of the tab that shows; a long press on a tab renames, moves, duplicates or deletes it, and `+` at the end adds one, by its type first, once there is more than one type. TalkBack has each of these as an action of the tab. Deleting asks first.
 - Each tab keeps its place in its list, and one that does not show does no work.
 - A tap on a session, in any of them, opens its [details](#a-session) over the whole screen.
 
@@ -89,14 +102,14 @@ Turning the device or resizing the window keeps the view, the selected session a
 
 The answer to one question: does anything wait for me? It has no settings, and holds every session that is not archived.
 
-1. **What depends on me** ([the table](milestones.md#depends-on-me-or-not)), as cards, with their number in the title: the status and since when, the title, the question or the reason in full up to four lines, the project and the machine. **Open in Claude** is on the card of a question that has an address, and the pull request on that of a pull request's status.
-2. **Working,** a short row each: the title, and the step with its count, else how long. A [second status](protocol.md#at-work-and-a-second-status) is a ring in its colour. What waits for a merge queue, checks or a review is here too, with that as its text.
+1. **What depends on me** ([the table](milestones.md#depends-on-me-or-not)), as cards, with their number in the title: the status and since when, the title, the question or the reason in full up to four lines, the names of the question's [answers](protocol.md#questions), the project and the machine. **Open in Claude** is on the card of a question, an error or a session that is possibly stuck, when it has an address, and the pull request on that of a pull request's status.
+2. **Working,** a short row each: the title, and the step with its count, else how long. A [second status](protocol.md#at-work-and-a-second-status) is a badge with an outline in its colour and its word, as a colour alone says nothing to some. What waits for a merge queue, checks or a review is here too, with that as its text.
 3. **Idle,** folded to a line with its number. Merged and ended ones are only in Views.
 
-- **The order of the cards:** questions and errors, possibly stuck, guessed waits, blocked pull requests, ready to merge, then the rest. Within each the longest wait is first.
+- **The order of the cards:** questions and errors, possibly stuck, guessed waits, blocked pull requests, ready to merge, then the rest. Within each the longest wait is first: of one that is possibly stuck, since it was last heard of. A time that is not known comes last. Its cases are in `tests/cases/mobile/now.json`.
 - **With nothing that depends on me** it says so, in place of the cards, and Working follows at once. When the data is old it says that instead, since "nothing" would then be a guess.
 - **A card does not move under the finger:** while the list is touched, changes wait.
-- A tap on a notification opens the session's details, and Back leads here.
+- A tap on a notification opens the session's details, and Back leads here. So does the link in ntfy's message, `highraven:session/<id>`. When it is of another paired collector, the details say so and offer to show that one: it is never changed without asking.
 
 ### Tablet: browse
 
@@ -115,7 +128,7 @@ Up to three columns side by side, each with Now or one view. It is for a tablet 
 
 What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form:
 
-1. the status, with [the second one](design.md#a-sessions-line) as a ring beside it, the title and the age;
+1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
 2. the question, when the session waits on one, else the step that it works on, else the summary, at most two lines;
 3. the project, machine and account that the groups don't name, the category, and the context size;
 4. the most recent repository's pull request and checks, with "+2" for the others.
@@ -124,9 +137,20 @@ Possibly stuck, stale and failing checks show as they do there. There are no too
 
 ### A session
 
-From the top: the state and its question in full, the summary, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
+From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), the summary, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
 
-The menu has **Archive** and **Category**, the two [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too. As on the desktop, the row changes when the collector says so, not before.
+- **It follows the session** while it is open. One that ended or was archived stays, and says so. One that the collector does not know any more stays as it was last, with a line that says it.
+- **The address of a failing check** comes from GitHub or GitLab, and whoever sends a status to a commit can choose it. So it opens only when it is `https`, has a host, and has no user name or password in it: the same strict rule as for every web page here (`LinkKind.Check`, with its cases in `tests/cases/mobile/check_link.json`). Otherwise the check is a name without a link. The host can be any, since CI runs anywhere, and the desktop, which links to no check, is as it was.
+- **Open in Claude** uses only [`open.web`](design.md#opening-a-session-in-its-own-app), as the other two addresses are for computers. It names the account when the agent has several.
+
+The menu has **Archive** and **Category**, the two [changes a viewer may make](#what-a-viewer-may-do). A long press on a row or a card has them too, and so has TalkBack's list of actions. As on the desktop, the row changes when the collector says so, not before.
+
+- **On its way,** the row and the details say "Archiving…", and the session takes no second change until that one ends.
+- **An archive offers Undo** in the message after it, as it is quickly done by accident. Undo brings the session back on the collector where it was archived, never on another one that shows by then.
+- **A failure is a short message,** and nothing is tried again or kept for later. Without an answer it says that the change *may* not have been made, since the request can have arrived.
+- **While the data is old** both are off, and the menu says why.
+- **The category is of this session alone,** and the choice says so. A project's default is only named, as what the session has without a category of its own: a viewer [may not change it](#what-a-viewer-may-do).
+- **The details of an archived session** have **Unarchive** at the top too. The desktop calls it "Bring Back".
 
 **A question cannot be answered here.** The apps only watch, like [the rest](design.md#not-in-the-first-version). **Open in Claude**, next to the question, opens the session where it can be, when it has [an address](design.md#opening-a-session-in-its-own-app).
 
@@ -137,7 +161,7 @@ The menu has **Archive** and **Category**, the two [changes a viewer may make](#
 - With no collector reachable, the last copy stays, and changes are disabled until it answers.
 - A change of network connects again at once, instead of waiting for the old connection to fail.
 - **One copy of the sessions** serves every view and column, as [on the desktop](design.md#data-in-the-ui).
-- **It follows what it shows** ([`PUT /following`](protocol.md#following)) while the app is open, or a secondary would not ask GitHub and GitLab for it. On leaving it says `false`, because the notification service keeps a stream of the same token open.
+- **It follows what it shows** ([`PUT /following`](protocol.md#following)) while the app is open, or a secondary would not ask GitHub and GitLab for it. On leaving it says `false`, so that a secondary stops asking at once. The notification service's stream, of the notices alone, does not count as following.
 - **Answers that are not "off":** `removed` means that the phone has to be paired again. `moved` names the new primary, and the app asks for its code. `others_off` is a secondary that takes no other computers for now: the app says so and goes on trying.
 - **Several collectors** can be paired, and one is shown, chosen by hand. The desktop has [a main one](design.md#the-main-collector) and a stand-in because a laptop has a collector of its own, and a phone does not.
 - **Away from home** the way in is Tailscale or a similar private network, as [everywhere](design.md#the-collector-on-a-server).
@@ -146,28 +170,26 @@ The menu has **Archive** and **Category**, the two [changes a viewer may make](#
 
 The desktop finds collectors by [UDP broadcast](collector.md#discovery). On iOS that needs an entitlement that Apple grants on request, so neither app uses it.
 
-1. **Pair a machine…** on the primary also shows a QR code while pairing is open. `highraven-collector pair` draws it in the terminal.
+1. **Pair a machine…** on the primary also shows a QR code while pairing is open and no machine asks. `highraven-collector pair` draws it in the terminal. Both are built.
 2. The app scans it, and now knows the collector's addresses, port, name and fingerprint. It accepts only that key, from the first connection on.
 3. Both show the same six digits. **Allow** there and **They match** here finish it, with the [messages of today](protocol.md#the-messages).
 
 - **The code holds no secret.** A photo of it lets nobody in: pairing must be open, and the collector's user must say yes.
 - **The digits stay.** The code proves the collector to the phone. The digits prove the phone to the collector's user, or someone else on the network could ask at that moment and be allowed by mistake.
-- The code is a link, `highraven:pair?…`, so the phone's own camera can open the app with it.
+- The code is a link, [`highraven:pair?…`](protocol.md#the-pairing-link), so the phone's own camera can open the app with it.
 - **A collector with a new address** is found by scanning its code again: the app knows the fingerprint, and only takes the new address. A fixed address, or a name in the network's DNS, avoids that. A `.local` name does not: an Android phone [did not resolve it](platforms.md#android), so the code carries addresses.
 - **Without a camera, or from a container** that does not know its address outside, the address is typed. Then the digits prove both sides, as between two computers.
 
 ### What changes in the protocol
 
-- `start` gets `"kind": "viewer"`, and the collector's question says that a viewer asks. Without it, the caller is a machine.
-- `collect` answers a viewer with one `viewer_token` (`hrv_…`), and none of a computer's tokens.
-- An older collector does not know `kind` and gives the two tokens of a machine. The app then removes itself (`DELETE /machines/this`), keeps neither, and says that the collector needs an upgrade.
-- Viewers are listed under **Paired machines…**, marked as such, with the same **Remove**. That is what to do when a phone is lost.
-- **They stay out of the lists for a new primary** ([`GET /successors/machines`](protocol.md#what-the-old-primary-prepares)), and so out of its computers that have not moved yet, as a phone pairs again.
-- `GET /stream?only=notices` gives a viewer the notices alone.
+Built, and described in [protocol.md](protocol.md#a-viewers-token): `"kind": "viewer"` in `start`, one `viewer_token` from `collect`, and `GET /stream?only=notices`. What the app has to do with it:
+
+- **An older collector** does not know `kind` and gives the two tokens of a machine. The app then removes itself (`DELETE /machines/this`), keeps neither, and says that the collector needs an upgrade.
+- **A lost phone** is taken off with **Remove** under **Paired machines…**, where viewers are marked as such. Its tokens for GitHub and GitLab are then revoked at GitHub and GitLab.
 
 ## What a viewer may do
 
-Decided by its token in `AccessList`, as for the others:
+Built. Decided by its token in `AccessList`, as for the others, with [each request](protocol.md#a-viewers-token) in the table of routes:
 
 | May | May not |
 |---|---|
@@ -175,14 +197,15 @@ Decided by its token in `AccessList`, as for the others:
 | follow the live stream, with its notices, or the notices alone | claim notices, so it never counts as [the computer in use](collector.md#the-computer-in-use) |
 | say that it [follows](protocol.md#following) this collector | read or change the settings |
 | archive a session, set a session's category | change the categories themselves, or a project's default |
-| remove itself | see, pair or remove machines |
-| | get a token for GitHub or GitLab, even where a paired computer does |
+| get the tokens for GitHub and GitLab, to read with, where a paired computer does | add, change or remove one |
+| remove itself | see, pair or remove other machines |
 
 It is a right of its own in `Access`, never `everything` with exceptions: a new request is then closed to viewers until the table of routes opens it.
 
 **On the device:**
 
 - The token is in the Keychain, or encrypted with a key from the Android Keystore.
+- **The tokens for GitHub and GitLab are in memory alone,** in no file, no log and no backup. The app asks for them again when it starts and when the stream says `forge_access`, and forgets them when the collector refuses it or another one is shown.
 - The last copy of the sessions holds titles, questions and summaries. It is in the app's own storage and left out of backups. Removing the collector deletes it.
 
 ## Notifications
@@ -195,40 +218,39 @@ On a computer High Raven stays in the tray and keeps a connection to the collect
 | **iOS** | the app | [ntfy](#ntfy), when set up; else nothing |
 
 - **The collector still decides alone** what notifies and when ([the rules](collector.md#notifications)). A viewer gets the notices with the live stream and shows them. It never claims one, so it never counts as a computer in use.
-- **A tap opens the session.** The notice shows the question too, as it comes straight from the collector. What the lock screen shows of it is up to the system's settings.
+- **A tap opens the session's details,** and takes the notification away. Back leads to Now. When another collector shows by then, the details offer to change to it, and a session that the collector does not know any more says so. The notice shows the question too, as it comes straight from the collector. What the lock screen shows of it is up to the system's settings.
 - Only the notices of the shown collector, each once, by its ID. After a lost connection, `Last-Event-ID` brings those of the last hour.
 - Every viewer that is connected shows the notice. A device can turn its own off.
+- **One for each session,** which a newer one takes the place of, with the texts of the desktop. It goes when the matter is settled, not when one only looks at the session, and only while the app is open: the stream of the notices alone does not say so.
+- **On Android** what waits for me and what a pull request needs are two kinds in the system's settings, so each can have its own sound. A lock screen that hides private content shows only the first words, such as "Needs input", and of several together only the name of the app. A notice that comes late shows when it was made.
+- **Android's permission is asked for after the first pairing,** with the reason first, and once. Later it is under **Collectors > Notifications**. A refusal changes nothing else.
 
 ### Android: the background service
 
-A setting in the app, off at first. A foreground service keeps [a stream of the notices alone](#what-changes-in-the-protocol), so no session is sent while nobody looks. While it runs, it alone shows the notices, also with the app open.
+A setting in the app, off at first. A foreground service keeps [a stream of the notices alone](protocol.md#the-live-stream), so no session is sent while nobody looks. With the app open, a notice comes over both streams and shows once.
 
 - Android shows a lasting notification while it runs, such as "Connected to Home". When the collector has not answered for some minutes, it says so there, and makes no sound.
-- It connects again when the network changes, and starts again with the phone.
-- The service's type cannot be `dataSync`, which Android 15 and later stops after 6 hours a day. `specialUse` [kept its connection](platforms.md#android) for 6 minutes with the screen off and without the battery exemption. A whole night in deep sleep is still to be checked, in [V0](#steps).
+- It connects again when the network changes, and starts again with the phone, once that was unlocked, and after an update of the app. Without a change it tries after 2 s, then after twice as long each time, up to 15 minutes. It tries at once when the screen turns on and when the app opens.
+- **It keeps the phone awake for 20 s at most,** to connect and to show a notice. In between the collector's word wakes it. Every 15 minutes an alarm, which Android may delay, looks whether the connection still lives, since no time limit runs out while a phone sleeps.
+- **It does not ask for the battery exemption.** The page of the setting says that some devices end the service, how one sees it, and has a button to the system's settings.
+- **It ends** when it is turned off (also in its notification), when no collector is left, and when notifications are not allowed. When Android does not let it start, or the shown collector needs pairing again, a silent notification says that none come. Opening the app starts it again.
+- The service's type cannot be `dataSync`, which Android 15 and later stops after 6 hours a day. `specialUse` [kept its connection](platforms.md#android) for 6 minutes with the screen off and without the battery exemption. A whole night in deep sleep is still to be checked, in [V0](#steps), and the page of the setting says so.
 - Away from home it needs the private network, as the rest of the app does.
 
 ### ntfy
 
-The way to notify an iPhone or iPad whose app is closed. It stays [as it is](collector.md#ntfy): sent by the collector, off until an address is set, and never with the question. One thing is added: the link `highraven:session/<id>` in `click`, so a tap opens the session in our app. When the shown collector does not know the session, the app says so and names the collector.
+The way to notify an iPhone or iPad whose app is closed. It stays [as it is](collector.md#ntfy): sent by the collector, off until an address is set, and never with the question. It has the link `highraven:session/<id>` in `click` (built), so a tap opens the session in our app, but only while a viewer is paired with the collector: without the app, a tap opens ntfy as before. The ID is percent-encoded but for its `:`. When the shown collector does not know the session, the app says so and names the collector.
 
 - **An ntfy server of one's own needs ntfy.sh** to wake an iPhone or iPad at once (`upstream-base-url`). What goes there is a request to look, with the message's ID and no text. Without it, notices can come hours late. The install steps have to say so.
 - A phone with both the service and ntfy gets each notice twice. Set up one of them.
 
 ### Only when away
 
-`"phones"` in the `notify` part of the collector's `config.json`, for the viewers and ntfy together: `"always"`, the default, or `"away"`.
+Built, and described in [collector.md](collector.md#phones-only-when-away): `"phones"` in the `notify` part of the collector's `config.json`, `"always"` or `"away"`, for the viewers and ntfy together. With `away` they get a notice only when no computer was used in the last 5 minutes. For the app:
 
-With `away`, a notice goes to them only when no computer was used in the last **5 minutes** (`"away_after"`). The collector learns that from the [claims](protocol.md#claiming-a-notice) that the computers send for the notice, so they report nothing more than today:
-
-- It waits for the claims' decision, then sends when the latest input is older than the limit.
-- **With no claim within 5 s it sends:** no computer is on, or none follows this collector. It also sends when no computer can tell when it was used. Better twice than never.
-- It looks once. Whoever leaves the desk just after a notice does not get it on the phone.
-- What was held back is marked so, and a viewer that connects later does not get it either.
-- **A viewer's stream stops at the first notice that is not decided,** so that notices keep the order of their IDs and `Last-Event-ID` skips none. A restart of the collector before the decision sends it.
-- A computer whose notifications are off, or that shows every notice whether or not it is in use, sends no claim, so it is not seen either.
-- It needs `"computers": "in_use"`, the default, as there are no claims without it. With `"all"`, the collector refuses `away` at start, and says why.
-- A computer that follows another collector is not seen, so its user counts as away.
+- **A notice can come up to 6.5 s later** than on the computers, and the session's change comes before it.
+- **It shows what it gets,** and need not know the setting: what was held back never comes, also not after a lost connection.
+- `Last-Event-ID` is [safe as it is](protocol.md#the-live-stream), also from the `reset`.
 
 ### Push of our own
 
@@ -240,6 +262,7 @@ The collector could ask Apple to wake the app, with no ntfy. That needs a paid d
 
 - **Shared cases** in `tests/cases`: JSON files, each with an input and the expected result, such as a list of sessions, a view's settings and the groups that come out.
 - The C++ tests, the Android unit tests and the iOS tests all run the same files. A rule changes there first.
+- What only the phones do, such as the order of Now's cards, has its cases in `tests/cases/mobile`. The C++ does not run those, so a change there starts no C++ build.
 - Like every fixture, they are invented.
 
 Sharing the code itself was considered. A C++ library without Qt, or one in Kotlin for both phones, would add a second build to each app for about 2,000 lines that seldom change.
@@ -266,35 +289,39 @@ Each numbered item is a pull request of its own.
 
 ### V0 Checks
 
-Throwaway apps in `probes/v0`, on the real devices, against a real collector. Most answers are in [platforms.md](platforms.md#phones-and-tablets), with [what is still open](platforms.md#not-tried-yet). One of those comes before the service of V2, as it could change it: **a night with the Android service**, unplugged and with the screen off, for each notice's delay, the battery it used and whether the exemption was needed, then a restart of the phone. The others can wait: Tailscale, mobile data, another Claude account, and ntfy on the iPad.
+Throwaway apps in `probes/v0`, on the real devices, against a real collector. Most answers are in [platforms.md](platforms.md#phones-and-tablets), with [what is still open](platforms.md#not-tried-yet). One of those could change the service of V2, which is therefore off at first: **a night with the Android service**, unplugged and with the screen off, for each notice's delay, the battery it used and whether the exemption was needed, then a restart of the phone. The others can wait: Tailscale, mobile data, another Claude account, and ntfy on the iPad.
 
 ### V1 Primary
 
-It touches the tokens, the routes and the pairing dialogs, so it starts **after the rename** and after paired computers get the tokens for GitHub and GitLab.
-
-1. **The viewer:** `kind` in pairing, `viewer_token`, its right in `Access` and in the table of routes, `?only=notices`, the machine's kind in the database and in **Paired machines…**, and its place outside the lists for a new primary. `tst_api` goes through every request with this token too.
-2. **The QR code** in the pairing dialog and in the terminal of `pair`, with a small library for it (MIT, its license in `licenses/`). It names the addresses that the collector listens on.
-3. **[Only when away](#only-when-away)** for viewers and ntfy, and the link in ntfy's `click`.
-4. **The shared cases** in `tests/cases`, taken from what the C++ does today: reading a session, filter, groups and order, the status and what depends on me, the short texts, which links may be opened, and the pairing number. The C++ tests run them.
+1. **The viewer** (built): `kind` in pairing, `viewer_token`, its right in `Access` and in the table of routes, `?only=notices`, the machine's kind in the database and in **Paired machines…**, and its place outside the lists for a new primary. `tst_api` goes through every request with this token too.
+2. **The QR code** (built) in the pairing dialog and in the terminal of `pair`, with a small library for it (MIT, its license in `licenses/`). It holds [a link](protocol.md#the-pairing-link) with the addresses at which another device reaches the collector.
+3. **[Only when away](#only-when-away)** (built) for viewers and ntfy, and the link in ntfy's `click`.
+4. **The shared cases** in `tests/cases`, taken from what the C++ does today: reading a session, filter, groups and order, the status and what depends on me, the short texts, which links may be opened, and the pairing number. The C++ tests run them. **Built:** their format and rules are in [their README](../tests/cases/README.md).
 
 Done when a test client pairs as a viewer and is refused everything in the right column [above](#what-a-viewer-may-do); when a notice reaches it only while no computer is in use; and when a wrong case fails the C++ tests.
 
 ### V2 Android, the first APK
 
-1. **The project** in `mobile/android`: Compose, the pinned versions of the probe, the version from the repository's tag, `task android`, and a job in CI that runs only for this folder and `tests/cases`, on Linux. It is in `components` of `.github/personal-rules.yml`, so a change here builds no C++.
-2. **The meaning,** in plain Kotlin with no Android: the wire types, filter, groups, order and texts, against the shared cases.
-3. **The connection and pairing:** the client that accepts one key, the live stream, the last copy on disk, the token under a key of the Keystore, the permission for the local network with its explanation, the scanner, the digits, and a typed address. The scanner uses a free library, since Google's own is not free software.
-4. **Now, the first view and the details:** the cards, the short rows, "By project" with its rows and groups, search, the timeline, the links, and **Open in Claude**. What depends on me and the order of the cards are shared cases too.
-5. **The notifications:** the app's own, then the service with its setting, its start with the phone, and a tap that opens the session.
-6. **The release:** a signed APK beside the installers, and the steps in [install.md](install.md). The signing key goes into the environment `release`, by the owner's hand.
+1. **The project** in `mobile/android`: Compose, the pinned versions of the probe, the version from the repository's tag, `task android`, and a job in CI that runs only for this folder and `tests/cases`, on Linux. It is in `components` of `.github/personal-rules.yml`, so a change here builds no C++. **Built** (December 2026): it opens on Now and Views, which say that it is not paired yet. Its application ID is `com.rangelreale.highraven`, as on macOS, and cannot change after a release.
+2. **The meaning,** in plain Kotlin with no Android: the wire types, filter, groups, order and texts, against the shared cases. **Built** (December 2026): the package `meaning`, whose tests run every shared case.
+3. **The connection and pairing:** the client that accepts one key, the live stream, the last copy on disk, the token under a key of the Keystore, the permission for the local network with its explanation, the scanner, the digits, and a typed address. The scanner uses a free library, since Google's own is not free software. **Built** (December 2026): `Board`, in the package `live`, is what the screens of the next step use, with `SampleBoard` for previews and tests. Pairing worked on a real phone, with the question for the local network that Android 17 asks.
+4. **Now, the first view and the details:** the cards, the short rows, "By project" with its rows and groups, search, the timeline, the links, and **Open in Claude**. What depends on me and the order of the cards are shared cases too. **Built** (December 2026): the rules are in `meaning`, the first view is kept in `views.json`, outside backups, and `MainActivity.openSession` is how a notification opens a session. The screens have tests that run on the JVM, with Robolectric. Not tried on a real phone yet.
+5. **The notifications:** the app's own, then the service with its setting, its start with the phone, and a tap that opens the session. **Built** (December 2026), in the package `notices`, and tried in an emulator only: the night with a real phone is still to come. A tap opens the details by `MainActivity.openSession`. The **Licenses** are in the app too, under **Collectors**.
+6. **The release:** a signed APK beside the installers, and the steps in [install.md](install.md). The signing key goes into the environment `release`, by the owner's hand. **Built** (December 2026), and not yet run by a release: `highraven-<version>-android.apk`, not shrunk by R8. A prerelease has the version code of its final version, which installs over it.
 
 Done when Now has exactly the sessions that the tray counts as depending on me, "By project" shows what the desktop shows for the same settings, a question left alone while no computer is in use notifies the phone within seconds, and a day and a night of use needed no restart.
 
 ### V3 Android, the rest of the phone
 
-1. **Archive** and **Category**, in the menu and with a long press.
-2. **Views of one's own:** adding, renaming, moving, duplicating and deleting tabs, with the form for the sessions' filter, groups and order.
-3. **The other types:** activity, notifications and hours, each with its settings.
+1. **Archive** and **Category**, in the menu and with a long press. **Built** (December 2026): [as described above](#a-session), with the rules in `SessionMarks` and the menu in `ui/SessionMenu.kt`. Not tried on a real phone, nor with TalkBack, yet.
+2. **Views of one's own:** adding, renaming, moving, duplicating and deleting tabs, with the form for the sessions' filter, groups and order. **Built** (December 2026): what the form offers and what a tap does are in `meaning` (`FilterForm.kt`), and each kind of view is a `ViewType`: its name, its settings, their form and what it shows. No shared case was missing: `view.json` has every setting that changes the list. Not tried on a real phone, nor with TalkBack, yet.
+3. **The other types:** activity, notifications and hours, each with its settings: a `ViewType` for each, added to `viewTypesOf`. `FilterFields`, `ChoiceRow` and `SwitchRow` are the parts of their forms. **Built** (December 2026). Not tried on a real phone, nor with TalkBack, yet.
+   - **Activity and notifications** are one list, in `ui/FeedType.kt`, with the rules in `meaning/Feed.kt` and the loading in `live/FeedDesk.kt`. Their rows were compared with the collector's answers for the same filters in an emulator.
+     - The collector applies the filter, and gives pages of 100. The next one is asked for before the end of the list is reached, up to 3000 entries. At its top only the newest page is kept.
+     - Only the tab that shows asks for anything, and at most every 2 seconds while things happen. The last three lists stay in memory, so that a tab comes back at once and still has its list without a connection. Nothing of it is written to the disk.
+     - The search leaves both alone, as on the desktop, and the view says so.
+     - How turns become lines is a shared case (`feed.json`).
+   - **Hours** are in `HoursType`, `HoursForm` and `HoursDesk`, with the rules in `meaning/Hours.kt`. The shared cases are `hours_settings.json`, `hours.json` and `counted` in `text.json`. Its numbers were compared with the collector's answers in an emulator.
 
 Done when every setting of a desktop panel, of each type, gives the same list on the phone.
 

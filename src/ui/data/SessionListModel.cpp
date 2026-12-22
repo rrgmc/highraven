@@ -310,6 +310,27 @@ QStringList sessionsIn(const QMimeData *mime)
 
 } // namespace
 
+SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
+                   const SessionListSettings &settings, const SessionSearch &search, Time now)
+{
+    std::vector<SessionPointer> shown;
+    shown.reserve(size_t(sessions.size()));
+    int needsInputCount = 0;
+    for (const SessionPointer &known : sessions) {
+        const Session &session = known->session;
+        if ((session.archived && !settings.archived) ||
+            (session.state == SessionState::Ended && !settings.ended) ||
+            !settings.filter.matches(session, now) || !search.matches(session))
+            continue;
+        shown.push_back(known);
+        needsInputCount += session.state == SessionState::NeedsInput ? 1 : 0;
+    }
+    std::ranges::sort(shown, Order{settings.order, settings.isReversed(), now});
+    Builder builder(settings, categories);
+    builder.add(shown, 0, {}, std::nullopt);
+    return {std::move(builder.rows), int(shown.size()), needsInputCount};
+}
+
 SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
     : RowModelOf(parent), m_data(data)
 {
@@ -319,7 +340,8 @@ SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
     connect(&data, &CollectorData::categoriesChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::searchChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::clockTicked, this, [this] {
-        if (m_settings.filter.maxAge.count() > 0 || m_settings.order == SessionOrder::Finish)
+        if (m_settings.filter.maxAge.count() > 0 || m_outerFilter.maxAge.count() > 0 ||
+            m_settings.order == SessionOrder::Finish)
             refresh();
     });
     refresh();
@@ -332,6 +354,14 @@ void SessionListModel::setSettings(const SessionListSettings &settings)
         m_archived.reset();
     else if (!m_archived)
         m_archived = m_data.needArchived();
+    refresh();
+}
+
+void SessionListModel::setOuterFilter(const SessionFilter &filter)
+{
+    if (filter == m_outerFilter)
+        return;
+    m_outerFilter = filter;
     refresh();
 }
 
@@ -378,25 +408,13 @@ void SessionListModel::refresh()
 
 std::vector<SessionRow> SessionListModel::build()
 {
-    const Time now = m_data.asOf();
-    std::vector<SessionPointer> shown;
-    shown.reserve(size_t(m_data.sessions().size()));
-    m_needsInputCount = 0;
-    const SessionSearch &search = m_data.search();
-    for (const SessionPointer &known : m_data.sessions()) {
-        const Session &session = known->session;
-        if ((session.archived && !m_settings.archived) ||
-            (session.state == SessionState::Ended && !m_settings.ended) ||
-            !m_settings.filter.matches(session, now) || !search.matches(session))
-            continue;
-        shown.push_back(known);
-        m_needsInputCount += session.state == SessionState::NeedsInput ? 1 : 0;
-    }
-    m_sessionCount = int(shown.size());
-    std::ranges::sort(shown, Order{m_settings.order, m_settings.isReversed(), now});
-    Builder builder(m_settings, m_data.categories());
-    builder.add(shown, 0, {}, std::nullopt);
-    return std::move(builder.rows);
+    SessionListSettings settings = m_settings;
+    settings.filter = settings.filter.narrowedBy(m_outerFilter);
+    SessionRows built =
+        rowsOf(m_data.sessions(), m_data.categories(), settings, m_data.search(), m_data.asOf());
+    m_sessionCount = built.sessionCount;
+    m_needsInputCount = built.needsInputCount;
+    return std::move(built.rows);
 }
 
 QVariant SessionListModel::data(const QModelIndex &index, int role) const

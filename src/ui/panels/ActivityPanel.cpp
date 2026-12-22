@@ -68,7 +68,7 @@ void ActivityPanel::goToStart()
 void ActivityPanel::setSettings(const QJsonObject &settings)
 {
     m_settings = FilterSettings::fromJson(settings);
-    m_model->setFilter(m_settings.filter);
+    applyFilter();
     m_delegate->setColumns(m_settings.columns);
     m_view->viewport()->update();
     updateState();
@@ -76,7 +76,7 @@ void ActivityPanel::setSettings(const QJsonObject &settings)
 
 DataPanel::Message ActivityPanel::emptyMessage() const
 {
-    if (m_settings.filter.isEmpty())
+    if (wholeFilter().isEmpty())
         return {tr("Nothing happened yet"), {}, false};
     return {};
 }

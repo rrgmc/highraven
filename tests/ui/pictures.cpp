@@ -25,6 +25,7 @@
 #include "platform/gui/GuiApplication.h"
 #include "protocol/ProtocolVersion.h"
 #include "samples/SampleSessions.h"
+#include "secure/PairingLink.h"
 #include "secure/PinnedClient.h"
 #include "secure/Tls.h"
 #include "support/AskCollector.h"
@@ -39,6 +40,7 @@
 #include "ui/NotificationsButton.h"
 #include "ui/SettingsDialog.h"
 #include "ui/dashboard/DashboardDialog.h"
+#include "ui/dashboard/DashboardFilterDialog.h"
 #include "ui/dashboard/DashboardPage.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/DashboardsDialog.h"
@@ -275,8 +277,9 @@ struct Pictures {
         program.look = [] {
             return TrayView{
                 .health = TrayView::Health::Good,
-                .lines = {"home: connected",
-                          "Sessions kept on this computer: running, 2 other computers report to it"}};
+                .lines = {
+                    "home: connected",
+                    "Sessions kept on this computer: running, 2 other computers report to it"}};
         };
         program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
                             {.text = "&Pair a Machine...", .run = [] {}},
@@ -287,9 +290,10 @@ struct Pictures {
         program.look = [] {
             return TrayView{
                 .health = TrayView::Health::Trouble,
-                .lines = {"home: not reached, 3 events wait",
-                          "Keeping the sessions on this computer stopped, and starts again in 1 min",
-                          "config.json: \"port\" is not a port"}};
+                .lines = {
+                    "home: not reached, 3 events wait",
+                    "Keeping the sessions on this computer stopped, and starts again in 1 min",
+                    "config.json: \"port\" is not a port"}};
         };
         program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
                             {.text = "&Settings...", .run = [] {}}};
@@ -392,7 +396,7 @@ struct Pictures {
     // The panels and the details window, over a collector with invented sessions.
     void sessions() const
     {
-        testing::TestServer server({}, QTimeZone::systemTimeZone());
+        testing::TestServer server(LiveStream::Timing(), QTimeZone::systemTimeZone());
         const Time now = currentTime();
         server.board.setTime(now);
         server.board->addCategory("Client work", "#3b82f6");
@@ -439,6 +443,7 @@ struct Pictures {
         server.board->setForges(nullptr);
         window.resize(1500, 900);
         take(window, "sessions-wide");
+        quickFilters(window, panels);
         {
             const std::unique_ptr<PanelWidget> told(
                 panels.registry.type("notifications").createWidget(nullptr));
@@ -571,7 +576,7 @@ struct Pictures {
         // The other panels, with room.
         DashboardStore &store = window.store();
         LayoutNode layout = *store.layout(window.current());
-        LayoutNode hours = layout.children[1].children[2];
+        LayoutNode hours = layout.children[1].children[1];
         LayoutNode activity = layout.children[1].children[0];
         layout.children = {activity, hours};
         layout.sizes = {1, 1};
@@ -598,6 +603,36 @@ struct Pictures {
         wait([&] { return !panels.data.isLive(); });
         take(window, "offline");
         window.close();
+    }
+
+    // The quick filters of the toolbar, and the filter of a dashboard.
+    void quickFilters(MainWindow &window, testing::RealPanels &panels) const
+    {
+        const QSize before = window.size();
+        window.findChild<QToolButton *>("quickFilter-project")->click();
+        if (auto *popup = window.findChild<QWidget *>("quickFilterPopup")) {
+            take(*popup, "quick-filter-projects");
+            popup->close();
+        }
+        SessionFilter filter;
+        filter.project.include = {"example/shop"};
+        filter.status.exclude = {"ended"};
+        panels.data.setQuickFilter(filter);
+        window.store().setFilter(window.current(),
+                                 {{"agent", QJsonObject{{"include", QJsonArray{"claude"}}}}});
+        take(window, "quick-filters");
+        window.resize(800, 600);
+        take(window, "quick-filters-narrow");
+        window.resize(before);
+        filter.project.include = {"nothing"};
+        panels.data.setQuickFilter(filter);
+        take(window, "quick-filters-empty");
+        panels.data.setQuickFilter({});
+        window.store().setFilter(window.current(), {});
+
+        DashboardFilterDialog dialog(panels.data, filter, &window);
+        dialog.show();
+        take(dialog, "dashboard-filter");
     }
 
     // Two Hours panels of the same day: as they count today, and with the waits and without the
@@ -827,19 +862,32 @@ struct Pictures {
             state.secondsLeft = 252;
             pairing.showState(state);
             pairing.show();
+            take(pairing, name("pair-machine-no-code"));
+            state.link = PairingLink{{QHostAddress("192.0.2.10"), QHostAddress("198.51.100.4")},
+                                     47611,
+                                     home,
+                                     key('a')}
+                             .toString();
+            pairing.showState(state);
             take(pairing, name("pair-machine"));
             state.request = {"r1", laptop, "123456", false};
             pairing.showState(state);
             take(pairing, name("pair-machine-number"));
+            state.request = {"r2", "phone", "123456", false, false, true};
+            pairing.showState(state);
+            take(pairing, name("pair-viewer-number"));
             pairing.showState({false, 0, "paired", {}});
             take(pairing, name("pair-machine-done"));
             pairing.hide();
 
             const Time now = currentTime();
             MachinesDialog machines(nullptr, home, [] { return nullptr; });
+            Machine phone{4, "phone", false, false, now, now};
+            phone.isViewer = true;
             machines.showMachines({{1, "tower", true, true, now, now},
                                    {2, laptop, false, false, now, now - std::chrono::hours(30)},
-                                   {3, "server", false, false, now, kNoTime}});
+                                   {3, "server", false, false, now, kNoTime},
+                                   phone});
             machines.show();
             take(machines, name("machines"));
             // docs/protocol.md, "Stepping down": a secondary that asks, and the question.
@@ -1027,6 +1075,14 @@ struct Pictures {
         WatcherSettingsDialog ofApp(watcher, paths, home, &own);
         wait([&] { return ofApp.isLoaded(); });
         pages(ofApp, "settings-app-");
+        // The rows for the phones: open to a change, then turned off by the row above them.
+        ofApp.showPage("notifications");
+        auto *phones = ofApp.findChild<QComboBox *>("phones");
+        phones->setCurrentIndex(1);
+        take(ofApp, "settings-app-phones-away");
+        auto *computers = ofApp.findChild<QComboBox *>("computers");
+        computers->setCurrentIndex(1);
+        take(ofApp, "settings-app-phones-off");
         ofApp.findChild<QLineEdit *>("name")->setText("Attic");
         ofApp.showPage(WatcherSettingsDialog::kCollectorPage);
         take(ofApp, "settings-app-restart");

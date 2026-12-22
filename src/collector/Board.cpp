@@ -1050,6 +1050,7 @@ ActivityPage Board::pageOf(QList<Place> &places, const QString &before, int limi
         activity.summarySource = place.entry->summarySource;
         activity.detail = place.entry->detail;
         activity.question = place.entry->question;
+        activity.reason = place.entry->reason;
         activity.status = place.entry->status;
         activity.subagents = place.entry->subagents;
         activity.waitPr = place.entry->waitPr;
@@ -1230,7 +1231,7 @@ Time Board::hourStart(Time time) const
 
 Notice Board::addNotice(Notice notice)
 {
-    notice.id = m_store.addNotice(notice);
+    notice.id = m_store.addNotice(notice, mustPhonesWait());
     if (const auto member = m_members.find(notice.sessionId); member != m_members.end())
         addToFeed(member->second, notice);
     emit noticeAdded();
@@ -1252,6 +1253,7 @@ void Board::addToFeed(Member &member, const Notice &notice)
     entry.isInferred = notice.kind == "may_need_input"_L1;
     entry.detail = notice.kind;
     entry.question = notice.question;
+    entry.reason = notice.reason;
     entry.status = notice.status;
     member.notices.push_back(entry);
 }
@@ -1259,10 +1261,39 @@ void Board::addToFeed(Member &member, const Notice &notice)
 QList<Notice> Board::noticesAfter(qint64 id) const
 {
     QList<Notice> notices = m_store.noticesAfter(id, now() - kNoticesFor);
-    // Not stored: it goes by the setting of now.
+    setMustClaim(notices);
+    return notices;
+}
+
+// Not stored: it goes by the setting of now.
+void Board::setMustClaim(QList<Notice> &notices) const
+{
     for (Notice &notice : notices)
         notice.mustClaim = mustClaim();
+}
+
+QList<Notice> Board::phoneNoticesAfter(qint64 id) const
+{
+    QList<Notice> notices = m_store.phoneNoticesAfter(id, now() - kNoticesFor);
+    setMustClaim(notices);
     return notices;
+}
+
+qint64 Board::newestPhoneNoticeId() const
+{
+    const QList<qint64> undecided = m_store.undecidedForPhones();
+    return undecided.isEmpty() ? m_store.newestNoticeId() : undecided.first() - 1;
+}
+
+void Board::decidePhones(const QMap<qint64, bool> &decided)
+{
+    if (decided.isEmpty())
+        return;
+    Store::Transaction transaction(m_store);
+    for (auto it = decided.cbegin(); it != decided.cend(); ++it)
+        m_store.decidePhones(it.key(), it.value());
+    transaction.commit();
+    emit phonesDecided();
 }
 
 QList<ForgeTrouble> Board::forgeTroubles() const
@@ -1351,7 +1382,10 @@ void Board::tellWhatIsDue(Time now)
         QList<Notice> notices;
         for (const Wait &wait : std::as_const(due)) {
             Notice notice = noticeOf(session, wait.kind, now);
-            notice.question = session.needs ? session.needs->message : QString();
+            if (session.needs) {
+                notice.question = session.needs->message;
+                notice.reason = session.needs->reason;
+            }
             notice.waitEventId = wait.id;
             notices.append(notice);
         }
@@ -1359,7 +1393,7 @@ void Board::tellWhatIsDue(Time now)
         Store::Transaction transaction(m_store);
         storeTold(id, due);
         for (Notice &notice : notices)
-            notice.id = m_store.addNotice(notice);
+            notice.id = m_store.addNotice(notice, mustPhonesWait());
         transaction.commit();
         countAsTold(member, due);
         for (const Notice &notice : std::as_const(notices))
@@ -1431,7 +1465,7 @@ void Board::tellStatuses(Time now)
         notice.status = session.status;
         notice.waitEventId = news->kind + u':' + news->subject;
         if (isFirst && !isOld)
-            notice.id = m_store.addNotice(notice);
+            notice.id = m_store.addNotice(notice, mustPhonesWait());
         transaction.commit();
         member.standing->isToTell = false;
         if (notice.id == 0)

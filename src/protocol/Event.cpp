@@ -163,6 +163,22 @@ Confidence confidenceFromText(QStringView text)
     return valueOf(kConfidences, text).value_or(Confidence::NotSaid);
 }
 
+QStringList cleanOptions(const QStringList &options)
+{
+    QStringList clean;
+    for (const QString &option : options) {
+        const QString line = cleanLine(option, kMaxOption);
+        if (!line.isEmpty() && clean.size() < kMaxOptions)
+            clean.append(line);
+    }
+    return clean;
+}
+
+bool Needs::isPlan() const
+{
+    return reason == QLatin1String(kReasonPlan);
+}
+
 QJsonObject Needs::toJson() const
 {
     QJsonObject json;
@@ -172,6 +188,10 @@ QJsonObject Needs::toJson() const
     put(json, "subagent_id"_L1, subagentId);
     if (canWait)
         json.insert("can_wait"_L1, true);
+    if (!options.isEmpty())
+        json.insert("options"_L1, QJsonArray::fromStringList(options));
+    if (questions > 1)
+        json.insert("questions"_L1, questions);
     return json;
 }
 
@@ -185,6 +205,13 @@ Needs Needs::fromJson(const QJsonObject &json)
     needs.tool = text(json, "tool"_L1, kMaxId);
     needs.subagentId = text(json, "subagent_id"_L1, kMaxId);
     needs.canWait = json.value("can_wait"_L1).toBool();
+    QStringList options;
+    const QJsonArray given = json.value("options"_L1).toArray();
+    for (const QJsonValue &option : given)
+        options.append(option.toString());
+    needs.options = cleanOptions(options);
+    if (const int questions = json.value("questions"_L1).toInt(); questions > 1)
+        needs.questions = questions;
     return needs;
 }
 

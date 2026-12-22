@@ -1,0 +1,534 @@
+{
+  "about": "The short texts, in English. `text` says which one it is.",
+  "cases": [
+    {"name": "tokens: 0", "input": {"text": "tokens", "count": 0}, "expected": "0"},
+    {"name": "tokens: 999", "input": {"text": "tokens", "count": 999}, "expected": "999"},
+    {"name": "tokens: 1000", "input": {"text": "tokens", "count": 1000}, "expected": "1k"},
+    {"name": "tokens: 1099", "input": {"text": "tokens", "count": 1099}, "expected": "1k"},
+    {"name": "tokens: 1100", "input": {"text": "tokens", "count": 1100}, "expected": "1.1k"},
+    {"name": "tokens: 9500", "input": {"text": "tokens", "count": 9500}, "expected": "9.5k"},
+    {"name": "tokens: 9999", "input": {"text": "tokens", "count": 9999}, "expected": "9.9k"},
+    {"name": "tokens: 10000", "input": {"text": "tokens", "count": 10000}, "expected": "10k"},
+    {"name": "tokens: 252999", "input": {"text": "tokens", "count": 252999}, "expected": "252k"},
+    {"name": "tokens: 999999", "input": {"text": "tokens", "count": 999999}, "expected": "999k"},
+    {"name": "tokens: 1000000", "input": {"text": "tokens", "count": 1000000}, "expected": "1M"},
+    {"name": "tokens: 1099999", "input": {"text": "tokens", "count": 1099999}, "expected": "1M"},
+    {"name": "tokens: 1300000", "input": {"text": "tokens", "count": 1300000}, "expected": "1.3M"},
+    {"name": "tokens: 9999999", "input": {"text": "tokens", "count": 9999999}, "expected": "9.9M"},
+    {"name": "tokens: 10000000", "input": {"text": "tokens", "count": 10000000}, "expected": "10M"},
+    {"name": "tokens: 1234567890", "input": {"text": "tokens", "count": 1234567890}, "expected": "1234M"},
+    {"name": "tokens: 5000000000", "input": {"text": "tokens", "count": 5000000000}, "expected": "5000M"},
+    {"name": "percent: 0 of 0", "input": {"text": "percent", "part": 0, "all": 0}, "expected": "0%"},
+    {"name": "percent: 5 of 0", "input": {"text": "percent", "part": 5, "all": 0}, "expected": "0%"},
+    {"name": "percent: 1 of 3", "input": {"text": "percent", "part": 1, "all": 3}, "expected": "33%"},
+    {"name": "percent: 999 of 1000", "input": {"text": "percent", "part": 999, "all": 1000}, "expected": "99%"},
+    {"name": "percent: 1000 of 1000", "input": {"text": "percent", "part": 1000, "all": 1000}, "expected": "100%"},
+    {"name": "percent: 3 of 2", "input": {"text": "percent", "part": 3, "all": 2}, "expected": "100%"},
+    {"name": "age: not known", "input": {"text": "age", "then": null, "now": "2026-12-18T12:00:00.000Z"}, "expected": ""},
+    {"name": "age: 0 s", "input": {"text": "age", "then": "2026-12-18T12:00:00.000Z", "now": "2026-12-18T12:00:00.000Z"}, "expected": "now"},
+    {"name": "age: 59.999 s", "input": {"text": "age", "then": "2026-12-18T11:59:00.001Z", "now": "2026-12-18T12:00:00.000Z"}, "expected": "now"},
+    {"name": "age: 1 min", "input": {"text": "age", "then": "2026-12-18T11:59:00.000Z", "now": "2026-12-18T12:00:00.000Z"}, "expected": "1 min"},
+    {
+      "name": "age: 59 min 59 s",
+      "input": {"text": "age", "then": "2026-12-18T11:00:01.000Z", "now": "2026-12-18T12:00:00.000Z"},
+      "expected": "59 min"
+    },
+    {"name": "age: 1 h", "input": {"text": "age", "then": "2026-12-18T11:00:00.000Z", "now": "2026-12-18T12:00:00.000Z"}, "expected": "1 h"},
+    {"name": "age: 1 h 59 min", "input": {"text": "age", "then": "2026-12-18T10:01:00.000Z", "now": "2026-12-18T12:00:00.000Z"}, "expected": "1 h"},
+    {"name": "age: 24 h", "input": {"text": "age", "then": "2026-12-17T12:00:00.000Z", "now": "2026-12-18T12:00:00.000Z"}, "expected": "24 h"},
+    {"name": "age: 47 h 59 min", "input": {"text": "age", "then": "2026-12-16T12:01:00.000Z", "now": "2026-12-18T12:00:00.000Z"}, "expected": "47 h"},
+    {"name": "age: 48 h", "input": {"text": "age", "then": "2026-12-16T12:00:00.000Z", "now": "2026-12-18T12:00:00.000Z"}, "expected": "2 d"},
+    {"name": "age: 400 d", "input": {"text": "age", "then": "2025-11-13T12:00:00.000Z", "now": "2026-12-18T12:00:00.000Z"}, "expected": "400 d"},
+    {
+      "name": "age: in the future",
+      "input": {"text": "age", "then": "2026-12-18T12:10:00.000Z", "now": "2026-12-18T12:00:00.000Z"},
+      "expected": "now"
+    },
+    {"name": "duration: -5 s", "input": {"text": "duration", "seconds": -5}, "expected": "0 min"},
+    {"name": "duration: 0 s", "input": {"text": "duration", "seconds": 0}, "expected": "0 min"},
+    {"name": "duration: 59 s", "input": {"text": "duration", "seconds": 59}, "expected": "0 min"},
+    {"name": "duration: 60 s", "input": {"text": "duration", "seconds": 60}, "expected": "1 min"},
+    {"name": "duration: 240 s", "input": {"text": "duration", "seconds": 240}, "expected": "4 min"},
+    {"name": "duration: 3599 s", "input": {"text": "duration", "seconds": 3599}, "expected": "59 min"},
+    {"name": "duration: 3600 s", "input": {"text": "duration", "seconds": 3600}, "expected": "1 h"},
+    {"name": "duration: 3659 s", "input": {"text": "duration", "seconds": 3659}, "expected": "1 h"},
+    {"name": "duration: 3660 s", "input": {"text": "duration", "seconds": 3660}, "expected": "1 h 1 min"},
+    {"name": "duration: 7200 s", "input": {"text": "duration", "seconds": 7200}, "expected": "2 h"},
+    {"name": "duration: 86400 s", "input": {"text": "duration", "seconds": 86400}, "expected": "24 h"},
+    {"name": "duration: 180300 s", "input": {"text": "duration", "seconds": 180300}, "expected": "50 h 5 min"},
+    {"name": "silence: 0 s", "input": {"text": "silence", "seconds": 0}, "expected": "0 s"},
+    {"name": "silence: 20 s", "input": {"text": "silence", "seconds": 20}, "expected": "20 s"},
+    {"name": "silence: 119 s", "input": {"text": "silence", "seconds": 119}, "expected": "119 s"},
+    {"name": "silence: 120 s", "input": {"text": "silence", "seconds": 120}, "expected": "2 min"},
+    {"name": "silence: 3700 s", "input": {"text": "silence", "seconds": 3700}, "expected": "1 h 1 min"},
+    {"name": "checks_left: -30 s", "input": {"text": "checks_left", "seconds": -30}, "expected": "<1 min"},
+    {"name": "checks_left: 0 s", "input": {"text": "checks_left", "seconds": 0}, "expected": "<1 min"},
+    {"name": "checks_left: 59 s", "input": {"text": "checks_left", "seconds": 59}, "expected": "<1 min"},
+    {"name": "checks_left: 60 s", "input": {"text": "checks_left", "seconds": 60}, "expected": "~1 min"},
+    {"name": "checks_left: 61 s", "input": {"text": "checks_left", "seconds": 61}, "expected": "~2 min"},
+    {"name": "checks_left: 180 s", "input": {"text": "checks_left", "seconds": 180}, "expected": "~3 min"},
+    {"name": "checks_left: 7200 s", "input": {"text": "checks_left", "seconds": 7200}, "expected": "~120 min"},
+    {"name": "max_age: 0 s", "input": {"text": "max_age", "seconds": 0}, "expected": "any time"},
+    {"name": "max_age: 30 s", "input": {"text": "max_age", "seconds": 30}, "expected": "last 1 min"},
+    {"name": "max_age: 1800 s", "input": {"text": "max_age", "seconds": 1800}, "expected": "last 30 min"},
+    {"name": "max_age: 3600 s", "input": {"text": "max_age", "seconds": 3600}, "expected": "last 1 h"},
+    {"name": "max_age: 5400 s", "input": {"text": "max_age", "seconds": 5400}, "expected": "last 90 min"},
+    {"name": "max_age: 86400 s", "input": {"text": "max_age", "seconds": 86400}, "expected": "last 24 h"},
+    {"name": "max_age: 129600 s", "input": {"text": "max_age", "seconds": 129600}, "expected": "last 36 h"},
+    {"name": "max_age: 172800 s", "input": {"text": "max_age", "seconds": 172800}, "expected": "last 2 d"},
+    {"name": "max_age: 604800 s", "input": {"text": "max_age", "seconds": 604800}, "expected": "last 7 d"},
+    {"name": "clock: in UTC", "input": {"text": "clock", "time": "2026-12-18T14:32:59.999Z", "utc_offset": "+00:00"}, "expected": "14:32"},
+    {"name": "clock: east", "input": {"text": "clock", "time": "2026-12-18T14:32:00.000Z", "utc_offset": "+02:00"}, "expected": "16:32"},
+    {
+      "name": "clock: west, the day before",
+      "input": {"text": "clock", "time": "2026-12-18T01:05:00.000Z", "utc_offset": "-03:00"},
+      "expected": "22:05"
+    },
+    {"name": "clock: half an hour", "input": {"text": "clock", "time": "2026-12-18T14:32:00.000Z", "utc_offset": "+05:30"}, "expected": "20:02"},
+    {"name": "clock: half an hour west", "input": {"text": "clock", "time": "2026-12-18T14:32:00.000Z", "utc_offset": "-03:30"}, "expected": "11:02"},
+    {"name": "clock: midnight", "input": {"text": "clock", "time": "2026-12-18T00:00:00.000Z", "utc_offset": "+00:00"}, "expected": "00:00"},
+    {"name": "clock: not known", "input": {"text": "clock", "time": null, "utc_offset": "+00:00"}, "expected": ""},
+    {
+      "name": "moment: the same day",
+      "input": {"text": "moment", "time": "2026-12-18T08:05:00.000Z", "now": "2026-12-18T12:00:00.000Z", "utc_offset": "+00:00"},
+      "expected": "08:05"
+    },
+    {
+      "name": "moment: the day before",
+      "input": {"text": "moment", "time": "2026-12-17T23:59:00.000Z", "now": "2026-12-18T12:00:00.000Z", "utc_offset": "+00:00"},
+      "expected": "17 Dec 23:59"
+    },
+    {
+      "name": "moment: another day in UTC, the same here",
+      "input": {"text": "moment", "time": "2026-12-17T23:30:00.000Z", "now": "2026-12-18T12:00:00.000Z", "utc_offset": "+02:00"},
+      "expected": "01:30"
+    },
+    {
+      "name": "moment: the same day in UTC, another here",
+      "input": {"text": "moment", "time": "2026-12-18T01:30:00.000Z", "now": "2026-12-18T12:00:00.000Z", "utc_offset": "-03:00"},
+      "expected": "17 Dec 22:30"
+    },
+    {
+      "name": "moment: another year",
+      "input": {"text": "moment", "time": "2025-01-02T03:04:00.000Z", "now": "2026-12-18T12:00:00.000Z", "utc_offset": "+00:00"},
+      "expected": "2 Jan 03:04"
+    },
+    {
+      "name": "moment: in September",
+      "input": {"text": "moment", "time": "2026-09-07T10:00:00.000Z", "now": "2026-12-18T12:00:00.000Z", "utc_offset": "+00:00"},
+      "expected": "7 Sept 10:00"
+    },
+    {
+      "name": "moment: not known",
+      "input": {"text": "moment", "time": null, "now": "2026-12-18T12:00:00.000Z", "utc_offset": "+00:00"},
+      "expected": ""
+    },
+    {"name": "day: today", "input": {"text": "day", "day": "2026-12-18", "today": "2026-12-18"}, "expected": "Today"},
+    {"name": "day: yesterday", "input": {"text": "day", "day": "2026-12-17", "today": "2026-12-18"}, "expected": "Yesterday"},
+    {"name": "day: yesterday in another year", "input": {"text": "day", "day": "2026-12-31", "today": "2027-01-01"}, "expected": "Yesterday"},
+    {"name": "day: two days ago", "input": {"text": "day", "day": "2026-12-16", "today": "2026-12-18"}, "expected": "Wednesday 16 December"},
+    {"name": "day: a day of one digit", "input": {"text": "day", "day": "2026-09-07", "today": "2026-12-18"}, "expected": "Monday 7 September"},
+    {"name": "day: in another year", "input": {"text": "day", "day": "2025-12-31", "today": "2026-12-18"}, "expected": "Wednesday 31 December 2025"},
+    {"name": "day: tomorrow", "input": {"text": "day", "day": "2026-12-19", "today": "2026-12-18"}, "expected": "Saturday 19 December"},
+    {"name": "state: idle", "input": {"text": "state", "state": "idle"}, "expected": "Idle"},
+    {"name": "state: working", "input": {"text": "state", "state": "working"}, "expected": "Working"},
+    {"name": "state: needs_input", "input": {"text": "state", "state": "needs_input"}, "expected": "Needs input"},
+    {"name": "state: ready", "input": {"text": "state", "state": "ready"}, "expected": "Idle"},
+    {"name": "state: background", "input": {"text": "state", "state": "background"}, "expected": "Background"},
+    {"name": "state: error", "input": {"text": "state", "state": "error"}, "expected": "Error"},
+    {"name": "state: ended", "input": {"text": "state", "state": "ended"}, "expected": "Ended"},
+    {"name": "state: unknown", "input": {"text": "state", "state": "unknown"}, "expected": "Unknown"},
+    {"name": "status: needs_you", "input": {"text": "status", "kind": "needs_you"}, "expected": "Needs you"},
+    {"name": "status: pr_blocked", "input": {"text": "status", "kind": "pr_blocked"}, "expected": "PR blocked"},
+    {"name": "status: ready_to_merge", "input": {"text": "status", "kind": "ready_to_merge"}, "expected": "Ready to merge"},
+    {"name": "status: your_turn", "input": {"text": "status", "kind": "your_turn"}, "expected": "Your turn"},
+    {"name": "status: not_landed", "input": {"text": "status", "kind": "not_landed"}, "expected": "Not landed"},
+    {"name": "status: merged", "input": {"text": "status", "kind": "merged"}, "expected": "Merged"},
+    {"name": "status: waiting", "input": {"text": "status", "kind": "waiting"}, "expected": "Waiting"},
+    {"name": "status: working", "input": {"text": "status", "kind": "working"}, "expected": "Working"},
+    {"name": "status: idle", "input": {"text": "status", "kind": "idle"}, "expected": "Idle"},
+    {"name": "status: ended", "input": {"text": "status", "kind": "ended"}, "expected": "Ended"},
+    {"name": "status: unknown", "input": {"text": "status", "kind": "unknown"}, "expected": "Unknown"},
+    {
+      "name": "reason: checks_failed",
+      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"}},
+      "expected": "#8: a check failed"
+    },
+    {
+      "name": "reason: conflict",
+      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}},
+      "expected": "#8: conflict"
+    },
+    {
+      "name": "reason: changes_requested",
+      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "changes_requested", "pull": "https://github.com/example/shop/pull/8"}},
+      "expected": "#8: changes requested"
+    },
+    {
+      "name": "reason: queue",
+      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "queue", "pull": "https://github.com/example/shop/pull/8"}},
+      "expected": "#8: in the merge queue"
+    },
+    {
+      "name": "reason: checks",
+      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "checks", "pull": "https://github.com/example/shop/pull/8"}},
+      "expected": "#8: waits on its checks"
+    },
+    {
+      "name": "reason: review",
+      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "review", "pull": "https://github.com/example/shop/pull/8"}},
+      "expected": "#8: waits on a review"
+    },
+    {
+      "name": "reason: forge",
+      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "forge", "pull": "https://github.com/example/shop/pull/8"}},
+      "expected": "#8: not known yet whether it can be merged"
+    },
+    {
+      "name": "reason: open",
+      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "open", "pull": "https://github.com/example/shop/pull/8"}},
+      "expected": "#8: open"
+    },
+    {
+      "name": "reason: draft",
+      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}},
+      "expected": "#8: a draft"
+    },
+    {
+      "name": "reason: no_pr",
+      "input": {"text": "reason", "status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}},
+      "expected": "cart: no pull request"
+    },
+    {
+      "name": "reason: not_pushed",
+      "input": {"text": "reason", "status": {"kind": "not_landed", "reason": "not_pushed", "branch": "fix/cart"}},
+      "expected": "fix/cart: not pushed"
+    },
+    {
+      "name": "reason: a merge request of GitLab",
+      "input": {
+        "text": "reason",
+        "status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://gitlab.com/group/shop/-/merge_requests/12"}
+      },
+      "expected": "#12: conflict"
+    },
+    {
+      "name": "reason: without a pull request",
+      "input": {"text": "reason", "status": {"kind": "waiting", "reason": "checks"}},
+      "expected": "waits on its checks"
+    },
+    {
+      "name": "reason: a pull request alone",
+      "input": {"text": "reason", "status": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8"}},
+      "expected": "#8"
+    },
+    {"name": "reason: none", "input": {"text": "reason", "status": {"kind": "idle"}}, "expected": ""},
+    {
+      "name": "badge: a question",
+      "why": "The state says more than \"Needs you\".",
+      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "needs_input", "status": {"kind": "needs_you"}}},
+      "expected": "Needs input"
+    },
+    {
+      "name": "badge: a guessed wait",
+      "input": {
+        "text": "badge",
+        "session": {"id": "claude:s1", "state": "needs_input", "state_confidence": "inferred", "status": {"kind": "needs_you"}}
+      },
+      "expected": "May need you"
+    },
+    {
+      "name": "badge: a certain wait",
+      "input": {
+        "text": "badge",
+        "session": {"id": "claude:s1", "state": "needs_input", "state_confidence": "announced", "status": {"kind": "needs_you"}}
+      },
+      "expected": "Needs input"
+    },
+    {
+      "name": "badge: an error",
+      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "error", "status": {"kind": "needs_you"}}},
+      "expected": "Error"
+    },
+    {
+      "name": "badge: working",
+      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "working", "status": {"kind": "working"}}},
+      "expected": "Working"
+    },
+    {
+      "name": "badge: in the background",
+      "why": "The state says more than \"Working\".",
+      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "background", "subagents": 1, "status": {"kind": "working"}}},
+      "expected": "Background"
+    },
+    {
+      "name": "badge: waiting on CI",
+      "input": {
+        "text": "badge",
+        "session": {"id": "claude:s1", "state": "background", "wait_pr": "ci", "status": {"kind": "waiting", "reason": "checks"}}
+      },
+      "expected": "Waiting"
+    },
+    {
+      "name": "badge: a finished turn",
+      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "ready", "status": {"kind": "idle"}}},
+      "expected": "Idle"
+    },
+    {
+      "name": "badge: a blocked pull request",
+      "input": {
+        "text": "badge",
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}
+        }
+      },
+      "expected": "PR blocked"
+    },
+    {
+      "name": "badge: a guess that is over",
+      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "working", "state_confidence": "inferred", "status": {"kind": "working"}}},
+      "expected": "Working"
+    },
+    {"name": "badge: nothing known", "input": {"text": "badge", "session": {"id": "claude:s1", "state": "dreaming"}}, "expected": "Unknown"},
+    {"name": "background: nothing", "input": {"text": "background", "subagents": 0, "wait_pr": "", "background": false}, "expected": ""},
+    {
+      "name": "background: one subagent",
+      "input": {"text": "background", "subagents": 1, "wait_pr": "", "background": false},
+      "expected": "1 subagent"
+    },
+    {
+      "name": "background: three subagents",
+      "input": {"text": "background", "subagents": 3, "wait_pr": "", "background": false},
+      "expected": "3 subagents"
+    },
+    {
+      "name": "background: a task of its own",
+      "input": {"text": "background", "subagents": 0, "wait_pr": "", "background": true},
+      "expected": "a background task"
+    },
+    {
+      "name": "background: a wait on CI",
+      "input": {"text": "background", "subagents": 0, "wait_pr": "ci", "background": false},
+      "expected": "waits on CI"
+    },
+    {
+      "name": "background: a wait on a run of CI",
+      "input": {"text": "background", "subagents": 0, "wait_pr": "run", "background": false},
+      "expected": "waits on CI"
+    },
+    {
+      "name": "background: a wait on CI of a pull request",
+      "input": {"text": "background", "subagents": 0, "wait_pr": "https://github.com/example/shop/pull/8", "background": false},
+      "expected": "waits on CI of #8"
+    },
+    {
+      "name": "background: all of it",
+      "input": {"text": "background", "subagents": 2, "wait_pr": "https://github.com/example/shop/pull/8", "background": true},
+      "expected": "2 subagents, a background task, waits on CI of #8"
+    },
+    {"name": "agent: claude", "input": {"text": "agent", "agent": "claude"}, "expected": "Claude Code"},
+    {"name": "agent: gemini", "input": {"text": "agent", "agent": "gemini"}, "expected": "Gemini CLI"},
+    {"name": "agent: codex", "input": {"text": "agent", "agent": "codex"}, "expected": "Codex"},
+    {"name": "agent: antigravity", "input": {"text": "agent", "agent": "antigravity"}, "expected": "Antigravity"},
+    {"name": "agent: new-agent", "input": {"text": "agent", "agent": "new-agent"}, "expected": "New-agent"},
+    {"name": "app: claude", "input": {"text": "app", "agent": "claude"}, "expected": "Claude"},
+    {"name": "app: codex", "input": {"text": "app", "agent": "codex"}, "expected": "Codex"},
+    {"name": "activity: a start", "input": {"text": "activity", "entry": {"kind": "start"}}, "expected": "Started"},
+    {
+      "name": "activity: a session that goes on",
+      "input": {"text": "activity", "entry": {"kind": "start", "detail": "resume"}},
+      "expected": "Resumed"
+    },
+    {
+      "name": "activity: a start after a clear",
+      "input": {"text": "activity", "entry": {"kind": "start", "detail": "clear"}},
+      "expected": "Started after a clear"
+    },
+    {"name": "activity: the end", "input": {"text": "activity", "entry": {"kind": "end", "state": "ended"}}, "expected": "Ended"},
+    {
+      "name": "activity: possibly stuck",
+      "input": {"text": "activity", "entry": {"kind": "stuck", "state": "working"}},
+      "expected": "Possibly stuck"
+    },
+    {
+      "name": "activity: a summary",
+      "input": {"text": "activity", "entry": {"kind": "summary", "summary_source": "auto"}},
+      "expected": "Summary"
+    },
+    {
+      "name": "activity: a summary on request",
+      "input": {"text": "activity", "entry": {"kind": "summary", "summary_source": "manual"}},
+      "expected": "Summary, on request"
+    },
+    {
+      "name": "activity: a notice",
+      "input": {"text": "activity", "entry": {"kind": "notice", "detail": "needs_input"}},
+      "expected": "Notified: needs input"
+    },
+    {
+      "name": "activity: a notice of a failed check",
+      "input": {"text": "activity", "entry": {"kind": "notice", "detail": "ci_failed"}},
+      "expected": "Notified: CI failed"
+    },
+    {
+      "name": "activity: a notice of another kind",
+      "input": {"text": "activity", "entry": {"kind": "notice", "detail": "something_new"}},
+      "expected": "Notified"
+    },
+    {
+      "name": "activity: a change says what was before",
+      "input": {"text": "activity", "entry": {"kind": "state", "state": "working", "from": "needs_input"}},
+      "expected": "was needs input"
+    },
+    {
+      "name": "activity: a change with a reason says that",
+      "input": {"text": "activity", "entry": {"kind": "state", "state": "background", "from": "working", "subagents": 2}},
+      "expected": "2 subagents"
+    },
+    {
+      "name": "activity: the first state",
+      "input": {"text": "activity", "entry": {"kind": "state", "state": "working"}},
+      "expected": ""
+    },
+    {
+      "name": "activity reason: none",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "working", "from": "idle"}},
+      "expected": ""
+    },
+    {
+      "name": "activity reason: what goes on",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "background", "from": "working", "wait_pr": "ci"}},
+      "expected": "waits on CI"
+    },
+    {
+      "name": "activity reason: it gave up waiting",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "cap"}},
+      "expected": "gave up waiting on CI"
+    },
+    {
+      "name": "activity reason: merged",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "merged"}},
+      "expected": "the wait on CI is over: merged"
+    },
+    {
+      "name": "activity reason: closed",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "closed"}},
+      "expected": "the wait on CI is over: closed"
+    },
+    {
+      "name": "activity reason: failed",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "failed"}},
+      "expected": "the wait on CI is over: a check failed"
+    },
+    {
+      "name": "activity reason: a conflict",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "conflict"}},
+      "expected": "the wait on CI is over: a conflict"
+    },
+    {
+      "name": "activity reason: requested changes",
+      "input": {
+        "text": "activity_reason",
+        "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "changes_requested"}
+      },
+      "expected": "the wait on CI is over: changes requested"
+    },
+    {
+      "name": "activity reason: quiet",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "quiet"}},
+      "expected": "its work in the background went quiet"
+    },
+    {
+      "name": "activity reason: a guess that became certain",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "needs_input", "from": "needs_input"}},
+      "expected": "it says so now"
+    },
+    {
+      "name": "activity reason: it moves again",
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "working", "from": "working"}},
+      "expected": "going on"
+    },
+    {
+      "name": "notice: needs_input",
+      "input": {"text": "notice", "kind": "needs_input"},
+      "expected": "Needs input"
+    },
+    {
+      "name": "notice: may_need_input",
+      "input": {"text": "notice", "kind": "may_need_input"},
+      "expected": "May need input"
+    },
+    {
+      "name": "notice: error",
+      "input": {"text": "notice", "kind": "error"},
+      "expected": "Error"
+    },
+    {
+      "name": "notice: stuck",
+      "input": {"text": "notice", "kind": "stuck"},
+      "expected": "Possibly stuck"
+    },
+    {
+      "name": "notice: ci_failed",
+      "input": {"text": "notice", "kind": "ci_failed"},
+      "expected": "CI failed"
+    },
+    {
+      "name": "notice: pr_merged",
+      "input": {"text": "notice", "kind": "pr_merged"},
+      "expected": "Merged"
+    },
+    {
+      "name": "notice: pr_blocked",
+      "input": {"text": "notice", "kind": "pr_blocked"},
+      "expected": "PR blocked"
+    },
+    {
+      "name": "notice: ready_to_merge",
+      "input": {"text": "notice", "kind": "ready_to_merge"},
+      "expected": "Ready to merge"
+    },
+    {
+      "name": "notice: all_merged",
+      "input": {"text": "notice", "kind": "all_merged"},
+      "expected": "All merged"
+    },
+    {
+      "name": "notice: not_landed",
+      "input": {"text": "notice", "kind": "not_landed"},
+      "expected": "Not landed"
+    },
+    {
+      "name": "notice: from_the_future",
+      "input": {"text": "notice", "kind": "from_the_future"},
+      "expected": "Notified"
+    },
+    {
+      "name": "asked: a question",
+      "input": {"text": "asked", "reason": "question", "question": "Which one?"},
+      "expected": "Which one?"
+    },
+    {
+      "name": "asked: a plan",
+      "input": {"text": "asked", "reason": "plan", "question": ""},
+      "expected": "Plan to approve"
+    },
+    {
+      "name": "asked: a plan with a question",
+      "input": {"text": "asked", "reason": "plan", "question": "Go on?"},
+      "expected": "Go on?"
+    },
+    {
+      "name": "asked: something else",
+      "input": {"text": "asked", "reason": "approval", "question": ""},
+      "expected": ""
+    },
+    {"name": "counted: the default", "input": {"text": "counted", "count": {}}, "expected": "Working,"},
+    {"name": "counted: and waiting", "input": {"text": "counted", "count": {"waiting": true}}, "expected": "Working and waiting for my answer, a wait for 30 min at most,"},
+    {"name": "counted: a wait without a limit", "input": {"text": "counted", "count": {"waiting": true, "longest_wait_seconds": 0}}, "expected": "Working and waiting for my answer,"},
+    {"name": "counted: not the background", "input": {"text": "counted", "count": {"background": false, "longest_wait_seconds": 600}}, "expected": "Working, not while only subagents or its own tasks run,"},
+    {"name": "counted: all that it can say", "input": {"text": "counted", "count": {"waiting": true, "background": false, "longest_wait_seconds": 5400}}, "expected": "Working and waiting for my answer, a wait for 1 h 30 min at most, not while only subagents or its own tasks run,"}
+  ]
+}

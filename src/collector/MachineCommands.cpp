@@ -5,6 +5,8 @@
 #include "platform/core/LineReader.h"
 #include "protocol/Json.h"
 #include "protocol/Machine.h"
+#include "qrcode/QrCode.h"
+#include "secure/PairingLink.h"
 
 #include <QDateTime>
 #include <QEventLoop>
@@ -68,6 +70,9 @@ public:
         printLine(u"Open for pairing for five minutes. On the other machine, choose \"Connect to a "
                   "collector\" in the menu of its collector or in High Raven, or run: "
                   "highraven-collector connect"_s);
+        const QStringList code = pairingCodeLines(m_link, terminalColumns());
+        if (!code.isEmpty())
+            printTerminalLines(code);
         m_poll.start();
         m_loop.exec();
         return *m_code;
@@ -93,6 +98,7 @@ private:
     void take(const PairingState &state)
     {
         const PairingState::Request &request = state.request;
+        m_link = state.link;
         if (request.id != m_shown.id) {
             if (!m_shown.id.isEmpty() && request.id.isEmpty() && state.isOpen)
                 printLine(u"\"%1\" has left."_s.arg(m_shown.machine));
@@ -100,8 +106,12 @@ private:
             m_numbersMatch = false;
             if (!request.id.isEmpty()) {
                 m_machine = request.machine;
-                printLine(u"\"%1\" wants to connect. Its number must be: %2"_s.arg(request.machine,
-                                                                                   request.number));
+                m_isViewer = request.isViewer;
+                printLine((m_isViewer
+                               ? u"\"%1\", a phone or tablet, wants to connect as a viewer. Its "
+                                 "number must be: %2"_s
+                               : u"\"%1\" wants to connect. Its number must be: %2"_s)
+                              .arg(request.machine, request.number));
                 printLine(u"Does it show the same number? (y/n)"_s);
                 m_input.ask();
             }
@@ -109,9 +119,11 @@ private:
         if (state.isOpen || !request.id.isEmpty())
             return;
         if (state.whyClosed == "paired"_L1) {
-            printLine(
-                u"\"%1\" is paired. It sees every session, and gets the tokens for GitHub and "
-                "GitLab."_s.arg(m_machine));
+            printLine((m_isViewer ? u"\"%1\" is paired. It sees every session, can archive one and "
+                                    "set its category, and gets the tokens for GitHub and GitLab."_s
+                                  : u"\"%1\" is paired. It sees every session, and gets the tokens "
+                                    "for GitHub and GitLab."_s)
+                          .arg(m_machine));
             end(0);
         } else {
             end(failed(closedBecause(state.whyClosed)));
@@ -178,8 +190,10 @@ private:
     QEventLoop m_loop;
     std::optional<int> m_code;
     PairingState::Request m_shown;
+    QString m_link;              // for a phone or tablet
     bool m_numbersMatch = false; // and now it asks whether it may be a secondary
-    QString m_machine;
+    QString m_machine;           // the last one that asked, and whether it is a viewer
+    bool m_isViewer = false;
     bool m_isAsking = false;
 };
 
@@ -215,6 +229,30 @@ std::optional<Machine> machineNamed(const QList<Machine> &machines, const QStrin
 
 } // namespace
 
+QStringList pairingCodeLines(const QString &link, std::optional<int> columns)
+{
+    if (!columns)
+        return {};
+    const auto place = PairingLink::fromString(link);
+    if (!place) {
+        return {u"There is no code for a phone or tablet to scan, as the collector knows no "
+                "address that one could reach. If it has one, type it there."_s};
+    }
+    const auto code = QrCode::of(link.toUtf8());
+    if (code && code->fullSize() <= *columns) {
+        return QStringList{u"The High Raven app of a phone or tablet scans this code instead:"_s} +
+               code->terminalLines();
+    }
+    QStringList addresses;
+    for (const QHostAddress &host : place->hosts)
+        addresses.append(host.toString());
+    return {u"The code for a phone or tablet does not fit into this window. Make it %1 columns "
+            "wide and run the command again, or type the address there: %2, port %3"_s
+                .arg(code ? code->fullSize() : 0)
+                .arg(addresses.join(u" or "_s))
+                .arg(place->port)};
+}
+
 int pairAMachine(const AppPaths &paths)
 {
     return PairingTalk(paths).run();
@@ -246,9 +284,11 @@ int printMachines(const AppPaths &paths)
                 QDateTime::fromStdTimePoint(machine.tookPlaceAt)
                     .toLocalTime()
                     .toString(u"yyyy-MM-dd"_s));
-        printLine(u"%1  %2%3, %4%5"_s.arg(machine.id, 3)
-                      .arg(machine.name, machine.isLocal ? u" (this computer)"_s : QString(), heard,
-                           secondary));
+        const QString which = machine.isLocal    ? u" (this computer)"_s
+                              : machine.isViewer ? u" (a viewer)"_s
+                                                 : QString();
+        printLine(
+            u"%1  %2%3, %4%5"_s.arg(machine.id, 3).arg(machine.name, which, heard, secondary));
     }
     return 0;
 }

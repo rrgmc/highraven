@@ -1,0 +1,2 @@
+- A session that waits on a question shows the names of the answers to choose from, in its row, its tooltip and its details, and says when it asks several questions at once.
+- A session with a plan for you to approve says "Plan to approve", in the lists and in the notification.

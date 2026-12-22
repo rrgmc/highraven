@@ -10,6 +10,7 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonArray>
 
 #include <algorithm>
 
@@ -60,10 +61,13 @@ QString callId(const ToolCall &call)
 
 Needs question(const ToolCall &call)
 {
+    const QJsonArray questions = call.input.value("questions"_L1).toArray();
     return {.reason = u"question"_s,
             .message = codexQuestion(call),
             .tool = call.tool,
-            .subagentId = {}};
+            .subagentId = {},
+            .options = optionNames(questions.at(0)["options"_L1]),
+            .questions = static_cast<int>(questions.size())};
 }
 
 // The sessions of the terminal are in a background process that all terminals share. It outlives
@@ -243,8 +247,11 @@ std::optional<AgentEvent> readCodexEvent(const HandOver &handOver)
         read.check.expect(Reading::Question, !event.needs->message.isEmpty(),
                           u"%1 has no questions[0].question"_s.arg(call.tool));
         event.needs->subagentId = event.subagentId;
-        if (call.tool == kCodexAsks && ofSession)
+        if (call.tool == kCodexAsks && ofSession) {
             read.question = event.needs->message;
+            read.options = event.needs->options;
+            read.questions = event.needs->questions;
+        }
         break;
     case EventType::ToolEnd:
         if (call.tool == kCodexAsks)

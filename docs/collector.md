@@ -8,13 +8,13 @@ SQLite, in the collector's data folder. Times are stored so that they sort as te
 
 | Table | What |
 |---|---|
-| `machines` | name, the hashes of its [two tokens](protocol.md#tokens), whether it is the collector's own, when paired, last heard from and removed. A removed one keeps its row, so that it can be told so. Also whether its collector asks to be, or may be, [a secondary](protocol.md#a-secondarys-token), with the hash of that token and of the last one taken back, and the name and fingerprint that its collector [named](protocol.md#what-the-old-primary-prepares) |
+| `machines` | the paired machines and [viewers](protocol.md#a-viewers-token): which of the two it is, its name, the hashes of a machine's [two tokens](protocol.md#tokens) or of a viewer's one, whether it is the collector's own, when paired, last heard from and removed. A removed one keeps its row, so that it can be told so. Also whether its collector asks to be, or may be, [a secondary](protocol.md#a-secondarys-token), with the hash of that token and of the last one taken back, and the name and fingerprint that its collector [named](protocol.md#what-the-old-primary-prepares) |
 | `primary_machines` | on a secondary, its primary's machines as [it gave them](protocol.md#what-the-old-primary-prepares) last: names, the hashes of their tokens, which may be secondaries, and their collectors |
 | `events` | the log: each event as it came, with its ID, session and time |
 | `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it. Also [the marks](protocol.md#marks) made by hand, each with its time: the archive by hand apart from `archived`, which the clocks change too, and when the category was given; the number of their last change, for `GET /marks`; and, on a secondary, which of them the primary has not taken yet, which a secondary made the primary forgets. Whether an event of the session came with the token of another computer than the collector's own, as a secondary [never sends or takes](one-app.md#a-secondary-for-other-computers) the marks of those |
 | `categories`, `project_categories` | my labels, and the projects' defaults |
 | `account_names` | my name for each account, by its ID |
-| `notices` | what was notified; IDs never used again |
+| `notices` | what was notified; IDs never used again. Also whether [phones get it](#phones-only-when-away): yes, not decided yet, or held back |
 | `told_waits` | the waits of a session that were notified, or count as such, with the time each began |
 | `settings` | where the log starts, which kinds of notice were on at the last start, the number of the last change of marks, and on a secondary the `since` of its next `GET /marks`. Also the revision of the lists of successors and of machines, and on a secondary the revision and the primary of the list that it keeps |
 | `pulls`, `commit_checks`, `branch_pulls`, `check_durations`, `forge_repos`, `forge_notices` (M8) | what GitHub and GitLab said |
@@ -124,10 +124,10 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 - **Never:** archived and stale sessions, and those known only from a summary.
 - **A restart repeats nothing:** what notified is stored with the session. A kind that is turned on, or that an upgrade adds, counts what is already waiting as notified. So does bringing a session back from the archive by hand.
 - A notice is also an entry of the activity feed and of the session's history, with its kind and its question. The Notifications panel shows these entries alone, for as long as the log is kept.
-- Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "pr_blocked": true, "ready_to_merge": true, "all_merged": true, "not_landed": false, "after": "1m", "computers": "in_use"}`, which shows the defaults.
+- Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "pr_blocked": true, "ready_to_merge": true, "all_merged": true, "not_landed": false, "after": "1m", "computers": "in_use", "phones": "always", "away_after": "5m"}`, which shows the defaults.
 - The same question asked again after an answer is a new wait, and notifies again.
 
-A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one or the status that it tells of, and the ID of the event that began the wait. The notice is sent as these separate fields, never as finished text, so that each machine can show it [in its own style](design.md#notifications). The simple style reads:
+A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one, the reason of the wait (`plan` reads "Plan to approve"), or the status that it tells of, and the ID of the event that began the wait. The notice is sent as these separate fields, never as finished text, so that each machine can show it [in its own style](design.md#notifications). The simple style reads:
 
 > **Needs input: Fix the tray icon**
 > Should I merge it? (example/shop, laptop)
@@ -146,9 +146,32 @@ The choice is made when there is a notice, so no computer reports all the time w
 - **A claim that comes later gets no,** such as one from a computer that was asleep.
 - **Unless nobody has won:** when the winner does not come for its answer within a second, the next computer that asks shows it.
 - **Better twice than never.** Without an answer in time, the UI shows the notice. So after a restart of the collector, which forgets the claims, two computers can show the same one.
+- **A phone or tablet never is it.** [A viewer](protocol.md#a-viewers-token) cannot claim, so it shows every notice that it gets. Which ones it gets is [a setting](#phones-only-when-away).
 - The claims are in memory only: the last 200 notices, for 15 minutes. The times are dropped when it is decided, and are never stored or logged.
 
 The collector chooses among the computers that follow it. Computers that follow different collectors each show the notice.
+
+### Phones only when away
+
+`"phones"` in `notify`, for the [viewers](protocol.md#a-viewers-token) and [ntfy](#ntfy) together: `"always"`, the default, or `"away"`. In the settings it is **Send it to phones and ntfy**, on the page **Notifications**.
+
+With `away`, a notice goes to them only when no computer was used in the last **5 minutes** (`"away_after"`). The collector learns that from the claims that the computers send for the notice anyway (above), so they report nothing more than before, and nothing changes for them: they hear of the notice at once, and are answered as ever. With `always` the claims have no say, and phones get each notice at once.
+
+- **It waits as long as the computers do,** 1.5 s from the first claim, and then sends when the latest input is older than the limit.
+- **With no claim within 5 s it sends:** no computer is on, or none follows this collector. It also sends when no computer can tell when it was used. When one of several can tell, that one counts. Better twice than never.
+- **It looks once.** Whoever leaves the desk just after a notice does not get it on the phone. A claim that comes too late changes nothing.
+- **What was held back is marked so** in the database, for good: no viewer that connects later gets it, whatever the setting is then. It is in the feed and in the session's history as any other notice.
+- **Phones get the notices in the order of their IDs.** A later one waits for an earlier one that is not decided, at most 6.5 s, and so does [a viewer's stream](protocol.md#the-live-stream), which goes on with everything else.
+- **A restart before the decision sends it,** to ntfy too, if it is of the last hour. So does turning the setting off. A new `away_after` counts for what is not decided yet, and a new address of ntfy gets it.
+- When the database fails, the decision stays as it was made, and is stored once the database works again.
+- The waits go by a clock that a change of the system's time does not move.
+
+What it cannot see:
+
+- A computer whose notifications are off, or that shows every notice [whether or not it is in use](design.md#notifications), sends no claim, so its user counts as away.
+- So does the user of a computer that follows another collector. A [secondary](one-app.md#what-is-copied) has this setting from its primary, and decides for the viewers paired with it, by the claims that it gets itself. While its computers follow the primary it gets none, so its viewers get every notice, 5 s later.
+
+It needs `"computers": "in_use"`, the default, as there are no claims without it. With `"all"`, `away` is refused, at the start and by [the API](protocol.md#settings), and the message says why. The settings window offers it only with **the computer I use**.
 
 ### ntfy
 
@@ -157,6 +180,8 @@ For the phone. Off until an address is set, and meant for a server of my own on 
 - Set in `config.json`: `"ntfy": {"address": "http://ntfy.example/topic", "token": "…"}`. The token may be left out. With an empty address the token stays for later, and nothing is sent.
 - Publish as JSON to the server's root, with the topic in the body, so titles need no header encoding. No redirect is followed, and no proxy used.
 - The priority is high for needs input, but not for a guess. The question is never sent.
+- While a viewer (a phone or tablet with [the app](mobile.md)) is paired with this collector, a notice about a session has `click`, which a tap on the notification opens: `highraven:session/<id>`, with the session's ID as [the API](protocol.md#api) has it, percent-encoded but for its `:`. With no viewer paired there is no `click`, and a tap opens ntfy: without the app, nothing would open the link. It counts from the next notice after pairing or removing one. A phone that gets ntfy but has no app also gets the link while another is paired.
+- With [`"phones": "away"`](#phones-only-when-away) it gets only what is sent while no computer is in use.
 - A failed post is logged and dropped. One goes out at a time, with 10 s each.
 - Only the primary sends. A [secondary](one-app.md#what-is-copied) keeps an address of its own, which can be changed, and sends nothing, as both would send and its server is usually on the home network.
 
@@ -266,7 +291,7 @@ So that a machine whose address changes is still found. Watchers and the UI send
 - One that listens on loopback only answers only this machine, as a secondary does while its switch [for other computers](one-app.md#a-secondary-for-other-computers) is off. One that listens on a single address answers only the subnet of that address, and one on an IPv6 address only cannot be discovered.
 - The name and `pairing` are for the list a new machine picks from. An answer with a name that could mislead, such as one with control characters or over 64 characters, is ignored.
 - The answer holds no secret. The fingerprint says who it claims to be, and the HTTPS connection proves it. So a false answer costs one failed connection.
-- Only when the last address fails, and at most once a minute while nothing answers.
+- Only when the last address fails. Again after 5 s, as an answer can be lost, then after twice as long each time, down to once a minute while nothing answers.
 - Broadcasts do not cross subnets or Tailscale. For those, the address is set by hand.
 - Not mDNS: Windows has a responder of its own on that port, and a second one is fragile.
 - The collector's machine needs an inbound rule for its UDP and TCP ports, on private networks only. The others need none.
@@ -301,7 +326,7 @@ So that a machine whose address changes is still found. Watchers and the UI send
   - A collector that the app does not run, as a service, in a container or on a server, has only the file, which it reads when it starts, its commands, and the UI for the tokens and the names of accounts.
 - A file that others can read is made private at the next start, with a warning when it holds a token. The collector does not start when that fails.
 - `highraven-collector run storing` serves until it is stopped, `stop storing` stops the running one, and `status storing` says whether it runs, where, and which version. Without the last word they are about the watcher too, [where there is one](one-app.md#the-two-parts). `role` says whether this computer stores the board, and `role primary` or `role off` sets it, for the next start. The app starts it as its role says.
-- `highraven-collector pair` opens it for pairing, shows the number of the machine that asks, and takes a yes or no. Ctrl+C closes it. `machines` lists the paired ones, and `machines remove <number or name>` revokes one. For a machine that asks, the question whether it may work as a secondary comes after the number. `machines allow-secondary <number or name>` lets a paired one work as [a secondary](protocol.md#a-secondarys-token) where there is no screen, and `machines deny-secondary <number or name>` takes that back. `step-down <number or name> [secondary|off|refuse]` answers a secondary that asks this collector to [step down](protocol.md#stepping-down) for it. All of them ask the running collector.
+- `highraven-collector pair` opens it for pairing, draws [the QR code for a phone or tablet](protocol.md#the-pairing-link) when it writes to a terminal that is wide enough, shows the number of the machine that asks, and takes a yes or no. Ctrl+C closes it. `machines` lists the paired ones, with "(a viewer)" at [a phone or tablet](protocol.md#a-viewers-token), and `machines remove <number or name>` revokes one. For a machine that asks, the question whether it may work as a secondary comes after the number. `machines allow-secondary <number or name>` lets a paired one work as [a secondary](protocol.md#a-secondarys-token) where there is no screen, and `machines deny-secondary <number or name>` takes that back. `step-down <number or name> [secondary|off|refuse]` answers a secondary that asks this collector to [step down](protocol.md#stepping-down) for it. All of them ask the running collector.
 - `highraven-collector categories` lists [the categories](#categories) in their order. `categories add <name> [<#rrggbb>]`, `rename <name> <new name>`, `colour <name> <#rrggbb>`, `move <name> <place>` and `remove <name>` change them, and list them again.
 - `highraven-collector service <command>` is for [the Windows service](#the-windows-service), which the commands above do not reach.
 

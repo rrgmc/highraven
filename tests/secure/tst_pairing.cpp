@@ -26,6 +26,7 @@ private slots:
     void makesTheSameNumberForTheSameValues();
     void everythingChangesTheNumber();
     void pairs();
+    void givesAViewerOneToken();
     void givesTheTokensAgain();
     void givesNoTokensBeforeAllow();
     void givesNoTokensWithoutTheProof();
@@ -204,6 +205,62 @@ void PairingTest::pairs()
     QVERIFY(m_stored.first().uiToken.matches(tokens->ui));
     QVERIFY(!m_stored.first().uiToken.matches(tokens->watcher));
     QVERIFY(!m_collector->request(m_now)); // the user has nothing left to do
+}
+
+// docs/protocol.md, "A viewer's token": the same number and the same two yeses.
+void PairingTest::givesAViewerOneToken()
+{
+    MachinePairing phone(QStringLiteral("phone"), m_random);
+    phone.setAsksSecondary(true); // which means nothing to a viewer
+    QJsonObject start = phone.start();
+    start.insert(QStringLiteral("kind"), QStringLiteral("viewer"));
+    const Answer started = send(start);
+    QCOMPARE(started.status, 200);
+    QCOMPARE(send(*phone.reveal(started.body, m_key)).status, 200);
+    const auto request = m_collector->request(m_now);
+    QVERIFY(request);
+    QVERIFY(request->isViewer && !request->asksSecondary);
+    QCOMPARE(request->number, phone.number());
+    QCOMPARE(send(phone.collect()).status, 409);
+    QVERIFY(m_collector->allow(request->id, m_now, true));
+    const Answer collected = send(phone.collect());
+    QCOMPARE(collected.status, 200);
+    QCOMPARE(collected.body.keys(), QStringList{QStringLiteral("viewer_token")});
+    const QByteArray token =
+        collected.body.value(QStringLiteral("viewer_token")).toString().toLatin1();
+    QCOMPARE(kindOfToken(token), TokenKind::Viewer);
+    QCOMPARE(m_stored.size(), 1);
+    QVERIFY(m_stored.first().isViewer() && !m_stored.first().isLocal);
+    QVERIFY(m_stored.first().viewerToken.matches(token));
+    QVERIFY(m_stored.first().watcherToken.isNull() && m_stored.first().uiToken.isNull() &&
+            m_stored.first().collectorToken.isNull());
+    QCOMPARE(send(phone.collect()).body, collected.body);
+    QCOMPARE(m_stored.size(), 1);
+    // A computer takes it for nothing.
+    QVERIFY(!MachinePairing::tokensIn(collected.body));
+
+    // Another kind is refused, and uses up no try. With the secret of this computer, so is this
+    // one.
+    m_collector->open(m_now);
+    MachinePairing other(QStringLiteral("other"), m_random);
+    start = other.start();
+    start.insert(QStringLiteral("kind"), QStringLiteral("watch"));
+    for (int i = 0; i < CollectorPairing::kTries + 1; ++i) {
+        const Answer refused = send(start);
+        QCOMPARE(refused.status, 400);
+        QCOMPARE(error(refused), QStringLiteral("unknown_kind"));
+    }
+    QVERIFY(m_collector->isOpen(m_now));
+    const QByteArray secret = m_random(32);
+    m_collector->setLocalSecret(secret);
+    const Answer local = m_collector->handle({{QStringLiteral("step"), QStringLiteral("local")},
+                                              {QStringLiteral("version"), kPairingVersion},
+                                              {QStringLiteral("name"), QStringLiteral("phone")},
+                                              {QStringLiteral("kind"), QStringLiteral("viewer")},
+                                              {QStringLiteral("secret"), toHex(secret)}},
+                                             true, m_now);
+    QCOMPARE(error(local), QStringLiteral("unknown_kind"));
+    QCOMPARE(m_stored.size(), 1);
 }
 
 void PairingTest::givesTheTokensAgain()

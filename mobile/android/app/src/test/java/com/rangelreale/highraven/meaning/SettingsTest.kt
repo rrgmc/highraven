@@ -1,0 +1,133 @@
+package com.rangelreale.highraven.meaning
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Test
+
+/** What is written back of a view's settings. */
+class SettingsTest {
+    private fun json(text: String) = checkNotNull(jsonObjectOf(text))
+
+    @Test
+    fun whatIsNotKnownIsKept() {
+        val stored = json(
+            """
+            {"filter": {"mood": {"include": ["calm"]}, "state": {"exclude": ["ended"]}, "max_age_seconds": 60},
+             "group": ["project"], "order": "title", "reversed": true, "collapsed": ["project=shop"], "size": {"rows": 3}}
+            """,
+        )
+        val settings = SessionListSettings.fromJson(stored)
+        assertEquals(stored + json(DEFAULT_SWITCHES), settings.toJson().toMap())
+
+        // Also when what is known changes, or says nothing any more.
+        val changed = settings.copy(
+            filter = SessionFilter(project = SessionFilter.Field(include = listOf("shop"))),
+            reversed = false,
+            collapsed = emptyList(),
+            ended = false,
+        )
+        assertEquals(
+            json(
+                """
+                {"filter": {"mood": {"include": ["calm"]}, "project": {"include": ["shop"]}}, "group": ["project"],
+                 "order": "title", "size": {"rows": 3}, "tasks": true, "summaries": true, "repositories": true,
+                 "ended": false, "archived": false}
+                """,
+            ),
+            changed.toJson(),
+        )
+    }
+
+    /** Folding a group must not take from the view what a newer version put there. */
+    @Test
+    fun groupsAndOrdersOfANewerVersionAreKeptUntilTheyAreChanged() {
+        val stored = json("""{"group": ["mood", "project"], "order": "luck"}""")
+        val settings = SessionListSettings.fromJson(stored)
+        assertEquals(listOf(GroupLevel.Project) to SessionOrder.NeedsInput, settings.group to settings.order)
+        val folded = settings.withCollapsed("project=a", true).toJson()
+        assertEquals(stored["group"] to stored["order"], folded["group"] to folded["order"])
+        val changed = settings.copy(group = listOf(GroupLevel.Machine), order = SessionOrder.Title).toJson()
+        assertEquals(json("""{"group": ["machine"], "order": "title"}""").toMap(), changed.filterKeys { it == "group" || it == "order" })
+    }
+
+    @Test
+    fun anEmptyFilterIsLeftOut() {
+        val settings = SessionListSettings.fromJson(json("""{"filter": {"state": {"include": ["idle"]}}}"""))
+        assertFalse("filter" in settings.copy(filter = SessionFilter()).toJson())
+    }
+
+    @Test
+    fun collapsedAndPinnedGroupsAreKeptOnceAndNotForEver() {
+        var settings = SessionListSettings().withPinned("project=a", true).withCollapsed("project=a", true)
+        settings = settings.withCollapsed("project=b", true).withCollapsed("project=a", true)
+        assertEquals(listOf("project=b", "project=a"), settings.collapsed)
+        settings = settings.withCollapsed("project=b", false).withPinned("project=a", false)
+        assertEquals(listOf("project=a") to emptyList<String>(), settings.collapsed to settings.pinned)
+        repeat(300) { settings = settings.withCollapsed("project=$it", true) }
+        assertEquals(200, settings.collapsed.size)
+        assertEquals("project=299", settings.collapsed.last())
+    }
+
+    @Test
+    fun viewsOfAnotherTypeAreKept() {
+        val stored = json(
+            """
+            {"version": 1, "chosen": "b", "views": [
+              {"id": "a", "name": "By project", "type": "sessions", "settings": {"group": ["project"]}},
+              {"id": "b", "name": "Weather", "type": "weather", "colour": "blue", "settings": {"days": [1, 2]}},
+              {"id": "c", "name": "Odd", "type": "odd", "settings": [1]}
+            ]}
+            """,
+        )
+        val views = Views.fromJson(stored)
+        assertEquals(listOf("sessions", "weather", "odd"), views.views.map { it.type })
+        assertEquals(stored, views.toJson())
+
+        val renamed = views.copy(views = views.views.map { if (it.id == "b") it.copy(name = "Rain") else it })
+        assertEquals(
+            json("""{"id": "b", "name": "Rain", "type": "weather", "colour": "blue", "settings": {"days": [1, 2]}}"""),
+            renamed.toJson().objects("views")[1],
+        )
+        assertEquals(listOf(GroupLevel.Project), SessionListSettings.fromJson(views.views[0].settings).group)
+    }
+
+    private fun views(vararg names: String) = Views(names.map { View(it.lowercase(), it, View.SESSIONS) })
+    private val Views.names get() = views.map { it.name }
+
+    @Test
+    fun viewsMoveOnlyWithinTheirRow() {
+        val views = views("A", "B", "C")
+        assertEquals(listOf("B", "A", "C"), views.moved("b", -1).names)
+        assertEquals(listOf("A", "C", "B"), views.moved("b", 1).names)
+        assertEquals(listOf("A", "B", "C"), views.moved("a", -1).names)
+        assertEquals(listOf("A", "B", "C"), views.moved("c", 1).names)
+        assertEquals(views, views.moved("gone", 1))
+    }
+
+    @Test
+    fun aCopyStandsBesideItsViewWithAllThatItHas() {
+        val stored = json("""{"id": "a", "name": "Mine", "type": "weather", "colour": "blue", "settings": {"days": [1]}}""")
+        val views = Views(listOf(View.fromJson(stored), View("b", "Other", View.SESSIONS))).duplicated("a", "new")
+        assertEquals(listOf("Mine", "Mine 2", "Other"), views.names)
+        assertEquals(
+            json("""{"id": "new", "name": "Mine 2", "type": "weather", "colour": "blue", "settings": {"days": [1]}}"""),
+            views.views[1].toJson(),
+        )
+        assertEquals("Mine 3", views.duplicated("new", "newer").views[2].name)
+        assertEquals(views, views.duplicated("gone", "x"))
+    }
+
+    @Test
+    fun viewsAreAddedAndDeletedButForTheLast() {
+        val views = views("A").added(View("b", "B", View.SESSIONS))
+        assertEquals(listOf("A", "B"), views.names)
+        assertEquals("A 2" to "C", views.freeName("A") to views.freeName("C"))
+        assertEquals(listOf("B"), views.without("a").names)
+        assertEquals(listOf("B"), views.without("a").without("b").names)
+    }
+
+    private companion object {
+        const val DEFAULT_SWITCHES =
+            """{"tasks": true, "summaries": true, "repositories": true, "ended": true, "archived": false}"""
+    }
+}

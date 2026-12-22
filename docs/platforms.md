@@ -12,6 +12,8 @@ Findings about Windows and macOS that the apps depend on, seen on Windows 11 and
 
 **macOS and Linux.** A process in a session of its own (`setsid`) gets neither the `SIGTERM` nor the `SIGKILL` that `claude -p` sends its hooks' process group. `QProcess::startDetached` makes one. On macOS the watcher, started by a hook or by `highraven-collector start`, went on after its terminal and that terminal's process group were gone (M3). Give our own children a process group, and end the group on a timeout. A program among them that starts a session of its own leaves the group and is not ended; on Windows the job has no such way out.
 
+**Output lost at exit, on Windows.** A program can end with its usual exit code and without what `stdout` had buffered. The C runtime is a DLL, and flushes only as `ExitProcess` unloads it, after the other threads were ended. If one of them was still starting then, the flush did not always happen: in 17% of the runs of a small program with a busy machine, and in none once the thread ran or after an `fflush(stdout)` before `exit` (Windows 11, December 2026). Flush before the end of a program that has threads, or write with `WriteFile` as `Console_windows.cpp` does.
+
 ## The end of another program's process
 
 How the hook and the watcher know the process of an agent, and notice its end (`src/hook/HookAncestors*`, `src/platform/core/ProcessWatch*`). An ID alone is not enough: the systems use it again.
@@ -160,6 +162,10 @@ From the documentation:
 - **It asks about a program** that listens on TCP, or that only binds a UDP port, on every address. On loopback it never asks. It asks again for each path, so for every test in every new build folder.
 - **Loopback shows most ports that are in use:** binding `127.0.0.1` alone, with `SO_EXCLUSIVEADDRUSE`, fails when another program has the port on `0.0.0.0`. It does not fail for a TCP port that is taken on `::` for IPv4 as well (Windows 11).
 
+## The address sanitizer
+
+- **A command that exits right after a request seems to leak** 9 or 10 KB of OpenSSL's on Linux, once in twenty times on a busy computer (Qt 6.10.3, OpenSSL 3.5). It is what OpenSSL keeps for the thread of `QNetworkAccessManager`, which Qt does not wait for until its very end. The system frees it with the process. `tools/linux/lsan.supp` leaves it out.
+
 ## The thread sanitizer
 
 - **It needs a Qt built with it.** With the prebuilt one it reported races in correct programs (M1): signals queued to another thread, and `QThreadPool`. Some reports point at our own code, so hiding them would hide real ones. `tools/linux/build-qt-tsan.sh` builds Qt once, without GLib.
@@ -249,11 +255,21 @@ The app is made for API 37, with OkHttp 5.3.2. What names no version was seen on
 - **Refused for good, it is never asked again.** Further requests were answered with no within 0.2 s, with nothing shown, and `shouldShowRequestPermissionRationale` was false. Only the app's page in the system's settings helps then. The permission had been taken away before that refusal, so how often a new app may ask was not seen.
 - **`ACCESS_LOCAL_NETWORK` does not exist on Android 16.** Asking for it is answered with no at once, and nothing shows. So ask only from API 37 on. The restriction can be tried there with `RESTRICT_LOCAL_NETWORK`, which goes by `NEARBY_WIFI_DEVICES`, and failed in the same way.
 - **The collector closes a kept connection** about 11 s after its last answer, and OkHttp may then use it once more and fail with `unexpected end of stream`. The probe had OkHttp's second try switched off (`retryOnConnectionFailure`) to show every failure, so leave it on.
+- **Closing a TLS connection counts as using the network** (Android 14): Conscrypt says goodbye on it, so OkHttp's `ConnectionPool.evictAll()` on the main thread ends the app with `NetworkOnMainThreadException`. Close a client on another thread. `Call.cancel()` may stay on the main one. A JVM test does not find it.
 - **With the app in front and the screen on, a stream stays open:** 50 minutes over Wi-Fi without an end, until the app was left.
 - **A change of network:** the default network's callback told of it at once. When the phone's Wi-Fi came back, the stream was there 0.5 s later, and the full list 2.6 s later. Over mobile data the collector's local address only ran into the time limit, as expected. In the emulator, where both networks reached it, the stream was back after 0.1 s (mobile) and 0.9 s (Wi-Fi).
 - **In the background a stream lives 5 s** (Android 17, the phone on its charger, with the screen on). Both times the system then ended it with `Software caused connection abort`, and new connections failed like one to a computer that is off. Later it froze the app, with no more lines in its log. The app was still there after 10 minutes. Back in front, it was connected 0.1 s after a new try, and had the full list 0.5 and 1.9 s after. So close the stream on leaving, and open a new one on coming back without waiting for the old one to fail.
 - **A link `highraven:session/<id>`** opens the app, and the one that runs gets it in `onNewIntent` (`singleTask`). The colon in the session's ID needs no encoding.
+- **A link without `//` has no host and no path,** so an intent filter for `highraven:pair?…` matches it with `android:sspPrefix="pair?"` (Android 14).
+- **The Keystore's keys go with the app's data, not with its files** (Android 14): with the files put back after `pm clear`, the sealed token could not be opened, and the app asked to pair again.
+- **The emulator shows a picture to the camera** with `-camera-back imagefile:<file>` (emulator 37.1.11, Android 14 and 16), so scanning a code can be tried with no phone. It shows only a part of the picture, left of its middle.
 - **A foreground service may be of the type `specialUse`, `remoteMessaging` or `connectedDevice`:** Android 17 started each of them from the app's screen, and each kept a stream. In the background, with the screen off for 6 minutes and the phone told that it ran on its battery, `specialUse` kept its connection without the battery exemption, where the app alone loses it after 5 s. A notice came 0.9 s after the collector made it, and 0.15 s in the emulator.
+- **Deep sleep, forced** in the emulator (Android 16, `dumpsys deviceidle force-idle`, off its charger, screen off): the stream of a `specialUse` service without the exemption stayed open, a notice came at once, and a new connection worked too. Its network rules name the service as the reason (`allowed=FOREGROUND`). The emulator's processor does not sleep, so this says nothing of timers and of the battery on a phone.
+- **No coroutine's delay and no time limit of a socket goes on while the processor sleeps.** Only an alarm wakes it: `setAndAllowWhileIdle` needs no permission, and Android may hold it back by minutes (it gave one for 15 minutes a window of 11 more).
+- **`BOOT_COMPLETED` may start a `specialUse` service** (Android 16), which it may not for `dataSync` and some others since Android 15. It comes only after the first unlock. The service was connected within a minute of the restart, with the notice that was made in between, and the app never opened.
+- **`USER_PRESENT` never reaches a receiver with `RECEIVER_NOT_EXPORTED`** (Android 16): the system's UI sends it, under a user ID of its own. `SCREEN_ON` comes from the system itself, and does.
+- **A refused start is an exception:** `ForegroundServiceStartNotAllowedException` from `startForegroundService` or from `startForeground`. Uncaught, it ends the app.
+- **After two refusals of `POST_NOTIFICATIONS` Android asks no more** (Android 16), and answers no at once. Only the system's settings help then.
 
 ### iOS
 
@@ -280,6 +296,15 @@ From the start of the app's process to the full list, on the phone over Wi-Fi: *
 
 On the iPad, measured in the same way: **0.7 to 0.9 s** in five cold starts of a release build, the first one after installing being the slowest, and 0.7 to 1.1 s with a debug build.
 
+### QR codes
+
+Seen on Windows 11 (10.0.26300), 2026-12-22, with the code of the [pairing link](protocol.md#the-pairing-link). No phone's camera has read one yet.
+
+- **Two decoders of others read it,** zxing-cpp and OpenCV, and gave back the link: from pictures of the dialog in light and dark, at 100%, 125% and 150%, with a short name and one of 60 characters.
+- **In a terminal** the real `pair` ran in a pseudo console, and a picture was made of the cells that it left. Both decoders read it, on a dark and on a light background, as the code sets black on white itself (colours 16 and 231, which themes leave alone).
+- A link with two addresses and a short name takes 53 columns and 27 lines, with the margin.
+- **A Windows console takes the colours only after `ENABLE_VIRTUAL_TERMINAL_PROCESSING`,** which `pair` sets while it draws and then sets back.
+
 ### Not tried yet
 
 - iOS: a real device with a version after iPadOS 17.
@@ -289,7 +314,7 @@ On the iPad, measured in the same way: **0.7 to 0.9 s** in five cold starts of a
 - The address of a session with Remote Control on, on an iPad that has the Claude app, and on either system with another account signed in. What was seen is in [claude-code.md](claude-code.md#remote-control).
 - ntfy on the iPad, and a tap on its notice, left out for now.
 - The time from opening over mobile data, which needs a way in from outside such as Tailscale.
-- The notice service through a night and in the phone's deep sleep, its other types for longer than a few seconds, the battery exemption, and a restart of the phone.
+- The notice service through a night on a real phone, in the deep sleep that comes by itself: the delay of each notice, the battery it uses with a comment from the collector every 25 s, whether the maker's own battery saver ends it, and whether it needs the exemption. A restart of a real phone. Its other types for longer than a few seconds.
 
 ## One app (M14)
 

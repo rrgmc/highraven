@@ -1,0 +1,108 @@
+package com.rangelreale.highraven.store
+
+import com.rangelreale.highraven.meaning.FeedSettings
+import com.rangelreale.highraven.meaning.GroupLevel
+import com.rangelreale.highraven.meaning.SessionFilter
+import com.rangelreale.highraven.meaning.SessionListSettings
+import com.rangelreale.highraven.meaning.SessionState
+import com.rangelreale.highraven.meaning.View
+import com.rangelreale.highraven.meaning.Views
+import com.rangelreale.highraven.meaning.jsonObjectOf
+import com.rangelreale.highraven.meaning.long
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+
+/**
+ * This device's views, in one file, for whichever collector shows. A tap shows at once and is
+ * written after it. What a newer version wrote is never written over when it is not understood, and
+ * a file that is no JSON at all is set aside.
+ */
+class ViewList(
+    private val file: File,
+    private val firstName: String,
+    /** Of the first start of an installation that has nothing yet. Null for one that had an earlier version. */
+    private val alsoFirst: () -> View? = { null },
+) {
+    private enum class Stored { Good, Broken, NotForUs }
+
+    private val mutex = Mutex()
+    private var stored = Stored.Good
+    private val told = MutableStateFlow<Views?>(null)
+
+    /** Null until the file was read. Never without a view, and each has an ID of its own. */
+    val state: StateFlow<Views?> = told.asStateFlow()
+
+    suspend fun load() = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val text = readWhole(file)
+            val json = text?.let(::jsonObjectOf)
+            val views = json?.takeIf(::isWhole)?.let(Views::fromJson)?.takeIf { it.views.isNotEmpty() }
+            stored = when {
+                views != null || !file.exists() -> Stored.Good
+                text == null || (json != null && json.long("version") > VERSION) -> Stored.NotForUs
+                else -> Stored.Broken
+            }
+            val also = if (file.exists()) null else alsoFirst()
+            told.value = views?.withOwnIds() ?: Views(listOfNotNull(firstView(firstName), also))
+            // The next start is no first one, and would not make it again.
+            if (also != null) write()
+        }
+    }
+
+    private fun write(): Boolean = try {
+        if (stored == Stored.Broken) {
+            Files.move(file.toPath(), File(file.path + ".broken").toPath(), REPLACE_EXISTING)
+            stored = Stored.Good
+        }
+        if (stored == Stored.Good) told.value?.let { writeWhole(file, it.toJson().toString()) }
+        stored == Stored.Good
+    } catch (_: IOException) {
+        false
+    }
+
+    /** False when it could not be written: it stays for as long as the app runs. */
+    suspend fun change(how: (Views) -> Views): Boolean {
+        told.update { views -> views?.let(how)?.takeIf { it.views.isNotEmpty() } ?: views }
+        // Also when the screen that asked for it goes meanwhile.
+        return withContext(NonCancellable + Dispatchers.IO) { mutex.withLock { write() } }
+    }
+
+    // One that is no object would be lost when it is written again.
+    private fun isWhole(json: JsonObject) = (json["views"] as? JsonArray)?.all { it is JsonObject } == true
+
+    private fun Views.withOwnIds(): Views {
+        val used = mutableSetOf<String>()
+        return copy(views = views.map { if (it.id.isNotEmpty() && used.add(it.id)) it else it.copy(id = newId().also(used::add)) })
+    }
+
+    companion object {
+        private const val VERSION = 1L
+
+        fun newId(): String = UUID.randomUUID().toString()
+
+        /** The one that the first start makes (docs/mobile.md, "Views"). */
+        fun firstView(name: String): View {
+            val settings = SessionListSettings(
+                filter = SessionFilter(state = SessionFilter.Field(exclude = listOf(SessionState.Ended.wire))),
+                group = listOf(GroupLevel.Project),
+            )
+            return View("by-project", name, View.SESSIONS, settings.toJson())
+        }
+
+        fun activityView(name: String) = View("activity", name, View.ACTIVITY, FeedSettings().toJson())
+    }
+}

@@ -1,0 +1,187 @@
+package com.rangelreale.highraven.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.rangelreale.highraven.R
+import com.rangelreale.highraven.live.BoardState
+import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.SessionList
+import com.rangelreale.highraven.meaning.SessionListSettings
+import com.rangelreale.highraven.meaning.SessionSearch
+import com.rangelreale.highraven.meaning.missingFrom
+import com.rangelreale.highraven.meaning.sessionListOf
+
+/** One view of the sessions. */
+@Composable
+internal fun SessionsView(
+    state: BoardState,
+    settings: SessionListSettings,
+    search: SessionSearch,
+    onOpen: (Session) -> Unit,
+    onChange: ((SessionListSettings) -> SessionListSettings) -> Unit,
+    onEdit: () -> Unit,
+) {
+    val now = momentOf(state)
+    // The minute that goes by moves a session too: a filter can have an age, and an order the time left.
+    val newest = remember(state.data, settings, search, now) {
+        sessionListOf(state.sessionsFor(settings), state.data.categories, settings, now, search)
+    }
+    val list = rememberLazyListState()
+    val isTouched = remember { mutableStateOf(false) }
+    val shown = heldWhile(isTouched.value || list.isScrollInProgress, newest)
+
+    fun foldAll(isFolded: Boolean) {
+        val all = sessionListOf(state.sessionsFor(settings), state.data.categories, settings.copy(collapsed = emptyList()), now)
+        val paths = all.rows.filterIsInstance<SessionList.GroupRow>().map { it.path }
+        onChange { it.withAllCollapsed(if (isFolded) paths else emptyList()) }
+    }
+    if (shown.rows.isEmpty()) {
+        NothingInView(state, settings, search, onEdit)
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize().watchTouch(isTouched), list, PaddingValues(bottom = 16.dp)) {
+        item("top") { if (isWithoutArchived(state, settings)) ArchivedMissing() else Spacer(Modifier.height(1.dp)) }
+        items(shown.rows, { keyOf(it) }, { it::class }) { row ->
+            Column(Modifier.animateItem().padding(start = INDENT * row.depth)) {
+                when (row) {
+                    is SessionList.GroupRow -> GroupHeader(
+                        row,
+                        onFold = { onChange { it.withCollapsed(row.path, !row.isCollapsed) } },
+                        onPin = { onChange { it.withPinned(row.path, !row.isPinned) } },
+                        onFoldAll = ::foldAll,
+                    )
+                    is SessionList.SessionRow -> SessionRow(row.session, settings, now, { onOpen(row.session) })
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+        }
+    }
+}
+
+/** The groups already say where a row is, so on a phone they take little of its width. */
+private val INDENT = 6.dp
+
+/** A session's ID can be any text, so also what a group has. */
+private fun keyOf(row: SessionList.Row) = when (row) {
+    is SessionList.GroupRow -> "g:" + row.key
+    is SessionList.SessionRow -> "s:" + row.key
+}
+
+/** A long press has what the desktop has in a group's menu. */
+@Composable
+private fun GroupHeader(row: SessionList.GroupRow, onFold: () -> Unit, onPin: () -> Unit, onFoldAll: (Boolean) -> Unit) = Box {
+    var isOpen by remember { mutableStateOf(false) }
+    FoldRow(!row.isCollapsed, canFold = true, onFold, Modifier.headingBand(), onMore = { isOpen = true }) { GroupTitle(row) }
+    DropdownMenu(isOpen, { isOpen = false }) {
+        @Composable
+        fun Item(text: Int, act: () -> Unit) = DropdownMenuItem(
+            { Text(stringResource(text)) },
+            onClick = {
+                isOpen = false
+                act()
+            },
+        )
+        Item(if (row.isPinned) R.string.group_unpin else R.string.group_pin, onPin)
+        Item(R.string.group_fold_all) { onFoldAll(true) }
+        Item(R.string.group_unfold_all) { onFoldAll(false) }
+    }
+}
+
+@Composable
+private fun RowScope.GroupTitle(row: SessionList.GroupRow) {
+    val count = pluralStringResource(R.plurals.sessions, row.count, row.count)
+    colourFrom(row.colour)?.let { Dot(it) }
+    if (row.isPinned) {
+        Icon(
+            painterResource(R.drawable.ic_pin),
+            stringResource(R.string.group_pinned),
+            Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    Text(
+        row.label,
+        Modifier.weight(1f),
+        style = MaterialTheme.typography.titleMedium,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
+    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (row.needsInput > 0) Badge(pluralStringResource(R.plurals.need_input, row.needsInput, row.needsInput), Tone.Attention)
+        if (row.stuck > 0) Badge(stringResource(R.string.possibly_stuck, row.stuck), Tone.Neutral)
+    }
+    Text(
+        "${row.count}",
+        Modifier.semantics { contentDescription = count },
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.titleMedium,
+    )
+}
+
+private fun isWithoutArchived(state: BoardState, settings: SessionListSettings) = settings.archived && state.data.archived == null
+
+@Composable
+private fun ArchivedMissing() = SmallText(
+    stringResource(R.string.view_no_archived),
+    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    maxLines = Int.MAX_VALUE,
+)
+
+@Composable
+private fun NothingInView(state: BoardState, settings: SessionListSettings, search: SessionSearch, onEdit: () -> Unit) {
+    val hasAny = state.sessionsFor(settings).isNotEmpty()
+    val (title, text) = when {
+        !hasAny -> R.string.view_empty to R.string.view_empty_text
+        !search.isEmpty -> R.string.search_nothing to R.string.search_nothing_views
+        else -> R.string.view_empty to R.string.view_empty_filter
+    }
+    // Categories go by name, and another collector can have others.
+    val missing = state.data.categories.missingFrom(settings.filter)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(title, search.text), style = MaterialTheme.typography.titleLarge)
+        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+        Text(stringResource(text), color = quiet, style = MaterialTheme.typography.bodyMedium)
+        if (missing.isNotEmpty() && hasAny) {
+            Text(
+                pluralStringResource(R.plurals.view_no_category, missing.size, state.collector?.name.orEmpty(), missing.joinToString("”, “")),
+                color = quiet,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        if (isWithoutArchived(state, settings)) Text(stringResource(R.string.view_no_archived), color = quiet, style = MaterialTheme.typography.bodyMedium)
+        if (hasAny && search.isEmpty) QuietButton(stringResource(R.string.view_change_filter), onEdit)
+    }
+}

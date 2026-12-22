@@ -1,6 +1,6 @@
 # Installing High Raven
 
-The installers for Windows and macOS and the archives for Linux are the files of a [release](https://github.com/rrgmc/highraven/releases). The installer for macOS is signed and notarised, the one for Windows is not signed yet. For Linux there are [two archives](#linux-and-wsl), and the collector also comes as a [container](#the-collector-in-a-container).
+The installers for Windows and macOS and the archives for Linux are the files of a [release](https://github.com/rrgmc/highraven/releases). The installer for macOS is signed and notarised, the one for Windows is not signed yet. For Linux there are [two archives](#linux-and-wsl), and the collector also comes as a [container](#the-collector-in-a-container). For a phone there is an [app for Android](#android).
 
 ## Windows
 
@@ -178,6 +178,29 @@ rm ~/.config/systemd/user/highraven-collector.service
 
 What High Raven has stored stays in `.highraven` in your home folder: delete that folder for a clean end.
 
+## Android
+
+Android 14 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works and what is idle, and **Views** has tabs of your own: the sessions by project and the activity to begin with. `+` adds one more, also of the notifications or of the hours of a day. A tap on a session opens its details, with its timeline, its links and **Open in Claude**. A session can be archived, or given a category, from its menu. The app also [notifies you](#notifications-on-the-phone). Releases up to 0.6.0 have no file for it.
+
+1. On the phone, open the [release](https://github.com/rrgmc/highraven/releases) in the browser and download `highraven-<version>-android.apk`. Or copy the file to the phone, and open it with a file manager.
+2. Android does not let an app install others until you allow it: choose **Settings** in its question, and turn on **Allow from this source** for the browser or the file manager. You can turn it off again afterwards. The names differ a little between makers, and Play Protect may ask about an app that it does not know.
+3. Choose **Install**, and open High Raven.
+4. Choose **Pair with a collector** in it. On the collector's computer, choose **Pair a Machine…** in the menu of its icon, or run `highraven-collector pair`, and scan the code that shows there. Both show a number: compare it, then **They match** on the phone and **Allow** on the computer. The collector has to be newer than 0.6.0. From Android 17 on, the app asks for the local network first, which it needs to reach the collector.
+
+### Notifications on the phone
+
+After the first pairing the app asks whether it may notify you. It then shows what the collector finds worth a notification, while the app is open. A tap on a notification opens the session.
+
+**Also while it is closed:** turn that on under **Collectors > Notifications**. The app then keeps a connection to the collector, also after a restart of the phone, and Android shows "Connected to" and the collector's name for as long as it does. It is new and was not tried through a night on a real phone yet. **When that line is gone, nothing comes:** some makers end such apps to save battery. Open the app to start it again, and set its battery use to unrestricted in Android's settings. If you use [ntfy](collector.md#ntfy) for the same phone, turn one of the two off, or each notice comes twice. A tap on one of ntfy opens the session in the app too.
+
+### Upgrade and removal
+
+**To upgrade,** install the newer file over the app, which keeps what is paired. Android refuses an older version, and a file that is not signed with the same key as the installed one. To go back to an older version, remove the app first, and pair again afterwards.
+
+**To check the file,** compare it with its line in `SHA256SUMS.txt` of the same release, on a computer: `sha256sum <file>` on Linux, `shasum -a 256 <file>` on macOS, or `Get-FileHash <file>` in PowerShell.
+
+**To remove it,** remove the phone in the app under **Collectors** first, so that the collector forgets it too, and then uninstall the app. A phone that is lost or was uninstalled without that is taken off under **Paired Machines…** on the collector's computer.
+
 ## From Reporter
 
 Up to version 0.5, the part that watches the agents was called Reporter, and had programs, a folder and an icon of its own name. Now it is all the collector. The upgrade does this by itself:
@@ -334,15 +357,3 @@ To see them beside the sessions, give the collector a token that can only read:
 1. Choose **GitHub and GitLab**, under **Settings…** in the menu of the collector's icon on the collector's computer, or in the collector's menu in High Raven, and then **Add…**.
 2. Choose the service. **Create One in the Browser** opens the page that makes a token, and the dialog says which permissions it needs.
 3. Paste the token and save. It counts at once. Leave **Owners** empty for one token for everything, or name the organizations or groups that it is for.
-
-## Making the installers
-
-`task package` makes the one of the system it runs on, in `build/<preset>`: on Windows with [NSIS](https://nsis.sourceforge.io) 3, on macOS with nothing more. On Linux it is the same as `task linux-package`, which needs only Docker and works on every system. A release makes all of them when a tag such as `v1.2.3` is pushed (`.github/workflows/release.yml`), whose number must be the one in `CMakeLists.txt`. There the apps and the macOS installer are signed with a Developer ID and the installer is notarised, with the secrets of the GitHub environment `release`. `MACOS_CERTIFICATE_P12` and `MACOS_CERTIFICATES_P12_B64` there hold the certificates "Developer ID Application" and "Developer ID Installer", both with the password `MACOS_CERTIFICATE_PASSWORD`.
-
-The macOS installer that `task package` makes is not signed. A Mac that downloaded it refuses to open it until it is allowed under **System Settings > Privacy & Security**. What it offers is in `packaging/macos/installer`.
-
-On Windows, `packaging/windows/check-setup.ps1 <setup> <Qt folder>` installs a test copy in a temporary folder, upgrades it in use and removes it. `packaging/windows/check-service.ps1 <folder with the programs>` does the same for the collector's service, and needs an administrator's terminal.
-
-On macOS, `bash packaging/macos/check-package.sh <installer>` looks at what is in the installer and what it offers, and tries its scripts and the uninstaller on stand-ins in a temporary folder. It installs nothing.
-
-`task linux-package` builds, tests and packs the archives for Linux in a container of AlmaLinux 9, into `build/linux-package`. That system has the glibc that the prebuilt Qt asks for, and no newer one. `task check-linux-package` then tries them in a fresh container of each supported distribution, with a user who is not root: the hook, a collector over TLS, windows on screens that nobody sees, upgrades in use, and the removal. The release does not run it, as it takes 20 minutes: run it after changing the packaging. `packaging/linux/install.sh` says how an upgrade works. `task linux-container` makes the collector's image from its archive, and tries it with the collector of another container. A release pushes that image to `ghcr.io/rrgmc/highraven-collector`, as `latest` too unless it is a prerelease.

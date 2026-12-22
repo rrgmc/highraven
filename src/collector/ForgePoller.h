@@ -4,6 +4,7 @@
 #include "collector/ForgeStore.h"
 #include "collector/ForgeView.h"
 #include "forge/ForgeCalls.h"
+#include "platform/core/Pace.h"
 #include "protocol/ForgeToken.h"
 #include "protocol/NoticeRules.h"
 
@@ -37,7 +38,7 @@ public:
         std::function<Time()> clock;      // the board's
         ForgeLimits limits = {};
         // How often it ticks by itself, and when it first does after start().
-        std::chrono::milliseconds tick = std::chrono::seconds(15);
+        std::chrono::milliseconds tick = paced(std::chrono::seconds(15));
         std::chrono::milliseconds firstTick = std::chrono::seconds(1);
     };
 

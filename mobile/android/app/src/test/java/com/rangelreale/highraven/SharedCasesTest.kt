@@ -1,0 +1,64 @@
+package com.rangelreale.highraven
+
+import com.rangelreale.highraven.meaning.CheckLinkCasesTest
+import com.rangelreale.highraven.meaning.FeedCasesTest
+import com.rangelreale.highraven.meaning.HoursCasesTest
+import com.rangelreale.highraven.meaning.HoursSettingsCasesTest
+import com.rangelreale.highraven.meaning.LinkCasesTest
+import com.rangelreale.highraven.meaning.NowCasesTest
+import com.rangelreale.highraven.meaning.PairingCasesTest
+import com.rangelreale.highraven.meaning.PairingLinkCasesTest
+import com.rangelreale.highraven.meaning.SearchCasesTest
+import com.rangelreale.highraven.meaning.SessionCasesTest
+import com.rangelreale.highraven.meaning.StatusCasesTest
+import com.rangelreale.highraven.meaning.TaskCasesTest
+import com.rangelreale.highraven.meaning.TextCasesTest
+import com.rangelreale.highraven.meaning.TimesCasesTest
+import com.rangelreale.highraven.meaning.ViewCasesTest
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SharedCasesTest {
+    @Test
+    fun theFolderIsTheRepositorys() {
+        assertTrue("${SharedCases.folder}", SharedCases.folder.resolveSibling("CMakeLists.txt").isFile)
+    }
+
+    /** Which test runs a file, each with every case that it has: none is left out on a phone. */
+    @Test
+    fun everyFileHasItsTest() {
+        val tests = mapOf(
+            "feed.json" to FeedCasesTest.cases(),
+            "hours.json" to HoursCasesTest.cases(),
+            "hours_settings.json" to HoursSettingsCasesTest.cases(),
+            "link.json" to LinkCasesTest.cases(),
+            "mobile/check_link.json" to CheckLinkCasesTest.cases(),
+            "mobile/now.json" to NowCasesTest.cases(),
+            "pairing.json" to PairingCasesTest.cases(),
+            "pairing_link.json" to PairingLinkCasesTest.cases(),
+            "search.json" to SearchCasesTest.cases(),
+            "session.json" to SessionCasesTest.cases(),
+            "status.json" to StatusCasesTest.cases(),
+            "tasks.json" to TaskCasesTest.cases(),
+            "text.json" to TextCasesTest.cases(),
+            "times.json" to TimesCasesTest.cases(),
+            "view.json" to ViewCasesTest.cases(),
+        )
+        val files = SharedCases.folder.walkTopDown().filter { it.extension == "json" }
+            .map { it.relativeTo(SharedCases.folder).invariantSeparatorsPath }.toSet()
+        assertEquals(tests.keys, files)
+    }
+
+    /** The meaning needs nothing of Android, so its tests need no device. */
+    @Test
+    fun theMeaningIsPlainKotlin() {
+        val sources = File("src/main/java/com/rangelreale/highraven/meaning").walkTopDown().filter { it.isFile }.toList()
+        assertTrue(sources.isNotEmpty())
+        for (source in sources) {
+            val wrong = source.readLines().filter { Regex("\\b(android|androidx)\\.").containsMatchIn(it) }
+            assertEquals("$source", emptyList<String>(), wrong)
+        }
+    }
+}

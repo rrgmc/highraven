@@ -25,22 +25,31 @@ public:
     Ntfy(NtfyAddress address, std::chrono::milliseconds limit, QObject *parent = nullptr);
     ~Ntfy() override;
 
-    void send(const Notice &notice);
+    // What a tap on the notification does. The link is for the phone's own High Raven: without the
+    // app nothing opens it, and a tap would no longer open ntfy.
+    enum class Tap { OpensNtfy, OpensTheSession };
+
+    void send(const Notice &notice, Tap tap);
 
     // What is sent for it.
-    static QJsonObject message(const Notice &notice, const QString &topic);
+    static QJsonObject message(const Notice &notice, const QString &topic, Tap tap);
 
 signals:
     // That notice was taken, or dropped.
     void done(qint64 noticeId, bool arrived);
 
 private:
+    struct Waiting {
+        Notice notice;
+        Tap tap = Tap::OpensNtfy;
+    };
+
     void next();
 
     const NtfyAddress m_address;
     const std::chrono::milliseconds m_limit;
     QNetworkAccessManager m_network;
-    QQueue<Notice> m_waiting;
+    QQueue<Waiting> m_waiting;
     QPointer<QNetworkReply> m_reply;
 };
 

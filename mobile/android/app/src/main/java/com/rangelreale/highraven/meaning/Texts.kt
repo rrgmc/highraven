@@ -1,0 +1,262 @@
+package com.rangelreale.highraven.meaning
+
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/**
+ * How the app writes what the collector says: short, and as the desktop does. In English, whatever
+ * the language of the system, so nothing here comes from a formatter that asks for it.
+ */
+object Texts {
+    const val UNCATEGORIZED = "Uncategorized"
+    private const val MAY_NEED_YOU = "May need you"
+
+    fun state(state: SessionState): String = when (state) {
+        SessionState.Idle, SessionState.Ready -> "Idle" // a finished turn asked nothing
+        SessionState.Working -> "Working"
+        SessionState.NeedsInput -> "Needs input"
+        SessionState.Background -> "Background"
+        SessionState.Error -> "Error"
+        SessionState.Ended -> "Ended"
+        SessionState.Unknown -> "Unknown"
+    }
+
+    /** The state that its agent reported, or that it is a guess. */
+    fun state(session: Session): String = if (session.mayNeedInput) MAY_NEED_YOU else state(session.state)
+
+    fun state(entry: Activity): String =
+        if (entry.isInferred && entry.state == SessionState.NeedsInput) MAY_NEED_YOU else state(entry.state)
+
+    fun status(kind: StatusKind): String = when (kind) {
+        StatusKind.NeedsYou -> "Needs you"
+        StatusKind.PullBlocked -> "PR blocked"
+        StatusKind.ReadyToMerge -> "Ready to merge"
+        StatusKind.YourTurn -> "Your turn"
+        StatusKind.NotLanded -> "Not landed"
+        StatusKind.Merged -> "Merged"
+        StatusKind.Waiting -> "Waiting"
+        StatusKind.Working -> "Working"
+        StatusKind.Idle -> "Idle"
+        StatusKind.Ended -> "Ended"
+        StatusKind.Unknown -> "Unknown"
+    }
+
+    /** The status, or the state in place of "Needs you" and "Working", which say less. */
+    fun badge(session: Session): String = when (session.status.kind) {
+        StatusKind.NeedsYou, StatusKind.Working ->
+            state(session)
+        else -> status(session.status.kind)
+    }
+
+    /** What a status is about: "#8: conflict", "cart: not pushed". Empty when its name says it all. */
+    fun reason(status: SessionStatus): String {
+        val what = if (status.pull.isEmpty()) status.branch else pullNumber(status.pull)
+        val why = when (status.reason) {
+            StatusReason.None -> ""
+            StatusReason.ChecksFailed -> "a check failed"
+            StatusReason.Conflict -> "conflict"
+            StatusReason.ChangesRequested -> "changes requested"
+            StatusReason.Queue -> "in the merge queue"
+            StatusReason.Checks -> "waits on its checks"
+            StatusReason.Review -> "waits on a review"
+            StatusReason.Forge -> "not known yet whether it can be merged"
+            StatusReason.Open -> "open"
+            StatusReason.Draft -> "a draft"
+            StatusReason.NoPull -> "no pull request"
+            StatusReason.NotPushed -> "not pushed"
+        }
+        return listOf(what, why).filter { it.isNotEmpty() }.joinToString(": ")
+    }
+
+    /** What goes on in the background: "2 subagents, waits on CI". Empty when nothing does. */
+    fun background(subagents: Int, waitPr: String, background: Boolean): String = buildList {
+        if (subagents > 0) add(if (subagents == 1) "1 subagent" else "$subagents subagents")
+        if (background) add("a background task")
+        when (waitPr) {
+            "" -> {}
+            WAIT_ON_CI, WAIT_ON_RUN -> add("waits on CI")
+            else -> add("waits on CI of ${pullNumber(waitPr)}")
+        }
+    }.joinToString(", ")
+
+    /** What happened, in a few words: "Started", "was working". */
+    fun activity(entry: Activity): String = when (entry.kind) {
+        ActivityKind.Start -> when (entry.detail) {
+            "resume" -> "Resumed"
+            "clear" -> "Started after a clear"
+            else -> "Started"
+        }
+        ActivityKind.End -> "Ended"
+        ActivityKind.Stuck -> "Possibly stuck"
+        ActivityKind.Summary -> if (entry.summarySource == SummarySource.Manual) "Summary, on request" else "Summary"
+        ActivityKind.Notice -> when (entry.detail) {
+            "needs_input" -> "Notified: needs input"
+            "may_need_input" -> "Notified: may need input"
+            "error" -> "Notified: error"
+            "stuck" -> "Notified: possibly stuck"
+            "ci_failed" -> "Notified: CI failed"
+            "pr_merged" -> "Notified: merged"
+            else -> "Notified"
+        }
+        ActivityKind.State -> activityReason(entry).ifEmpty { entry.from?.let { "was ${lowerCase(state(it))}" }.orEmpty() }
+    }
+
+    /** Of a change of state, what there is to say besides the two states: "waits on CI". Mostly empty. */
+    fun activityReason(entry: Activity): String = when (entry.detail) {
+        "cap" -> "gave up waiting on CI"
+        "merged" -> "the wait on CI is over: merged"
+        "closed" -> "the wait on CI is over: closed"
+        "failed" -> "the wait on CI is over: a check failed"
+        "conflict" -> "the wait on CI is over: a conflict"
+        "changes_requested" -> "the wait on CI is over: changes requested"
+        "quiet" -> "its work in the background went quiet"
+        else -> background(entry.subagents, entry.waitPr, entry.background).ifEmpty {
+            when {
+                entry.from != entry.state -> ""
+                // It was a guess until the agent said so itself.
+                entry.state == SessionState.NeedsInput -> "it says so now"
+                // The same state again: it moved after being possibly stuck.
+                else -> "going on"
+            }
+        }
+    }
+
+    /** The state of a line of the activity: "Idle after 2 min", or what happened when that is no change of state. */
+    fun feed(row: Feed.Row.Entry): String {
+        val entry = row.entry
+        if (entry.kind != ActivityKind.State) return activity(entry)
+        val state = state(entry)
+        if (entry.isForMe) return state
+        val reason = activityReason(entry)
+        return when {
+            reason.isNotEmpty() -> "$state: $reason"
+            row.worked != null -> "$state after ${silence(row.worked)}"
+            else -> state
+        }
+    }
+
+    /** What a session asks: its question, or that it has a plan to approve. Empty for any other wait. */
+    fun asked(reason: String, question: String): String =
+        if (question.isEmpty() && reason == Needs.PLAN) "Plan to approve" else question
+
+    /** "Claude Code" */
+    fun agent(agent: String): String = when (agent) {
+        "claude" -> "Claude Code"
+        "gemini" -> "Gemini CLI"
+        else -> agent.take(1).uppercase() + agent.drop(1)
+    }
+
+    /** "Claude": the agent's own app or page. */
+    fun app(agent: String): String = if (agent == "claude") "Claude" else agent(agent)
+
+    /** Of tokens: "870", "9.5k", "252k", "1.3M". Cut, never rounded up. */
+    fun tokens(count: Long): String = when {
+        count < 1_000 -> "$count"
+        count < 10_000 -> oneDecimal(count, 1_000) + "k"
+        count < 1_000_000 -> "${count / 1_000}k"
+        count < 10_000_000 -> oneDecimal(count, 1_000_000) + "M"
+        else -> "${count / 1_000_000}M"
+    }
+
+    fun percent(part: Long, all: Long): String = "${if (all > 0) (part * 100 / all).coerceIn(0, 100) else 0}%"
+
+    /** How long ago: "now", "3 min", "2 h", "5 d". Empty when [then] is not known. */
+    fun age(then: Instant?, now: Instant): String {
+        if (then == null) return ""
+        // A little in the future is another computer's clock, and reads as now.
+        val seconds = Duration.between(then, now).toMillis() / 1_000
+        return when {
+            seconds < MINUTE -> "now"
+            seconds < HOUR -> "${seconds / MINUTE} min"
+            seconds < 2 * DAY -> "${seconds / HOUR} h"
+            else -> "${seconds / DAY} d"
+        }
+    }
+
+    /** "0 min", "45 min", "1 h 5 min" */
+    fun duration(seconds: Long): String {
+        val minutes = seconds.coerceAtLeast(0) / MINUTE
+        return when {
+            minutes < 60 -> "$minutes min"
+            minutes % 60 == 0L -> "${minutes / 60} h"
+            else -> "${minutes / 60} h ${minutes % 60} min"
+        }
+    }
+
+    /** The same, with short ones in seconds: "20 s". */
+    fun silence(seconds: Long): String = if (seconds < 2 * MINUTE) "$seconds s" else duration(seconds)
+
+    /** Until the checks end: "<1 min", "~3 min". */
+    fun checksLeft(seconds: Long): String =
+        if (seconds < MINUTE) "<1 min" else "~${(seconds + MINUTE - 1) / MINUTE} min"
+
+    /** Of a filter: "last 24 h". */
+    fun maxAge(age: Duration): String {
+        val seconds = age.seconds
+        return when {
+            seconds <= 0 -> "any time"
+            seconds % DAY == 0L && seconds > DAY -> "last ${seconds / DAY} d"
+            seconds % HOUR == 0L -> "last ${seconds / HOUR} h"
+            else -> "last ${(seconds / MINUTE).coerceAtLeast(1)} min"
+        }
+    }
+
+    /** The time of day in [zone]: "14:32". Empty when it is not known. */
+    fun clock(time: Instant?, zone: ZoneId): String {
+        val local = time?.atZone(zone) ?: return ""
+        return twoDigits(local.hour) + ":" + twoDigits(local.minute)
+    }
+
+    /** The same, with its day when that is another one than today: "7 Sept 10:00". */
+    fun moment(time: Instant?, now: Instant, zone: ZoneId): String {
+        val day = time?.atZone(zone)?.toLocalDate() ?: return ""
+        if (day == now.atZone(zone).toLocalDate()) return clock(time, zone)
+        return "${shortDay(day)} ${clock(time, zone)}"
+    }
+
+    /** "7 Sept" */
+    fun shortDay(day: LocalDate): String = "${day.dayOfMonth} ${ShortMonths[day.monthValue - 1]}"
+
+    /** A heading: "Today", "Yesterday", "Monday 14 December". */
+    fun day(day: LocalDate, today: LocalDate): String {
+        if (day == today) return "Today"
+        if (day.plusDays(1) == today) return "Yesterday"
+        val name = "${Days[day.dayOfWeek.value - 1]} ${day.dayOfMonth} ${Months[day.monthValue - 1]}"
+        return if (day.year == today.year) name else "$name ${day.year}"
+    }
+
+    /** What a view of the hours counts, as the beginning of "Working, of all sessions together". */
+    fun counted(count: HoursCount): String = buildList {
+        add(if (count.waiting) "Working and waiting for my answer" else "Working")
+        if (count.waiting && !count.longestWait.isZero) add("a wait for ${duration(count.longestWait.seconds)} at most")
+        if (!count.background) add("not while only subagents or its own tasks run")
+    }.joinToString(", ", postfix = ",")
+
+    private const val MINUTE = 60L
+    private const val HOUR = 60 * MINUTE
+    private const val DAY = 24 * HOUR
+
+    private val Days = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+    private val Months = listOf(
+        "January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+        "November", "December",
+    )
+    private val ShortMonths =
+        listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec")
+
+    // Kotlin's own does not ask the system for its language.
+    private fun lowerCase(text: String) = text.lowercase()
+
+    private fun twoDigits(number: Int) = number.toString().padStart(2, '0')
+
+    /** Rounded down, and without the decimal when it is zero. */
+    private fun oneDecimal(value: Long, unit: Long): String {
+        val tenths = value * 10 / unit
+        return if (tenths % 10 == 0L) "${tenths / 10}" else "${tenths / 10}.${tenths % 10}"
+    }
+
+    /** "#8", of a pull request's address. */
+    private fun pullNumber(url: String) = "#" + url.substringAfterLast('/')
+}

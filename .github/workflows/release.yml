@@ -1,9 +1,9 @@
 name: Release
 
 # Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N, a prerelease) checks it, builds and tests every system, makes
-# the Windows setup, the signed and notarised macOS installer and the archives for Linux, publishes
-# the GitHub release with them, and then the collector's container image. Nothing is published unless
-# all of it succeeds. To redo a failed run, re-run its failed jobs.
+# the Windows setup, the signed and notarised macOS installer, the archives for Linux and the signed
+# APK for Android, publishes the GitHub release with them, and then the collector's container image.
+# Nothing is published unless all of it succeeds. To redo a failed run, re-run its failed jobs.
 #
 # The repository writes this file itself (`custom` in .github/personal-rules.yml), for the signing.
 # The rest comes from RangelReale/personal-ai-rules.
@@ -216,8 +216,90 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
           rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/certificate.p12"
 
+  # Holds no secrets, as macos-build: Gradle, its plugins and the tests run here. That is why it is not
+  # the shared android-release.yml, which gives the key to the job that runs Gradle.
+  android-build:
+    needs: check
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Test, lint and build
+        working-directory: mobile/android
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: ./gradlew testDebugUnitTest lintDebug assembleRelease -Punsigned "-PappVersion=$VERSION"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-unsigned
+          path: mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  # As macos-sign: the APK is only data here, and no cache is read. zipalign, apksigner and Java are
+  # those of the runner's image.
+  android-sign:
+    needs: [check, android-build]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    environment: release
+    steps:
+      # Pinned to commits, as they run beside the secrets.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned
+
+      - name: Sign
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE: ${{ runner.temp }}/release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::The environment release has no ANDROID_KEYSTORE_BASE64"
+            exit 1
+          fi
+          (umask 077 && base64 --decode <<< "$ANDROID_KEYSTORE_BASE64" > "$KEYSTORE")
+          bash mobile/android/packaging/sign.sh app-release-unsigned.apk "highraven-$VERSION-android.apk"
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+
+      # Refuses another key, another package and another version. The fingerprint is no secret: every
+      # signed APK shows it. It can never change, or no update installs.
+      - name: Check
+        env:
+          CERTIFICATE_SHA256: 2db3252b8f646cc871dcec5774e432fbe74d937b5abe3ea2b41a53d7735edc25
+          VERSION: ${{ needs.check.outputs.version }}
+        run: bash mobile/android/packaging/check.sh "highraven-$VERSION-android.apk" "$VERSION"
+
+      # publish attaches the artifacts named release-*.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-android
+          path: highraven-*-android.apk
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
-    needs: [check, windows, linux, macos-sign]
+    needs: [check, windows, linux, macos-sign, android-sign]
     permissions:
       contents: write
     uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v0.22.0

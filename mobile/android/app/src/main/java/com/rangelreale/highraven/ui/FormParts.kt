@@ -1,0 +1,296 @@
+package com.rangelreale.highraven.ui
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.rangelreale.highraven.R
+import com.rangelreale.highraven.live.BoardState
+import com.rangelreale.highraven.meaning.Categories
+import com.rangelreale.highraven.meaning.Choice
+import com.rangelreale.highraven.meaning.FilterField
+import com.rangelreale.highraven.meaning.FilterValue
+import com.rangelreale.highraven.meaning.FilterValues
+import com.rangelreale.highraven.meaning.SessionFilter
+import com.rangelreale.highraven.meaning.SessionState
+import com.rangelreale.highraven.meaning.StatusKind
+import com.rangelreale.highraven.meaning.Texts
+import com.rangelreale.highraven.meaning.choiceOf
+import com.rangelreale.highraven.meaning.filterAges
+import com.rangelreale.highraven.meaning.named
+import com.rangelreale.highraven.meaning.with
+
+// The parts of the forms of every type of view.
+
+/** A part of a form with its title. */
+@Composable
+internal fun FormSection(title: String, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth()) {
+    Text(title, Modifier.padding(bottom = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+    content()
+}
+
+/**
+ * The filter that every type has: for each field the values that there are, each of which can be
+ * asked for or left out. A value that nothing has any more stays, and is marked.
+ */
+@Composable
+internal fun FilterFields(state: BoardState, filter: SessionFilter, onChange: ((SessionFilter) -> SessionFilter) -> Unit) {
+    // As they were when it opened, or when they were loaded: no button moves under the finger.
+    val values = remember(state.isLive, state.data.archived != null) {
+        FilterValues.from(state.data.sessions + state.data.archived.orEmpty(), state.data.categories)
+    }
+    // One that only the filter had does not go with the tap that lets go of it.
+    val seen = remember { FilterField.entries.associateWith { mutableSetOf<String>() } }
+    FormSection(stringResource(R.string.form_filter)) {
+        SmallText(stringResource(R.string.form_filter_hint), maxLines = Int.MAX_VALUE)
+        for (field in FilterField.entries) {
+            field.of(filter).let { seen.getValue(field) += it.include + it.exclude }
+            if (values.offers(field, filter)) {
+                Values(field, values.of(field, filter, seen.getValue(field)), filter, state.data.categories) { value ->
+                    onChange { it.with(field, value, it.choiceOf(field, value).next) }
+                }
+            }
+        }
+        ChoiceRow(
+            stringResource(R.string.form_age),
+            filterAges(filter.maxAge),
+            filter.maxAge,
+            { age -> Texts.maxAge(age).replaceFirstChar(Char::uppercaseChar) },
+            Modifier.padding(top = 8.dp),
+        ) { age -> onChange { it.copy(maxAge = age) } }
+        TextButton({ onChange { SessionFilter() } }, enabled = filter != SessionFilter()) { Text(stringResource(R.string.form_clear)) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Values(field: FilterField, values: List<FilterValue>, filter: SessionFilter, categories: Categories, onTap: (String) -> Unit) {
+    Text(
+        stringResource(nameOf(field)),
+        Modifier.padding(top = 12.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleSmall,
+    )
+    if (values.isEmpty()) SmallText(stringResource(R.string.form_none_yet))
+    // With large text a chip is higher than what a finger needs, and leaves no room by itself.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        values.forEach {
+            ValueChip(textOf(field, it.value), dotOf(field, it.value, categories), filter.choiceOf(field, it.value), it.isGone) { onTap(it.value) }
+        }
+    }
+    if (values.any { it.isGone }) SmallText(stringResource(R.string.form_gone), maxLines = Int.MAX_VALUE)
+}
+
+/** From "any" to "only this" to "not this". No button of the system has three such states. */
+@Composable
+private fun ValueChip(text: String, dot: Color?, choice: Choice, isGone: Boolean, onTap: () -> Unit) {
+    val shades = when (choice) {
+        Choice.Any -> null
+        Choice.Only -> Tone.Busy.shades
+        Choice.Not -> Tone.Bad.shades
+    }
+    val line = shades?.mark ?: MaterialTheme.colorScheme.outline
+    val ink = shades?.ink ?: if (isGone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+    val said = stringResource(
+        when (choice) {
+            Choice.Any -> R.string.choice_any
+            Choice.Only -> R.string.choice_only
+            Choice.Not -> R.string.choice_not
+        },
+    )
+    val next = stringResource(
+        when (choice) {
+            Choice.Any -> R.string.choice_any_next
+            Choice.Only -> R.string.choice_only_next
+            Choice.Not -> R.string.choice_not_next
+        },
+    )
+    val spoken = if (isGone) stringResource(R.string.form_gone_spoken, text) else null
+    val touches = remember { MutableInteractionSource() }
+    Row(
+        Modifier
+            .clickable(touches, indication = null, onClickLabel = next, role = Role.Button, onClick = onTap)
+            .minimumInteractiveComponentSize()
+            .semantics {
+                if (spoken != null) contentDescription = spoken
+                stateDescription = said
+            }
+            .clip(CircleShape)
+            .indication(touches, ripple())
+            .background(shades?.fill ?: Color.Transparent)
+            .drawBehind {
+                val width = 1.dp.toPx()
+                drawRoundRect(
+                    line,
+                    Offset(width / 2, width / 2),
+                    Size(size.width - width, size.height - width),
+                    CornerRadius(size.height / 2),
+                    Stroke(width, pathEffect = if (isGone) PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())) else null),
+                )
+            }
+            .heightIn(min = 36.dp)
+            .padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // With room for the mark in every state, so that a tap moves nothing.
+        Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+            when (choice) {
+                Choice.Any -> if (dot != null) Dot(dot)
+                Choice.Only -> Icon(painterResource(R.drawable.ic_done), contentDescription = null, tint = ink)
+                Choice.Not -> Icon(painterResource(R.drawable.ic_clear), contentDescription = null, tint = ink)
+            }
+        }
+        Text(
+            text,
+            color = ink,
+            style = MaterialTheme.typography.labelLarge,
+            textDecoration = if (choice == Choice.Not) TextDecoration.LineThrough else null,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@StringRes
+private fun nameOf(field: FilterField): Int = when (field) {
+    FilterField.State -> R.string.field_state
+    FilterField.Status -> R.string.field_status
+    FilterField.Category -> R.string.field_category
+    FilterField.Project -> R.string.field_project
+    FilterField.Machine -> R.string.field_machine
+    FilterField.Account -> R.string.field_account
+    FilterField.Agent -> R.string.field_agent
+}
+
+/** One that only a newer version knows, or that nothing has any more, is written as it is. */
+@Composable
+private fun textOf(field: FilterField, value: String): String = when (field) {
+    FilterField.State -> named<SessionState>(value)?.let { Texts.state(it) } ?: value
+    FilterField.Status -> named<StatusKind>(value)?.let { Texts.status(it) } ?: value
+    FilterField.Agent -> Texts.agent(value)
+    else -> value
+}.ifEmpty {
+    when (field) {
+        FilterField.Category -> Texts.UNCATEGORIZED
+        FilterField.Project -> stringResource(R.string.no_project)
+        FilterField.Machine -> stringResource(R.string.no_machine)
+        FilterField.Account -> stringResource(R.string.no_account)
+        else -> stringResource(R.string.no_agent)
+    }
+}
+
+@Composable
+private fun dotOf(field: FilterField, value: String, categories: Categories): Color? = when (field) {
+    FilterField.State -> named<SessionState>(value)?.let { toneOf(it).shades.mark }
+    FilterField.Status -> named<StatusKind>(value)?.let { toneOf(it).shades.mark }
+    FilterField.Category -> categories.categories.find { it.name.equals(value, ignoreCase = true) }?.let { colourFrom(it.colour) }
+    else -> null
+}
+
+/** One of a few, in a menu. */
+@Composable
+internal fun <Value> ChoiceRow(
+    title: String,
+    choices: List<Value>,
+    chosen: Value,
+    textOf: @Composable (Value) -> String,
+    modifier: Modifier = Modifier,
+    onChoose: (Value) -> Unit,
+) {
+    var isOpen by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClickLabel = stringResource(R.string.form_choose), role = Role.DropdownList) { isOpen = true }
+                .heightIn(min = 56.dp)
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                Text(textOf(chosen), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+            }
+            Icon(painterResource(R.drawable.ic_unfolded), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        DropdownMenu(isOpen, { isOpen = false }) {
+            for (choice in choices) {
+                val isChosen = choice == chosen
+                val said = stringResource(if (isChosen) R.string.chosen else R.string.not_chosen)
+                DropdownMenuItem(
+                    text = { Text(textOf(choice)) },
+                    onClick = {
+                        isOpen = false
+                        onChoose(choice)
+                    },
+                    modifier = Modifier.widthIn(min = 200.dp).semantics { stateDescription = said },
+                    trailingIcon = { if (isChosen) Icon(painterResource(R.drawable.ic_done), contentDescription = null) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SwitchRow(title: String, isOn: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier
+        .fillMaxWidth()
+        .toggleable(isOn, role = Role.Switch, onValueChange = onChange)
+        .heightIn(min = 56.dp)
+        .padding(vertical = 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(16.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    Switch(isOn, onCheckedChange = null)
+}

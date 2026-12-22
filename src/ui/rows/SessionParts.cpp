@@ -191,15 +191,9 @@ QUrl linkTo(const QString &url)
     return PullRequestUrl::parse(url) ? QUrl(url, QUrl::StrictMode) : QUrl();
 }
 
-// A tag's page, which the collector makes from the repository's name: a web page, and nothing else.
 QUrl tagLinkTo(const QString &url)
 {
-    const QUrl link(url, QUrl::StrictMode);
-    const bool isWeb = link.isValid() &&
-                       (link.scheme() == "https"_L1 || link.scheme() == "http"_L1) &&
-                       !link.host().isEmpty() && link.userInfo().isEmpty() && !link.hasQuery() &&
-                       !link.hasFragment();
-    return isWeb ? link : QUrl();
+    return isTagPage(url) ? QUrl(url, QUrl::StrictMode) : QUrl();
 }
 
 QColor colourOf(const TagStatus &tag)
@@ -499,6 +493,22 @@ QString SessionParts::afterWorkToolTip(const Session &session, Time now)
            tr("The session stopped at %1 and may still go on with it. If it is still there a "
               "minute after that, it needs you.")
                .arg(texts::moment(session.stateSince, now));
+}
+
+QString SessionParts::askedLine(const Needs &needs)
+{
+    const QString asked = askedText(needs.reason, needs.message).simplified();
+    return needs.questions > 1 && !asked.isEmpty()
+               ? tr("%1 (1 of %2)").arg(asked, QString::number(needs.questions))
+               : asked;
+}
+
+QString SessionParts::askedInFull(const Needs &needs)
+{
+    QStringList lines{askedLine(needs)};
+    for (const QString &option : needs.options)
+        lines.append(u"• "_s + option);
+    return lines.join(u'\n');
 }
 
 QString SessionParts::whyItCanWait()

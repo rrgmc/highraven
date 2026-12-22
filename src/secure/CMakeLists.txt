@@ -10,6 +10,7 @@ highraven_add_library(highraven_secure
     MachinePairer.cpp MachinePairer.h
     MachinePairing.cpp MachinePairing.h
     OwnerClient.cpp OwnerClient.h
+    PairingLink.cpp PairingLink.h
     PairingNumber.cpp PairingNumber.h
     PinnedClient.cpp PinnedClient.h
     PrivateStore.cpp PrivateStore.h

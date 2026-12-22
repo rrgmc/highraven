@@ -1,0 +1,113 @@
+package com.rangelreale.highraven.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.rangelreale.highraven.meaning.Activity
+import com.rangelreale.highraven.meaning.ActivityKind
+import com.rangelreale.highraven.meaning.PullStatus
+import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.SessionState
+import com.rangelreale.highraven.meaning.SessionStatus
+import com.rangelreale.highraven.meaning.StatusKind
+import com.rangelreale.highraven.meaning.TagStatus
+import com.rangelreale.highraven.meaning.isRunning
+
+/**
+ * What a colour says. The same kinds as on the desktop, whatever the system's own colours are, and
+ * always beside a word: no state is told by its colour alone.
+ */
+internal enum class Tone(private val light: Shades, private val dark: Shades) {
+    /** Waits for me. */
+    Attention(Shades(0xFFD97706, 0xFFFEF3C7, 0xFF78350F), Shades(0xFFFBBF24, 0xFF78350F, 0xFFFDE68A)),
+    Bad(Shades(0xFFDC2626, 0xFFFEE2E2, 0xFF991B1B), Shades(0xFFF87171, 0xFF7F1D1D, 0xFFFECACA)),
+    Good(Shades(0xFF15803D, 0xFFDCFCE7, 0xFF166534), Shades(0xFF4ADE80, 0xFF14532D, 0xFFBBF7D0)),
+    Busy(Shades(0xFF2563EB, 0xFFDBEAFE, 0xFF1E40AF), Shades(0xFF60A5FA, 0xFF1E3A8A, 0xFFBFDBFE)),
+
+    /** Goes on without the session: in the background, or on a forge. */
+    Elsewhere(Shades(0xFF0F766E, 0xFFCCFBF1, 0xFF115E59), Shades(0xFF2DD4BF, 0xFF134E4A, 0xFF99F6E4)),
+    Merged(Shades(0xFF9333EA, 0xFFF3E8FF, 0xFF6B21A8), Shades(0xFFC084FC, 0xFF581C87, 0xFFE9D5FF)),
+
+    /** Work without a pull request. */
+    NotLanded(Shades(0xFFA16207, 0xFFFEF9C3, 0xFF713F12), Shades(0xFFFACC15, 0xFF713F12, 0xFFFEF08A)),
+    Neutral(Shades(0xFF71717A, 0xFFE4E4E7, 0xFF3F3F46), Shades(0xFFA1A1AA, 0xFF3F3F46, 0xFFE4E4E7)),
+    ;
+
+    class Shades(mark: Long, fill: Long, ink: Long) {
+        /** Of a dot, a bar, an outline or an icon on the screen's own colour. */
+        val mark = Color(mark)
+
+        /** Behind a word in [ink]. */
+        val fill = Color(fill)
+        val ink = Color(ink)
+    }
+
+    val shades: Shades
+        @Composable @ReadOnlyComposable
+        get() = if (isSystemInDarkTheme()) dark else light
+}
+
+internal fun toneOf(state: SessionState): Tone = when (state) {
+    SessionState.NeedsInput -> Tone.Attention
+    SessionState.Working -> Tone.Busy
+    SessionState.Background -> Tone.Elsewhere
+    SessionState.Error -> Tone.Bad
+    SessionState.Ready, SessionState.Idle, SessionState.Ended, SessionState.Unknown -> Tone.Neutral
+}
+
+internal fun toneOf(kind: StatusKind): Tone = when (kind) {
+    StatusKind.NeedsYou -> Tone.Attention
+    StatusKind.PullBlocked -> Tone.Bad
+    StatusKind.ReadyToMerge, StatusKind.YourTurn -> Tone.Good
+    StatusKind.NotLanded -> Tone.NotLanded
+    StatusKind.Merged -> Tone.Merged
+    StatusKind.Waiting -> Tone.Elsewhere
+    StatusKind.Working -> Tone.Busy
+    StatusKind.Idle, StatusKind.Ended, StatusKind.Unknown -> Tone.Neutral
+}
+
+/** Of its status, or of its state where the status has several. */
+internal fun toneOf(session: Session): Tone = when (session.status.kind) {
+    StatusKind.NeedsYou, StatusKind.Working -> toneOf(session.state)
+    else -> toneOf(session.status.kind)
+}
+
+internal fun toneOf(status: SessionStatus): Tone = toneOf(status.kind)
+
+internal fun toneOf(pull: PullStatus): Tone = when {
+    pull.isOpen -> if (pull.isDraft) Tone.Neutral else Tone.Good
+    pull.state == "merged" -> Tone.Merged
+    pull.state == "closed" -> Tone.Bad
+    else -> Tone.Neutral
+}
+
+internal fun toneOf(tag: TagStatus): Tone {
+    val checks = tag.checks
+    return when {
+        checks == null || tag.status.isNotEmpty() -> Tone.Neutral
+        checks.failed > 0 -> Tone.Bad
+        checks.isRunning -> Tone.Busy
+        else -> Tone.Good
+    }
+}
+
+internal fun toneOf(entry: Activity): Tone = when (entry.kind) {
+    ActivityKind.Stuck -> Tone.Attention
+    ActivityKind.Summary, ActivityKind.Notice, ActivityKind.End -> Tone.Neutral
+    ActivityKind.Start, ActivityKind.State -> toneOf(entry.state)
+}
+
+/** "#rrggbb", as a category has it. Null for anything else. */
+internal fun colourFrom(text: String): Color? =
+    text.takeIf { it.length == 7 && it[0] == '#' }?.drop(1)?.toLongOrNull(16)?.takeIf { it >= 0 }?.let { Color(0xFF000000 or it) }
+
+/** Behind the heading of a group, a day or an hour, as on the desktop: a little of the text's own colour. */
+@Composable
+internal fun Modifier.headingBand(): Modifier = background(MaterialTheme.colorScheme.onSurface.copy(alpha = HEADING_BAND))
+
+// The desktop has 4.5 %, which is hard to see on a phone's screen.
+private const val HEADING_BAND = 0.08f

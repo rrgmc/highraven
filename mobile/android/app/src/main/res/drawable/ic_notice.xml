@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The raven of ic_launcher_monochrome without the summit, which is a smear at this size. Android
+     takes its shape alone, and gives it a colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.055"
+        android:scaleY="0.055"
+        android:translateX="-1.6"
+        android:translateY="-3.1">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M52,384L190,246C200,182 240,138 294,138C322,138 342,148 355,166C392,168 424,184 442,216C444,222 439,225 434,222C410,209 384,209 358,218C362,232 358,240 360,250C356,300 322,342 272,356L277,396L260,396L251,361L236,362L243,399L226,403L214,360C200,358 188,354 178,348L82,410L86,388L62,400L68,378zM302,180a14,14 0,1 1,28 0a14,14 0,1 1,-28 0z" />
+    </group>
+</vector>

@@ -1,0 +1,113 @@
+# Shared cases
+
+What the sessions mean, as files that every app runs: the C++ tests today, then the unit tests of the [Android and iOS apps](../../docs/mobile.md#one-meaning-three-languages), which have their own versions of the same rules. **A rule changes here first:** change or add the case, see it fail, then change the code of each language.
+
+Everything in them is invented. Never put in a real name, title, path, address or host.
+
+## The files
+
+UTF-8 JSON, one file for each kind:
+
+```json
+{
+  "about": "what the kind is",
+  "cases": [
+    {"name": "tokens: 1100", "input": {"text": "tokens", "count": 1100}, "expected": "1.1k"}
+  ]
+}
+```
+
+- `name` is the case's own in its file. A test that fails shows it.
+- `why`, which can be missing, says what is not clear from the case. A test ignores it, and `about`.
+- `input` is all that the result depends on. Nothing is taken from the machine: not the time, its zone or the language. Its keys are always those below, so a test can refuse others as typing errors.
+- `expected` is compared whole: a key more or less is a failure too.
+
+Sessions, settings, states and the other words are those of the [protocol](../../docs/protocol.md). A key that a session does not have is one that the collector left out. Times are RFC 3339, in UTC.
+
+| File | `input` | `expected` | C++ test |
+|---|---|---|---|
+| `session.json` | `session`, as the collector sends it | what is read of it | `tst_protocolcases` |
+| `status.json` | `session` | `status`, `status_after_work` when there is a second one, `depends_on_me` | `tst_protocolcases` |
+| `tasks.json` | `session`, `now` | of its list of tasks: how many are `completed`, the text of the `current` one or null, `may_be_out_of_date`, and `left_ms`, the milliseconds that it may still take, or null | `tst_protocolcases` |
+| `link.json` | `kind`, where the link comes from; `link` | whether it may be opened | `tst_protocolcases` |
+| `pairing.json` | the names, and the 32 bytes of the others in hexadecimal | `machine_key`, `commitment`, and `number`, the six digits as a text | `tst_pairingcases` |
+| `pairing_link.json` | `link`, the text of a QR code | `hosts`, `port`, `name` and `key`, or `refused` with why ([its rules](../../docs/protocol.md#the-pairing-link)) | `tst_pairinglinkcases` |
+| `view.json` | `sessions`, in any order; `settings` of the view; `now`; `categories` in my order, when it matters | `count` and `needs_input`, over all that show, and the `list` | `tst_viewcases` |
+| `feed.json` | `entries` of the activity, newest first; what `shows`, `activity` or `notifications`; `utc_offset` of the place | the lines, from the top | `tst_viewcases` |
+| `search.json` | `search`, as it was typed; `session` | whether it is found | `tst_viewcases` |
+| `times.json` | `session`, when it was received (`received_at`), `now` | the seconds of its life until now: `worked`, `waiting`, `idle`, and `background`, which is a part of `worked` | `tst_viewcases` |
+| `hours_settings.json` | `settings` of a view of the hours | what it asks the collector for: `filter` and `count`, whole; and its `columns` | `tst_viewcases` |
+| `hours.json` | `answer`, what the collector gives for a day | `counted_seconds` of the day, and its `hours` | `tst_viewcases` |
+| `text.json` | `text`, which one it is; the rest depends on it | the text | `tst_viewcases` |
+
+The files of the folder `mobile` are for the phone apps alone, so no C++ test runs them:
+
+| File | `input` | `expected` |
+|---|---|---|
+| `mobile/now.json` | `sessions`, in any order | the IDs on [Now](../../docs/mobile.md#now), from the top: `depend_on_me`, the cards; `working`; `idle` |
+| `mobile/check_link.json` | `link`, the page of a check | whether it may be opened. The desktop opens none |
+
+### session.json
+
+`expected` has only the fields that the case is about, so compare those alone. Null is a field that says nothing: no text, no list, no time, `false` or 0. An object inside is whole: what it does not name says nothing either. Times are written with milliseconds, and `state` and `category` always say something. What an app has no use for, such as `capabilities`, its test may leave out.
+
+### status.json
+
+The status is read from the session. Without one, or with a kind that is not known, it is worked out by [the rules](../../docs/protocol.md#status), without the minute after the work, which only the collector counts.
+
+### view.json
+
+`settings` is that of a [sessions panel](../../docs/design.md#storage): `filter`, `group`, `order`, `reversed`, `ended`, `archived`, `collapsed`, `pinned`. `list` has, in order, a session's ID, or a group:
+
+| Key | |
+|---|---|
+| `group`, `value` | its level, and what its sessions have there |
+| `label` | what the app writes |
+| `path` | its name in `collapsed` and `pinned` |
+| `count` | its sessions |
+| `needs_input`, `stuck` | how many of them; not there when none |
+| `pinned`, `collapsed` | `true`, or not there |
+| `list` | what is in it; not there when it is collapsed |
+
+Sessions, categories and settings are read as in `session.json`: with missing and unknown keys.
+
+### feed.json
+
+A line is a day's heading, `{"day": "2026-12-18"}`, or an entry by its `cursor`, with `worked_seconds` when it ended a spell of work whose start is there. [One line for a turn](../../docs/design.md#a-line-of-activity-notifications-and-hours) is the rule: that a session began to work has no line once a later entry says what became of it.
+
+### hours.json
+
+`answer` is that of [`GET /hours`](../../docs/protocol.md#what-an-hour-counts). Each of the `hours` has, in order, its heading (`start`, `end`, `counted_seconds`, and `current`, `needs_input`, `stuck` and `ended` when they say something) and its `sessions`, one line each: the `summary`, the `state` and `stuck` when its summary changed in the hour, and all of its times, whichever of them count.
+
+### text.json
+
+The texts are English, with the days and months of British English ("7 Sept"), whatever the language of the system.
+
+| `text` | From | |
+|---|---|---|
+| `tokens` | `count` | the size of a context |
+| `percent` | `part`, `all` | |
+| `age` | `then` (null when not known), `now` | how long ago |
+| `duration` | `seconds` | how long |
+| `silence` | `seconds` | the same, with short ones in seconds |
+| `checks_left` | `seconds` | until the checks end |
+| `max_age` | `seconds` | a filter's age |
+| `clock`, `moment` | `time`, `utc_offset` of the place, and `now` for a moment | the time of day, with its day when that is not today |
+| `day` | `day`, `today` | a heading |
+| `state`, `status` | `state`; `kind` of a status | |
+| `badge` | `session` | its status, or its state where that says more |
+| `reason` | `status` | why |
+| `background` | `subagents`, `wait_pr`, `background`, as in a session | what goes on |
+| `activity`, `activity_reason` | `entry` of a timeline | what happened; what there is to say of a change of state besides the two states |
+| `notice` | its `kind` | the state of a line among the notifications |
+| `asked` | `reason` and `question` of a wait | the question, or that there is a plan to approve; else nothing |
+| `agent`, `app` | `agent` | its name, and that of its app |
+| `counted` | `count` of a view of the hours | what counts as time, before "of all sessions together" |
+
+## Adding a case
+
+1. Add it to its file, with a name of its own. Work out `expected` by hand, from the documents: a value copied from what the code says proves nothing.
+2. Run the C++ test: `ctest --preset windows -R cases` (or `macos`, `linux`). The files are read when it runs, so there is nothing to build.
+3. For a new kind, a new `text` or a new key, change this file and the test of every language in the same change.
+
+In CI a change of a JSON file here runs the C++ tests and those of the Android app: both on Linux in a pull request, and the C++ on all systems in the merge queue. The folder is in `platforms` of `ci.yml` for that. It must not be in the paths of an app's component, as those build no C++. The one exception is the folder `mobile`, for rules that only the phone apps have, such as the order of the cards on [Now](../../docs/mobile.md#now): no C++ test reads it, so a change there builds no C++. A rule that the desktop gets too moves its cases out of it.

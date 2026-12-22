@@ -30,7 +30,8 @@ double timeScale();
 std::chrono::milliseconds scaled(std::chrono::milliseconds time);
 
 // When every wait ends: ctest's limit for the test (HIGHRAVEN_TEST_LIMIT, in seconds) less the time
-// to fail and end what the test started, from the start of the process.
+// to fail and end what the test started, from the start of the process. The programs that the test
+// starts do not get the variable.
 QDeadlineTimer testDeadline();
 bool isPastTheDeadline();
 
@@ -59,5 +60,9 @@ quintptr hold(qint64 processId);
 void end(quintptr process);
 void release(quintptr process);
 } // namespace held
+
+// One per system: runs the watch for ctest's limit in a thread of its own, which gets no signal
+// that is for the test.
+void startWatch(void (*watch)());
 
 } // namespace highraven::testing

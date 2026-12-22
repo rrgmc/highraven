@@ -1,0 +1,10 @@
+The Android app holds OkHttp (https://square.github.io/okhttp) and Okio (https://square.github.io/okio).
+
+Copyright (C) Square, Inc.
+
+They are under the Apache License, Version 2.0, whose text is in apache-2.0.txt.
+
+OkHttp brings a copy of the Public Suffix List (https://publicsuffix.org), the file
+assets/PublicSuffixDatabase.list of the app, in a form of its own. The list is under the Mozilla Public
+License, Version 2.0 (https://mozilla.org/MPL/2.0/), and its source is at
+https://publicsuffix.org/list/public_suffix_list.dat.

@@ -1,6 +1,7 @@
 #include "collector/Store.h"
 
 #include "collector/Migrations.h"
+#include "platform/core/SystemChanges.h"
 
 #include <QJsonDocument>
 #include <QSqlError>
@@ -44,6 +45,23 @@ const QString kCategoriesFrom = u"categories_from"_s;
 const QString kMarksChanged = u"marks_changed"_s;
 const QString kMarksFetched = u"marks_fetched"_s;
 
+// notices.phones (collector/Migrations.cpp, 13).
+const QString kPhonesGet = u""_s;
+const QString kPhonesWait = u"waiting"_s;
+const QString kPhonesHeld = u"held"_s;
+
+// Of a query for their IDs and payloads.
+QList<Notice> noticesOf(QSqlQuery &query)
+{
+    QList<Notice> notices;
+    while (query.next()) {
+        Notice notice = Notice::fromJson(toJson(query.value(1)));
+        notice.id = query.value(0).toLongLong();
+        notices.append(notice);
+    }
+    return notices;
+}
+
 } // namespace
 
 Store::Transaction::Transaction(Store &store) : m_database(store.m_database)
@@ -77,7 +95,9 @@ Store::Store(const QString &file)
             throw StoreError(m_database.lastError().text());
         run(u"PRAGMA journal_mode = WAL"_s);
         // With WAL this can lose the last commits when the power fails, never damage the file.
-        run(u"PRAGMA synchronous = NORMAL"_s);
+        // A test needs nothing after a power failure, and waits long for a slow disk: many make
+        // a database for each function.
+        run(maySetUpSystem() ? u"PRAGMA synchronous = NORMAL"_s : u"PRAGMA synchronous = OFF"_s);
         run(u"PRAGMA foreign_keys = ON"_s);
         migrate(m_database);
     } catch (const StoreError &error) {
@@ -375,26 +395,49 @@ void Store::setAccountName(const QString &id, const QString &name)
         {id, name});
 }
 
-qint64 Store::addNotice(const Notice &notice)
+qint64 Store::addNotice(const Notice &notice, bool phonesWait)
 {
-    return run(u"INSERT INTO notices (time, payload) VALUES (?, ?)"_s,
-               {timeToText(notice.time), toText(notice.toJson())})
+    return run(u"INSERT INTO notices (time, payload, phones) VALUES (?, ?, ?)"_s,
+               {timeToText(notice.time), toText(notice.toJson()),
+                phonesWait ? kPhonesWait : kPhonesGet})
         .lastInsertId()
         .toLongLong();
 }
 
 QList<Notice> Store::noticesAfter(qint64 id, Time since) const
 {
-    QList<Notice> notices;
     QSqlQuery query =
         run(u"SELECT id, payload FROM notices WHERE id > ? AND time >= ? ORDER BY id"_s,
             {id, timeToText(since)});
-    while (query.next()) {
-        Notice notice = Notice::fromJson(toJson(query.value(1)));
-        notice.id = query.value(0).toLongLong();
-        notices.append(notice);
-    }
-    return notices;
+    return noticesOf(query);
+}
+
+QList<Notice> Store::phoneNoticesAfter(qint64 id, Time since) const
+{
+    // One that is older than `since` holds up nothing, whatever became of it.
+    const QString from = timeToText(since);
+    QSqlQuery query = run(u"SELECT id, payload FROM notices WHERE id > ? AND time >= ?"
+                          "    AND phones = ? AND NOT EXISTS ("
+                          "        SELECT 1 FROM notices AS earlier WHERE earlier.id < notices.id"
+                          "            AND earlier.time >= ? AND earlier.phones = ?)"
+                          " ORDER BY id"_s,
+                          {id, from, kPhonesGet, from, kPhonesWait});
+    return noticesOf(query);
+}
+
+QList<qint64> Store::undecidedForPhones() const
+{
+    QList<qint64> ids;
+    QSqlQuery query = run(u"SELECT id FROM notices WHERE phones = ? ORDER BY id"_s, {kPhonesWait});
+    while (query.next())
+        ids.append(query.value(0).toLongLong());
+    return ids;
+}
+
+void Store::decidePhones(qint64 id, bool goes)
+{
+    run(u"UPDATE notices SET phones = ? WHERE id = ? AND phones = ?"_s,
+        {goes ? kPhonesGet : kPhonesHeld, id, kPhonesWait});
 }
 
 qint64 Store::newestNoticeId() const

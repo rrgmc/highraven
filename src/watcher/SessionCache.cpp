@@ -88,11 +88,15 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
             // The agent goes on by itself: I asked nothing new, so its waits on CI and its list
             // go on. Its next turn's end says what it asks then.
             question.clear();
+            options.clear();
+            questions = 0;
             questionOpen = false;
             approvals.clear();
             return;
         }
         question.clear();
+        options.clear();
+        questions = 0;
         questionOpen = false;
         approvals.clear();
         waits.clear();
@@ -111,6 +115,8 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
     case EventType::ToolEnd:
         if (read.question) {
             question = *read.question;
+            options = read.options;
+            questions = read.questions;
             questionOpen = false;
             questionCanWait = read.questionCanWait;
         }
@@ -125,6 +131,8 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
     case EventType::InputRequired:
         if (read.question) {
             question = *read.question;
+            options = read.options;
+            questions = read.questions;
             questionOpen = true;
             questionCanWait = false;
         } else if (!read.callId.isEmpty()) {
@@ -142,6 +150,8 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         approvals.clear();
         if (event.stopReason == kStopCancelled) { // by me, so I have seen what it asked
             question.clear();
+            options.clear();
+            questions = 0;
             questionOpen = false;
         }
         noteReply(read.reply);
@@ -316,6 +326,10 @@ QJsonObject CachedSession::toJson() const
     put(json, "summary_asked"_L1, summaryAsked);
     put(json, "summary_turn"_L1, summaryTurn);
     put(json, "question"_L1, question);
+    if (!options.isEmpty())
+        json.insert("question_options"_L1, QJsonArray::fromStringList(options));
+    if (questions > 0)
+        json.insert("questions"_L1, questions);
     put(json, "question_open"_L1, questionOpen);
     put(json, "question_can_wait"_L1, questionCanWait);
     QJsonArray asked;
@@ -387,6 +401,8 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     session.summaryAsked = json.value("summary_asked"_L1).toBool();
     session.summaryTurn = json.value("summary_turn"_L1).toBool();
     session.question = json.value("question"_L1).toString();
+    session.options = json.value("question_options"_L1).toVariant().toStringList();
+    session.questions = json.value("questions"_L1).toInt();
     session.questionOpen = json.value("question_open"_L1).toBool();
     session.questionCanWait = json.value("question_can_wait"_L1).toBool();
     const QJsonArray asked = json.value("approvals"_L1).toArray();

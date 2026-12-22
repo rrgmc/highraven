@@ -36,6 +36,7 @@ public:
         QString waitPr;
         bool background = false;
         QString question;     // of a notice, which the board adds
+        QString reason;       // of a notice too
         SessionStatus status; // the same
     };
 

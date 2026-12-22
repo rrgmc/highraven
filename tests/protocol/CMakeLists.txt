@@ -13,3 +13,6 @@ highraven_add_test(tst_text
 highraven_add_test(tst_sessionstatus
     SOURCES tst_sessionstatus.cpp
     LIBRARIES highraven_protocol)
+highraven_add_test(tst_protocolcases
+    SOURCES tst_protocolcases.cpp
+    LIBRARIES highraven_protocol highraven_shared_cases)

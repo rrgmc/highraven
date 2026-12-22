@@ -1,11 +1,14 @@
 #pragma once
 
+#include "collector/ClaimDesk.h"
+#include "collector/PhoneDesk.h"
 #include "collector/PrimaryConnection.h"
 #include "collector/PrimaryMarks.h"
 #include "collector/ReplacedPrimary.h"
 #include "collector/StepDown.h"
 #include "platform/core/EcAppLog.h"
 #include "platform/core/InstanceLock.h"
+#include "platform/core/Pace.h"
 #include "secure/CollectorIdentity.h"
 
 #include <QJsonObject>
@@ -21,7 +24,6 @@ namespace highraven
 
 class Api;
 class Board;
-class ClaimDesk;
 class DiscoveryResponder;
 class ForgePoller;
 class ForgeSettings;
@@ -49,7 +51,7 @@ public:
     // What it has from the system around it.
     struct Options {
         // How often the poller of GitHub and GitLab ticks by itself.
-        std::chrono::milliseconds forgeTick = std::chrono::seconds(15);
+        std::chrono::milliseconds forgeTick = paced(std::chrono::seconds(15));
         // A secondary's, of its connection to the primary.
         PrimaryConnection::Timing primary = {};
         // And of the marks of sessions that go over it.
@@ -58,6 +60,10 @@ public:
         // (docs/protocol.md, "Stepping down").
         StepDown::Timing stepDown = {};
         ReplacedPrimary::Timing replaced = {};
+        // Of which computer shows a notice, and of whether phones get it. The second waits for the
+        // others' claims as long as the first, whatever its own `gather` says.
+        ClaimDesk::Timing claims = {};
+        PhoneDesk::Timing phones = {};
     };
 
     Collector(const AppPaths &paths, Options options, QObject *parent = nullptr);
@@ -92,6 +98,7 @@ private:
     void open(const CollectorConfig &config); // throws a StoreError
     bool listen(const CollectorConfig &config);
     void letLocalProgramsPair();
+    QString pairingLink() const;
     void answerDiscovery(const CollectorConfig &config);
     void forgetStoredKey();
     void startClocks();
@@ -120,6 +127,7 @@ private:
     QString m_error;
     QString m_name;
     QString m_place;
+    QString m_listensOn; // an address, or empty for every one
     bool m_localOnly = false;
     QString m_clockError; // what went wrong in the last tick
     QString m_phoneError; // and with the last notice for ntfy
@@ -135,6 +143,7 @@ private:
     std::unique_ptr<ForgeSettings> m_forgeSettings;
     std::unique_ptr<LiveStream> m_stream;
     std::unique_ptr<ClaimDesk> m_claims;
+    std::unique_ptr<PhoneDesk> m_phones;
     std::unique_ptr<Api> m_api;
     std::unique_ptr<HttpServer> m_server;
     std::unique_ptr<DiscoveryResponder> m_discovery;
