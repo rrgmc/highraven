@@ -5,6 +5,7 @@
 #include "watcher/EventSink.h"
 #include "watcher/GitRepository.h"
 #include "watcher/Log.h"
+#include "watcher/OutsideFiles.h"
 #include "watcher/PullRequests.h"
 #include "watcher/PushedTags.h"
 #include "watcher/Questions.h"
@@ -15,6 +16,7 @@
 #include "watcher/WatcherConfig.h"
 
 #include <QCryptographicHash>
+#include <QDir>
 #include <QSet>
 #include <QTimeZone>
 
@@ -138,6 +140,11 @@ void SessionQueues::take(const HandOver &handOver)
     if (!read) {
         m_handled(handOver.id); // it says nothing that anyone needs
         return;
+    }
+    // A hook names its transcript, and could name any file. It is where the agent keeps its own.
+    for (QString *transcript : {&read->transcript, &read->subagentTranscript}) {
+        if (isElsewhere(*transcript, {read->event.cwd, read->configFolder, QDir::homePath()}))
+            transcript->clear();
     }
     const QString key = read->event.sessionKey();
     // One that is lost costs a guess, and to write each to the spool while it waits costs more.

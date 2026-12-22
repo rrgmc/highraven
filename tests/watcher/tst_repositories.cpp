@@ -4,6 +4,7 @@
 #include "platform/core/PrivateFiles.h"
 #include "watcher/ClaudeTools.h"
 #include "watcher/GitRepository.h"
+#include "watcher/OutsideFiles.h"
 #include "watcher/Projects.h"
 #include "watcher/ToolPaths.h"
 
@@ -13,6 +14,10 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+
+#ifdef Q_OS_UNIX
+#include <sys/stat.h>
+#endif
 
 using namespace highraven;
 using namespace std::chrono_literals;
@@ -71,6 +76,11 @@ private slots:
     void findsWhereACommandCommits();
     void tellsWorkInAWorktreeFromALook();
     void staysAwayFromOtherServers();
+    void tellsServers_data();
+    void tellsServers();
+    void leadsToNoOtherServer_data();
+    void leadsToNoOtherServer();
+    void readsNoPipesAndNoLongLines();
 
     void readsRemotes_data();
     void readsRemotes();
@@ -388,6 +398,98 @@ void RepositoriesTest::staysAwayFromOtherServers()
             claudeCall("Read", {{"file_path", "//server.invalid/share/shop/a.cpp"}}, {}), m_base),
         QStringList());
     QVERIFY(time.elapsed() < 1000); // a name that is not there takes seconds
+}
+
+void RepositoriesTest::tellsServers_data()
+{
+    QTest::addColumn<QString>("path");
+    QTest::addColumn<QString>("from");
+    QTest::addColumn<bool>("isOther");
+    const auto row = [](const char *path, const char *from, bool isOther) {
+        QTest::addRow("%s from %s", path, from) << QString(path) << QString(from) << isOther;
+    };
+    row("C:/shop", "C:/work", false);
+    row("/srv/shop", "/srv", false);
+    row("", "", false);
+    row("//Server/share/shop", "//server/other", false);
+    row("//server/share/shop", "C:/work", true);
+    row("//server/share/shop", "//another/share", true);
+    row("//server@SSL@8443/share/shop", "//server/share", false);
+    row("//server@SSL@8443/share/shop", "C:/work", true);
+    row("//?/C:/shop", "C:/work", false);
+    row("C:/shop", "//?/C:/work", false);
+    row("//?/UNC/server/share", "//server/share", false);
+    row("//?/UNC/server/share", "//?/C:/work", true);
+    row("//?/GLOBALROOT/Device/a", "//?/C:/work", true);
+    row("//./pipe/a", "C:/work", true);
+    row("//./pipe/a", "//./pipe/b", true);
+    row("/??/UNC/server/share", "C:/work", true);
+    row("///server/share", "C:/work", true);
+#ifdef Q_OS_WIN
+    row(R"(\\server\share\shop)", "C:/work", true);
+    row(R"(/\server\share\shop)", "C:/work", true);
+    row(R"(\\.\pipe\a)", "C:/work", true);
+#endif
+}
+
+void RepositoriesTest::tellsServers()
+{
+    QFETCH(QString, path);
+    QFETCH(QString, from);
+    QTEST(isElsewhere(path, {from}), "isOther");
+}
+
+// The files of a repository say where the rest of it is, and it may be a stranger's.
+void RepositoriesTest::leadsToNoOtherServer_data()
+{
+    QTest::addColumn<QString>("file");
+    QTest::addColumn<QString>("content");
+    QTest::newRow("the .git file") << "shop/.git" << "gitdir: //server.invalid/share/git\n";
+    QTest::newRow("as a long path") << "shop/.git" << "gitdir: //?/UNC/server.invalid/share/git\n";
+    QTest::newRow("a pipe") << "shop/.git" << "gitdir: //./pipe/git\n";
+    QTest::newRow("commondir") << "shop/.git/commondir" << "//server.invalid/share/git\n";
+}
+
+void RepositoriesTest::leadsToNoOtherServer()
+{
+#ifndef Q_OS_WIN
+    QSKIP("only Windows has other servers in a path");
+#endif
+    QFETCH(QString, file);
+    QFETCH(QString, content);
+    write(at(file), content);
+    if (file.endsWith("commondir"))
+        write(at("shop/.git/HEAD"), "ref: refs/heads/main\n");
+    QElapsedTimer time;
+    time.start();
+    QVERIFY(isRepository(at("shop"))); // it is there
+    QVERIFY(leadsElsewhere(at("shop")));
+    QCOMPARE(readHead(at("shop")), GitHead());
+    QVERIFY(!isWorktree(at("shop")));
+    QCOMPARE(repositoryName(at("shop")), "shop");
+    QCOMPARE(askForRemoteWithin(at("shop"), 30s), QString()); // git would follow it
+    QVERIFY(time.elapsed() < 1000);
+
+    makeRepository(at("own"), "main", kCommit1);
+    QVERIFY(!leadsElsewhere(at("own")));
+    QVERIFY(!leadsElsewhere(at("nothing")));
+}
+
+void RepositoriesTest::readsNoPipesAndNoLongLines()
+{
+    makeRepository(at("shop"), "main", {});
+    write(at("shop/.git/packed-refs"),
+          QString(300'000, u'x') + "\n" + kCommit2 + " refs/heads/main\n");
+    QCOMPARE(readHead(at("shop")), (GitHead{"main", kCommit2}));
+
+#ifdef Q_OS_UNIX
+    // To open one waits until somebody writes to it.
+    for (const char *name : {"shop/.git/packed-refs", "shop/.git/HEAD"}) {
+        QVERIFY(QFile::remove(at(name)));
+        QCOMPARE(mkfifo(qPrintable(at(name)), 0600), 0);
+        QVERIFY(readHead(at("shop")).commit.isEmpty());
+    }
+#endif
 }
 
 void RepositoriesTest::readsRemotes_data()

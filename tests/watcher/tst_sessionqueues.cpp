@@ -54,6 +54,7 @@ private slots:
     void subagentsToolsHoldNothing();
     void waitsForTheLastReply();
     void waitsNotForEver();
+    void readsNoTranscriptElsewhere();
     void countsSubagents();
     void findsWhereToOpenIt();
     void saysWhetherItIsInATerminal();
@@ -476,6 +477,25 @@ void SessionQueuesTest::waitsNotForEver()
     QTRY_VERIFY(isDone());
     QCOMPARE(m_fixture->sink.types(), u"turn.end"_s);
     QCOMPARE(m_fixture->sink.types(u"s2"_s), u"turn.end"_s);
+}
+
+// A path to a device, which here leads to the file all the same (OutsideFiles.h).
+void SessionQueuesTest::readsNoTranscriptElsewhere()
+{
+#ifndef Q_OS_WIN
+    QSKIP("only Windows has other servers and devices in a path");
+#endif
+    m_options.transcriptWait = 0ms;
+    start(m_options);
+    m_fixture->write(u"t.jsonl"_s, replyLine("msg_a", 10, 1));
+    const QString path = m_fixture->at(u"t.jsonl"_s);
+    QVERIFY(QFile::exists(u"//./"_s + path));
+    take(hook(1, u"Stop"_s, {{"transcript_path"_L1, u"//./"_s + path}}));
+    take(hook(2, u"Stop"_s, {{"transcript_path"_L1, path}}, u"s2"_s));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.types(), u"turn.end"_s);
+    for (const Event &event : std::as_const(m_fixture->sink.events))
+        QCOMPARE(event.tokens.has_value(), event.sessionId == u"s2"_s);
 }
 
 void SessionQueuesTest::findsWhereToOpenIt()

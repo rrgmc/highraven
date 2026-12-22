@@ -135,6 +135,9 @@ std::optional<QString> askForRemote(const QString &folder)
 
 std::optional<QString> askForRemoteWithin(const QString &folder, std::chrono::milliseconds limit)
 {
+    // git would follow it to a server that the repository chose.
+    if (leadsElsewhere(repositoryOf(folder)))
+        return QString();
     // Looked up here: the system's own search can take one from the folder itself. Each time, on
     // the PATH of a new sign-in too, as git may have been installed since Watcher started.
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();

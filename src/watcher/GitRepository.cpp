@@ -1,5 +1,7 @@
 #include "watcher/GitRepository.h"
 
+#include "watcher/OutsideFiles.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -16,6 +18,8 @@ namespace
 // .git, HEAD, commondir and the files of refs are one short line.
 constexpr qint64 kMaxFile = 4096;
 constexpr int kMaxLinks = 5;
+// packed-refs has a line for each branch and tag: this is half a million of them.
+constexpr qint64 kMaxPacked = 64 * 1024 * 1024;
 
 bool isCommit(const QString &text)
 {
@@ -30,7 +34,7 @@ bool isCommit(const QString &text)
 std::optional<QString> readLine(const QString &path)
 {
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
+    if (!openFile(file))
         return std::nullopt;
     const QByteArray content = file.read(kMaxFile + 1);
     if (content.isEmpty() || content.size() > kMaxFile)
@@ -58,6 +62,8 @@ struct GitFolders {
     QString common; // the main repository's, where the branches are
 };
 
+// Nothing also when its files lead to another server (OutsideFiles.h): the repository may be a
+// stranger's, and so what they say.
 std::optional<GitFolders> foldersOf(const QString &repository)
 {
     GitFolders folders;
@@ -69,22 +75,26 @@ std::optional<GitFolders> foldersOf(const QString &repository)
         if (!folder)
             return std::nullopt;
         folders.own = joined(repository, *folder);
+        if (isElsewhere(folders.own, {repository}))
+            return std::nullopt;
     } else if (!info.isDir()) {
         return std::nullopt;
     }
     const QString common = readLine(folders.own + QStringLiteral("/commondir")).value_or(QString());
     folders.common = common.isEmpty() ? folders.own : joined(folders.own, common);
+    if (isElsewhere(folders.common, {repository}))
+        return std::nullopt;
     return folders;
 }
 
 QString packedCommit(const QString &folder, const QString &reference)
 {
     QFile file(folder + QStringLiteral("/packed-refs"));
-    if (!file.open(QIODevice::ReadOnly))
+    if (!openFile(file))
         return {};
     const QByteArray name = ' ' + reference.toUtf8();
-    while (!file.atEnd()) {
-        const QByteArray line = file.readLine().trimmed();
+    while (!file.atEnd() && file.pos() < kMaxPacked) {
+        const QByteArray line = file.readLine(kMaxFile).trimmed();
         if (!line.startsWith('#') && !line.startsWith('^') && line.endsWith(name)) {
             const QString commit = QString::fromLatin1(line.chopped(name.size()));
             if (isCommit(commit))
@@ -145,6 +155,11 @@ QString repositoryOf(const QString &path)
 bool isRepository(const QString &folder)
 {
     return QFileInfo::exists(folder + QStringLiteral("/.git"));
+}
+
+bool leadsElsewhere(const QString &repository)
+{
+    return isRepository(repository) && !foldersOf(repository);
 }
 
 bool isWorktree(const QString &repository)

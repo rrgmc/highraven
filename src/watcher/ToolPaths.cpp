@@ -1,6 +1,7 @@
 #include "watcher/ToolPaths.h"
 
 #include "watcher/GitRepository.h"
+#include "watcher/OutsideFiles.h"
 #include "watcher/ShellCommand.h"
 #include "watcher/ToolCall.h"
 
@@ -31,13 +32,6 @@ QString changedTo(const QStringList &arguments)
         return folder;
     }
     return {};
-}
-
-// The server of a path like //server/share, in small letters, or empty.
-QString serverOf(const QString &path)
-{
-    return path.startsWith(QLatin1StringView("//")) ? path.section(u'/', 2, 2).toLower()
-                                                    : QString();
 }
 
 // Whether git makes or sends commits with this. What only prepares one is followed by it.
@@ -170,8 +164,7 @@ QStringList touchedRepositories(const ToolCall &call, const QString &folder,
     // A text that the session read may name any server. Only to look there would wait for it, and
     // sign in to it on Windows. The server that the session works on is another matter.
     const auto repositoryAt = [&here](const QString &path) {
-        const bool isElsewhere = !serverOf(path).isEmpty() && serverOf(path) != serverOf(here);
-        return isElsewhere ? QString() : repositoryOf(path);
+        return isElsewhere(path, {here}) ? QString() : repositoryOf(path);
     };
     const QStringList worked = workedRepositories(call, here, repositoryAt);
     const auto isOnlySeen = [&](const QString &repository) {
