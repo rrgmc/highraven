@@ -328,7 +328,8 @@ QJsonObject CachedSession::toJson() const
     put(json, "question"_L1, question);
     if (!options.isEmpty())
         json.insert("question_options"_L1, QJsonArray::fromStringList(options));
-    put(json, "questions"_L1, qint64(questions));
+    if (questions > 0)
+        json.insert("questions"_L1, questions);
     put(json, "question_open"_L1, questionOpen);
     put(json, "question_can_wait"_L1, questionCanWait);
     QJsonArray asked;

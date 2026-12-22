@@ -127,7 +127,7 @@ Possibly stuck, stale and failing checks show as they do there. There are no too
 
 ### A session
 
-From the top: the state and its question in full, the summary, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
+From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), the summary, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
 
 The menu has **Archive** and **Category**, the two [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too. As on the desktop, the row changes when the collector says so, not before.
 

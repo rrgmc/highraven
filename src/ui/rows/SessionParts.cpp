@@ -499,7 +499,7 @@ QString SessionParts::askedLine(const Needs &needs)
 {
     const QString asked = askedText(needs.reason, needs.message).simplified();
     return needs.questions > 1 && !asked.isEmpty()
-               ? tr("%1 (1 of %2)").arg(asked).arg(needs.questions)
+               ? tr("%1 (1 of %2)").arg(asked, QString::number(needs.questions))
                : asked;
 }
 
