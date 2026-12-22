@@ -1,0 +1,2 @@
+- While a dashboard's layout is being edited, a bar in the accent colour above it says so. It has the buttons for editing, and **Done**. A pencil takes the place of the padlock.
+- Only one dashboard is edited at a time, and going to another one ends it. A panel can be dragged to another dashboard without unlocking that one first.

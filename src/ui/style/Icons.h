@@ -17,8 +17,7 @@ enum class Icon {
     Plus,
     Undo,
     Redo,
-    LockClosed,
-    LockOpen,
+    Edit, // a pencil
     Dashboards,
     AddPanel,
     Maximise,
