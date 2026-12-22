@@ -68,8 +68,13 @@ QList<AgentFolder> findAgentFolders(const AppPaths &paths, const QString &home)
 
 bool isChosenFolder(const AppPaths &paths, const AgentFolder &folder)
 {
+    // By their paths when one is missing: to QFileInfo all folders that are not there are the same.
     const auto isIt = [here = QFileInfo(folder.path)](const QString &path) {
-        return QFileInfo(path) == here;
+        const QFileInfo other(path);
+        if (here.exists() && other.exists())
+            return other == here;
+        return QDir::cleanPath(other.absoluteFilePath()) ==
+               QDir::cleanPath(here.absoluteFilePath());
     };
     if (isIt(agentOf(folder).foldersIn(QDir::homePath()).value(0)))
         return true;
