@@ -27,6 +27,7 @@ concurrency:
 jobs:
   prune:
     name: Prune compiler caches
+    if: vars.CI_PAUSED != 'on' || github.event_name == 'workflow_dispatch'  # paused: no new caches
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:

@@ -23,6 +23,7 @@ concurrency:
 jobs:
   cancel:
     name: Cancel abandoned runs
+    if: vars.CI_PAUSED != 'on' || github.event_name == 'workflow_dispatch'  # paused: no runs to cancel
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:

@@ -22,6 +22,17 @@ Qt 6.10.3 comes from `scripts/setup.ps1` or `setup.sh`, into `$QT_ROOT` or `.qt/
 - `task android` tests, lints and builds the Android app in `mobile/android` (Kotlin, Compose), which CI builds only when it or `tests/cases` changes. A change in `tests/cases` runs the C++ tests too.
 - `task run -- highraven-collector run` starts a test copy with `--data`.
 
+### When CI is paused
+
+The variable `CI_PAUSED` is `on` (`/personal-rules:ci-pause`): `CI result` passes without testing anything. Then these replace what CI does, after merging `origin/master`, one at a time and in the background, and the rules above that leave Linux, the sanitizers or `ci:full` to CI do not hold:
+
+- On Windows `task test` and `task clang-check`; on a Mac `task test`, and `task sanitize` for the Mac's own code.
+- `task linux -- linux` in Docker, always; also `linux-asan linux-tsan` when the change is in the group `sanitizers` of `ci.yml`.
+- `task android` when `mobile/android` or `tests/cases` changed.
+- `actionlint` when a workflow changed.
+
+A change to one system's own code needs that system: `*_mac.*`, `*_posix.*` and `scripts/setup.sh` need the Mac. Say in the pull request what was not tested. Before a release, run all of it on the commit to tag.
+
 ## Layout
 
 - `src/<library>` with its tests in `tests/<library>`, each with its own `CMakeLists.txt`; `apps/<program>` holds only a `main`. The functions that make them are in `cmake/HighRavenTargets.cmake`.
