@@ -1,6 +1,7 @@
 package com.rangelreale.highraven.live
 
 import com.rangelreale.highraven.meaning.ActivityPage
+import com.rangelreale.highraven.meaning.ChosenLook
 import com.rangelreale.highraven.meaning.FeedQuery
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.HoursDay
@@ -42,6 +43,10 @@ class SampleBoard(start: BoardState = connected) : Board {
     @Volatile
     var changes: suspend (sessionId: String, change: SessionChange) -> ChangeAnswer = { _, _ -> ChangeAnswer.Done }
 
+    /** What [setLook] answers. It changes [state] itself where the collector would tell of it. */
+    @Volatile
+    var looks: suspend (chosen: ChosenLook) -> LookAnswer = { LookAnswer.Done }
+
     override fun tryNow() = Unit
 
     override suspend fun history(sessionId: String, before: String) = histories(sessionId, before)
@@ -57,6 +62,9 @@ class SampleBoard(start: BoardState = connected) : Board {
 
     override suspend fun change(collector: Fingerprint, sessionId: String, change: SessionChange) =
         if (state.value.isLive && state.value.collector?.fingerprint == collector) changes(sessionId, change) else ChangeAnswer.NoAnswer
+
+    override suspend fun setLook(collector: Fingerprint, chosen: ChosenLook) =
+        if (state.value.isLive && state.value.collector?.fingerprint == collector) looks(chosen) else LookAnswer.NoAnswer
 
     companion object {
         /** When [connected] is. */

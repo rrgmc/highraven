@@ -118,6 +118,28 @@
     <string name="change_unknown">%s does not know this session any more.</string>
     <string name="change_unknown_category">%s does not know this session or this category any more.</string>
 
+    <!-- How a project, machine or account shows in the lists -->
+    <string name="pill_choose">Customize pills…</string>
+    <string name="pill_choose_text">Another icon, and a short text or none</string>
+    <string name="pill_which">Which pill?</string>
+    <string name="pill_title">Customize pill</string>
+    <string name="pill_scope">This look shows on every computer and phone that uses %s.</string>
+    <string name="pill_save">Save</string>
+    <string name="pill_shows">Shows</string>
+    <string name="pill_shows_name">Full name</string>
+    <string name="pill_shows_text">Short text</string>
+    <string name="pill_text">At most 24 characters</string>
+    <string name="pill_shows_icon">Icon only</string>
+    <string name="pill_icon">Icon</string>
+    <string name="pill_icon_own">The usual one</string>
+    <string name="pill_icon_use_own">Use the usual one</string>
+    <string name="pill_icon_choose">Choose an icon</string>
+    <string name="pill_icon_title">Choose an icon</string>
+    <string name="pill_icon_search">Search</string>
+    <string name="pill_icon_none">No icon has this name.</string>
+    <string name="pill_read_only">%s copies the pills from its primary. Change them there.</string>
+    <string name="pill_too_old">%s takes no pills from a phone yet. Update High Raven on that computer.</string>
+
     <!-- Views -->
     <string name="view_by_project">By project</string>
     <string name="view_unknown">This view is of a kind that this version does not know. It is kept as it is.</string>

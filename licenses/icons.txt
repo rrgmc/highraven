@@ -1,3 +1,5 @@
+Lucide, Simple Icons and Lobe Icons
+
 The icons that a pill can have (resources/icons/icons.tsv, docs/pills.md) come from three free icon
 sets, by way of favdir (https://github.com/rrgmc/favdir). tools/icons/make_icons.py turned their
 shapes into path data.

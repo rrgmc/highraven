@@ -31,7 +31,12 @@ The agent, project, machine and account of a session are [pills](design.md#a-ses
 - **Customize Pill** is in the menu of a session, of a group, and of the pills in the details window. A secondary shows it turned off, and says where looks are changed.
 - **The pills of a notification** (`NoticeStrip`, on Windows) have the looks of the collector that the windows show, also when another collector sent it.
 
-**Not built:** Android. It does not show looks, and cannot change them: a [viewer](mobile.md#what-a-viewer-may-do) may read them only.
+**On Android,** the project, machine and account have their looks too. The agent has no pill there.
+
+- **Customize pills** is in the menu of a session (`ui/PillPage.kt`), and a phone changes a look for everybody, as a computer does. It is not offered with a collector that has no looks.
+- **A secondary's refusal** is said when I save, as the app does not know before that a collector is one.
+- **There is no tooltip:** the details of a session have the full names, and TalkBack says them.
+- **The icon set is the same file,** which the app's build copies. It is read when the first pill needs an icon, and the search finds what the desktop's does.
 
 ## The icon set
 
