@@ -123,6 +123,24 @@ object Texts {
         }
     }
 
+    /** The state of a line of the activity: "Idle after 2 min", or what happened when that is no change of state. */
+    fun feed(row: Feed.Row.Entry): String {
+        val entry = row.entry
+        if (entry.kind != ActivityKind.State) return activity(entry)
+        val state = state(entry)
+        if (entry.isForMe) return state
+        val reason = activityReason(entry)
+        return when {
+            reason.isNotEmpty() -> "$state: $reason"
+            row.worked != null -> "$state after ${silence(row.worked)}"
+            else -> state
+        }
+    }
+
+    /** What a session asks: its question, or that it has a plan to approve. Empty for any other wait. */
+    fun asked(reason: String, question: String): String =
+        if (question.isEmpty() && reason == Needs.PLAN) "Plan to approve" else question
+
     /** "Claude Code" */
     fun agent(agent: String): String = when (agent) {
         "claude" -> "Claude Code"

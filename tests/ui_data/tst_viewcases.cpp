@@ -1,8 +1,10 @@
 // The cases that the phone apps share (tests/cases/README.md): the filter, the groups and the
-// order of a view of the sessions, the search, the times that go on, and the short texts.
+// order of a view of the sessions, the lines of the activity, the search, the times that go on, and
+// the short texts.
 #include "protocol/Json.h"
 #include "protocol/NoticeText.h"
 #include "support/SharedCases.h"
+#include "ui/data/ActivityModel.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/data/Texts.h"
 
@@ -77,6 +79,8 @@ class ViewCasesTest : public QObject
 private slots:
     void filtersGroupsAndOrders_data();
     void filtersGroupsAndOrders();
+    void foldsTheFeed_data();
+    void foldsTheFeed();
     void searches_data();
     void searches();
     void countsOn_data();
@@ -111,6 +115,38 @@ void ViewCasesTest::filtersGroupsAndOrders()
     COMPARE_WITH_CASE((QJsonObject{{"count"_L1, shown.sessionCount},
                                    {"needs_input"_L1, shown.needsInputCount},
                                    {"list"_L1, listOf(shown.rows, next, 0)}}));
+}
+
+void ViewCasesTest::foldsTheFeed_data()
+{
+    addSharedCases(u"feed.json"_s, {u"entries"_s, u"shows"_s, u"utc_offset"_s});
+}
+
+void ViewCasesTest::foldsTheFeed()
+{
+    const QJsonObject input = caseInput();
+    const QString shows = input.value("shows"_L1).toString();
+    QVERIFY(shows == "activity"_L1 || shows == "notifications"_L1);
+    QList<Activity> entries;
+    const QJsonArray given = input.value("entries"_L1).toArray();
+    for (const auto &value : given)
+        entries.append(Activity::fromJson(value.toObject()));
+    const TimeZoneOf here(input.value("utc_offset"_L1).toString());
+    QJsonArray lines;
+    const std::vector<ActivityRow> rows =
+        feedRows(entries, shows == "activity"_L1 ? ActivityModel::Shows::Everything
+                                                 : ActivityModel::Shows::Notices);
+    for (const ActivityRow &row : rows) {
+        if (row.isDay()) {
+            lines.append(QJsonObject{{"day"_L1, row.day.toString(Qt::ISODate)}});
+            continue;
+        }
+        QJsonObject line{{"cursor"_L1, row.entry.cursor}};
+        if (row.workedSeconds >= 0)
+            line.insert("worked_seconds"_L1, row.workedSeconds);
+        lines.append(line);
+    }
+    COMPARE_WITH_CASE(lines);
 }
 
 void ViewCasesTest::searches_data()
@@ -164,6 +200,8 @@ void ViewCasesTest::writesShortTexts_data()
                     {u"background"_s, {u"subagents"_s, u"wait_pr"_s, u"background"_s}},
                     {u"activity"_s, {u"entry"_s}},
                     {u"activity_reason"_s, {u"entry"_s}},
+                    {u"notice"_s, {u"kind"_s}},
+                    {u"asked"_s, {u"reason"_s, u"question"_s}},
                     {u"agent"_s, {u"agent"_s}},
                     {u"app"_s, {u"agent"_s}}});
 }
@@ -221,6 +259,13 @@ void ViewCasesTest::writesShortTexts()
         written = texts::activity(Activity::fromJson(input.value("entry"_L1).toObject()));
     } else if (what == "activity_reason"_L1) {
         written = texts::reason(Activity::fromJson(input.value("entry"_L1).toObject()));
+    } else if (what == "notice"_L1) {
+        Activity entry;
+        entry.kind = ActivityKind::Notice;
+        entry.detail = text("kind"_L1);
+        written = texts::notice(entry);
+    } else if (what == "asked"_L1) {
+        written = askedText(text("reason"_L1), text("question"_L1));
     } else if (what == "agent"_L1) {
         written = texts::agent(text("agent"_L1));
     } else if (what == "app"_L1) {

@@ -122,9 +122,9 @@ private fun List<String>.with(path: String, isIn: Boolean): List<String> =
 data class View(
     val id: String,
     val name: String,
-    /** [SESSIONS], or a type that shows as unknown. */
+    /** [SESSIONS] or another one here, or a type that shows as unknown. */
     val type: String,
-    /** Those of its type: [SessionListSettings] for the sessions. */
+    /** Those of its type: [SessionListSettings] for the sessions, [FeedSettings] for the activity and the notifications. */
     val settings: JsonObject = NoJson,
     /** As it was read. */
     val stored: JsonObject = NoJson,
@@ -140,6 +140,8 @@ data class View(
 
     companion object {
         const val SESSIONS = "sessions"
+        const val ACTIVITY = "activity"
+        const val NOTIFICATIONS = "notifications"
 
         fun fromJson(json: JsonObject) =
             View(json.text("id"), json.text("name"), json.text("type"), json.obj("settings"), json)

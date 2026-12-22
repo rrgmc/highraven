@@ -2,6 +2,7 @@ package com.rangelreale.highraven.meaning
 
 import com.rangelreale.highraven.SharedCase
 import com.rangelreale.highraven.SharedCases
+import com.rangelreale.highraven.notices.NoticeText
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -48,6 +49,8 @@ class TextCasesTest(private val case: SharedCase) {
             },
             "activity" to Text("entry") { Texts.activity(Activity.fromJson(it.obj("entry"))) },
             "activity_reason" to Text("entry") { Texts.activityReason(Activity.fromJson(it.obj("entry"))) },
+            "notice" to Text("kind") { NoticeText.state(it.text("kind")) },
+            "asked" to Text("reason", "question") { Texts.asked(it.text("reason"), it.text("question")) },
             "agent" to Text("agent") { Texts.agent(it.text("agent")) },
             "app" to Text("agent") { Texts.app(it.text("agent")) },
         )

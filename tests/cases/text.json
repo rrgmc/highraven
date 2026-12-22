@@ -449,6 +449,81 @@
       "name": "activity reason: it moves again",
       "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "working", "from": "working"}},
       "expected": "going on"
+    },
+    {
+      "name": "notice: needs_input",
+      "input": {"text": "notice", "kind": "needs_input"},
+      "expected": "Needs input"
+    },
+    {
+      "name": "notice: may_need_input",
+      "input": {"text": "notice", "kind": "may_need_input"},
+      "expected": "May need input"
+    },
+    {
+      "name": "notice: error",
+      "input": {"text": "notice", "kind": "error"},
+      "expected": "Error"
+    },
+    {
+      "name": "notice: stuck",
+      "input": {"text": "notice", "kind": "stuck"},
+      "expected": "Possibly stuck"
+    },
+    {
+      "name": "notice: ci_failed",
+      "input": {"text": "notice", "kind": "ci_failed"},
+      "expected": "CI failed"
+    },
+    {
+      "name": "notice: pr_merged",
+      "input": {"text": "notice", "kind": "pr_merged"},
+      "expected": "Merged"
+    },
+    {
+      "name": "notice: pr_blocked",
+      "input": {"text": "notice", "kind": "pr_blocked"},
+      "expected": "PR blocked"
+    },
+    {
+      "name": "notice: ready_to_merge",
+      "input": {"text": "notice", "kind": "ready_to_merge"},
+      "expected": "Ready to merge"
+    },
+    {
+      "name": "notice: all_merged",
+      "input": {"text": "notice", "kind": "all_merged"},
+      "expected": "All merged"
+    },
+    {
+      "name": "notice: not_landed",
+      "input": {"text": "notice", "kind": "not_landed"},
+      "expected": "Not landed"
+    },
+    {
+      "name": "notice: from_the_future",
+      "input": {"text": "notice", "kind": "from_the_future"},
+      "expected": "Notified"
+    },
+    {
+      "name": "asked: a question",
+      "input": {"text": "asked", "reason": "question", "question": "Which one?"},
+      "expected": "Which one?"
+    },
+    {
+      "name": "asked: a plan",
+      "input": {"text": "asked", "reason": "plan", "question": ""},
+      "expected": "Plan to approve"
+    },
+    {
+      "name": "asked: a plan with a question",
+      "input": {"text": "asked", "reason": "plan", "question": "Go on?"},
+      "expected": "Go on?"
+    },
+    {
+      "name": "asked: something else",
+      "input": {"text": "asked", "reason": "approval", "question": ""},
+      "expected": ""
     }
   ]
 }
