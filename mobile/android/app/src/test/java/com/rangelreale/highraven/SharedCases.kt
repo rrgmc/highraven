@@ -6,7 +6,7 @@ import java.io.File
 object SharedCases {
     val folder = File(checkNotNull(System.getProperty("highraven.cases")) { "Run the tests with Gradle." })
 
-    /** Every case, in a fixed order; empty while the repository has no such folder. */
+    /** Every case, in a fixed order. */
     fun files(): List<File> =
         folder.walkTopDown().filter { it.isFile && it.extension == "json" }.sortedBy { it.invariantSeparatorsPath }.toList()
 }
