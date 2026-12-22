@@ -11,6 +11,8 @@ import com.rangelreale.highraven.meaning.ActivityPage
 import com.rangelreale.highraven.meaning.Categories
 import com.rangelreale.highraven.meaning.FeedQuery
 import com.rangelreale.highraven.meaning.Fingerprint
+import com.rangelreale.highraven.meaning.HoursDay
+import com.rangelreale.highraven.meaning.HoursRequest
 import com.rangelreale.highraven.meaning.NamedCollector
 import com.rangelreale.highraven.meaning.Refusal
 import com.rangelreale.highraven.meaning.Session
@@ -155,6 +157,15 @@ class LiveBoard(
         val answer = now.client.send("GET", now.address, listOf("activity"), page + query.parameters, token = now.token, limit = timing.answer)
         // Up to a thousand entries, and a screen waits for them.
         return (answer as? Answer.Ok)?.let { withContext(Dispatchers.Default) { ActivityPage.fromJson(it.json) } }
+    }
+
+    override suspend fun hours(request: HoursRequest): HoursAnswer {
+        val now = connection ?: return HoursAnswer.NoAnswer
+        return when (val answer = now.client.send("GET", now.address, listOf("hours"), request.query, token = now.token, limit = timing.answer)) {
+            is Answer.Ok -> HoursAnswer.Here(HoursDay.fromJson(answer.json))
+            is Answer.Refused, Answer.Nonsense -> HoursAnswer.Refused
+            Answer.Unreachable, Answer.WrongKey -> HoursAnswer.NoAnswer
+        }
     }
 
     override suspend fun session(sessionId: String): FoundSession {

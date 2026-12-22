@@ -524,6 +524,11 @@
       "name": "asked: something else",
       "input": {"text": "asked", "reason": "approval", "question": ""},
       "expected": ""
-    }
+    },
+    {"name": "counted: the default", "input": {"text": "counted", "count": {}}, "expected": "Working,"},
+    {"name": "counted: and waiting", "input": {"text": "counted", "count": {"waiting": true}}, "expected": "Working and waiting for my answer, a wait for 30 min at most,"},
+    {"name": "counted: a wait without a limit", "input": {"text": "counted", "count": {"waiting": true, "longest_wait_seconds": 0}}, "expected": "Working and waiting for my answer,"},
+    {"name": "counted: not the background", "input": {"text": "counted", "count": {"background": false, "longest_wait_seconds": 600}}, "expected": "Working, not while only subagents or its own tasks run,"},
+    {"name": "counted: all that it can say", "input": {"text": "counted", "count": {"waiting": true, "background": false, "longest_wait_seconds": 5400}}, "expected": "Working and waiting for my answer, a wait for 1 h 30 min at most, not while only subagents or its own tasks run,"}
   ]
 }

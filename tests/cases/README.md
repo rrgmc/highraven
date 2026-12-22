@@ -36,6 +36,8 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `feed.json` | `entries` of the activity, newest first; what `shows`, `activity` or `notifications`; `utc_offset` of the place | the lines, from the top | `tst_viewcases` |
 | `search.json` | `search`, as it was typed; `session` | whether it is found | `tst_viewcases` |
 | `times.json` | `session`, when it was received (`received_at`), `now` | the seconds of its life until now: `worked`, `waiting`, `idle`, and `background`, which is a part of `worked` | `tst_viewcases` |
+| `hours_settings.json` | `settings` of a view of the hours | what it asks the collector for: `filter` and `count`, whole; and its `columns` | `tst_viewcases` |
+| `hours.json` | `answer`, what the collector gives for a day | `counted_seconds` of the day, and its `hours` | `tst_viewcases` |
 | `text.json` | `text`, which one it is; the rest depends on it | the text | `tst_viewcases` |
 
 The files of the folder `mobile` are for the phone apps alone, so no C++ test runs them:
@@ -73,6 +75,10 @@ Sessions, categories and settings are read as in `session.json`: with missing an
 
 A line is a day's heading, `{"day": "2026-12-18"}`, or an entry by its `cursor`, with `worked_seconds` when it ended a spell of work whose start is there. [One line for a turn](../../docs/design.md#a-line-of-activity-notifications-and-hours) is the rule: that a session began to work has no line once a later entry says what became of it.
 
+### hours.json
+
+`answer` is that of [`GET /hours`](../../docs/protocol.md#what-an-hour-counts). Each of the `hours` has, in order, its heading (`start`, `end`, `counted_seconds`, and `current`, `needs_input`, `stuck` and `ended` when they say something) and its `sessions`, one line each: the `summary`, the `state` and `stuck` when its summary changed in the hour, and all of its times, whichever of them count.
+
 ### text.json
 
 The texts are English, with the days and months of British English ("7 Sept"), whatever the language of the system.
@@ -96,6 +102,7 @@ The texts are English, with the days and months of British English ("7 Sept"), w
 | `notice` | its `kind` | the state of a line among the notifications |
 | `asked` | `reason` and `question` of a wait | the question, or that there is a plan to approve; else nothing |
 | `agent`, `app` | `agent` | its name, and that of its app |
+| `counted` | `count` of a view of the hours | what counts as time, before "of all sessions together" |
 
 ## Adding a case
 

@@ -1,0 +1,66 @@
+{
+  "about": "What a view of the hours asks the collector for, by its settings.",
+  "cases": [
+    {
+      "name": "a new one",
+      "input": {"settings": {}},
+      "expected": {"filter": {}, "count": {"waiting": false, "background": true, "longest_wait_seconds": 1800, "least_seconds": 60, "list": "worked"}, "columns": []}
+    },
+    {
+      "name": "everything is set",
+      "input": {"settings": {"filter": {"project": {"include": ["example/shop"]}, "state": {"exclude": ["ended"]}, "max_age_seconds": 3600}, "columns": ["machine"], "count": {"waiting": true, "background": false, "longest_wait_seconds": 600, "least_seconds": 0, "list": "summary"}}},
+      "expected": {"filter": {"project": {"include": ["example/shop"]}, "state": {"exclude": ["ended"]}, "max_age_seconds": 3600}, "count": {"waiting": true, "background": false, "longest_wait_seconds": 600, "least_seconds": 0, "list": "summary"}, "columns": ["machine"]}
+    },
+    {
+      "name": "only some of what counts",
+      "input": {"settings": {"count": {"waiting": true}}},
+      "expected": {"filter": {}, "count": {"waiting": true, "background": true, "longest_wait_seconds": 1800, "least_seconds": 60, "list": "worked"}, "columns": []}
+    },
+    {
+      "name": "no limit for a wait",
+      "input": {"settings": {"count": {"waiting": true, "longest_wait_seconds": 0}}},
+      "expected": {"filter": {}, "count": {"waiting": true, "background": true, "longest_wait_seconds": 0, "least_seconds": 60, "list": "worked"}, "columns": []}
+    },
+    {
+      "name": "times of another type",
+      "why": "They say nothing, so the defaults count.",
+      "input": {"settings": {"count": {"longest_wait_seconds": "600", "least_seconds": null}}},
+      "expected": {"filter": {}, "count": {"waiting": false, "background": true, "longest_wait_seconds": 1800, "least_seconds": 60, "list": "worked"}, "columns": []}
+    },
+    {
+      "name": "times that make no sense",
+      "input": {"settings": {"count": {"longest_wait_seconds": -5, "least_seconds": 1.5}}},
+      "expected": {"filter": {}, "count": {"waiting": false, "background": true, "longest_wait_seconds": 0, "least_seconds": 0, "list": "worked"}, "columns": []}
+    },
+    {
+      "name": "switches of another type",
+      "input": {"settings": {"count": {"waiting": 1, "background": "false"}}},
+      "expected": {"filter": {}, "count": {"waiting": false, "background": true, "longest_wait_seconds": 1800, "least_seconds": 60, "list": "worked"}, "columns": []}
+    },
+    {
+      "name": "a list that only a newer version knows",
+      "input": {"settings": {"count": {"list": "longest"}}},
+      "expected": {"filter": {}, "count": {"waiting": false, "background": true, "longest_wait_seconds": 1800, "least_seconds": 60, "list": "worked"}, "columns": []}
+    },
+    {
+      "name": "a count of another type",
+      "input": {"settings": {"count": "summary"}},
+      "expected": {"filter": {}, "count": {"waiting": false, "background": true, "longest_wait_seconds": 1800, "least_seconds": 60, "list": "worked"}, "columns": []}
+    },
+    {
+      "name": "what only a newer version knows",
+      "input": {"settings": {"colour": "red", "columns": ["weather", "machine", "machine"], "filter": {"weather": {"include": ["rain"]}}, "count": {"weather": true}}},
+      "expected": {"filter": {}, "count": {"waiting": false, "background": true, "longest_wait_seconds": 1800, "least_seconds": 60, "list": "worked"}, "columns": ["machine"]}
+    },
+    {
+      "name": "a filter that says nothing",
+      "input": {"settings": {"filter": {"project": {"include": []}}}},
+      "expected": {"filter": {}, "count": {"waiting": false, "background": true, "longest_wait_seconds": 1800, "least_seconds": 60, "list": "worked"}, "columns": []}
+    },
+    {
+      "name": "without the filter of its dashboard",
+      "input": {"settings": {"dashboard_filter": false, "filter": {"machine": {"include": ["laptop"]}}}},
+      "expected": {"filter": {"machine": {"include": ["laptop"]}}, "count": {"waiting": false, "background": true, "longest_wait_seconds": 1800, "least_seconds": 60, "list": "worked"}, "columns": []}
+    }
+  ]
+}

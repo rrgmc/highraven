@@ -1,0 +1,311 @@
+{
+  "about": "What a view of the hours shows of a day, by the answer of its collector.",
+  "cases": [
+    {
+      "name": "nothing happened",
+      "input": {"answer": {"day": "2026-12-18", "today": "2026-12-18", "first_day": "2026-12-10", "hours": []}},
+      "expected": {"counted_seconds": 0, "hours": []}
+    },
+    {
+      "name": "the current hour is there without a session",
+      "input": {
+        "answer": {
+          "day": "2026-12-18",
+          "today": "2026-12-18",
+          "first_day": "2026-12-10",
+          "hours": [
+            {"start": "2026-12-18T11:00:00.000Z", "end": "2026-12-18T12:00:00.000Z", "current": true, "needs_input": 2, "counted_seconds": 0, "lines": [], "sessions": []}
+          ]
+        }
+      },
+      "expected": {
+        "counted_seconds": 0,
+        "hours": [
+          {"start": "2026-12-18T11:00:00.000Z", "end": "2026-12-18T12:00:00.000Z", "current": true, "needs_input": 2, "counted_seconds": 0, "sessions": []}
+        ]
+      }
+    },
+    {
+      "name": "those of the digest come first",
+      "why": "The digest keeps its order, by machine and project. The others follow, the most time first.",
+      "input": {
+        "answer": {
+          "day": "2026-12-18",
+          "today": "2026-12-18",
+          "first_day": "2026-12-10",
+          "hours": [
+            {
+              "start": "2026-12-18T10:00:00.000Z",
+              "end": "2026-12-18T11:00:00.000Z",
+              "needs_input": 1,
+              "stuck": 1,
+              "ended": 3,
+              "worked_seconds": 4500,
+              "counted_seconds": 4500,
+              "lines": [
+                {"session": "b", "summary": "Half of them share a database", "summary_at": "2026-12-18T10:30:00.000Z", "state": "working", "title": "Speed up the tests", "project": "example/shop", "machine": "desk"},
+                {"session": "a", "summary": "The field finds old orders", "summary_at": "2026-12-18T10:30:00.000Z", "state": "needs_input", "title": "Add a search field", "project": "example/shop", "machine": "laptop"}
+              ],
+              "sessions": [
+                {"session": "c", "counted_seconds": 2400, "worked_seconds": 2400, "title": "Write the install steps", "project": "example/docs", "machine": "desk"},
+                {"session": "a", "counted_seconds": 1500, "worked_seconds": 1500, "waiting_seconds": 600, "title": "Add a search field", "project": "example/shop", "machine": "laptop"},
+                {"session": "b", "counted_seconds": 600, "worked_seconds": 600, "background_seconds": 300, "title": "Speed up the tests", "project": "example/shop", "machine": "desk"}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "counted_seconds": 4500,
+        "hours": [
+          {
+            "start": "2026-12-18T10:00:00.000Z",
+            "end": "2026-12-18T11:00:00.000Z",
+            "needs_input": 1,
+            "stuck": 1,
+            "ended": 3,
+            "counted_seconds": 4500,
+            "sessions": [
+              {"session": "b", "counted_seconds": 600, "title": "Speed up the tests", "project": "example/shop", "machine": "desk", "summary": "Half of them share a database", "state": "working", "worked_seconds": 600, "background_seconds": 300},
+              {"session": "a", "counted_seconds": 1500, "title": "Add a search field", "project": "example/shop", "machine": "laptop", "summary": "The field finds old orders", "state": "needs_input", "worked_seconds": 1500, "waiting_seconds": 600},
+              {"session": "c", "counted_seconds": 2400, "title": "Write the install steps", "project": "example/docs", "machine": "desk", "worked_seconds": 2400}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "the hours add up",
+      "why": "Sessions that work at once pass the hour. The same session is in each of its hours.",
+      "input": {
+        "answer": {
+          "day": "2026-12-18",
+          "today": "2026-12-18",
+          "first_day": "2026-12-10",
+          "hours": [
+            {
+              "start": "2026-12-18T11:00:00.000Z",
+              "end": "2026-12-18T12:00:00.000Z",
+              "current": true,
+              "worked_seconds": 300,
+              "counted_seconds": 900,
+              "lines": [],
+              "sessions": [{"session": "a", "counted_seconds": 900, "worked_seconds": 300, "waiting_seconds": 600}]
+            },
+            {
+              "start": "2026-12-18T09:00:00.000Z",
+              "end": "2026-12-18T10:00:00.000Z",
+              "worked_seconds": 5400,
+              "counted_seconds": 5400,
+              "lines": [],
+              "sessions": [
+                {"session": "a", "counted_seconds": 3600, "worked_seconds": 3600},
+                {"session": "b", "counted_seconds": 1800, "worked_seconds": 1800, "idle_seconds": 1800}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "counted_seconds": 6300,
+        "hours": [
+          {
+            "start": "2026-12-18T11:00:00.000Z",
+            "end": "2026-12-18T12:00:00.000Z",
+            "current": true,
+            "counted_seconds": 900,
+            "sessions": [{"session": "a", "counted_seconds": 900, "worked_seconds": 300, "waiting_seconds": 600}]
+          },
+          {
+            "start": "2026-12-18T09:00:00.000Z",
+            "end": "2026-12-18T10:00:00.000Z",
+            "counted_seconds": 5400,
+            "sessions": [
+              {"session": "a", "counted_seconds": 3600, "worked_seconds": 3600},
+              {"session": "b", "counted_seconds": 1800, "worked_seconds": 1800, "idle_seconds": 1800}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "possibly stuck at the end",
+      "input": {
+        "answer": {
+          "day": "2026-12-18",
+          "today": "2026-12-18",
+          "first_day": "2026-12-10",
+          "hours": [
+            {
+              "start": "2026-12-18T09:00:00.000Z",
+              "end": "2026-12-18T10:00:00.000Z",
+              "stuck": 1,
+              "counted_seconds": 120,
+              "lines": [
+                {"session": "a", "summary": "Runs the tests", "summary_at": "2026-12-18T10:30:00.000Z", "state": "working", "stuck": true}
+              ],
+              "sessions": [{"session": "a", "counted_seconds": 120, "worked_seconds": 120}]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "counted_seconds": 120,
+        "hours": [
+          {
+            "start": "2026-12-18T09:00:00.000Z",
+            "end": "2026-12-18T10:00:00.000Z",
+            "stuck": 1,
+            "counted_seconds": 120,
+            "sessions": [
+              {"session": "a", "counted_seconds": 120, "summary": "Runs the tests", "state": "working", "stuck": true, "worked_seconds": 120}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "only its summary changed",
+      "input": {
+        "answer": {
+          "day": "2026-12-18",
+          "today": "2026-12-18",
+          "first_day": "2026-12-10",
+          "hours": [
+            {
+              "start": "2026-12-18T09:00:00.000Z",
+              "end": "2026-12-18T10:00:00.000Z",
+              "counted_seconds": 0,
+              "lines": [
+                {"session": "a", "summary": "Waits for a review", "summary_at": "2026-12-18T10:30:00.000Z", "state": "ended"}
+              ],
+              "sessions": [{"session": "a", "counted_seconds": 0, "idle_seconds": 3600}]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "counted_seconds": 0,
+        "hours": [
+          {
+            "start": "2026-12-18T09:00:00.000Z",
+            "end": "2026-12-18T10:00:00.000Z",
+            "counted_seconds": 0,
+            "sessions": [
+              {"session": "a", "counted_seconds": 0, "summary": "Waits for a review", "state": "ended", "idle_seconds": 3600}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a state that only a newer version knows",
+      "input": {
+        "answer": {
+          "day": "2026-12-18",
+          "today": "2026-12-18",
+          "first_day": "2026-12-10",
+          "hours": [
+            {
+              "start": "2026-12-18T09:00:00.000Z",
+              "end": "2026-12-18T10:00:00.000Z",
+              "counted_seconds": 60,
+              "lines": [
+                {"session": "a", "summary": "Sleeps", "summary_at": "2026-12-18T10:30:00.000Z", "state": "asleep"}
+              ],
+              "sessions": [{"session": "a", "counted_seconds": 60, "worked_seconds": 60}]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "counted_seconds": 60,
+        "hours": [
+          {
+            "start": "2026-12-18T09:00:00.000Z",
+            "end": "2026-12-18T10:00:00.000Z",
+            "counted_seconds": 60,
+            "sessions": [
+              {"session": "a", "counted_seconds": 60, "summary": "Sleeps", "state": "unknown", "worked_seconds": 60}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a collector that does not count",
+      "why": "One from before the settings of what counts: its working time counts.",
+      "input": {
+        "answer": {
+          "day": "2026-12-18",
+          "today": "2026-12-18",
+          "first_day": "2026-12-10",
+          "hours": [
+            {
+              "start": "2026-12-18T09:00:00.000Z",
+              "end": "2026-12-18T10:00:00.000Z",
+              "worked_seconds": 600,
+              "lines": [],
+              "sessions": [{"session": "a", "worked_seconds": 600, "waiting_seconds": 60}]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "counted_seconds": 600,
+        "hours": [
+          {
+            "start": "2026-12-18T09:00:00.000Z",
+            "end": "2026-12-18T10:00:00.000Z",
+            "counted_seconds": 600,
+            "sessions": [{"session": "a", "counted_seconds": 600, "worked_seconds": 600, "waiting_seconds": 60}]
+          }
+        ]
+      }
+    },
+    {
+      "name": "the clocks go back",
+      "why": "In a zone with summer time both read 01:00, or 02:00, and are two hours all the same.",
+      "input": {
+        "answer": {
+          "day": "2026-12-18",
+          "today": "2026-12-18",
+          "first_day": "2026-12-10",
+          "hours": [
+            {
+              "start": "2026-10-25T01:00:00.000Z",
+              "end": "2026-10-25T02:00:00.000Z",
+              "counted_seconds": 60,
+              "lines": [],
+              "sessions": [{"session": "a", "counted_seconds": 60, "worked_seconds": 60}]
+            },
+            {
+              "start": "2026-10-25T00:00:00.000Z",
+              "end": "2026-10-25T01:00:00.000Z",
+              "counted_seconds": 120,
+              "lines": [],
+              "sessions": [{"session": "a", "counted_seconds": 120, "worked_seconds": 120}]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "counted_seconds": 180,
+        "hours": [
+          {
+            "start": "2026-10-25T01:00:00.000Z",
+            "end": "2026-10-25T02:00:00.000Z",
+            "counted_seconds": 60,
+            "sessions": [{"session": "a", "counted_seconds": 60, "worked_seconds": 60}]
+          },
+          {
+            "start": "2026-10-25T00:00:00.000Z",
+            "end": "2026-10-25T01:00:00.000Z",
+            "counted_seconds": 120,
+            "sessions": [{"session": "a", "counted_seconds": 120, "worked_seconds": 120}]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -39,6 +39,10 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     val following = CopyOnWriteArrayList<String>()
     val sessionQueries = CopyOnWriteArrayList<String>()
 
+    /** What was asked for with each day of hours. */
+    val hourQueries = CopyOnWriteArrayList<Map<String, String>>()
+    @Volatile var hours: () -> MockResponse = { json(200, """{"day": "2026-12-18", "today": "2026-12-18", "hours": []}""") }
+
     /** What was asked to change, as "archived {"archived":true}". */
     val changes = CopyOnWriteArrayList<String>()
 
@@ -133,6 +137,10 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
             "/activity" -> {
                 activityQueries += request.url.queryParameterNames.associateWith { request.url.queryParameter(it).orEmpty() }
                 json(200, activity)
+            }
+            "/hours" -> {
+                hourQueries += request.url.queryParameterNames.associateWith { request.url.queryParameter(it).orEmpty() }
+                hours()
             }
             "/categories" -> json(200, """{"categories": [{"id": 3, "name": "Client work", "colour": "#aa0000"}], "projects": {}}""")
             "/accounts" -> json(200, """{"accounts": [{"id": "a1", "agent": "claude", "name": "work", "places": []}]}""")

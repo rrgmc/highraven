@@ -213,8 +213,11 @@ object Texts {
     fun moment(time: Instant?, now: Instant, zone: ZoneId): String {
         val day = time?.atZone(zone)?.toLocalDate() ?: return ""
         if (day == now.atZone(zone).toLocalDate()) return clock(time, zone)
-        return "${day.dayOfMonth} ${ShortMonths[day.monthValue - 1]} ${clock(time, zone)}"
+        return "${shortDay(day)} ${clock(time, zone)}"
     }
+
+    /** "7 Sept" */
+    fun shortDay(day: LocalDate): String = "${day.dayOfMonth} ${ShortMonths[day.monthValue - 1]}"
 
     /** A heading: "Today", "Yesterday", "Monday 14 December". */
     fun day(day: LocalDate, today: LocalDate): String {
@@ -223,6 +226,13 @@ object Texts {
         val name = "${Days[day.dayOfWeek.value - 1]} ${day.dayOfMonth} ${Months[day.monthValue - 1]}"
         return if (day.year == today.year) name else "$name ${day.year}"
     }
+
+    /** What a view of the hours counts, as the beginning of "Working, of all sessions together". */
+    fun counted(count: HoursCount): String = buildList {
+        add(if (count.waiting) "Working and waiting for my answer" else "Working")
+        if (count.waiting && !count.longestWait.isZero) add("a wait for ${duration(count.longestWait.seconds)} at most")
+        if (!count.background) add("not while only subagents or its own tasks run")
+    }.joinToString(", ", postfix = ",")
 
     private const val MINUTE = 60L
     private const val HOUR = 60 * MINUTE

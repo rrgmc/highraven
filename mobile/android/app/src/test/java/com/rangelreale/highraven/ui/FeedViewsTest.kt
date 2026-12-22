@@ -343,6 +343,6 @@ class FeedViewsTest {
     fun aViewOfEachIsMadeWithTheDesktopsDefaults() {
         for (type in listOf(ActivityType(sample), NotificationsType(sample))) assertEquals(FeedSettings().toJson(), type.newSettings())
         assertEquals(listOf(GroupLevel.Machine, GroupLevel.Account), FeedSettings.COLUMNS)
-        assertEquals(listOf("sessions", "activity", "notifications"), viewTypesOf(sample).all.map { it.id })
+        assertEquals(listOf("sessions", "activity", "notifications", "hours"), viewTypesOf(sample).all.map { it.id })
     }
 }
