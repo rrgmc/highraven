@@ -32,7 +32,7 @@ const QList<ApiRoute> &apiRoutes()
         {"GET", u"/accounts"_s, Viewer},
         {"PUT", u"/accounts/{id}/name"_s, Everything},
         {"GET", u"/looks"_s, Viewer},
-        {"PUT", u"/looks"_s, Everything},
+        {"PUT", u"/looks"_s, Viewer},
         {"PUT", u"/projects/{project}/category"_s, Everything},
         {"GET", u"/machines"_s, Everything},
         {"PUT", u"/machines/this/collector"_s, Secondary},
