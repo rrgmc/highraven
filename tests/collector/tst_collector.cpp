@@ -198,6 +198,12 @@ void CollectorTest::endsTheStreamsAndClosesTheDatabase()
         connect(stream, &PinnedReply::finished, this,
                 [&end](const PinnedAnswer &answer) { end = answer; });
         QTRY_VERIFY(isOpen);
+        // SQLite makes them like the database.
+        for (const auto suffix : {""_L1, "-wal"_L1, "-shm"_L1})
+            QVERIFY2(
+                isPrivate(
+                    QDir(m_paths->dataFolder(App::Collector)).filePath("collector.db"_L1 + suffix)),
+                suffix.data());
     }
     QTRY_VERIFY(end);
     QCOMPARE(end->result, PinnedAnswer::Result::Answered);
