@@ -57,6 +57,7 @@ void StoreTest::run(const QString &statement)
         database.setDatabaseName(file());
         QVERIFY(database.open());
         QSqlQuery query(database);
+        QVERIFY(query.exec(u"PRAGMA synchronous = OFF"_s)); // each would wait for the disk
         QVERIFY2(query.exec(statement), qPrintable(query.lastError().text()));
     }
     QSqlDatabase::removeDatabase(u"beside"_s);

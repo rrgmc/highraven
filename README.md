@@ -21,7 +21,7 @@ With [go-task](https://taskfile.dev), `task test` does all of it, and `task run`
 
 ### The Android app
 
-It is in `mobile/android`, and so far pairs with a collector and shows how many sessions it has, and their titles. It needs a JDK, 21 as in CI, with `JAVA_HOME` set to it, and the Android SDK, from Android Studio or its command line tools. `task android` tests, checks and builds it, and finds the SDK where Android Studio puts it. Without go-task, set `ANDROID_HOME`, or `sdk.dir` in `mobile/android/local.properties`, and run this in `mobile/android`:
+It is in `mobile/android`, and shows the sessions of a collector that it is paired with, their details, and its notifications. It needs a JDK, 21 as in CI, with `JAVA_HOME` set to it, and the Android SDK, from Android Studio or its command line tools. `task android` tests, checks and builds it, and finds the SDK where Android Studio puts it. Without go-task, set `ANDROID_HOME`, or `sdk.dir` in `mobile/android/local.properties`, and run this in `mobile/android`:
 
 ```sh
 ./gradlew testDebugUnitTest lintDebug assembleDebug

@@ -298,7 +298,7 @@ Looks and behaviour of my own, beyond what M7 shows, on code made to be customiz
 
 ## M12 Phone and tablet apps
 
-Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [mobile.md](mobile.md#steps). Most of V0, the checks on real devices, is done. V1, the collector's part, has begun: a phone or tablet can pair as [a viewer](protocol.md#a-viewers-token), but no app does yet. V2 is the first Android APK for daily use: the sessions, their details and the notifications.
+Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [mobile.md](mobile.md#steps). Most of V0, the checks on real devices, is done. V1, the collector's part, is built: a phone or tablet pairs as [a viewer](protocol.md#a-viewers-token). V2, the first Android APK for daily use, is built too, with the sessions, their details and the notifications, and has yet to be tried on a real phone.
 
 ## M13 Account usage
 
