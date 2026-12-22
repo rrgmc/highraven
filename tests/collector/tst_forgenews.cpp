@@ -47,7 +47,7 @@ void ForgeNewsTest::init()
 {
     m_rig = std::make_unique<ForgeRig>();
     m_rig->notices = {.ciFailed = true, .prMerged = true};
-    m_rig->reopen();
+    m_rig->startOver();
 }
 
 QStringList ForgeNewsTest::kinds() const

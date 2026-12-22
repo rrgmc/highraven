@@ -4,9 +4,6 @@
 
 #include <QRegularExpression>
 #include <QSignalSpy>
-#include <QSqlDatabase>
-#include <QSqlError>
-#include <QSqlQuery>
 
 #include <memory>
 #include <optional>
@@ -83,7 +80,6 @@ private:
         m_now += time;
         m_desk->look();
     }
-    void runBeside(const QString &statement);
 
     PhoneDesk::Time m_now;
     std::unique_ptr<TestBoard> m_board;
@@ -96,18 +92,6 @@ void PhoneDeskTest::init()
     m_now = PhoneDesk::Time(1000h);
     m_board = std::make_unique<TestBoard>(Rules(), QTimeZone::UTC, onlyWhenAway());
     openDesk(onlyWhenAway());
-}
-
-void PhoneDeskTest::runBeside(const QString &statement)
-{
-    {
-        QSqlDatabase database = QSqlDatabase::addDatabase(u"QSQLITE"_s, u"beside"_s);
-        database.setDatabaseName(m_board->file());
-        QVERIFY(database.open());
-        QSqlQuery query(database);
-        QVERIFY2(query.exec(statement), qPrintable(query.lastError().text()));
-    }
-    QSqlDatabase::removeDatabase(u"beside"_s);
 }
 
 void PhoneDeskTest::alwaysGoesAtOnce()
@@ -354,12 +338,12 @@ void PhoneDeskTest::triesAgainAfterAFailure()
     const qint64 sent = tell();
     m_desk->claimed(held, 0ms);
     m_desk->claimed(sent, 1h);
-    runBeside(u"CREATE TRIGGER broken BEFORE UPDATE ON notices "
-              "BEGIN SELECT RAISE(ABORT, 'broken'); END"_s);
+    m_board->run(u"CREATE TRIGGER broken BEFORE UPDATE ON notices "
+                 "BEGIN SELECT RAISE(ABORT, 'broken'); END"_s);
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^cannot decide whether phones"_s));
     pass(1500ms);
     QCOMPARE((*m_board)->undecidedForPhones(), (Ids{held, sent}));
-    runBeside(u"DROP TRIGGER broken"_s);
+    m_board->run(u"DROP TRIGGER broken"_s);
     m_desk->claimed(sent, 0ms);
     pass(10min); // which makes neither of them another case
     QCOMPARE(got(), Ids{sent});
