@@ -206,6 +206,12 @@ void CollectorData::setCopiedFrom(const QString &primary)
         emit copiedFromChanged();
 }
 
+void CollectorData::setLooks(const PillLooks &looks)
+{
+    if (std::exchange(m_looks, looks) != looks)
+        emit looksChanged();
+}
+
 void CollectorData::loadForgeTroubles()
 {
     m_forgesReply = m_client.get(u"/forges"_s, {}, this, [this](const auto &answer) {
@@ -306,6 +312,7 @@ void CollectorData::forget()
     m_loadedAt = m_lostAt = kNoTime;
     setForgeTroubles({});
     setCopiedFrom({});
+    setLooks({});
     emit reloaded();
     emit stateChanged();
 }

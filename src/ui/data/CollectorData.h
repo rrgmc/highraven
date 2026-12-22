@@ -2,6 +2,7 @@
 
 #include "protocol/Category.h"
 #include "protocol/ForgeTrouble.h"
+#include "protocol/PillLook.h"
 #include "protocol/Session.h"
 #include "protocol/SessionFilter.h"
 #include "ui/data/CollectorClient.h"
@@ -67,6 +68,10 @@ public:
     const Categories &categories() const { return m_categories; }
     // The categories that a filter asks for and this collector does not have.
     QStringList missingCategories(const SessionFilter &filter) const;
+    // How pills look (docs/pills.md). No collector says it yet, so only a test or a picture puts
+    // any.
+    const PillLooks &looks() const { return m_looks; }
+    void setLooks(const PillLooks &looks);
     // The tokens for GitHub and GitLab that the collector cannot use now.
     const QList<ForgeTrouble> &forgeTroubles() const { return m_forgeTroubles; }
     // The collector is a secondary, which copies its settings from the primary of this name: the
@@ -108,6 +113,7 @@ signals:
     void reloaded();
     void sessionsChanged(const QSet<QString> &ids);
     void categoriesChanged();
+    void looksChanged();
     void activityChanged();
     void forgeTroublesChanged();
     void copiedFromChanged();
@@ -144,6 +150,7 @@ private:
     SessionSearch m_search;
     SessionFilter m_quickFilter;
     Categories m_categories;
+    PillLooks m_looks;
     QList<ForgeTrouble> m_forgeTroubles;
     Time m_loadedAt{};
     Time m_lostAt{};

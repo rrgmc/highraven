@@ -70,6 +70,7 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
     const auto repaint = [this] { m_view->viewport()->update(); };
     connect(&services.data, &CollectorData::clockTicked, this, repaint);
     connect(&services.data, &CollectorData::stateChanged, this, repaint);
+    connect(&services.data, &CollectorData::looksChanged, this, repaint);
     // One row can make the columns of all wider.
     connect(m_model, &RowModel::updated, this, repaint);
 }
