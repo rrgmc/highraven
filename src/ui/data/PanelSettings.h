@@ -13,6 +13,9 @@ namespace highraven
 // Whether both let the same sessions in, whatever the order of their values.
 bool isSame(const SessionFilter &a, const SessionFilter &b);
 
+// The filter in the format of a file, with the keys of `stored` that this version does not know.
+QJsonObject filterToJson(const SessionFilter &filter, const QJsonObject &stored);
+
 // How the session list can be grouped, in the order in which the levels are offered.
 enum class GroupLevel { Category, Project, Machine, Account, Status, State, Agent };
 inline constexpr GroupLevel kGroupLevels[] = {
@@ -20,11 +23,16 @@ inline constexpr GroupLevel kGroupLevels[] = {
     GroupLevel::Status,   GroupLevel::State,   GroupLevel::Agent};
 QString toText(GroupLevel level); // "category", as it is saved
 QString nameOf(GroupLevel level); // translated
+// The field of a filter for the same thing.
+SessionFilter::Field SessionFilter::*filterFieldOf(GroupLevel level);
 
 // What every panel over sessions keeps: {"filter": {...}}. In each of these, what a newer version
 // put into the settings is written back as it was.
 struct FilterSettings {
     SessionFilter filter;
+    // Whether the filter of its dashboard narrows it too. Written only when it does not:
+    // {"dashboard_filter": false}.
+    bool usesDashboardFilter = true;
     // What the lines of the activity and the hours say beside the project: {"columns":
     // ["machine"]}.
     QList<GroupLevel> columns;
@@ -55,7 +63,8 @@ QString directionName(SessionOrder order, bool reversed);
 // The settings of a session list (docs/design.md, "Panel types").
 struct SessionListSettings {
     SessionFilter filter;
-    QList<GroupLevel> group{GroupLevel::Project, GroupLevel::Machine}; // outermost first
+    bool usesDashboardFilter = true;              // as in FilterSettings
+    QList<GroupLevel> group{GroupLevel::Project}; // outermost first
     SessionOrder order = SessionOrder::NeedsInput;
     // The other way than the order's own: the oldest first, or Z to A. Kept when the order cannot
     // go the other way, and only counts with one that can.

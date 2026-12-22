@@ -69,6 +69,7 @@ private:
     QPushButton *m_clear = nullptr;
     QPushButton *m_save = nullptr;
     FilterForm *m_filter = nullptr;
+    QCheckBox *m_dashboardFilter = nullptr;
     GroupEditor *m_group = nullptr;
     QComboBox *m_order = nullptr;
     QComboBox *m_direction = nullptr; // of an order that can go both ways

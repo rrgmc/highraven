@@ -219,6 +219,8 @@ data class WorkTimes(
     /** The part of [worked] while only subagents or its own tasks ran. */
     val background: Long = 0,
 ) {
+    val isEmpty: Boolean get() = worked == 0L && waiting == 0L && idle == 0L
+
     companion object {
         fun fromJson(json: JsonObject) = WorkTimes(
             json.long("worked_seconds"),
@@ -338,6 +340,29 @@ data class Session(
         val toDo = tasks.count { it.status == TaskStatus.Pending } + if (current != null) 1 else 0
         val sinceStart = current?.startedAt?.let { millisBetween(it, now) } ?: 0
         return Duration.ofMillis((perStep * toDo - sinceStart).coerceAtLeast(0))
+    }
+
+    /**
+     * How it has spent its life until [now]: the collector counted up to when it told of it, at
+     * [receivedAt].
+     */
+    fun timesAt(receivedAt: Instant, now: Instant): WorkTimes {
+        val since = Duration.between(receivedAt, now).seconds
+        if (since <= 0 || startedAt == null) return times
+        return when (state) {
+            SessionState.Working ->
+                if (isStuck) times.copy(idle = times.idle + since) else times.copy(worked = times.worked + since)
+            SessionState.Background ->
+                if ((subagents > 0 || background) && !isStuck) {
+                    times.copy(worked = times.worked + since, background = times.background + since)
+                } else {
+                    times.copy(idle = times.idle + since)
+                }
+            SessionState.NeedsInput, SessionState.Error -> times.copy(waiting = times.waiting + since)
+            // A finished turn asked nothing.
+            SessionState.Ready, SessionState.Idle, SessionState.Unknown -> times.copy(idle = times.idle + since)
+            SessionState.Ended -> times
+        }
     }
 
     /** As the collector writes it, for the copy that is kept on the device. */

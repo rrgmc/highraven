@@ -1,11 +1,16 @@
 package com.rangelreale.highraven
 
+import com.rangelreale.highraven.meaning.CheckLinkCasesTest
 import com.rangelreale.highraven.meaning.LinkCasesTest
+import com.rangelreale.highraven.meaning.NowCasesTest
 import com.rangelreale.highraven.meaning.PairingCasesTest
+import com.rangelreale.highraven.meaning.PairingLinkCasesTest
+import com.rangelreale.highraven.meaning.SearchCasesTest
 import com.rangelreale.highraven.meaning.SessionCasesTest
 import com.rangelreale.highraven.meaning.StatusCasesTest
 import com.rangelreale.highraven.meaning.TaskCasesTest
 import com.rangelreale.highraven.meaning.TextCasesTest
+import com.rangelreale.highraven.meaning.TimesCasesTest
 import com.rangelreale.highraven.meaning.ViewCasesTest
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -23,17 +28,21 @@ class SharedCasesTest {
     fun everyFileHasItsTest() {
         val tests = mapOf(
             "link.json" to LinkCasesTest.cases(),
+            "mobile/check_link.json" to CheckLinkCasesTest.cases(),
+            "mobile/now.json" to NowCasesTest.cases(),
             "pairing.json" to PairingCasesTest.cases(),
+            "pairing_link.json" to PairingLinkCasesTest.cases(),
+            "search.json" to SearchCasesTest.cases(),
             "session.json" to SessionCasesTest.cases(),
             "status.json" to StatusCasesTest.cases(),
             "tasks.json" to TaskCasesTest.cases(),
             "text.json" to TextCasesTest.cases(),
+            "times.json" to TimesCasesTest.cases(),
             "view.json" to ViewCasesTest.cases(),
         )
-        val files = SharedCases.folder.walkTopDown().filter { it.extension == "json" }.map(File::getName).toSet()
-        // The app reads no pairing link yet (docs/mobile.md, V2, item 3).
-        val later = setOf("pairing_link.json")
-        assertEquals(tests.keys + later, files)
+        val files = SharedCases.folder.walkTopDown().filter { it.extension == "json" }
+            .map { it.relativeTo(SharedCases.folder).invariantSeparatorsPath }.toSet()
+        assertEquals(tests.keys, files)
     }
 
     /** The meaning needs nothing of Android, so its tests need no device. */

@@ -1,6 +1,6 @@
 highraven_add_test(tst_tray SOURCES tst_tray.cpp FakeTrayPlace.h LIBRARIES highraven_tray)
 # Many functions with the real programs: on macOS the whole takes up to 100 s on a quiet runner.
-highraven_add_test(tst_programtrays LIMIT 300
+highraven_add_test(tst_programtrays LIMIT 300 PACE 10 COST 20 PARTS 3
     SOURCES tst_programtrays.cpp FakeTrayPlace.h
     LIBRARIES highraven_watcher_tray_core highraven_collector_core highraven_fake_forges
         highraven_test_support)
@@ -12,7 +12,7 @@ add_dependencies(tst_agentsdialog highraven-hook fake_codex)
 highraven_add_program(collector_starter_app
     SOURCES collector_starter_app.cpp
     LIBRARIES highraven_collector_starter)
-highraven_add_test(tst_collectorstarter
+highraven_add_test(tst_collectorstarter COST 20
     SOURCES tst_collectorstarter.cpp
     LIBRARIES highraven_collector_starter highraven_test_support)
 target_compile_definitions(tst_collectorstarter PRIVATE

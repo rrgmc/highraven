@@ -1,0 +1,107 @@
+package com.rangelreale.highraven.ui
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
+import com.rangelreale.highraven.R
+import com.rangelreale.highraven.meaning.LinkKind
+import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.SessionState
+import com.rangelreale.highraven.meaning.SessionStatus
+import com.rangelreale.highraven.meaning.StatusKind
+import com.rangelreale.highraven.meaning.StatusReason
+import com.rangelreale.highraven.meaning.Texts
+import com.rangelreale.highraven.meaning.accountToOpenWith
+import com.rangelreale.highraven.meaning.mayOpen
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+
+// The sentences about a session that more than one screen has. The short texts are in Texts.
+
+@Composable
+internal fun titleOf(session: Session): String = session.title.ifEmpty { stringResource(R.string.no_title) }
+
+internal fun momentText(time: Instant?, now: Instant): String = Texts.moment(time, now, ZoneId.systemDefault())
+
+/** "since 11:52 · 8 min". Empty when it is not known. */
+@Composable
+internal fun sinceText(since: Instant?, now: Instant): String {
+    if (since == null) return ""
+    val long = if (isJustNow(since, now)) stringResource(R.string.since_just_now) else Texts.age(since, now)
+    return stringResource(R.string.since, momentText(since, now), long)
+}
+
+internal fun isJustNow(then: Instant, now: Instant): Boolean = Duration.between(then, now).seconds < 60
+
+/** What it asks of me. Null when it asks nothing. */
+@Composable
+internal fun askText(session: Session): String? {
+    val needs = session.needs
+    return when {
+        session.state == SessionState.Error -> stringResource(R.string.turn_failed)
+        session.state != SessionState.NeedsInput && !session.asksMeanwhile -> null
+        needs == null -> stringResource(R.string.wants_something)
+        needs.message.isNotEmpty() -> needs.message
+        needs.tool.isEmpty() -> stringResource(R.string.wants_something)
+        else -> stringResource(if (session.mayNeedInput) R.string.may_want_tool else R.string.wants_tool, needs.tool)
+    }
+}
+
+/** What waits for me about a pull request or a branch. Null for a status without a trouble. */
+@Composable
+internal fun troubleText(status: SessionStatus): String? {
+    val text = when (status.kind) {
+        StatusKind.PullBlocked -> when (status.reason) {
+            StatusReason.ChecksFailed -> R.string.trouble_checks
+            StatusReason.Conflict -> R.string.trouble_conflict
+            StatusReason.ChangesRequested -> R.string.trouble_changes
+            else -> R.string.trouble_blocked
+        }
+        StatusKind.ReadyToMerge -> R.string.trouble_ready
+        StatusKind.YourTurn -> if (status.reason == StatusReason.Draft) R.string.trouble_draft else R.string.trouble_open
+        StatusKind.NotLanded ->
+            if (status.reason == StatusReason.NotPushed) R.string.trouble_not_pushed else R.string.trouble_no_pull
+        else -> return null
+    }
+    return stringResource(text, if (status.kind == StatusKind.NotLanded) status.branch else "#" + pullNumber(status))
+}
+
+internal fun pullNumber(status: SessionStatus): String = status.pull.substringAfterLast('/')
+
+/** Why it depends on me: the question, or the reason. */
+@Composable
+internal fun cardText(session: Session, now: Instant): String = askText(session).takeIf { session.status.kind == StatusKind.NeedsYou }
+    ?: when {
+        session.isStuck -> session.lastEventAt?.let { stringResource(R.string.stuck_since, momentText(it, now)) }
+            ?: stringResource(R.string.stuck_text)
+        else -> troubleText(session.status).orEmpty()
+    }
+
+/** "Open in Claude", with the account where there are several. */
+@Composable
+internal fun openText(session: Session, others: Collection<Session>): String {
+    val app = Texts.app(session.agent)
+    val account = session.accountToOpenWith(others)
+    return if (account.isEmpty()) stringResource(R.string.open_app, app) else stringResource(R.string.open_app_account, app, account)
+}
+
+/** Opens a link of another computer, once it was looked at. */
+internal class LinkOpener(private val context: Context, private val onFailed: (link: String) -> Unit) {
+    fun open(kind: LinkKind, link: String) {
+        if (!mayOpen(kind, link)) return
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, link.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
+        } catch (_: ActivityNotFoundException) {
+            onFailed(link)
+        } catch (_: SecurityException) { // an app that takes the address, but not from others
+            onFailed(link)
+        }
+    }
+}
+
+internal val LocalLinks = staticCompositionLocalOf<LinkOpener?> { null }

@@ -1,0 +1,70 @@
+package com.rangelreale.highraven.live
+
+import com.rangelreale.highraven.meaning.ActivityPage
+import com.rangelreale.highraven.meaning.Fingerprint
+import com.rangelreale.highraven.meaning.Notice
+import com.rangelreale.highraven.meaning.SessionHistory
+import com.rangelreale.highraven.meaning.jsonObjectOf
+import com.rangelreale.highraven.meaning.sessionsFrom
+import com.rangelreale.highraven.store.BoardData
+import java.time.Instant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/** An invented board, for previews and tests. Set [state] to show another. */
+class SampleBoard(start: BoardState = connected) : Board {
+    override val state = MutableStateFlow(start)
+    override val notices: Flow<Notice> = MutableSharedFlow()
+    override val activity = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+
+    /** What [history] and [session] answer. */
+    @Volatile
+    var histories: (sessionId: String, before: String) -> SessionHistory? = { _, _ -> SessionHistory(ActivityPage()) }
+
+    @Volatile
+    var sessions: (sessionId: String) -> FoundSession = { id ->
+        state.value.data.sessions.find { it.id == id }?.let(FoundSession::Here) ?: FoundSession.Unknown
+    }
+
+    override fun tryNow() = Unit
+
+    override suspend fun history(sessionId: String, before: String) = histories(sessionId, before)
+
+    override suspend fun session(sessionId: String) = sessions(sessionId)
+
+    companion object {
+        /** When [connected] is. */
+        val now: Instant = Instant.parse("2026-12-01T12:00:00Z")
+
+        private val home = ShownCollector(checkNotNull(Fingerprint.fromText("0123456789abcdef".repeat(4))), "Home")
+
+        private val some = sessionsFrom(
+            checkNotNull(
+                jsonObjectOf(
+                    """
+                    {"sessions": [
+                      {"id": "claude:1", "agent": "claude", "machine": "laptop", "project": "example/shop",
+                       "title": "Add a search field", "state": "needs_input", "state_since": "2026-12-01T11:52:00Z",
+                       "needs": {"reason": "question", "message": "Should the search also look in old orders?"},
+                       "last_event_at": "2026-12-01T11:52:00Z"},
+                      {"id": "claude:2", "agent": "claude", "machine": "desk", "project": "example/shop",
+                       "title": "Speed up the tests", "state": "working", "state_since": "2026-12-01T11:58:00Z",
+                       "last_event_at": "2026-12-01T11:59:30Z",
+                       "tasks": [{"text": "Measure", "status": "completed"}, {"text": "Share the database", "status": "in_progress"}]},
+                      {"id": "codex:3", "agent": "codex", "machine": "desk", "project": "example/docs",
+                       "title": "Write the install steps", "state": "ready", "state_since": "2026-12-01T10:15:00Z",
+                       "last_event_at": "2026-12-01T10:15:00Z"}
+                    ]}
+                    """,
+                ),
+            ),
+        )
+
+        val connected = BoardState(home, Link.Connected, BoardData(some), now, isLoaded = true)
+        val notPaired = BoardState(isLoaded = true)
+
+        /** The same board, as it shows while something is in the way. */
+        fun with(link: Link) = connected.copy(link = link, dataAt = now.minusSeconds(1200))
+    }
+}

@@ -1,0 +1,131 @@
+{
+  "about": "How a session has spent its life until now, in seconds, when its collector told of it a while ago.",
+  "cases": [
+    {
+      "name": "working",
+      "input": {
+        "session": {"id": "claude:a", "started_at": "2026-12-18T08:00:00Z", "worked_seconds": 60, "waiting_seconds": 30, "idle_seconds": 10, "background_seconds": 5, "state": "working"},
+        "received_at": "2026-12-18T10:00:00Z",
+        "now": "2026-12-18T10:01:00Z"
+      },
+      "expected": {"worked": 120, "waiting": 30, "idle": 10, "background": 5}
+    },
+    {
+      "name": "possibly stuck is idle",
+      "input": {
+        "session": {"id": "claude:a", "started_at": "2026-12-18T08:00:00Z", "worked_seconds": 60, "waiting_seconds": 30, "idle_seconds": 10, "background_seconds": 5, "state": "working", "stuck": true},
+        "received_at": "2026-12-18T10:00:00Z",
+        "now": "2026-12-18T10:01:00Z"
+      },
+      "expected": {"worked": 60, "waiting": 30, "idle": 70, "background": 5}
+    },
+    {
+      "name": "subagents work",
+      "input": {
+        "session": {"id": "claude:a", "started_at": "2026-12-18T08:00:00Z", "worked_seconds": 60, "waiting_seconds": 30, "idle_seconds": 10, "background_seconds": 5, "state": "background", "subagents": 1},
+        "received_at": "2026-12-18T10:00:00Z",
+        "now": "2026-12-18T10:01:00Z"
+      },
+      "expected": {"worked": 120, "waiting": 30, "idle": 10, "background": 65}
+    },
+    {
+      "name": "a task of its own works",
+      "input": {
+        "session": {"id": "claude:a", "started_at": "2026-12-18T08:00:00Z", "worked_seconds": 60, "waiting_seconds": 30, "idle_seconds": 10, "background_seconds": 5, "state": "background", "background": true},
+        "received_at": "2026-12-18T10:00:00Z",
+        "now": "2026-12-18T10:01:00Z"
+      },
+      "expected": {"worked": 120, "waiting": 30, "idle": 10, "background": 65}
+    },
+    {
+      "name": "possibly stuck in the background",
+      "input": {
+        "session": {"id": "claude:a", "started_at": "2026-12-18T08:00:00Z", "worked_seconds": 60, "waiting_seconds": 30, "idle_seconds": 10, "background_seconds": 5, "state": "background", "subagents": 1, "stuck": true},
+        "received_at": "2026-12-18T10:00:00Z",
+        "now": "2026-12-18T10:01:00Z"
+      },
+      "expected": {"worked": 60, "waiting": 30, "idle": 70, "background": 5}
+    },
+    {
+      "name": "a wait on CI is idle",
+      "input": {
+        "session": {"id": "claude:a", "started_at": "2026-12-18T08:00:00Z", "worked_seconds": 60, "waiting_seconds": 30, "idle_seconds": 10, "background_seconds": 5, "state": "background", "wait_pr": "ci"},
+        "received_at": "2026-12-18T10:00:00Z",
+        "now": "2026-12-18T10:01:00Z"
+      },
+      "expected": {"worked": 60, "waiting": 30, "idle": 70, "background": 5}
+    },
+    {
+      "name": "a question waits",
+      "input": {
+        "session": {"id": "claude:a", "started_at": "2026-12-18T08:00:00Z", "worked_seconds": 60, "waiting_seconds": 30, "idle_seconds": 10, "background_seconds": 5, "state": "needs_input"},
+        "received_at": "2026-12-18T10:00:00Z",
+        "now": "2026-12-18T10:01:00Z"
+      },
+      "expected": {"worked": 60, "waiting": 90, "idle": 10, "background": 5}
+    },
+    {
+      "name": "an error waits",
+      "input": {
+        "session": {"id": "claude:a", "started_at": "2026-12-18T08:00:00Z", "worked_seconds": 60, "waiting_seconds": 30, "idle_seconds": 10, "background_seconds": 5, "state": "error"},
+        "received_at": "2026-12-18T10:00:00Z",
+        "now": "2026-12-18T10:01:00Z"
+      },
+      "expected": {"worked": 60, "waiting": 90, "idle": 10, "background": 5}
+    },
+    {
+      "name": "a finished turn is idle",
+      "input": {
+        "session": {"id": "claude:a", "started_at": "2026-12-18T08:00:00Z", "worked_seconds": 60, "waiting_seconds": 30, "idle_seconds": 10, "background_seconds": 5, "state": "ready"},
+        "received_at": "2026-12-18T10:00:00Z",
+        "now": "2026-12-18T10:01:00Z"
+      },
+      "expected": {"worked": 60, "waiting": 30, "idle": 70, "background": 5}
+    },
+    {
+      "name": "no turn yet",
+      "input": {
+        "session": {"id": "claude:a", "started_at": "2026-12-18T08:00:00Z", "worked_seconds": 60, "waiting_seconds": 30, "idle_seconds": 10, "background_seconds": 5, "state": "idle"},
+        "received_at": "2026-12-18T10:00:00Z",
+        "now": "2026-12-18T10:01:00Z"
+      },
+      "expected": {"worked": 60, "waiting": 30, "idle": 70, "background": 5}
+    },
+    {
+      "name": "ended",
+      "input": {
+        "session": {"id": "claude:a", "started_at": "2026-12-18T08:00:00Z", "worked_seconds": 60, "waiting_seconds": 30, "idle_seconds": 10, "background_seconds": 5, "state": "ended"},
+        "received_at": "2026-12-18T10:00:00Z",
+        "now": "2026-12-18T10:01:00Z"
+      },
+      "expected": {"worked": 60, "waiting": 30, "idle": 10, "background": 5}
+    },
+    {
+      "name": "just told",
+      "input": {
+        "session": {"id": "claude:a", "started_at": "2026-12-18T08:00:00Z", "worked_seconds": 60, "waiting_seconds": 30, "idle_seconds": 10, "background_seconds": 5, "state": "working"},
+        "received_at": "2026-12-18T10:00:00Z",
+        "now": "2026-12-18T10:00:00Z"
+      },
+      "expected": {"worked": 60, "waiting": 30, "idle": 10, "background": 5}
+    },
+    {
+      "name": "the clock was set back",
+      "input": {
+        "session": {"id": "claude:a", "started_at": "2026-12-18T08:00:00Z", "worked_seconds": 60, "waiting_seconds": 30, "idle_seconds": 10, "background_seconds": 5, "state": "working"},
+        "received_at": "2026-12-18T10:00:00Z",
+        "now": "2026-12-18T09:00:00Z"
+      },
+      "expected": {"worked": 60, "waiting": 30, "idle": 10, "background": 5}
+    },
+    {
+      "name": "known only from a summary",
+      "input": {
+        "session": {"id": "claude:a", "worked_seconds": 60, "waiting_seconds": 30, "idle_seconds": 10, "background_seconds": 5, "state": "working"},
+        "received_at": "2026-12-18T10:00:00Z",
+        "now": "2026-12-18T10:01:00Z"
+      },
+      "expected": {"worked": 60, "waiting": 30, "idle": 10, "background": 5}
+    }
+  ]
+}

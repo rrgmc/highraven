@@ -191,7 +191,7 @@ private fun notLanded(session: Session): SessionStatus? {
  * Whether the session works in that one of its repositories: since its last prompt, or else last of
  * all, which is the first one.
  */
-private fun isWorkedIn(session: Session, repo: Int): Boolean =
+internal fun isWorkedIn(session: Session, repo: Int): Boolean =
     repo == 0 || (session.lastPromptAt != null &&
         session.repos[repo].touchedAt.orOldest() + TouchAgain > session.lastPromptAt)
 
