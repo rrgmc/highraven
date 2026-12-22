@@ -150,6 +150,13 @@ tasks:
         {{if eq OS "windows"}}cmd /c '.\gradlew.bat'{{else}}./gradlew{{end}}
         {{.CLI_ARGS | default "testDebugUnitTest lintDebug assembleDebug"}}
 
+  clang-check:
+    desc: "On Windows, find compile errors that else only CI's Linux and macOS jobs report, in what changed (all files: task clang-check -- -DALL=ON)"
+    platforms: [windows]
+    deps: [setup]
+    cmds:
+      - cmake {{.CLI_ARGS}} {{if .JOBS}}-DJOBS={{.JOBS}}{{end}} -P scripts/clang-check.cmake
+
   format:
     desc: Format the C++ code with clang-format (from the PATH, or CLANG_FORMAT)
     cmds:
