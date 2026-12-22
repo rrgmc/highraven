@@ -31,7 +31,9 @@ class SharedCasesTest {
             "view.json" to ViewCasesTest.cases(),
         )
         val files = SharedCases.folder.walkTopDown().filter { it.extension == "json" }.map(File::getName).toSet()
-        assertEquals(tests.keys, files)
+        // The app reads no pairing link yet (docs/mobile.md, V2, item 3).
+        val later = setOf("pairing_link.json")
+        assertEquals(tests.keys + later, files)
     }
 
     /** The meaning needs nothing of Android, so its tests need no device. */

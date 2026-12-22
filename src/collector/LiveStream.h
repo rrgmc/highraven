@@ -40,7 +40,9 @@ public:
     // Starts with a `reset`, after which the client loads everything. `lastNotice` is the newest
     // notice that it has, when it said so: it gets the later ones of the last hour. The collector
     // of a secondary gets `settings` in its place, and nothing but `settings` and `successors`
-    // after it. With `onlyNotices`, one that may read more gets `reset` and the notices alone.
+    // after it. With `onlyNotices`, one that may read more gets `reset` and the notices alone. A
+    // viewer gets a notice once it is decided that phones get it (collector/PhoneDesk.h), and the
+    // later ones after that.
     void add(HttpStream *stream, const Access &access, std::optional<qint64> lastNotice,
              bool onlyNotices = false);
     // The machine was removed: tells each of its streams, and ends them.
@@ -88,6 +90,7 @@ private:
         HttpStream *stream = nullptr; // null once it is closed
         qint64 machine = 0;
         Kind kind = Kind::Everything;
+        bool isViewer = false; // of the board, or of the notices alone
         qint64 lastNotice = 0;
         // What it has not been told yet.
         bool reset = true;

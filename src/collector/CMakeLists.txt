@@ -30,6 +30,7 @@ highraven_add_library(highraven_collector_core
     Ntfy.cpp Ntfy.h
     OwnerConnection.cpp OwnerConnection.h
     PairingDesk.cpp PairingDesk.h
+    PhoneDesk.cpp PhoneDesk.h
     PrimaryConnection.cpp PrimaryConnection.h
     PrimaryCopy.cpp PrimaryCopy.h
     PrimaryMarks.cpp PrimaryMarks.h
