@@ -1,0 +1,1 @@
+- The pill of an agent, project, machine or account can have an icon of your choice, and a short text or none in place of its name, to save space: "Customize Pill" in the menu of a session or a group. It counts on all your computers.

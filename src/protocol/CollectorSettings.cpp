@@ -35,6 +35,7 @@ QJsonObject SharedSettings::toJson() const
         {"role"_L1, role},
         {"categories"_L1, categories.toJson()},
         {"accounts"_L1, accounts},
+        {"looks"_L1, looks.toJson()},
         {"rules"_L1, rules.toJson()},
         {"notify"_L1, notices.toJson()},
         {"ntfy"_L1, QJsonObject{{"address"_L1, ntfy.address()}, {"has_token"_L1, hasNtfyToken}}}};
@@ -72,6 +73,7 @@ std::optional<SharedSettings> SharedSettings::fromJson(const QJsonObject &json, 
         if (!id.isEmpty())
             settings.accountNames.insert(id, account["name"_L1].toString());
     }
+    settings.looks = PillLooks::fromJson(json.value("looks"_L1).toArray());
     const auto rules =
         Rules::fromJson(json.value("rules"_L1).toObject(), error, Rules::Unknown::Skip);
     const auto notices =

@@ -1,6 +1,7 @@
 #include "ui/panels/SessionListPanel.h"
 
 #include "ui/data/Texts.h"
+#include "ui/rows/FieldPills.h"
 #include "ui/rows/RowListView.h"
 #include "ui/rows/SessionDelegate.h"
 #include "ui/sessions/PanelSettingsDialog.h"
@@ -71,6 +72,7 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
     connect(&services.data, &CollectorData::clockTicked, this, repaint);
     connect(&services.data, &CollectorData::stateChanged, this, repaint);
     connect(&services.data, &CollectorData::symbolLookChanged, this, repaint);
+    connect(&services.data, &CollectorData::looksChanged, this, repaint);
     // One row can make the columns of all wider.
     connect(m_model, &RowModel::updated, this, repaint);
 }
@@ -181,6 +183,10 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
         pinned->setChecked(row->isPinned);
         if (row->level == GroupLevel::Project)
             SessionCommands::addProjectCategory(menu, collector(), row->value);
+        if (!row->value.isEmpty() &&
+            (row->level == GroupLevel::Project || row->level == GroupLevel::Machine ||
+             row->level == GroupLevel::Account || row->level == GroupLevel::Agent))
+            SessionCommands::addLooks(menu, collector(), {{row->level, row->value}});
         menu->addSeparator();
     } else if (row) {
         const QList<SessionPointer> sessions = selected();
@@ -199,6 +205,9 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
             SessionCommands::addProjectCategory(menu, collector(),
                                                 sessions.first()->session.project);
         SessionCommands::addArchive(menu, collector(), sessions);
+        if (sessions.size() == 1)
+            SessionCommands::addLooks(menu, collector(),
+                                      FieldPills::fieldsOf(sessions.first()->session));
         menu->addSeparator();
     }
     if (!m_model->settings().group.isEmpty()) {

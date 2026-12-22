@@ -2,6 +2,7 @@
 
 #include "platform/core/AppPaths.h"
 #include "protocol/Category.h"
+#include "protocol/PillLook.h"
 #include "protocol/Time.h"
 #include "secure/Fingerprint.h"
 
@@ -23,6 +24,7 @@ class SettingsDesk;
 struct CopiedSettings {
     Categories categories; // with the primary's IDs, in its order
     QHash<QString, QString> accountNames;
+    PillLooks looks; // none from a primary that is too old for them
     // As the primary gives them, with what this collector is too old to know: that is kept and not
     // used.
     QJsonObject rules;
@@ -34,9 +36,10 @@ struct CopiedSettings {
 };
 
 // Takes the settings of a secondary's primary in place of its own, all of them or none
-// (docs/one-app.md, "Copying"): the categories, the projects' defaults and the names of accounts
-// in the database, and the rules, notify and the tokens for GitHub and GitLab in config.json, which
-// is written before the end of the database's transaction. Then they count at once.
+// (docs/one-app.md, "Copying"): the categories, the projects' defaults, the names of accounts and
+// the looks of pills in the database, and the rules, notify and the tokens for GitHub and GitLab in
+// config.json, which is written before the end of the database's transaction. Then they count at
+// once.
 class SettingsCopy
 {
 public:

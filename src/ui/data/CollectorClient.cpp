@@ -196,6 +196,8 @@ void CollectorClient::take(const EventStreamParser::Message &message)
         emit sessionChanged(Session::fromJson(data));
     } else if (message.event == "categories") {
         emit categoriesChanged(Categories::fromJson(data));
+    } else if (message.event == "looks") {
+        emit looksChanged(PillLooks::fromJson(data.value(QLatin1StringView("looks")).toArray()));
     } else if (message.event == "activity") {
         emit activityChanged();
     } else if (message.event == "forges") {
