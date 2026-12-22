@@ -251,7 +251,7 @@ Under the tabs, every window has a second row: **Pause Updates** (or Resume), **
 - **A button for each of project, machine, account, category and status** (and agent, once there is more than one) opens the values of that field, as in [a panel's form](#panel-settings): a click goes from "any" to "only this" to "not this", and counts at once. The button then says what is chosen, and a cross after the last one clears them all.
 - **They narrow every panel of every dashboard,** Activity, Notifications and Hours included, on top of what each panel and its dashboard filter. A session shows only when all of them let it in. The list under the bell always shows everything.
 - **They change no panel's settings,** saved or not, and are never saved: like the search they are for the program, show in every window, and end with it.
-- **A list that they empty says so,** with their values, and the tooltip of a panel's filter button names all the filters that count in it.
+- **A panel with no filter of its own says so when they empty it,** with their values. One with a filter shows its empty list, as always: a filter such as "needs you" is often empty. The tooltip of a panel's filter button names all the filters that count in it.
 - Where the window is narrow the buttons lose their names, those with nothing chosen first, and then the search gets shorter. On macOS only what is chosen has a text.
 
 ### The filter of a dashboard

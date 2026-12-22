@@ -93,7 +93,7 @@ protected:
 private:
     QString note() const; // for the line above the list
     QString filterToolTip() const;
-    // For an empty list, when filters that the header does not name have emptied it.
+    // For an empty list, when the quick filters have emptied a panel without a filter of its own.
     Message filteredAway() const;
 
     PanelServices m_services;

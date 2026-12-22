@@ -134,12 +134,10 @@ QString DataPanel::filterToolTip() const
 
 DataPanel::Message DataPanel::filteredAway() const
 {
-    if (!m_quickFilter.isEmpty())
-        return {tr("Nothing here matches the quick filters"), texts::filter(m_quickFilter), false};
-    if (filter().isEmpty() && usesDashboardFilter() && !m_dashboardFilter.isEmpty())
-        return {tr("Nothing here matches the dashboard's filter"), texts::filter(m_dashboardFilter),
-                false};
-    return {};
+    // A filter that is kept, the panel's or the dashboard's, is often empty and says nothing.
+    if (m_quickFilter.isEmpty() || !filter().isEmpty())
+        return {};
+    return {tr("Nothing here matches the quick filters"), texts::filter(m_quickFilter), false};
 }
 
 void DataPanel::change(const QJsonObject &settings, Keep keep)
