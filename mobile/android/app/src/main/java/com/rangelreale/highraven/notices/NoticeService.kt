@@ -46,7 +46,8 @@ class NoticeService : Service() {
             return START_NOT_STICKY
         }
         // At once, whatever comes after it: the system ends an app that waits with this.
-        if (!goToForeground()) {
+        // The system starts it again also after the user took the permission away, and nobody would see any.
+        if (!goToForeground() || !notices.system.mayShow()) {
             stopSelf()
             return START_NOT_STICKY
         }
