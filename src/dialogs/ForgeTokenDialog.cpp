@@ -1,6 +1,7 @@
 #include "dialogs/ForgeTokenDialog.h"
 
 #include "dialogs/DialogParts.h"
+#include "paired/HostPort.h"
 #include "protocol/Json.h"
 
 #include <QComboBox>
@@ -168,15 +169,27 @@ QString ForgeTokenDialog::mistake() const
 
 void ForgeTokenDialog::createOne()
 {
+    constexpr quint16 usualPort = 443;
     const ForgeToken token = entered();
-    const QUrl page(
-        u"https://%1%2"_s.arg(token.host, token.kind == kGitLab
-                                              ? u"/-/user_settings/personal_access_tokens"_s
-                                              : u"/settings/personal-access-tokens/new"_s),
-        QUrl::StrictMode);
-    if (token.host.isEmpty() || !page.isValid())
+    if (token.host.isEmpty()) {
         say(tr("The host is missing, such as github.com."));
-    else if (!QDesktopServices::openUrl(page))
+        return;
+    }
+    // Only a host: "github.com@evil.example" would open a page of evil.example.
+    const auto place = HostPort::parse(token.host, usualPort);
+    if (!place) {
+        say(tr("\"%1\" is not a host, such as github.com.")
+                .arg(dialogs::shortName(this, token.host)));
+        return;
+    }
+    QUrl page;
+    page.setScheme(u"https"_s);
+    page.setHost(place->host);
+    if (place->port != usualPort)
+        page.setPort(place->port);
+    page.setPath(token.kind == kGitLab ? u"/-/user_settings/personal_access_tokens"_s
+                                       : u"/settings/personal-access-tokens/new"_s);
+    if (!QDesktopServices::openUrl(page))
         say(tr("Cannot open the browser. The page is %1").arg(page.toString()));
 }
 
@@ -198,8 +211,8 @@ void ForgeTokenDialog::save()
     const bool isNew = m_before.id.isEmpty();
     say({});
     m_save->setEnabled(false);
-    const QByteArray path =
-        isNew ? QByteArray("/forges/tokens") : "/forges/tokens/" + m_before.id.toUtf8();
+    const QByteArray path = isNew ? QByteArray("/forges/tokens")
+                                  : "/forges/tokens/" + QUrl::toPercentEncoding(m_before.id);
     connect(m_client->send(isNew ? "POST" : "PUT", path, body, 10s), &PinnedReply::finished, this,
             [this](const PinnedAnswer &answer) {
                 m_save->setEnabled(true);
