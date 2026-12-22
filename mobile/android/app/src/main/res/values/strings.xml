@@ -64,6 +64,8 @@
     <string name="tag_stale">Stale</string>
     <string name="tag_archived">Archived</string>
     <string name="step_out_of_date">%s (out of date?)</string>
+    <string name="question_of_several">%1$s (1 of %2$d)</string>
+    <string name="plan_to_approve">Plan to approve</string>
     <string name="wants_tool">It wants to use %s.</string>
     <string name="may_want_tool">It may wait for a yes to use %s.</string>
     <string name="wants_something">It does not say for what.</string>

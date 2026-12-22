@@ -236,6 +236,7 @@ private fun Question(session: Session, others: Collection<Session>, now: Instant
     }
     Section(stringResource(title)) {
         SelectionContainer { Text(ask, style = MaterialTheme.typography.bodyLarge) }
+        for (answer in answersOf(session)) Text("• $answer", style = MaterialTheme.typography.bodyMedium)
         if (session.mayNeedInput) SmallText(guessText(session, now), maxLines = Int.MAX_VALUE)
         if (session.asksMeanwhile) SmallText(stringResource(R.string.ask_can_wait), maxLines = Int.MAX_VALUE)
         when {

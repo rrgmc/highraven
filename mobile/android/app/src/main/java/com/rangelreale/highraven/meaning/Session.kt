@@ -72,6 +72,9 @@ data class Needs(
     /** How many are asked at once, when more than the one in [message]. */
     val questions: Int = 0,
 ) {
+    /** It has a plan to approve, which stays on its computer. */
+    val isPlan: Boolean get() = reason == "plan"
+
     fun toJson(): JsonObject = buildJsonObject {
         say("reason", reason)
         say("message", message)

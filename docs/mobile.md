@@ -94,7 +94,7 @@ Turning the device or resizing the window keeps the view, the selected session a
 
 The answer to one question: does anything wait for me? It has no settings, and holds every session that is not archived.
 
-1. **What depends on me** ([the table](milestones.md#depends-on-me-or-not)), as cards, with their number in the title: the status and since when, the title, the question or the reason in full up to four lines, the project and the machine. **Open in Claude** is on the card of a question, an error or a session that is possibly stuck, when it has an address, and the pull request on that of a pull request's status.
+1. **What depends on me** ([the table](milestones.md#depends-on-me-or-not)), as cards, with their number in the title: the status and since when, the title, the question or the reason in full up to four lines, the names of the question's [answers](protocol.md#questions), the project and the machine. **Open in Claude** is on the card of a question, an error or a session that is possibly stuck, when it has an address, and the pull request on that of a pull request's status.
 2. **Working,** a short row each: the title, and the step with its count, else how long. A [second status](protocol.md#at-work-and-a-second-status) is a badge with an outline in its colour and its word, as a colour alone says nothing to some. What waits for a merge queue, checks or a review is here too, with that as its text.
 3. **Idle,** folded to a line with its number. Merged and ended ones are only in Views.
 

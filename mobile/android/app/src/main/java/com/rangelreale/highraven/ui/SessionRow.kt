@@ -108,7 +108,7 @@ internal fun Age(then: Instant?, now: Instant) {
 /** The question, else the step that it works on, else the summary. */
 @Composable
 private fun Doing(session: Session, settings: SessionListSettings, now: Instant) {
-    val question = session.needs?.message.orEmpty()
+    val question = session.needs?.takeIf { it.message.isNotEmpty() || it.isPlan }?.let { askText(session) }.orEmpty()
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val step = if (settings.tasks) stepText(session, now) else null
     val (text, colour) = when {
