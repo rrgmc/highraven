@@ -75,6 +75,7 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - **A file that cannot be read** never keeps the app from starting: it begins with "By project". One of a newer version is left as it is, and changes then last until the app ends. A broken one is set aside, as `views.json.broken`, at the first change.
 - **Each type has the settings that it has on the desktop:** sessions have a filter, groups and an order, activity and notifications a filter, and hours a filter and what counts as time.
 - A type that this version does not know shows as unknown, and keeps its settings.
+- **Hours** shows one day, as the [desktop's panel](design.md#panel-types) does: today at each start, with the days before it one by one or from a list. Below its name is the day's sum, and each hour has a line per session. A tap on a session opens it, and one on an hour tells all its times, which the desktop has in tooltips. The day and its hours are the collector's, told by the phone's own clock, so an hour that is on another date here says which. It asks again as the desktop does, and only while it shows. The search leaves it alone, and it says so.
 
 ## Screens
 
@@ -315,6 +316,7 @@ Done when Now has exactly the sessions that the tray counts as depending on me, 
 1. **Archive** and **Category**, in the menu and with a long press. **Built** (December 2026): [as described above](#a-session), with the rules in `SessionMarks` and the menu in `ui/SessionMenu.kt`. Not tried on a real phone, nor with TalkBack, yet.
 2. **Views of one's own:** adding, renaming, moving, duplicating and deleting tabs, with the form for the sessions' filter, groups and order. **Built** (December 2026): what the form offers and what a tap does are in `meaning` (`FilterForm.kt`), and each kind of view is a `ViewType`: its name, its settings, their form and what it shows. No shared case was missing: `view.json` has every setting that changes the list. Not tried on a real phone, nor with TalkBack, yet.
 3. **The other types:** activity, notifications and hours, each with its settings: a `ViewType` for each, added to `viewTypesOf`. `FilterFields`, `ChoiceRow` and `SwitchRow` are the parts of their forms.
+   - **Hours:** **Built** (December 2026), in `HoursType`, `HoursForm` and `HoursDesk`, with the rules in `meaning/Hours.kt`. The shared cases are `hours_settings.json`, `hours.json` and `counted` in `text.json`. Its numbers were compared with the collector's answers in an emulator. Not tried on a real phone, nor with TalkBack, yet.
 
 Done when every setting of a desktop panel, of each type, gives the same list on the phone.
 

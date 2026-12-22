@@ -5,10 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,7 +19,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -137,17 +134,21 @@ private fun HoursView(
     }
     Column(Modifier.fillMaxSize()) {
         DayRow(day, loaded, days, isOld = !state.isLive, onGo = ::goTo)
-        Total(loaded.day, settings.count, isToday = day == null) { chosen = "" }
-        // Its answer comes at once as a rule, and a line that only flashes would say nothing.
-        if (isSlow(loaded.isLoading && loaded.day == null)) LinearProgressIndicator(Modifier.fillMaxWidth())
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        if (!isNotSearching) Remark(stringResource(R.string.hours_no_search))
+        // Only the day stays in place: on its side, with large text, there is no room for more.
         val answer = loaded.day
+        val above: @Composable (HoursDay?) -> Unit = {
+            Total(it, settings.count, isToday = day == null) { chosen = "" }
+            if (!isNotSearching) Remark(stringResource(R.string.hours_no_search))
+            if (it != null) WhatIsWrong(state, loaded) { attempt++ }
+        }
         if (answer == null) {
-            NotLoaded(state, loaded) { attempt++ }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                above(null)
+                NotLoaded(state, loaded) { attempt++ }
+            }
         } else {
-            WhatIsWrong(state, loaded) { attempt++ }
-            key(request) { HourList(answer, state, settings, onOpen, onEdit) }
+            key(request) { HourList(answer, state, settings, onOpen, onEdit, above) }
         }
     }
 }
@@ -249,7 +250,7 @@ internal fun totalText(day: HoursDay, count: HoursCount): String =
 
 @Composable
 private fun Total(day: HoursDay?, count: HoursCount, isToday: Boolean, onToday: () -> Unit) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp, bottom = 4.dp),
+    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp),
     Arrangement.spacedBy(8.dp),
     Alignment.CenterVertically,
 ) {
@@ -299,7 +300,14 @@ private fun WhatIsWrong(state: BoardState, loaded: LoadedHours, onTryAgain: () -
 }
 
 @Composable
-private fun HourList(day: HoursDay, state: BoardState, settings: HoursSettings, onOpen: (Session) -> Unit, onEdit: () -> Unit) {
+private fun HourList(
+    day: HoursDay,
+    state: BoardState,
+    settings: HoursSettings,
+    onOpen: (Session) -> Unit,
+    onEdit: () -> Unit,
+    above: @Composable (HoursDay) -> Unit,
+) {
     val list = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val isTouched = remember { mutableStateOf(false) }
     val shown = heldWhile(isTouched.value || list.isScrollInProgress, day)
@@ -307,8 +315,8 @@ private fun HourList(day: HoursDay, state: BoardState, settings: HoursSettings, 
     var openHour by rememberSaveable { mutableStateOf<String?>(null) }
     val open by rememberUpdatedState(onOpen)
     LazyColumn(Modifier.fillMaxSize().watchTouch(isTouched), list, PaddingValues(bottom = 16.dp)) {
-        // With something above the first hour, a new one comes into sight.
-        item("top") { Spacer(Modifier.height(1.dp)) }
+        // As it is above the first hour, a new one comes into sight.
+        item("total", "total") { Column { above(shown) } }
         shown.hours.forEachIndexed { at, hour ->
             val name = "${hour.start ?: at}"
             item("h:$name", "hour") {
@@ -361,9 +369,10 @@ private fun HourHeading(hour: Hour, span: String, spokenSpan: String, onTimes: (
     Arrangement.spacedBy(4.dp),
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(span, Modifier.weight(1f, fill = false).semantics { contentDescription = spokenSpan }, style = MaterialTheme.typography.titleMedium)
-        if (hour.isCurrent) SmallText(stringResource(R.string.hour_now))
-        Spacer(Modifier.weight(1f))
+        Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Text(span, Modifier.weight(1f, fill = false).semantics { contentDescription = spokenSpan }, style = MaterialTheme.typography.titleMedium)
+            if (hour.isCurrent) SmallText(stringResource(R.string.hour_now))
+        }
         Text(Texts.duration(hour.counted), style = MaterialTheme.typography.titleMedium)
     }
     if (hour.needsInput > 0 || hour.stuck > 0 || hour.ended > 0) {
@@ -393,12 +402,7 @@ private fun HourRow(one: HourSession, isCurrent: Boolean, showsMachine: Boolean,
             )
             if (one.counted > 0) SmallText(Texts.duration(one.counted), Modifier.alignByBaseline())
         }
-        BadgeLine {
-            StateThen(one, isCurrent)
-            // Who owns a project says little from line to line.
-            val places = listOfNotNull(one.project.substringAfterLast('/'), one.machine.takeIf { showsMachine }).filter { it.isNotEmpty() }
-            if (places.isNotEmpty()) SmallText(places.joinToString(" · "))
-        }
+        StateAndPlace(one, isCurrent, showsMachine)
         val summary = remember(one.summary) { one.summary.trim().replace(Whitespace, " ") }
         if (summary.isNotEmpty()) SmallText(summary, maxLines = 2)
     }
@@ -406,15 +410,18 @@ private fun HourRow(one: HourSession, isCurrent: Boolean, showsMachine: Boolean,
 
 private val Whitespace = Regex("\\s+")
 
-/** Of a session whose summary changed in the hour: how it was at its end. */
+/** With how it was at the end of the hour, where its summary changed in it. */
 @Composable
-private fun StateThen(one: HourSession, isCurrent: Boolean) {
-    val state = one.state ?: return
-    val text = if (one.isStuck) stringResource(R.string.tag_stuck) else Texts.state(state)
-    val spoken = if (isCurrent) text else stringResource(R.string.hour_state_spoken, text)
+private fun StateAndPlace(one: HourSession, isCurrent: Boolean, showsMachine: Boolean) {
+    // Who owns a project says little from line to line.
+    val places = listOfNotNull(one.project.substringAfterLast('/'), one.machine.takeIf { showsMachine }).filter { it.isNotEmpty() }
+    val state = one.state?.let { if (one.isStuck) stringResource(R.string.tag_stuck) else Texts.state(it) }
+    val spokenState = state?.let { if (isCurrent) it else stringResource(R.string.hour_state_spoken, it) }
+    val spoken = (listOfNotNull(spokenState) + places).joinToString()
+    if (spoken.isEmpty()) return
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Dot((if (one.isStuck) Tone.Attention else toneOf(state)).shades.mark)
-        SmallText(text, Modifier.semantics { contentDescription = spoken })
+        one.state?.let { Dot((if (one.isStuck) Tone.Attention else toneOf(it)).shades.mark) }
+        SmallText((listOfNotNull(state) + places).joinToString(" · "), Modifier.semantics { contentDescription = spoken }, maxLines = 2)
     }
 }
 

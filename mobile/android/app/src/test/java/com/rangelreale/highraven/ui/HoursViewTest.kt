@@ -138,8 +138,8 @@ class HoursViewTest {
         text("1 possibly stuck").assertIsDisplayed()
         // The one of the digest with its state then, the other without. The project has no owner here.
         text("The field finds old orders too").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Needs input at the end of the hour", useUnmergedTree = true).assertIsDisplayed()
-        compose.onAllNodesWithText("shop", useUnmergedTree = true).assertCountEquals(2)
+        compose.onNodeWithContentDescription("Needs input at the end of the hour, shop", useUnmergedTree = true).assertIsDisplayed()
+        text("Needs input · shop").assertIsDisplayed()
         none("laptop")
         none("Nothing")
 
@@ -402,6 +402,17 @@ class HoursViewTest {
         answer = { HoursAnswer.Here(day("2026-12-01", at = 2)) }
         show()
         text("30 Nov 21:00–22:00").assertIsDisplayed()
+        compose.onNodeWithText("Today").assertIsDisplayed()
+    }
+
+    /** A phone on its side with the largest text has little more than the day's own line. */
+    @Test
+    @Config(qualifiers = "w891dp-h360dp-land", fontScale = 2f)
+    fun theHoursAreReachedOnALowScreen() {
+        show(HoursSettings(count = HoursCount(waiting = true)))
+        compose.onNode(hasScrollToNodeAction() and hasAnyAncestor(hasScrollToNodeAction()))
+            .performScrollToNode(hasText("Write the install steps", substring = true))
+        text("Write the install steps").assertIsDisplayed()
         compose.onNodeWithText("Today").assertIsDisplayed()
     }
 
