@@ -31,7 +31,6 @@ import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.Trouble
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionHistory
-import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.Timeline
 import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.jsonObjectOf
@@ -66,14 +65,7 @@ class ScreensTest {
         var views by mutableStateOf(Views(listOf(ViewList.firstView("By project"))))
         val actions = ShellActions(
             onOpen = { opened += it.id },
-            onFold = { _, path, isFolded ->
-                views = views.copy(
-                    views = views.views.map {
-                        val settings = SessionListSettings.fromJson(it.settings)
-                        it.copy(settings = settings.withCollapsed(path, isFolded).toJson())
-                    },
-                )
-            },
+            onViews = { how -> views = how(views) },
         )
         show { Shell(board, actions, views = views, look = remember { Look(place) }) }
     }

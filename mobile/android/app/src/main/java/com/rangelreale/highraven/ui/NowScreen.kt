@@ -1,6 +1,7 @@
 package com.rangelreale.highraven.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -216,13 +217,22 @@ internal fun FoldRow(
     canFold: Boolean,
     onFold: () -> Unit,
     modifier: Modifier = Modifier,
+    /** With a long press. */
+    onMore: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val state = stringResource(if (isUnfolded) R.string.unfolded else R.string.folded)
     Row(
         modifier
             .fillMaxWidth()
-            .clickable(canFold, stringResource(if (isUnfolded) R.string.fold else R.string.unfold), Role.Button, onClick = onFold)
+            .combinedClickable(
+                enabled = canFold,
+                onClickLabel = stringResource(if (isUnfolded) R.string.fold else R.string.unfold),
+                role = Role.Button,
+                onLongClickLabel = onMore?.let { stringResource(R.string.more) },
+                onLongClick = onMore,
+                onClick = onFold,
+            )
             .semantics {
                 heading()
                 stateDescription = state

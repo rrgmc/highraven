@@ -90,12 +90,12 @@ class SessionMarks(
 
 /** Whether the board shows what was asked for, or will not. */
 private fun AskedChange.shows(state: BoardState, before: BoardState): Boolean {
-    fun BoardState.session() = data.sessions.find { it.id == sessionId }
+    fun BoardState.session() = data.find(sessionId)
     if (state.collector?.fingerprint != collector || !state.isLive) return true
     val session = state.session()
     return when (change) {
-        is SessionChange.Archive -> (session == null) == change.isArchived
-        // An archived one is not on the board.
+        is SessionChange.Archive -> state.data.sessions.none { it.id == sessionId } == change.isArchived
+        // An archived one is seldom on the board.
         is SessionChange.SetCategory -> session == null || when (change.category) {
             null -> session.category.source != CategorySource.Manual
             else -> session.category.source == CategorySource.Manual && session.category.id == change.category

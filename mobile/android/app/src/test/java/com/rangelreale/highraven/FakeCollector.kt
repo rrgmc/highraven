@@ -37,6 +37,7 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     /** Of pairing, as "start" and "reveal". */
     val steps = CopyOnWriteArrayList<String>()
     val following = CopyOnWriteArrayList<String>()
+    val sessionQueries = CopyOnWriteArrayList<String>()
 
     /** What was asked to change, as "archived {"archived":true}". */
     val changes = CopyOnWriteArrayList<String>()
@@ -115,6 +116,7 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
                 MockResponse(204)
             }
             "/sessions" -> {
+                sessionQueries += request.url.query.orEmpty()
                 val now = sessions
                 beforeSessions()
                 json(200, now)

@@ -38,6 +38,18 @@ class SettingsTest {
         )
     }
 
+    /** Folding a group must not take from the view what a newer version put there. */
+    @Test
+    fun groupsAndOrdersOfANewerVersionAreKeptUntilTheyAreChanged() {
+        val stored = json("""{"group": ["mood", "project"], "order": "luck"}""")
+        val settings = SessionListSettings.fromJson(stored)
+        assertEquals(listOf(GroupLevel.Project) to SessionOrder.NeedsInput, settings.group to settings.order)
+        val folded = settings.withCollapsed("project=a", true).toJson()
+        assertEquals(stored["group"] to stored["order"], folded["group"] to folded["order"])
+        val changed = settings.copy(group = listOf(GroupLevel.Machine), order = SessionOrder.Title).toJson()
+        assertEquals(json("""{"group": ["machine"], "order": "title"}""").toMap(), changed.filterKeys { it == "group" || it == "order" })
+    }
+
     @Test
     fun anEmptyFilterIsLeftOut() {
         val settings = SessionListSettings.fromJson(json("""{"filter": {"state": {"include": ["idle"]}}}"""))
@@ -77,6 +89,41 @@ class SettingsTest {
             renamed.toJson().objects("views")[1],
         )
         assertEquals(listOf(GroupLevel.Project), SessionListSettings.fromJson(views.views[0].settings).group)
+    }
+
+    private fun views(vararg names: String) = Views(names.map { View(it.lowercase(), it, View.SESSIONS) })
+    private val Views.names get() = views.map { it.name }
+
+    @Test
+    fun viewsMoveOnlyWithinTheirRow() {
+        val views = views("A", "B", "C")
+        assertEquals(listOf("B", "A", "C"), views.moved("b", -1).names)
+        assertEquals(listOf("A", "C", "B"), views.moved("b", 1).names)
+        assertEquals(listOf("A", "B", "C"), views.moved("a", -1).names)
+        assertEquals(listOf("A", "B", "C"), views.moved("c", 1).names)
+        assertEquals(views, views.moved("gone", 1))
+    }
+
+    @Test
+    fun aCopyStandsBesideItsViewWithAllThatItHas() {
+        val stored = json("""{"id": "a", "name": "Mine", "type": "weather", "colour": "blue", "settings": {"days": [1]}}""")
+        val views = Views(listOf(View.fromJson(stored), View("b", "Other", View.SESSIONS))).duplicated("a", "new")
+        assertEquals(listOf("Mine", "Mine 2", "Other"), views.names)
+        assertEquals(
+            json("""{"id": "new", "name": "Mine 2", "type": "weather", "colour": "blue", "settings": {"days": [1]}}"""),
+            views.views[1].toJson(),
+        )
+        assertEquals("Mine 3", views.duplicated("new", "newer").views[2].name)
+        assertEquals(views, views.duplicated("gone", "x"))
+    }
+
+    @Test
+    fun viewsAreAddedAndDeletedButForTheLast() {
+        val views = views("A").added(View("b", "B", View.SESSIONS))
+        assertEquals(listOf("A", "B"), views.names)
+        assertEquals("A 2" to "C", views.freeName("A") to views.freeName("C"))
+        assertEquals(listOf("B"), views.without("a").names)
+        assertEquals(listOf("B"), views.without("a").without("b").names)
     }
 
     private companion object {
