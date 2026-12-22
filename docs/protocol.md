@@ -326,7 +326,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET /machines` | the paired machines and viewers: `{"machines": [{"id", "name", "kind", "local", "you", "paired_at", "last_heard", "secondary", "step_down", "took_place_at"}]}`, where `kind` is `viewer` for [a phone or tablet](#a-viewers-token) and left out for a computer, `you` marks the one that asks, `secondary` is `asked` or `allowed` for [a secondary](#a-secondarys-token), and `step_down` is `asked` or `took_place` for one that asks this collector to [step down](#stepping-down), with `took_place_at` for the second. On a collector that [took another's place](#a-computer-moving), also `"waiting": [{"id", "name", "from"}]`: that one's machines that have not moved here yet |
 | `DELETE /machines/{id}` | revoke one. With `this` in place of the ID, the one that asks: what a machine sends when its user takes the collector off the list. That is all a viewer may remove |
 | `DELETE /machines/waiting/{id}` | forget one that has not moved here, so that it cannot any more |
-| `GET`, `POST`, `DELETE /pairing`, `PUT /pairing/{id}` | pairing, from the collector's own user: look, open, close, and `{"allow": true}` for the request with that ID, with `"secondary": true` for the tick of [a secondary](#a-secondarys-token). Each answers with the state: whether it is open, for how long, why not, and the machine that asks with its number, `"kind": "viewer"` for a phone or tablet, and `secondary` when it asks to work as one |
+| `GET`, `POST`, `DELETE /pairing`, `PUT /pairing/{id}` | pairing, from the collector's own user: look, open, close, and `{"allow": true}` for the request with that ID, with `"secondary": true` for the tick of [a secondary](#a-secondarys-token). Each answers with the state: whether it is open, for how long, why not, and the machine that asks with its number, `"kind": "viewer"` for a phone or tablet, and `secondary` when it asks to work as one. While it is open, also `link`, [what a phone or tablet scans](#the-pairing-link), unless the collector knows no address for it |
 | `POST`, `DELETE /machines/this/secondary` | [a secondary](#a-secondarys-token), from the machine: ask for its collector's token, or give it up |
 | `PUT /machines/this/collector` | [a secondary's collector names itself](#what-the-old-primary-prepares), with its token: `{"name", "fingerprint"}` |
 | `PUT /machines/{id}/secondary` | `{"allow": true}` or `false`, from the collector's own user: [let the machine work as a secondary](#a-secondarys-token), or take it back. 409 for a viewer |
@@ -748,6 +748,40 @@ The watcher and the UI pair with the collector beside them without any step. Eac
 - **It is one machine for the collector,** however often it pairs: a new `local` takes the place of the last one. The watcher and the UI look in [the list they share](design.md#pairing-a-machine) first, and only one at a time may pair.
 - **The owner's token** is made from the same secret. It opens everything, from loopback only, and is how `status`, `pair`, `machines` and the UI beside the collector open pairing. It changes with each start.
 - A file that others can open is not used.
+
+### The pairing link
+
+What the QR code of a collector says to a [phone or tablet](mobile.md#pairing): where the collector is, and which key it has. **It holds no secret.** The code is `PairingLink` in `src/secure`, and `addressesForOthers()` in `src/discovery` chooses the addresses.
+
+```
+highraven:pair?v=1&host=192.0.2.10,198.51.100.4&port=47611&name=Home&key=00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff
+```
+
+| Key | |
+|---|---|
+| `v` | the version of this format, 1 |
+| `host` | one to eight addresses with commas between them, **the likeliest first**: IPv4 as four numbers, IPv6 with no brackets and no zone. Never a name |
+| `port` | of all of them |
+| `name` | the collector's name, to show before it has answered. The one that counts is in its answer to `start` |
+| `key` | its [fingerprint](design.md#identity-and-pairing), 64 lower-case hexadecimal digits |
+
+**Reading it:**
+
+- The scheme may be in capitals; the rest is as written here, with no `//`. Everything after `?` is `key=value` with `&` between them, in any order.
+- **Look at `v` first.** With another number the app says that it has to be updated, whatever the rest says. Without one, it is no pairing link.
+- **A key that is not known is ignored,** also twice or without a value. One of the five that is missing, there twice or wrong makes the whole link refused, and so does one wrong address.
+- `host` and `name` are UTF-8 with `%` and two digits for what a link cannot hold. A `+` is a plus, not a space.
+- Refused too: more than 2,048 characters, a character that a link cannot hold, a name that [may not be shown](#the-messages), and an address that leads to no other device: loopback, link-local, a group, or everybody.
+- It is a link with no `//`, and Android's `Uri.getQueryParameter` refuses those, by its documentation. Take it apart by hand.
+
+An app then tries the addresses, accepts only that key, and starts [pairing](#the-messages) as with a typed address. `tests/cases/pairing_link.json` has links to read and to refuse, for every app.
+
+**Which addresses go in,** looked up each time pairing opens, four at most, since each makes the code denser:
+
+- With [`listen`](collector.md#configuration-and-commands) set to one address, that one. Else first the one that the system leaves by for everywhere else, then those of private networks, those of Tailscale's range, and public ones.
+- IPv6 only when there is no IPv4.
+- None of a network inside the computer, of virtual machines or containers, which are known by the names of their interfaces.
+- **None at all** leaves `link` out: when it listens on its own computer only, and in a container with a network of its own, which cannot know the address of its host. There is then no code, and the address has to be typed.
 
 ### Tokens
 

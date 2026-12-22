@@ -58,6 +58,9 @@ struct PairingState {
         bool operator==(const Request &) const = default;
     };
     Request request;
+    // While it is open, what a phone or tablet scans (docs/protocol.md, "The pairing link"). Empty
+    // when the collector knows no address that one could reach.
+    QString link{};
 
     QJsonObject toJson() const;
     static PairingState fromJson(const QJsonObject &json);
