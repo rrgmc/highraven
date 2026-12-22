@@ -15,6 +15,8 @@
 #include <QTcpSocket>
 #include <QTemporaryDir>
 
+#include <memory>
+
 using namespace highraven;
 using namespace std::chrono_literals;
 
@@ -84,6 +86,9 @@ private:
     QByteArray post(const HandOver &event, quint16 port);
     QStringList spoolFiles() const { return QDir(m_paths->spoolFolder()).entryList(QDir::Files); }
     QJsonObject endpoint() const;
+    // Waits until the intake knows of every event that was handled. Before that, one that waited
+    // for its turn can still get a copy in the spool, so an empty spool says nothing.
+    static bool finishes(Intake &intake);
 
     std::unique_ptr<QTemporaryDir> m_folder;
     std::unique_ptr<AppPaths> m_paths;
@@ -103,6 +108,13 @@ QJsonObject IntakeTest::endpoint() const
     QFile file(m_paths->watcherEndpointFile());
     return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object()
                                           : QJsonObject();
+}
+
+bool IntakeTest::finishes(Intake &intake)
+{
+    const auto done = std::make_shared<bool>(false);
+    intake.afterEvents([done] { *done = true; });
+    return highraven::testing::waitUntil([done] { return *done; });
 }
 
 // Posts as the hook does, and gives the answer's status.
@@ -127,7 +139,8 @@ void IntakeTest::givesWhatArrives()
         QCOMPARE(post(eventOf(i), intake.port()), QByteArray("202"));
     QTRY_COMPARE(sink.numbers, (QList<int>{1, 2, 3, 4, 5}));
     QVERIFY(!sink.spooled.contains(true));
-    QCOMPARE(spoolFiles(), QStringList());
+    QVERIFY(finishes(intake));
+    QTRY_COMPARE(spoolFiles(), QStringList());
 }
 
 void IntakeTest::emptiesTheSpoolInOrder()
@@ -206,6 +219,7 @@ void IntakeTest::givesAnEventOnce()
     QCOMPARE(post(eventOf(1), intake.port()), QByteArray("202"));
     QCOMPARE(post(eventOf(2), intake.port()), QByteArray("202"));
     QTRY_COMPARE(sink.numbers, (QList<int>{1, 2}));
+    QVERIFY(finishes(intake));
     QTRY_COMPARE(spoolFiles(), QStringList());
 }
 

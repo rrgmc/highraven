@@ -1,6 +1,7 @@
 #include "collector/Store.h"
 
 #include "collector/Migrations.h"
+#include "platform/core/SystemChanges.h"
 
 #include <QJsonDocument>
 #include <QSqlError>
@@ -94,7 +95,9 @@ Store::Store(const QString &file)
             throw StoreError(m_database.lastError().text());
         run(u"PRAGMA journal_mode = WAL"_s);
         // With WAL this can lose the last commits when the power fails, never damage the file.
-        run(u"PRAGMA synchronous = NORMAL"_s);
+        // A test needs nothing after a power failure, and waits long for a slow disk: many make
+        // a database for each function.
+        run(maySetUpSystem() ? u"PRAGMA synchronous = NORMAL"_s : u"PRAGMA synchronous = OFF"_s);
         run(u"PRAGMA foreign_keys = ON"_s);
         migrate(m_database);
     } catch (const StoreError &error) {
