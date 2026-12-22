@@ -131,7 +131,7 @@ What the [desktop's row](design.md#a-sessions-line) has, in the order of its nar
 1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
 2. the question, when the session waits on one, else the step that it works on, else the summary, at most two lines;
 3. the project, machine and account that the groups don't name, the category, and the context size;
-4. the most recent repository's pull request and checks, with "+2" for the others.
+4. the most recent repository's pull request and checks, with "+2" for the others. The repository's name and the pull requests with their checks have a switch each, and either stands alone.
 
 Possibly stuck, stale and failing checks show as they do there. There are no tooltips, so what the desktop has in them is in the details.
 

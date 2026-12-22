@@ -298,6 +298,7 @@ class ViewTabsTest {
             "Show the step a session works on" to { it.tasks },
             "Show summaries" to { it.summaries },
             "Show repositories and branches" to { it.repositories },
+            "Show pull requests and checks" to { it.pulls },
             "Show ended sessions" to { it.ended },
             "Show archived sessions" to { it.archived },
         )

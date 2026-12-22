@@ -71,7 +71,7 @@ internal fun SessionRow(session: Session, settings: SessionListSettings, now: In
         )
         Doing(session, settings, now)
         Place(session, settings)
-        if (settings.repositories) RepoBriefLine(session, now)
+        RepoBriefLine(session, settings, now)
         ChangeUnderWay(session)
     }
 }
@@ -184,12 +184,13 @@ private fun ContextSize(tokens: Tokens) {
     }
 }
 
-/** "shop · search  #12 open  3 passed  +2" */
+/** "shop · search  #12 open  3 passed  +2", or only one half of it. */
 @Composable
-private fun RepoBriefLine(session: Session, now: Instant) {
-    val brief = session.repoBrief ?: return
+private fun RepoBriefLine(session: Session, settings: SessionListSettings, now: Instant) {
+    val brief = session.repoBrief(settings.repositories, settings.pulls) ?: return
     BadgeLine(Modifier.heightIn(min = 20.dp)) {
-        SmallText(listOf(brief.line.name, brief.line.branch).filter { it.isNotEmpty() }.joinToString(" · "))
+        if (settings.repositories) SmallText(listOf(brief.line.name, brief.line.branch).filter { it.isNotEmpty() }.joinToString(" · "))
+        if (!settings.pulls) return@BadgeLine
         val pull = brief.pull
         if (pull != null) {
             PullBadge(pull)

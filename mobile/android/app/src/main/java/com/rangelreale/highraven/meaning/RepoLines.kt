@@ -84,6 +84,19 @@ val Session.repoBrief: RepoBrief?
         return RepoBrief(line, line.pulls.firstOrNull(), (lines.sumOf { it.pulls.size } - 1).coerceAtLeast(0))
     }
 
+/**
+ * With only the pull requests and checks, or only the repositories, as the view's switches say. Null
+ * when nothing of it is left: a branch whose checks all passed is no news without its name.
+ */
+fun Session.repoBrief(repositories: Boolean, pulls: Boolean): RepoBrief? = when {
+    repositories && pulls -> repoBrief
+    repositories -> repoLines.find { it.isActive }?.let { RepoBrief(it, null, 0) }
+    pulls -> repoBrief?.takeIf { it.pull != null }
+        ?: activeRepoLines.find { line -> line.status?.commit?.checks?.let { it.isRunning || it.failed > 0 } == true }
+            ?.let { RepoBrief(it, null, 0) }
+    else -> null
+}
+
 /** The seconds until the checks end, as far as they were known at [polledAt]. Null when they do not tell. */
 fun Checks.secondsLeft(polledAt: Instant?, now: Instant): Long? {
     if (running == 0 || etaSeconds == null) return null

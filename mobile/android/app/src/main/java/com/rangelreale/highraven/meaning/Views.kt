@@ -45,6 +45,8 @@ data class SessionListSettings(
     val tasks: Boolean = true,
     val summaries: Boolean = true,
     val repositories: Boolean = true,
+    /** The pull requests and checks, with the repositories or without. */
+    val pulls: Boolean = true,
     val ended: Boolean = true,
     val archived: Boolean = false,
     /** The paths of groups; the newest last. */
@@ -75,6 +77,7 @@ data class SessionListSettings(
             put("tasks", JsonPrimitive(tasks))
             put("summaries", JsonPrimitive(summaries))
             put("repositories", JsonPrimitive(repositories))
+            put("pulls", JsonPrimitive(pulls))
             put("ended", JsonPrimitive(ended))
             put("archived", JsonPrimitive(archived))
             say("collapsed", jsonTexts(collapsed))
@@ -99,6 +102,8 @@ data class SessionListSettings(
                 tasks = json.flagOrNull("tasks") ?: default.tasks,
                 summaries = json.flagOrNull("summaries") ?: default.summaries,
                 repositories = json.flagOrNull("repositories") ?: default.repositories,
+                // Before this switch, a view without the repositories had none of these either.
+                pulls = json.flagOrNull("pulls") ?: json.flagOrNull("repositories") ?: default.pulls,
                 ended = json.flagOrNull("ended") ?: default.ended,
                 archived = json.flagOrNull("archived") ?: default.archived,
                 collapsed = json.texts("collapsed"),
