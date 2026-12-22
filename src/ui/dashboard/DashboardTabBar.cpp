@@ -132,6 +132,8 @@ void DashboardTabBar::contextMenuEvent(QContextMenuEvent *event)
     if (index >= 0) {
         menu->addSeparator();
         add(tr("Edit Dashboard..."), &DashboardTabBar::detailsRequested);
+        if (m_isFilterable)
+            add(tr("Dashboard Filter..."), &DashboardTabBar::filterRequested);
         add(tr("Duplicate Dashboard"), &DashboardTabBar::duplicateRequested);
         add(tr("Detach into Window"), &DashboardTabBar::detachRequested);
         add(tr("Export..."), &DashboardTabBar::exportRequested);

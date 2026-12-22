@@ -13,6 +13,7 @@ highraven_add_library(highraven_ui_data
     RowModel.h
     SessionListModel.cpp SessionListModel.h
     SessionSearch.cpp SessionSearch.h
+    SymbolLook.h
     Texts.cpp Texts.h)
 target_link_libraries(highraven_ui_data PUBLIC
     highraven_forge highraven_paired highraven_platform_core highraven_protocol highraven_secure

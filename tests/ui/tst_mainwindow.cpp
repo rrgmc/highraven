@@ -26,6 +26,7 @@
 #include <QSignalSpy>
 #include <QStackedWidget>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QToolButton>
 
 using namespace highraven;
@@ -206,7 +207,7 @@ private slots:
     {
         start();
         const QString id = window->current();
-        auto *buttons = window->findChild<QWidget *>("editButtons");
+        auto *buttons = window->findChild<QWidget *>("editBar");
         auto *undo = window->findChild<QToolButton *>("undoButton");
         QVERIFY(!buttons->isVisible());
         window->activateWindow();
@@ -241,6 +242,69 @@ private slots:
         QVERIFY(!window->locks().isUnlocked(id));
     }
 
+    // Going to another dashboard ends it, whichever was being edited.
+    void editingEndsWithTheDashboard()
+    {
+        start();
+        const QString first = window->current();
+        auto *bar = window->findChild<QWidget *>("editBar");
+        window->locks().setUnlocked(first, true);
+        QVERIFY(bar->isVisible());
+        window->newDashboard(); // is there to be filled
+        const QString second = window->current();
+        QVERIFY(window->locks().isUnlocked(second) && !window->locks().isUnlocked(first));
+        QVERIFY(bar->isVisible());
+        window->openDashboard(first);
+        QVERIFY(!window->locks().isUnlocked(second) && !window->locks().isUnlocked(first));
+        QVERIFY(!bar->isVisible());
+        window->openDashboard(second);
+        QVERIFY(!window->locks().isUnlocked(second));
+
+        window->detach(second);
+        const QString third = window->store().add(named("Third", panelCell("c")));
+        window->locks().setUnlocked(second, true);
+        window->openDashboard(third);
+        QVERIFY(!window->locks().isUnlocked(second));
+    }
+
+    // Over the tab of another one, which is locked, and dropped there. The events are sent, as the
+    // offscreen platform has no drags with the mouse.
+    void draggingToAnotherDashboard()
+    {
+        start();
+        const QString to = window->store().add(named("To", panelCell("t")));
+        const QString from =
+            window->store().add(named("From", splitOf({panelCell("a"), panelCell("b")})));
+        window->openDashboard(to);
+        window->openDashboard(from);
+        window->locks().setUnlocked(from, true);
+        const LayoutNode *dragged = layout::nodeAt(*window->store().layout(from), {0});
+        QVERIFY(dragged && dragged->panel);
+        const QString panel = dragged->panel->id;
+        const std::unique_ptr<QMimeData> mime =
+            dragMimeData({QString(), DragSource{from, {0}, panel}});
+        const auto send = [&mime]<typename Event>(QWidget *widget, const QPoint &at, Event *) {
+            Event event(at, Qt::MoveAction, mime.get(), Qt::LeftButton, Qt::NoModifier);
+            QApplication::sendEvent(widget, &event);
+        };
+
+        const QPoint tab = tabBar()->tabRect(tabBar()->indexOf(to)).center();
+        send(tabBar(), tab, static_cast<QDragEnterEvent *>(nullptr));
+        send(tabBar(), tab, static_cast<QDragMoveEvent *>(nullptr));
+        QTRY_COMPARE(window->current(), to);
+        QVERIFY(!window->locks().isUnlocked(to));
+
+        LayoutView *view = page()->view();
+        QTRY_VERIFY(view->isVisible());
+        const QPoint middle = view->rect().center();
+        send(view, middle, static_cast<QDragEnterEvent *>(nullptr));
+        QVERIFY(window->locks().isUnlocked(to) && !window->locks().isUnlocked(from));
+        send(view, middle, static_cast<QDragMoveEvent *>(nullptr));
+        send(view, middle, static_cast<QDropEvent *>(nullptr));
+        QTRY_VERIFY(layout::findPanel(*window->store().layout(to), panel));
+        QVERIFY(!layout::findPanel(*window->store().layout(from), panel));
+    }
+
     void detach()
     {
         start();
@@ -261,10 +325,17 @@ private slots:
         QCOMPARE(window->detached(), QStringList{id});
         QVERIFY(!window->openTabs().contains(id));
         // Its lock and keys are its own.
-        other->findChild<QToolButton *>("lockButton")->click();
+        other->findChild<QToolButton *>("editButton")->click();
         QVERIFY(window->locks().isUnlocked(id));
         QVERIFY(!window->locks().isUnlocked(window->current()));
-        window->locks().setUnlocked(id, false);
+        QVERIFY(other->findChild<QWidget *>("editBar")->isVisible());
+        QVERIFY(!window->findChild<QWidget *>("editBar")->isVisible());
+        window->findChild<QToolButton *>("editButton")->click(); // one at a time
+        QVERIFY(!window->locks().isUnlocked(id));
+        QVERIFY(window->locks().isUnlocked(window->current()));
+        QVERIFY(!other->findChild<QWidget *>("editBar")->isVisible());
+        window->findChild<QPushButton *>("doneEditingButton")->click();
+        QVERIFY(!window->locks().isUnlocked(window->current()));
 
         // It comes back with the next start.
         other->resize(700, 500);
@@ -399,7 +470,7 @@ private slots:
             window->newDashboard();
         window->resize(1, 1);               // as small as it goes
         QTRY_VERIFY(window->width() < 700); // the test fonts are wide
-        auto *lock = window->findChild<QToolButton *>("lockButton");
+        auto *lock = window->findChild<QToolButton *>("editButton");
         QTRY_VERIFY(lock->isVisible() &&
                     window->rect().contains(lock->mapTo(window.get(), lock->rect().center())));
         QVERIFY(tabBar()->isVisible());

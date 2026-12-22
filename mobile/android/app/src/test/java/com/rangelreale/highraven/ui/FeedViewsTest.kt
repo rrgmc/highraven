@@ -5,6 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -300,6 +301,9 @@ class FeedViewsTest {
 
     private val offline: BoardState = SampleBoard.with(Link.Trying(SampleBoard.now))
 
+    private fun formTab(name: String) =
+        compose.onNode(hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performScrollTo()
+
     /** As on the desktop, whose search leaves these panels alone. */
     @Test
     fun theSearchLeavesTheListAlone() {
@@ -318,8 +322,10 @@ class FeedViewsTest {
         show(view("activity", """{"dashboard_filter": false, "columns": ["account"]}"""))
         compose.onNodeWithText("Session 1").assertIsDisplayed()
         compose.onNodeWithContentDescription("Filter and view").performClick()
+        formTab("View").performClick()
         compose.onNodeWithText("Show the account").performScrollTo().assertIsOn()
         compose.onNodeWithText("Show the machine").performScrollTo().performClick()
+        formTab("Project and machine").performClick()
         compose.onNode(hasText("desk") and hasClickAction()).performScrollTo().performClick()
         assertEquals(
             jsonObjectOf("""{"dashboard_filter": false, "columns": ["machine", "account"], "filter": {"machine": {"include": ["desk"]}}}"""),

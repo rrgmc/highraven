@@ -9,15 +9,20 @@
 #include "ui/layout/LayoutView.h"
 #include "ui/layout/LockState.h"
 
+#include <QApplication>
 #include <QColor>
+#include <QDialog>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QLabel>
+#include <QLineEdit>
+#include <QMenu>
 #include <QPointer>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QStackedWidget>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QToolButton>
 
 using namespace highraven;
@@ -55,28 +60,28 @@ private slots:
         const int timesSet = a->timesSet;
 
         a->choose("running");
-        QCOMPARE(layout::findPanel(tree(), "a")->shownSettings().value("filter").toString(),
+        QCOMPARE(layout::findPanel(tree(), "a")->settings.value("filter").toString(),
                  QStringLiteral("running"));
         QCOMPARE(FakePanel::made, 0);
         QCOMPARE(panel({0}), a);
-        QCOMPARE(a->timesSet, timesSet); // not told of its own change
-        QCOMPARE(frame({0})->title(), QStringLiteral("running"));
+        QCOMPARE(a->timesSet, timesSet);          // not told of its own change
+        QCOMPARE(frame({0})->title(), QString()); // nothing stands in for a title
         QVERIFY(!store->canUndo(id));
 
         // Changed elsewhere, it is told.
         Panel changed = *layout::findPanel(tree(), "a");
-        changed.unsaved->insert("filter", "idle");
+        changed.settings.insert("filter", "idle");
         store->setPanel(id, changed);
         QCOMPARE(a->timesSet, timesSet + 1);
         QCOMPARE(a->settings().value("filter").toString(), QStringLiteral("idle"));
-        QCOMPARE(frame({0})->title(), QStringLiteral("idle"));
 
-        // A title of its own hides the filter.
         QVERIFY(!frame({0})->colour().isValid());
-        editor->setPanelDetails(id, "a", "Mine", "#ec4899");
+        emit a->lookChanged({"Mine", "#ec4899"});
         QCOMPARE(frame({0})->title(), QStringLiteral("Mine"));
         QCOMPARE(frame({0})->colour(), QColor("#ec4899"));
+        QCOMPARE(a->look(), (PanelLook{"Mine", "#ec4899"}));
         QCOMPARE(FakePanel::made, 0); // the same panel, with a new header
+        QVERIFY(!store->canUndo(id)); // not an edit of the layout
 
         // An edit of the layout moves the panels, and makes only the new one.
         editor->cellCommand(id, {0}, LayoutEditor::CellCommand::Duplicate);
@@ -100,7 +105,7 @@ private slots:
         QCOMPARE(panel({1})->ofDashboard, filter);
         QCOMPARE(panel({0}), a);
         QCOMPARE(FakePanel::made, 0);
-        QVERIFY(a->settings().isEmpty() && a->saved().isEmpty());
+        QVERIFY(a->settings().isEmpty());
         QVERIFY(!store->canUndo(id));
 
         editor->cellCommand(id, {0}, LayoutEditor::CellCommand::Duplicate);
@@ -114,28 +119,22 @@ private slots:
         QVERIFY(!dashboardToJson(*next.find(id)).contains("filter"));
     }
 
-    // A change lasts as long as the program, and a start shows what was saved.
-    void aChangeIsNotSavedByItself()
+    // For a dashboard that is closed and opened again, and for the next start.
+    void aChangeIsSaved()
     {
         show(panelCell("a"));
         panel({})->choose("running");
-        panel({})->save();
-        panel({})->choose("idle");
-        QCOMPARE(frame({})->title(), QStringLiteral("idle"));
-
-        // A dashboard that is closed and opened again.
         page = std::make_unique<DashboardPage>(
             DashboardServices{*store, *registry, *editor, *locks, nullptr}, id);
-        QCOMPARE(panel({})->settings().value("filter").toString(), QStringLiteral("idle"));
-        QCOMPARE(panel({})->saved().value("filter").toString(), QStringLiteral("running"));
+        QCOMPARE(panel({})->settings().value("filter").toString(), QStringLiteral("running"));
 
         page.reset();
         QVERIFY(store->flush());
         DashboardStore next(folder->path());
         next.load();
         const Panel *loaded = layout::findPanel(*next.layout(id), "a");
-        QVERIFY(loaded && !loaded->unsaved);
-        QCOMPARE(loaded->shownSettings().value("filter").toString(), QStringLiteral("running"));
+        QVERIFY(loaded);
+        QCOMPARE(loaded->settings.value("filter").toString(), QStringLiteral("running"));
     }
 
     void counts()
@@ -200,8 +199,21 @@ private slots:
         show(cell);
         QCOMPARE(frame({})->title(), QStringLiteral("Later"));
         QCOMPARE(tree().panel->settings, cell.panel->settings);
-        editor->setPanelDetails(id, "u", "Still here", {});
+        editThePanel({}, "Still here");
+        QCOMPARE(frame({})->title(), QStringLiteral("Still here"));
         QCOMPARE(tree().panel->settings, cell.panel->settings);
+    }
+
+    // Edit Panel in the cell's menu, on a locked dashboard too.
+    void editPanel()
+    {
+        show(splitOf({panelCell("a"), panelCell("b")}));
+        editThePanel({1}, "Mine");
+        QCOMPARE(layout::findPanel(tree(), "b")->title, QStringLiteral("Mine"));
+        QCOMPARE(frame({1})->title(), QStringLiteral("Mine"));
+        editThePanel({1}, "");
+        QCOMPARE(frame({1})->title(), QString());
+        QVERIFY(layout::findPanel(tree(), "a")->title.isEmpty());
     }
 
     void maximise()
@@ -218,7 +230,7 @@ private slots:
         QVERIFY(!b->isVisible());
         // Its filter still works.
         a->choose("x");
-        QCOMPARE(layout::findPanel(tree(), "a")->shownSettings().value("filter").toString(),
+        QCOMPARE(layout::findPanel(tree(), "a")->settings.value("filter").toString(),
                  QStringLiteral("x"));
         QVERIFY(page->isMaximised());
 
@@ -269,6 +281,29 @@ private slots:
     }
 
 private:
+    void editThePanel(const NodePath &path, const QString &title)
+    {
+        emit page->view()->cellMenuRequested(path, QPoint());
+        auto *edit = page->findChild<QAction *>("editPanel");
+        QVERIFY(edit);
+        bool done = false;
+        QTimer waiting;
+        connect(&waiting, &QTimer::timeout, this, [&] {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!dialog)
+                return;
+            waiting.stop();
+            dialog->findChild<QLineEdit *>("panelTitle")->setText(title);
+            done = true;
+            dialog->accept();
+        });
+        waiting.start(10);
+        edit->trigger();
+        QTRY_VERIFY(done);
+        for (QMenu *menu : page->findChildren<QMenu *>("layoutMenu"))
+            delete menu;
+    }
+
     void show(const LayoutNode &layout)
     {
         Dashboard dashboard;

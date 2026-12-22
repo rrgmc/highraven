@@ -8,6 +8,7 @@ sealed interface StreamEvent {
     data object Reset : StreamEvent
     data class SessionChanged(val session: Session) : StreamEvent
     data class CategoriesChanged(val categories: Categories) : StreamEvent
+    data class LooksChanged(val looks: PillLooks) : StreamEvent
 
     /** The feed has something new. */
     data object ActivityChanged : StreamEvent
@@ -31,6 +32,7 @@ fun streamEventOf(event: String, data: String): StreamEvent? {
         "reset" -> StreamEvent.Reset
         "session" -> read(Session::fromJson)?.takeIf { it.id.isNotEmpty() }?.let(StreamEvent::SessionChanged)
         "categories" -> read(Categories::fromJson)?.let(StreamEvent::CategoriesChanged)
+        "looks" -> read(PillLooks::fromJson)?.let(StreamEvent::LooksChanged)
         "activity" -> StreamEvent.ActivityChanged
         "forges" -> read(::forgeTroublesFrom)?.let(StreamEvent::ForgeTroublesChanged)
         "forge_access" -> StreamEvent.ForgeAccessChanged

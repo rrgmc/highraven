@@ -94,6 +94,25 @@ private slots:
         QTRY_COMPARE(failed.size(), 1);
     }
 
+    // docs/pills.md: loaded with the rest, and followed. The second is changed from here.
+    void followsTheLooks()
+    {
+        const auto shown = [this](const QString &machine) {
+            return data->looks().of("machine", machine).shows;
+        };
+        server->board->setLook({"machine", "laptop", {{}, PillLook::Shows::Icon, {}}});
+        data->start();
+        QTRY_VERIFY(data->hasLooks());
+        QCOMPARE(shown("laptop"), PillLook::Shows::Icon);
+        QSignalSpy told(data.get(), &CollectorData::looksChanged);
+        data->setLook({"machine", "desk", {{}, PillLook::Shows::Text, "D"}});
+        QTRY_COMPARE(shown("desk"), PillLook::Shows::Text);
+        QCOMPARE(told.count(), 1);
+        data->setLook({"machine", "desk", {}});
+        QTRY_COMPARE(shown("desk"), PillLook::Shows::Name);
+        QCOMPARE(shown("laptop"), PillLook::Shows::Icon);
+    }
+
     // Archived sessions are asked for only while someone shows them.
     void archived()
     {

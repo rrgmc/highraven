@@ -1,5 +1,6 @@
 // This computer's collector as the one app has it: its role, and the real collector that it starts
 // and stops for it.
+#include "TestOwnCollector.h"
 #include "platform/channel/StopProgram.h"
 #include "platform/core/AppPaths.h"
 #include "platform/core/PrivateFiles.h"
@@ -25,6 +26,8 @@ using namespace Qt::StringLiterals;
 
 using State = CollectorStarter::State;
 using Health = TrayView::Health;
+using testing::LeftOver;
+using testing::TestOwnCollector;
 
 namespace
 {
@@ -41,17 +44,6 @@ OwnCollector::Options quickOptions()
     options.afterCancelledEnd = 200ms;
     return options;
 }
-
-// Stops whatever collector is left in the folder, as a failed test can leave one that is nobody's
-// child, and the folder cannot go while it runs on Windows.
-struct LeftOver {
-    AppPaths paths;
-    ~LeftOver()
-    {
-        QString error;
-        stopProgram(paths, App::Collector, &error);
-    }
-};
 
 void writeConfig(const AppPaths &paths, const QByteArray &content)
 {
@@ -305,7 +297,7 @@ void OwnCollectorTest::firstStart()
         ++putAtSignIn;
         return true;
     };
-    OwnCollector collector(paths, options);
+    TestOwnCollector collector(paths, options);
     QCOMPARE(collector.role(), role);
     // Written, so that this happens once, with the rest of the file as it was.
     const QJsonObject written = config(paths);
@@ -336,7 +328,7 @@ void OwnCollectorTest::firstStartIsOnce()
     OwnCollector::Options options = quickOptions();
     options.oldSignIn = [signIn] { return oldEntry(signIn); };
     {
-        const OwnCollector first(paths, options);
+        const TestOwnCollector first(paths, options);
         QCOMPARE(first.role(), CollectorRole::Off);
     }
     QVERIFY(readCollectorRole(paths).stated);
@@ -345,7 +337,7 @@ void OwnCollectorTest::firstStartIsOnce()
     Program running(u"highraven-collector"_s, {u"--data"_s, folder.path(), u"run"_s, u"storing"_s});
     running.start();
     QVERIFY2(running.waitForOutput("running for"), running.errorOutput().constData());
-    OwnCollector collector(paths, options);
+    TestOwnCollector collector(paths, options);
     QCOMPARE(collector.role(), CollectorRole::Off);
     QCOMPARE(collector.starter().state(), State::Off);
     QCOMPARE(oldEntry(signIn)->state(), Autostart::State::On);
@@ -357,7 +349,7 @@ void OwnCollectorTest::startsNoneWhenOff()
 {
     const TestFolder folder;
     const AppPaths paths(folder.path());
-    OwnCollector collector(paths, quickOptions());
+    TestOwnCollector collector(paths, quickOptions());
     QCOMPARE(collector.role(), CollectorRole::Off);
     QCOMPARE(collector.starter().state(), State::Off);
     const TrayView view = collector.view();
@@ -374,7 +366,7 @@ void OwnCollectorTest::startsAndStopsForTheRole()
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
     writeConfig(paths, R"({"role": "primary", "listen": "127.0.0.1", "port": 0})");
-    OwnCollector collector(paths, quickOptions());
+    TestOwnCollector collector(paths, quickOptions());
     QCOMPARE(collector.role(), CollectorRole::Primary);
     QVERIFY(hasLine(collector.view(), "starting"_L1));
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLimitMs);
@@ -412,7 +404,7 @@ void OwnCollectorTest::saysWhatASecondaryIsFor()
     writeConfig(paths, R"({"role": "secondary", "port": 0, "primary": {"name": "Home",)"
                        R"( "fingerprint": ")" +
                            QByteArray(64, 'a') + R"("}})");
-    OwnCollector collector(paths, quickOptions());
+    TestOwnCollector collector(paths, quickOptions());
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLimitMs);
     QTRY_VERIFY_WITH_TIMEOUT(!collector.starter().status().isEmpty(), kLimitMs);
     const TrayView view = collector.view();
@@ -428,7 +420,7 @@ void OwnCollectorTest::restarts()
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
     writeConfig(paths, R"({"role": "primary", "listen": "127.0.0.1", "port": 0})");
-    OwnCollector collector(paths, quickOptions());
+    TestOwnCollector collector(paths, quickOptions());
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLimitMs);
     const qint64 before = collector.starter().processId();
     collector.restart();
@@ -456,7 +448,7 @@ void OwnCollectorTest::becomesThePrimary()
     writeConfig(paths, R"({"role": "secondary", "listen": "127.0.0.1", "port": 0,
         "primary": {"name": "Home", "fingerprint": ")" +
                            QByteArray(64, 'a') + R"("}})");
-    OwnCollector collector(paths, quickOptions());
+    TestOwnCollector collector(paths, quickOptions());
     QCOMPARE(collector.role(), CollectorRole::Secondary);
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLimitMs);
     QTRY_VERIFY_WITH_TIMEOUT(collector.starter().status().contains("copy"_L1), kLimitMs);
@@ -486,7 +478,7 @@ void OwnCollectorTest::stopsAtTheEndOfTheSession()
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
     writeConfig(paths, R"({"role": "primary", "listen": "127.0.0.1", "port": 0})");
-    OwnCollector collector(paths, quickOptions());
+    TestOwnCollector collector(paths, quickOptions());
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLimitMs);
     collector.sessionEnds();
     QCOMPARE(collector.starter().state(), State::Off);
@@ -503,7 +495,7 @@ void OwnCollectorTest::saysWhyItWaits()
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
     writeConfig(paths, R"({"role": "primary", "listen": "127.0.0.1", "port": "none"})");
-    OwnCollector collector(paths, quickOptions());
+    TestOwnCollector collector(paths, quickOptions());
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Waiting, kLimitMs);
     const TrayView view = collector.view();
     QCOMPARE(view.health, Health::Trouble);
@@ -517,7 +509,7 @@ void OwnCollectorTest::saysWhenTheRoleCannotBeRead()
     const TestFolder folder;
     const AppPaths paths(folder.path());
     writeConfig(paths, "{");
-    OwnCollector collector(paths, quickOptions());
+    TestOwnCollector collector(paths, quickOptions());
     QCOMPARE(collector.role(), CollectorRole::Off);
     QVERIFY(!collector.roleError().isEmpty());
     QCOMPARE(collector.starter().state(), State::Off);

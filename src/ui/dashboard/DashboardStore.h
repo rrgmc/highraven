@@ -59,8 +59,7 @@ public:
     void setLayout(const QString &id, const LayoutNode &tree);
     // The same for several dashboards, undone together: a panel that moved between two.
     void setLayouts(const std::vector<std::pair<QString, LayoutNode>> &trees);
-    // Sets the title and the settings of the panel with that ID, also those not saved, which last
-    // as long as the store.
+    // Sets the title, the colour and the settings of the panel with that ID.
     void setPanel(const QString &dashboard, const Panel &panel);
 
     // Undoing brings the layout back, not the panels' settings: those of a panel that is still

@@ -40,6 +40,10 @@ QJsonObject primarySet()
                                                                    category(9, u"work"_s)}},
                                       {"projects"_L1, QJsonObject{{"example/shop"_L1, 7}}}}},
         {"accounts"_L1, QJsonArray{QJsonObject{{"id"_L1, "0a1b"_L1}, {"name"_L1, "job"_L1}}}},
+        {"looks"_L1, QJsonArray{QJsonObject{{"field"_L1, "machine"_L1},
+                                            {"value"_L1, "laptop"_L1},
+                                            {"icon"_L1, "lucide:laptop"_L1},
+                                            {"shows"_L1, "icon"_L1}}}},
         // Each with one that this collector is too old to know.
         {"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}, {"wander_off"_L1, "3m"_L1}}},
         {"notify"_L1, QJsonObject{{"error"_L1, false},
@@ -106,6 +110,7 @@ void SettingsCopyTest::takesTheWholeSet()
     board.setSessionCategory(lost.key(), misc.id);
     board.setSessionCategory(none.key(), 0); // Uncategorized by hand
     board.setAccountName(u"0a1b"_s, u"mine"_s);
+    board.setLook({u"agent"_s, u"claude"_s, {{}, PillLook::Shows::Icon, {}}});
     const qint64 revision = server.settings.revision();
     const qint64 marked = server.board.store().newestMarkNumber();
     QSignalSpy told(&server.settings, &SettingsDesk::changed);
@@ -120,6 +125,10 @@ void SettingsCopyTest::takesTheWholeSet()
              (QList<Category>{{7, u"Personal"_s, u"#0d6efd"_s}, {9, u"work"_s, u"#0d6efd"_s}}));
     QCOMPARE(categories.projects, (QMap<QString, qint64>{{u"example/shop"_s, 7}}));
     QCOMPARE(board.accountNames(), (QHash<QString, QString>{{u"0a1b"_s, u"job"_s}}));
+    PillLooks looks;
+    looks.set(u"machine"_s, u"laptop"_s, {u"lucide:laptop"_s, PillLook::Shows::Icon, {}});
+    QCOMPARE(board.looks(), looks); // in place of its own
+    QCOMPARE(server.board.store().looks(), looks);
     QCOMPARE(server.board.store().categories(), categories); // stored, not only shown
     // Its own "Work" is the primary's "work", by name.
     QCOMPARE(board.session(byName.key()).category.id, qint64(9));
@@ -215,6 +224,7 @@ void SettingsCopyTest::changesNothingWithAMistake_data()
     QTest::newRow("no categories") << with(set, {u"categories"_s}, QJsonArray());
     QTest::newRow("an account") << with(set, {u"accounts"_s},
                                         QJsonArray{QJsonObject{{"id"_L1, "0a1b"_L1}}});
+    QTest::newRow("looks") << with(set, {u"looks"_s}, u"none"_s);
     QTest::newRow("a rule") << with(set, {u"rules"_s}, QJsonObject{{"stuck"_L1, "soon"_L1}});
     QTest::newRow("no rules") << with(set, {u"rules"_s}, QJsonValue());
     QTest::newRow("a notice") << with(set, {u"notify"_s}, QJsonObject{{"error"_L1, "yes"_L1}});

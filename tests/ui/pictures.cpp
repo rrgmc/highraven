@@ -57,7 +57,9 @@
 #include "ui/rows/RowListView.h"
 #include "ui/rows/SessionParts.h"
 #include "ui/sessions/AccountsDialog.h"
+#include "ui/sessions/IconPicker.h"
 #include "ui/sessions/PanelSettingsDialog.h"
+#include "ui/sessions/PillLookDialog.h"
 #include "ui/sessions/SessionDetails.h"
 #include "ui/style/AppStyle.h"
 #include "watcher/ClaudeHooks.h"
@@ -437,6 +439,31 @@ struct Pictures {
             return feed && feed->model()->rowCount() > 10;
         });
         take(window, "sessions");
+        PillLooks looks;
+        for (const SessionPointer &known : panels.data.sessions().values()) {
+            const Session &of = known->session;
+            looks.set("agent", of.agent, {"brand:" + of.agent, PillLook::Shows::Icon, {}});
+            looks.set("machine", of.machine,
+                      {of.machine.contains("laptop") ? "lucide:laptop" : "lucide:server",
+                       PillLook::Shows::Icon,
+                       {}});
+            if (!of.account.isEmpty())
+                looks.set("account", of.account,
+                          {"lucide:briefcase", PillLook::Shows::Text, of.account.left(1)});
+        }
+        wait([&] { return panels.data.hasLooks(); }); // which would take these away
+        panels.data.setLooks(looks);
+        take(window, "sessions-looks");
+        panels.data.setLooks({});
+        {
+            const SessionField laptop{GroupLevel::Machine, "Laptop-of-Somebody"};
+            PillLookDialog look(laptop, {"lucide:laptop", PillLook::Shows::Text, "Lap"}, &window);
+            look.show();
+            take(look, "pill-look");
+            IconPicker picker("lucide:laptop", &look);
+            picker.show();
+            take(picker, "icon-picker");
+        }
         testing::FakeForges forges;
         forges.trouble = {
             {"github.com", "github", {"example"}, "rejected", now + std::chrono::hours(1)},
@@ -537,23 +564,23 @@ struct Pictures {
         SessionListSettings settings;
         settings.filter.state.exclude = {"ended"};
         settings.filter.project.include = {"example/shop", "example/gone"};
-        PanelSettingsDialog form(panels.data, settings, settings, &window);
+        PanelSettingsDialog form(panels.data, settings, &window, PanelLook{"Shop", "#ec4899"});
         form.show();
         take(form, "filter-form");
+        auto *tabs = form.findChild<QTabWidget *>("pages");
+        tabs->setCurrentIndex(1);
+        take(form, "filter-form-place");
+        tabs->setCurrentIndex(2);
+        take(form, "filter-form-view");
+        tabs->setCurrentIndex(0);
         form.resize(380, 620);
         take(form, "filter-form-narrow");
         form.hide();
-        PanelSettingsDialog lines(panels.data, FilterSettings(), FilterSettings(),
+        PanelSettingsDialog lines(panels.data, FilterSettings(),
                                   {GroupLevel::Machine, GroupLevel::Account}, &window);
         lines.show();
         take(lines, "filter-form-lines");
         lines.hide();
-        PanelSettingsDialog unsaved(panels.data, settings, SessionListSettings(), &window);
-        unsaved.show();
-        take(unsaved, "filter-form-not-saved");
-        unsaved.resize(380, 620);
-        take(unsaved, "filter-form-not-saved-narrow");
-        unsaved.hide();
         CategoriesDialog categories(nullptr, AppPaths(data.path()), "Home", &window);
         categories.showCategories(panels.data.categories().categories);
         categories.show();
@@ -720,10 +747,12 @@ struct Pictures {
 
         FilterSettings settings;
         settings.count = count;
-        PanelSettingsDialog form(panels.data, settings, FilterSettings(),
-                                 {GroupLevel::Machine, GroupLevel::Account}, &window);
+        PanelSettingsDialog form(panels.data, settings, {GroupLevel::Machine, GroupLevel::Account},
+                                 &window);
         form.show();
         take(form, "filter-form-hours");
+        form.findChild<QTabWidget *>("pages")->setCurrentIndex(3);
+        take(form, "filter-form-hours-time");
         form.resize(380, 620);
         take(form, "filter-form-hours-narrow");
         form.hide();
@@ -804,7 +833,14 @@ struct Pictures {
         take(window, "sessions-second-status");
         window.resize(560, 800);
         take(window, "sessions-second-status-narrow");
+        panels.data.setSymbolLook({.state = true, .status = true});
+        take(window, "sessions-symbols-narrow");
         window.resize(1200, 760);
+        take(window, "sessions-symbols");
+        panels.data.setSymbolLook({.state = true});
+        panel->setSettings({{"group", QJsonArray()}, {"context", false}, {"times", false}});
+        take(window, "sessions-state-symbols-no-numbers");
+        panels.data.setSymbolLook({});
         SessionDetails *details = panels.windows.open("claude:prices");
         wait(
             [&] { return details->findChild<RowListView *>("timeline")->model()->rowCount() > 1; });

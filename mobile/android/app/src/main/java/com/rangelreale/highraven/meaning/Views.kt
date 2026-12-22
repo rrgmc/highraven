@@ -47,7 +47,10 @@ data class SessionListSettings(
     val repositories: Boolean = true,
     /** The pull requests and checks, with the repositories or without. */
     val pulls: Boolean = true,
-    val ended: Boolean = true,
+    /** How full its context is. */
+    val context: Boolean = true,
+    /** How long ago it was active. On the desktop also how long it worked, which no row here has. */
+    val times: Boolean = true,
     val archived: Boolean = false,
     /** The paths of groups; the newest last. */
     val collapsed: List<String> = emptyList(),
@@ -78,20 +81,21 @@ data class SessionListSettings(
             put("summaries", JsonPrimitive(summaries))
             put("repositories", JsonPrimitive(repositories))
             put("pulls", JsonPrimitive(pulls))
-            put("ended", JsonPrimitive(ended))
+            put("context", JsonPrimitive(context))
+            put("times", JsonPrimitive(times))
             put("archived", JsonPrimitive(archived))
             say("collapsed", jsonTexts(collapsed))
             say("pinned", jsonTexts(pinned))
         }
-        // Those that are left out when they say nothing.
-        return JsonObject(stored - setOf("filter", "reversed", "collapsed", "pinned") + written)
+        // Those that are left out when they say nothing, and the one that the filter says now.
+        return JsonObject(stored - setOf("filter", "reversed", "collapsed", "pinned", "ended") + written)
     }
 
     companion object {
         fun fromJson(json: JsonObject): SessionListSettings {
             val default = SessionListSettings()
             return SessionListSettings(
-                filter = SessionFilter.fromJson(json.obj("filter")),
+                filter = filterOf(json),
                 group = if (json["group"] is JsonArray) {
                     json.texts("group").mapNotNull { named<GroupLevel>(it) }.distinct()
                 } else {
@@ -104,12 +108,21 @@ data class SessionListSettings(
                 repositories = json.flagOrNull("repositories") ?: default.repositories,
                 // Before this switch, a view without the repositories had none of these either.
                 pulls = json.flagOrNull("pulls") ?: json.flagOrNull("repositories") ?: default.pulls,
-                ended = json.flagOrNull("ended") ?: default.ended,
+                context = json.flagOrNull("context") ?: default.context,
+                times = json.flagOrNull("times") ?: default.times,
                 archived = json.flagOrNull("archived") ?: default.archived,
                 collapsed = json.texts("collapsed"),
                 pinned = json.texts("pinned"),
                 stored = json,
             )
+        }
+
+        /** Once there was a switch of its own for the ended ones. Off, it was the same as leaving them out here. */
+        private fun filterOf(json: JsonObject): SessionFilter {
+            val filter = SessionFilter.fromJson(json.obj("filter"))
+            val ended = SessionState.Ended.wire
+            if (json.flagOrNull("ended") != false || ended in filter.state.exclude) return filter
+            return filter.copy(state = filter.state.copy(exclude = filter.state.exclude + ended))
         }
     }
 }

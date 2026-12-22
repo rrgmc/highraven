@@ -50,6 +50,9 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     @Volatile var changed: () -> MockResponse = { MockResponse(204) }
     val lastEventIds = CopyOnWriteArrayList<String?>()
 
+    /** Null for a collector that is too old for them. */
+    @Volatile var looks: String? = """{"looks": [{"field": "machine", "value": "laptop", "icon": "lucide:laptop", "shows": "icon"}]}"""
+
     /** What was asked for with each stream: "only=notices", or null for all of it. */
     val streamQueries = CopyOnWriteArrayList<String?>()
     val viewerToken = "hrv_" + "v".repeat(43)
@@ -144,6 +147,13 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
             }
             "/categories" -> json(200, """{"categories": [{"id": 3, "name": "Client work", "colour": "#aa0000"}], "projects": {}}""")
             "/accounts" -> json(200, """{"accounts": [{"id": "a1", "agent": "claude", "name": "work", "places": []}]}""")
+            "/looks" -> when {
+                request.method == "PUT" -> {
+                    changes += "looks $body"
+                    changed()
+                }
+                else -> looks?.let { json(200, it) } ?: refusal(404, "not_found")
+            }
             "/forges" -> json(200, """{"troubles": [{"host": "github.com", "kind": "github", "trouble": "rejected"}]}""")
             else -> refusal(404, "not_found")
         }
