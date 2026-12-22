@@ -26,6 +26,22 @@ bool isSystem(const HandOver::Process &process)
     return process.id == 1 || name == "systemd"_L1 || name == "init"_L1 || name == "launchd"_L1;
 }
 
+// Whether these programs, the nearest first, are those above one in a terminal: the terminal's own
+// program, or only shells up to the desktop. Windows gives a program that was started from there to
+// the user's terminal, which is then not above it.
+bool areOfTerminal(const QList<HandOver::Process> &above)
+{
+    static const QStringList terminals{u"windowsterminal"_s, u"openconsole"_s, u"conhost"_s};
+    bool onlyShells = true;
+    for (const HandOver::Process &process : above) {
+        const QString name = programName(process.program);
+        if (terminals.contains(name) || (onlyShells && name == "explorer"_L1))
+            return true;
+        onlyShells = onlyShells && isShell(process.program);
+    }
+    return false;
+}
+
 } // namespace
 
 QString programName(const QString &path)
@@ -51,13 +67,15 @@ SessionProcess agentProcess(const HandOver &handOver,
             // In another container nobody here can see it.
             if (handOver.processPlace != processPlace() ||
                 (isOwn && !isOwn(process.program, parent)))
-                return {Kind::None, {}};
-            return {Kind::Known, {process.id, process.started, handOver.processPlace}};
+                return {.kind = Kind::None};
+            return {.kind = Kind::Known,
+                    .process = {process.id, process.started, handOver.processPlace},
+                    .inTerminal = areOfTerminal(above.sliced(i + 1))};
         }
         if (isSystem(process))
             break; // the rest is gone
         if (!isShell(process.program))
-            return {Kind::None, {}};
+            return {.kind = Kind::None};
     }
     return {};
 }

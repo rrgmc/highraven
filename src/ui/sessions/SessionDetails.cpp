@@ -155,6 +155,9 @@ SessionDetails::SessionDetails(CollectorData &collector, const QString &session,
     column->setSpacing(0);
     m_note = new NoteBar(12, central);
     column->addWidget(m_note);
+    m_terminalNote = new NoteBar(12, central);
+    m_terminalNote->setObjectName(u"terminalNote"_s);
+    column->addWidget(m_terminalNote);
     m_pages = new QStackedWidget(central);
     column->addWidget(m_pages, 1);
     setCentralWidget(central);
@@ -187,6 +190,13 @@ SessionDetails::SessionDetails(CollectorData &collector, const QString &session,
         if (m_known)
             show(m_known);
     });
+    connect(&collector, &CollectorData::terminalAnswered, this,
+            [this](const QString &about, const QString &message) {
+                if (about != m_session)
+                    return;
+                m_terminalNote->setText(message);
+                m_terminalNote->show();
+            });
     connect(&collector, &CollectorData::clockTicked, this, [this] {
         if (m_known)
             show(m_known);
@@ -251,7 +261,7 @@ QWidget *SessionDetails::makeHeader()
         if (!m_known)
             return;
         const OpenPlan plan = SessionCommands::openPlan(m_data, m_known->session);
-        if (!plan.isEmpty())
+        if (plan.hasLink())
             SessionCommands::openLink(m_data, plan.link);
     });
     QAction *page = m_openMenu->addAction(SessionCommands::openPageText(), this, [this] {
@@ -260,6 +270,14 @@ QWidget *SessionDetails::makeHeader()
     });
     page->setObjectName(u"openPage"_s);
     commands->addWidget(m_openButton);
+    m_terminalButton = new CommandButton(CommandButton::Kind::Plain, header);
+    m_terminalButton->setObjectName(u"terminalButton"_s);
+    m_terminalButton->setText(SessionCommands::terminalText());
+    connect(m_terminalButton, &QToolButton::clicked, this, [this] {
+        m_terminalNote->hide();
+        emit m_data.terminalWanted(m_session);
+    });
+    commands->addWidget(m_terminalButton);
     m_categoryButton = new CommandButton(CommandButton::Kind::Plain, header);
     m_categoryButton->setObjectName(u"categoryButton"_s);
     m_categoryButton->setText(tr("Category"));
@@ -749,7 +767,10 @@ void SessionDetails::showOpen()
     m_openButton->setMenu(plan.page.isEmpty() ? nullptr : m_openMenu);
     m_openButton->setPopupMode(plan.page.isEmpty() ? QToolButton::DelayedPopup
                                                    : QToolButton::MenuButtonPopup);
-    m_openButton->setVisible(!plan.isEmpty());
+    m_openButton->setVisible(plan.hasLink());
+    m_terminalButton->setVisible(plan.terminal);
+    if (!plan.terminal)
+        m_terminalNote->hide();
 }
 
 void SessionDetails::showTokens()

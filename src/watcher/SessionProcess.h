@@ -22,7 +22,10 @@ struct SessionProcess {
         Known
     };
     Kind kind = Kind::NotSaid;
-    ProcessIdentity process; // with Known
+    ProcessIdentity process = {}; // with Known
+    // With Known: it seems to run in a terminal's window, by the programs above it. So far only
+    // Windows' own terminals are known. Which window it is, platform/terminal/Terminal.h finds.
+    bool inTerminal = false;
 };
 
 // The last part of a program's path in small letters, without ".exe".

@@ -65,6 +65,7 @@ public:
     ~ChildProcess() override;
 
     bool isRunning() const { return m_process != nullptr; }
+    qint64 processId() const { return m_process ? m_process->processId() : 0; }
     void start(const ChildCommand &command);
     // Ends a running command; finished() follows.
     void cancel();

@@ -80,10 +80,12 @@ private:
     QSplitter *m_splitter = nullptr;
     QWidget *m_message = nullptr;
     NoteBar *m_note = nullptr;
+    NoteBar *m_terminalNote = nullptr; // why its terminal, or the tab, could not be shown
     QLabel *m_title = nullptr;
     PartsWidget *m_tags = nullptr;
     PartsWidget *m_fields = nullptr; // what it belongs to
     QToolButton *m_openButton = nullptr;
+    QToolButton *m_terminalButton = nullptr;
     QMenu *m_openMenu = nullptr; // its arrow's: the page beside the app
     QToolButton *m_categoryButton = nullptr;
     QToolButton *m_archiveButton = nullptr;

@@ -90,6 +90,8 @@ private:
     // Its yes for one of them, answered once the move is made or refused.
     void answerMove(const QJsonObject &request,
                     const std::function<void(const QJsonObject &)> &done);
+    // What runs a session, for the command that shows its terminal.
+    QJsonObject processOf(const QString &session) const;
     bool startWork();
     void leave(bool onPurpose);
     void noteWhatToStart();

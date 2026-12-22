@@ -73,5 +73,6 @@ else()
         CodexHooks_posix.cpp PosixCommand.cpp PosixCommand.h ToolPaths_posix.cpp)
 endif()
 target_link_libraries(highraven_watcher_core PUBLIC
-    highraven_paired highraven_platform_channel highraven_platform_core highraven_protocol
+    highraven_paired highraven_platform_channel highraven_platform_core highraven_platform_terminal
+    highraven_protocol
     Qt6::Core Qt6::Network)

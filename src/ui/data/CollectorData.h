@@ -116,6 +116,10 @@ signals:
     void searchChanged();
     void quickFilterChanged();
     void commandFailed(const QString &message);
+    // The user wants the terminal of a session in front (ui/sessions/TerminalShower.h).
+    void terminalWanted(const QString &session);
+    // That went wrong, or only in part.
+    void terminalAnswered(const QString &session, const QString &message);
 
 private:
     void load();
