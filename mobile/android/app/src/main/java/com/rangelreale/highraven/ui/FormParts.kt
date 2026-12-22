@@ -79,7 +79,7 @@ import com.rangelreale.highraven.meaning.with
 // The parts of the forms of every type of view.
 
 /** A tab of a form. One that has a filter is marked while something is chosen in it. */
-internal class FormTab(@StringRes val title: Int, val isMarked: Boolean = false, val content: @Composable ColumnScope.() -> Unit)
+internal class FormTab(@param:StringRes val title: Int, val isMarked: Boolean = false, val content: @Composable ColumnScope.() -> Unit)
 
 /** One of them at a time, each with a scroll of its own. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -108,7 +108,7 @@ internal fun FormTabs(tabs: List<FormTab>, modifier: Modifier = Modifier) = Colu
 }
 
 /** The fields of the filter in two tabs: how things go, and where. */
-private enum class FilterPart(@StringRes val title: Int, val fields: List<FilterField>) {
+private enum class FilterPart(@param:StringRes val title: Int, val fields: List<FilterField>) {
     State(R.string.form_state, listOf(FilterField.State, FilterField.Status)),
     Place(R.string.form_place, FilterField.entries - listOf(FilterField.State, FilterField.Status)),
     ;
