@@ -4,12 +4,54 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-22
+
+### Added
+
+- The Android app shows the icons and short texts that you gave to projects, machines and accounts, and can change them: "Customize pills…" in the menu of a session. This needs a collector of this version.
+- **Fold Branches** in the toolbar hides the lines of the repositories and branches in every session list, and shows them again. The pull requests stay, beside the titles.
+- A dashboard can be duplicated, with its layout, filter and panel settings: "Duplicate Dashboard" in the Dashboard menu and in a tab's menu, or "Duplicate" in the list of all dashboards.
+- The pill of an agent, project, machine or account can have an icon of your choice, and a short text or none in place of its name, to save space: "Customize Pill" in the menu of a session or a group. It counts on all your computers.
+- A session list can show pull requests and checks without the repositories and branches: they then stand beside the session's title. The new switch "Show pull requests and checks" is in the panel's form and menu, and in the Android app.
+- **File > Settings…** can show a session's state as a coloured circle and its status as a coloured square in the lists, in place of their labels. The text is then in the tooltip. Both are off at first.
+- A session list can hide the context size and the times: "Show the context size" and "Show the working time and the last activity" in its settings. The Android app has the same two for its rows.
+- The menu of a dashboard's tab has "Dashboard Filter…".
+
+### Changed
+
+- In the Android app, the project, machine and account of a session are coloured pills with icons, as on the desktop.
+- The lines of the repositories and branches in a session list have a faint icon and start a little to the right, to tell them from the summary.
+- A panel's menu is much shorter. **Edit Panel…** opens one dialog with the panel's title, colour, filter, groups, order and switches, and the filter button opens the same one.
+- A panel without a title of its own shows only its type and its counts, and no longer a text made from its filter. The tooltip of the filter button names the filter.
+- **Name Accounts…** is only in the menu of the collector and behind **Accounts** in the toolbar, as the names are for every dashboard.
+- While a dashboard's layout is being edited, a bar in the accent colour above it says so. It has the buttons for editing, and **Done**. A pencil takes the place of the padlock.
+- Only one dashboard is edited at a time, and going to another one ends it. A panel can be dragged to another dashboard without unlocking that one first.
+- On a secondary, the menu of the collector's icon says "Stands in for Home when it cannot be reached", in place of saying that sessions are kept on this computer.
+- The menu of the collector's icon shows the version of the app.
+- The status "Your turn" is gone, on the desktop and on Android: it sounded as if I had to do something at once. It now says how the pull request stands: "Draft PR" or "PR has no checks". Filters and groups call the two "Draft or no checks".
+- A session whose pull request is a draft or has no checks no longer counts as depending on me: not in the tray's line, nor among the cards of Now on Android, where it is under Idle.
+- The filter window of a panel has tabs: State, Project and machine, View, and Time for the hours. A tab with a filter is marked. The Android app has the same tabs.
+- In filters and narrow lists, a status has a square and a state a circle, so that the two are told apart.
+- The agent, project, machine and account of the sessions in a list are in columns at the right, so that they line up from row to row.
+- When a session list gets narrower, the context size and the working time are left out before the pills are shortened. A context that is at least 80% full keeps its number.
+- On Windows and Linux, the toolbar's buttons have a border and a raised face, so that they are easy to see.
+
+### Removed
+
+- **Save**, **Save Changes** and **Revert to Saved** of a panel. **OK** in its dialog now always saves. For something that should last only for a while there are the quick filters in the toolbar.
+- The switch "Show ended sessions" is gone, on the desktop and on Android, as the filter does the same: leave out "Ended" under State. Lists that hid the ended sessions still do.
+
+### Fixed
+
+- A computer that was connected to its own collector with **Connect to a Collector…** was another computer for it. Once that collector was a secondary, it refused the computer's own sessions: the menu said "not reached", and their events waited. Such a computer now pairs with its collector again by itself, and what waited is sent.
+- The menu of the collector's icon, and its question before it stops, no longer count computers that a secondary takes nothing from.
+- A pull request that was just opened or pushed to is no longer said to have no checks while they are still to come: it reads as waiting on its checks for up to two minutes, and is asked about every minute meanwhile.
+
 ## [1.0.0] - 2026-12-22
 
 ### Added
 
 - An app for **Android** 14 or newer, `highraven-<version>-android.apk` beside the installers. It pairs with a collector by its QR code or its address, shows what waits for you, what works and what is idle, lists every session in views of your own, each a tab with its filter, groups and order, and has the details and the timeline of each. A view can also show the activity, with a line for each turn, the last notifications with what each session asked, or the hours of a day with the working time of its sessions. It can archive a session and set its category. It notifies you while it is open and, when you turn that on, also while it is closed. A tap on a notification, also on one of ntfy, opens the session.
-- In the Android app, the project, machine and account of a session are coloured pills with icons, as on the desktop.
 - Notices can go to ntfy **only when I am away**: **Send it to phones and ntfy** on the page **Notifications** of the collector's settings, or `"phones": "away"` in the `notify` part of its `config.json`. ntfy then gets a notice only when no computer was used in the last 5 minutes, which is a setting too (`"away_after"`). It needs notices to show on the computer I use, and stays off until chosen.
 - While a phone or tablet is paired, a notice sent to ntfy has a link to its session, `highraven:session/…`, for the phone apps to come. Without one, ntfy gets what it always got.
 - A session that waits on a question shows the names of the answers to choose from, in its row, its tooltip and its details, and says when it asks several questions at once.

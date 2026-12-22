@@ -1,2 +1,0 @@
-- On a secondary, the menu of the collector's icon says "Stands in for Home when it cannot be reached", in place of saying that sessions are kept on this computer.
-- The menu of the collector's icon shows the version of the app.

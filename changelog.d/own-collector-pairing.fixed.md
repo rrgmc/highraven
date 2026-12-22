@@ -1,2 +1,0 @@
-- A computer that was connected to its own collector with **Connect to a Collector…** was another computer for it. Once that collector was a secondary, it refused the computer's own sessions: the menu said "not reached", and their events waited. Such a computer now pairs with its collector again by itself, and what waited is sent.
-- The menu of the collector's icon, and its question before it stops, no longer count computers that a secondary takes nothing from.
