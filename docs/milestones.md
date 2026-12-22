@@ -25,6 +25,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [x] | [M18 Stale task lists](#m18-stale-task-lists) | M6 (M10 is not needed) |
 | [x] | [M19 Hours settings and idle](#m19-hours-settings-and-idle) | M6 |
 | [x] | [M20 A second status, and work after a turn](#m20-a-second-status-and-work-after-a-turn) | M19 |
+| [ ] | [M21 Sessions elsewhere](#m21-sessions-elsewhere) | M3, M6; optional, not planned |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -580,3 +581,16 @@ Done when a session that coordinates subagents while it resolves a conflict on i
 - `tst_sessionstatus` (`waitsBesideTheWork`: each row of the table, at work in each way, beside a question, both edges of the grace, an ended session; `aMergeItArmedHidesNothing`, `goesOverTheWire`), `tst_event`, `tst_claudeadapter` (`whatRunsAfterTheTurn`, `theAgentsOwnPrompt`), `tst_sessionqueues` (`saysWhatRunsWithoutAQuestion`), `tst_sessioncache` (`theAgentGoesOnByItself`), `tst_staterules` (`followsWorkAfterTheTurn`), `tst_sessiontimeline` (`otherWorkGoesQuiet`, `otherWorkWakesItBeforeTheLimit`, `otherWorkWithASubagentCanBeStuck`, `theAgentCountsItsSubagents`), `tst_forgenews` (`endsAWait`), `tst_forgepoller` (`pollsAtTheNextTickAfterAStop`), `tst_statusnews` (`tellsNothingOfATroubleMendedAtWork`, `tellsOfATroubleLeftOnce`), `tst_board` (`endsTheGraceByTheClock`), `tst_notices`, `tst_api` (`givesTheStatusAfterWork`), `tst_scriptedday` (a turn that leaves a subagent and a command, through the real programs), `tst_sessionrows` (`secondStatus`), `tst_sessionwindows` (`detailsOfASecondStatus`), `tst_sessionlist` (`goByTheStatusAlone`) and `tst_programtrays` (`countsWhatDependsOnMe` with a fake GitHub, and the settings window). `tst_replay`'s board did not change. `highraven_pictures` has `sessions-second-status`, `sessions-second-status-narrow` and `details-second-status`, and the samples work out the second status as the collector does.
 
 **Not checked, 2026-12-21 (v0.5.0):** built and released in v0.5.0. Step 1, the probe in `probes/m20` on a real Claude Code session, was not run, and neither were the checks of "Done when" with real sessions: the user tests in daily use instead. So the watcher keeps the fallback built in step 2: `Stop` counts running subagents (`kStopCountsSubagents`), and a prompt with the `task-notification` tag is the agent waking itself (`kOwnPromptTags`), both switches in `src/watcher/ClaudeAdapter.cpp`, to revisit if real sessions show them wrong.
+
+## M21 Sessions elsewhere
+
+A list of the Claude sessions that no hook of ours reports: those in the cloud, and those with Remote Control on a machine without High Raven. **Optional, and not planned:** what can be had today is little, and on a machine of my own the hooks give far more. It is worth building when I often use such sessions, or when Anthropic offers a supported way to read them. A proposal, to design when its turn comes:
+
+- **The source is the watcher,** as what is Claude's own belongs there. It runs `claude`, signed in as the user left it, keeps it connected to Remote Control, and asks it `/list-agents` on a timer ([what that takes and answers](claude-code.md#sessions-on-other-machines-and-in-the-cloud)).
+- **Off by default,** and turned on for one computer per Claude account: the helper is a Remote Control session of its own while it runs. The computer needs `claude` installed and signed in, and no session of mine open.
+- **A list of its own,** "Also running elsewhere", with a name and idle or busy, and not sessions on the board. With no ID there is nothing to hang events, a category or an archive on, and one that the hooks report too can only be told by its name.
+- **What cannot be read is shown as unknown,** never as an empty list: the answer is text for people, and the request that connects is not documented.
+- **What leaves the machine** is each session's name and whether it is busy. The list in [Security and privacy](design.md#security-and-privacy) changes with it.
+- **Not the saved login.** The private API has all that this list lacks, and is [ruled out](claude-code.md#sessions-on-other-machines-and-in-the-cloud), as for [M13](#m13-account-usage). With a supported API these would become sessions of the board, matched to those of the hooks by the ID of Remote Control.
+
+To check first: a cloud session, one that waits for an answer, a helper that stays connected for a day, a second config folder, and whether the helper is in the way in Claude's apps.
